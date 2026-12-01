@@ -1,5 +1,34 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-01 — Jeff, on the director's seven questions after the 2026-11-24 player round
+  (director-players-proposals-2026-11-24.md, in the shared folder), 2026-11-25 to 2026-12-01: "1. B / 2. B. / 3. B /
+  4. Keep both ... / 6. B", then "5. B / 7. B", on 4 "Yes keep both", and "Resume let's rock and roll." One ruleset
+  carries them, each behind its switch, gated on ten seeds, passed by the red team and QA, with a restart of the empty
+  world (the director's rules, director-rules-players-2026-12-01.md):
+  1. A human company's dispatcher never takes a load under the load card's break-even unless the owner ticks "a cheap
+     load out of a dead market". It stays inside a home region the owner sets, logs every bid with its net and result,
+     and books only what the owner left open; the truck card offers the next load as a short list of three. Bots keep
+     their eased floor and roam as now.
+  2. Intel shows head to head with the companies you meet, named in the month report. A shipper's contract lane goes to
+     a sealed bid at renewal among carriers in good standing there, the incumbent's record counting. First contracts
+     stay local-first, and standing tiers 7, 9 and 10 hold a fixed number of carriers a market.
+  3. Money set aside toward one named goal (the brokerage, more bond, a truck, a yard or facility) is kept from the
+     weekly holding cost and leaves only to that goal or back to cash; taken back, it pays what it saved.
+  4. The brokerage's 75,000 FD bond and the yearly surety premium both stay ("Brokers should be very well
+     capitalized"). A brokerage may post more bond: it raises what the brokerage may owe carriers, and comes back by
+     the staking exit while what's owed stays covered. Bond beyond use pays the holding cost. The economy measures what
+     a well-run brokerage earns against the same 93,000 FD in trucks, and why the AI brokers lose money; the numbers go
+     to Jeff before any tuning.
+  5. The rate levels stay, closing 2026-11-03's open question. A load card says why a rate is far from its lane's going
+     rate. A load is priced on its own miles, and long hauls take the direct road. Rates are capped at a multiple of the
+     lane's going rate except on a named hot load, and hot loads come a few a week nationwide.
+  6. Paying all that's owed plus a late fee by the next weekly check restores a loan in default, with a credit mark;
+     otherwise the lender takes the truck at its next delivery.
+  7. The token, the Logbook date and the dollar prices stay on the beta's screens as now.
+- 2026-12-01 — the director, beside Jeff's answers: auto-staff keeps R8's guard and says when it holds a hire, and
+  before hiring it buses a spare paid driver to an empty truck at any distance (bots too), so no paid driver sits while
+  a company truck stands empty. A "Deliver by" that falls while the receiver is shut moves to its next opening. The
+  economy sizes both before the ruleset.
 - 2026-11-16 — Jeff: "Let's change Iuliia's name to Julia." Done the same day: every line a player reads, and the
   studio's living docs (the bible, the roles, the specs, the handoff, the README), call her Julia. Her opening line's
   joke on the spelling ("with two i's; my mother was thorough") is gone: she now says "Good morning. I'm Julia.", and
