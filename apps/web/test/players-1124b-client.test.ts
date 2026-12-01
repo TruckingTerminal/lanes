@@ -159,7 +159,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
     // The span it stretches, as dispatchProfile counts it with the new truck on the road.
     const run = operatingTrucks(w, c.id) + 1;
     const prof = dispatchProfile(w, c, run);
-    expect(buyRisks(w, c, false, false).some((x) => x.startsWith("It makes"))).toBe(prof.coverage < 1);
+    expect(buyRisks(w, c, false, false).some((x) => x.startsWith("With it you run"))).toBe(prof.coverage < 1);
     expect(src("ui", "panels", "Showroom.tsx")).toContain("...buyRisks(w, c, !!a.finance, replacing)");
   }, 120_000);
 

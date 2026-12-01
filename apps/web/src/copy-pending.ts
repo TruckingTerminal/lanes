@@ -432,7 +432,7 @@ export const PENDING = withGrammar({
   nameLimit: (n: number) => `Up to ${n} characters. The name stays for the life of the brokerage.`,
   // The player round of 2026-11-24 (engineering's placeholder, for the writer): under the dispatcher's form while it holds
   // changes not yet saved. They are kept while the player is on another tab; Save writes them.
-  dispatcherUnsaved: "Not saved yet: Save puts these rules to work.",
+  dispatcherUnsaved: "Not saved yet. Tap Save to put these rules to work.",
   // Client batch 8a item 57 (the director's ruling A): the first-truck card's one verdict, on the Dealer's card (the Dealer
   // opens on it), its teaser under More, Julia's page and What now?. The name says what it prices; the verdict is one of
   // three; the figures sit under "Why" (whyLabel), never beside the verdict; "See it" brings the truck's row into view.
@@ -600,104 +600,104 @@ export const PENDING = withGrammar({
   // Money's link to it and the truck's card. `truck` null for a truck still on order.
   loanDefaulted: (truck: number | null, kind: string, owed: string) => `${truck === null ? "Truck on order" : `Truck ${truck}`} · ${kind} · in default · ${owed} FD owed · no more payments are taken`,
   // A purchase loan's truck goes at a weekly check (weeklyPurchaseLoans → seize): `day` the next check's.
-  loanTakeWeekly: (truck: number, day: string) => `The lender takes Truck ${truck} at the weekly check on ${day} if it stands idle or parked at a hub then, or at the first weekly check after it does.`,
+  loanTakeWeekly: (truck: number, day: string) => `The lender takes Truck ${truck} at the weekly check on ${day} if it's idle or parked at a hub then, or else at the first weekly check that finds it so.`,
   // An equipment loan's truck goes at a day's end (market.ts repossessDefaults), and is sold on the used lot.
-  loanTakeDaily: (truck: number) => `The lender takes Truck ${truck} at the end of the first day it stands idle or parked at a hub, and sells it on the used lot.`,
-  loanTakeOnOrder: "The lender takes the truck at the first weekly check after it's handed over to you.",
+  loanTakeDaily: (truck: number) => `The lender takes Truck ${truck} at the end of the first day it's idle or parked at a hub, or up for sale, and sells it on the used lot.`,
+  loanTakeOnOrder: "The lender takes this truck at the first weekly check after the dealer hands it over that finds it idle or parked at a hub.",
   linkLoansDefaulted: (n: number) => `Loans: ${n} in default ›`,
   // The truck's card, in place of "owned · book value".
   truckInDefault: (fd: string) => `loan in default · book value ${fd} FD`,
   // Item 2: the repossession sheet's own figures (books.ts seizureOf, read from the postings seize() makes).
   repoSeizedPlain: (truck: number, missed: number) => `After ${missed} missed ${missed === 1 ? "payment" : "payments"}, the lender took Truck ${truck} and closed its loan.`,
-  repoFigures: (truck: number, value: string, owed: string) => `Truck ${truck} was worth ${value} FD; its loan owed ${owed} FD and is closed.`,
-  repoOver: (over: string, stake: string) => `The ${over} FD the truck was worth over the loan came to you, and so did the loan's stake, ${stake} FD.`,
+  repoFigures: (truck: number, value: string, owed: string) => `Truck ${truck} was worth ${value} FD, against the ${owed} FD its loan owed.`,
+  repoOver: (over: string, stake: string) => `The ${over} FD it was worth over the loan came back to you, and so did the loan's ${stake} FD stake.`,
   repoShort: (covered: string, stakeKept: string, cashTaken: string | null, writtenOff: string | null) =>
-    `The truck covered ${covered} FD of it; ${stakeKept} FD came out of the loan's stake${cashTaken ? ` and ${cashTaken} FD out of your cash` : ""}${writtenOff ? `, and ${writtenOff} FD was written off` : ""}.`,
-  repoStakeBack: (fd: string) => `What was left of the loan's stake, ${fd} FD, came back to you.`,
+    `The truck covered ${covered} FD of the loan. The lender kept ${stakeKept} FD of the loan's stake${cashTaken ? ` and took ${cashTaken} FD from your cash` : ""}${writtenOff ? `, and wrote off the rest, ${writtenOff} FD` : ""}.`,
+  repoStakeBack: (fd: string) => `The rest of the loan's stake, ${fd} FD, came back to you.`,
   repoCashNow: (fd: string) => `Cash now: ${fd} FD.`,
   // Item 3: a hire auto-staff held (labor.ts autoStaff, guard.hireCoverWeeks; Company.hireBlock). `who` is hireHeldWho's.
   hireHeldWho: (kind: string, truck: number | null) => (truck !== null ? `a driver for Truck ${truck}` : kind === "dispatcher" ? "a dispatcher" : `a ${kind}`),
-  hireHeld: (who: string, weeks: number, need: string, weekly: string, cash: string) => `Auto-staff held the hire of ${who}: it hires only while cash covers ${weeks} weeks of the new wages, ${need} FD at ${weekly} FD a week. Cash is ${cash} FD.`,
-  hireHeldWay: (need: string) => `Hire by hand now, or auto-staff hires once cash reaches ${need} FD.`,
-  hireHeldWayNow: "Cash covers it now: auto-staff hires at the end of today, or hire by hand now.",
+  hireHeld: (who: string, weeks: number, need: string, weekly: string, cash: string) => `Auto-staff is holding the hire of ${who}. It hires only when cash covers ${weeks} weeks of the new wages: ${need} FD, at ${weekly} FD a week. You have ${cash} FD.`,
+  hireHeldWay: (need: string) => `Hire by hand now, or auto-staff hires when your cash reaches ${need} FD.`,
+  hireHeldWayNow: "Cash covers it now: auto-staff hires at the end of today, or you can hire by hand now.",
   hireHeldButton: "Hire by hand",
   // Item 4: the bus's time and its arrival date, from the same ride (labor.ts busRide, startRide).
   rideArrives: (time: string, date: string) => `${time}, arriving ${date}`,
   // Item 5: buying a truck no driver is free for. `pay` the day its loan's payments start (the next weekly check), null for cash.
-  buyNoDriver: (pay: string | null) => `No driver of yours is free for it: it earns nothing until one sits in it${pay ? `, and its loan's payments start ${pay}` : ""}. Hire one before it's handed over, or drive it yourself.`,
+  buyNoDriver: (pay: string | null) => `No driver is free for this truck. It earns nothing until someone drives it${pay ? `, and its loan payments start ${pay}` : ""}. Hire a driver before it's handed over, or drive it yourself.`,
   // The dispatch span it stretches (labor.ts dispatchProfile coverage, as Needs you's dispatch line says it).
-  buyStretches: (span: number, run: number, share: string) => `It makes ${run} trucks on the road against the ${span} your dispatch covers: about ${share} of idle trucks would sit out each round until you hire a dispatcher.`,
+  buyStretches: (span: number, run: number, share: string) => `With it you run ${run} trucks, and your dispatch covers ${span}. Until you hire a dispatcher, about ${share} of your idle trucks would sit out each round.`,
   // Item 6: a dispatcher's hire, the trade in figures (dispatchProfile's span and skill, before and after).
   hireDispatchTrade: (span: number, after: number, from: string, to: string) => `Covers ${span} more ${span === 1 ? "truck" : "trucks"} (${after} in all). Your dispatch skill goes from ${from} to ${to}.`,
-  hireDispatchLower: "Lower: they're less skilled than the dispatch you have, and every truck is bid at the team's skill.",
+  hireDispatchLower: "That's a step down: they're less skilled than your dispatch now, and every truck is bid at the team's blended skill.",
   // Item 7: a driver due home on hire (standingOrders.ts needsHome: days out at or past the home rule's).
-  hireHomeFirst: (name: string, out: number, after: number) => `${name} has been out ${out} days, past your home rule's ${after}: they go home first.`,
-  hireHomeHere: (days: number, truck: number, date: string) => `${days} days off at home, starting today; Truck ${truck} can roll ${date}.`,
-  hireHomeAway: (days: number, truck: number, home: string) => `Truck ${truck} takes only loads toward ${home}, or runs there empty, and then ${days} days off.`,
-  hireHomeAwayHand: (days: number, truck: number, home: string) => `With your dispatcher off, nothing moves Truck ${truck} toward ${home} but your Send home; then ${days} days off.`,
+  hireHomeFirst: (name: string, out: number, after: number) => `${name} has been out ${out} days and your home rule says home at ${after}, so they go home first.`,
+  hireHomeHere: (days: number, truck: number, date: string) => `They take ${days} days off at home from today; Truck ${truck} can roll ${date}.`,
+  hireHomeAway: (days: number, truck: number, home: string) => `Truck ${truck} takes only loads toward ${home}, or runs there empty; then they take ${days} days off.`,
+  hireHomeAwayHand: (days: number, truck: number, home: string) => `With your dispatcher off, Truck ${truck} goes to ${home} only when you send it: Send home, or a load you book that way. Then they take ${days} days off.`,
   // Item 8: the stake's confirm sheet (staking.ts stakeFd, truckCap, facilityCap, stakeDiscount; unstakeFd).
   stakeSheetTitle: "Stake FD?",
-  stakeSheetAmount: (fd: string, after: string) => `Stake ${fd} FD · ${after} FD staked after`,
-  stakeOpensTrucks: (from: number, to: number) => `Trucks you may run: ${from} to ${to}.`,
-  stakeOpensFacilities: (from: number, to: number) => `Facilities you may own: ${from} to ${to}.`,
-  stakeOpensDiscount: (from: string, to: string) => `Discount on running costs: ${from} to ${to}.`,
-  stakeOpensNothing: "By itself this stake opens nothing.",
-  stakeYardHolds: (yard: number, tier: number) => `Your yard holds ${yard} trucks: the stake allows ${tier}, but more yard space comes first.`,
-  stakeBack: (days: number, now: string) => `It comes back by unstaking: ${days} days in the exit queue, or out at once with ${now} back and the rest burned.`,
+  stakeSheetAmount: (fd: string, after: string) => `Stake ${fd} FD · ${after} FD staked in all`,
+  stakeOpensTrucks: (from: number, to: number) => `Trucks you may run: from ${from} to ${to}.`,
+  stakeOpensFacilities: (from: number, to: number) => `Facilities you may own: from ${from} to ${to}.`,
+  stakeOpensDiscount: (from: string, to: string) => `Discount on running costs: from ${from} to ${to}.`,
+  stakeOpensNothing: "On its own, this stake raises no limit and no discount.",
+  stakeYardHolds: (yard: number, tier: number) => `Your yard holds ${yard} trucks. The stake allows ${tier}, but you need more yard space first.`,
+  stakeBack: (days: number, now: string) => `To get it back, unstake: it waits ${days} days in the exit queue, or comes out at once with ${now} back and the rest gone for good.`,
   stakeGo: (fd: string) => `Stake ${fd} FD`,
   // Item 9: what the next weekly check needs for the debt count to stop (solvency.ts checkSolvency after the week's bills).
   debtStop: (day: string, line: string, now: string, bills: string, need: string, reserve: boolean) =>
-    `For the count to stop on ${day}, ${reserve ? "cash and the Reserve together" : "cash"} must be over ${line} FD after that day's bills. You have ${now} FD, the bills are about ${bills} FD, so about ${need} FD more has to come in by then.`,
+    `To stop the debt count at the ${day} check, ${reserve ? "cash and the Reserve together" : "your cash"} must be above ${line} FD after that day's bills. You have ${now} FD and the bills come to about ${bills} FD, so about ${need} FD more has to come in by then.`,
   debtStopHold: (day: string, line: string, now: string, bills: string, reserve: boolean) =>
-    `For the count to stop on ${day}, ${reserve ? "cash and the Reserve together" : "cash"} must be over ${line} FD after that day's bills. You have ${now} FD and the bills are about ${bills} FD: keep it there and the count stops.`,
-  debtStopLoans: (n: number, fd: string) => `${n === 1 ? "Your loan takes" : `Your ${n} loans take`} ${fd} FD that day, each only if cash covers it; one it can't cover is missed, not taken.`,
-  loanDefaultAll: (fd: string, n: number, all: string) => `The next payment is ${fd} FD; with your other ${n === 1 ? "loan" : `${n} loans`}, ${all} FD falls due that day, taken loan by loan while cash covers each.`,
+    `To stop the debt count at the ${day} check, ${reserve ? "cash and the Reserve together" : "your cash"} must be above ${line} FD after that day's bills. You have ${now} FD and the bills come to about ${bills} FD: hold it there and the count stops.`,
+  debtStopLoans: (n: number, fd: string) => `${n === 1 ? "Your loan's payment is" : `Your ${n} loans' payments come to`} ${fd} FD that day. Each is taken only if cash covers it; a payment cash can't cover is missed, not taken.`,
+  loanDefaultAll: (fd: string, n: number, all: string) => `The next payment is ${fd} FD. With your other ${n === 1 ? "loan" : `${n} loans`}, ${all} FD falls due that day, taken loan by loan while cash covers each.`,
   // Item 10: a brokerage's bond caps what it owes carriers (receivables.ts apCapBlock, postedBondFd).
-  bondCapsFreight: (bond: string) => `So the bond caps how much freight you run at once: carriers' pay owed and booked can't pass ${bond} FD.`,
-  bondFull: "When it's full, carriers can't book your loads and you post no new ones until you pay carriers down. Post more bond to run more at once.",
+  bondCapsFreight: (bond: string) => `That caps the freight you run at once: pay owed to carriers, booked loads included, can't pass ${bond} FD.`,
+  bondFull: "When it's full, carriers can't book your loads and you can't post new ones until you pay carriers down. Post more bond to run more at once.",
   bondPostField: "FD to post",
   bondPost: "Post more bond",
   bondSheetTitle: "Post more bond?",
   bondSheetAmount: (fd: string, before: string, after: string) => `Post ${fd} FD · your bond goes from ${before} to ${after} FD`,
-  bondSheetRaises: (fd: string) => `Carriers can be owed and booked up to ${fd} FD at once.`,
+  bondSheetRaises: (fd: string) => `Then you can owe carriers up to ${fd} FD at once, booked loads included.`,
   // The page takes bond back only through the exit queue, and only what's over the licence stake and what's owed carriers.
-  bondSheetBack: (days: number, licence: string) => `It comes back with "Take bond back": ${days} days in the exit queue. The licence's ${licence} FD and what you owe carriers stay posted.`,
+  bondSheetBack: (days: number, licence: string) => `To get it back, use Take bond back: it waits ${days} days in the exit queue. The ${licence} FD your licence needs, and what you owe carriers, stay posted.`,
   // Question 11: the engine's "company truck cap" refusal names the cap that binds (truckCap is the least of the stake's
   // tier, the yard and the company limit), as the caps line does.
   truckCapRefused: (binding: string) => `No room for another truck: ${binding}.`,
   bondTakeBack: (days: number) => `Take bond back (in ${days} days)`,
-  bondTakeBackDone: (fd: string, date: string) => `${fd} FD of bond leaves on ${date}.`,
+  bondTakeBackDone: (fd: string, date: string) => `Bond down by ${fd} FD. It reaches your cash on ${date}.`,
   bondPosted: (fd: string) => `${fd} FD posted to your bond.`,
-  bondTakeBackOver: (fd: string) => `Bond over the licence and what you owe: ${fd} FD`,
+  bondTakeBackOver: (fd: string) => `Free to take back: ${fd} FD (the bond over your licence and what you owe carriers)`,
   // Engineering's placeholders for the writer (the player round of 2026-11-24, second page batch, part 2: board, forms and
   // figures).
   // Item 5: a name box holding only spaces (fields.tsx NameField).
-  nameSpacesOnly: "Only spaces so far: that's an empty name.",
+  nameSpacesOnly: "Only spaces so far: that's no name yet.",
   // Item 14: Take bond back asks first (Brokerage.tsx PostBond). The bond drops when it's sent; the FD reaches cash after
   // the exit queue (staking.ts unstakeFd).
   bondBackField: "FD to take back",
   bondBackTitle: "Take bond back?",
   bondBackAmount: (fd: string, before: string, after: string) => `Take back ${fd} FD · your bond goes from ${before} to ${after} FD now`,
-  bondBackCaps: (after: string, owed: string) => `Carriers can then be owed and booked up to ${after} FD at once. You owe them ${owed} FD now.`,
+  bondBackCaps: (after: string, owed: string) => `Then you can owe carriers only up to ${after} FD at once, booked loads included. You owe them ${owed} FD now.`,
   bondBackLeaves: (fd: string, date: string, days: number) => `The ${fd} FD reaches your cash on ${date}, after ${days} days in the exit queue.`,
   bondBackGo: (fd: string) => `Take back ${fd} FD`,
   // Item 7: a deadline that falls while the receiver is shut (windowsui.ts deadlineShutLine).
-  deadlineShutOnTime: (opens: string) => `The receiver is shut then and opens ${opens}. Arrive by the deadline and wait at the gate: that's on time, with no claim.`,
-  deadlineShut: (opens: string) => `The receiver is shut then and opens ${opens}.`,
+  deadlineShutOnTime: (opens: string) => `The receiver is closed then and opens ${opens}. Arrive by the deadline and wait at the gate: that counts as on time, with no claim.`,
+  deadlineShut: (opens: string) => `The receiver is closed then; it opens ${opens}.`,
   // Item 8: the guide's costs step (walkthrough.ts costsStepDo): the month report once a month has closed; before it, the
   // last load's settlement and the day the month report comes.
-  costsMonth: "Read last month's report on Money: what came in, what went out, and what you kept.",
-  costsNoLoad: (date: string) => `Deliver a load: its settlement shows what it paid and what it cost. The month report on Money comes ${date}.`,
+  costsMonth: "Last month's report is on Money: what came in, what went out, and what you kept. Read the bottom line first; I always do.",
+  costsNoLoad: (date: string) => `Deliver a load first; its settlement says what it paid and what it cost. The month report comes to Money on ${date}.`,
   costsLastLoad: (from: string, to: string, paid: string, fuel: string, lessor: string, upkeep: string, held: string, kept: string, date: string) =>
-    `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}, the lessor ${lessor}, upkeep ${upkeep}, the hold toward your truck ${held}; you kept ${kept} FD. The month report on Money comes ${date}, with the whole picture.`,
+    `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}, the lessor ${lessor}, upkeep ${upkeep}, and ${held} was held toward your own truck; you kept ${kept} FD. The month report comes to Money on ${date}, with the whole picture.`,
   // Item 9: the first load's lock lifted by a bid still waiting for its round (tutorial.ts unlockedBy); TUTORIAL.unlocked's
   // "Yours." only once a load is booked or won.
-  unlockedBid: (hour: string) => `Your bid is in; the round clears at ${hour}, and I'll say if it's yours. Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company.`,
+  unlockedBid: (hour: string) => `Your bid is in. The round clears at ${hour}; I'll tell you if it's yours. Meanwhile Money and More are open: Money is what you earn and what it costs, and More has me, the Help and your Company.`,
   unlockedOpen: "Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company.",
   // Item 10a: the pay card's profit, as the board's chip counts it (rolling.ts payProfit).
-  payProfit: "Profit (the board's chip)",
+  payProfit: "Profit (as on the board)",
   // Item 10c: the bar's share with its figures: cash and the hold toward the truck, of what the truck takes in all.
-  soundProgressOf: (pct: string, have: string, of: string) => `${pct} of the way: ${have} of ${of} FD, the hold included`,
+  soundProgressOf: (pct: string, have: string, of: string) => `${pct} of the way: ${have} of ${of} FD, counting what's held toward your truck`,
   // Item 10e: the days-off warning counts the days left as the truck's card does (board.ts daysOffLeft).
   cutDaysOffLeft: (had: number, left: number) => `You've had ${had} ${had === 1 ? "day" : "days"} at home, ${left} ${left === 1 ? "day" : "days"} off left. Go back out now and your days-away count won't clear.`,
 } as const);
