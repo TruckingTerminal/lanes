@@ -1,5 +1,5 @@
 import { Fragment, type JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { askingPay, askOf, crewed, onTheBus, payFloor, dispatchProfile, poolOf, poolRide, seatBlock, severance, spanOf, weeklyWage, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
 import { fd, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
@@ -279,6 +279,10 @@ export function Staff(): JSX.Element {
   // What this company is asked (labor.ts askOf: the ask, plus the premium after a driver left it unhappy), never under
   // the pay floor. The player may offer more, up to the clamp (the gamer's soft lock: Hire offered the bare ask, which
   // the engine refused after a quit).
+  // A held list draws its rows as they were (fields.tsx heldView), so their buttons call the hire of this drawing, not of
+  // the one the hold began on.
+  const hireRef = useRef(hire);
+  hireRef.current = hire;
   const PoolRow = ({ s }: { s: StaffT }) => {
     const ask = Math.max(askOf(w, c, s), payFloor(w, s));
     const cap = s.kind === "driver" ? 20 : 50_000;
@@ -309,7 +313,7 @@ export function Staff(): JSX.Element {
                 </select>
               ) : null}
               <input type="number" class="payin" id={`offer-${s.id}`} inputMode="decimal" step={driver ? "0.01" : "10"} min={driver ? ask.toFixed(2) : String(Math.ceil(ask))} max={String(cap)} defaultValue={driver ? (Math.ceil(ask * 100) / 100).toFixed(2) : String(Math.ceil(ask))} aria-label="Pay offered" />
-              <Btn sm onClick={(ev) => hire(s, offer(), "hire", ev)}>
+              <Btn sm onClick={(ev) => hireRef.current(s, offer(), "hire", ev)}>
                 Hire
               </Btn>
             </div>
@@ -347,7 +351,7 @@ export function Staff(): JSX.Element {
                   <TruckOptions pick={openSeat} />
                 </select>
               ) : null}
-              <Btn sm onClick={() => hire(s, needed, "poach")}>
+              <Btn sm onClick={() => hireRef.current(s, needed, "poach")}>
                 Offer {staffPay(s, needed)}
               </Btn>
             </>
@@ -414,10 +418,13 @@ export function Staff(): JSX.Element {
               <th></th>
             </tr>
           </thead>
+          {/* Held, the rows are drawn as they were when the hold began, words and all (fields.tsx heldView). */}
           <tbody>
-            {poolDrivers.map((s) => (
-              <Fragment key={s.id}>{PoolRow({ s })}</Fragment>
-            ))}
+            {driversHeld.view(() =>
+              poolDrivers.map((s) => (
+                <Fragment key={s.id}>{PoolRow({ s })}</Fragment>
+              )),
+            )}
           </tbody>
         </table>
       </Card>
@@ -469,9 +476,11 @@ export function Staff(): JSX.Element {
       <Card title="Hire away from other companies">
         <p class="muted small">Their employer gets {w.cfg.labor.morale.noticeDays} days to match. Unhappy people come cheaper.</p>
         <div class="stack poachrows" {...poachHeld.on}>
-          {poachable.map((s) => (
-            <Fragment key={s.id}>{PoachRow({ s })}</Fragment>
-          ))}
+          {poachHeld.view(() =>
+            poachable.map((s) => (
+              <Fragment key={s.id}>{PoachRow({ s })}</Fragment>
+            )),
+          )}
         </div>
         {pending.map((s) => (
           <p class="small" key={`offer-${s.id}`}>

@@ -42,7 +42,7 @@ import {
 } from "@lanes/engine";
 import { DISPATCHER_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { trueBreakEven } from "./breakeven.js";
-import { boardRows, cutsDaysOff, profitOver } from "./board.js";
+import { boardRows, cutsDaysOff, daysOffLeft, profitOver } from "./board.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { ARRIVAL, BROKERAGE, DEBT, DISPATCHER, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
@@ -718,7 +718,8 @@ export function idleWhy(t: Truck): IdleWhy {
 export function withDaysOffWarning(truck: Truck, verb: string, item: string, run: () => void, ev?: MouseEvent): void {
   const days = cutsDaysOff(S.game!.w, truck);
   if (days === null) return run();
-  confirmAct({ verb, item, costFd: null, does: PENDING.cutDaysOff(days), risk: null, go: PENDING.cutDaysOffGo, run }, ev);
+  const left = daysOffLeft(S.game!.w, truck);
+  confirmAct({ verb, item, costFd: null, does: left !== null ? PENDING.cutDaysOffLeft(days, left) : PENDING.cutDaysOff(days), risk: null, go: PENDING.cutDaysOffGo, run }, ev);
 }
 
 /**

@@ -333,6 +333,8 @@ export type FirstTruckVerdict = {
   gapFd: number;
   ordered: boolean;
   progress: number | null;
+  /** The progress's own figures: what's in hand toward the truck (cash and the hold it counts) of what it takes in all. */
+  progressOf: { haveFd: number; ofFd: number } | null;
   watch: string | null;
   pick: { route: ShownTruck["route"]; price: number; desc: string } | null;
 };
@@ -343,7 +345,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
     const n = leasedNo(w, c);
     const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
     const figure = ordered.due ? PENDING.truckOrderedDue(ordered.dueDay < today ? shortDate(ordered.dueDay) : null, n, w.cfg.assets.swapAtNextIdle) : PENDING.truckOrdered(shortDate(ordered.dueDay), ordered.days);
-    return { figure, verdict: "", why: [], open: null, met: true, needFd: 0, gapFd: 0, ordered: true, progress: null, watch: null, pick: null };
+    return { figure, verdict: "", why: [], open: null, met: true, needFd: 0, gapFd: 0, ordered: true, progress: null, progressOf: null, watch: null, pick: null };
   }
   const fleet = w.trucksByCompany.get(c.id) ?? [];
   const own: Equipment = fleet[0]?.trailer ?? "van";
@@ -367,7 +369,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   // The director's sound-lot ruling: the lot's rig in the company's freight, as a fact with its figures, first under Why.
   const lot = shown.find((x) => x.route === "lot" && x.spec.trailer === own && x !== pick);
   const lotLine = lot ? lotFact(w, c, lot, replacing, today) : null;
-  if (!pick) return { figure: PENDING.soundTitle, verdict: PENDING.soundNone(trailer), why: lotLine ? [lotLine] : [], open: null, met: false, needFd: Infinity, gapFd: Infinity, ordered: false, progress: null, watch: null, pick: null };
+  if (!pick) return { figure: PENDING.soundTitle, verdict: PENDING.soundNone(trailer), why: lotLine ? [lotLine] : [], open: null, met: false, needFd: Infinity, gapFd: Infinity, ordered: false, progress: null, progressOf: null, watch: null, pick: null };
   // 2. The cash on the day: the least cash it takes today (a purchase loan where the lender gives one), against cash.
   const plan = buyPlan(w, c, pick.price, replacing, pick.col);
   const need = plan.loanNowFd ?? plan.cashNowFd;
@@ -388,7 +390,12 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   const perWeek = (c.operating.revenueFd - c.operating.costFd) / Math.max(1, (today - c.createdDay) / 7);
   const weeksOff = !met && loads !== null && perWeek > 0.5 ? Math.max(1, Math.ceil(gap / perWeek)) : null;
   // Client batch 8c item 70 (the director): with an average to go on, where the player stands and what each load does.
-  const progress = met ? 1 : Math.max(0, Math.min(1, have / Math.max(1, at)));
+  // The player round of 2026-11-24 (10c: "18% of the way" at 13,946 held of 62,582): the share counts the FD held toward
+  // the truck on both sides (the price's cash takes it off `need`), so it is what's in hand of what the truck takes in all.
+  // The figure beside it is what's still to find, said as such.
+  const haveAll = have + plan.deposit;
+  const atAll = at + plan.deposit;
+  const progress = met ? 1 : Math.max(0, Math.min(1, haveAll / Math.max(1, atAll)));
   const shown100 = (x: number) => `${Math.floor(x * 100)}%`;
   const verdict = !met
     ? loads !== null
@@ -440,6 +447,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
     gapFd: gap,
     ordered: false,
     progress: met ? null : progress,
+    progressOf: met ? null : { haveFd: haveAll, ofFd: atAll },
     watch: met ? null : PENDING.soundWatch,
     pick: { route: pick.route, price: pick.price, desc: desc(pick) },
   };

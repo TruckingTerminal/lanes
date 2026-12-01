@@ -7,12 +7,14 @@
 import type { EconomyConfig } from "@lanes/config";
 import { condition, crewed, dayOf, ordersWaitForHand, settlementShare, type Company, type World } from "@lanes/engine";
 import { firstTruckLine } from "./figures.js";
+import { closedMonths } from "./books.js";
+import { lastSettled } from "./rolling.js";
 import type { Tab } from "./tabs.js";
 import { STEP9 } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { firstTruckRoute } from "./finance.js";
 import { worldScope } from "./onboard.js";
-import { shortDate, TIER_NAME as TIER_LABEL, TRAILER_NAME as TRAILER_LABEL } from "./format.js";
+import { fdFull, shortDate, TIER_NAME as TIER_LABEL, TRAILER_NAME as TRAILER_LABEL } from "./format.js";
 
 /** Julia's mood for the step: her face at rest in the live portrait (portrait.ts). */
 export type Mood = "idle" | "wave" | "point" | "laugh";
@@ -210,6 +212,9 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
         `The books close every week. ${cfg.insolvency.weeksInDebt} weekly checks in a row more than ${n(cfg.insolvency.debtLimitFd)} FD under, and the company is wound up: trucks sold, staff gone, and you begin again on a lease. Keep a cushion. A cushion is cheaper than a restart, and considerably cheaper than my sympathy, which is rationed.`,
       ],
       do: "Compare revenue against costs on Money.",
+      // The director's ruling on the player round of 2026-11-24 (item 8): before the first month closes there's nothing on
+      // Money to compare, so the step reads the last load's settlement and says when the month report comes.
+      doNow: (w, c) => costsStepDo(w, c),
       why: "Revenue is a rate times miles; profit is what's left after a truck's fixed costs, and those run whether it moves or not.",
       done: (w, c) => age(w, c) >= 14 && c.delivered >= 5,
     },
@@ -367,3 +372,22 @@ export const skippedSteps = (seen: readonly string[], w: World, c: Company): str
 };
 
 export const stepDo = (step: WalkStep, w: World, c: Company): string => step.doNow?.(w, c) ?? stepText(step, w, c).do;
+
+/**
+ * The costs step's Do line (item 8): after the first month's close, the month report; before it, the last delivered load's
+ * settlement (what it paid; fuel, the lessor, upkeep and the hold; what you kept) and the day the month report comes; with
+ * no load delivered yet, that day alone. Never a step with nothing to compare.
+ */
+export function costsStepDo(w: World, c: Company): string {
+  if (closedMonths(w, c).length > 0 || c.lastMonth) return PENDING.costsMonth;
+  // The month closes at the end of the day before a multiple of daysPerMonth (engine step.ts); its report is there the
+  // next day, as What now?'s next events count it (figures.ts nextEvent).
+  let m = dayOf(w.t, w.cfg);
+  while ((m + 1) % w.cfg.time.daysPerMonth !== 0) m++;
+  const when = shortDate(m + 1);
+  const last = lastSettled(worldScope(w, c));
+  if (!last) return PENDING.costsNoLoad(when);
+  const l = last.line;
+  const r = fdFull;
+  return PENDING.costsLastLoad(last.from, last.to, r(l.load + l.detention), r(l.fuel), r(l.lessor), r(l.upkeep), r(l.held), r(l.yours), when);
+}

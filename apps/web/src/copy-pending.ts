@@ -437,7 +437,8 @@ export const PENDING = withGrammar({
   // opens on it), its teaser under More, Julia's page and What now?. The name says what it prices; the verdict is one of
   // three; the figures sit under "Why" (whyLabel), never beside the verdict; "See it" brings the truck's row into view.
   soundTitle: "A sound first truck",
-  soundName: (fd: string) => `To a sound first truck: ${fd} FD`,
+  // The player round of 2026-11-24 (10b): the figure is what's still to find, not the truck's price; said so.
+  soundName: (fd: string) => `To a sound first truck: ${fd} FD to go`,
   soundBuy: "Buy it now.",
   soundOrder: (date: string) => `Order it now · ready ${date}`,
   // Client batch 8b item 52: the profit chip's sheet, on a leased truck, the row between break-even and the profit.
@@ -446,7 +447,7 @@ export const PENDING = withGrammar({
   // The director's sound-lot ruling (2026-11-12): how far off, in loads and weeks at the recent average. Since client batch
   // 8c it says this only before the first delivery (no average yet); after, soundNotYetPlan.
   soundNotYet: (fd: string, loads: number | null, weeks: number | null = null) =>
-    loads === null ? `Not yet: buy once you have ${fd} FD in cash.` : `Not yet: buy once you have ${fd} FD in cash, about ${loads} ${loads === 1 ? "load" : "loads"}${weeks !== null ? ` and ${weeks} ${weeks === 1 ? "week" : "weeks"}` : ""} from here.`,
+    loads === null ? `Not yet: buy once you have ${fd} FD in cash, for signing and a cushion of costs.` : `Not yet: buy once you have ${fd} FD in cash, for signing and a cushion of costs, about ${loads} ${loads === 1 ? "load" : "loads"}${weeks !== null ? ` and ${weeks} ${weeks === 1 ? "week" : "weeks"}` : ""} from here.`,
   // "For sale", not "on the lot": the card reads the lot's rigs, the used listings and the new rig, and "the lot" names
   // only the first (lotReadyNote, lotButton).
   soundNone: (trailer: string) => `No sound ${trailer} truck for sale today; I'll tell you when one lists.`,
@@ -668,6 +669,37 @@ export const PENDING = withGrammar({
   bondTakeBackDone: (fd: string, date: string) => `${fd} FD of bond leaves on ${date}.`,
   bondPosted: (fd: string) => `${fd} FD posted to your bond.`,
   bondTakeBackOver: (fd: string) => `Bond over the licence and what you owe: ${fd} FD`,
+  // Engineering's placeholders for the writer (the player round of 2026-11-24, second page batch, part 2: board, forms and
+  // figures).
+  // Item 5: a name box holding only spaces (fields.tsx NameField).
+  nameSpacesOnly: "Only spaces so far: that's an empty name.",
+  // Item 14: Take bond back asks first (Brokerage.tsx PostBond). The bond drops when it's sent; the FD reaches cash after
+  // the exit queue (staking.ts unstakeFd).
+  bondBackField: "FD to take back",
+  bondBackTitle: "Take bond back?",
+  bondBackAmount: (fd: string, before: string, after: string) => `Take back ${fd} FD · your bond goes from ${before} to ${after} FD now`,
+  bondBackCaps: (after: string, owed: string) => `Carriers can then be owed and booked up to ${after} FD at once. You owe them ${owed} FD now.`,
+  bondBackLeaves: (fd: string, date: string, days: number) => `The ${fd} FD reaches your cash on ${date}, after ${days} days in the exit queue.`,
+  bondBackGo: (fd: string) => `Take back ${fd} FD`,
+  // Item 7: a deadline that falls while the receiver is shut (windowsui.ts deadlineShutLine).
+  deadlineShutOnTime: (opens: string) => `The receiver is shut then and opens ${opens}. Arrive by the deadline and wait at the gate: that's on time, with no claim.`,
+  deadlineShut: (opens: string) => `The receiver is shut then and opens ${opens}.`,
+  // Item 8: the guide's costs step (walkthrough.ts costsStepDo): the month report once a month has closed; before it, the
+  // last load's settlement and the day the month report comes.
+  costsMonth: "Read last month's report on Money: what came in, what went out, and what you kept.",
+  costsNoLoad: (date: string) => `Deliver a load: its settlement shows what it paid and what it cost. The month report on Money comes ${date}.`,
+  costsLastLoad: (from: string, to: string, paid: string, fuel: string, lessor: string, upkeep: string, held: string, kept: string, date: string) =>
+    `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}, the lessor ${lessor}, upkeep ${upkeep}, the hold toward your truck ${held}; you kept ${kept} FD. The month report on Money comes ${date}, with the whole picture.`,
+  // Item 9: the first load's lock lifted by a bid still waiting for its round (tutorial.ts unlockedBy); TUTORIAL.unlocked's
+  // "Yours." only once a load is booked or won.
+  unlockedBid: (hour: string) => `Your bid is in; the round clears at ${hour}, and I'll say if it's yours. Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company.`,
+  unlockedOpen: "Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company.",
+  // Item 10a: the pay card's profit, as the board's chip counts it (rolling.ts payProfit).
+  payProfit: "Profit (the board's chip)",
+  // Item 10c: the bar's share with its figures: cash and the hold toward the truck, of what the truck takes in all.
+  soundProgressOf: (pct: string, have: string, of: string) => `${pct} of the way: ${have} of ${of} FD, the hold included`,
+  // Item 10e: the days-off warning counts the days left as the truck's card does (board.ts daysOffLeft).
+  cutDaysOffLeft: (had: number, left: number) => `You've had ${had} ${had === 1 ? "day" : "days"} at home, ${left} ${left === 1 ? "day" : "days"} off left. Go back out now and your days-away count won't clear.`,
 } as const);
 
 /** Explanations that replace copy.ts EXPLAIN's (ui/Explain.tsx reads these first); fold in with the rest. */

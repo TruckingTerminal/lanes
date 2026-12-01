@@ -59,7 +59,9 @@ export function Rates(): JSX.Element {
         Loads per truck at each market last round, for {TRAILER_NAME[eq].toLowerCase()}s. Hot markets pay on the way out; a loose market is where you go to reload cheaply. Out/in is how much more freight a market ships than it receives; reload is how easily a truck finds its next load there; security says how often cargo goes missing on a market's roads.
       </p>
       <Card title="Markets">
-        <table class="mini">
+        {/* Item 11 (the player round of 2026-11-24): at phone width each market is a card of labelled figures (page.html
+            .ratesmarkets), with no word or figure broken; the labels are the column heads. */}
+        <table class="mini ratesmarkets">
           <thead>
             <tr>
               <th>Market</th>
@@ -84,12 +86,12 @@ export function Rates(): JSX.Element {
                   }}
                 >
                   <td>{r.h.name}</td>
-                  <td class="num">{r.ratio.toFixed(2)}</td>
+                  <td class="num" data-label="Loads/truck">{r.ratio.toFixed(2)}</td>
                   <td class={c}>{t}</td>
-                  <td class="num">{r.imb.toFixed(2)}</td>
-                  <td class="num">{r.reload.toFixed(2)}</td>
-                  <td class="num">{r.out ? `${(r.out.sum / r.out.n).toFixed(2)}/mi · ${r.out.n}` : "–"}</td>
-                  <td>{SECURITY.name[SECURITY.band(r.theft)]}</td>
+                  <td class="num" data-label="Out/in">{r.imb.toFixed(2)}</td>
+                  <td class="num" data-label="Reload">{r.reload.toFixed(2)}</td>
+                  <td class="num" data-label="Posted">{r.out ? `${(r.out.sum / r.out.n).toFixed(2)}/mi · ${r.out.n}` : "–"}</td>
+                  <td data-label={SECURITY.label}>{SECURITY.name[SECURITY.band(r.theft)]}</td>
                 </tr>
               );
             })}

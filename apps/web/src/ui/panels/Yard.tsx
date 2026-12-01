@@ -72,7 +72,12 @@ export function TrailerLines({ t }: { t: Truck }): JSX.Element | null {
 }
 
 /** Assets: a truck's trailer swaps and rentals, and what its owner can do with the tractor. */
-export function TruckAssetActions({ t }: { t: Truck }): JSX.Element | null {
+/**
+ * A truck's asset actions. Item 13 (the player round of 2026-11-24: "SCRAP sits beside SELL on every truck card, a misclick
+ * trap"): Scrap is drawn apart, `only="scrap"` in its own row at the card's foot, and every other action without it. It
+ * asks first (destructive), as it did.
+ */
+export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JSX.Element | null {
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
   const c = ownerOf(t);
@@ -85,6 +90,13 @@ export function TruckAssetActions({ t }: { t: Truck }): JSX.Element | null {
   const canRent = t.status === "idle" && (cur?.lease !== "owned" || (atYard && c.yard !== "none"));
   const trade = standing && !leasedIn ? dealershipsOpen(w).map((b) => ({ b, offer: tradeInOffer(w, b, t) })).filter((x) => x.offer > 0).sort((a, b) => b.offer - a.offer)[0] : undefined;
   const leaseFd = Math.round(Math.max(w.cfg.assets.playerLeases.weeklyFdRange[0], 0.02 * truckValue(w, t)));
+  const scrap =
+    standing && !leasedIn ? (
+      <Btn danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)}>
+        Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
+      </Btn>
+    ) : null;
+  if (only === "scrap") return scrap;
   return (
     <>
       {spares.map((sp) => (
@@ -124,11 +136,6 @@ export function TruckAssetActions({ t }: { t: Truck }): JSX.Element | null {
           <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} defaultValue={String(leaseFd)} aria-label="Weekly lease price" />
           <Btn onClick={() => act({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum")}>Offer for lease /wk</Btn>
         </>
-      ) : null}
-      {standing && !leasedIn ? (
-        <Btn danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)}>
-          Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
-        </Btn>
       ) : null}
       {leasedIn && t.status === "idle" ? <Btn onClick={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>Return to its owner</Btn> : null}
     </>

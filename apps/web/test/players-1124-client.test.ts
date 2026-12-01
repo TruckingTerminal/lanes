@@ -42,7 +42,7 @@ describe("a name box: the suggestion is a placeholder, and nothing typed is drop
   it("past the limit the name is refused and the count turns red; it is never cut", () => {
     const long = "Harbor Gate Transport Big Rig Empire"; // 36
     const r = nameOf(long, "x");
-    expect(r).toEqual({ name: long, over: true, length: 36 });
+    expect(r).toEqual({ name: long, over: true, length: 36, blank: false });
     const [input, count] = field(long);
     expect(input!.props["aria-invalid"]).toBe(true);
     expect(count!.props.class).toContain("bad");
@@ -118,7 +118,7 @@ describe("the dispatcher's form keeps what's typed (item 3; part A question 5)",
     const panel = src("ui", "panels", "Dispatcher.tsx");
     expect(panel).toContain('defaultValue={text("o-pct", f0.pct)}');
     expect(panel).toContain('defaultChecked={tick("o-ct", f0.ct)}');
-    expect(panel).toContain('<div class="stack dispatcherform" onInput={record} onChange={record}>');
+    expect(panel).toContain('<div class="stack dispatcherform" onInput={record} onChange={record} onFocusIn={(e) => void raiseForField(e.target)}>');
     expect(panel).toContain("if (!waiting && (draftOf(c.id) || sentOf(c.id))) {");
     expect(panel).toContain("{draft ? <p class=\"small warn dispatcherunsaved\">{PENDING.dispatcherUnsaved}</p> : null}");
     expect(panel).toContain("checked={switchOn} aria-checked={switchOn}");
@@ -217,7 +217,7 @@ describe("the bid box (item 5)", () => {
     expect(bidFieldWhy(l, null, null)).toBe("empty");
     expect(bidFieldWhy(l, "", null)).toBe("empty");
     expect(bidFieldWhy(l, "2.50", null)).toBeNull();
-    expect(bidFieldWhy(l, "abc", 2.4)).toBeNull(); // BID takes the bid the field started from
+    expect(bidFieldWhy(l, "abc", 2.4)).toBe("bad"); // the box's text decides, never the figure behind it (QA's players-a pass)
     const board = src("ui", "panels", "Board.tsx");
     expect(board).toContain("const fieldWhy = bidFieldWhy(l, bidText, bid);");
     expect(board).toContain("{bidWhy && !bidShut && !bidOut && note?.text !== bidWhy ?");

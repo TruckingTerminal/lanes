@@ -3,21 +3,42 @@ import { useState } from "preact/hooks";
 import { ordersWaitForHand, type StandingOrder } from "@lanes/engine";
 import { DISPATCHER } from "../../copy.js";
 import { DEFAULT_ORDERS, DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "../../game.js";
-import { act, me, onWorldReset, S, useData } from "../../state.js";
+import { act, isPhone, me, onWorldReset, S, setSheet, useData } from "../../state.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { PENDING } from "../../copy-pending.js";
 import type { EconomyConfig } from "@lanes/config";
 import { Btn, Card, Label } from "../bits.js";
 import { Julia } from "../Walkthrough.js";
 import { iuliiaFirst } from "../../iuliia.js";
-import { formOf, formOrders, ordersFrom } from "../../dispatcherform.js";
+import { formOf, formOrders, keepAside, ordersFrom, readAside } from "../../dispatcherform.js";
+import { worldScope } from "../../onboard.js";
 import { selectOnFocus } from "../fields.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 const checked = (id: string): boolean => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
 
-/** The bidding rules a switch-off set aside, per company, so switching back on restores them (diary 1, row 11). */
+/**
+ * The bidding rules a switch-off set aside, per company, so switching back on restores them (diary 1, row 11). They are
+ * kept in this browser too, per world and company (dispatcherform.ts keepAside), so a reload keeps them (QA's players-a
+ * pass, 3b: saved with the switch off, they read 0 / 150 after a reload).
+ */
 const setAside = new Map<number, StandingOrder[]>();
+type Owner = { id: number; createdDay: number };
+const scopeOf = (c: Owner): string => worldScope(S.game!.w, c);
+/** The rules set aside for this company: this sitting's, else the ones this browser kept for this world. */
+export function asideOf(c: Owner): StandingOrder[] | undefined {
+  const here = setAside.get(c.id);
+  if (here) return here;
+  const kept = readAside(scopeOf(c));
+  if (kept) setAside.set(c.id, kept);
+  return kept;
+}
+/** Sets this company's bidding rules aside, for this sitting and in this browser. */
+export function putAside(c: Owner, orders: readonly StandingOrder[]): void {
+  const list = orders.filter((o) => DISPATCHER_ORDERS.has(o.kind));
+  setAside.set(c.id, list);
+  keepAside(scopeOf(c), list);
+}
 /**
  * What the player has typed in the form and not saved, per company and field id (the player round of 2026-11-24: the switch
  * and a change of tab dropped it). The form is shown from it, over the saved orders, until Save, the switch or Defaults.
@@ -65,6 +86,19 @@ export function shownOrders(companyId: number, saved: readonly StandingOrder[]):
 }
 
 /**
+ * Item 12 (the player round of 2026-11-24: on a phone the settings "sit in a panel that shrinks to a strip"): the phone's
+ * sheet stood at half the room, and a field's keyboard takes most of that half, leaving a strip of form. A field focused in
+ * the form raises the sheet to full and brings the field into view, so the whole form scrolls above the keyboard.
+ */
+export function raiseForField(target: EventTarget | null, phone: boolean = isPhone()): boolean {
+  const el = target as HTMLElement | null;
+  if (!phone || !el || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName ?? "")) return false;
+  setSheet("full");
+  requestAnimationFrame(() => el.scrollIntoView?.({ block: "center" }));
+  return true;
+}
+
+/**
  * The dispatcher (specs/first-ten-minutes.md, S9): before a one-truck company's first bid by hand, the switch shows the
  * saved orders and works (R1: the player's choice is never overridden; an "off" before the first load stays off, where a
  * disabled switch let the defaults take over at the first load), and Julia's line (freeEntry.firstBidByHand: the orders wait for the owner's first call). After
@@ -84,7 +118,7 @@ export function DispatcherCard(): JSX.Element {
   const ct = find("contracts");
   const on = !waiting && Boolean(bid);
   // Switched off, the form shows the rules the switch set aside (what on brings back), not the defaults.
-  const shown = on || waiting ? c.orders : [...(setAside.get(c.id) ?? PLAYER_DISPATCHER_ORDERS), ...c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind))];
+  const shown = on || waiting ? c.orders : [...(asideOf(c) ?? PLAYER_DISPATCHER_ORDERS), ...c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind))];
   // A field shows the draft, then what was last written from the form, then the saved orders.
   const view = shownOrders(c.id, shown);
   const f0 = formOf(view);
@@ -120,7 +154,7 @@ export function DispatcherCard(): JSX.Element {
     const list = orders(bidding);
     // Saved while switched off, the form's bidding rules are the ones the switch brings back.
     const rules = orders(true);
-    if (!bidding) setAside.set(c.id, rules.filter((o) => DISPATCHER_ORDERS.has(o.kind)));
+    if (!bidding) putAside(c, rules);
     recordSent(c.id, rules);
     setSaves((n) => n + 1);
     return act({ type: "set_standing_orders", orders: list }, DISPATCHER.saved, said);
@@ -136,21 +170,22 @@ export function DispatcherCard(): JSX.Element {
       const bidding = typed.filter((o) => DISPATCHER_ORDERS.has(o.kind));
       const home = typed.filter((o) => o.kind === "homeTime");
       const others = rest.filter((o) => o.kind !== "homeTime");
-      if (!to) setAside.set(c.id, bidding);
+      if (!to) putAside(c, bidding);
       recordSent(c.id, typed);
       act({ type: "set_standing_orders", orders: to ? [...bidding, ...home, ...others] : [...home, ...others] }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
       return;
     }
-    if (!to) setAside.set(c.id, c.orders.filter((o) => DISPATCHER_ORDERS.has(o.kind)));
-    const back = setAside.get(c.id) ?? PLAYER_DISPATCHER_ORDERS;
+    if (!to) putAside(c, c.orders);
+    const back = asideOf(c) ?? PLAYER_DISPATCHER_ORDERS;
     act({ type: "set_standing_orders", orders: to ? [...back, ...rest] : rest }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
   };
   const switchOn = waiting ? Boolean(bid) : on;
   const switchRow = (
     <label class="row switchrow">
       {/* The switch's state in the markup too (aria-checked), for readers that don't take a checkbox's own state. */}
-      <input type="checkbox" role="switch" checked={switchOn} aria-checked={switchOn} onChange={(e) => flip((e.currentTarget as HTMLInputElement).checked)} />
-      <span>{DISPATCHER.switchLabel}</span>
+      {/* Named by its label (QA: both switches read "on", the box's value, not their words). */}
+      <input type="checkbox" role="switch" checked={switchOn} aria-checked={switchOn} aria-labelledby="dispatcher-switch-label" onChange={(e) => flip((e.currentTarget as HTMLInputElement).checked)} />
+      <span id="dispatcher-switch-label">{DISPATCHER.switchLabel}</span>
     </label>
   );
   if (waiting) {
@@ -168,7 +203,7 @@ export function DispatcherCard(): JSX.Element {
     <Card class="dispatcher" title={DISPATCHER.title} key={`${c.orders.length}:${on}:${saves}`}>
       {switchRow}
       {/* Each change lands in the draft as it's typed, so leaving the tab or flipping the switch keeps it. */}
-      <div class="stack dispatcherform" onInput={record} onChange={record}>
+      <div class="stack dispatcherform" onInput={record} onChange={record} onFocusIn={(e) => void raiseForField(e.target)}>
       <div class="row">
         <Label for="o-pct">{bid?.price.mode === "ceilingPct" ? "Bid at" : (bid?.price.mode ?? "clearsNear") === "clearsNear" ? DISPATCHER.bidAtClears : DISPATCHER.bidAt}</Label>
         <input type="number" id="o-pct" step="1" min="0" max="120" defaultValue={text("o-pct", f0.pct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
@@ -222,8 +257,8 @@ export function DispatcherCard(): JSX.Element {
       {/* businesses.parking.stopInTown: where a truck sleeps when no site is in reach (the company's choice, kept by the engine). */}
       {w.cfg.businesses.parking.stopInTown ? (
         <label class="row switchrow">
-          <input type="checkbox" role="switch" checked={c.nightStop === "town"} aria-checked={c.nightStop === "town"} onChange={(e) => act({ type: "set_night_stop", choice: (e.currentTarget as HTMLInputElement).checked ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
-          <span class="small">{w.cfg.businesses.parking.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(w.cfg.businesses.parking.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}</span>
+          <input type="checkbox" role="switch" checked={c.nightStop === "town"} aria-checked={c.nightStop === "town"} aria-labelledby="nightstop-switch-label" onChange={(e) => act({ type: "set_night_stop", choice: (e.currentTarget as HTMLInputElement).checked ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
+          <span class="small" id="nightstop-switch-label">{w.cfg.businesses.parking.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(w.cfg.businesses.parking.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}</span>
         </label>
       ) : null}
       </div>

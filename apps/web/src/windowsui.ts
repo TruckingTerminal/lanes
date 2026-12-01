@@ -3,6 +3,7 @@ import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, clearsWhen
 import { COMMODITIES } from "@lanes/data";
 import { WINDOWS } from "./copy-windows.js";
 import { FIXES } from "./copy-fixes.js";
+import { PENDING } from "./copy-pending.js";
 import { fdFull, hhmm, shortDate, weekday } from "./format.js";
 import { deliveryEtaMin, etaMin } from "./rolling.js";
 import { claimCosts, releaseStanding } from "./standingui.js";
@@ -461,6 +462,24 @@ export const homeNoDrive = (w: World, c: Company): boolean => w.cfg.labor.homeNe
  * shuts Fri 19:00 until Mon 07:00". Moved (no loading's hours left): the whole days it's shut before the loading day and
  * that day's hours, "Xenia's dock is shut Sat–Sun: loading Mon 07:00–19:00". Null otherwise, or with the rule off.
  */
+/**
+ * The player round of 2026-11-24 (item 7): a deadline that falls while the receiver is shut ("Deliver by Sun Jan 14 16:28"
+ * against "Receiver opens Mon Jan 15 07:00"), said once under Deliver by: when the receiver opens, and, where lateness is
+ * counted from the arrival (docks.lateFromArrival), that arriving by the deadline and waiting at the gate is on time, with
+ * no claim. Null when the receiver is open at the deadline or keeps no hours.
+ */
+export function deadlineShutLine(w: World, l: Load): string | null {
+  const due = l.latestDeliveryT ?? l.appointmentT;
+  if (due === undefined) return null;
+  const h = dockHoursAt(w, l, "delivery");
+  if (!h) return null;
+  const open = nextOpen(w, due, h);
+  if (open <= due) return null;
+  const D = w.cfg.time.gameMinutesPerDay;
+  const opens = `${weekday(Math.floor(open / D))} ${hhmm(open)}`;
+  return w.cfg.docks.lateFromArrival ? PENDING.deadlineShutOnTime(opens) : PENDING.deadlineShut(opens);
+}
+
 export function dockShutLine(w: World, l: Load): string | null {
   if (w.cfg.windows?.fullOpenDay === "move") return dockShutLineMove(w, l);
   if (!l.windowShift || l.readyT === undefined || l.latestPickupT === undefined) return null;

@@ -27,3 +27,15 @@ export function firstLoadLocked(w: World, c: Company | null): boolean {
   if (c.firstHandBidDay !== null || c.delivered > 0) return false;
   return !(w.trucksByCompany.get(c.id) ?? []).some((t) => t.loadId !== null);
 }
+
+/**
+ * What lifted the first load's lock: a load the company holds (booked, won or delivered), or only a bid by hand still
+ * waiting for its round, or neither (the bid lost). The player round of 2026-11-24: Julia said "Yours." the moment a bid went in, before it cleared;
+ * "Yours." is for a load booked or won.
+ */
+export function unlockedBy(w: World, c: Company): "load" | "bid" | "none" {
+  if (c.delivered > 0) return "load";
+  const trucks = w.trucksByCompany.get(c.id) ?? [];
+  if (trucks.some((t) => t.loadId !== null)) return "load";
+  return trucks.some((t) => w.manualBids.has(t.id)) ? "bid" : "none";
+}

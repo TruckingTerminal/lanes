@@ -168,15 +168,23 @@ export const clampToCeiling = (l: Load, rate: number): number => (rate > bidCeil
 
 /**
  * Why the sheet's BID is shut by its field (the player round of 2026-11-24: BID greyed with no reason), or null when the
- * field doesn't shut it. BID takes the typed rate when it's one it would place (a rate, not over the ceiling), else the
- * bid the field started from; with neither it is shut: by what's typed ("bad", not a rate; "ceiling", over it), or by
- * nothing typed and no bid to start from ("empty").
+ * field doesn't shut it. BID places what the box holds, nothing else: the typed text while there is some, else the bid the
+ * box shows. It is shut whenever that isn't a rate it would place: "bad" (not a rate), "ceiling" (over it) or "empty"
+ * (nothing in the box). QA's players-a pass: after − / + had put a figure in, "abc" said it wasn't a rate while BID stayed
+ * live and placed the last figure.
  */
 export function bidFieldWhy(l: Load, text: string | null, bid: number | null): "bad" | "ceiling" | "empty" | null {
-  const read = text !== null ? typedRate(text) : null;
-  if (read?.kind === "rate" && !overCeiling(l, read.rate)) return null;
-  if (bid !== null) return null;
-  return read?.kind === "bad" ? "bad" : read?.kind === "rate" ? "ceiling" : "empty";
+  const read = text !== null ? typedRate(text) : bid !== null ? ({ kind: "rate", rate: bid } as const) : ({ kind: "empty" } as const);
+  if (read.kind === "rate") return overCeiling(l, read.rate) ? "ceiling" : null;
+  return read.kind;
+}
+
+/** The bid BID would place: the box's rate held to the range and the ceiling's cent, or null when the box shuts BID. */
+export function bidOfField(l: Load, text: string | null, bid: number | null, hi: number): number | null {
+  if (bidFieldWhy(l, text, bid) !== null) return null;
+  if (text === null) return bid;
+  const read = typedRate(text);
+  return read.kind === "rate" ? Math.round(Math.min(hi, clampToCeiling(l, read.rate)) * 100) / 100 : null;
 }
 
 /**
@@ -236,6 +244,17 @@ export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLi
  * The director's rule H, the owner's half: an owner-operator on home time may cut their own days off, warned first (on
  * the page, under labor.homeTimeHolds). The days at home so far, or null when no warning is due.
  */
+/**
+ * The days off a driver at home still has, as the truck's card counts them (windowsui.ts homeMarketLine: to the day they
+ * end, today not counted once driven), or null when no end is set. The player round of 2026-11-24 (10e): the warning said
+ * "4 days at home", the days had, where the card said "1 day off left".
+ */
+export function daysOffLeft(w: World, truck: Truck): number | null {
+  const d = truck.driverId ? w.staff[truck.driverId - 1] : undefined;
+  const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
+  if (!d || d.homeUntilDay === null || d.homeUntilDay === undefined || d.homeUntilDay <= today) return null;
+  return Math.max(1, d.homeUntilDay - today - (d.drivenMinToday > 0 ? 1 : 0));
+}
 export function cutsDaysOff(w: World, truck: Truck): number | null {
   if (!w.cfg.labor.homeTimeHolds || !truck.driverId || !resting(w, truck)) return null;
   const d = w.staff[truck.driverId - 1]!;

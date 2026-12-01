@@ -201,6 +201,29 @@ export function payLine(w: World, t: Truck, load: Load, grossFd: number, costFd:
   };
 }
 
+/** A company's last delivered load as its pay card read it: where from and to, the day, and the card's line. */
+export interface LastSettled {
+  from: string;
+  to: string;
+  day: number;
+  line: PayLine;
+}
+const LAST = new Map<string, LastSettled>();
+/**
+ * Keeps the last delivered load's pay line per world and company (onboard.ts worldScope), for the guide's costs step in the
+ * first month (the director's ruling on the player round of 2026-11-24, item 8). The page notes it as each delivery comes,
+ * a replay's included, so a reload finds it again.
+ */
+export const noteSettled = (scope: string, x: LastSettled): void => void LAST.set(scope, x);
+export const lastSettled = (scope: string): LastSettled | null => LAST.get(scope) ?? null;
+
+/**
+ * The load's profit as the board's chip counts it (board.ts chipPair: the first figure, the profit; "cash" is that less the
+ * hold toward a truck of your own, plus the owner's draw, which is "Yours" here). The player round of 2026-11-24 (10a):
+ * "+1,285" on the board read as the "Yours 937" of the pay card; the card now gives the profit too, labelled as the chip's.
+ */
+export const payProfit = (l: Pick<PayLine, "yours" | "held" | "draw">): number => l.yours + l.held - l.draw;
+
 /**
  * How a delivered load is paid, from the settlement's true terms (diary 2, row 7): the lessor on delivery; quick pay today
  * less its fee; the factor today less its rate; else the invoice's due day. `fresh` is the invoice this delivery raised.

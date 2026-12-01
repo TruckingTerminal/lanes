@@ -1,5 +1,5 @@
 import type { StandingOrder } from "@lanes/engine";
-import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
+import { DEFAULT_ORDERS, DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 
 /**
  * The dispatcher panel's form (Dispatcher.tsx) as data, so what it shows and what Save writes are one round trip (QA's 8b
@@ -86,3 +86,70 @@ export const sameForm = (a: readonly StandingOrder[], b: readonly StandingOrder[
  */
 export const formOrders = (saved: readonly StandingOrder[], sent?: readonly StandingOrder[]): readonly StandingOrder[] =>
   sent && !sameForm(sent, saved) ? sent : saved;
+
+/**
+ * The rules a switch-off set aside, kept in this browser per world and company (onboard.ts worldScope), so a reload keeps
+ * what was saved with the switch off (QA's players-a pass, 3b). Screen state only, like the onboarding record: never in the
+ * world, the store or the orders. Another browser has none, and its form shows the defaults until the switch is on.
+ */
+export const ASIDE_KEY = "lanes.dispatcher.aside.v1";
+/** How many worlds' and companies' set-aside rules this browser keeps; the oldest go first. */
+export const ASIDE_KEEP = 24;
+type Store = Pick<Storage, "getItem" | "setItem">;
+const browserStore = (): Store | null => {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage : null;
+  } catch {
+    return null;
+  }
+};
+const readAll = (store: Store | null): Record<string, unknown> => {
+  try {
+    const v = JSON.parse(store?.getItem(ASIDE_KEY) ?? "null") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+const MODES = new Set(["ceilingPct", "breakEvenPlus", "clearsNear"]);
+
+/**
+ * Stored rules made whole again through the form (formOf, then ordersFrom), so whatever the record holds, the switch only
+ * ever sends rules the form could have written; undefined when there is no list of bidding rules to read.
+ */
+export function cleanAside(raw: unknown): StandingOrder[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const list = raw.filter((o): o is StandingOrder => !!o && typeof o === "object" && DISPATCHER_ORDERS.has((o as StandingOrder).kind));
+  if (!list.some((o) => o.kind === "bid")) return undefined;
+  const base = formOf(PLAYER_DISPATCHER_ORDERS);
+  const read = formOf(list) as unknown as Record<string, unknown>;
+  const form = { ...base };
+  for (const k of Object.keys(base) as (keyof DispatcherForm)[]) {
+    const v = read[k];
+    if (typeof v === typeof base[k] && (typeof v !== "number" || Number.isFinite(v))) (form as Record<string, unknown>)[k] = v;
+  }
+  const bid = list.find((o): o is Of<"bid"> => o.kind === "bid");
+  const mode = bid?.price && MODES.has(bid.price.mode) ? bid.price.mode : "clearsNear";
+  const prior: StandingOrder[] = [{ kind: "bid", maxDeadheadMi: form.dh, price: { mode, pct: 0 } as Of<"bid">["price"] }];
+  const ct = list.find((o): o is Of<"contracts"> => o.kind === "contracts");
+  if (ct) prior.push({ kind: "contracts", acceptOffers: false, spotAbovePct: null, maxDeadheadMi: form.dh });
+  return ordersFrom(form, true, prior).filter((o) => DISPATCHER_ORDERS.has(o.kind));
+}
+
+/** The rules set aside for this world and company in this browser, or undefined. */
+export const readAside = (scope: string, store: Store | null = browserStore()): StandingOrder[] | undefined => cleanAside(readAll(store)[scope]);
+
+/** Keeps the rules set aside for this world and company in this browser (a private window keeps them for the sitting only). */
+export function keepAside(scope: string, orders: readonly StandingOrder[], store: Store | null = browserStore()): void {
+  if (!store) return;
+  const all = readAll(store);
+  delete all[scope];
+  all[scope] = orders.filter((o) => DISPATCHER_ORDERS.has(o.kind));
+  const keys = Object.keys(all);
+  for (const k of keys.slice(0, Math.max(0, keys.length - ASIDE_KEEP))) delete all[k];
+  try {
+    store.setItem(ASIDE_KEY, JSON.stringify(all));
+  } catch {
+    /* storage full or refused: the rules last the sitting */
+  }
+}

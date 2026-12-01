@@ -699,6 +699,10 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           more
         )}
       </div>
+      {/* Item 13: Scrap in a row of its own at the card's foot, apart from Sell and the rest; it asks first. */}
+      <div class="row scraprow" onClick={stop}>
+        <TruckAssetActions t={t} only="scrap" />
+      </div>
     </Card>
   );
 }

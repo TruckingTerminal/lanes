@@ -6,7 +6,7 @@ import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { crewed, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidFieldWhy, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
+import { allInRate, bidCeiling, bidFieldWhy, bidOfField, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
 import { cls, fdFull, grouped, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
@@ -18,7 +18,7 @@ import { deliveryEtaMin, etaMin } from "../../rolling.js";
 import { tabOpen } from "../../tabs.js";
 import { iuliiaFirst, iuliiaOnce, iuliiaOnChange, iuliiaSay, iuliiaSayText } from "../../iuliia.js";
 import { WINDOWS } from "../../copy-windows.js";
-import { aheadable, agreement, agreeShown, boardable, bookBar, busyNextLine, clearsTiming, dockShutLine, freeAt, windowLine } from "../../windowsui.js";
+import { aheadable, agreement, agreeShown, boardable, bookBar, busyNextLine, clearsTiming, deadlineShutLine, dockShutLine, freeAt, windowLine } from "../../windowsui.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { Btn, Card, Kv } from "../bits.js";
 import { LoadsTable } from "./Loads.js";
@@ -444,8 +444,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const [bidText, setBidText] = useState<string | null>(null);
   // Batch M1 (the player's pass): BID reads the figure as it's typed, not only once the field is left: a rate it would
   // take (in range, not over the ceiling) is the bid the button prices and places.
-  const typedNow = bidText !== null ? typedRate(bidText) : null;
-  const liveBid = typedNow?.kind === "rate" && typedNow.rate > 0 && !overCeiling(l, typedNow.rate) ? Math.round(Math.min(hi, clampToCeiling(l, typedNow.rate)) * 100) / 100 : bid;
+  // QA's players-a pass: only what the box holds, never the last figure behind text that isn't a rate (bidOfField).
+  const liveBid = bidOfField(l, bidText, bid, hi);
   const bidProfit = liveBid === null ? 0 : profitOver(w, truck, liveBid, r.be, l.miles);
   // The player round of 2026-11-24: a BID the field shuts says why, under the field (the words the press would have said).
   const fieldWhy = bidFieldWhy(l, bidText, bid);
@@ -465,6 +465,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const clearRefusal = () => setNote((x) => (x?.bad ? null : x));
   const step = (d: number) => {
     clearRefusal();
+    // The step's figure replaces whatever the box held (text that wasn't a rate stays in the box until then).
+    setBidText(null);
     setBid(Math.round(Math.min(hi, Math.max(lo, bid === null ? Math.max(lo, l.bookNow + 0.05) : bid + d)) * 100) / 100);
   };
   // Under a bid above Book now: what it pays over Book now if it wins at the round, and what beats it. With no suggestion
@@ -501,15 +503,14 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   };
   const placeBid = async () => {
     // A figure still being typed counts as typed (the press can come before the field's blur), held to the range.
-    // Client batch 8b item 10: a field that holds something other than a rate says so, and nothing is placed.
-    const read = bidText !== null ? typedRate(bidText) : null;
-    if (read?.kind === "bad") return setNote({ text: PENDING.bidNotARate, bad: true });
-    const typed = read?.kind === "rate" ? read.rate : NaN;
-    // Client batch 8a item 4 (QA): as the laptop table does, more than a cent over the shown ceiling is refused in words
-    // and nothing is placed; within a cent it's held to the ceiling. Never lowered without a word.
-    if (Number.isFinite(typed) && typed > 0 && overCeiling(l, typed)) return setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
-    // Under break-even is allowed (item 61), with the loss said under the field; only the ceiling holds it.
-    const bid = Number.isFinite(typed) && typed > 0 ? Math.round(Math.min(hi, clampToCeiling(l, typed)) * 100) / 100 : bidState;
+    // Client batch 8b item 10: a field that holds something other than a rate says so, and nothing is placed. Client batch
+    // 8a item 4 (QA): more than a cent over the shown ceiling is refused in words and nothing is placed; within a cent it's
+    // held to the ceiling. Under break-even is allowed (item 61), with the loss said under the field. QA's players-a pass:
+    // whatever is in the box decides it, never the last figure behind it (bidOfField).
+    const why = bidFieldWhy(l, bidText, bidState);
+    if (why === "bad") return setNote({ text: PENDING.bidNotARate, bad: true });
+    if (why === "ceiling") return setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
+    const bid = bidOfField(l, bidText, bidState, hi);
     if (bid === null) return;
     const answer = ANSWER.bid(bid.toFixed(2), w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, nextRoundHour());
     const res = await order({ type: "place_bid", truckId: truck.id, loadId: l.id, rate: bid }, answer);
@@ -553,6 +554,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         ...(dockShutLine(w, l) ? ([["", <span class="small">{dockShutLine(w, l)}</span>]] as [string, JSX.Element][]) : []),
         // The menu system §2.5: the dock clock beside the deadline, its hands set to it; amber when it's tight.
         [WINDOWS.deliverBy, <span class="row">{`${win.deliverBy} · ${place(l.destPlace)}`}<DockClock at={l.latestDeliveryT!} tight={!!agree?.tight} size={40} /></span>],
+        // Item 7 (the player round of 2026-11-24): a deadline while the receiver is shut, said under it.
+        ...(deadlineShutLine(w, l) ? ([["", <span class="small">{deadlineShutLine(w, l)}</span>]] as [string, JSX.Element][]) : []),
       ]
     : [
         [LOAD.pickUp, `${op.name}, ${op.state} · ${pickupWhen}`],
@@ -673,17 +676,17 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             onInput={(e) => setBidText((e.currentTarget as HTMLInputElement).value)}
             onBlur={(e) => {
               selectOnFocus.onBlur(e);
-              const read = typedRate(bidText ?? "");
-              if (read.kind === "bad") setNote({ text: PENDING.bidNotARate, bad: true });
-              const v = read.kind === "rate" ? read.rate : NaN;
-              // Client batch 8a items 4 and 61: over the ceiling is said and the field keeps the bid it had; under break-even
-              // is kept, its loss said under the field.
-              if (bidText !== null && Number.isFinite(v) && v > 0) {
-                if (overCeiling(l, v)) setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
-                else {
-                  clearRefusal();
-                  setBid(Math.round(Math.min(hi, clampToCeiling(l, v)) * 100) / 100);
-                }
+              if (bidText === null) return;
+              const read = typedRate(bidText);
+              // QA's players-a pass: text that isn't a rate stays in the box, said so under it, with BID shut; the last
+              // figure never comes back without a word. An emptied box stays empty (BID shut, "nothing to bid" said).
+              if (read.kind !== "rate") return;
+              // Client batch 8a items 4 and 61: over the ceiling is said and the field keeps the bid it had; under
+              // break-even is kept, its loss said under the field.
+              if (overCeiling(l, read.rate)) setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
+              else {
+                clearRefusal();
+                setBid(Math.round(Math.min(hi, clampToCeiling(l, read.rate)) * 100) / 100);
               }
               setBidText(null);
             }}

@@ -6,7 +6,7 @@ import { DELIVERED, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
 import { cls, fdFull, hhmm, pct, shortDate } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
-import { etaMin, nearestPlace, nightStop } from "../../rolling.js";
+import { etaMin, nearestPlace, nightStop, payProfit } from "../../rolling.js";
 import { bumpData, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
@@ -73,6 +73,8 @@ export function DeliveredCard(): JSX.Element | null {
     ...(d.line.upkeep >= 0.5 ? [f("pay.maintenance", DELIVERED.upkeep, minus(d.line.upkeep))] : []),
     ...(d.line.lessor >= 0.5 ? [f("pay.lessorShare", DELIVERED.lessor(pct(GAME_CONFIG.costs.npcLeaseShareOfGross)), minus(d.line.lessor), d.line.load)] : []),
     ...(d.line.settlement >= 0.5 ? [f("pay.settlement", DELIVERED.settlement(pct(settlementShare(GAME_CONFIG))), minus(d.line.settlement), d.line.load)] : []),
+    // 10a: the profit, as the board's chip counts it, then what's held from it and what reaches you.
+    ...(d.line.held >= 0.5 || d.line.draw >= 0.5 ? ([[PENDING.payProfit, `${payProfit(d.line) >= 0 ? "+" : "−"}${fdFull(Math.abs(payProfit(d.line)))}`]] as [string, string][]) : []),
     ...(d.line.held >= 0.5 ? [f("truck.leaseDeposit", DELIVERED.held, minus(d.line.held))] : []),
   ];
   return (

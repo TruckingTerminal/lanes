@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
+import { PENDING } from "../copy-pending.js";
 
 /**
  * Small field behaviours the page shares (the 2026-11-24 player round): a name box whose suggestion is a placeholder, so
@@ -11,10 +12,14 @@ import { useRef, useState } from "preact/hooks";
 /** The longest company or brokerage name (game.ts formCompany cuts there too). */
 export const NAME_MAX = 32;
 
-/** The name a name box gives: what's typed, trimmed, else the suggestion; over the limit it's refused, never cut. */
-export function nameOf(typed: string, suggestion: string, max = NAME_MAX): { name: string; over: boolean; length: number } {
+/**
+ * The name a name box gives: what's typed, trimmed, else the suggestion; over the limit it's refused, never cut. The count
+ * is of what the box holds, spaces and all, so the count and the box agree (QA's players-a pass: four spaces read "0/32");
+ * `blank` is a box holding only spaces, which is an empty name.
+ */
+export function nameOf(typed: string, suggestion: string, max = NAME_MAX): { name: string; over: boolean; length: number; blank: boolean } {
   const t = typed.trim();
-  return { name: t || suggestion, over: t.length > max, length: t.length };
+  return { name: t || suggestion, over: typed.length > max, length: typed.length, blank: typed.length > 0 && t === "" };
 }
 
 /**
@@ -24,7 +29,7 @@ export function nameOf(typed: string, suggestion: string, max = NAME_MAX): { nam
  */
 export function NameField(p: { id: string; typed: string; suggestion: string; max?: number; onTyped: (text: string) => void }): JSX.Element {
   const max = p.max ?? NAME_MAX;
-  const { over, length } = nameOf(p.typed, p.suggestion, max);
+  const { over, length, blank } = nameOf(p.typed, p.suggestion, max);
   return (
     <>
       <input
@@ -39,6 +44,7 @@ export function NameField(p: { id: string; typed: string; suggestion: string; ma
         onInput={(e) => p.onTyped((e.currentTarget as HTMLInputElement).value)}
       />
       <span id={`${p.id}-count`} class={over ? "bad small namecount" : "muted small namecount"}>{`${length}/${max}`}</span>
+      {blank ? <p class="muted small namespaces">{PENDING.nameSpacesOnly}</p> : null}
     </>
   );
 }
@@ -69,14 +75,37 @@ export const selectOnFocus = {
 /** The rows a held list shows: the ones held while the pointer or the focus is in it, else the fresh ones. */
 export const heldRows = (held: readonly number[] | null, fresh: readonly number[]): readonly number[] => held ?? fresh;
 
+/** A held list's state: where the pointer and the focus are, the rows it holds, and what it last drew. */
+export interface Hold {
+  pointer: boolean;
+  focus: boolean;
+  held: readonly number[] | null;
+  last: readonly number[];
+  /** What the list last drew, whole: shown again, as it was, while the list is held. */
+  drawn: { v: unknown } | null;
+}
+export const freshHold = (): Hold => ({ pointer: false, focus: false, held: null, last: [], drawn: null });
+
+/**
+ * What a held list draws: while held, exactly what it drew when the hold began (QA's players-a pass, row 4: the held rows
+ * kept their order, but their words kept updating, "Clean record" became "Clean record · 1 d out · fatigue 0%", and the row
+ * under the pointer moved 23 px); otherwise it draws afresh. Nothing in a held list changes words or height.
+ */
+export function heldView<T>(st: Hold, draw: () => T): T {
+  if (st.held !== null && st.drawn) return st.drawn.v as T;
+  const v = draw();
+  st.drawn = { v };
+  return v;
+}
+
 /**
  * A list whose rows hold still under the pointer (the hire tables: rows moved under the pointer as the pool changed). While
  * the pointer is over the list, or a field in it has the focus (a finger's tap focuses the select or the Hire button), the
- * rows and their order stay as they were when it came in; they catch up when both leave. A row whose person has gone stays
- * in place, and Hire on it gets the engine's own refusal.
+ * rows, their order and their words stay as they were when it came in (`view`); they catch up when both leave. A row whose
+ * person has gone stays in place, and Hire on it gets the engine's own refusal.
  */
-export function useHeldRows(): { rows: (fresh: readonly number[]) => readonly number[]; on: Record<string, (e: Event) => void> } {
-  const st = useRef<{ pointer: boolean; focus: boolean; held: readonly number[] | null; last: readonly number[] }>({ pointer: false, focus: false, held: null, last: [] });
+export function useHeldRows(): { rows: (fresh: readonly number[]) => readonly number[]; view: <T>(draw: () => T) => T; on: Record<string, (e: Event) => void> } {
+  const st = useRef<Hold>(freshHold());
   const [, redraw] = useState(0);
   const hold = () => {
     if (st.current.held === null) st.current.held = st.current.last;
@@ -92,6 +121,7 @@ export function useHeldRows(): { rows: (fresh: readonly number[]) => readonly nu
       st.current.last = shown;
       return shown;
     },
+    view: (draw) => heldView(st.current, draw),
     on: {
       onPointerEnter: () => {
         st.current.pointer = true;

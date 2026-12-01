@@ -521,6 +521,9 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .hubrow { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); cursor: pointer; }
 .hubrow:hover { border-color: var(--accent); }
 .loadcard.ro { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); }
+/* Item 13: a truck's Scrap stands apart from its other actions, under a rule, at the card's right. */
+.scraprow { justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.scraprow:empty { display: none; }
 .row.pinned { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg-primary); z-index: 1; }
 /* The board (S2–S5): cards with the profit chip, the pinned bid, the result, the load sheet. */
 .boardhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
@@ -687,6 +690,17 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   /* Phone width (the player round of 2026-11-24): the Rates tables' cells may break inside a word, so a table never runs
      past its card; a town's card puts its title under the picture when they don't fit side by side. */
   table.mini th, table.mini td { overflow-wrap: anywhere; }
+  /* Item 11 (the player round of 2026-11-24): at a phone's width the markets table broke names mid-word and stacked "Hot"
+     a letter a line. Each market is a card instead: its name on a line of its own, then its figures, each with its column
+     head, wrapping only between figures. */
+  /* Item 12: the dispatcher's long contracts choice wraps inside the card at a phone's width. */
+  .dispatcherform select { max-width: 100%; min-width: 0; }
+  table.ratesmarkets thead { display: none; }
+  table.ratesmarkets, table.ratesmarkets tbody { display: block; width: 100%; }
+  table.ratesmarkets tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  table.ratesmarkets td { padding: 0; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
+  table.ratesmarkets td:first-child { flex: 1 0 100%; white-space: normal; font-weight: 600; }
+  table.ratesmarkets td[data-label]::before { content: attr(data-label) " "; color: var(--text-secondary); font-family: var(--font-body); }
   .townhead { flex-wrap: wrap; }
   .townhead .townpic { max-width: 100%; height: auto; }
   /* Naming's pinned Start row never covers the last field (the gamer: START sat over "How you start"): room under it to scroll past. */

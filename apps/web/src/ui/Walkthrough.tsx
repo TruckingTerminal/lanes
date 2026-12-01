@@ -13,12 +13,13 @@ import { ASSETS, hasAsset } from "../mapart.js";
 import { drawPortrait, type PortraitMood } from "../portrait.js";
 import { bumpData, myTrucks, S, setOnboard, setTab, toast, useData } from "../state.js";
 import { ARRIVAL, CAPTION, DISPATCHER, INTEL, NOW, TUTORIAL } from "../copy.js";
-import { firstLoadLocked } from "../tutorial.js";
+import { firstLoadLocked, unlockedBy } from "../tutorial.js";
+import { PENDING } from "../copy-pending.js";
 import { pct, TRAILER_NAME } from "../format.js";
 import { TAB_NAME, type Tab, tabOpen } from "../tabs.js";
 import { Btn, Card } from "./bits.js";
 import { financeLine } from "./panels/Finance.js";
-import { letDispatcherBid } from "../logic.js";
+import { letDispatcherBid, nextRoundHour } from "../logic.js";
 import { Loop } from "./Loop.js";
 import { CompanySoFar, milestoneHeld, MilestoneLine, milestoneScope } from "./Milestones.js";
 import { WhatNowAnswer, WhatNowChip } from "./WhatNow.js";
@@ -475,7 +476,8 @@ export function Caption(): JSX.Element | null {
       return standing(
         "tut:open",
         say(
-          TUTORIAL.unlocked,
+          // A bid still waiting for its round is said as one, with when it clears; "Yours." once a load is booked or won.
+          { load: TUTORIAL.unlocked, bid: PENDING.unlockedBid(nextRoundHour()), none: PENDING.unlockedOpen }[unlockedBy(g.w, c)],
           <Btn sm primary onClick={() => mark("tut:open")}>
             {CAPTION.next}
           </Btn>,

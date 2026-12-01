@@ -730,32 +730,39 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
   const w = S.game!.w;
   const k = w.cfg.token.staking;
   const [ask, setAsk] = useState<number | null>(null);
+  const [back, setBack] = useState<number | null>(null);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   if (!k.enabled) return null;
   const bond = postedBondFd(c);
   const cashFd = cash(w, c);
   const free = Math.max(0, bond - Math.max(k.roles.broker, brokerApFd(w, c.id)));
-  const field = () => Number((document.getElementById("bond-fd") as HTMLInputElement | null)?.value) || 0;
+  const field = (id: string) => Number((document.getElementById(id) as HTMLInputElement | null)?.value) || 0;
   const send = async (a: Action, ok: string): Promise<boolean> => {
     const r = await order(a, ok);
     setNote(r.ok ? { text: r.at === null ? ok : `Sent · in effect ${hhmm(r.at)}`, bad: false } : { text: r.reason, bad: true });
     return r.ok;
   };
+  // The producer's review of part 1: Take bond back has its own box and asks first, as Post more bond does. The bond drops
+  // when it's sent (staking.ts unstakeFd) and the FD reaches cash after the exit queue's days.
+  const leaves = shortDate(dayOf(w.t, w.cfg) + k.exitDays);
   return (
     <>
       {contractOn(w) ? <p class="muted small">{PENDING.bondFull}</p> : null}
       <div class="row">
         <input type="number" id="bond-fd" min="1" step="1000" defaultValue="10000" aria-label={PENDING.bondPostField} />
-        <Btn primary disabled={cashFd < 1} onClick={() => setAsk(Math.max(0, Math.min(field(), cashFd)))}>
+        <Btn primary disabled={cashFd < 1} onClick={() => (setBack(null), setAsk(Math.max(0, Math.min(field("bond-fd"), cashFd))))}>
           {PENDING.bondPost}
         </Btn>
-        {free >= 1 ? (
-          <Btn onClick={() => void send({ type: "unstake_fd", fd: Math.min(field(), free), instant: false }, PENDING.bondTakeBackDone(fd(Math.min(field(), free)), shortDate(dayOf(w.t, w.cfg) + k.exitDays)))}>
-            {PENDING.bondTakeBack(k.exitDays)}
-          </Btn>
-        ) : null}
       </div>
-      {free >= 1 ? <p class="muted small">{PENDING.bondTakeBackOver(fd(free))}</p> : null}
+      {free >= 1 ? (
+        <>
+          <p class="muted small">{PENDING.bondTakeBackOver(fd(free))}</p>
+          <div class="row">
+            <input type="number" id="bond-back-fd" min="1" step="1000" max={String(Math.floor(free))} defaultValue={String(Math.floor(free))} aria-label={PENDING.bondBackField} />
+            <Btn onClick={() => (setAsk(null), setBack(Math.max(0, Math.min(field("bond-back-fd"), free))))}>{PENDING.bondTakeBack(k.exitDays)}</Btn>
+          </div>
+        </>
+      ) : null}
       {ask !== null && ask > 0 ? (
         <Card title={PENDING.bondSheetTitle}>
           <p class="small">{PENDING.bondSheetAmount(fd(ask), fd(bond), fd(bond + ask))}</p>
@@ -766,6 +773,21 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
               {PENDING.stakeGo(fd(ask))}
             </Btn>
             <Btn ghost onClick={() => setAsk(null)}>
+              {FINANCE.notNow}
+            </Btn>
+          </div>
+        </Card>
+      ) : null}
+      {back !== null && back > 0 ? (
+        <Card title={PENDING.bondBackTitle}>
+          <p class="small">{PENDING.bondBackAmount(fd(back), fd(bond), fd(bond - back))}</p>
+          <p class="small">{PENDING.bondBackCaps(fd(bond - back), fd(brokerApFd(w, c.id)))}</p>
+          <p class="small">{PENDING.bondBackLeaves(fd(back), leaves, k.exitDays)}</p>
+          <div class="row">
+            <Btn primary onClick={() => void send({ type: "unstake_fd", fd: back, instant: false }, PENDING.bondTakeBackDone(fd(back), leaves)).then((ok) => ok && setBack(null))}>
+              {PENDING.bondBackGo(fd(back))}
+            </Btn>
+            <Btn ghost onClick={() => setBack(null)}>
               {FINANCE.notNow}
             </Btn>
           </div>

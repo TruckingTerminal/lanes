@@ -17,7 +17,8 @@ import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
 import { invoices } from "./ledger.js";
-import { nightStop, paidLine, payLine, type TruckBefore } from "./rolling.js";
+import { nightStop, noteSettled, paidLine, payLine, type TruckBefore } from "./rolling.js";
+import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
 import { MemoryDb } from "./memdb.js";
@@ -167,6 +168,8 @@ function onEvent(s: Session, e: GameEvent): void {
     push(s, FEED.delivered(...ends(e.loadId, e.origin, e.dest), fdFull(e.grossFd), fdFull(e.grossFd - e.costFd - held + (load?.detention?.fd ?? 0)), paid, held >= 0.5));
     const fd = feed(s).deliveries;
     fd.push({ day: Math.floor(w.t / 1440), grossFd: e.grossFd });
+    // The guide's costs step in the first month reads the last settlement (item 8), so it is noted in a replay too.
+    if (truck && load) noteSettled(worldScope(w, s.player), { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], day: Math.floor(w.t / w.cfg.time.gameMinutesPerDay), line: payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }) });
     if (fd.length > 60) fd.shift();
     // Not while a replay passes old deliveries (a late order makes the live world replay its history).
     if (s === S.game && !rebuilding && truck && load) {
