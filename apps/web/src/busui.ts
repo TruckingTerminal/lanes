@@ -1,6 +1,7 @@
-import { busRide, busToTruckOn, heldFor, onTheBus, sendBlock, type Company, type Staff, type Truck, type World } from "@lanes/engine";
+import { busRide, busToTruckOn, dayOf, heldFor, onTheBus, sendBlock, type Company, type Staff, type Truck, type World } from "@lanes/engine";
 import { FIXES } from "./copy-fixes.js";
-import { fdFull, weekday, weekdayDate } from "./format.js";
+import { PENDING } from "./copy-pending.js";
+import { fdFull, weekdayDate } from "./format.js";
 
 /**
  * The bus to a truck on the page (labor.busToTruck; the director's sprint §19 and §20): who can ride to an empty seat, at
@@ -8,11 +9,16 @@ import { fdFull, weekday, weekdayDate } from "./format.js";
  * offers only what they allow (R7).
  */
 
-/** A rider's ride to a truck, as the button says it: the town they leave from, the time and the fare. */
-export function rideWords(w: World, s: Staff, t: Truck): { from: string; time: string; fare: string; fareFd: number } {
+/**
+ * A rider's ride to a truck, as the button says it: the town they leave from, the time and its arrival date, and the fare.
+ * The player round of 2026-11-24 (item 4): the date is the engine's own (labor.ts startRide: today + busRide's arriveDays),
+ * the same day riderLine names once they ride, so the sheet and the line can't disagree.
+ */
+export function rideWords(w: World, s: Staff, t: Truck): { from: string; time: string; fare: string; fareFd: number; arriveDay: number } {
   const r = busRide(w, s.lastHub!, t.hub);
   const from = s.lastPlace !== undefined ? w.net.places[s.lastPlace]!.name : w.net.hubs[s.lastHub!]!.name;
-  return { from, time: FIXES.rideDays(r.arriveDays), fare: fdFull(r.fareFd), fareFd: r.fareFd };
+  const arriveDay = dayOf(w.t, w.cfg) + r.arriveDays;
+  return { from, time: PENDING.rideArrives(FIXES.rideDays(r.arriveDays), weekdayDate(arriveDay)), fare: fdFull(r.fareFd), fareFd: r.fareFd, arriveDay };
 }
 
 /** §19: the trucks `s` can be sent to by bus now. */
@@ -35,7 +41,7 @@ export function nearestRider(w: World, c: Company, t: Truck): { s: Staff; label:
 /** §19: the rider on the way to this truck's held seat, as the card says it; null when none. */
 export function riderLine(w: World, t: Truck): string | null {
   const s = busToTruckOn(w) ? heldFor(w, t) : undefined;
-  return s ? FIXES.riderOnWay(s.owner ? null : s.name, weekday(s.bus!.arriveDay)) : null;
+  return s ? FIXES.riderOnWay(s.owner ? null : s.name, weekdayDate(s.bus!.arriveDay)) : null;
 }
 
 /**

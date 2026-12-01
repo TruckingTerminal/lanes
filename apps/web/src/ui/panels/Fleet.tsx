@@ -35,6 +35,7 @@ import { expediteLines, waitSentence } from "../../expediteui.js";
 import { WINDOWS } from "../../copy-windows.js";
 import { FIXES } from "../../copy-fixes.js";
 import { nearestRider, riderLine, seatHeld } from "../../busui.js";
+import { heldHireLines, loanTakeLine, truckDefault } from "../../ruleslines.js";
 import { busToTruckOn } from "@lanes/engine";
 import { askFigures, askLines, atHomeMarket, claimsAt, currentRelease, nowNext, releaseCard, releaseCurrentCard, urgentFrom, whenAt } from "../../windowsui.js";
 
@@ -570,7 +571,15 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
   const mine = t.lease === "owned" && !leasedIn;
   const cond = condition(w.cfg, t);
   const share = pct(w.cfg.costs.npcLeaseShareOfGross);
-  const kind = t.lease === "npc" ? TRUCK.leased(share) : t.lease === "lessor" ? TRUCK.secondLease(share, fdFull(leaseMinFor(w, t))) : leasedIn ? `Leased from another carrier` : (
+  // The player round of 2026-11-24 (item 1): a truck whose loan is in default isn't simply "owned": the lender takes it.
+  const inDefault = truckDefault(w, t);
+  const held = !crewed(t) ? heldHireLines(w, c, truckNo) : null;
+  const kind = t.lease === "npc" ? TRUCK.leased(share) : t.lease === "lessor" ? TRUCK.secondLease(share, fdFull(leaseMinFor(w, t))) : leasedIn ? `Leased from another carrier` : inDefault ? (
+        <>
+          <span class="bad">{PENDING.truckInDefault(fdFull(truckValue(w, t)))}</span>
+          <span class="small"> {loanTakeLine(w, inDefault, truckNo)}</span>
+        </>
+      ) : (
         // Client batch 8b item 18 (the director): book value, named, and what trucks like it really sell for.
         <>
           <Fig k="truck.value" label={PENDING.bookValueLabel} ctx={{ truckId: t.id }}>{PENDING.ownedBook(fdFull(truckValue(w, t)))}</Fig>
@@ -674,6 +683,8 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           <>
             {/* QA's 0.25.5 replay (item 2): with the seat held for a rider, the rider's line says it all. */}
             {seatHeld(w, t) ? null : <span class="bad small">{TRUCK.noDriver(truckNo(t.id))}</span>}
+            {/* Item 3: the hire auto-staff held for this seat, why in figures, and the way. */}
+            {held && held.truckId === t.id ? <span class="warn small">{held.text} {held.way}</span> : null}
             <NoDriverActions t={t} />
           </>
         ) : null}

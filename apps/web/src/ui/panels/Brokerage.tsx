@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { apCapBlock, brokerageLog, brokerBooks, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, MANUAL_BID_MAX_DEADHEAD_MI, ownBand, placeMiles, type Company, type Load, type World } from "@lanes/engine";
-import { BROKERAGE } from "../../copy.js";
+import { apCapBlock, brokerageLog, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, MANUAL_BID_MAX_DEADHEAD_MI, ownBand, placeMiles, type Company, type Load, type World } from "@lanes/engine";
+import { BROKERAGE, FINANCE } from "../../copy.js";
 import { hasTwo, kindInView, switchCompany } from "../../companies.js";
 import { fdFull, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
 import { FIXES } from "../../copy-fixes.js";
@@ -243,6 +243,8 @@ function StartBrokerage(): JSX.Element {
           <p class="small">{BROKERAGE.rowBondHeld(fd(bond))}</p>
           <p class="small">{BROKERAGE.rowSurety(fd(surety.fd), surety.band)}</p>
           <p class="muted small">{BROKERAGE.bondNote}</p>
+          {/* The player round of 2026-11-24 (item 10a): the bond is a cap on freight in flight (receivables.ts apCapBlock). */}
+          {contractOn(w) ? <p class="muted small">{PENDING.bondCapsFreight(fd(bond))}</p> : null}
           <p class="muted small">{BROKERAGE.graceNote(k.token.staking.graceDays)}</p>
           {w.token.launchDay === null ? <p class="muted small">{BROKERAGE.betaNote}</p> : null}
           <label class="field">
@@ -673,7 +675,8 @@ export function BrokerMoney(): JSX.Element {
   const w = g.w;
   const c = me();
   const partner = hasTwo(g) ? g.carrier : null;
-  const bond = w.cfg.token.staking.roles.broker;
+  // The cap is the posted bond (receivables.ts postedBondFd: the licence stake and anything posted over it).
+  const bond = postedBondFd(c);
   const used = brokerBooks(w).get(c.id)?.apFd ?? 0;
   const share = used / Math.max(1, bond);
   const owedBy = w.receivables.filter((r) => r.payer === c.id && r.amountFd > 0.005);
@@ -688,6 +691,7 @@ export function BrokerMoney(): JSX.Element {
       <Card title={BROKERAGE.owedByYou}>
         <p class={`small ${share >= 1 ? "bad" : share > 0.8 ? "warn" : ""}`}>{BROKERAGE.bondMeter(fd(used), fd(bond))}</p>
         {share >= 1 ? <p class="bad small">{BROKERAGE.atBond}</p> : null}
+        <PostBond c={c} />
         {owedBy.map((r) => (
           <p class="small" key={r.id}>
             {w.companies[r.payeeId - 1]?.name ?? ""} · {fd(r.amountFd)} · due {shortDate(r.dueDay)}
@@ -714,6 +718,61 @@ export function BrokerMoney(): JSX.Element {
         </details>
       ) : null}
     </Panel>
+  );
+}
+
+/**
+ * The player round of 2026-11-24 (item 10b, 10c): what a full bond does and how to raise it. The engine takes a stake on
+ * the brokerage (stake_fd), which is its posted bond; the page asks first, with the amount, what it raises and how it
+ * comes back, and takes back only what's over the licence stake and what's owed carriers, through the exit queue.
+ */
+function PostBond({ c }: { c: Company }): JSX.Element | null {
+  const w = S.game!.w;
+  const k = w.cfg.token.staking;
+  const [ask, setAsk] = useState<number | null>(null);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  if (!k.enabled) return null;
+  const bond = postedBondFd(c);
+  const cashFd = cash(w, c);
+  const free = Math.max(0, bond - Math.max(k.roles.broker, brokerApFd(w, c.id)));
+  const field = () => Number((document.getElementById("bond-fd") as HTMLInputElement | null)?.value) || 0;
+  const send = async (a: Action, ok: string): Promise<boolean> => {
+    const r = await order(a, ok);
+    setNote(r.ok ? { text: r.at === null ? ok : `Sent · in effect ${hhmm(r.at)}`, bad: false } : { text: r.reason, bad: true });
+    return r.ok;
+  };
+  return (
+    <>
+      {contractOn(w) ? <p class="muted small">{PENDING.bondFull}</p> : null}
+      <div class="row">
+        <input type="number" id="bond-fd" min="1" step="1000" defaultValue="10000" aria-label={PENDING.bondPostField} />
+        <Btn primary disabled={cashFd < 1} onClick={() => setAsk(Math.max(0, Math.min(field(), cashFd)))}>
+          {PENDING.bondPost}
+        </Btn>
+        {free >= 1 ? (
+          <Btn onClick={() => void send({ type: "unstake_fd", fd: Math.min(field(), free), instant: false }, PENDING.bondTakeBackDone(fd(Math.min(field(), free)), shortDate(dayOf(w.t, w.cfg) + k.exitDays)))}>
+            {PENDING.bondTakeBack(k.exitDays)}
+          </Btn>
+        ) : null}
+      </div>
+      {free >= 1 ? <p class="muted small">{PENDING.bondTakeBackOver(fd(free))}</p> : null}
+      {ask !== null && ask > 0 ? (
+        <Card title={PENDING.bondSheetTitle}>
+          <p class="small">{PENDING.bondSheetAmount(fd(ask), fd(bond), fd(bond + ask))}</p>
+          <p class="small">{PENDING.bondSheetRaises(fd(bond + ask))}</p>
+          <p class="small">{PENDING.bondSheetBack(k.exitDays, fd(k.roles.broker))}</p>
+          <div class="row">
+            <Btn primary onClick={() => void send({ type: "stake_fd", fd: ask }, PENDING.bondPosted(fd(ask))).then((ok) => ok && setAsk(null))}>
+              {PENDING.stakeGo(fd(ask))}
+            </Btn>
+            <Btn ghost onClick={() => setAsk(null)}>
+              {FINANCE.notNow}
+            </Btn>
+          </div>
+        </Card>
+      ) : null}
+      {note ? <p class={note.bad ? "bad small" : "small"}>{note.text}</p> : null}
+    </>
   );
 }
 

@@ -43,6 +43,7 @@ import { Btn, Card, Kv, Num } from "../bits.js";
 import { Rig } from "../Loop.js";
 import { Fig } from "../Explain.js";
 import { confirmAct } from "../Confirm.js";
+import { buyRisks, capRefusal } from "../../ruleslines.js";
 import { newTruck, trailer as trailerLines, usedTruck, type Lines } from "../../confirmspecs.js";
 import { inFirstMonth, leasedNo, nextWeeklyCheckDay, truckPlace } from "../../figures.js";
 import { PENDING } from "../../copy-pending.js";
@@ -345,11 +346,14 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
   // R6: every truck bought asks first, on the card: what leaves cash now, what's left, what it is and its one risk.
   // assets.handOverAtTruck (the director's sprint §6): before buying, where the truck is and how far from yours.
   const at = handOverAt(w, c, action);
-  const ask = (a: typeof action, ev: MouseEvent) =>
-    confirmAct({ verb, item: what, costFd: a.finance ? p.loanNowFd ?? 0 : p.cashNowFd, ...lines, ...(at ? { does: `${lines.does} ${at}` } : {}), run: () => void go(a) }, ev);
+  // The player round of 2026-11-24 (item 5): no driver free for it, and the dispatch span it stretches, as its risks.
+  const ask = (a: typeof action, ev: MouseEvent) => {
+    const risks = [lines.risk, ...buyRisks(w, c, !!a.finance, replacing)].filter((x): x is string => !!x);
+    confirmAct({ verb, item: what, costFd: a.finance ? p.loanNowFd ?? 0 : p.cashNowFd, ...lines, risk: risks.length ? risks.join(" ") : null, ...(at ? { does: `${lines.does} ${at}` } : {}), run: () => void go(a) }, ev);
+  };
   const go = async (a: typeof action) => {
     const r = await order(a, ok);
-    if (!r.ok) return setRefused(r.reason);
+    if (!r.ok) return setRefused(capRefusal(w, c, r.reason)); // question 11: the cap that binds, named
     setRefused(null);
     setOpen(false);
     toast(ok);

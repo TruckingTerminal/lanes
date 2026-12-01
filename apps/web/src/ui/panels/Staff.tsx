@@ -17,6 +17,7 @@ import { PENDING } from "../../copy-pending.js";
 import { FIXES } from "../../copy-fixes.js";
 import { busRowLine, rideWords, riderLine, ridingToSeat, seatHeld, sendTargets } from "../../busui.js";
 import { useHeldRows } from "../fields.js";
+import { dispatchTrade, heldHireLines, homeFirst } from "../../ruleslines.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 const sel = (id: string): string | undefined => (document.getElementById(id) as HTMLSelectElement | null)?.value;
@@ -149,8 +150,13 @@ export function Staff(): JSX.Element {
       // labor.busToTruck (§20): let go at another hub within the weeks, they ride here first, at this company's cost.
       const ride = v ? poolRide(w, s, w.trucks[Number(v) - 1] ?? null) : null;
       const rideLine = ride && s.lastHub !== undefined ? ` ${FIXES.hireRides(s.name, s.lastPlace !== undefined ? w.net.places[s.lastPlace]!.name : w.net.hubs[s.lastHub]!.name, FIXES.rideDays(ride.arriveDays), fd(ride.fareFd))}` : "";
-      const does = `${parked ? `${lines.does} ${PENDING.hireUnparks(truckNo(Number(v)))}` : lines.does}${rideLine}`;
-      confirmAct({ verb: "Hire", item: s.name, costFd: null, costLine: CONFIRM.hireCost(fd(weekly)), does, risk: weekly > kept ? lines.risk : null, go: `Hire ${s.name}`, run }, ev);
+      // The player round of 2026-11-24 (items 6 and 7): a dispatcher's trade in figures, before the tap; a driver past the
+      // home rule goes home first, said with the days off and the day the truck rolls.
+      const trade = s.kind === "dispatcher" ? dispatchTrade(w, me(), s) : [];
+      const home = homeFirst(w, me(), s, v ? w.trucks[Number(v) - 1] : undefined, truckNo);
+      const does = [`${parked ? `${lines.does} ${PENDING.hireUnparks(truckNo(Number(v)))}` : lines.does}${rideLine}`, ...trade.slice(0, 1)].join(" ");
+      const risks = [weekly > kept ? lines.risk : null, home, ...trade.slice(1)].filter((x): x is string => !!x);
+      confirmAct({ verb: "Hire", item: s.name, costFd: null, costLine: CONFIRM.hireCost(fd(weekly)), does, risk: risks.length ? risks.join(" ") : null, go: `Hire ${s.name}`, run }, ev);
     } else run();
   };
 
@@ -385,6 +391,16 @@ export function Staff(): JSX.Element {
           <input type="checkbox" checked={c.autoStaff} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} /> Auto-staff: fill empty seats and hire or let go a dispatcher as the fleet changes
         </label>
       </Card>
+      {/* The player round of 2026-11-24 (item 3): the hire auto-staff held, why in figures, and the way. */}
+      {(() => {
+        const held = heldHireLines(w, c, truckNo);
+        return held ? (
+          <Card alert need={held.key}>
+            <p class="small">{held.text}</p>
+            <p class="small">{held.way}</p>
+          </Card>
+        ) : null;
+      })()}
       {hired.length ? hired.map((s) => <Fragment key={s.id}>{PersonCard({ s })}</Fragment>) : <p class="muted">Nobody on the payroll yet. You drive your own truck and dispatch it yourself.</p>}
       <Card title="Hire a driver">
         <p class="muted small">Market pay rises with skill (wage index {w.labor.wageIndex.toFixed(2)}). Drivers improve with every mile, and expect a raise as they do.</p>

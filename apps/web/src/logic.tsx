@@ -54,6 +54,7 @@ import { hasTwo, kindInView, switchCompany, type CompanyKind } from "./companies
 import { act, bumpData, carrierCo, clockMin, dropKeyed, isPhone, markKey, me, myTrucks, onWorldReset, ownerOf, push, pushKeyed, S, setOnboard, setTab, selectTruck, toast, truckNo, visited, type Session } from "./state.js";
 import { iuliiaOnce, iuliiaSay, iuliiaSayText } from "./iuliia.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
+import { heldHireLines } from "./ruleslines.js";
 import { tabOpen, teaserTabs, type Tab } from "./tabs.js";
 import { leaseMinFor } from "./ledger.js";
 import { rebuild as rebuildLines } from "./confirmspecs.js";
@@ -421,6 +422,10 @@ function needsInView(fleet: boolean): Need[] {
     if (a.key === "dispatch") out.push({ key: a.key, text: a.text, tab: "fleet", target: `[data-need="${a.key}"]`, button: NEEDS.hireDispatcher, run: goStaff, icon: "staff" });
   }
   const locked = firstLoadLocked(w, c);
+  // The player round of 2026-11-24 (item 3): a hire auto-staff held, once: a driver's on its truck's seat row below, a
+  // dispatcher's (or a manager's) as its own row.
+  const held = fleet && !locked ? heldHireLines(w, c, truckNo) : null;
+  if (held && held.truckId === null) out.push({ key: held.key, text: `${held.text} ${held.way}`, tab: "staff", target: `[data-need="${held.key}"]`, button: PENDING.hireHeldButton, run: goStaff, icon: "staff" });
   // Rebuilds come after everything else the player can do (QA item 8: two rebuilds ranked above a tired driver's Send
   // home while the company was in debt), and only when one is due and affordable now.
   const rebuilds: Need[] = [];
@@ -433,7 +438,7 @@ function needsInView(fleet: boolean): Need[] {
     } else if (!crewed(t) && t.status !== "listed" && seatHeld(w, t)) {
       /* QA's 0.25.5 replay (item 2): the seat is held for a rider on the bus to it; the truck's card says who and when */
     } else if (!crewed(t) && t.status !== "listed")
-      out.push({ key: `driver:${t.id}`, text: NEEDS.noDriver(n, fd(truckDayCostFd(w, c, t))), ...at, target: `[data-need="driver:${t.id}"]`, button: NEEDS.hire, run: goStaff, icon: "staff", riskFdPerDay: truckDayCostFd(w, c, t) });
+      out.push({ key: `driver:${t.id}`, text: held && held.truckId === t.id ? `${held.text} ${held.way}` : NEEDS.noDriver(n, fd(truckDayCostFd(w, c, t))), ...at, target: `[data-need="driver:${t.id}"]`, button: NEEDS.hire, run: goStaff, icon: "staff", riskFdPerDay: truckDayCostFd(w, c, t) });
     else if (t.breakdownMin > 0)
       out.push({ key: `down:${t.id}`, text: NEEDS.truckDown(n, here(t.place), `${weekday(Math.floor((w.t + t.breakdownMin) / w.cfg.time.gameMinutesPerDay))} ${hhmm(w.t + t.breakdownMin)}`), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.seeTruck, run: () => seeTruck(t.id), riskFdPerDay: truckDayCostFd(w, c, t), dueMin: w.t + t.breakdownMin });
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked")) {

@@ -13,13 +13,15 @@ import { Fig } from "../Explain.js";
 import { CapsLine } from "../Caps.js";
 import { fleetCaps } from "../../figures.js";
 import { youngRatesLine } from "../../hubcard.js";
+import { PENDING } from "../../copy-pending.js";
+import { defaultedLoans, loanTakeLine, stakeOutcome } from "../../ruleslines.js";
 
 /** A rate per load, one decimal: "5.9%". */
 const rate1 = (x: number): string => `${(x * 100).toFixed(1)}%`;
 const today = (w: World): number => Math.floor(w.t / 1440);
 
 /** The confirm sheet open over the panel, if any: full on a phone, a card in the panel on a laptop. */
-type Sheet = { kind: "factor" } | { kind: "borrow"; truckId: number; fd: number } | { kind: "unstake"; fd: number } | null;
+type Sheet = { kind: "factor" } | { kind: "borrow"; truckId: number; fd: number } | { kind: "unstake"; fd: number } | { kind: "stake"; fd: number } | null;
 
 /**
  * Orders sent from Finance: a refusal shows its reason in red under the button that sent it, never a toast; in the
@@ -289,7 +291,7 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
     </>
   );
   // On the lessor's truck, the short card, unless a loan is already running (a first truck bought on a loan, on order).
-  if (stateA && !loanRows(w, c).length) {
+  if (stateA && !loanRows(w, c).length && !defaultedLoans(w, c).length) {
     return (
       <div id="fin-loans">
         <Card title={FINANCE.creditTitle}>
@@ -303,6 +305,8 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
   const age = today(w) - c.authority.since;
   const claims = c.claims.filter((x) => x.until > today(w)).length;
   const loans = loanRows(w, c);
+  // The player round of 2026-11-24 (item 1): a loan in default stays listed, with when the lender takes its truck.
+  const defaulted = defaultedLoans(w, c);
   const room = borrowable(w, myTrucks());
   const leases = myTrucks().filter((t) => t.lease !== "owned" && t.status !== "retired");
   const leaseMin = w.cfg.freeEntry.leases.minWeeklyFd;
@@ -335,9 +339,15 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
               {orders.note(`repay-${l.id}`)}
             </div>
           ))
-        ) : (
+        ) : defaulted.length ? null : (
           <p class="muted small">{FINANCE.noLoans}</p>
         )}
+        {defaulted.map((l) => (
+          <div key={`default-${l.kind}-${l.id}`} class="stack">
+            <p class="bad small">{PENDING.loanDefaulted(l.truckId ? truckNo(l.truckId) : null, l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd))}</p>
+            <p class="small">{loanTakeLine(w, l, truckNo)}</p>
+          </div>
+        ))}
         {myTrucks()
           .filter((t) => t.lease === "owned" && t.status !== "retired" && activeLoanOn(w, t.id))
           .map((t) => (
@@ -404,7 +414,8 @@ function Staking({ open, orders }: { open: (s: Sheet) => void; orders: Orders })
           <CapsLine />
           <div class="row">
             <input type="number" id="stake-fd" min="1" step="100" defaultValue="1000" aria-label={FINANCE.stakeField} />
-            <Btn primary disabled={cash < 1} onClick={() => void orders.go("stake", { type: "stake_fd", fd: field() }, FINANCE.stake)}>
+            {/* The player round of 2026-11-24 (item 8): a stake asks first, with what it opens and how it comes back. */}
+            <Btn primary disabled={cash < 1} onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
               {orders.label("stake", FINANCE.stake)}
             </Btn>
             <Btn disabled={c.stakedFd < 1} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
@@ -486,6 +497,20 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
       </Card>
     );
   }
+  if (sheet.kind === "stake") {
+    const out = stakeOutcome(w, c, sheet.fd);
+    return (
+      <Card title={PENDING.stakeSheetTitle}>
+        <p class="small">{PENDING.stakeSheetAmount(fdFull(sheet.fd), fdFull(c.stakedFd + sheet.fd))}</p>
+        {out.lines.map((x) => (
+          <p class="small" key={x}>
+            {x}
+          </p>
+        ))}
+        {actions("stake", PENDING.stakeGo(fdFull(sheet.fd)), { type: "stake_fd", fd: sheet.fd })}
+      </Card>
+    );
+  }
   const haircut = w.cfg.token.staking.instantHaircut;
   return (
     <Card title={FINANCE.unstakeTitle}>
@@ -514,6 +539,7 @@ export function FinanceLinks(): JSX.Element | null {
   const owed = loans.reduce((s, l) => s + l.owedFd, 0);
   const weekly = loans.reduce((s, l) => s + l.weeklyFd, 0);
   const onOrder = loans.filter((l) => l.kind === "purchase" && l.truckId === 0).length;
+  const defaulted = defaultedLoans(w, c).length;
   const go = (id: string) => {
     if (isPhone() && S.sheet === "strip") S.sheet = "half";
     setTab("finance");
@@ -528,7 +554,7 @@ export function FinanceLinks(): JSX.Element | null {
       ) : null}
       <button type="button" class="morerow" onClick={() => go("fin-loans")}>
         {/* R7: a purchase loan on a truck still on order says so (diary 2: "loans owed" for trucks not yet delivered). */}
-        <span>{!loans.length ? FINANCE.linkNoLoans : onOrder ? FINANCE.linkLoansOnOrder(fdFull(owed), onOrder, fdFull(weekly)) : FINANCE.linkLoans(fdFull(owed), fdFull(weekly))}</span>
+        <span>{defaulted ? PENDING.linkLoansDefaulted(defaulted) : !loans.length ? FINANCE.linkNoLoans : onOrder ? FINANCE.linkLoansOnOrder(fdFull(owed), onOrder, fdFull(weekly)) : FINANCE.linkLoans(fdFull(owed), fdFull(weekly))}</span>
       </button>
     </nav>
   );

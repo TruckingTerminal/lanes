@@ -1,4 +1,4 @@
-import { companyAccount, condition, rebuildable, riskPremium, type Company, type Truck, type World } from "@lanes/engine";
+import { companyAccount, condition, loanStakeAccount, rebuildable, riskPremium, truckValue, type Company, type Truck, type World } from "@lanes/engine";
 import { numberTrucks } from "./trucknos.js";
 
 /**
@@ -375,6 +375,56 @@ export function brokeredLoads(w: World, c: Company, days = 30): number {
 }
 
 /**
+ * The player round of 2026-11-24 (item 2): the figures of a truck the lender took (purchaseLoans.ts seize), read from the
+ * postings seize makes while its loan still reads "defaulted": the truck's value (read as seize read it, before it's
+ * detached), what the loan owed, what came back over the loan (`seized:`), the stake that came back or was kept, and the
+ * cash taken (closePurchaseLoan, `loan:`). The repossession sheet reads it; nothing in the world does.
+ */
+export interface Seizure {
+  loanId: number;
+  truckId: number;
+  t: number;
+  valueFd: number;
+  owedFd: number;
+  overFd: number;
+  stakeBackFd: number;
+  stakeKeptFd: number;
+  cashTakenFd: number;
+}
+const SEIZED = new WeakMap<World, Map<number, Seizure>>();
+export const seizureOf = (w: World, loanId: number): Seizure | null => SEIZED.get(w)?.get(loanId) ?? null;
+
+function noteSeizure(w: World, from: string, to: string, fd: number, ref: string): void {
+  const m = /^(seized|loan):(\d+)$/.exec(ref);
+  if (!m) return;
+  const loan = w.purchaseLoans[Number(m[2]) - 1];
+  if (!loan || loan.status !== "defaulted" || loan.truckId === 0) return;
+  const acct = companyAccount(loan.borrowerId);
+  const stake = loanStakeAccount(loan.id);
+  const over = m[1] === "seized" && from === "faucet:npc_finance" && to === acct;
+  const fromStake = m[1] === "loan" && from === stake && (to === acct || to === "sink:loan_principal");
+  const fromCash = m[1] === "loan" && from === acct && to === "sink:loan_principal";
+  if (!over && !fromStake && !fromCash) return;
+  const truck = w.trucks[loan.truckId - 1];
+  if (!truck || truck.companyId !== loan.borrowerId) return;
+  let map = SEIZED.get(w);
+  if (!map) SEIZED.set(w, (map = new Map()));
+  let s = map.get(loan.id);
+  if (!s || s.t !== w.t) {
+    // seize has set the loan's principal to what the truck's value didn't cover: what's left plus the value when the
+    // value fell short; else the value less what came back over the loan.
+    const valueFd = truckValue(w, truck);
+    const left = loan.principalFd;
+    s = { loanId: loan.id, truckId: truck.id, t: w.t, valueFd, owedFd: left > 0.01 ? left + valueFd : valueFd - (over ? fd : 0), overFd: 0, stakeBackFd: 0, stakeKeptFd: 0, cashTakenFd: 0 };
+    map.set(loan.id, s);
+  }
+  if (over) s.overFd += fd;
+  else if (fromStake && to === acct) s.stakeBackFd += fd;
+  else if (fromStake) s.stakeKeptFd += fd;
+  else s.cashTakenFd += fd;
+}
+
+/**
  * Starts the books on a new world (game.ts newWorld): wraps the ledger's post with a reader. It never throws into the
  * engine: a fault in the books is the page's, never the world's.
  */
@@ -385,6 +435,12 @@ export function watchBooks(w: World, from: BooksState | null = null): void {
   const ledger = w.ledger;
   const post = ledger.post.bind(ledger);
   ledger.post = (t, from, to, amountFd, ref, mode) => {
+    if (amountFd > 0)
+      try {
+        noteSeizure(w, from, to, Math.round(amountFd * 100) / 100, ref);
+      } catch (e) {
+        console.error(e);
+      }
     const r = post(t, from, to, amountFd, ref, mode);
     if (amountFd > 0)
       try {

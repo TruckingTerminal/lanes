@@ -1,9 +1,10 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { busRide, hubMiles, placeOfHub, unseatDriver } from "@lanes/engine";
+import { busRide, dayOf, hubMiles, placeOfHub, unseatDriver } from "@lanes/engine";
 import { nearestRider, riderLine, sendTargets } from "../src/busui.js";
 import { FIXES } from "../src/copy-fixes.js";
-import { fdFull, weekday } from "../src/format.js";
+import { fdFull, weekdayDate } from "../src/format.js";
+import { PENDING } from "../src/copy-pending.js";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
 
 /** The bus to a truck on the page (labor.busToTruck; the director's sprint §19): the card's Send, Staff's targets, who's on the way. */
@@ -29,11 +30,14 @@ describe("the bus to a truck on the page", () => {
     const r = busRide(w, me.lastHub!, t.hub);
     const rider = nearestRider(w, c, t)!;
     expect(rider.s.id).toBe(me.id);
-    expect(rider.label).toBe(FIXES.sendButton(null, w.net.places[me.lastPlace!]!.name, FIXES.rideDays(r.arriveDays), fdFull(r.fareFd)));
+    // The player round of 2026-11-24 (item 4): the time carries the arrival date the engine will set.
+    const arrive = dayOf(w.t, w.cfg) + r.arriveDays;
+    expect(rider.label).toBe(FIXES.sendButton(null, w.net.places[me.lastPlace!]!.name, PENDING.rideArrives(FIXES.rideDays(r.arriveDays), weekdayDate(arrive)), fdFull(r.fareFd)));
     expect(sendTargets(w, c, me, [t]).map((x) => x.id)).toEqual([t.id]);
     expect(riderLine(w, t)).toBeNull();
     expect(g.act({ type: "send_driver", staffId: me.id, truckId: t.id }).ok).toBe(true);
-    expect(riderLine(w, t)).toBe(FIXES.riderOnWay(null, weekday(me.bus!.arriveDay)));
+    expect(me.bus!.arriveDay).toBe(arrive);
+    expect(riderLine(w, t)).toBe(FIXES.riderOnWay(null, weekdayDate(me.bus!.arriveDay)));
     expect(nearestRider(w, c, t)).toBeNull();
   }, 120_000);
 

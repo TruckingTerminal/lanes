@@ -4,6 +4,8 @@ import type { JSX } from "preact";
 import { ownerDrawFd, placeMiles, type Company, type World } from "@lanes/engine";
 import { NEEDS, NOW } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
+import { debtStop } from "../ruleslines.js";
+import { loanRows } from "../finance.js";
 import { seatBack, sendHomePriced, waysOut } from "../logic.js";
 import { exitButton, exitLine, takeExit } from "./WaysOut.js";
 import { fdFull, hhmm, pct, shortDate, plural } from "../format.js";
@@ -176,7 +178,9 @@ function words(a: NextAction): { action: string; reason: string; button: string;
     case "liquidating":
       return { action: NOW.liquidatingAction, reason: NOW.liquidatingReason(shortDate(a.restartDay)), button: NOW.liquidatingButton, go: () => setTab("guide") };
     case "danger": {
-      const reason = a.debt.n > 0 ? NOW.dangerReason(a.debt.n, a.debt.of, shortDate(a.debt.nextDay)) : NOW.dangerWarn(shortDate(a.debt.nextDay), fd(a.debt.shortFd));
+      // The player round of 2026-11-24 (item 9): what the next check needs for the count to stop, in figures that add up.
+      const stop = debtStop(w, c);
+      const reason = `${a.debt.n > 0 ? NOW.dangerReason(a.debt.n, a.debt.of, shortDate(a.debt.nextDay)) : NOW.dangerWarn(shortDate(a.debt.nextDay), fd(a.debt.shortFd))}${stop ? ` ${stop.lines.join(" ")}` : ""}`;
       const l = a.lever;
       if (l?.kind === "book") return { red: true, action: NOW.bookAction(truckNo(l.truckId)), reason, button: NOW.bookButton, go: () => openLoadOf(l.truckId, l.loadId) };
       if (l?.kind === "hold") return { red: true, action: NOW.holdAction(fd(-w.cfg.insolvency.debtLimitFd), shortDate(l.day)), reason, button: NOW.holdButton, go: () => setTab("money") };
@@ -229,7 +233,12 @@ function words(a: NextAction): { action: string; reason: string; button: string;
     }
     case "loanDefault": {
       const n = a.truckId ? truckNo(a.truckId) : null;
-      return { red: true, action: PENDING.loanDefaultAction(a.missed, n, shortDate(a.day)), reason: PENDING.loanDefaultReason(fd(a.paymentFd), shortDate(a.day)), button: PENDING.loanDefaultButton, go: () => setTab("money") };
+      // Item 9: with other loans due the same day, the payment in the day's whole; in debt, what the check needs.
+      const others = loanRows(w, c).filter((l) => !(l.kind === "purchase" && l.id === a.loanId));
+      const all = a.paymentFd + others.reduce((s, l) => s + l.weeklyFd, 0);
+      const stop = debtStop(w, c);
+      const reason = [others.length ? PENDING.loanDefaultAll(fd(a.paymentFd), others.length, fd(all)) : PENDING.loanDefaultReason(fd(a.paymentFd), shortDate(a.day)), ...(stop ? stop.lines.slice(0, 1) : [])].join(" ");
+      return { red: true, action: PENDING.loanDefaultAction(a.missed, n, shortDate(a.day)), reason, button: PENDING.loanDefaultButton, go: () => setTab("money") };
     }
     case "homeDue": {
       const l = a.loadId !== null ? load(a.loadId) : undefined;

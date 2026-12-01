@@ -1,5 +1,7 @@
 import type { JSX } from "preact";
-import { brokeredLoads } from "../books.js";
+import { brokeredLoads, seizureOf, type Seizure } from "../books.js";
+import { PENDING } from "../copy-pending.js";
+import { companyAccount, type World } from "@lanes/engine";
 import { MENUS } from "../copy-menus.js";
 import { brokerageStage, brokerageWindow } from "../screenwindows.js";
 import { bumpData, order, push, S, setTab, toast, toastRich, truckNo, useData } from "../state.js";
@@ -243,6 +245,27 @@ export function checkMissedMoments(): void {
  * where it starts.
  */
 const loansSeen = new WeakMap<object, Map<string, string>>();
+
+/**
+ * The player round of 2026-11-24 (item 2): the repossession sheet's own figures: the truck's value, the loan it closed,
+ * what came back (anything over the loan, the stake) or what the stake and cash covered, and cash now. Without the
+ * postings (a world from before them), the plain line.
+ */
+export function repoLine(w: World, companyId: number, truck: number, missed: number, s: Seizure | null): string {
+  const head = PENDING.repoSeizedPlain(truck, missed);
+  const cash = PENDING.repoCashNow(fdFull(w.ledger.balance(companyAccount(companyId))));
+  if (!s) return `${head} ${cash}`;
+  const parts = [head, PENDING.repoFigures(truck, fdFull(s.valueFd), fdFull(s.owedFd))];
+  if (s.overFd > 0.5) parts.push(PENDING.repoOver(fdFull(s.overFd), fdFull(s.stakeBackFd)));
+  else {
+    const covered = Math.min(s.valueFd, s.owedFd);
+    const written = s.owedFd - covered - s.stakeKeptFd - s.cashTakenFd;
+    if (s.owedFd - covered > 0.5) parts.push(PENDING.repoShort(fdFull(covered), fdFull(s.stakeKeptFd), s.cashTakenFd > 0.5 ? fdFull(s.cashTakenFd) : null, written > 0.5 ? fdFull(written) : null));
+    if (s.stakeBackFd > 0.5) parts.push(PENDING.repoStakeBack(fdFull(s.stakeBackFd)));
+  }
+  parts.push(cash);
+  return parts.join(" ");
+}
 function watchLoans(): void {
   const g = S.game;
   const c = g?.player;
@@ -260,7 +283,7 @@ function watchLoans(): void {
     // Seized: the lender took its truck (purchaseLoans.ts seize marks it), whether the truck covered the loan ("repaid")
     // or not ("closed"; QA's 0.25.2 replay: the common case was silent).
     if (l.borrowerId === c.id && was !== undefined && was !== "seized" && l.seized === true && t) {
-      showHero({ name: "mkt-repo", title: FIXES.repoTitle(truckNo(t.id)), line: FIXES.repoSeized(truckNo(t.id), l.missed), serious: true, action: { label: FIXES.repoSeeLoans, run: () => setTab("finance") } });
+      showHero({ name: "mkt-repo", title: FIXES.repoTitle(truckNo(t.id)), line: repoLine(w, c.id, truckNo(t.id), l.missed, seizureOf(w, l.id)), serious: true, action: { label: FIXES.repoSeeLoans, run: () => setTab("finance") } });
       return;
     }
   }
