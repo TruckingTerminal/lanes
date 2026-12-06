@@ -1,5 +1,42 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-06 — the producer, on the ten-seed gate for ruleset 0.26.0-phase0.50 (economy-ruleset-0260-gate-2026-12-06.md
+  and the producer's review of it, in the shared folder): the ruleset ships as gated, and the empty live world restarts
+  on it. It carries Jeff's two answers of 2026-12-06 on their own; the dispatcher's limits (item 1 of 2026-12-01) follow
+  in the next ruleset, with the two faults in point 5.
+  1. What went in, as the economy sized it (economy-sizing-2026-12-06.md): the lessor takes 25% of a leased truck's
+     gross (15% before); a tractor's rebuild costs three quarters of what it did (23,625 / 30,000 / 36,000); a broker's
+     lost load costs 7% of the shipper's contract (10% before; with the cover rule on, 7% served a well-run brokerage
+     better than 5%); the cover rule holds every broker; and a carrier takes its own brokerage's load only at or over
+     the lane band's floor, and never one it passed to that brokerage.
+  2. The gate: ten seeds of ten pass over four years, in both arms. Against live values: bankruptcies 156 against 175.
+     A careful one-truck owner's owned truck is about level with a leased one in years 1 and 2 (+56 and −97 FD a month,
+     against −1,798 and −7,451) and 3,000 to 3,500 a month behind in years 3 and 4 (7,600 to 8,500 behind before), so
+     the decision is met for a truck's first two years only. A well-run brokerage on 93,000 FD makes about 2,700 FD a
+     month and loses no licence in ten worlds (it lost about 2,100 a month and six licences in ten).
+  3. What it costs. A newcomer's first month on the lessor's truck keeps about 3,800 FD against 5,900 (24 seeds): 1,200
+     to 1,400 of that is the lessor's ten points and the rest is fewer loads, and six seeds in 24 haul three loads or
+     fewer against one. In years 3 and 4 the world clears 6 to 7% fewer loads with 6 to 9% fewer trucks, and a careful
+     starter buys a first truck at about day 182 against 159. All of it is inside the gate's floors.
+  4. Corrected from the sizing: a brokerage left on its default orders about breaks even (−35 FD a month) and loses its
+     licence in five worlds of ten, where the sizing's stand-in for the cover rule gave +3,457 and one in ten. That is
+     better than live values, where it runs out of cash, and still a coin flip.
+  5. The next ruleset is the dispatcher's: the limits of 2026-12-01 and two faults the gate's traces showed in a truck
+     that sits. A dispatcher reads loads by the truck's hub, so a truck at an outlying place bids on nothing while
+     paying loads stand inside its deadhead limit. And a leased truck's floor counts the lessor's share in full in a
+     week whose minimum rent is still unpaid, so the truck is priced out of a weak market and sits. The bar: the
+     newcomer's month on 24 seeds with at most one seed at three loads or fewer, and the month's mean within the
+     lessor's ten points of 0.25.6's. If the first month is still too thin after that, a starter rate on the lease goes
+     to Jeff with figures. After it: what makes an owned fleet pay over a truck's whole life, and what gives a player's
+     brokerage volume and makes skill count.
+  6. Shipped on 2026-12-06. The red team's pass brought the last rule of point 1, and the producer reviewed it. QA's
+     replay found no blocker in the rules and one fault on the page: on some loads the pay card's lessor row stood
+     1 FD over its own sheet's figure, from the card's rounding. It was fixed in the page (16063b7) before the restart.
+     The live world restarted with no company in it, opening at day 45. QA's newcomer found every load on the first
+     board at a loss at Book now, because the board's profit counts the owner's draw as a cost and the lessor's 25%
+     raises break-even; the month still kept 6,728 FD, 5,384 of it the draw. What the first board tells a newcomer goes
+     into the dispatcher's brief.
+
 - 2026-12-06 — Jeff, on the economy's money measurements (economy-money-2026-12-05.md, in the shared folder) and the
   producer's review of them: "Yes, both." Both go into the next ruleset beside item 1 of 2026-12-01 (the dispatcher's
   limits): sized by the economy first, gated on ten seeds, passed by the red team and QA, with a restart of the empty
