@@ -1,5 +1,21 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-06 — Jeff, on the economy's money measurements (economy-money-2026-12-05.md, in the shared folder) and the
+  producer's review of them: "Yes, both." Both go into the next ruleset beside item 1 of 2026-12-01 (the dispatcher's
+  limits): sized by the economy first, gated on ten seeds, passed by the red team and QA, with a restart of the empty
+  world.
+  1. Owning a truck should pay a careful operator more than leasing one. Measured on live values it pays less at every
+     fleet size: a one-truck owner keeps about 4,400 FD a month on a truck they own against about 10,400 on the
+     lessor's, and with every driver's seat paid a wage an owned truck loses about 2,700 a month where a leased one
+     clears about 3,200. The economy sizes a re-pricing between the two: the lessor's share up and the cost of keeping
+     a truck down (rebuilds first), with the FD created and destroyed a month kept about level. A careless operator
+     still loses.
+  2. The brokerage. The fall-off charge (brokerRisk.fallOffShare) is halved, and a player's brokerage comes under the
+     cover rule the AI brokers have (windows.brokerMaxLostShare): no tender from a hub where brokered loads aren't
+     being covered. The economy confirms the exact charge with the rule on. Measured at 0.05 alone, a well-run
+     brokerage on 93,000 FD makes about 5,000 FD a month after its first quarter, against a loss of about 2,100 on live
+     values. The bond, the surety premium and the licence stay as decided on 2026-12-01.
+
 - 2026-12-01 — Jeff, on the director's seven questions after the 2026-11-24 player round
   (director-players-proposals-2026-11-24.md, in the shared folder), 2026-11-25 to 2026-12-01: "1. B / 2. B. / 3. B /
   4. Keep both ... / 6. B", then "5. B / 7. B", on 4 "Yes keep both", and "Resume let's rock and roll." One ruleset
