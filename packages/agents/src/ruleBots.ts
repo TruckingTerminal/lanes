@@ -96,7 +96,7 @@ import {
 import { businessesOf, businessPriceFd, sitePriceFd, type BusinessKind } from "@lanes/engine";
 import { companyName } from "@lanes/engine";
 import { brokerEntryOn, dueEntrants, openEntrant } from "@lanes/engine";
-import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, partnerOf } from "@lanes/engine";
+import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, ownLoadBlock, partnerOf } from "@lanes/engine";
 import { reserveCapFd, reserveFd, reserveOn } from "@lanes/engine";
 import { collateralOf, financedCashNeed, NEW_TRUCK, openPurchaseLoans, purchaseTerms, salesTaxOn, type Collateral } from "@lanes/engine";
 import { crewFeeFd, crewOn, crewStakeFd, fenceShareOf, fittingsCut, hubTheftRisk, securityTheftMult } from "@lanes/engine";
@@ -214,9 +214,10 @@ export const botConduct = (c: Company) => profiles.get(c)?.conduct;
 /** Win-rate band for adaptive pricing: below it the bot cuts its price, above it the bot raises it. */
 const WIN_RATE_BAND = [0.35, 0.6] as const;
 /**
- * What a leased truck gives up against an owned one each week: the lessor's 15%
- * of gross, less the maintenance and wear the lessor carries. Bots lease only when
- * their trucks clear this plus the overhead the next truck adds.
+ * What a leased truck gives up against an owned one each week: the lessor's share
+ * of gross (costs.npcLeaseShareOfGross), less the maintenance and wear the lessor
+ * carries. Bots lease only when their trucks clear this plus the overhead the next
+ * truck adds. Sized when the share was 15% (the live levers' 25% since 0.26.0).
  */
 const LEASE_HURDLE_FD = 400;
 /** Bots' rough facility model: carriers clear near the reference rate on a typical ~650-mile lane. */
@@ -899,6 +900,7 @@ function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): v
       const ask = (pricing.mode === "ceilingPct" ? load.ceiling * pricing.value : be * (1 + pricing.value)) * (1 + loadCreditPremium(w, load.brokerId));
       const rate = Math.max(least, Math.min(ask, hardCap(w, load)));
       if (!(rate > 0)) continue;
+      if (ownLoadBlock(w, c, load, rate) !== null) continue; // brokerage.ownCarrierFloor: place_bid would refuse it
       const profit = (rate - be) * load.miles;
       if (profit <= 0) continue;
       if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, rate, profit };

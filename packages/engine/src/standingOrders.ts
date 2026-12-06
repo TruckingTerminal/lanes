@@ -7,6 +7,7 @@ import { creditScore, loadCreditPremium } from "./credit.js";
 import { breakEvenPerMile, fuelPrice } from "./economics.js";
 import { clearsNear, expectedReloadDeadheadMi } from "./freight.js";
 import { vettingBlock } from "./fraud.js";
+import { ownLoadBlock } from "./brokerage.js";
 import { homeEdge } from "./home.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
@@ -212,6 +213,7 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
         inRange++;
         const priced = priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate);
         if (priced === null) continue;
+        if (ownLoadBlock(w, company, load, priced.rate) !== null) continue; // brokerage.ownCarrierFloor
         candidates.push({
           profit: (priced.rate - priced.breakEven) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - dockWaitCost(w, at, load, dh, team, plan.startT),
           bid: {

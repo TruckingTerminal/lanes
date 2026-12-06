@@ -24,7 +24,7 @@ import { facilitiesOf, facilityEquipment } from "./demand.js";
 import { borrow, deposit, repayLoan, withdraw } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
-import { declineHeld, formBrokerage, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
+import { declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
 import { finiteIn } from "./economics.js";
 import { offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
@@ -973,6 +973,8 @@ export function applyAction(w: World, companyId: number, action: Action): Action
       if (bidReach > MANUAL_BID_MAX_DEADHEAD_MI) return { ok: false, reason: `more than ${MANUAL_BID_MAX_DEADHEAD_MI} miles empty to the pickup` };
       if (!(action.rate > 0)) return { ok: false, reason: "bid a rate per mile above zero" };
       if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `above the ceiling, ${load.ceiling.toFixed(2)}/mi` }; // R17
+      const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor
+      if (own) return { ok: false, reason: own };
       w.manualBids.set(truck.id, { loadId: load.id, rate: action.rate });
       company.firstHandBidDay ??= dayOf(w.t, cfg); // the owner's first call on the board (freeEntry.firstBidByHand)
       return { ok: true };

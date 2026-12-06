@@ -729,6 +729,11 @@ export const PENDING = withGrammar({
   // Item 7: Rates, a figure at the measure's top (freight.ts ratio clamp): it says "at least".
   ratesCapped: (top: string) => `${top}+`,
   ratesCappedNote: (top: string) => `${top}+ means ${top} or more: the count stops there.`,
+  // Ruleset 0.26.0 (windows.coverEveryBroker; Brokerage.tsx coverLine): the brokerage's book, while one or more hubs send
+  // it no shipper tenders under the cover rule (windows.ts uncoveredHubsFor). Absent while every hub sends them.
+  // `hubs`: up to three hub names; `more`: how many past those; `share`: the rule's lost share ("25%"); `days`: its window.
+  coverClosed: (hubs: string[], more: number, share: string, days: number) =>
+    `No shipper tenders from ${hubs.join(", ")}${more > 0 ? ` and ${more} more ${more === 1 ? "hub" : "hubs"}` : ""} for now: ${share} or more of the brokered loads there went unhauled in the last ${days} days. They come back as that falls.`,
 } as const);
 
 /** Explanations that replace copy.ts EXPLAIN's (ui/Explain.tsx reads these first); fold in with the rest. */

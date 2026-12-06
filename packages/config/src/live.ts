@@ -110,9 +110,7 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "dealerFd.trailer.van": 42_000,
   "dealerFd.trailer.reefer": 79_000,
   "dealerFd.trailer.flatbed": 47_000,
-  "wear.rebuildFd.workhorse": 31_500,
-  "wear.rebuildFd.highwayPro": 40_000,
-  "wear.rebuildFd.flagship": 48_000,
+  // wear.rebuildFd: 31,500 / 40,000 / 48,000 from 0.19.0 to 0.25.6; three quarters of that since 0.26.0 (below).
   "assets.trailer.refurbFd.van": 4_800,
   "assets.trailer.refurbFd.reefer": 9_000,
   "assets.trailer.refurbFd.flatbed": 5_300,
@@ -267,7 +265,7 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "businesses.parking.stopInTownMidLeg": true,
   "freight.clearsNear.ratio": true,
   "labor.daysOffFull": true,
-  "brokerRisk.fallOffShare": 0.1,
+  // brokerRisk.fallOffShare: 0.1 from 0.25.0 to 0.25.6; 0.07 since 0.26.0 (below).
   // 0.25.1 (Jeff, 2026-11-14: "push everything"): the director's three rulings from the 0.25.0 replays
   // (studio/reviews/director-0250-rulings.md), paired within the spread (economy-rulings-0251-pair.md): one deadline, on
   // time means by "Deliver by"; a driver due home inside the home market starts the days off at once; with the dispatcher
@@ -324,6 +322,24 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "insolvency.retireSettlesFully": true,
   "token.credit.coverageNetsReserve": true,
   "detention.fromOpening": true,
+  // 0.26.0 (Jeff, 2026-12-06: "Yes, both", on the economy's money measurements; sized by the economy the same day,
+  // economy-sizing-2026-12-06.md): a lease costs more and an owned truck costs less to keep (the decision: owning should pay a
+  // careful operator more than leasing; the sizing measured the two about level over a first year), and a brokerage's
+  // fall-off charge is cut with the cover rule holding every broker.
+  // The lessor's share of a leased truck's gross: 25% (the base config's 15% until now; live had no line for it).
+  "costs.npcLeaseShareOfGross": 0.25,
+  // A tractor's rebuild at three quarters of 0.19.0's prices (31,500 / 40,000 / 48,000 until now).
+  "wear.rebuildFd.workhorse": 23_625,
+  "wear.rebuildFd.highwayPro": 30_000,
+  "wear.rebuildFd.flagship": 36_000,
+  // A broker's fall-off charge: 7% of the shipper's contract (10% since 0.25.0). The AI brokers' walk line reads it too.
+  "brokerRisk.fallOffShare": 0.07,
+  // The cover rule holds every broker: at a hub whose AI brokers lose a quarter of what they take, a shipper's tender is
+  // offered to no broker, a person's brokerage and a carrier's own included; the tally stays the AI brokers'.
+  "windows.coverEveryBroker": true,
+  // 0.26.0 (Jeff's ruleset of 2026-12-06, the red team's pass): a carrier takes its own brokerage's load, by any path, only
+  // at or over the lane band's floor, and never a load it passed to that brokerage.
+  "brokerage.ownCarrierFloor": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

@@ -47,10 +47,11 @@ function world(cfg: EconomyConfig, hours = 48, seed = 11): World {
 }
 const busyTruck = (w: World): Truck => w.trucks.find((t) => t.companyId && AHEAD_STATUSES.has(t.status) && t.status !== "repair" && t.nextLoadId === undefined && crewed(t))!;
 /** An open windowed load this truck can make, within the hand-booking reach from where it will be free. */
-const makeable = (w: World, t: Truck, npc = false): Load =>
+const makeable = (w: World, t: Truck, npc = false, unvetted = false): Load =>
   [...w.loads.values()].find((l) => {
     if (l.status !== "open" || l.equipment !== t.trailer || l.latestPickupT === undefined || l.tenderedTo !== 0 || l.hold) return false;
     if (npc && (l.brokerId !== null || l.shipperId !== null)) return false;
+    if (unvetted && l.vet > 0) return false;
     const r = canMake(w, t, l);
     return r.ok && placeMiles(w, r.freePlace, l.originPlace) <= 300;
   })!;
@@ -82,7 +83,9 @@ describe("the red team's bundle fixes", () => {
     // Under zero: a carrier with 10 FD pays at most 10 FD of claim.
     const t2 = w.trucks.find((x) => x.companyId && x.companyId !== c.id && x.companyId !== poster.id && AHEAD_STATUSES.has(x.status) && x.status !== "repair" && x.nextLoadId === undefined && crewed(x))!;
     const c2 = w.companies[t2.companyId - 1]!;
-    const l2 = makeable(w, t2);
+    // A load any carrier may book: under 0.26.0's live values the first makeable load on this seed was vetted past the
+    // carrier's young authority.
+    const l2 = makeable(w, t2, false, true);
     expect(applyAction(w, c2.id, { type: "book_load", truckId: t2.id, loadId: l2.id }).ok).toBe(true);
     const acct = companyAccount(c2.id);
     const cash = w.ledger.balance(acct);

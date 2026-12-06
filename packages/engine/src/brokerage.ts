@@ -267,6 +267,34 @@ export function ownBand(w: World, load: Load): [number, number] {
   return [m * lo, m * hi];
 }
 
+/**
+ * The least a carrier may be paid per mile on a load its own brokerage posted (brokerage.ownCarrierFloor): the floor
+ * of the lane's band, from the lane's market rate. Not lowered to the load's ceiling, as ownBand is: a load whose
+ * ceiling is under it is not the own carrier's to take.
+ */
+export function ownFloor(w: World, load: Load): number {
+  return laneRate(w, load) * w.cfg.brokerage.band[0];
+}
+
+/**
+ * brokerage.ownCarrierFloor: why `carrier` may not take `load` at `rate` per mile, or null. Every path that books a load
+ * or files a bid on it reads this (actions.ts book_load and place_bid, board.ts bookLoad, manualRoundBids, the round's
+ * clearing and autoBook, standingOrders.ts bidsFromStandingOrders). A load the carrier passed to its brokerage never
+ * comes back to it, at any price; a load its own brokerage posted pays it at least ownFloor. Rule B's tender
+ * (tenderOwn), taken at its own pay, keeps tenderOwn's band check instead. Off: null, always.
+ */
+export function ownLoadBlock(w: World, carrier: Company, load: Load, rate: number): string | null {
+  if (w.cfg.brokerage.ownCarrierFloor !== true) return null;
+  if (load.passedBy === carrier.id) return "you passed that load to your brokerage: it doesn't come back to you";
+  const b = partnerOf(w, carrier);
+  if (!b || load.brokerId !== b.id) return null;
+  // Rule B's tender, open or just accepted (contracts.ts acceptTender clears tenderedTo before the booking), at its pay.
+  if (load.ownTenderRate !== undefined && rate === load.ownTenderRate) return null;
+  const floor = ownFloor(w, load);
+  if (rate < floor - 1e-9) return `your own brokerage's load pays you at least the lane's floor, ${floor.toFixed(2)}/mi`;
+  return null;
+}
+
 const marginOf = (b: Company) => {
   const order = b.orders.find((o) => o.kind === "broker");
   return order && order.kind === "broker" ? Math.min(0.9, Math.max(0, order.marginPct)) : 0;

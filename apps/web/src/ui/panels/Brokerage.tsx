@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { apCapBlock, brokerageLog, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, MANUAL_BID_MAX_DEADHEAD_MI, ownBand, placeMiles, type Company, type Load, type World } from "@lanes/engine";
+import { apCapBlock, brokerageLog, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, MANUAL_BID_MAX_DEADHEAD_MI, ownBand, placeMiles, type Company, type Load, type World } from "@lanes/engine";
 import { BROKERAGE, FINANCE } from "../../copy.js";
 import { hasTwo, kindInView, switchCompany } from "../../companies.js";
 import { fdFull, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
@@ -390,6 +390,18 @@ function UnderStakeCard({ c }: { c: Company }): JSX.Element | null {
   );
 }
 
+/**
+ * Ruleset 0.26.0 (windows.coverEveryBroker): the hubs that send this brokerage no shipper tenders now under the cover
+ * rule, and why, read from the engine (windows.ts uncoveredHubsFor); null while every hub sends them, or with the rule
+ * off for it.
+ */
+export function coverLine(w: World, c: Company): string | null {
+  const shut = uncoveredHubsFor(w, c.id);
+  if (shut.length === 0) return null;
+  const names = shut.slice(0, 3).map((x) => w.net.hubs[x.hub]!.name);
+  return PENDING.coverClosed(names, shut.length - names.length, pct(w.cfg.windows.brokerMaxLostShare), w.cfg.windows.coverDays);
+}
+
 export function Book(): JSX.Element {
   useData();
   const g = S.game!;
@@ -403,9 +415,11 @@ export function Book(): JSX.Element {
   const hours = Math.max(1, Math.round((roundAt(w) - w.t) / 60));
   const feePct = w.cfg.board.posterFeePct;
   const [tendering, setTendering] = useState<number | null>(S.openLoad);
+  const cover = coverLine(w, c);
   return (
     <Panel title={BROKERAGE.bookHeader(c.name, tendered.length + onBoard.length + moving.length, fd(marginThisMonth(c)))}>
       <UnderStakeCard c={c} />
+      {cover ? <p class="muted small">{cover}</p> : null}
       {held.length ? (
         <Card title={BROKERAGE.offered}>
           {held.map((l) => (

@@ -213,7 +213,8 @@ describe("delivery windows on: the board (tests 6, 7 and 8)", () => {
     expect(k.lateClaimShare).toBeLessThan(k.noShowClaimShare);
     expect(k.cancelClaimShare.urgent).toBe(k.noShowClaimShare);
     // The lost shipment's claim is the fall-off share: one figure for "the shipper gave up".
-    expect(ON.brokerRisk.fallOffShare).toBe(0.1); // Jeff, 2026-11-13: the brokers' charge at 10% (0.25.0)
+    // Jeff, 2026-11-13: the brokers' charge at 10% (0.25.0); Jeff, 2026-12-06: 7% (0.26.0, the live levers).
+    expect(ON.brokerRisk.fallOffShare).toBe(0.07);
   });
 
   it("holds the price while slack remains, walks it in the last two rounds never over the ceiling, and never walks a player poster's pay (test 8)", () => {

@@ -130,9 +130,17 @@ describe("delivery windows batch 7", () => {
       expect(brokerUncovered(w, c.id, hub)).toBe(true);
       expect(brokerUncovered(w, c.id, hub + 1)).toBe(false);
     }
-    // A player's brokerage (linked to its carrier) isn't held by the rule.
+    // A player's brokerage (linked to its carrier) isn't held by the rule with windows.coverEveryBroker off; on in the
+    // live levers since 0.26.0 (Jeff, 2026-12-06), it is (cover-every-broker.test.ts).
     const carrier = w.companies.find((c) => c.role === "carrier")!;
     brokers[0]!.partnerId = carrier.id;
-    expect(brokerUncovered(w, brokers[0]!.id, hub)).toBe(false);
+    expect(brokerUncovered(w, brokers[0]!.id, hub)).toBe(true);
+    const k = w.cfg.windows as { coverEveryBroker: boolean };
+    k.coverEveryBroker = false;
+    try {
+      expect(brokerUncovered(w, brokers[0]!.id, hub)).toBe(false);
+    } finally {
+      k.coverEveryBroker = true;
+    }
   }, 120_000);
 });

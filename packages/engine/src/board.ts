@@ -1,5 +1,5 @@
 import { acceptTender, autoTenders, expireTenders, mayTake, settleTender } from "./contracts.js";
-import { holdsAtEnd, onAssign, onFallOff } from "./brokerage.js";
+import { holdsAtEnd, onAssign, onFallOff, ownLoadBlock } from "./brokerage.js";
 import { fmtInt, fuelPrice } from "./economics.js";
 import { econCleared } from "./econMonth.js";
 import { seasonality, EQUIPMENT } from "./demand.js";
@@ -83,10 +83,12 @@ export function runBoardRound(w: World): RoundResult {
   let clearedRateSum = 0;
   // The AP cap (token.payment.factoring.contract): a broker's load clears only within what its bond covers.
   const books = contractOn(w) ? brokerBooks(w) : undefined;
+  const ownFloorOn = w.cfg.brokerage.ownCarrierFloor === true;
   for (const bid of bids) {
     const load = w.loads.get(bid.loadId)!;
     if (load.status !== "open" || truckTaken.has(bid.truckId)) continue;
     if (books && bookingCapBlock(w, load, bid.rate, books)) continue;
+    if (ownFloorOn && ownLoadBlock(w, companyById(w, bid.companyId), load, bid.rate) !== null) continue; // brokerage.ownCarrierFloor: the lane's rate may have moved this round
     truckTaken.add(bid.truckId);
     assign(w, load, truckById(w, bid.truckId), bid, byHand.has(bid.truckId));
     companyById(w, bid.companyId).bidStats.wins++;
@@ -198,6 +200,7 @@ function manualRoundBids(w: World): Bid[] {
     // lone bid clears at its own rate, so the holder's bid clears at no more than Book now ("a fresh posting's price").
     const held = load.firstCall?.state === "open" && load.firstCall.companyId === company.id;
     const rate = Math.min(mb.rate, hardCap(w, load), held ? load.bookNow : Infinity);
+    if (ownLoadBlock(w, company, load, rate) !== null) continue; // brokerage.ownCarrierFloor
     out.push({ loadId: load.id, truckId, companyId: company.id, rate, deadheadMi, score: scoreBid(w, load.ceiling, rate, company.reputation, deadheadMi, homeEdge(w, company, load.origin)), tiebreak: 0 });
   }
   w.manualBids.clear();
@@ -282,6 +285,8 @@ export function bookLoad(w: World, company: Company, truck: Truck, load: Load, d
   if (company.authority.status !== "active") return "your authority isn't active";
   if (load.releasedBy?.includes(company.id)) return "you released that load: it's another carrier's now";
   if (!mayTake(w, company, load)) return load.tenderedTo ? "that load is tendered to another carrier" : "local shippers only for now";
+  const own = ownLoadBlock(w, company, load, rate); // brokerage.ownCarrierFloor
+  if (own) return own;
   settleTender(w, company, load);
   if (!(rate > 0)) return "that load has no book-now price";
   // The AP cap: a booking that would push the load's broker past its bond is refused.
@@ -352,6 +357,7 @@ export function autoBook(w: World): void {
           const be = estimateBreakEven(w, at, load, dh, fuel, team);
           const min = Math.max(be * (1 + want), floorRate(w, load, be, floor, desperate));
           if (load.bookNow < min) continue;
+          if (ownLoadBlock(w, company, load, load.bookNow) !== null) continue; // brokerage.ownCarrierFloor
           const profit = (load.bookNow - be) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - dockWaitCost(w, at, load, dh, team, plan.startT);
           if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit };
         }

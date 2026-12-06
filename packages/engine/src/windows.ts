@@ -914,13 +914,39 @@ export function lostShare(w: World, key: string): { taken: number; lost: number;
 export const aiBroker = (w: World, id: number): boolean => !byPlayer(w, id);
 
 /**
- * windows.brokerMaxLostShare: the AI brokers lose too much of what they take at this hub for this AI broker to take
- * another tender there (batch 7: the hub's tally across the AI brokers). A player's brokerage is never held by it.
+ * windows.brokerMaxLostShare: the AI brokers lose too much of what they take at this hub for this broker to take
+ * another tender there (batch 7: the hub's tally across the AI brokers). A player's brokerage is held by it only with
+ * windows.coverEveryBroker on (Jeff, 2026-12-06); the tally stays the AI brokers' alone either way.
  */
 export function brokerUncovered(w: World, brokerId: number, hub: number): boolean {
-  if (!brokerCoverOn(w) || !aiBroker(w, brokerId)) return false;
+  if (!brokerCoverOn(w)) return false;
+  if (w.cfg.windows!.coverEveryBroker !== true && !aiBroker(w, brokerId)) return false;
+  return hubUncovered(w, hub);
+}
+
+/** The hub's AI brokers lost brokerMaxLostShare or more of what they took over the trailing coverDays. */
+function hubUncovered(w: World, hub: number): boolean {
   const s = lostShare(w, brokerKey(hub)).share;
   return s !== null && s >= w.cfg.windows!.brokerMaxLostShare;
+}
+
+/**
+ * The hubs whose shippers offer this broker no tender today under the cover rule (brokerUncovered), with the AI brokers'
+ * loads taken and lost there over the trailing coverDays; empty when the rule doesn't hold this broker. For the
+ * brokerage's panel.
+ */
+export function uncoveredHubsFor(w: World, brokerId: number): { hub: number; taken: number; lost: number }[] {
+  if (!brokerCoverOn(w)) return [];
+  if (w.cfg.windows!.coverEveryBroker !== true && !aiBroker(w, brokerId)) return [];
+  const out: { hub: number; taken: number; lost: number }[] = [];
+  for (const key of Object.keys(w.winTally ?? {})) {
+    if (!key.startsWith("b:")) continue;
+    const hub = Number(key.slice(2));
+    if (!hubUncovered(w, hub)) continue;
+    const { taken, lost } = lostShare(w, key);
+    out.push({ hub, taken, lost });
+  }
+  return out.sort((a, b) => a.hub - b.hub);
 }
 
 /**

@@ -651,7 +651,8 @@ function tenderToBroker(w: World, load: Load, brokers: Company[], contractShippe
   for (const b of brokers) {
     const order = b.orders.find((o) => o.kind === "broker");
     if (order && order.kind === "broker" && b.openBrokerLoads < order.maxOpenLoads && brokerLicensed(w, b)) {
-      // Windows batch 6: an AI broker that loses too much of what it takes at this hub doesn't take another tender here.
+      // Windows batch 6: an AI broker that loses too much of what it takes at this hub doesn't take another tender here;
+      // with windows.coverEveryBroker on, no broker does (windows.ts brokerUncovered).
       if (brokerUncovered(w, b.id, load.origin)) {
         uncovered = true;
         continue;
