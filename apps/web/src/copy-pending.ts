@@ -700,6 +700,35 @@ export const PENDING = withGrammar({
   soundProgressOf: (pct: string, have: string, of: string) => `${pct} of the way: ${have} of ${of} FD, counting what's held toward your truck`,
   // Item 10e: the days-off warning counts the days left as the truck's card does (board.ts daysOffLeft).
   cutDaysOffLeft: (had: number, left: number) => `You've had ${had} ${had === 1 ? "day" : "days"} at home, ${left} ${left === 1 ? "day" : "days"} off left. Go back out now and your days-away count won't clear.`,
+  // Engineering's placeholders for the writer (the player round of 2026-11-24, third page batch: what QA saw).
+  // Item 1: the switches' own short names (aria-label); their long text describes them (aria-describedby).
+  nightStopSwitchName: "Stop in a town at night",
+  // Item 2: on a load's sheet while the player's own bid on it waits for its round.
+  bidInHere: (rate: string, hour: string) => `Your bid of ${rate}/mi is in. The round clears at ${hour}.`,
+  // Item 3: Post more bond's confirm button (Brokerage.tsx PostBond).
+  bondPostGo: (fd: string) => `Post ${fd} FD`,
+  // Item 4: the pay card adds up line by line: the owner's draw is a cost in the profit (as the board's chip counts it),
+  // then comes back below it, since it stays with the company. The profit row is the load's own, from its settlement.
+  payDrawCost: "Your draw as the driver",
+  payDrawBack: "Your draw, which stays with you",
+  payProfitLoad: "Profit on this load",
+  // The board's chip at booking, beside it: an estimate that also set aside what the settlement doesn't charge the load.
+  payBoardSaid: (fd: string, repairs: boolean) =>
+    `At booking the board said ${fd}: an estimate that also set aside insurance${repairs ? ", repairs" : ""} and the empty miles to your next load, at that day's fuel price.`,
+  // Item 5: "Not yet" says the goal the bar counts toward, held FD included (figures.ts firstTruckLine atAll).
+  soundNotYetHeld: (fd: string) => `Not yet: buy once you have ${fd} FD, counting what's held toward your truck, for signing and a cushion of costs.`,
+  // Item 6: the guide's costs step names every cost, so its figures add up to what was kept.
+  // `rest`: the other costs after fuel, each with its figure (costsLessor and the rest below).
+  costsLastLoadAll: (from: string, to: string, paid: string, fuel: string, rest: string[], held: string, kept: string, date: string) =>
+    `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}${rest.map((x) => `, ${x}`).join("")}, and ${held} was held toward your own truck; you kept ${kept} FD. The month report comes to Money on ${date}, with the whole picture.`,
+  costsLessor: (fd: string) => `the lessor ${fd}`,
+  costsUpkeep: (fd: string) => `upkeep ${fd}`,
+  costsDriver: (fd: string) => `your driver ${fd}`,
+  costsTolls: (fd: string) => `tolls ${fd}`,
+  costsFee: (fd: string) => `the settlement fee ${fd}`,
+  // Item 7: Rates, a figure at the measure's top (freight.ts ratio clamp): it says "at least".
+  ratesCapped: (top: string) => `${top}+`,
+  ratesCappedNote: (top: string) => `${top}+ means ${top} or more: the count stops there.`,
 } as const);
 
 /** Explanations that replace copy.ts EXPLAIN's (ui/Explain.tsx reads these first); fold in with the rest. */

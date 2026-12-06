@@ -81,6 +81,12 @@ export const S = {
   idleFrom: new Map<number, number>(),
   /** Loads the player bid on or booked by hand, so the Truck card can tell the dispatcher's loads from the player's own. */
   handLoads: new Set<number>(),
+  /**
+   * The break-even the board priced a load booked or bid on by hand at, by load (board.ts boardRows' `be`), so the pay card
+   * can give the chip's estimate beside what the load made (QA's players-bc pass: +2,396 at booking, +2,653 paid). Lost
+   * with a reload: the card then gives the load's own profit alone.
+   */
+  bookedBe: new Map<number, number>(),
   /** Standing: first calls the player turned down by hand, so the feed says so rather than that the call lapsed. */
   declinedCalls: new Set<number>(),
   /** Staff the player hired or offered a job by hand, so a hire the page announces is auto-staff's alone (the long runs, 6). */
@@ -132,7 +138,7 @@ export const S = {
   intel: { card: null as number | null, back: null as Tab | null, q: "", myHub: false, hub: null as string | null, players: false, brokers: false, sort: "miles" as "miles" | "trucks" | "month", shown: 50 },
   homeNow: new Set<number>(),
   /** The last delivery, shown on the Truck tab until OK (S7); Money keeps a dot until it's opened. */
-  delivered: null as null | { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null },
+  delivered: null as null | { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null },
   /** Money's dot: what's new there since the last visit, a delivery's invoice or pay that landed (QA item 8: a lease has no invoices). */
   moneyDot: false as false | "invoice" | "paid",
   /** The lane each invoice was for, by receivable id, as this page saw the deliveries (Money's "Load" column). */
@@ -188,7 +194,7 @@ export const S = {
  * the return card alone). Everything else in S is the page's or the browser's and stays: KEPT_ACROSS_WORLDS.
  */
 export const PER_WORLD = [
-  "entry", "selTruck", "selHub", "cityView", "townView", "openLoad", "handBids", "bookedLoads", "idleFrom", "handLoads",
+  "entry", "selTruck", "selHub", "cityView", "townView", "openLoad", "handBids", "bookedLoads", "idleFrom", "handLoads", "bookedBe",
   "boardPoster", "boardSortOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "homeNow",
   "delivered", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",

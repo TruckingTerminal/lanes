@@ -12,7 +12,7 @@ import { Julia } from "../Walkthrough.js";
 import { iuliiaFirst } from "../../iuliia.js";
 import { formOf, formOrders, keepAside, ordersFrom, readAside } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
-import { selectOnFocus } from "../fields.js";
+import { selectOnFocus, Switch } from "../fields.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 const checked = (id: string): boolean => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
@@ -183,8 +183,8 @@ export function DispatcherCard(): JSX.Element {
   const switchRow = (
     <label class="row switchrow">
       {/* The switch's state in the markup too (aria-checked), for readers that don't take a checkbox's own state. */}
-      {/* Named by its label (QA: both switches read "on", the box's value, not their words). */}
-      <input type="checkbox" role="switch" checked={switchOn} aria-checked={switchOn} aria-labelledby="dispatcher-switch-label" onChange={(e) => flip((e.currentTarget as HTMLInputElement).checked)} />
+      {/* Named by its own short name (QA: both switches read "on", the box's value, not their words, even labelled by an id). */}
+      <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={flip} />
       <span id="dispatcher-switch-label">{DISPATCHER.switchLabel}</span>
     </label>
   );
@@ -257,7 +257,7 @@ export function DispatcherCard(): JSX.Element {
       {/* businesses.parking.stopInTown: where a truck sleeps when no site is in reach (the company's choice, kept by the engine). */}
       {w.cfg.businesses.parking.stopInTown ? (
         <label class="row switchrow">
-          <input type="checkbox" role="switch" checked={c.nightStop === "town"} aria-checked={c.nightStop === "town"} aria-labelledby="nightstop-switch-label" onChange={(e) => act({ type: "set_night_stop", choice: (e.currentTarget as HTMLInputElement).checked ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
+          <Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label" onFlip={(on) => act({ type: "set_night_stop", choice: on ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
           <span class="small" id="nightstop-switch-label">{w.cfg.businesses.parking.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(w.cfg.businesses.parking.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}</span>
         </label>
       ) : null}

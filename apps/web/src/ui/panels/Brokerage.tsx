@@ -13,7 +13,7 @@ import { bumpData, isPhone, me, openIntel, order, S, toast, useData } from "../.
 import { layerDay } from "../../tabs.js";
 import { Btn, Card, Kv, Panel } from "../bits.js";
 import { InvoiceRows } from "./CashNow.js";
-import { NAME_MAX, NameField, nameOf } from "../fields.js";
+import { NAME_MAX, NameField, nameOf, Switch } from "../fields.js";
 import { brokerMarketIuliia, brokerMarketLine, brokeragePathLine } from "../../brokersignal.js";
 
 /**
@@ -655,7 +655,7 @@ export function Carriers(): JSX.Element {
           <>
             <label class="row switchrow">
               <span class="grow">{BROKERAGE.ownFirst(partner.name)}</span>
-              <input type="checkbox" role="switch" checked={ownFirst} onChange={(e) => setOwnFirst((e.currentTarget as HTMLInputElement).checked)} />
+              <Switch on={ownFirst} name={BROKERAGE.ownFirst(partner.name)} onFlip={setOwnFirst} />
             </label>
             <p class="muted small">{BROKERAGE.ownFirstRate(partner.name)}</p>
           </>
@@ -770,7 +770,8 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
           <p class="small">{PENDING.bondSheetBack(k.exitDays, fd(k.roles.broker))}</p>
           <div class="row">
             <Btn primary onClick={() => void send({ type: "stake_fd", fd: ask }, PENDING.bondPosted(fd(ask))).then((ok) => ok && setAsk(null))}>
-              {PENDING.stakeGo(fd(ask))}
+              {/* QA's players-bc pass: the bond's own word, not the stake's ("STAKE 1,000 FD" under "Post more bond?"). */}
+              {PENDING.bondPostGo(fd(ask))}
             </Btn>
             <Btn ghost onClick={() => setAsk(null)}>
               {FINANCE.notNow}

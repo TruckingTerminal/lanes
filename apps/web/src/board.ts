@@ -344,6 +344,17 @@ export function profitOver(w: World, t: { lease: Truck["lease"] } | undefined, r
   // token.settlementFee: a share of gross like the lessor's (0 off), as break-even counts it (economics.ts).
   return (rate - be) * miles * ((t && t.lease !== "owned" ? 1 - w.cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(w.cfg));
 }
+/**
+ * The board's chip for a load at the rate it cleared, from the break-even it was priced at when booked or bid on
+ * (profitOver, the chip's own arithmetic). It differs from the pay card's profit (rolling.ts payProfit) by what
+ * break-even sets aside that the settlement doesn't charge the load: the insurance's share per loaded mile, expected
+ * repairs on an owned truck, and the empty run expected after delivery (its fuel, the driver's pay and upkeep), all at
+ * that day's fuel price and empty miles.
+ * `repairs`: break-even counted repairs (an owned truck).
+ */
+export function boardEstimate(w: World, t: Truck, load: Load, be: number): { fd: number; repairs: boolean } {
+  return { fd: profitOver(w, t, load.clearedRate, be, load.miles), repairs: t.lease === "owned" };
+}
 /** A chip figure: whole FD up to 9,999, then thousands to one place ("12.4k"); no sign. */
 export function chipFd(x: number): string {
   const a = Math.abs(x);

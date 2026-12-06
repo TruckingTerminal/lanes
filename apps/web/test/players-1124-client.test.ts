@@ -121,8 +121,10 @@ describe("the dispatcher's form keeps what's typed (item 3; part A question 5)",
     expect(panel).toContain('<div class="stack dispatcherform" onInput={record} onChange={record} onFocusIn={(e) => void raiseForField(e.target)}>');
     expect(panel).toContain("if (!waiting && (draftOf(c.id) || sentOf(c.id))) {");
     expect(panel).toContain("{draft ? <p class=\"small warn dispatcherunsaved\">{PENDING.dispatcherUnsaved}</p> : null}");
-    expect(panel).toContain("checked={switchOn} aria-checked={switchOn}");
-    expect(panel).toContain('aria-checked={c.nightStop === "town"}');
+    // The third batch draws both through Switch (ui/fields.tsx), which sets checked and aria-checked from `on`.
+    expect(panel).toContain("<Switch on={switchOn}");
+    expect(panel).toContain('<Switch on={c.nightStop === "town"}');
+    expect(src("ui", "fields.tsx")).toContain("checked={p.on} aria-checked={p.on}");
   });
 });
 

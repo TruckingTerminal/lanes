@@ -1,7 +1,7 @@
 import { moving } from "../motion.js";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { dayOf } from "@lanes/engine";
+import { dayOf, type Company, type World } from "@lanes/engine";
 
 /** How long Julia's "your dispatcher bids when you don't" line stands after the first bid by hand, in game days (QA's 0.24.1 replay, item 12). */
 const DISPATCHER_LINE_DAYS = 2;
@@ -22,6 +22,7 @@ import { financeLine } from "./panels/Finance.js";
 import { letDispatcherBid, nextRoundHour } from "../logic.js";
 import { Loop } from "./Loop.js";
 import { CompanySoFar, milestoneHeld, MilestoneLine, milestoneScope } from "./Milestones.js";
+import { Switch } from "./fields.js";
 import { WhatNowAnswer, WhatNowChip } from "./WhatNow.js";
 import { ReturnCard } from "./ReturnCard.js";
 import { kindInView } from "../companies.js";
@@ -467,8 +468,10 @@ export function Caption(): JSX.Element | null {
       ),
     );
   }
-  // The lock's lifting (tutorial.ts): once, for a player who was in her beats, before the dispatcher's line.
-  if (!firstLoadLocked(g.w, c) && seen("tut:truck:0") && !seen("tut:open")) {
+  // The lock's lifting (tutorial.ts): once, for a player who was in her beats, before the dispatcher's line. QA's players-bc
+  // pass (row 9): a bid by hand placed before Next on her first Truck beat said nothing of the bid; a bid still waiting
+  // for its round says so here whatever beat she was on (liftLine).
+  if (liftLine(g.w, c, seen)) {
     // "I'll say when it's paid": the promise is kept when the pay lands, so the line retires itself then and the paid
     // step says it (QA item 8: it stood four weeks after the pay, holding every milestone off).
     if (c.delivered > 0) queueMicrotask(() => mark("tut:open"));
@@ -616,7 +619,7 @@ export function IuliiaPanel(): JSX.Element {
       <Walkthrough />
       <CompanySoFar />
       <label class="row switchrow">
-        <input type="checkbox" role="switch" checked={iuliiaMuted()} onChange={(e) => setIuliiaMuted((e.currentTarget as HTMLInputElement).checked)} />
+        <Switch on={iuliiaMuted()} name={CAPTION.quiet} onFlip={setIuliiaMuted} />
         <span>{CAPTION.quiet}</span>
       </label>
       <p class="muted small">{CAPTION.quietNote}</p>
@@ -680,4 +683,14 @@ export function ReportCard(): JSX.Element | null {
       </div>
     </Card>
   );
+}
+
+/**
+ * Whether Julia's strip says the first load's lock has lifted (TUTORIAL.unlocked, PENDING.unlockedBid or unlockedOpen):
+ * once, for a player who passed her first Truck beat, or for any player whose bid by hand still waits for its round, so
+ * a bid placed with the guide on any step is said with when it clears.
+ */
+export function liftLine(w: World, c: Company, seen: (key: string) => boolean): boolean {
+  if (firstLoadLocked(w, c) || seen("tut:open")) return false;
+  return seen("tut:truck:0") || unlockedBy(w, c) === "bid";
 }

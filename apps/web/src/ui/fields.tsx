@@ -49,6 +49,40 @@ export function NameField(p: { id: string; typed: string; suggestion: string; ma
   );
 }
 
+/**
+ * A switch (a checkbox with role="switch"): named by its own few words (aria-label), never by the box's value ("on") or a
+ * paragraph; a longer text beside it is its description (aria-describedby); its state is aria-checked. QA's players-bc
+ * pass: both dispatcher switches read "on" though each was labelled by an id.
+ */
+export function Switch(p: { on: boolean; name: string; describedBy?: string; onFlip: (on: boolean) => void }): JSX.Element {
+  return <input type="checkbox" role="switch" checked={p.on} aria-checked={p.on} aria-label={p.name} aria-describedby={p.describedBy} onChange={(e) => p.onFlip((e.currentTarget as HTMLInputElement).checked)} />;
+}
+
+/**
+ * Whether a key pressed with focus on `target` belongs to that field or control rather than to the game's keys (main.tsx:
+ * Space and 1–4 for the clock, F, + - 0, ?, Esc). Any key, in a text or number box, a select, a text area or editable
+ * text. Space (and Enter) on a button, link, switch, checkbox or a fold's summary too, since they press it themselves:
+ * always before a company has joined (`playing` false: the title and the first steps), and in the game only when the
+ * control shows keyboard focus, so a button left focused by a click or a tap still leaves Space to the clock.
+ * QA's players-bc pass: Space presses meant for the name box reached the clock.
+ */
+export function keyOwnedByField(target: EventTarget | null, key: string, playing = false): boolean {
+  const el = target as (Element & { isContentEditable?: boolean }) | null;
+  if (!el || typeof el.closest !== "function") return false;
+  if (el.closest("input,select,textarea,[contenteditable]:not([contenteditable=false])") || el.isContentEditable) return true;
+  if (key !== " " && key !== "Enter") return false;
+  const control = el.closest("button,a[href],summary,[role=button],[role=switch],[role=checkbox],[role=tab],[role=menuitem]");
+  return control !== null && (!playing || keyboardFocus(control));
+}
+/** Whether a control shows keyboard focus (reached by Tab, not by a click or a tap); true where the page can't tell. */
+function keyboardFocus(el: Element): boolean {
+  try {
+    return typeof el.matches !== "function" || el.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
 /** Inputs focused by this press: their mouseup is the one that would undo the selection. */
 const focusedByPress = new WeakSet<EventTarget>();
 

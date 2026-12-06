@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { condition, crewed, dayOf, ordersWaitForHand, settlementShare, type Company, type World } from "@lanes/engine";
 import { firstTruckLine } from "./figures.js";
 import { closedMonths } from "./books.js";
-import { lastSettled } from "./rolling.js";
+import { lastSettled, type PayLine } from "./rolling.js";
 import type { Tab } from "./tabs.js";
 import { STEP9 } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
@@ -387,7 +387,25 @@ export function costsStepDo(w: World, c: Company): string {
   const when = shortDate(m + 1);
   const last = lastSettled(worldScope(w, c));
   if (!last) return PENDING.costsNoLoad(when);
-  const l = last.line;
+  const p = costsFigures(last.line);
   const r = fdFull;
-  return PENDING.costsLastLoad(last.from, last.to, r(l.load + l.detention), r(l.fuel), r(l.lessor), r(l.upkeep), r(l.held), r(l.yours), when);
+  const rest = [PENDING.costsLessor, PENDING.costsUpkeep, PENDING.costsDriver, PENDING.costsTolls, PENDING.costsFee].flatMap((say, i) => (i === 0 || p.rest[i]! > 0 ? [say(r(p.rest[i]!))] : []));
+  return PENDING.costsLastLoadAll(last.from, last.to, r(p.paid), r(p.fuel), rest, r(p.held), r(p.kept), when);
+}
+
+/**
+ * The costs step's figures in whole FD, every cost the settlement charged (QA's players-bc pass: tolls and the settlement
+ * fee were left out, so the line didn't add to what was kept). Each is rounded on its own; the rounding's remainder (a
+ * few FD at most) goes to the largest cost, so paid less the costs and the hold is what was kept, as the line reads.
+ * `rest`: the lessor, upkeep, the hired driver, tolls, the settlement fee.
+ */
+export function costsFigures(l: PayLine): { paid: number; fuel: number; rest: number[]; held: number; kept: number } {
+  const paid = Math.round(l.load + l.detention);
+  const held = Math.round(l.held);
+  const kept = Math.round(l.yours);
+  const costs = [l.fuel, l.lessor, l.upkeep, l.driver, l.tolls, l.settlement].map((x) => Math.round(x));
+  const off = paid - held - kept - costs.reduce((a, b) => a + b, 0);
+  const big = costs.indexOf(Math.max(...costs));
+  costs[big] = costs[big]! + off;
+  return { paid, fuel: costs[0]!, rest: costs.slice(1), held, kept };
 }

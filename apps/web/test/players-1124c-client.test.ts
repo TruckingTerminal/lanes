@@ -128,11 +128,10 @@ describe("items 5 and 6: the name box's count, and the switches' names", () => {
     expect(parts[2]!.props.children).toBe(PENDING.nameSpacesOnly);
   });
 
-  it("each switch is named by its label", () => {
+  it("each switch is named by its own short name, its long text its description (third batch, item 1)", () => {
     const d = src("ui", "panels", "Dispatcher.tsx");
-    expect(d).toContain('aria-labelledby="dispatcher-switch-label"');
-    expect(d).toContain('<span id="dispatcher-switch-label">');
-    expect(d).toContain('aria-labelledby="nightstop-switch-label"');
+    expect(d).toContain("<Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={flip} />");
+    expect(d).toContain('name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label"');
     expect(d).toContain('id="nightstop-switch-label"');
   });
 });
@@ -166,9 +165,9 @@ describe("items 7, 8 and 9 from a test world", () => {
     const lastMonth = c.lastMonth;
     c.lastMonth = undefined as unknown as typeof c.lastMonth;
     if (!lastSettled(worldScope(w, c))) expect(costsStepDo(w, c)).toBe(PENDING.costsNoLoad(when));
-    const line = { load: 2943, detention: 0, fuel: 497, lessor: 441, upkeep: 106, held: 883, yours: 937, draw: 0 } as PayLine;
+    const line = { load: 2943, detention: 0, fuel: 497, lessor: 441, upkeep: 106, driver: 0, tolls: 39, settlement: 40, held: 883, yours: 937, draw: 0 } as PayLine;
     noteSettled(worldScope(w, c), { from: "Gahanna", to: "Bridgeport", day: m, line });
-    expect(costsStepDo(w, c)).toBe(PENDING.costsLastLoad("Gahanna", "Bridgeport", "2,943", "497", "441", "106", "883", "937", when));
+    expect(costsStepDo(w, c)).toBe(PENDING.costsLastLoadAll("Gahanna", "Bridgeport", "2,943", "497", ["the lessor 441", "upkeep 106", "tolls 39", "the settlement fee 40"], "883", "937", when));
     c.lastMonth = { revenueFd: 0, loads: 0, onTime: 0, spentFd: 0, closedDay: m } as typeof c.lastMonth;
     expect(costsStepDo(w, c)).toBe(PENDING.costsMonth);
     c.lastMonth = lastMonth;
@@ -209,7 +208,7 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
   it("(a) the pay card gives the profit as the board's chip counts it: Yours plus the hold, less the owner's draw", () => {
     expect(payProfit({ yours: 937, held: 883, draw: 0 })).toBe(1820);
     expect(payProfit({ yours: 937, held: 883, draw: 400 })).toBe(1420);
-    expect(src("ui", "panels", "Rolling.tsx")).toContain("[[PENDING.payProfit,");
+    expect(src("ui", "panels", "Rolling.tsx")).toContain("[[PENDING.payProfitLoad,");
   });
 
   it("(b, c) the first-truck figure is what's still to find; the bar's share is of the whole, the hold counted on both sides", async () => {

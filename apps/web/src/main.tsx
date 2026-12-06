@@ -25,10 +25,11 @@ import { MemoryDb } from "./memdb.js";
 import { bumpData, bumpTick, feed, holdStill, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setLayout, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type Session, type TitleMenu } from "./state.js";
 import { App } from "./ui/App.js";
 import { askWhatNow } from "./ui/WhatNow.js";
+import { keyOwnedByField } from "./ui/fields.js";
 import { poachResult } from "./ui/panels/Staff.js";
 import { returnFor, saveVisit } from "./returncard.js";
 import { checkVersion } from "./version.js";
-import { lostWhy, profitOver } from "./board.js";
+import { boardEstimate, lostWhy, profitOver } from "./board.js";
 import { firstTruckLine } from "./figures.js";
 import { PENDING } from "./copy-pending.js";
 import { panelsMoved } from "./panelclock.js";
@@ -176,7 +177,11 @@ function onEvent(s: Session, e: GameEvent): void {
       const line = payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 });
       if (fresh) S.invoiceLanes.set(fresh.id, ends(e.loadId, e.origin, e.dest).join(" → "));
       const driver = truck.driverId ? w.staff[truck.driverId - 1] : undefined;
-      S.delivered = { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], lateH: e.onTime ? 0 : Math.max(0, Math.ceil(((w.cfg.docks.lateFromArrival && load.arrivedT !== undefined ? load.arrivedT : w.t) - onTimeBy(w, load)) / 60)), line, paid, hiredDriver: driver && !driver.owner ? driver.name : null };
+      // The board's estimate at booking, for a load booked or bid on by hand this sitting (state.ts bookedBe), at the rate it cleared.
+      const be = S.bookedBe.get(load.id);
+      S.bookedBe.delete(load.id);
+      const estimate = be === undefined ? null : boardEstimate(w, truck, load, be);
+      S.delivered = { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], lateH: e.onTime ? 0 : Math.max(0, Math.ceil(((w.cfg.docks.lateFromArrival && load.arrivedT !== undefined ? load.arrivedT : w.t) - onTimeBy(w, load)) / 60)), line, paid, hiredDriver: driver && !driver.owner ? driver.name : null, estimate };
       S.moneyDot = fresh ? "invoice" : "paid";
       // The menu system §2.4: the pay landing: the toast with what reached you, then the spark to the cash. QA's M4.4: on
       // terms that leave the pay waiting (the invoice the player holds), the toast says when it's due, and the costs that
@@ -522,7 +527,9 @@ function wireKeys(): void {
   document.addEventListener("webkitfullscreenchange", () => S.game && fitMap());
   // F toggles full screen, + - 0 zoom the map, Esc restores the split layout; in the test world only, space pauses and 1–4 set the speed.
   document.addEventListener("keydown", (ev) => {
-    if ((ev.target as HTMLElement).closest("input,select,textarea")) return;
+    // Never while a field holds focus (a text or number box, a select). Space or Enter on a button is the button's before
+    // a company has joined, and in the game only when the button shows keyboard focus (fields.tsx).
+    if (keyOwnedByField(ev.target, ev.key, Boolean(S.game?.player))) return;
     const g = S.game;
     if (!g) return;
     if (ev.key === "f" || ev.key === "F") toggleFullscreen();

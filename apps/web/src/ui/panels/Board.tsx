@@ -491,6 +491,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const book = async () => {
     S.bookedLoads.add(l.id);
     S.handLoads.add(l.id);
+    S.bookedBe.set(l.id, r.be);
     const res = await order({ type: "book_load", truckId: truck.id, loadId: l.id }, ROUND.toastBooked);
     if (!res.ok) return setNote({ text: refusal(res.reason), bad: true });
     iuliiaSay("load:book");
@@ -520,6 +521,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     else iuliiaSay("load:bid");
     S.handBids.set(l.id, { rate: bid, be: r.be, truckId: truck.id, from: w.net.places[l.originPlace]!.name, to: w.net.places[l.destPlace]!.name, ...(r.files ? { filed: true } : {}), ...(windowsOn(w) && l.latestPickupT !== undefined ? { closes: l.latestPickupT } : {}) });
     S.handLoads.add(l.id);
+    S.bookedBe.set(l.id, r.be);
     S.result = null;
     toast(answer);
     S.openLoad = null;
@@ -645,6 +647,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           sit here in the sheet, above the pinned block, so the block holds the controls at one height. On the laptop it
           is shorter too, so the route above stays in view. */}
       {!r.files && !r.block ? <DockWarning w={w} t={truck} l={l} dh={r.dh} /> : null}
+      {/* QA's players-bc pass (row 9): the player's own bid on this load, said on its sheet with its round, whatever Julia's guide is on. */}
+      {bidHere ? <p class="small bidinhere">{PENDING.bidInHere(mine!.rate.toFixed(2), nextRoundHour())}</p> : null}
       {betLine && !bidShut ? <p class="small muted betline">{betLine}</p> : null}
       {bidOut && !bidShut ? <p class="small muted">{PENDING.bidReach(MANUAL_BID_MAX_DEADHEAD_MI)}</p> : null}
       {bidWhy && !bidShut && !bidOut && note?.text !== bidWhy ? <p class={cls("small", fieldWhy === "empty" ? "muted" : "bad")}>{bidWhy}</p> : null}

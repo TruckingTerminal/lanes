@@ -400,7 +400,11 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   const verdict = !met
     ? loads !== null
       ? PENDING.soundNotYetPlan(loads, weeksOff !== null ? spanOfWeeks(weeksOff) : null, fdFull(Math.round(perLoad / 10) * 10), shown100(progress))
-      : PENDING.soundNotYet(fdFull(Math.round(at / 100) * 100), loads, weeksOff)
+      : // QA's players-bc pass: "buy once you have 69,000 FD in cash" beside a bar's 70,249 was one goal said two ways (the
+        // cash, and the cash with the FD held toward the truck); with FD held, the verdict says the bar's own figure.
+        plan.deposit >= 0.5
+        ? PENDING.soundNotYetHeld(fdFull(Math.round(atAll)))
+        : PENDING.soundNotYet(fdFull(Math.round(at / 100) * 100), loads, weeksOff)
     : later
       ? PENDING.soundOrder(shortDate(pick.arrivesDay))
       : PENDING.soundBuy;

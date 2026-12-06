@@ -64,6 +64,8 @@ export function DeliveredCard(): JSX.Element | null {
   // Each pay row explains itself (explain.ts); the lessor's share from what the load paid.
   const f = (k: string, label: string, v: string, fdIn?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn }}>{v}</Fig>];
   const det = d.line.detentionAt;
+  const profit = payProfit(d.line);
+  const showProfit = d.line.held >= 0.5 || d.line.draw >= 0.5 || !!d.estimate;
   const rows: [string, string | JSX.Element][] = [
     [DELIVERED.load, fdFull(d.line.load)],
     ...(d.line.detention >= 0.5 ? ([[DELIVERED.detention(det.pickupH + det.deliveryH, det.pickupH && det.deliveryH ? "both" : det.pickupH ? "pickup" : "receiver"), `+${fdFull(d.line.detention)}`]] as [string, string][]) : []),
@@ -73,10 +75,16 @@ export function DeliveredCard(): JSX.Element | null {
     ...(d.line.upkeep >= 0.5 ? [f("pay.maintenance", DELIVERED.upkeep, minus(d.line.upkeep))] : []),
     ...(d.line.lessor >= 0.5 ? [f("pay.lessorShare", DELIVERED.lessor(pct(GAME_CONFIG.costs.npcLeaseShareOfGross)), minus(d.line.lessor), d.line.load)] : []),
     ...(d.line.settlement >= 0.5 ? [f("pay.settlement", DELIVERED.settlement(pct(settlementShare(GAME_CONFIG))), minus(d.line.settlement), d.line.load)] : []),
-    // 10a: the profit, as the board's chip counts it, then what's held from it and what reaches you.
-    ...(d.line.held >= 0.5 || d.line.draw >= 0.5 ? ([[PENDING.payProfit, `${payProfit(d.line) >= 0 ? "+" : "−"}${fdFull(Math.abs(payProfit(d.line)))}`]] as [string, string][]) : []),
+    // 10a, and QA's players-bc pass (the rows added to 2,996 over a profit of 2,653): the owner's draw is a cost in the
+    // profit, as the board's chip counts it, so it is shown above the profit; it stays with the company, so it comes back
+    // below the hold. Every row adds, line by line, down to Yours.
+    ...(showProfit && d.line.draw >= 0.5 ? ([[PENDING.payDrawCost, minus(d.line.draw)]] as [string, string][]) : []),
+    ...(showProfit ? ([[PENDING.payProfitLoad, `${profit >= 0 ? "+" : "−"}${fdFull(Math.abs(profit))}`]] as [string, string][]) : []),
     ...(d.line.held >= 0.5 ? [f("truck.leaseDeposit", DELIVERED.held, minus(d.line.held))] : []),
+    ...(showProfit && d.line.draw >= 0.5 ? ([[PENDING.payDrawBack, `+${fdFull(d.line.draw)}`]] as [string, string][]) : []),
   ];
+  // What the board's chip said at booking, as its own line: an estimate, beside what the load made (state.ts bookedBe).
+  const est = d.estimate ?? null;
   return (
     <Card
       class="delivered"
@@ -92,9 +100,10 @@ export function DeliveredCard(): JSX.Element | null {
       <Kv rows={rows} />
       <p class="payyours">
         <b>
-          {DELIVERED.yours} {fdFull(d.line.yours)} FD{d.line.draw >= 0.5 ? <span class="muted small"> · {DELIVERED.drawNote(fdFull(d.line.draw))}</span> : null}
+          {DELIVERED.yours} {fdFull(d.line.yours)} FD
         </b>
       </p>
+      {est ? <p class="muted small boardsaid">{PENDING.payBoardSaid(`${est.fd >= 0 ? "+" : "−"}${fdFull(Math.abs(est.fd))}`, est.repairs)}</p> : null}
       <p class="muted small">{d.paid}</p>
       {/* R5: "Getting paid" plays on the first settlement card. */}
       <StepMoment only="paid" />
