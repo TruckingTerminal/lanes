@@ -9,7 +9,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { firstTruckLine } from "../src/figures.js";
 import { fdFull } from "../src/format.js";
 import { TestGame } from "../src/game.js";
-import { payProfit, type PayLine } from "../src/rolling.js";
+import { payProfit, wholeLine, type PayLine } from "../src/rolling.js";
 import { keyOwnedByField, Switch } from "../src/ui/fields.js";
 import { ratioShown, ratioTop } from "../src/ui/panels/Rates.js";
 import { liftLine } from "../src/ui/Walkthrough.js";
@@ -219,21 +219,42 @@ describe("item 8: no game key acts while a field holds focus", () => {
     expect(keyOwnedByField(null, " ")).toBe(false);
   });
 
-  it("in the game a button left focused by a click leaves Space to the clock; one reached by the keyboard keeps it", () => {
-    /** A stand-in button whose control says whether it shows keyboard focus. */
-    const button = (shown: boolean) =>
-      ({ closest: (sel: string) => (sel.split(",").includes("button") ? { matches: (s: string) => s === ":focus-visible" && shown } : null) }) as unknown as EventTarget;
-    expect(keyOwnedByField(button(false), " ", true)).toBe(false);
-    expect(keyOwnedByField(button(true), " ", true)).toBe(true);
-    expect(keyOwnedByField(button(false), " ", false)).toBe(true);
-    expect(keyOwnedByField(button(false), " ")).toBe(true);
+  it("in the game a button left focused by a click leaves Space to the clock; one reached by Tab keeps it", () => {
+    expect(keyOwnedByField(el("button"), " ", true)).toBe(false);
+    expect(keyOwnedByField(el("button"), "Enter", true)).toBe(false);
+    expect(keyOwnedByField(el("button"), " ", false)).toBe(true);
+    expect(keyOwnedByField(el("button"), " ")).toBe(true);
     expect(keyOwnedByField(el("input"), " ", true)).toBe(true);
+    const m = src("main.tsx");
+    expect(m).toContain("      tabbed = false;\n      if ((ev.target as Element | null)?.closest?.(\"#map\")) return;");
+    expect(m).toContain('if (ev.key === "Tab") tabbed = true;');
   });
 
   it("the page's key handler asks first, before any key acts, on the title and in the game", () => {
     const m = src("main.tsx");
-    expect(m).toMatch(/document\.addEventListener\("keydown", \(ev\) => \{\n(\s+\/\/[^\n]*\n)*\s+if \(keyOwnedByField\(ev\.target, ev\.key, Boolean\(S\.game\?\.player\)\)\) return;\n\s+const g = S\.game;/);
+    expect(m).toMatch(/document\.addEventListener\("keydown", \(ev\) => \{\n(\s+\/\/[^\n]*\n)*\s+if \(ev\.key === "Tab"\) tabbed = true;\n\s+if \(keyOwnedByField\(ev\.target, ev\.key, Boolean\(S\.game\?\.player\) && !tabbed\)\) return;\n\s+const g = S\.game;/);
     // A new company's world runs at Live pace until the first bid by hand (QA, 2026-11-02); a fleet start at Day a minute.
     expect(m).toContain('S.speed = start === "fleet" ? 2 : 1;');
+  });
+});
+
+describe("QA's pass on the third batch: one set of whole figures, and a skill that stays", () => {
+  it("the pay card and the guide read whole figures that add to the FD, the remainder on the largest cost", () => {
+    const line = { load: 4025.3, detention: 0, detentionAt: { pickupH: 0, deliveryH: 0 }, fuel: 337.6, tolls: 0, driver: 0, upkeep: 89.6, lessor: 603.8, settlement: 40.25, held: 1207.6, draw: 281, yours: 1746.45 } as PayLine;
+    const w = wholeLine(line);
+    expect([w.load, w.fuel, w.tolls, w.upkeep, w.lessor, w.settlement, w.held, w.draw, w.yours]).toEqual([4025, 338, 0, 90, 603, 40, 1208, 281, 1746]);
+    // The card's rows: down to the profit, then down to Yours.
+    const profit = w.load + w.detention - w.fuel - w.tolls - w.driver - w.upkeep - w.lessor - w.settlement - w.draw;
+    expect(profit).toBe(payProfit(w));
+    expect(profit - w.held + w.draw).toBe(w.yours);
+    // The guide's costs step gives the card's own figures.
+    const g = costsFigures(line);
+    expect([g.paid, g.fuel, g.rest[0], g.held, g.kept]).toEqual([w.load + w.detention, w.fuel, w.lessor, w.held, w.yours]);
+    expect(src("ui", "panels", "Rolling.tsx")).toContain("const d = { ...shown, line: wholeLine(shown.line) };");
+  });
+
+  it("a dispatcher with the same skill is said to keep it", () => {
+    expect(PENDING.hireDispatchTrade(10, 22, "16%", "16%")).toContain("stays at 16%");
+    expect(PENDING.hireDispatchTrade(10, 22, "16%", "18%")).toContain("goes from 16% to 18%");
   });
 });

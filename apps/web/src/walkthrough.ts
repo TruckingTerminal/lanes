@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { condition, crewed, dayOf, ordersWaitForHand, settlementShare, type Company, type World } from "@lanes/engine";
 import { firstTruckLine } from "./figures.js";
 import { closedMonths } from "./books.js";
-import { lastSettled, type PayLine } from "./rolling.js";
+import { lastSettled, wholeLine, type PayLine } from "./rolling.js";
 import type { Tab } from "./tabs.js";
 import { STEP9 } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
@@ -400,12 +400,7 @@ export function costsStepDo(w: World, c: Company): string {
  * `rest`: the lessor, upkeep, the hired driver, tolls, the settlement fee.
  */
 export function costsFigures(l: PayLine): { paid: number; fuel: number; rest: number[]; held: number; kept: number } {
-  const paid = Math.round(l.load + l.detention);
-  const held = Math.round(l.held);
-  const kept = Math.round(l.yours);
-  const costs = [l.fuel, l.lessor, l.upkeep, l.driver, l.tolls, l.settlement].map((x) => Math.round(x));
-  const off = paid - held - kept - costs.reduce((a, b) => a + b, 0);
-  const big = costs.indexOf(Math.max(...costs));
-  costs[big] = costs[big]! + off;
-  return { paid, fuel: costs[0]!, rest: costs.slice(1), held, kept };
+  // The pay card's own whole figures (rolling.ts wholeLine), so the card and this step never differ by a rounding.
+  const w = wholeLine(l);
+  return { paid: w.load + w.detention, fuel: w.fuel, rest: [w.lessor, w.upkeep, w.driver, w.tolls, w.settlement], held: w.held, kept: w.yours };
 }

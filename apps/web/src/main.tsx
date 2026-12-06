@@ -505,6 +505,9 @@ function wireKeys(): void {
   // A press on the panel holds the screen still until it lifts and its click has run (state.ts holdStill); never the
   // map, whose drag is its own; a long press lets go after HOLD_CAP_MS.
   let holdTimer = 0;
+  // Whether Tab moved focus since the last press of the pointer: a button reached by the keyboard keeps Space and Enter,
+  // one left focused by a click or a tap leaves Space to the clock (the keydown handler below).
+  let tabbed = false;
   const release = () => {
     clearTimeout(holdTimer);
     setTimeout(() => holdStill(false), 0);
@@ -512,6 +515,7 @@ function wireKeys(): void {
   document.addEventListener(
     "pointerdown",
     (ev) => {
+      tabbed = false;
       if ((ev.target as Element | null)?.closest?.("#map")) return;
       holdStill(true);
       clearTimeout(holdTimer);
@@ -527,9 +531,10 @@ function wireKeys(): void {
   document.addEventListener("webkitfullscreenchange", () => S.game && fitMap());
   // F toggles full screen, + - 0 zoom the map, Esc restores the split layout; in the test world only, space pauses and 1–4 set the speed.
   document.addEventListener("keydown", (ev) => {
-    // Never while a field holds focus (a text or number box, a select). Space or Enter on a button is the button's before
-    // a company has joined, and in the game only when the button shows keyboard focus (fields.tsx).
-    if (keyOwnedByField(ev.target, ev.key, Boolean(S.game?.player))) return;
+    // Never while a field holds focus (a text or number box, a select). Space or Enter on a button is the button's own
+    // before a company has joined, and in the game only when Tab moved focus there (fields.tsx).
+    if (ev.key === "Tab") tabbed = true;
+    if (keyOwnedByField(ev.target, ev.key, Boolean(S.game?.player) && !tabbed)) return;
     const g = S.game;
     if (!g) return;
     if (ev.key === "f" || ev.key === "F") toggleFullscreen();

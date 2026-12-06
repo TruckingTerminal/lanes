@@ -61,26 +61,17 @@ export function Switch(p: { on: boolean; name: string; describedBy?: string; onF
 /**
  * Whether a key pressed with focus on `target` belongs to that field or control rather than to the game's keys (main.tsx:
  * Space and 1–4 for the clock, F, + - 0, ?, Esc). Any key, in a text or number box, a select, a text area or editable
- * text. Space (and Enter) on a button, link, switch, checkbox or a fold's summary too, since they press it themselves:
- * always before a company has joined (`playing` false: the title and the first steps), and in the game only when the
- * control shows keyboard focus, so a button left focused by a click or a tap still leaves Space to the clock.
+ * text. Space (and Enter) on a button, link, switch, checkbox or a fold's summary too, since they press it themselves,
+ * unless the control was `leftByClick`: in the game a button left focused by a click or a tap leaves Space to the clock
+ * (main.tsx keeps count of how focus last moved; the browser's own :focus-visible turns true on any key press).
  * QA's players-bc pass: Space presses meant for the name box reached the clock.
  */
-export function keyOwnedByField(target: EventTarget | null, key: string, playing = false): boolean {
+export function keyOwnedByField(target: EventTarget | null, key: string, leftByClick = false): boolean {
   const el = target as (Element & { isContentEditable?: boolean }) | null;
   if (!el || typeof el.closest !== "function") return false;
   if (el.closest("input,select,textarea,[contenteditable]:not([contenteditable=false])") || el.isContentEditable) return true;
-  if (key !== " " && key !== "Enter") return false;
-  const control = el.closest("button,a[href],summary,[role=button],[role=switch],[role=checkbox],[role=tab],[role=menuitem]");
-  return control !== null && (!playing || keyboardFocus(control));
-}
-/** Whether a control shows keyboard focus (reached by Tab, not by a click or a tap); true where the page can't tell. */
-function keyboardFocus(el: Element): boolean {
-  try {
-    return typeof el.matches !== "function" || el.matches(":focus-visible");
-  } catch {
-    return true;
-  }
+  if (leftByClick || (key !== " " && key !== "Enter")) return false;
+  return el.closest("button,a[href],summary,[role=button],[role=switch],[role=checkbox],[role=tab],[role=menuitem]") !== null;
 }
 
 /** Inputs focused by this press: their mouseup is the one that would undo the selection. */

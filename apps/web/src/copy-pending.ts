@@ -628,7 +628,7 @@ export const PENDING = withGrammar({
   // The dispatch span it stretches (labor.ts dispatchProfile coverage, as Needs you's dispatch line says it).
   buyStretches: (span: number, run: number, share: string) => `With it you run ${run} trucks, and your dispatch covers ${span}. Until you hire a dispatcher, about ${share} of your idle trucks would sit out each round.`,
   // Item 6: a dispatcher's hire, the trade in figures (dispatchProfile's span and skill, before and after).
-  hireDispatchTrade: (span: number, after: number, from: string, to: string) => `Covers ${span} more ${span === 1 ? "truck" : "trucks"} (${after} in all). Your dispatch skill goes from ${from} to ${to}.`,
+  hireDispatchTrade: (span: number, after: number, from: string, to: string) => `Covers ${span} more ${span === 1 ? "truck" : "trucks"} (${after} in all). ${from === to ? `Your dispatch skill stays at ${to}` : `Your dispatch skill goes from ${from} to ${to}`}.`,
   hireDispatchLower: "That's a step down: they're less skilled than your dispatch now, and every truck is bid at the team's blended skill.",
   // Item 7: a driver due home on hire (standingOrders.ts needsHome: days out at or past the home rule's).
   hireHomeFirst: (name: string, out: number, after: number) => `${name} has been out ${out} days and your home rule says home at ${after}, so they go home first.`,

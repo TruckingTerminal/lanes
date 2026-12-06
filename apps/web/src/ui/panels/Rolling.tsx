@@ -6,7 +6,7 @@ import { DELIVERED, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
 import { cls, fdFull, hhmm, pct, shortDate } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
-import { etaMin, nearestPlace, nightStop, payProfit } from "../../rolling.js";
+import { etaMin, nearestPlace, nightStop, payProfit, wholeLine } from "../../rolling.js";
 import { bumpData, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
@@ -58,8 +58,10 @@ function RollingCard({ t }: { t: Truck }): JSX.Element | null {
 /** The last delivery's pay line (S7), on the Truck tab until OK. */
 export function DeliveredCard(): JSX.Element | null {
   useData();
-  const d = S.delivered;
-  if (!d) return null;
+  const shown = S.delivered;
+  if (!shown) return null;
+  // The card's figures in whole FD that add line by line to Yours (rolling.ts wholeLine); the guide's costs step reads the same.
+  const d = { ...shown, line: wholeLine(shown.line) };
   const minus = (x: number) => `−${fdFull(x)}`;
   // Each pay row explains itself (explain.ts); the lessor's share from what the load paid.
   const f = (k: string, label: string, v: string, fdIn?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn }}>{v}</Fig>];
