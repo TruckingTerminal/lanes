@@ -55,6 +55,8 @@ export interface FigureCtx {
   truckId?: number;
   /** An amount the figure is built on (a price for a loan, a gross for the lessor's share). */
   fd?: number;
+  /** The figure itself as its row shows it, when the component worked it out (the pay card's whole FD), so the sheet's total is the row's. */
+  total?: number;
   replacing?: boolean;
   /** The truck a loan figure reads (equipmentFinance.purchase.collateral). */
   truck?: Collateral;
@@ -399,7 +401,7 @@ const BREAKDOWNS: Record<string, Fn> = {
     };
   },
   "pay.lessorShare": (w, _c, ctx) =>
-    ctx.fd === undefined ? null : { rows: [{ label: "What the load paid", value: fd(ctx.fd) }, { label: "× the lessor's share", value: pct(w.cfg.costs.npcLeaseShareOfGross) }], total: { label: "The lessor's share", value: fd(ctx.fd * w.cfg.costs.npcLeaseShareOfGross) } },
+    ctx.fd === undefined ? null : { rows: [{ label: "What the load paid", value: fd(ctx.fd) }, { label: "× the lessor's share", value: pct(w.cfg.costs.npcLeaseShareOfGross) }], total: { label: "The lessor's share", value: fd(ctx.total ?? ctx.fd * w.cfg.costs.npcLeaseShareOfGross) } },
   "standing.onTime": (_w, c) => ({ rows: [{ label: "Loads on time", value: String(c.onTime) }, { label: "Loads delivered", value: String(c.delivered) }], total: { label: "On time", value: c.delivered ? pct(c.onTime / c.delivered) : "—" } }),
   "standing.reputation": (w, c) => {
     const k = w.cfg.reputation;

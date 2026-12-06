@@ -63,8 +63,8 @@ export function DeliveredCard(): JSX.Element | null {
   // The card's figures in whole FD that add line by line to Yours (rolling.ts wholeLine); the guide's costs step reads the same.
   const d = { ...shown, line: wholeLine(shown.line) };
   const minus = (x: number) => `−${fdFull(x)}`;
-  // Each pay row explains itself (explain.ts); the lessor's share from what the load paid.
-  const f = (k: string, label: string, v: string, fdIn?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn }}>{v}</Fig>];
+  // Each pay row explains itself (explain.ts); the lessor's share from what the load paid, its total the row's own figure.
+  const f = (k: string, label: string, v: string, fdIn?: number, total?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn, total }}>{v}</Fig>];
   const det = d.line.detentionAt;
   const profit = payProfit(d.line);
   const showProfit = d.line.held >= 0.5 || d.line.draw >= 0.5 || !!d.estimate;
@@ -75,7 +75,7 @@ export function DeliveredCard(): JSX.Element | null {
     f("pay.tolls", DELIVERED.tolls, minus(d.line.tolls)),
     ...(d.line.driver >= 0.5 ? [d.hiredDriver ? ([DELIVERED.driverHired(d.hiredDriver), minus(d.line.driver)] as [string, string]) : f("pay.ownerDraw", DELIVERED.driverOwner, minus(d.line.driver))] : []),
     ...(d.line.upkeep >= 0.5 ? [f("pay.maintenance", DELIVERED.upkeep, minus(d.line.upkeep))] : []),
-    ...(d.line.lessor >= 0.5 ? [f("pay.lessorShare", DELIVERED.lessor(pct(GAME_CONFIG.costs.npcLeaseShareOfGross)), minus(d.line.lessor), d.line.load)] : []),
+    ...(d.line.lessor >= 0.5 ? [f("pay.lessorShare", DELIVERED.lessor(pct(GAME_CONFIG.costs.npcLeaseShareOfGross)), minus(d.line.lessor), d.line.load, d.line.lessor)] : []),
     ...(d.line.settlement >= 0.5 ? [f("pay.settlement", DELIVERED.settlement(pct(settlementShare(GAME_CONFIG))), minus(d.line.settlement), d.line.load)] : []),
     // 10a, and QA's players-bc pass (the rows added to 2,996 over a profit of 2,653): the owner's draw is a cost in the
     // profit, as the board's chip counts it, so it is shown above the profit; it stays with the company, so it comes back

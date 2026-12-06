@@ -6,6 +6,7 @@ import { depositCredit, windowsOn } from "@lanes/engine";
 import { boardEstimate, profitOver } from "../src/board.js";
 import { DISPATCHER } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
+import { breakdown } from "../src/explain.js";
 import { firstTruckLine } from "../src/figures.js";
 import { fdFull } from "../src/format.js";
 import { TestGame } from "../src/game.js";
@@ -171,12 +172,14 @@ describe("item 6: the guide's costs step names every cost, and its figures add t
     expect(p.paid - p.fuel - p.rest.reduce((a, b) => a + b, 0) - p.held).toBe(p.kept);
   });
 
-  it("figures rounded one by one still add: the remainder goes to the largest cost", () => {
+  it("figures rounded one by one still add: the remainder goes to the largest cost that is no share of the load", () => {
     const l = { load: 4163.3, detention: 0, fuel: 386.6, tolls: 4.4, driver: 0, upkeep: 110.4, lessor: 624.45, settlement: 41.63, held: 1249.4, draw: 0 } as PayLine;
     l.yours = l.load - l.fuel - l.tolls - l.upkeep - l.lessor - l.settlement - l.held;
     const p = costsFigures(l);
     expect(p.paid - p.fuel - p.rest.reduce((a, b) => a + b, 0) - p.held).toBe(p.kept);
-    expect(p.rest[0]).toBe(625);
+    // The lessor's figure is its share of 4,163 (624); the remainder of 1 is on the fuel (387 on its own).
+    expect(p.rest[0]).toBe(624);
+    expect(p.fuel).toBe(388);
   });
 });
 
@@ -239,10 +242,11 @@ describe("item 8: no game key acts while a field holds focus", () => {
 });
 
 describe("QA's pass on the third batch: one set of whole figures, and a skill that stays", () => {
-  it("the pay card and the guide read whole figures that add to the FD, the remainder on the largest cost", () => {
+  it("the pay card and the guide read whole figures that add to the FD, the remainder on the largest cost that is no share of the load", () => {
     const line = { load: 4025.3, detention: 0, detentionAt: { pickupH: 0, deliveryH: 0 }, fuel: 337.6, tolls: 0, driver: 0, upkeep: 89.6, lessor: 603.8, settlement: 40.25, held: 1207.6, draw: 281, yours: 1746.45 } as PayLine;
     const w = wholeLine(line);
-    expect([w.load, w.fuel, w.tolls, w.upkeep, w.lessor, w.settlement, w.held, w.draw, w.yours]).toEqual([4025, 338, 0, 90, 603, 40, 1208, 281, 1746]);
+    // The lessor's row is its share of the load's whole figure (4,025 at 15% is 604); the remainder (−1) is on the fuel.
+    expect([w.load, w.fuel, w.tolls, w.upkeep, w.lessor, w.settlement, w.held, w.draw, w.yours]).toEqual([4025, 337, 0, 90, 604, 40, 1208, 281, 1746]);
     // The card's rows: down to the profit, then down to Yours.
     const profit = w.load + w.detention - w.fuel - w.tolls - w.driver - w.upkeep - w.lessor - w.settlement - w.draw;
     expect(profit).toBe(payProfit(w));
@@ -251,6 +255,26 @@ describe("QA's pass on the third batch: one set of whole figures, and a skill th
     const g = costsFigures(line);
     expect([g.paid, g.fuel, g.rest[0], g.held, g.kept]).toEqual([w.load + w.detention, w.fuel, w.lessor, w.held, w.yours]);
     expect(src("ui", "panels", "Rolling.tsx")).toContain("const d = { ...shown, line: wholeLine(shown.line) };");
+  });
+
+  it("the lessor's row and the fee's are their shares of the load's whole figure, and the lessor's sheet gives the row's figure", async () => {
+    // QA's replay of 0.26.0: a load of 822 at 25% read 207 on the card (the remainder of 2 on it) beside a sheet of 206.
+    const load = 821.6;
+    const line = { load, detention: 0, detentionAt: { pickupH: 0, deliveryH: 0 }, fuel: 118.3, tolls: 0, driver: 0, upkeep: 38.4, lessor: load * 0.25, settlement: load * 0.01, held: 246.48, draw: 111, yours: 204.804 } as PayLine;
+    const w = wholeLine(line);
+    expect([w.load, w.lessor, w.settlement]).toEqual([822, Math.round(822 * 0.25), Math.round(822 * 0.01)]);
+    expect([w.fuel, w.upkeep, w.held, w.yours]).toEqual([119, 38, 246, 205]);
+    expect(w.load - w.fuel - w.tolls - w.driver - w.upkeep - w.lessor - w.settlement - w.held).toBe(w.yours);
+    // A line with no other cost keeps the rows adding, the remainder on the share.
+    const bare = wholeLine({ ...line, fuel: 0, upkeep: 0, yours: line.yours + 118.3 + 38.4 });
+    expect(bare.load - bare.lessor - bare.settlement - bare.held).toBe(bare.yours);
+    // The sheet's total is the row's own figure, whatever the multiplication of the whole figures would round to.
+    const g = await TestGame.create();
+    const c = g.join("Whole Line Freight", "oo", "CMH")!;
+    const sheet = breakdown(g.w, c, "pay.lessorShare", { fd: w.load, total: w.lessor })!;
+    expect(sheet.total!.value).toBe("206 FD");
+    expect(breakdown(g.w, c, "pay.lessorShare", { fd: 1000 })!.total!.value).toBe(`${Math.round(1000 * g.w.cfg.costs.npcLeaseShareOfGross)} FD`);
+    expect(src("ui", "panels", "Rolling.tsx")).toContain("minus(d.line.lessor), d.line.load, d.line.lessor)");
   });
 
   it("a dispatcher with the same skill is said to keep it", () => {

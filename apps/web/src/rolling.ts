@@ -226,14 +226,22 @@ export const payProfit = (l: Pick<PayLine, "yours" | "held" | "draw">): number =
 /**
  * A pay line in whole FD whose rows add to the FD: each figure rounded on its own, and the rounding's remainder (a few
  * FD at most) put on the largest cost, so the load and detention less the costs and the hold is what reached the
- * company. The pay card and the guide's costs step both read it, so they give one set of figures.
+ * company. The lessor's share and the settlement fee are named on the card as shares of the load, so each reads that
+ * share of the load's whole figure (822 at 25% is 206) and never carries the remainder: it goes on the largest of the
+ * other costs (QA's replay of 0.26.0: a row of 207 beside its own "822 × 25% = 206"). The pay card and the guide's costs
+ * step both read it, so they give one set of figures.
  */
 export function wholeLine(l: PayLine): PayLine {
   const r = (x: number) => Math.round(x || 0);
-  const out: PayLine = { ...l, load: r(l.load), detention: r(l.detention), fuel: r(l.fuel), lessor: r(l.lessor), upkeep: r(l.upkeep), driver: r(l.driver), tolls: r(l.tolls), settlement: r(l.settlement), held: r(l.held), draw: r(l.draw), yours: r(l.yours) };
+  const load = r(l.load);
+  const share = (x: number) => (l.load > 0 ? r(load * (x / l.load)) : r(x));
+  const out: PayLine = { ...l, load, detention: r(l.detention), fuel: r(l.fuel), lessor: share(l.lessor), upkeep: r(l.upkeep), driver: r(l.driver), tolls: r(l.tolls), settlement: share(l.settlement), held: r(l.held), draw: r(l.draw), yours: r(l.yours) };
   const costs = ["fuel", "lessor", "upkeep", "driver", "tolls", "settlement"] as const;
   const off = out.load + out.detention - out.held - out.yours - costs.reduce((a, k) => a + out[k], 0);
-  const big = costs.reduce((a, k) => (out[k] > out[a] ? k : a));
+  // A line with none of the other costs (no real haul has one) keeps the old rule, so the rows still add.
+  const plain = (["fuel", "upkeep", "driver", "tolls"] as const).filter((k) => out[k] > 0);
+  const pool: readonly (typeof costs)[number][] = plain.length ? plain : costs;
+  const big = pool.reduce((a, k) => (out[k] > out[a] ? k : a));
   out[big] += off;
   return out;
 }
