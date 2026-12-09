@@ -4,19 +4,21 @@ import { fmtInt, fuelPrice } from "./economics.js";
 import { econCleared } from "./econMonth.js";
 import { seasonality, EQUIPMENT } from "./demand.js";
 import { dayOf } from "./clock.js";
-import { creditScore } from "./credit.js";
 import { generateRoundFreight, bestExitHub, noteClear } from "./freight.js";
 import { rebrokerLoad, vettingBlock } from "./fraud.js";
 import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, trackingWouldShow, needsHome, handOverWaiting, homePlan, homeward, hardCap, floorRate, lookaheadValue, ordersWaitForHand } from "./standingOrders.js";
-import { firstCallLost, firstCallRound, firstCallTaken } from "./standing.js";
-import { startEmptyRun, startJob } from "./trips.js";
-import { bookingCapBlock, brokerBooks, contractOn, type BrokerBook } from "./receivables.js";
+import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeward, hardCap, floorRate, lookaheadValue, ordersWaitForHand, pricedAt, scanMarkets, trueBreakEven, vetAllowed } from "./standingOrders.js";
+import { cheapOutBelow, dropNotice, figures, laneOf, limitsOn, logDispatch, noLoadClockOn, noticeFigures, orderEmptyMi, reachMi, reachMult, repositionPaysOn, settleLoggedBids, withdrawNotice, type LostBidWhy, type NoticeCause } from "./dispatcherLimits.js";
+import { cardBreakEvenAt, payingMoves, sitsAtRoundInHand, teamOf, type PayingMoves } from "./truckSits.js";
+import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
+import { emptyRunCost, startEmptyRun, startJob } from "./trips.js";
+import { bookingCapBlock, bookingCapWouldBlock, brokerBooks, contractOn, type BrokerBook } from "./receivables.js";
 import { AHEAD_STATUSES, aiBroker, brokerKey, canMake, daysOffHold, dispatchPlan, facilityKey, fallOffLineOn, noteLost, noShow, pickupClosed, planLoads, planMakes, posterKind, readyToday, tally, urgencyStep, urgent, windowsOn } from "./windows.js";
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
-import { companyById, crewed, hubHours, hubMiles, truckById, type World, placeMiles, placeOfHub, placeLegMiles } from "./world.js";
+import { companyById, crewed, hubHours, hubMiles, roadMilesOn, truckById, type World, placeMiles, placeOfHub, placeLegMiles, placeToll } from "./world.js";
+import { placeEndsInRegion } from "./region.js";
 
 export interface RoundResult {
   round: number;
@@ -58,12 +60,15 @@ export function runBoardRound(w: World): RoundResult {
   for (const load of w.loads.values()) if (load.status === "open" && readyToday(w, load)) openByEq[load.equipment]++;
   const clearedByEq = { van: 0, reefer: 0, flatbed: 0 };
   const bids: Bid[] = [];
+  // dispatcher.limits, rule 4: every truck with a hand bid in for this round, kept before the hand bids are read and cleared.
+  const limits = w.cfg.dispatcher.limits.enabled;
+  const handTrucks = limits ? new Set(w.manualBids.keys()) : undefined;
   const manual = manualRoundBids(w);
   const byHand = new Set(manual.map((b) => b.truckId));
   for (const c of w.companies) {
     if (c.role !== "carrier") continue;
     // A truck bid by hand this round doesn't also bid through standing orders.
-    const own = bidsFromStandingOrders(w, c, idx).filter((b) => !byHand.has(b.truckId));
+    const own = bidsFromStandingOrders(w, c, idx, handTrucks).filter((b) => !byHand.has(b.truckId));
     if (own.length === 0) continue;
     c.bidStats.truckRounds += new Set(own.map((b) => b.truckId)).size;
     for (const b of own) bids.push(b);
@@ -77,32 +82,12 @@ export function runBoardRound(w: World): RoundResult {
   for (const b of bids) b.tiebreak = w.rng.board.next();
   bids.sort((a, b) => b.score - a.score || a.tiebreak - b.tiebreak);
 
-  const truckTaken = new Set<number>();
-  const rebrokered: [Company, Load, Extract<StandingOrder, { kind: "rebroker" }>][] = [];
-  let cleared = 0;
-  let clearedRateSum = 0;
-  // The AP cap (token.payment.factoring.contract): a broker's load clears only within what its bond covers.
-  const books = contractOn(w) ? brokerBooks(w) : undefined;
-  const ownFloorOn = w.cfg.brokerage.ownCarrierFloor === true;
-  for (const bid of bids) {
-    const load = w.loads.get(bid.loadId)!;
-    if (load.status !== "open" || truckTaken.has(bid.truckId)) continue;
-    if (books && bookingCapBlock(w, load, bid.rate, books)) continue;
-    if (ownFloorOn && ownLoadBlock(w, companyById(w, bid.companyId), load, bid.rate) !== null) continue; // brokerage.ownCarrierFloor: the lane's rate may have moved this round
-    truckTaken.add(bid.truckId);
-    assign(w, load, truckById(w, bid.truckId), bid, byHand.has(bid.truckId));
-    companyById(w, bid.companyId).bidStats.wins++;
-    if (!byHand.has(bid.truckId)) {
-      const company = companyById(w, bid.companyId);
-      creditDispatch(w, company);
-      const rb = company.orders.find((o): o is Extract<StandingOrder, { kind: "rebroker" }> => o.kind === "rebroker");
-      if (rb) rebrokered.push([company, load, rb]);
-    }
-    w.listener?.({ kind: "won", companyId: bid.companyId, truckId: bid.truckId, loadId: load.id, origin: load.origin, dest: load.dest, miles: load.miles, rate: bid.rate, manual: byHand.has(bid.truckId) });
-    clearedByEq[load.equipment]++;
-    cleared++;
-    clearedRateSum += bid.rate;
-  }
+  const { truckTaken, rebrokered, cleared: won, clearedRateSum: wonRateSum } = clearRound(w, bids, byHand, clearedByEq);
+  let cleared = won;
+  let clearedRateSum = wonRateSum;
+
+  // dispatcher.limits, rule 6: a human company's logged bids take their result.
+  if (limits) for (const c of w.companies) if (c.human) settleLoggedBids(w, c, (load, truckId, rate) => lostBidWhy(w, load, { truckId, rate }));
 
   // Tell hand bidders who lost, and what the load went for.
   if (w.listener) {
@@ -194,6 +179,7 @@ function manualRoundBids(w: World): Bid[] {
     if (load.hot > 0 && !canMakeHot(company, truck)) continue;
     const reach = win && (ahead || load.latestPickupT !== undefined) ? canMake(w, truck, load) : null;
     if (reach && !reach.ok) continue;
+    // The clearing's deadhead score reads the quick estimate for every bidder (board.roadMilesHuman leaves it alone).
     const deadheadMi = placeMiles(w, reach ? reach.freePlace : truck.place, load.originPlace);
     // A counter can go past the ceiling (taken only if nobody offers within it), up to the hard cap.
     // Standing's first call (the red team's 0.25.3 pass, finding 1): while the call is open only its holder may bid, and a
@@ -209,6 +195,18 @@ function manualRoundBids(w: World): Bid[] {
 
 function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false): void {
   const { cfg } = w;
+  // dispatcher.limits, rule 5: a truck with a load has no move pending (the owner's booking, or the dispatcher's).
+  if (truck.moveNotice !== undefined) withdrawNotice(w, companyById(w, truck.companyId), truck, byHand ? "owner" : "booked");
+  if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock stops: the truck has a load
+  // dispatcher.limits, rule 6: the owner's own booking, priced on the card's break-even from where the truck will be free
+  // (windows.ts dispatchPlan's `at`, as the dispatcher prices it; the truck where it stands when it has no plan).
+  if (byHand && cfg.dispatcher.limits.enabled) {
+    const c = companyById(w, bid.companyId);
+    if (limitsOn(w, c)) {
+      const be = cardBreakEvenAt(w, dispatchPlan(w, truck)?.at ?? truck, load, teamOf(w, c));
+      logDispatch(w, c, { kind: "hand", t: w.t, truckId: truck.id, loadId: load.id, ...figures(bid.rate, be, load.miles, pricedAt(w, truck, bid.rate, be, load.miles, load)), ...laneOf(load) });
+    }
+  }
   load.status = "assigned";
   load.carrierId = bid.companyId;
   load.truckId = truck.id;
@@ -311,7 +309,10 @@ export function autoBook(w: World): void {
   // Contract tenders first: honoured at the contract rate.
   const books = contractOn(w) ? brokerBooks(w) : undefined;
   for (const t of autoTenders(w)) {
-    if (acceptTender(w, t.company, t.load, t.truck) === null && bookLoad(w, t.company, t.truck, t.load, t.dh, false, t.rate, books) === null) creditDispatch(w, t.company);
+    if (acceptTender(w, t.company, t.load, t.truck) === null && bookLoad(w, t.company, t.truck, t.load, t.dh, false, t.rate, books) === null) {
+      creditDispatch(w, t.company);
+      if (t.breakEven !== undefined) logDispatch(w, t.company, { kind: "book", t: w.t, truckId: t.truck.id, loadId: t.load.id, via: "tender", ...figures(t.rate, t.breakEven, t.load.miles, pricedAt(w, t.truck, t.rate, t.breakEven, t.load.miles, t.load)), ...laneOf(t.load) }); // dispatcher.limits, rule 6
+    }
   }
   const idx = indexOpenLoads(w);
   if (idx.size === 0) return;
@@ -324,7 +325,10 @@ export function autoBook(w: World): void {
     const floor = company.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
     const fleet = w.trucksByCompany.get(company.id)!;
     const team = dispatchProfile(w, company, fleet.filter((t) => t.status !== "parked" && t.status !== "listed").length);
-    const allowed = [true, vettingBlock(w, company, { vet: 1 } as Load) === null, vettingBlock(w, company, { vet: 2 } as Load) === null];
+    const allowed = vetAllowed(w, company);
+    // dispatcher.limits (a human company): the card's break-even, the cheap way out only with the floor's flag, the region.
+    const lim = limitsOn(w, company);
+    const below = lim ? cheapOutBelow(w, floor) : undefined;
     for (const truck of fleet) {
       // Delivery windows (batch 3, windows.ts dispatchPlan): a truck on a job books its next load as it will stand when free.
       const plan = dispatchPlan(w, truck);
@@ -337,32 +341,41 @@ export function autoBook(w: World): void {
       if (home.none) continue; // labor.dueHomePlan: due, and home: nothing leaves home
       if (handOverWaiting(w, company, truck)) continue; // §6: its replacement is ready elsewhere; it goes there next
       const goHome = home.homewardOnly;
-      let best: { load: Load; dh: number; profit: number } | null = null;
-      for (const hub of w.net.nearby[at.hub]!) {
-        if (hubMiles(w, at.hub, hub) > order.maxDeadheadMi + w.cfg.commodities.placeSlackMi) break; // nearby is sorted nearest first
+      const road = roadMilesOn(w, company); // board.roadMilesHuman (world.ts emptyMiles)
+      let best: { load: Load; dh: number; profit: number; be: number } | null = null;
+      // dispatcher.limits.reach: a human company's truck that has sat looks farther for pickups (exactly 1 otherwise), never
+      // past reach.capMi (dispatcherLimits.ts reachMi); the order's own figure read at most capMi (orderEmptyMi).
+      const mult = reachMult(w, company, truck);
+      const ownMi = orderEmptyMi(w, company, order.maxDeadheadMi);
+      const maxDh = mult === 1 ? ownMi : reachMi(w, ownMi, mult);
+      for (const hub of scanMarkets(w, at, maxDh)) {
         const loads = planLoads(w, plan, idx, hub, truck.trailer, boardKey, readyKey);
         if (!loads) continue;
         for (const load of loads) {
           if (load.status !== "open") continue; // booked a moment ago by another truck
-          const dh = placeMiles(w, at.place, load.originPlace);
-          if (dh > order.maxDeadheadMi) continue;
-          if (!mayTake(w, company, load)) continue;
-          if (load.brokerId === company.id || load.doubleBroker?.companyId === company.id) continue;
-          if (!allowed[load.vet]) continue;
-          if (load.brokerId !== null && creditScore(w, companyById(w, load.brokerId)) < company.minBrokerCredit) continue; // no paper below the floor
-          if (load.hot > 0 && !canMakeHot(company, truck)) continue;
-          if (trackingWouldShow(company, load)) continue;
+          // The scan's bound: the quick estimate; then, for a human company with board.roadMilesHuman, the road's miles,
+          // which the load is held to the reach on and priced and ranked by.
+          const est = placeMiles(w, at.place, load.originPlace);
+          if (est > maxDh) continue;
+          const dh = road ? placeLegMiles(w, at.place, load.originPlace) : est;
+          if (dh > maxDh) continue;
+          if (!dispatcherMayTake(w, company, truck, load, allowed)) continue;
           if (goHome && !homeward(w, company, at, load)) continue;
           if (!planMakes(w, truck, plan, load)) continue; // never what the truck can't make (canMake)
-          const be = estimateBreakEven(w, at, load, dh, fuel, team);
-          const min = Math.max(be * (1 + want), floorRate(w, load, be, floor, desperate));
+          if (lim && !placeEndsInRegion(w, company, at.place, load.destPlace)) continue; // dispatcher.limits, rule 3 (on towns), after the home rules
+          // dispatcher.limits, rule 1: the card's break-even, no noise; off, the dispatcher's noisy read.
+          const be = lim ? trueBreakEven(w, at, load, dh, placeToll(w, at.place, load.originPlace), team.foresightDays, team.reloadWeight, fuel) : estimateBreakEven(w, at, load, dh, fuel, team);
+          const min = Math.max(be * (1 + want), floorRate(w, load, be, floor, desperate, below));
           if (load.bookNow < min) continue;
           if (ownLoadBlock(w, company, load, load.bookNow) !== null) continue; // brokerage.ownCarrierFloor
           const profit = (load.bookNow - be) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - dockWaitCost(w, at, load, dh, team, plan.startT);
-          if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit };
+          if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit, be };
         }
       }
-      if (best && bookLoad(w, company, truck, best.load, best.dh, false, undefined, books) === null) creditDispatch(w, company);
+      if (best && bookLoad(w, company, truck, best.load, best.dh, false, undefined, books) === null) {
+        creditDispatch(w, company);
+        if (lim) logDispatch(w, company, { kind: "book", t: w.t, truckId: truck.id, loadId: best.load.id, via: "bookNow", ...figures(best.load.clearedRate, best.be, best.load.miles, pricedAt(w, truck, best.load.clearedRate, best.be, best.load.miles, best.load)), ...laneOf(best.load) }); // rule 6
+      }
     }
   }
 }
@@ -427,14 +440,18 @@ function openLoadSurplus(w: World): Map<string, number> {
 
 function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): void {
   const company = companyById(w, truck.companyId);
-  if (!crewed(truck) || company.authority.status !== "active") return;
-  if (resting(w, truck)) return;
-  if (truck.nextLoadId !== undefined) return; // rule H's hold: it waits for the load it holds (trips.ts departHeld)
-  if (ordersWaitForHand(w, company)) return; // the first bid by hand: the truck waits at home
+  // dispatcher.limits: a notice is taken away when the truck is not the reposition order's to move now (logged with
+  // repositionPays). Bots carry no notice, so for them this only returns.
+  const held = (): void => withdrawNotice(w, company, truck, "held");
+  if (!crewed(truck) || company.authority.status !== "active") return held();
+  if (resting(w, truck)) return held();
+  if (truck.nextLoadId !== undefined) return held(); // rule H's hold: it waits for the load it holds (trips.ts departHeld)
+  if (ordersWaitForHand(w, company)) return held(); // the first bid by hand: the truck waits at home
   // Home time first: a driver due days off starts them if the truck is home. Otherwise the
   // truck keeps taking loads that head home (bids and book-now only consider those) and
   // runs empty only once it's near, or after a couple of days without a homeward load.
   if (needsHome(w, company, truck)) {
+    held(); // dispatcher.limits: the home rule goes first, and its empty run home is not the reposition order's
     const miles = hubMiles(w, truck.hub, company.homeHub);
     // labor.homeNeedsDispatcher (the director's ruling 3): with the dispatcher off (no bidding order), the home rule moves no
     // truck. Inside the radius the days off start, as they would; outside, nothing: the player's Send home runs it (a
@@ -464,9 +481,143 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
   // empty, for a company whose dispatcher bids (every bot); with the dispatcher off the game never moves it.
   const ho = handOverWaiting(w, company, truck);
   if (ho && company.orders.some((o) => o.kind === "bid")) {
+    held(); // the hand-over's run is the owner's order, not the reposition order's: no notice, no region
     startEmptyRun(w, truck, ho.hub);
     return;
   }
+  const lim = limitsOn(w, company);
+  // dispatcher.limits.repositionPays: only the reposition order moves the truck, under a notice that names one hub.
+  if (lim && repositionPaysOn(w, company)) return repositionPaid(w, company, truck, surplus);
+  const move = repositionTarget(w, company, truck, surplus, lim);
+  if (!lim) {
+    if (move) moveEmpty(w, company, truck, move.hub);
+    return;
+  }
+  // dispatcher.limits, rule 5: the move is posted on the truck first and comes at that round at the earliest, and only if
+  // it would still be made then; one no longer made takes its notice away. Once posted, the notice's round stands: a move
+  // to another hub brings the notice's hub up to date (logged) and goes at the same round.
+  if (!move) return dropNotice(truck);
+  const ahead = w.cfg.dispatcher.limits.repositionNoticeRounds;
+  const n = truck.moveNotice;
+  if (ahead > 0) {
+    if (!n) {
+      truck.moveNotice = { round: w.round + ahead, hub: move.hub, postedRound: w.round };
+      logDispatch(w, company, { kind: "notice", t: w.t, truckId: truck.id, hub: move.hub, round: w.round + ahead, via: move.via });
+      return;
+    }
+    if (n.hub !== move.hub) {
+      n.hub = move.hub;
+      logDispatch(w, company, { kind: "notice", t: w.t, truckId: truck.id, hub: move.hub, round: n.round, via: move.via, updated: true });
+    }
+    if (w.round < n.round) return; // posted, not yet due
+  }
+  dropNotice(truck);
+  moveEmpty(w, company, truck, move.hub);
+  logDispatch(w, company, { kind: "reposition", t: w.t, truckId: truck.id, hub: move.hub, via: move.via });
+}
+
+/**
+ * dispatcher.limits.repositionPays (a human company with the limits on): the reposition order's empty run, the only empty
+ * move the dispatcher makes for such a company (the stuck run moves none of its trucks; the home rule's and a
+ * hand-over's runs are not the order's). A load within the truck's reach that pays it where it stands holds the truck
+ * there and takes any notice away. A target passes the run test (truckSits.ts payingMoves.fails: inside the home region,
+ * a load there that pays the truck with the run counted, the run within its share of cash). A notice names one hub, and
+ * its hub, miles, cost, count and time never change: re-checked each round, it runs there at its round while the hub
+ * passes; once the hub fails it is withdrawn, and if the order finds another hub that passes a new notice is posted
+ * repositionNoticeRounds ahead and nothing moves that round. The round's surplus map is marked only when the truck moves.
+ */
+function repositionPaid(w: World, company: Company, truck: Truck, surplus: Map<string, number>): void {
+  const n = truck.moveNotice;
+  const eligible = company.orders.some((o) => o.kind === "reposition" && truck.idleRounds >= o.afterIdleRounds);
+  if (!n && !eligible) return; // nothing posted, and no order's idle rounds up: nothing to work out
+  // The board as the rule has always read it at the round's minute (the round in hand), not the page's next round.
+  const pays = payingMoves(w, company, truck, sitsAtRoundInHand(w));
+  if (pays.here()) return withdrawNotice(w, company, truck, "paysHere");
+  const ahead = w.cfg.dispatcher.limits.repositionNoticeRounds;
+  if (n) {
+    const cause = pays.fails(n.hub);
+    if (cause === null) {
+      if (w.round >= n.round) movePaid(w, company, truck, n.hub, surplus);
+      return;
+    }
+    delete truck.moveNotice;
+    const next = orderTarget(w, company, truck, pays);
+    if (next === null || ahead <= 0) {
+      logDispatch(w, company, { kind: "notice", step: "withdraw", cause, t: w.t, truckId: truck.id, hub: n.hub, round: n.round, via: n.via ?? "order", ...noticeFigures(n), fromPlace: truck.place });
+      if (next !== null) movePaid(w, company, truck, next, surplus);
+      return;
+    }
+    postNotice(w, company, truck, pays, next, { hub: n.hub, cause });
+    return;
+  }
+  const target = orderTarget(w, company, truck, pays);
+  if (target === null) return;
+  if (ahead <= 0) return movePaid(w, company, truck, target, surplus);
+  postNotice(w, company, truck, pays, target, null);
+}
+
+/** repositionPays: posts a notice repositionNoticeRounds ahead with its frozen figures, and logs it (a re-post names the hub it replaces and why). */
+function postNotice(w: World, company: Company, truck: Truck, pays: PayingMoves, hub: number, was: { hub: number; cause: NoticeCause } | null): void {
+  const round = w.round + w.cfg.dispatcher.limits.repositionNoticeRounds;
+  const run = pays.run(hub);
+  const n: NonNullable<Truck["moveNotice"]> = { round, hub, postedRound: w.round, emptyMi: run.mi, payingLoads: pays.count(hub), dueT: roundT(w, round), costFd: run.costFd, cashFd: run.cashFd, via: "order" };
+  truck.moveNotice = n;
+  logDispatch(w, company, { kind: "notice", step: was ? "repost" : "post", ...(was ? { was } : {}), t: w.t, truckId: truck.id, hub, round, via: "order", ...noticeFigures(n), fromPlace: truck.place });
+}
+
+/** repositionPays: the move made, logged with its empty miles, cost and cash (trips.ts emptyRunCost); the round's surplus map marked for it. */
+function movePaid(w: World, company: Company, truck: Truck, hub: number, surplus: Map<string, number>): void {
+  dropNotice(truck);
+  const emptyMi = placeLegMiles(w, truck.place, placeOfHub(hub));
+  const run = emptyRunCost(w, truck, truck.hub, hub); // read before the truck sets out
+  surplus.set(boardKey(hub, truck.trailer), (surplus.get(boardKey(hub, truck.trailer)) ?? 0) - 1);
+  surplus.set(boardKey(truck.hub, truck.trailer), (surplus.get(boardKey(truck.hub, truck.trailer)) ?? 0) + 1);
+  moveEmpty(w, company, truck, hub);
+  logDispatch(w, company, { kind: "reposition", t: w.t, truckId: truck.id, hub, via: "order", emptyMi, costFd: run.costFd, cashFd: run.cashFd });
+}
+
+/**
+ * repositionPays: the hub the reposition order would run the truck to now, or null: the first order whose idle rounds are
+ * up and that names a hub passing the run test (truckSits.ts payingMoves.fails): its named hub, the nearest starter hub,
+ * or for the open-loads order the best hub within its miles (payingMoves.best).
+ */
+function orderTarget(w: World, company: Company, truck: Truck, pays: PayingMoves): number | null {
+  for (const o of company.orders) {
+    if (o.kind !== "reposition" || truck.idleRounds < o.afterIdleRounds) continue;
+    let target: number | null;
+    if (o.to === "nearestStarterHub") {
+      if (w.net.starterIdx.includes(truck.hub)) continue;
+      target = w.net.starterIdx.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best));
+    } else if ("openLoadsWithinMi" in o.to) target = pays.best(o.to.openLoadsWithinMi);
+    else {
+      const hubId = o.to.hubId;
+      target = w.net.hubs.findIndex((h) => h.id === hubId);
+    }
+    if (target === null || target < 0 || target === truck.hub || pays.fails(target) !== null) continue;
+    return target;
+  }
+  return null;
+}
+
+/** The dispatcher's empty run to a hub: the reposition order's, or the stuck run's. */
+function moveEmpty(w: World, company: Company, truck: Truck, target: number): void {
+  // The idle clock runs on over the empty move (its idle clock starts again on arrival; dispatcherLimits.ts noLoadFor).
+  if (truck.sitSinceT === undefined && noLoadClockOn(w, company)) truck.sitSinceT = truck.idleSinceT;
+  truck.status = "repositioning";
+  truck.targetHub = target;
+  truck.targetPlace = placeOfHub(target);
+  truck.remainingMi = placeLegMiles(w, truck.place, truck.targetPlace);
+  truck.idleRounds = 0;
+}
+
+/**
+ * Where the dispatcher would run an idle truck empty this round, or null: the first reposition order whose idle rounds are
+ * up and that names a hub other than where it stands, else the stuck run. With dispatcher.limits on for the company
+ * (`lim`, rule 3), only a hub that ends inside the home region or nearer home is a target. (With repositionPays on for
+ * the company, repositionPaid decides instead.)
+ */
+function repositionTarget(w: World, company: Company, truck: Truck, surplus: Map<string, number>, lim: boolean): { hub: number; via: "order" | "stuck" } | null {
+  const inRegion = (j: number) => !lim || placeEndsInRegion(w, company, truck.place, placeOfHub(j));
   const foresight = company.orders.some((o) => o.kind === "reposition" && typeof o.to === "object" && "openLoadsWithinMi" in o.to)
     ? dispatchProfile(w, company, w.trucksByCompany.get(company.id)!.length).foresightDays
     : 0;
@@ -484,6 +635,7 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
       for (let j = 0; j < w.net.hubs.length; j++) {
         const miles = hubMiles(w, truck.hub, j);
         if (j === truck.hub || miles > o.to.openLoadsWithinMi) continue;
+        if (!inRegion(j)) continue;
         const open = surplus.get(boardKey(j, truck.trailer)) ?? 0;
         // A dispatcher who sees the season coming moves trucks toward markets about to heat up.
         let rising = 0;
@@ -506,24 +658,174 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
       target = w.net.hubs.findIndex((h) => h.id === hubId);
     }
     if (target < 0 || target === truck.hub) continue;
-    truck.status = "repositioning";
-    truck.targetHub = target;
-    truck.targetPlace = placeOfHub(target);
-    truck.remainingMi = placeLegMiles(w, truck.place, truck.targetPlace);
-    truck.idleRounds = 0;
-    return;
+    if (!inRegion(target)) continue;
+    return { hub: target, via: "order" };
   }
   // Stuck: nothing bookable for a day. Run empty to the best market in reach by its load-to-truck
-  // ratio, deadhead and all; sitting is the dearer choice (Jeff, 2026-10-29).
+  // ratio, deadhead and all; sitting is the dearer choice (Jeff, 2026-10-29). A human company's dispatcher with
+  // dispatcher.limits.repositionPays on (live since 0.27.0) never gets here: repositionPaid decides its empty runs.
   const k = w.cfg.bookNow.desperation;
-  if (truck.idleRounds < k.repositionAfterRounds) return;
-  if (!company.orders.some((o) => o.kind === "bid" || o.kind === "bookNow" || o.kind === "reposition")) return; // no dispatcher at all
-  const exit = bestExitHub(w, truck.hub, truck.trailer, company);
-  if (!exit) return;
-  const best = exit.hub;
-  truck.status = "repositioning";
-  truck.targetHub = best;
-  truck.targetPlace = placeOfHub(best);
-  truck.remainingMi = placeLegMiles(w, truck.place, truck.targetPlace);
-  truck.idleRounds = 0;
+  if (truck.idleRounds < k.repositionAfterRounds) return null;
+  if (!company.orders.some((o) => o.kind === "bid" || o.kind === "bookNow" || o.kind === "reposition")) return null; // no dispatcher at all
+  const exit = bestExitHub(w, truck.hub, truck.trailer, company, lim ? inRegion : undefined);
+  if (!exit) return null;
+  return { hub: exit.hub, via: "stuck" };
+}
+
+/**
+ * The round's clearing: `bids` in their sorted order (by score, then the seeded tiebreak), each load to the first bid the
+ * loop reaches whose load is still open and whose truck is not taken, within the broker's AP cap and the own-carrier
+ * floor. `byHand` names the trucks bid by hand; `clearedByEq` takes each award's equipment.
+ *
+ * dispatcher.limits.bestWin, for the bids that carry a rank (Bid.rank: the dispatcher's own order among its truck's bids):
+ * when the loop is about to award such a bid, it first reads that truck's better-ranked bids of the round, best first,
+ * for one sure to be awarded at its own turn: its load open, no bid on that load sorting ahead of it whose truck is free
+ * (a free truck's bid counts whether or not a check would refuse it), and passing the two checks itself. The truck is
+ * awarded the first such bid in place of the one reached, and the reached bid's load stays open for the bids after it.
+ * A bid that sorts ahead of the bid reached was already read by the loop with the truck free, so only bids the loop has
+ * not reached are read. The cap is read on the round's books with nothing added (receivables.ts bookingCapWouldBlock),
+ * then booked once for the bid awarded (bookingCapBlock), so the books hold what was awarded and a capped booking is
+ * counted only for a bid the loop itself reached and refused. Without a ranked bid the loop is the one before the rule.
+ */
+export function clearRound(
+  w: World,
+  bids: readonly Bid[],
+  byHand: ReadonlySet<number>,
+  clearedByEq: Record<Load["equipment"], number> = { van: 0, reefer: 0, flatbed: 0 },
+): { truckTaken: Set<number>; rebrokered: [Company, Load, Extract<StandingOrder, { kind: "rebroker" }>][]; cleared: number; clearedRateSum: number } {
+  const truckTaken = new Set<number>();
+  const rebrokered: [Company, Load, Extract<StandingOrder, { kind: "rebroker" }>][] = [];
+  let cleared = 0;
+  let clearedRateSum = 0;
+  // The AP cap (token.payment.factoring.contract): a broker's load clears only within what its bond covers.
+  const books = contractOn(w) ? brokerBooks(w) : undefined;
+  const ownFloorOn = w.cfg.brokerage.ownCarrierFloor === true;
+  const best = w.cfg.dispatcher.limits.enabled && w.cfg.dispatcher.limits.bestWin === true ? rankedBids(bids) : null;
+  for (let i = 0; i < bids.length; i++) {
+    let bid = bids[i]!;
+    let load = w.loads.get(bid.loadId)!;
+    if (load.status !== "open" || truckTaken.has(bid.truckId)) continue;
+    if (best && bid.rank !== undefined) {
+      // dispatcher.limits.bestWin: both checks first with nothing booked; a cap refusal is counted as the loop counts it.
+      if (books && bookingCapWouldBlock(w, load, bid.rate, books)) {
+        bookingCapBlock(w, load, bid.rate, books);
+        continue;
+      }
+      if (ownFloorOn && ownLoadBlock(w, companyById(w, bid.companyId), load, bid.rate) !== null) continue; // brokerage.ownCarrierFloor
+      const k = bid.rank > 0 ? sureBetter(w, bids, i, best, truckTaken, books, ownFloorOn) : -1;
+      if (k >= 0) {
+        bid = bids[k]!;
+        load = w.loads.get(bid.loadId)!;
+      }
+      if (books) bookingCapBlock(w, load, bid.rate, books); // passes (checked above): books the award
+    } else {
+      if (books && bookingCapBlock(w, load, bid.rate, books)) continue;
+      if (ownFloorOn && ownLoadBlock(w, companyById(w, bid.companyId), load, bid.rate) !== null) continue; // brokerage.ownCarrierFloor: the lane's rate may have moved this round
+    }
+    truckTaken.add(bid.truckId);
+    assign(w, load, truckById(w, bid.truckId), bid, byHand.has(bid.truckId));
+    companyById(w, bid.companyId).bidStats.wins++;
+    if (!byHand.has(bid.truckId)) {
+      const company = companyById(w, bid.companyId);
+      creditDispatch(w, company);
+      const rb = company.orders.find((o): o is Extract<StandingOrder, { kind: "rebroker" }> => o.kind === "rebroker");
+      if (rb) rebrokered.push([company, load, rb]);
+    }
+    w.listener?.({ kind: "won", companyId: bid.companyId, truckId: bid.truckId, loadId: load.id, origin: load.origin, dest: load.dest, miles: load.miles, rate: bid.rate, manual: byHand.has(bid.truckId) });
+    clearedByEq[load.equipment]++;
+    cleared++;
+    clearedRateSum += bid.rate;
+  }
+  return { truckTaken, rebrokered, cleared, clearedRateSum };
+}
+
+/**
+ * dispatcher.limits.bestWin: for each truck with ranked bids, their places in the sorted list, best rank first; and for
+ * each load such a bid names, the places of every bid on it, in sorted order. Null when no bid carries a rank.
+ */
+function rankedBids(bids: readonly Bid[]): { byTruck: Map<number, number[]>; onLoad: Map<number, number[]> } | null {
+  const byTruck = new Map<number, number[]>();
+  const loads = new Set<number>();
+  for (let i = 0; i < bids.length; i++) {
+    const b = bids[i]!;
+    if (b.rank === undefined) continue;
+    let l = byTruck.get(b.truckId);
+    if (!l) byTruck.set(b.truckId, (l = []));
+    l.push(i);
+    loads.add(b.loadId);
+  }
+  if (byTruck.size === 0) return null;
+  for (const l of byTruck.values()) l.sort((a, b) => bids[a]!.rank! - bids[b]!.rank! || a - b);
+  const onLoad = new Map<number, number[]>();
+  for (let i = 0; i < bids.length; i++) {
+    const id = bids[i]!.loadId;
+    if (!loads.has(id)) continue;
+    let l = onLoad.get(id);
+    if (!l) onLoad.set(id, (l = []));
+    l.push(i);
+  }
+  return { byTruck, onLoad };
+}
+
+/**
+ * dispatcher.limits.bestWin: the place of the truck's best-ranked bid, ranked over the bid at `i`, that is sure to be
+ * awarded at its own turn (clearRound), or -1. Reads only bids after `i`; adds to no book and counts nothing.
+ */
+function sureBetter(
+  w: World,
+  bids: readonly Bid[],
+  i: number,
+  best: { byTruck: Map<number, number[]>; onLoad: Map<number, number[]> },
+  truckTaken: ReadonlySet<number>,
+  books: Map<number, BrokerBook> | undefined,
+  ownFloorOn: boolean,
+): number {
+  const reached = bids[i]!;
+  for (const k of best.byTruck.get(reached.truckId) ?? []) {
+    const b = bids[k]!;
+    if (b.rank! >= reached.rank!) break;
+    if (k < i) continue; // read by the loop already, with the truck free: refused then, or its load gone
+    const load = w.loads.get(b.loadId)!;
+    if (load.status !== "open") continue;
+    let contested = false;
+    for (const j of best.onLoad.get(b.loadId) ?? []) {
+      if (j >= k) break;
+      if (j <= i) continue;
+      const r = bids[j]!;
+      if (r.truckId !== reached.truckId && !truckTaken.has(r.truckId)) {
+        contested = true;
+        break;
+      }
+    }
+    if (contested) continue;
+    if (books && bookingCapWouldBlock(w, load, b.rate, books)) continue;
+    if (ownFloorOn && ownLoadBlock(w, companyById(w, b.companyId), load, b.rate) !== null) continue;
+    return k;
+  }
+  return -1;
+}
+
+/**
+ * What beat a bid in the round (the clearing's own score, standingOrders.ts scoreBid): when a higher bid won, the term that
+ * gave the winner the most over this bid: its record, its truck nearer the pickup, or its home there. Null when the
+ * winner bid the same or lower, or no term gave it more.
+ */
+export function lostBidWhy(w: World, load: Load, mine: { truckId: number; rate: number }): LostBidWhy | null {
+  if (load.carrierId === null || load.truckId === null || load.clearedRate <= mine.rate + 1e-9) return null;
+  const myTruck = w.trucks[mine.truckId - 1];
+  const theirTruck = w.trucks[load.truckId - 1];
+  if (!myTruck || !theirTruck) return null;
+  const me = companyById(w, myTruck.companyId);
+  const them = companyById(w, load.carrierId);
+  const k = w.cfg.board;
+  // The score's own measure, the estimate, from where each truck stands when the round has cleared (a bid made for a truck
+  // on a job was scored from where it would be free, which is not kept).
+  const dh = (t: Truck) => placeMiles(w, t.place, load.originPlace);
+  const terms: [LostBidWhy, number][] = [
+    ["record", k.scoreWeights.reputation * (them.reputation - me.reputation)],
+    ["nearer", (k.scoreWeights.deadhead * (dh(myTruck) - dh(theirTruck))) / k.deadheadScaleMi],
+    ["home", homeEdge(w, them, load.origin) - homeEdge(w, me, load.origin)],
+  ];
+  const best = terms.sort((a, b) => b[1] - a[1])[0]!;
+  return best[1] > 1e-9 ? best[0] : null;
 }

@@ -170,10 +170,16 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
     const op = operatingTrucks(w, c.id);
     const before = dispatchProfile(w, c, op);
     expect(teamWith(w, c, op)).toEqual({ span: before.span, skill: before.skill });
-    const d = poolOf(w, "dispatcher").sort((a, b) => a.skill - b.skill)[0]!;
+    // The least-skilled dispatcher whose hire moves the skill as the sheet shows it: in the warm world since 0.27.0 the
+    // pool's least-skilled one leaves it unchanged, and the line then says it stays (checked below).
+    const pool = poolOf(w, "dispatcher").sort((a, b) => a.skill - b.skill);
+    const d = pool.find((x) => pct(teamWith(w, c, op, x).skill) !== pct(before.skill))!;
+    expect(d).toBeDefined();
     const predicted = teamWith(w, c, op, d);
     const lines = dispatchTrade(w, c, d);
     expect(lines[0]).toContain(`${pct(before.skill)} to ${pct(predicted.skill)}`);
+    const same = pool.find((x) => pct(teamWith(w, c, op, x).skill) === pct(before.skill));
+    if (same) expect(dispatchTrade(w, c, same)[0]).toContain(`Your dispatch skill stays at ${pct(before.skill)}.`);
     expect(lines.includes(PENDING.hireDispatchLower)).toBe(predicted.skill < before.skill - 0.005);
     expect(g.act({ type: "offer_staff", staffId: d.id, pay: d.pay > 0 ? d.pay : 2_000 }).ok).toBe(true);
     if (d.companyId === c.id) {

@@ -137,7 +137,9 @@ describe("item 4: the pay card adds up line by line, and the board's estimate is
     const cleared = load.clearedRate;
     load.clearedRate = load.bookNow;
     const be = load.bookNow * 0.8;
-    expect(boardEstimate(w, t, load, be)).toEqual({ fd: profitOver(w, t, load.bookNow, be, load.miles), repairs: t.lease === "owned" });
+    // The chip's arithmetic as the board's card counts it, with the load (board.ts boardRows profitBook): with the rent
+    // credit live since 0.27.0 the load's credit is read (null without the load), which moved the last bit.
+    expect(boardEstimate(w, t, load, be)).toEqual({ fd: profitOver(w, t, load.bookNow, be, load.miles, load), repairs: t.lease === "owned" });
     load.clearedRate = cleared;
     // Recorded at Book now and at a bid, read and dropped at delivery.
     const b = src("ui", "panels", "Board.tsx");

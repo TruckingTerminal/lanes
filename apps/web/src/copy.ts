@@ -202,7 +202,8 @@ export const CHIP = {
 /** The dock warning at booking (the producer's lines, for the writer). */
 export const DOCK = {
   pickup: (opens: string, h: number) => `Dock opens ${opens} · about ${h} h waiting at pickup`,
-  delivery: (opens: string, h: number) => `Receiver opens ${opens} · about ${h} h waiting at delivery`,
+  // Page batch P7, item 7: whose time it is, under a route line that gives the receiver's opening after the deadline.
+  delivery: (opens: string, h: number, arrives: string) => `Arrives ${arrives}; receiver opens ${opens} · about ${h} h waiting`,
 };
 
 /** R12's clocks on a moving truck's card (the producer's lines, for the writer): read from the engine, no rule of their own. */
@@ -233,8 +234,11 @@ export const SECURITY = {
   name: { quiet: "Quiet", watch: "Watch", risky: "Risky" } as Record<SecurityBand, string>,
   card: {
     quiet: "Security: quiet",
-    watch: "Security: watch. Cargo goes missing here more than on quiet roads.",
-    risky: "Security: risky. Cargo goes missing here often; insurers and some shippers notice.",
+    // Page batch P6, A8: no crime on the page (house rule). The writer's pass of 2026-12-09: both bands in one form, what
+    // insurers do (risk.ts theftInsuranceFactor: where the fleet spends its nights moves the premium). No shipper reads the
+    // band in the engine, so no line names shippers.
+    watch: "Security: watch. Insurers charge a little more for nights here.",
+    risky: "Security: risky. Insurers charge more for nights here.",
   } as Record<SecurityBand, string>,
   label: "Security",
   here: "Security here",
@@ -579,11 +583,12 @@ export const TUTORIAL = {
   truckTitle: "Your truck",
   loadsTitle: "The board",
   /** On Truck: the home, the truck card, the dispatcher. `fleet`: a small fleet's two owned trucks (test build). */
-  truck: (hub: string, share: string, fleet: boolean): string[] => [
+  // Page batch P4, L6: `limits` (dispatcher.limits shown): no line says the truck moves on its own, so it ends at "Don't let it sit."
+  truck: (hub: string, share: string, fleet: boolean, limits = false): string[] => [
     fleet
       ? `This is ${hub}, and this is home. Two used trucks of your own, a van and a reefer, and no lessor taking a share. Twice the earning, twice the fuel, twice the things that can break. A fleet, technically. I've seen smaller.`
       : `This is ${hub}, and this is home. The clipboard says one leased Workhorse with a dry van, and you driving it. The lessor holds the paper, does the maintenance and keeps ${share} of every load; the rest is yours. A company of one. Lean. I approve.`,
-    `${fleet ? "The cards below are the trucks" : "The card below is the truck"}: where it stands, what it pulls, its condition and fuel, and the driver's hours, which are yours. "Waiting at ${hub}" means no load. A waiting truck earns nothing and costs money anyway, so it won't wait long.`,
+    `${fleet ? "The cards below are the trucks" : "The card below is the truck"}: where it stands, what it pulls, its condition and fuel, and the driver's hours, which are yours. "Waiting at ${hub}" means no load. A waiting truck earns nothing and costs money anyway${limits ? ". Don't let it sit." : ", so it won't wait long."}`,
     fleet
       ? `Under them sits your dispatcher: the rules the company bids by when you're away. Off until you say so. Bid one load yourself, to learn what a good one looks like, or let the dispatcher run both from the start. The board is under Loads.`
       : `Under it sits your dispatcher: the rules the company bids by when you're away. Off, for now. Your first load is your call, so you learn what a good one looks like before a rule does it for you. The board is under Loads. Let's go.`,

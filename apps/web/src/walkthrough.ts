@@ -404,3 +404,10 @@ export function costsFigures(l: PayLine): { paid: number; fuel: number; rest: nu
   const w = wholeLine(l);
   return { paid: w.load + w.detention, fuel: w.fuel, rest: [w.lessor, w.upkeep, w.driver, w.tolls, w.settlement], held: w.held, kept: w.yours };
 }
+
+/**
+ * dispatcher.limits (the page batch C1, the director's Q1): Julia points at the truck card's next load once, the first
+ * time a truck's next slot is open with it showing (ui/LimitsUI.tsx NextLoads, through iuliia.ts iuliiaOnce).
+ */
+export const NEXT_THREE_ONCE = "limits:nextThree";
+export const nextThreeLine = (): string => PENDING.iuliiaNextThree;

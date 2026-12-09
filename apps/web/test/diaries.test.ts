@@ -12,6 +12,7 @@ import { KEPT_ACROSS_WORLDS, onWorldReset, PER_WORLD, resetWorldState, S } from 
 import { firstTruckAffordable, firstTruckOpen, tabOpen } from "../src/tabs.js";
 import { stepKey, walkSteps } from "../src/walkthrough.js";
 import { GAME_CONFIG } from "../src/game.js";
+import { off027 } from "./off027.js";
 
 /** The five player diaries of 0.24.0 (play-2026-11-09-*.md) and the director's calls on them (DECISIONS.md 2026-11-09). */
 
@@ -100,8 +101,8 @@ describe("a stranded truck's ways out (diaries item 3)", () => {
     expect(a).toMatchObject({ rule: 2, kind: "stranded", truckId: truck.id }); // client batch 8a: the director's tier 2
     const exits = exitsFor(w, c, truck);
     expect(exits.length).toBeGreaterThan(0);
-    for (let i = 1; i < exits.length; i++) expect(exits[i]!.costFd).toBeGreaterThanOrEqual(exits[i - 1]!.costFd);
-    for (const e of exits) if (!e.home) expect(e.pays).toBeGreaterThan(0);
+    for (let i = 1; i < exits.length; i++) expect(exits[i]!.runFd).toBeGreaterThanOrEqual(exits[i - 1]!.runFd);
+    for (const e of exits) if (!e.home) expect(e.pays ?? 0).toBeGreaterThan(0);
     if (a.kind === "stranded") expect(a.exits.map((e) => e.hub)).toEqual(exits.slice(0, 2).map((e) => e.hub));
   }, 60_000);
 
@@ -119,7 +120,8 @@ describe("a stranded truck's ways out (diaries item 3)", () => {
 
 describe("one cash figure (diaries item 5)", () => {
   it("the pair carries the owner's draw it counts in cash, as the pay card says it", async () => {
-    const g = await TestGame.create();
+    // The pair's hold and draw exist only with dispatcher.limits off: the page as it was before 0.27.0 turned it on live.
+    const g = await TestGame.create(undefined, undefined, undefined, off027());
     const c = g.join("Cash Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     // The starter is leased: the lessor's share comes off the margin (client batch 8b item 52, board.ts profitOver), and the
@@ -129,6 +131,10 @@ describe("one cash figure (diaries item 5)", () => {
     const p = chipPair(g.w, truck, profit, 3_000, 250);
     expect(p.cash).toBeCloseTo(profit - p.held + 250, 6);
     expect(p.draw).toBe(250);
+    // The live page (the director's ruling 1 of 2026-12-08): with the limits on the pair is the profit alone.
+    g.w.cfg = GAME_CONFIG;
+    expect(g.w.cfg.dispatcher.limits.enabled).toBe(true);
+    expect(chipPair(g.w, truck, profit, 3_000, 250)).toEqual({ profit, cash: profit, held: 0 });
   }, 60_000);
 });
 

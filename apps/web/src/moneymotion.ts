@@ -101,11 +101,16 @@ export const MERGE_MS = 250;
 export const CHIP_STILL_MS = 1600;
 export const CHIP_FADE_MS = 300;
 
-/** Merges a cost into the chip showing now, or starts a new one (pure, for the tests). */
+/**
+ * Merges a cost into the chip showing now, or starts a new one (pure, for the tests). Page batch P7, item 12: each cost in
+ * whole FD as it comes, as Today's line and Money's rows give it, so a chip of one cost is that line's figure (the week's
+ * lease minimum flashed "−319 FD" beside Today's 318) and a merged chip is the sum of the figures the rows show.
+ */
 export function mergeCost(chip: CostChip | null, fd: number, label: string, now: number): CostChip {
+  const whole = Math.round(fd);
   // Merged, the chip names the count instead of one cost ("−212 FD · 3 costs").
-  if (chip && now - chip.at <= MERGE_MS) return { fd: chip.fd + fd, n: chip.n + 1, label: "", at: now };
-  return { fd, n: 1, label, at: now };
+  if (chip && now - chip.at <= MERGE_MS) return { fd: chip.fd + whole, n: chip.n + 1, label: "", at: now };
+  return { fd: whole, n: 1, label, at: now };
 }
 
 let chip: CostChip | null = null;

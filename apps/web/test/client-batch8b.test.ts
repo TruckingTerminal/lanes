@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { askOf, dispatchProfile, hubMiles, operatingTrucks, ownerDrawFd, payFloor, placeLegMiles, placeMiles, placeOfHub, placeToll, poolOf, truckValue, type ExpediteWaitParts, type GameEvent } from "@lanes/engine";
+import { askOf, dispatchProfile, emptyMiles, hubMiles, rentCreditOn, operatingTrucks, ownerDrawFd, payFloor, placeLegMiles, placeMiles, placeOfHub, placeToll, poolOf, truckValue, type ExpediteWaitParts, type GameEvent } from "@lanes/engine";
 import { chipPair, profitOver, typedRate } from "../src/board.js";
 import { trueBreakEven } from "../src/breakeven.js";
 import { bestLoad } from "../src/figures.js";
@@ -14,7 +14,9 @@ import { blankName } from "../src/ui/ChooseHub.js";
 import { fitName, FUNDING_MAX_CHARS, FundingField } from "../src/ui/panels/Brokerage.js";
 import { sell as sellLines } from "../src/confirmspecs.js";
 import { freeDriverFor, nextAction } from "../src/nextstep.js";
-import { emptyRun, payLine } from "../src/rolling.js";
+import { emptyRun, payLine, wholeLine } from "../src/rolling.js";
+import { profitOfCard } from "../src/ui/panels/Rolling.js";
+import { off027 } from "./off027.js";
 import { walkSteps } from "../src/walkthrough.js";
 
 /** Client batch 8b (the producer's client list of 2026-11-10, the items not in 8a, and the early-delivery fee's screens). */
@@ -87,9 +89,59 @@ describe("client batch 8b", () => {
   // 0.25.0 (delivery windows on in the live levers): the pay is read without detention, paid on top for a closed dock no
   // forecast knows of (480 FD on seeds 12 and 15), and the forecast may land under it by the expected empty run as well
   // (seed 12: 278 FD of it; without it, 3% over). Never more than 8% over, item 52's fault.
-  it("item 52: What now?'s cash now lands within 8% of the delivery's pay on the probe seeds", async () => {
+  // 0.27.0 (dispatcher.limits live): the page gives one money figure before delivery, the profit (board.ts chipPair, the
+  // director's ruling 1 of 2026-12-08), so What now? names the profit; the first test holds it to the pay card's Profit
+  // (ui/panels/Rolling.tsx profitOfCard on the whole line, the minimum's part as the card counts it), detention aside, with
+  // the same two bounds. The second keeps the old comparison, cash against Yours, with the 0.27.0 levers off.
+  it("item 52: What now?'s profit lands within 8% of the pay card's Profit on the probe seeds", async () => {
+    const seen: Record<string, number | string>[] = [];
     for (const seed of [11, 12, 13, 14, 15]) {
       const g = await TestGame.create(undefined, undefined, seed);
+      const c = g.join("Probe Freight", "oo", "LAX")!;
+      const w = g.w;
+      expect(w.cfg.dispatcher.limits.enabled).toBe(true);
+      const t = w.trucksByCompany.get(c.id)![0]!;
+      c.firstHandBidDay = 0;
+      // The load What now? names and the profit it gives (WhatNow.tsx idleReason: the plain profit line with the limits on).
+      const a = nextAction(GAME_CONFIG, w, c);
+      expect(a).toMatchObject({ kind: "idle", truckId: t.id });
+      if (a.kind !== "idle") continue;
+      const l = w.loads.get(a.loadId)!;
+      const forecast = a.profitFd;
+      expect(chipPair(w, t, forecast, l.bookNow * l.miles, 1).cash).toBe(forecast);
+      const prof = dispatchProfile(w, c, operatingTrucks(w, c.id));
+      const noReload = trueBreakEven(w, t, l, emptyMiles(w, c, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, 0);
+      const reloadFd = profitOver(w, t, l.bookNow, noReload, l.miles, l) - forecast; // the expected empty run's share
+      let got = null as Extract<GameEvent, { kind: "delivered" }> | null;
+      g.onEvent((e) => {
+        if (e.kind === "delivered" && e.truckId === t.id) got = e;
+      });
+      expect(g.act({ type: "book_load", truckId: t.id, loadId: l.id }).ok).toBe(true);
+      // The truck as the page keeps it each hour before the delivery (main.tsx observe, beforeDelivery).
+      let before = { emptyMi: t.emptyMi, depositFd: t.depositFd ?? 0 };
+      for (let h = 0; h < 24 * 12 && !got; h++) {
+        before = { emptyMi: t.emptyMi, depositFd: t.depositFd ?? 0 };
+        g.stepHour();
+      }
+      const e = got as Extract<GameEvent, { kind: "delivered" }> | null;
+      expect(e).not.toBeNull();
+      // The pay card's line and its Profit (main.tsx: the settlement's rentOwedFd; the minimum's part with the credit on).
+      const line = wholeLine(payLine(w, t, l, e!.grossFd, e!.costFd, before, e!.rentOwedFd));
+      const minimum = rentCreditOn(w, c) && e!.rentOwedFd !== undefined;
+      const card = profitOfCard(line, minimum) - line.detention;
+      seen.push({ seed, forecast: Math.round(forecast), reload: Math.round(reloadFd), card, load: line.load, detention: line.detention, fuel: line.fuel, tolls: line.tolls, driver: line.driver, upkeep: line.upkeep, lessor: line.lessor, minimumPart: minimum ? line.rent ?? 0 : 0, settlement: line.settlement, draw: line.draw });
+    }
+    expect(seen.length).toBe(5);
+    for (const x of seen) {
+      const card = x.card as number;
+      expect((x.forecast as number - card) / card, JSON.stringify(x)).toBeLessThan(0.08);
+      expect((x.forecast as number + (x.reload as number) - card) / card, JSON.stringify(x)).toBeGreaterThan(-0.08);
+    }
+  }, 300_000);
+
+  it("item 52, as before 0.27.0: What now?'s cash now lands within 8% of the delivery's pay on the probe seeds", async () => {
+    for (const seed of [11, 12, 13, 14, 15]) {
+      const g = await TestGame.create(undefined, undefined, seed, off027());
       const c = g.join("Probe Freight", "oo", "LAX")!;
       const w = g.w;
       const t = w.trucksByCompany.get(c.id)![0]!;

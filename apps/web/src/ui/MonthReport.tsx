@@ -52,6 +52,8 @@ export const MONTH_TOP_DAYS = 7;
 
 const amount = (x: number) => `${fdFull(x)} FD`;
 const signed = (x: number) => `${x < 0 ? "−" : "+"}${fdFull(Math.abs(x))} FD`;
+/** A figure in whole FD with its sign, no unit ("+1,240", "−80"). */
+const signedFd = (x: number) => `${x < -0.5 ? "−" : "+"}${fdFull(Math.abs(Math.round(x)))}`;
 
 function Row({ label, value, k, strong, bad }: { label: string; value: string; k?: string; strong?: boolean; bad?: boolean }): JSX.Element {
   return (
@@ -116,6 +118,8 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
       </table>
       {r.taken > 0 ? <p class="small bad">{PENDING.monthTaken(r.taken, fdFull(r.takenLoansFd))}</p> : null}
       <p class="small muted">{r.loads > 0 ? MONTH.lines(r.loads, pct(r.onTimePct ?? 0), Math.round(r.loadedMi).toLocaleString("en-US"), Math.round(r.allMi).toLocaleString("en-US"), pct(r.allMi > 0 ? r.loadedMi / r.allMi : 0)) : MONTH.noLoads}</p>
+      {/* dispatcher.limits (ruling 1, rule 5): the month's deliveries, the dispatcher's beside the owner's own, each the sum of its pay cards' Profit (books.ts noteDelivered). */}
+      {r.delivered ? <p class="small muted">{PENDING.monthDelivered(r.delivered.dispatcher.loads, signedFd(r.delivered.dispatcher.profitFd), r.delivered.owner.loads, signedFd(r.delivered.owner.profitFd))}</p> : null}
       <StandingMoves r={r} />
       <MonthClaims r={r} />
     </Card>

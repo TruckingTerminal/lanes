@@ -40,6 +40,7 @@ import { legalDrivingMin, reopenLoad } from "./safety.js";
 import { standingHit } from "./standing.js";
 import { reserveHeldFd } from "./cashReserve.js";
 import { cycleLimitMin, dutyResetAt, legKeyOf, standAtTown } from "./trips.js";
+import { noLoadClockOn } from "./dispatcherLimits.js";
 import type { Company, Facility, Load, Truck } from "./types.js";
 import { companyById, crewed, crewOf, placeHours, placeLegMiles, placeRoute, type World } from "./world.js";
 import { repFailed } from "./reputation.js";
@@ -260,6 +261,17 @@ export interface Reach {
   /** Its arrival at the shipper, and at the receiver. */
   pickupT: number;
   deliverT: number;
+  /**
+   * The game minute loading starts at the shipper: after the wait for the load to be ready and for the dock to open,
+   * before the dwell (Run.haul). The arrival itself when the load is ready and the dock open then. Absent when the check
+   * failed before the haul was planned (busy, ahead, days off, the pickup).
+   */
+  loadT?: number;
+  /**
+   * The game minute unloading starts at the receiver: after the arrival, the wait for its hours and the appointment slot
+   * (Run.receive). Present wherever loadT is.
+   */
+  unloadT?: number;
 }
 
 /**
@@ -276,7 +288,8 @@ export function canMake(w: World, truck: Truck, load: Load, free: Free = freeOf(
   if (truck.status !== "idle" && truck.nextLoadId !== undefined && truck.nextLoadId !== load.id) return { ok: false, why: "ahead", freeT: free.run.t, freePlace: free.place, pickupT: free.run.t, deliverT: free.run.t };
   const r = free.run.copy();
   const freeT = r.t;
-  const answer = (why: Reach["why"], pickupT: number, deliverT: number): Reach => ({ ok: why === null, why, freeT, freePlace: free.place, pickupT, deliverT });
+  const answer = (why: Reach["why"], pickupT: number, deliverT: number, loadT?: number, unloadT?: number): Reach =>
+    loadT === undefined ? { ok: why === null, why, freeT, freePlace: free.place, pickupT, deliverT } : unloadT === undefined ? { ok: why === null, why, freeT, freePlace: free.place, pickupT, deliverT, loadT } : { ok: why === null, why, freeT, freePlace: free.place, pickupT, deliverT, loadT, unloadT };
   // labor.dueHomePlan (the director's ruling 17's guard): held for days off that end after the pickup closes.
   if (free.daysOffUntil !== undefined && load.latestPickupT !== undefined && free.daysOffUntil > load.latestPickupT) return answer("daysOff", freeT, freeT);
   // To this load's shipper, before its pickup closes; then on to its receiver, by its deadline.
@@ -287,8 +300,8 @@ export function canMake(w: World, truck: Truck, load: Load, free: Free = freeOf(
   if (load.latestPickupT !== undefined && pickupT + margin > load.latestPickupT) return answer("pickup", pickupT, pickupT);
   const run = r.haul(load);
   const at = w.cfg.docks.lateFromArrival ? run.arrive : run.done;
-  if (load.latestDeliveryT !== undefined && at + margin > load.latestDeliveryT) return answer("delivery", pickupT, run.arrive);
-  return answer(null, pickupT, run.arrive);
+  if (load.latestDeliveryT !== undefined && at + margin > load.latestDeliveryT) return answer("delivery", pickupT, run.arrive, run.loadT, run.unloadT);
+  return answer(null, pickupT, run.arrive, run.loadT, run.unloadT);
 }
 
 /** A truck free of its job in hand: when (its run's clock) and where; `why` when it can't take loads at all. */
@@ -479,8 +492,11 @@ export class Run {
     this.drive(((truck.remainingMi / roadMph) * MINUTES_PER_HOUR) / grades, truck.remainingMi);
   }
 
-  /** At the receiver: its hours, the appointment slot already set (early: wait for it; missed: the next, at its longest), unloading. */
-  receive(l: Load): void {
+  /**
+   * At the receiver: its hours, the appointment slot already set (early: wait for it; missed: the next, at its longest),
+   * unloading. Answers the minute unloading starts.
+   */
+  receive(l: Load): number {
     this.until(this.dockOpen(l, "delivery"));
     const k = this.w.cfg.docks;
     if (k.enabled && l.slotT > 0) {
@@ -488,7 +504,9 @@ export class Run {
       if (this.t < l.slotT - a.earlyMinutes) this.until(l.slotT - a.earlyMinutes);
       else if (this.t > l.slotT + a.graceMinutes) this.stop(a.nextSlotHours[1] * MINUTES_PER_HOUR);
     }
+    const unloadT = this.t;
     this.stop(this.unloadDwell(l));
+    return unloadT;
   }
 
   /**
@@ -519,16 +537,20 @@ export class Run {
     return this.w.cfg.dwell.unloadMinutes[1] + (ops.enabled && l.equipment === "flatbed" ? ops.flatbedUntarpMinutes[1] : 0);
   }
 
-  /** From the shipper's dock to the receiver: ready, open, loaded, driven; the arrival, and when the unloading is done. */
-  haul(l: Load): { arrive: number; done: number } {
+  /**
+   * From the shipper's dock to the receiver: ready, open, loaded, driven; the arrival, when the unloading is done, and when
+   * the loading starts (`loadT`, after the waits for the ready time and the dock, before the dwell).
+   */
+  haul(l: Load): { arrive: number; done: number; loadT: number; unloadT: number } {
     const arrival = this.t;
     this.until(Math.max(this.t, l.readyT ?? this.t));
     this.until(this.dockOpen(l, "pickup", this.fromArrival ? arrival : this.t));
+    const loadT = this.t;
     this.stop(this.loadDwell(l));
     this.drive(l.routeHours * MINUTES_PER_HOUR, l.miles);
     const arrive = this.t;
-    this.receive(l);
-    return { arrive, done: this.t };
+    const unloadT = this.receive(l);
+    return { arrive, done: this.t, loadT, unloadT };
   }
 }
 
@@ -557,7 +579,11 @@ export function reachRefusal(w: World, load: Load, r: Reach): string {
   if (r.why === "daysOff") return `this truck is on days off until ${whenLabel(w, r.freeT)}, after the ${whenLabel(w, load.latestPickupT!)} pickup`;
   const free = r.freeT > w.t ? `The truck is free ${whenLabel(w, r.freeT)} at ${place(r.freePlace)}` : `From ${place(r.freePlace)}, the truck`;
   const verb = r.freeT > w.t ? ": it" : "";
-  if (r.why === "pickup") return `${free}${verb} reaches ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, after the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
+  if (r.why === "pickup") {
+    // Refused for windows.planMarginMinutes while it arrives before the close: it would make it with less than that to spare.
+    if (r.pickupT <= load.latestPickupT!) return `${free}${verb} reaches ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, with under ${w.cfg.windows?.planMarginMinutes ?? 0} minutes to spare before the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
+    return `${free}${verb} reaches ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, after the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
+  }
   return `${free}${verb} delivers at ${place(load.destPlace)} ${whenLabel(w, r.deliverT)}, after the ${whenLabel(w, load.latestDeliveryT!)} deadline`;
 }
 
@@ -728,6 +754,9 @@ export function noShow(w: World, load: Load): void {
       truck.status = "repositioning";
       truck.legKey = legKeyOf(w, truck);
     }
+    // The idle clock starts at the no-show, as at a release (trips.ts standAtTown): the hours the truck held the load are not
+    // hours with no load (dispatcherLimits.ts noLoadFor).
+    if (truck.companyId !== 0 && noLoadClockOn(w, companyById(w, truck.companyId))) truck.sitSinceT = w.t;
   }
   delete load.ahead;
   giveUp(w, load, true);
@@ -756,7 +785,10 @@ export function dispatchPlan(w: World, truck: Truck): Plan | null {
   if (truck.status === "idle") return { at: truck, free: windowsOn(w) ? freeOf(w, truck) : null, ahead: false, startT: w.t };
   if (!windowsOn(w) || !AHEAD_STATUSES.has(truck.status) || truck.nextLoadId !== undefined || !crewed(truck)) return null;
   const free = freeOf(w, truck);
-  if (free.why !== null || free.run.t - w.t > w.cfg.windows!.planAheadHours * MINUTES_PER_HOUR) return null;
+  // dispatcher.limits, rule 4: a human company's truck is planned once free within windows.planAheadHoursHuman.
+  const human = w.cfg.dispatcher.limits.enabled && w.companies[truck.companyId - 1]?.human === true;
+  const hours = human ? w.cfg.windows!.planAheadHoursHuman : w.cfg.windows!.planAheadHours;
+  if (free.why !== null || free.run.t - w.t > hours * MINUTES_PER_HOUR) return null;
   const place = free.place;
   const hub = w.net.places[place]!.market;
   const at: Truck = { ...truck, status: "idle", loadId: null, place, targetPlace: place, hub, targetHub: hub, remainingMi: 0, idleSinceT: free.run.t };

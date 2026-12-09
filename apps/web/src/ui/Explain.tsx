@@ -153,7 +153,7 @@ export function ExplainSheet(): JSX.Element | null {
       {!other ? (
         <>
           <p class="label">{EXPLAIN_HEAD.how}</p>
-          <p class="small">{entry.how}</p>
+          <p class="small">{b?.how ?? entry.how}</p>
           {b ? (
             <div class="explainrows">
               {b.rows.map((r, i) => (

@@ -8,11 +8,13 @@ import { clamp, fscPerMile, fuelPrice } from "./economics.js";
 import { laneDestWeights, reloadFactor } from "./freight.js";
 import { dispatchProfile, salesContracts, salesRatePremium } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { resting } from "./standingOrders.js";
+import { desperation, floorRate, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
+import { cheapOutBelow, figures, laneOf, limitsOn, logDispatch, orderEmptyMi, passedThisRound } from "./dispatcherLimits.js";
 import { busiestLane, declineFirstCall, scorecard, standingIndex, standingOn, standingStats } from "./standing.js";
 import { canMake, windowsOn } from "./windows.js";
 import type { Company, Contract, Load, StandingOrder, Truck } from "./types.js";
-import { crewed, hubMiles, placeMiles, type World } from "./world.js";
+import { crewed, emptyMiles, hubMiles, placeToll, type World } from "./world.js";
+import { placeEndsInRegion, regionMeasure } from "./region.js";
 
 /**
  * Shipper leverage, local-first tendering and contracts (Jeff's design, 2026-10-28).
@@ -55,11 +57,47 @@ export function filesForOpening(w: World, c: Company, load: Load): boolean {
 
 /** Whether this company may take a load at all: the local-first window and tenders to someone else keep others off. */
 export function mayTake(w: World, c: Company, load: Load): boolean {
-  if (load.tenderedTo !== 0 && load.tenderedTo !== c.id) return false;
-  if (load.releasedBy?.includes(c.id)) return false; // released by this carrier (the red team's bundle pass, finding 1)
-  if (load.hold) return false; // held for a player's brokerage, not on the board yet (brokerage.ts)
-  if (localOnly(w, load) && !isLocal(w, c, load.origin)) return false;
-  return true;
+  return mayTakeWhy(w, c, load) === null;
+}
+
+/**
+ * The round a test of mayTake is read for (standingOrders.ts dispatcherWouldBid, truckSits.ts takeable): `round`, the
+ * round's number, which the local-first window reads (a load is held for local carriers through its localUntilRound);
+ * and `lapseT`, the game minute the round runs at, by which a contract tender to another carrier lapses as the round
+ * opens (expireTenders), or null to read the tenders as they stand.
+ */
+export interface RoundView {
+  round: number;
+  lapseT: number | null;
+}
+
+/** Why a company may not take a load (mayTake): tendered to another carrier, released by this one, held for a player's brokerage, or held for local carriers. */
+export type MayTakeWhy = "tendered" | "released" | "held" | "local";
+
+/**
+ * mayTake's first refusal, or null when the company may take the load. Without `view`, read for the round in hand
+ * (w.round) with the tenders as they stand, exactly as mayTake. With it, for the round it names: the local-first window
+ * at its number, and a tender to another carrier read as lapsed when expireTenders would reject it as that round opens
+ * (tenderLapsesBy).
+ */
+export function mayTakeWhy(w: World, c: Company, load: Load, view?: RoundView): MayTakeWhy | null {
+  if (load.tenderedTo !== 0 && load.tenderedTo !== c.id && !(view && tenderLapsesBy(w, load, view.lapseT))) return "tendered";
+  if (load.releasedBy?.includes(c.id)) return "released"; // released by this carrier (the red team's bundle pass, finding 1)
+  if (load.hold) return "held"; // held for a player's brokerage, not on the board yet (brokerage.ts)
+  if (load.localUntilRound > 0 && (view ? view.round : w.round) <= load.localUntilRound && !isLocal(w, c, load.origin)) return "local";
+  return null;
+}
+
+/**
+ * Whether a tender to a carrier is back on the board for everyone once a round at game minute `t` opens: expireTenders
+ * rejects it then (its tenderUntil reached, no first call open), and rejectTender clears it with nothing else changed.
+ * Not for a brokerage's tender to its own carrier (rejectTender re-prices that load) or a contract tender whose carrier
+ * passes tenders to its brokerage (expireTenders may pass it there): those read as still tendered. False with `t` null.
+ */
+export function tenderLapsesBy(w: World, load: Load, t: number | null): boolean {
+  if (t === null || load.tenderedTo === 0 || load.status !== "open" || t < load.tenderUntil || load.firstCall?.state === "open") return false;
+  if (load.ownTenderRate !== undefined) return false;
+  return !(load.contractId !== 0 && w.companies[load.tenderedTo - 1]?.passTenders === true);
 }
 
 /** What a local shipper offers per mile on a lane: the market's trailing contract level, like the brokers get. */
@@ -428,9 +466,12 @@ export function acceptTender(w: World, company: Company, load: Load, truck: Truc
  * Hourly, with auto-booking: dispatchers with a contracts order take tenders onto an
  * idle truck within reach, unless the order says to chase spot and spot is far enough
  * above the contract. Returns the bookings to make (the board assigns them).
+ * dispatcher.limits (a human company): no truck with a hand bid pending (rule 4), only a run that ends inside the home
+ * region or nearer home (rule 3), and only at a rate at or over the floor on the card's break-even for that truck (rules 1
+ * and 2); `breakEven` is that figure, for the log.
  */
-export function autoTenders(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number }[] {
-  const out: { company: Company; load: Load; truck: Truck; rate: number; dh: number }[] = [];
+export function autoTenders(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number }[] {
+  const out: { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number }[] = [];
   const taken = new Set<number>();
   for (const load of w.loads.values()) {
     if (load.tenderedTo === 0 || load.status !== "open") continue;
@@ -443,18 +484,39 @@ export function autoTenders(w: World): { company: Company; load: Load; truck: Tr
     if (order.spotAbovePct !== null && load.bookNow > rate * (1 + order.spotAbovePct)) continue; // chasing spot: let it lapse
     const fleet = w.trucksByCompany.get(company.id)!;
     const team = dispatchProfile(w, company, fleet.filter((t) => t.status !== "parked" && t.status !== "listed").length);
-    let best: { truck: Truck; dh: number } | null = null;
+    const lim = limitsOn(w, company);
+    const floor = lim ? company.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor") : undefined;
+    let best: { truck: Truck; dh: number; be?: number } | null = null;
+    // dispatcher.limits: the nearest truck that would have taken the tender but for the region or the floor (logged as a pass).
+    let refused: { truck: Truck; dh: number; be: number; least: number; limit: "floor" | "region" } | null = null;
     for (const truck of fleet) {
       if (truck.status !== "idle" || !crewed(truck) || resting(w, truck) || taken.has(truck.id) || truck.trailer !== load.equipment) continue;
+      if (lim && w.manualBids.has(truck.id)) continue; // dispatcher.limits, rule 4: the owner's hand bid goes first
       if (team.coverage < 1 && w.rng.dispatch.next() >= team.coverage) continue;
-      const dh = placeMiles(w, truck.place, load.originPlace);
-      if (dh > order.maxDeadheadMi) continue;
+      const dh = emptyMiles(w, company, truck.place, load.originPlace); // board.roadMilesHuman: the road's
+      if (dh > orderEmptyMi(w, company, order.maxDeadheadMi)) continue; // read at most reach.capMi for a company the limits bind
       if (load.latestPickupT !== undefined && windowsOn(w) && !canMake(w, truck, load).ok) continue; // delivery windows: one it can make
-      if (!best || dh < best.dh) best = { truck, dh };
+      let be: number | undefined;
+      if (lim) {
+        be = trueBreakEven(w, truck, load, dh, placeToll(w, truck.place, load.originPlace), team.foresightDays, team.reloadWeight);
+        const least = floorRate(w, load, be, floor, desperation(w, company, truck), cheapOutBelow(w, floor));
+        const limit = !placeEndsInRegion(w, company, truck.place, load.destPlace) ? "region" : rate < least ? "floor" : null; // rules 3, then 1 and 2
+        if (limit !== null) {
+          if (!refused || dh < refused.dh) refused = { truck, dh, be, least, limit };
+          continue;
+        }
+      }
+      if (!best || dh < best.dh) best = { truck, dh, be };
     }
-    if (!best) continue;
+    if (!best) {
+      // dispatcher.limits, rule 6: a tender refused for the region or the floor is logged as a pass, once a round per truck.
+      if (refused && !passedThisRound(w, company, refused.truck.id, load.id)) {
+        logDispatch(w, company, { kind: "passed", via: "tender", t: w.t, round: w.round, truckId: refused.truck.id, loadId: load.id, limit: refused.limit, ...(refused.limit === "floor" ? { floorRate: refused.least } : { region: regionMeasure(w, company, load.destPlace) }), ...figures(rate, refused.be, load.miles, pricedAt(w, refused.truck, rate, refused.be, load.miles, load)), ...laneOf(load) });
+      }
+      continue;
+    }
     taken.add(best.truck.id);
-    out.push({ company, load, truck: best.truck, rate, dh: best.dh });
+    out.push(lim ? { company, load, truck: best.truck, rate, dh: best.dh, breakEven: best.be } : { company, load, truck: best.truck, rate, dh: best.dh });
   }
   return out;
 }

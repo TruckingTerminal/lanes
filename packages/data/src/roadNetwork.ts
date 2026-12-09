@@ -143,6 +143,13 @@ class MinHeap {
   }
 }
 
+/**
+ * The most terminal-to-terminal routes a road network keeps (RoadNetwork.route's cache). A route is about 2 KB, so
+ * 16,384 is about 32 MB at most; a 30-day world with one human truck at an 800-mile reach held 29,497 (unbounded before),
+ * about 830 new a day. Routes are pure: a route dropped is searched again to the same route.
+ */
+export const ROAD_ROUTES_MAX = 16_384;
+
 export class RoadNetwork {
   readonly edges: RoadEdge[];
   /** Geometry, decoded: latitude and longitude per point. The arrays grow as places split edges. */
@@ -170,6 +177,12 @@ export class RoadNetwork {
   private readonly adj: number[][];
   private readonly stationsByEdge = new Map<number, { station: number; frac: number }[]>();
   private readonly routes = new Map<number, Route>();
+  /** route's cache: at most this many routes (ROAD_ROUTES_MAX unless set), the oldest dropped first. */
+  routesMax = ROAD_ROUTES_MAX;
+  /** How many routes the cache holds now. */
+  get routesKept(): number {
+    return this.routes.size;
+  }
   private readonly fromTerminal = new Map<number, { cost: Float64Array; prev: Int32Array }>();
   /** Searches from places are kept for a while only; the hubs' stay. */
   private readonly recent: number[] = [];
@@ -662,6 +675,7 @@ export class RoadNetwork {
     cum[edges.length] = run;
     const route: Route = { miles, hours, tollFd, highwayMi, edges, cum };
     this.routes.set(key, route);
+    while (this.routes.size > this.routesMax) this.routes.delete(this.routes.keys().next().value!);
     return route;
   }
 

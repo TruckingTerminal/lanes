@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { apCapBlock, brokerageLog, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, MANUAL_BID_MAX_DEADHEAD_MI, ownBand, placeMiles, type Company, type Load, type World } from "@lanes/engine";
+import { apCapBlock, brokerageLog, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, handReachMi, ownBand, emptyMiles, type Company, type Load, type World } from "@lanes/engine";
 import { BROKERAGE, FINANCE } from "../../copy.js";
 import { hasTwo, kindInView, switchCompany } from "../../companies.js";
 import { fdFull, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
@@ -33,7 +33,7 @@ const lane = (w: World, l: Load): string => `${w.net.places[l.originPlace]!.name
  */
 export function carrierCantTake(w: World, carrier: Company, load: Load): string | null {
   if (carrier.authority.status !== "active" || carrier.liquidatingSince !== null) return BROKERAGE.refuseCarrierCant(carrier.name, "its authority isn't active");
-  const free = (w.trucksByCompany.get(carrier.id) ?? []).some((t) => t.status === "idle" && crewed(t) && t.trailer === load.equipment && placeMiles(w, t.place, load.originPlace) <= MANUAL_BID_MAX_DEADHEAD_MI);
+  const free = (w.trucksByCompany.get(carrier.id) ?? []).some((t) => t.status === "idle" && crewed(t) && t.trailer === load.equipment && emptyMiles(w, carrier, t.place, load.originPlace) <= handReachMi(w, carrier, t));
   return free ? null : BROKERAGE.refuseNoTruck(carrier.name);
 }
 

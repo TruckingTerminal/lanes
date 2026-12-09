@@ -1,0 +1,406 @@
+import type { JSX } from "preact";
+import { createPortal } from "preact/compat";
+import { useEffect, useState } from "preact/hooks";
+import { handReachMi, homeMiles, hubMiles, placeOfHub, type Company, type Truck, type World } from "@lanes/engine";
+import { PENDING } from "../copy-pending.js";
+import { ROUND } from "../copy.js";
+import { fdFull } from "../format.js";
+import { iuliiaOnce } from "../iuliia.js";
+import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextThree, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { nextRoundHour, wallTrucks, withDaysOffWarning } from "../logic.js";
+import { act, bumpData, carrierCo, isPhone, ownerOf, S, useData } from "../state.js";
+import { whenAt } from "../windowsui.js";
+import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
+import { bookedSitOf, reachShown, reachWidest } from "../sitsui.js";
+import { truckNumber } from "../trucknos.js";
+import { Btn } from "./bits.js";
+import { recordSent } from "./panels/Dispatcher.js";
+import { WaysOutRows } from "./WaysOut.js";
+
+/**
+ * The dispatcher inside the owner's limits (dispatcher.limits.enabled; the director's Q1, the page batch C1): the
+ * switch-on sheet, the truck card's three next loads, what the dispatcher did, and the notice before an empty move. Each
+ * draws nothing while the switch is off for the world; the figures are limitsui.ts's.
+ */
+
+/** Opens the switch-on sheet ("Let the dispatcher bid" with the limits on: logic.tsx letDispatcherBid, the panel's switch). */
+export function openLimitsSheet(): void {
+  S.limitsSheet = performance.now();
+  bumpData();
+}
+const closeSheet = (): void => {
+  S.limitsSheet = null;
+  bumpData();
+};
+
+/** The truck the sheet's most-to-lose figure is worked on: the one in focus, else the carrier's first. */
+function sheetTruck(c: Company): Truck | undefined {
+  const w = S.game!.w;
+  const list = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
+  return list.find((t) => t.id === S.selTruck) ?? list[0];
+}
+
+/**
+ * The sheet, at the page's top level beside the confirm card: two questions and one tick, then the orders are saved. The
+ * choices sit in a `.seg` group, as the board's sort chips do: outside one, the pixel kit's secondary-button plate
+ * (page.html, html[data-kit] .btn) overrode `.btn.on`'s accent fill and left its dark text on the dark plate, so the
+ * picked button read as disabled (QA and the first-time player, 2026-12-08).
+ */
+export function LimitsSheet(): JSX.Element | null {
+  useData();
+  const g = S.game;
+  if (S.limitsSheet === null || !g?.player || !limitsShown(g.w)) return null;
+  return <SheetBody key={S.limitsSheet} />;
+}
+
+function SheetBody(): JSX.Element {
+  const w = S.game!.w;
+  const c = carrierCo();
+  const [x, setX] = useState<LimitsChoice>(() => sheetChoice(w, c));
+  const truck = sheetTruck(c);
+  // Page batch P4c: 300, the config's default and 1,000 by size, an owner's own radius in its place, then anywhere.
+  const regions = regionChoices(w, x.regionMi);
+  // dispatcher.limits.repositionPays: the producer's decision of 2026-12-08 (page batch P1, C1), no empty run by default.
+  // The sheet has no tick; an owner's own reposition order is kept (sheetChoice), and the order lives under More rules.
+  const run = emptyRunShown(w);
+  // Without the order: one line for what a truck with nothing in reach does instead (the reach line's rule). Only with the
+  // rule on: off, the dispatcher's stuck run still moves a truck that has sat (board.ts repositionTarget).
+  const noRun = run && x.emptyRun !== true ? noRunLine(w, c, x) : null;
+  // Page batch P5, S2: the truck farther from home than the region picked (region.ts homeMiles, the region's own measure).
+  const homeMi = truck ? homeMiles(w, c, truck.place) : 0;
+  const outside = truck && x.regionMi !== null && homeMi > x.regionMi ? PENDING.limitsTruckOutside(truckNumber(w, truck), fdFull(Math.round(homeMi)), placeWithState(w, placeOfHub(c.homeHub))) : null;
+  const go = () => {
+    closeSheet();
+    act({ type: "set_standing_orders", orders: switchOnOrders(c.orders, x, run ? w.cfg.dispatcher.limits.emptyRun.maxMi : null, defaultEmptyMi(w)) }, PENDING.limitsSaved, "dispatcher:on", "carrier");
+  };
+  return createPortal(
+    <>
+      <div class="explainscrim" aria-hidden="true" onClick={closeSheet} />
+      <section class="explainsheet right confirmsheet limitssheet" role="dialog" aria-label={PENDING.limitsSheetTitle}>
+        <header class="explainhead">
+          <span class="grab" aria-hidden="true" />
+          <b class="bighead">{PENDING.limitsSheetTitle}</b>
+        </header>
+        <div class="explainbody">
+          <p class="small">{PENDING.limitsSheetLead}</p>
+          <p class="label">{PENDING.limitsRegionAsk}</p>
+          <div class="seg limitschoice" role="group" aria-label={PENDING.limitsRegionAsk}>
+            {regions.map((mi) => (
+              <Btn key={String(mi)} sm on={x.regionMi === mi} onClick={() => setX({ ...x, regionMi: mi })}>
+                {regionWords(mi)}
+              </Btn>
+            ))}
+          </div>
+          {outside ? <p class="small limitsoutside">{outside}</p> : null}
+          <p class="muted small">{PENDING.limitsRegionNote}</p>
+          <p class="label">{PENDING.limitsMarginAsk}</p>
+          <div class="seg limitschoice" role="group" aria-label={PENDING.limitsMarginAsk}>
+            {MARGIN_CHOICES.map((m) => (
+              <Btn key={String(m)} sm on={Math.abs(x.margin - m) < 1e-9} onClick={() => setX({ ...x, margin: m })}>
+                {marginWords(m)}
+              </Btn>
+            ))}
+          </div>
+          {/* Page batch P4, U2: a pick over break-even eases as a truck sits (bookNow.desperation), said where it's picked. */}
+          {x.margin > 0 ? <p class="muted small limitseases">{PENDING.limitsFloorEases(w.cfg.bookNow.desperation.idleHours)}</p> : null}
+          <label class="row limitstick">
+            <input type="checkbox" id="limits-cheapout" checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
+            <span>{PENDING.limitsCheapOut}</span>
+          </label>
+          {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
+          <p class="muted small limitsempty">{emptyLine(w, c)}</p>
+          {noRun ? <p class="small limitsnorun">{noRun}</p> : null}
+        </div>
+        <div class="row explainfoot">
+          <Btn sm ghost onClick={closeSheet}>
+            {PENDING.limitsNotNow}
+          </Btn>
+          <span class="grow" />
+          <Btn sm primary onClick={go}>
+            {PENDING.limitsGo}
+          </Btn>
+        </div>
+      </section>
+    </>,
+    document.body,
+  );
+}
+
+/**
+ * The sheet's line for a truck with nothing in reach (page batch P1, C1): with the reach rule, how far the dispatcher looks
+ * at the widest for the empty miles the sheet saves (page batch P2, G4: sitsui.ts reachWidest, never past reach.capMi), or
+ * that it keeps to them when the cap holds them; without, the truck waits.
+ */
+export function noRunLine(w: World, c: Company, x: LimitsChoice): string {
+  if (!reachShown(w)) return PENDING.limitsNoRun(null, null);
+  let owner = -1;
+  for (const o of switchOnOrders(c.orders, x, null, defaultEmptyMi(w))) if ((o.kind === "bid" || o.kind === "bookNow") && o.maxDeadheadMi > owner) owner = o.maxDeadheadMi;
+  if (owner < 0) return PENDING.limitsNoRun(null, null);
+  const widest = reachWidest(w, owner);
+  // Page batch P5, B3: the widening is said where the reach is given (emptyLine); this line keeps only that the truck stays.
+  return widest.never ? PENDING.limitsNoRun(null, fdFull(owner)) : PENDING.limitsNoRunStays;
+}
+
+/**
+ * The sheet's reach line (page batch P3, H4: the empty miles it saves); page batch P5, B3: with the reach rule widening them,
+ * the widening and how far, in the same sentence (sitsui.ts reachWidest, never past reach.capMi).
+ */
+export function emptyLine(w: World, c: Company): string {
+  const mi = sheetEmptyMi(w, c);
+  const widest = reachShown(w) ? reachWidest(w, mi) : null;
+  return widest && !widest.never ? PENDING.limitsEmptyMiWidens(fdFull(mi), fdFull(widest.mi)) : PENDING.limitsEmptyMi(fdFull(mi));
+}
+
+/** The empty miles the sheet saves (page batch P3, H4): the owner's own figure if they have one, else defaultEmptyMi. */
+export const sheetEmptyMi = (w: World, c: Company): number => ownEmptyMi(c.orders) ?? defaultEmptyMi(w);
+
+/** The dispatcher form's region choice and tick under More rules (Dispatcher.tsx), with the switch on for the world. */
+export function LimitsFields({ region, cheapOut, onRegion, only }: { region: number | null | undefined; cheapOut: boolean; onRegion?: () => void; only?: "region" | "cheapOut" }): JSX.Element {
+  const w = S.game!.w;
+  const c = carrierCo();
+  const shown = region === undefined ? w.cfg.dispatcher.limits.defaultRegionMi : region;
+  const regions = regionChoices(w, shown);
+  const truck = sheetTruck(c);
+  // Page batch P6, A4: the switch-on sheet's note (P5, S2) here too, for each truck standing outside the region the form
+  // holds (as picked, else as saved), as the sheet opens only once.
+  // The select's value as last changed here (the form's draft redraws only on its first change); undefined: as shown.
+  const [picked, setPicked] = useState<number | null | undefined>(undefined);
+  const outside = only === "cheapOut" ? [] : outsideLines(w, c, picked !== undefined ? picked : (shown ?? null));
+  const pick = (e: Event) => {
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    setPicked(v === "any" ? null : Number(v));
+    onRegion?.();
+  };
+  // Page batch P4, L5: the dispatcher's form draws the region in its first rows and the cheap way out under More rules.
+  return (
+    <>
+      {only === "cheapOut" ? null : <div class="row">
+        <label class="label" for="o-region">
+          {PENDING.limitsRegionLabel}
+        </label>
+        <select id="o-region" defaultValue={shown === null ? "any" : String(shown)} onChange={pick}>
+          {regions.map((mi) => (
+            <option key={String(mi)} value={mi === null ? "any" : String(mi)}>
+              {regionWords(mi)}
+            </option>
+          ))}
+        </select>
+      </div>}
+      {outside.map((s, i) => (
+        <p key={i} class="small limitsoutside">
+          {s}
+        </p>
+      ))}
+      {only === "region" ? null : (
+        <>
+          <div class="row">
+            <label class="label">
+              <input type="checkbox" id="o-cheapout" defaultChecked={cheapOut} /> {PENDING.limitsCheapOut}
+            </label>
+          </div>
+          {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
+        </>
+      )}
+    </>
+  );
+}
+/**
+ * Page batch P6, A4: the note for each of the company's trucks standing outside a region of `regionMi` (region.ts
+ * homeMiles, the region's own measure, as the switch-on sheet's S2 note reads it); none for anywhere.
+ */
+export function outsideLines(w: World, c: Company, regionMi: number | null): string[] {
+  if (regionMi === null) return [];
+  const home = placeWithState(w, placeOfHub(c.homeHub));
+  return (w.trucksByCompany.get(c.id) ?? [])
+    .filter((t) => t.status !== "retired")
+    .flatMap((t) => {
+      const mi = homeMiles(w, c, t.place);
+      return mi > regionMi ? [PENDING.limitsTruckOutside(truckNumber(w, t), fdFull(Math.round(mi)), home)] : [];
+    });
+}
+
+/** The region the form's select holds: its miles, or null for anywhere; undefined when the select isn't drawn. */
+export function regionField(): number | null | undefined {
+  const el = document.getElementById("o-region") as HTMLSelectElement | null;
+  if (!el) return undefined;
+  return el.value === "any" ? null : Number(el.value);
+}
+
+/** "What the dispatcher did": the last five lines of its log, newest first (rule 6). */
+export function DispatcherDid({ c }: { c: Company }): JSX.Element | null {
+  const w = S.game!.w;
+  if (!limitsShown(w)) return null;
+  // Page batch P6, B2: a round with no bid is the engine's own entry among the lines (limitsui.ts didLines, noBidLine), in
+  // place of the page's guess at draw time (P5, S4).
+  const lines = didLines(w, c);
+  return (
+    <div class="stack dispatcherdid">
+      <h4 class="label">{PENDING.didTitle}</h4>
+      {lines.length ? (
+        lines.map((s, i) => (
+          <p class="small" key={i}>
+            {s}
+          </p>
+        ))
+      ) : (
+        <p class="small muted">{PENDING.didNone}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The notice before an empty move, on top of the Ways out card and the idle card (rule 5). With the empty-run rule
+ * (dispatcher.limits.repositionPays) and the order that posted it, a button beside it that stops empty runs (page batch
+ * P1, C2: stopEmptyRuns).
+ */
+export function NoticeLine({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  const line = noticeLine(w, c, t);
+  if (!line) return null;
+  return (
+    <>
+      <p class="small warn noticeline">{line}</p>
+      {canStopRuns(w, c) ? (
+        <Btn class="stopruns" onClick={() => stopEmptyRuns(c)}>
+          {PENDING.stopRuns}
+        </Btn>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Whether "Stop empty runs" is offered: the empty-run rule on for the world (with it, the reposition order is the only
+ * empty run the dispatcher makes to another market, board.ts repositionPaid) and the company holds the order.
+ */
+export const canStopRuns = (w: World, c: Company): boolean => emptyRunShown(w) && c.orders.some((o) => o.kind === "reposition");
+
+/**
+ * Takes the reposition order out of the company's standing orders, as the form's Save would (recorded as sent, so the
+ * form shows it unticked at once); saving the orders withdraws every posted notice (dispatcherLimits.ts ownerActed). The
+ * toast says the dispatcher runs no truck empty to another market on its own now, and where to turn it back on.
+ */
+export function stopEmptyRuns(c: Company): void {
+  const orders = c.orders.filter((o) => o.kind !== "reposition");
+  recordSent(c.id, orders);
+  act({ type: "set_standing_orders", orders }, PENDING.stopRunsDone, undefined, "carrier");
+}
+
+/**
+ * The truck card's "Next load" (Q1's rule 8; the director's ruling 4 of 2026-12-08): with the slot open, one card, the
+ * best the dispatcher would also take, and the other two under "2 more", opened in place and closed again on the next
+ * visit; each card outside the dispatcher's limits names the first limit that stops it. Under them, what the dispatcher
+ * does instead. With none, the Ways out card is the truck's (the wall card above). With the slot taken by a load booked
+ * ahead: who booked it and what a release costs. The list never books by itself.
+ */
+export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const on = limitsShown(w);
+  const c = ownerOf(t);
+  const open = on && slotOpen(w, t);
+  const cards = open ? nextThree(w, c, t) : [];
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (cards.length) iuliiaOnce(NEXT_THREE_ONCE, nextThreeLine());
+  }, [cards.length > 0]);
+  if (!on) return null;
+  const stop = (ev: MouseEvent) => ev.stopPropagation();
+  if (!open) {
+    const taken = slotTakenLine(w, c, t);
+    return taken ? <p class="small" onClick={stop}>{taken}</p> : null;
+  }
+  // With none: the Ways out card (the wall card at the top of the tab already holds it for a truck at a wall).
+  if (!cards.length) {
+    if (t.status !== "idle" || wallTrucks().some((x) => x.id === t.id)) return null;
+    return (
+      <div class="stack nextloads" onClick={stop}>
+        <WaysOutRows t={t} label />
+        <p class="muted small">{insteadLine(w, c, t)}</p>
+      </div>
+    );
+  }
+  const rest = cards.slice(1);
+  return (
+    <div class="stack nextloads" onClick={stop}>
+      <h4 class="label">{PENDING.nextLoadsTitle}</h4>
+      {/* Rule 5: a move the dispatcher has posted for this truck, above the loads that would call it off. */}
+      <NoticeLine t={t} />
+      <NextLoadCard t={t} x={cards[0]!} />
+      {rest.length && more ? rest.map((x) => <NextLoadCard key={x.row.l.id} t={t} x={x} />) : null}
+      {rest.length && !more ? (
+        <Btn sm class="nextmore" onClick={() => setMore(true)}>
+          {PENDING.nextMore(rest.length)}
+        </Btn>
+      ) : null}
+      <p class="muted small">{insteadLine(w, c, t)}</p>
+    </div>
+  );
+}
+
+/**
+ * One card (ruling 4, rule 4): the pick; the lane with states; its empty and loaded miles; pickup and Deliver by; the
+ * profit and a day; your pay, for a truck the owner drives; where it leaves the truck; the mark; Book now, and Bid only
+ * where the load sheet has a suggested bid (board.ts suggestBid; none past the hand bid's reach or with a bid in).
+ */
+export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  const { l } = x.row;
+  const from = placeWithState(w, l.originPlace);
+  const to = placeWithState(w, l.destPlace);
+  const signed = (v: number) => `${v < -0.5 ? "−" : "+"}${fdFull(Math.abs(Math.round(v)))}`;
+  const book = (ev: MouseEvent) =>
+    withDaysOffWarning(
+      t,
+      "Book",
+      PENDING.cutDaysOffItem,
+      () => {
+        S.bookedLoads.add(l.id);
+        S.handLoads.add(l.id);
+        S.bookedBe.set(l.id, x.row.be);
+        S.bookedSit.set(l.id, bookedSitOf(w, t, x.row));
+        act({ type: "book_load", truckId: t.id, loadId: l.id }, ROUND.booked(w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, fdFull(x.row.total)));
+      },
+      ev,
+    );
+  const bidOut = !w.cfg.board.bidReachFromTown && hubMiles(w, t.hub, l.origin) > handReachMi(w, c, t);
+  const bidIn = w.manualBids.get(t.id)?.loadId === l.id;
+  const suggest = x.row.suggest;
+  const bid = () => {
+    if (suggest === null) return;
+    S.handBids.set(l.id, { rate: suggest, be: x.row.be, truckId: t.id, from: w.net.places[l.originPlace]!.name, to: w.net.places[l.destPlace]!.name });
+    S.handLoads.add(l.id);
+    S.bookedBe.set(l.id, x.row.be);
+    S.bookedSit.set(l.id, bookedSitOf(w, t, x.row));
+    act({ type: "place_bid", truckId: t.id, loadId: l.id, rate: suggest }, PENDING.nextCardBidIn(suggest.toFixed(2), nextRoundHour()));
+  };
+  return (
+    <div class="card nextload" data-pick={x.pick}>
+      <p class="small muted">{PENDING.nextPick[x.pick]}</p>
+      <p>
+        <b>{PENDING.nextCardLane(from, to)}</b>
+      </p>
+      <p class="small">{PENDING.nextCardMiles(fdFull(x.row.dh), fdFull(l.miles))}</p>
+      {/* Page batch P2, G5: when loading starts later than the arrival, the card says the truck waits for it. */}
+      <p class="small">{x.loadT > x.pickupT + 0.5 ? PENDING.nextCardWhenWaits(whenAt(w, x.pickupT), whenAt(w, x.loadT), whenAt(w, x.deliverByT)) : PENDING.nextCardWhen(whenAt(w, x.pickupT), whenAt(w, x.deliverByT))}</p>
+      {/* Page batch P4, L4: a load the dispatcher won't take (its mark) says only when it's ready. */}
+      {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null)}</p> : null}
+      <p class="small">{PENDING.nextCardNet(signed(x.netFd), signed(x.perDayFd))}</p>
+      {x.payFd !== null ? <p class="small muted">{PENDING.nextCardYourPay(fdFull(x.payFd))}</p> : null}
+      <p class="muted small">{PENDING.nextCardLeaves(to, x.outRatio.toFixed(2))}</p>
+      {x.mark ? <p class="small warn nextmark">{nextMarkLine(w, ownerOf(t), x.mark)}</p> : null}
+      <div class={isPhone() ? "stack" : "row"}>
+        <Btn primary onClick={book}>
+          {PENDING.nextCardBook(l.bookNow.toFixed(2))}
+        </Btn>
+        {suggest !== null && !bidOut && !bidIn ? (
+          <Btn sm class="nextbid" onClick={bid}>
+            {PENDING.nextCardBid(suggest.toFixed(2))}
+          </Btn>
+        ) : null}
+      </div>
+    </div>
+  );
+}

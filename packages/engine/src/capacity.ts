@@ -3,6 +3,7 @@ import { dayOf } from "./clock.js";
 import { ordersOf } from "./dealer.js";
 import { truckCap } from "./staking.js";
 import { companyAccount } from "./ledger.js";
+import { weeklyMinimumRentFd } from "./economics.js";
 import type { Company, Truck } from "./types.js";
 import { leaseValueFd } from "./wear.js";
 import { createTruck, detachTruck, type World } from "./world.js";
@@ -58,17 +59,19 @@ export function returnLease(w: World, c: Company, truck: Truck): string | null {
 /**
  * Weekly: a leased truck whose share didn't reach the minimum rent pays the difference. Priced by value
  * (freeEntry.leases.byValue), the minimum is also a share of the truck's value, and it covers the free
- * path's truck too.
+ * path's truck too. Each charge tells the listener (GameEvent "leaseMinimum").
  */
 export function chargeMinimumRent(w: World): void {
-  const rules = w.cfg.freeEntry.leases;
   for (const t of w.trucks) {
-    const leased = t.lease === "lessor" || (rules.byValue.enabled && t.lease === "npc");
-    if (leased && t.companyId !== 0 && t.status !== "retired") {
-      const byValue = rules.byValue.enabled ? rules.byValue.weeklyShareOfValue * leaseValueFd(w.cfg, t) : 0;
-      const min = Math.max(t.lease === "lessor" ? rules.minWeeklyFd : 0, byValue);
+    const min = weeklyMinimumRentFd(w.cfg, t); // economics.ts: one figure, which the rent credit reads too
+    if (min > 0 && t.companyId !== 0 && t.status !== "retired") {
       const short = min - t.leaseShareWeekFd;
-      if (short > 0) w.ledger.post(w.t, companyAccount(t.companyId), "sink:npc_lease", short, `rent:${t.id}`);
+      if (short > 0) {
+        w.ledger.post(w.t, companyAccount(t.companyId), "sink:npc_lease", short, `rent:${t.id}`);
+        // For the page's Today line: the week closed (the days step.ts closes it on), the minimum, what the week's shares
+        // paid of it, and what was taken from cash.
+        w.listener?.({ kind: "leaseMinimum", companyId: t.companyId, truckId: t.id, week: Math.floor((dayOf(w.t, w.cfg) - 1) / 7), minimumFd: min, paidFd: t.leaseShareWeekFd, takenFd: short });
+      }
     }
     t.leaseShareWeekFd = 0;
   }

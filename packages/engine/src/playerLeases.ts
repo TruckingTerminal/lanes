@@ -34,6 +34,7 @@ function moveFleet(w: World, truck: Truck, to: Company): void {
   }
   truck.companyId = to.id;
   w.trucksByCompany.get(to.id)!.push(truck);
+  if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its company's: it goes with the change of fleet
 }
 
 /** Offers an idle owned tractor for lease. It parks off the road; its own trailer waits in the yard. */
@@ -81,6 +82,7 @@ export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | nu
   truck.idleRounds = 0;
   truck.idleSinceDay = today;
   truck.idleSinceT = w.t;
+  if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock starts on its first day in the fleet
   freshPaperwork(truck);
   fitTrailer(w, truck, truck.trailer);
   syncTruck(w, truck);
@@ -116,6 +118,7 @@ export function endPlayerLease(w: World, truck: Truck, waive = false): string | 
   truck.idleRounds = 0;
   truck.idleSinceDay = today;
   truck.idleSinceT = w.t;
+  if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock starts on its first day in the fleet
   freshPaperwork(truck);
   fitTrailer(w, truck, truck.trailer);
   syncTruck(w, truck);

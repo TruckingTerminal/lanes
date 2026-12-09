@@ -277,11 +277,26 @@ export function standingIndex(w: World, minTier: number): Map<number, { c: Compa
 
 /** The time of the next board round after now (the first call's clearing). */
 export function nextRoundT(w: World): number {
+  return nextRoundAfter(w, w.t);
+}
+
+/** The time of the first board round after game minute `t`. */
+function nextRoundAfter(w: World, t: number): number {
   const perDay = w.cfg.time.gameMinutesPerDay;
-  const base = Math.floor(w.t / perDay) * perDay;
+  const base = Math.floor(t / perDay) * perDay;
   const hours = [...(w.cfg.time.boardRoundHours as readonly number[])].sort((a, b) => a - b);
-  for (const h of hours) if (base + h * MINUTES_PER_HOUR > w.t) return base + h * MINUTES_PER_HOUR;
+  for (const h of hours) if (base + h * MINUTES_PER_HOUR > t) return base + h * MINUTES_PER_HOUR;
   return base + perDay + hours[0]! * MINUTES_PER_HOUR;
+}
+
+/**
+ * The game minute board round number `round` runs at (w.round counts the rounds run; the next is w.round + 1), for the
+ * page's "when" on a posted move (dispatcher.limits, rule 5: Truck.moveNotice.round). Now, for a round already run.
+ */
+export function roundT(w: World, round: number): number {
+  let t = w.t;
+  for (let r = w.round; r < round; r++) t = nextRoundAfter(w, t);
+  return t;
 }
 
 /** The nearest of a carrier's idle crewed trucks of the load's trailer within reach of it that can make it, not given a call this round. */

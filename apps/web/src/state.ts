@@ -87,6 +87,11 @@ export const S = {
    * with a reload: the card then gives the load's own profit alone.
    */
   bookedBe: new Map<number, number>(),
+  /**
+   * What the board's chip counted at booking beside its break-even, by load (sitsui.ts BookedSit: the rent credit and the
+   * owner's draw), so the pay card's "what the board said" gives the figure as the board said it. Lost with a reload.
+   */
+  bookedSit: new Map<number, import("./sitsui.js").BookedSit>(),
   /** Standing: first calls the player turned down by hand, so the feed says so rather than that the call lapsed. */
   declinedCalls: new Set<number>(),
   /** Staff the player hired or offered a job by hand, so a hire the page announces is auto-staff's alone (the long runs, 6). */
@@ -101,6 +106,16 @@ export const S = {
   /** The milestone line in the caption; `held` when it carries a button (R10: it stays until answered, dismissed or left). */
   /** R22's "See the ways out" until R23: the board opens once on this sort. */
   boardSortOnce: null as null | import("./board.js").BoardSort,
+  /**
+   * Page batch P1, B1: the board opened from an idle or sat card's "Bid by hand" lists to the truck's empty miles now (the
+   * dispatcher's widened reach) once, with a line saying so.
+   */
+  boardReachOnce: null as null | { truckId: number; mi: number },
+  /**
+   * Page batch P4, U3: the load sheet opened from an idle or sat card's "Bid by hand on …" puts the bid first, filled at the
+   * least rate that pays the truck (`rate`), when Book now is red and a bid at or under the ceiling pays; read once.
+   */
+  bidFirstOnce: null as null | { loadId: number; rate: number },
   /** The ways-out sheet (the director, 2026-11-09): the stranded truck whose exits head the board, until it moves. */
   waysOut: null as number | null,
   milestone: null as null | { key: string; phase: "before" | "at"; tab: string; at: number; held?: boolean },
@@ -108,6 +123,8 @@ export const S = {
   /** The Dealer's row to bring into view when it next draws (the first-truck card's "See it", client batch 8a item 57). */
   dealerFocus: null as string | null,
   confirm: null as null | import("./ui/Confirm.js").ConfirmSpec & { openedAt: number; swap: boolean; tab: string; anchor?: { top: number; left: number } },
+  /** dispatcher.limits: the switch-on sheet open now (ui/LimitsUI.tsx), by the real time it opened (its form's key). */
+  limitsSheet: null as number | null,
   /** The player's last order: on which tab, at which real time (R2: a caption line retires when the player acts on another screen). */
   lastAct: null as null | { tab: string; at: number },
   /** R21: what changed while the player was away, shown as the return card until answered (returncard.ts). */
@@ -138,7 +155,12 @@ export const S = {
   intel: { card: null as number | null, back: null as Tab | null, q: "", myHub: false, hub: null as string | null, players: false, brokers: false, sort: "miles" as "miles" | "trucks" | "month", shown: 50 },
   homeNow: new Set<number>(),
   /** The last delivery, shown on the Truck tab until OK (S7); Money keeps a dot until it's opened. */
-  delivered: null as null | { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null },
+  /**
+   * `limits` (dispatcher.limits, the director's ruling 1 of 2026-12-08): the pay card's form that ends on Profit, then the
+   * cash line and the board-said line: whether the lessor's row is past the week's minimum, what the board said and set
+   * aside (sitsui.ts BoardSaid), and the fee and the day the pay lands (rolling.ts payTermsAt).
+   */
+  delivered: null as null | { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null; limits?: { minimum: boolean; said: import("./sitsui.js").BoardSaid | null; fee: { kind: "quick" | "factor"; fd: number } | null; when: string | null } },
   /** Money's dot: what's new there since the last visit, a delivery's invoice or pay that landed (QA item 8: a lease has no invoices). */
   moneyDot: false as false | "invoice" | "paid",
   /** The lane each invoice was for, by receivable id, as this page saw the deliveries (Money's "Load" column). */
@@ -195,10 +217,10 @@ export const S = {
  */
 export const PER_WORLD = [
   "entry", "selTruck", "selHub", "cityView", "townView", "openLoad", "handBids", "bookedLoads", "idleFrom", "handLoads", "bookedBe",
-  "boardPoster", "boardSortOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
+  "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "homeNow",
   "delivered", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
-  "declinedCalls", "handHires", "ladder", "hintsSeen",
+  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [
   "platform", "live", "test", "game", "screen", "loadShare", "tab", "layout", "sheet", "ratesEq", "guidePage", "savedTest",
@@ -345,6 +367,19 @@ export function pushKeyed(s: Session, key: string, text: string, cls = "", co?: 
   text = grammar(text);
   f.ticker.unshift(co === undefined ? { text, cls, key, t: s.w.t } : { text, cls, key, co, t: s.w.t });
   if (f.ticker.length > 30) f.ticker.pop();
+  if (s === S.game) bumpData();
+}
+
+/**
+ * A keyed line's words brought up to date where it stands, without moving it to the top (page batch P2, G10: the idle
+ * line's "no load for" was written once a day and then ran behind the idle card's clock). No line under the key: nothing.
+ */
+export function rewriteKeyed(s: Session, key: string, text: string): void {
+  const f = feed(s);
+  const x = f.ticker.find((l) => l.key === key);
+  text = grammar(text);
+  if (!x || x.text === text) return;
+  x.text = text;
   if (s === S.game) bumpData();
 }
 

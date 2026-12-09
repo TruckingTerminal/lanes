@@ -1,8 +1,8 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { crewed, dispatchProfile, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, placeMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
+import { crewed, dispatchProfile, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
+import { allInRate, bidCeiling, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
 import { ANSWER } from "../../copy.js";
 import { BOARD, LOAD } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
@@ -54,7 +54,11 @@ export function LoadsTable(): JSX.Element {
   const [sort, setSort] = useState<SortKey>("rate");
   const [desc, setDesc] = useState(true);
   const [dest, setDest] = useState("any");
-  const [maxDh, setMaxDh] = useState(MANUAL_BID_MAX_DEADHEAD_MI);
+  // Page batch P4, Q3: the filter starts at the truck's reach when that is past the default, until the player sets it.
+  const [maxDhSet, setMaxDh] = useState<number | null>(null);
+  // Page batch P3, H1: the filter's top, as far as the owner may take a load by hand for this truck (actions.ts handReachMi).
+  const handMi = truck ? Math.floor(handReachMi(w, me(), truck)) : MANUAL_BID_MAX_DEADHEAD_MI;
+  const maxDh = maxDhSet ?? Math.max(MANUAL_BID_MAX_DEADHEAD_MI, handMi);
   const [query, setQuery] = useState("");
   const sortBy = (k: SortKey) => {
     if (k === sort) setDesc(!desc);
@@ -90,7 +94,7 @@ export function LoadsTable(): JSX.Element {
         </div>
         <div class="field">
           <span class="label">Empty miles, max</span>
-          <input type="number" min="0" max={MANUAL_BID_MAX_DEADHEAD_MI} value={maxDh} onInput={(ev) => setMaxDh(Math.max(0, Math.min(MANUAL_BID_MAX_DEADHEAD_MI, Number((ev.currentTarget as HTMLInputElement).value) || 0)))} />
+          <input type="number" min="0" max={handMi} value={maxDh} onInput={(ev) => setMaxDh(Math.max(0, Math.min(handMi, Number((ev.currentTarget as HTMLInputElement).value) || 0)))} />
         </div>
         <div class="field">
           <span class="label">Destination</span>
@@ -134,7 +138,8 @@ export function LoadsTable(): JSX.Element {
   for (const l of w.loads.values()) {
     if (l.status !== "open" || l.equipment !== truck.trailer || l.brokerId === me().id) continue;
     if (l.tenderedTo !== 0 && l.tenderedTo !== me().id) continue; // someone else's contract tender
-    const dh = placeMiles(w, truck.place, l.originPlace);
+    if (l.hold) continue; // page batch P6, C3: held for a brokerage's answer, not on the board yet
+    const dh = emptyMiles(w, me(), truck.place, l.originPlace);
     if (dh > maxDh) continue;
     if (dest !== "any" && w.net.hubs[l.dest]!.id !== dest) continue;
     const op = w.net.places[l.originPlace]!;
@@ -150,7 +155,7 @@ export function LoadsTable(): JSX.Element {
     const reach = reachFor(w, truck, l);
     // Client batch X: a truck holding its next load takes none (fail 3); canMake's reason before H or C (fail 13).
     const block = (truck.nextLoadId !== undefined ? bookBar(w, truck, truckNumber(w, truck))?.line : null) ?? blockReason(w, me(), truck, l, reach ? reachChip(w, l, reach, truckNumber(w, truck)) : null);
-    rows.push({ l, dh, be, suggest, profit: suggest === null ? null : profitOver(w, truck, suggest, be, l.miles), profitBook: profitOver(w, truck, l.bookNow, be, l.miles), reloadMi, tolls, highway: lane.highwayShare, hours: l.routeHours, total: l.bookNow * l.miles, ageH: l.roundsUnfilled * 12, block, files: bidFiles(w, me(), truck, l) });
+    rows.push({ l, dh, be, suggest, profit: suggest === null ? null : profitOver(w, truck, suggest, be, l.miles, l), profitBook: profitOver(w, truck, l.bookNow, be, l.miles, l), reloadMi, tolls, highway: lane.highwayShare, hours: l.routeHours, total: l.bookNow * l.miles, ageH: l.roundsUnfilled * 12, block, files: bidFiles(w, me(), truck, l) });
   }
   const key = (r: Row): number => (sort === "rate" ? r.total : sort === "permi" ? r.l.bookNow : sort === "age" ? r.ageH : sort === "trip" ? r.l.miles : sort === "dh" ? r.dh : (r.l.latestPickupT ?? r.l.appointmentT));
   rows.sort((a, b) => (desc ? key(b) - key(a) : key(a) - key(b)));
@@ -330,7 +335,8 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
     // Client batch 8a item 4: more than a cent over the shown ceiling is refused in words, and nothing is placed.
     if (overCeiling(l, rate)) return toast(ANSWER.ceiling(bidCeiling(l).toFixed(2)), true);
     // Client batch 8a item 61: a bid under break-even goes in, with the loss said.
-    const loss = rate < r.be - 0.005 ? ` ${PENDING.bidUnderBreakEven(fdFull((r.be - rate) * l.miles))}` : "";
+    // Page batch P7, item 8: the loss is the bid's profit at the rate (board.ts bidLossFd), as the sheet's bid button gives it.
+    const loss = rate < r.be - 0.005 ? ` ${PENDING.bidUnderBreakEven(fdFull(bidLossFd(w, truck, rate, r.be, l)))}` : "";
     act({ type: "place_bid", truckId: truck.id, loadId: l.id, rate }, `Bid in at ${rate.toFixed(2)}/mi. It clears at ${nextRoundLabel()}.${loss}`);
     // A hand bid from the table is a hand bid too: the round's result card (main.tsx, the lostBid and won events and the
     // load leaving the board) reads this record (the trucker's laptop bid lost with no word).

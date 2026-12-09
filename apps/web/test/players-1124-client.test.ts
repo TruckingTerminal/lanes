@@ -120,7 +120,8 @@ describe("the dispatcher's form keeps what's typed (item 3; part A question 5)",
     expect(panel).toContain('defaultChecked={tick("o-ct", f0.ct)}');
     expect(panel).toContain('<div class="stack dispatcherform" onInput={record} onChange={record} onFocusIn={(e) => void raiseForField(e.target)}>');
     expect(panel).toContain("if (!waiting && (draftOf(c.id) || sentOf(c.id))) {");
-    expect(panel).toContain("{draft ? <p class=\"small warn dispatcherunsaved\">{PENDING.dispatcherUnsaved}</p> : null}");
+    // Page batch P7, item 11: only while the draft differs from what is saved.
+    expect(panel).toContain("{draftDiffers(draft, base) ? <p class=\"small warn dispatcherunsaved\">{PENDING.dispatcherUnsaved}</p> : null}");
     // The third batch draws both through Switch (ui/fields.tsx), which sets checked and aria-checked from `on`.
     expect(panel).toContain("<Switch on={switchOn}");
     expect(panel).toContain('<Switch on={c.nightStop === "town"}');
@@ -145,7 +146,7 @@ describe("the dispatcher's form after a save, before the order takes effect (liv
     expect(sentOf(905)).toBe(sentOrders); // still waiting on the saved orders
     const panel = src("ui", "panels", "Dispatcher.tsx");
     expect(panel).toContain("const view = shownOrders(c.id, shown);");
-    expect(panel).toContain("const f0 = formOf(view);");
+    expect(panel).toContain("const f0 = formOf(view, limits ? defaultEmptyMi(w) : 150);");
     expect(panel).toContain("recordSent(c.id, rules);");
     expect(panel).toContain("recordSent(c.id, typed);");
     expect(panel).toContain("recordSent(c.id, DEFAULT_ORDERS);");

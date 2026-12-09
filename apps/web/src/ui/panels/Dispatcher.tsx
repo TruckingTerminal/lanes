@@ -10,9 +10,12 @@ import type { EconomyConfig } from "@lanes/config";
 import { Btn, Card, Label } from "../bits.js";
 import { Julia } from "../Walkthrough.js";
 import { iuliiaFirst } from "../../iuliia.js";
-import { formOf, formOrders, keepAside, ordersFrom, readAside } from "../../dispatcherform.js";
+import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
 import { selectOnFocus, Switch } from "../fields.js";
+import { cashShareWords, defaultEmptyMi, emptyRunShown, firstOrders, limitsShown, runCounted } from "../../limitsui.js";
+import { DispatcherDid, LimitsFields, openLimitsSheet, regionField } from "../LimitsUI.js";
+import { reachSheetLine, reachShown } from "../../sitsui.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 const checked = (id: string): boolean => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
@@ -78,6 +81,23 @@ export const fieldOf = (draft: Readonly<Record<string, string | boolean>> | unde
   if (typeof shown === "boolean") return typeof d === "boolean" ? d : shown;
   return typeof d === "string" ? d : String(shown);
 };
+/**
+ * Page batch P7, item 11: whether a draft differs from what its fields show without it (`base`, each field's value from
+ * what was sent or saved). The unsaved line stayed after a field was put back (empty miles 180 → 200 → 180; the region 300
+ * → Anywhere); it shows only while the form differs from what is saved. Figures compare as numbers ("180" and "180.0").
+ */
+export function draftDiffers(draft: Readonly<Record<string, string | boolean>> | undefined, base: Readonly<Record<string, string | boolean>>): boolean {
+  if (!draft) return false;
+  return Object.entries(draft).some(([id, v]) => {
+    const b = base[id];
+    if (b === undefined) return true;
+    if (typeof v === "boolean" || typeof b === "boolean") return v !== b;
+    const nv = v.trim() === "" ? NaN : Number(v);
+    const nb = b.trim() === "" ? NaN : Number(b);
+    return Number.isFinite(nv) && Number.isFinite(nb) ? nv !== nb : v.trim() !== b.trim();
+  });
+}
+
 /** The orders the form is shown from for these saved ones (formOrders); what was sent is let go once the saved read the same. */
 export function shownOrders(companyId: number, saved: readonly StandingOrder[]): readonly StandingOrder[] {
   const view = formOrders(saved, sent.get(companyId));
@@ -117,19 +137,34 @@ export function DispatcherCard(): JSX.Element {
   const bn = find("bookNow");
   const ct = find("contracts");
   const on = !waiting && Boolean(bid);
+  // dispatcher.limits: the form's region and cheap way out, and the switch-on sheet, only with the switch on for the world.
+  const limits = limitsShown(w);
+  // dispatcher.limits.repositionPays (the director's ruling 3 of 2026-12-08): the empty-run order in its own words, with its miles.
+  const run = emptyRunShown(w);
   // Switched off, the form shows the rules the switch set aside (what on brings back), not the defaults.
-  const shown = on || waiting ? c.orders : [...(asideOf(c) ?? PLAYER_DISPATCHER_ORDERS), ...c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind))];
+  // Page batch P3, H4: the first rules at the world's default empty miles (limitsui.ts firstOrders; off, as before).
+  const shown = on || waiting ? c.orders : [...(asideOf(c) ?? firstOrders(w)), ...c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind))];
   // A field shows the draft, then what was last written from the form, then the saved orders.
   const view = shownOrders(c.id, shown);
-  const f0 = formOf(view);
+  const f0 = formOf(view, limits ? defaultEmptyMi(w) : 150);
   const draft = draftOf(c.id);
-  const text = (id: string, shownAs: number | string): string => fieldOf(draft, id, shownAs) as string;
-  const tick = (id: string, shownAs: boolean): boolean => fieldOf(draft, id, shownAs) as boolean;
+  // Page batch P7, item 11: each field's value without the draft, as the fields are drawn, for the unsaved line.
+  const base: Record<string, string | boolean> = {};
+  const text = (id: string, shownAs: number | string): string => ((base[id] = String(shownAs)), fieldOf(draft, id, shownAs) as string);
+  const tick = (id: string, shownAs: boolean): boolean => ((base[id] = shownAs), fieldOf(draft, id, shownAs) as boolean);
+  // The region select's draft ("any" or its miles), else the form's.
+  const regionDraft = draft?.["o-region"];
+  const regionShown = typeof regionDraft === "string" ? (regionDraft === "any" ? null : Number(regionDraft)) : f0.region;
+  base["o-region"] = f0.region === null ? "any" : String(f0.region);
   // A Save remounts the form, so its fields show what was written (a −5 saved as 0 reads 0, not −5), before it takes effect.
   const [saves, setSaves] = useState(0);
   const [, redraw] = useState(0);
+  // The empty-run tick as last changed in the form (null: as shown), so its off line follows the box.
+  const [runTicked, setRunTicked] = useState<boolean | null>(null);
   const record = (e: Event) => {
-    if (recordDraft(c.id, e.target as HTMLInputElement | null)) redraw((n) => n + 1);
+    const was = draftDiffers(draftOf(c.id), base);
+    const fresh = recordDraft(c.id, e.target as HTMLInputElement | null);
+    if (fresh || was !== draftDiffers(draftOf(c.id), base)) redraw((n) => n + 1);
   };
   // Client batch 8d, fail 2 (QA's 8b replay): the form is data (dispatcherform.ts), so Save with nothing changed writes the
   // orders it was shown; the contracts box is the offers (acceptOffers), never just "a contracts order".
@@ -141,14 +176,21 @@ export function DispatcherCard(): JSX.Element {
         floor: num("o-floor"),
         repo: checked("o-repo"),
         repoRounds: num("o-repo-r"),
+        repoMi: run ? num("o-repo-mi") : f0.repoMi,
         bn: checked("o-bn"),
         bnPct: num("o-bn-pct"),
         ct: checked("o-ct"),
         ctSpot: (document.getElementById("o-ct-spot") as HTMLSelectElement | null)?.value ?? f0.ctSpot,
         homeAfter: num("o-home-after"),
+        region: limits ? regionField() : f0.region,
+        cheapOut: limits ? checked("o-cheapout") : f0.cheapOut,
       },
       bidding,
       view,
+      limits,
+      run,
+      defaultEmptyMi(w),
+      dhCapLimits(w),
     );
   const save = (bidding: boolean, said?: string) => {
     const list = orders(bidding);
@@ -168,15 +210,18 @@ export function DispatcherCard(): JSX.Element {
     if (!waiting && (draftOf(c.id) || sentOf(c.id))) {
       const typed = orders(true);
       const bidding = typed.filter((o) => DISPATCHER_ORDERS.has(o.kind));
-      const home = typed.filter((o) => o.kind === "homeTime");
-      const others = rest.filter((o) => o.kind !== "homeTime");
+      // The home rule, and with the limits the home region, are the form's whichever way the switch goes.
+      const home = typed.filter((o) => o.kind === "homeTime" || o.kind === "region");
+      const others = rest.filter((o) => o.kind !== "homeTime" && o.kind !== "region");
       if (!to) putAside(c, bidding);
       recordSent(c.id, typed);
       act({ type: "set_standing_orders", orders: to ? [...bidding, ...home, ...others] : [...home, ...others] }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
       return;
     }
+    // dispatcher.limits: switched on the first time, the sheet asks the region and the least a load must leave first.
+    if (to && limits && !asideOf(c)) return openLimitsSheet();
     if (!to) putAside(c, c.orders);
-    const back = asideOf(c) ?? PLAYER_DISPATCHER_ORDERS;
+    const back = asideOf(c) ?? firstOrders(w);
     act({ type: "set_standing_orders", orders: to ? [...back, ...rest] : rest }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
   };
   const switchOn = waiting ? Boolean(bid) : on;
@@ -199,6 +244,27 @@ export function DispatcherCard(): JSX.Element {
       </Card>
     );
   }
+  // Page batch P1, D5: while the switch-on sheet is open over it, the form waits under the switch (its bid price and empty
+  // miles read as other figures for the sheet's limits); it comes back with the sheet's choices saved, or as it was.
+  if (limits && S.limitsSheet !== null) {
+    return (
+      <Card class="dispatcher" title={DISPATCHER.title}>
+        {switchRow}
+      </Card>
+    );
+  }
+  // The floor's field and how it eases: in the first rows with the limits on (page batch P4, L5), else under More rules.
+  const floorRows = (
+    <>
+      <div class="row">
+        <Label for="o-floor">{PENDING.floorLabel}</Label>
+        <input type="number" id="o-floor" min="0" max="50" defaultValue={text("o-floor", f0.floor)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+        <span class="muted">%</span>
+      </div>
+      {/* The floor relaxes as the truck needs to move (standingOrders.ts floorRate, desperation): said, not "never below" (QA, client batch 4). */}
+      <p class="muted small">{limits ? floorRelaxesLimitsLine(w.cfg) : floorRelaxesLine(w.cfg)}</p>
+    </>
+  );
   return (
     <Card class="dispatcher" title={DISPATCHER.title} key={`${c.orders.length}:${on}:${saves}`}>
       {switchRow}
@@ -210,10 +276,16 @@ export function DispatcherCard(): JSX.Element {
         <span class="muted">{bid?.price.mode === "ceilingPct" ? DISPATCHER.ceilingSuffix : "%"}</span>
       </div>
       <div class="row">
-        <Label for="o-dh">{DISPATCHER.emptyUpTo}</Label>
-        <input type="number" id="o-dh" min="0" max="150" defaultValue={text("o-dh", f0.dh)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+        {/* Page batch P4, L5: the pickup's empty miles, not an empty run (the run order is under More rules). */}
+        <Label for="o-dh">{PENDING.emptyUpToPickup}</Label>
+        <input type="number" id="o-dh" min="0" max={limits ? dhCapLimits(w) : DH_CAP} defaultValue={text("o-dh", limits ? Math.min(f0.dh, dhCapLimits(w)) : f0.dh)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
         <span class="muted">mi</span>
       </div>
+      {/* dispatcher.limits.reach (ruling 2): the limit grows once a truck has sat a day. */}
+      {reachShown(w) ? <p class="muted small">{reachSheetLine(w)}</p> : null}
+      {/* Page batch P4, L5: with the limits on, the region and the floor the switch-on sheet set sit here, not under More rules. */}
+      {limits ? <LimitsFields only="region" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}
+      {limits ? floorRows : null}
       <div class="row">
         <Label for="o-home-after">{DISPATCHER.homeAfter}</Label>
         <input type="number" id="o-home-after" min="1" max="365" defaultValue={text("o-home-after", f0.homeAfter)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
@@ -221,13 +293,8 @@ export function DispatcherCard(): JSX.Element {
       </div>
       <details class="fold">
         <summary onClick={() => iuliiaFirst("dispatcher:rules")}>{DISPATCHER.moreRules}</summary>
-        <div class="row">
-          <Label for="o-floor">{PENDING.floorLabel}</Label>
-          <input type="number" id="o-floor" min="0" max="50" defaultValue={text("o-floor", f0.floor)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
-          <span class="muted">%</span>
-        </div>
-        {/* The floor relaxes as the truck needs to move (standingOrders.ts floorRate, desperation): said, not "never below" (QA, client batch 4). */}
-        <p class="muted small">{floorRelaxesLine(w.cfg)}</p>
+        {limits ? null : floorRows}
+        {limits ? <LimitsFields only="cheapOut" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}
         <div class="row">
           <label class="label">
             <input type="checkbox" id="o-bn" defaultChecked={tick("o-bn", f0.bn)} /> {DISPATCHER.bookNow}
@@ -235,13 +302,31 @@ export function DispatcherCard(): JSX.Element {
           <input type="number" id="o-bn-pct" min="0" max="100" defaultValue={text("o-bn-pct", f0.bnPct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
           <span class="muted">%</span>
         </div>
-        <div class="row">
-          <label class="label">
-            <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} /> {DISPATCHER.moveIdle}
-          </label>
-          <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
-          <span class="muted">{DISPATCHER.idleRounds}</span>
-        </div>
+        {run ? (
+          <>
+            {/* The empty-run order (ruling 3): after [rounds] with nothing, up to [miles]; unticked, the truck waits for you. */}
+            <div class="row runorder">
+              <label class="label">
+                <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} onChange={(e) => setRunTicked((e.currentTarget as HTMLInputElement).checked)} /> {PENDING.runFormLead}
+              </label>
+              <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <span class="muted">{PENDING.runFormRounds}</span>
+              <input type="number" id="o-repo-mi" min="0" max={DH_CAP_LIMITS} defaultValue={text("o-repo-mi", f0.repo ? (f0.repoMi ?? REPO_MI) : w.cfg.dispatcher.limits.emptyRun.maxMi)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <span class="muted">mi</span>
+            </div>
+            {/* Page batch P1, C1: the order's hint, as the switch-on sheet's tick had it (limitsRunHint, runCounted). */}
+            <p class="muted small runhint">{PENDING.limitsRunHint(cashShareWords(w), runCounted(w))}</p>
+            {(runTicked ?? tick("o-repo", f0.repo)) ? null : <p class="muted small runoff">{PENDING.runFormOff}</p>}
+          </>
+        ) : (
+          <div class="row">
+            <label class="label">
+              <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} /> {DISPATCHER.moveIdle}
+            </label>
+            <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+            <span class="muted">{DISPATCHER.idleRounds}</span>
+          </div>
+        )}
         <div class="row">
           <label class="label">
             <input type="checkbox" id="o-ct" defaultChecked={tick("o-ct", f0.ct)} /> Contracts: take offers from local shippers and
@@ -262,7 +347,7 @@ export function DispatcherCard(): JSX.Element {
         </label>
       ) : null}
       </div>
-      {draft ? <p class="small warn dispatcherunsaved">{PENDING.dispatcherUnsaved}</p> : null}
+      {draftDiffers(draft, base) ? <p class="small warn dispatcherunsaved">{PENDING.dispatcherUnsaved}</p> : null}
       <div class="row">
         <Btn primary onClick={() => save(on)}>
           {DISPATCHER.save}
@@ -277,8 +362,16 @@ export function DispatcherCard(): JSX.Element {
           Defaults
         </Btn>
       </div>
+      {/* dispatcher.limits, rule 6: the last five lines of its log, newest first. */}
+      {limits ? <DispatcherDid c={c} /> : null}
     </Card>
   );
+}
+
+/** dispatcher.limits: the floor eases to break-even and no further, unless the cheap way out is ticked (rules 1 and 2). */
+function floorRelaxesLimitsLine(cfg: EconomyConfig): string {
+  const k = cfg.bookNow.desperation;
+  return PENDING.floorRelaxesLimits(k.idleHours, k.awayAfterDays, k.awayAfterDays + k.awayDays);
 }
 
 /** The dispatcher's floor as the engine applies it (bookNow.desperation): how it eases, from the config's own figures. */

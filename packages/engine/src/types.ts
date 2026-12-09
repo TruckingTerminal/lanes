@@ -23,6 +23,20 @@ export type StandingOrder =
       /** Never bid below lane break-even × (1 + pct). */
       kind: "floor";
       breakEvenPlusPct: number;
+      /**
+       * The dispatcher's limits (dispatcher.limits.enabled, a human company): a desperate truck may go under the card's
+       * break-even, by at most dispatcher.limits.cheapOutShare, only with this set. Read by nothing with the switch off.
+       */
+      cheapOut?: boolean;
+    }
+  | {
+      /**
+       * The dispatcher's limits (dispatcher.limits.enabled, a human company): the home region, hub miles from the home hub
+       * (null: anywhere). The dispatcher books, bids and repositions only to end inside it, or nearer home. Refused as an
+       * unknown order with the switch off.
+       */
+      kind: "region";
+      radiusMi: number | null;
     }
   | {
       kind: "reposition";
@@ -869,6 +883,36 @@ export interface Truck {
   depositDueFd: number;
   /** Security fittings against hired robbers (robbery.ts). */
   security?: Partial<Record<"tracker" | "locks" | "camera", boolean>>;
+  /**
+   * The dispatcher's limits (dispatcher.limits.enabled, rule 5): the reposition order's move posted ahead on an idle truck
+   * of a human company, by that company: the round it comes at the earliest, the hub, and the round it was posted. It is
+   * cleared when the truck changes fleet or leaves it (playerLeases.ts moveFleet, world.ts attachTruck and detachTruck,
+   * the dealer's replacement, a company's retirement) and when the owner acts on the truck (dispatcherLimits.ts
+   * ownerActs). Absent otherwise.
+   */
+  moveNotice?: {
+    round: number;
+    hub: number;
+    postedRound: number;
+    /**
+     * dispatcher.limits.repositionPays: the empty miles to the hub, and the loads there that pay the truck with the run
+     * counted; the game minute it is due, the run's cost and what it takes from the company's cash (trips.ts emptyRunCost
+     * costFd and cashFd) and what posted it. Set when posted, never changed; a notice posted before cashFd was kept has
+     * none.
+     */
+    emptyMi?: number;
+    payingLoads?: number;
+    dueT?: number;
+    costFd?: number;
+    cashFd?: number;
+    via?: "order" | "stuck";
+  };
+  /**
+   * The idle clock (dispatcherLimits.ts noLoadFor; a human company's truck, with dispatcher.limits or its reach on): held
+   * over an empty move, which restarts idleSinceT on arrival, and set to the end of the days off when home time starts,
+   * until the truck next gets a load. Absent otherwise.
+   */
+  sitSinceT?: number;
   /** Drivers (labor.ts): the driver, and a co-driver for a team (0 = none). */
   driverId: number;
   coDriverId: number;
@@ -1143,9 +1187,21 @@ export interface Bid {
   truckId: number;
   companyId: number;
   rate: number;
+  /**
+   * The empty miles to the pickup as the clearing scores them (scoreBid's deadhead term): the quick estimate (placeMiles)
+   * for every company's sealed bid, so a bid scores alike whoever made it. A booking's (book-now, a tender, by hand) is
+   * the miles its company priced it on (world.ts emptyMiles). Read by board.ts assign only as whether the truck must
+   * drive to the pickup (trips.ts startJob).
+   */
   deadheadMi: number;
   score: number;
   tiebreak: number;
+  /**
+   * dispatcher.limits.bestWin: the bid's place among its truck's bids this round in the dispatcher's own order (0 is the
+   * load it wants most; standingOrders.ts bidsFromStandingOrders). Set only on the dispatcher's bids for a company the
+   * limits bind with the switch on; absent on every other bid. Read by board.ts clearRound.
+   */
+  rank?: number;
 }
 
 export interface Facility {
@@ -1592,8 +1648,15 @@ export interface StandingStats {
 
 export type GameEvent =
   | { kind: "won"; companyId: number; truckId: number; loadId: number; origin: number; dest: number; miles: number; rate: number; manual: boolean }
-  | { kind: "delivered"; companyId: number; truckId: number; loadId: number; origin: number; dest: number; grossFd: number; costFd: number; onTime: boolean }
+  /** `rentOwedFd` (dispatcher.limits.rentCredit, a human company's leased truck): the lessor's share on this load that the week's minimum rent would have billed anyway. */
+  | { kind: "delivered"; companyId: number; truckId: number; loadId: number; origin: number; dest: number; grossFd: number; costFd: number; onTime: boolean; rentOwedFd?: number }
   | { kind: "lostBid"; companyId: number; truckId: number; loadId: number; origin: number; dest: number; rate: number; winningRate: number | null }
+  /**
+   * A week closed with a leased truck's weekly minimum rent unmet (capacity.ts chargeMinimumRent): `takenFd` left the
+   * company's cash for the truck, the minimum less what the lessor's shares paid of it that week (`minimumFd`, `paidFd`).
+   * `week`: the week it was for (days 7 × week to 7 × week + 6, the weeks standingOrders.ts rentDueWeek counts).
+   */
+  | { kind: "leaseMinimum"; companyId: number; truckId: number; week: number; minimumFd: number; paidFd: number; takenFd: number }
   | { kind: "breakdown"; companyId: number; truckId: number; repairFd: number }
   | { kind: "truckDelivered"; companyId: number; truckId: number }
   | { kind: "liquidated"; companyId: number }

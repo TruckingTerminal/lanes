@@ -1,7 +1,7 @@
 import { answerTab, screenWindow } from "../screenwindows.js";
 import { Window } from "./Window.js";
 import type { JSX } from "preact";
-import { ownerDrawFd, placeMiles, type Company, type World } from "@lanes/engine";
+import { emptyMiles, ownerDrawFd, type Company, type World } from "@lanes/engine";
 import { NEEDS, NOW } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { debtStop } from "../ruleslines.js";
@@ -284,7 +284,7 @@ function words(a: NextAction): { action: string; reason: string; button: string;
       return {
         // The sheet's own call (board.ts suggestBid): "Bid on" only where it suggests a bid, else "Book" (client batch 4).
         action: (a.suggest !== null ? NOW.idleAction : PENDING.idleBookAction)(l ? place(l.originPlace) : "", l ? place(l.destPlace) : ""),
-        reason: idleReason(w, a.truckId, a.profitFd, l ? l.bookNow * l.miles : 0, l ? ownerDrawFd(w, t, l.miles + placeMiles(w, t.place, l.originPlace)) : 0),
+        reason: idleReason(w, a.truckId, a.profitFd, l ? l.bookNow * l.miles : 0, l ? ownerDrawFd(w, t, l.miles + emptyMiles(w, c, t.place, l.originPlace)) : 0),
         button: NOW.idleButton,
         go: () => openLoadOf(a.truckId, a.loadId),
       };
@@ -293,7 +293,7 @@ function words(a: NextAction): { action: string; reason: string; button: string;
       // §6: the run to the hand-over, priced as the engine drives it (rolling.ts emptyRun).
       const t = w.trucks[a.truckId - 1]!;
       const run = emptyRun(w, t, t.hub, a.hub);
-      return { action: FIXES.handOverReady(w.net.hubs[a.hub]!.name, run.mi), reason: FIXES.handOverWhy(truckNo(t.id)), button: FIXES.handOverGo(run.fd, run.time), go: () => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[a.hub]!.id }, FIXES.handOverSent) };
+      return { action: FIXES.handOverReady(w.net.hubs[a.hub]!.name, run.mi), reason: FIXES.handOverWhy(truckNo(t.id)), button: run.cash ? PENDING.handOverGoCash(run.fd, run.time) : FIXES.handOverGo(run.fd, run.time), go: () => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[a.hub]!.id }, FIXES.handOverSent) };
     }
     case "stranded": {
       const t = w.trucks[a.truckId - 1]!;

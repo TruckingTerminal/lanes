@@ -13,6 +13,7 @@ import { dueMilestone, history, milestones } from "../src/milestones.js";
 import { stepDo, stepText, walkSteps } from "../src/walkthrough.js";
 import { S } from "../src/state.js";
 import { gapNotes, milestoneHeld, MilestoneLine, milestoneScope, dismissMilestone } from "../src/ui/Milestones.js";
+import { off027 } from "./off027.js";
 
 /** Keys the writer's table names that no first-month screen shows yet, each with why. The test fails if one appears. */
 const NOT_ON_A_SCREEN: Record<string, string> = {
@@ -300,7 +301,8 @@ describe("cash it now's figures (explain.ts)", () => {
 
 describe("the hold toward your own truck (the director's row 2)", () => {
   it("the chip holds back what the settlement holds, says what lands, and Money's explain totals it", async () => {
-    const g = await TestGame.create();
+    // The chip's hold exists only with dispatcher.limits off: the page as it was before 0.27.0 turned it on live.
+    const g = await TestGame.create(undefined, undefined, undefined, off027());
     const c = g.join("Hold Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     expect(truck.lease).toBe("npc");
@@ -311,6 +313,11 @@ describe("the hold toward your own truck (the director's row 2)", () => {
     const pair = chipPair(g.w, truck, row.profitBook, row.total);
     expect(pair).toEqual({ profit: row.profitBook, cash: row.profitBook - row.heldBook, held: row.heldBook });
     expect(`${CHIP.profit(chipFd(pair.profit), true)} · ${CHIP.cash(chipCash(pair.cash))} · ${CHIP.held(chipFd(pair.held))}`).toMatch(/^\+[\d,.]+k? · cash [−]?[\d,.]+k? · held [\d,.]+k?$/);
+    // The live page (the director's ruling 1 of 2026-12-08): with the limits on the pair is the profit alone.
+    const off = g.w.cfg;
+    g.w.cfg = GAME_CONFIG;
+    expect(chipPair(g.w, truck, row.profitBook, row.total)).toEqual({ profit: row.profitBook, cash: row.profitBook, held: 0 });
+    g.w.cfg = off;
     // Book it at book-now and deliver: the deposit grows by exactly what the chip held.
     const before = truck.depositFd;
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: row.l.id }).ok).toBe(true);

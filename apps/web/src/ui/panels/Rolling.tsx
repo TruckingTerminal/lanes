@@ -6,7 +6,8 @@ import { DELIVERED, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
 import { cls, fdFull, hhmm, pct, shortDate } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
-import { etaMin, nearestPlace, nightStop, payProfit, wholeLine } from "../../rolling.js";
+import { etaMin, lessorRowsOf, nearestPlace, nightStop, payProfit, wholeLine, type PayLine } from "../../rolling.js";
+import { boardSaidLine, cashTerms } from "../../sitsui.js";
 import { bumpData, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
@@ -66,7 +67,11 @@ export function DeliveredCard(): JSX.Element | null {
   // Each pay row explains itself (explain.ts); the lessor's share from what the load paid, its total the row's own figure.
   const f = (k: string, label: string, v: string, fdIn?: number, total?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn, total }}>{v}</Fig>];
   const det = d.line.detentionAt;
-  const profit = payProfit(d.line);
+  // The old card counts no lease minimum (dispatcher.limits.rentCredit alone): its rows are the card's as live, and the
+  // rent's whole figure leaves the others' unchanged (rolling.ts wholeLine).
+  const profit = payProfit({ ...d.line, rent: undefined });
+  // dispatcher.limits (the director's ruling 1 of 2026-12-08): the card that ends on Profit, then one cash line.
+  if (d.limits) return <ProfitCard d={{ ...d, limits: d.limits }} />;
   const showProfit = d.line.held >= 0.5 || d.line.draw >= 0.5 || !!d.estimate;
   const rows: [string, string | JSX.Element][] = [
     [DELIVERED.load, fdFull(d.line.load)],
@@ -122,4 +127,89 @@ export function DeliveredCard(): JSX.Element | null {
       </div>
     </Card>
   );
+}
+
+type Shown = NonNullable<typeof S.delivered>;
+
+/**
+ * The pay card with the limits on (the director's ruling 1 of 2026-12-08, rule 4): the rows run from the load down to
+ * Profit, every cost a row (tolls only when over 0), the owner's pay as the driver among them; Profit in bold. Then the
+ * cash line, from Profit to the change in cash in one sentence (plus your pay, less the hold toward your own truck, the
+ * lessor's share that went to the week's minimum, any quick-pay or factor fee; terms at 0 left out; the day the money
+ * lands if not today), and the board-said line with each set-aside the settlement doesn't charge. With the week's
+ * minimum credit on (`minimum`), the lessor's whole share and, under it, the part that went to the minimum as a plus (page
+ * batch P7, item 1); off, the whole share alone. Whole FD: the rows
+ * add to Profit, and Profit plus the cash line's terms is the cash (rolling.ts wholeLine).
+ */
+export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limits"]> } }): JSX.Element {
+  const l = d.line;
+  const minus = (x: number) => `−${fdFull(x)}`;
+  const signed = (x: number) => `${x < 0 ? "−" : "+"}${fdFull(Math.abs(x))}`;
+  const f = (k: string, label: string, v: string, fdIn?: number, total?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn, total }}>{v}</Fig>];
+  const det = l.detentionAt;
+  const rent = d.limits.minimum ? l.rent ?? 0 : 0;
+  const lessorRows = lessorRowsOf(l, d.limits.minimum);
+  const share = pct(GAME_CONFIG.costs.npcLeaseShareOfGross);
+  const profit = profitOfCard(l, d.limits.minimum);
+  const rows: [string, string | JSX.Element][] = [
+    [DELIVERED.load, fdFull(l.load)],
+    ...(l.detention >= 0.5 ? ([[DELIVERED.detention(det.pickupH + det.deliveryH, det.pickupH && det.deliveryH ? "both" : det.pickupH ? "pickup" : "receiver"), `+${fdFull(l.detention)}`]] as [string, string][]) : []),
+    f("pay.fuel", DELIVERED.fuel, minus(l.fuel)),
+    ...(l.tolls >= 0.5 ? [f("pay.tolls", DELIVERED.tolls, minus(l.tolls))] : []),
+    ...(l.driver >= 0.5 ? [d.hiredDriver ? ([DELIVERED.driverHired(d.hiredDriver), minus(l.driver)] as [string, string]) : f("pay.ownerDraw", DELIVERED.driverOwner, minus(l.driver))] : []),
+    ...(l.upkeep >= 0.5 ? [f("pay.maintenance", DELIVERED.upkeep, minus(l.upkeep))] : []),
+    // Page batch P7, item 1: the lessor's row is always the whole share, with its figure sheet; when a part of it went to
+    // the week's lease minimum, a row under it adds that part back ("−0" past the minimum read as "the lessor took nothing").
+    // The two rows add to the old row's figure, so Profit is unchanged.
+    ...(l.lessor >= 0.5 ? [f("pay.lessorShare", DELIVERED.lessor(share), minus(lessorRows.share), l.load, l.lessor)] : []),
+    ...(lessorRows.minimum !== null ? ([[PENDING.payLessorMinimumPart, `+${fdFull(lessorRows.minimum)}`]] as [string, string][]) : []),
+    ...(l.settlement >= 0.5 ? [f("pay.settlement", DELIVERED.settlement(pct(settlementShare(GAME_CONFIG))), minus(l.settlement), l.load)] : []),
+    ...(l.draw >= 0.5 ? ([[PENDING.payYourPay, minus(l.draw)]] as [string, string][]) : []),
+  ];
+  const fee = d.limits.fee ? { ...d.limits.fee, fd: Math.round(d.limits.fee.fd) } : null;
+  const cash = profit + l.draw - l.held - rent - (fee?.fd ?? 0);
+  const said = d.limits.said;
+  return (
+    <Card
+      class="delivered profitcard"
+      title={DELIVERED.title(d.from, d.to)}
+      right={
+        <>
+          <Stamp word={MENUS.stampPaid} id={`paid:${d.from}:${d.to}:${Math.round(l.yours)}`} size={40} inline />
+          <span class={cls("chip", d.lateH > 0 ? "bad" : "good")}>{d.lateH > 0 ? ROLLING.late(d.lateH) : ROLLING.onTime}</span>
+        </>
+      }
+    >
+      <Kv rows={rows} />
+      <p class="payyours">
+        <b>
+          {PENDING.payProfit} {signed(profit)} FD
+        </b>
+      </p>
+      <p class="small paycash">{PENDING.payCash(signed(cash), d.limits.when, cashTerms(l.draw, l.held, rent, fee, null, false, { share, allFd: l.lessor }))}</p>
+      {said ? <p class="muted small boardsaid">{boardSaidLine(said, { profit, detention: l.detention, load: l.load })}</p> : null}
+      <StepMoment only="paid" />
+      <div class="row">
+        <Btn
+          primary
+          onClick={() => {
+            S.delivered = null;
+            bumpData();
+          }}
+        >
+          {DELIVERED.ok}
+        </Btn>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The limits card's Profit from a whole pay line: the load and detention less every cost row, the lessor's past the
+ * week's minimum when `minimum`, and the owner's pay. The same figure as payProfit (Yours plus the hold, less the pay, plus
+ * the minimum's part) when `minimum`; without it, the whole share is a cost.
+ */
+export function profitOfCard(l: PayLine, minimum: boolean): number {
+  const rent = minimum ? l.rent ?? 0 : 0;
+  return l.load + l.detention - l.fuel - l.tolls - l.driver - l.upkeep - (l.lessor - rent) - l.settlement - l.draw;
 }

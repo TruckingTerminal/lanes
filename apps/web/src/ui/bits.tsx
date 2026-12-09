@@ -59,15 +59,22 @@ export function Card({ title, right, alert, sel, onClick, children, class: extra
 }
 
 /** A label/value grid. */
-export function Kv({ rows }: { rows: [ComponentChildren, ComponentChildren][] }): JSX.Element {
+/** Label and value pairs; a row marked wide (its third element true) is a note across both columns, with no label. */
+export function Kv({ rows }: { rows: ([ComponentChildren, ComponentChildren] | [ComponentChildren, ComponentChildren, boolean])[] }): JSX.Element {
   return (
     <dl class="kv">
-      {rows.map(([k, v], i) => (
-        <>
-          <dt key={`k${i}`}>{k}</dt>
-          <dd key={`v${i}`}>{v}</dd>
-        </>
-      ))}
+      {rows.map(([k, v, wide], i) =>
+        wide ? (
+          <dd key={`v${i}`} class="kvwide">
+            {v}
+          </dd>
+        ) : (
+          <>
+            <dt key={`k${i}`}>{k}</dt>
+            <dd key={`v${i}`}>{v}</dd>
+          </>
+        ),
+      )}
     </dl>
   );
 }

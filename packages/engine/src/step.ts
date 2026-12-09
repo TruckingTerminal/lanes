@@ -18,6 +18,7 @@ import { clamp, fuelPrice } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import type { DayMetrics } from "./metrics.js";
 import { dealerPrice, deliverOrders, restockUsedLot, restockUsedLotDaily } from "./dealer.js";
+import { pruneDispatchLog } from "./dispatcherLimits.js";
 import { serviceLoans } from "./finance.js";
 import { weeklyPurchaseLoans } from "./purchaseLoans.js";
 import { dailyRobbery } from "./robbery.js";
@@ -95,6 +96,7 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
   dailyReceivables(w);
   releaseLaunchHolds(w); // a player brokerage's beta bond behind paper open at the launch burns once that paper is paid (brokerage.ts)
   dailyReserve(w); // the Reserve's withdrawals land in cash (cashReserve.ts)
+  pruneDispatchLog(w); // dispatcher.limits: the stored log kept to logDays and its cap, every company (dispatcherLimits.ts)
 
   // Idle fee on owned assets unused for 7+ in-game days, parked and listed ones included (§Owned vs. leased).
   // And a sitting truck burns diesel from its first day: a crewed truck idle at day's end idles for the

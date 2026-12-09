@@ -38,11 +38,12 @@ import { facilityCap, locksOn, noteDiscount, peekDiscount, stakeDiscount, stakeF
 import { buyItem } from "./items.js";
 import { depositPool, withdrawPool } from "./pools.js";
 import { cashInvoice, contractOn, endFactoring, setContractTerms, signFactoring } from "./receivables.js";
-import type { Action, Load, RuleScope, Truck } from "./types.js";
+import type { Action, Company, Load, RuleScope, Truck } from "./types.js";
 import { AHEAD_STATUSES, canMake, keepLoad, reachRefusal, releaseLoad, windowsOn, type Reach } from "./windows.js";
 import { condition, rebuildable, rebuildCost } from "./wear.js";
-import { availableSupplyFor, companyById, crewed, depositCredit, hubMiles, invalidOrders, releaseDepositFor, seatDriver, staffById, syncFleet, takeSupplyFor, truckById, unseatDriver, type World, placeMiles, placeOfHub, placeLegMiles } from "./world.js";
+import { availableSupplyFor, companyById, crewed, depositCredit, hubMiles, invalidOrders, releaseDepositFor, seatDriver, staffById, syncFleet, takeSupplyFor, truckById, unseatDriver, type World, emptyMiles, placeOfHub, placeLegMiles } from "./world.js";
 import type { EconomyConfig } from "@lanes/config";
+import { carryNoLoadClock, limitsOn, MANUAL_BID_MAX_DEADHEAD_MI, ownerActs, reachLimit } from "./dispatcherLimits.js";
 
 const TIERS = new Set(["workhorse", "highwayPro", "flagship"]);
 const TRAILERS = new Set(["van", "reefer", "flatbed"]);
@@ -242,8 +243,24 @@ function badActor(a: Action): boolean {
 /** A truck parked at a hub (or in the shop), where a crew can change. */
 const atHub = (status: string) => status === "idle" || status === "parked" || status === "repair";
 
-/** How far a truck may run empty to a load bid by hand. */
-export const MANUAL_BID_MAX_DEADHEAD_MI = 300;
+// How far a truck may run empty to a load bid by hand: kept in dispatcherLimits.ts, where truckSits.ts reads it too.
+export { MANUAL_BID_MAX_DEADHEAD_MI };
+
+/**
+ * How far this truck may run empty to a load booked or bid by hand now: with dispatcher.limits on for the company
+ * (limitsOn), as far as its dispatcher may (reachLimit.currentMi: the owner's figure, widened by the reach for an idle
+ * truck that has sat, never past reach.capMi), and never under MANUAL_BID_MAX_DEADHEAD_MI; otherwise
+ * MANUAL_BID_MAX_DEADHEAD_MI. A truck on a job reads the owner's figure (the reach widens only an idle truck's limit).
+ * With the reach on and reach.capMi set, an order's figure over the cap reads as the cap (dispatcherLimits.ts
+ * orderEmptyMi), so the hand reach is never over max(MANUAL_BID_MAX_DEADHEAD_MI, capMi).
+ */
+export function handReachMi(w: World, company: Company, truck: Truck): number {
+  if (!limitsOn(w, company)) return MANUAL_BID_MAX_DEADHEAD_MI;
+  return Math.max(MANUAL_BID_MAX_DEADHEAD_MI, reachLimit(w, company, truck)?.currentMi ?? 0);
+}
+
+/** A hand reach as the refusals say it: whole miles (a pickup's empty miles are whole, so none at or under this is refused). */
+const reachWords = (mi: number): string => String(Math.floor(mi));
 
 export type ActionResult = { ok: true } | { ok: false; reason: string };
 
@@ -252,6 +269,15 @@ const result = (error: string | null): ActionResult => (error === null ? { ok: t
 
 /** The single action API for players and agents (§Tech — engineering rules). */
 export function applyAction(w: World, companyId: number, action: Action): ActionResult {
+  // dispatcher.limits, rule 5: an accepted act of the owner on a truck or the orders clears the move posted on it; which
+  // trucks it touches is read before the act, while they are still the company's.
+  const acted = w.cfg.dispatcher.limits.enabled && companyId > 0 && companyId <= w.companies.length ? ownerActs(w, companyById(w, companyId), action) : null;
+  const r = applyOne(w, companyId, action);
+  if (r.ok && acted) acted();
+  return r;
+}
+
+function applyOne(w: World, companyId: number, action: Action): ActionResult {
   const company = companyById(w, companyId);
   const { cfg } = w;
   const acct = companyAccount(company.id);
@@ -420,8 +446,9 @@ export function applyAction(w: World, companyId: number, action: Action): Action
       // only if it can make it. The reach is from where the truck will be free.
       const reach = bookAheadReach(w, truck, load);
       if (reach && !reach.ok) return { ok: false, reason: reachRefusal(w, load, reach) };
-      const dh = placeMiles(w, reach ? reach.freePlace : truck.place, load.originPlace);
-      if (dh > MANUAL_BID_MAX_DEADHEAD_MI) return { ok: false, reason: `the pickup is more than ${MANUAL_BID_MAX_DEADHEAD_MI} miles away` };
+      const dh = emptyMiles(w, company, reach ? reach.freePlace : truck.place, load.originPlace); // board.roadMilesHuman: the road's
+      const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
+      if (dh > handMi) return { ok: false, reason: `the pickup is more than ${reachWords(handMi)} miles away` };
       const booked = bookLoad(w, company, truck, load, dh, true);
       if (booked === null) company.firstHandBidDay ??= dayOf(w.t, cfg); // a booking by hand is the owner's call too
       return result(booked);
@@ -445,8 +472,9 @@ export function applyAction(w: World, companyId: number, action: Action): Action
       if (rate === undefined) return { ok: false, reason: "that contract is gone" };
       const home = homeBlock(w, company, truck, load); // the director's rules H and C
       if (home) return { ok: false, reason: home };
-      const dh = placeMiles(w, truck.place, load.originPlace);
-      if (dh > MANUAL_BID_MAX_DEADHEAD_MI) return { ok: false, reason: `the pickup is more than ${MANUAL_BID_MAX_DEADHEAD_MI} miles away` };
+      const dh = emptyMiles(w, company, truck.place, load.originPlace); // board.roadMilesHuman: the road's
+      const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
+      if (dh > handMi) return { ok: false, reason: `the pickup is more than ${reachWords(handMi)} miles away` };
       const why = acceptTender(w, company, load, truck);
       if (why) return { ok: false, reason: why };
       return result(bookLoad(w, company, truck, load, dh, true, rate));
@@ -969,8 +997,9 @@ export function applyAction(w: World, companyId: number, action: Action): Action
       if (reach && !reach.ok) return { ok: false, reason: reachRefusal(w, load, reach) };
       const fromPlace = reach ? reach.freePlace : truck.place;
       // board.bidReachFromTown: one reach with Book now, from the truck's own town to the pickup; off, market to market.
-      const bidReach = cfg.board.bidReachFromTown ? placeMiles(w, fromPlace, load.originPlace) : hubMiles(w, reach ? w.net.places[fromPlace]!.market : truck.hub, load.origin);
-      if (bidReach > MANUAL_BID_MAX_DEADHEAD_MI) return { ok: false, reason: `more than ${MANUAL_BID_MAX_DEADHEAD_MI} miles empty to the pickup` };
+      const bidReach = cfg.board.bidReachFromTown ? emptyMiles(w, company, fromPlace, load.originPlace) : hubMiles(w, reach ? w.net.places[fromPlace]!.market : truck.hub, load.origin);
+      const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
+      if (bidReach > handMi) return { ok: false, reason: `more than ${reachWords(handMi)} miles empty to the pickup` };
       if (!(action.rate > 0)) return { ok: false, reason: "bid a rate per mile above zero" };
       if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `above the ceiling, ${load.ceiling.toFixed(2)}/mi` }; // R17
       const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor
@@ -1010,6 +1039,7 @@ export function applyAction(w: World, companyId: number, action: Action): Action
         if (to < 0) return { ok: false, reason: "unknown hub" };
         if (to === truck.targetHub) return { ok: false, reason: "the truck is already headed there" };
         if (!crewed(truck)) return { ok: false, reason: "the truck has no driver" };
+        carryNoLoadClock(w, truck); // the idle clock runs on over the owner's empty move, as over the dispatcher's
         turnTruck(w, truck, to);
         return { ok: true };
       }
@@ -1018,6 +1048,7 @@ export function applyAction(w: World, companyId: number, action: Action): Action
       if (hub < 0) return { ok: false, reason: "unknown hub" };
       if (hub === truck.hub) return { ok: false, reason: "the truck is already there" };
       if (!crewed(truck)) return { ok: false, reason: "the truck has no driver" };
+      carryNoLoadClock(w, truck); // the idle clock runs on over the owner's empty move, as over the dispatcher's (board.ts moveEmpty)
       truck.status = "repositioning";
       truck.targetHub = hub;
       truck.targetPlace = placeOfHub(hub);

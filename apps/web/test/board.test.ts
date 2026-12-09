@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { clearsNear as engineClearsNear, dispatchProfile, settlementShare, invalidOrders, marketMood, operatingTrucks, placeMiles, placeToll } from "@lanes/engine";
+import { clearsNear as engineClearsNear, dispatchProfile, emptyMiles, settlementShare, invalidOrders, marketMood, operatingTrucks, placeMiles, placeToll } from "@lanes/engine";
 import { bidCeiling, bidRange, boardRows, chipCash, chipFd, clearsNear, clearsNearSource, posterOf, profitOver, sortRows, suggestBid, destMatch } from "../src/board.js";
 import { breakdown } from "../src/explain.js";
 import { needs, settleHandBids } from "../src/logic.js";
@@ -10,6 +10,7 @@ import { intelRows } from "../src/intel.js";
 import { trueBreakEven } from "../src/breakeven.js";
 import { firstLoadLocked } from "../src/tutorial.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { off027 } from "./off027.js";
 
 async function world() {
   const g = await TestGame.create();
@@ -21,6 +22,20 @@ async function world() {
 describe("the board", () => {
   it("prices every card on the one break-even, and the chip is profit at book-now and at the suggested bid", async () => {
     const { g, c, truck } = await world();
+    // The live page (0.27.0): the empty miles by the road (board.roadMilesHuman), and the profit the engine's with the
+    // load's rent credit (dispatcher.limits.rentCredit: the lessor's share counted only past the week's unpaid minimum).
+    {
+      const prof = dispatchProfile(g.w, c, operatingTrucks(g.w, c.id));
+      const rows = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" });
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows.slice(0, 10)) {
+        const be = trueBreakEven(g.w, truck, r.l, emptyMiles(g.w, c, truck.place, r.l.originPlace), placeToll(g.w, truck.place, r.l.originPlace), prof.foresightDays, prof.reloadWeight);
+        expect(r.be).toBe(be);
+        expect(r.profitBook).toBe(profitOver(g.w, truck, r.l.bookNow, be, r.l.miles, r.l));
+      }
+    }
+    // The page as it was before 0.27.0, on the same world: the estimate's empty miles and the old arithmetic.
+    g.w.cfg = off027(g.w.cfg);
     const rows = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" });
     expect(rows.length).toBeGreaterThan(0);
     const prof = dispatchProfile(g.w, c, operatingTrucks(g.w, c.id));

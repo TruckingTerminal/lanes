@@ -751,13 +751,14 @@ export function expectedWaitDays(w: World, hub: number, eq: Equipment, company: 
  * market that keeps its freight for locals leaves; a local that can afford to wait doesn't.
  * The same rule moves stuck trucks (board.ts) and prices the exit into freight going in.
  */
-export function bestExitHub(w: World, hub: number, eq: Equipment, company: Company | null = null): { hub: number; miles: number } | null {
+export function bestExitHub(w: World, hub: number, eq: Equipment, company: Company | null = null, allow?: (hub: number) => boolean): { hub: number; miles: number } | null {
   const k = w.cfg.bookNow.desperation;
   const waitHere = expectedWaitDays(w, hub, eq, company);
   let best = -1;
   let bestValue = 0;
   for (let j = 0; j < w.net.hubs.length; j++) {
     if (j === hub) continue;
+    if (allow && !allow(j)) continue; // dispatcher.limits, rule 3: only hubs the caller allows
     const miles = hubMiles(w, hub, j);
     if (miles > k.repositionWithinMi) continue;
     const saved = waitHere - expectedWaitDays(w, j, eq, company) - miles / (w.cfg.hos.avgMph * w.cfg.hos.drivingHoursPerDay);

@@ -4,6 +4,7 @@ import { chipCash, chipFd, dockWaits, type ChipPair } from "../board.js";
 import { CHIP, DELIVERED, DOCK } from "../copy.js";
 import { cls, hhmm, weekdayDate } from "../format.js";
 import { FIXES } from "../copy-fixes.js";
+import { truckPlan } from "../windowsui.js";
 
 /**
  * R14's chip: "+607 · cash −103 · held 710" while the lease holds (the held part on a laptop only; on a phone it's on the
@@ -34,14 +35,15 @@ export function ProfitChip({ p }: { p: ChipPair }): JSX.Element {
 
 /** The dock warning at booking (board.ts dockWaits): a closed dock at the pickup or the receiver, when it opens, and the wait. */
 export function DockWarning({ w, t, l, dh }: { w: World; t: Truck; l: Load; dh: number }): JSX.Element | null {
-  const d = dockWaits(w, t, l, dh);
+  // Page batch P7, item 7: the receiver's line reads the truck line's arrival (the truck's own plan) when there is one.
+  const d = dockWaits(w, t, l, dh, truckPlan(w, t, l)?.deliverT);
   if (!d.pickup && !d.delivery) return null;
   const when = (at: number) => `${weekdayDate(Math.floor(at / w.cfg.time.gameMinutesPerDay))} ${hhmm(at)}`;
   return (
     <p class="warn small">
       {d.pickup ? DOCK.pickup(when(d.pickup.openT), Math.round(d.pickup.waitMin / 60)) : null}
       {d.pickup && d.delivery ? <br /> : null}
-      {d.delivery ? DOCK.delivery(when(d.delivery.openT), Math.round(d.delivery.waitMin / 60)) : null}
+      {d.delivery ? DOCK.delivery(when(d.delivery.openT), Math.round(d.delivery.waitMin / 60), when(d.delivery.arriveT)) : null}
       {/* The director's §26 and §29 (detention.fromOpening): a wait at a shut dock is the carrier's own time. */}
       {w.cfg.detention.enabled && w.cfg.detention.fromOpening === true ? (
         <>

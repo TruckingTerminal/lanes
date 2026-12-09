@@ -14,6 +14,10 @@ import { S } from "../src/state.js";
 import { numberTrucks, truckNumber } from "../src/trucknos.js";
 import { answerShown } from "../src/ui/WhatNow.js";
 import { walkProgress, walkSteps } from "../src/walkthrough.js";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { off027 } from "./off027.js";
 
 /** Client batch 8a (the producer's client list of 2026-11-10, studio side notes producer-client-list-2026-11-10.md). */
 
@@ -162,7 +166,8 @@ describe("client batch 8a item 29: the carrier's trucks read the carrier, with t
     k.enabled = true;
     vi.stubGlobal("window", { setTimeout: () => 0 });
     try {
-      const g = await TestGame.create();
+      // "Let the dispatcher bid" sets the orders at once only with dispatcher.limits off: the page as it was before 0.27.0.
+      const g = await TestGame.create(undefined, undefined, undefined, off027());
       const c = g.join("Red River Lines", "fleet", "DAL")!;
       if (g.w.ladder) g.w.ladder.brokerage = today(g.w);
       g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), 120_000, "test");
@@ -182,7 +187,20 @@ describe("client batch 8a item 29: the carrier's trucks read the carrier, with t
       letDispatcherBid();
       expect(c.orders.some((o) => o.kind === "bid")).toBe(true);
       expect(JSON.stringify(g.brokerage!.orders)).toBe(brokerOrders);
+      // The live page (the limits on): the same tap opens the switch-on sheet and changes no order by itself; the sheet
+      // reads and saves the carrier's orders (LimitsUI.tsx SheetBody: carrierCo, act(..., "carrier")).
+      g.w.cfg = { ...g.w.cfg, dispatcher: { ...g.w.cfg.dispatcher, limits: GAME_CONFIG.dispatcher.limits } };
+      expect(g.act({ type: "set_standing_orders", orders: [] }, "carrier").ok).toBe(true);
+      letDispatcherBid();
+      expect(S.limitsSheet).not.toBeNull();
+      expect(c.orders).toEqual([]);
+      expect(JSON.stringify(g.brokerage!.orders)).toBe(brokerOrders);
+      const sheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "LimitsUI.tsx"), "utf8");
+      const body = sheet.slice(sheet.indexOf("function SheetBody("), sheet.indexOf("return createPortal(", sheet.indexOf("function SheetBody(")));
+      expect(body).toContain("const c = carrierCo();");
+      expect(body).toContain('PENDING.limitsSaved, "dispatcher:on", "carrier");');
     } finally {
+      S.limitsSheet = null;
       k.enabled = was;
     }
   }, 120_000);

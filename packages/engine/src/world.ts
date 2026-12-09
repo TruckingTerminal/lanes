@@ -173,6 +173,8 @@ export interface World {
   factoringLog?: FactoringLog;
   /** Player brokerages (brokerage.ts), made on first use. */
   brokerageLog?: BrokerageLog;
+  /** The dispatcher's log for human companies (dispatcherLimits.ts, dispatcher.limits.enabled), made on the first entry; read by no rule. */
+  dispatchLog?: import("./dispatcherLimits.js").DispatchLog;
   /** Standing (standing.ts): its tallies for the economy's pair, made on first use while standing.enabled. */
   standingStats?: StandingStats;
   /** R11 and R1 (economy-player34.md stage 2): what loads really clear at, trailing, by lane and trailer and by origin market. */
@@ -483,6 +485,13 @@ export function invalidOrders(cfg: EconomyConfig, orders: unknown): string | nul
         break;
       case "floor":
         if (!finite(o.breakEvenPlusPct, 0, 5)) return "bad floor";
+        // dispatcher.limits.enabled: the cheap way out's flag is checked; off, an extra field on the floor is ignored, as before.
+        if (cfg.dispatcher.limits.enabled && o.cheapOut !== undefined && typeof o.cheapOut !== "boolean") return "bad floor";
+        continue;
+      case "region":
+        // dispatcher.limits.enabled: the home region, hub miles from the home hub or null for anywhere; off, unknown as before.
+        if (!cfg.dispatcher.limits.enabled) return "unknown standing order";
+        if (o.radiusMi !== null && !finite(o.radiusMi, 0, 5_000)) return "bad region";
         continue;
       case "reposition":
         if (!finite(o.afterIdleRounds, 1, 1_000)) return "bad idle rounds";
@@ -1030,6 +1039,7 @@ export function detachTruck(w: World, truck: Truck): void {
     }
     tr.companyId = 0;
   } else if (tr) handBack(w, tr);
+  if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its company's: it goes with the truck
   truck.companyId = 0;
   truck.lessorId = 0; // sold, repossessed or retired: any player lease on it ends with it
 }
@@ -1041,6 +1051,8 @@ export function attachTruck(w: World, truck: Truck, companyId: number): void {
   truck.idleRounds = 0;
   truck.idleSinceDay = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   truck.idleSinceT = w.t;
+  if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock starts on its first day in the fleet
+  if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its old company's
   truck.targetHub = truck.hub;
   truck.place = PLACE_OF_HUB[truck.hub]!;
   truck.targetPlace = truck.place;
@@ -1100,6 +1112,20 @@ export function placeMiles(w: World, a: number, b: number): number {
 /** Road miles between two places, for a leg a truck is about to drive. */
 export function placeLegMiles(w: World, a: number, b: number): number {
   return netPlaceMiles(w.net, a, b);
+}
+
+/** board.roadMilesHuman: the switch on and a human company, whose empty miles to a pickup are the road's (emptyMiles). */
+export function roadMilesOn(w: World, company: Company | null | undefined): boolean {
+  return w.cfg.board.roadMilesHuman === true && company?.human === true;
+}
+
+/**
+ * A truck's empty miles from a place to a pickup, as its company prices, refuses and shows them: the road's miles
+ * (placeLegMiles, what the truck drives and pays for) for a human company with board.roadMilesHuman on, else the quick
+ * estimate (placeMiles). The dispatcher's scan bound and the clearing's deadhead score read placeMiles for every company.
+ */
+export function emptyMiles(w: World, company: Company | null | undefined, fromPlace: number, toPlace: number): number {
+  return roadMilesOn(w, company) ? placeLegMiles(w, fromPlace, toPlace) : placeMiles(w, fromPlace, toPlace);
 }
 
 /** Tolls between two places. */

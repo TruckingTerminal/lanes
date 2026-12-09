@@ -89,7 +89,10 @@ export function retireCompany(w: World, c: Company, why: "held" | "wound down" |
     else if (leasedOut(t) && (t.status === "idle" || t.status === "parked")) {
       endPlayerLease(w, t, true);
       t.status = "retired";
-    } else if (t.lease === "owned" && (t.status === "idle" || t.status === "parked")) t.status = "retired";
+    } else if (t.lease === "owned" && (t.status === "idle" || t.status === "parked")) {
+      t.status = "retired";
+      if (t.moveNotice !== undefined) delete t.moveNotice; // out of service: a posted move goes with it
+    }
   }
   releaseAll(w, c);
   c.orders = [];

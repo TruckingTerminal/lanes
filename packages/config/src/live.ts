@@ -340,6 +340,54 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // 0.26.0 (Jeff's ruleset of 2026-12-06, the red team's pass): a carrier takes its own brokerage's load, by any path, only
   // at or over the lane band's floor, and never a load it passed to that brokerage.
   "brokerage.ownCarrierFloor": true,
+  // 0.27.0, the dispatcher's ruleset (Jeff's word of 2026-12-06 to start the dispatcher version): a player's dispatcher works
+  // inside limits the owner sets (item 1 of 2026-12-01), with the two faults the 0.26.0 gate's traces showed in a truck
+  // that sits (the decisions log, 2026-12-06, point 5).
+  // Every company's dispatcher reads the loads within its empty miles of the town the truck stands in, whichever market
+  // they file under (fault one: a truck at an outlying place bid on nothing).
+  "board.scanFromTruck": true,
+  // A human company's dispatcher prices on the card's break-even, never under the owner's floor, keeps to the home
+  // region, logs what it did, and gives notice before it runs a truck empty.
+  "dispatcher.limits.enabled": true,
+  // A leased truck's floor counts the lessor's share only past what is still unpaid of the week's lease minimum (fault
+  // two: the truck was priced out of a weak market and sat).
+  "dispatcher.limits.rentCredit.enabled": true,
+  // A truck with no load for a day is looked for farther each day, to five times the owner's empty miles and never past
+  // 800 mi (the producer, 2026-12-08: the base's doubling left a truck at an outlying town with nothing).
+  "dispatcher.limits.reach.enabled": true,
+  "dispatcher.limits.reach.capMult": 5,
+  "dispatcher.limits.reach.capMi": 800,
+  // An empty run of the dispatcher's own goes only to a town where a load pays the truck, is announced one bidding round
+  // ahead, takes at most a fifth of the company's cash and runs at most 800 mi. The page's first rules give a new
+  // dispatcher no such order (the producer, 2026-12-08: on the newcomer's month the runs on spec cost more than they
+  // brought), so it runs a truck empty only for an owner who ticks the order.
+  "dispatcher.limits.repositionPays": true,
+  // A truck the dispatcher bid on several loads for gets, of those it would win, the one its dispatcher ranked first, not
+  // the one that pays it least (the sixth preview: a truck won a load at +117 FD while one at +1,784 it bid on went to nobody).
+  "dispatcher.limits.bestWin": true,
+  "dispatcher.limits.repositionNoticeRounds": 1,
+  "dispatcher.limits.emptyRun.paysShare": 0,
+  "dispatcher.limits.emptyRun.cashShare": 0.2,
+  "dispatcher.limits.emptyRun.maxMi": 800,
+  // A human company's empty miles to a pickup are road miles everywhere: the board, the dispatcher's reach, its price
+  // and its log.
+  "board.roadMilesHuman": true,
+  // A new dispatcher's empty miles, sized on road miles (150 estimated miles cover about what 180 road miles do).
+  "dispatcher.limits.defaultEmptyMi": 180,
+  // A new dispatcher's home region: anywhere, until the owner picks one (in road miles between towns, the delivery
+  // town to the home town by the road). The base's 600 was sized on market miles; a region in miles pens a truck at an
+  // outlying start (the measurements below).
+  "dispatcher.limits.defaultRegionMi": null,
+  // Measured on the newcomer's month at each of the ten starter hubs, 24 seeds, at these values on the engine as it
+  // ships (the producer's runs of 2026-12-09), against 0.26.0's live values: FD kept 7,080 against 4,426 over the 240
+  // months, ahead at every hub (the least at Atlanta, +1,989, t +2.2, and Memphis, +2,022, t +3.2; the most at Houston,
+  // +3,967, t +6.0), and a month of three loads or fewer in 4 of the 240 against 34, never more than one at a hub.
+  // Dallas: 6,526 (median 6,388) against 3,817, with one such month in 24 (six before). The first year, ten seeds:
+  // Dallas 113,298 against 87,046 (t +6.2) and Miami 98,212 against 65,876 (t +5.4), ahead on every seed. The bar of
+  // 2026-12-06 (at most one seed at three loads or fewer, and a mean within the lessor's ten points of 0.25.6's) is
+  // met at all ten hubs. With a home region in miles Dallas kept 5,990 at 700 mi and 6,151 at 1,000 mi with no such
+  // month, and Miami 1,600 and 2,417 with five and two, against Miami's 3,173 at 0.26.0's values: a region in miles
+  // pens a truck at an outlying start, so the default is anywhere.
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

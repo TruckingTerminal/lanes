@@ -19,6 +19,7 @@ import { RETURN_HOURS, returnFor, saveVisit } from "../src/returncard.js";
 import { leaseMinFor, weekCosts } from "../src/ledger.js";
 import { borrowable } from "../src/finance.js";
 import { skippedSteps, stepKey, walkProgress, walkSteps } from "../src/walkthrough.js";
+import { off027 } from "./off027.js";
 
 async function fresh() {
   const g = await TestGame.create();
@@ -242,7 +243,12 @@ describe("sprint 3's cheap list", () => {
     // Send home and send empty show a price and a time before the tap.
     const other = w.net.hubs.findIndex((_, i) => i !== truck.hub);
     const run = emptyRun(w, truck, truck.hub, other);
-    expect(MOVE.home(run.mi, run.fd, run.time)).toMatch(/^Home · [\d,]+ mi empty · about [\d,]+ FD · (\d+ h|1 day|\d+ days)$/);
+    // With dispatcher.limits on (live since 0.27.0) an idle truck's run from its hub says when it arrives (rolling.ts emptyRun).
+    expect(MOVE.home(run.mi, run.fd, run.time)).toMatch(/^Home · [\d,]+ mi empty · about [\d,]+ FD · (\d+ h|1 day|\d+ days) driving, arrives [A-Z][a-z]{2} \d\d:\d\d$/);
+    // With the limits off (the page as it was), the time alone.
+    w.cfg = off027(w.cfg);
+    const old = emptyRun(w, truck, truck.hub, other);
+    expect(MOVE.home(old.mi, old.fd, old.time)).toMatch(/^Home · [\d,]+ mi empty · about [\d,]+ FD · (\d+ h|1 day|\d+ days)$/);
     expect([SECURITY.band(1), SECURITY.band(1.5), SECURITY.band(2.4)]).toEqual(["quiet", "watch", "risky"]);
   }, 60_000);
 });

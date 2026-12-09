@@ -12,22 +12,24 @@ import { swapAtIdle } from "./dealer.js";
 import { dockPriority, standingDelivered, standingTerms } from "./standing.js";
 import { flatbedDamage, reeferUnit } from "./equipment.js";
 import { winterNow } from "./safety.js";
-import { payLegFuel, roadService, serviceBill } from "./businesses.js";
+import { payLegFuel, roadService, serviceBill, shopAt } from "./businesses.js";
 import { leaveParking, legMile, parkForTheNight, planNight, siteHere, siteInReach } from "./sites.js";
 import { managerBreakdownMult, managerMaintenanceMult } from "./labor.js";
 import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
-import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd } from "./economics.js";
+import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } from "./economics.js";
+import { carryNoLoadClock, noLoadClockOn, rentCreditOn } from "./dispatcherLimits.js";
 import { noteEmissionCommitment, npcPayKind } from "./emission.js";
 import { settleDoubleBroker } from "./fraud.js";
 import { chargeSettlement } from "./settlement.js";
 import { bill, factoringLog } from "./receivables.js";
-import { lockCost, stakeDiscount } from "./staking.js";
+import { lockCost, locksOn, peekDiscount, stakeDiscount } from "./staking.js";
+import { salesTaxOn } from "./salesTax.js";
 import { creditMiles, creditDriving, homeArrival, homeTimeDue, homeTimeWaits } from "./labor.js";
 import { companyAccount } from "./ledger.js";
 import { closeDutyDay, drivingLimitMin, legalDrivingMin, mphFor, safetyTick } from "./safety.js";
 import type { Company, Load, Receivable, Truck } from "./types.js";
 import { breakdownsPer1000Mi } from "./wear.js";
-import { companyById, crewed, crewOf, hubRoute, type World, placeHours, placeLegMiles, placeMiles, placeOfHub, placeRoute } from "./world.js";
+import { companyById, crewed, crewOf, hubMiles, hubRoute, hubToll, type World, emptyMiles, placeHours, placeLegMiles, placeOfHub, placeRoute, placeToll } from "./world.js";
 import { repDelivered } from "./reputation.js";
 
 /** Detention (cfg.detention): the hours of a closed-dock wait past the free time, capped per stop, priced. */
@@ -113,7 +115,7 @@ export function takeNextLoad(w: World, truck: Truck): boolean {
   delete load.ahead;
   delete load.aheadByHand;
   delete load.releaseAsk; // the truck made it to the job after all: nothing left to decide
-  startJob(w, truck, load, placeMiles(w, truck.place, load.originPlace));
+  startJob(w, truck, load, emptyMiles(w, w.companies[truck.companyId - 1], truck.place, load.originPlace));
   return true;
 }
 
@@ -294,6 +296,7 @@ export function moveTrucks(w: World): void {
           truck.repairUntilT = null;
           truck.idleRounds = 0;
           truck.idleSinceDay = dayOf(w.t, cfg);
+          carryNoLoadClock(w, truck); // the idle clock runs on over the shop, unless the truck holds a load
           truck.idleSinceT = w.t;
           if (truck.nextLoadId !== undefined) takeNextLoad(w, truck); // delivery windows: the load booked ahead
         }
@@ -625,7 +628,7 @@ export function turnTruck(w: World, truck: Truck, hub: number): void {
 }
 
 /** The town nearest a moving truck's point on its leg (risk.ts truckLatLon), and the road miles to it at 1.2 × the great circle. */
-function nearestTown(w: World, truck: Truck): { place: number; offMi: number } {
+export function nearestTown(w: World, truck: Truck): { place: number; offMi: number } {
   const [lat, lon] = truckLatLon(w, truck);
   let best = truck.place;
   let bd = Infinity;
@@ -640,6 +643,75 @@ function nearestTown(w: World, truck: Truck): { place: number; offMi: number } {
     }
   });
   return { place: best, offMi: Math.round(greatCircleMiles({ lat, lon }, w.net.places[best]!) * 1.2) };
+}
+
+/**
+ * An empty run's miles, hours and cost, from where the truck stands when `fromHub` is its hub (the run the engine drives:
+ * its town to the hub's place, placeLegMiles; a truck running empty with labor.turnWhileEmpty from the town nearest its
+ * point on the leg plus the miles to it, as turnTruck turns it), else hub to hub. The cost is fuel and the driver's pay
+ * for the miles empty (economics.ts tripCost) and the tolls. The page prices every empty run by this. Reads only.
+ *
+ * `cashFd`: what the run takes from the company's cash when it is driven as one empty leg and settled on arrival, as
+ * payTripCosts charges it (emptyRunCash): the fuel (the climb's too, less the fleet and stake discounts), the
+ * maintenance (with its sales tax and the hub's shop), the driver's pay less the owner's draw (economics.ts ownerDrawFd:
+ * an owner who drives keeps it in the company), and the tolls. `costFd` is tripCost's fuel and driver's pay in full,
+ * and the tolls: no maintenance, no climb, no fleet or stake discount, no shop markup or sales tax, and the owner's draw
+ * not taken off. So the two differ by all of those: for an owner who drives `cashFd` is usually the smaller (the pay
+ * stays in the company), and for a hired driver usually the larger (the maintenance and the climb, less the discounts).
+ * The run test's cash cap (truckSits.ts payingMoves.fails) reads `cashFd`.
+ */
+export function emptyRunCost(w: World, truck: Truck, fromHub: number, toHub: number): { mi: number; hours: number; costFd: number; cashFd: number; parts: { fuel: number; wages: number; tolls: number } } {
+  const here = fromHub === truck.hub;
+  const turn = here && truck.status === "repositioning" && w.cfg.labor.turnWhileEmpty ? nearestTown(w, truck) : null;
+  const from = turn ? turn.place : truck.place;
+  const off = turn ? turn.offMi : 0;
+  const to = placeOfHub(toHub);
+  const mi = here ? placeLegMiles(w, from, to) + off : hubMiles(w, fromHub, toHub);
+  const run = tripCost(w.cfg, truck, fuelPrice(w), mi, 0);
+  const hours = here && from !== to ? placeHours(w, from, to) + off / w.cfg.hos.avgMph : mi / w.cfg.hos.avgMph;
+  const parts = { fuel: run.fuel, wages: run.wages, tolls: here ? placeToll(w, from, to) : hubToll(w, fromHub, toHub) };
+  const route = here ? (from === to ? null : placeRoute(w, from, to)) : hubRoute(w, fromHub, toHub);
+  const cashFd = emptyRunCash(w, truck, here ? truck.hub : fromHub, mi, route);
+  return { mi, hours, costFd: parts.fuel + parts.wages + parts.tolls, cashFd, parts };
+}
+
+/**
+ * The cash an empty leg of `mi` miles along `route` takes when it is settled (payTripCosts, read only: no posting, no
+ * lock's budget counted). Fuel: tripCost's gallons empty and the climb's (roads.terrain, at equipmentOps' empty weight),
+ * at the fuel price, less the fleet discount (scale.ts) and the stake's (staking.ts lockCost's tiers; with lock discounts
+ * on, the lock's discount as it stands). Maintenance: tripCost's, the maintenance manager's cut, the same discounts,
+ * billed at `hub`'s shop as businesses.ts billService prices it (the company's own shop at its parts share, another's
+ * at its markup) with the sales tax. The driver's pay less the owner's draw. The tolls: the leg's, as beginLeg sets them.
+ * Fuel bought at the company's own station or truck stop leaves it the margin, which this does not take off.
+ */
+function emptyRunCash(w: World, truck: Truck, hub: number, mi: number, route: Route | null): number {
+  const c = truck.companyId !== 0 ? w.companies[truck.companyId - 1] : undefined;
+  const price = fuelPrice(w);
+  const cost = tripCost(w.cfg, truck, price, mi, 0);
+  const tr = w.cfg.roads.terrain;
+  const ops = w.cfg.equipmentOps;
+  const weight = ops.enabled ? ops.emptyClimbMult : 1;
+  const climbM = tr.enabled && route ? routeTerrain(w.net.roads, route, tr).climbM : 0;
+  const climbGal = tr.enabled && mi > 0 ? tr.fuelGalPerClimbM * climbM * weight : 0;
+  const keep = c ? 1 - stakeDiscount(w, c) : 1;
+  const scale = c ? scaleDiscount(w, c) : 0;
+  const lock = (gross: number, tiered: number): number => (c && locksOn(w) ? gross - peekDiscount(w, c, gross) : tiered);
+  const fuel = lock((cost.fuel + climbGal * price) * (1 - scale), (cost.fuel + climbGal * price) * keep * (1 - scale));
+  const mgr = c ? managerMaintenanceMult(w, c) : 1;
+  const listFd = lock(cost.maintenance * mgr, cost.maintenance * keep * mgr);
+  let maintenance = 0;
+  if (listFd > 0) {
+    const shop = c ? shopAt(w, hub, c.id) : null;
+    let bill = listFd;
+    if (shop && (shop.kind === "shop" || shop.kind === "truckStop")) {
+      const partsFd = listFd * w.cfg.businesses.kinds[shop.kind].partsShare;
+      bill = shop.ownerId === c!.id ? partsFd : Math.max(partsFd, listFd * shop.markup);
+    }
+    maintenance = bill + salesTaxOn(w, bill);
+  }
+  const draw = Math.min(cost.wages, ownerDrawFd(w, truck, mi));
+  const tolls = route && route.miles > 0 ? route.tollFd * Math.min(1, mi / route.miles) : 0;
+  return fuel + maintenance + cost.wages - draw + tolls;
 }
 
 /** Where standAtTown would stop the truck now, and the empty miles it would sink (reads only; the release's Confirm). */
@@ -657,6 +729,8 @@ export function releaseStopOf(w: World, truck: Truck): { place: number; sunkMi: 
 export function standAtTown(w: World, truck: Truck): { place: number; sunkMi: number } {
   const sunkMi = truck.emptyMi;
   truck.loadId = null;
+  // The idle clock (dispatcherLimits.ts noLoadFor) starts again at a release, as the truck's idle clock does.
+  if (truck.companyId !== 0 && noLoadClockOn(w, companyById(w, truck.companyId))) truck.sitSinceT = w.t;
   if (truck.status === "loading") {
     // Waiting at the shipper's dock before the load is ready (the red team's 0.25.3 pass, finding 3): it stands in the
     // shipper's town, the empty miles there paid and sunk.
@@ -722,6 +796,7 @@ export function payTripCosts(w: World, truck: Truck, ref: string): number {
 
 function arriveEmpty(w: World, truck: Truck): void {
   companyById(w, truck.companyId).operating.costFd += payTripCosts(w, truck, `reposition:${truck.id}`);
+  carryNoLoadClock(w, truck); // the idle clock runs on over every empty move (dispatcherLimits.ts noLoadFor)
   setIdle(w, truck);
 }
 
@@ -863,8 +938,15 @@ function deliver(w: World, truck: Truck, now: number): void {
       : `Load #${load.id} (${k.name.toLowerCase()}) arrived ${Math.round((now - load.appointmentT) / MINUTES_PER_HOUR)} h past its appointment and was rejected as spoiled: no pay, and a ${Math.round(claim)} FD cargo claim.`;
     w.listener?.({ kind: "notice", companyId: carrier.id, topic: "safety", text, tone: "bad", truckId: truck.id });
   }
+  let rentOwedFd: number | undefined;
   if (truck.lease !== "owned") {
     const lease = paid * cfg.costs.npcLeaseShareOfGross;
+    // dispatcher.limits.rentCredit: the part of this share the week's minimum rent would have billed anyway (the
+    // smaller of the share and what was left of the minimum before it), for the pay line; the ledger is unchanged.
+    if (rentCreditOn(w, carrier) && cfg.freeEntry.leases.enabled) {
+      const min = weeklyMinimumRentFd(cfg, truck);
+      if (min > 0) rentOwedFd = Math.min(lease, Math.max(0, min - truck.leaseShareWeekFd));
+    }
     w.ledger.post(w.t, carrierAcct, "sink:npc_lease", lease, ref);
     truck.leaseShareWeekFd += lease;
     costs += lease;
@@ -925,9 +1007,10 @@ function deliver(w: World, truck: Truck, now: number): void {
   awardMiles(w, carrier, amount, load.laneId);
 
   w.metrics.onDelivery(w, carrier, load, earned, costs, onTime);
-  w.listener?.({ kind: "delivered", companyId: carrier.id, truckId: truck.id, loadId: load.id, origin: load.origin, dest: load.dest, grossFd: paid, costFd: costs, onTime: !late });
+  w.listener?.({ kind: "delivered", companyId: carrier.id, truckId: truck.id, loadId: load.id, origin: load.origin, dest: load.dest, grossFd: paid, costFd: costs, onTime: !late, ...(rentOwedFd !== undefined ? { rentOwedFd } : {}) });
   load.status = "delivered";
   w.loads.delete(load.id);
+  if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock starts at the delivery
   setIdle(w, truck);
 }
 

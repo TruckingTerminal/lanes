@@ -176,6 +176,16 @@ export function bookingCapBlock(w: World, load: Load, rate: number, books?: Map<
   return null;
 }
 
+/**
+ * bookingCapBlock's test alone: why the booking would be refused on these books, or null, with nothing added to a book and
+ * nothing counted. board.ts clearRound reads it before it chooses which of a truck's bids to award (dispatcher.limits.bestWin).
+ */
+export function bookingCapWouldBlock(w: World, load: Load, rate: number, books: Map<number, BrokerBook>): string | null {
+  if (load.brokerId === null || load.doubleBroker || !contractOn(w)) return null;
+  const broker = companyById(w, load.brokerId);
+  return apCapBlock(w, broker, books.get(broker.id), rate * load.miles);
+}
+
 /** NPC-held paper (the factor's, the lessor's) a broker still owes, other than `exceptId`: the first call on its bond. */
 function npcPaperOf(w: World, payerId: number, exceptId: number): number {
   let s = 0;

@@ -1,4 +1,4 @@
-import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, settlementShare, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, expectedReloadDeadheadMi, mayTake, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, type Company, type Load, type Truck, type World } from "@lanes/engine";
+import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, type Company, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { trueBreakEven } from "./breakeven.js";
 import { LOAD, WALL } from "./copy.js";
@@ -61,6 +61,8 @@ export interface BoardFilter {
   query: string;
   /** Only the loads this company posted, as broker or shipper (Intel's "Their loads on the board"). */
   poster?: number | null;
+  /** Only this load (page batch P1, B1: a load opened by its id, whatever the board's own filter). */
+  id?: number;
 }
 
 /** The rate over the loaded and empty miles together (Jeff, 2026-11-04: the empty miles cost what loaded ones do); null with no empty miles. */
@@ -144,7 +146,14 @@ export function suggestBid(w: World, l: Load, be: number): number | null {
  * The highest bid a player can place, to the cent: the ceiling rounded down (client batch 7, QA: "Ceiling 4.06/mi" showed
  * a ceiling of 4.0573 rounded up, and a bid of 4.06 was refused as above it). Shown wherever the ceiling is a bid's top.
  */
-export const bidCeiling = (l: Load): number => Math.floor(l.ceiling * 100 + 1e-6) / 100;
+export const bidCeiling = (l: Load): number => ceilingCents(l.ceiling);
+/** A ceiling a mile to the cent as the sheet shows it, rounded down, so a bid at it is never over it. */
+export const ceilingCents = (x: number): number => Math.floor(x * 100 + 1e-6) / 100;
+/**
+ * Page batch P7, item 3(c): a ceiling a mile in words, the sheet's way everywhere (the log said "paying at most 4.09/mi"
+ * beside the sheet's "Ceiling 4.08/mi" for one load: toFixed rounds, the sheet rounds down).
+ */
+export const ceilingShown = (x: number): string => ceilingCents(x).toFixed(2);
 /**
  * A rate as shown beside the ceiling (client batch 8a item 4, QA): never over the shown ceiling. "Book now 4.68/mi" and
  * "Usually clears near 4.68/mi" beside "Ceiling 4.67/mi" read as a contradiction; a figure that would show over it shows
@@ -200,7 +209,7 @@ export function bidRange(_w: World, l: Load, be: number, c?: Company): [number, 
 }
 
 /** The next board round's hour, "18:00": when a round's local-first window opens to everyone. */
-function nextRoundHH(w: World): string {
+export function nextRoundHH(w: World): string {
   const hour = (w.t % w.cfg.time.gameMinutesPerDay) / 60;
   const h = w.cfg.time.boardRoundHours.find((x) => x > hour) ?? w.cfg.time.boardRoundHours[0]!;
   return `${String(h).padStart(2, "0")}:00`;
@@ -236,7 +245,13 @@ export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLi
     const when = (t: number) => whenAt(w, t);
     return PENDING.homeUntil(d.name, when(back), when(pickup));
   }
-  if (!mayTake(w, c, l)) return WALL.localFirst(nextRoundHH(w));
+  // Page batch P6, C3: the engine's own reason (contracts.ts mayTakeWhy), so the local-carriers wall is said only for a load
+  // held for local carriers. A load tendered to another carrier or held for a brokerage's answer never reaches here (the
+  // board skips both); a released load is said above.
+  const why = mayTakeWhy(w, c, l);
+  if (why === "local") return WALL.localFirst(nextRoundHH(w));
+  if (why === "released") return FIXES.releasedByYou;
+  if (why !== null) return PENDING.wallNotOffered;
   return null;
 }
 
@@ -298,6 +313,8 @@ export interface ChipPair {
  * (ownerDrawFd), which lands as cash though break-even counts it as the driver's pay.
  */
 export function chipPair(w: World, t: Truck, profitFd: number, grossFd: number, drawFd = 0): ChipPair {
+  // dispatcher.limits (the director's ruling 1 of 2026-12-08): one money figure, the profit; no cash figure before delivery.
+  if (w.cfg.dispatcher.limits.enabled) return { profit: profitFd, cash: profitFd, held: 0 };
   const held = leaseHold(w, t, grossFd);
   return drawFd ? { profit: profitFd, cash: profitFd - held + drawFd, held, draw: drawFd } : { profit: profitFd, cash: profitFd - held, held };
 }
@@ -340,10 +357,18 @@ export function lostWhy(w: World, load: Load, mine: { truckId: number; rate: num
  * 15% of the profit over the pay. Every profit a screen shows comes through here (the board's and the Loads table's
  * rows, a bid's profit, What now?'s and a lost bid's, the profit chip's sheet), so they agree; chipPair reads it.
  */
-export function profitOver(w: World, t: { lease: Truck["lease"] } | undefined, rate: number, be: number, miles: number): number {
-  // token.settlementFee: a share of gross like the lessor's (0 off), as break-even counts it (economics.ts).
-  return (rate - be) * miles * ((t && t.lease !== "owned" ? 1 - w.cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(w.cfg));
+export function profitOver(w: World, t: { lease: Truck["lease"] } | undefined, rate: number, be: number, miles: number, load?: Load): number {
+  // token.settlementFee: a share of gross like the lessor's (0 off), as break-even counts it (economics.ts). The engine's
+  // own arithmetic (standingOrders.ts profitAt), beside its break-even: with dispatcher.limits.rentCredit, the lessor's
+  // share counts only above the load's rent credit, so the chip, the card and the dispatcher's floor agree.
+  return profitAt(w, t, rate, be, miles, load);
 }
+/**
+ * Page batch P7, item 8: what a bid under break-even loses, the bid button's own figure (profitOver at the rate), so the
+ * note under the bid box and the button agree. It was the shortfall a mile times the miles, which leaves out that the
+ * lessor's share and the settlement fee fall with the rate (376 beside the button's −278 on a leased truck).
+ */
+export const bidLossFd = (w: World, t: { lease: Truck["lease"] } | undefined, rate: number, be: number, load: Load): number => Math.max(0, -profitOver(w, t, rate, be, load.miles, load));
 /**
  * The board's chip for a load at the rate it cleared, from the break-even it was priced at when booked or bid on
  * (profitOver, the chip's own arithmetic). It differs from the pay card's profit (rolling.ts payProfit) by what
@@ -353,7 +378,7 @@ export function profitOver(w: World, t: { lease: Truck["lease"] } | undefined, r
  * `repairs`: break-even counted repairs (an owned truck).
  */
 export function boardEstimate(w: World, t: Truck, load: Load, be: number): { fd: number; repairs: boolean } {
-  return { fd: profitOver(w, t, load.clearedRate, be, load.miles), repairs: t.lease === "owned" };
+  return { fd: profitOver(w, t, load.clearedRate, be, load.miles, load), repairs: t.lease === "owned" };
 }
 /** A chip figure: whole FD up to 9,999, then thousands to one place ("12.4k"); no sign. */
 export function chipFd(x: number): string {
@@ -369,7 +394,7 @@ export const chipCash = (x: number): string => `${x < -0.5 ? "−" : ""}${chipFd
  * would hold it (docks.ts dockHoursAt and nextOpen, which draw nothing). An appointment dock sets its own slot, so it
  * has none.
  */
-export function dockWaits(w: World, t: Truck, l: Load, dhMi: number): { pickup: { openT: number; waitMin: number } | null; delivery: { openT: number; waitMin: number } | null } {
+export function dockWaits(w: World, t: Truck, l: Load, dhMi: number, planDeliverT?: number): { pickup: { openT: number; waitMin: number } | null; delivery: { openT: number; waitMin: number; arriveT: number } | null } {
   const k = w.cfg.hos;
   const rest = (k.restHours > 0 ? k.restHours : 24 - k.drivingHoursPerDay) * 60;
   const drive = (mi: number, leftMin: number) => {
@@ -390,12 +415,24 @@ export function dockWaits(w: World, t: Truck, l: Load, dhMi: number): { pickup: 
   const toPickup = Math.max(w.t + drive(dhMi, left), l.readyT ?? -Infinity);
   const pickup = at("pickup", toPickup);
   const rolling = (pickup ? pickup.openT : toPickup) + ((w.cfg.dwell.loadMinutes[0] + w.cfg.dwell.loadMinutes[1]) / 2);
-  const delivery = at("delivery", rolling + drive(l.miles, k.drivingHoursPerDay * 60));
-  return { pickup, delivery };
+  // Page batch P7, item 7: with the truck's own plan (windowsui.ts truckPlan, the sheet's truck line), its arrival at the
+  // receiver, so the two lines give one arrival (the nominal pace here ran 10 h ahead of the plan's legal hours and rest).
+  const arriveT = planDeliverT ?? rolling + drive(l.miles, k.drivingHoursPerDay * 60);
+  const delivery = at("delivery", arriveT);
+  return { pickup, delivery: delivery ? { ...delivery, arriveT } : null };
 }
 
 /** A leased truck whose deposit is whole: nothing more is held, so the chip says all of the profit lands. */
 export const depositWhole = (t: Truck): boolean => t.lease !== "owned" && t.depositDueFd > 0.005 && t.depositDueFd - t.depositFd <= 0.005;
+
+/**
+ * Where a truck's empty miles to a pickup start, as the board reads them: for a truck on a job with windows on, where it
+ * will be free (engine actions.ts book_load); else where it stands. The break-even sheet reads the same (page batch P3, H6).
+ */
+export function pickupFromPlace(w: World, truck: Truck): number {
+  const free = windowsOn(w) && truck.status !== "idle" ? freeOf(w, truck) : null;
+  return free ? free.place : truck.place;
+}
 
 /** Every open load this truck could haul within the filter, with its numbers. */
 export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): BoardRow[] {
@@ -405,13 +442,18 @@ export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): B
   // Client batch W: a truck on a job books its next load from where it will be free (engine actions.ts book_load); once
   // per truck, canMake's first half.
   const free = windowsOn(w) ? freeOf(w, truck) : null;
-  const from = free && truck.status !== "idle" ? free.place : truck.place;
+  const from = pickupFromPlace(w, truck);
   const no = truckNumber(w, truck);
   const bar = truck.nextLoadId !== undefined ? bookBar(w, truck, no)?.line ?? null : null;
   for (const l of w.loads.values()) {
+    if (f.id !== undefined && l.id !== f.id) continue;
     if (l.status !== "open" || l.equipment !== truck.trailer || l.brokerId === c.id) continue;
     if (l.tenderedTo !== 0 && l.tenderedTo !== c.id) continue; // someone else's contract tender
-    const dh = placeMiles(w, from, l.originPlace);
+    if (l.hold) continue; // page batch P6, C3: held for a brokerage's answer, not on the board yet
+    // Page batch P2, G7: the empty miles to the pickup as the company prices them (world.ts emptyMiles: the road's for a
+    // human company with board.roadMilesHuman on, else the quick estimate), so the row, its break-even and the filter agree
+    // with the engine's.
+    const dh = emptyMiles(w, c, from, l.originPlace);
     if (dh > f.maxDh) continue;
     if (!destMatch(w, l, f.dest)) continue;
     if (f.minRpm && l.bookNow < f.minRpm - 1e-9) continue;
@@ -433,11 +475,11 @@ export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): B
       reloadMi: expectedReloadDeadheadMi(w, l.dest, l.equipment, prof.foresightDays),
       tolls: tolls + l.routeTollFd,
       total: l.bookNow * l.miles,
-      profitBook: profitOver(w, truck, l.bookNow, be, l.miles),
+      profitBook: profitOver(w, truck, l.bookNow, be, l.miles, l),
       heldBook: leaseHold(w, truck, l.bookNow * l.miles),
       clears: clearsNear(w, l),
       suggest,
-      profitSuggest: suggest === null ? null : profitOver(w, truck, suggest, be, l.miles),
+      profitSuggest: suggest === null ? null : profitOver(w, truck, suggest, be, l.miles, l),
       heat: marketHeat(w, l.dest, l.equipment),
       draw: ownerDrawFd(w, truck, l.miles + dh),
       // Client batch W: a load this truck can't make is closed with canMake's reason as its chip (R22).

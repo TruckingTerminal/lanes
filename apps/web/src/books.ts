@@ -64,6 +64,17 @@ interface Open {
    * owed into this month's still unpaid and earlier months' paid (the report showed only their net, under one label).
    */
   owedIdsStart?: number[];
+  /**
+   * dispatcher.limits (the director's ruling 1 of 2026-12-08, rule 5): the loads delivered this month, the dispatcher's and
+   * the owner's own, each with the sum of its pay cards' Profit rows in whole FD (main.tsx, at each delivery: noteDelivered).
+   * Absent while the switch is off.
+   */
+  delivered?: DeliveredSplit;
+}
+/** Loads delivered, and the sum of their pay cards' Profit, by who booked them. */
+export interface DeliveredSplit {
+  dispatcher: { loads: number; profitFd: number };
+  owner: { loads: number; profitFd: number };
 }
 export interface MonthBooks extends Open {
   closedDay: number;
@@ -521,6 +532,19 @@ function takenOf(w: World, c: Company, b: CompanyBooks): void {
   }
 }
 
+/**
+ * dispatcher.limits (ruling 1, rule 5): a delivered load's pay-card Profit, in whole FD, into the open month's split by who
+ * booked it. The page calls it at each delivery (main.tsx), a replay's included, so the month line is the sum of the
+ * month's pay cards. Nothing for a company the books don't watch.
+ */
+export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number): void {
+  const b = BOOKS.get(w)?.byCompany.get(companyId);
+  if (!b) return;
+  const x = (b.open.delivered ??= { dispatcher: { loads: 0, profitFd: 0 }, owner: { loads: 0, profitFd: 0 } });
+  x[by].loads++;
+  x[by].profitFd += Math.round(profitFd);
+}
+
 /** The hour's miles, loaded or empty by what the truck was doing as the hour began. */
 function milesOf(b: CompanyBooks, t: Truck): void {
   const was = b.odo.get(t.id);
@@ -590,6 +614,8 @@ export interface MonthReport {
   /** Client batch 8a item 19: trucks the lender took this month, and what their loans owed then. */
   taken: number;
   takenLoansFd: number;
+  /** dispatcher.limits: the month's deliveries and their pay cards' Profit, the dispatcher's beside the owner's; absent with the switch off. */
+  delivered?: DeliveredSplit;
 }
 
 /**
@@ -674,5 +700,6 @@ export function monthReport(m: MonthBooks): MonthReport {
     drawFd: Math.max(0, m.drawEnd - m.drawStart),
     taken: m.taken ?? 0,
     takenLoansFd: m.takenLoansFd ?? 0,
+    ...(m.delivered ? { delivered: m.delivered } : {}),
   };
 }

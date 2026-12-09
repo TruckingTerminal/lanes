@@ -29,6 +29,7 @@ import { Money } from "./panels/Money.js";
 import { Rates } from "./panels/Rates.js";
 import { Staff } from "./panels/Staff.js";
 import { ConfirmSheet } from "./Confirm.js";
+import { LimitsSheet } from "./LimitsUI.js";
 import { tabLocked } from "../tutorial.js";
 import { TUTORIAL } from "../copy.js";
 import { FirstLoad } from "./Walkthrough.js";
@@ -153,6 +154,7 @@ export function RackBody(): JSX.Element {
       <Caption />
       <ExplainSheet />
       <ConfirmSheet />
+      <LimitsSheet />
       <HeroMoment />
       <LadderSheet />
       <div class="panelbox" ref={box}>

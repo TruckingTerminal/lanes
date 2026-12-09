@@ -14,7 +14,7 @@ import {
   expectedRepairPerMile,
   fuelPrice,
   operatingTrucks,
-  placeMiles,
+  emptyMiles,
   placeToll,
   tractorLifeUsed,
   trailerValue,
@@ -24,10 +24,12 @@ import {
   type Collateral,
   settlementShare,
   standingCard,
+  breakEvenOverCredit,
+  rentCreditFd,
   type World,
   windowsOn,
 } from "@lanes/engine";
-import { clearsNear, clearsNearSource, profitOver } from "./board.js";
+import { clearsNear, clearsNearSource, pickupFromPlace, profitOver } from "./board.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { PENDING } from "./copy-pending.js";
 import { EXPLAIN, NEWS } from "./copy.js";
@@ -36,11 +38,12 @@ import { moneyEvents, type MoneyEvent } from "./books.js";
 import { emptyRun } from "./rolling.js";
 import { cushion, debtCountdown, gapToTruck } from "./figures.js";
 import { buyPlan } from "./finance.js";
-import { TRAILER_NAME, weekdayDate } from "./format.js";
+import { fdFull, TRAILER_NAME, weekdayDate } from "./format.js";
 import { claimsAt, clearsTiming, readyAt, urgentFrom, whenAt } from "./windowsui.js";
 import { WINDOWS } from "./copy-windows.js";
 import { reputationRows } from "./reputationui.js";
 import { threePartsOn } from "@lanes/engine";
+import { limitsShown, rentWeekSaid } from "./limitsui.js";
 
 /**
  * Help on every figure (specs/guidance.md section 2): one table keyed like copy.ts. The writer's what / how / moves are
@@ -82,23 +85,50 @@ export interface Breakdown {
   rows: Row[];
   total: Row;
   notes?: string[];
+  /** The sheet's "How it's worked out" in place of the entry's, when the rows need their own words (the profit sheet's miles). */
+  how?: string;
 }
 
 const fd = (x: number) => `${x < 0 ? "−" : ""}${Math.round(Math.abs(x)).toLocaleString("en-US")} FD`;
-const perMi = (x: number) => `${x.toFixed(2)}/mi`;
+// The page's minus sign (U+2212), never an ASCII hyphen (QA's "-0.73" on the break-even sheet's credit row).
+const perMi = (x: number) => `${x.toFixed(2).replace("-", "−")}/mi`;
+/**
+ * Page batch P5, S7: a per-mile row's label, its FD figure marked "about" when the rate and the miles it shows (to the cent, whole
+ * miles) do not multiply to it (QA: "3.78/mi × 506 mi +1,914", where 3.78 × 506 is 1,912.68); unmarked when they do.
+ */
+const aboutIf = (rate: number, miles: number, fd: number, label: string): string => (Math.round(Number(rate.toFixed(2)) * Math.round(miles)) === Math.round(Math.abs(fd)) ? label : PENDING.figAbout(label));
+/** A whole FD with its sign either way ("+1 FD", "−922 FD"): the profit sheet's rows with the limits on. */
+const signedWhole = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toLocaleString("en-US")} FD`;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const pct1 = (x: number) => `${(Math.round(x * 1000) / 10).toFixed(1)}%`;
 
 type Fn = (w: World, c: Company, ctx: FigureCtx) => Breakdown | null;
 
+/**
+ * Page batch P4, Q1: figures in whole cents that add to `total`'s whole cents, the remainder on the largest figure (the
+ * largest cost), as rolling.ts wholeLine does with whole FD.
+ */
+export function centsAddingTo(xs: readonly number[], total: number): number[] {
+  const out = xs.map((x) => Math.round(x * 100));
+  if (!out.length) return out;
+  const rem = Math.round(total * 100) - out.reduce((s, x) => s + x, 0);
+  let big = 0;
+  for (let i = 1; i < xs.length; i++) if (xs[i]! > xs[big]!) big = i;
+  out[big] = out[big]! + rem;
+  return out;
+}
+
 /** The break-even's parts, per loaded mile, on exactly the inputs breakeven.ts trueBreakEven uses. */
-function breakEvenParts(w: World, c: Company, ctx: FigureCtx): { parts: [string, number][]; total: number; loaded: number } | null {
+function breakEvenParts(w: World, c: Company, ctx: FigureCtx): { parts: [string, number][]; total: number; loaded: number; credit?: number } | null {
   const l = ctx.loadId !== undefined ? w.loads.get(ctx.loadId) : undefined;
   const t = ctx.truckId !== undefined ? w.trucks[ctx.truckId - 1] : undefined;
   if (!l || !t) return null;
   const prof = dispatchProfile(w, c, operatingTrucks(w, c.id));
   const fuel = fuelPrice(w);
-  const dh = placeMiles(w, t.place, l.originPlace);
+  // Page batch P2, G7: the empty miles as the company prices them (world.ts emptyMiles), the board row's; page batch P3,
+  // H6: from the place the board row reads them from (board.ts pickupFromPlace: where a truck on a job will be free).
+  const from = pickupFromPlace(w, t);
+  const dh = emptyMiles(w, c, from, l.originPlace);
   const reload = prof.reloadWeight * expectedReloadDeadheadMi(w, l.dest, l.equipment, prof.foresightDays);
   const tr = w.cfg.roads.terrain;
   const lane = w.net.lanes[l.laneId];
@@ -108,7 +138,7 @@ function breakEvenParts(w: World, c: Company, ctx: FigureCtx): { parts: [string,
   // token.settlementFee: a share of gross like the lessor's, as the board's break-even counts it (economics.ts).
   const keep = (t.lease !== "owned" ? 1 - w.cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(w.cfg);
   const per = (x: number) => x / (l.miles * keep);
-  const tolls = placeToll(w, t.place, l.originPlace) + l.routeTollFd + climb;
+  const tolls = placeToll(w, from, l.originPlace) + l.routeTollFd + climb;
   const parts: [string, number][] = [
     ["Fuel", per(cost.fuel)],
     [ownerDrawFd(w, t, driven) > 0 ? "Your draw as the driver (stays with you)" : "Driver's pay", per(cost.wages)],
@@ -117,6 +147,16 @@ function breakEvenParts(w: World, c: Company, ctx: FigureCtx): { parts: [string,
     ["Expected repairs", per(expectedRepairPerMile(w.cfg, t) * driven)],
     ["Tolls and climbs", per(tolls)],
   ];
+  // dispatcher.limits.rentCredit: the card's break-even counts the lessor's share only past the week's unpaid rent
+  // (standingOrders.ts trueBreakEven, economics.ts breakEvenOverCredit), so the parts gain the credit's row and still add
+  // to the figure the card shows.
+  const credit = rentCreditFd(w, t, l);
+  if (credit !== null) {
+    const costs = cost.fuel + cost.wages + cost.maintenance + cost.insurance + expectedRepairPerMile(w.cfg, t) * driven + tolls;
+    const be = breakEvenOverCredit(w.cfg, t, costs, l.miles, credit);
+    const sum = parts.reduce((s, [, x]) => s + x, 0);
+    return { parts: [...parts, [PENDING.beRentCreditRow(Math.round(credit).toLocaleString("en-US"), rentWeekSaid(w, l, t)), be - sum]], total: be, loaded: l.miles, credit };
+  }
   return { parts, total: parts.reduce((s, [, x]) => s + x, 0), loaded: l.miles };
 }
 
@@ -219,6 +259,21 @@ const BREAKDOWNS: Record<string, Fn> = {
     const t = ctx.truckId !== undefined ? w.trucks.find((x) => x.id === ctx.truckId) : undefined;
     if (!t || ctx.toHub === undefined) return null;
     const r = emptyRun(w, t, t.hub, ctx.toHub);
+    if (r.cash) {
+      // Page batch P2, G2: the rows add to what the run takes from cash (trips.ts emptyRunCost cashFd): the driver's pay that
+      // leaves the company, the tolls, and the rest (fuel with the climb and its discounts, maintenance with its tax), each in
+      // whole FD; an owner's own pay for the miles stays in the company, and the note says so.
+      const whole = Math.round(r.cashFd);
+      const pay = Math.round(Math.max(0, r.parts.wages - r.drawFd));
+      const tolls = Math.round(r.parts.tolls);
+      const rows: Row[] = [
+        { label: PENDING.runSheetFuel(r.mi), value: fd(whole - pay - tolls) },
+        ...(pay > 0 ? [{ label: "The driver's pay", value: fd(pay) }] : []),
+        ...(tolls > 0 ? [{ label: "Tolls", value: fd(tolls) }] : []),
+      ];
+      const notes = r.drawFd >= 0.5 ? [PENDING.runSheetOwnPay(fdFull(r.drawFd))] : [];
+      return { rows, total: { label: PENDING.runSheetTotal(r.time), value: fd(whole) }, notes: [...notes, PENDING.runSheetLeftOut] };
+    }
     return {
       rows: [
         { label: `Fuel, ${r.mi} mi empty`, value: fd(r.parts.fuel) },
@@ -246,7 +301,10 @@ const BREAKDOWNS: Record<string, Fn> = {
     const b = breakEvenParts(w, c, ctx);
     if (!b) return null;
     const t = w.trucks[ctx.truckId! - 1]!;
-    const rows: Row[] = b.parts.map(([label, x]) => ({ label, value: perMi(x), key: label === "Fuel" ? "pay.fuel" : label === "Maintenance" ? "pay.maintenance" : label === "Insurance" ? "pay.insurance" : label === "Tolls and climbs" ? "pay.tolls" : undefined }));
+    // Page batch P4, Q1: each row to the cent, the cents' remainder against the total's on the largest cost (as rolling.ts
+    // wholeLine puts the whole FD's), so the rows shown add to the break-even shown; the total stays the card's.
+    const cents = centsAddingTo(b.parts.map(([, x]) => x), b.total);
+    const rows: Row[] = b.parts.map(([label], i) => ({ label, value: perMi(cents[i]! / 100), key: label === "Fuel" ? "pay.fuel" : label === "Maintenance" ? "pay.maintenance" : label === "Insurance" ? "pay.insurance" : label === "Tolls and climbs" ? "pay.tolls" : undefined }));
     const lessor = w.cfg.costs.npcLeaseShareOfGross;
     const fee = settlementShare(w.cfg);
     if (t.lease !== "owned" && fee > 0) rows.push({ label: WINDOWS.lessorAndFeeOffBreakEven(pct(1 - lessor - fee), pct(lessor), pct(fee)), value: "included", key: "pay.lessorShare" });
@@ -262,18 +320,54 @@ const BREAKDOWNS: Record<string, Fn> = {
     // Client batch 8b item 52: on a leased truck the lessor's share of what's over break-even, as the chip takes it.
     const t = ctx.truckId !== undefined ? w.trucks[ctx.truckId - 1] : undefined;
     const margin = (rate - b.total) * l.miles;
-    const profit = profitOver(w, t, rate, b.total, l.miles);
+    // dispatcher.limits.rentCredit: the chip's own profit for this load (profitOver with the load, so its rent credit).
+    const profit = profitOver(w, t, rate, b.total, l.miles, l);
     // The lessor's share and the settlement fee's (token.settlementFee), each its own row: together, margin less profit.
-    const lessorFd = t && t.lease !== "owned" ? margin * w.cfg.costs.npcLeaseShareOfGross : 0;
+    // With the credit, the lessor's row is its share past the week's unpaid rent, less what break-even already set aside of
+    // it: max(0, s × gross − credit) − max(0, s × break-even × miles − credit), the margin less the fee's row and the profit.
     const feeFd = margin * settlementShare(w.cfg);
+    const lessorFd = b.credit !== undefined && t && t.lease !== "owned" ? margin - feeFd - profit : t && t.lease !== "owned" ? margin * w.cfg.costs.npcLeaseShareOfGross : 0;
+    // Page batch P2, G10: the label says what the row is. With the credit, when break-even holds the lessor's share of its
+    // own revenue (s × break-even × miles over the credit, economics.ts breakEvenOverCredit's second branch), the row is the
+    // share of what the load pays over break-even; when the credit covers that share, break-even holds none of it and the
+    // row is the share of the whole load past the credit.
+    const share = w.cfg.costs.npcLeaseShareOfGross;
+    const wholeLoad = b.credit !== undefined && share * b.total * l.miles <= b.credit;
+    const lessorLabel = wholeLoad ? PENDING.lessorPastCredit(pct(share), Math.round(b.credit!).toLocaleString("en-US"), rentWeekSaid(w, l, t)) : PENDING.lessorOfMargin(pct(share));
+    const mi = Math.round(l.miles).toLocaleString("en-US");
+    if (limitsShown(w)) {
+      // P5 (dispatcher preview, QA row 12): whole FD on every row, each with its sign, adding to the chip's whole profit;
+      // the rounding's remainder goes on the break-even row, the largest; the heading names the loaded miles it uses.
+      const gross = Math.round(rate * l.miles);
+      const lessor = Math.abs(lessorFd) >= 0.5 ? -Math.round(lessorFd) : 0;
+      const fee = Math.abs(feeFd) >= 0.5 ? -Math.round(feeFd) : 0;
+      const whole = Math.round(profit);
+      const be = whole - gross - lessor - fee;
+      return {
+        rows: [
+          { label: aboutIf(rate, l.miles, gross, `${rate.toFixed(2)}/mi × ${mi} mi`), value: signedWhole(gross) },
+          { label: aboutIf(b.total, l.miles, be, `Less break-even ${perMi(b.total)} × ${mi} mi`), value: signedWhole(be), key: "truck.breakEven" },
+          ...(lessor !== 0 ? [{ label: lessorLabel, value: signedWhole(lessor), key: "pay.lessorShare" }] : []),
+          ...(fee !== 0 ? [{ label: WINDOWS.feeOfMargin(pct(settlementShare(w.cfg))), value: signedWhole(fee), key: "pay.settlement" }] : []),
+        ],
+        total: { label: "Profit", value: fd(whole) },
+        how: PENDING.profitSheetHow(mi),
+      };
+    }
+    // Page batch P4, Q1: the rows in whole FD adding to the Profit shown, the remainder on the break-even row (the largest),
+    // as the limits' sheet above does.
+    const gross = Math.round(rate * l.miles);
+    const lessorW = Math.abs(lessorFd) >= 0.5 ? -Math.round(lessorFd) : 0;
+    const feeW = Math.abs(feeFd) >= 0.5 ? -Math.round(feeFd) : 0;
+    const wholeP = Math.round(profit);
     return {
       rows: [
-        { label: `${rate.toFixed(2)}/mi × ${Math.round(l.miles).toLocaleString("en-US")} mi`, value: fd(rate * l.miles) },
-        { label: `Less break-even ${perMi(b.total)} × ${Math.round(l.miles).toLocaleString("en-US")} mi`, value: fd(-b.total * l.miles), key: "truck.breakEven" },
-        ...(Math.abs(lessorFd) >= 0.5 ? [{ label: PENDING.lessorOfMargin(pct(w.cfg.costs.npcLeaseShareOfGross)), value: fd(-lessorFd), key: "pay.lessorShare" }] : []),
-        ...(Math.abs(feeFd) >= 0.5 ? [{ label: WINDOWS.feeOfMargin(pct(settlementShare(w.cfg))), value: fd(-feeFd), key: "pay.settlement" }] : []),
+        { label: aboutIf(rate, l.miles, gross, `${rate.toFixed(2)}/mi × ${Math.round(l.miles).toLocaleString("en-US")} mi`), value: fd(gross) },
+        { label: aboutIf(b.total, l.miles, wholeP - gross - lessorW - feeW, `Less break-even ${perMi(b.total)} × ${Math.round(l.miles).toLocaleString("en-US")} mi`), value: fd(wholeP - gross - lessorW - feeW), key: "truck.breakEven" },
+        ...(lessorW !== 0 ? [{ label: lessorLabel, value: fd(lessorW), key: "pay.lessorShare" }] : []),
+        ...(feeW !== 0 ? [{ label: WINDOWS.feeOfMargin(pct(settlementShare(w.cfg))), value: fd(feeW), key: "pay.settlement" }] : []),
       ],
-      total: { label: "Profit", value: fd(profit) },
+      total: { label: "Profit", value: fd(wholeP) },
     };
   },
   // freight.ts clearsNear: the lane's trailing clears for this trailer, else the origin market's, else the load's own

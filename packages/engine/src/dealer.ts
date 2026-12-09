@@ -226,6 +226,8 @@ function handOver(w: World, company: Company, o: TruckOrder, npc: Truck | null):
       defects: 0,
     });
     freshPaperwork(npc);
+    if (npc.sitSinceT !== undefined) delete npc.sitSinceT; // the idle clock starts on the new truck's first day in the fleet
+    if (npc.moveNotice !== undefined) delete npc.moveNotice; // a move posted on the truck it replaces goes with it
     if (w.cfg.assets.enabled) {
       if (o.kind === "rig") hook(w, npc, newTrailer(w, company, o.trailer, "owned", u ? { odometer: u.odometer, milesSinceRefurb: u.trailerMilesSinceRefurb, builtDay: u.builtDay } : undefined));
       else fitTrailer(w, npc, o.trailer);

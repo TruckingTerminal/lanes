@@ -1,6 +1,7 @@
-import { dcos, greatCircleMiles } from "@lanes/data";
-import { cycleLimitMin, drivingLimitMin, dutyResetAt, fuelPrice, hubMiles, hubToll, legRoute, legMile, mphFor, placeHours, placeLegMiles, placeOfHub, placeToll, planNight, settlementShare, tripCost, truckLatLon, type Company, type Load, type Receivable, type Truck, type World, ownerDrawFd } from "@lanes/engine";
+import { cycleLimitMin, drivingLimitMin, dutyResetAt, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, planNight, settlementShare, tripCost, type Company, type Load, type Receivable, type Truck, type World, ownerDrawFd } from "@lanes/engine";
 import { DELIVERED, MOVE } from "./copy.js";
+import { PENDING } from "./copy-pending.js";
+import { whenAt } from "./windowsui.js";
 import { shortDate } from "./format.js";
 
 /**
@@ -160,6 +161,12 @@ export interface PayLine {
   detention: number;
   detentionAt: { pickupH: number; deliveryH: number };
   yours: number;
+  /**
+   * dispatcher.limits.rentCredit: the part of the lessor's share the week's minimum rent would have billed anyway (the
+   * delivered event's rentOwedFd), present only above 0. The pay card adds it back above the profit and takes it off again
+   * below the draw, so it moves no total.
+   */
+  rent?: number;
 }
 
 /**
@@ -168,7 +175,7 @@ export interface PayLine {
  * in the proportions of the same trip arithmetic the break-even uses (economics.ts tripCost), so the card and the chip
  * tell one story.
  */
-export function payLine(w: World, t: Truck, load: Load, grossFd: number, costFd: number, before: TruckBefore): PayLine {
+export function payLine(w: World, t: Truck, load: Load, grossFd: number, costFd: number, before: TruckBefore, rentOwedFd?: number): PayLine {
   const leased = t.lease !== "owned";
   const lessor = leased ? grossFd * w.cfg.costs.npcLeaseShareOfGross : 0;
   const held = Math.max(0, (t.depositFd ?? 0) - before.depositFd);
@@ -198,6 +205,8 @@ export function payLine(w: World, t: Truck, load: Load, grossFd: number, costFd:
     detention: load.detention?.fd ?? 0,
     detentionAt: { pickupH: load.detention?.pickupH ?? 0, deliveryH: load.detention?.deliveryH ?? 0 },
     yours: grossFd - costFd - held + (load.detention?.fd ?? 0),
+    // The rent the load paid that was owed anyway (the settlement's own figure), never more than the lessor's share.
+    ...(rentOwedFd !== undefined && rentOwedFd > 0 ? { rent: Math.min(rentOwedFd, lessor) } : {}),
   };
 }
 
@@ -222,7 +231,7 @@ export const lastSettled = (scope: string): LastSettled | null => LAST.get(scope
  * hold toward a truck of your own, plus the owner's draw, which is "Yours" here). The player round of 2026-11-24 (10a):
  * "+1,285" on the board read as the "Yours 937" of the pay card; the card now gives the profit too, labelled as the chip's.
  */
-export const payProfit = (l: Pick<PayLine, "yours" | "held" | "draw">): number => l.yours + l.held - l.draw;
+export const payProfit = (l: Pick<PayLine, "yours" | "held" | "draw" | "rent">): number => l.yours + l.held - l.draw + (l.rent ?? 0);
 /**
  * A pay line in whole FD whose rows add to the FD: each figure rounded on its own, and the rounding's remainder (a few
  * FD at most) put on the largest cost, so the load and detention less the costs and the hold is what reached the
@@ -243,7 +252,31 @@ export function wholeLine(l: PayLine): PayLine {
   const pool: readonly (typeof costs)[number][] = plain.length ? plain : costs;
   const big = pool.reduce((a, k) => (out[k] > out[a] ? k : a));
   out[big] += off;
+  // dispatcher.limits.rentCredit's rows (added back above the profit, taken off below the draw) move no total, so they
+  // take no remainder: the whole share's figure when the rent is the whole share, else its own, never over the lessor's row.
+  if (l.rent !== undefined) out.rent = Math.abs(l.rent - l.lessor) < 1e-6 ? out.lessor : Math.min(out.lessor, r(l.rent));
   return out;
+}
+
+/**
+ * Page batch P7, item 1: the limits' pay card's lessor rows from a whole line. `share`, the lessor's whole share, a cost
+ * row; `minimum`, the part of it that went to the week's lease minimum (with the credit counted, `minimum` true), a plus
+ * row under it, or null when no part did (under 0.5 FD). The two add to the old single row (the share past the minimum), so
+ * the card's Profit is unchanged.
+ */
+export function lessorRowsOf(l: PayLine, minimum: boolean): { share: number; minimum: number | null } {
+  const rent = minimum ? l.rent ?? 0 : 0;
+  return { share: l.lessor, minimum: l.lessor >= 0.5 && rent >= 0.5 ? rent : null };
+}
+
+/**
+ * What a delivery put in cash, as the limits' pay card's cash line gives it (ui/panels/Rolling.tsx ProfitCard: Profit,
+ * plus your pay, less the hold, the minimum's part and any fee, whose sum is the whole line's Yours less the fee), and the
+ * hold toward the owner's own truck, in whole FD (page batch P1, D3: the toast and the Today line).
+ */
+export function deliveredCash(line: PayLine, fee: { fd: number } | null): { cash: number; held: number } {
+  const l = wholeLine(line);
+  return { cash: l.yours - Math.round(fee?.fd ?? 0), held: l.held };
 }
 
 /**
@@ -259,52 +292,69 @@ export function paidLine(w: World, c: Company, truck: Truck, fresh: Receivable |
 }
 
 /**
- * An empty run's price before the tap (R24): fuel and the driver's pay over the empty miles, from the same parts as
- * break-even (economics.ts tripCost), plus the tolls; and its time at the nominal pace and the day's driving hours.
+ * The pay card's cash line terms with the limits on (the director's ruling 1 of 2026-12-08, rule 4), on paidLine's terms:
+ * the fee taken from the pay as it lands (quick pay's, or the factor's rate as paidLine names it) and the day it lands
+ * when not today (null: today).
  */
-/**
- * Where a truck running empty would turn from, read without moving it (trips.ts turnTruck, the same arithmetic): the town
- * nearest its point on the leg (risk.ts truckLatLon), and the road miles to that town (the great circle × 1.2).
- */
-export function turnPoint(w: World, t: Truck): { place: number; offMi: number } {
-  const [lat, lon] = truckLatLon(w, t);
-  let best = t.place;
-  let bd = Infinity;
-  const cosLat = dcos((lat * Math.PI) / 180);
-  w.net.places.forEach((p, i) => {
-    const dy = p.lat - lat;
-    const dx = (p.lon - lon) * cosLat;
-    const d = dy * dy + dx * dx;
-    if (d < bd) {
-      bd = d;
-      best = i;
-    }
-  });
-  return { place: best, offMi: Math.round(greatCircleMiles({ lat, lon }, w.net.places[best]!) * 1.2) };
+export function payTermsAt(w: World, c: Company, truck: Truck, fresh: Receivable | undefined, grossFd: number): { fee: { kind: "quick" | "factor"; fd: number } | null; when: string | null } {
+  if (truck.lease === "npc" || (!fresh && c.payTerms !== "quick")) return { fee: null, when: null };
+  if (!fresh) return { fee: { kind: "quick", fd: grossFd * w.cfg.token.payment.quickPayPct }, when: null };
+  if (fresh.holder !== c.id) return { fee: { kind: "factor", fd: grossFd * (c.factoring?.rate ?? w.cfg.token.payment.factoring.discountNpc) }, when: null };
+  return { fee: null, when: shortDate(fresh.dueDay) };
 }
 
-export function emptyRun(w: World, t: Truck, fromHub: number, toHub: number): { mi: string; fd: string; time: string; costFd: number; parts: { fuel: number; wages: number; tolls: number } } {
-  // From where the truck stands, the run the engine drives (reposition_truck, send_home: placeLegMiles from the truck's
-  // town to the hub's): the diaries' Send home said 894 mi and drove 956 when it priced hub to hub.
-  const here = fromHub === t.hub;
-  // QA's 0.24.1 replay, item 8: a truck running empty turns from its point on the leg (labor.turnWhileEmpty, trips.ts
-  // turnTruck), so it's priced from the town nearest that point plus the miles to it, never from where the run began.
-  const turn = here && t.status === "repositioning" && w.cfg.labor.turnWhileEmpty ? turnPoint(w, t) : null;
-  const from = turn ? turn.place : t.place;
-  const off = turn ? turn.offMi : 0;
-  const to = placeOfHub(toHub);
-  const mi = here ? placeLegMiles(w, from, to) + off : hubMiles(w, fromHub, toHub);
-  const run = tripCost(w.cfg, t, fuelPrice(w), mi, 0);
-  const hours = here && from !== to ? placeHours(w, from, to) + off / w.cfg.hos.avgMph : mi / w.cfg.hos.avgMph;
-  const days = hours / w.cfg.hos.drivingHoursPerDay;
-  const parts = { fuel: run.fuel, wages: run.wages, tolls: here ? placeToll(w, from, to) : hubToll(w, fromHub, toHub) };
-  const costFd = parts.fuel + parts.wages + parts.tolls;
+/** An empty run's figures as the page shows them (emptyRun). */
+export interface EmptyRun {
+  mi: string;
+  /** The figure the page shows for the run, whole FD: `runFd`'s. */
+  fd: string;
+  /** The driving time ("8 h"), and with the limits on and the arrival known, when it arrives ("8 h driving, arrives Wed 06:00"). */
+  time: string;
+  /**
+   * The run's figure: with the limits on (dispatcher.limits.enabled; page batch P2, G2) what it takes from cash (trips.ts
+   * emptyRunCost cashFd), said "from cash"; off, the run's cost as before (costFd). Every caller reads this one.
+   */
+  runFd: number;
+  /** Whether `runFd` is the cash figure (the lines then say "from cash"). */
+  cash: boolean;
+  costFd: number;
+  cashFd: number;
+  /** The engine's parts of costFd (fuel, the driver's pay in full, tolls), and the owner's own pay for the miles inside it. */
+  parts: { fuel: number; wages: number; tolls: number };
+  drawFd: number;
+  /** With the limits on, the game minute it arrives (truckSits.ts emptyRunArrival's plan: the legal hours and rest); else null. */
+  arriveT: number | null;
+}
+
+/**
+ * An empty run's price before the tap (R24): the engine's own figures (trips.ts emptyRunCost: from where the truck stands,
+ * the run the engine drives, a truck running empty turned from the town nearest its point on the leg), so a card, a
+ * notice and the dispatcher's run never disagree; and its time at the nominal pace and the day's driving hours. With the
+ * limits on (page batch P2, G2 and G8): the figure is what the run takes from cash (cashFd: fuel, maintenance, the
+ * driver's pay less the owner's own, tolls), and the time gives the arrival by the driver's legal hours and rest
+ * (truckSits.ts emptyRunArrival), for an idle truck's run from where it stands.
+ */
+export function emptyRun(w: World, t: Truck, fromHub: number, toHub: number): EmptyRun {
+  const r = emptyRunCost(w, t, fromHub, toHub);
+  const days = r.hours / w.cfg.hos.drivingHoursPerDay;
+  const cash = w.cfg.dispatcher.limits.enabled;
+  const runFd = cash ? r.cashFd : r.costFd;
+  // The arrival only for an idle truck: emptyRunArrival plans any other truck from where it is free, not from a turn now.
+  const arriveT = cash && fromHub === t.hub && t.status === "idle" ? emptyRunArrival(w, t, toHub) : null;
+  // Beside the arrival the driving hours are rounded, not rounded up, so "7 h driving" never sits over a 6 h 22 m run.
+  const hours = arriveT === null ? Math.ceil(r.hours) : Math.round(r.hours);
+  const driving = MOVE.time(days < 1 ? 0 : Math.ceil(days), Math.max(1, hours));
   return {
-    costFd,
-    parts,
-    mi: Math.round(mi).toLocaleString("en-US"),
-    fd: Math.round(costFd).toLocaleString("en-US"),
-    time: MOVE.time(days < 1 ? 0 : Math.ceil(days), Math.max(1, Math.ceil(hours))),
+    runFd,
+    cash,
+    costFd: r.costFd,
+    cashFd: r.cashFd,
+    parts: r.parts,
+    drawFd: Math.min(r.parts.wages, ownerDrawFd(w, t, r.mi)),
+    arriveT,
+    mi: Math.round(r.mi).toLocaleString("en-US"),
+    fd: Math.round(runFd).toLocaleString("en-US"),
+    time: arriveT === null ? driving : PENDING.runArrives(driving, whenAt(w, arriveT)),
   };
 }
 

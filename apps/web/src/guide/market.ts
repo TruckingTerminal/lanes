@@ -47,7 +47,7 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
         ]) +
         h("Bidding by hand") +
         ul([
-          `Pick an idle truck${cfg.windows.enabled ? " (or one on a job, for the load after it: one ahead, never two)" : ""} and a load with the right trailer up to ${MANUAL_BID_MAX_DEADHEAD_MI} miles away${cfg.windows.enabled ? " (for a truck on a job, from where it will be free)" : ""}. One bid per truck per round; you can rebid or withdraw until it clears.`,
+          `Pick an idle truck${cfg.windows.enabled ? " (or one on a job, for the load after it: one ahead, never two)" : ""} and a load with the right trailer up to ${MANUAL_BID_MAX_DEADHEAD_MI} miles away${cfg.windows.enabled ? " (for a truck on a job, from where it will be free)" : ""}.${cfg.dispatcher.limits.enabled ? ` ${PENDING.guideHandReach}` : ""} One bid per truck per round; you can rebid or withdraw until it clears.`,
           `A hand bid replaces your dispatcher's bids for that truck that round.`,
           `The board shows your break-even for each load: fuel, wages, maintenance, insurance, expected repairs, the lessor's cut${cfg.token.settlementFee?.enabled ? ", the settlement fee" : ""}, the empty miles to the pickup, and the empty miles you'll likely run after delivering (${see("reload", "reload odds")}).`,
         ]) +

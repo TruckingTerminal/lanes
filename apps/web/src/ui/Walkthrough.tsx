@@ -12,6 +12,7 @@ import { iuliiaFace, iuliiaMuted, iuliiaNow, setIuliiaMuted } from "../iuliia.js
 import { ASSETS, hasAsset } from "../mapart.js";
 import { drawPortrait, type PortraitMood } from "../portrait.js";
 import { bumpData, myTrucks, S, setOnboard, setTab, toast, useData } from "../state.js";
+import { limitsShown } from "../limitsui.js";
 import { ARRIVAL, CAPTION, DISPATCHER, INTEL, NOW, TUTORIAL } from "../copy.js";
 import { firstLoadLocked, unlockedBy } from "../tutorial.js";
 import { PENDING } from "../copy-pending.js";
@@ -26,6 +27,7 @@ import { Switch } from "./fields.js";
 import { WhatNowAnswer, WhatNowChip } from "./WhatNow.js";
 import { ReturnCard } from "./ReturnCard.js";
 import { kindInView } from "../companies.js";
+import { boardBeats, boardShown } from "../sitsui.js";
 
 let poster: HTMLImageElement | null = null;
 
@@ -152,9 +154,23 @@ function tutorialBeat(): { screen: "truck" | "loads"; beats: string[]; i: number
   const fleet = !(g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
   const [r1, r2] = g.w.cfg.time.boardRoundHours.map((h) => `${String(h).padStart(2, "0")}:00`);
   const hub = g.w.net.hubs[c.homeHub]!.name;
-  const beats = screen === "truck" ? TUTORIAL.truck(hub, pct(GAME_CONFIG.costs.npcLeaseShareOfGross), fleet) : TUTORIAL.loads(TRAILER_NAME[myTrucks()[0]?.trailer ?? "van"].toLowerCase(), r1!, r2!);
+  const beats = screen === "truck" ? TUTORIAL.truck(hub, pct(GAME_CONFIG.costs.npcLeaseShareOfGross), fleet, !!S.game && limitsShown(S.game.w)) : loadBeats(TUTORIAL.loads(TRAILER_NAME[myTrucks()[0]?.trailer ?? "van"].toLowerCase(), r1!, r2!));
   const i = beats.findIndex((_, j) => !S.onboard.seen.includes(stepKey(g.w, c, `tut:${screen}:${j}`)));
   return i < 0 ? null : { screen, beats, i, fleet };
+}
+
+/**
+ * Her Loads beats with the limits on (the director's ruling 1 of 2026-12-08; sitsui.ts boardBeats): the chip beat (the
+ * second) in his words, with "All red? Breathe." when nothing on the board is green, and the first-load beat (the last)
+ * promising no green chip then. Beats, not a line in the caption: QA's two passes never saw the once-line of batch C2,
+ * which was marked said the moment it was queued while the walkthrough's own line held the caption, and was replaced by
+ * the next line before the caption was free. With the limits off, her beats as they are.
+ */
+function loadBeats(beats: string[]): string[] {
+  const g = S.game!;
+  const b = boardBeats(g.w, myTrucks()[0], boardShown.allRed);
+  if (!b) return beats;
+  return beats.map((x, i) => (i === 1 ? b.chip : i === beats.length - 1 && b.first ? b.first : x));
 }
 
 /** Her beats over the Truck and Loads screens until the first load (TUTORIAL): one card, Next, the last one's way on. */

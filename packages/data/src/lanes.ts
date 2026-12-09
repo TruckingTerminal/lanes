@@ -57,8 +57,17 @@ export interface Network {
   economy: Economy;
   /** Each place's three nearest hubs as the crow flies: long routes run through them. */
   placeHubs: number[][];
+  /** placeRoute's cache: at most `placeRoutesMax` pairs (PLACE_ROUTES_MAX unless set), the oldest dropped first. */
   placeRoutes: Map<number, Route | null>;
+  placeRoutesMax?: number;
 }
+
+/**
+ * The most place-to-place routes placeRoute keeps. A route is about 2 KB, so 16,384 is about 32 MB at most; a 30-day
+ * world with one human truck at an 800-mile reach routed about 700 new pairs a day (21,124 after 30 days, unbounded
+ * before). Routes are pure: a pair dropped is routed again to the same route.
+ */
+export const PLACE_ROUTES_MAX = 16_384;
 
 /** Within this distance two places are routed directly; beyond it the route runs hub to hub between them. */
 const DIRECT_MI = 300;
@@ -95,7 +104,7 @@ function joinRoutes(parts: Route[]): Route {
  * The road route between two places (null if unconnected). Nearby pairs are routed
  * directly; long hauls run place → a nearby hub → a hub near the destination → place,
  * the cheapest of the nine combinations, so every route is a real road path and the
- * expensive searches are the few from each place to its own hubs. Cached per pair.
+ * expensive searches are the few from each place to its own hubs. Cached per pair, up to placeRoutesMax pairs.
  */
 export function placeRoute(net: Network, a: number, b: number): Route | null {
   if (a === b) return null;
@@ -129,6 +138,8 @@ export function placeRoute(net: Network, a: number, b: number): Route | null {
     route = best ? joinRoutes(best) : net.roads.route(ta, tb);
   }
   net.placeRoutes.set(key, route);
+  const max = net.placeRoutesMax ?? PLACE_ROUTES_MAX;
+  while (net.placeRoutes.size > max) net.placeRoutes.delete(net.placeRoutes.keys().next().value!);
   return route;
 }
 

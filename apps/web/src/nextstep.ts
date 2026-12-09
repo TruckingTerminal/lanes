@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { cashNowRate, companyAccount, crewed, handOverWaiting, hubMiles, seatReach, MANUAL_BID_MAX_DEADHEAD_MI, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { cashNowRate, companyAccount, crewed, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { boardRows, clearsNear, profitOver, type BoardRow } from "./board.js";
 import { bestLoad, cushion, debtCountdown, freeTrucks, gapToTruck, nextEvent, nextWeeklyCheckDay, orderedFirstTruck, owed, type NextEvent } from "./figures.js";
 import { truckDayCostFd } from "./logic.js";
@@ -9,6 +9,7 @@ import { walkProgress } from "./walkthrough.js";
 import type { Tab } from "./tabs.js";
 import { windowStates } from "./windowsui.js";
 import { brokerOpening } from "./brokersignal.js";
+import { limitsShown, nextThree, slotOpen } from "./limitsui.js";
 
 /**
  * What now? (specs/guidance.md, section 1): an ordered list of rules over the world and the company, first match wins,
@@ -203,7 +204,9 @@ export function nextAction(cfg: EconomyConfig, w: World, c: Company, lost?: Lost
       cands.push({ a: { rule: 2, kind: "handOver", truckId: t.id, hub: ho.hub }, key: -cost });
       continue;
     }
-    const r = bestLoad(w, c, t);
+    // Page batch P1, D6: with the truck's Next load cards showing (dispatcher.limits, its slot open), What now? names the
+    // first card's load, so Julia and the card point at the same load; else the best profit at book-now.
+    const r = (limitsShown(w) && slotOpen(w, t) ? nextThree(w, c, t)[0]?.row : undefined) ?? bestLoad(w, c, t);
     if (r) cands.push({ a: { rule: 2, kind: "idle", truckId: t.id, loadId: r.l.id, profitFd: r.profitBook, suggest: r.suggest }, key: -cost - r.profitBook / 1e6 });
     // Stranded (the director, 2026-11-09): nothing in reach it may take that pays; its ways out, cheapest first.
     else cands.push({ a: { rule: 2, kind: "stranded", truckId: t.id, exits: exitsFor(w, c, t).slice(0, 2) }, key: -cost });
@@ -263,7 +266,7 @@ export function nextAction(cfg: EconomyConfig, w: World, c: Company, lost?: Lost
       let best: { loadId: number; profit: number; rate: number; due: number; suggest: number | null; bookNow: number; profitBook: number } | null = null;
       for (const r of bestRows(w, c, truck)) {
         const rate = clearsNear(w, r.l);
-        const profit = profitOver(w, truck, rate, r.be, r.l.miles);
+        const profit = profitOver(w, truck, rate, r.be, r.l.miles, r.l);
         if (profit <= 0 || profit < lost.profitAtWinningFd || r.l.id === lost.loadId) continue;
         if (!best || profit > best.profit || (profit === best.profit && r.l.appointmentT < best.due)) best = { loadId: r.l.id, profit, rate, due: r.l.appointmentT, suggest: r.suggest, bookNow: r.l.bookNow, profitBook: r.profitBook };
       }
@@ -333,7 +336,7 @@ function homewardLoad(w: World, c: Company, t: Truck): BoardRow | null {
   return best;
 }
 
-/** Every load the truck may take now, within the hand-bid reach (rule 2's comparison). */
+/** Every load the truck may take now, within the hand-bid reach (rule 2's comparison; page batch P3, H1: actions.ts handReachMi). */
 function bestRows(w: World, c: Company, truck: Truck) {
-  return boardRows(w, c, truck, { dest: "any", maxDh: Math.min(300, MANUAL_BID_MAX_DEADHEAD_MI), query: "" }).filter((r) => !r.block);
+  return boardRows(w, c, truck, { dest: "any", maxDh: handReachMi(w, c, truck), query: "" }).filter((r) => !r.block);
 }

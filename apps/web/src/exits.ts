@@ -1,59 +1,84 @@
-import { hubMiles, placeOfHub, type Company, type Truck, type World } from "@lanes/engine";
+import { hubMiles, payingMoves, placeOfHub, type Company, type PayingMoves, type Truck, type World } from "@lanes/engine";
 import { boardRows } from "./board.js";
 import { emptyRun } from "./rolling.js";
 
 /**
  * A stranded truck's ways out (the director, 2026-11-09, on the cautious diary's Palm Coast): an idle truck with nothing
  * in reach it may take that pays. Each exit is an empty run, priced as the Truck card prices it (rolling.ts emptyRun),
- * with the loads that would pay from where it ends: home (where a company is local, so its locals-first freight is
+ * with the loads that would pay from where it ends (paysFrom): home (where a company is local, so its locals-first freight is
  * open), and the hubs within EXIT_WITHIN_MI where at least one load pays. Cheapest first. Pure: What now? (nextstep.ts),
  * the Truck card and the ways-out sheet read the same list.
  */
 export interface Exit {
   hub: number;
   home: boolean;
-  costFd: number;
+  /** The run's figure (rolling.ts emptyRun runFd: what it takes from cash with the limits on, said so by `cash`). */
+  runFd: number;
+  cash: boolean;
   mi: string;
   fd: string;
   time: string;
-  /** Loads that would pay from there, as the board would show them to this truck standing there. */
-  pays: number;
+  /** Loads that would pay from there (paysFrom); null where no true count can be given (a truck that is not idle, limits on). */
+  pays: number | null;
 }
 
 /** How far a way out reaches, and how many hubs are read for one (the nearest, by road). */
 export const EXIT_WITHIN_MI = 600;
 const EXIT_HUBS = 10;
 
-let memo: { w: World | null; t: number; at: Map<string, Exit[]>; pays: Map<string, number> } = { w: null, t: -1, at: new Map(), pays: new Map() };
+let memo: { w: World | null; t: number; at: Map<string, Exit[]>; pays: Map<string, number | null>; moves: Map<string, PayingMoves> } = { w: null, t: -1, at: new Map(), pays: new Map(), moves: new Map() };
 const fresh = (w: World) => {
-  if (memo.w !== w || memo.t !== w.t) memo = { w, t: w.t, at: new Map(), pays: new Map() };
+  if (memo.w !== w || memo.t !== w.t) memo = { w, t: w.t, at: new Map(), pays: new Map(), moves: new Map() };
 };
 
-/**
- * Loads that pay, read as the board reads them, for this truck as if it stood at the hub (the board's 300-mile reach).
- * The one count of a hub's loads for a move: the ways-out sheet and Send empty's list both say it (QA, client pass 2:
- * "2 loads pay there" against "3 loads there" for one Savannah). Kept for the game minute.
- */
-export function paysFrom(w: World, c: Company, t: Truck, hub: number): number {
+/** The engine's run test for an idle truck (truckSits.ts payingMoves), read once a game minute per truck and its orders. */
+export function movesFor(w: World, c: Company, t: Truck): PayingMoves {
   fresh(w);
-  const key = `${c.id}:${t.id}:${hub}`;
+  const key = `${c.id}:${t.id}:${t.place}:${t.status}`;
+  let m = memo.moves.get(key);
+  if (!m) memo.moves.set(key, (m = payingMoves(w, c, t)));
+  return m;
+}
+
+/**
+ * The one count of a hub's loads for a move. With the empty-run rule on (dispatcher.limits.repositionPays; page batch P2,
+ * G3), for an idle truck: the engine's own count, the loads there that pay the truck with the run counted (truckSits.ts
+ * payingMoves.count), the count the notice, the run button and the dispatcher's run read. With the limits on and a truck
+ * that is not idle (on a job or running empty), null: no count, since the board would read it from where the truck is
+ * free, the same for every hub (QA's preview: "6 loads pay there" on every town). Otherwise, as before: loads that pay,
+ * read as the board reads them, for this truck as if it stood at the hub (the board's 300-mile reach); the ways-out sheet
+ * and Send empty's list both say it (QA, client pass 2: "2 loads pay there" against "3 loads there" for one Savannah).
+ * Kept for the game minute.
+ */
+/** The switches a count and a run's figures read (the limits, the empty-run rule), so a memo kept for the minute follows them. */
+const switches = (w: World): string => `${w.cfg.dispatcher.limits.enabled ? 1 : 0}${w.cfg.dispatcher.limits.repositionPays ? 1 : 0}`;
+
+export function paysFrom(w: World, c: Company, t: Truck, hub: number): number | null {
+  fresh(w);
+  const key = `${switches(w)}:${c.id}:${t.id}:${t.status}:${hub}`;
   const hit = memo.pays.get(key);
   if (hit !== undefined) return hit;
-  const there: Truck = { ...t, hub, place: placeOfHub(hub) };
-  const n = boardRows(w, c, there, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block && r.profitBook > 0).length;
+  const limits = w.cfg.dispatcher.limits.enabled;
+  let n: number | null;
+  if (limits && t.status !== "idle") n = null;
+  else if (limits && w.cfg.dispatcher.limits.repositionPays && c.human) n = movesFor(w, c, t).count(hub);
+  else {
+    const there: Truck = { ...t, hub, place: placeOfHub(hub) };
+    n = boardRows(w, c, there, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block && r.profitBook > 0).length;
+  }
   memo.pays.set(key, n);
   return n;
 }
 
 export function exitsFor(w: World, c: Company, t: Truck): Exit[] {
   fresh(w);
-  const key = `${c.id}:${t.id}:${t.place}`;
+  const key = `${switches(w)}:${c.id}:${t.id}:${t.place}`;
   const hit = memo.at.get(key);
   if (hit) return hit;
   const out: Exit[] = [];
-  const exit = (hub: number, home: boolean, pays: number) => {
+  const exit = (hub: number, home: boolean, pays: number | null) => {
     const r = emptyRun(w, t, t.hub, hub);
-    out.push({ hub, home, costFd: r.costFd, mi: r.mi, fd: r.fd, time: r.time, pays });
+    out.push({ hub, home, runFd: r.runFd, cash: r.cash, mi: r.mi, fd: r.fd, time: r.time, pays });
   };
   if (t.hub !== c.homeHub) exit(c.homeHub, true, paysFrom(w, c, t, c.homeHub));
   const near = w.net.hubs
@@ -63,9 +88,9 @@ export function exitsFor(w: World, c: Company, t: Truck): Exit[] {
     .slice(0, EXIT_HUBS);
   for (const i of near) {
     const pays = paysFrom(w, c, t, i);
-    if (pays > 0) exit(i, false, pays);
+    if (pays !== null && pays > 0) exit(i, false, pays);
   }
-  out.sort((a, b) => a.costFd - b.costFd || a.hub - b.hub);
+  out.sort((a, b) => a.runFd - b.runFd || a.hub - b.hub);
   memo.at.set(key, out);
   return out;
 }

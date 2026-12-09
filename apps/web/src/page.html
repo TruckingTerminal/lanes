@@ -106,6 +106,8 @@ html[data-motion="full"] .badge.live::before { animation: blink 2s steps(2, end)
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0; }
 .kv dt { color: var(--text-secondary); }
 .kv dd { margin: 0; }
+/* A note across both columns (bits.tsx Kv, a wide row): the load sheet's money lines take the sheet's full width at 375. */
+.kv dd.kvwide { grid-column: 1 / -1; margin: -1px 0 2px; }
 table { border-collapse: collapse; width: 100%; }
 td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); font-weight: 500; white-space: nowrap; }
@@ -252,6 +254,14 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .kv dd .fig { margin: 0; min-height: 28px; padding: 2px 0; text-align: left; }
 /* QA's sprint pass (M4.1): the same in "What you're agreeing to", where a wrapped item laid its last line on the next. */
 .agree li .fig { margin: 0; min-height: 28px; padding: 2px 0; text-align: left; }
+/* Page batch P1, A2: the pay card's rows: a label wraps in the room left of its figure, and every figure is pinned to the
+   card's right edge (a label as wide as its text pushed the figures past the card at a phone's width). */
+.profitcard .kv { grid-template-columns: minmax(0, 1fr) auto; }
+.profitcard .kv dt { min-width: 0; overflow-wrap: break-word; }
+.profitcard .kv dd:not(.kvwide) { text-align: right; justify-self: end; white-space: nowrap; }
+.profitcard .kv dd .fig { text-align: right; }
+/* A label and its figure share a middle line (a figure's tap box is 28 px tall, a one-line label less). */
+.profitcard .kv > dt, .profitcard .kv > dd:not(.kvwide) { align-self: center; }
 .figon { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .explainsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 60vh; overflow: hidden; padding: 4px 16px 0; background: var(--bg-panel); border-top: 1px solid var(--border); box-shadow: 0 -8px 24px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 6px; }
 /* The tap-outside layer: transparent, so the outlined figure stays readable; on a phone it stops above the nav. */
@@ -528,12 +538,38 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 /* The board (S2–S5): cards with the profit chip, the pinned bid, the result, the load sheet. */
 .boardhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
 .seg { display: inline-flex; gap: 2px; }
+/* The switch-on sheet (ui/LimitsUI.tsx): its choices are a .seg group, so a picked one is drawn as the board's picked sort
+   chip (the accent plate), never the kit's dark plate; every button on the sheet is at least 40 px tall. */
+.limitssheet .seg.limitschoice { display: flex; flex-wrap: wrap; gap: 6px; }
+.limitssheet .btn, .limitssheet .btn.sm { min-height: 40px; }
+/* The sheet's tick: a 40 px row. Page batch P1, A1: the sheet's body is a scrolling column, so nothing in it shrinks (a
+   40 px minimum let the tick's row shrink to 40 px with its wrapped label laid over the line under it), and the label
+   wraps beside the box. */
+.limitssheet .explainbody > * { flex-shrink: 0; }
+.limitssheet .limitstick { min-height: 40px; align-items: flex-start; flex-wrap: nowrap; }
+.limitssheet .limitstick input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.limitssheet .limitstick > span { flex: 1 1 auto; min-width: 0; }
+/* Page batch P1, A1: the dispatcher's form's tick rows: the label takes the room it needs and wraps, its box beside it. */
+.dispatcherform .row > label.label { flex: 1 1 14em; min-width: 0; }
+.dispatcherform .row > label.label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; }
+.dispatcherform label.label > input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
+/* Page batch P1, B3: an order-changing way out reads what it changes on a second line, in plain type. */
+.btn.twoline { flex-direction: column; gap: 2px; white-space: normal; }
+.btn.twoline .btnnote { font-family: var(--font-body); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 0.85; }
+/* Page batch P1, C2: Stop empty runs sits under the notice it withdraws. */
+.noticeline + .btn.stopruns { align-self: flex-start; min-height: 40px; white-space: normal; }
+/* The Next load cards' fold (ui/LimitsUI.tsx NextLoads): a button under the first card. */
+.nextloads .btn.nextmore { align-self: flex-start; min-height: 40px; }
 .loadcards { display: grid; gap: 6px; }
 .loadcard { display: grid; gap: 3px; min-height: 88px; width: 100%; padding: 10px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); cursor: pointer; align-content: center; }
 .loadcard:hover { border-color: var(--accent); }
 /* FRAME.boardOffscreen (latecards.ts): a card still waiting for its layout holds its measured or likely height (its own style, set with the mark), and draws at once if it's in view. */
 .loadcard[data-late] { content-visibility: auto; contain-intrinsic-block-size: auto 150px; }
 .loadcard.blocked { opacity: 0.55; }
+/* A truck that sits (the page batch C2; the director's ruling 7 of 2026-12-08): the ways out on the sat card and the idle
+   card full width, stacked, allowed to wrap at 375 wide, and at least 40 px tall. */
+.satways { gap: 6px; flex: 1 1 100%; }
+.satways .btn { width: 100%; min-height: 40px; white-space: normal; text-align: center; }
 .loadcard .l1 { font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; font-family: var(--font-mono); font-size: 11px; }
@@ -705,6 +741,9 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .townhead .townpic { max-width: 100%; height: auto; }
   /* Naming's pinned Start row never covers the last field (the gamer: START sat over "How you start"): room under it to scroll past. */
   .namingform { padding-bottom: 72px; }
+  /* P6 (dispatcher preview, the UX pass): at a phone's width the load sheet's Book now / bid block sits at the sheet's end
+     in the flow, not pinned: pinned, its three rows took half a half-height sheet and covered the money lines under it. */
+  .loadsheet .actions.pinned { position: static; }
   html { -webkit-text-size-adjust: 100%; }
   body { font-size: 15px; line-height: 1.5; }
   h2 { font-size: 20px; }

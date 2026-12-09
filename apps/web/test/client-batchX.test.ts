@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { canMake, dayOf, drivingLimitMin, whenLabel, type Load, type World } from "@lanes/engine";
+import { canMake, dayOf, drivingLimitMin, placeLegMiles, placeOfHub, whenLabel, type Load, type World } from "@lanes/engine";
 import { blockReason, boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { WINDOWS } from "../src/copy-windows.js";
@@ -100,7 +100,22 @@ describe("client batch X: QA's 0.25.0 replay", () => {
     const { g, w, c, truck } = await started(41, MID);
     for (const s of w.sites) s.spaces = 0; // no site with room: what's left is a town or the shoulder
     c.nightStop = "town" as typeof c.nightStop;
-    const row = boardRows(w, c, truck, any).find((r) => !r.block && r.l.miles > 1200)!;
+    // A long load at the truck's own town, made here: the warm world at the live levers (0.27.0) has no open load over
+    // 1,200 mi in the truck's reach that it may take.
+    const lane = w.net.lanes.find((y) => y.origin === truck.hub && placeLegMiles(w, truck.place, placeOfHub(y.dest)) > 1_200)!;
+    const to = placeOfHub(lane.dest);
+    const miles = Math.round(placeLegMiles(w, truck.place, to));
+    const long = {
+      id: w.nextLoadId++, laneId: lane.id, origin: lane.origin, dest: lane.dest, miles, equipment: truck.trailer,
+      brokerId: null, shipperId: null, facilityId: null, saleValue: 0, shipperRate: 6, spotShipperRate: 6, refRate: 2.5, ceiling: 30, bookNow: 29,
+      postedRound: w.round, roundsUnfilled: 0, status: "open", carrierId: null, truckId: null, clearedRate: 0, dueT: 0,
+      hot: 0, vet: 0, cargoValue: 0, doubleBroker: null,
+      commodity: 0, originPlace: truck.place, destPlace: to, appointmentT: 1e12, slotT: 0, routeHours: miles / 50, routeTollFd: 0, localUntilRound: 0, contractId: 0, tenderedTo: 0, tenderUntil: 0,
+    } as Load;
+    w.loads.set(long.id, long);
+    const row = boardRows(w, c, truck, any).find((r) => r.l.id === long.id)!;
+    expect(row.block).toBeNull();
+    expect(row.l.miles).toBeGreaterThan(1_200);
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: row.l.id }).ok).toBe(true);
     let seen = 0;
     for (let h = 0; h < 24 * 8 && truck.loadId !== null; h++) {

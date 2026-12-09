@@ -6,14 +6,17 @@ import { exitsFor, type Exit } from "../exits.js";
 import { act, me, S, truckNo } from "../state.js";
 import { Btn, Card } from "./bits.js";
 import { confirmSpend } from "./Confirm.js";
+import { NoticeLine } from "./LimitsUI.js";
+import { hubWithState } from "../limitsui.js";
 
 /** An exit's line: where, how far, what it costs, how long, and the loads that pay there. */
 export function exitLine(w: World, e: Exit): string {
-  return e.home ? PENDING.exitHome(e.mi, e.fd, e.time, e.pays) : PENDING.exitTo(w.net.hubs[e.hub]!.name, e.mi, e.fd, e.time, e.pays);
+  // Page batch P4, Q5: the town with its state, as the idle card's run button gives it (limitsui.ts placeWithState).
+  return e.home ? PENDING.exitHome(e.mi, e.fd, e.time, e.pays, e.cash) : PENDING.exitTo(hubWithState(w, e.hub), e.mi, e.fd, e.time, e.pays, e.cash);
 }
 /** An exit's button: home is a run home to work, never days off (the director, 2026-11-09). */
 export function exitButton(w: World, e: Exit): string {
-  return e.home ? PENDING.sendHomeWork : MOVE.sendTo(w.net.hubs[e.hub]!.name);
+  return e.home ? PENDING.sendHomeWork : MOVE.sendTo(hubWithState(w, e.hub));
 }
 
 /** Takes a way out: an empty run, priced and past R6's card when it's a large share of cash, as the Truck card's moves. */
@@ -21,7 +24,7 @@ export function takeExit(t: Truck, e: Exit, ev?: MouseEvent): void {
   const w = S.game!.w;
   const name = w.net.hubs[e.hub]!.name;
   const run = () => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[e.hub]!.id }, e.home ? PENDING.sendHomeWorkToast : TRUCK.sentEmpty, "truck:sendEmpty");
-  confirmSpend({ verb: exitButton(w, e), item: `truck ${truckNo(t.id)}`, costFd: e.costFd, does: e.home ? PENDING.sendHomeWorkDoes : MOVE.confirmEmpty(name), risk: MOVE.confirmRisk, run }, ev);
+  confirmSpend({ verb: exitButton(w, e), item: `truck ${truckNo(t.id)}`, costFd: e.runFd, does: e.home ? PENDING.sendHomeWorkDoes : MOVE.confirmEmpty(name), risk: MOVE.confirmRisk, run }, ev);
 }
 
 /**
@@ -43,6 +46,8 @@ export function WaysOutRows({ t, label }: { t: Truck; label?: boolean }): JSX.El
   return (
     <>
       {label ? <h4 class="label">{PENDING.waysOutTitle}</h4> : null}
+      {/* dispatcher.limits, rule 5: the move the dispatcher has posted for this truck, on top of its ways out. */}
+      <NoticeLine t={t} />
       {exits.length ? (
         exits.map((e, i) => (
           <div class="row" key={e.hub}>

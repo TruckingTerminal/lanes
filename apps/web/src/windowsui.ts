@@ -49,6 +49,21 @@ export function shutDockOpens(w: World, t: Truck): number | null {
   const opens = nextOpen(w, l.arrivedT, h);
   return opens > l.arrivedT && w.t < opens ? opens : null;
 }
+/**
+ * Page batch P4, Q2: at a first-come shipper shut when the truck came (docks.ts pickupWait, folded into the loading by
+ * trips.ts startLoading), the opening it waits for; null while it waits for the load's ready time, once the dock is open,
+ * or with docks off. The engine keeps no arrival at the pickup: a dock shut now with the truck's dwell running past the
+ * opening is one it waits at (a loading begun before the close ends within the dock's shut hours).
+ */
+export function shutPickupOpens(w: World, t: Truck): number | null {
+  if (t.status !== "loading" || t.loadId === null || !w.cfg.docks.enabled) return null;
+  const l = w.loads.get(t.loadId);
+  if (!l || (l.readyT !== undefined && l.readyT > w.t)) return null;
+  const h = dockHoursAt(w, l, "pickup");
+  if (!h) return null;
+  const opens = nextOpen(w, w.t, h);
+  return opens > w.t && t.dwellMin >= opens - w.t ? opens : null;
+}
 /** A ready time: one already past reads as past ("since Tue 07:00"), never as a bare weekday that could be next week's. */
 export const readyAt = (w: World, ready: number, dated = false): string => (ready < w.t ? WINDOWS.readySince(whenAt(w, ready, dated)) : whenAt(w, ready, dated));
 
@@ -119,6 +134,9 @@ export function reachChip(w: World, l: Load, r: Reach, truckNo: number): string 
   if (r.why === "ahead") return WINDOWS.twoDeep(truckNo);
   // Client batch X2 (QA's batch X re-check, item 1): the close carries its day too, by fail 1's rule ("after the Fri 18:00
   // pickup"; dated 6 or more days out).
+  // Page batch P2, G10 (with the limits on): canMake refuses an arrival with less than windows.planMarginMinutes to spare,
+  // so one at or before the close says it is too tight to plan on; one after the close keeps its line.
+  if (r.why === "pickup" && r.pickupT <= l.latestPickupT! && w.cfg.dispatcher.limits.enabled) return PENDING.cantPickupTight(truckNo, place(w, l.originPlace), whenAt(w, r.pickupT), spanLabel(w.cfg.windows?.planMarginMinutes ?? 0), whenAt(w, l.latestPickupT!));
   if (r.why === "pickup") return WINDOWS.cantPickup(truckNo, place(w, l.originPlace), whenAt(w, r.pickupT), whenAt(w, l.latestPickupT!));
   if (r.why === "delivery") return WINDOWS.cantDeliver(truckNo, place(w, l.destPlace), whenAt(w, r.deliverT), whenAt(w, l.latestDeliveryT!));
   if (r.why === "daysOff") return FIXES.cantDaysOff(truckNo, whenAt(w, r.freeT), whenAt(w, l.latestPickupT!)); // the director's ruling 17
@@ -164,6 +182,22 @@ export function spoilAt(w: World, l: Load): number | null {
 /** What each agreement line is, so its standing cost and explain key follow it wherever it sits (agreeShown). */
 export type AgreeKind = "noShow" | "late" | "spoil" | "release" | "truck" | "due";
 
+/**
+ * The truck's own plan for a load as the sheet's truck line gives it ("delivers about Sat Jan 13 23:28"), or null when the
+ * engine's plan says it can't make it. QA's 0.25.6 pass, item 2: the figures as the truck runs them. The plan's margin at
+ * the shipper's dock counts from the arrival (windows.marginFromArrival), so a load ready Fri 18:00 at a dock that shuts at
+ * 19:00 delivers as trips.ts loads it, at 18:00, not days later from a Monday loading. The booking's yes or no stays the
+ * engine's own (r.ok): with the switch off this plan only ever delivers earlier, so it never shows a truck line the booking
+ * would refuse. Page batch P7, item 7: the dock warning's receiver line reads its arrival too.
+ */
+export function truckPlan(w: World, t: Truck, l: Load, r0?: Reach): Reach | null {
+  if (!windowsOn(w)) return null;
+  const r = r0 ?? canMake(w, t, l);
+  if (!r.ok) return null;
+  const run = w.cfg.windows!.marginFromArrival ? r : canMake(w, t, l, freeOf(w, t, true));
+  return run.ok ? run : r;
+}
+
 export function agreement(w: World, t: Truck, l: Load, rate: number, truckNo: number): { lines: string[]; kinds: AgreeKind[]; tight: string | null; spareMin: number | null } | null {
   if (!windowsOn(w) || l.latestPickupT === undefined || l.latestDeliveryT === undefined) return null;
   const cl = claimsAt(w, l, rate);
@@ -187,16 +221,18 @@ export function agreement(w: World, t: Truck, l: Load, rate: number, truckNo: nu
   }
   const r = canMake(w, t, l);
   let spareMin: number | null = null;
-  if (r.ok) {
-    // QA's 0.25.6 pass, item 2: the figures as the truck runs them. The plan's margin at the shipper's dock counts from the
-    // arrival (windows.marginFromArrival), so a load ready Fri 18:00 at a dock that shuts at 19:00 delivers as trips.ts
-    // loads it, at 18:00, not days later from a Monday loading. The booking's yes or no stays the engine's own (r.ok): with
-    // the switch off this plan only ever delivers earlier, so it never shows a truck line the booking would refuse.
-    const run = w.cfg.windows!.marginFromArrival ? r : canMake(w, t, l, freeOf(w, t, true));
-    const shown = run.ok ? run : r;
+  const shown = r.ok ? truckPlan(w, t, l, r) : null;
+  if (shown) {
     spareMin = l.latestDeliveryT - shown.deliverT;
     const free = shown.freeT > w.t ? at(shown.freeT) : "";
-    lines.push(WINDOWS.agreeTruck(truckNo, free, place(w, shown.freePlace), place(w, l.originPlace), at(shown.pickupT), at(shown.deliverT), spanLabel(spareMin)));
+    // Page batch P2, G5 (with the limits on): when loading starts later than the arrival (canMake's loadT: the load not
+    // ready yet, or the dock shut), the line says the truck waits and when it loads.
+    const loadT = shown.loadT ?? shown.pickupT;
+    lines.push(
+      w.cfg.dispatcher.limits.enabled && loadT > shown.pickupT + 0.5
+        ? PENDING.agreeTruckWaits(truckNo, free, place(w, shown.freePlace), place(w, l.originPlace), at(shown.pickupT), at(loadT), at(shown.deliverT), spanLabel(spareMin))
+        : WINDOWS.agreeTruck(truckNo, free, place(w, shown.freePlace), place(w, l.originPlace), at(shown.pickupT), at(shown.deliverT), spanLabel(spareMin)),
+    );
     kinds.push("truck");
   }
   const due = dueFirstLine(w, t, r.ok ? r.pickupT : l.latestPickupT);

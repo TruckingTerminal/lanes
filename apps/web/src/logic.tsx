@@ -11,7 +11,7 @@ import {
   companyAccount,
   condition,
   crewed,
-  MANUAL_BID_MAX_DEADHEAD_MI,
+  handReachMi,
   offeredContracts,
   rebuildable,
   rebuildCost,
@@ -25,10 +25,13 @@ import {
   needsHome,
   operatingTrucks,
   ordersWaitForHand,
-  placeMiles,
+  emptyMiles,
   placeToll,
   reloadOdds,
+  repositionNotice,
   resting,
+  roundT,
+  placeOfHub,
   seasonality,
   stars,
   vettingBlock,
@@ -51,7 +54,7 @@ import { RESERVE } from "./copy-reserve.js";
 import { reserveCloseNeed, reserveDebtLine, reserveNeed } from "./reserveui.js";
 import { openReserveSheet, withdrawShort } from "./ui/ReserveCard.js";
 import { hasTwo, kindInView, switchCompany, type CompanyKind } from "./companies.js";
-import { act, bumpData, carrierCo, clockMin, dropKeyed, isPhone, markKey, me, myTrucks, onWorldReset, ownerOf, push, pushKeyed, S, setOnboard, setTab, selectTruck, toast, truckNo, visited, type Session } from "./state.js";
+import { act, bumpData, carrierCo, clockMin, dropKeyed, feed, rewriteKeyed, isPhone, markKey, me, myTrucks, onWorldReset, ownerOf, push, pushKeyed, S, setOnboard, setTab, selectTruck, toast, truckNo, visited, type Session } from "./state.js";
 import { iuliiaOnce, iuliiaSay, iuliiaSayText } from "./iuliia.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { heldHireLines } from "./ruleslines.js";
@@ -66,9 +69,13 @@ import { myTenders } from "./ui/panels/Contracts.js";
 import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, realUntil, signedPct, TRAILER_NAME, weekday } from "./format.js";
 import { Btn } from "./ui/bits.js";
 import { economyConfig } from "@lanes/config";
-import { askFigures, atHomeMarket, brokerageClosing, claimCause, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, whenAt } from "./windowsui.js";
+import { askFigures, atHomeMarket, brokerageClosing, claimCause, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
+import { firstOrders, limitsShown, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
+import { canStopRuns, openLimitsSheet, stopEmptyRuns } from "./ui/LimitsUI.js";
+import { noLoadHours, satDue, SIT_FIGURE_HOURS, sitFigure, wallReachMi } from "./sitsui.js";
+import { SitWays } from "./ui/SitsUI.js";
 
 /** Game reasoning the panels share: idle diagnoses, status lines, crew lines, reload and season reads. */
 
@@ -80,8 +87,16 @@ export function openLoadsAt(hub: number): Load[] {
 
 /** A truck counts as stuck after this many hours idle: the dispatcher has had two rounds at it. */
 export const IDLE_ALERT_HOURS = 24;
-/** Hours idle, counted from the later of the engine's idle start and the end of the truck's last home time (S.idleFrom). */
-export const idleHours = (t: Truck): number => Math.max(0, (clockMin() - Math.max(t.idleSinceT, S.idleFrom.get(t.id) ?? -Infinity)) / 60);
+/**
+ * Hours idle, counted from the later of the engine's idle start and the end of the truck's last home time (S.idleFrom).
+ * With the limits on (the director's ruling 5 of 2026-12-08), the one clock the dispatcher reads too: no load for
+ * (sitsui.ts noLoadHours, dispatcherLimits.ts noLoadFor), across every empty move.
+ */
+export const idleHours = (t: Truck): number => {
+  const clock = S.game ? noLoadHours(S.game.w, t) : null;
+  if (clock !== null) return clock;
+  return Math.max(0, (clockMin() - Math.max(t.idleSinceT, S.idleFrom.get(t.id) ?? -Infinity)) / 60);
+};
 export const idleDays = (t: Truck): number => Math.floor(idleHours(t) / 24);
 export const idleLabel = (t: Truck): string => hoursLabel(idleHours(t));
 
@@ -108,10 +123,12 @@ export function wallAt(t: Truck): Wall {
   const w = S.game!.w;
   const c = ownerOf(t);
   if (wallMemo.t !== w.t) wallMemo = { t: w.t, at: new Map() };
-  const key = `${c.id}:${t.id}:${t.place}`;
+  // dispatcher.limits (the director's ruling 3): the dispatcher's current empty-mile limit for the truck; else the board's 300.
+  const reachMi = wallReachMi(w, c, t);
+  const key = `${c.id}:${t.id}:${t.place}:${reachMi}`;
   const hit = wallMemo.at.get(key);
   if (hit) return hit;
-  const rows = boardRows(w, c, t, { dest: "any", maxDh: 300, query: "" });
+  const rows = boardRows(w, c, t, { dest: "any", maxDh: reachMi, query: "" });
   const pays = rows.filter((r) => !r.block && r.profitBook > 0).length;
   let reason: string | null = null;
   let same = false;
@@ -131,12 +148,19 @@ export const wallTrucks = (): Truck[] => {
   if (carrierCo().authority.status !== "active") return [];
   return myTrucks().filter((t) => t.status === "idle" && crewed(t) && !resting(w, t) && t.breakdownMin <= 0 && !w.manualBids.has(t.id) && wallAt(t).pays === 0);
 };
-/** R22's line for a stuck truck: the wall's reason, or that nothing in reach pays. */
+/**
+ * R22's line for a stuck truck: the wall's reason, or that nothing in reach pays. Page batch P6, B1: with the limits on and
+ * the engine's answer bidding for the truck at the next round (limitsui.ts wouldBidOf), nothing pays at Book now and the
+ * dispatcher bids then, so the heading never says nothing pays over a card that says it bids.
+ */
 export function wallLine(t: Truck): string {
   const w = S.game!.w;
   const wall = wallAt(t);
   const place = w.net.places[t.place]!.name;
-  return wall.reason ? NEEDS.stuck(truckNo(t.id), place, wall.reason) : NEEDS.stuckPays(truckNo(t.id), place);
+  if (wall.reason) return NEEDS.stuck(truckNo(t.id), place, wall.reason);
+  const ans = limitsShown(w) ? wouldBidOf(w, ownerOf(t), t) : null;
+  if (ans && ans.skip === null && ans.bids.length > 0) return PENDING.stuckBids(truckNo(t.id), place, roundHH(w, ans.roundT));
+  return NEEDS.stuckPays(truckNo(t.id), place);
 }
 /**
  * "See the ways out" (the director, 2026-11-09): the ways-out sheet, the truck's exits first (ui/WaysOut.tsx), then the
@@ -153,6 +177,28 @@ export function waysOut(t: Truck): void {
  * strip said "Idle at Saint Johns" while What now? said Albuquerque, the hub the town belongs to).
  */
 export const truckWhere = (t: Truck): string => S.game!.w.net.places[t.place]!.name;
+
+/**
+ * dispatcher.limits (the director's rulings 3 and 5): a truck at a wall or stuck idle with no load for SAT_HOURS (two days)
+ * on the one clock, once it has also sat a bidding round where it stands (sitsui.ts satDue): its one card goes first in
+ * Needs you and on the Truck tab (ui/SitsUI.tsx SatCards). Never with the limits off for the world.
+ */
+export const satTruck = (t: Truck): boolean => limitsShown(S.game!.w) && t.status === "idle" && satDue(idleHours(t), t);
+/**
+ * The sat card's title: "Truck 1: no load for 2 d 22 h, now at Arlington, TX". Page batch P6, A7: the one clock's figure, as
+ * its body and the idle card give it (the player saw "2 days" over "2 d 22 h").
+ */
+export const satTitle = (t: Truck): string => PENDING.satTitle(truckNo(t.id), idleLabel(t), placeWithState(S.game!.w, t.place));
+/** Page batch P6, A7: Today's one line for an idle truck with the limits on: "Truck 1 idle at Brandon, FL: no load for 2 d 22 h". */
+export const todayIdleLine = (t: Truck): string => PENDING.todayIdle(truckName(t), placeWithState(S.game!.w, t.place), idleLabel(t));
+/**
+ * The idle card's title and Needs you's line: with the limits on, the one clock's words ("Truck 1 at Dallas, TX: no load
+ * for 2 d 8 h"); off, as before.
+ */
+export const idleTitle = (t: Truck): string =>
+  limitsShown(S.game!.w) ? PENDING.idleNoLoad(truckName(t), placeWithState(S.game!.w, t.place), idleLabel(t)) : `${truckName(t)} has been idle ${idleLabel(t)} at ${truckWhere(t)}`;
+/** The player's trucks that have sat two days, at a wall or stuck idle: each one card, first. */
+export const satTrucks = (): Truck[] => [...wallTrucks(), ...stuckTrucks()].filter(satTruck);
 
 /** The player's trucks idle a day or more. */
 /** R1: with the dispatcher off, the idle card offers it after one idle round, not two. */
@@ -171,11 +217,18 @@ export const stuckTrucks = (): Truck[] => {
  * set the brokerage's orders).
  */
 export function letDispatcherBid(): void {
+  // dispatcher.limits: the switch-on sheet asks the region and the least a load must leave first (ui/LimitsUI.tsx).
+  if (limitsShown(S.game!.w)) return openLimitsSheet();
   const c = carrierCo();
   const keep = c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind));
-  act({ type: "set_standing_orders", orders: [...PLAYER_DISPATCHER_ORDERS, ...keep] }, DISPATCHER.saved, "dispatcher:on", "carrier");
+  act({ type: "set_standing_orders", orders: [...firstOrders(S.game!.w), ...keep] }, DISPATCHER.saved, "dispatcher:on", "carrier");
 }
 
+/** Page batch P7, item 9: whether the feed's line under `key` is missing or was written before `since`. */
+const keyedBefore = (g: Session, key: string, since: number): boolean => {
+  const x = feed(g).ticker.find((l) => l.key === key);
+  return !x || (x.t !== undefined && x.t < since);
+};
 /** Shouts once per idle day per truck, in the ticker and as a toast. */
 const idleAlerted = new Map<string, number>();
 /** The reason each truck's idle line gave (client batch 8e item 77: the line follows the latest state). */
@@ -193,11 +246,33 @@ export function checkIdleAlerts(): void {
       continue;
     }
     const days = idleDays(t);
-    const why = idleWhy(t).why;
-    if (idleHours(t) < IDLE_ALERT_HOURS || (idleAlerted.get(key) === days && idleWhySaid.get(key) === why)) continue;
+    // P8 (dispatcher preview, the UX pass): under a day on the idle clock there is no idle line, so one said earlier goes
+    // (the clock restarted, or the dispatcher was switched on and its "The dispatcher is off" no longer stands); the line
+    // stayed before, with nothing to rewrite it until the clock read a day again.
+    if (idleHours(t) < IDLE_ALERT_HOURS) {
+      idleAlerted.delete(key);
+      idleWhySaid.delete(key);
+      dropKeyed(g, `idle:${t.id}`);
+      continue;
+    }
+    // Page batch P6, A7: with the limits on, Today's line is one line, the truck, where and the one clock (todayLine); the
+    // idle card above it carries the reason, so the line no longer repeats it.
+    const limits = limitsShown(g.w);
+    const why = limits ? "" : idleWhy(t).why;
+    // Page batch P7, item 9: Today shows only lines written since midnight (state.ts todaysTicker), and the line was written
+    // only when the idle clock passed a whole day, so from midnight until then (Thu 04:00 and 07:00 at 1 d 19 h and 1 d 22 h)
+    // Today had no line for the truck, and with no other line no Today at all. With the limits on, a line written before
+    // today's midnight, or gone from the feed (it keeps 30 lines), is written afresh.
+    const stale = limits && keyedBefore(g, `idle:${t.id}`, Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay) * g.w.cfg.time.gameMinutesPerDay);
+    if (idleAlerted.get(key) === days && idleWhySaid.get(key) === why && !stale) {
+      // Page batch P2, G10 (with the limits on): the line's "no load for" kept to the idle card's clock (noLoadFor) as it
+      // runs, in place; before, it kept the hours of the moment it was written, up to a day behind.
+      if (limits) rewriteKeyed(g, `idle:${t.id}`, todayIdleLine(t));
+      continue;
+    }
     idleAlerted.set(key, days);
     idleWhySaid.set(key, why);
-    const text = `Truck ${truckNo(t.id)} has been idle ${idleLabel(t)} at ${truckWhere(t)}: ${idleWhy(t).why}`;
+    const text = limits ? todayIdleLine(t) : `Truck ${truckNo(t.id)} has been idle ${idleLabel(t)} at ${truckWhere(t)}: ${why}`;
     // R22: the idle card and the badge carry it from the moment the truck is idle; it no longer arrives as a toast.
     // Client batch 8a item 48: one line per idle truck, kept current, never one more each day.
     pushKeyed(g, `idle:${t.id}`, text, "bad", t.companyId);
@@ -464,8 +539,8 @@ function needsInView(fleet: boolean): Need[] {
   // A contract tender: Accept puts the nearest idle truck that can take it on it; with none, the button opens the card.
   for (const l of myTenders(c)) {
     const truck = trucks
-      .filter((t) => t.status === "idle" && crewed(t) && t.trailer === l.equipment && placeMiles(w, t.place, l.originPlace) <= MANUAL_BID_MAX_DEADHEAD_MI)
-      .sort((a, b) => placeMiles(w, a.place, l.originPlace) - placeMiles(w, b.place, l.originPlace))[0];
+      .filter((t) => t.status === "idle" && crewed(t) && t.trailer === l.equipment && emptyMiles(w, c, t.place, l.originPlace) <= handReachMi(w, c, t))
+      .sort((a, b) => emptyMiles(w, c, a.place, l.originPlace) - emptyMiles(w, c, b.place, l.originPlace))[0];
     const rate = l.ownTenderRate ?? w.contracts.find((x) => x.id === l.contractId)?.ratePerMile ?? 0;
     out.push({
       key: `tender:${l.id}`,
@@ -491,12 +566,26 @@ function needsInView(fleet: boolean): Need[] {
     // Send home on an idle truck is an empty run: priced, and R6's card past guard.confirmShareOfCash, as on the Truck card (QA item 8).
     out.push({ key: `tired:${t.id}`, text: NEEDS.tired(d.owner ? "You" : d.name, d.awayDays), tab: "fleet", target: `[data-need="tired:${t.id}"]`, button: idle ? NEEDS.sendHome : NEEDS.sendHomeWhenIdle, run: (ev) => (idle ? sendHomePriced(t, ev) : act({ type: "send_home", truckId: t.id }, TRUCK.goingHomeToast, "truck:sendHome")), icon: "staff" });
   }
+  // dispatcher.limits (ruling 3): a truck that has sat two days goes first, its line the sat card's title.
   for (const t of fleet ? wallTrucks() : [])
-    out.push({ key: `wall:${t.id}`, text: wallLine(t), tab: "fleet", target: `[data-need="wall:${t.id}"]`, button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t) });
+    out.push({ key: `wall:${t.id}`, text: satTruck(t) ? satTitle(t) : wallLine(t), tab: "fleet", target: `[data-need="wall:${t.id}"]`, button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
   const stuck = fleet ? stuckTrucks() : [];
   for (const t of trucks.filter((x) => stuck.includes(x))) {
     const fix = idleFix(t);
-    out.push({ key: `idle:${t.id}`, text: NEEDS.idle(truckName(t), truckWhere(t), idleLabel(t)), tab: "fleet", target: `[data-need="idle:${t.id}"]`, button: fix.button, run: fix.run, icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t) });
+    out.push({ key: `idle:${t.id}`, text: satTruck(t) ? satTitle(t) : limitsShown(w) ? idleTitle(t) : NEEDS.idle(truckName(t), truckWhere(t), idleLabel(t)), tab: "fleet", target: `[data-need="idle:${t.id}"]`, button: fix.button, run: fix.run, icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
+  }
+  // Page batch P1, C2: a truck with a notice posted gets "Stop empty runs" beside its line's own button; a truck with a
+  // notice and no line of its own here gets one, naming where and when it runs.
+  if (fleet && canStopRuns(w, c)) {
+    for (const t of trucks) {
+      const n = repositionNotice(w, t);
+      if (!n) continue;
+      const second = { button: PENDING.stopRuns, run: () => stopEmptyRuns(c) };
+      const own = out.find((x) => (x.key === `wall:${t.id}` || x.key === `idle:${t.id}`) && !x.second);
+      if (own) own.second = second;
+      // Page batch P2, G2: the run's figure as the notice posted it, what it takes from cash (else its cost; none before either was kept).
+      else out.push({ key: `notice:${t.id}`, text: PENDING.needNotice(truckName(t), placeWithState(w, placeOfHub(n.hub)), whenAt(w, n.dueT ?? roundT(w, n.round)), (n.cashFd ?? n.costFd) === undefined ? null : fdFull(Math.round((n.cashFd ?? n.costFd)!)), n.cashFd !== undefined), tab: "fleet", target: ".noticeline", button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", second });
+    }
   }
   if (page && S.result && !S.result.seen) out.push({ key: "result", text: NEEDS.result(S.result.won), tab: "loads", target: ".resultcard", button: NEEDS.seeResult, icon: "loads" });
   return [...out, ...rebuilds];
@@ -517,7 +606,7 @@ export const REBUILD_DUE = economyConfig.guide.soundCondition;
 export function sendHomePriced(t: Truck, ev?: MouseEvent): void {
   const w = S.game!.w;
   const r = emptyRun(w, t, t.hub, ownerOf(t).homeHub);
-  confirmSpend({ verb: MOVE.sendHome, item: `truck ${truckNo(t.id)}`, costFd: r.costFd, does: MOVE.confirmHome, risk: MOVE.confirmRisk, run: () => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeToast, "truck:sendHome") }, ev);
+  confirmSpend({ verb: MOVE.sendHome, item: `truck ${truckNo(t.id)}`, costFd: r.runFd, does: MOVE.confirmHome, risk: MOVE.confirmRisk, run: () => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeToast, "truck:sendHome") }, ev);
 }
 
 /** labor.sendHomeWhileMoving: send_home on a moving truck sets the standing intent (off until the bump). */
@@ -585,7 +674,7 @@ export function settleHandBids(s: Session): void {
     // expires at once (nothing reposts it).
     // The engine deletes a load given up (board.ts giveUp), so the bid keeps its pickup's close (handBids.closes).
     const gone = !load && hb.closes !== undefined && w.t >= hb.closes ? WINDOWS.lostBid(hb.from ?? "", hb.to ?? "", hhmm(hb.closes)) : load && load.status === "expired" && load.carrierId === null ? lostBidLine(w, load) : null;
-    S.result = { won: false, from: hb.from ?? "", to: hb.to ?? "", rate: hb.rate, winning: load ? load.clearedRate : null, be: hb.be, total: 0, seen: false, winnerId: load?.carrierId ?? undefined, why: load && load.carrierId !== null ? (hb.filed ? "local" : "outright") : null, ...(gone ? { gone } : {}), lost: !gone && load && hb.truckId !== undefined ? { loadId, truckId: hb.truckId, profitAtWinningFd: profitOver(S.game!.w, S.game!.w.trucks[hb.truckId - 1], load.clearedRate, hb.be, load.miles), round: S.game!.w.round } : undefined };
+    S.result = { won: false, from: hb.from ?? "", to: hb.to ?? "", rate: hb.rate, winning: load ? load.clearedRate : null, be: hb.be, total: 0, seen: false, winnerId: load?.carrierId ?? undefined, why: load && load.carrierId !== null ? (hb.filed ? "local" : "outright") : null, ...(gone ? { gone } : {}), lost: !gone && load && hb.truckId !== undefined ? { loadId, truckId: hb.truckId, profitAtWinningFd: profitOver(S.game!.w, S.game!.w.trucks[hb.truckId - 1], load.clearedRate, hb.be, load.miles, load), round: S.game!.w.round } : undefined };
     bumpData();
   }
 }
@@ -627,6 +716,9 @@ export function checkAttention(): void {
     if (attentionSeen.has(k)) continue;
     attentionSeen.add(k);
     toast(a.text, a.tone === "bad");
+    // Page batch P6, A7: with the limits on, an idle truck's line in Today is checkIdleAlerts' one line (todayIdleLine),
+    // kept to the clock; the need's own line beside it would say the same with the clock stopped.
+    if (limitsShown(g.w) && a.key.startsWith("idle:")) continue;
     pushKeyed(g, `need:${a.key}`, a.text, a.tone === "bad" ? "bad" : "warn");
   }
   // Client batch W (the director's §7): Julia on the first claim paid, the cause in figures.
@@ -678,9 +770,14 @@ export function idleWhy(t: Truck): IdleWhy {
   if (ordersWaitForHand(w, c)) return { why: DISPATCHER.waitingCard(hubName), fixes: [<Btn primary onClick={() => goLoads(t.id)}>{ARRIVAL.showBoard}</Btn>] };
   const order = c.orders.find((o): o is Extract<StandingOrder, { kind: "bid" }> => o.kind === "bid");
   if (!order) return { why: DISPATCHER.offIdle, fixes: [<Btn primary onClick={letDispatcherBid}>{DISPATCHER.letBid}</Btn>, board] };
+  // dispatcher.limits (the director's rulings 3, 6 and 7): from a day with no load the reason is one figure by the engine's
+  // order (sitsui.ts sitFigure: nothing in reach, the region, the floor, its bids losing), with the ways out for that
+  // reason (ui/SitsUI.tsx SitWays), the sat card's own; in place of the under-floor and bids-losing lines.
+  const sit = idleHours(t) >= SIT_FIGURE_HOURS ? sitFigure(w, t) : null;
+  if (sit) return { why: sit, fixes: [<SitWays t={t} />] };
   const floor = c.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
   const maxDh = order.maxDeadheadMi;
-  const loads = [...w.loads.values()].filter((l) => l.status === "open" && l.equipment === t.trailer && l.brokerId !== c.id && placeMiles(w, t.place, l.originPlace) <= maxDh);
+  const loads = [...w.loads.values()].filter((l) => l.status === "open" && l.equipment === t.trailer && l.brokerId !== c.id && emptyMiles(w, c, t.place, l.originPlace) <= maxDh);
   if (loads.length === 0) {
     const best = w.net.hubs
       .map((h, i) => ({ h, i, mi: hubMiles(w, t.hub, i), n: openLoadsAt(i).filter((l) => l.equipment === t.trailer).length }))
@@ -705,7 +802,7 @@ export function idleWhy(t: Truck): IdleWhy {
   const mayTakeNow = new Set(boardRows(w, c, t, { dest: "any", maxDh, query: "" }).filter((r) => !r.block).map((r) => r.l.id));
   if (!loads.some((l) => mayTakeNow.has(l.id))) return { why: PENDING.idleStranded(trailer), fixes: [<Btn primary onClick={() => waysOut(t)}>{NEEDS.waysOut}</Btn>] };
   // The board's own break-even (breakeven.ts), so the alert and the cards never disagree about what pays.
-  const payable = loads.filter((l) => mayTakeNow.has(l.id) && l.ceiling >= trueBreakEven(w, t, l, placeMiles(w, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, prof.reloadWeight) * (1 + floorPct));
+  const payable = loads.filter((l) => mayTakeNow.has(l.id) && l.ceiling >= trueBreakEven(w, t, l, emptyMiles(w, c, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, prof.reloadWeight) * (1 + floorPct));
   if (payable.length === 0) return { why: PENDING.idleUnderFloor(loads.length, trailer, Math.round(floorPct * 100)), fixes: [board] };
   if (prof.coverage < 1) return { why: `Your dispatcher is stretched: ${prof.span} trucks' worth of attention for the ${running} you run, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary onClick={goStaff}>Hire a dispatcher</Btn>, board] };
   return { why: PENDING.idleBidsLosing(payable.length, trailer), fixes: [<Btn primary onClick={() => goLoads(t.id)}>Bid by hand</Btn>] };
@@ -752,8 +849,15 @@ export function statusText(t: Truck): string {
       return resting(w, t) ? homeTimeWhere(t) : `Idle at ${name(t.place)} for ${idleLabel(t)}`;
     case "toPickup":
       return `Heading empty to ${name(t.targetPlace)} for a pickup · ${Math.round(t.remainingMi)} mi`;
-    case "loading":
-      return `Loading at ${name(t.place)}`;
+    case "loading": {
+      // Page batch P2, G6 (with the limits on): the wait for a load not yet ready is folded into the loading (trips.ts
+      // startLoading), so a truck whose load's ready time is still to come is waiting for it, not loading.
+      const l = t.loadId !== null ? w.loads.get(t.loadId) : undefined;
+      if (limitsShown(w) && l?.readyT !== undefined && l.readyT > w.t) return PENDING.waitingForLoad(name(t.place), whenAt(w, l.readyT));
+      // Page batch P4, Q2: a shipper shut when it came, as the receiver's (any company, limits on or off), after the ready wait.
+      const opens = shutPickupOpens(w, t);
+      return opens !== null ? FIXES.waitingForDock(name(t.place), whenAt(w, opens)) : `Loading at ${name(t.place)}`;
+    }
     case "loaded":
       return `Loaded ${name(t.place)} → ${name(t.targetPlace)} · ${Math.round(t.remainingMi)} mi to go`;
     case "unloading": {

@@ -4,6 +4,7 @@ import { clamp, finiteIn, fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import type { Company, Load, ManagerKind, Staff, Truck, StandingOrder } from "./types.js";
 import { condition } from "./wear.js";
+import { noLoadClockOn } from "./dispatcherLimits.js";
 import { askingPay, clocksFollowDriver, companyById, crewed, crewOf, marketPay, newStaff, seatDriver, staffById, syncTruck, truckById, unseatDriver, type World, hubMiles } from "./world.js";
 
 /**
@@ -437,12 +438,16 @@ export function startHomeTime(w: World, c: Company, t: Truck): void {
   const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
   const days = hm?.restDays ?? w.cfg.fatigue.resetDays;
   const today = dayOf(w.t, w.cfg);
+  let endDay = -1;
   for (const d of seatedDrivers(w, t)) {
     d.wantsHome = false;
     // A day they drove home on isn't a day off: the days off start tomorrow.
     d.homeUntilDay = (d.drivenMinToday > 0 ? today + 1 : today) + days;
+    if (d.homeUntilDay > endDay) endDay = d.homeUntilDay;
     notice(w, c.id, `${d.owner ? "You're" : `${label(d)} is`} home for ${days} days off${d.fatigue >= w.cfg.fatigue.tiredAt ? " (and need them)" : ""}.`, "info", t.id);
   }
+  // The idle clock (dispatcherLimits.ts noLoadFor) starts again when the days off end (standingOrders.ts resting).
+  if (endDay >= 0 && t.loadId === null && t.nextLoadId === undefined && noLoadClockOn(w, c)) t.sitSinceT = endDay * w.cfg.time.gameMinutesPerDay;
 }
 
 /** homeArrival's test, reading only: the truck stands at home, and its days off would start now. */

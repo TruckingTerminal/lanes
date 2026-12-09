@@ -1,6 +1,6 @@
 import type { EconomyConfig, Equipment, TractorTier } from "@lanes/config";
 import { dayOf } from "./clock.js";
-import { effectiveMpg, expectedRepairPerMile, maintenancePerMile, type TruckSpec } from "./wear.js";
+import { effectiveMpg, expectedRepairPerMile, leaseValueFd, maintenancePerMile, type TruckSpec } from "./wear.js";
 import type { World } from "./world.js";
 import { settlementShare } from "./settlement.js";
 
@@ -51,12 +51,62 @@ export function tripCost(cfg: EconomyConfig, truck: TruckSpec & { mods?: { aero?
  * so it loses bids to fresher trucks; that, not a rule, is the incentive to rebuild.
  */
 export function breakEvenPerMile(cfg: EconomyConfig, truck: TruckSpec, fuel: number, loadedMi: number, deadheadMi: number, tollFd = 0): number {
+  return breakEvenCosts(cfg, truck, fuel, loadedMi, deadheadMi, tollFd) / (loadedMi * grossKept(cfg, truck));
+}
+
+/**
+ * The costs break-even covers on a load (breakEvenPerMile's numerator): fuel, wages, maintenance, insurance's share per
+ * loaded mile, expected repairs and the tolls.
+ */
+export function breakEvenCosts(cfg: EconomyConfig, truck: TruckSpec, fuel: number, loadedMi: number, deadheadMi: number, tollFd = 0): number {
   const driven = loadedMi + deadheadMi;
   const c = tripCost(cfg, truck, fuel, driven, loadedMi);
-  const variable = c.fuel + c.wages + c.maintenance + c.insurance + expectedRepairPerMile(cfg, truck) * driven + tollFd;
-  // token.settlementFee, a share of gross like the lessor's (0 off).
-  const keep = (truck.lease !== "owned" ? 1 - cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(cfg);
-  return variable / (loadedMi * keep);
+  return c.fuel + c.wages + c.maintenance + c.insurance + expectedRepairPerMile(cfg, truck) * driven + tollFd;
+}
+
+/** The share of gross the company keeps: less the lessor's share on a leased truck, and token.settlementFee (0 off). */
+export function grossKept(cfg: EconomyConfig, truck: Pick<TruckSpec, "lease">): number {
+  return (truck.lease !== "owned" ? 1 - cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(cfg);
+}
+
+/**
+ * dispatcher.limits.rentCredit, the break-even per loaded mile of `costs` (breakEvenCosts) over `loadedMi` when the
+ * lessor's share costs nothing more up to `creditFd` (the week's minimum rent is owed anyway): with s the lessor's share
+ * and f the settlement fee, costs ÷ (mi × (1 − f)) while the share at that rate fits inside the credit
+ * (s × costs ÷ (1 − f) ≤ credit), else (costs − credit) ÷ (mi × (1 − s − f)). The two meet at the boundary.
+ */
+export function breakEvenOverCredit(cfg: EconomyConfig, truck: Pick<TruckSpec, "lease">, costs: number, loadedMi: number, creditFd: number): number {
+  const s = truck.lease !== "owned" ? cfg.costs.npcLeaseShareOfGross : 0;
+  const f = settlementShare(cfg);
+  if ((s * costs) / (1 - f) <= creditFd) return costs / (loadedMi * (1 - f));
+  return (costs - creditFd) / (loadedMi * grossKept(cfg, truck));
+}
+
+/**
+ * What a load leaves the company at `rate` per mile over break-even `be` (rule 1.3 of dispatcher.limits.rentCredit):
+ * gross × (1 − f) − max(0, s × gross − credit) − costs, with the costs read back from `be` on the branch it was priced on
+ * (breakEvenOverCredit). With no credit, (rate − be) × miles × the share of gross kept, as before.
+ */
+export function profitOverCredit(cfg: EconomyConfig, truck: Pick<TruckSpec, "lease"> | undefined, rate: number, be: number, miles: number, creditFd: number | null): number {
+  if (creditFd === null || !(creditFd > 0) || !truck) return (rate - be) * miles * ((truck && truck.lease !== "owned" ? 1 - cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(cfg));
+  const s = truck.lease !== "owned" ? cfg.costs.npcLeaseShareOfGross : 0;
+  const f = settlementShare(cfg);
+  const gross = rate * miles;
+  const costs = s * be * miles <= creditFd ? be * miles * (1 - f) : be * miles * grossKept(cfg, truck) + creditFd;
+  return gross * (1 - f) - Math.max(0, s * gross - creditFd) - costs;
+}
+
+/**
+ * The weekly minimum rent on a truck, as capacity.ts chargeMinimumRent bills it (with freeEntry.leases on): an extra
+ * lease's flat minimum, or with leases priced by value a share of the truck's value, which covers the free path's truck
+ * too; the larger of the two. 0 for a truck it leaves out (owned, or the free path's without byValue).
+ */
+export function weeklyMinimumRentFd(cfg: EconomyConfig, t: Pick<TruckSpec, "tier" | "trailer" | "lease">): number {
+  const rules = cfg.freeEntry.leases;
+  const leased = t.lease === "lessor" || (rules.byValue.enabled && t.lease === "npc");
+  if (!leased) return 0;
+  const byValue = rules.byValue.enabled ? rules.byValue.weeklyShareOfValue * leaseValueFd(cfg, t) : 0;
+  return Math.max(t.lease === "lessor" ? rules.minWeeklyFd : 0, byValue);
 }
 
 /** A whole number with thousands separators, the same on every runtime (no locale). */

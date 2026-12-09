@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { PassToBrokerage } from "./Brokerage.js";
 import { offerTierLine } from "../../standingui.js";
 import { OfferBadge } from "../Standing.js";
-import { activeContracts, crewed, localShare, MANUAL_BID_MAX_DEADHEAD_MI, offeredContracts, placeMiles, type Company, type Contract, type Load } from "@lanes/engine";
+import { activeContracts, crewed, handReachMi, localShare, MANUAL_BID_MAX_DEADHEAD_MI, offeredContracts, emptyMiles, type Company, type Contract, type Load } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { cls, dateLabel, fd, hhmm, pct } from "../../format.js";
 import { act, clockMin, myTrucks, S, truckNo } from "../../state.js";
@@ -29,7 +29,7 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
         // A tender from the owner's own brokerage (Rule B) carries its pay, and says whose it is.
         const own = l.ownTenderRate !== undefined && l.brokerId !== null ? w.companies[l.brokerId - 1] : undefined;
         const rate = l.ownTenderRate ?? k?.ratePerMile ?? 0;
-        const trucks = myTrucks().filter((t) => t.status === "idle" && crewed(t) && t.trailer === l.equipment && placeMiles(w, t.place, l.originPlace) <= MANUAL_BID_MAX_DEADHEAD_MI);
+        const trucks = myTrucks().filter((t) => t.status === "idle" && crewed(t) && t.trailer === l.equipment && emptyMiles(w, w.companies[t.companyId - 1], t.place, l.originPlace) <= handReachMi(w, w.companies[t.companyId - 1]!, t));
         const spot = l.bookNow;
         const id = `tender-${l.id}`;
         return (
@@ -48,7 +48,7 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
                   <select id={id} aria-label="Truck">
                     {trucks.map((t) => (
                       <option value={t.id} key={t.id}>
-                        Truck {truckNo(t.id)} · {placeMiles(w, t.place, l.originPlace)} mi away
+                        Truck {truckNo(t.id)} · {emptyMiles(w, w.companies[t.companyId - 1], t.place, l.originPlace)} mi away
                       </option>
                     ))}
                   </select>

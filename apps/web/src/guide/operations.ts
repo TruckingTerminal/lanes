@@ -1,6 +1,9 @@
 import type { EconomyConfig } from "@lanes/config";
+import type { World } from "@lanes/engine";
 import { type GuidePage, h, n, p, pct, see, table, ul } from "./util.js";
 import { PENDING } from "../copy-pending.js";
+import { DH_CAP, dhCapLimits } from "../dispatcherform.js";
+import { cashShareWords, emptyRunShown, runCounted } from "../limitsui.js";
 
 /** The director's §29 words: "within two hours". */
 const hoursWord = (h: number) => (h === 1 ? "an hour" : h === 2 ? "two hours" : `${h} hours`);
@@ -8,12 +11,33 @@ const hoursWord = (h: number) => (h === 1 ? "an hour" : h === 2 ? "two hours" : 
 const S = "Running trucks";
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
+/**
+ * The Standing orders table's rows that the dispatcher's limits change (dispatcher.limits.enabled): the empty miles to the
+ * form's own top (dhCapLimits) and, with the reach on, how it widens (dispatcherLimits.ts reachLimit); the empty-run tick
+ * as the form draws it, with its hint (ui/panels/Dispatcher.tsx, with dispatcher.limits.repositionPays); and the home
+ * region (rule 3). The form's helpers read only the config, so they are given it as the world. Off, the rows as before.
+ */
+function limitsRows(cfg: EconomyConfig): { emptyMi: string; run: [string, string] | null; region: [string, string] | null } {
+  const lim = cfg.dispatcher.limits;
+  if (!lim.enabled) return { emptyMi: PENDING.guideEmptyMi(n(DH_CAP)), run: null, region: null };
+  const w = { cfg } as World;
+  const idle = cfg.bookNow.desperation.idleHours;
+  const top = PENDING.guideEmptyMi(n(dhCapLimits(w)));
+  const reach = lim.reach.enabled ? PENDING.guideEmptyMiReach(idle === 24 ? "a day" : `${idle} hours`, PENDING.reachTimes(lim.reach.capMult), lim.reach.capMi == null ? null : n(lim.reach.capMi)) : null;
+  return {
+    emptyMi: reach ? `${top}. ${reach}` : top,
+    run: emptyRunShown(w) ? [`${PENDING.runFormLead} … ${PENDING.runFormRounds} … mi`, `${PENDING.guideRunOff} ${PENDING.limitsRunHint(cashShareWords(w), runCounted(w))} ${PENDING.limitsNoRunStays}`] : null,
+    region: [PENDING.limitsRegionLabel, PENDING.guideRegion(cfg.board.roadMilesHuman === true)],
+  };
+}
+
 export function operationsPages(cfg: EconomyConfig): GuidePage[] {
   const lab = cfg.labor;
   const hos = cfg.hos;
   const hl = cfg.safety.hotLoads;
   const wear = cfg.wear;
   const bd = cfg.breakdowns;
+  const lim = limitsRows(cfg);
   return [
     {
       id: "dispatch",
@@ -41,10 +65,11 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
             ["Bid at break-even plus %", "Asks your break-even on the load plus a margin, capped at the ceiling"],
             ["Bid at % of the ceiling", "Asks a share of the posted ceiling, whatever it costs you"],
             [`${PENDING.floorLabel} %`, PENDING.floorGuide],
-            ["Max empty miles", "How far a truck will run empty to a pickup (up to 150)"],
-            ["Move idle trucks", "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer"],
+            ["Max empty miles", lim.emptyMi],
+            lim.run ?? ["Move idle trucks", "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer"],
             ["Book loads between rounds", "Takes a load at its book-now price when it clears break-even plus your margin; the margin shrinks the longer the truck sits and the farther its driver is from home"],
             ["Bring drivers home", cfg.labor.homeAtOnce ? `After so many days out, the truck heads home and its driver takes days off, at once if it stops within ${cfg.map.nearbyRadiusMi} miles of your home hub; the dispatcher leaves it alone until they're over` : "After so many days out, the truck heads for your home hub and its driver takes days off; the dispatcher leaves it alone until they're over"],
+            ...(lim.region ? [lim.region] : []),
           ],
         ) +
         p(`Each truck bids on up to ${cfg.board.maxBidsPerTruckPerRound} loads a round, most profitable first; it wins at most one. You get ${cfg.board.freeStandingOrders} standing orders plus a floor.`),

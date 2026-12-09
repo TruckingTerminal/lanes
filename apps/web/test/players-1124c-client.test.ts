@@ -66,7 +66,7 @@ describe("item 1: rules saved with the switch off survive a reload, per world an
     const d = src("ui", "panels", "Dispatcher.tsx");
     expect(d).toContain("keepAside(scopeOf(c), list);");
     expect(d).toContain("const kept = readAside(scopeOf(c));");
-    expect(d).toContain("[...(asideOf(c) ?? PLAYER_DISPATCHER_ORDERS),");
+    expect(d).toContain("[...(asideOf(c) ?? firstOrders(w)),");
     expect(d).not.toContain("setAside.set(c.id, rules");
   });
 });

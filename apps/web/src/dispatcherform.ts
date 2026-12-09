@@ -1,4 +1,4 @@
-import type { StandingOrder } from "@lanes/engine";
+import { reachCapMi, type StandingOrder, type World } from "@lanes/engine";
 import { DEFAULT_ORDERS, DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 
 /**
@@ -16,20 +16,42 @@ export interface DispatcherForm {
   floor: number;
   repo: boolean;
   repoRounds: number;
+  /**
+   * The reposition order's hub miles (to.openLoadsWithinMi). Written from the form only with the empty-run rule on
+   * (dispatcher.limits.repositionPays; ordersFrom's `run`); otherwise the order is written at 400 as before.
+   */
+  repoMi?: number;
   bn: boolean;
   bnPct: number;
   /** Contracts: take local shippers' offers (the box), and when a tender may lapse (the select). */
   ct: boolean;
   ctSpot: string;
   homeAfter: number;
+  /**
+   * dispatcher.limits (the page batch C1): the region order's radius in hub miles (null: anywhere; undefined: no region
+   * order, so the config's default) and the floor's cheap way out. Saved only with the switch on (ordersFrom's `limits`).
+   */
+  region: number | null | undefined;
+  cheapOut: boolean;
 }
+
+/** The most empty miles the form writes, as before; and with the limits on, as far as a sat card's way out may raise them. */
+export const DH_CAP = 150;
+export const DH_CAP_LIMITS = 1_000;
+/**
+ * Page batch P5, S9: with the limits on, the form's cap on the empty miles is the engine's (dispatcher.limits.reach.capMi,
+ * which reads any figure as at most it), and DH_CAP_LIMITS where the key is null.
+ */
+export const dhCapLimits = (w: World): number => reachCapMi(w) ?? DH_CAP_LIMITS;
+/** The reposition order's hub miles before the empty-run rule (and the order's default). */
+export const REPO_MI = 400;
 
 type Of<K extends StandingOrder["kind"]> = Extract<StandingOrder, { kind: K }>;
 const find = <K extends StandingOrder["kind"]>(orders: readonly StandingOrder[], k: K) => orders.find((o): o is Of<K> => o.kind === k);
 const def = <K extends StandingOrder["kind"]>(k: K) => find([...PLAYER_DISPATCHER_ORDERS, ...DEFAULT_ORDERS], k);
 
 /** The form as the panel shows it for these orders. */
-export function formOf(orders: readonly StandingOrder[]): DispatcherForm {
+export function formOf(orders: readonly StandingOrder[], emptyMi = 150): DispatcherForm {
   const bid = find(orders, "bid");
   const floor = find(orders, "floor");
   const repo = find(orders, "reposition");
@@ -37,31 +59,44 @@ export function formOf(orders: readonly StandingOrder[]): DispatcherForm {
   const hm = find(orders, "homeTime");
   const ct = find(orders, "contracts");
   return {
-    dh: bid?.maxDeadheadMi ?? 150,
+    // Page batch P3, H4: with no bid order, the world's default empty miles (limitsui.ts defaultEmptyMi; 150 off).
+    dh: bid?.maxDeadheadMi ?? emptyMi,
     pct: Math.round((bid?.price.pct ?? def("bid")?.price.pct ?? 0) * 100),
     floor: Math.round((floor?.breakEvenPlusPct ?? 0) * 100),
     repo: Boolean(repo),
     repoRounds: repo?.afterIdleRounds ?? 2,
+    repoMi: repo && typeof repo.to === "object" && "openLoadsWithinMi" in repo.to ? repo.to.openLoadsWithinMi : REPO_MI,
     bn: Boolean(bn),
     bnPct: Math.round((bn?.breakEvenPlusPct ?? 0.2) * 100),
     // The box is the offers, not the order: a contracts order that takes tenders but no offers shows it unticked.
     ct: ct?.acceptOffers === true,
     ctSpot: ct ? (ct.spotAbovePct === null ? "always" : String(ct.spotAbovePct)) : "always",
     homeAfter: hm?.afterDays ?? def("homeTime")?.afterDays ?? 21,
+    region: find(orders, "region")?.radiusMi,
+    cheapOut: floor?.cheapOut === true,
   };
 }
 
-/** What Save writes from the form; `prior` is the orders the panel was shown (their price mode, rest days, contracts). */
-export function ordersFrom(f: DispatcherForm, bidding: boolean, prior: readonly StandingOrder[]): StandingOrder[] {
+/**
+ * What Save writes from the form; `prior` is the orders the panel was shown (their price mode, rest days, contracts).
+ * `limits` (dispatcher.limits.enabled for the world): the floor carries the cheap way out, a region order is written when
+ * the form holds one, and the empty miles go up to DH_CAP_LIMITS (a sat card's way out may raise them past 150); `run`
+ * (with dispatcher.limits.repositionPays): the reposition order's hub miles are the form's. Off, the orders are exactly
+ * as before.
+ */
+export function ordersFrom(f: DispatcherForm, bidding: boolean, prior: readonly StandingOrder[], limits = false, run = false, emptyMi = DH_CAP, capLimits = DH_CAP_LIMITS): StandingOrder[] {
   const bid = find(prior, "bid");
   const hm = find(prior, "homeTime");
   const ct = find(prior, "contracts");
-  const dh = Math.max(0, Math.min(150, f.dh || 150));
+  // An empty field: the default empty miles (page batch P3, H4: the world's, given with the limits on; else DH_CAP).
+  // Page batch P5, S9: `capLimits`, the form's cap with the limits on (dhCapLimits).
+  const dh = Math.max(0, Math.min(limits ? capLimits : DH_CAP, f.dh || (limits ? emptyMi : DH_CAP)));
+  const repoMi = run && Number.isFinite(f.repoMi) ? Math.max(0, Math.min(DH_CAP_LIMITS, Math.round(f.repoMi!))) : REPO_MI;
   const list: StandingOrder[] = [];
   if (bidding) {
     list.push({ kind: "bid", maxDeadheadMi: dh, price: { mode: bid?.price.mode ?? "clearsNear", pct: Math.max(0, f.pct) / 100 } });
-    list.push({ kind: "floor", breakEvenPlusPct: Math.max(0, f.floor) / 100 });
-    if (f.repo) list.push({ kind: "reposition", afterIdleRounds: Math.max(1, f.repoRounds), to: { openLoadsWithinMi: 400 } });
+    list.push(limits ? { kind: "floor", breakEvenPlusPct: Math.max(0, f.floor) / 100, cheapOut: f.cheapOut === true } : { kind: "floor", breakEvenPlusPct: Math.max(0, f.floor) / 100 });
+    if (f.repo) list.push({ kind: "reposition", afterIdleRounds: Math.max(1, f.repoRounds), to: { openLoadsWithinMi: repoMi } });
     if (f.bn) list.push({ kind: "bookNow", breakEvenPlusPct: Math.min(5, Math.max(0, f.bnPct / 100 || 0)), maxDeadheadMi: dh });
     const spotAbovePct = f.ctSpot === "always" ? null : Number(f.ctSpot);
     // Ticked: offers taken. Unticked, a contracts order already there keeps taking tenders, with no offers.
@@ -69,6 +104,7 @@ export function ordersFrom(f: DispatcherForm, bidding: boolean, prior: readonly 
     else if (ct) list.push({ kind: "contracts", acceptOffers: false, spotAbovePct, maxDeadheadMi: dh });
   }
   list.push({ kind: "homeTime", afterDays: Math.min(365, Math.max(1, Math.round(f.homeAfter) || 21)), restDays: hm?.restDays ?? def("homeTime")?.restDays ?? 5 });
+  if (limits && f.region !== undefined) list.push({ kind: "region", radiusMi: f.region });
   return list;
 }
 

@@ -6,7 +6,7 @@ import { condition, crewed, hubMiles, ordersOf, rebuildable, rebuildCost, restin
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
 import { HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
-import { AttentionCard, CrewLine, goLoads, goStaff, idleLabel, idleWhy, seatBack, StatusLine, stuckTrucks, tiredTrucks, truckName, truckWhere, wallLine, wallTrucks, waysOut } from "../../logic.js";
+import { AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallLine, wallTrucks, waysOut } from "../../logic.js";
 import { freeDriverFor, isFreeDriver } from "../../nextstep.js";
 import { focusTruck } from "../../mapview.js";
 import { act, describe, isPhone, me, myTrucks, ownerOf, S, selectTruck, truckNo, useData, todaysTicker } from "../../state.js";
@@ -22,6 +22,11 @@ import { DeliveredCard, RollingCards } from "./Rolling.js";
 import { emptyRun, restingUntil } from "../../rolling.js";
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
+import { NextLoads, NoticeLine } from "../LimitsUI.js";
+import { ReachLine, SatCards, SitWays } from "../SitsUI.js";
+import { hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
+import { SIT_FIGURE_HOURS, sitFigure } from "../../sitsui.js";
+import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { paysFrom } from "../../exits.js";
@@ -46,7 +51,7 @@ import { askFigures, askLines, atHomeMarket, claimsAt, currentRelease, nowNext, 
 function emptyLine(t: Truck, hub: number): string {
   const w = S.game!.w;
   const r = emptyRun(w, t, t.hub, hub);
-  return MOVE.empty(w.net.hubs[hub]!.name, r.mi, r.fd, r.time);
+  return PENDING.moveEmpty(w.net.hubs[hub]!.name, r.mi, r.fd, r.time, r.cash);
 }
 
 /**
@@ -57,7 +62,7 @@ function emptyLine(t: Truck, hub: number): string {
 function MoveBtn({ t, toHub, label, full, does, primary, run }: { t: Truck; toHub: number; label: string; full: string; does: string; primary?: boolean; run: () => void }): JSX.Element {
   const w = S.game!.w;
   const r = emptyRun(w, t, t.hub, toHub);
-  const press = (ev: MouseEvent) => confirmSpend({ verb: label, item: `truck ${truckNo(t.id)}`, costFd: r.costFd, does, risk: MOVE.confirmRisk, run }, ev);
+  const press = (ev: MouseEvent) => confirmSpend({ verb: label, item: `truck ${truckNo(t.id)}`, costFd: r.runFd, does, risk: MOVE.confirmRisk, run }, ev);
   // QA's sprint pass (M4.2): on a laptop the whole line is the button, and a long one wraps rather than clip both ends.
   if (!isPhone())
     return (
@@ -71,7 +76,7 @@ function MoveBtn({ t, toHub, label, full, does, primary, run }: { t: Truck; toHu
         {label}
       </Btn>
       <Fig k="move.cost" label={label} ctx={{ truckId: t.id, toHub }}>
-        <span class="price">{fitPrice(MOVE.price(r.mi, r.fd, r.time))}</span>
+        <span class="price">{fitPrice(PENDING.movePrice(r.mi, r.fd, r.time, r.cash))}</span>
       </Fig>
     </span>
   );
@@ -148,7 +153,7 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
     // labor.homeAtOnce (the director's ruling 2): Send home only outside the home radius, where it means something.
     if (atHomeMarket(w, c, t)) return null;
     const r = emptyRun(w, t, t.hub, c.homeHub);
-    const price = MOVE.price(r.mi, r.fd, r.time);
+    const price = PENDING.movePrice(r.mi, r.fd, r.time, r.cash);
     const home = () => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeToast, "truck:sendHome");
     return (
       <>
@@ -159,7 +164,7 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
   }
   // labor.sendHomeToWork: an owner-operator's home to work after the job in hand, no days off.
   const work = owner && w.cfg.labor.sendHomeToWork ? (
-    <Btn primary={primary} onClick={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}>
+    <Btn primary={primary} class="wrapbtn" onClick={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}>
       {PENDING_RULES.homeAfterWork}
     </Btn>
   ) : null;
@@ -167,7 +172,8 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
   return (
     <>
       {work}
-      <Btn primary={primary && !work} onClick={() => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeQueuedToast(w.cfg.fatigue.homeward.deadheadWithinMi.toLocaleString("en-US"), homeWaitDays(w)), "truck:sendHome")}>
+      {/* P9 (dispatcher preview, the UX pass): the long label wraps inside the button at 375, never clipped at both ends. */}
+      <Btn primary={primary && !work} class="wrapbtn" onClick={() => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeQueuedToast(w.cfg.fatigue.homeward.deadheadWithinMi.toLocaleString("en-US"), homeWaitDays(w)), "truck:sendHome")}>
         {PENDING.sendHomeAfter} · {PENDING.homeTimeDays(days)}
       </Btn>
     </>
@@ -227,20 +233,22 @@ function SendEmpty({ t, nearby }: { t: Truck; nearby: { i: number }[] }): JSX.El
   // Client batch 8d item 6: running empty, the hub it already runs to isn't a turn.
   const runs = nearby.filter((x) => !(t.status === "repositioning" && x.i === t.targetHub)).map((x) => ({ i: x.i, run: emptyRun(w, t, t.hub, x.i), pays: paysFrom(w, c, t, x.i) }));
   if (!runs.length) return null;
-  const paying = runs.filter((x) => x.pays > 0).sort((a, b) => a.run.costFd - b.run.costFd || a.i - b.i)[0];
+  const paying = runs.filter((x) => x.pays !== null && x.pays > 0).sort((a, b) => a.run.runFd - b.run.runFd || a.i - b.i)[0];
   const hub = pick !== null && nearby.some((x) => x.i === pick) ? pick : (paying ?? runs[0]!).i;
-  const name = w.net.hubs[hub]!.name;
+  // Page batch P4, Q5: the town with its state, as the list's rows and the idle card's run button give it.
+  const name = hubWithState(w, hub);
   const r = emptyRun(w, t, t.hub, hub);
   return (
     <>
       <select id={`send-${t.id}`} aria-label="Destination hub" value={String(hub)} onChange={(ev) => setPick(Number((ev.currentTarget as HTMLSelectElement).value))}>
         {runs.map((x) => (
           <option value={String(x.i)} key={x.i}>
-            {PENDING.exitTo(w.net.hubs[x.i]!.name, x.run.mi, x.run.fd, x.run.time, x.pays)}
+            {/* Page batch P4, Q5: the town with its state (limitsui.ts placeWithState). */}
+            {PENDING.exitTo(hubWithState(w, x.i), x.run.mi, x.run.fd, x.run.time, x.pays, x.run.cash)}
           </option>
         ))}
       </select>
-      <MoveBtn t={t} toHub={hub} label={MOVE.sendTo(name)} full={`${MOVE.sendTo(name)} · ${MOVE.price(r.mi, r.fd, r.time)}`} does={MOVE.confirmEmpty(name)} run={() => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[hub]!.id }, TRUCK.sentEmpty, "truck:sendEmpty")} />
+      <MoveBtn t={t} toHub={hub} label={MOVE.sendTo(name)} full={`${MOVE.sendTo(name)} · ${PENDING.movePrice(r.mi, r.fd, r.time, r.cash)}`} does={MOVE.confirmEmpty(name)} run={() => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[hub]!.id }, TRUCK.sentEmpty, "truck:sendEmpty")} />
     </>
   );
 }
@@ -252,6 +260,8 @@ export function Fleet(): JSX.Element {
   const pending = ordersOf(w, me().id);
   return (
     <Panel title="Your fleet">
+      {/* dispatcher.limits (the director's ruling 3): a truck that has sat two days, its one card first. */}
+      <SatCards />
       <DeliveredCard />
       <RollingCards />
       {/* Client batch 8b item 63: a further standing order, offered once at its moment. */}
@@ -394,26 +404,50 @@ function homeRuleLine(c: Company, d: Staff): string {
 
 function IdleAlerts(): JSX.Element {
   const w = S.game!.w;
+  // dispatcher.limits (the director's rulings 5 to 7 of 2026-12-08): one clock in the title, the reason in one figure from
+  // a day with no load, any notice, and the ways out for that reason; "It has sat out N bidding rounds" goes.
+  const limits = limitsShown(w);
   return (
     <>
       {/* R22: a truck at a wall, from the moment it's idle: the one reason, and its ways out. */}
-      {wallTrucks().map((t) => (
-        <Card key={`wall-${t.id}`} alert need={`wall:${t.id}`} title={wallLine(t)}>
-          {/* The ways out first, labelled, cheapest first (the director, 2026-11-09); the board after them. */}
-          <WaysOutRows t={t} label />
-          <div class="row">
-            <Btn onClick={() => waysOut(t)}>{PENDING.waysOutBoard}</Btn>
-          </div>
-        </Card>
-      ))}
-      {stuckTrucks().map((t) => {
+      {wallTrucks().filter((t) => !satTruck(t)).map((t) => {
+        const figure = limits && idleHours(t) >= SIT_FIGURE_HOURS ? sitFigure(w, t) : null;
+        return (
+          <Card key={`wall-${t.id}`} alert need={`wall:${t.id}`} title={wallLine(t)}>
+            {figure ? (
+              <>
+                <p>{figure}</p>
+                <NoticeLine t={t} />
+                <SitWays t={t} />
+              </>
+            ) : (
+              <>
+                {/* The ways out first, labelled, cheapest first (the director, 2026-11-09); the board after them. */}
+                <WaysOutRows t={t} label />
+                <div class="row">
+                  <Btn onClick={() => waysOut(t)}>{PENDING.waysOutBoard}</Btn>
+                </div>
+              </>
+            )}
+          </Card>
+        );
+      })}
+      {stuckTrucks().filter((t) => !satTruck(t)).map((t) => {
         const d = idleWhy(t);
         return (
-          <Card key={t.id} alert need={`idle:${t.id}`} title={`${truckName(t)} has been idle ${idleLabel(t)} at ${truckWhere(t)}`}>
-            <p>
-              {d.why} It has sat out {plural(t.idleRounds, "bidding round")}
-              {t.lease === "owned" ? ` and pays ${w.cfg.costs.idleFeePerDay} FD a day idle after ${w.cfg.costs.idleFeeAfterDays}` : ""}.
-            </p>
+          <Card key={t.id} alert need={`idle:${t.id}`} title={idleTitle(t)}>
+            {limits ? (
+              <p>
+                {d.why}
+                {t.lease === "owned" ? ` ${PENDING.idleFeeAfter(w.cfg.costs.idleFeePerDay, w.cfg.costs.idleFeeAfterDays)}` : ""}
+              </p>
+            ) : (
+              <p>
+                {d.why} It has sat out {plural(t.idleRounds, "bidding round")}
+                {t.lease === "owned" ? ` and pays ${w.cfg.costs.idleFeePerDay} FD a day idle after ${w.cfg.costs.idleFeeAfterDays}` : ""}.
+              </p>
+            )}
+            {limits ? <NoticeLine t={t} /> : null}
             {d.fixes.length ? <div class="row">{d.fixes}</div> : null}
           </Card>
         );
@@ -574,7 +608,8 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
   // The player round of 2026-11-24 (item 1): a truck whose loan is in default isn't simply "owned": the lender takes it.
   const inDefault = truckDefault(w, t);
   const held = !crewed(t) ? heldHireLines(w, c, truckNo) : null;
-  const kind = t.lease === "npc" ? TRUCK.leased(share) : t.lease === "lessor" ? TRUCK.secondLease(share, fdFull(leaseMinFor(w, t))) : leasedIn ? `Leased from another carrier` : inDefault ? (
+  // dispatcher.limits with the week's minimum credit (the director's ruling 1 of 2026-12-08): one line for the lessor and the minimum.
+  const kind = leaseLine(w, t) ?? (t.lease === "npc" ? TRUCK.leased(share) : t.lease === "lessor" ? TRUCK.secondLease(share, fdFull(leaseMinFor(w, t))) : leasedIn ? `Leased from another carrier` : inDefault ? (
         <>
           <span class="bad">{PENDING.truckInDefault(fdFull(truckValue(w, t)))}</span>
           <span class="small"> {loanTakeLine(w, inDefault, truckNo)}</span>
@@ -585,7 +620,7 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           <Fig k="truck.value" label={PENDING.bookValueLabel} ctx={{ truckId: t.id }}>{PENDING.ownedBook(fdFull(truckValue(w, t)))}</Fig>
           <span class="muted small"> {sellsFor(truckValue(w, t))}</span>
         </>
-      );
+      ));
   const nearby = w.net.hubs
     .map((h, i) => ({ h, i, mi: hubMiles(w, t.hub, i) }))
     .filter((x) => x.i !== t.hub)
@@ -662,8 +697,14 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
         <StatusLine t={t} />
         {t.breakdownMin > 0 && t.status !== "loaded" ? <span class="bad"> · stopped</span> : null}
       </p>
+      {/* Page batch P5, B3: heading empty to a pickup the dispatcher won past your own empty miles, said once. */}
+      {wonFarLine(w, c, t) ? <p class="small muted">{wonFarLine(w, c, t)}</p> : null}
+      {/* dispatcher.limits.reach (ruling 2): how far the dispatcher looks for this idle truck now, and your own figure. */}
+      <ReachLine t={t} />
       <CurrentLines t={t} />
       <WindowsLines t={t} />
+      {/* dispatcher.limits (Q1's rule 8): the three next loads with the slot open; who holds it when taken. */}
+      <NextLoads t={t} />
       <HoursLines t={t} />
       <p>
         <CrewLine t={t} />
