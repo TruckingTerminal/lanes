@@ -2,7 +2,9 @@ import { atlasUrl, kitData } from "./menuart.js";
 import { motion } from "./motion.js";
 import { stage } from "./stage.js";
 import { MONTH } from "./copy.js";
+import { MENUS } from "./copy-menus.js";
 import { PENDING } from "./copy-pending.js";
+import { fdFull } from "./format.js";
 
 /**
  * Money moving on screen (studio/specs/menu-system.md §2.4). The rule: a figure changes once, in place, and the motion
@@ -97,6 +99,11 @@ export interface CostChip {
   n: number;
   label: string;
   at: number;
+  /**
+   * Page batch P13, item 4: each cost's word and whole figure, one entry a word (two trucks' idle fuel in one tick are one
+   * "fuel while idle"), in the order they came.
+   */
+  parts: { label: string; fd: number }[];
 }
 /** Costs leaving within this many ms of each other merge into one chip (one tick of the world). */
 export const MERGE_MS = 250;
@@ -110,9 +117,30 @@ export const CHIP_FADE_MS = 300;
  */
 export function mergeCost(chip: CostChip | null, fd: number, label: string, now: number): CostChip {
   const whole = Math.round(fd);
-  // Merged, the chip names the count instead of one cost ("−212 FD · 3 costs").
-  if (chip && now - chip.at <= MERGE_MS) return { fd: chip.fd + whole, n: chip.n + 1, label: "", at: now };
-  return { fd: whole, n: 1, label, at: now };
+  // Merged, the chip names the count instead of one cost ("−212 FD · 3 costs"). Page batch P13, item 4: it keeps each
+  // cost's word and figure, so two can be named (costChipText).
+  if (chip && now - chip.at <= MERGE_MS) {
+    const same = chip.parts.find((x) => x.label === label);
+    const parts = same ? chip.parts.map((x) => (x === same ? { label, fd: x.fd + whole } : x)) : [...chip.parts, { label, fd: whole }];
+    return { fd: chip.fd + whole, n: chip.n + 1, label: "", at: now, parts };
+  }
+  return { fd: whole, n: 1, label, at: now, parts: [{ label, fd: whole }] };
+}
+
+/**
+ * Page batch P13, item 4: the chip's words: one cost, "−41 FD · settlement fee"; two (two words, however many costs), each
+ * named with its figure, the largest first, in the words each takes alone: "−62 FD · fuel while idle 32 · per diem 30";
+ * three or more, the count: "−212 FD · 3 costs". The sum is the chip's own.
+ */
+export function costChipText(chip: CostChip): string {
+  const fd = fdFull(Math.round(chip.fd));
+  const named = chip.parts.filter((x) => x.label);
+  if (named.length === 1 && named.length === chip.parts.length) return MENUS.costChipOne(fd, named[0]!.label);
+  if (named.length === 2 && chip.parts.length === 2) {
+    const [a, b] = [...named].sort((x, y) => y.fd - x.fd);
+    return PENDING.costChipTwo(fd, a!.label, fdFull(a!.fd), b!.label, fdFull(b!.fd));
+  }
+  return MENUS.costChipMany(fd, chip.n);
 }
 
 let chip: CostChip | null = null;
@@ -131,6 +159,9 @@ export function onCostChip(f: () => void): () => void {
  */
 export function costChipWord(line: string, ref: string): string {
   if (line === "fuel" && ref.startsWith("idle:")) return PENDING.chipIdleFuel;
+  // Page batch P13, item 4: and the diesel a truck burns while its driver rests for the night on the road (sites.ts posts it
+  // to the same sink on the ref "rest:{truck}"), which Money's row counts with it.
+  if (line === "fuel" && ref.startsWith("rest:")) return PENDING.chipRestFuel;
   return ((MONTH.row as Record<string, string | undefined>)[line] ?? line).toLowerCase();
 }
 

@@ -100,6 +100,8 @@ interface CompanyBooks {
   loans: Map<number, { status: string; owedFd: number; truckId: number; missed: number }>;
   /** A brokerage's loads, by the game minute it paid the carrier (the menu system's brokerage stage, display only). */
   brokered?: Map<string, number>;
+  /** Page batch P13, item 4: the diesel idle trucks burned in a lease week (sink:idle_fuel), for Money's row; display only. */
+  idleFuel?: { week: number; fd: number };
 }
 interface WorldBooks {
   byCompany: Map<number, CompanyBooks>;
@@ -358,6 +360,11 @@ function note(w: World, acct: string, other: string, fd: number, ref: string, in
   const line = lineOf(w, c, other, ref, inflow);
   b.open.flows[line] = (b.open.flows[line] ?? 0) + (inflow ? fd : -fd);
   if (!inflow) moneyEvent(w, b, other, ref, fd);
+  // Page batch P13, item 4: the lease week's idle fuel (step.ts posts it to sink:idle_fuel at the day's end), kept per week.
+  if (!inflow && other === "sink:idle_fuel") {
+    const week = Math.floor(dayOfT(w, w.t) / 7);
+    b.idleFuel = { week, fd: (b.idleFuel?.week === week ? b.idleFuel.fd : 0) + fd };
+  }
   if (!inflow && fd > 0 && costHook && (SPENT as readonly string[]).includes(line)) costHook(w, c, fd, line as (typeof SPENT)[number], ref);
 }
 
@@ -572,6 +579,14 @@ export function emptyMilesSoFar(w: World, c: Company): number {
 /** The company's closed months, newest first. */
 export function closedMonths(w: World, c: Company): MonthBooks[] {
   return [...(BOOKS.get(w)?.byCompany.get(c.id)?.closed ?? [])].reverse();
+}
+/**
+ * Page batch P13, item 4: the diesel the company's idle trucks have burned this lease week so far (days 0 to 6, 7 to 13, ...:
+ * the week the lease minimum closes), in FD; 0 when none has.
+ */
+export function idleFuelWeek(w: World, c: Company): number {
+  const x = BOOKS.get(w)?.byCompany.get(c.id)?.idleFuel;
+  return x && x.week === Math.floor(dayOfT(w, w.t) / 7) ? x.fd : 0;
 }
 /** The month so far (what "This week" and the chip may read), or null before the company's first posting. */
 export function openMonth(w: World, c: Company): Open | null {

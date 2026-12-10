@@ -550,8 +550,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // Page batch P5, S1: the cash at delivery as a row under Profit, its terms the note under it.
   const cash = sheetCashOf(w, me(), truck, r);
   // Page batch P5, B2: where bids clear under break-even, on a load whose Book now pays 0 or more the line is about bids and
-  // ends on Book now's figure; with Book now red too, as before, but for page batch P8, item 3: red by less than your pay
-  // says it still leaves you ahead (sitsui.ts redLaneLine, from this sheet's own rows).
+  // ends on Book now's figure; with Book now red too, the bids part alone (sitsui.ts redLaneLine): what a red load does, in
+  // profit and in cash, is the red line under Profit (bookRedLine; page batches P12 item 3 and P13 item 1).
   // Page batch P9, item 7: a Book now profit that rounds to 0 takes redLaneLine's own line for it, either side of zero.
   const laneLine = bookUp && !roundsToZero(r.profitBook) ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));
   const betLine = liveBid !== null && liveBid < r.be - 0.005 ? PENDING.bidUnderBreakEven(money(bidProfit)) : clears < r.be ? laneLine : liveBid !== null && liveBid > l.bookNow + 0.005 ? PENDING.bidGambleNet(fdFull(bidProfit - r.profitBook), nextRoundHour(), rateShown(l, l.bookNow)) : r.suggest === null ? (clearsNearSource(w, l).from !== "lane" ? MENUS.bidMarketGuide(rateShown(l, clears)) : PENDING.bidBookBetter) : null;
@@ -630,14 +630,15 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   }, []);
   // Standing (UX next-screens §1.4): the perks in force on this load (the claim lines' standing cost is agreeShown's).
   const chips = perkChips(w, me(), l);
-  const routeRows: [string, string | JSX.Element][] = win
+  const routeRows: ([string, string | JSX.Element] | [string, string | JSX.Element, "stack"])[] = win
     ? [
         [WINDOWS.ready, <span class="row"><Fig k="load.window" label={WINDOWS.ready} ctx={fx}>{`${win.ready} · ${op.name}, ${op.state}`}</Fig>{chips.dock ? <span class="chip">{STANDING_UX.dockChip}</span> : null}</span>],
         [WINDOWS.pickupBy, win.pickupBy],
         // The director's ruling 21: the window spans days the shipper's dock is shut; when it loads, said once.
         ...(dockShutLine(w, l) ? ([["", <span class="small">{dockShutLine(w, l)}</span>]] as [string, JSX.Element][]) : []),
         // The menu system §2.5: the dock clock beside the deadline, its hands set to it; amber when it's tight.
-        [WINDOWS.deliverBy, <span class="row">{`${win.deliverBy} · ${place(l.destPlace)}`}<DockClock at={l.latestDeliveryT!} tight={!!agree?.tight} size={40} /></span>],
+        // Page batch P13, item 8: the time, the town and the clock under the label on a phone, full width (no gap under it).
+        [WINDOWS.deliverBy, <span class="row">{`${win.deliverBy} · ${place(l.destPlace)}`}<DockClock at={l.latestDeliveryT!} tight={!!agree?.tight} size={40} /></span>, "stack"],
         // Item 7 (the player round of 2026-11-24): a deadline while the receiver is shut, said under it.
         ...(deadlineShutLine(w, l) ? ([["", <span class="small">{deadlineShutLine(w, l)}</span>]] as [string, JSX.Element][]) : []),
       ]
@@ -659,7 +660,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     </TwoTap>
   );
   // Page batch P12, item 3: Book now red says, once and under its row, where the load leaves you (sitsui.ts bookRedLine).
-  const redLine = bookRedLine(w, r);
+  // Page batch P13, item 1: with the truck, so it gives this sheet's own cash figure (sitsui.ts bookCashOf, sheetCashOf).
+  const redLine = bookRedLine(w, r, truck);
   return (
     <div class="stack loadsheet">
       <div class="row">
@@ -729,7 +731,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
                 ] as [string, JSX.Element][])
               : []),
             // Client batch 8e item 76: the lane's own figure, or the market's said as the market's.
-            [clearsNearSource(w, l).from === "lane" ? LOAD.clearsNear : PENDING.clearsNearMarket, <Fig k="board.clearsNear" label={LOAD.clearsNear} ctx={fx}>{`${rateShown(l, clearsNear(w, l))}/mi${clearsTiming(w, l)?.clause ?? ""}`}</Fig>],
+            // Page batch P13, item 8: with its timing clause the value is a sentence, so on a phone it goes under its label, full width.
+            [clearsNearSource(w, l).from === "lane" ? LOAD.clearsNear : PENDING.clearsNearMarket, <Fig k="board.clearsNear" label={LOAD.clearsNear} ctx={fx}>{`${rateShown(l, clearsNear(w, l))}/mi${clearsTiming(w, l)?.clause ?? ""}`}</Fig>, (clearsTiming(w, l) ? "stack" : false) as "stack" | false],
             [LOAD.ceiling, <Fig k="board.ceiling" label={LOAD.ceiling} ctx={fx}>{`${bidCeiling(l).toFixed(2)}/mi`}</Fig>],
             ...(chips.net !== null ? ([["", <span class="chip">{STANDING_UX.netChip(chips.net)}</span>]] as [string, JSX.Element][]) : []),
           ]}

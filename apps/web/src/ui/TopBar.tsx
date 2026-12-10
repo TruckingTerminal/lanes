@@ -1,4 +1,4 @@
-import { costChip, onCostChip } from "../moneymotion.js";
+import { costChip, costChipText, onCostChip } from "../moneymotion.js";
 import { KitIcon } from "./KitIcon.js";
 import { MENUS } from "../copy-menus.js";
 import { motion, MOTIONS, setMotion } from "../motion.js";
@@ -298,10 +298,10 @@ function CostChip(): JSX.Element | null {
   useEffect(() => onCostChip(() => redraw((n) => n + 1)), []);
   const chip = costChip();
   if (!chip) return null;
-  const fd = fdFull(Math.round(chip.fd));
+  // Page batch P13, item 4: two costs are named with their figures (moneymotion.ts costChipText).
   return (
     <button type="button" class="costchip" key={chip.at} onClick={() => setTab("money")}>
-      {chip.n === 1 && chip.label ? MENUS.costChipOne(fd, chip.label) : MENUS.costChipMany(fd, chip.n)}
+      {costChipText(chip)}
     </button>
   );
 }

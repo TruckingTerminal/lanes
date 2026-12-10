@@ -337,6 +337,11 @@ html[data-kit] .confirmsheet { border-image: var(--frame-dialog) var(--frame-dia
 /* Receipts and the month report: the one light surface (§1.4), paper with ink; the tokens turn to ink inside it. */
 :is(.delivered, .monthcard) { --text-primary: var(--ink); --text-secondary: #4f3e52; --text-dim: #66546a; --accent: #1d6b60; --accent-success: var(--ink-green); --accent-danger: var(--ink-red); --accent-warn: #8a4b06; --border: #c9b79f; --bg-input: #e8d9c2; background: var(--paper); color: var(--ink); }
 html[data-kit] :is(.delivered, .monthcard) { image-rendering: pixelated; border-color: transparent; border-image: var(--frame-paper) var(--frame-paper-slice) / var(--frame-paper-width) / 4px stretch; }
+/* Page batch P13, item 2: whatever sits inside the paper (Julia's step card, a confirm row, a fold, a badge, a button) reads
+   as part of it: the panel and background tokens turn to paper too, and text on the accent turns to paper. The kit's
+   painted buttons keep their dark enamel, so their words take the paper's colour there. */
+:is(.delivered, .monthcard) { --bg-primary: var(--paper); --bg-secondary: #e8d9c2; --bg-panel: var(--paper); --bg-input-alt: #e8d9c2; --text-on-accent: var(--paper); }
+html[data-kit] :is(.delivered, .monthcard) .btn:where(:not(.ghost, .primary, .tabs .btn, .seg .btn, .speeds .btn)), html[data-kit] :is(.delivered, .monthcard) .btn.danger:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { color: var(--paper); }
 /* Buttons (§2.3): the painted enamel, its face stretched (fill); pressed at once, no shrink; disabled desaturated. Tabs,
    segments and ghost buttons stay code. */
 html[data-kit] .btn:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { image-rendering: pixelated; border-color: transparent; background: transparent; border-image: var(--button-secondary) var(--button-secondary-slice) fill / var(--button-secondary-width) / 0 stretch; }
@@ -396,7 +401,7 @@ html[data-motion="calm"] .stamp.landing { animation: stamp-fade 120ms ease-out b
 @keyframes cash-glow { 0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--sun) 30%, transparent); } 50% { box-shadow: 0 0 12px 2px var(--sun); } }
 .topbar .cash.cashring { box-shadow: 0 0 0 2px var(--sun); }
 .cashwrap { position: relative; display: inline-flex; }
-.costchip { position: absolute; top: calc(100% + 6px); right: 0; z-index: 25; white-space: nowrap; padding: 3px 8px; border-radius: var(--radius); background: var(--bg-input); border: 1px solid var(--border); font: 600 12px/1.3 var(--font-mono); color: var(--accent-danger); cursor: pointer; animation: chip-out 300ms ease-in 1600ms 1 forwards; }
+.costchip { position: absolute; top: calc(100% + 6px); left: 0; z-index: 25; white-space: nowrap; padding: 3px 8px; border-radius: var(--radius); background: var(--bg-input); border: 1px solid var(--border); font: 600 12px/1.3 var(--font-mono); color: var(--accent-danger); cursor: pointer; animation: chip-out 300ms ease-in 1600ms 1 forwards; }
 @keyframes chip-out { to { opacity: 0; } }
 .invoicerow.fresh { animation: row-fresh 1.2s ease-out 1; }
 @keyframes row-fresh { from { background: color-mix(in srgb, var(--sun) 20%, transparent); } to { background: transparent; } }
@@ -475,6 +480,9 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 /* QA's sprint pass (M4.2): a move's whole line on a laptop wraps inside the panel instead of clipping at both ends. */
 .btn.wrapbtn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.25; }
 .movebtn .fig { max-width: 100%; }
+/* Page batch P13, item 9: the price line under a move's button takes its own height (a Fig borrows 12 px above and below,
+   which laid it under the button), so the two never overlap at any width. */
+.movebtn > .fig { margin: 0; }
 .movebtn .price { display: block; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .moneyevents { list-style: none; margin: 0 0 6px; padding: 0; }
 .moneyevents li { padding: 2px 0; }
@@ -767,6 +775,8 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .dispatcherform select { max-width: 100%; min-width: 0; }
   /* Page batch P12, item 2: the truck card's "Send to" list, a line of its own under ⋯, the card's width at most. */
   .sendselect { flex: 1 1 100%; width: 100%; min-width: 0; }
+  /* Page batch P13, item 9: an option longer than the list ends in an ellipsis, not a cut word. */
+  .sendselect { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   table.ratesmarkets thead { display: none; }
   table.ratesmarkets, table.ratesmarkets tbody { display: block; width: 100%; }
   table.ratesmarkets tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 0; border-bottom: 1px solid var(--border); }
@@ -803,6 +813,11 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .kv dd .fig, .agree li .fig { min-height: 40px; min-width: 40px; }
   .profitcard .kv dd .fig { justify-content: flex-end; }
   .costchip { display: inline-flex; align-items: center; min-height: 40px; min-width: 40px; }
+  /* Page batch P13, item 4: the cost chip starts at the cash box's left edge at every width (hung from its right edge, at
+     x 180, a chip wider than that ran off the left side: two named costs lost their first words). On a phone it hangs from
+     the top bar's left edge instead and wraps inside the screen. */
+  .cashwrap { position: static; }
+  .costchip { left: 8px; max-width: calc(100% - 16px); white-space: normal; text-align: left; }
   .alertdot { height: 40px; min-width: 40px; border-radius: 20px; }
   .returncard .linkish { min-height: 40px; min-width: 40px; }
   .coswitch { min-height: 40px; min-width: 40px; }
@@ -859,6 +874,12 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .coswitch .coname { display: none; }
   .ticker { font-size: 12px; padding: 4px 8px; }
   .kv { grid-template-columns: max-content 1fr; gap: 4px 10px; }
+  /* Page batch P13, item 8: on the load sheet no value gets less than 140 px (a long label wraps instead), and a row whose
+     value is a sentence (Kv's "stack") puts the value under its label, full width. */
+  .loadsheet .kv { grid-template-columns: minmax(0, max-content) minmax(140px, 1fr); }
+  .loadsheet .kv > dt { min-width: 0; overflow-wrap: break-word; }
+  .kv > dt.kvlead, .kv > dd.kvunder { grid-column: 1 / -1; }
+  .kv > dd.kvunder { margin: -1px 0 2px; }
   .truckhead { grid-template-columns: 1fr; }
   .card { padding: 10px; }
   .menu { width: 100%; }

@@ -3,7 +3,7 @@ import { marketLine } from "../../hubcard.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { crewed, dispatchProfile, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
+import { allInRate, bidCeiling, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
 import { ANSWER } from "../../copy.js";
 import { BOARD, LOAD } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
@@ -364,8 +364,9 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
       </div>
       <div class="row loadacts" ref={acts}>
         {/* Page batch P12, item 1: Book now takes P9's second tap, the load sheet's row from the same builder (sitsui.ts
-            nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid stays one tap. */}
-        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh) }, truck, "table")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way"), ev)}>
+            nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid stays one tap.
+            Page batch P13, item 1: with the hold and the block, as the board's row has them, so a red row gives the sheet's cash. */}
+        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way"), ev)}>
           {(tap) => (
             <Btn primary disabled={off} onClick={tap}>
               Book now · {rateShown(l, l.bookNow)}

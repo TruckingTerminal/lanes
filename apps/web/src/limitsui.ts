@@ -28,6 +28,7 @@ import {
   rentPlanNext,
   repositionNotice,
   roundT,
+  sitSince,
   teamOf,
   type Company,
   type DispatcherWouldBid,
@@ -661,18 +662,36 @@ export function didLines(w: World, c: Company): string[] {
 }
 
 /**
+ * Page batch P13, item 10: the empty miles the dispatcher looked within at a no-bid round, the eased reach where it had
+ * eased: the engine's own limit (dispatcherLimits.ts reachLimit, the owner's figure times the multiple the truck's time with
+ * no load gives) read at the round's minute. It holds while the truck is idle in the same spell as the round (its idle clock,
+ * sitSince, started at or before it), or with the reach off (no easing); else, a round from an earlier spell, null (the
+ * line gives no figure). The owner's figure is the orders' now.
+ */
+export function noBidReachMi(w: World, c: Company, e: NoBidEntry): number | null {
+  const t = w.trucks[e.truckId - 1];
+  if (!t || t.id !== e.truckId) return null;
+  if (w.cfg.dispatcher.limits.reach.enabled && !(t.status === "idle" && sitSince(t) <= e.t)) return null;
+  const at = Object.create(w, { t: { value: e.t } }) as World;
+  const lim = reachLimit(at, c, t);
+  return lim ? Math.round(lim.currentMi) : null;
+}
+
+/**
  * Page batch P6, B2: a round with no bid for an idle truck, from the engine's own entry (dispatcherLimits.ts NoBidEntry):
  * its round's time, the truck, and its cause in words. Loads held for local carriers say when they open to everyone, read
  * for the newest round only (the entry keeps counts, not loads): the earliest round any load in the truck's reach now that
  * was held at that round opens (Load.localUntilRound + 1); an older round's line leaves the time out.
  */
 export function noBidLine(w: World, c: Company, e: NoBidEntry): string {
+  const reachWords = (mi: number | null): string | null => (mi === null ? null : fdFull(mi));
   const t = w.trucks[e.truckId - 1];
   const no = t ? truckNumber(w, t) : e.truckId;
   const words = ((): string => {
     switch (e.cause) {
       case "nothing":
-        return PENDING.didNoBidNone;
+        // Page batch P13, item 10: as the card says it, with the reach the round used (noBidReachMi).
+        return PENDING.didNoBidNothing(reachWords(noBidReachMi(w, c, e)));
       case "skipped":
         return PENDING.didNoBidSkipped;
       case "floor":
@@ -695,7 +714,7 @@ export function noBidLine(w: World, c: Company, e: NoBidEntry): string {
         // Since engine amendment 8 `which` never holds a load tendered to another carrier or held for a brokerage's answer;
         // the type still names them, so they are left out here for the types' sake.
         const which = e.which.flatMap((x) => (x.why === "tendered" || x.why === "held" ? [] : [{ why: x.why, n: x.n }]));
-        if (which.length === 0) return PENDING.didNoBidNone;
+        if (which.length === 0) return PENDING.didNoBidNothing(reachWords(noBidReachMi(w, c, e)));
         const local = which.some((x) => x.why === "local");
         // Page batch P7, item 3(d): the time is read from the truck's answer as it stands (localOpensT), so a line drawn
         // again after the owner booked the truck by hand (no answer then) lost its clause. The first reading in the entry's

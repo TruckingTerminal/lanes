@@ -25,7 +25,7 @@ import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
 import { hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
-import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseTap, riderTap, runTap, SIT_FIGURE_HOURS, sitFigure } from "../../sitsui.js";
+import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, SIT_FIGURE_HOURS, sitFigure } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
@@ -305,7 +305,8 @@ function SendEmpty({ t, nearby }: { t: Truck; nearby: { i: number }[] }): JSX.El
       </select>
       {/* Page batch P11, item 1: Send to … takes P9's second tap, the row with the run's own figures and the town (sitsui.ts
           runTap); the row's action is the button's old press, R6's card still following over a share of cash. */}
-      <TwoTap t={t} x={runTap(w, { hub, mi: r.mi, fd: r.fd, cash: r.cash })} go={(ev) => sendEmptyPress(t, hub, ev)}>
+      {/* Page batch P13, item 9: with the list's own count for the town, so the row says when nothing there pays the truck. */}
+      <TwoTap t={t} x={runTap(w, { hub, mi: r.mi, fd: r.fd, cash: r.cash, pays: runs.find((x) => x.i === hub)?.pays ?? null })} go={(ev) => sendEmptyPress(t, hub, ev)}>
         {(tap) => <MoveBtn t={t} toHub={hub} label={MOVE.sendTo(name)} full={`${MOVE.sendTo(name)} · ${PENDING.movePrice(r.mi, r.fd, r.time, r.cash)}`} does={MOVE.confirmEmpty(name)} run={() => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[hub]!.id }, TRUCK.sentEmpty, "truck:sendEmpty")} onPress={tap} />}
       </TwoTap>
     </>
@@ -729,7 +730,11 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           ) : null}
           {/* Page batch P11, item 1: Return lease can't be undone, so it takes P9's second tap, the row saying what the engine
               does with its figures (sitsui.ts returnLeaseTap). */}
-          {t.lease === "lessor" && t.status === "idle" ? (
+          {/* Page batch P13, item 11: inside the lease's minimum term the engine refuses the return (capacity.ts returnLease), so
+              no button: one muted line in its place says when it opens (sitsui.ts returnLeaseOpens). */}
+          {t.lease === "lessor" && returnLeaseOpens(w, t) !== null ? (
+            <span class="muted small returnopens">{returnLeaseOpens(w, t)}</span>
+          ) : t.lease === "lessor" && t.status === "idle" ? (
             <TwoTap t={t} x={returnLeaseTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Lease returned")}>
               {(tap) => <Btn onClick={tap}>Return lease</Btn>}
             </TwoTap>

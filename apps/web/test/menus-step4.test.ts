@@ -131,7 +131,8 @@ describe("costs leaving merge into one chip (§2.4)", () => {
   it("one cost names itself; costs within one tick merge into a count", async () => {
     const { mergeCost, MERGE_MS } = await import("../src/moneymotion.js");
     const one = mergeCost(null, 41, "settlement fee", 1000);
-    expect(one).toEqual({ fd: 41, n: 1, label: "settlement fee", at: 1000 });
+    // Page batch P13, item 4: the chip keeps each cost's word and figure (parts).
+    expect(one).toEqual({ fd: 41, n: 1, label: "settlement fee", at: 1000, parts: [{ label: "settlement fee", fd: 41 }] });
     const two = mergeCost(one, 120, "fuel", 1000 + MERGE_MS);
     const three = mergeCost(two, 51, "tolls", 1000 + MERGE_MS + 10);
     expect(three).toMatchObject({ fd: 212, n: 3, label: "" });

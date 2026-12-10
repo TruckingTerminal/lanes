@@ -221,8 +221,9 @@ describe("2: a red load whose cash is under zero, and the over clause adding up"
     expect(src("ui", "panels", "Board.tsx")).toContain("{cash.over ? ` ${cash.over}` : \"\"}{cash.under ? ` ${cash.under}` : \"\"}");
     // Julia's board line: the one sentence added after what red means, nothing else changed.
     const julia = PENDING.iuliiaBoardChip(true, true);
-    expect(julia).toContain("however handsome the rate looks. A load red by less than your pay still leaves you ahead. A grey chip");
-    expect(julia.replace(" A load red by less than your pay still leaves you ahead.", "")).toBe(
+    // Page batch P13, the producer's review: the "ahead" sentence went; the red load's cash is its sheet's.
+    expect(julia).toContain("however handsome the rate looks. A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash. A grey chip");
+    expect(julia.replace(" A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash.", "")).toBe(
       "The chip on each load is the number that matters: its profit at the posted rate, after every cost of hauling it, the lessor's share and your pay as the driver included. That pay is the small figure under the chip, and it comes to you either way. Green covers all of it. Red means the company comes up short after paying you, however handsome the rate looks. A grey chip names why you can't take that load yet.",
     );
   }, 120_000);

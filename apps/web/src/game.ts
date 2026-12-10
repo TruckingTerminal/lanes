@@ -74,16 +74,41 @@ export const PLAYER_DISPATCHER_ORDERS: StandingOrder[] = DEFAULT_ORDERS.filter((
   o.kind === "bid" ? { ...o, price: { mode: "clearsNear", pct: 0 } } : o.kind === "floor" ? { ...o, breakEvenPlusPct: 0 } : o.kind === "contracts" ? { ...o, acceptOffers: false } : o,
 );
 
+/**
+ * Page batch P13, item 12: the state of the place nearest a hub's own coordinates (the town the hub stands in: the Newark
+ * hub's is Newark, NJ), for the hub's own town when it takes the hub's name, on the page's copy of the places (newWorld).
+ */
+export function hubState(places: readonly { lat: number; lon: number; state: string }[], h: { lat: number; lon: number }): string {
+  const k = Math.cos((h.lat * Math.PI) / 180);
+  let best = places[0]!;
+  let d0 = Infinity;
+  for (const q of places) {
+    const d = (q.lat - h.lat) ** 2 + ((q.lon - h.lon) * k) ** 2;
+    if (d < d0) {
+      d0 = d;
+      best = q;
+    }
+  }
+  return best.state;
+}
+
 /** `cfg`: the rules (tests only: client batch W's run a world with windows on before the switch-on commit). */
 export function newWorld(seed: number, cfg: EconomyConfig = GAME_CONFIG): World {
-  const net = buildNetwork(hubs, cfg);
+  const built = buildNetwork(hubs, cfg);
   // Client batch 8e item 71: one name for one place. A hub's own town is called by the hub's name ("Newark", not "New
-  // York City" for the town the Newark hub sits in), so the truck card, the board and Julia agree. Names are only ever
-  // read for words (no rule reads one), so the world is the same.
+  // York City" for the town the Newark hub sits in), so the truck card, the board and Julia agree.
+  // Page batch P13, item 12: and the state of the place at the hub's own coordinates (hubState), so the Newark hub reads
+  // "Newark, NJ", not "Newark, NY". A place's state is a rule's input: the freight economy reads it every month (data
+  // flows.ts seasonMult: PRODUCE_SEASON_OF_STATE, through net.economy.places), and buildNetwork hands one array to both
+  // net.places and net.economy.places. So the names and states for words go on a copy of the array, net.places alone;
+  // net.economy.places stays the data's own array and its objects are never written. The engine reads net.places for a
+  // place's coordinates (the same in the copy) and for the names in its notices.
+  const places = [...built.places];
   hubs.forEach((h, i) => {
     const p = PLACE_OF_HUB[i];
-    if (p !== undefined && net.places[p] && net.places[p]!.name !== h.name) (net.places as { name: string }[])[p] = { ...net.places[p]!, name: h.name };
+    if (p !== undefined && places[p] && places[p]!.name !== h.name) places[p] = { ...places[p]!, name: h.name, state: hubState(built.economy.places, h) };
   });
+  const net = { ...built, places };
   const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed });
   populate(w, POPULATION);
   // The month's books read every posting from here on (books.ts); they only read, so the replay is untouched.

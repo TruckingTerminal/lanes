@@ -165,7 +165,8 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       brief: `It's yours. Now the slow part, which is most of trucking: ${hours} driving hours a day, fuel every 400 miles, docks with their own hours.`,
       say: [
         `It's yours. Now the slow part, which is most of trucking and, I'm told, most of life. A driver may drive ${hours} hours in a day, then must rest, and the game counts; the truck fuels about every 400 miles, and the gallons are money. At night it sleeps where it stands: a truck stop is safe, a rest area is free, and the shoulder is illegal, about which the patrol writes a very courteous ticket.`,
-        `Docks keep their own hours. The big dry-van docks never close; the rest work business hours, and a truck that arrives at midnight waits for the morning like a diplomat at a border. Watch the ETA on the Fleet card, waiting included, and the truck on the map. My grandfather drove the Moscow–Leningrad road for thirty years. I know a long haul when I see one, and I still like watching them go.`,
+        // Page batch P13, item 7: the tab is Truck, so "the truck's card" (it said "the Fleet card").
+        `Docks keep their own hours. The big dry-van docks never close; the rest work business hours, and a truck that arrives at midnight waits for the morning like a diplomat at a border. Watch the ETA on the truck's card, waiting included, and the truck on the map. My grandfather drove the Moscow–Leningrad road for thirty years. I know a long haul when I see one, and I still like watching them go.`,
       ],
       do: "Watch the ETA. Note where it sleeps tonight.",
       why: "Hours, fuel and docks decide how many loads a week a truck can do; the rate only decides what each one pays.",
@@ -225,7 +226,8 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       mood: "laugh",
       brief: "The page nobody enjoys: fuel, insurance, tolls, taxes, idling. Read it weekly, like an executive, with tea. Keep a cushion.",
       say: [
-        `Here is the page of the clipboard nobody enjoys. Fuel, maintenance, insurance, tolls, the fuel tax, the sales tax on anything you buy, idling at night, and fines when a driver gets creative. The Money tab lists twenty days of it. Read it weekly, like an executive, with tea.`,
+        // Page batch P13, item 7: what Money shows ("This week's costs" and "Cash, last 6 days"), in place of "lists twenty days of it".
+        `Here is the page of the clipboard nobody enjoys. Fuel, maintenance, insurance, tolls, the fuel tax, the sales tax on anything you buy, idling at night, and fines when a driver gets creative. The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.`,
         `The books close every week. ${cfg.insolvency.weeksInDebt} weekly checks in a row more than ${n(cfg.insolvency.debtLimitFd)} FD under, and the company is wound up: trucks sold, staff gone, and you begin again on a lease. Keep a cushion. A cushion is cheaper than a restart, and considerably cheaper than my sympathy, which is rationed.`,
       ],
       do: "Compare revenue against costs on Money.",

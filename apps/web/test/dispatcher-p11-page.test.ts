@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { EQUIPMENT, placeLegMiles, placeOfHub, planIndex, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { EQUIPMENT, freeOf, placeLegMiles, placeOfHub, planIndex, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { WINDOWS } from "../src/copy-windows.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -17,6 +17,7 @@ import { wallFarther, wallLine } from "../src/logic.js";
 import { nightStop, shoulderPointerShown } from "../src/rolling.js";
 import {
   afterHomeTap,
+  homeMinimumDue,
   askStands,
   boardSaidLine,
   fixTap,
@@ -284,9 +285,12 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       const hw = w.cfg.fatigue.homeward;
       const days = homeDaysOf(w, c);
       const off = afterHomeTap(w, c, truck, "days", days);
-      expect(off.ask).toBe(`Home time after this run? Home ${PENDING.homeTimeQueued(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length).replace(/^[^:]*: /, "").replace(/\.$/, "")} · ${days} ${days === 1 ? "day" : "days"} off. You can't call it off.`);
-      expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Send it home after this run? It runs home empty once a job ends with no load booked ahead. From Phoenix, about 370 mi empty. You can't call it off.");
-      expect(PENDING.afterHomeConfirm(null, null)).toBe("Send it home after this run? It runs home empty once a job ends with no load booked ahead. You can't call it off.");
+      // Page batch P13, item 3: for a leased truck whose days off run past the week's close, the minimum still due.
+      const due = homeMinimumDue(w, truck, freeOf(w, truck).run.t + days * w.cfg.time.gameMinutesPerDay);
+      expect(off.ask).toBe(`Home time after this run? Home ${PENDING.homeTimeQueued(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length).replace(/^[^:]*: /, "").replace(/\.$/, "")} · ${days} ${days === 1 ? "day" : "days"} off.${due ? ` ${due}` : ""} Once set, it can't be called off.`);
+      // Page batch P13, item 6: the close reads "Once set, it can't be called off."; the run's cost is P13's own test.
+      expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Send it home after this run? It runs home empty once a job ends with no load booked ahead. From Phoenix, about 370 mi empty. Once set, it can't be called off.");
+      expect(PENDING.afterHomeConfirm(null, null)).toBe("Send it home after this run? It runs home empty once a job ends with no load booked ahead. Once set, it can't be called off.");
     });
   }, 120_000);
 
@@ -297,7 +301,8 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
     expect(fleet).toContain('<TwoTap t={t} x={returnLeaseTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Lease returned")}>');
     expect(fleet).toContain('<TwoTap t={t} x={fixTap(w, t)} go={() => act({ type: "fix_defects", truckId: t.id }, "Defects fixed")}>');
     expect(fleet).toContain("<TwoTap t={t} x={riderTap(w, rider.s, rideWords(w, rider.s, t))} go={() => act({ type: \"send_driver\", staffId: rider.s.id, truckId: t.id }");
-    expect(fleet).toContain("<TwoTap t={t} x={runTap(w, { hub, mi: r.mi, fd: r.fd, cash: r.cash })} go={(ev) => sendEmptyPress(t, hub, ev)}>");
+    // Page batch P13, item 9: with the list's own count of loads that pay there.
+    expect(fleet).toContain("<TwoTap t={t} x={runTap(w, { hub, mi: r.mi, fd: r.fd, cash: r.cash, pays: runs.find((x) => x.i === hub)?.pays ?? null })} go={(ev) => sendEmptyPress(t, hub, ev)}>");
     expect(src("ui", "WaysOut.tsx")).toContain('<TwoTap t={t} x={e.home ? exitHomeTap(w, e) : runTap(w, e, "exit")} go={(ev) => takeExit(t, e, ev)}>');
     const now = src("ui", "WhatNow.tsx");
     expect(now).toContain('tap: { t: lt, x: { ...returnLeaseTap(w, lt), key: "now:lease:return" } }');

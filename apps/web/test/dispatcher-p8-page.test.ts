@@ -14,7 +14,7 @@ import { fdFull, hoursLabel } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { didLine, pastYours, wonFarLine } from "../src/limitsui.js";
 import { lessorRowsOf, payLine, wholeLine, type PayLine } from "../src/rolling.js";
-import { boardLegend, boardSaidLine, bookRedLine, redLaneLine, rowYourPay, type BoardSaid } from "../src/sitsui.js";
+import { boardLegend, boardSaidLine, bookRedLine, cashSaid, redLaneLine, rowYourPay, sheetCashOf, type BoardSaid } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { Kv } from "../src/ui/bits.js";
 import { Fig } from "../src/ui/Explain.js";
@@ -261,7 +261,9 @@ describe("3: a red load's sheet line when Book now is red by less than your pay"
         // three figures (bookRedLine), from the same rows.
         const line = redLaneLine(w, r, "2.59");
         expect(line).toBe(PENDING.laneUnderBreakEvenRed("2.59", r.be.toFixed(2)));
-        expect(bookRedLine(w, r)).toBe(`Red by ${loss} at Book now. With your pay of ${yours} you end about ${fdFull(ahead)} ahead.`);
+        // Page batch P13, item 1: told in profit and cash, the sheet's own cash figure (sheetCashOf); no "ahead".
+        const cash = sheetCashOf(w, c, truck, r)!.cash;
+        expect(bookRedLine(w, r, truck)).toBe(`Red by ${loss} at Book now, with your pay of ${yours} counted as a cost. Cash from this load: about ${cashSaid(cash)}.`);
       }
       // Red by the pay or more: the line as before.
       for (const [profitBook, draw] of [[-745.2, 745.2], [-900, 745], [-1_500, 204]] as const) {
@@ -277,8 +279,9 @@ describe("3: a red load's sheet line when Book now is red by less than your pay"
       "Bids here clear near 2.59, under your break-even of 3.14, and Book now is red too. At Book now it is red by 185, less than your pay of 745, so it still leaves you about 560 ahead.",
     );
     expect(PENDING.laneUnderBreakEven("2.59", "3.14")).toBe("Bids here clear near 2.59, under your break-even of 3.14, and Book now loses too: this load likely loses money either way.");
-    // Julia's board step and the all-red line keep their words, which this line's match: red by less than your pay, ahead.
-    expect(PENDING.iuliiaBoardChip(true, true)).toContain("A load red by less than your pay still leaves you ahead.");
+    // Page batch P13, the producer's review: Julia's board step no longer says "ahead"; the load's sheet says its cash.
+    expect(PENDING.iuliiaBoardChip(true, true)).toContain("A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash.");
+    expect(PENDING.iuliiaBoardChip(true, true)).not.toMatch(/ahead|behind|about even/);
     expect(PENDING.boardNothingPaysYourPay).toBe("Every load here is red: none covers its costs plus your pay as the driver. Your pay still comes to you.");
     expect(src("ui", "panels", "Board.tsx")).toContain(": redLaneLine(w, r, rateShown(l, clears));");
   }, 120_000);

@@ -36,8 +36,10 @@ import { FIXES } from "../src/copy-fixes.js";
 import { SECURITY, WALL } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, hoursLabel, TRAILER_NAME } from "../src/format.js";
+/** Page batch P13, item 10: the reach as the no-bid line says it. */
+const reachSaid = (mi: number | null): string | null => (mi === null ? null : fdFull(mi));
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, didLines, DID_LINES, nextMarkLine, nextThree, noBidLine, placeWithState, rentWeekSaid, roundHH, wontWords, wouldBidOf } from "../src/limitsui.js";
+import { didLine, didLines, DID_LINES, nextMarkLine, nextThree, noBidLine, noBidReachMi, placeWithState, rentWeekSaid, roundHH, wontWords, wouldBidOf } from "../src/limitsui.js";
 import { checkIdleAlerts, satTitle, todayIdleLine, wallLine, wallTrucks } from "../src/logic.js";
 import { bookableNow, handOn, leaseMinimumLine, rentCreditLine, runYoursLine, sheetCashOf, signedFd, sitFigure, sitWays, wallReachMi } from "../src/sitsui.js";
 import { feed, S } from "../src/state.js";
@@ -510,7 +512,8 @@ describe("B2: the no-bid line reads the engine's entry", () => {
     const no = truckNumber(w, truck);
     await withGame(g, () => {
       logNoBid(w, c, truck, { cause: "nothing", loads: 0 });
-      expect(didLines(w, c)[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNone));
+      // Page batch P13, item 10: with the reach the round used (sitting(0): empty miles 0, where the truck stands).
+      expect(didLines(w, c)[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(reachSaid(noBidReachMi(w, c, { kind: "noBid", t: w.t, round: w.round, truckId: truck.id, cause: "nothing", loads: 0 })))));
       // The next round: the run keeps one line, at that round.
       const t0 = w.t;
       w.t += 6 * 60;
@@ -533,7 +536,7 @@ describe("B2: the no-bid line reads the engine's entry", () => {
         PENDING.didNoBid(whenAt(w, w.t), no, "1 load in reach held for local carriers; 1 load in reach whose broker's vetting you don't pass yet"),
       );
       // Loads off the owner's board are not counted: with only those, nothing in reach.
-      expect(noBidLine(w, c, { ...e, cause: "notDispatchers", loads: 2, n: 2, which: [{ why: "tendered", n: 1 }, { why: "held", n: 1 }] })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNone));
+      expect(noBidLine(w, c, { ...e, cause: "notDispatchers", loads: 2, n: 2, which: [{ why: "tendered", n: 1 }, { why: "held", n: 1 }] })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(reachSaid(noBidReachMi(w, c, { ...e, cause: "nothing", loads: 0 })))));
       expect(noBidLine(w, c, { ...e, round: w.round - 1, cause: "notDispatchers", loads: 2, n: 2, which: [{ why: "tendered", n: 1 }, { why: "vetting", n: 1 }] })).not.toMatch(/another carrier|brokerage/);
       // Among the other lines by time, and within the five.
       expect(didLines(w, c).length).toBeLessThanOrEqual(DID_LINES);

@@ -2,8 +2,9 @@ import type { JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { handReachMi, homeMiles, hubMiles, placeOfHub, type Company, type Truck, type World } from "@lanes/engine";
+import { rateShown } from "../board.js";
 import { PENDING } from "../copy-pending.js";
-import { ROUND } from "../copy.js";
+import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
 import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
@@ -407,7 +408,8 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
         <TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>
           {(tap) => (
             <Btn primary onClick={tap}>
-              {PENDING.nextCardBook(l.bookNow.toFixed(2))}
+              {/* Page batch P13, item 5: the load sheet's own words, rate then profit (copy.ts CHIP.book), the profit this card shows. */}
+              {CHIP.book(rateShown(l, l.bookNow), profitSigned(x.netFd))}
             </Btn>
           )}
         </TwoTap>

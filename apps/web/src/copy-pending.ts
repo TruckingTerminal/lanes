@@ -53,6 +53,10 @@ const bidsOnLead = (n: number, trailer: string, hh: string, from: string, to: st
  */
 type NotYours = "local" | "released" | "ownBrokerage" | "vetting" | "credit" | "hot" | "tracking";
 const runFd = (fd: string, cash: boolean): string => `about ${fd} FD${cash ? " from cash" : ""}`;
+/** Page batch P13, item 6: the close of the "after this run" rows: no action calls the queued trip home off once it is set. */
+const AFTER_SET = "Once set, it can't be called off.";
+/** Page batch P13, item 3: how the week's lease minimum gets paid, said beside it while part is unpaid. */
+const minimumPaysIt = (share: string): string => `the lessor's ${share} of each load pays it`;
 /**
  * Page batch P11, item 1: the words for a Book now that is red, one form wherever a line or a confirm names one (the idle
  * card's named load, sitNothingLaterNamed; the Next load card's confirm row, sitConfirmBook). `loss`: the profit's size.
@@ -179,7 +183,8 @@ export const PENDING = withGrammar({
   // Page batch P12, item 2: the truck card's "Send to" list (Fleet.tsx SendEmpty), short enough for a phone's select: the
   // town, its empty miles, the run's FD and the count; "empty", "about", "from cash" and the time stay in the line under the
   // button (movePrice). `pays` null: no count.
-  exitToShort: (hub: string, mi: string, fd: string, pays: number | null) => `${hub} · ${mi} mi · ${fd} FD${pays === null ? "" : ` · ${pays === 0 ? "nothing pays" : `${pays} ${pays === 1 ? "load pays" : "loads pay"}`}`}`,
+  // Page batch P13, item 9: a town where nothing pays ends "· 0 loads pay", the same form as "· 2 loads pay" (was "· nothing pays").
+  exitToShort: (hub: string, mi: string, fd: string, pays: number | null) => `${hub} · ${mi} mi · ${fd} FD${pays === null ? "" : ` · ${pays} ${pays === 1 ? "load pays" : "loads pay"}`}`,
   // Page batch P2, G2 and G8: the Truck card's run price (copy.ts MOVE.price and MOVE.empty, with the cash said), and the
   // time with the arrival by the driver's legal hours and rest ("8 h driving, arrives Wed 06:00").
   movePrice: (mi: string, fd: string, time: string, cash: boolean) => `${mi} mi empty · ${runFd(fd, cash)} · ${time}`,
@@ -428,7 +433,8 @@ export const PENDING = withGrammar({
   laneUnderBreakEvenPay: (clears: string, be: string, loss: string, pay: string, ahead: string) =>
     `Bids here clear near ${clears}, under your break-even of ${be}, and Book now is red too. At Book now it is red by ${loss}, less than your pay of ${pay}, so it still leaves you about ${ahead} ahead.`,
   // Page batch P12, item 3: in place of laneUnderBreakEvenPay, the bids part alone: the sheet's red line under Profit at
-  // book-now (bookRed) now says how far ahead the pay leaves you, so this line doesn't say it again.
+  // book-now (P13, item 1: bookRedCash) says what the load does, in profit and in cash, so this line doesn't say it again.
+  // laneUnderBreakEvenPay and bookRed below are no longer shown anywhere.
   laneUnderBreakEvenRed: (clears: string, be: string) => `Bids here clear near ${clears}, under your break-even of ${be}, and Book now is red too.`,
   // Page batch P12, items 1 and 3: Book now red, in one sentence wherever it is said: the load sheet's line under its Profit
   // at book-now row, and every Book now confirm row (the sheet's, the Next load card's, the idle card's; sitsui.ts bookRedLine).
@@ -442,6 +448,14 @@ export const PENDING = withGrammar({
         : diff < 0
           ? `Red by ${loss} at Book now, more than your pay of ${pay}: you end about ${(-diff).toLocaleString("en-US")} behind.`
           : `Red by ${loss} at Book now, as much as your pay of ${pay}: you end about even.`,
+  // Page batch P13, item 1, in place of bookRed wherever it showed (the load sheet's line under its Profit at book-now row,
+  // and every Book now confirm row: the sheet's, the table's, the Next load card's, the idle card's; sitsui.ts bookRedLine):
+  // a red load told in the pay card's two figures, profit and cash, and no third. `loss`: the profit's size; `pay`: your
+  // pay as the driver (the sheet's Your pay row), null for a hired driver or an owner with no pay on the load; `cash`: the
+  // sheet's own "Cash from this load" figure (sitsui.ts sheetCashOf), signed ("+120", "0", "−1"), null where the page
+  // cannot work it out (the sentence then ends after its first part).
+  bookRedCash: (loss: string, pay: string | null, cash: string | null): string =>
+    `${pay === null ? `Red by ${loss} at Book now: the load pays less than it costs to run.` : `Red by ${loss} at Book now, with your pay of ${pay} counted as a cost.`}${cash === null ? "" : ` Cash from this load: about ${cash}.`}`,
   // Page batch P9, item 7: the same line where Book now's profit rounds to 0 FD, either side of zero (sitsui.ts redLaneLine,
   // Board.tsx laneLine): neither red line, and no red or green in words. `rate`, Book now a mile; `pay`, the sheet shows your
   // pay as the driver (the profit counts it as a cost). Two lines at 375 px.
@@ -1102,6 +1116,12 @@ export const PENDING = withGrammar({
   // NoBidEntry), and why, by its cause; a run of such rounds keeps one line, at the latest round.
   didNoBid: (when: string, truck: number, why: string) => `${when} · Truck ${truck}: no bid. ${why}.`,
   didNoBidNone: "No load for its trailer in reach",
+  // Page batch P13, item 10, in place of didNoBidNone ("for its trailer" read as a trailer fault): the engine's "nothing"
+  // (no load the truck can haul within the reach it used that round), worded as the card words its reach. `mi`: that reach
+  // (the eased one, where it had eased; limitsui.ts noBidReachMi), null when the page can't tell it (a round from an earlier
+  // idle spell). At 0, only loads that start where the truck stands were in reach.
+  didNoBidNothing: (mi: string | null) =>
+    mi === ZERO_MI ? `No load it can haul starts ${STANDS} (empty miles 0)` : mi === null ? "No load it can haul in reach" : `No load it can haul within ${mi} mi empty`,
   didNoBidSkipped: "Your dispatch team didn't get to it",
   // The load that came nearest: its lane ("Dallas, TX → Waco, TX", or didALoad), the most it could bid a mile (its ceiling)
   // and the floor.
@@ -1214,9 +1234,11 @@ export const PENDING = withGrammar({
   // and, when nothing is green, of the first-load beat. `lessor`: a leased truck; `own`: the owner drives it.
   // Page batch P1, D7: for a truck its owner drives, the beat says what "your pay" under the chip is (the owner's own pay
   // for driving the load, which the profit counts as a cost) and that red is a loss only after it.
+  // Page batch P13, the producer's review: "A load red by less than your pay still leaves you ahead." went (in cash it can be
+  // false: red by 342 with pay 281 left cash −92); the load's sheet says what it does to cash (sitsui.ts bookRedLine).
   iuliiaBoardChip: (lessor: boolean, own: boolean) =>
     own
-      ? `The chip on each load is the number that matters: its profit at the posted rate, after every cost of hauling it, ${lessor ? "the lessor's share and " : ""}your pay as the driver included. That pay is the small figure under the chip, and it comes to you either way. Green covers all of it. Red means the company comes up short after paying you, however handsome the rate looks. A load red by less than your pay still leaves you ahead. A grey chip names why you can't take that load yet.`
+      ? `The chip on each load is the number that matters: its profit at the posted rate, after every cost of hauling it, ${lessor ? "the lessor's share and " : ""}your pay as the driver included. That pay is the small figure under the chip, and it comes to you either way. Green covers all of it. Red means the company comes up short after paying you, however handsome the rate looks. A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash. A grey chip names why you can't take that load yet.`
       : `The chip on each load is the number that matters: its profit at the posted rate, after every cost of hauling it, ${lessor ? "the lessor's share and " : ""}the driver's pay included. Green covers all of that. Red doesn't, however handsome the rate looks. A grey chip names why you can't take that load yet.`,
   // Added to the chip beat when every load in view is red, after the writer's "All red? Breathe.".
   iuliiaBoardAllRed: "All red? Breathe. Your pay still comes to you whatever the chip says, so a red load that loses less than your pay, shown under its chip, beats sitting. A parked truck pays nobody, least of all its driver.",
@@ -1229,8 +1251,9 @@ export const PENDING = withGrammar({
   // The truck card's one line for the lessor and the minimum, in place of the lease's line (`paid` null: met).
   // Page batch P12, item 10: while part is unpaid, when the rest leaves cash (`closes`: the week's close, capacity.ts
   // chargeMinimumRent at step.ts's weekly close, as the page writes times, "Mon 00:00"); null keeps the line as it was.
+  // Page batch P13, item 3: while part is unpaid, how it gets paid: the lessor's share of each load (`share`, the lease's own).
   leasedMinimum: (second: boolean, share: string, paid: string | null, minimum: string, closes: string | null = null) =>
-    `${second ? "Second lease" : "Leased"}: the lessor keeps ${share} · this week's minimum ${paid === null ? "met" : `${paid} of ${minimum} paid${closes ? ` · the rest comes out of cash when the week closes, ${closes}` : ""}`}`,
+    `${second ? "Second lease" : "Leased"}: the lessor keeps ${share} · this week's minimum ${paid === null ? "met" : `${paid} of ${minimum} paid${closes ? ` · ${minimumPaysIt(share)} · the rest comes out of cash when the week closes, ${closes}` : ""}`}`,
   // The cash line's terms, from the profit to the cash (the pay card's, and the load sheet's estimate): `pay` the owner's
   // pay as the driver, `less` the terms taken off (cashHeld, cashMinimum, cashQuickPay, cashFactor), each at 0 left out.
   // `asides`: the load sheet's estimate only, what the board set aside that the settlement doesn't charge (sitsui.ts
@@ -1302,6 +1325,19 @@ export const PENDING = withGrammar({
   // Page batch P12, item 10: the cost chip's word for diesel a crewed idle truck burns at the day's end (step.ts, its ledger
   // ref "idle:{truck}" on sink:idle_fuel), in place of "fuel". "Parked" is the Park button's state, which burns none.
   chipIdleFuel: "fuel while idle",
+  // Page batch P13, item 4: the chip's word for diesel a truck burns while its driver rests for the night on the road
+  // (sites.ts, its ledger ref "rest:{truck}" on sink:idle_fuel), in place of "fuel".
+  chipRestFuel: "fuel while resting",
+  // Page batch P13, item 4: two costs merged in one tick (moneymotion.ts costChipText), each named with its figure, the
+  // largest first, in the words each takes alone: "−62 FD · fuel while idle 32 · per diem 30". Three or more keep the count.
+  costChipTwo: (fd: string, a: string, aFd: string, b: string, bFd: string) => `−${fd} FD · ${a} ${aFd} · ${b} ${bFd}`,
+  // Page batch P13, item 4: Money's "This week's costs" row for the diesel trucks have burned standing still this lease week
+  // (books.ts idleFuelWeek: every sink:idle_fuel posting), shown once any has; its name is the chip's two words. The note
+  // under it: when the engine charges it (step.ts, the day's end: a truck standing idle with a driver seated burns
+  // costs.idleFuelGalPerDay, half with an APU; sites.ts: the same for a night's rest on the road).
+  moneyIdleFuel: "Fuel while idle or resting",
+  moneyIdleFuelValue: (fd: string) => `${fd} FD so far`,
+  moneyIdleFuelNote: "Burned with the driver aboard: at each day's end by a truck that stands idle, and at each night's rest on the road.",
   // The cash line under Profit: `when` null when the money lands today, else the day it lands ("Jan 18").
   payCash: (fd: string, when: string | null, terms: string) => `${when === null ? "Paid today" : `Pay lands ${when}`}. Cash from this load ${fd}: ${terms}.`,
   // The board-said line: the booking figure, and each set-aside the settlement doesn't charge (paySaidRun and the rest),
@@ -1514,6 +1550,9 @@ export const PENDING = withGrammar({
   // arrival, windowsui.ts truckPlan): `here`, the pickup is where the truck stands; `when`, loading starts.
   sitConfirmWait: (here: boolean, when: string) => `The truck waits ${here ? "here" : "at the pickup"} until ${when}.`,
   sitConfirmRun: (mi: string, fd: string, cash: boolean, home: boolean, to: string | null = null) => `${home ? "Send it home?" : to ? `Send it to ${to}?` : "Send it?"} ${mi} mi empty · ${runFd(fd, cash)}`,
+  // Page batch P13, item 9: after sitConfirmRun's figures on a run to a town (the truck card's Send to, the ways-out list,
+  // What now?), when no load there pays this truck (exits.ts paysFrom at 0).
+  runNothingPays: "Nothing there pays this truck today.",
   sitConfirmCancel: "Cancel",
   sitConfirmBookGo: "Book it",
   sitConfirmRunGo: "Run empty",
@@ -1524,9 +1563,13 @@ export const PENDING = withGrammar({
   // Back to work: the run home starts once a job ends with nothing booked ahead, from that job's end (`from`, its town, and
   // `mi`, the engine's own leg miles to the home hub's town, world.ts placeLegMiles, as trips.ts startEmptyRun drives it;
   // null when no job is named or it ends at home). Home time: the queued line's own rule (homeQueuedRule), and the days off.
-  afterHomeConfirm: (from: string | null, mi: string | null) =>
-    `Send it home after this run? It runs home empty once a job ends with no load booked ahead.${from && mi ? ` From ${from}, about ${mi} mi empty.` : ""} You can't call it off.`,
-  afterDaysConfirm: (mi: string, waitDays: number, days: number) => `Home time after this run? Home ${homeQueuedRule(mi, waitDays)} · ${days} ${days === 1 ? "day" : "days"} off. You can't call it off.`,
+  // Page batch P13, item 6: the run's cost from the job's end beside its miles (`fd`, by the idle row's estimate, trips.ts
+  // emptyRunCost, for the truck as it will stand there; `cash`, the figure is what leaves cash, as runFd says), and the
+  // close "Once set, it can't be called off." in place of "You can't call it off." (it sat over a Cancel button). Item 3:
+  // `due`, homeMinimumDue's sentence for a leased truck whose days off run past the week's close, before the close.
+  afterHomeConfirm: (from: string | null, mi: string | null, fd: string | null = null, cash = false) =>
+    `Send it home after this run? It runs home empty once a job ends with no load booked ahead.${from && mi ? ` From ${from}, about ${mi} mi empty${fd ? `, ${runFd(fd, cash)}` : ""}.` : ""} ${AFTER_SET}`,
+  afterDaysConfirm: (mi: string, waitDays: number, days: number, due: string | null = null) => `Home time after this run? Home ${homeQueuedRule(mi, waitDays)} · ${days} ${days === 1 ? "day" : "days"} off.${due ? ` ${due}` : ""} ${AFTER_SET}`,
   // Page batch P11, item 1, Return lease (the truck card, and What now?'s lease answer): what actions.ts return_lease does
   // (capacity.ts returnLease, world.ts detachTruck): the truck goes back to the lessor; its crew stays on with no truck
   // (`crew`: "you" for the owner, else the driver's name; null with none seated); its lease deposit comes back to cash
@@ -1535,6 +1578,9 @@ export const PENDING = withGrammar({
   returnLeaseConfirm: (truck: number, crew: string | null, deposit: string | null, trailer = false) =>
     `Return Truck ${truck}'s lease? It goes back to the lessor${crew === null ? "" : crew === "you" ? ", and you stay on with no truck" : `, and ${crew} ${crew.includes(" and ") ? "stay" : "stays"} on with no truck`}.${trailer ? " Your trailer on it goes too, off your books." : ""}${deposit ? ` Its ${deposit} FD deposit comes back to cash.` : ""} It can't be undone.`,
   returnLeaseGo: "Return lease",
+  // Page batch P13, item 11: on the truck card, in Return lease's place while the engine refuses it inside the lease's
+  // minimum term (capacity.ts returnLease; freeEntry.leases.minTermDays): the day it opens ("Thu Feb 8") and the term.
+  returnLeaseOpens: (day: string, days: number) => `Return lease opens ${day} (a lease runs at least ${days} days).`,
   // Page batch P11, item 1: Fix N defects (the truck card, Needs you): the button's own figure, from cash (actions.ts
   // fix_defects bills it at the hub's shop).
   fixConfirm: (n: number, fd: string) => `Fix ${n === 1 ? "1 defect" : `${n} defects`}? ${fd} FD from cash`,
@@ -1575,7 +1621,12 @@ export const PENDING = withGrammar({
   // now?'s home-due "Send home", each of which runs the truck home empty and then gives days off): the same row, with the
   // run home's miles and what it takes from cash (runFd) and the days off. "Send home · back to work" and "Send home now ·
   // back to work" take sitConfirmRun's home row and sitConfirmHomeGo.
-  homeConfirmDays: (mi: string, fd: string, cash: boolean, days: number) => `Home time? ${mi} mi empty · ${runFd(fd, cash)} · ${days} ${days === 1 ? "day" : "days"} off`,
+  // Page batch P13, item 3: `due`, homeMinimumDue's sentence for a leased truck whose days off run past the week's close.
+  homeConfirmDays: (mi: string, fd: string, cash: boolean, days: number, due: string | null = null) => `Home time? ${mi} mi empty · ${runFd(fd, cash)} · ${days} ${days === 1 ? "day" : "days"} off${due ? `. ${due}` : ""}`,
+  // Page batch P13, item 3: after a Home time row's figures (idle, and after this run), for a leased truck whose week's
+  // minimum is not all paid and whose days off run past the week's close (`closes`, "Mon 00:00"): what is still unpaid, the
+  // truck card's minimum less its paid as shown.
+  homeMinimumDue: (closes: string, unpaid: string) => `This week's lease minimum still comes due ${closes}: ${unpaid} unpaid.`,
   homeConfirmDaysGo: "Home time",
   // Page batch P5, B4: after either, when the board holds `n` more loads in reach for the trailer that it won't take. Only
   // the Next load cards (profitable loads, three at most) say why, so the line names none.
@@ -1600,8 +1651,9 @@ export const PENDING = withGrammar({
   satTitle: (truck: number, days: string, place: string) => `Truck ${truck}: no load for ${days}, now at ${place}`,
   // `paid` null: the minimum is met (never "X of Y" with X over Y).
   // Page batch P12, item 10: `closes`, as leasedMinimum's.
-  satRent: (paid: string | null, minimum: string, closes: string | null = null) =>
-    `This week's lease minimum: ${paid === null ? "met" : `${paid} of ${minimum} paid${closes ? ` · the rest comes out of cash when the week closes, ${closes}` : ""}`}.`,
+  // Page batch P13, item 3: `share`, the lessor's share of each load, which pays it, said while part is unpaid.
+  satRent: (paid: string | null, minimum: string, closes: string | null = null, share: string | null = null) =>
+    `This week's lease minimum: ${paid === null ? "met" : `${paid} of ${minimum} paid${closes ? `${share ? ` · ${minimumPaysIt(share)}` : ""} · the rest comes out of cash when the week closes, ${closes}` : ""}`}.`,
   // Page batch P12, item 4: at 0 empty miles.
   satLooks: (mi: string) => (mi === ZERO_MI ? `Your dispatcher looks only at loads that start ${STANDS}.` : `Your dispatcher looks ${mi} mi out now.`),
   // Its ways out by reason (ruling 7 of 2026-12-08), the same on the idle card from 24 h: at most three, one tap each, in

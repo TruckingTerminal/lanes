@@ -14,7 +14,7 @@ import { staffPages } from "../src/guide/staff.js";
 import { hubFacts } from "../src/hubcard.js";
 import { reloadLabel } from "../src/logic.js";
 import { emptyRun } from "../src/rolling.js";
-import { askStands, exitHomeTap, homeDaysOf, homeTap, tapAsk } from "../src/sitsui.js";
+import { askStands, exitHomeTap, homeDaysOf, homeMinimumDue, homeTap, tapAsk } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { emptyLine } from "../src/ui/LimitsUI.js";
 import { homePress, setTapConfirm } from "../src/ui/SitsUI.js";
@@ -111,7 +111,9 @@ describe("1: the truck card's home buttons take a second tap", () => {
       expect(work.ask).toMatch(/^Send it home\? [\d,]+ mi empty · /);
       expect(work.go).toBe("Send home");
       const off = homeTap(w, c, truck, "days", days);
-      expect(off.ask).toBe(`Home time? ${r.mi} mi empty · ${PENDING.sitConfirmRun(r.mi, r.fd, r.cash, true).split(" mi empty · ")[1]} · ${days} ${days === 1 ? "day" : "days"} off`);
+      // Page batch P13, item 3: for a leased truck whose days off run past the week's close, the minimum still due after it.
+      const due = homeMinimumDue(w, truck, (r.arriveT ?? w.t) + days * w.cfg.time.gameMinutesPerDay);
+      expect(off.ask).toBe(`Home time? ${r.mi} mi empty · ${PENDING.sitConfirmRun(r.mi, r.fd, r.cash, true).split(" mi empty · ")[1]} · ${days} ${days === 1 ? "day" : "days"} off${due ? `. ${due}` : ""}`);
       expect(off.go).toBe("Home time");
       expect(PENDING.homeConfirmDays("310", "243", true, 2)).toBe("Home time? 310 mi empty · about 243 FD from cash · 2 days off");
       expect(PENDING.sitConfirmRun("310", "243", true, true)).toBe("Send it home? 310 mi empty · about 243 FD from cash");

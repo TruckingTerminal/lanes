@@ -18,6 +18,7 @@ import { loanRows } from "../../finance.js";
 import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
 import { MonthReports, ThisWeekCard } from "../MonthReport.js";
+import { idleFuelWeek } from "../../books.js";
 import { depositWhole } from "../../board.js";
 import { RESERVE } from "../../copy-reserve.js";
 import { reserveCard, reserveDebtLine, reserveNeed } from "../../reserveui.js";
@@ -56,6 +57,7 @@ export function Money(): JSX.Element {
   const live = tokenLive(w);
   const owed = invoices(w, c);
   const week = weekCosts(w, c);
+  const idleFuel = idleFuelWeek(w, c);
   const loans = loanRows(w, c);
   const loanWeek = loans.reduce((s, l) => s + l.weeklyFd, 0);
   const ef = w.cfg.equipmentFinance;
@@ -241,6 +243,13 @@ export function Money(): JSX.Element {
             [MONEY.insurance, <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(week.insurance)} FD`}</Fig>],
             [MONEY.yard, `${fdFull(week.yard)} FD`],
             [MONEY.perDiem, MONEY.perDiemValue(fdFull(week.perDiemPerDay))],
+            // Page batch P13, item 4: the idle fuel this week so far, once any truck has burned some, and when it is charged.
+            ...(idleFuel >= 0.5
+              ? ([
+                  [PENDING.moneyIdleFuel, PENDING.moneyIdleFuelValue(fdFull(idleFuel))],
+                  ["", <span class="small muted">{PENDING.moneyIdleFuelNote}</span>, true],
+                ] as ([string, string] | [string, JSX.Element, boolean])[])
+              : []),
             // The player's long runs, item 1: the loans' payments are a week's cost too, and missed ones say what follows.
             ...(loanWeek > 0.5 ? ([[FIXES.loanPayments, `${fdFull(loanWeek)} FD`]] as [string, string][]) : []),
           ]}

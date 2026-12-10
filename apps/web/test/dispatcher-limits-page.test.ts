@@ -18,11 +18,12 @@ import {
   type Truck,
 } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
-import { boardRows } from "../src/board.js";
+import { boardRows, rateShown } from "../src/board.js";
 import { booksAfterHour, monthReport, noteDelivered, openMonth } from "../src/books.js";
 import { PENDING } from "../src/copy-pending.js";
 import { formOf, ordersFrom } from "../src/dispatcherform.js";
-import { fdFull } from "../src/format.js";
+import { fdFull, profitSigned } from "../src/format.js";
+import { CHIP } from "../src/copy.js";
 import { emptyRun } from "../src/rolling.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { cheapOutLossFd, didLines, DID_LINES, insteadLine, limitsShown, nextMarkLine, nextThree, noticeLine, sheetChoice, switchOnOrders, TOWARD_HOME_MI, type NextCard } from "../src/limitsui.js";
@@ -211,7 +212,8 @@ describe("the truck card's next load: one card and a fold (ruling 4 of 2026-12-0
         expect(withBid.all).toContain(PENDING.nextCardBid(rate.toFixed(2)));
         const without = buttons({ ...x, row: { ...x.row, suggest: null } });
         expect(without.bid).toBe(0);
-        expect(without.all).toContain(PENDING.nextCardBook(x.row.l.bookNow.toFixed(2)));
+        // Page batch P13, item 5: the sheet's words, rate then the card's profit (CHIP.book).
+        expect(without.all).toContain(CHIP.book(rateShown(x.row.l, x.row.l.bookNow), profitSigned(x.netFd)));
         // No "take home", no "going rate out" on a card.
         expect(without.all).not.toMatch(/[Tt]ake home|going rate out/);
       });

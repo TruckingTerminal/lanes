@@ -175,16 +175,17 @@ describe("1: the load sheet's Book now asks once", () => {
     expect(PENDING.sitConfirmBook("Columbus, OH", "Washington, DC", "12", "+370")).toBe("Book it? Columbus, OH → Washington, DC · 12 mi empty · profit +370");
     // Red at Book now, the owner driving: the sentence in place of the profit clause, from one function (bookRedLine).
     const red = { ...row, profitBook: -194, draw: 404 };
-    const line = bookRedLine(w, red)!;
-    expect(line).toBe("Red by 194 at Book now. With your pay of 404 you end about 210 ahead.");
-    expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty. Red by 194 at Book now. With your pay of 404 you end about 210 ahead.`);
+    // Page batch P13, item 1: in profit and cash, no "ahead"; without the truck the page has no cash figure, so the first part.
+    const line = bookRedLine(w, red, null)!;
+    expect(line).toBe("Red by 194 at Book now, with your pay of 404 counted as a cost.");
+    expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty. Red by 194 at Book now, with your pay of 404 counted as a cost.`);
     for (const where of ["next", "sheet", "table"] as const) expect(nextBookTap(w, red, null, where).ask).toBe(bookAsk(w, red));
     expect(PENDING.sitConfirmBook("Bedford, PA", "White Oak, OH", "141", "−194", PENDING.bookRed("194", "404", 210))).toBe("Book it? Bedford, PA → White Oak, OH · 141 mi empty. Red by 194 at Book now. With your pay of 404 you end about 210 ahead.");
     // The idle card's book way reads the same question (confirmWords → bookAsk).
     expect(src("sitsui.ts")).toContain("if (x.kind === \"book\") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: PENDING.sitConfirmBookGo };");
     // Limits off: no money lines, the P11 clause.
     withLimits(g, { enabled: false });
-    expect(bookRedLine(w, red)).toBeNull();
+    expect(bookRedLine(w, red, truck)).toBeNull();
     expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty · Book now would be red by 194`);
   }, 120_000);
 
@@ -196,7 +197,8 @@ describe("1: the load sheet's Book now asks once", () => {
     // The bid's button keeps its own one-tap press.
     expect(board).toContain('onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}');
     const loads = src("ui", "panels", "Loads.tsx");
-    expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh) }, truck, "table")');
+    // Page batch P13, item 1: with the hold and the block, as the board's row has them.
+    expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")');
     expect(loads).toContain("<Btn primary disabled={off} onClick={tap}>");
     expect(count(loads, "<TwoTap")).toBe(1);
     expect(loads).toContain('onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}');
@@ -215,7 +217,8 @@ describe("2: \"Send to\" fits a phone", () => {
   it("the short option: town, miles, FD and count; the longest town name stays short", async () => {
     expect(PENDING.exitToShort("Columbus, OH", "109", "87", 2)).toBe("Columbus, OH · 109 mi · 87 FD · 2 loads pay");
     expect(PENDING.exitToShort("Columbus, OH", "109", "87", 1)).toBe("Columbus, OH · 109 mi · 87 FD · 1 load pays");
-    expect(PENDING.exitToShort("Columbus, OH", "109", "87", 0)).toBe("Columbus, OH · 109 mi · 87 FD · nothing pays");
+    // Page batch P13, item 9: "· 0 loads pay", the same form as the others.
+    expect(PENDING.exitToShort("Columbus, OH", "109", "87", 0)).toBe("Columbus, OH · 109 mi · 87 FD · 0 loads pay");
     expect(PENDING.exitToShort("Columbus, OH", "109", "87", null)).toBe("Columbus, OH · 109 mi · 87 FD");
     const { g } = await game();
     const w = g.w;
@@ -247,13 +250,14 @@ describe("3: a red load's sheet gives one answer", () => {
   it("the five cases: under your pay, over it, as much as it, a hired driver, a loss that rounds to 0", async () => {
     const { g, c, truck } = await sitting();
     const w = g.w;
-    const r = { profitBook: -194, draw: 404 };
-    expect(bookRedLine(w, r)).toBe("Red by 194 at Book now. With your pay of 404 you end about 210 ahead.");
-    expect(bookRedLine(w, { profitBook: -520, draw: 404 })).toBe("Red by 520 at Book now, more than your pay of 404: you end about 116 behind.");
-    expect(bookRedLine(w, { profitBook: -404, draw: 404 })).toBe("Red by 404 at Book now, as much as your pay of 404: you end about even.");
-    expect(bookRedLine(w, { profitBook: -194, draw: 0 })).toBe("Red by 194 at Book now: taking it costs you about 194.");
-    expect(bookRedLine(w, { profitBook: -0.4, draw: 404 })).toBeNull();
-    expect(bookRedLine(w, { profitBook: 12, draw: 404 })).toBeNull();
+    // Page batch P13, item 1: the P12 forms ("ahead", "behind", "even") went; with no truck (no cash figure) the first part.
+    const rr = (profitBook: number, draw: number) => ({ l: null as never, dh: 0, profitBook, draw });
+    expect(bookRedLine(w, rr(-194, 404), null)).toBe("Red by 194 at Book now, with your pay of 404 counted as a cost.");
+    expect(bookRedLine(w, rr(-520, 404), null)).toBe("Red by 520 at Book now, with your pay of 404 counted as a cost.");
+    expect(bookRedLine(w, rr(-404, 404), null)).toBe("Red by 404 at Book now, with your pay of 404 counted as a cost.");
+    expect(bookRedLine(w, rr(-194, 0), null)).toBe("Red by 194 at Book now: the load pays less than it costs to run.");
+    expect(bookRedLine(w, rr(-0.4, 404), null)).toBeNull();
+    expect(bookRedLine(w, rr(12, 404), null)).toBeNull();
     expect(PENDING.bookRed("1,194", "2,404", 1_210)).toBe("Red by 1,194 at Book now. With your pay of 2,404 you end about 1,210 ahead.");
     // The fold's line keeps its bids part, without "ahead".
     clearBoard(g);
@@ -538,7 +542,8 @@ describe("10: the lease minimum's close; the fuel while idle", () => {
     const week = Math.floor(dayOf(w.t, w.cfg) / 7);
     expect(closes).toBe(whenAt(w, (week + 1) * 7 * w.cfg.time.gameMinutesPerDay));
     expect(closes).toMatch(/00:00$/);
-    expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the rest comes out of cash when the week closes, Mon 00:00");
+    // Page batch P13, item 3: and that the lessor's share of each load pays it.
+    expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, Mon 00:00");
     expect(PENDING.leasedMinimum(false, "25%", null, "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum met");
     expect(PENDING.satRent("0", "318", "Mon 00:00")).toBe("This week's lease minimum: 0 of 318 paid · the rest comes out of cash when the week closes, Mon 00:00.");
     expect(PENDING.satRent(null, "318", "Mon 00:00")).toBe("This week's lease minimum: met.");
