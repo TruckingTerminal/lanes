@@ -1,5 +1,21 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-09 — the producer, after a first-time player's pass on the build that shipped (ruleset 0.27.0-phase0.51 at
+  b148dff; a leased truck from one hub, a phone-width screen, twelve game days): the player said "Nearly", 6 of 10, and
+  its two blockers are fixed in page batch P8 (88acb8e), live the same day with no rules change and no restart.
+  1. The blockers were both in how money is worded. The pay card showed the part of the lessor's share that paid the
+     week's lease minimum as a row with a plus sign, which read as money coming in. It is now one cost row, the share
+     past the minimum, with the whole share in its words and a note under it with no figure. A red load's sheet said the
+     load likely loses money while the guide said a load red by less than your pay still leaves you ahead. The sheet now
+     gives the three figures: red by how much, your pay, and what that leaves you ahead.
+  2. Three smaller fixes went with them: the "At booking" sentence says what the card counts against the load in place
+     of "more profit"; the board has a one-line legend for its green or red figure; a pickup past the owner's empty
+     miles shows the hours with no load only at a day or more.
+  3. Not done, for the next ruleset's page work: the idle truck's card naming a load that is ready later, a confirm on
+     Run empty, the dispatcher's log on rounds it leaves no line for, one name per field between the form and the guide,
+     and tap targets under 40 px. No first-time player has judged P8; the producer saw both pay cards, the red sheet and
+     the legend in a local preview at phone width.
+
 - 2026-12-09 — the producer, on ruleset 0.27.0-phase0.51, the dispatcher's ruleset (economy-ruleset-0270-gate-2026-12-08.md,
   economy-dispatcher-runs-2026-12-08.md and the producer's reviews, in the shared folder): the ruleset ships as gated,
   and the empty live world restarts on it. It carries the dispatcher's limits (item 1 of 2026-12-01), the two faults of
