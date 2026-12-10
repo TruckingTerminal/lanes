@@ -277,6 +277,10 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .explainnow { padding: 6px 0; border-top: 1px solid var(--border); }
 .explainx { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-secondary); font-size: 24px; cursor: pointer; }
 .explainbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+/* Page batch P11, item 6: the figure sheet keeps a right margin (a scrollbar or a long label never pushes a figure to the
+   edge): the body's own padding, and a label that wraps before its figure moves. */
+.explainbody { padding-right: 6px; }
+.explainsheet .kvrow > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .explainfoot { flex: none; min-height: 56px; align-items: center; border-top: 1px solid var(--border); }
 .explainsheet .explainrows { display: grid; gap: 4px; }
 .explainsheet .kvrow > :last-child { white-space: nowrap; }
@@ -496,6 +500,13 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .poachrow select { max-width: 100%; }
 .switchrow { gap: 10px; min-height: 44px; cursor: pointer; flex-wrap: nowrap; }
 .switchrow input { flex: none; width: 40px; height: 22px; accent-color: var(--accent); }
+/* Page batch P11, item 4: the night-stop tick's name, then its sentence. */
+.switchrow .nightstoptext { gap: 2px; min-width: 0; }
+.switchrow .nightstopname { font-weight: 600; }
+/* Page batch P11, item 5: the board row's market as small muted text, never a pill. Item 6: the pay card lands with its
+   first row in view, a little under the sheet's top. */
+.marketnote { white-space: nowrap; }
+.delivered { scroll-margin-top: 8px; }
 .morelist { display: grid; border: 1px solid var(--border); border-radius: var(--radius); }
 .morerow { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-panel); text-align: left; cursor: pointer; }
 .morerow:last-child { border-bottom: 0; }
@@ -771,6 +782,16 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .tap40, .menudd > summary.tap40 { min-width: 40px; }
   label.tap40 { display: flex; align-items: center; gap: 6px; }
   details.fold > summary.tap40 { display: list-item; line-height: 28px; }
+  /* Page batch P11, item 6: the controls P10 left under 40 px get a target at least 40 x 40 at a phone's width: the pay card's
+     figure buttons and every other figure in a key-value list or the load sheet's terms, the cost chip, the Needs you count,
+     the return card's links and the company switch. The idle truck's home button wraps its price line inside its box. */
+  .kv dd .fig, .agree li .fig { min-height: 40px; min-width: 40px; }
+  .profitcard .kv dd .fig { justify-content: flex-end; }
+  .costchip { display: inline-flex; align-items: center; min-height: 40px; min-width: 40px; }
+  .alertdot { height: 40px; min-width: 40px; border-radius: 20px; }
+  .returncard .linkish { min-height: 40px; min-width: 40px; }
+  .coswitch { min-height: 40px; min-width: 40px; }
+  .movebtn .price { white-space: normal; overflow-wrap: anywhere; }
   /* QA item 8: the phone's small-button height came after these and won; Needs you's buttons and a held line's × keep 44 px. */
   .needrow .needact, .caption .capx { min-height: 44px; }
   input, select, textarea { font-size: 16px; min-height: 40px; }

@@ -69,10 +69,10 @@ function lineFigures(line: string): number[] {
   out.push((said[1] === "−" ? -1 : 1) * n(said[2]!));
   const aside = /after setting aside (.*?)\. This card/.exec(line);
   if (aside) for (const m of aside[1]!.matchAll(/([\d,]+) (?:for|toward)/g)) out.push(n(m[1]!));
-  // Page batch P4, U1: the clause's one signed figure; page batch P8, item 2: "This card doesn't count that {d} against the
-  // load" (more to the minimum) or "so this card counts {d} more against the load" (less).
-  const rent = /This card doesn't count that ([\d,]+) against the load\.|so this card counts ([\d,]+) more against the load\./.exec(line);
-  if (rent) out.push(rent[1] ? n(rent[1]) : -n(rent[2]!));
+  // Page batch P4, U1: the clause's one signed figure; page batch P11, item 8: what it does to profit against the board's
+  // figure (the whole gap, "That is why profit is {d} above/below the board's", or its part, "That adds/takes {d} ...").
+  const rent = /That is why profit is ([\d,]+) (above|below) the board's\.|That adds ([\d,]+) to profit against the board's\.|That takes ([\d,]+) off profit against the board's\./.exec(line);
+  if (rent) out.push(rent[1] ? (rent[2] === "below" ? -1 : 1) * n(rent[1]) : rent[3] ? n(rent[3]) : -n(rent[4]!));
   const detention = /Detention added ([\d,]+), which the board doesn't count\./.exec(line);
   if (detention) out.push(n(detention[1]!));
   const paid = /The load paid ([\d,]+) (less|more) than it was booked at\./.exec(line);
@@ -218,7 +218,8 @@ describe("H5: a dispatcher's load gets the minimum clause from its entry's credi
     expect(hand.rent).toMatchObject({ counted: 90, found: 240 });
     const disp = dispatcherSaidAt(w, c, truck, l, row.be, row.dh, 240, 155.2, 90)!;
     expect(disp.rent).toEqual(hand.rent);
-    expect(boardSaidLine(disp)).toContain("150 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. This card doesn't count that 150 against the load.");
+    // Page batch P11, item 8: the clause's second sentence says what it does to profit against the board's.
+    expect(boardSaidLine(disp)).toMatch(/150 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway\. (That adds 150 to profit against the board's|That is why profit is 150 above the board's)\./);
     // No credit counted at booking: null, as boardSaidAt gives it.
     expect(dispatcherSaidAt(w, c, truck, l, row.be, row.dh, 240, 155.2, null)!.rent).toEqual(boardSaidAt(w, truck, l, row.be, { credit: null, drawFd: 0, asides }, 240)!.rent);
     // An entry written before creditFd was kept: no clause.
@@ -324,7 +325,9 @@ describe("P3b: the pay card speaks of the week the settlement billed; detention 
     expect(d.said.rent).toMatchObject({ found: 50 });
     const line = boardSaidLine(d.said, { profit, detention: x.detention, load: x.load });
     const dRent = Math.abs(50 - d.said.rent!.counted).toLocaleString("en-US");
-    expect(line).toContain(50 > d.said.rent!.counted ? `${dRent} more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. This card doesn't count that ${dRent} against the load.` : `${dRent} less of the lessor's share than the board counted paid this week's lease minimum, so this card counts ${dRent} more against the load.`);
+    // Page batch P11, item 8: the clause's second sentence, the whole gap or its part.
+    expect(line).toContain(50 > d.said.rent!.counted ? `${dRent} more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. ` : `${dRent} less of the lessor's share than the board counted paid this week's lease minimum. `);
+    expect(line).toMatch(50 > d.said.rent!.counted ? new RegExp(`(That adds ${dRent} to profit against|That is why profit is ${dRent} above) the board's\\.`) : new RegExp(`(That takes ${dRent} off profit against|That is why profit is ${dRent} below) the board's\\.`));
     expect(line).not.toContain("next week");
     expect(sum(lineFigures(line))).toBe(profit);
     console.log(`P3b-1: ${line} (card ${profit})`);

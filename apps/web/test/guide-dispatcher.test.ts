@@ -21,7 +21,8 @@ const OLD_EMPTY = row("Max empty miles", "How far a truck will run empty to a pi
 const OLD_MOVE = row("Move idle trucks", "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer");
 // Page batch P10, item 5: with the limits on, each row is named by the form's own label for its field.
 const EMPTY = `${PENDING.emptyUpToPickup} … mi`;
-const MOVE = row(`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer");
+// Page batch P11, item 9: with the limits on, every row of the table ends with a period.
+const MOVE = row(`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer.");
 
 describe("the guide's Standing orders at the live config", () => {
   it("the empty miles to the form's cap and the reach, the empty-run tick and its hint, the home region", () => {
@@ -49,7 +50,7 @@ describe("the guide's Standing orders at the live config", () => {
 
   it("each part reads its own switch: the reach off, the run rule off, the estimated miles", () => {
     const noReach = orders(withLimits(GAME_CONFIG, { reach: { ...GAME_CONFIG.dispatcher.limits.reach, enabled: false } }));
-    expect(noReach).toContain(row(EMPTY, "How far a truck will run empty to a pickup (up to 800)"));
+    expect(noReach).toContain(row(EMPTY, "How far a truck will run empty to a pickup (up to 800)."));
     const noRun = orders(withLimits(GAME_CONFIG, { repositionPays: false }));
     expect(noRun).toContain(MOVE);
     expect(noRun).toContain(`<td>${PENDING.limitsRegionLabel}</td>`);

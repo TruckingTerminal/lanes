@@ -252,7 +252,9 @@ export function TwoTapSlot({ k, live, onGo, onCancel, children }: { k: string; l
  * tap opens the row in its place (closing any other) and does nothing else; the row's action does `go`. A figure moving, the
  * button leaving the page or another truck's card in its place closes it for good.
  */
-export function TwoTap({ t, x, go, children }: { t: Truck; x: TapAsk; go: (ev: MouseEvent) => void; children: (tap: (ev: MouseEvent) => void) => ComponentChildren }): JSX.Element {
+// Page batch P11, item 1: `t` is whose button it is, by id: a truck, or a yard trailer's stand-in ({ id: -trailerId }), so a
+// button with no truck takes the same row.
+export function TwoTap({ t, x, go, children }: { t: { id: number }; x: TapAsk; go: (ev: MouseEvent) => void; children: (tap: (ev: MouseEvent) => void) => ComponentChildren }): JSX.Element {
   useData();
   const open = S.tapConfirm;
   const live = askStands(open, t, x) ? x : null;

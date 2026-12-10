@@ -14,6 +14,7 @@ import { needs as waiting, nextRoundHour, openNeed } from "../logic.js";
 import { bumpData, clockMin, fsActive, fsEnabled, S, setTab, SPEEDS, toggleFullscreen, truckWords, useData, useTick } from "../state.js";
 import { Badge, Btn } from "./bits.js";
 import { FIXES } from "../copy-fixes.js";
+import { TwoTap } from "./SitsUI.js";
 import { choosing } from "./ChooseHub.js";
 
 /**
@@ -86,7 +87,8 @@ function CompanySwitch(): JSX.Element | null {
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Page batch P11, item 1: Escape inside a row's confirm (which cancels it, and marks the key handled) leaves the list open.
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setOpen(false);
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {
@@ -140,7 +142,8 @@ function NeedsButton(): JSX.Element {
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Page batch P11, item 1: Escape inside a row's confirm (which cancels it, and marks the key handled) leaves the list open.
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setOpen(false);
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {
@@ -170,20 +173,40 @@ function NeedsButton(): JSX.Element {
                 {n.company ? <span class="muted small">{n.company === "carrier" ? BROKERAGE.kindCarrier : BROKERAGE.kindBrokerage} · </span> : null}
                 {n.text}
               </button>
-              {/* R9: every row carries its action; it acts where it can, else it opens the card with the fix. */}
-              <Btn
-                sm
-                primary
-                class="needact"
-                onClick={(ev: MouseEvent) => {
-                  setOpen(false);
-                  if (n.company && S.game && kindInView(S.game) !== n.company) switchCompany(n.company);
-                  if (n.run) n.run(ev);
-                  else openNeed(n);
-                }}
-              >
-                {n.button}
-              </Btn>
+              {/* R9: every row carries its action; it acts where it can, else it opens the card with the fix. Page batch P11,
+                  item 1: a row whose action commits a truck or spends cash (`tap`) takes P9's second tap; the list stays
+                  open on the first, and the row's action does what the one tap did. */}
+              {n.tap && n.run ? (
+                <TwoTap
+                  t={n.tap.t}
+                  x={n.tap.x}
+                  go={(ev) => {
+                    setOpen(false);
+                    if (n.company && S.game && kindInView(S.game) !== n.company) switchCompany(n.company);
+                    n.run!(ev);
+                  }}
+                >
+                  {(tap) => (
+                    <Btn sm primary class="needact" onClick={tap}>
+                      {n.button}
+                    </Btn>
+                  )}
+                </TwoTap>
+              ) : (
+                <Btn
+                  sm
+                  primary
+                  class="needact"
+                  onClick={(ev: MouseEvent) => {
+                    setOpen(false);
+                    if (n.company && S.game && kindInView(S.game) !== n.company) switchCompany(n.company);
+                    if (n.run) n.run(ev);
+                    else openNeed(n);
+                  }}
+                >
+                  {n.button}
+                </Btn>
+              )}
               {n.second ? (
                 <Btn
                   sm

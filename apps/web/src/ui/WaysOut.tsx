@@ -8,7 +8,7 @@ import { Btn, Card } from "./bits.js";
 import { confirmSpend } from "./Confirm.js";
 import { NoticeLine } from "./LimitsUI.js";
 import { hubWithState } from "../limitsui.js";
-import { exitHomeTap } from "../sitsui.js";
+import { exitHomeTap, runTap } from "../sitsui.js";
 import { TwoTap } from "./SitsUI.js";
 
 /** An exit's line: where, how far, what it costs, how long, and the loads that pay there. */
@@ -55,20 +55,15 @@ export function WaysOutRows({ t, label }: { t: Truck; label?: boolean }): JSX.El
           <div class="row" key={e.hub}>
             <span class="small grow">{exitLine(w, e)}</span>
             {/* Page batch P10, item 1: the run home ("Send home · back to work") takes P9's second tap, with the row's own
-                figures (sitsui.ts exitHomeTap); a run to another town stays one tap (the producer's list). */}
-            {e.home ? (
-              <TwoTap t={t} x={exitHomeTap(w, e)} go={(ev) => takeExit(t, e, ev)}>
-                {(tap) => (
-                  <Btn sm primary={i === 0} onClick={tap}>
-                    {exitButton(w, e)}
-                  </Btn>
-                )}
-              </TwoTap>
-            ) : (
-              <Btn sm primary={i === 0} onClick={(ev) => takeExit(t, e, ev)}>
-                {exitButton(w, e)}
-              </Btn>
-            )}
+                figures (sitsui.ts exitHomeTap). Page batch P11, item 1: a run to another town takes it too, the row naming the
+                town (sitsui.ts runTap); the row's action is the old press, R6's card still following over a share of cash. */}
+            <TwoTap t={t} x={e.home ? exitHomeTap(w, e) : runTap(w, e, "exit")} go={(ev) => takeExit(t, e, ev)}>
+              {(tap) => (
+                <Btn sm primary={i === 0} onClick={tap}>
+                  {exitButton(w, e)}
+                </Btn>
+              )}
+            </TwoTap>
           </div>
         ))
       ) : (

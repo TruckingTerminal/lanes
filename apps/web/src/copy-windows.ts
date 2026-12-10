@@ -74,7 +74,9 @@ export const WINDOWS = withGrammar({
   // §7 Julia's first lines, once each.
   iuliiaFirstSheet: "Every load has a pickup and a delivery deadline. Miss either and the poster claims against you; the sheet shows how much.",
   iuliiaFirstBusy: (truck: number) => `You can book truck ${truck}'s next load now, while it's still on this one. One ahead, never two.`,
-  iuliiaFirstClosing: "This one's pickup is closing soon, so its rate climbs each round until then. Wait too long and nobody hauls it.",
+  // Page batch P11, item 7 (Board.tsx, the first row carrying the closing mark): the line names the mark the row carries, in
+  // the board's own words (`mark`, closing's own string for that row), in place of "This one's".
+  iuliiaFirstClosing: (mark: string) => `A load marked "${mark}" has a pickup closing soon, so its rate climbs each round until then. Wait too long and nobody hauls it.`,
   iuliiaFirstClaim: (cause: string) => cause,
   claimCauseLate: (place: string, late: string, fd: string) => (late ? `Late at ${place} by ${late}: ${fd} FD.` : `Late at ${place}: ${fd} FD.`),
   claimCauseNoShow: (place: string, fd: string) => `A no-show at ${place}: ${fd} FD.`,

@@ -11,7 +11,8 @@ import { nextRoundHour, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
-import { bookedSitOf, nextHeldLine, reachShown, reachStepMi, reachWidest } from "../sitsui.js";
+import { bookedSitOf, nextBookTap, nextHeldLine, reachShown, reachStepMi, reachWidest } from "../sitsui.js";
+import { TwoTap } from "./SitsUI.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
 import { recordSent } from "./panels/Dispatcher.js";
@@ -399,9 +400,16 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       <p class="muted small">{PENDING.nextCardLeaves(to, x.outRatio.toFixed(2))}</p>
       {x.mark ? <p class="small warn nextmark">{nextMarkLine(w, ownerOf(t), x.mark)}</p> : null}
       <div class={isPhone() ? "stack" : "row"}>
-        <Btn primary onClick={book}>
-          {PENDING.nextCardBook(l.bookNow.toFixed(2))}
-        </Btn>
+        {/* Page batch P11, item 1: Book now takes P9's second tap, the row with the card's own lane, empty miles and profit
+            (sitsui.ts nextBookTap); the row's action is the one tap's book, days-off warning and all. Bid stays one tap
+            (a bid can be withdrawn: cancel_bid). */}
+        <TwoTap t={t} x={nextBookTap(w, x.row)} go={book}>
+          {(tap) => (
+            <Btn primary onClick={tap}>
+              {PENDING.nextCardBook(l.bookNow.toFixed(2))}
+            </Btn>
+          )}
+        </TwoTap>
         {suggest !== null && !bidOut && !bidIn ? (
           <Btn sm class="nextbid" onClick={bid}>
             {PENDING.nextCardBid(suggest.toFixed(2))}

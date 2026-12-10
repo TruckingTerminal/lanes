@@ -33,6 +33,8 @@ import { CONFIRM } from "../../copy.js";
 import { DOOR } from "../../copy.js";
 import { layerDay } from "../../tabs.js";
 import { PENDING } from "../../copy-pending.js";
+import { ownerReturnTap, refurbTap, rentTap } from "../../sitsui.js";
+import { TwoTap } from "../SitsUI.js";
 
 const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
 const name = (e: Equipment) => TRAILER_NAME[e].toLowerCase();
@@ -81,6 +83,8 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
   const c = ownerOf(t);
+  // Page batch P11, item 1: the trailer picked to rent, held by the page so the confirm row names it.
+  const [rentType, setRentType] = useState<Equipment>(TYPES[0]!);
   if (!w.cfg.assets.enabled || t.lease !== "owned") return null;
   const leasedIn = t.lessorId !== 0 && t.lessorId !== c.id;
   const standing = t.status === "idle" || t.status === "parked";
@@ -106,21 +110,18 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
       ))}
       {canRent ? (
         <>
-          <select id={`rent-${t.id}`} aria-label="Trailer to rent">
+          <select id={`rent-${t.id}`} aria-label="Trailer to rent" value={rentType} onChange={(ev) => setRentType((ev.currentTarget as HTMLSelectElement).value as Equipment)}>
             {TYPES.map((e) => (
               <option key={e} value={e}>
                 {TRAILER_NAME[e]} · {fd(w.cfg.assets.rental.weeklyFd[e])}/wk
               </option>
             ))}
           </select>
-          <Btn
-            onClick={() => {
-              const e = (document.getElementById(`rent-${t.id}`) as HTMLSelectElement).value as Equipment;
-              act({ type: "rent_trailer", truckId: t.id, trailer: e }, `Rented a ${name(e)}, ${w.cfg.assets.rental.minWeeks} weeks minimum`);
-            }}
-          >
-            Rent
-          </Btn>
+          {/* Page batch P11, item 1: a rental bills its week from cash for a minimum term, so Rent takes P9's second tap, the
+              row with the trailer picked, its week and the term (sitsui.ts rentTap). */}
+          <TwoTap t={t} x={rentTap(w, rentType, name(rentType))} go={() => act({ type: "rent_trailer", truckId: t.id, trailer: rentType }, `Rented a ${name(rentType)}, ${w.cfg.assets.rental.minWeeks} weeks minimum`)}>
+            {(tap) => <Btn onClick={tap}>Rent</Btn>}
+          </TwoTap>
         </>
       ) : null}
       {trade ? (
@@ -137,7 +138,13 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           <Btn onClick={() => act({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum")}>Offer for lease /wk</Btn>
         </>
       ) : null}
-      {leasedIn && t.status === "idle" ? <Btn onClick={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>Return to its owner</Btn> : null}
+      {/* Page batch P11, item 1: it can't be undone, and inside the term the weeks left come from cash: P9's second tap
+          (sitsui.ts ownerReturnTap). */}
+      {leasedIn && t.status === "idle" ? (
+        <TwoTap t={t} x={ownerReturnTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>
+          {(tap) => <Btn onClick={tap}>Return to its owner</Btn>}
+        </TwoTap>
+      ) : null}
     </>
   );
 }
@@ -182,10 +189,16 @@ export function YardCard(): JSX.Element | null {
               {TRAILER_NAME[tr.type]} · {pct(cond)} · {Math.round(tr.odometer / 1000)}k of {Math.round(a.trailer.lifeMi[tr.type] / 1000)}k mi
               {tr.status === "listed" ? <span class="muted"> · for sale</span> : tr.refurbUntilT !== null ? <span class="muted"> · in the shop</span> : null}
             </span>
+            {/* Page batch P11, item 1: the bill comes from cash: P9's second tap (sitsui.ts refurbTap); a trailer has no truck, so
+                the row is keyed to its stand-in, { id: -tr.id }. */}
             {refurb ? (
-              <Btn sm onClick={() => act({ type: "refurbish_trailer", trailerId: tr.id }, "In the shop for a day")}>
-                Refurbish · {fd(a.trailer.refurbFd[tr.type])}
-              </Btn>
+              <TwoTap t={{ id: -tr.id }} x={refurbTap(w, tr)} go={() => act({ type: "refurbish_trailer", trailerId: tr.id }, "In the shop for a day")}>
+                {(tap) => (
+                  <Btn sm onClick={tap}>
+                    Refurbish · {fd(a.trailer.refurbFd[tr.type])}
+                  </Btn>
+                )}
+              </TwoTap>
             ) : null}
             {tr.status === "dropped" && tr.refurbUntilT === null ? (
               <Btn sm onClick={() => act({ type: "list_trailer", trailerId: tr.id, askFd: value, floorFd: value * 0.6, stepFd: value * 0.05 }, `Listed at ${fd(value)} FD`)}>

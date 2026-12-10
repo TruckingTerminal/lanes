@@ -39,7 +39,7 @@ import { fdFull, hoursLabel, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { didLine, didLines, DID_LINES, nextMarkLine, nextThree, noBidLine, placeWithState, rentWeekSaid, roundHH, wontWords, wouldBidOf } from "../src/limitsui.js";
 import { checkIdleAlerts, satTitle, todayIdleLine, wallLine, wallTrucks } from "../src/logic.js";
-import { bookableNow, handOn, leaseMinimumLine, rentCreditLine, runYoursLine, sheetCashOf, signedFd, sitFigure, sitWays } from "../src/sitsui.js";
+import { bookableNow, handOn, leaseMinimumLine, rentCreditLine, runYoursLine, sheetCashOf, signedFd, sitFigure, sitWays, wallReachMi } from "../src/sitsui.js";
 import { feed, S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { outsideLines } from "../src/ui/LimitsUI.js";
@@ -451,7 +451,8 @@ describe("B1: the idle card's promise is the engine's own", () => {
       expect(ans.bids).toHaveLength(1);
       expect(wallTrucks().some((x) => x.id === truck.id)).toBe(true);
       const title = wallLine(truck);
-      expect(title).toBe(PENDING.stuckBids(truckNumber(w, truck), w.net.places[truck.place]!.name, roundHH(w, ans.roundT)));
+      // Page batch P11, item 2: with a reach for the truck the heading names it (wallReachMi, the reach line's own figure).
+      expect(title).toBe(PENDING.stuckBidsReach(truckNumber(w, truck), w.net.places[truck.place]!.name, fdFull(wallReachMi(w, c, truck)), roundHH(w, ans.roundT)));
       expect(title).not.toContain("nothing in reach pays");
       expect(sitFigure(w, truck)).toMatch(/^As things stand, your dispatcher bids on /);
       // A dispatch team that covers under all its trucks: the card says the round may pass this one over.

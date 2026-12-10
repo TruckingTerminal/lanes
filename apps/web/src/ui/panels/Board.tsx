@@ -3,6 +3,7 @@ import { Window } from "../Window.js";
 import { markStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
+import { marketLine } from "../../hubcard.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
@@ -347,7 +348,7 @@ function LoadCard({ r, truck, name }: { r: BoardRow; truck: Truck; name: (i: num
   // Client batch W (the director's §1): the windows under the lane, in the order the player meets them.
   const win = windowLine(S.game!.w, l);
   const pay = r.block ? null : rowYourPay(S.game!.w, r);
-  if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing));
+  if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!))));
   return (
     <button type="button" class={cls("loadcard stamped", r.block && "blocked")} onClick={() => openLoad(l.id)} title={`${name(l.origin)} → ${name(l.dest)}`}>
       <span class="l1">
@@ -365,7 +366,8 @@ function LoadCard({ r, truck, name }: { r: BoardRow; truck: Truck; name: (i: num
       {win?.closing ? <span class="l3 small warn">{WINDOWS.closing(win.closing)}</span> : null}
       <span class="chips">
         <Chips r={r} truck={truck} />
-        {r.heat >= 1.5 ? <span class="chip good">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="chip">{BOARD.tightTo(name(l.dest))}</span> : null}
+        {/* Page batch P11, item 5: the market is small muted text, not a pill, so the one pill on a row is its profit. */}
+        {r.heat >= 1.5 ? <span class="small muted marketnote">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="small muted marketnote">{BOARD.tightTo(name(l.dest))}</span> : null}
       </span>
       {/* dispatcher.limits (the director's ruling 1 of 2026-12-08): your pay under the chip, small and grey, for a truck the
           owner drives; never added to the profit. */}
@@ -651,6 +653,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             [LOAD.miles, <Fig k="board.deadhead" label={LOAD.miles} ctx={fx}>{LOAD.milesValue(Math.round(l.miles).toLocaleString("en-US"), Math.round(r.dh))}</Fig>],
             [LOAD.driving, `${l.routeHours.toFixed(1)} h`],
             [LOAD.reloadAt(w.net.hubs[l.dest]!.name), LOAD.reloadValue(reloadLabel(l.dest, l.equipment), Math.round(r.reloadMi))],
+            // Page batch P11, item 5: the market beside the reload, each with its own number (marketLine).
+            marketLine(w, l),
           ]}
         />
       </Card>

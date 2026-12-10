@@ -114,6 +114,20 @@ export function nightStop(w: World, t: Truck, c: Company): NightStop {
   }
   return best ? { kind: "site", siteId: best.id, lat: best.lat, lon: best.lon } : { kind: "shoulder" };
 }
+/**
+ * Page batch P11, item 4: whether the truck card's shoulder line points to the night-stop tick: the choice offered
+ * (businesses.parking.stopInTown), not chosen, and the page's own reading (nightStop, with "town" chosen) not the shoulder
+ * again tonight. Without stopInTownMidLeg a truck midway along its leg can only reach the shoulder whatever is ticked, so
+ * the pointer is left out then; with it, the engine picks the town at the night itself, which the page can't tell, so the
+ * pointer stands (its words promise only "when one is in reach").
+ */
+export function shoulderPointerShown(w: World, t: Truck, c: Company): boolean {
+  const k = w.cfg.businesses;
+  if (!k.enabled || !k.parking.stopInTown || c.nightStop === "town") return false;
+  const ticked = nightStop(w, t, { ...c, nightStop: "town" });
+  return ticked !== null && ticked.kind !== "shoulder";
+}
+
 function siteMile(w: World, route: NonNullable<ReturnType<typeof legRoute>>, siteId: number): number {
   const s = w.sites[siteId - 1]!;
   for (let i = 0; i < route.edges.length; i++) {

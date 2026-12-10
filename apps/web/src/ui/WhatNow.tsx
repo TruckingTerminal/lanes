@@ -25,7 +25,7 @@ import { FIXES } from "../copy-fixes.js";
 import { aboutFd } from "../brokersignal.js";
 import { emptyRun } from "../rolling.js";
 import { askFigures, askLines, homeNoDrive, spanLabel, whenAt } from "../windowsui.js";
-import { exitHomeTap, homeDaysOf, homeTap, type TapAsk } from "../sitsui.js";
+import { exitHomeTap, homeDaysOf, homeTap, returnLeaseTap, runTap, type TapAsk } from "../sitsui.js";
 import { TwoTap } from "./SitsUI.js";
 
 /**
@@ -203,7 +203,11 @@ function words(a: NextAction): Words {
           button: NOW.collectButton,
           go: () => setTab("finance"),
         };
-      if (l?.kind === "lease") return { red: true, action: NOW.leaseAction(truckNo(l.truckId)), reason: `${reason} ${NOW.leaseReason2(fd(leaseMinFor(w, w.trucks[l.truckId - 1]!)))}`, button: NOW.leaseButton, go: () => act({ type: "return_lease", truckId: l.truckId }, NOW.leaseButton) };
+      // Page batch P11, item 1: returning the lease can't be undone: P9's second tap, the row with the engine's effects.
+      if (l?.kind === "lease") {
+        const lt = w.trucks[l.truckId - 1]!;
+        return { red: true, action: NOW.leaseAction(truckNo(l.truckId)), reason: `${reason} ${NOW.leaseReason2(fd(leaseMinFor(w, lt)))}`, button: NOW.leaseButton, go: () => act({ type: "return_lease", truckId: l.truckId }, NOW.leaseButton), tap: { t: lt, x: { ...returnLeaseTap(w, lt), key: "now:lease:return" } } };
+      }
       if (l?.kind === "sell") return { red: true, action: NOW.sellAction(truckNo(l.truckId)), reason: `${reason} ${NOW.sellReason2(fd(l.valueFd), fd(a.debt.shortFd))}`, button: NOW.sellButton, go: () => setTab("fleet") };
       return { red: true, action: NOW.noneAction, reason, button: NOW.noneButton, go: () => setTab("guide") };
     }
@@ -295,7 +299,8 @@ function words(a: NextAction): Words {
       // §6: the run to the hand-over, priced as the engine drives it (rolling.ts emptyRun).
       const t = w.trucks[a.truckId - 1]!;
       const run = emptyRun(w, t, t.hub, a.hub);
-      return { action: FIXES.handOverReady(w.net.hubs[a.hub]!.name, run.mi), reason: FIXES.handOverWhy(truckNo(t.id)), button: run.cash ? PENDING.handOverGoCash(run.fd, run.time) : FIXES.handOverGo(run.fd, run.time), go: () => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[a.hub]!.id }, FIXES.handOverSent) };
+      // Page batch P11, item 1: the run to the hand-over is an empty run: P9's second tap, the run's own figures (runTap).
+      return { action: FIXES.handOverReady(w.net.hubs[a.hub]!.name, run.mi), reason: FIXES.handOverWhy(truckNo(t.id)), button: run.cash ? PENDING.handOverGoCash(run.fd, run.time) : FIXES.handOverGo(run.fd, run.time), go: () => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[a.hub]!.id }, FIXES.handOverSent), tap: { t, x: runTap(w, { hub: a.hub, mi: run.mi, fd: run.fd, cash: run.cash }, "now") } };
     }
     case "stranded": {
       const t = w.trucks[a.truckId - 1]!;
@@ -307,8 +312,9 @@ function words(a: NextAction): Words {
         reason: `${PENDING.strandedReason(exitLine(w, first))}${next ? ` ${PENDING.strandedNext(exitLine(w, next))}` : ""}`,
         button: exitButton(w, first),
         go: () => takeExit(t, first),
-        // Page batch P10, item 1: the run home ("Send home · back to work") takes a second tap, as on the Truck tab.
-        ...(first.home ? { tap: { t, x: exitHomeTap(w, first) } } : {}),
+        // Page batch P10, item 1: the run home ("Send home · back to work") takes a second tap, as on the Truck tab. Page batch
+        // P11, item 1: a run to another town too (runTap).
+        tap: { t, x: first.home ? exitHomeTap(w, first) : runTap(w, first, "now") },
       };
     }
     case "step": {

@@ -32,6 +32,7 @@ import {
   resting,
   roundT,
   placeOfHub,
+  reachLimit,
   seasonality,
   stars,
   vettingBlock,
@@ -66,16 +67,16 @@ import { emptyRun } from "./rolling.js";
 import { firstLoadLocked } from "./tutorial.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { myTenders } from "./ui/panels/Contracts.js";
-import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, realUntil, signedPct, TRAILER_NAME, weekday } from "./format.js";
+import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, signedPct, TRAILER_NAME, weekday } from "./format.js";
 import { Btn } from "./ui/bits.js";
 import { economyConfig } from "@lanes/config";
 import { askFigures, atHomeMarket, brokerageClosing, claimCause, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
-import { firstOrders, limitsShown, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
+import { firstOrders, limitsShown, nextThree, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
 import { canStopRuns, openLimitsSheet, stopEmptyRuns } from "./ui/LimitsUI.js";
-import { noLoadHours, satDue, SIT_FIGURE_HOURS, sitFigure, wallReachMi } from "./sitsui.js";
-import { SitWays } from "./ui/SitsUI.js";
+import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
+import { SitWays, TwoTap } from "./ui/SitsUI.js";
 
 /** Game reasoning the panels share: idle diagnoses, status lines, crew lines, reload and season reads. */
 
@@ -153,14 +154,44 @@ export const wallTrucks = (): Truck[] => {
  * the engine's answer bidding for the truck at the next round (limitsui.ts wouldBidOf), nothing pays at Book now and the
  * dispatcher bids then, so the heading never says nothing pays over a card that says it bids.
  */
+/*
+ * Page batch P11, item 2: with the limits on and a reach for the truck (dispatcherLimits.ts reachLimit), the line names the
+ * miles wallAt counted (sitsui.ts wallReachMi, the reach line's own figure), so "nothing pays" never stands bare over a Next
+ * load card past it that pays; the wall card adds wallFarther under it. With the limits off, the lines as before.
+ */
 export function wallLine(t: Truck): string {
   const w = S.game!.w;
   const wall = wallAt(t);
   const place = w.net.places[t.place]!.name;
   if (wall.reason) return NEEDS.stuck(truckNo(t.id), place, wall.reason);
-  const ans = limitsShown(w) ? wouldBidOf(w, ownerOf(t), t) : null;
-  if (ans && ans.skip === null && ans.bids.length > 0) return PENDING.stuckBids(truckNo(t.id), place, roundHH(w, ans.roundT));
+  const c = ownerOf(t);
+  const ans = limitsShown(w) ? wouldBidOf(w, c, t) : null;
+  const bids = ans !== null && ans.skip === null && ans.bids.length > 0;
+  const reach = limitsShown(w) ? reachLimit(w, c, t) : null;
+  if (reach) {
+    const mi = fdFull(wallReachMi(w, c, t));
+    return bids ? PENDING.stuckBidsReach(truckNo(t.id), place, mi, roundHH(w, ans!.roundT)) : PENDING.stuckPaysReach(truckNo(t.id), place, mi);
+  }
+  if (bids) return PENDING.stuckBids(truckNo(t.id), place, roundHH(w, ans!.roundT));
   return NEEDS.stuckPays(truckNo(t.id), place);
+}
+
+/**
+ * Page batch P11, item 2: on the wall card under its heading (ui/panels/Fleet.tsx IdleAlerts), when the truck's first Next
+ * load card (limitsui.ts nextThree, the one pick the card shows) is past the reach the heading names (wallReachMi), pays
+ * over 0 at Book now, and the owner may book it now (sitsui.ts bookableNow): its lane, empty miles and profit, the card's
+ * own figures. Null otherwise, and with the limits off.
+ */
+export function wallFarther(t: Truck): string | null {
+  const w = S.game!.w;
+  if (!limitsShown(w)) return null;
+  const c = ownerOf(t);
+  if (!reachLimit(w, c, t)) return null;
+  const first = nextThree(w, c, t)[0];
+  if (!first) return null;
+  const row = first.row;
+  if (row.dh <= wallReachMi(w, c, t) || !(row.profitBook > 0.5) || !bookableNow(w, c, t, row)) return null;
+  return PENDING.stuckFarther(placeWithState(w, row.l.originPlace), placeWithState(w, row.l.destPlace), fdFull(row.dh), profitSigned(row.profitBook));
 }
 /**
  * "See the ways out" (the director, 2026-11-09): the ways-out sheet, the truck's exits first (ui/WaysOut.tsx), then the
@@ -340,7 +371,17 @@ export function attentionItems(): Attention[] {
   if (prof.coverage < 0.8) out.push({ key: "dispatch", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary onClick={goStaff}>Hire a dispatcher</Btn> });
   for (const t of trucks) {
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked"))
-      out.push({ key: `defects:${t.id}`, text: NEEDS.defects(truckNo(t.id), t.defects), tone: "warn", fix: <Btn onClick={() => act({ type: "fix_defects", truckId: t.id }, "Defects fixed")}>{NEEDS.fix(fd(t.defects * w.cfg.safety.maintenance.fixFdPerDefect))}</Btn> });
+      // Page batch P11, item 1: the bill comes from cash: P9's second tap (sitsui.ts fixTap), keyed apart from the truck card's.
+      out.push({
+        key: `defects:${t.id}`,
+        text: NEEDS.defects(truckNo(t.id), t.defects),
+        tone: "warn",
+        fix: (
+          <TwoTap t={t} x={{ ...fixTap(w, t), key: "attn:fix" }} go={() => act({ type: "fix_defects", truckId: t.id }, "Defects fixed")}>
+            {(tap) => <Btn onClick={tap}>{NEEDS.fix(fd(t.defects * w.cfg.safety.maintenance.fixFdPerDefect))}</Btn>}
+          </TwoTap>
+        ),
+      });
   }
   return out;
 }
@@ -393,7 +434,15 @@ export interface Need {
   dueMin?: number;
   /** A second action beside the first (UX §1.5: a first call's Open and Pass). */
   second?: { button: string; run: (ev?: MouseEvent) => void };
+  /**
+   * Page batch P11, item 1: a row whose action commits a truck or spends cash (Fix, a tender's Accept, a tired driver's Send
+   * home): its truck and confirm; the first tap opens P9's row in the button's place (ui/TopBar.tsx), and its action does `run`.
+   */
+  tap?: { t: Truck; x: TapAsk };
 }
+
+/** Page batch P11, item 1: a Needs you row's confirm, keyed apart from the same button's on the truck's own card. */
+const needTap = (t: Truck, x: TapAsk): { t: Truck; x: TapAsk } => ({ t, x: { ...x, key: `need:${x.key}` } });
 
 /** R9's order: what's at stake first, then FD at risk a day, then the soonest deadline; ties keep the list's order. */
 export function rankNeeds(list: Need[]): Need[] {
@@ -533,7 +582,7 @@ function needsInView(fleet: boolean): Need[] {
       out.push({ key: `down:${t.id}`, text: NEEDS.truckDown(n, here(t.place), `${weekday(Math.floor((w.t + t.breakdownMin) / w.cfg.time.gameMinutesPerDay))} ${hhmm(w.t + t.breakdownMin)}`), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.seeTruck, run: () => seeTruck(t.id), riskFdPerDay: truckDayCostFd(w, c, t), dueMin: w.t + t.breakdownMin });
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked")) {
       const cost = t.defects * w.cfg.safety.maintenance.fixFdPerDefect;
-      out.push({ key: `defects:${t.id}`, text: NEEDS.defects(n, t.defects), ...at, target: `[data-need="defects:${t.id}"]`, button: NEEDS.fix(fd(cost)), run: () => act({ type: "fix_defects", truckId: t.id }, "Defects fixed") });
+      out.push({ key: `defects:${t.id}`, text: NEEDS.defects(n, t.defects), ...at, target: `[data-need="defects:${t.id}"]`, button: NEEDS.fix(fd(cost)), run: () => act({ type: "fix_defects", truckId: t.id }, "Defects fixed"), tap: needTap(t, fixTap(w, t)) });
     }
     // A rebuild due: an owned truck worn to REBUILD_DUE or under (the shop takes it from rebuildMaxCondition, but that's when
     // it may, not when it's due), idle so the shop can take it, and one the cash covers now (R9: what the player can act
@@ -563,7 +612,8 @@ function needsInView(fleet: boolean): Need[] {
       tab: "fleet",
       target: `[data-need="tender:${l.id}"]`,
       icon: "loads",
-      ...(truck ? { button: NEEDS.accept, run: () => act({ type: "accept_tender", loadId: l.id, truckId: truck.id }, "Tender accepted at your contract rate") } : { button: NEEDS.seeTender }),
+      // Page batch P11, item 1: Accept books the load for the truck: P9's second tap (sitsui.ts tenderTap).
+      ...(truck ? { button: NEEDS.accept, run: () => act({ type: "accept_tender", loadId: l.id, truckId: truck.id }, "Tender accepted at your contract rate"), tap: needTap(truck, tenderTap(w, truck, l)) } : { button: NEEDS.seeTender }),
       riskFdPerDay: rate * l.miles,
       dueMin: l.tenderUntil,
     });
@@ -579,7 +629,10 @@ function needsInView(fleet: boolean): Need[] {
     // labor.homeAtOnce (the director's ruling 2): no Send home inside the home radius; standing there is home.
     if (idle && w.cfg.labor.homeAtOnce && atHomeMarket(w, c, t)) continue;
     // Send home on an idle truck is an empty run: priced, and R6's card past guard.confirmShareOfCash, as on the Truck card (QA item 8).
-    out.push({ key: `tired:${t.id}`, text: NEEDS.tired(d.owner ? "You" : d.name, d.awayDays), tab: "fleet", target: `[data-need="tired:${t.id}"]`, button: idle ? NEEDS.sendHome : NEEDS.sendHomeWhenIdle, run: (ev) => (idle ? sendHomePriced(t, ev) : act({ type: "send_home", truckId: t.id }, TRUCK.goingHomeToast, "truck:sendHome")), icon: "staff" });
+    // Page batch P11, item 1: either runs the truck home for days off (now, empty; or after the job, not to be called off):
+    // P9's second tap, the truck card's rows (sitsui.ts homeTap, afterHomeTap).
+    const days = homeDaysOf(w, c);
+    out.push({ key: `tired:${t.id}`, text: NEEDS.tired(d.owner ? "You" : d.name, d.awayDays), tab: "fleet", target: `[data-need="tired:${t.id}"]`, button: idle ? NEEDS.sendHome : NEEDS.sendHomeWhenIdle, run: (ev) => (idle ? sendHomePriced(t, ev) : act({ type: "send_home", truckId: t.id }, TRUCK.goingHomeToast, "truck:sendHome")), icon: "staff", tap: needTap(t, idle ? homeTap(w, c, t, "days", days) : afterHomeTap(w, c, t, "days", days)) });
   }
   // dispatcher.limits (ruling 3): a truck that has sat two days goes first, its line the sat card's title.
   for (const t of fleet ? wallTrucks() : [])
@@ -798,7 +851,19 @@ export function idleWhy(t: Truck): IdleWhy {
     return {
       why: `${TRUCK.noLoadsInRange(trailer, maxDh, hubName)}${best ? ` The nearest freight worth the run is ${plural(best.n, "load")} at ${best.h.name}, ${best.mi} mi away.` : ""}`,
       fixes: [
-        ...(best ? [<Btn primary onClick={() => act({ type: "reposition_truck", truckId: t.id, hubId: best.h.id }, TRUCK.sentEmpty, "truck:sendEmpty")}>{TRUCK.sendEmpty(best.h.name, best.mi)}</Btn>] : []),
+        // Page batch P11, item 1: an empty run, paid from cash: P9's second tap with the run's own figures (sitsui.ts runTap).
+        ...(best
+          ? [
+              (() => {
+                const r = emptyRun(w, t, t.hub, best.i);
+                return (
+                  <TwoTap t={t} x={runTap(w, { hub: best.i, mi: r.mi, fd: r.fd, cash: r.cash }, "why")} go={() => act({ type: "reposition_truck", truckId: t.id, hubId: best.h.id }, TRUCK.sentEmpty, "truck:sendEmpty")}>
+                    {(tap) => <Btn primary onClick={tap}>{TRUCK.sendEmpty(best.h.name, best.mi)}</Btn>}
+                  </TwoTap>
+                );
+              })(),
+            ]
+          : []),
         <Btn onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>,
       ],
     };

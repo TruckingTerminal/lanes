@@ -68,8 +68,13 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
     [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
   ];
   if (night.stopInTown) rows.push([PENDING.nightStopSwitchName, night.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(night.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel]);
-  return rows;
+  // Page batch P11, item 9: one style in the second column: every row ends with a period, as the rows of more than one
+  // sentence already did.
+  return rows.map(([rule, does]) => [rule, ended(does)]);
 }
+
+/** A row's words ending with a period (page batch P11, item 9). */
+const ended = (x: string): string => (/[.!?]$/.test(x) ? x : `${x}.`);
 
 export function operationsPages(cfg: EconomyConfig): GuidePage[] {
   const lab = cfg.labor;

@@ -18,6 +18,8 @@ import {
   homePlan,
   homeward,
   homeMiles,
+  hookedTrailer,
+  placeLegMiles,
   placeEndsInRegionAt,
   lastLostBid,
   handReachMi,
@@ -56,6 +58,7 @@ import {
   type Truck,
   type World,
 } from "@lanes/engine";
+import type { Equipment } from "@lanes/config";
 import { bidCeiling, bidRange, boardRows, clearsNear, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
@@ -304,7 +307,6 @@ export function boardSaidLine(s: BoardSaid, card: CardFigures | null = null): st
     ...(a.insuranceFd >= 0.5 ? [PENDING.paySaidInsurance(fdFull(a.insuranceFd))] : []),
   ];
   // Page batch P4, U1: one signed figure, found less counted, which is what the clause moves the profit by.
-  const rent = s.rent ? { fd: fdFull(Math.abs(s.rent.found - s.rent.counted)), more: s.rent.found > s.rent.counted, newWeek: s.rent.newWeek } : null;
   const parts = p
     ? {
         detention: p.detention >= 1 ? fdFull(p.detention) : null,
@@ -312,6 +314,10 @@ export function boardSaidLine(s: BoardSaid, card: CardFigures | null = null): st
         trip: p.trip !== 0 ? { fd: fdFull(Math.abs(p.trip)), more: p.trip < 0 } : null,
       }
     : null;
+  // Page batch P11, item 8: the lease clause says what it does to profit, the whole gap (`sole`) when nothing else in the line
+  // moves profit from the board's figure, and whether the board counted any of the share at booking (`counted`).
+  const sole = asides.length === 0 && (parts === null || (parts.detention === null && parts.paid === null && parts.trip === null));
+  const rent = s.rent ? { fd: fdFull(Math.abs(s.rent.found - s.rent.counted)), more: s.rent.found > s.rent.counted, newWeek: s.rent.newWeek, counted: s.rent.counted >= 0.5, sole } : null;
   return PENDING.paySaid(signedFd(s.fd), s.dispatcher, asides, rent, parts);
 }
 
@@ -1130,8 +1136,9 @@ export function tapWay(w: World, t: Truck, x: SitWay): { open: SitConfirm | null
 
 /** The confirm row's words for a way that commits: the question with the button's own figures, and its action's name. */
 export function confirmWords(w: World, x: SitWay): { ask: string; go: string } | null {
-  if (x.kind === "book") return { ask: PENDING.sitConfirmBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), profitSigned(x.profitFd)), go: PENDING.sitConfirmBookGo };
-  if (x.kind === "run") return { ask: PENDING.sitConfirmRun(x.exit.mi, x.exit.fd, x.exit.cash, x.exit.home), go: x.exit.home ? PENDING.sitConfirmHomeGo : PENDING.sitConfirmRunGo };
+  // Page batch P11, item 1: the empty miles to the pickup beside the profit, and the town a run goes to, as every such row says them.
+  if (x.kind === "book") return { ask: PENDING.sitConfirmBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), fdFull(x.row.dh), profitSigned(x.profitFd)), go: PENDING.sitConfirmBookGo };
+  if (x.kind === "run") return { ask: PENDING.sitConfirmRun(x.exit.mi, x.exit.fd, x.exit.cash, x.exit.home, x.exit.home ? null : hubWithState(w, x.exit.hub)), go: x.exit.home ? PENDING.sitConfirmHomeGo : PENDING.sitConfirmRunGo };
   return null;
 }
 
@@ -1203,11 +1210,136 @@ export function exitHomeTap(w: World, e: Exit): TapAsk {
   return { key: `home:exit:${e.hub}`, sig: [w.round, e.hub, e.mi, e.fd, e.cash].join("|"), ask: PENDING.sitConfirmRun(e.mi, e.fd, e.cash, true), go: PENDING.sitConfirmHomeGo };
 }
 
+// --- Page batch P11, item 1: every other button that commits the truck or spends cash takes the same second tap ------------
+
+/**
+ * A Next load card's Book now (ui/LimitsUI.tsx NextLoadCard): the card's own lane, empty miles to the pickup and profit at
+ * Book now (the board row's, as the card draws them). The rate, the profit and the miles are in `sig`.
+ */
+export function nextBookTap(w: World, row: BoardRow): TapAsk {
+  const l = row.l;
+  return {
+    key: `next:book:${l.id}`,
+    sig: [w.round, l.id, l.bookNow.toFixed(2), profitSigned(row.profitBook), fdFull(row.dh)].join("|"),
+    ask: PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(row.dh), profitSigned(row.profitBook)),
+    go: PENDING.sitConfirmBookGo,
+  };
+}
+
+/**
+ * The job a trip home queued "after this run" follows (trips.ts setIdle): the load booked ahead when there is one (it goes
+ * first), else the load in hand; null for a truck running empty with neither. `lane`: its lane by its towns' names; `end`
+ * and `mi`: the town it ends at and the engine's own leg miles from there to the home hub's town (world.ts placeLegMiles,
+ * the miles trips.ts startEmptyRun gives the run), null when it ends at the home hub (no run) or no load is named.
+ */
+export function queuedJob(w: World, c: Company, t: Truck): { lane: string | null; end: string | null; mi: string | null } {
+  const id = t.nextLoadId ?? t.loadId ?? undefined;
+  const l = id === undefined ? undefined : w.loads.get(id);
+  if (!l) return { lane: null, end: null, mi: null };
+  const lane = `${w.net.places[l.originPlace]!.name} → ${w.net.places[l.destPlace]!.name}`;
+  if (l.dest === c.homeHub) return { lane, end: null, mi: null };
+  return { lane, end: w.net.places[l.destPlace]!.name, mi: fdFull(placeLegMiles(w, l.destPlace, placeOfHub(c.homeHub))) };
+}
+
+/**
+ * The truck card's two "Send home after this run" buttons (ui/panels/Fleet.tsx SendHomeActions) and Needs you's "Send home
+ * when idle" (logic.tsx needsInView), which queue the trip home for after the job (send_home on a truck at work):
+ * `work`, back to work (Truck.homeAfter), with the miles home when one job is named; `days`, home time (the drivers'
+ * wantsHome), with the queued line's rule and the days off. Neither can be called off (no action clears either). `sig`: the
+ * round, the truck's status, the job in hand and the one booked ahead, and the days.
+ */
+export function afterHomeTap(w: World, c: Company, t: Truck, which: "work" | "days", days: number): TapAsk {
+  const job = queuedJob(w, c, t);
+  const hw = w.cfg.fatigue.homeward;
+  return {
+    key: `home:after:${which}`,
+    sig: [w.round, t.status, t.loadId ?? "", t.nextLoadId ?? "", job.mi ?? "", which === "work" ? "" : days].join("|"),
+    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days),
+    go: which === "work" ? PENDING.sitConfirmHomeGo : PENDING.homeConfirmDaysGo,
+  };
+}
+
+/**
+ * Return lease (the truck card's, and What now?'s lease answer): what actions.ts return_lease does (capacity.ts returnLease,
+ * world.ts detachTruck), with its figures: the crew unseated and kept, the lease deposit back to cash, an owned trailer on
+ * it leaving the books with it (assets on).
+ */
+export function returnLeaseTap(w: World, t: Truck): TapAsk {
+  const seat = [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
+  const crew = seat.length === 0 ? null : seat.some((s) => s.owner) ? "you" : seat.map((s) => s.name).join(" and ");
+  const deposit = t.depositFd > 0.5 ? fdFull(t.depositFd) : null;
+  const tr = w.cfg.assets.enabled ? hookedTrailer(w, t) : null;
+  const trailer = tr !== null && tr.lease === "owned";
+  return {
+    key: "lease:return",
+    sig: [w.round, t.status, t.driverId, t.coDriverId, deposit ?? "", trailer].join("|"),
+    ask: PENDING.returnLeaseConfirm(truckNumber(w, t), crew, deposit, trailer),
+    go: PENDING.returnLeaseGo,
+  };
+}
+
+/** Fix N defects (the truck card, Needs you): the button's own count and price, from cash. */
+export function fixTap(w: World, t: Truck): TapAsk {
+  const fd = fdFull(t.defects * w.cfg.safety.maintenance.fixFdPerDefect);
+  return { key: "fix", sig: [w.round, t.defects, fd].join("|"), ask: PENDING.fixConfirm(t.defects, fd), go: PENDING.fixGo };
+}
+
+/** Send (driver) from (town) on a truck with no driver (labor.busToTruck): the ride's own figures (busui.ts rideWords). */
+export function riderTap(w: World, s: { id: number; name: string; owner?: boolean }, ride: { from: string; time: string; fare: string }): TapAsk {
+  return { key: `rider:${s.id}`, sig: [w.round, s.id, ride.from, ride.time, ride.fare].join("|"), ask: PENDING.riderConfirm(s.owner ? null : s.name, ride.from, ride.time, ride.fare), go: PENDING.riderGo };
+}
+
+/**
+ * An empty run to a town by the owner's hand, outside the idle card's ways (the truck card's Send to …, the ways-out list's
+ * runs, What now?'s): the run's own figures (rolling.ts emptyRun, as its button shows them), the town named. Its action is
+ * the button's old press, which still shows R6's card over guard.confirmShareOfCash of cash.
+ */
+export function runTap(w: World, run: { hub: number; mi: string; fd: string; cash: boolean }, where: "send" | "exit" | "now" | "why" = "send"): TapAsk {
+  // `where`: the button's place (the truck card's Send to, the ways-out list, What now?, the idle reason's own run with the
+  // limits off, logic.tsx), so two on the page at once never open together.
+  return { key: `${where}:${run.hub}`, sig: [w.round, run.hub, run.mi, run.fd, run.cash].join("|"), ask: PENDING.sitConfirmRun(run.mi, run.fd, run.cash, false, hubWithState(w, run.hub)), go: PENDING.sitConfirmRunGo };
+}
+
+/**
+ * Rent (the truck card's trailer rental, assets on): the trailer picked (`type`, its name `name`), its week from cash
+ * (trailers.ts billRentals: assets.rental.weeklyFd) and the minimum term the toast names (assets.rental.minWeeks).
+ */
+export function rentTap(w: World, type: Equipment, name: string): TapAsk {
+  const fd = fdFull(w.cfg.assets.rental.weeklyFd[type]);
+  return { key: `rent:${type}`, sig: [w.round, type, fd].join("|"), ask: PENDING.rentConfirm(name, fd, w.cfg.assets.rental.minWeeks), go: PENDING.rentGo };
+}
+
+/** Needs you's Accept on a contract tender: it books the load for the truck named. */
+export function tenderTap(w: World, t: Truck, l: Load): TapAsk {
+  return { key: `tender:${l.id}`, sig: [w.round, l.id].join("|"), ask: PENDING.tenderConfirm(truckNumber(w, t), w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name), go: PENDING.tenderGo };
+}
+
+/**
+ * "Return to its owner" (ui/panels/Yard.tsx TruckAssetActions, a truck leased in from another player): what actions.ts
+ * return_lease does for it (playerLeases.ts endPlayerLease): inside the lease's minimum term the weeks left are billed to
+ * the owner from cash (`owed`, whole weeks at the weekly price), the crew is unseated (it stays with the company), the
+ * truck goes back to its owner's fleet.
+ */
+export function ownerReturnTap(w: World, t: Truck): TapAsk {
+  const seat = [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
+  const crew = seat.length === 0 ? null : seat.some((s) => s.owner) ? "you" : seat.map((s) => s.name).join(" and ");
+  const today = dayOf(w.t, w.cfg);
+  const owedFd = today < t.leaseMinUntilDay ? Math.ceil((t.leaseMinUntilDay - today) / 7) * t.leaseWeekFd : 0;
+  const owed = owedFd > 0.5 ? fdFull(owedFd) : null;
+  return { key: "lease:owner", sig: [w.round, t.status, t.driverId, t.coDriverId, owed ?? ""].join("|"), ask: PENDING.ownerReturnConfirm(truckNumber(w, t), crew, owed), go: PENDING.ownerReturnGo };
+}
+
+/** A yard trailer's Refurbish (ui/panels/Yard.tsx YardCard): its price from cash (assets.trailer.refurbFd) and its day in the shop. */
+export function refurbTap(w: World, tr: { id: number; type: Equipment }): TapAsk {
+  const fd = fdFull(w.cfg.assets.trailer.refurbFd[tr.type]);
+  return { key: `refurb:${tr.id}`, sig: [w.round, tr.id, fd].join("|"), ask: PENDING.refurbConfirm(TRAILER_NAME[tr.type], fd), go: PENDING.refurbGo };
+}
+
 /** A tap on such a button: its confirm, in place of any other (one at a time); nothing else. */
-export const tapAsk = (t: Truck, x: TapAsk): SitConfirm => ({ truckId: t.id, key: x.key, sig: x.sig });
+export const tapAsk = (t: { id: number }, x: TapAsk): SitConfirm => ({ truckId: t.id, key: x.key, sig: x.sig });
 
 /** Whether the confirm open is this button's, on this truck, against the figures it shows now. */
-export const askStands = (open: SitConfirm | null, t: Truck, x: TapAsk): boolean => open !== null && open.truckId === t.id && open.key === x.key && open.sig === x.sig;
+export const askStands = (open: SitConfirm | null, t: { id: number }, x: TapAsk): boolean => open !== null && open.truckId === t.id && open.key === x.key && open.sig === x.sig;
 
 /**
  * Page batch P6, B3: Today's line for the engine's GameEvent "leaseMinimum" (capacity.ts chargeMinimumRent: a week closed

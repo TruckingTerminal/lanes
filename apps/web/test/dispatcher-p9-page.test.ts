@@ -11,7 +11,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
-import { nextTakes, nextThree, placeWithState, type NextCard } from "../src/limitsui.js";
+import { hubWithState, nextTakes, nextThree, placeWithState, type NextCard } from "../src/limitsui.js";
 import { checkIdleAlerts, idleTitle, stuckTrucks, wallTrucks } from "../src/logic.js";
 import {
   cardRoundHH,
@@ -260,8 +260,9 @@ describe("2: a second tap before a way out that books a load or runs the truck e
       expect(JSON.stringify({ status: l.status, carrier: l.carrierId, next: truck.nextLoadId ?? null, load: truck.loadId, t: truck.status })).toBe(before);
       // The confirm shows the figures the button showed.
       const live = confirmOf(w, truck, ways, tap.open)!;
-      expect(live.ask).toBe(PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), profitSigned((book as Extract<SitWay, { kind: "book" }>).profitFd)));
-      expect(live.go).toBe("Book now");
+      // Page batch P11, item 1: the row names the empty miles to the pickup too, and its action is "Book it".
+      expect(live.ask).toBe(PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull((book as Extract<SitWay, { kind: "book" }>).row.dh), profitSigned((book as Extract<SitWay, { kind: "book" }>).profitFd)));
+      expect(live.go).toBe("Book it");
       // Cancel (no confirm open), another truck, a round passing: the first step.
       expect(confirmOf(w, truck, ways, null)).toBeNull();
       expect(confirmOf(w, { ...truck, id: truck.id + 1_000 }, ways, tap.open)).toBeNull();
@@ -297,9 +298,11 @@ describe("2: a second tap before a way out that books a load or runs the truck e
     await withGame(g, () => {
       const t = tapWay(w, truck, run);
       expect(t.go).toBe(false);
-      expect(confirmWords(w, run)).toEqual({ ask: "Send it? 708 mi empty · about 596 FD from cash", go: "Run empty" });
+      // Page batch P11, item 1: a run to another town names the town, as the button did.
+      const to = `Send it to ${hubWithState(w, 3)}? 708 mi empty · about 596 FD from cash`;
+      expect(confirmWords(w, run)).toEqual({ ask: to, go: "Run empty" });
       expect(confirmWords(w, home)).toEqual({ ask: "Send it home? 1,021 mi empty · about 917 FD from cash", go: "Send home" });
-      expect(confirmOf(w, truck, [run], t.open)?.ask).toBe("Send it? 708 mi empty · about 596 FD from cash");
+      expect(confirmOf(w, truck, [run], t.open)?.ask).toBe(to);
       // A cost that moves: the first step.
       const dearer = { ...run, facts: "708 mi · about 640 FD from cash", exit: { ...(run as Extract<SitWay, { kind: "run" }>).exit, fd: "640" } } as SitWay;
       expect(confirmOf(w, truck, [dearer], t.open)).toBeNull();
@@ -309,7 +312,7 @@ describe("2: a second tap before a way out that books a load or runs the truck e
       expect(tapWay(w, truck, bid)).toEqual({ open: null, go: true });
       expect(tapWay(w, truck, order)).toEqual({ open: null, go: true });
     });
-    expect(PENDING.sitConfirmBook("Thornton, CO", "Baton Rouge, LA", "+2,002")).toBe("Book it? Thornton, CO → Baton Rouge, LA · profit +2,002");
+    expect(PENDING.sitConfirmBook("Thornton, CO", "Baton Rouge, LA", "32", "+2,002")).toBe("Book it? Thornton, CO → Baton Rouge, LA · 32 mi empty · profit +2,002");
     expect(PENDING.sitConfirmCancel).toBe("Cancel");
     // The card: every way's tap goes through tapWay; the action button only does it; Escape cancels; one confirm at a time.
     const ui = src("ui", "SitsUI.tsx");

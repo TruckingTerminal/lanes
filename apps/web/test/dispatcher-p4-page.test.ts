@@ -82,9 +82,9 @@ function lineFigures(line: string): number[] {
   out.push((said[1] === "−" ? -1 : 1) * n(said[2]!));
   const aside = /after setting aside (.*?)\. This card/.exec(line);
   if (aside) for (const m of aside[1]!.matchAll(/([\d,]+) (?:for|toward)/g)) out.push(n(m[1]!));
-  // Page batch P8, item 2: the clause's one figure, as the card does or doesn't count it against the load.
-  const rent = /This card doesn't count that ([\d,]+) against the load\.|so this card counts ([\d,]+) more against the load\./.exec(line);
-  if (rent) out.push(rent[1] ? n(rent[1]) : -n(rent[2]!));
+  // Page batch P11, item 8: the clause's one figure, as what it does to profit against the board's figure.
+  const rent = /That is why profit is ([\d,]+) (above|below) the board's\.|That adds ([\d,]+) to profit against the board's\.|That takes ([\d,]+) off profit against the board's\./.exec(line);
+  if (rent) out.push(rent[1] ? (rent[2] === "below" ? -1 : 1) * n(rent[1]) : rent[3] ? n(rent[3]) : -n(rent[4]!));
   const detention = /Detention added ([\d,]+), which the board doesn't count\./.exec(line);
   if (detention) out.push(n(detention[1]!));
   const paid = /The load paid ([\d,]+) (less|more) than it was booked at\./.exec(line);
@@ -100,11 +100,12 @@ describe("U1: the pay card's lease clause says which way it moved the profit, in
 
   it("found over counted: not counted against the load; found under counted: counted more against it; a later lease week leads the clause", () => {
     // Page batch P8, item 2: the clause says what the card does and doesn't count against the load, never "more profit".
-    expect(boardSaidLine(base)).toContain(" 318 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. This card doesn't count that 318 against the load.");
-    expect(boardSaidLine({ ...base, rent: { counted: 0, found: 318, newWeek: true } })).toContain(". It delivered in a new lease week, so 318 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. This card doesn't count that 318 against the load.");
-    expect(boardSaidLine({ ...base, rent: { counted: 1_100, found: 30, newWeek: false } })).toContain(" 1,070 less of the lessor's share than the board counted paid this week's lease minimum, so this card counts 1,070 more against the load.");
-    // The under side never leads with the new week: what is said is this week's minimum.
-    expect(boardSaidLine({ ...base, rent: { counted: 100, found: 30, newWeek: true } })).not.toContain("new lease week");
+    // Page batch P11, item 8: two short sentences, the second saying what it does to profit against the board's.
+    expect(boardSaidLine(base)).toContain(" 318 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. That adds 318 to profit against the board's.");
+    expect(boardSaidLine({ ...base, rent: { counted: 0, found: 318, newWeek: true } })).toContain(". The lease week turned over before it delivered, so 318 of the lessor's share paid the new week's minimum, which you owe anyway. That adds 318 to profit against the board's.");
+    expect(boardSaidLine({ ...base, rent: { counted: 1_100, found: 30, newWeek: false } })).toContain(" 1,070 less of the lessor's share than the board counted paid this week's lease minimum. That takes 1,070 off profit against the board's.");
+    // Page batch P11, item 8: the under side says the week turned over too, as it did.
+    expect(boardSaidLine({ ...base, rent: { counted: 100, found: 30, newWeek: true } })).toContain(" The lease week turned over before it delivered, so 70 less of the lessor's share than the board counted paid the new week's minimum. That takes 70 off profit against the board's.");
     expect(boardSaidLine(base)).not.toContain("not the");
   });
 
@@ -116,7 +117,7 @@ describe("U1: the pay card's lease clause says which way it moved the profit, in
     expect(sum(lineFigures(line))).toBe(1_453);
     const less = { ...base, rent: { counted: 400, found: 150, newWeek: false } };
     const l2 = boardSaidLine(less, { profit: 900, detention: 12, load: 2_290 });
-    expect(l2).toContain("so this card counts 250 more against the load.");
+    expect(l2).toContain("That takes 250 off profit against the board's.");
     expect(sum(lineFigures(l2))).toBe(900);
   });
 

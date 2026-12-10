@@ -20,6 +20,13 @@ export const PENDING_RULES = {
   // QA's 0.24.1 replay, item 10: no days off, so the days-away count doesn't clear (the director's H: "your days-away count
   // won't clear").
   homeAfterWorkQueued: "Home after this run, then back to work. With no days off, the days-away count doesn't clear.",
+  // Page batch P11, item 3 (Fleet.tsx SendHomeActions, in place of homeAfterWorkQueued): the job the run home follows
+  // (`lane`, "Los Angeles → Cheyenne": the load booked ahead when there is one, else the job in hand; null for an empty run
+  // with no load), the engine's rule that a load booked ahead goes first (trips.ts setIdle), and, when the page names the job,
+  // the miles home from where it ends (`end` its town, `mi` the engine's leg miles, world.ts placeLegMiles, as trips.ts
+  // startEmptyRun drives it; null when it ends at home).
+  homeAfterWorkQueuedJob: (lane: string | null, end: string | null, mi: string | null) =>
+    `Home after ${lane ?? "this run"}, then back to work${end && mi ? `: about ${mi} mi empty from ${end}` : ""}. A load booked ahead goes first. With no days off, the days-away count doesn't clear.`,
   // Under labor.turnWhileEmpty: a truck running empty turns now. An owner-operator gets both buttons, as at work.
   sendHomeNowWork: "Send home now · back to work",
   sendHomeNowDays: (days: number) => `Send home now · Home time · ${days} ${days === 1 ? "day" : "days"} off`,

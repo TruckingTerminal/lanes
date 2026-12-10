@@ -199,7 +199,8 @@ describe("the truck card's next load: one card and a fold (ruling 4 of 2026-12-0
     };
     const buttons = (x: NextCard) => {
       const v = NextLoadCard({ t: truck, x });
-      return { bid: find(v, "nextbid").length, all: JSON.stringify(v, (k, val) => (k === "__o" || k === "_owner" || k === "__" || k === "_parent" ? undefined : val)) };
+      // Page batch P11, item 1: Book now sits in a TwoTap, whose children are the button given its first tap: read as drawn.
+      return { bid: find(v, "nextbid").length, all: JSON.stringify(v, (k, val) => (k === "__o" || k === "_owner" || k === "__" || k === "_parent" ? undefined : k === "children" && typeof val === "function" ? val(() => undefined) : val)) };
     };
     try {
       await withGame(g, () => {

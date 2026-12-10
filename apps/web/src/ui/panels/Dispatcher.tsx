@@ -343,7 +343,12 @@ export function DispatcherCard(): JSX.Element {
       {w.cfg.businesses.parking.stopInTown ? (
         <label class="row switchrow">
           <Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label" onFlip={(on) => act({ type: "set_night_stop", choice: on ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
-          <span class="small" id="nightstop-switch-label">{w.cfg.businesses.parking.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(w.cfg.businesses.parking.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}</span>
+          {/* Page batch P11, item 4: the tick leads with its name, the one string the guide's row and the truck card's shoulder
+              line use (nightStopSwitchName), its sentence under it. */}
+          <span class="stack nightstoptext">
+            <span class="nightstopname">{PENDING.nightStopSwitchName}</span>
+            <span class="small" id="nightstop-switch-label">{w.cfg.businesses.parking.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(w.cfg.businesses.parking.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}</span>
+          </span>
         </label>
       ) : null}
       </div>

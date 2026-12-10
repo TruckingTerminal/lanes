@@ -7,7 +7,7 @@ import { dayOf, type Company, type World } from "@lanes/engine";
 const DISPATCHER_LINE_DAYS = 2;
 import { settleShown, useSettled } from "../settle.js";
 import { GAME_CONFIG } from "../game.js";
-import { skippedSteps, stepDo, stepKey, stepText, walkProgress, walkSteps, type Mood, type WalkStep } from "../walkthrough.js";
+import { haulSubject, ordersWait, skippedSteps, stepDo, stepKey, stepText, walkProgress, walkSteps, type Mood, type WalkStep } from "../walkthrough.js";
 import { iuliiaFace, iuliiaMuted, iuliiaNow, setIuliiaMuted } from "../iuliia.js";
 import { ASSETS, hasAsset } from "../mapart.js";
 import { drawPortrait, type PortraitMood } from "../portrait.js";
@@ -239,8 +239,27 @@ function currentStep(): WalkStep | null {
   const g = S.game!;
   const c = g.player!;
   const steps = walkSteps(GAME_CONFIG, g.w.net.hubs[c.homeHub]?.name);
-  const p = walkProgress(GAME_CONFIG, g.w, c, skippedSteps(S.onboard.seen, g.w, c), (tab) => tabOpen(tab, g.w, c));
+  const p = walkProgress(GAME_CONFIG, g.w, c, skippedSteps(S.onboard.seen, g.w, c), (tab) => tabOpen(tab, g.w, c), stepWaits);
   return p.index >= 0 && !p.skipped ? steps[p.index]! : null;
+}
+
+/** Page batch P11, item 7: the page's reasons a step waits (walkthrough.ts ordersWait): the pay card open, no truck idle. */
+function stepWaits(step: WalkStep): boolean {
+  const g = S.game!;
+  return step.id === "orders" && ordersWait(g.w, g.player!, S.delivered !== null);
+}
+
+/**
+ * Page batch P11, item 7: whether a step's subject is in front of the player now, for the caption's queue (a step that ticked
+ * while another held the caption is shown after it only while its subject is still there): "The truck rolls" needs a truck
+ * on a job (haulSubject), "Getting paid" an open pay card, and a step that waits (stepWaits) has none.
+ */
+function subjectHere(step: WalkStep): boolean {
+  const g = S.game!;
+  if (stepWaits(step)) return false;
+  if (step.id === "haul") return haulSubject(g.w, g.player!);
+  if (step.id === "paid") return S.delivered !== null;
+  return true;
 }
 
 /**
@@ -306,7 +325,8 @@ function momentScreen(step: WalkStep): Tab | null {
   const c = g.player!;
   if (step.id === "board" || step.id === "welcome") return null;
   if (step.id === "law") return "company";
-  if (step.id === "haul") return (g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.loadId !== null) || c.delivered > 0 ? "fleet" : null;
+  // Page batch P11, item 7: a truck on a job, never a delivery alone.
+  if (step.id === "haul") return haulSubject(g.w, c) ? "fleet" : null;
   if (step.id === "paid") return S.delivered !== null ? "fleet" : null;
   return (step.at ?? step.tab) as Tab;
 }
@@ -321,7 +341,7 @@ function momentHere(step: WalkStep): boolean {
   if (step.id === "law") return S.tab === "company" || (S.tab === "fleet" && c.safety.inspections.length > 0);
   if (S.tab !== ((step.at ?? step.tab) as Tab)) return false;
   if (step.id === "board" || step.id === "welcome") return false; // the arrival line and the board's own first visit say these
-  if (step.id === "haul") return (g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.loadId !== null) || c.delivered > 0;
+  if (step.id === "haul") return haulSubject(g.w, c);
   if (step.id === "paid") return S.delivered !== null;
   return true;
 }
@@ -395,7 +415,7 @@ export function Caption(): JSX.Element | null {
   // A first-load beat on this screen (FirstLoad) is her voice here too.
   if (tutorialBeat()) return bare("point");
   const steps = walkSteps(GAME_CONFIG, g.w.net.hubs[c.homeHub]?.name);
-  const progress = walkProgress(GAME_CONFIG, g.w, c, skippedSteps(S.onboard.seen, g.w, c), (tab) => tabOpen(tab, g.w, c));
+  const progress = walkProgress(GAME_CONFIG, g.w, c, skippedSteps(S.onboard.seen, g.w, c), (tab) => tabOpen(tab, g.w, c), stepWaits);
   const index = progress.index;
   // A skipped step is silent (R2): her other lines and milestones may speak, it doesn't.
   const step = index >= 0 && !progress.skipped ? steps[index]! : null;
@@ -417,7 +437,8 @@ export function Caption(): JSX.Element | null {
   // Skipped steps never take a turn in the queue (R2).
   const skips = skippedSteps(S.onboard.seen, g.w, c);
   const end = index >= 0 ? index : steps.length;
-  const nextInQueue = steps.slice(shownIdx + 1, end).find((x) => !skips.includes(x.id)) ?? (index >= 0 && !progress.skipped ? steps[index] : undefined);
+  // Page batch P11, item 7: nor a step whose subject has gone since it ticked ("The truck rolls" after the delivery).
+  const nextInQueue = steps.slice(shownIdx + 1, end).find((x) => !skips.includes(x.id) && subjectHere(x)) ?? (index >= 0 && !progress.skipped ? steps[index] : undefined);
   const queued = behind ? (holding ? steps[shownIdx] : nextInQueue) : undefined;
   if (!behind && step && stepShown?.id === step.id && now - stepShown.at >= showMs) {
     const ms = MilestoneLine();
@@ -544,8 +565,11 @@ export function Caption(): JSX.Element | null {
   if (!step && !queued) return her() ?? bare();
   // "You won one" waits for the win: the board step ticks on the bid itself, twelve hours before the round clears.
   // (A bid alone retires the arrival line, but this line needs the load itself.)
-  const loaded = (g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.loadId !== null) || c.delivered > 0;
-  if (!queued && step!.id === "haul" && !loaded) return her() ?? bare(step!.mood);
+  // Page batch P11, item 7: a truck on a job (haulSubject), not a delivery alone. "Getting paid" unsaid waits for a pay card
+  // open (its moment plays in the card, StepMoment); with the card closed it says nothing in the caption, and its Do line
+  // comes once it has been said.
+  if (!queued && step!.id === "haul" && !haulSubject(g.w, c)) return her() ?? bare(step!.mood);
+  if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? bare(step!.mood);
   // The line on show: the next step in the queue, else the current one; its seconds start when it shows.
   const st = (queued ?? step)!;
   if (stepShown?.id !== st.id || stale) {

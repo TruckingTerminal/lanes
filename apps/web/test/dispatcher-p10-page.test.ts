@@ -220,13 +220,14 @@ describe("1: the truck card's home buttons take a second tap", () => {
     // The four that start an empty run home or take the truck off work for days.
     expect(count(fleet, "<TwoTap t={t} x={homeTap(w, c, t, ")).toBe(4);
     for (const k of ["work", "days", "nowWork", "nowDays"]) expect(fleet).toContain(`x={homeTap(w, c, t, "${k}", days)} go={(ev) => homePress(t, "${k}", ev)}`);
-    // The two after this run: their one tap only queues the trip.
-    expect(fleet).toContain('onClick={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}');
+    // The two after this run queue the trip. Page batch P11, item 1: they take the row too, their action the one tap's.
+    expect(fleet).toContain('go={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}');
     expect(PENDING_RULES.homeAfterWork.length).toBeGreaterThan(0);
-    expect(src("ui", "WaysOut.tsx")).toContain("<TwoTap t={t} x={exitHomeTap(w, e)} go={(ev) => takeExit(t, e, ev)}>");
+    // Page batch P11, item 1: a run to another town takes the row too (runTap).
+    expect(src("ui", "WaysOut.tsx")).toContain('<TwoTap t={t} x={e.home ? exitHomeTap(w, e) : runTap(w, e, "exit")} go={(ev) => takeExit(t, e, ev)}>');
     const now = src("ui", "WhatNow.tsx");
     expect(now).toContain('tap: { t, x: homeTap(w, c, t, "days", homeDaysOf(w, c)) }');
-    expect(now).toContain("tap: { t, x: exitHomeTap(w, first) }");
+    expect(now).toContain('tap: { t, x: first.home ? exitHomeTap(w, first) : runTap(w, first, "now") }');
     expect(src("ui", "ReturnCard.tsx")).toContain("<AnswerButton view={next} done={close} />");
     // P9's row and rules, wherever the button sits: Escape, the action focused, a tap elsewhere closing it.
     const ui = src("ui", "SitsUI.tsx");
@@ -372,8 +373,8 @@ describe("6: the board's market chip and the load sheet say which measure they r
     expect(BOARD.hotTo("Reno")).toBe("Reno: market hot");
     expect(BOARD.tightTo("Reno")).toBe("Reno: market tight");
     expect(BOARD.tightTo("Salt Lake City").length).toBeLessThanOrEqual(28);
-    // The chip's thresholds as they were (Board.tsx): hot at 1.5, tight at 1.1.
-    expect(src("ui", "panels", "Board.tsx")).toContain("{r.heat >= 1.5 ? <span class=\"chip good\">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class=\"chip\">{BOARD.tightTo(name(l.dest))}</span> : null}");
+    // The chip's thresholds as they were (Board.tsx): hot at 1.5, tight at 1.1. Page batch P11, item 5: small muted text, not a pill.
+    expect(src("ui", "panels", "Board.tsx")).toContain("{r.heat >= 1.5 ? <span class=\"small muted marketnote\">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class=\"small muted marketnote\">{BOARD.tightTo(name(l.dest))}</span> : null}");
     const { g } = await game();
     const w = g.w;
     const hub = w.net.hubs.findIndex((h) => h.id === "DAL");
@@ -398,7 +399,9 @@ describe("6: the board's market chip and the load sheet say which measure they r
         expect(LOAD.reloadValue(word, 100).startsWith(`${word} · `)).toBe(true);
       }
     });
-    expect(src("hubcard.ts")).toContain('const ratioWord = ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "tight" : ratio <= 0.7 ? "loose" : "balanced";');
+    // Page batch P11, item 5: the thresholds in one function, the hub card's and the load sheet's.
+    expect(src("hubcard.ts")).toContain('export const marketWord = (ratio: number): string => (ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "tight" : ratio <= 0.7 ? "loose" : "balanced");');
+    expect(src("hubcard.ts")).toContain("const ratioWord = marketWord(ratio);");
     expect(src("hubcard.ts")).toContain('HUB_CARD.reload(reload >= 1.25 ? "good" : reload >= 0.8 ? "fair" : "poor")');
   }, 120_000);
 });

@@ -146,6 +146,23 @@ export const youngRatesLine = (w: World): string | null => (youngMarket(w) ? FIX
 const timesWord = (x: number): string => (Math.abs(x - 2) < 0.25 ? "twice" : Math.abs(x - 3) < 0.25 ? "three times" : `${x.toFixed(1)} times`);
 const outWord = (x: number): string => (x >= 1.15 ? "strong" : x <= 0.75 ? "thin" : "even");
 
+/**
+ * Page batch P10, item 6: the Rates table's words for loads per truck (Rates.tsx tag), as the board's chip says them; the
+ * thresholds as they were. Page batch P11, item 5: one function, read by the hub card and the load sheet's market line.
+ */
+export const marketWord = (ratio: number): string => (ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "tight" : ratio <= 0.7 ? "loose" : "balanced");
+
+/**
+ * Page batch P11, item 5: the load sheet's market line beside its reload line (ui/panels/Board.tsx, ui/panels/Loads.tsx), the
+ * hub card's figure and words (marketWord; HUB_CARD.perTruck's "1.2 loads per truck") for the delivery's town, read from
+ * the source the board's market note reads (w.lastRatioEq, for the load's own trailer: board.ts marketHeat; the hub card
+ * reads the van's), so the market and the reload each show with their own number.
+ */
+export function marketLine(w: World, l: { dest: number; equipment: (typeof EQUIPMENT)[number] }): [string, string] {
+  const ratio = w.lastRatioEq[planIndex(l.dest, EQUIPMENT.indexOf(l.equipment))] ?? 1;
+  return [PENDING.marketAt(w.net.hubs[l.dest]!.name), PENDING.marketValue(marketWord(ratio), ratio.toFixed(1))];
+}
+
 export function hubFacts(w: World, hub: number): HubFacts {
   const h = w.net.hubs[hub]!;
   const van = EQUIPMENT.indexOf("van");
@@ -159,7 +176,7 @@ export function hubFacts(w: World, hub: number): HubFacts {
   const ratio = w.lastRatioEq[planIndex(hub, van)] ?? 1;
   // Page batch P10, item 6: the Rates table's words for loads per truck (Rates.tsx tag), as the board's chip says them; the
   // thresholds as they were.
-  const ratioWord = ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "tight" : ratio <= 0.7 ? "loose" : "balanced";
+  const ratioWord = marketWord(ratio);
   const imb = h.imbalance.van;
   const reload = reloadOdds(w, hub, "van");
   const crowd = homeCrowding(w)[hub] ?? 1;

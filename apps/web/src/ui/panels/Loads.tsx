@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { marketLine } from "../../hubcard.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { crewed, dispatchProfile, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
@@ -399,6 +400,8 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
               ["Tolls", r.tolls > 0 ? <span class="warn">{fd(r.tolls)} FD</span> : "none"],
               // Client batch 8b item 5: the sheet's name for the place (it read "Reload at ABE" here, Allentown there).
               [LOAD.reloadAt(d.name), <><span class={reloadClass(l.dest, l.equipment)}>{reloadLabel(l.dest, l.equipment)}</span> · about {Math.round(r.reloadMi)} mi empty to the next load</>],
+              // Page batch P11, item 5: the market beside the reload, each with its own number (marketLine).
+              marketLine(w, l),
               ["Season", Math.abs(seasonSwing(l.origin, l.equipment)) < 0.05 ? "normal" : <SeasonNote hub={l.origin} eq={l.equipment} />],
             ]}
           />

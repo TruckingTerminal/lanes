@@ -1,20 +1,21 @@
 import { Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
+import { useEffect } from "preact/hooks";
 import type { Truck } from "@lanes/engine";
 import { DELIVERED, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
-import { cls, fdFull, hhmm, pct, shortDate } from "../../format.js";
+import { cls, fdFull, pct } from "../../format.js";
+import { whenAt } from "../../windowsui.js";
 import { GAME_CONFIG } from "../../game.js";
-import { etaMin, lessorRowsOf, nearestPlace, nightStop, payProfit, wholeLine, type PayLine } from "../../rolling.js";
+import { etaMin, lessorRowsOf, nearestPlace, nightStop, payProfit, shoulderPointerShown, wholeLine, type PayLine } from "../../rolling.js";
 import { boardSaidLine, cashTerms } from "../../sitsui.js";
-import { bumpData, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
+import { bumpData, isPhone, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { StepMoment } from "../Walkthrough.js";
 import { onTimeBy, settlementShare } from "@lanes/engine";
 
-const when = (min: number): string => `${shortDate(Math.floor(min / 1440))} ${hhmm(min)}`;
 
 /** The truck rolling (S6): its lane, a progress bar, the ETA with an on-time chip, and tonight's planned stop. */
 export function RollingCards(): JSX.Element | null {
@@ -47,11 +48,13 @@ function RollingCard({ t }: { t: Truck }): JSX.Element | null {
       <p>{ROLLING.lane(place(l.originPlace), place(l.destPlace), Math.round(l.miles).toLocaleString("en-US"))}</p>
       <Bar share={done} />
       <div class="row">
-        <Fig k="truck.eta" label={ROLLING.eta("")} ctx={{ truckId: t.id, loadId: l.id }}>{ROLLING.eta(when(eta))}</Fig>
+        {/* Page batch P11, item 9: the ETA in the card's other lines' time form, a weekday for a time this week (windowsui.ts
+            whenAt), a date past it. */}
+        <Fig k="truck.eta" label={ROLLING.eta("")} ctx={{ truckId: t.id, loadId: l.id }}>{ROLLING.eta(whenAt(w, eta))}</Fig>
         <span class={cls("chip", lateH > 0 ? "bad" : "good")}>{lateH > 0 ? ROLLING.late(lateH) : ROLLING.onTime}</span>
       </div>
       {/* The shoulder names its ticket ahead (the diaries: a 250 FD ticket nobody was told of); the choice of a stop is the engine's (the batch's report). */}
-      {stop ? <p class="muted small">{stop.kind === "site" ? ROLLING.tonightSite(w.sites[stop.siteId - 1]!.businessId !== 0, nearestPlace(w, stop.lat, stop.lon)) : stop.kind === "town" ? PENDING.tonightTown(place(stop.place)) : stop.kind === "townNear" ? PENDING.tonightTownNear(stop.maxMi) : S.handLoads.has(l.id) ? PENDING.shoulderAhead(fdFull(w.cfg.businesses.parking.shoulderFineFd)) : ROLLING.tonightDispatcher}</p> : null}
+      {stop ? <p class="muted small">{stop.kind === "site" ? ROLLING.tonightSite(w.sites[stop.siteId - 1]!.businessId !== 0, nearestPlace(w, stop.lat, stop.lon)) : stop.kind === "town" ? PENDING.tonightTown(place(stop.place)) : stop.kind === "townNear" ? PENDING.tonightTownNear(stop.maxMi) : S.handLoads.has(l.id) ? `${PENDING.shoulderAhead(fdFull(w.cfg.businesses.parking.shoulderFineFd))}${shoulderPointerShown(w, t, c) ? ` ${PENDING.shoulderPointer(PENDING.nightStopSwitchName)}` : ""}` : ROLLING.tonightDispatcher}</p> : null}
     </Card>
   );
 }
@@ -104,6 +107,7 @@ export function DeliveredCard(): JSX.Element | null {
         </>
       }
     >
+      <LandInView k={`paid:${d.from}:${d.to}:${Math.round(d.line.yours)}`} />
       <Kv rows={rows} />
       <p class="payyours">
         <b>
@@ -130,6 +134,27 @@ export function DeliveredCard(): JSX.Element | null {
 }
 
 type Shown = NonNullable<typeof S.delivered>;
+
+/**
+ * Page batch P11, item 6: the pay card lands with its first row in view. At a delivery the card is drawn at the top of the
+ * Truck tab, above the truck's own cards, while the phone's sheet stays scrolled where the player was (the browser keeps
+ * what was in view where it was), so the card opened above the view with only its OK showing. Once per card (`k`, its
+ * stamp's id), after two frames (the tab drawn, then the sheet its height), on a phone, the card's top is brought to the
+ * sheet's top (scroll-margin-top in page.html), as a Needs you row brings its card (logic.tsx openNeed). Nothing else
+ * moves focus or the scroll.
+ */
+function LandInView({ k }: { k: string }): null {
+  useEffect(() => {
+    if (!isPhone() || typeof requestAnimationFrame === "undefined") return;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(".delivered");
+        if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
+      }),
+    );
+  }, [k]);
+  return null;
+}
 
 /**
  * The pay card with the limits on (the director's ruling 1 of 2026-12-08, rule 4): the rows run from the load down to
@@ -194,6 +219,7 @@ export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limi
         </>
       }
     >
+      <LandInView k={`paid:${d.from}:${d.to}:${Math.round(l.yours)}`} />
       <Kv rows={rows} />
       <p class="payyours">
         <b>

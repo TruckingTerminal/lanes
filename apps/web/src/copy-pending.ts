@@ -54,6 +54,33 @@ const bidsOnLead = (n: number, trailer: string, hh: string, from: string, to: st
 type NotYours = "local" | "released" | "ownBrokerage" | "vetting" | "credit" | "hot" | "tracking";
 const runFd = (fd: string, cash: boolean): string => `about ${fd} FD${cash ? " from cash" : ""}`;
 /**
+ * Page batch P11, item 1: the words for a Book now that is red, one form wherever a line or a confirm names one (the idle
+ * card's named load, sitNothingLaterNamed; the Next load card's confirm row, sitConfirmBook). `loss`: the profit's size.
+ */
+const bookNowRed = (loss: string): string => `Book now would be red by ${loss}`;
+/**
+ * Page batch P11, items 1 and 3: the home-time rule for a truck sent home for days off after its run (board.ts
+ * maybeReposition, fatigue.homeward): the queued line's own clause, in the queued line, its toast and the confirm row.
+ */
+const homeQueuedRule = (mi: string, days: number): string => `on a load headed that way, or empty once it's within ${mi} mi of home or has waited ${days} ${days === 1 ? "day" : "days"} for one`;
+/**
+ * Page batch P8, item 2, and P11, item 8: the pay card's board-said line's lease clause (paySaid's `rent`), two short
+ * sentences a case: what the lessor's share put toward the lease minimum at delivery against what the board counted at
+ * booking (`fd`, its size; `more`: more went to the minimum), and what that does to profit against the board's figure.
+ * `newWeek`: the lease week turned over between booking and delivery (the new week's minimum, not this week's).
+ * `counted`: the board counted some of the share toward the minimum at booking (with none, "318 of the lessor's share",
+ * as the producer worded it; with some, "318 more ... than the board counted"). `sole`: this clause is the only thing the
+ * line names between the board's figure and Profit (no set-aside, detention, pay change or trip cost), so "That is why
+ * profit is ..." is the whole gap; else the clause says its own part ("That adds 318 to profit against the board's").
+ */
+const rentSaid = (r: { fd: string; more: boolean; newWeek: boolean; counted?: boolean; sole?: boolean }): string => {
+  const week = r.newWeek ? "the new week's minimum" : "this week's lease minimum";
+  const share = r.more && r.newWeek && r.counted === false ? `${r.fd} of the lessor's share` : `${r.fd} ${r.more ? "more" : "less"} of the lessor's share than the board counted`;
+  const first = r.newWeek ? `The lease week turned over before it delivered, so ${share} paid ${week}` : `${share.charAt(0).toUpperCase()}${share.slice(1)} paid ${week}`;
+  const why = r.sole ? `That is why profit is ${r.fd} ${r.more ? "above" : "below"} the board's.` : r.more ? `That adds ${r.fd} to profit against the board's.` : `That takes ${r.fd} off profit against the board's.`;
+  return `${first}${r.more ? ", which you owe anyway" : ""}. ${why}`;
+};
+/**
  * Page batch P9, item 5: the reach's widening (engine dispatcherLimits.ts reachMult) in one set of words wherever a
  * first-time player reads it: it starts once a truck has had no load for bookNow.desperation.idleHours (`hours`), then grows
  * by reach.perDay of the owner's figure a day, to the widest. "after the first" (day), or "after the first 36 hours".
@@ -174,6 +201,10 @@ export const PENDING = withGrammar({
 
   // The ticket at the shoulder, said ahead (Rolling.tsx, a hand-booked load): parking.shoulderFineFd at patrolOdds.
   shoulderAhead: (fd: string) => `No legal stop is in reach tonight, so it sleeps on the shoulder: a ${fd} FD ticket if a patrol comes by.`,
+  // Page batch P11, item 4 (Rolling.tsx, after shoulderAhead): with the night-stop choice offered and not chosen, and the page's
+  // reading (rolling.ts nightStop) giving a town with it chosen, where to choose it, by the switch's own name. The switch sits
+  // on the dispatcher's card, under its More rules fold (ui/panels/Dispatcher.tsx), not inside it.
+  shoulderPointer: (name: string) => `To stop in a town when one is in reach, tick ${name} on your dispatcher's card.`,
   // The load page's dock lines when the dock is shut (the diaries: "Pick up · now" against a dock opening in 53 h).
   pickupWhenOpens: (when: string) => `${when}, when the dock opens`,
   deliverByOpens: (when: string) => `${when}, when the receiver opens`,
@@ -261,11 +292,16 @@ export const PENDING = withGrammar({
   // Home time queued (Fleet.tsx): the engine sends a home-due truck home on a load headed that way, or empty once it's
   // within `mi` of home or has sat `days` days idle (board.ts maybeReposition, fatigue.homeward). "Heading home" only when
   // it is (homeTimeHeading: running empty toward home).
-  homeTimeQueued: (mi: string, days: number) => `Home for days off after this run: on a load headed that way, or empty once it's within ${mi} mi of home or has waited ${days} ${days === 1 ? "day" : "days"} for one.`,
+  homeTimeQueued: (mi: string, days: number) => `Home for days off after this run: ${homeQueuedRule(mi, days)}.`,
+  // Page batch P11, item 3 (Fleet.tsx homeTimeLine, the truck card and the tired-driver card, a truck on a job with its
+  // driver sent home for days off): the line names the job the trip home follows (`lane`, "Los Angeles → Cheyenne": the load
+  // booked ahead when there is one, else the job in hand; null for an empty run with no load), and says the engine's rule
+  // that a load booked ahead goes first (trips.ts setIdle).
+  homeTimeQueuedJob: (lane: string | null, mi: string, days: number) => `Home for days off after ${lane ?? "this run"}: ${homeQueuedRule(mi, days)}. A load booked ahead goes first.`,
   homeTimeWaiting: (days: number) => `Waiting for a load headed home, for days off there. With none in ${days} ${days === 1 ? "day" : "days"} idle, it runs home empty.`,
   homeTimeNextRound: "Sets off for home and days off at the next round.",
   // Client batch 8b item 49 (the stubborn specialist: the card said its rule in two wordings): the toast says the card's.
-  homeTimeQueuedToast: (mi: string, days: number) => `Home for days off after this run: on a load headed that way, or empty once it's within ${mi} mi of home or has waited ${days} ${days === 1 ? "day" : "days"} for one`,
+  homeTimeQueuedToast: (mi: string, days: number) => `Home for days off after this run: ${homeQueuedRule(mi, days)}`,
   // Rolling.tsx under businesses.parking.stopInTown, "town" chosen: tonight's stop in the town it stands in.
   tonightTown: (place: string) => `Tonight, as you chose: a night in town at ${place}, no ticket`,
   // The laptop table and the guide where board.refuseOverCeiling is on (live): a bid over the ceiling is refused.
@@ -1223,10 +1259,10 @@ export const PENDING = withGrammar({
     fd: string,
     dispatcher: boolean,
     asides: string[],
-    rent: { fd: string; more: boolean; newWeek: boolean } | null,
+    rent: { fd: string; more: boolean; newWeek: boolean; counted?: boolean; sole?: boolean } | null,
     card: { detention: string | null; paid: { fd: string; less: boolean } | null; trip: { fd: string; more: boolean } | null } | null = null,
   ) =>
-    `${dispatcher ? "When your dispatcher booked it, the board said" : "At booking the board said"} ${fd}${asides.length ? `, after setting aside ${asides.length > 1 ? `${asides.slice(0, -1).join(", ")} and ${asides[asides.length - 1]}` : asides[0]}. This card doesn't charge ${asides.length > 1 ? "those; they come" : "that; it comes"} later` : ""}.${rent ? (rent.more ? ` ${rent.newWeek ? "It delivered in a new lease week, so " : ""}${rent.fd} more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. This card doesn't count that ${rent.fd} against the load.` : ` ${rent.fd} less of the lessor's share than the board counted paid this week's lease minimum, so this card counts ${rent.fd} more against the load.`) : ""}${card?.detention ? ` Detention added ${card.detention}, which the board doesn't count.` : ""}${card?.paid ? ` The load paid ${card.paid.fd} ${card.paid.less ? "less" : "more"} than it was booked at.` : ""}${card?.trip ? ` The trip cost ${card.trip.fd} ${card.trip.more ? "more" : "less"} than the board's estimate.` : ""}`,
+    `${dispatcher ? "When your dispatcher booked it, the board said" : "At booking the board said"} ${fd}${asides.length ? `, after setting aside ${asides.length > 1 ? `${asides.slice(0, -1).join(", ")} and ${asides[asides.length - 1]}` : asides[0]}. This card doesn't charge ${asides.length > 1 ? "those; they come" : "that; it comes"} later` : ""}.${rent ? ` ${rentSaid(rent)}` : ""}${card?.detention ? ` Detention added ${card.detention}, which the board doesn't count.` : ""}${card?.paid ? ` The load paid ${card.paid.fd} ${card.paid.less ? "less" : "more"} than it was booked at.` : ""}${card?.trip ? ` The trip cost ${card.trip.fd} ${card.trip.more ? "more" : "less"} than the board's estimate.` : ""}`,
   paySaidRun: (fd: string) => `${fd} ${ASIDE_WHAT.run}`,
   paySaidRepairs: (fd: string) => `${fd} ${ASIDE_WHAT.repairs}`,
   paySaidInsurance: (fd: string) => `${fd} ${ASIDE_WHAT.insurance}`,
@@ -1328,6 +1364,15 @@ export const PENDING = withGrammar({
   // but the engine's answer bids at the next round (`hh`), so the heading never says nothing pays over a body that bids.
   // The writer's pass of 2026-12-09: "plans to", a reading like the body's "As things stand", never a promise.
   stuckBids: (n: number, place: string, hh: string) => `Truck ${n} is idle at ${place}: nothing pays at Book now, but your dispatcher plans to bid at ${hh}.`,
+  // Page batch P11, item 2 (logic.tsx wallLine: the wall card's heading and Needs you's row), with the limits on and a reach
+  // for the truck (dispatcherLimits.ts reachLimit): the reach it counted (`mi`, the figure the truck card's reach line gives),
+  // in place of stuckBids and copy.ts NEEDS.stuckPays, so "nothing pays" never stands over a Next load card past it that pays.
+  stuckBidsReach: (n: number, place: string, mi: string, hh: string) => `Truck ${n} is idle at ${place}. Nothing within your dispatcher's ${mi} mi pays at Book now; it bids at ${hh}.`,
+  stuckPaysReach: (n: number, place: string, mi: string) => `Truck ${n} is idle at ${place}. Nothing within your dispatcher's ${mi} mi pays.`,
+  // After either, on the wall card (Fleet.tsx IdleAlerts) and the sat card, when the truck's first Next load card (limitsui.ts
+  // nextThree, one pick) is past that reach, pays over 0 at Book now and the owner may book it now (sitsui.ts bookableNow):
+  // its lane, empty miles and profit, the card's own figures.
+  stuckFarther: (from: string, to: string, mi: string, profit: string) => `Farther out you can book ${from} → ${to} yourself: ${mi} mi empty, profit ${profit}.`,
   // Page batch P6, C3: the board's grey for a load the owner may not take that is neither held for local carriers nor
   // released by them (a tender to another carrier or a brokerage's hold, which the board skips, so in practice unseen).
   // No "yet": the tender or the hold may never come to the owner.
@@ -1368,19 +1413,77 @@ export const PENDING = withGrammar({
     const loss = !book && profit.startsWith("−") ? profit.slice(1) : null;
     const others = more > 0 ? ` ${more} more ${more === 1 ? "load it would take is" : "loads it would take are"} ready later too.` : "";
     const bids = `dispatcher bids on ${more > 0 ? "each from its day" : "it then"}, and on anything that turns up sooner.`;
-    return `No ${trailer} load within ${mi} mi your dispatcher would bid on at ${hh} as the board stands. ${from} → ${to}, ${away} mi away, is ready ${when}${loss ? `. Book now would be red by ${loss} on it.` : `: profit ${profit}.`}${others} ${book ? "Book it now to hold it (the truck then waits for it), or leave it: your" : "Your"} ${bids}`;
+    return `No ${trailer} load within ${mi} mi your dispatcher would bid on at ${hh} as the board stands. ${from} → ${to}, ${away} mi away, is ready ${when}${loss ? `. ${bookNowRed(loss)} on it.` : `: profit ${profit}.`}${others} ${book ? "Book it now to hold it (the truck then waits for it), or leave it: your" : "Your"} ${bids}`;
   },
   // Page batch P9, item 1: the button for that load, as the truck card's Next load names its Book now (nextCardBook), with the
   // idle card's second line under it (sitBookFacts).
   // Page batch P9, item 2 (the idle card, the sat card): the first tap on a way out that books a load, runs the truck empty or
   // sends it home turns its place into this row, and only its second button does it. The figures are the button's own:
   // the lane and its profit; the run's miles and what it takes from cash (runFd). `home`: the run is to the home hub.
-  sitConfirmBook: (from: string, to: string, profit: string) => `Book it? ${from} → ${to} · profit ${profit}`,
-  sitConfirmRun: (mi: string, fd: string, cash: boolean, home: boolean) => `${home ? "Send it home?" : "Send it?"} ${mi} mi empty · ${runFd(fd, cash)}`,
+  // Page batch P11, item 1: the row is the same for the truck card's Next load cards' Book now and the idle card's, and names
+  // the empty miles to the pickup (`mi`, the card's own figure) beside the profit; a profit under zero (a Next load card's
+  // Book now can be red) takes bookNowRed's words, as the idle card's named load says it. The action is "Book it". `to`
+  // on a run (sitConfirmRun): the town it runs to, for the rows whose button named it (the truck card's Send to, the ways-out
+  // list's, the idle card's run, What now?'s); null keeps "Send it?".
+  sitConfirmBook: (from: string, to: string, mi: string, profit: string) => `Book it? ${from} → ${to} · ${mi} mi empty · ${profit.startsWith("−") ? bookNowRed(profit.slice(1)) : `profit ${profit}`}`,
+  sitConfirmRun: (mi: string, fd: string, cash: boolean, home: boolean, to: string | null = null) => `${home ? "Send it home?" : to ? `Send it to ${to}?` : "Send it?"} ${mi} mi empty · ${runFd(fd, cash)}`,
   sitConfirmCancel: "Cancel",
-  sitConfirmBookGo: "Book now",
+  sitConfirmBookGo: "Book it",
   sitConfirmRunGo: "Run empty",
   sitConfirmHomeGo: "Send home",
+  // Page batch P11, item 1, the truck card's two "Send home after this run" buttons (and Needs you's "Send home when idle",
+  // which queues the second): the order has no action that calls it off (actions.ts send_home sets Truck.homeAfter or the
+  // drivers' wantsHome; nothing clears either but the trip itself), and a load booked ahead goes first (trips.ts setIdle).
+  // Back to work: the run home starts once a job ends with nothing booked ahead, from that job's end (`from`, its town, and
+  // `mi`, the engine's own leg miles to the home hub's town, world.ts placeLegMiles, as trips.ts startEmptyRun drives it;
+  // null when no job is named or it ends at home). Home time: the queued line's own rule (homeQueuedRule), and the days off.
+  afterHomeConfirm: (from: string | null, mi: string | null) =>
+    `Send it home after this run? It runs home empty once a job ends with no load booked ahead.${from && mi ? ` From ${from}, about ${mi} mi empty.` : ""} You can't call it off.`,
+  afterDaysConfirm: (mi: string, waitDays: number, days: number) => `Home time after this run? Home ${homeQueuedRule(mi, waitDays)} · ${days} ${days === 1 ? "day" : "days"} off. You can't call it off.`,
+  // Page batch P11, item 1, Return lease (the truck card, and What now?'s lease answer): what actions.ts return_lease does
+  // (capacity.ts returnLease, world.ts detachTruck): the truck goes back to the lessor; its crew stays on with no truck
+  // (`crew`: "you" for the owner, else the driver's name; null with none seated); its lease deposit comes back to cash
+  // (world.ts refundLeaseDeposit; `deposit` null at 0).
+  // `trailer`: an owned trailer hooked to it goes off your books with it (assets on).
+  returnLeaseConfirm: (truck: number, crew: string | null, deposit: string | null, trailer = false) =>
+    `Return Truck ${truck}'s lease? It goes back to the lessor${crew === null ? "" : crew === "you" ? ", and you stay on with no truck" : `, and ${crew} ${crew.includes(" and ") ? "stay" : "stays"} on with no truck`}.${trailer ? " Your trailer on it goes too, off your books." : ""}${deposit ? ` Its ${deposit} FD deposit comes back to cash.` : ""} It can't be undone.`,
+  returnLeaseGo: "Return lease",
+  // Page batch P11, item 1: Fix N defects (the truck card, Needs you): the button's own figure, from cash (actions.ts
+  // fix_defects bills it at the hub's shop).
+  fixConfirm: (n: number, fd: string) => `Fix ${n === 1 ? "1 defect" : `${n} defects`}? ${fd} FD from cash`,
+  fixGo: "Fix",
+  // Page batch P11, item 1: Send (driver) from (town) on a truck with no driver (labor.busToTruck): the ride's own figures, the
+  // button's (busui.ts rideWords), the fare from cash.
+  riderConfirm: (name: string | null, from: string, time: string, fare: string) => `Send ${name ?? "yourself"} from ${from}? ${time} · ${fare} FD from cash`,
+  riderGo: "Send",
+  // Page batch P11, item 1: Needs you's Accept on a contract tender: it books the load for the truck named.
+  tenderConfirm: (truck: number, from: string, to: string) => `Accept it? Truck ${truck} takes ${from} → ${to} at your contract rate`,
+  tenderGo: "Accept",
+  // Page batch P11, item 9 (Fleet.tsx, the muted line under a load's Release button, booked ahead or the one it heads to):
+  // the release's rule (windows.ts releaseLoad: windows.cancelClaimShare, early until windows.urgencyRounds before the
+  // pickup closes, urgent in them), in the explain's own terms (claim.lost), with its shares (`early`, `urgent`: "5%")
+  // and when the larger starts (`from`, null once it has).
+  releaseRule: (early: string, urgent: string, from: string | null) =>
+    from ? `Release takes ${early} of the load's pay as booked until ${from}, then ${urgent} in the last rounds before its pickup closes.` : `Release takes ${urgent} of the load's pay as booked now, in the last rounds before its pickup closes.`,
+  // Page batch P11, item 5: the load sheet's market line, beside its reload line (LOAD.reloadAt, LOAD.reloadValue): the
+  // delivery's town and the hub card's word and figure (hubcard.ts marketLine; HUB_CARD.perTruck's words).
+  marketAt: (town: string) => `Market at ${town}`,
+  marketValue: (word: string, ratio: string) => `${word} · ${ratio} loads per truck`,
+  // Page batch P11, item 1: Rent on the truck card (assets on): the trailer picked, its week from cash (trailers.ts
+  // billRentals) and the minimum term (assets.rental.minWeeks).
+  rentConfirm: (trailer: string, fd: string, weeks: number) => `Rent a ${trailer}? ${fd} FD a week from cash, ${weeks} ${weeks === 1 ? "week" : "weeks"} minimum`,
+  rentGo: "Rent",
+  // Page batch P11, item 1: "Return to its owner" (the truck card's, for a truck leased in from another player): what
+  // actions.ts return_lease does for it (playerLeases.ts endPlayerLease): inside the lease's minimum term the weeks left come
+  // from cash (`owed`, null past it); its crew stays on with no truck (`crew`: "you", the names, or null); it goes back to
+  // its owner's fleet.
+  ownerReturnConfirm: (truck: number, crew: string | null, owed: string | null) =>
+    `Return Truck ${truck} to its owner?${owed ? ` The rest of the lease's minimum term, ${owed} FD, comes from cash.` : ""}${crew === null ? "" : crew === "you" ? " You stay on with no truck." : ` ${crew} ${crew.includes(" and ") ? "stay" : "stays"} on with no truck.`} It can't be undone.`,
+  ownerReturnGo: "Return it",
+  // Page batch P11, item 1: a yard trailer's Refurbish (the Truck tab's yard card): its price from cash and its day in the
+  // shop (actions.ts refurbish_trailer; assets.trailer.refurbFd). `trailer`: its name, as the yard's row gives it.
+  refurbConfirm: (trailer: string, fd: string) => `Refurbish the ${trailer.toLowerCase()}? ${fd} FD from cash · in the shop for a day`,
+  refurbGo: "Refurbish",
   // Page batch P10, item 1 (the truck card's "Home time · N days off", "Send home now · Home time · N days off" and What
   // now?'s home-due "Send home", each of which runs the truck home empty and then gives days off): the same row, with the
   // run home's miles and what it takes from cash (runFd) and the days off. "Send home · back to work" and "Send home now ·

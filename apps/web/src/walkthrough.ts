@@ -350,10 +350,27 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
  * where the page says (`pageOpen`, the client's tabOpen), its page is open. A step that can't be done waits: the next one
  * that can is current. `index` is -1 when every step left is done or waiting.
  */
-export function walkProgress(cfg: EconomyConfig, w: World, c: Company, skipped: readonly string[] = [], pageOpen?: (tab: Tab) => boolean): { step: WalkStep | null; index: number; done: number; total: number; skipped: boolean } {
+/**
+ * Page batch P11, item 7: "Set your dispatcher before you go" (orders) is about a truck that is about to go: it waits while
+ * no truck of the company stands idle (each is on a job: the drive belongs to "The truck rolls") and, on the page, while a
+ * pay card is open (that moment is "Getting paid"'s), then comes back once a truck stands idle again. Not done, not skipped:
+ * the next step that can shows meanwhile.
+ */
+export function ordersWait(w: World, c: Company, payCardOpen: boolean): boolean {
+  return payCardOpen || !(w.trucksByCompany.get(c.id) ?? []).some((t) => t.status === "idle");
+}
+
+/**
+ * Page batch P11, item 7: "The truck rolls" (haul) is about a truck on its first job: a truck of the company has a load (the
+ * one in hand; Truck.loadId). Its moment and its line need it; a delivery alone no longer brings it.
+ */
+export const haulSubject = (w: World, c: Company): boolean => (w.trucksByCompany.get(c.id) ?? []).some((t) => t.loadId !== null);
+
+export function walkProgress(cfg: EconomyConfig, w: World, c: Company, skipped: readonly string[] = [], pageOpen?: (tab: Tab) => boolean, waits?: (step: WalkStep) => boolean): { step: WalkStep | null; index: number; done: number; total: number; skipped: boolean } {
   const steps = walkSteps(cfg);
   const done = steps.filter((s) => s.done(w, c)).length;
-  const index = steps.findIndex((s) => !s.done(w, c) && (s.can?.(w, c) ?? true) && (pageOpen?.(s.tab) ?? true));
+  // Page batch P11, item 7: `waits`, the page's own reasons a step waits (ordersWait), as `can` for the world's.
+  const index = steps.findIndex((s) => !s.done(w, c) && (s.can?.(w, c) ?? true) && (pageOpen?.(s.tab) ?? true) && !(waits?.(s) ?? false));
   const step = index >= 0 ? steps[index]! : null;
   return { step, index, done, total: steps.length, skipped: step !== null && skipped.includes(step.id) };
 }
