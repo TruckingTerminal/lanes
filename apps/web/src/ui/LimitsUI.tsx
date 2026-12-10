@@ -402,8 +402,9 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       <div class={isPhone() ? "stack" : "row"}>
         {/* Page batch P11, item 1: Book now takes P9's second tap, the row with the card's own lane, empty miles and profit
             (sitsui.ts nextBookTap); the row's action is the one tap's book, days-off warning and all. Bid stays one tap
-            (a bid can be withdrawn: cancel_bid). */}
-        <TwoTap t={t} x={nextBookTap(w, x.row)} go={book}>
+            (a bid can be withdrawn: cancel_bid). Page batch P12, items 1 and 3: with the truck, the row says its wait for a load
+            ready later, and a red Book now's one sentence (sitsui.ts bookAsk). */}
+        <TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>
           {(tap) => (
             <Btn primary onClick={tap}>
               {PENDING.nextCardBook(l.bookNow.toFixed(2))}

@@ -63,11 +63,11 @@ import { bidCeiling, bidRange, boardRows, clearsNear, nextRoundHH, profitOver, r
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
-import { fdFull, hoursLabel, pct, profitSigned, roundsToZero, TRAILER_NAME } from "./format.js";
+import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME } from "./format.js";
 import { bidsNow, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { truckNumber } from "./trucknos.js";
-import { whenAt } from "./windowsui.js";
+import { truckPlan, whenAt } from "./windowsui.js";
 
 /**
  * A truck that sits, and the first board, on the page (the page batch C2, the director's rulings of 2026-12-07, and his
@@ -89,9 +89,29 @@ export const signedFd = (x: number): string => `${x < -0.5 ? "−" : "+"}${fdFul
  * pickup and the loaded miles (board.ts BoardRow.draw, economics.ts ownerDrawFd), the pay card's own figure. Never added
  * to the profit. Null with the limits off for the world, or for a truck whose driver is not the owner.
  */
-export function rowYourPay(w: World, row: BoardRow): number | null {
+export function rowYourPay(w: World, row: Pick<BoardRow, "draw">): number | null {
   if (!limitsShown(w) || !(row.draw >= 0.5)) return null;
   return row.draw;
+}
+
+/**
+ * Page batch P12: what a Book now button books from, a board row's figures (the load sheet's, the Next load card's, the idle
+ * card's; the laptop table's row, whose `draw` it works out as the board does: economics.ts ownerDrawFd).
+ */
+export type BookRow = Pick<BoardRow, "l" | "dh" | "profitBook" | "draw">;
+
+/**
+ * Page batch P12, items 1 and 3: Book now red, in one sentence (PENDING.bookRed), from the row's own figures in whole FD: the
+ * loss (the Profit at book-now row's size), your pay as the driver where the sheet shows it (rowYourPay), and the pay less
+ * the loss, ahead, behind or even. The load sheet's line under its Profit row and every Book now confirm row read it. Null
+ * when Book now is not red (0 or more, or a loss that rounds to 0: P9's line stands), or with the limits off (no money lines:
+ * the confirm row keeps its P11 clause).
+ */
+export function bookRedLine(w: World, row: Pick<BoardRow, "profitBook" | "draw">): string | null {
+  if (!limitsShown(w) || profitNotRed(row.profitBook)) return null;
+  const loss = Math.round(-row.profitBook);
+  const pay = rowYourPay(w, row);
+  return PENDING.bookRed(fdFull(loss), pay === null ? null : fdFull(pay), pay === null ? 0 : Math.round(pay) - loss);
 }
 
 /**
@@ -109,7 +129,9 @@ export function redLaneLine(w: World, r: BoardRow, clears: string): string {
   if (roundsToZero(r.profitBook)) return PENDING.laneUnderBreakEvenZero(clears, be, rateShown(r.l, r.l.bookNow), pay !== null);
   const loss = Math.round(Math.abs(r.profitBook));
   if (pay === null || r.profitBook >= 0 || loss >= Math.round(pay)) return PENDING.laneUnderBreakEven(clears, be);
-  return PENDING.laneUnderBreakEvenPay(clears, be, fdFull(loss), fdFull(pay), fdFull(Math.round(pay) - loss));
+  // Page batch P12, item 3: the sheet's red line under Profit at book-now (bookRedLine) says how far ahead the pay leaves you,
+  // so this line keeps only the bids part.
+  return PENDING.laneUnderBreakEvenRed(clears, be);
 }
 
 /** Page batch P8, item 5: the board's legend under its header line, with the limits on; null with them off. */
@@ -168,7 +190,18 @@ export function leaseLine(w: World, t: Truck): string | null {
   if (!limitsShown(w) || !c || !rentCreditOn(w, c) || t.lease === "owned") return null;
   const r = weekRent(w, t);
   if (!r) return null;
-  return PENDING.leasedMinimum(t.lease === "lessor", pct(w.cfg.costs.npcLeaseShareOfGross), minimumPaid(r), fdFull(r.minimumFd));
+  const paid = minimumPaid(r);
+  return PENDING.leasedMinimum(t.lease === "lessor", pct(w.cfg.costs.npcLeaseShareOfGross), paid, fdFull(r.minimumFd), paid === null ? null : weekClosesAt(w));
+}
+
+/**
+ * Page batch P12, item 10: when this week's lease minimum is billed, as the page writes times ("Mon 00:00"): capacity.ts
+ * chargeMinimumRent runs in step.ts's weekly close, the end of each seventh day (days 0 to 6, 7 to 13, ...: standingOrders.ts
+ * rentWeekOfT), so at the first minute of the next week; the part the week's shares left unpaid is then taken from cash.
+ */
+export function weekClosesAt(w: World): string {
+  const week = Math.floor(dayOf(w.t, w.cfg) / 7);
+  return whenAt(w, (week + 1) * 7 * w.cfg.time.gameMinutesPerDay);
 }
 
 /**
@@ -453,7 +486,10 @@ export function sheetCashOf(w: World, c: Company, truck: Truck, row: BoardRow): 
   const heldPart = held >= 1 ? held : 0;
   const minPart = minimum >= 1 ? minimum : 0;
   const without = cash + heldPart + minPart;
-  const under = cash <= -1 && without >= 1 ? PENDING.sheetCashUnderOnly(heldPart ? fdFull(heldPart) : null, minPart ? fdFull(minPart) : null, week, signedFd(without)) : null;
+  // Page batch P12, item 3: on a load red at Book now the reason stays and "Without them it would be …" goes: the red line
+  // under the sheet's Profit row says where the load leaves you (bookRedLine), and the two figures differ by the set-asides.
+  const red = !profitNotRed(row.profitBook);
+  const under = cash <= -1 && without >= 1 ? PENDING.sheetCashUnderOnly(heldPart ? fdFull(heldPart) : null, minPart ? fdFull(minPart) : null, week, red ? null : signedFd(without)) : null;
   return { cash, terms: cashTerms(pay, held, minimum, fee, parts, week), over, under };
 }
 
@@ -491,6 +527,9 @@ export function reachIdleLine(w: World, c: Company, t: Truck): string | null {
   // Page batch P6, C1: an order's figure over the cap, which the engine reads as the cap: never "as you set it".
   const set = Math.max(-1, ...c.orders.map((o) => (o.kind === "bid" || o.kind === "bookNow" ? o.maxDeadheadMi : -1)));
   if (limitsShown(w) && set > lim.ownerMi + 0.5) return PENDING.reachOverCap(fdFull(lim.currentMi), fdFull(set));
+  // Page batch P12, item 4: a figure of 0 (the engine takes it: world.ts invalidOrders allows 0) is 0 every day
+  // (dispatcherLimits.ts reachMi), so only loads that start where the truck stands.
+  if (lim.ownerMi < 0.5 && lim.currentMi < 0.5) return PENDING.reachZero;
   // One idle clock (the director's ruling 5 of 2026-12-08), with the limits on: "no load for", and the widest it goes.
   // Page batch P9, item 5: the miles it adds a day (reachStepMi), from the truck's own figure and the config.
   if (limitsShown(w)) return PENDING.reachNoLoad(fdFull(lim.currentMi), fdFull(lim.ownerMi), stage, fdFull(widest.mi), widest.capped ? null : PENDING.reachTimesDone(cap), w.cfg.bookNow.desperation.idleHours, capMi === null ? null : fdFull(capMi), fdFull(reachStepMi(w, lim.ownerMi)));
@@ -505,7 +544,9 @@ export function reachIdleLine(w: World, c: Company, t: Truck): string | null {
 export const reachStepMi = (w: World, ownerMi: number): number => w.cfg.dispatcher.limits.reach.perDay * ownerMi;
 
 /** The dispatcher form's line under the empty-mile choice: the multiple, and with reach.capMi the miles it never passes. */
-export const reachSheetLine = (w: World): string => {
+export const reachSheetLine = (w: World, shownMi: number | null = null): string => {
+  // Page batch P12, item 4: with the field at 0 (`shownMi`, the figure the form shows), what 0 does: it never widens.
+  if (shownMi !== null && Math.round(shownMi) === 0) return PENDING.reachSheetZero;
   const cap = reachCapMi(w);
   // Page batch P9, item 5: the rate (reach.perDay) after bookNow.desperation.idleHours.
   return PENDING.reachSheet(PENDING.reachTimes(w.cfg.dispatcher.limits.reach.capMult), limitsShown(w), cap === null ? null : fdFull(cap), w.cfg.dispatcher.limits.reach.perDay, w.cfg.bookNow.desperation.idleHours);
@@ -579,9 +620,33 @@ export function handOn(w: World, c: Company, t: Truck): HandOn | null {
  * to the pickup (the row's, as the sheet's Miles row gives them) and the cash at delivery (sheetCashOf), "386 mi empty ·
  * cash ≈ +298"; null when the sheet gives no cash figure.
  */
+// Page batch P12, item 5: the line speaks in profit (the button carries it), so the cash goes from it: the empty miles, and for
+// a load ready later (its ready time after now) when it is ready, "0 mi empty · ready Wed 18:00". The load sheet keeps the cash.
 export function bookFacts(w: World, c: Company, t: Truck, row: BoardRow): string | null {
-  const cash = sheetCashOf(w, c, t, row);
-  return cash ? PENDING.sitBookFacts(fdFull(Math.round(row.dh)), signedFd(cash.cash)) : null;
+  const ready = row.l.readyT !== undefined && row.l.readyT > w.t ? whenAt(w, row.l.readyT) : null;
+  return PENDING.sitBookFactsReady(fdFull(Math.round(row.dh)), ready);
+}
+
+/**
+ * Page batch P12, item 5: for a Book now's confirm row, the truck's wait for the load when its plan loads later than it
+ * arrives (windowsui.ts truckPlan, as the Next load card's "waits" line reads it): where it waits (here, when the pickup is
+ * where the truck stands) and until when; null when it loads on arrival, or with no plan (the windows off, or a truck that
+ * can't make it).
+ */
+export function bookWait(w: World, t: Truck, row: Pick<BoardRow, "l" | "dh">): string | null {
+  const plan = truckPlan(w, t, row.l);
+  if (!plan || plan.loadT === undefined || !(plan.loadT > plan.pickupT + 0.5) || !(plan.loadT > w.t + 0.5)) return null;
+  return PENDING.sitConfirmWait(row.dh < 1, whenAt(w, plan.loadT));
+}
+
+/**
+ * Page batch P12, items 1, 3 and 5: the confirm row's question for a Book now, wherever its button is: the lane, the empty
+ * miles and the profit at Book now (the row's own), Book now's red sentence in place of the profit for a red load
+ * (bookRedLine), and the truck's wait for a load it would wait for (bookWait, with the truck).
+ */
+export function bookAsk(w: World, row: BookRow, t: Truck | null = null): string {
+  const l = row.l;
+  return PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(row.dh), profitSigned(row.profitBook), bookRedLine(w, row), t ? bookWait(w, t, row) : null);
 }
 
 /**
@@ -802,7 +867,9 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
       const be = (h?.row.be ?? why.breakEven).toFixed(2);
       const rate = rateShown(l, l.bookNow);
       // Page batch P6, A2: Book now's sentence only for a load the owner may book this minute (bookableNow).
-      if (h && h.row.profitBook >= 0 && bookableNow(w, c, t, h.row)) return PENDING.sitPaysBookNow(n, trailer, nextRoundHH(w), from, to, profitSigned(h.row.profitBook), rate, be);
+      // Page batch P12, item 7: no answer from the engine to read the bid from here, so the line says how the dispatcher
+      // prices, beside Book now's figure (sitBidsOwnRate, in place of sitPaysBookNow's break-even sentence).
+      if (h && h.row.profitBook >= 0 && bookableNow(w, c, t, h.row)) return PENDING.sitBidsOwnRate(n, trailer, nextRoundHH(w), from, to, rate, profitSigned(h.row.profitBook));
       return PENDING.sitLosingNone(n, trailer, nextRoundHH(w), from, to, be, h && h.row.profitBook < 0 ? { loss: fdFull(Math.round(-h.row.profitBook)), rate } : null);
     }
     const lane = lost.fromPlace !== null && lost.toPlace !== null ? `${placeWithState(w, lost.fromPlace)} → ${placeWithState(w, lost.toPlace)}` : PENDING.didALoad;
@@ -836,7 +903,10 @@ function promiseLine(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, tr
   const row = rowOf(w, c, t, l.id);
   const be = (row?.be ?? b.breakEven).toFixed(2);
   const rate = rateShown(l, l.bookNow);
-  if (row && row.profitBook >= 0 && bookableNow(w, c, t, row)) return PENDING.sitPaysBookNow(n, trailer, hh, from, to, profitSigned(row.profitBook), rate, be) + skip;
+  // Page batch P12, item 7: the dispatcher's own bid beside Book now, both from the engine and the board: the answer's first
+  // bid (its rate as the board shows rates, and its profit at that rate, pricedAt's) and Book now's rate and profit (the row's).
+  // A bid at or over Book now reads the same: it still wins only at the round, where Book now gets the load for sure.
+  if (row && row.profitBook >= 0 && bookableNow(w, c, t, row)) return PENDING.sitBidsBeside(n, trailer, hh, from, to, rateShown(l, b.rate), profitSigned(b.profitFd), rate, profitSigned(row.profitBook)) + skip;
   return PENDING.sitLosingNone(n, trailer, hh, from, to, be, row && row.profitBook < 0 ? { loss: fdFull(Math.round(-row.profitBook)), rate } : null) + skip;
 }
 
@@ -1055,7 +1125,9 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   // above the run, when the owner may book it (laterNamed, the load the card's line names).
   if (!out.length) {
     const later = laterNamed(w, c, t);
-    if (later?.book) out.push({ ...bookWay(later.row), label: PENDING.nextCardBook(later.row.l.bookNow.toFixed(2)) });
+    // Page batch P12, item 5: its button speaks in profit (and your pay, where the owner drives), as the card's other Book now.
+    const pay = later?.book ? rowYourPay(w, later.row) : null;
+    if (later?.book) out.push({ ...bookWay(later.row), label: PENDING.sitBookShort(profitSigned(later.row.profitBook), pay === null ? null : fdFull(pay)) });
   }
   // (b) the one order change.
   const floor = c.orders.find((o): o is FloorOrder => o.kind === "floor");
@@ -1135,9 +1207,10 @@ export function tapWay(w: World, t: Truck, x: SitWay): { open: SitConfirm | null
 }
 
 /** The confirm row's words for a way that commits: the question with the button's own figures, and its action's name. */
-export function confirmWords(w: World, x: SitWay): { ask: string; go: string } | null {
+export function confirmWords(w: World, x: SitWay, t: Truck | null = null): { ask: string; go: string } | null {
   // Page batch P11, item 1: the empty miles to the pickup beside the profit, and the town a run goes to, as every such row says them.
-  if (x.kind === "book") return { ask: PENDING.sitConfirmBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), fdFull(x.row.dh), profitSigned(x.profitFd)), go: PENDING.sitConfirmBookGo };
+  // Page batch P12, items 1 and 5: the one Book now question (bookAsk), with the truck's wait for a load ready later.
+  if (x.kind === "book") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: PENDING.sitConfirmBookGo };
   if (x.kind === "run") return { ask: PENDING.sitConfirmRun(x.exit.mi, x.exit.fd, x.exit.cash, x.exit.home, x.exit.home ? null : hubWithState(w, x.exit.hub)), go: x.exit.home ? PENDING.sitConfirmHomeGo : PENDING.sitConfirmRunGo };
   return null;
 }
@@ -1150,7 +1223,7 @@ export function confirmOf(w: World, t: Truck, ways: readonly SitWay[], open: Sit
   if (!open || open.truckId !== t.id) return null;
   const x = ways.find((y) => wayKey(y) === open.key);
   if (!x || waySig(w, x) !== open.sig) return null;
-  const words = confirmWords(w, x);
+  const words = confirmWords(w, x, t);
   return words ? { way: x, ...words } : null;
 }
 
@@ -1216,12 +1289,16 @@ export function exitHomeTap(w: World, e: Exit): TapAsk {
  * A Next load card's Book now (ui/LimitsUI.tsx NextLoadCard): the card's own lane, empty miles to the pickup and profit at
  * Book now (the board row's, as the card draws them). The rate, the profit and the miles are in `sig`.
  */
-export function nextBookTap(w: World, row: BoardRow): TapAsk {
+// Page batch P12, item 1: the load sheet's Book now (Board.tsx, and the laptop table's, Loads.tsx) takes the same row from this
+// builder, `where` keeping each button's row its own; the question is bookAsk's, with the truck's wait when `t` is given. The
+// red sentence and your pay are in `sig` too, so a figure that moves takes the row back to its first step.
+export function nextBookTap(w: World, row: BookRow, t: Truck | null = null, where: "next" | "sheet" | "table" = "next"): TapAsk {
   const l = row.l;
+  const ask = bookAsk(w, row, t);
   return {
-    key: `next:book:${l.id}`,
-    sig: [w.round, l.id, l.bookNow.toFixed(2), profitSigned(row.profitBook), fdFull(row.dh)].join("|"),
-    ask: PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(row.dh), profitSigned(row.profitBook)),
+    key: `${where}:book:${l.id}`,
+    sig: [w.round, l.id, l.bookNow.toFixed(2), profitSigned(row.profitBook), fdFull(row.dh), ask].join("|"),
+    ask,
     go: PENDING.sitConfirmBookGo,
   };
 }
@@ -1355,7 +1432,10 @@ export function leaseMinimumLine(w: World, e: { truckId: number; minimumFd: numb
 /** The sat card's minimum line: how much of the week's minimum the loads have paid, capped (null for a truck it doesn't bill). */
 export function satRentLine(w: World, t: Truck): string | null {
   const r = weekRent(w, t);
-  return r ? PENDING.satRent(minimumPaid(r), fdFull(r.minimumFd)) : null;
+  if (!r) return null;
+  // Page batch P12, item 10: while part is unpaid, when the rest leaves cash.
+  const paid = minimumPaid(r);
+  return PENDING.satRent(paid, fdFull(r.minimumFd), paid === null ? null : weekClosesAt(w));
 }
 
 /**

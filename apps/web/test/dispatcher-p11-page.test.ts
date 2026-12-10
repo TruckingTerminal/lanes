@@ -312,7 +312,8 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
     expect(top).toContain("<TwoTap");
     // A row's Escape (ConfirmRow calls preventDefault) closes the row, not the Needs you list.
     expect(count(top, 'e.key === "Escape" && !e.defaultPrevented && setOpen(false)')).toBe(2);
-    expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={nextBookTap(w, x.row)} go={book}>");
+    // Page batch P12, items 1 and 5: with the truck, so the row says its wait for a load ready later.
+    expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>");
     const yard = src("ui", "panels", "Yard.tsx");
     expect(yard).toContain("<TwoTap t={t} x={rentTap(w, rentType, name(rentType))} go={() => act({ type: \"rent_trailer\", truckId: t.id, trailer: rentType }");
     expect(yard).toContain('<TwoTap t={t} x={ownerReturnTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>');

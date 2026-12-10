@@ -1,6 +1,8 @@
 import { atlasUrl, kitData } from "./menuart.js";
 import { motion } from "./motion.js";
 import { stage } from "./stage.js";
+import { MONTH } from "./copy.js";
+import { PENDING } from "./copy-pending.js";
 
 /**
  * Money moving on screen (studio/specs/menu-system.md §2.4). The rule: a figure changes once, in place, and the motion
@@ -122,6 +124,16 @@ export function onCostChip(f: () => void): () => void {
   listeners.add(f);
   return () => listeners.delete(f);
 }
+/**
+ * The chip's word for a cost (§2.4): its Money line's name, lower case ("fuel"). Page batch P12, item 10: diesel a crewed
+ * idle truck burns at the day's end (step.ts posts it to sink:idle_fuel on the ref "idle:{truck}", which books.ts files
+ * under the fuel line with driving fuel) reads "fuel while idle"; the entry's own ref tells it from fuel on the road.
+ */
+export function costChipWord(line: string, ref: string): string {
+  if (line === "fuel" && ref.startsWith("idle:")) return PENDING.chipIdleFuel;
+  return ((MONTH.row as Record<string, string | undefined>)[line] ?? line).toLowerCase();
+}
+
 /** A cost left the cash: the chip under the cash says so (§2.4). */
 export function costLeft(fd: number, label: string): void {
   if (!(fd > 0.5)) return;

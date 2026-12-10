@@ -90,20 +90,26 @@ export function ordersFrom(f: DispatcherForm, bidding: boolean, prior: readonly 
   const ct = find(prior, "contracts");
   // An empty field: the default empty miles (page batch P3, H4: the world's, given with the limits on; else DH_CAP).
   // Page batch P5, S9: `capLimits`, the form's cap with the limits on (dhCapLimits).
-  const dh = Math.max(0, Math.min(limits ? capLimits : DH_CAP, f.dh || (limits ? emptyMi : DH_CAP)));
+  // Page batch P12, item 4: only an empty field (NaN, Dispatcher.tsx typedNum) is the default; a typed 0 is 0, which the engine
+  // takes (world.ts invalidOrders: 0 to 2,000) as loads that start where the truck stands. `f.dh || default` saved 0 as 180.
+  const dh = Math.max(0, Math.min(limits ? capLimits : DH_CAP, Number.isFinite(f.dh) ? f.dh : limits ? emptyMi : DH_CAP));
+  // Page batch P12, item 4: the other figures the same way: an empty field is the figure an empty field gave before (0 for the
+  // bid's and the floor's percent, 0 for Book now's, 21 days home), a typed 0 stays 0 where 0 is allowed (the floor at 0 is
+  // break-even), and the days home, whose least is 1, hold a typed 0 at 1.
+  const fin = (x: number, empty: number): number => (Number.isFinite(x) ? x : empty);
   const repoMi = run && Number.isFinite(f.repoMi) ? Math.max(0, Math.min(DH_CAP_LIMITS, Math.round(f.repoMi!))) : REPO_MI;
   const list: StandingOrder[] = [];
   if (bidding) {
-    list.push({ kind: "bid", maxDeadheadMi: dh, price: { mode: bid?.price.mode ?? "clearsNear", pct: Math.max(0, f.pct) / 100 } });
-    list.push(limits ? { kind: "floor", breakEvenPlusPct: Math.max(0, f.floor) / 100, cheapOut: f.cheapOut === true } : { kind: "floor", breakEvenPlusPct: Math.max(0, f.floor) / 100 });
-    if (f.repo) list.push({ kind: "reposition", afterIdleRounds: Math.max(1, f.repoRounds), to: { openLoadsWithinMi: repoMi } });
-    if (f.bn) list.push({ kind: "bookNow", breakEvenPlusPct: Math.min(5, Math.max(0, f.bnPct / 100 || 0)), maxDeadheadMi: dh });
+    list.push({ kind: "bid", maxDeadheadMi: dh, price: { mode: bid?.price.mode ?? "clearsNear", pct: Math.max(0, fin(f.pct, 0)) / 100 } });
+    list.push(limits ? { kind: "floor", breakEvenPlusPct: Math.max(0, fin(f.floor, 0)) / 100, cheapOut: f.cheapOut === true } : { kind: "floor", breakEvenPlusPct: Math.max(0, fin(f.floor, 0)) / 100 });
+    if (f.repo) list.push({ kind: "reposition", afterIdleRounds: Math.max(1, fin(f.repoRounds, 1)), to: { openLoadsWithinMi: repoMi } });
+    if (f.bn) list.push({ kind: "bookNow", breakEvenPlusPct: Math.min(5, Math.max(0, fin(f.bnPct, 0) / 100)), maxDeadheadMi: dh });
     const spotAbovePct = f.ctSpot === "always" ? null : Number(f.ctSpot);
     // Ticked: offers taken. Unticked, a contracts order already there keeps taking tenders, with no offers.
     if (f.ct) list.push({ kind: "contracts", acceptOffers: true, spotAbovePct, maxDeadheadMi: dh });
     else if (ct) list.push({ kind: "contracts", acceptOffers: false, spotAbovePct, maxDeadheadMi: dh });
   }
-  list.push({ kind: "homeTime", afterDays: Math.min(365, Math.max(1, Math.round(f.homeAfter) || 21)), restDays: hm?.restDays ?? def("homeTime")?.restDays ?? 5 });
+  list.push({ kind: "homeTime", afterDays: Math.min(365, Math.max(1, Math.round(fin(f.homeAfter, 21)))), restDays: hm?.restDays ?? def("homeTime")?.restDays ?? 5 });
   if (limits && f.region !== undefined) list.push({ kind: "region", radiusMi: f.region });
   return list;
 }

@@ -18,6 +18,8 @@ import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
 import { Portrait } from "../Loop.js";
+import { nextBookTap } from "../../sitsui.js";
+import { TwoTap } from "../SitsUI.js";
 
 /**
  * The load board as a table, laid out like DAT One (the laptop's "Table" toggle on the board, ui/panels/Board.tsx):
@@ -361,9 +363,15 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
         {r.block ? <span class="bad">Not for you yet: {r.block}.</span> : noDriver ? <span class="bad">{PENDING.bookNeedsDriver}</span> : null}
       </div>
       <div class="row loadacts" ref={acts}>
-        <Btn primary disabled={off} onClick={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way"), ev)}>
-          Book now · {rateShown(l, l.bookNow)}
-        </Btn>
+        {/* Page batch P12, item 1: Book now takes P9's second tap, the load sheet's row from the same builder (sitsui.ts
+            nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid stays one tap. */}
+        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh) }, truck, "table")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way"), ev)}>
+          {(tap) => (
+            <Btn primary disabled={off} onClick={tap}>
+              Book now · {rateShown(l, l.bookNow)}
+            </Btn>
+          )}
+        </TwoTap>
         <input type="number" id={bidId} step="0.01" min="0.5" max={bidCeiling(l).toFixed(2)} defaultValue={mine && pendingRate !== undefined ? pendingRate.toFixed(2) : r.suggest !== null ? r.suggest.toFixed(2) : ""} aria-label="Your bid per mile" disabled={bidOff} />
         <Btn on={mine} disabled={bidOff} onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}>
           {mine ? "Change bid" : "Bid"}

@@ -231,7 +231,8 @@ describe("1: the truck card's home buttons take a second tap", () => {
     expect(src("ui", "ReturnCard.tsx")).toContain("<AnswerButton view={next} done={close} />");
     // P9's row and rules, wherever the button sits: Escape, the action focused, a tap elsewhere closing it.
     const ui = src("ui", "SitsUI.tsx");
-    expect(ui).toContain('el?.querySelector<HTMLElement>(".sitconfirmgo")?.focus();');
+    // Page batch P12, item 1: the focus moves without its own scroll, and the whole row comes into view.
+    expect(ui).toContain('el?.querySelector<HTMLElement>(".sitconfirmgo")?.focus({ preventScroll: true });');
     expect(ui).toContain('document.addEventListener("click", other, true);');
     const page = src("page.html");
     expect(page).toContain(".sitway { display: contents; }");

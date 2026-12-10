@@ -413,6 +413,7 @@ describe("QA's Q1 to Q5", () => {
         expect(exitButton(w, e)).toContain(hubWithState(w, e.hub));
       }
     });
-    expect(src("ui", "panels", "Fleet.tsx")).toContain("PENDING.exitTo(hubWithState(w, x.i), ");
+    // Page batch P12, item 2: the list's short form, the town with its state still first.
+    expect(src("ui", "panels", "Fleet.tsx")).toContain("PENDING.exitToShort(hubWithState(w, x.i), ");
   }, 120_000);
 });

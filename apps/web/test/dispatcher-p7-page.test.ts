@@ -176,11 +176,15 @@ describe("2: a red load whose cash is under zero, and the over clause adding up"
               under++;
               expect(x.under).not.toBeNull();
               expect(x.under!.startsWith("Cash is under zero only because ")).toBe(true);
-              expect(x.under!.endsWith(` it would be ${signedFd(without)}.`)).toBe(true);
+              // Page batch P12, item 3: on a load red at Book now the reason stays and the "without" figure goes (the red
+              // line under the sheet's Profit row says where the load leaves you).
+              if (profit <= -1) expect(x.under!.endsWith("(owed with or without a load).") || x.under!.endsWith("(still yours).")).toBe(true);
+              else expect(x.under!.endsWith(` it would be ${signedFd(without)}.`)).toBe(true);
               if (held >= 1) expect(x.under).toContain(`${fdFull(held)} is held toward your own truck (still yours)`);
               else expect(x.under).not.toContain("held toward");
               if (minimum >= 1) expect(x.under).toContain(`${fdFull(minimum)} goes to `);
-              expect(x.under).toContain(held >= 1 && minimum >= 1 ? "Without them" : "Without it");
+              if (profit <= -1) expect(x.under).not.toContain("Without");
+              else expect(x.under).toContain(held >= 1 && minimum >= 1 ? "Without them" : "Without it");
             } else {
               if (x.cash <= -1) none++;
               expect(x.under).toBeNull();
@@ -376,8 +380,10 @@ describe("4 and 6: the idle card's Book now and Bid by hand buttons each carry a
       const way = sitWays(w, c, truck)[0]!;
       expect(way.kind).toBe("book");
       if (way.kind !== "book") return;
-      const cash = sheetCashOf(w, c, truck, row)!;
-      expect(way.facts).toBe(`${fdFull(Math.round(row.dh))} mi empty · cash ≈ ${signedFd(cash.cash)}`);
+      // Page batch P12, item 5: the line speaks in profit (the button carries it): the empty miles (and the ready time of a
+      // load ready later), no cash; the load sheet keeps its cash line.
+      expect(sheetCashOf(w, c, truck, row)).not.toBeNull();
+      expect(way.facts).toBe(`${fdFull(Math.round(row.dh))} mi empty`);
       expect(way.facts).toBe(bookFacts(w, c, truck, row));
       // One line at 375 wide: well under 40 characters.
       expect(way.facts!.length).toBeLessThan(40);

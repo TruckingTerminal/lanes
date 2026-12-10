@@ -5,7 +5,7 @@
  * says about it, where to click, and why; the player can read ahead.
  */
 import type { EconomyConfig } from "@lanes/config";
-import { condition, crewed, dayOf, ordersWaitForHand, settlementShare, type Company, type World } from "@lanes/engine";
+import { condition, crewed, dayOf, homeMiles, ordersWaitForHand, placeOfHub, settlementShare, type Company, type World } from "@lanes/engine";
 import { firstTruckLine } from "./figures.js";
 import { closedMonths } from "./books.js";
 import { lastSettled, wholeLine, type PayLine } from "./rolling.js";
@@ -34,6 +34,11 @@ export interface WalkStep {
   do: string;
   /** The line instead, from the company's state today (step 9: the used lot empty, the gap to a new rig on a loan); null keeps `do`. */
   doNow?: (w: World, c: Company) => string | null;
+  /**
+   * Page batch P12, item 9: the brief and the first paragraph's opening from the company's state now ("The reload": where its
+   * empty truck stands); null keeps `brief` and `say`. stepText applies it.
+   */
+  textNow?: (w: World, c: Company) => { brief: string; open: string } | null;
   /** Why it matters, in one line. */
   why: string;
   /** The words instead for a company with no lessor's truck (a small fleet owns its two from the start). */
@@ -198,6 +203,9 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       tab: "fleet",
       mood: "idle",
       brief: "Empty trailer, far end of the country. Nearest load first: driving home empty turns a good load into a bad week.",
+      // Page batch P12, item 9: the brief and the paragraph's opening name where the truck is (reloadWhere); these stand only
+      // when no truck of the company can be named.
+      textNow: (w, c) => reloadText(w, c),
       say: [
         `Your truck is at the far end of the country with an empty trailer and a driver asking what's next. The Loads tab's Nearest sort is for exactly this moment. A load from the hub you're in is best; a short hop to a strong hub is acceptable; driving home empty is how a good load becomes a bad week.`,
         `Hubs have characters. Strong ones have freight piling up and pay to leave; weak ones have trucks piling up and pay to arrive, thinly. Your home hub likes you a little: its shippers hold some loads for locals first. Everyone's home is like that. We have a saying: a guest is good when he leaves. A truck is good when it leaves loaded.`,
@@ -379,7 +387,30 @@ export function walkProgress(cfg: EconomyConfig, w: World, c: Company, skipped: 
 /** A step's words for this company: its owned-fleet words when it has no lessor's truck. */
 export function stepText(step: WalkStep, w: World, c: Company): { brief: string; say: string[]; do: string; why: string } {
   const own = step.owned && !(w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
-  return own ? step.owned! : step;
+  const base = own ? step.owned! : step;
+  // Page batch P12, item 9: a step's words from the company's state now, its first sentence replaced.
+  const now = step.textNow?.(w, c);
+  if (!now) return base;
+  const [first = "", ...rest] = base.say;
+  return { ...base, brief: now.brief, say: [`${now.open}${first.slice(first.indexOf(". ") + 1)}`, ...rest] };
+}
+
+/**
+ * Page batch P12, item 9: where "The reload" finds the company's empty truck: the first truck with no load (idle first),
+ * its town by name and its miles from home (region.ts homeMiles, the miles the home region reads), or home (`mi` null: it
+ * stands in the home town, or under a mile from it). Null with no truck to name.
+ */
+export function reloadWhere(w: World, c: Company): { town: string; mi: string | null } | null {
+  const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired" && t.loadId === null);
+  const t = trucks.find((x) => x.status === "idle") ?? trucks[0];
+  if (!t) return null;
+  const mi = Math.round(homeMiles(w, c, t.place));
+  if (mi < 1) return { town: w.net.places[placeOfHub(c.homeHub)]!.name, mi: null };
+  return { town: w.net.places[t.place]!.name, mi: n(mi) };
+}
+function reloadText(w: World, c: Company): { brief: string; open: string } | null {
+  const at = reloadWhere(w, c);
+  return at ? { brief: PENDING.walkReloadBrief(at.town, at.mi), open: PENDING.walkReloadOpen(at.town, at.mi) } : null;
 }
 
 /**

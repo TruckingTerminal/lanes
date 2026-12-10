@@ -31,7 +31,8 @@ import { perkChips, wonLine } from "../../standingui.js";
 import { STANDING_UX } from "../../copy-standing.js";
 import { FIXES } from "../../copy-fixes.js";
 import { selectOnFocus } from "../fields.js";
-import { boardLegend, boardShown, bookedSitOf, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
+import { boardLegend, boardShown, bookedSitOf, bookRedLine, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
+import { TwoTap } from "../SitsUI.js";
 import { limitsShown } from "../../limitsui.js";
 
 /**
@@ -322,6 +323,18 @@ function etaOf(t: Truck): string | null {
   if (at === null) return null;
   return `${shortDate(Math.floor(at / 1440))} ${hhmm(at)}`;
 }
+/**
+ * Page batch P12, item 1: after a booking from the load sheet the Truck tab opens at its top. Every tab draws in one scroll
+ * box (the phone's sheet, .sheetbody; the laptop's panel, .panelbox), and a change of tab keeps its scroll, so the Truck tab
+ * opened as far down as the sheet had been scrolled (the first-time player landed at "The yard"). Once the tab is drawn,
+ * the box goes back to its top; the board's own panel on a laptop keeps its place.
+ */
+function tabAtTop(): void {
+  if (typeof document === "undefined" || typeof requestAnimationFrame === "undefined") return;
+  requestAnimationFrame(() => {
+    for (const el of document.querySelectorAll<HTMLElement>(".sheetbody, .panelbox")) if (!el.closest(".board.panel") && typeof el.scrollTo === "function") el.scrollTo({ top: 0 });
+  });
+}
 /** Opens a load's sheet: full on a phone (S3). */
 function openLoad(id: number | null): void {
   S.openLoad = id;
@@ -568,6 +581,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     S.openLoad = null;
     S.sheet = "half";
     setTab("fleet");
+    tabAtTop();
   };
   const placeBid = async () => {
     // A figure still being typed counts as typed (the press can come before the field's blur), held to the range.
@@ -632,11 +646,20 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         [LOAD.deliverBy, `${deliverBy} · ${place(l.destPlace)}`],
       ];
   // Book now's button: first in the pinned block, or second after the bid (bidFirst).
+  // Page batch P12, item 1: it takes P9's second tap, the Next load card's row from the same builder (sitsui.ts nextBookTap)
+  // with this sheet's own figures; the row's action is the one tap's, days-off warning and all. Shut (a block, no driver), it
+  // opens no row. The bid stays one tap (a bid can be withdrawn).
   const bookButton = (
-    <Btn primary={bookUp} disabled={!!r.block || !crewed(truck)} onClick={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => void book(), ev)}>
-      {CHIP.book(rateShown(l, l.bookNow), signed(r.profitBook))}
-    </Btn>
+    <TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => void book(), ev)}>
+      {(tap) => (
+        <Btn primary={bookUp} disabled={!!r.block || !crewed(truck)} onClick={tap}>
+          {CHIP.book(rateShown(l, l.bookNow), signed(r.profitBook))}
+        </Btn>
+      )}
+    </TwoTap>
   );
+  // Page batch P12, item 3: Book now red says, once and under its row, where the load leaves you (sitsui.ts bookRedLine).
+  const redLine = bookRedLine(w, r);
   return (
     <div class="stack loadsheet">
       <div class="row">
@@ -676,6 +699,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             // dispatcher.limits.rentCredit: the lessor's share goes first to the week's unpaid minimum, full width.
             ...(rentLine ? ([["", <span class="small">{rentLine}</span>, true]] as [string, JSX.Element, boolean][]) : []),
             [LOAD.profitBook, <Fig k="board.profitChip" label={LOAD.profitBook} ctx={fx}><span class={bookUp ? "good" : "bad"}>{`${signed(r.profitBook)} FD`}</span></Fig>],
+            ...(redLine ? ([["", <span class="small redbook">{redLine}</span>, true]] as [string, JSX.Element, boolean][]) : []),
             // dispatcher.limits: your pay as the driver beside the profit, never added to it, and the note full width.
             ...(sheetPay !== null
               ? [

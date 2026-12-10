@@ -31,7 +31,7 @@ import {
   type Truck,
 } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
-import { bidCeiling, blockReason, boardRows, nextRoundHH, profitOver } from "../src/board.js";
+import { bidCeiling, blockReason, boardRows, nextRoundHH, profitOver, rateShown } from "../src/board.js";
 import { FIXES } from "../src/copy-fixes.js";
 import { SECURITY, WALL } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -209,13 +209,14 @@ describe("A2: Book now only for a load the owner may book this minute", () => {
       const row = handOn(w, c, truck)!.row;
       expect(bookableNow(w, c, truck, row)).toBe(true);
       expect(sitWays(w, c, truck)[0]).toMatchObject({ kind: "book" });
-      expect(sitFigure(w, truck)).toContain("Book now gets that load");
+      // Page batch P12, item 7: the one load's form, "Book now gets it for sure", beside the dispatcher's bid.
+      expect(sitFigure(w, truck)).toContain("Book now gets it for sure");
       const was = c.authority.status;
       c.authority.status = "suspended" as typeof was;
       c.orders = [...c.orders];
       expect(bookableNow(w, c, truck, row)).toBe(false);
       expect(sitWays(w, c, truck).some((x) => x.kind === "book")).toBe(false);
-      expect(sitFigure(w, truck) ?? "").not.toContain("Book now gets that load");
+      expect(sitFigure(w, truck) ?? "").not.toContain("Book now gets it");
       c.authority.status = was;
       c.orders = [...c.orders];
     });
@@ -404,7 +405,7 @@ describe("B1: the idle card's promise is the engine's own", () => {
       const trailer = TRAILER_NAME[truck.trailer].toLowerCase();
       await withGame(g, () => {
         while (w.t < end) {
-          let tick: { line: string; lead: string | null; shown: Set<number>; offBoard: Set<number> } | null = null;
+          let tick: { line: string; lead: string | null; beside: string | null; shown: Set<number>; offBoard: Set<number> } | null = null;
           stepWithRound(g, () => {
             if (truck.status !== "idle") return;
             // The card on the round's own tick, and the engine's answer it reads (wouldBidOf: the offBoard bids left out).
@@ -416,10 +417,13 @@ describe("B1: the idle card's promise is the engine's own", () => {
             const hh = roundHH(w, w.t);
             const lane = first ? `${placeWithState(w, first.originPlace)} → ${placeWithState(w, first.destPlace)}` : "";
             const lead = first ? (n === 1 ? `As things stand, your dispatcher bids on ${lane} at ${hh}.` : `As things stand, your dispatcher bids on ${n} ${trailer} loads at ${hh}, ${lane} first.`) : null;
-            tick = { line, lead, shown: new Set(shown.bids.map((b) => b.loadId)), offBoard: new Set(raw.bids.filter((b) => b.offBoard).map((b) => b.loadId)) };
+            // Page batch P12, item 7: beside a Book now that pays, the lead carries the first bid's own rate.
+            const rate = first ? rateShown(first, shown.bids[0]!.rate) : "";
+            const beside = first ? (n === 1 ? `As things stand, your dispatcher bids about ${rate}/mi on ${lane} at ${hh}: ` : `As things stand, your dispatcher bids on ${n} ${trailer} loads at ${hh}, ${lane} first, at about ${rate}/mi: `) : null;
+            tick = { line, lead, beside, shown: new Set(shown.bids.map((b) => b.loadId)), offBoard: new Set(raw.bids.filter((b) => b.offBoard).map((b) => b.loadId)) };
           });
           if (!tick) continue;
-          const t: { line: string; lead: string | null; shown: Set<number>; offBoard: Set<number> } = tick;
+          const t: { line: string; lead: string | null; beside: string | null; shown: Set<number>; offBoard: Set<number> } = tick;
           const logged = dispatchLogOf(w, c.id).filter((e): e is Extract<DispatchLogEntry, { kind: "bid" }> => e.kind === "bid" && e.round === w.round && e.truckId === truck.id);
           const ids = new Set(logged.map((e) => e.loadId));
           if (t.lead === null) {
@@ -427,7 +431,7 @@ describe("B1: the idle card's promise is the engine's own", () => {
             if (t.line.includes("As things stand")) misses.push(`${seed} r${w.round}: promised with no bid shown: ${t.line}`);
           } else {
             promised++;
-            if (!t.line.startsWith(t.lead)) misses.push(`${seed} r${w.round}: card ${t.line}, expected ${t.lead}`);
+            if (!t.line.startsWith(t.lead) && !t.line.startsWith(t.beside!)) misses.push(`${seed} r${w.round}: card ${t.line}, expected ${t.lead}`);
           }
           for (const id of t.shown) if (!ids.has(id)) misses.push(`${seed} r${w.round}: promised ${id}, no bid in the log`);
           for (const id of ids) if (!t.shown.has(id) && !t.offBoard.has(id)) misses.push(`${seed} r${w.round}: bid ${id} in the log, neither promised nor off the board`);

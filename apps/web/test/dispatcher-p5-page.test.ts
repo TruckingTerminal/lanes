@@ -112,8 +112,12 @@ describe("B1: the idle card's named load at Book now when it pays there", () => 
       const ans = wouldBidOf(w, c, truck)!;
       expect(ans.bids.map((b) => b.loadId)).toEqual([l.id]);
       const line = sitFigure(w, truck)!;
-      expect(line).toBe(PENDING.sitPaysBookNow(1, "dry van", roundHH(w, ans.roundT), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), signedFd(row.profitBook), rateShown(l, l.bookNow), row.be.toFixed(2)));
-      expect(line).toContain(`for sure at ${rateShown(l, l.bookNow)}/mi: profit ${signedFd(row.profitBook)}. A bid under its break-even of ${row.be.toFixed(2)}/mi loses money.`);
+      // Page batch P12, item 7: the dispatcher's own bid (the engine's answer's rate and profit) beside Book now's; the
+      // break-even sentence goes.
+      const b = ans.bids[0]!;
+      expect(line).toBe(PENDING.sitBidsBeside(1, "dry van", roundHH(w, ans.roundT), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), rateShown(l, b.rate), profitSigned(b.profitFd), rateShown(l, l.bookNow), signedFd(row.profitBook)));
+      expect(line).toContain(`for sure at ${rateShown(l, l.bookNow)}/mi: profit ${signedFd(row.profitBook)}.`);
+      expect(line).not.toContain("loses money");
       expect(line).not.toMatch(/pays this truck|at a bid of about/);
       const ways = sitWays(w, c, truck);
       expect(ways[0]).toMatchObject({ kind: "book", profitFd: row.profitBook });

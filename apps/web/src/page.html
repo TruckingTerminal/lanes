@@ -591,6 +591,17 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .row > .sitway > .sitconfirm { flex: 1 1 100%; min-width: 0; }
 .sitconfirm .row { flex-wrap: nowrap; gap: 6px; }
 .sitconfirm .row .btn { width: auto; flex: 1 1 0; min-height: 40px; }
+/* Page batch P12, items 1 and 2: a confirm row never runs past its card (its question wraps, a long town name inside a word
+   if it must), at any width; on a load sheet's pinned block it is the block's whole width. */
+.sitconfirm { min-width: 0; max-width: 100%; }
+.sitconfirm > p { overflow-wrap: anywhere; margin: 0; }
+.loadsheet .actions > .sitway > .sitconfirm { width: 100%; }
+/* Page batch P12, item 2: no select is wider than the box it sits in (a select's own width is its longest option's; the
+   truck card's "Send to" stood 897 px wide at 375). A select is a compressible control, so the percentage also keeps it
+   from widening the boxes around it. On a phone the "Send to" list takes its own line, the card's whole width. */
+select { max-width: 100%; }
+.overflow { min-width: 0; max-width: 100%; }
+.overflow > .row { min-width: 0; }
 .loadcard .l1 { font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; font-family: var(--font-mono); font-size: 11px; }
@@ -689,6 +700,8 @@ button.badge.authpill { cursor: pointer; }
 .stepper .bidval { min-width: 4ch; text-align: center; font-size: 16px; }
 .mapfollow { position: absolute; left: 8px; top: 8px; z-index: 2; }
 .payyours { margin: 4px 0 0; font-size: 16px; }
+/* Page batch P12, item 8: the pay card's lead line under its title, the answer before the rows. */
+.paylead { margin: 0 0 6px; font-weight: 600; }
 details.fold > summary { cursor: pointer; padding: 6px 0; color: var(--text-secondary); }
 .startline { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); }
 .startline img.px { width: 172px; max-width: 100%; height: auto; }
@@ -752,6 +765,8 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
      head, wrapping only between figures. */
   /* Item 12: the dispatcher's long contracts choice wraps inside the card at a phone's width. */
   .dispatcherform select { max-width: 100%; min-width: 0; }
+  /* Page batch P12, item 2: the truck card's "Send to" list, a line of its own under ⋯, the card's width at most. */
+  .sendselect { flex: 1 1 100%; width: 100%; min-width: 0; }
   table.ratesmarkets thead { display: none; }
   table.ratesmarkets, table.ratesmarkets tbody { display: block; width: 100%; }
   table.ratesmarkets tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 0; border-bottom: 1px solid var(--border); }

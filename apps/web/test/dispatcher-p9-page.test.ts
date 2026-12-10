@@ -157,13 +157,15 @@ describe("1: the idle card names the load ready later, with its Book now first",
       const line = sitFigure(w, truck);
       expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, cardRoundHH(w, c, truck), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(Math.round(card.row.dh)), whenAt(w, readyT), profitSigned(card.netFd), 0, true));
       expect(line).toContain(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}, ${fdFull(Math.round(card.row.dh))} mi away, is ready ${whenAt(w, readyT)}: profit ${profitSigned(card.netFd)}.`);
-      expect(line).toContain("Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it then, and on anything that turns up sooner.");
+      // Page batch P12, item 6: leaving it is a bid only if no one has booked it first.
+      expect(line).toContain("Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it then if no one has booked it first, and on anything that turns up sooner.");
       // Book now first, named as the Next load card names its Book now; any run after it.
       const ways = sitWays(w, c, truck);
       const first = ways[0] as Extract<SitWay, { kind: "book" }>;
       expect(first.kind).toBe("book");
       expect(first.row.l.id).toBe(l.id);
-      expect(first.label).toBe(PENDING.nextCardBook(l.bookNow.toFixed(2)));
+      // Page batch P12, item 5: the button speaks in profit (and your pay where the owner drives).
+      expect(first.label).toBe(PENDING.sitBookShort(profitSigned(card.netFd), card.payFd === null ? null : fdFull(card.payFd)));
       expect(first.profitFd).toBe(card.netFd);
       const run = ways.findIndex((x) => x.kind === "run");
       if (run >= 0) expect(run).toBeGreaterThan(0);
@@ -185,14 +187,14 @@ describe("1: the idle card names the load ready later, with its Book now first",
       expect(named.row.profitBook).toBeGreaterThan(handRow(g, c, truck, low)!.profitBook);
       const line = sitFigure(w, truck)!;
       expect(line).toContain(" 1 more load it would take is ready later too.");
-      expect(line).toContain("your dispatcher bids on each from its day, and on anything that turns up sooner.");
+      expect(line).toContain("your dispatcher bids on each from its day if no one has booked it first, and on anything that turns up sooner.");
       expect(line).toContain(`is ready ${whenAt(w, high.readyT!)}: profit ${profitSigned(named.row.profitBook)}.`);
     });
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "Thornton, CO", "Baton Rouge, LA", "12", "Tue 06:00", "+2,002", 0, true)).toBe(
-      "No dry van load within 188 mi your dispatcher would bid on at 18:00 as the board stands. Thornton, CO → Baton Rouge, LA, 12 mi away, is ready Tue 06:00: profit +2,002. Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it then, and on anything that turns up sooner.",
+      "No dry van load within 188 mi your dispatcher would bid on at 18:00 as the board stands. Thornton, CO → Baton Rouge, LA, 12 mi away, is ready Tue 06:00: profit +2,002. Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it then if no one has booked it first, and on anything that turns up sooner.",
     );
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "Thornton, CO", "Baton Rouge, LA", "12", "Tue 06:00", "+2,002", 2, true)).toContain(
-      "profit +2,002. 2 more loads it would take are ready later too. Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on each from its day,",
+      "profit +2,002. 2 more loads it would take are ready later too. Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on each from its day if no one has booked it first,",
     );
   }, 120_000);
 
@@ -261,7 +263,9 @@ describe("2: a second tap before a way out that books a load or runs the truck e
       // The confirm shows the figures the button showed.
       const live = confirmOf(w, truck, ways, tap.open)!;
       // Page batch P11, item 1: the row names the empty miles to the pickup too, and its action is "Book it".
-      expect(live.ask).toBe(PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull((book as Extract<SitWay, { kind: "book" }>).row.dh), profitSigned((book as Extract<SitWay, { kind: "book" }>).profitFd)));
+      // Page batch P12, item 5: a load ready later says the truck waits for it (here: its pickup is where it stands).
+      const bw = book as Extract<SitWay, { kind: "book" }>;
+      expect(live.ask).toBe(PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(bw.row.dh), profitSigned(bw.profitFd), null, PENDING.sitConfirmWait(bw.row.dh < 1, whenAt(w, l.readyT!))));
       expect(live.go).toBe("Book it");
       // Cancel (no confirm open), another truck, a round passing: the first step.
       expect(confirmOf(w, truck, ways, null)).toBeNull();

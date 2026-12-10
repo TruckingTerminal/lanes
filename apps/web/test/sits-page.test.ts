@@ -27,6 +27,7 @@ import {
   rowYourPay,
   SAT_HOURS,
   satRentLine,
+  weekClosesAt,
   setAsides,
   sheetCashLine,
   sitFigure,
@@ -187,8 +188,10 @@ describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
     withLimits(g, ALL_ON);
     const wk = weekRent(g.w, truck)!;
     const paid = Math.round(wk.paidFd) >= Math.round(wk.minimumFd) ? null : Math.round(wk.paidFd).toLocaleString("en-US");
-    expect(leaseLine(g.w, truck)).toBe(PENDING.leasedMinimum(truck.lease === "lessor", `${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`, paid, Math.round(wk.minimumFd).toLocaleString("en-US")));
-    expect(satRentLine(g.w, truck)).toBe(PENDING.satRent(paid, Math.round(wk.minimumFd).toLocaleString("en-US")));
+    // Page batch P12, item 10: while part is unpaid, when the rest leaves cash (the week's close).
+    const closes = paid === null ? null : weekClosesAt(g.w);
+    expect(leaseLine(g.w, truck)).toBe(PENDING.leasedMinimum(truck.lease === "lessor", `${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`, paid, Math.round(wk.minimumFd).toLocaleString("en-US"), closes));
+    expect(satRentLine(g.w, truck)).toBe(PENDING.satRent(paid, Math.round(wk.minimumFd).toLocaleString("en-US"), closes));
     // Capped: never "X of Y" with X over Y.
     expect(PENDING.leasedMinimum(false, "25%", null, "318")).toContain("minimum met");
     expect(PENDING.satRent(null, "318")).toBe("This week's lease minimum: met.");

@@ -218,7 +218,13 @@ export function TwoTapSlot({ k, live, onGo, onCancel, children }: { k: string; l
   const on = live !== null;
   useEffect(() => {
     const el = box.current;
-    if (on && !was.current) el?.querySelector<HTMLElement>(".sitconfirmgo")?.focus();
+    // Page batch P12, item 1: the whole row comes into view as it opens (the question and both buttons, at the foot of a phone's
+    // load sheet), not only its action, which focus alone would scroll to.
+    if (on && !was.current) {
+      el?.querySelector<HTMLElement>(".sitconfirmgo")?.focus({ preventScroll: true });
+      const row = el?.querySelector<HTMLElement>(".sitconfirm");
+      if (row && typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest" });
+    }
     if (!on && back.current) {
       back.current = false;
       el?.querySelector<HTMLElement>("button, summary")?.focus();

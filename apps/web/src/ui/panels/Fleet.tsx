@@ -292,11 +292,14 @@ function SendEmpty({ t, nearby }: { t: Truck; nearby: { i: number }[] }): JSX.El
   const r = emptyRun(w, t, t.hub, hub);
   return (
     <>
-      <select id={`send-${t.id}`} aria-label="Destination hub" value={String(hub)} onChange={(ev) => setPick(Number((ev.currentTarget as HTMLSelectElement).value))}>
+      {/* Page batch P12, item 2: the select never wider than its card (page.html .sendselect; it stood 897 px wide on a phone,
+          from its longest option), and each option short: the town, miles, FD and count (exitToShort); the rest of the run's
+          figures are in the line under the button (MoveBtn's movePrice). */}
+      <select id={`send-${t.id}`} class="sendselect" aria-label="Destination hub" value={String(hub)} onChange={(ev) => setPick(Number((ev.currentTarget as HTMLSelectElement).value))}>
         {runs.map((x) => (
           <option value={String(x.i)} key={x.i}>
             {/* Page batch P4, Q5: the town with its state (limitsui.ts placeWithState). */}
-            {PENDING.exitTo(hubWithState(w, x.i), x.run.mi, x.run.fd, x.run.time, x.pays, x.run.cash)}
+            {PENDING.exitToShort(hubWithState(w, x.i), x.run.mi, x.run.fd, x.pays)}
           </option>
         ))}
       </select>

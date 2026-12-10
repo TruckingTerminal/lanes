@@ -190,7 +190,8 @@ describe("H4: the first rules' empty miles read dispatcher.limits.defaultEmptyMi
     expect(ownEmptyMi(own)).toBe(240);
     // The form: a company with no bid order reads the key's figure, and a blank field saves it.
     expect(formOf([], 180).dh).toBe(180);
-    const saved = ordersFrom({ ...formOf([], 180), dh: 0 }, true, [], true, false, 180);
+    // Page batch P12, item 4: a blank field reads NaN (Dispatcher.tsx typedNum), not 0, which is now a figure of its own.
+    const saved = ordersFrom({ ...formOf([], 180), dh: NaN }, true, [], true, false, 180);
     expect(ownEmptyMi(saved)).toBe(180);
     // Page batch P5, B3: the sheet's reach line is emptyLine's, the widening in the same sentence where the reach widens.
     expect(src("ui", "LimitsUI.tsx")).toContain("const mi = sheetEmptyMi(w, c);");

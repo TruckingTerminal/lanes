@@ -41,7 +41,8 @@ function due(): Offer | null {
 export function OrderOffers(): JSX.Element | null {
   useData();
   const k = due();
-  if (!k) return null;
+  // Page batch P12, item 9: while a pay card is open, Julia's pay step on it goes first; an offer waits for the card to close.
+  if (!k || S.delivered !== null) return null;
   const c = carrierCo();
   const done = () => setOnboard({ seen: [...S.onboard.seen, offeredKey(k)] });
   const yes = () => {
@@ -51,7 +52,8 @@ export function OrderOffers(): JSX.Element | null {
     done();
     bumpData();
   };
-  const text = k === "reposition" ? PENDING.offerReposition : k === "contracts" ? PENDING.offerContracts : PENDING.offerBookNow;
+  // Page batch P12, item 9: the move's offer says what it costs (offerRepositionCost).
+  const text = k === "reposition" ? PENDING.offerRepositionCost : k === "contracts" ? PENDING.offerContracts : PENDING.offerBookNow;
   return (
     <div class="caption iuliia">
       <Julia mood="point" size={64} />

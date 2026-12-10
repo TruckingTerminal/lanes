@@ -151,6 +151,9 @@ function tutorialBeat(): { screen: "truck" | "loads"; beats: string[]; i: number
   if (!g || !c || !firstLoadLocked(g.w, c)) return null;
   const screen = S.tab === "fleet" ? "truck" : S.tab === "loads" ? "loads" : null;
   if (!screen) return null;
+  // Page batch P12, item 9: her board beats are about the board's list ("every open dry van load", the chips), so they wait
+  // while a load's sheet is open over it, and come back with the list.
+  if (screen === "loads" && S.openLoad !== null) return null;
   const fleet = !(g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
   const [r1, r2] = g.w.cfg.time.boardRoundHours.map((h) => `${String(h).padStart(2, "0")}:00`);
   const hub = g.w.net.hubs[c.homeHub]!.name;
@@ -279,8 +282,9 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
   const step = currentStep();
   if (!step || !momentHere(step) || (only ? step.id !== only : step.id === "paid")) return null;
   // A milestone holding the caption (Caption's precedence, QA item 8) is her voice now; the moment waits, unmarked, and
-  // plays again once the line is answered or dismissed.
-  if (milestoneHeld()) return null;
+  // plays again once the line is answered or dismissed. Page batch P12, item 9: but not "Getting paid", whose subject is the
+  // pay card open now: it plays on the card ahead of any other line (the caption stands back for it, Caption).
+  if (milestoneHeld() && step.id !== "paid") return null;
   const mark = () => {
     setOnboard({ seen: [...S.onboard.seen, stepKey(g.w, c, `say:${step.id}`)] });
     bumpData();
@@ -403,6 +407,10 @@ export function Caption(): JSX.Element | null {
   // standing line comes back after it, unmarked, so neither is lost. Before, an unanswered Next held every milestone off:
   // the first month's close never showed for a player who didn't tap through.
   const standing = (key: string, el: JSX.Element): JSX.Element => standingLine(scope, key, el);
+  // Page batch P12, item 9: while a pay card is open, her "Getting paid" plays on it (StepMoment) ahead of any other line,
+  // a milestone's included: the caption is her face and the chip.
+  const paying = currentStep();
+  if (paying?.id === "paid" && momentHere(paying)) return bare(paying.mood);
   // A milestone line once shown keeps the caption for its full seconds, even when a new step begins meanwhile (QA), and
   // while its button waits (R10); a step's moment waits behind it (StepMoment).
   if (milestoneHeld()) {

@@ -16,9 +16,26 @@ import { selectOnFocus, Switch } from "../fields.js";
 import { cashShareWords, defaultEmptyMi, emptyRunShown, firstOrders, limitsShown, runCounted } from "../../limitsui.js";
 import { DispatcherDid, LimitsFields, openLimitsSheet, regionField } from "../LimitsUI.js";
 import { reachSheetLine, reachShown } from "../../sitsui.js";
+import { fdFull } from "../../format.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
+/**
+ * Page batch P12, item 4: a number field as typed, an empty field NaN (Number("") is 0, so an emptied field read as a typed
+ * 0). ordersFrom takes NaN as "the default" and a typed 0 as 0.
+ */
+export const typedNum = (value: string | undefined | null): number => (value === undefined || value === null || value.trim() === "" ? NaN : Number(value));
+const numOrEmpty = (id: string): number => typedNum((document.getElementById(id) as HTMLInputElement | null)?.value);
 const checked = (id: string): boolean => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
+
+/**
+ * Page batch P12, item 4: Save's toast. "Dispatcher saved.", and when the empty miles typed (`typed`, NaN for an empty field)
+ * are not the miles written (the bid order's in `rules`, held to the field's 0 and its top, `cap`), what was saved and why.
+ */
+export function savedToast(typed: number, rules: readonly StandingOrder[], cap: number): string {
+  const bid = rules.find((o): o is Extract<StandingOrder, { kind: "bid" }> => o.kind === "bid");
+  if (!bid || !Number.isFinite(typed) || Math.abs(typed - bid.maxDeadheadMi) < 1e-9) return DISPATCHER.saved;
+  return PENDING.savedEmptyMi(DISPATCHER.saved, fdFull(bid.maxDeadheadMi), bid.maxDeadheadMi >= cap);
+}
 
 /**
  * The bidding rules a switch-off set aside, per company, so switching back on restores them (diary 1, row 11). They are
@@ -171,17 +188,17 @@ export function DispatcherCard(): JSX.Element {
   const orders = (bidding: boolean): StandingOrder[] =>
     ordersFrom(
       {
-        dh: num("o-dh"),
-        pct: num("o-pct"),
-        floor: num("o-floor"),
+        dh: numOrEmpty("o-dh"),
+        pct: numOrEmpty("o-pct"),
+        floor: numOrEmpty("o-floor"),
         repo: checked("o-repo"),
-        repoRounds: num("o-repo-r"),
-        repoMi: run ? num("o-repo-mi") : f0.repoMi,
+        repoRounds: numOrEmpty("o-repo-r"),
+        repoMi: run ? numOrEmpty("o-repo-mi") : f0.repoMi,
         bn: checked("o-bn"),
-        bnPct: num("o-bn-pct"),
+        bnPct: numOrEmpty("o-bn-pct"),
         ct: checked("o-ct"),
         ctSpot: (document.getElementById("o-ct-spot") as HTMLSelectElement | null)?.value ?? f0.ctSpot,
-        homeAfter: num("o-home-after"),
+        homeAfter: numOrEmpty("o-home-after"),
         region: limits ? regionField() : f0.region,
         cheapOut: limits ? checked("o-cheapout") : f0.cheapOut,
       },
@@ -199,7 +216,9 @@ export function DispatcherCard(): JSX.Element {
     if (!bidding) putAside(c, rules);
     recordSent(c.id, rules);
     setSaves((n) => n + 1);
-    return act({ type: "set_standing_orders", orders: list }, DISPATCHER.saved, said);
+    // Page batch P12, item 4: a typed figure the field's limits change is said in the toast, with what was saved.
+    const typed = numOrEmpty("o-dh");
+    return act({ type: "set_standing_orders", orders: list }, savedToast(typed, rules, limits ? dhCapLimits(w) : DH_CAP), said);
   };
   // The switch keeps the rules: off sets the bidding rules aside, on brings them back (or the defaults, the first time).
   // The player round of 2026-11-24: what's typed and not saved goes with the switch, never dropped: on, the form's rules
@@ -282,7 +301,8 @@ export function DispatcherCard(): JSX.Element {
         <span class="muted">mi</span>
       </div>
       {/* dispatcher.limits.reach (ruling 2): the limit grows once a truck has sat a day. */}
-      {reachShown(w) ? <p class="muted small">{reachSheetLine(w)}</p> : null}
+      {/* Page batch P12, item 4: at 0 the line says what 0 does (the figure shown in the field, as drawn). */}
+      {reachShown(w) ? <p class="muted small">{reachSheetLine(w, typedNum(text("o-dh", limits ? Math.min(f0.dh, dhCapLimits(w)) : f0.dh)))}</p> : null}
       {/* Page batch P4, L5: with the limits on, the region and the floor the switch-on sheet set sit here, not under More rules. */}
       {limits ? <LimitsFields only="region" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}
       {limits ? floorRows : null}

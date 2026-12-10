@@ -5,7 +5,7 @@ import { useEffect } from "preact/hooks";
 import type { Truck } from "@lanes/engine";
 import { DELIVERED, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
-import { cls, fdFull, pct } from "../../format.js";
+import { cls, fdFull, pct, profitNotRed, profitSigned } from "../../format.js";
 import { whenAt } from "../../windowsui.js";
 import { GAME_CONFIG } from "../../game.js";
 import { etaMin, lessorRowsOf, nearestPlace, nightStop, payProfit, shoulderPointerShown, wholeLine, type PayLine } from "../../rolling.js";
@@ -107,6 +107,7 @@ export function DeliveredCard(): JSX.Element | null {
         </>
       }
     >
+      <PayLead profit={profit} cash={d.line.yours} />
       <LandInView k={`paid:${d.from}:${d.to}:${Math.round(d.line.yours)}`} />
       <Kv rows={rows} />
       <p class="payyours">
@@ -134,6 +135,22 @@ export function DeliveredCard(): JSX.Element | null {
 }
 
 type Shown = NonNullable<typeof S.delivered>;
+
+/**
+ * Page batch P12, item 8: the pay card's lead line under its title, on both cards: the card's Profit (format.ts
+ * profitSigned: "0" with no sign at a rounded 0) drawn red under 0 and plain otherwise, and the cash from the load (the
+ * ProfitCard's cash line's figure; the old card's Yours), so the answer comes before the rows. The rows, the bold Profit
+ * and the cash line below are as they were.
+ */
+export function PayLead({ profit, cash }: { profit: number; cash: number }): JSX.Element {
+  const signed = `${cash < -0.5 ? "−" : "+"}${fdFull(Math.abs(cash))}`;
+  return (
+    <p class="paylead">
+      <span class={profitNotRed(profit) ? undefined : "bad"}>{PENDING.payLeadProfit(profitSigned(profit))}</span>
+      {PENDING.payLeadCash(signed)}
+    </p>
+  );
+}
 
 /**
  * Page batch P11, item 6: the pay card lands with its first row in view. At a delivery the card is drawn at the top of the
@@ -219,6 +236,7 @@ export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limi
         </>
       }
     >
+      <PayLead profit={profit} cash={cash} />
       <LandInView k={`paid:${d.from}:${d.to}:${Math.round(l.yours)}`} />
       <Kv rows={rows} />
       <p class="payyours">

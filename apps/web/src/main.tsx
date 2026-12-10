@@ -1,6 +1,6 @@
 import { MENUS } from "./copy-menus.js";
 import { FIXES } from "./copy-fixes.js";
-import { costLeft, deliveryDeduction, payLanding } from "./moneymotion.js";
+import { costChipWord, costLeft, deliveryDeduction, payLanding } from "./moneymotion.js";
 import { noteDelivered, onCost } from "./books.js";
 import { initMotion } from "./motion.js";
 import { render } from "preact";
@@ -279,7 +279,7 @@ async function boot(): Promise<void> {
       deductions.set(id, (deductions.get(id) ?? 0) + fd);
       return;
     }
-    costLeft(fd, (MONTH.row[line] ?? line).toLowerCase());
+    costLeft(fd, costChipWord(line, ref));
   });
   loadOnboard();
   whenAssetsReady(() => bumpData());

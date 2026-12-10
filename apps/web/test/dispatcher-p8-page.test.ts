@@ -14,7 +14,7 @@ import { fdFull, hoursLabel } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { didLine, pastYours, wonFarLine } from "../src/limitsui.js";
 import { lessorRowsOf, payLine, wholeLine, type PayLine } from "../src/rolling.js";
-import { boardLegend, boardSaidLine, redLaneLine, rowYourPay, type BoardSaid } from "../src/sitsui.js";
+import { boardLegend, boardSaidLine, bookRedLine, redLaneLine, rowYourPay, type BoardSaid } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { Kv } from "../src/ui/bits.js";
 import { Fig } from "../src/ui/Explain.js";
@@ -257,9 +257,11 @@ describe("3: a red load's sheet line when Book now is red by less than your pay"
         const yours = fdFull(pay);
         const ahead = Number(yours.replace(/,/g, "")) - Number(loss.replace(/,/g, ""));
         expect(ahead).toBeGreaterThan(0);
+        // Page batch P12, item 3: the fold's line keeps its bids part; the sheet's red line under its Profit row gives the
+        // three figures (bookRedLine), from the same rows.
         const line = redLaneLine(w, r, "2.59");
-        expect(line).toBe(PENDING.laneUnderBreakEvenPay("2.59", r.be.toFixed(2), loss, yours, fdFull(ahead)));
-        expect(line).toContain(`At Book now it is red by ${loss}, less than your pay of ${yours}, so it still leaves you about ${fdFull(ahead)} ahead.`);
+        expect(line).toBe(PENDING.laneUnderBreakEvenRed("2.59", r.be.toFixed(2)));
+        expect(bookRedLine(w, r)).toBe(`Red by ${loss} at Book now. With your pay of ${yours} you end about ${fdFull(ahead)} ahead.`);
       }
       // Red by the pay or more: the line as before.
       for (const [profitBook, draw] of [[-745.2, 745.2], [-900, 745], [-1_500, 204]] as const) {
