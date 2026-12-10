@@ -731,9 +731,6 @@ export function checkAttention(): void {
     if (attentionSeen.has(k)) continue;
     attentionSeen.add(k);
     toast(a.text, a.tone === "bad");
-    // Page batch P6, A7: with the limits on, an idle truck's line in Today is checkIdleAlerts' one line (todayIdleLine),
-    // kept to the clock; the need's own line beside it would say the same with the clock stopped.
-    if (limitsShown(g.w) && a.key.startsWith("idle:")) continue;
     pushKeyed(g, `need:${a.key}`, a.text, a.tone === "bad" ? "bad" : "warn");
   }
   // Client batch W (the director's §7): Julia on the first claim paid, the cause in figures.

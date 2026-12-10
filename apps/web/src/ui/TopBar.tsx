@@ -227,7 +227,7 @@ function Speeds(): JSX.Element {
           </Btn>
         ))}
       </div>
-      <Btn sm class="phone-only" title={`${SPEEDS[S.speed]!.title}: tap for the next speed`} onClick={next}>
+      <Btn sm class="phone-only tap40" title={`${SPEEDS[S.speed]!.title}: tap for the next speed`} onClick={next}>
         {SPEEDS[S.speed]!.label}
       </Btn>
     </>
@@ -250,7 +250,7 @@ function Menu(): JSX.Element {
   );
   return (
     <details class="menudd">
-      <summary class="btn sm" aria-label="Menu">≡</summary>
+      <summary class="btn sm tap40" aria-label="Menu">≡</summary>
       <div class="menudd-list">
         {item("Title screen", H.showMenu)}
         {fsEnabled() ? item(fsActive() ? "Exit full screen" : "Full screen", toggleFullscreen) : null}

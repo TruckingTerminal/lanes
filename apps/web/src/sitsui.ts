@@ -1147,6 +1147,68 @@ export function confirmOf(w: World, t: Truck, ways: readonly SitWay[], open: Sit
   return words ? { way: x, ...words } : null;
 }
 
+/** Whether a confirm is one of the idle card's ways out (wayKey's kinds), not a home button's or What now?'s. */
+export const isWayKey = (key: string): boolean => /^(book|run|bid|order):/.test(key);
+
+// --- Page batch P10, item 1: the truck card's own home buttons take the same second tap ---------------------------------
+
+/**
+ * A button that takes P9's second tap, outside the idle card's ways: its key on the truck, the figures it showed when it was
+ * tapped (`sig`: a confirm opened against them goes back to the first step when any moves) and the row's words.
+ */
+export interface TapAsk {
+  key: string;
+  sig: string;
+  ask: string;
+  go: string;
+}
+
+/**
+ * The truck card's home buttons that start an empty run home on one tap, or take the truck off work for days:
+ * `work`, "Send home · back to work" on an idle truck (reposition_truck home); `days`, "Home time · N days off" on an idle
+ * truck, and What now?'s home-due "Send home" (send_home: home empty, then days off); `nowWork` and `nowDays`, "Send home
+ * now …" on a truck running empty, which turns it for home from the nearest town (send_home under labor.turnWhileEmpty).
+ * "Send home after this run" queues the trip and costs nothing now, so it has none.
+ */
+export type HomeWhich = "work" | "days" | "nowWork" | "nowDays";
+
+/** The days off a driver's home time gives (labor.ts startHomeTime: the home-time order's, else fatigue.resetDays). */
+export function homeDaysOf(w: World, c: Company): number {
+  const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
+  return hm?.restDays ?? w.cfg.fatigue.resetDays;
+}
+
+/**
+ * A home button's confirm (page batch P10, item 1): the run home as every run gives it (rolling.ts emptyRun, the price the
+ * button's own line shows; for a truck running empty, the run from the town it turns at, as the engine turns it), and for
+ * home time its days off. The figures in `sig` are the round, the truck's status and town, and the run's miles and cash;
+ * on a truck running empty they move with every mile, so its `sig` keeps the round, its status and where it runs, and the
+ * row gives the run as it stands at each draw.
+ */
+export function homeTap(w: World, c: Company, t: Truck, which: HomeWhich, days: number): TapAsk {
+  const r = emptyRun(w, t, t.hub, c.homeHub);
+  const work = which === "work" || which === "nowWork";
+  const moving = which === "nowWork" || which === "nowDays";
+  const figs = moving ? [t.targetHub ?? ""] : [t.hub, r.mi, r.fd, r.cash];
+  return {
+    key: `home:${which}`,
+    sig: [w.round, t.status, ...figs, work ? "" : days].join("|"),
+    ask: work ? PENDING.sitConfirmRun(r.mi, r.fd, r.cash, true) : PENDING.homeConfirmDays(r.mi, r.fd, r.cash, days),
+    go: work ? PENDING.sitConfirmHomeGo : PENDING.homeConfirmDaysGo,
+  };
+}
+
+/** The ways-out list's run home (ui/WaysOut.tsx, "Send home · back to work"): its confirm, from the row's own figures. */
+export function exitHomeTap(w: World, e: Exit): TapAsk {
+  return { key: `home:exit:${e.hub}`, sig: [w.round, e.hub, e.mi, e.fd, e.cash].join("|"), ask: PENDING.sitConfirmRun(e.mi, e.fd, e.cash, true), go: PENDING.sitConfirmHomeGo };
+}
+
+/** A tap on such a button: its confirm, in place of any other (one at a time); nothing else. */
+export const tapAsk = (t: Truck, x: TapAsk): SitConfirm => ({ truckId: t.id, key: x.key, sig: x.sig });
+
+/** Whether the confirm open is this button's, on this truck, against the figures it shows now. */
+export const askStands = (open: SitConfirm | null, t: Truck, x: TapAsk): boolean => open !== null && open.truckId === t.id && open.key === x.key && open.sig === x.sig;
+
 /**
  * Page batch P6, B3: Today's line for the engine's GameEvent "leaseMinimum" (capacity.ts chargeMinimumRent: a week closed
  * with the truck's lease minimum unmet): the shortfall taken to the lessor, and whether any load's share paid toward it;

@@ -275,7 +275,8 @@ export const PENDING = withGrammar({
   // The dispatcher's floor (Dispatcher.tsx, the guide): it relaxes as the truck needs to move (standingOrders.ts floorRate,
   // desperation): to break-even after `idleH` hours idle (halfway at home), or from `awayFrom` to `awayTo` days from home;
   // and for a load into a busier market down to `below`% under break-even.
-  floorLabel: "Ask at least break-even plus",
+  // Page batch P10, item 5: the field leads with the rule's name, as the switch-on sheet's heading (limitsMarginAsk) does.
+  floorLabel: "Floor: ask at least break-even plus",
   // Page batch P4, L5: the dispatcher form's empty miles to a pickup, in place of copy.ts DISPATCHER.emptyUpTo
   // ("Send the truck empty up to"), which read as an empty-run order.
   emptyUpToPickup: "Empty miles to a pickup, up to",
@@ -845,13 +846,15 @@ export const PENDING = withGrammar({
   // Page batch P5, S2: under the region's buttons when the truck stands farther from home (region.ts homeMiles) than the
   // region picked.
   limitsTruckOutside: (truck: number, mi: string, home: string) => `Truck ${truck} is ${mi} mi from ${home} now, outside this region: until it is back inside, your dispatcher takes only loads that end nearer home.`,
-  limitsRegionAsk: "How far from home may it send the truck?",
+  // Page batch P10, item 5: the heading leads with the rule's name, the form's label for it (limitsRegionLabel).
+  limitsRegionAsk: "Home region: how far from home may it send the truck?",
   limitsRegionMi: (mi: string) => `${mi} mi`,
   limitsRegionAny: "Anywhere",
   // Under the region choices: the radius is road miles from the delivery town to the home hub's town (engine part 6), and a
   // load that ends nearer home is always allowed.
   limitsRegionNote: "Road miles from where a load delivers to your home hub. A load that brings the truck nearer home is always fine.",
-  limitsMarginAsk: "The least a load must pay",
+  // Page batch P10, item 5: the heading leads with the rule's name, as the form's field does (floorLabel).
+  limitsMarginAsk: "The floor: the least a load must pay",
   limitsMarginBreakEven: "Break-even",
   limitsMarginPlus: (pct: number) => `+${pct}%`,
   // The margin as a floor in a sentence (the truck card's line under the three): "break-even", "break-even +5%".
@@ -1378,6 +1381,12 @@ export const PENDING = withGrammar({
   sitConfirmBookGo: "Book now",
   sitConfirmRunGo: "Run empty",
   sitConfirmHomeGo: "Send home",
+  // Page batch P10, item 1 (the truck card's "Home time · N days off", "Send home now · Home time · N days off" and What
+  // now?'s home-due "Send home", each of which runs the truck home empty and then gives days off): the same row, with the
+  // run home's miles and what it takes from cash (runFd) and the days off. "Send home · back to work" and "Send home now ·
+  // back to work" take sitConfirmRun's home row and sitConfirmHomeGo.
+  homeConfirmDays: (mi: string, fd: string, cash: boolean, days: number) => `Home time? ${mi} mi empty · ${runFd(fd, cash)} · ${days} ${days === 1 ? "day" : "days"} off`,
+  homeConfirmDaysGo: "Home time",
   // Page batch P5, B4: after either, when the board holds `n` more loads in reach for the trailer that it won't take. Only
   // the Next load cards (profitable loads, three at most) say why, so the line names none.
   sitNothingOthers: (n: number) => `The board has ${n} ${n === 1 ? "load" : "loads"} in reach that it won't take.`,
@@ -1429,6 +1438,15 @@ export const PENDING = withGrammar({
     `Once a truck has had no load for ${after}, your dispatcher adds ${stepAgain(perDay, "your figure")} each day, up to ${times} your figure${cap ? ` and never past ${cap} mi` : ""}.`,
   // The empty-run row's lead, before the form's own hint (limitsRunHint) and limitsNoRunStays: a new dispatcher has no run order.
   guideRunOff: "Off unless you tick it.",
+  // Page batch P10, item 5: the dispatcher form's contracts tick (ui/panels/Dispatcher.tsx, More rules), its select after it,
+  // read by the form and the guide's table alike; and the guide's rows for the form's fields that had none. The bid row: the
+  // field's label follows the saved bid order's way of pricing (clearsNear as a player switches it on, break-even plus after
+  // Defaults; DISPATCHER.bidAtClears, DISPATCHER.bidAt). The cheap way out: `share`, dispatcher.limits.cheapOutShare in
+  // words ("12%").
+  contractsFormLabel: "Contracts: take offers from local shippers and",
+  guideBidClears: (afterDefaults: string) => `Asks what loads like it usually clear near, plus this share, and never less than your break-even on the load; after Defaults the field reads "${afterDefaults} %" and asks your break-even plus the share, capped at the ceiling.`,
+  guideCheapOut: (share: string) => `Lets a truck that has sat or whose driver is long from home take a load into a busier market for up to ${share} under break-even.`,
+  guideContracts: "Signs the contracts local shippers offer you and puts their tenders on an idle truck within reach; the choice beside it says when a tender may lapse because spot pays more.",
   // The home region row (rule 3, region.ts placeEndsInRegion): a delivery within the radius of the home hub's town, or nearer
   // home than where the truck stands; `road`: the miles are the road's (board.roadMilesHuman). The second sentence is
   // limitsRegionNote's own; "Anywhere" is the region's own button (limitsRegionAny).

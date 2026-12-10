@@ -2,6 +2,8 @@ import type { EconomyConfig } from "@lanes/config";
 import type { World } from "@lanes/engine";
 import { type GuidePage, h, n, p, pct, see, table, ul } from "./util.js";
 import { PENDING } from "../copy-pending.js";
+import { PENDING_RULES } from "../copy-pending-rules.js";
+import { DISPATCHER } from "../copy.js";
 import { DH_CAP, dhCapLimits } from "../dispatcherform.js";
 import { cashShareWords, emptyRunShown, runCounted } from "../limitsui.js";
 
@@ -30,6 +32,43 @@ function limitsRows(cfg: EconomyConfig): { emptyMi: string; run: [string, string
     run: emptyRunShown(w) ? [`${PENDING.runFormLead} … ${PENDING.runFormRounds} … mi`, `${PENDING.guideRunOff} ${PENDING.limitsRunHint(cashShareWords(w), runCounted(w))} ${PENDING.limitsNoRunStays}`] : null,
     region: [PENDING.limitsRegionLabel, PENDING.guideRegion(cfg.board.roadMilesHuman === true)],
   };
+}
+
+/** The Book loads between rounds row's words (the limits on or off). */
+const bookNowGuide = "Takes a load at its book-now price when it clears break-even plus your margin; the margin shrinks the longer the truck sits and the farther its driver is from home";
+/** The old move order's row (the limits off, or the run rule off). */
+const moveIdleGuide = "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer";
+/** The home rule's row (the limits on or off). */
+const homeGuide = (cfg: EconomyConfig): string =>
+  cfg.labor.homeAtOnce
+    ? `After so many days out, the truck heads home and its driver takes days off, at once if it stops within ${cfg.map.nearbyRadiusMi} miles of your home hub; the dispatcher leaves it alone until they're over`
+    : "After so many days out, the truck heads for your home hub and its driver takes days off; the dispatcher leaves it alone until they're over";
+
+/**
+ * Page batch P10, item 5: with the dispatcher's limits on (the live rules), one row for each field the dispatcher's form
+ * draws (ui/panels/Dispatcher.tsx: its first rows, then More rules, then the night switch), in the form's order, each named
+ * by the very string the form draws for it, with "…" where its figure is typed. The bid field's label follows the saved
+ * bid order's way of pricing: the row is named as a player's switch-on draws it and says what it reads after Defaults. No
+ * page path saves a share of the ceiling, so that row goes. The empty-run field is the run order with
+ * dispatcher.limits.repositionPays (limitsRows.run), else the old move order, as the form draws one or the other. The night
+ * switch (businesses.parking.stopInTown) is named by the switch's own name, its line beside it the row's words.
+ */
+export function formRows(cfg: EconomyConfig): [string, string][] {
+  const lim = limitsRows(cfg);
+  const night = cfg.businesses.parking;
+  const rows: [string, string][] = [
+    [`${DISPATCHER.bidAtClears} … %`, PENDING.guideBidClears(DISPATCHER.bidAt)],
+    [`${PENDING.emptyUpToPickup} … mi`, lim.emptyMi],
+    ...(lim.region ? [lim.region] : []),
+    [`${PENDING.floorLabel} … %`, PENDING.floorGuide],
+    [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
+    [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
+    [`${DISPATCHER.bookNow} … %`, bookNowGuide],
+    lim.run ?? [`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, moveIdleGuide],
+    [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
+  ];
+  if (night.stopInTown) rows.push([PENDING.nightStopSwitchName, night.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(night.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel]);
+  return rows;
 }
 
 export function operationsPages(cfg: EconomyConfig): GuidePage[] {
@@ -62,16 +101,17 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
         p(`Set them under Dispatcher, on the Truck tab. They're the same rules the AI companies use.`) +
         table(
           ["Rule", "What it does"],
-          [
-            ["Bid at break-even plus %", "Asks your break-even on the load plus a margin, capped at the ceiling"],
-            ["Bid at % of the ceiling", "Asks a share of the posted ceiling, whatever it costs you"],
-            [`${PENDING.floorLabel} %`, PENDING.floorGuide],
-            ["Max empty miles", lim.emptyMi],
-            lim.run ?? ["Move idle trucks", "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer"],
-            ["Book loads between rounds", "Takes a load at its book-now price when it clears break-even plus your margin; the margin shrinks the longer the truck sits and the farther its driver is from home"],
-            ["Bring drivers home", cfg.labor.homeAtOnce ? `After so many days out, the truck heads home and its driver takes days off, at once if it stops within ${cfg.map.nearbyRadiusMi} miles of your home hub; the dispatcher leaves it alone until they're over` : "After so many days out, the truck heads for your home hub and its driver takes days off; the dispatcher leaves it alone until they're over"],
-            ...(lim.region ? [lim.region] : []),
-          ],
+          cfg.dispatcher.limits.enabled
+            ? formRows(cfg)
+            : [
+                ["Bid at break-even plus %", "Asks your break-even on the load plus a margin, capped at the ceiling"],
+                ["Bid at % of the ceiling", "Asks a share of the posted ceiling, whatever it costs you"],
+                [`${PENDING.floorLabel} %`, PENDING.floorGuide],
+                ["Max empty miles", lim.emptyMi],
+                ["Move idle trucks", moveIdleGuide],
+                ["Book loads between rounds", bookNowGuide],
+                ["Bring drivers home", homeGuide(cfg)],
+              ],
         ) +
         p(`Each truck bids on up to ${cfg.board.maxBidsPerTruckPerRound} loads a round, most profitable first; it wins at most one. You get ${cfg.board.freeStandingOrders} standing orders plus a floor.`),
     },

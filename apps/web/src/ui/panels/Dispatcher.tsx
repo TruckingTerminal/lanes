@@ -292,11 +292,11 @@ export function DispatcherCard(): JSX.Element {
         <span class="muted">days</span>
       </div>
       <details class="fold">
-        <summary onClick={() => iuliiaFirst("dispatcher:rules")}>{DISPATCHER.moreRules}</summary>
+        <summary class="tap40" onClick={() => iuliiaFirst("dispatcher:rules")}>{DISPATCHER.moreRules}</summary>
         {limits ? null : floorRows}
         {limits ? <LimitsFields only="cheapOut" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}
         <div class="row">
-          <label class="label">
+          <label class="label tap40">
             <input type="checkbox" id="o-bn" defaultChecked={tick("o-bn", f0.bn)} /> {DISPATCHER.bookNow}
           </label>
           <input type="number" id="o-bn-pct" min="0" max="100" defaultValue={text("o-bn-pct", f0.bnPct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
@@ -306,7 +306,7 @@ export function DispatcherCard(): JSX.Element {
           <>
             {/* The empty-run order (ruling 3): after [rounds] with nothing, up to [miles]; unticked, the truck waits for you. */}
             <div class="row runorder">
-              <label class="label">
+              <label class="label tap40">
                 <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} onChange={(e) => setRunTicked((e.currentTarget as HTMLInputElement).checked)} /> {PENDING.runFormLead}
               </label>
               <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
@@ -320,7 +320,7 @@ export function DispatcherCard(): JSX.Element {
           </>
         ) : (
           <div class="row">
-            <label class="label">
+            <label class="label tap40">
               <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} /> {DISPATCHER.moveIdle}
             </label>
             <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
@@ -328,8 +328,8 @@ export function DispatcherCard(): JSX.Element {
           </div>
         )}
         <div class="row">
-          <label class="label">
-            <input type="checkbox" id="o-ct" defaultChecked={tick("o-ct", f0.ct)} /> Contracts: take offers from local shippers and
+          <label class="label tap40">
+            <input type="checkbox" id="o-ct" defaultChecked={tick("o-ct", f0.ct)} /> {PENDING.contractsFormLabel}
           </label>
           <select id="o-ct-spot" defaultValue={text("o-ct-spot", f0.ctSpot)}>
             <option value="always">honor every tender</option>

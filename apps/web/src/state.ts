@@ -125,6 +125,11 @@ export const S = {
   confirm: null as null | import("./ui/Confirm.js").ConfirmSpec & { openedAt: number; swap: boolean; tab: string; anchor?: { top: number; left: number } },
   /** dispatcher.limits: the switch-on sheet open now (ui/LimitsUI.tsx), by the real time it opened (its form's key). */
   limitsSheet: null as number | null,
+  /**
+   * Page batch P10, item 1: the one confirm row open on the page (P9's second tap, ui/SitsUI.tsx TwoTapSlot), on the idle
+   * card's ways out, the truck card's home buttons or What now?'s: its truck, its button's key and the figures it showed.
+   */
+  tapConfirm: null as null | import("./sitsui.js").SitConfirm,
   /** The player's last order: on which tab, at which real time (R2: a caption line retires when the player acts on another screen). */
   lastAct: null as null | { tab: string; at: number },
   /** R21: what changed while the player was away, shown as the return card until answered (returncard.ts). */
@@ -220,7 +225,7 @@ export const PER_WORLD = [
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "homeNow",
   "delivered", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
-  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet",
+  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [
   "platform", "live", "test", "game", "screen", "loadShare", "tab", "layout", "sheet", "ratesEq", "guidePage", "savedTest",

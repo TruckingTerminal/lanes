@@ -8,6 +8,8 @@ import { Btn, Card } from "./bits.js";
 import { confirmSpend } from "./Confirm.js";
 import { NoticeLine } from "./LimitsUI.js";
 import { hubWithState } from "../limitsui.js";
+import { exitHomeTap } from "../sitsui.js";
+import { TwoTap } from "./SitsUI.js";
 
 /** An exit's line: where, how far, what it costs, how long, and the loads that pay there. */
 export function exitLine(w: World, e: Exit): string {
@@ -52,9 +54,21 @@ export function WaysOutRows({ t, label }: { t: Truck; label?: boolean }): JSX.El
         exits.map((e, i) => (
           <div class="row" key={e.hub}>
             <span class="small grow">{exitLine(w, e)}</span>
-            <Btn sm primary={i === 0} onClick={(ev) => takeExit(t, e, ev)}>
-              {exitButton(w, e)}
-            </Btn>
+            {/* Page batch P10, item 1: the run home ("Send home · back to work") takes P9's second tap, with the row's own
+                figures (sitsui.ts exitHomeTap); a run to another town stays one tap (the producer's list). */}
+            {e.home ? (
+              <TwoTap t={t} x={exitHomeTap(w, e)} go={(ev) => takeExit(t, e, ev)}>
+                {(tap) => (
+                  <Btn sm primary={i === 0} onClick={tap}>
+                    {exitButton(w, e)}
+                  </Btn>
+                )}
+              </TwoTap>
+            ) : (
+              <Btn sm primary={i === 0} onClick={(ev) => takeExit(t, e, ev)}>
+                {exitButton(w, e)}
+              </Btn>
+            )}
           </div>
         ))
       ) : (

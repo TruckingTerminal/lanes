@@ -46,6 +46,11 @@ export interface WalkStep {
   can?: (w: World, c: Company) => boolean;
 }
 
+/** Page batch P10, item 4: a truck of the company has a load, or its next one booked (Truck.nextLoadId). */
+export function reloadPicked(w: World, c: Company): boolean {
+  return (w.trucksByCompany.get(c.id) ?? []).some((t) => t.status !== "retired" && (t.loadId !== null || t.nextLoadId !== undefined));
+}
+
 /** The Miles step's done mark: loaded miles in all (second in the director's order, so a first stretch, not a career). */
 export const MILES_STEP_DONE = 2_500;
 
@@ -199,7 +204,11 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       ],
       do: "Pick the next load on the Loads tab, sorted Nearest.",
       why: "Loaded miles against total miles is the number that separates a fleet from a hobby.",
-      done: (w, c) => c.delivered >= 4,
+      // Page batch P10, item 4: its moment is an empty truck after the second delivery, so it goes once a truck of the
+      // company has a load or its next one booked (reloadPicked), and stays gone: from the third delivery the count keeps it
+      // done (it waited for the fourth, and asked for a pick the player had made). Only a load given up before it is
+      // delivered, with two delivered, brings the empty truck and the step back.
+      done: (w, c) => c.delivered >= 3 || (c.delivered >= 2 && reloadPicked(w, c)),
     },
     {
       id: "costs",

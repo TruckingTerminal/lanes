@@ -351,7 +351,9 @@ describe("A7: Today doesn't repeat the idle card; one figure for the time", () =
       truck.driverId = d;
       expect(satTitle(truck)).toBe(PENDING.satTitle(truckNumber(w, truck), hoursLabel(70), placeWithState(w, truck.place)));
     });
-    expect(src("logic.tsx")).toContain("if (limitsShown(g.w) && a.key.startsWith(\"idle:\")) continue;");
+    // Page batch P10, item 7: checkAttention's skip of "idle:" keys went; no attention item carries one (attentionItems:
+    // driver, debt, cash, dispatch, defects), so no toast line of Today ever repeated the idle card's.
+    expect(src("logic.tsx")).not.toContain('a.key.startsWith("idle:")');
   }, 120_000);
 });
 

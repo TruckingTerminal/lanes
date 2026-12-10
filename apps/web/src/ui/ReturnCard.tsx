@@ -8,7 +8,7 @@ import { drivingLeftMin, etaMin } from "../rolling.js";
 import { bumpData, S, setTab, truckNo } from "../state.js";
 import { Btn } from "./bits.js";
 import { Julia } from "./Walkthrough.js";
-import { WhatNowChip, whatNowWords } from "./WhatNow.js";
+import { AnswerButton, WhatNowChip, whatNowWords } from "./WhatNow.js";
 import { hasMonthReport, openMonthReport } from "./MonthReport.js";
 import { awayIsHere } from "../returncard.js";
 import { FIXES } from "../copy-fixes.js";
@@ -178,11 +178,8 @@ export function ReturnCard(): JSX.Element | null {
           </>
         ) : null}
         <div class="row">
-          {next ? (
-            <Btn sm primary onClick={() => (close(), next.go())}>
-              {next.button}
-            </Btn>
-          ) : null}
+          {/* Page batch P10, item 1: What now?'s button, with its second tap where the answer sends a truck home empty. */}
+          {next ? <AnswerButton view={next} done={close} /> : null}
           <Btn sm ghost onClick={close}>
             {RETURN.ok}
           </Btn>

@@ -82,6 +82,10 @@ function SheetBody(): JSX.Element {
           <b class="bighead">{PENDING.limitsSheetTitle}</b>
         </header>
         <div class="explainbody">
+          {/* Page batch P10, item 2: what the dispatcher does with an empty truck comes first, so at 375 x 812 both lines are in
+              view with the sticky "Let it bid" when the sheet opens; the region and the floor, choices with defaults, follow. */}
+          <p class="muted small limitsempty">{emptyLine(w, c)}</p>
+          {noRun ? <p class="small limitsnorun">{noRun}</p> : null}
           <p class="small">{PENDING.limitsSheetLead}</p>
           <p class="label">{PENDING.limitsRegionAsk}</p>
           <div class="seg limitschoice" role="group" aria-label={PENDING.limitsRegionAsk}>
@@ -108,8 +112,6 @@ function SheetBody(): JSX.Element {
             <span>{PENDING.limitsCheapOut}</span>
           </label>
           {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
-          <p class="muted small limitsempty">{emptyLine(w, c)}</p>
-          {noRun ? <p class="small limitsnorun">{noRun}</p> : null}
         </div>
         <div class="row explainfoot">
           <Btn sm ghost onClick={closeSheet}>
@@ -195,7 +197,7 @@ export function LimitsFields({ region, cheapOut, onRegion, only }: { region: num
       {only === "region" ? null : (
         <>
           <div class="row">
-            <label class="label">
+            <label class="label tap40">
               <input type="checkbox" id="o-cheapout" defaultChecked={cheapOut} /> {PENDING.limitsCheapOut}
             </label>
           </div>

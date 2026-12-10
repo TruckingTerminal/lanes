@@ -572,11 +572,14 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .satways .btn { width: 100%; min-height: 40px; white-space: normal; text-align: center; }
 /* Page batch P9, item 2: each way out keeps its place in the stack (its box adds none); a way that commits turns, on its
    first tap, into its confirm row there: the question with the button's figures, then Cancel and the action side by side,
-   each at least 40 px tall. */
-.satways .sitway { display: contents; }
-.satways .sitconfirm { gap: 6px; }
-.satways .sitconfirm .row { flex-wrap: nowrap; gap: 6px; }
-.satways .sitconfirm .row .btn { width: auto; flex: 1 1 0; min-height: 40px; }
+   each at least 40 px tall. Page batch P10, item 1: the same rules for every button that takes the second tap (the truck
+   card's home buttons, the ways-out list's run home, What now?'s), wherever it sits; in a row, the confirm takes a line of
+   its own. */
+.sitway { display: contents; }
+.sitconfirm { gap: 6px; }
+.row > .sitway > .sitconfirm { flex: 1 1 100%; min-width: 0; }
+.sitconfirm .row { flex-wrap: nowrap; gap: 6px; }
+.sitconfirm .row .btn { width: auto; flex: 1 1 0; min-height: 40px; }
 .loadcard .l1 { font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; font-family: var(--font-mono); font-size: 11px; }
@@ -758,7 +761,16 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .small { font-size: 14px; }
   .label { font-size: 11px; }
   .btn { min-height: 42px; padding: 8px 12px; font-size: 12px; }
-  .btn.sm { min-height: 36px; padding: 6px 10px; font-size: 11px; }
+  .btn.sm { padding: 6px 10px; font-size: 11px; }
+  /* Page batch P10, item 3: one rule for the height of every control at a phone's width, at least 40 px: the small buttons
+     (the top bar's speed and its menu, the map's zoom, Release), the number and text fields and the selects (the base rule
+     for a number field, more specific, held them at 30 px over the phone's "input"), and each control that carries tap40:
+     the dispatcher form's ticks, whose whole label row is the target, its More rules, and What now?. The map's zoom
+     buttons are 40 x 40. */
+  .btn.sm, .topbar .btn, .tap40, input[type=text], input[type=number], select { min-height: 40px; }
+  .tap40, .menudd > summary.tap40 { min-width: 40px; }
+  label.tap40 { display: flex; align-items: center; gap: 6px; }
+  details.fold > summary.tap40 { display: list-item; line-height: 28px; }
   /* QA item 8: the phone's small-button height came after these and won; Needs you's buttons and a held line's × keep 44 px. */
   .needrow .needact, .caption .capx { min-height: 44px; }
   input, select, textarea { font-size: 16px; min-height: 40px; }
@@ -809,7 +821,6 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .topbar { gap: 8px; padding-left: 8px; padding-right: 8px; }
   .coswitch { padding-right: 2px; }
   .coswitch .coname { display: none; }
-  .topbar .btn { min-height: 36px; }
   .ticker { font-size: 12px; padding: 4px 8px; }
   .kv { grid-template-columns: max-content 1fr; gap: 4px 10px; }
   .truckhead { grid-template-columns: 1fr; }

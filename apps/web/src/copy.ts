@@ -293,7 +293,8 @@ export const HUB_CARD = {
   posted: (n: number, rate: string) => `${n} ${n === 1 ? "load" : "loads"} posted last round · ${rate}/mi average`,
   perTruck: (x: string, word: string) => `${x} loads per truck · ${word}`,
   ships: (word: "more than" | "about what" | "less than") => `Ships ${word} it receives`,
-  reload: (word: "easy" | "fair" | "hard") => `Reload: ${word}`,
+  // Page batch P10, item 6: the reload's words are the load sheet's, the town pane's and the map's (logic.tsx reloadLabel).
+  reload: (word: "good" | "fair" | "poor") => `Reload: ${word}`,
   whosHere: "Who's here",
   carriers: (word: string) => `Carriers based here: ${word}`,
   locals: (pct: string) => `Shippers hold ${pct} of van loads for locals first`,
@@ -386,9 +387,14 @@ export const BOARD = {
   chipSuggest: (profit: string, rate: string) => `+${profit} FD at ${rate}`,
   /** Jeff, 2026-11-04: "Deliver by" (the delivery appointment, soonest first) is gone; Hot markets puts loads bound for markets where loads outnumber trucks first. */
   sorts: { nearest: "Nearest", pay: "Best pay", hot: "Hot markets" },
-  /** The destination's reading on a card, from the Rates table's loads per truck: hot at 1.5, tight at 1.1. */
-  hotTo: (city: string) => `${city} hot`,
-  tightTo: (city: string) => `${city} tight`,
+  /**
+   * The destination's reading on a card, from the Rates table's loads per truck: hot at 1.5, tight at 1.1. Page batch P10,
+   * item 6: in the load sheet's form ("Reload at Reno good"), the town, then what the word is about: the market, loads per
+   * truck, which the sort "Hot markets", the Rates table and the hub card read with the same words; the reload is the
+   * sheet's own measure (reloadOdds), and its own words.
+   */
+  hotTo: (city: string) => `${city}: market hot`,
+  tightTo: (city: string) => `${city}: market tight`,
   noHot: "Nothing in reach is bound for a hot market this round. These go to the tightest first.",
   filter: "Filter",
   destination: "Destination",

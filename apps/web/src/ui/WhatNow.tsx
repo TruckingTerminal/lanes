@@ -1,7 +1,7 @@
 import { answerTab, screenWindow } from "../screenwindows.js";
 import { Window } from "./Window.js";
 import type { JSX } from "preact";
-import { emptyMiles, ownerDrawFd, type Company, type World } from "@lanes/engine";
+import { emptyMiles, ownerDrawFd, type Company, type Truck, type World } from "@lanes/engine";
 import { NEEDS, NOW } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { debtStop } from "../ruleslines.js";
@@ -25,6 +25,8 @@ import { FIXES } from "../copy-fixes.js";
 import { aboutFd } from "../brokersignal.js";
 import { emptyRun } from "../rolling.js";
 import { askFigures, askLines, homeNoDrive, spanLabel, whenAt } from "../windowsui.js";
+import { exitHomeTap, homeDaysOf, homeTap, type TapAsk } from "../sitsui.js";
+import { TwoTap } from "./SitsUI.js";
 
 /**
  * What now? (specs/guidance.md section 1, guidance-ux.md section 1): a chip in Julia's caption, in its own button row, on
@@ -59,7 +61,7 @@ export function WhatNowChip(): JSX.Element | null {
   // The dot: an answer in a tier above the walkthrough's step (client batch 8a item 59: tiers 1 to 5 outrank step 6).
   const dot = now.rule >= 1 && now.rule <= 5 && walkSteps(GAME_CONFIG).some((s) => !s.done(g.w, c));
   return (
-    <Btn sm class="whatnowchip" onClick={askWhatNow} label={NOW.chip}>
+    <Btn sm class="whatnowchip tap40" onClick={askWhatNow} label={NOW.chip}>
       {NOW.chip}
       {dot ? <span class="amberdot" aria-hidden="true" /> : null}
     </Btn>
@@ -104,16 +106,7 @@ export function WhatNowAnswer(): JSX.Element | null {
         <b class={view.red ? "bad" : ""}>{view.action}</b>
         <span class="small">{view.reason}</span>
         <div class="row">
-          <Btn
-            sm
-            primary
-            onClick={() => {
-              view.go();
-              close();
-            }}
-          >
-            {view.button}
-          </Btn>
+          <AnswerButton view={view} done={close} />
           {view.button !== NOW.calmButton ? (
             <Btn sm ghost onClick={close}>
               {NOW.notNow}
@@ -125,8 +118,15 @@ export function WhatNowAnswer(): JSX.Element | null {
   );
 }
 
+/**
+ * An answer's words and its one button. Page batch P10, item 1: `tap`, for a button that sends a truck home empty on one tap
+ * (the home-due "Send home"; a stranded truck's run home), the truck and its confirm: the first tap opens P9's row in the
+ * button's place (ui/SitsUI.tsx TwoTap), and the row's action does `go`.
+ */
+export type Words = { action: string; reason: string; button: string; go: () => void; red?: boolean; tap?: { t: Truck; x: TapAsk } };
+
 /** What now?'s top answer now, for the return card's last row (R21). */
-export function whatNowWords(): { action: string; reason: string; button: string; go: () => void; red?: boolean } | null {
+export function whatNowWords(): Words | null {
   const g = S.game;
   const c = g?.player;
   if (!g || !c || kindInView(g) === "brokerage") return null;
@@ -168,7 +168,7 @@ export const openLoadOf = (truckId: number, loadId: number) => {
 };
 
 /** The writer's strings for an answer, and what its button does. */
-function words(a: NextAction): { action: string; reason: string; button: string; go: () => void; red?: boolean } {
+function words(a: NextAction): Words {
   const g = S.game!;
   const w = g.w;
   const c = me();
@@ -250,6 +250,8 @@ function words(a: NextAction): { action: string; reason: string; button: string;
         reason: !l && homeNoDrive(w, c) ? WINDOWS.homeDueNoDrive(home, !!t.driverId && w.staff[t.driverId - 1]!.owner) : PENDING.homeDueReason(home, l ? `${place(l.originPlace)} to ${place(l.destPlace)}, ${fd(a.profitFd)} FD over break-even` : null),
         button: PENDING.homeDueButton(!!l),
         go: () => (l ? openLoadOf(a.truckId, l.id) : t.status === "idle" ? sendHomePriced(t) : setTab("fleet")),
+        // Page batch P10, item 1: "Send home" on an idle truck runs it home empty for days off (send_home): a second tap.
+        ...(!l && t.status === "idle" ? { tap: { t, x: homeTap(w, c, t, "days", homeDaysOf(w, c)) } } : {}),
       };
     }
     // Client batch W (the director's §3 and §4): the breakdown's ask in her figures, once windows are on.
@@ -305,6 +307,8 @@ function words(a: NextAction): { action: string; reason: string; button: string;
         reason: `${PENDING.strandedReason(exitLine(w, first))}${next ? ` ${PENDING.strandedNext(exitLine(w, next))}` : ""}`,
         button: exitButton(w, first),
         go: () => takeExit(t, first),
+        // Page batch P10, item 1: the run home ("Send home · back to work") takes a second tap, as on the Truck tab.
+        ...(first.home ? { tap: { t, x: exitHomeTap(w, first) } } : {}),
       };
     }
     case "step": {
@@ -355,4 +359,31 @@ function idleReason(w: World, truckId: number, profitFd: number, grossFd: number
   // break-even, 1,510 to cash now and 1,396 toward the truck, with the 797 draw unsaid).
   if ((p.draw ?? 0) >= 0.5) return PENDING.idleReasonHeldDraw(fdFull(p.profit), fdFull(Math.abs(p.cash)), p.cash < 0, fdFull(p.draw!), fdFull(p.held));
   return (p.cash < 0 ? NOW.idleReasonHeld : NOW.idleReasonHeldPlus)(fdFull(p.profit), fdFull(Math.abs(p.cash)), fdFull(p.held));
+}
+
+/**
+ * The answer's button (What now?, the return card's last row): one tap does it, or, for an answer with a `tap` (page batch
+ * P10, item 1), the first opens the confirm row in its place and the row's action does it. `done` closes the answer after.
+ */
+export function AnswerButton({ view, done }: { view: Words; done: () => void }): JSX.Element {
+  const go = () => {
+    view.go();
+    done();
+  };
+  if (!view.tap) {
+    return (
+      <Btn sm primary onClick={go}>
+        {view.button}
+      </Btn>
+    );
+  }
+  return (
+    <TwoTap t={view.tap.t} x={view.tap.x} go={go}>
+      {(tap) => (
+        <Btn sm primary onClick={tap}>
+          {view.button}
+        </Btn>
+      )}
+    </TwoTap>
+  );
 }

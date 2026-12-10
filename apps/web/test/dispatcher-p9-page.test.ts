@@ -314,11 +314,13 @@ describe("2: a second tap before a way out that books a load or runs the truck e
     // The card: every way's tap goes through tapWay; the action button only does it; Escape cancels; one confirm at a time.
     const ui = src("ui", "SitsUI.tsx");
     expect(ui.match(/onClick=\{\(ev\) => tap\(x, ev\)\}/g)?.length).toBe(4);
-    expect(ui).toContain("const [open, setOpen] = useState<SitConfirm | null>(null);");
+    // Page batch P10, item 1: the one confirm open is the page's (S.tapConfirm), shared with the truck card's home buttons.
+    expect(ui).toContain("const open = S.tapConfirm;");
     expect(ui).toContain('if (ev.key !== "Escape") return;');
     expect(ui).toContain("class=\"btn primary sitconfirmgo\"");
-    expect(ui).toContain("wayGo(t, live.way, ev);");
-    expect(src("page.html")).toContain(".satways .sitconfirm .row .btn { width: auto; flex: 1 1 0; min-height: 40px; }");
+    expect(ui).toContain("wayGo(t, live!.way, ev);");
+    // Page batch P10, item 1: the row's rules hold wherever a second tap sits, the idle card's ways among them.
+    expect(src("page.html")).toContain(".sitconfirm .row .btn { width: auto; flex: 1 1 0; min-height: 40px; }");
   }, 120_000);
 });
 

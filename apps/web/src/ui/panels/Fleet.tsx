@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { condition, crewed, hubMiles, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
-import { HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
+import { DISPATCHER, HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
 import { AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallLine, wallTrucks, waysOut } from "../../logic.js";
 import { freeDriverFor, isFreeDriver } from "../../nextstep.js";
@@ -23,9 +23,9 @@ import { emptyRun, restingUntil } from "../../rolling.js";
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
-import { ReachLine, SatCards, SitWays } from "../SitsUI.js";
+import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
 import { hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
-import { SIT_FIGURE_HOURS, sitFigure } from "../../sitsui.js";
+import { homeDaysOf, homeTap, SIT_FIGURE_HOURS, sitFigure } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
@@ -59,10 +59,14 @@ function emptyLine(t: Truck, hub: number): string {
  * button and the price on one line under it, an explain key (move.cost); on a laptop the whole line is the button.
  * Above guard.confirmShareOfCash of cash, R6's card follows the press; below it, the price is the guardrail.
  */
-function MoveBtn({ t, toHub, label, full, does, primary, run }: { t: Truck; toHub: number; label: string; full: string; does: string; primary?: boolean; run: () => void }): JSX.Element {
+/**
+ * Page batch P10, item 1: `onPress`, when given, is the button's tap in place of the press (a home button's first tap opens
+ * its confirm row, ui/SitsUI.tsx TwoTap, whose action is homePress, this press for a home run).
+ */
+function MoveBtn({ t, toHub, label, full, does, primary, run, onPress }: { t: Truck; toHub: number; label: string; full: string; does: string; primary?: boolean; run: () => void; onPress?: (ev: MouseEvent) => void }): JSX.Element {
   const w = S.game!.w;
   const r = emptyRun(w, t, t.hub, toHub);
-  const press = (ev: MouseEvent) => confirmSpend({ verb: label, item: `truck ${truckNo(t.id)}`, costFd: r.runFd, does, risk: MOVE.confirmRisk, run }, ev);
+  const press = onPress ?? ((ev: MouseEvent) => confirmSpend({ verb: label, item: `truck ${truckNo(t.id)}`, costFd: r.runFd, does, risk: MOVE.confirmRisk, run }, ev));
   // QA's sprint pass (M4.2): on a laptop the whole line is the button, and a long one wraps rather than clip both ends.
   if (!isPhone())
     return (
@@ -91,11 +95,11 @@ function fitPrice(line: string): string {
   return out;
 }
 
-/** The days off a driver's home time gives (labor.ts startHomeTime: the home-time order's, else fatigue.resetDays). */
-function homeDays(c: Company): number {
-  const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
-  return hm?.restDays ?? GAME_CONFIG.fatigue.resetDays;
-}
+/**
+ * The days off a driver's home time gives (labor.ts startHomeTime: the home-time order's, else fatigue.resetDays). Page
+ * batch P10, item 1: sitsui.ts homeDaysOf, the world's own figure, so the button and its confirm row read one.
+ */
+const homeDays = (c: Company): number => homeDaysOf(S.game!.w, c);
 
 /** The days a home-due truck waits for a homeward load before it runs home empty (fatigue.homeward, in board rounds). */
 const homeWaitDays = (w: World): number => w.cfg.fatigue.homeward.deadheadAfterRounds / w.cfg.time.boardRoundHours.length;
@@ -134,18 +138,29 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
   if (t.homeAfter === "work") return <p class="muted small">{PENDING_RULES.homeAfterWorkQueued}</p>;
   // labor.turnWhileEmpty: a truck running empty turns for home now, from where it is. An owner-operator gets the two the
   // director ruled, as on a truck at work: back to work (labor.sendHomeToWork) and home time; a hired driver, home time.
+  // Page batch P10, item 1: each button here that turns the truck for home now (an empty run from the town it turns at) takes
+  // a second tap, P9's row with the run's figures (ui/SitsUI.tsx TwoTap; sitsui.ts homeTap); its action does what the one
+  // tap did (homePress).
   if (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty && t.targetHub !== c.homeHub) {
     const toWork = owner && w.cfg.labor.sendHomeToWork;
     return (
       <>
         {toWork ? (
-          <Btn primary={primary} onClick={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.turnedWorkToast, "truck:sendHome")}>
-            {PENDING_RULES.sendHomeNowWork}
-          </Btn>
+          <TwoTap t={t} x={homeTap(w, c, t, "nowWork", days)} go={(ev) => homePress(t, "nowWork", ev)}>
+            {(tap) => (
+              <Btn primary={primary} onClick={tap}>
+                {PENDING_RULES.sendHomeNowWork}
+              </Btn>
+            )}
+          </TwoTap>
         ) : null}
-        <Btn primary={primary && !toWork} onClick={() => act({ type: "send_home", truckId: t.id }, PENDING_RULES.turnedDaysToast, "truck:sendHome")}>
-          {PENDING_RULES.sendHomeNowDays(days)}
-        </Btn>
+        <TwoTap t={t} x={homeTap(w, c, t, "nowDays", days)} go={(ev) => homePress(t, "nowDays", ev)}>
+          {(tap) => (
+            <Btn primary={primary && !toWork} onClick={tap}>
+              {PENDING_RULES.sendHomeNowDays(days)}
+            </Btn>
+          )}
+        </TwoTap>
       </>
     );
   }
@@ -155,14 +170,22 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
     const r = emptyRun(w, t, t.hub, c.homeHub);
     const price = PENDING.movePrice(r.mi, r.fd, r.time, r.cash);
     const home = () => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeToast, "truck:sendHome");
+    // Page batch P10, item 1: both take the second tap; the run's figures are the ones the button's price line shows.
     return (
       <>
-        {owner ? <MoveBtn t={t} toHub={c.homeHub} label={PENDING.sendHomeWork} full={`${PENDING.sendHomeWork} · ${price}`} does={PENDING.sendHomeWorkDoes} primary={primary} run={() => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[c.homeHub]!.id }, PENDING.sendHomeWorkToast, "truck:sendEmpty")} /> : null}
-        <MoveBtn t={t} toHub={c.homeHub} label={PENDING.homeTimeDays(days)} full={`${PENDING.homeTimeDays(days)} · ${price}`} does={PENDING.homeTimeDoes(days)} primary={primary && !owner} run={home} />
+        {owner ? (
+          <TwoTap t={t} x={homeTap(w, c, t, "work", days)} go={(ev) => homePress(t, "work", ev)}>
+            {(tap) => <MoveBtn t={t} toHub={c.homeHub} label={PENDING.sendHomeWork} full={`${PENDING.sendHomeWork} · ${price}`} does={PENDING.sendHomeWorkDoes} primary={primary} run={() => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[c.homeHub]!.id }, PENDING.sendHomeWorkToast, "truck:sendEmpty")} onPress={tap} />}
+          </TwoTap>
+        ) : null}
+        <TwoTap t={t} x={homeTap(w, c, t, "days", days)} go={(ev) => homePress(t, "days", ev)}>
+          {(tap) => <MoveBtn t={t} toHub={c.homeHub} label={PENDING.homeTimeDays(days)} full={`${PENDING.homeTimeDays(days)} · ${price}`} does={PENDING.homeTimeDoes(days)} primary={primary && !owner} run={home} onPress={tap} />}
+        </TwoTap>
       </>
     );
   }
-  // labor.sendHomeToWork: an owner-operator's home to work after the job in hand, no days off.
+  // labor.sendHomeToWork: an owner-operator's home to work after the job in hand, no days off. Page batch P10, item 1: the
+  // two "Send home after this run" buttons only queue the trip for after the job and cost nothing now, so they stay one tap.
   const work = owner && w.cfg.labor.sendHomeToWork ? (
     <Btn primary={primary} class="wrapbtn" onClick={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}>
       {PENDING_RULES.homeAfterWork}
@@ -389,10 +412,12 @@ function TiredAlerts(): JSX.Element {
  * then the truck takes only loads that head home, and runs home empty once it's near or none come (standingOrders.ts
  * needsHome, board.ts maybeReposition).
  */
+const RULE_HOME = `${DISPATCHER.homeAfter} … days`;
 const HOME_RULE = {
-  soon: (days: number) => `Send it home when it's next idle. At ${days} days out the home-time rule turns it for home: homeward loads only, then empty once it's close or none come.`,
-  on: (days: number) => `It's past the home-time rule's ${days} days, so it's working its way home: homeward loads only, then empty once it's close or none come.`,
-  none: "No home-time rule is set: send it home when it's next idle.",
+  // Page batch P10, item 5: the rule by the name the dispatcher's form gives it (DISPATCHER.homeAfter), as the guide does.
+  soon: (days: number) => `Send it home when it's next idle. At ${days} days out the "${RULE_HOME}" rule turns it for home: homeward loads only, then empty once it's close or none come.`,
+  on: (days: number) => `It's past the "${RULE_HOME}" rule's ${days} days, so it's working its way home: homeward loads only, then empty once it's close or none come.`,
+  none: `No "${RULE_HOME}" rule is set: send it home when it's next idle.`,
 };
 
 /** What the home-time rule does for a driver out on a moving truck (QA item 8: the card promised it brought them home at n days). */
@@ -525,7 +550,7 @@ function WindowsLines({ t }: { t: Truck }): JSX.Element | null {
           <p key={i}>{x}</p>
         ))}
         <div class="row">
-          <Btn onClick={(ev) => release(ask.releaseFd, ev)}>{WINDOWS.release(fdFull(Math.round(ask.releaseFd)))}</Btn>
+          <Btn class="tap40" onClick={(ev) => release(ask.releaseFd, ev)}>{WINDOWS.release(fdFull(Math.round(ask.releaseFd)))}</Btn>
           <Btn onClick={() => act({ type: "keep_load", loadId: next.id }, WINDOWS.kept)}>{WINDOWS.askKeepButton}</Btn>
         </div>
       </div>
@@ -538,7 +563,7 @@ function WindowsLines({ t }: { t: Truck }): JSX.Element | null {
       {nn.now ? <p>{nn.now}</p> : null}
       <p>{nn.next}</p>
       <div class="row">
-        <Btn sm onClick={(ev) => release(price, ev)}>{WINDOWS.release(fdFull(Math.round(price)))}</Btn>
+        <Btn sm class="tap40" onClick={(ev) => release(price, ev)}>{WINDOWS.release(fdFull(Math.round(price)))}</Btn>
       </div>
     </div>
   );
@@ -567,7 +592,7 @@ function CurrentLines({ t }: { t: Truck }): JSX.Element | null {
           <p key={i}>{s}</p>
         ))}
         <div class="row">
-          <Btn onClick={(ev) => release(x.ask!.releaseFd, ev)}>{WINDOWS.release(fdFull(Math.round(x.ask!.releaseFd)))}</Btn>
+          <Btn class="tap40" onClick={(ev) => release(x.ask!.releaseFd, ev)}>{WINDOWS.release(fdFull(Math.round(x.ask!.releaseFd)))}</Btn>
           <Btn onClick={() => act({ type: "keep_load", loadId: l.id }, WINDOWS.kept)}>{WINDOWS.askKeepButton}</Btn>
         </div>
       </div>
@@ -576,7 +601,7 @@ function CurrentLines({ t }: { t: Truck }): JSX.Element | null {
   return (
     <div class="row small" onClick={stop}>
       <span>{t.status === "loading" && l.readyT !== undefined ? FIXES.waitingAtDock(w.net.places[l.originPlace]!.name, whenAt(w, l.readyT)) : FIXES.headingTo(w.net.places[l.originPlace]!.name, whenAt(w, l.latestPickupT ?? l.appointmentT))}</span>
-      <Btn sm onClick={(ev) => release(x.priceFd, ev)}>{WINDOWS.release(fdFull(Math.round(x.priceFd)))}</Btn>
+      <Btn sm class="tap40" onClick={(ev) => release(x.priceFd, ev)}>{WINDOWS.release(fdFull(Math.round(x.priceFd)))}</Btn>
     </div>
   );
 }

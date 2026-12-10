@@ -37,18 +37,18 @@ export function MapView(): JSX.Element {
         </div>
       ) : null}
       <div class="mapzoom" role="group" aria-label="Map zoom">
-        <Btn sm title="Zoom out (-)" disabled={zoomIndex() === 0} onClick={() => setZoom(zoomIndex() - 1)}>
+        <Btn sm class="tap40" title="Zoom out (-)" disabled={zoomIndex() === 0} onClick={() => setZoom(zoomIndex() - 1)}>
           −
         </Btn>
         <span class="label" aria-live="polite">
           {zoomLabel()}
         </span>
-        <Btn sm title="Zoom in (+, wheel or double-click)" disabled={maxZoom()} onClick={() => setZoom(zoomIndex() + 1)}>
+        <Btn sm class="tap40" title="Zoom in (+, wheel or double-click)" disabled={maxZoom()} onClick={() => setZoom(zoomIndex() + 1)}>
           +
         </Btn>
         {/* Client batch 7 (QA: "− FIT + FIT"): at the fit the readout already says Fit, so the button shows once zoomed. */}
         {zoomIndex() === 0 ? null : (
-          <Btn sm title="Whole map (0)" onClick={() => setZoom(0)}>
+          <Btn sm class="tap40" title="Whole map (0)" onClick={() => setZoom(0)}>
             Fit
           </Btn>
         )}

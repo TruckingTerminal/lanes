@@ -157,7 +157,9 @@ export function hubFacts(w: World, hub: number): HubFacts {
     rateSum += l.bookNow;
   }
   const ratio = w.lastRatioEq[planIndex(hub, van)] ?? 1;
-  const ratioWord = ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "busy" : ratio <= 0.7 ? "slow" : "even";
+  // Page batch P10, item 6: the Rates table's words for loads per truck (Rates.tsx tag), as the board's chip says them; the
+  // thresholds as they were.
+  const ratioWord = ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "tight" : ratio <= 0.7 ? "loose" : "balanced";
   const imb = h.imbalance.van;
   const reload = reloadOdds(w, hub, "van");
   const crowd = homeCrowding(w)[hub] ?? 1;
@@ -176,7 +178,7 @@ export function hubFacts(w: World, hub: number): HubFacts {
       HUB_CARD.posted(posted, posted ? (rateSum / posted).toFixed(2) : "–"),
       HUB_CARD.perTruck(ratio.toFixed(1), ratioWord),
       HUB_CARD.ships(imb >= 1.1 ? "more than" : imb <= 0.9 ? "less than" : "about what"),
-      HUB_CARD.reload(reload >= 1.25 ? "easy" : reload >= 0.8 ? "fair" : "hard"),
+      HUB_CARD.reload(reload >= 1.25 ? "good" : reload >= 0.8 ? "fair" : "poor"),
     ],
     whosHere: [HUB_CARD.carriers(crowd >= 1.25 ? "many" : crowd <= 0.8 ? "few" : "a fair share"), HUB_CARD.locals(pct(localShare(w, hub, "van")))],
     costs: [HUB_CARD.insurance(pct(Math.abs(ins)), Math.abs(ins) < 0.02 ? null : ins > 0 ? "above" : "below"), HUB_CARD.yard(fd(yard)), HUB_CARD.security(SECURITY.band(theft))],

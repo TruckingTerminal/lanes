@@ -1,16 +1,19 @@
-import type { JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren, JSX } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { PENDING } from "../copy-pending.js";
-import { ROUND } from "../copy.js";
+import { PENDING_RULES } from "../copy-pending-rules.js";
+import { MOVE, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { satTitle, satTrucks, wallTrucks, waysOut, withDaysOffWarning } from "../logic.js";
-import { confirmOf, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitFigure, sitWays, bookedSitOf, tapWay, wayKey, type SitConfirm, type SitWay } from "../sitsui.js";
+import { askStands, confirmOf, homeDaysOf, isWayKey, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
 import { placeWithState } from "../limitsui.js";
 import { boardRows } from "../board.js";
+import { emptyRun } from "../rolling.js";
 import { openLoadOf } from "./WhatNow.js";
 import { recordSent } from "./panels/Dispatcher.js";
-import { act, ownerOf, S, toast, useData } from "../state.js";
+import { act, bumpData, ownerOf, S, toast, truckNo, useData } from "../state.js";
 import { Btn, Card } from "./bits.js";
+import { confirmSpend } from "./Confirm.js";
 import { NoticeLine } from "./LimitsUI.js";
 import { takeExit } from "./WaysOut.js";
 import { dispatchLogOf, reachLimit, resting, type Truck, type World } from "@lanes/engine";
@@ -55,80 +58,48 @@ export function SatCards(): JSX.Element | null {
  * showing another truck or a figure under it moving (a round passing, the cost, the profit) closes it. Bid by hand and the
  * order changes stay one tap. Keyboard: Enter or Space opens the row and moves focus to its action; Escape cancels and
  * puts focus back on the way's button.
+ *
+ * Page batch P10, item 1: the row is TwoTapSlot's, shared with the truck card's home buttons and What now?'s, and the
+ * confirm open is the page's one (S.tapConfirm), so one confirm stands at a time anywhere on the page.
  */
 export function SitWays({ t }: { t: Truck }): JSX.Element {
+  useData();
   const w = S.game!.w;
   const c = ownerOf(t);
   const ways = sitWays(w, c, t);
-  const [open, setOpen] = useState<SitConfirm | null>(null);
-  const [back, setBack] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const open = S.tapConfirm;
   const live = confirmOf(w, t, ways, open);
-  // A confirm whose truck, way or figures have moved goes back to the first step for good.
+  // A confirm of this card's whose way or figures have moved goes back to the first step for good.
+  const mine = (x: SitConfirm | null): boolean => x !== null && x.truckId === t.id && isWayKey(x.key);
   useEffect(() => {
-    if (open && !live) setOpen(null);
+    if (mine(open) && !live) setTapConfirm(null);
   });
-  // Focus: onto the confirm's action as it opens; back onto the way's own button after Cancel or Escape.
+  // The card gone, or showing another truck: its confirm goes too.
+  useEffect(() => () => dropTapConfirm(mine), [t.id]);
   const liveKey = live ? wayKey(live.way) : null;
-  useEffect(() => {
-    const at = (sel: string) => box.current?.querySelector<HTMLElement>(sel) ?? null;
-    if (liveKey !== null) at(`[data-way="${liveKey}"] .sitconfirmgo`)?.focus();
-    else if (back !== null) {
-      at(`[data-way="${back}"] > button`)?.focus();
-      setBack(null);
-    }
-  }, [liveKey, back]);
   const tap = (x: SitWay, ev: MouseEvent) => {
     const r = tapWay(w, t, x);
-    setOpen(r.open);
+    setTapConfirm(r.open);
     if (r.go) wayGo(t, x, ev);
-  };
-  const cancel = (key: string) => {
-    setOpen(null);
-    setBack(key);
   };
   // Page batch P6, A6: whose move an empty run is, said over the ways out.
   const yours = runYoursLine(w, c, t);
   return (
-    <div class="stack satways" ref={box}>
+    <div class="stack satways">
       {yours ? <p class="small runyours">{yours}</p> : null}
       {ways.map((x, i) => {
         const key = wayKey(x);
-        if (live && liveKey === key) {
-          return (
-            <div key={key} class="sitway" data-way={key}>
-              <div
-                class="stack sitconfirm"
-                role="group"
-                aria-label={live.ask}
-                onKeyDown={(ev) => {
-                  if (ev.key !== "Escape") return;
-                  ev.preventDefault();
-                  cancel(key);
-                }}
-              >
-                <p class="small">{live.ask}</p>
-                <div class="row">
-                  <button type="button" class="btn" onClick={() => cancel(key)}>
-                    {PENDING.sitConfirmCancel}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn primary sitconfirmgo"
-                    onClick={(ev) => {
-                      setOpen(null);
-                      wayGo(t, live.way, ev);
-                    }}
-                  >
-                    {live.go}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        }
         return (
-          <div key={key} class="sitway" data-way={key}>
+          <TwoTapSlot
+            key={key}
+            k={key}
+            live={live && liveKey === key ? live : null}
+            onGo={(ev) => {
+              setTapConfirm(null);
+              wayGo(t, live!.way, ev);
+            }}
+            onCancel={() => setTapConfirm(null)}
+          >
             {x.kind === "book" ? (
               // Page batch P7, item 4: Book now's empty miles and cash on a second line. Page batch P9, item 1: the name the
               // line above gives it, when that line names the load (`label`).
@@ -155,7 +126,7 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
                 {x.note ? <small class="btnnote">{x.note}</small> : null}
               </Btn>
             )}
-          </div>
+          </TwoTapSlot>
         );
       })}
       {!ways.length ? <Btn onClick={() => waysOut(t)}>{PENDING.waysOutBoard}</Btn> : null}
@@ -192,6 +163,135 @@ export function wayGo(t: Truck, x: SitWay, ev?: MouseEvent): void {
     recordSent(c.id, x.orders);
     act({ type: "set_standing_orders", orders: x.orders }, x.done, undefined, "carrier");
   } else takeExit(t, x.exit, ev);
+}
+
+// --- Page batch P10, item 1: P9's confirm row, shared ---------------------------------------------------------------------
+
+/** Opens a confirm in place of any other (null: none open), and redraws. */
+export function setTapConfirm(x: SitConfirm | null): void {
+  S.tapConfirm = x;
+  bumpData();
+}
+/** Drops the confirm open when `whose` says it is a card's own that has gone (no redraw: nothing on screen holds it). */
+export function dropTapConfirm(whose: (x: SitConfirm | null) => boolean): void {
+  if (whose(S.tapConfirm)) S.tapConfirm = null;
+}
+
+/**
+ * The confirm row (page batch P9, item 2): the question with the button's figures, then Cancel and the action side by side.
+ * Escape cancels; only the action does it.
+ */
+export function ConfirmRow({ ask, go, onGo, onCancel }: { ask: string; go: string; onGo: (ev: MouseEvent) => void; onCancel: () => void }): JSX.Element {
+  return (
+    <div
+      class="stack sitconfirm"
+      role="group"
+      aria-label={ask}
+      onKeyDown={(ev) => {
+        if (ev.key !== "Escape") return;
+        ev.preventDefault();
+        onCancel();
+      }}
+    >
+      <p class="small">{ask}</p>
+      <div class="row">
+        <button type="button" class="btn" onClick={onCancel}>
+          {PENDING.sitConfirmCancel}
+        </button>
+        <button type="button" class="btn primary sitconfirmgo" onClick={onGo}>
+          {go}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A button's place that turns into the confirm row while its confirm stands (`live`), keeping the place in its row or stack
+ * (its box adds none). Focus moves onto the row's action as it opens, and back onto the button after Cancel or Escape. While
+ * it stands, a tap on any other button or field on the page closes it (page batch P10, item 1, as P9's rule says).
+ */
+export function TwoTapSlot({ k, live, onGo, onCancel, children }: { k: string; live: { ask: string; go: string } | null; onGo: (ev: MouseEvent) => void; onCancel: () => void; children: ComponentChildren }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(false);
+  const back = useRef(false);
+  const on = live !== null;
+  useEffect(() => {
+    const el = box.current;
+    if (on && !was.current) el?.querySelector<HTMLElement>(".sitconfirmgo")?.focus();
+    if (!on && back.current) {
+      back.current = false;
+      el?.querySelector<HTMLElement>("button, summary")?.focus();
+    }
+    was.current = on;
+  });
+  useEffect(() => {
+    if (!on || typeof document === "undefined") return;
+    const other = (ev: Event) => {
+      const at = ev.target as Element | null;
+      if (!at || box.current?.contains(at) || !at.closest("button, summary, a, input, select, label")) return;
+      onCancel();
+    };
+    document.addEventListener("click", other, true);
+    return () => document.removeEventListener("click", other, true);
+  }, [on]);
+  const cancel = () => {
+    back.current = true;
+    onCancel();
+  };
+  return (
+    <div class="sitway" data-way={k} ref={box}>
+      {live ? <ConfirmRow ask={live.ask} go={live.go} onGo={onGo} onCancel={cancel} /> : children}
+    </div>
+  );
+}
+
+/**
+ * A button outside the idle card's ways that takes the second tap (page batch P10, item 1): `x` its key, figures and words
+ * (sitsui.ts homeTap, exitHomeTap), `go` what its one tap did before, `children` the button, given the first tap. The first
+ * tap opens the row in its place (closing any other) and does nothing else; the row's action does `go`. A figure moving, the
+ * button leaving the page or another truck's card in its place closes it for good.
+ */
+export function TwoTap({ t, x, go, children }: { t: Truck; x: TapAsk; go: (ev: MouseEvent) => void; children: (tap: (ev: MouseEvent) => void) => ComponentChildren }): JSX.Element {
+  useData();
+  const open = S.tapConfirm;
+  const live = askStands(open, t, x) ? x : null;
+  const same = (o: SitConfirm | null): boolean => o !== null && o.truckId === t.id && o.key === x.key;
+  useEffect(() => {
+    if (same(open) && !live) setTapConfirm(null);
+  });
+  useEffect(() => () => dropTapConfirm(same), [t.id, x.key]);
+  return (
+    <TwoTapSlot
+      k={x.key}
+      live={live}
+      onGo={(ev) => {
+        setTapConfirm(null);
+        go(ev);
+      }}
+      onCancel={() => setTapConfirm(null)}
+    >
+      {children(() => setTapConfirm(tapAsk(t, x)))}
+    </TwoTapSlot>
+  );
+}
+
+/**
+ * What the truck card's home buttons did on one tap before page batch P10 (ui/panels/Fleet.tsx SendHomeActions), now their
+ * confirm's action: on an idle truck, the run home priced and past R6's card over guard.confirmShareOfCash of cash
+ * (confirmSpend, as the button's MoveBtn did), to work ("Send home · back to work": reposition_truck) or for days off
+ * ("Home time · N days off": send_home); on a truck running empty, the turn for home (send_home, with `work` to work).
+ */
+export function homePress(t: Truck, which: HomeWhich, ev?: MouseEvent): void {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  if (which === "nowWork") return act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.turnedWorkToast, "truck:sendHome");
+  if (which === "nowDays") return act({ type: "send_home", truckId: t.id }, PENDING_RULES.turnedDaysToast, "truck:sendHome");
+  const days = homeDaysOf(w, c);
+  const r = emptyRun(w, t, t.hub, c.homeHub);
+  const work = which === "work";
+  const run = work ? () => act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[c.homeHub]!.id }, PENDING.sendHomeWorkToast, "truck:sendEmpty") : () => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeToast, "truck:sendHome");
+  confirmSpend({ verb: work ? PENDING.sendHomeWork : PENDING.homeTimeDays(days), item: `truck ${truckNo(t.id)}`, costFd: r.runFd, does: work ? PENDING.sendHomeWorkDoes : PENDING.homeTimeDoes(days), risk: MOVE.confirmRisk, run }, ev);
 }
 
 /**
