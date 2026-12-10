@@ -1,5 +1,51 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-10 — the producer, on a first-time player's pass over the P10 build and on page batch P11 (de4797e), every
+  button that commits asks once: live the same day as a page-only republish, with no rules change and no restart.
+  1. The player's verdict. A first-time player at phone width, on the P10 build, said "Nearly" and gave 7 of 10; the
+     pass before gave 6. It found these fixed: the lessor's row reads as a cost, every pay card and cash line adds up,
+     the Next load card shows what the lease holds, a load's time reads "takes about 7 h", the guide's table is one
+     row per field, and the switch-on sheet's two lines are in view. Its two blockers: the Next load card's Book now
+     and "Send home after this run" committed on one tap, and the idle truck's heading said nothing pays at Book now
+     above a Next load card that showed a profit. The first was the producer's own call in P10's brief, and it was
+     wrong. Later on its list: the night stop has no name on the form, the log says nothing on rounds with no bid, the
+     board shows two pills that look alike, the pay card opens with only OK in view, Julia's steps lag, and Release's
+     price moves with no reason given. The pass did not reach a red load, a lean lease week or a full idle day.
+  2. What P11 does. Every button that commits a truck or spends cash takes P9's second tap with its own figures: the
+     Next load card's Book now, the two Send home after this run, Return lease and Return to its owner, Fix, Send
+     (driver), Send to and every run to a town, Rent, a yard trailer's Refurbish, Needs you's Fix, Accept and tired
+     Send home, and What now?'s lease, hand-over and stranded runs. Bid stays one tap. The idle truck's heading names
+     the dispatcher's reach, and a line under it names the paying load past that reach. The queued trip home names the
+     job it follows and says a load booked ahead goes first. The night stop leads with its name, and the shoulder line
+     points to it. The board's market note is plain muted text beside the one profit pill, and the load sheet gives
+     the market line beside its reload line, each with its own measure. On a phone the pay card comes into view when
+     it opens, its figure buttons and the last small controls (the cost chip, the alert dot, the return card's links
+     and the company switch) are 40 px, and the home button's price line wraps inside its box. Julia's dispatcher,
+     drive and pay steps show while their subject is on screen. The pay card's lease clause is two sentences that say
+     what it does to profit. Release's rule sits under its button, the ETA uses the weekday form, and the guide's
+     table ends every row with a period.
+  3. The worker's corrections and the producer's amendment. The brief put the night stop's pointer "on the form"; the
+     switch sits past the More rules fold, so the pointer says "on your dispatcher's card". The brief's "That is why
+     profit is N above the board's" holds only when nothing else moves profit, so the clause has a second form for the
+     other case. The producer took both. The producer's amendment: one sentence came out of the Return lease row, with
+     its figure and its test expectations.
+  4. Seen and not seen. In a local preview at phone width the producer saw the Next load card's confirm row with the
+     lane, the empty miles and the profit, cash unchanged after the first tap, focus on the action, Escape back to the
+     button and the second tap booking the load; both after-run home rows, one open at a time, with the miles home;
+     the Release rule line; the night stop's name; the market note as text beside the pill and the sheet's two lines;
+     a pay card landing with its title and rows in view after a later delivery and after a first delivery; and Julia's
+     "The truck rolls" during the drive, "Getting paid" in the open pay card and "Set your dispatcher before you go"
+     only after OK with the truck idle. Tests alone cover the idle heading with the reach and its "Farther out" line,
+     the confirm rows on Return lease, Fix, Send driver, Send to, Rent, Refurbish and a tender's Accept, Needs you's
+     rows and What now?'s, the shoulder pointer, the lease clause's cases, the ETA form and laptop width. No
+     first-time player has judged P11; a pass aimed at a red load, a lean lease week and a full idle day is next.
+  5. Not done, and what waits for the next ruleset. On the page: the pay card is taller than a phone's sheet, so on
+     landing its Profit row is cut by 11 px and the cash line needs a scroll; the load sheet's money list gives its
+     figures a 68 px column on a phone; the board's profit pill has no word. Rules questions the page cannot answer,
+     for the next ruleset: whether a queued trip home can be called off, whether a load booked ahead goes before it
+     every time, what the order does when the job ends with no crew, the ticket notice's wording (the engine's, naming
+     no rule), whether the night stop starts on, and the dispatcher's log on rounds it leaves no line for.
+
 - 2026-12-10 — the producer, on page batch P10 (baf9695), the home buttons, the phone's small controls and one name
   per rule: live the same day as a page-only republish, with no rules change and no restart. It takes three of the
   four items P9 left; the fourth, the dispatcher's log on rounds it leaves no line for, is the engine's and waits for
