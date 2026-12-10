@@ -1,5 +1,84 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-10 — the producer, on a first-time player's pass over the P12 build and on page batch P13 (5aed9ba), a red
+  load says what it does to cash and the cost chip names what it took: live the same day as a page-only republish,
+  with no rules change and no restart.
+  1. The player's verdict. A first-time player at phone width, on the P12 build, said "Nearly" and gave 7 of 10; the
+     pass before gave 6. It is the first pass to call the page safe to tap: every button that commits a truck or
+     spends cash asked first, every confirm row sat whole on a 375 px screen and every button in one was 40 px tall.
+     It ran a week that closed short of its lease minimum and found the page's account of it true. Its two blockers: a
+     red load's row said "With your pay of 656 you end about 582 ahead" while the same sheet's cash line stood near −1
+     and the pay card then read "Profit +51 FD · cash −18"; and Julia's "Getting paid" step, inside the first pay
+     card, was dark text on a dark card. The first was the producer's own sentence in P12's brief: its figure was the
+     pay less the loss, which is not cash, and the player read it as cash. It is the third batch running in which the
+     producer's own call was the top blocker. The second the producer had reported as seen in the checks of P11 and
+     P12, from the page's text alone. From here on, "seen" means a screenshot or measured colours and boxes, never
+     text read off the page. Later on its list: the lease line never said that a load's 25% pays the minimum, and the
+     Home time rows did not mention it; a night's chip read "−62 FD · 2 costs" and Money could not name idle fuel; the
+     Next load card's Book now showed a rate and no profit; the after-run rows named no cost and said "You can't call
+     it off" over a Cancel button; Julia gave no next step after the first delivery and pointed at a "Fleet card" the
+     page does not have; the load sheet's money list squeezed its longest values; a "Send to" option was cut mid-word,
+     its muted line overlapped its button and its row did not say that nothing there pays; the log said "No load for
+     its trailer in reach" with no reach named; and the Newark hub read "Newark, NY". It did not reach the
+     dispatcher's own bid beside Book now, because the producer's brief set the dispatcher's reach to 0, nor Julia's
+     reload step and her offer of empty runs, Return lease or a ticket.
+  2. What P13 does. A red load's Book now rows and the line under its sheet's Profit give the sheet's own cash figure
+     ("Red by 201 at Book now, with your pay of 326 counted as a cost. Cash from this load: about −138."), with a form
+     for a hired driver and one for when the cash is not known. The pay card and the month card set the paper's own
+     colours for everything drawn inside them, so Julia's step inside a pay card is ink on paper. The lease line says
+     the lessor's 25% of each load pays the week's minimum, the unpaid part is the minimum less what is paid, and the
+     Home time row says the minimum still comes due and how much is unpaid. The cost chip names two costs with their
+     figures and keeps the count for three or more, and Money's "This week's costs" has a row for fuel burned standing
+     still. The Next load card's Book now gives the rate and the profit. The two after-run rows name where the truck
+     runs from, the empty miles and the cost from cash, and end "Once set, it can't be called off." Julia points at
+     the Money tab and the truck's card by the names the page uses, and her board step says a red load's sheet tells
+     what it does to cash. On a phone the load sheet's money list gives every value at least 140 px and puts its two
+     longest labels above their values. A closed "Send to" list ends in an ellipsis inside its card, its options say
+     "0 loads pay" where none does, its confirm row says "Nothing there pays this truck today." and its muted line
+     sits under its button. A round with no bid reads "No load it can haul within 180 mi empty." A second lease inside
+     its minimum term says when Return lease opens. And a hub's own town takes the hub's name with the state at the
+     hub's coordinates, so the page says "Newark, NJ".
+  3. The worker's corrections and the producer's send-back. At an empty-miles setting of 0 the brief's no-bid line
+     would have read "within 0 mi"; the worker wrote "No load it can haul starts where the truck stands (empty miles
+     0)." It left Julia's order after the first delivery as it is, since the dispatcher's step is designed to come
+     next, and reported that a player who keeps the dispatcher off never sees "The reload". The first hand-over set
+     the new state on a place in the list the economy's tables also read. The producer sent it back, and the page now
+     labels its own copy of the places while the economy's places stay the data's own, with tests that the economy's
+     rows and the Newark market's mixes are equal to the data's. From here on a page batch that touches how a world is
+     built gets a search of the data and engine packages for readers before it is accepted.
+  4. The producer's amendment, from the browser check. The cost chip hung from the cash box's right edge, 180 px from
+     the left of a 375 px screen, so a chip wider than that ran off the left side: the two-cost chip this batch adds
+     measured 313 px and lost its first words, and P12's "fuel while idle" chip had already lost 11 px. The chip now
+     starts at the cash box's left edge at every width, and on a phone it hangs from the top bar's left edge and wraps
+     inside the screen. And the rules charge idle fuel in two places, at a day's end for a truck that stands idle and
+     at a night's rest on the road; the chip named only the first and called the second "fuel", while Money's new row
+     counted both. The chip now says "fuel while resting" for the second, and the row is "Fuel while idle or resting"
+     with both in its note. P12's chip word shipped without its box being measured; from here on a chip or popover
+     anchored to a small box is measured with its longest text before it ships.
+  5. Seen and not seen. In a local preview at 375 px, by screenshot or measured box, the producer saw: a red load's
+     sheet with the new line under Profit and a cash line that agrees with it, and its confirm row whole above the tab
+     bar with nothing booked on the first tap; the money list with no value narrower than 172 px; the two after-run
+     rows whole, with their costs; the lease line before and after a delivery; the first pay card with Julia's step
+     inside it at 12.99 to 1, her buttons and the card's OK readable; the Next load button on one line inside its
+     card; the "Send to" list at 337 px with a clean ellipsis and its row's "Nothing there pays this truck today.";
+     "Newark, NJ"; the chip after the amendment at 320, 375, 900 and 1,280 px, and in play "−62 FD · fuel while idle
+     32 · wages and per diem 30" and "−282 FD · fines and tickets 250 · fuel while resting 32" inside the screen;
+     Money's "Fuel while idle or resting" row with its note; a month card on paper, its muted text at 7.96 to 1; and
+     the log's "no bid. No load it can haul starts where the truck stands (empty miles 0)." Tests alone cover Julia's
+     new board sentence and her steps after a first delivery, the line on when Return lease opens, the hired-driver
+     form of the red line, and once more the dispatcher's own bid beside Book now: in the producer's world the
+     dispatcher won a load every time the truck sat. No first-time player has judged P13; the next pass keeps the
+     dispatcher at its default reach so that line can show.
+  6. Not done, and what waits for the next ruleset. On the page: What now? still offers Return lease inside the
+     minimum term, where the rules refuse it; with the dispatcher off Julia never shows "The reload"; nothing lists a
+     day's costs once the chip has faded; the first pay card is 1,322 px tall on a phone; the board's profit pill has
+     no word; "tight" on the market note reads as "hard to get a load"; the truck card's count of loads in reach and
+     the log's can differ by one; Today's "Booked" line gives the gross; the market note can name another town than
+     the delivery; and the month card's Fuel row does not set idle fuel apart. For the next ruleset: whether the
+     dispatcher should take Book now when its own bid would earn less, which is Jeff's open question; that no action
+     calls off a queued trip home, and a load booked ahead always goes before it; that the Newark hub's own town in
+     the data is New York City; and the rules questions the P11 entry lists.
+
 - 2026-12-10 — the producer, on a first-time player's pass over the P11 build and on page batch P12 (346e677), the
   load sheet asks too and a red load gets one answer: live the same day as a page-only republish, with no rules change
   and no restart.
