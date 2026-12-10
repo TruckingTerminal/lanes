@@ -263,6 +263,10 @@ describe("9: Today's idle line shows whenever the truck is idle, from a day with
       w.t = d0 + 15 * 60;
       truck.idleSinceT = w.t - 25 * 60;
       truck.idleRounds = 2;
+      // Page batch P9, item 6: a truck with its own card on the Truck tab has no Today line (the card's title is its one
+      // line), so the rule is tested on a truck with no card of its own: no driver.
+      const driver = truck.driverId;
+      truck.driverId = 0;
       checkIdleAlerts();
       const key = `idle:${truck.id}`;
       expect(todaysTicker(g as never).some((x) => x.key === key)).toBe(true);
@@ -280,6 +284,11 @@ describe("9: Today's idle line shows whenever the truck is idle, from a day with
       expect(todaysTicker(g as never).some((x) => x.key === key)).toBe(true);
       // Under a day with no load: no line.
       truck.idleSinceT = w.t - 10 * 60;
+      checkIdleAlerts();
+      expect(feed(g as never).ticker.some((x) => x.key === key)).toBe(false);
+      // With its driver back, a day with no load: its own card, and no Today line.
+      truck.driverId = driver;
+      truck.idleSinceT = w.t - 25 * 60;
       checkIdleAlerts();
       expect(feed(g as never).ticker.some((x) => x.key === key)).toBe(false);
     });
@@ -419,7 +428,7 @@ describe("5: the idle card leads with the next round, the later load second", ()
 describe("7: words", () => {
   it("the either week says as planned; the reach lines never say as you set it; the receiver line says whose time, from the truck's plan", async () => {
     expect(PENDING.cashMinimum("120", "either")).toBe("120 to the lessor toward this week's lease minimum (next week's if it delivers after Sunday, as planned)");
-    expect(PENDING.reachNoLoad("180", "180", "growing", "800", null, 24)).toBe("Looking 180 mi out for a load: 180 mi in your dispatcher's rules, wider each day with no load, up to 800 mi.");
+    expect(PENDING.reachNoLoad("180", "180", "growing", "800", null, 24)).toBe("Looking 180 mi out for a load: 180 mi in your dispatcher's rules, plus 180 mi for each day with no load after the first, up to 800 mi.");
     expect(PENDING.reachNoLoad("180", "180", "soon", "800", null, 24)).not.toContain("as you set it");
     expect(PENDING.reachNoLoad("800", "800", "never", "800", null, 24, "800")).not.toContain("as you set it");
     expect(PENDING.reachNoLoad("800", "180", "widest", "800", null, 24)).not.toContain("as you set it");

@@ -269,9 +269,9 @@ describe("one idle clock (ruling 5)", () => {
       expect(satTruck(truck)).toBe(false);
       // The reach line's three forms.
       truck.sitSinceT = w.t - 10 * 60;
-      expect(reachIdleLine(w, c, truck)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${w.cfg.bookNow.desperation.idleHours} hours, it looks farther each day, up to 300 mi.`);
+      expect(reachIdleLine(w, c, truck)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${w.cfg.bookNow.desperation.idleHours} hours, it looks 150 mi farther each day, up to 300 mi.`);
       truck.sitSinceT = w.t - 36 * 60;
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 225 mi out for a load: 150 mi in your dispatcher's rules, wider each day with no load, up to 300 mi.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 225 mi out for a load: 150 mi in your dispatcher's rules, plus 150 mi for each day with no load after the first, up to 300 mi.");
       truck.sitSinceT = w.t - 60 * 60;
       expect(reachIdleLine(w, c, truck)).toBe("Looking 300 mi out for a load: 150 mi in your dispatcher's rules, widened as far as it goes.");
       delete truck.sitSinceT;

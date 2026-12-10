@@ -23,7 +23,8 @@ function limitsRows(cfg: EconomyConfig): { emptyMi: string; run: [string, string
   const w = { cfg } as World;
   const idle = cfg.bookNow.desperation.idleHours;
   const top = PENDING.guideEmptyMi(n(dhCapLimits(w)));
-  const reach = lim.reach.enabled ? PENDING.guideEmptyMiReach(idle === 24 ? "a day" : `${idle} hours`, PENDING.reachTimes(lim.reach.capMult), lim.reach.capMi == null ? null : n(lim.reach.capMi)) : null;
+  // Page batch P9, item 5: with the rate (reach.perDay of the figure a day), as the form, the sheet and the truck card say it.
+  const reach = lim.reach.enabled ? PENDING.guideEmptyMiReach(idle === 24 ? "a day" : `${idle} hours`, PENDING.reachTimes(lim.reach.capMult), lim.reach.capMi == null ? null : n(lim.reach.capMi), lim.reach.perDay) : null;
   return {
     emptyMi: reach ? `${top}. ${reach}` : top,
     run: emptyRunShown(w) ? [`${PENDING.runFormLead} … ${PENDING.runFormRounds} … mi`, `${PENDING.guideRunOff} ${PENDING.limitsRunHint(cashShareWords(w), runCounted(w))} ${PENDING.limitsNoRunStays}`] : null,

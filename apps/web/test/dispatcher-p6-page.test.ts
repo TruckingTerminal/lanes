@@ -339,9 +339,16 @@ describe("A7: Today doesn't repeat the idle card; one figure for the time", () =
       truck.idleSinceT = w.t - (2 * 24 + 22) * 60;
       truck.idleRounds = 1;
       checkIdleAlerts();
-      const line = feed(g as never).ticker.find((x) => x.key === `idle:${truck.id}`)?.text;
-      expect(line).toBe(`Truck ${truckNumber(w, truck)} idle at ${placeWithState(w, truck.place)}: no load for ${hoursLabel(70)}`);
-      expect(line).toBe(todayIdleLine(truck));
+      const line = () => feed(g as never).ticker.find((x) => x.key === `idle:${truck.id}`)?.text;
+      // Page batch P9, item 6: the truck's own card (here the sat card) is on the Truck tab, so Today has no line for it.
+      expect(line()).toBeUndefined();
+      // A truck with no card of its own (no driver): Today's one line, the truck, where and the clock.
+      const d = truck.driverId;
+      truck.driverId = 0;
+      checkIdleAlerts();
+      expect(line()).toBe(`Truck ${truckNumber(w, truck)} idle at ${placeWithState(w, truck.place)}: no load for ${hoursLabel(70)}`);
+      expect(line()).toBe(todayIdleLine(truck));
+      truck.driverId = d;
       expect(satTitle(truck)).toBe(PENDING.satTitle(truckNumber(w, truck), hoursLabel(70), placeWithState(w, truck.place)));
     });
     expect(src("logic.tsx")).toContain("if (limitsShown(g.w) && a.key.startsWith(\"idle:\")) continue;");

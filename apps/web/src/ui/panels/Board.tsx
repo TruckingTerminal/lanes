@@ -9,7 +9,7 @@ import { COMMODITIES } from "@lanes/data";
 import { allInRate, bidCeiling, bidFieldWhy, bidOfField, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
-import { cls, fdFull, grouped, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
+import { cls, fdFull, grouped, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { FRAME } from "../../frame.js";
 import { boardCards, guardScrolls, type ListEl } from "../../latecards.js";
 import { nextRoundHour, nextRoundLabel, nextRoundWait, reloadLabel, roundProgress, seasonSwing, withDaysOffWarning } from "../../logic.js";
@@ -508,8 +508,10 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const bidOut = !w.cfg.board.bidReachFromTown && hubMiles(w, truck.hub, l.origin) > handMi;
   // The bid's own pair (R14): the sheet's money rows are at book-now, so the button carries its cash itself.
   const bidHeld = liveBid === null ? 0 : chipPair(w, truck, bidProfit, liveBid * l.miles, r.draw).held;
-  const bookUp = r.profitBook >= 0;
-  const signed = (x: number) => `${x >= 0 ? "+" : "−"}${money(x)}`;
+  // Page batch P9, item 7: a Book now profit that rounds to 0 FD reads "0" with no sign and is drawn and worded as not red
+  // (format.ts profitNotRed, profitSigned).
+  const bookUp = profitNotRed(r.profitBook);
+  const signed = (x: number) => (roundsToZero(x) ? "0" : `${x >= 0 ? "+" : "−"}${money(x)}`);
   // From an empty field the first step starts at the first rate above Book now in the range.
   // QA's 0.24.1 replay, item 12: a refusal said under the field goes once the field holds a bid it takes.
   const clearRefusal = () => setNote((x) => (x?.bad ? null : x));
@@ -535,7 +537,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // Page batch P5, B2: where bids clear under break-even, on a load whose Book now pays 0 or more the line is about bids and
   // ends on Book now's figure; with Book now red too, as before, but for page batch P8, item 3: red by less than your pay
   // says it still leaves you ahead (sitsui.ts redLaneLine, from this sheet's own rows).
-  const laneLine = bookUp ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));
+  // Page batch P9, item 7: a Book now profit that rounds to 0 takes redLaneLine's own line for it, either side of zero.
+  const laneLine = bookUp && !roundsToZero(r.profitBook) ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));
   const betLine = liveBid !== null && liveBid < r.be - 0.005 ? PENDING.bidUnderBreakEven(money(bidProfit)) : clears < r.be ? laneLine : liveBid !== null && liveBid > l.bookNow + 0.005 ? PENDING.bidGambleNet(fdFull(bidProfit - r.profitBook), nextRoundHour(), rateShown(l, l.bookNow)) : r.suggest === null ? (clearsNearSource(w, l).from !== "lane" ? MENUS.bidMarketGuide(rateShown(l, clears)) : PENDING.bidBookBetter) : null;
   // R20: a refusal in the writer's words where the engine's reason is a vetting block; otherwise the engine's own.
   const refusal = (reason: string): string => {

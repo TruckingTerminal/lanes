@@ -570,6 +570,13 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
    card full width, stacked, allowed to wrap at 375 wide, and at least 40 px tall. */
 .satways { gap: 6px; flex: 1 1 100%; }
 .satways .btn { width: 100%; min-height: 40px; white-space: normal; text-align: center; }
+/* Page batch P9, item 2: each way out keeps its place in the stack (its box adds none); a way that commits turns, on its
+   first tap, into its confirm row there: the question with the button's figures, then Cancel and the action side by side,
+   each at least 40 px tall. */
+.satways .sitway { display: contents; }
+.satways .sitconfirm { gap: 6px; }
+.satways .sitconfirm .row { flex-wrap: nowrap; gap: 6px; }
+.satways .sitconfirm .row .btn { width: auto; flex: 1 1 0; min-height: 40px; }
 .loadcard .l1 { font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; font-family: var(--font-mono); font-size: 11px; }

@@ -9,10 +9,10 @@ import { boardRows, rateShown } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DH_CAP_LIMITS, dhCapLimits, formOf, ordersFrom } from "../src/dispatcherform.js";
 import { breakdown } from "../src/explain.js";
-import { fdFull, hoursLabel, TRAILER_NAME } from "../src/format.js";
+import { fdFull, hoursLabel, profitSigned, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { didLine, placeWithState, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
-import { cardRoundHH, cashTerms, handOn, sheetCashLine, sheetCashOf, signedFd, sitFigure, sitWays } from "../src/sitsui.js";
+import { cardRoundHH, cashTerms, handOn, laterNamed, sheetCashLine, sheetCashOf, signedFd, sitFigure, sitWays } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { emptyLine, noRunLine } from "../src/ui/LimitsUI.js";
@@ -139,7 +139,8 @@ describe("B2: the load sheet's bids line beside a Book now that pays", () => {
     expect(PENDING.laneUnderBreakEven("2.65", "2.83")).toBe("Bids here clear near 2.65, under your break-even of 2.83, and Book now loses too: this load likely loses money either way.");
     const board = src("ui", "panels", "Board.tsx");
     // Page batch P8, item 3: with Book now red, sitsui.ts redLaneLine (laneUnderBreakEven unless red by less than your pay).
-    expect(board).toContain("const laneLine = bookUp ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));");
+    // Page batch P9, item 7: a Book now whose profit rounds to 0 takes redLaneLine's zero line, not "pays 0".
+    expect(board).toContain("const laneLine = bookUp && !roundsToZero(r.profitBook) ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));");
   });
 });
 
@@ -180,9 +181,10 @@ describe("B3: a win past the owner's own empty miles, and the reach on the switc
     withLimits(g, { reach: { enabled: true, perDay: 1, capMult: 10, capMi: 800 } } as Partial<Limits>);
     const x = { regionMi: 700, margin: 0.05, cheapOut: false };
     const line = emptyLine(w, c);
-    expect(line).toMatch(/^It sends a truck up to (\d+) mi empty to a pickup, and farther each day the truck has no load, up to 800 mi\. You can change the \1 in the dispatcher's form\.$/);
+    // Page batch P9, item 5: the rate, the owner's figure again each day after the first (reach.perDay 1).
+    expect(line).toMatch(/^It sends a truck up to (\d+) mi empty to a pickup, plus \1 mi for each day with no load after the first, up to 800 mi\. You can change the \1 in the dispatcher's form\.$/);
     expect(noRunLine(w, c, x)).toBe(PENDING.limitsNoRunStays);
-    expect(PENDING.limitsEmptyMiWidens("180", "800")).toBe("It sends a truck up to 180 mi empty to a pickup, and farther each day the truck has no load, up to 800 mi. You can change the 180 in the dispatcher's form.");
+    expect(PENDING.limitsEmptyMiWidens("180", "800", "180", 24)).toBe("It sends a truck up to 180 mi empty to a pickup, plus 180 mi for each day with no load after the first, up to 800 mi. You can change the 180 in the dispatcher's form.");
     // The reach rule off: the plain sentence, and the old last line.
     withLimits(g, { reach: { enabled: false, perDay: 1, capMult: 2 } });
     expect(emptyLine(w, c)).toMatch(/^It sends a truck up to \d+ mi empty to a pickup\./);
@@ -197,7 +199,7 @@ describe("B4: the idle card's nothing-lines say what is counted, and follow a fo
     for (const [id, l] of w.loads) if (l.status === "open") w.loads.delete(id);
     const day = w.cfg.time.gameMinutesPerDay;
     const readyT = (Math.floor(w.t / day) + 1) * day + 18 * 60;
-    loadAt(g, truck, { readyT });
+    const later = loadAt(g, truck, { readyT });
     // A load ready today that strict vetting keeps from a new authority: on the board, never the dispatcher's.
     expect(vetAllowed(w, c)[2]).toBe(false);
     loadAt(g, truck, { vet: 2 });
@@ -210,8 +212,12 @@ describe("B4: the idle card's nothing-lines say what is counted, and follow a fo
     expect(rows).toBe(2);
     const line = await withGame(g, () => sitFigure(w, truck));
     const hh = await withGame(g, () => cardRoundHH(w, c, truck));
-    expect(line).toBe(`${PENDING.sitNothingLater(trailer, mi, 1, whenAt(w, readyT), hh)} ${PENDING.sitNothingOthers(1)}`);
-    expect(line).toMatch(/^No dry van load within \d+ mi your dispatcher would bid on at \d\d:00 as the board stands\. 1 load it would take is ready /);
+    // Page batch P9, item 1: the load the count counts is named (before, "1 load it would take is ready ..."); the others said.
+    const named = (await withGame(g, () => laterNamed(w, c, truck)))!;
+    expect(named.row.l.id).toBe(later.id);
+    const named0 = PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, later.originPlace), placeWithState(w, later.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book);
+    expect(line).toBe(`${named0} ${PENDING.sitNothingOthers(1)}`);
+    expect(line).toMatch(/^No dry van load within \d+ mi your dispatcher would bid on at \d\d:00 as the board stands\. .+ → .+, \d+ mi away, is ready /);
   }, 120_000);
 
   it("the drafts", () => {

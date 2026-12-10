@@ -229,6 +229,11 @@ const keyedBefore = (g: Session, key: string, since: number): boolean => {
   const x = feed(g).ticker.find((l) => l.key === key);
   return !x || (x.t !== undefined && x.t < since);
 };
+/**
+ * Page batch P9, item 6: whether a truck has its own card on the Truck tab saying it has no load: a wall card or the idle
+ * card (wallTrucks, stuckTrucks), or the sat card that stands in for either (satTrucks reads the same two lists).
+ */
+const hasOwnCard = (t: Truck): boolean => wallTrucks().some((x) => x.id === t.id) || stuckTrucks().some((x) => x.id === t.id);
 /** Shouts once per idle day per truck, in the ticker and as a toast. */
 const idleAlerted = new Map<string, number>();
 /** The reason each truck's idle line gave (client batch 8e item 77: the line follows the latest state). */
@@ -258,6 +263,16 @@ export function checkIdleAlerts(): void {
     // Page batch P6, A7: with the limits on, Today's line is one line, the truck, where and the one clock (todayLine); the
     // idle card above it carries the reason, so the line no longer repeats it.
     const limits = limitsShown(g.w);
+    // Page batch P9, item 6: Today said "Truck 1 idle at Denver, CO: no load for 1 d 1 h" right over the truck's own card,
+    // titled "Truck 1 at Denver, CO: no load for 1 d 1 h" (idleTitle), the line Needs you gives and opens that card with.
+    // With the limits on, a truck whose own card is on the Truck tab (a wall card, the idle card or the sat card in their
+    // place: wallTrucks, stuckTrucks) has that one line, so Today's goes.
+    if (limits && hasOwnCard(t)) {
+      idleAlerted.delete(key);
+      idleWhySaid.delete(key);
+      dropKeyed(g, `idle:${t.id}`);
+      continue;
+    }
     const why = limits ? "" : idleWhy(t).why;
     // Page batch P7, item 9: Today shows only lines written since midnight (state.ts todaysTicker), and the line was written
     // only when the idle clock passed a whole day, so from midnight until then (Thu 04:00 and 07:00 at 1 d 19 h and 1 d 22 h)

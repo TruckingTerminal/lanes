@@ -375,6 +375,13 @@ export function nextThree(w: World, c: Company, truck: Truck): NextCard[] {
   return ordered;
 }
 
+/**
+ * Page batch P9, item 4: the time a Next load card's job takes, as its line gives it ("7 h", "3 d 3 h"): the card's own span
+ * (NextCard.days, from when the truck is free to its arrival at the receiver, at least an hour), the span its profit a day
+ * (perDayFd, the "Most profit a day" rank) is worked out over, to the nearest hour, so the rank and the line can't disagree.
+ */
+export const nextTakes = (x: NextCard): string => hoursLabel(Math.max(1, Math.round(x.days * 24)));
+
 /** Whether the truck's next slot is open for the list: crewed, and free to book (windowsui.ts boardable). */
 export const slotOpen = (w: World, t: Truck): boolean => crewed(t) && boardable(w, t);
 

@@ -78,6 +78,9 @@ describe("client batch 8e", () => {
       const has = () => feed(g as never).ticker.some((x) => x.key === `idle:${t.id}`);
       t.status = "idle";
       t.idleSinceT = g.w.t - 30 * 60;
+      // Page batch P9, item 6: with the limits on, a truck with its own card on the Truck tab has no Today line, so the
+      // rule is tested on a truck with no card of its own: no driver.
+      t.driverId = 0;
       checkIdleAlerts();
       expect(has()).toBe(true);
       t.status = "repositioning";

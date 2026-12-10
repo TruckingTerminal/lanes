@@ -4,14 +4,14 @@ import { useEffect, useState } from "preact/hooks";
 import { handReachMi, homeMiles, hubMiles, placeOfHub, type Company, type Truck, type World } from "@lanes/engine";
 import { PENDING } from "../copy-pending.js";
 import { ROUND } from "../copy.js";
-import { fdFull } from "../format.js";
+import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
-import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextThree, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
-import { bookedSitOf, reachShown, reachWidest } from "../sitsui.js";
+import { bookedSitOf, nextHeldLine, reachShown, reachStepMi, reachWidest } from "../sitsui.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
 import { recordSent } from "./panels/Dispatcher.js";
@@ -148,7 +148,8 @@ export function noRunLine(w: World, c: Company, x: LimitsChoice): string {
 export function emptyLine(w: World, c: Company): string {
   const mi = sheetEmptyMi(w, c);
   const widest = reachShown(w) ? reachWidest(w, mi) : null;
-  return widest && !widest.never ? PENDING.limitsEmptyMiWidens(fdFull(mi), fdFull(widest.mi)) : PENDING.limitsEmptyMi(fdFull(mi));
+  // Page batch P9, item 5: the rate, the miles it adds a day after bookNow.desperation.idleHours (sitsui.ts reachStepMi).
+  return widest && !widest.never ? PENDING.limitsEmptyMiWidens(fdFull(mi), fdFull(widest.mi), fdFull(reachStepMi(w, mi)), w.cfg.bookNow.desperation.idleHours) : PENDING.limitsEmptyMi(fdFull(mi));
 }
 
 /** The empty miles the sheet saves (page batch P3, H4): the owner's own figure if they have one, else defaultEmptyMi. */
@@ -350,7 +351,6 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
   const { l } = x.row;
   const from = placeWithState(w, l.originPlace);
   const to = placeWithState(w, l.destPlace);
-  const signed = (v: number) => `${v < -0.5 ? "−" : "+"}${fdFull(Math.abs(Math.round(v)))}`;
   const book = (ev: MouseEvent) =>
     withDaysOffWarning(
       t,
@@ -368,6 +368,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
   const bidOut = !w.cfg.board.bidReachFromTown && hubMiles(w, t.hub, l.origin) > handReachMi(w, c, t);
   const bidIn = w.manualBids.get(t.id)?.loadId === l.id;
   const suggest = x.row.suggest;
+  const held = nextHeldLine(w, x.row);
   const bid = () => {
     if (suggest === null) return;
     S.handBids.set(l.id, { rate: suggest, be: x.row.be, truckId: t.id, from: w.net.places[l.originPlace]!.name, to: w.net.places[l.destPlace]!.name });
@@ -387,8 +388,12 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       <p class="small">{x.loadT > x.pickupT + 0.5 ? PENDING.nextCardWhenWaits(whenAt(w, x.pickupT), whenAt(w, x.loadT), whenAt(w, x.deliverByT)) : PENDING.nextCardWhen(whenAt(w, x.pickupT), whenAt(w, x.deliverByT))}</p>
       {/* Page batch P4, L4: a load the dispatcher won't take (its mark) says only when it's ready. */}
       {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null)}</p> : null}
-      <p class="small">{PENDING.nextCardNet(signed(x.netFd), signed(x.perDayFd))}</p>
+      {/* Page batch P9, item 4: the time the job takes, the span its rank a day is worked out over (nextTakes), in place of
+          the rate; item 7: a profit that rounds to 0 reads "0" (profitSigned). */}
+      <p class="small">{PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x))}</p>
       {x.payFd !== null ? <p class="small muted">{PENDING.nextCardYourPay(fdFull(x.payFd))}</p> : null}
+      {/* Page batch P9, item 3: what the lease holds of it toward the owner's own truck, the load sheet's figure. */}
+      {held ? <p class="small muted nextheld">{held}</p> : null}
       <p class="muted small">{PENDING.nextCardLeaves(to, x.outRatio.toFixed(2))}</p>
       {x.mark ? <p class="small warn nextmark">{nextMarkLine(w, ownerOf(t), x.mark)}</p> : null}
       <div class={isPhone() ? "stack" : "row"}>

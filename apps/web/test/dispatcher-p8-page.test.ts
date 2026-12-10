@@ -320,7 +320,7 @@ describe("4: the hours beside a pickup past the owner's empty miles, only at a d
       truck.loadId = 9_999_997;
       truck.idleSinceT = w.t - 9 * 60;
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), null));
-      expect(wonFarLine(w, c, truck)).toBe(`359 mi empty to this pickup, past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load.`);
+      expect(wonFarLine(w, c, truck)).toBe(`359 mi empty to this pickup, past your ${fdFull(own)} mi: your dispatcher looks farther for each day with no load after the first.`);
       truck.idleSinceT = w.t - 32 * 60;
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), hoursLabel(32)));
       truck.status = keep.status;

@@ -98,7 +98,8 @@ describe("B1: Bid by hand opens the load's own sheet by its id, the board listin
     const board = src("ui", "panels", "Board.tsx");
     expect(board).toContain("PENDING.boardReachFromCard(");
     expect(board).toContain("(limitsShown(w) ? boardRows(w, c, truck, { dest: \"any\", maxDh: Infinity, query: \"\", id: S.openLoad })[0] : undefined)");
-    expect(src("ui", "SitsUI.tsx")).toContain("onClick={() => bidByHand(t, x.loadId, x.rate)}");
+    // Page batch P9, item 2: every way's tap goes through tapWay, and Bid by hand, one tap, goes straight to wayGo's bidByHand.
+    expect(src("ui", "SitsUI.tsx")).toContain('} else if (x.kind === "bid") bidByHand(t, x.loadId, x.rate);');
     // Page batch P3, H1: the owner may take them by hand as far, so the line keeps its first sentence only.
     expect(PENDING.boardReachFromCard(3, "450")).toBe("Listing loads up to 450 mi empty, as far as your dispatcher looks for Truck 3 now.");
   }, 120_000);
@@ -134,7 +135,7 @@ describe("B2 and B3: the reach button gives the owner's new figure, its toast th
     expect(src("ui", "SitsUI.tsx")).toContain("<small class=\"btnnote\">{x.note}</small>");
     expect(REACH_STEP_MI).toBe(50);
     // B4: a truck not yet a day without a load reads when the reach starts to widen, from the config.
-    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_CONFIG.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_CONFIG.bookNow.desperation.idleHours} hours, it looks farther each day, up to 300 mi.`);
+    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_CONFIG.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_CONFIG.bookNow.desperation.idleHours} hours, it looks 150 mi farther each day, up to 300 mi.`);
     delete truck.sitSinceT;
   }, 120_000);
 });

@@ -1,18 +1,19 @@
 import type { JSX } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { PENDING } from "../copy-pending.js";
 import { ROUND } from "../copy.js";
-import { fdFull } from "../format.js";
+import { fdFull, profitSigned } from "../format.js";
 import { satTitle, satTrucks, wallTrucks, waysOut, withDaysOffWarning } from "../logic.js";
-import { reachIdleLine, runYoursLine, satLooksLine, satRentLine, signedFd, sitFigure, sitWays, bookedSitOf } from "../sitsui.js";
+import { confirmOf, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitFigure, sitWays, bookedSitOf, tapWay, wayKey, type SitConfirm, type SitWay } from "../sitsui.js";
 import { placeWithState } from "../limitsui.js";
-import { boardRows, type BoardRow } from "../board.js";
+import { boardRows } from "../board.js";
 import { openLoadOf } from "./WhatNow.js";
 import { recordSent } from "./panels/Dispatcher.js";
 import { act, ownerOf, S, toast, useData } from "../state.js";
 import { Btn, Card } from "./bits.js";
 import { NoticeLine } from "./LimitsUI.js";
 import { takeExit } from "./WaysOut.js";
-import { dispatchLogOf, reachLimit, resting, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { dispatchLogOf, reachLimit, resting, type Truck, type World } from "@lanes/engine";
 
 /**
  * A truck that sits, on the Truck tab (the page batch C2, the director's rulings of 2026-12-07; the figures are sitsui.ts's).
@@ -43,16 +44,134 @@ export function SatCards(): JSX.Element | null {
 
 /**
  * The ways out for the reason a truck sits (the director's ruling 7 of 2026-12-08; sitsui.ts sitWays), on the idle card from
- * 24 h and the sat card at 48 h: at most three, stacked, one tap each, each saying what it does and costs. Each takes the
- * path the page already has: Book now with its days-off warning; the bid sheet for the load; an order change saved as the
- * dispatcher's form saves it (recorded as sent, an owner's act that clears a notice), with a toast naming the change; the
- * run by takeExit, with its spend check. With none, the board from here.
+ * 24 h and the sat card at 48 h: at most three, stacked, each saying what it does and costs. Each takes the path the page
+ * already has: Book now with its days-off warning; the bid sheet for the load; an order change saved as the dispatcher's
+ * form saves it (recorded as sent, an owner's act that clears a notice), with a toast naming the change; the run by
+ * takeExit, with its spend check. With none, the board from here.
+ *
+ * Page batch P9, item 2: a way that books a load or runs the truck empty (to another town or home) takes two taps: the first
+ * turns its place into a confirm row with the button's own figures (sitsui.ts confirmOf), Cancel and the action, and only
+ * the action does it (wayGo, what the one tap did before). One confirm at a time; Cancel, a tap on another way, the card
+ * showing another truck or a figure under it moving (a round passing, the cost, the profit) closes it. Bid by hand and the
+ * order changes stay one tap. Keyboard: Enter or Space opens the row and moves focus to its action; Escape cancels and
+ * puts focus back on the way's button.
  */
 export function SitWays({ t }: { t: Truck }): JSX.Element {
   const w = S.game!.w;
   const c = ownerOf(t);
   const ways = sitWays(w, c, t);
-  const book = (row: BoardRow, ev: MouseEvent) => {
+  const [open, setOpen] = useState<SitConfirm | null>(null);
+  const [back, setBack] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const live = confirmOf(w, t, ways, open);
+  // A confirm whose truck, way or figures have moved goes back to the first step for good.
+  useEffect(() => {
+    if (open && !live) setOpen(null);
+  });
+  // Focus: onto the confirm's action as it opens; back onto the way's own button after Cancel or Escape.
+  const liveKey = live ? wayKey(live.way) : null;
+  useEffect(() => {
+    const at = (sel: string) => box.current?.querySelector<HTMLElement>(sel) ?? null;
+    if (liveKey !== null) at(`[data-way="${liveKey}"] .sitconfirmgo`)?.focus();
+    else if (back !== null) {
+      at(`[data-way="${back}"] > button`)?.focus();
+      setBack(null);
+    }
+  }, [liveKey, back]);
+  const tap = (x: SitWay, ev: MouseEvent) => {
+    const r = tapWay(w, t, x);
+    setOpen(r.open);
+    if (r.go) wayGo(t, x, ev);
+  };
+  const cancel = (key: string) => {
+    setOpen(null);
+    setBack(key);
+  };
+  // Page batch P6, A6: whose move an empty run is, said over the ways out.
+  const yours = runYoursLine(w, c, t);
+  return (
+    <div class="stack satways" ref={box}>
+      {yours ? <p class="small runyours">{yours}</p> : null}
+      {ways.map((x, i) => {
+        const key = wayKey(x);
+        if (live && liveKey === key) {
+          return (
+            <div key={key} class="sitway" data-way={key}>
+              <div
+                class="stack sitconfirm"
+                role="group"
+                aria-label={live.ask}
+                onKeyDown={(ev) => {
+                  if (ev.key !== "Escape") return;
+                  ev.preventDefault();
+                  cancel(key);
+                }}
+              >
+                <p class="small">{live.ask}</p>
+                <div class="row">
+                  <button type="button" class="btn" onClick={() => cancel(key)}>
+                    {PENDING.sitConfirmCancel}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn primary sitconfirmgo"
+                    onClick={(ev) => {
+                      setOpen(null);
+                      wayGo(t, live.way, ev);
+                    }}
+                  >
+                    {live.go}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={key} class="sitway" data-way={key}>
+            {x.kind === "book" ? (
+              // Page batch P7, item 4: Book now's empty miles and cash on a second line. Page batch P9, item 1: the name the
+              // line above gives it, when that line names the load (`label`).
+              <Btn primary={i === 0} class={x.facts ? "twoline" : undefined} onClick={(ev) => tap(x, ev)}>
+                <span>{x.label ?? PENDING.satBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), profitSigned(x.profitFd), x.payFd === null ? null : fdFull(x.payFd))}</span>
+                {x.facts ? <small class="btnnote">{x.facts}</small> : null}
+              </Btn>
+            ) : x.kind === "bid" ? (
+              // Page batch P7, item 6: where bids clear and the break-even on a second line, when the board has the load.
+              <Btn primary={i === 0} class={x.note ? "twoline" : undefined} onClick={(ev) => tap(x, ev)}>
+                <span>{x.label}</span>
+                {x.note ? <small class="btnnote">{x.note}</small> : null}
+              </Btn>
+            ) : x.kind === "order" ? (
+              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)}>
+                <span>{x.label}</span>
+                <small class="btnnote">{x.note}</small>
+              </Btn>
+            ) : (
+              // Page batch P6, A6: the name, then its facts on a second line set apart (and the notice's note under them).
+              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)}>
+                <span>{x.label}</span>
+                <small class="btnnote">{x.facts}</small>
+                {x.note ? <small class="btnnote">{x.note}</small> : null}
+              </Btn>
+            )}
+          </div>
+        );
+      })}
+      {!ways.length ? <Btn onClick={() => waysOut(t)}>{PENDING.waysOutBoard}</Btn> : null}
+    </div>
+  );
+}
+
+/**
+ * Page batch P9, item 2: what a way out does, as its one tap did before: Book now with its days-off warning; the bid sheet
+ * for the load; an order change saved as the dispatcher's form saves it; the run by takeExit, with its spend check.
+ */
+export function wayGo(t: Truck, x: SitWay, ev?: MouseEvent): void {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  if (x.kind === "book") {
+    const row = x.row;
     const l = row.l;
     const place = (p: number) => w.net.places[p]!.name;
     withDaysOffWarning(
@@ -68,46 +187,11 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
       },
       ev,
     );
-  };
-  const save = (orders: StandingOrder[], done: string) => {
-    recordSent(c.id, orders);
-    act({ type: "set_standing_orders", orders }, done, undefined, "carrier");
-  };
-  // Page batch P6, A6: whose move an empty run is, said over the ways out.
-  const yours = runYoursLine(w, c, t);
-  return (
-    <div class="stack satways">
-      {yours ? <p class="small runyours">{yours}</p> : null}
-      {ways.map((x, i) =>
-        x.kind === "book" ? (
-          // Page batch P7, item 4: Book now books on one tap, so its empty miles and cash are on a second line first.
-          <Btn key="book" primary={i === 0} class={x.facts ? "twoline" : undefined} onClick={(ev) => book(x.row, ev)}>
-            <span>{PENDING.satBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), signedFd(x.profitFd), x.payFd === null ? null : fdFull(x.payFd))}</span>
-            {x.facts ? <small class="btnnote">{x.facts}</small> : null}
-          </Btn>
-        ) : x.kind === "bid" ? (
-          // Page batch P7, item 6: where bids clear and the break-even on a second line, when the board has the load.
-          <Btn key="bid" primary={i === 0} class={x.note ? "twoline" : undefined} onClick={() => bidByHand(t, x.loadId, x.rate)}>
-            <span>{x.label}</span>
-            {x.note ? <small class="btnnote">{x.note}</small> : null}
-          </Btn>
-        ) : x.kind === "order" ? (
-          <Btn key="order" primary={i === 0} class="twoline" onClick={() => save(x.orders, x.done)}>
-            <span>{x.label}</span>
-            <small class="btnnote">{x.note}</small>
-          </Btn>
-        ) : (
-          // Page batch P6, A6: the name, then its facts on a second line set apart (and the notice's note under them).
-          <Btn key="run" primary={i === 0} class="twoline" onClick={(ev) => takeExit(t, x.exit, ev)}>
-            <span>{x.label}</span>
-            <small class="btnnote">{x.facts}</small>
-            {x.note ? <small class="btnnote">{x.note}</small> : null}
-          </Btn>
-        ),
-      )}
-      {!ways.length ? <Btn onClick={() => waysOut(t)}>{PENDING.waysOutBoard}</Btn> : null}
-    </div>
-  );
+  } else if (x.kind === "bid") bidByHand(t, x.loadId, x.rate);
+  else if (x.kind === "order") {
+    recordSent(c.id, x.orders);
+    act({ type: "set_standing_orders", orders: x.orders }, x.done, undefined, "carrier");
+  } else takeExit(t, x.exit, ev);
 }
 
 /**

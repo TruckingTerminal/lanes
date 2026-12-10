@@ -17,6 +17,15 @@ export const fd = (x: number): string => {
 };
 /** Whole FD with thousands separators, for money columns. */
 export const fdFull = (x: number): string => `${x < 0 ? "−" : ""}${grouped(Math.round(Math.abs(x)))}`;
+/** Page batch P9, item 7: a figure that rounds to 0 whole FD, either side of zero. */
+export const roundsToZero = (x: number): boolean => Math.round(Math.abs(x)) === 0;
+/**
+ * Page batch P9, item 7: a load's profit as the page shows it, in whole FD: "0" with no sign when it rounds to 0 (never
+ * "−0" or "+0"), else signed, "+1,376" or "−185".
+ */
+export const profitSigned = (x: number): string => (roundsToZero(x) ? "0" : `${x < 0 ? "−" : "+"}${grouped(Math.round(Math.abs(x)))}`);
+/** Page batch P9, item 7: whether a profit is drawn and worded as not red: 0 or more, or a loss that rounds to 0. */
+export const profitNotRed = (x: number): boolean => x >= 0 || roundsToZero(x);
 export const usd = (x: number): string => `$${x < 10 ? x.toFixed(2) : grouped(Math.round(x))}`;
 export const pct = (x: number): string => `${Math.round(x * 100)}%`;
 export const signedPct = (x: number): string => `${x >= 0 ? "+" : "−"}${Math.round(Math.abs(x) * 100)}%`;

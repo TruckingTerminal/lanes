@@ -313,9 +313,10 @@ describe("reach (ruling 2, dispatcher.limits.reach)", () => {
     expect(reachIdleLine(g.w, c, truck)).toBe(PENDING.reachIdle("225", "150", "growing"));
     truck.idleSinceT = g.w.t - 60 * 60;
     expect(reachIdleLine(g.w, c, truck)).toBe(PENDING.reachIdle("300", "150", "widest"));
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks up to twice this far.");
+    // Page batch P9, item 5: the rate (reach.perDay 1: this far again each day) before the most it reaches.
+    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again each day, up to twice this far.");
     withLimits(g, { enabled: true });
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks up to twice this far, inside your home region.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again each day, up to twice this far, inside your home region.");
     // The wall card reads the dispatcher's current limit with the limits on.
     expect(wallReachMi(g.w, c, truck)).toBe(300);
     truck.idleSinceT = g.w.t - 36 * 60;
@@ -325,7 +326,7 @@ describe("reach (ruling 2, dispatcher.limits.reach)", () => {
     });
     // The live reach (0.27.0): five times the figure, never past 800 mi.
     g.w.cfg = GAME_CONFIG;
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks farther each day: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again each day: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
   }, 120_000);
 });
 
@@ -491,7 +492,9 @@ describe("the idle line follows the switch (P8)", () => {
       checkIdleAlerts();
       // Page batch P6, A7: with the limits on, Today's line is one line and the idle card carries the reason.
       if (limitsShown(g.w)) {
-        expect(has()).toBe(todayIdleLine(truck));
+        // Page batch P9, item 6: the truck's own card is on the Truck tab (its title the one line), so Today has none.
+        expect(has()).toBeUndefined();
+        expect(todayIdleLine(truck)).toMatch(/: no load for \d/);
         expect(idleWhy(truck).why).toBe(DISPATCHER.offIdle);
       } else expect(has()).toContain(DISPATCHER.offIdle);
       // Switched on, and the truck's idle clock under a day: the line goes, never left saying the dispatcher is off.

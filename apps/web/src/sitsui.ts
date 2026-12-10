@@ -36,6 +36,9 @@ import {
   rentCreditOn,
   reachCapMi,
   reachMi,
+  scanMarkets,
+  sitsAtNextRound,
+  homePlanNow,
   takeable,
   teamOf,
   tripCost,
@@ -57,7 +60,7 @@ import { bidCeiling, bidRange, boardRows, clearsNear, nextRoundHH, profitOver, r
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
-import { fdFull, hoursLabel, pct, TRAILER_NAME } from "./format.js";
+import { fdFull, hoursLabel, pct, profitSigned, roundsToZero, TRAILER_NAME } from "./format.js";
 import { bidsNow, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { truckNumber } from "./trucknos.js";
@@ -98,6 +101,9 @@ export function rowYourPay(w: World, row: BoardRow): number | null {
 export function redLaneLine(w: World, r: BoardRow, clears: string): string {
   const be = r.be.toFixed(2);
   const pay = rowYourPay(w, r);
+  // Page batch P9, item 7: a Book now profit that rounds to 0 FD, either side of zero, takes neither red line: the sheet's
+  // row reads "0" with no sign, so the line says Book now about covers its costs (and your pay, where the sheet shows it).
+  if (roundsToZero(r.profitBook)) return PENDING.laneUnderBreakEvenZero(clears, be, rateShown(r.l, r.l.bookNow), pay !== null);
   const loss = Math.round(Math.abs(r.profitBook));
   if (pay === null || r.profitBook >= 0 || loss >= Math.round(pay)) return PENDING.laneUnderBreakEven(clears, be);
   return PENDING.laneUnderBreakEvenPay(clears, be, fdFull(loss), fdFull(pay), fdFull(Math.round(pay) - loss));
@@ -383,6 +389,25 @@ export function sheetCashLine(w: World, c: Company, truck: Truck, row: BoardRow)
 }
 
 /**
+ * Page batch P9, item 3: what the lease holds of a load toward the owner's own truck, in whole FD, as the load sheet's cash
+ * line counts it (sheetCashOf's `held`, the row's heldBook at Book now): one figure for the sheet and the truck card's Next
+ * load. 0 for a truck whose lease holds nothing.
+ */
+export const heldOf = (row: BoardRow): number => Math.round(row.heldBook);
+
+/**
+ * Page batch P9, item 3: the Next load card's line under its profit, on a truck whose lease holds a share of each load:
+ * the figure the load sheet's cash line takes off (heldOf) and its share of what the load pays at Book now. Null when
+ * nothing is held, or with the limits off (the chip says the hold then).
+ */
+export function nextHeldLine(w: World, row: BoardRow): string | null {
+  const held = heldOf(row);
+  const gross = row.l.bookNow * row.l.miles;
+  if (!limitsShown(w) || held < 1 || !(gross > 0)) return null;
+  return PENDING.nextCardHeld(fdFull(held), pct(held / gross));
+}
+
+/**
  * Page batch P5, S1: sheetCashLine's figure (whole FD, its terms' sum) and its terms, for the sheet's row and its note.
  * Page batch P6, A5: `over`, with the cash over zero and the profit under it, the clause that names what makes the
  * difference: the terms the profit takes off and the cash counts (the set-asides and your pay, from the same figures),
@@ -395,7 +420,7 @@ export function sheetCashOf(w: World, c: Company, truck: Truck, row: BoardRow): 
   const parts = wholeAsides(setAsides(w, c, truck, row.l, row.dh));
   const asides = asidesFd(parts);
   const pay = Math.round(row.draw);
-  const held = Math.round(row.heldBook);
+  const held = heldOf(row);
   const credit = rentCreditFd(w, truck, row.l);
   const minimum = Math.round(credit !== null && truck.lease !== "owned" ? Math.min(Math.max(0, credit), gross * w.cfg.costs.npcLeaseShareOfGross) : 0);
   const fee0 = feeOf(w, c, truck, gross);
@@ -461,14 +486,23 @@ export function reachIdleLine(w: World, c: Company, t: Truck): string | null {
   const set = Math.max(-1, ...c.orders.map((o) => (o.kind === "bid" || o.kind === "bookNow" ? o.maxDeadheadMi : -1)));
   if (limitsShown(w) && set > lim.ownerMi + 0.5) return PENDING.reachOverCap(fdFull(lim.currentMi), fdFull(set));
   // One idle clock (the director's ruling 5 of 2026-12-08), with the limits on: "no load for", and the widest it goes.
-  if (limitsShown(w)) return PENDING.reachNoLoad(fdFull(lim.currentMi), fdFull(lim.ownerMi), stage, fdFull(widest.mi), widest.capped ? null : PENDING.reachTimesDone(cap), w.cfg.bookNow.desperation.idleHours, capMi === null ? null : fdFull(capMi));
+  // Page batch P9, item 5: the miles it adds a day (reachStepMi), from the truck's own figure and the config.
+  if (limitsShown(w)) return PENDING.reachNoLoad(fdFull(lim.currentMi), fdFull(lim.ownerMi), stage, fdFull(widest.mi), widest.capped ? null : PENDING.reachTimesDone(cap), w.cfg.bookNow.desperation.idleHours, capMi === null ? null : fdFull(capMi), fdFull(reachStepMi(w, lim.ownerMi)));
   return PENDING.reachIdle(fdFull(lim.currentMi), fdFull(lim.ownerMi), stage === "never" ? "widest" : stage);
 }
+
+/**
+ * Page batch P9, item 5: the miles the reach adds to an owner's empty-mile figure for each day with no load past
+ * bookNow.desperation.idleHours (engine dispatcherLimits.ts reachMult: 1 + reach.perDay × the idle days past them, so the
+ * limit grows by reach.perDay × the figure a day, to the widest).
+ */
+export const reachStepMi = (w: World, ownerMi: number): number => w.cfg.dispatcher.limits.reach.perDay * ownerMi;
 
 /** The dispatcher form's line under the empty-mile choice: the multiple, and with reach.capMi the miles it never passes. */
 export const reachSheetLine = (w: World): string => {
   const cap = reachCapMi(w);
-  return PENDING.reachSheet(PENDING.reachTimes(w.cfg.dispatcher.limits.reach.capMult), limitsShown(w), cap === null ? null : fdFull(cap));
+  // Page batch P9, item 5: the rate (reach.perDay) after bookNow.desperation.idleHours.
+  return PENDING.reachSheet(PENDING.reachTimes(w.cfg.dispatcher.limits.reach.capMult), limitsShown(w), cap === null ? null : fdFull(cap), w.cfg.dispatcher.limits.reach.perDay, w.cfg.bookNow.desperation.idleHours);
 };
 
 /**
@@ -510,6 +544,8 @@ interface SitMemo {
   ways?: SitWay[];
   paying?: number;
   hand?: HandOn | null;
+  /** Page batch P9, item 1: the load the idle card names among those ready later (laterNamed). */
+  later?: LaterNamed | null;
 }
 
 /**
@@ -720,6 +756,14 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
     const tail = `${others > 0 ? ` ${PENDING.sitNothingOthers(others)}` : ""}${local > 0 ? ` ${PENDING.sitNothingLocal(local, opens)}` : ""}`;
     // Page batch P4b, item 3: loads in reach the dispatcher could take on a later ready day (WhySits.later): how many, and
     // from when, as it bids on them only from that day.
+    // Page batch P9, item 1: with the one of them the page can name (laterNamed: of the loads the count counts, the most
+    // profit at Book now), the line names it with its empty miles, ready time and the Next load card's profit, and says
+    // Book now holds it when the owner may book it (its button, sitWays, first on the card); else the line as before.
+    const named = why.later ? laterNamed(w, c, t, roundAt) : null;
+    if (named) {
+      const nl = named.row.l;
+      return PENDING.sitNothingLaterNamed(trailer, fdFull(lim.currentMi), cardRoundHH(w, c, t, roundAt), placeWithState(w, nl.originPlace), placeWithState(w, nl.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, nl.readyT!), profitSigned(named.row.profitBook), named.more, named.book) + tail;
+    }
     if (why.later) return PENDING.sitNothingLater(trailer, fdFull(lim.currentMi), why.later.count, whenAt(w, why.later.readyT), cardRoundHH(w, c, t, roundAt)) + tail;
     return PENDING.sitNothing(trailer, fdFull(lim.currentMi)) + tail;
   }
@@ -752,7 +796,7 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
       const be = (h?.row.be ?? why.breakEven).toFixed(2);
       const rate = rateShown(l, l.bookNow);
       // Page batch P6, A2: Book now's sentence only for a load the owner may book this minute (bookableNow).
-      if (h && h.row.profitBook >= 0 && bookableNow(w, c, t, h.row)) return PENDING.sitPaysBookNow(n, trailer, nextRoundHH(w), from, to, signedFd(h.row.profitBook), rate, be);
+      if (h && h.row.profitBook >= 0 && bookableNow(w, c, t, h.row)) return PENDING.sitPaysBookNow(n, trailer, nextRoundHH(w), from, to, profitSigned(h.row.profitBook), rate, be);
       return PENDING.sitLosingNone(n, trailer, nextRoundHH(w), from, to, be, h && h.row.profitBook < 0 ? { loss: fdFull(Math.round(-h.row.profitBook)), rate } : null);
     }
     const lane = lost.fromPlace !== null && lost.toPlace !== null ? `${placeWithState(w, lost.fromPlace)} → ${placeWithState(w, lost.toPlace)}` : PENDING.didALoad;
@@ -786,7 +830,7 @@ function promiseLine(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, tr
   const row = rowOf(w, c, t, l.id);
   const be = (row?.be ?? b.breakEven).toFixed(2);
   const rate = rateShown(l, l.bookNow);
-  if (row && row.profitBook >= 0 && bookableNow(w, c, t, row)) return PENDING.sitPaysBookNow(n, trailer, hh, from, to, signedFd(row.profitBook), rate, be) + skip;
+  if (row && row.profitBook >= 0 && bookableNow(w, c, t, row)) return PENDING.sitPaysBookNow(n, trailer, hh, from, to, profitSigned(row.profitBook), rate, be) + skip;
   return PENDING.sitLosingNone(n, trailer, hh, from, to, be, row && row.profitBook < 0 ? { loss: fdFull(Math.round(-row.profitBook)), rate } : null) + skip;
 }
 
@@ -805,7 +849,7 @@ function shortLine(w: World, c: Company, t: Truck, why: WhySits, from: string, t
   const dh = dhMi >= 1 ? fdFull(dhMi) : null;
   const p = Math.round(why.profitAtCeilingFd);
   if (p < 0) return PENDING.sitShortLoss(from, to, ceiling, fdFull(-p), dh);
-  return PENDING.sitShortUnder(from, to, ceiling, signedFd(p), dh, floorWords(why.floor, why.breakEven));
+  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(why.floor, why.breakEven));
 }
 
 /**
@@ -824,6 +868,85 @@ function laterLead(w: World, c: Company, t: Truck, hh: string): string {
 export function cardRoundHH(w: World, c: Company, t: Truck, roundAt?: number): string {
   const ans = wouldBidOf(w, c, t, roundAt);
   return ans ? roundHH(w, ans.roundT) : nextRoundHH(w);
+}
+
+/**
+ * Page batch P9, item 1: the loads truckSits.ts whySits counts in WhySits.later, read with the engine's own selectors as
+ * whySits reads them: filed under a market the dispatcher's scan reaches (standingOrders.ts scanMarkets at the reach now),
+ * open for the truck's trailer, ready on a later day than the next round's (sitsAtNextRound), the pickup within the reach
+ * by the quick estimate and by the miles its company reads (as payingInReach holds it), and one the dispatcher could take
+ * on its ready day (truckSits.ts takeable with the next round's reading at that day: the region, the home rules as the bid
+ * path reads them, homePlanNow, and the rest). Null for a truck with no reach (no bid or bookNow order); none with the
+ * delivery windows off (every load is ready).
+ */
+export function laterLoads(w: World, c: Company, t: Truck): Load[] | null {
+  const lim = reachLimit(w, c, t);
+  if (!lim) return null;
+  if (!windowsOn(w)) return [];
+  const at = sitsAtNextRound(w);
+  const free = freeOf(w, t);
+  const allowed = vetAllowed(w, c);
+  const home = homePlanNow(w, c, t);
+  const hubs = new Set(scanMarkets(w, t, lim.currentMi));
+  const out: Load[] = [];
+  for (const l of w.loads.values()) {
+    if (l.status !== "open" || l.equipment !== t.trailer || l.readyT === undefined || !hubs.has(l.origin)) continue;
+    const day = dayOf(l.readyT, w.cfg);
+    if (day <= at.day) continue;
+    if (placeMiles(w, t.place, l.originPlace) > lim.currentMi || emptyMiles(w, c, t.place, l.originPlace) > lim.currentMi) continue;
+    if (takeable(w, c, t, l, t.hub, false, free, allowed, home, t.place, { ...at, day })) out.push(l);
+  }
+  return out;
+}
+
+/**
+ * Page batch P9, item 1: the load the idle card names when its reason is that nothing is there to bid on at the next round
+ * but loads it would take are ready later (sitFigure's WhySits.later line): of the loads the count counts (laterLoads,
+ * named only when the page's reading gives the engine's count, so the load named is always one of them), the one with the
+ * most profit at Book now (its board row within the hand reach, the row the truck card's Next load reads: one figure for
+ * both), ties to the lower load id; `more`, the others counted; `book`, whether Book now is on offer for it (it pays 0 or
+ * more there and the owner may book it this minute, bookableNow). Null when the card says something else first (the
+ * dispatcher bids at the round, the home rules, a load in reach), or when the page can't tell which loads the count counts.
+ */
+export interface LaterNamed {
+  row: BoardRow;
+  more: number;
+  book: boolean;
+}
+export function laterNamed(w: World, c: Company, t: Truck, roundAt?: number): LaterNamed | null {
+  const memo = sitOf(w, t);
+  const hit = roundAt === undefined ? memo.later : undefined;
+  if (hit !== undefined) return hit;
+  const named = laterNamedNow(w, c, t, roundAt);
+  if (roundAt === undefined) memo.later = named;
+  return named;
+}
+function laterNamedNow(w: World, c: Company, t: Truck, roundAt?: number): LaterNamed | null {
+  const why = whyOf(w, t);
+  if (!why.later || (why.limit !== "nothing" && why.load)) return null;
+  if (why.home?.rule === "none" || (why.home?.rule === "homeward" && why.home.held > 0)) return null;
+  const ans = wouldBidOf(w, c, t, roundAt);
+  if (ans && ans.skip === null && ans.bids.length > 0) return null;
+  const loads = laterLoads(w, c, t);
+  const pick = loads ? pickLater(why.later.count, loads, boardRows(w, c, t, { dest: "any", maxDh: handReachMi(w, c, t), query: "" })) : null;
+  return pick ? { ...pick, book: pick.row.profitBook >= 0 && bookableNow(w, c, t, pick.row) } : null;
+}
+
+/**
+ * Page batch P9, item 1, the guard: of the loads the page read (`loads`), the board row with the most profit at Book now
+ * (ties to the lower load id) and how many others, only when the page's reading gives the engine's count (`count`,
+ * WhySits.later.count); null when the two differ (the page can't tell which loads the count counts) or no row is on the
+ * board for them.
+ */
+export function pickLater(count: number, loads: readonly Load[], rows: readonly BoardRow[]): { row: BoardRow; more: number } | null {
+  if (loads.length !== count || count < 1) return null;
+  const ids = new Set(loads.map((l) => l.id));
+  let best: BoardRow | null = null;
+  for (const r of rows) {
+    if (!ids.has(r.l.id)) continue;
+    if (!best || r.profitBook > best.profitBook || (r.profitBook === best.profitBook && r.l.id < best.l.id)) best = r;
+  }
+  return best ? { row: best, more: count - 1 } : null;
 }
 
 /** Page batch P4, U3: the reason, and that the named load pays the truck at no rate up to its ceiling when so (handOn). */
@@ -847,8 +970,12 @@ function daysOffEnd(w: World, t: Truck): string | null {
  * there: with the run counted by the run test, or as the ways out count them).
  */
 export type SitWay =
-  /** Page batch P7, item 4: `facts`, the button's second line, the empty miles to the pickup and the sheet's cash (bookFacts). */
-  | { kind: "book"; row: BoardRow; profitFd: number; payFd: number | null; facts: string | null }
+  /**
+   * Page batch P7, item 4: `facts`, the button's second line, the empty miles to the pickup and the sheet's cash (bookFacts).
+   * Page batch P9, item 1: `label`, the button's name when the line above it names the load (the load ready later:
+   * "Book now · 4.07/mi", as the truck card's Next load names its Book now); else satBook's.
+   */
+  | { kind: "book"; row: BoardRow; profitFd: number; payFd: number | null; facts: string | null; label?: string }
   /**
    * `rate`: the least rate that pays the truck, the sheet's first bid (handOn); null to open the sheet as the board does.
    * Page batch P7, item 6: `note`, the button's second line, where bids clear and the break-even, from the load's board row
@@ -918,6 +1045,12 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   if (l && bids) out.push(row && book ? bookWay(row) : bidWay(l.id, hand?.rate ?? namedFloor(w, c, t, l)));
   else if (row && book) out.push(bookWay(row));
   else if (row && hand!.rate !== null) out.push(bidWay(row.l.id, hand!.rate));
+  // Page batch P9, item 1: nothing to bid on at the round and a load it would take ready later: that load's Book now first,
+  // above the run, when the owner may book it (laterNamed, the load the card's line names).
+  if (!out.length) {
+    const later = laterNamed(w, c, t);
+    if (later?.book) out.push({ ...bookWay(later.row), label: PENDING.nextCardBook(later.row.l.bookNow.toFixed(2)) });
+  }
   // (b) the one order change.
   const floor = c.orders.find((o): o is FloorOrder => o.kind === "floor");
   if (bids) {
@@ -958,6 +1091,60 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   }
   memo.ways = out.slice(0, 3);
   return memo.ways;
+}
+
+// --- Page batch P9, item 2: a second tap on the idle card's ways out that commit the truck or spend cash ------------------
+
+/**
+ * The confirm open on a truck's ways out (ui/SitsUI.tsx SitWays): the truck, the way (wayKey) and the figures its button
+ * showed when it was tapped (waySig). One at a time.
+ */
+export interface SitConfirm {
+  truckId: number;
+  key: string;
+  sig: string;
+}
+
+/** Whether a way out books a load or runs the truck empty (to another town or home): these take a second tap. */
+export const wayCommits = (x: SitWay): boolean => x.kind === "book" || x.kind === "run";
+
+/** A way out's key on the card: the kind and the load or town it is for. */
+export const wayKey = (x: SitWay): string => (x.kind === "book" ? `book:${x.row.l.id}` : x.kind === "run" ? `run:${x.exit.hub}` : x.kind === "bid" ? `bid:${x.loadId}` : `order:${x.change}`);
+
+/**
+ * The figures a way's button shows, and the round: a confirm opened against them goes back to the first step when any of
+ * them moves (a round passes, the run's cost, the load's profit or its cash), so nothing is confirmed against an old figure.
+ */
+export function waySig(w: World, x: SitWay): string {
+  const figs = x.kind === "book" ? [x.row.l.bookNow.toFixed(2), profitSigned(x.profitFd), x.payFd === null ? "" : fdFull(x.payFd), x.facts ?? "", x.label ?? ""] : x.kind === "run" ? [x.label, x.facts, x.note ?? "", x.exit.mi, x.exit.fd] : [];
+  return [w.round, wayKey(x), ...figs].join("|");
+}
+
+/**
+ * A tap on a way's button: a way that commits opens its confirm in its place (any other confirm closes), and does nothing
+ * else; any other way (Bid by hand, an order change) closes an open confirm and goes at once (`go`).
+ */
+export function tapWay(w: World, t: Truck, x: SitWay): { open: SitConfirm | null; go: boolean } {
+  return wayCommits(x) ? { open: { truckId: t.id, key: wayKey(x), sig: waySig(w, x) }, go: false } : { open: null, go: true };
+}
+
+/** The confirm row's words for a way that commits: the question with the button's own figures, and its action's name. */
+export function confirmWords(w: World, x: SitWay): { ask: string; go: string } | null {
+  if (x.kind === "book") return { ask: PENDING.sitConfirmBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), profitSigned(x.profitFd)), go: PENDING.sitConfirmBookGo };
+  if (x.kind === "run") return { ask: PENDING.sitConfirmRun(x.exit.mi, x.exit.fd, x.exit.cash, x.exit.home), go: x.exit.home ? PENDING.sitConfirmHomeGo : PENDING.sitConfirmRunGo };
+  return null;
+}
+
+/**
+ * The confirm that stands now, with its way and words: null when none is open, it was opened on another truck, its way is
+ * gone from the card, or a figure its button showed has moved since (waySig), so the row is back at the first step.
+ */
+export function confirmOf(w: World, t: Truck, ways: readonly SitWay[], open: SitConfirm | null): { way: SitWay; ask: string; go: string } | null {
+  if (!open || open.truckId !== t.id) return null;
+  const x = ways.find((y) => wayKey(y) === open.key);
+  if (!x || waySig(w, x) !== open.sig) return null;
+  const words = confirmWords(w, x);
+  return words ? { way: x, ...words } : null;
 }
 
 /**

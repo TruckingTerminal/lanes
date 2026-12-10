@@ -244,7 +244,7 @@ describe("G4: the reach lines give the widest in miles, the cap counted", () => 
     expect(g.act({ type: "set_standing_orders", orders: bidding(c.orders, 900) }).ok).toBe(true);
     expect(reachLimit(w, c, truck)).toMatchObject({ ownerMi: 800, currentMi: 800, atCap: true });
     expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load, the farthest it goes: your 900 mi counts as 800.");
-    expect(reachSheetLine(w)).toBe("After a day idle it looks farther each day: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
+    expect(reachSheetLine(w)).toBe("After a day idle it looks this far again each day: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
     // The switch-on sheet's line: the widest in miles, or that it keeps looking as far as set.
     expect(PENDING.limitsNoRun(fdFull(reachWidest(w, 200).mi), "200")).toContain("up to 800 mi empty.");
     expect(PENDING.limitsNoRun(null, "900")).toBe("A truck with no load in reach stays where it is until you move it or its driver heads home. Your dispatcher keeps looking 900 mi out for a load.");
@@ -425,14 +425,24 @@ describe("G10: the lessor's row, the tight pickup, the Today line's clock, and t
       checkIdleAlerts();
       const line = () => feed(g as never).ticker.find((x) => x.key === `idle:${truck.id}`)?.text ?? "";
       const first = line();
-      // Page batch P6, A7: one line, the truck, where and the clock; the idle card carries the reason.
-      expect(first).toBe(todayIdleLine(truck));
-      // Three hours on, the same day and reason: the line reads the clock as it is now, not as it was at the push.
+      // Page batch P9, item 6: the truck has its own card on the Truck tab, whose title is its one line (idleTitle), so
+      // Today has none for it (P6, A7 gave Today one line, todayIdleLine, as well).
+      expect(first).toBe("");
+      const title = idleTitle(truck);
+      expect(title).toContain(": no load for 1 d 2 h");
+      // Three hours on, the same day and reason: the card's line reads the clock as it is now, not as it was.
       truck.idleSinceT -= 3 * 60;
       truck.sitSinceT -= 3 * 60;
       checkIdleAlerts();
-      expect(line()).not.toBe(first);
+      expect(line()).toBe("");
+      expect(idleTitle(truck)).not.toBe(title);
+      expect(idleTitle(truck)).toContain(": no load for 1 d 5 h");
+      // A truck with no card of its own (no driver) keeps Today's line, on the same clock.
+      const d = truck.driverId;
+      truck.driverId = 0;
+      checkIdleAlerts();
       expect(line()).toBe(todayIdleLine(truck));
+      truck.driverId = d;
       // Off: the line keeps main's rule (written once a day): pushed in main's words, then left as written.
       withLimits(g, OFF);
       checkIdleAlerts();

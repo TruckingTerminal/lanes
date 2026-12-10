@@ -27,7 +27,7 @@ describe("the guide's Standing orders at the live config", () => {
     // The top of the form's field with the limits on is the reach's cap in miles (dispatcherform.ts dhCapLimits): 800 live.
     const cap = lim.reach.capMi!.toLocaleString("en-US");
     expect(cap).toBe("800");
-    expect(html).toContain(row("Max empty miles", `How far a truck will run empty to a pickup (up to ${cap}). Once a truck has had no load for a day, your dispatcher looks farther each day, up to 5 times your figure and never past ${cap} mi.`));
+    expect(html).toContain(row("Max empty miles", `How far a truck will run empty to a pickup (up to ${cap}). Once a truck has had no load for a day, your dispatcher adds your figure again each day, up to 5 times your figure and never past ${cap} mi.`));
     expect(html).not.toContain("(up to 150)");
     // The run: off unless ticked, the form's own hint at the live cash share and run test, and a driver due home still goes.
     expect(html).toContain(
@@ -49,7 +49,7 @@ describe("the guide's Standing orders at the live config", () => {
     expect(noRun).toContain(OLD_MOVE);
     expect(noRun).toContain(`<td>${PENDING.limitsRegionLabel}</td>`);
     const base = orders(withLimits(GAME_CONFIG, { reach: { enabled: true, perDay: 1, capMult: 2, capMi: null }, emptyRun: { paysShare: 1, cashShare: 0.1, maxMi: 400 } }));
-    expect(base).toContain(row("Max empty miles", "How far a truck will run empty to a pickup (up to 1,000). Once a truck has had no load for a day, your dispatcher looks farther each day, up to twice your figure."));
+    expect(base).toContain(row("Max empty miles", "How far a truck will run empty to a pickup (up to 1,000). Once a truck has had no load for a day, your dispatcher adds your figure again each day, up to twice your figure."));
     expect(base).toContain("Off unless you tick it. Only to where a load pays this truck even after the run, never for more than a tenth of your cash, and it tells you first.");
     const estimate = orders({ ...GAME_CONFIG, board: { ...GAME_CONFIG.board, roadMilesHuman: false } });
     expect(estimate).toContain("deliver within so many miles of your home hub.");
@@ -64,5 +64,7 @@ describe("the guide's Standing orders with the limits off", () => {
     expect(html).not.toContain(PENDING.guideRunOff);
     expect(html).not.toContain(`<td>${PENDING.limitsRegionLabel}</td>`);
     expect(html).not.toContain("looks farther each day");
+    // Page batch P9, item 5: nor the reach's new words.
+    expect(html).not.toContain("your figure again each day");
   });
 });

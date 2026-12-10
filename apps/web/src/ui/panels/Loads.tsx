@@ -7,7 +7,7 @@ import { ANSWER } from "../../copy.js";
 import { BOARD, LOAD } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { trueBreakEven } from "../../breakeven.js";
-import { cls, fd, fdFull, hhmm, pct, shortDate, TRAILER_CODE, TRAILER_NAME } from "../../format.js";
+import { cls, fd, fdFull, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_CODE, TRAILER_NAME } from "../../format.js";
 import { nextRoundLabel, openLoadsAt, reloadClass, reloadLabel, SeasonNote, seasonSwing, statusText, withDaysOffWarning } from "../../logic.js";
 import { act, bumpData, me, myTrucks, S, selectTruck, toast, truckNo, useData } from "../../state.js";
 import { PENDING } from "../../copy-pending.js";
@@ -410,7 +410,8 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
               ["Book now", <span class="rate-big">{fdFull(r.total)} FD</span>],
               ["Rate / mile", <Num>{rateShown(l, l.bookNow)}</Num>],
               ["Your break-even", <Num>{r.be.toFixed(2)}/mi</Num>],
-              ["Profit at book-now", <Num class={r.profitBook > 0 ? "good" : "bad"}>{fd(r.profitBook)} FD</Num>],
+              // Page batch P9, item 7: a profit that rounds to 0 reads "0" and is not drawn red.
+              ["Profit at book-now", <Num class={profitNotRed(r.profitBook) ? "good" : "bad"}>{roundsToZero(r.profitBook) ? "0" : fd(r.profitBook)} FD</Num>],
               ["Raised", l.roundsUnfilled > 0 ? <span class="warn">{l.roundsUnfilled} round{l.roundsUnfilled > 1 ? "s" : ""} running</span> : "not yet"],
             ]}
           />
