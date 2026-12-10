@@ -1,5 +1,26 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-10 — the producer, on page batch P9 (6952820), the idle truck and the load it takes next: live the same day
+  as a page-only republish, with no rules change and no restart. It takes the first two items left on 2026-12-09 and
+  five smaller fixes.
+  1. What it does. The idle truck's card names the load that is ready later (the one with the most profit, and how
+     many more there are), with its empty miles and ready time, and puts its Book now first when the page's reading of
+     the board gives the engine's count. Book now and the empty runs on that card take a second tap: a confirm row with
+     the button's own figures. The Next load card says what the lease holds toward the owner's own truck, and gives the
+     time a load takes in place of a rate a day. The reach lines give the rate: the owner's figure again for each day
+     with no load after the first. Today no longer repeats the idle line for a truck whose own card is on the Truck
+     tab. A profit that rounds to 0 reads 0, with no sign and not in red.
+  2. The producer's amendment. A named load whose Book now would lose money read as a profit with a minus sign beside
+     "your dispatcher bids on it then", as if the dispatcher were going after a loss. The card now says Book now would
+     be red by that much.
+  3. Seen and not seen. In a local preview at phone width the producer saw the Next load lines, the reach lines on the
+     card, the form and the switch-on sheet, a named load on the idle card, and the confirm row on Run empty: the first
+     tap spends nothing, Escape closes it, the second tap sends the truck. Tests alone cover Book now placed first with
+     its confirm, the home run's confirm, a profit of 0 and the amended line. No first-time player has judged P8 or P9.
+  4. Not done: Send home and Home time on the truck's own card still act on one tap; the dispatcher's log on rounds it
+     leaves no line for, which is the engine's and waits for the next ruleset; one name per field between the form and
+     the guide; tap targets under 40 px.
+
 - 2026-12-09 — the producer, after a first-time player's pass on the build that shipped (ruleset 0.27.0-phase0.51 at
   b148dff; a leased truck from one hub, a phone-width screen, twelve game days): the player said "Nearly", 6 of 10, and
   its two blockers are fixed in page batch P8 (88acb8e), live the same day with no rules change and no restart.
