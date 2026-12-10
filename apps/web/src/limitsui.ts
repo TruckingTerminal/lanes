@@ -585,6 +585,11 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
  * orders as they stand now: the entry keeps none), with how long the truck had had no load at the bid: from the time it last
  * went idle (Truck.idleSinceT) while that is still at or before the bid, else null (it has been idle again since). The
  * clock carried over an empty run (sitSinceT) is gone once a load is won, so after a run this counts from the run's end.
+ * Page batch P8, item 4: so the hours are given only when they are a day or more, and null under a day. The reach widens
+ * only after a day with no load (sitSinceT's clock), so a figure under a day here is idleSinceT restarted by an empty
+ * run's arrival, and "after 9 h idle" beside a reach past the owner's miles read as the rule broken (the first-time
+ * player's pass of 2026-12-09). The lines then fall to their form without hours. The engine is to keep the true figure on
+ * the entry in its next batch.
  */
 export function pastYours(w: World, c: Company, e: { truckId: number; t: number; dhMi?: number }): { own: string; hours: string | null } | null {
   const t = w.trucks[e.truckId - 1];
@@ -599,7 +604,7 @@ export function pastYours(w: World, c: Company, e: { truckId: number; t: number;
   const own = kept.get(key) ?? lim.ownerMi;
   kept.set(key, own);
   if (e.dhMi <= own + 0.5) return null;
-  return { own: fdFull(own), hours: e.t - t.idleSinceT >= 60 ? hoursLabel((e.t - t.idleSinceT) / 60) : null };
+  return { own: fdFull(own), hours: e.t - t.idleSinceT >= 24 * 60 ? hoursLabel((e.t - t.idleSinceT) / 60) : null };
 }
 const OWN_KEPT = new WeakMap<World, Map<string, number>>();
 

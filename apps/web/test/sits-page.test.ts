@@ -278,7 +278,7 @@ describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
       expect(boardSaidAt(w, truck, l, r.be, { ...at, credit: shareFd + 50 }, shareFd + 500)!.rent).toBeNull();
       expect(boardSaidAt(w, truck, l, r.be, at, shareFd + 500)!.rent).toEqual({ counted: 100, found: Math.round(shareFd), newWeek: false });
       const text = boardSaidLine({ ...diff, fd: 12, asides: { runFd: 40.4, repairsFd: 0.2, insuranceFd: 9 } });
-      expect(text).toBe("At booking the board said +12, after setting aside 40 for the empty run after this load and 9 toward insurance. This card doesn't charge those; they come later. 70 less of the lessor's share than the board counted went to this week's lease minimum, so more of it counts as a cost: 70 less profit.");
+      expect(text).toBe("At booking the board said +12, after setting aside 40 for the empty run after this load and 9 toward insurance. This card doesn't charge those; they come later. 70 less of the lessor's share than the board counted paid this week's lease minimum, so this card counts 70 more against the load.");
       expect(boardSaidLine({ fd: -5, dispatcher: true, asides: { runFd: 0, repairsFd: 0, insuranceFd: 0 }, rent: null, bookedFd: 0 })).toBe("When your dispatcher booked it, the board said −5.");
       // The load sheet's cash estimate: the board's profit plus the set-asides, plus your pay, less the hold and the minimum.
       const line = sheetCashLine(w, c, truck, r)!;

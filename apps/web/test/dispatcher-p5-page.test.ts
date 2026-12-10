@@ -138,7 +138,8 @@ describe("B2: the load sheet's bids line beside a Book now that pays", () => {
     expect(PENDING.laneUnderBreakEvenBook("2.65", "2.83", "3.09", "+115")).toBe("Bids here clear near 2.65, under your break-even of 2.83, so a winning bid would likely lose money. Book now at 3.09 pays +115.");
     expect(PENDING.laneUnderBreakEven("2.65", "2.83")).toBe("Bids here clear near 2.65, under your break-even of 2.83, and Book now loses too: this load likely loses money either way.");
     const board = src("ui", "panels", "Board.tsx");
-    expect(board).toContain("const laneLine = bookUp ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : PENDING.laneUnderBreakEven(");
+    // Page batch P8, item 3: with Book now red, sitsui.ts redLaneLine (laneUnderBreakEven unless red by less than your pay).
+    expect(board).toContain("const laneLine = bookUp ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));");
   });
 });
 

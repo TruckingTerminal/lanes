@@ -137,32 +137,46 @@ type Shown = NonNullable<typeof S.delivered>;
  * cash line, from Profit to the change in cash in one sentence (plus your pay, less the hold toward your own truck, the
  * lessor's share that went to the week's minimum, any quick-pay or factor fee; terms at 0 left out; the day the money
  * lands if not today), and the board-said line with each set-aside the settlement doesn't charge. With the week's
- * minimum credit on (`minimum`), the lessor's whole share and, under it, the part that went to the minimum as a plus (page
- * batch P7, item 1); off, the whole share alone. Whole FD: the rows
+ * minimum credit on (`minimum`) and a part of the share to the minimum, one lessor row counting the share past it, the
+ * whole share in its words, and a note under it with no figure (page batch P8, item 1); else the whole share. Whole FD: the rows
  * add to Profit, and Profit plus the cash line's terms is the cash (rolling.ts wholeLine).
  */
 export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limits"]> } }): JSX.Element {
   const l = d.line;
   const minus = (x: number) => `−${fdFull(x)}`;
   const signed = (x: number) => `${x < 0 ? "−" : "+"}${fdFull(Math.abs(x))}`;
-  const f = (k: string, label: string, v: string, fdIn?: number, total?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn, total }}>{v}</Fig>];
+  const f = (k: string, label: string, v: string, fdIn?: number, total?: number, minimum?: number): [string, JSX.Element] => [label, <Fig k={k} label={label} ctx={{ fd: fdIn, total, ...(minimum !== undefined ? { minimum } : {}) }}>{v}</Fig>];
   const det = l.detentionAt;
   const rent = d.limits.minimum ? l.rent ?? 0 : 0;
   const lessorRows = lessorRowsOf(l, d.limits.minimum);
   const share = pct(GAME_CONFIG.costs.npcLeaseShareOfGross);
   const profit = profitOfCard(l, d.limits.minimum);
-  const rows: [string, string | JSX.Element][] = [
+  const rows: ([string, string | JSX.Element] | [string, JSX.Element, boolean])[] = [
     [DELIVERED.load, fdFull(l.load)],
     ...(l.detention >= 0.5 ? ([[DELIVERED.detention(det.pickupH + det.deliveryH, det.pickupH && det.deliveryH ? "both" : det.pickupH ? "pickup" : "receiver"), `+${fdFull(l.detention)}`]] as [string, string][]) : []),
     f("pay.fuel", DELIVERED.fuel, minus(l.fuel)),
     ...(l.tolls >= 0.5 ? [f("pay.tolls", DELIVERED.tolls, minus(l.tolls))] : []),
     ...(l.driver >= 0.5 ? [d.hiredDriver ? ([DELIVERED.driverHired(d.hiredDriver), minus(l.driver)] as [string, string]) : f("pay.ownerDraw", DELIVERED.driverOwner, minus(l.driver))] : []),
     ...(l.upkeep >= 0.5 ? [f("pay.maintenance", DELIVERED.upkeep, minus(l.upkeep))] : []),
-    // Page batch P7, item 1: the lessor's row is always the whole share, with its figure sheet; when a part of it went to
-    // the week's lease minimum, a row under it adds that part back ("−0" past the minimum read as "the lessor took nothing").
-    // The two rows add to the old row's figure, so Profit is unchanged.
-    ...(l.lessor >= 0.5 ? [f("pay.lessorShare", DELIVERED.lessor(share), minus(lessorRows.share), l.load, l.lessor)] : []),
-    ...(lessorRows.minimum !== null ? ([[PENDING.payLessorMinimumPart, `+${fdFull(lessorRows.minimum)}`]] as [string, string][]) : []),
+    // Page batch P8, item 1 (a row with a plus is money that came in): one lessor row, with its figure sheet, whose figure is
+    // what Profit counts. When a part of the share paid the week's lease minimum, the row names the whole share in its words
+    // and counts the part past the minimum (0 with no sign when all of it did: "−0" read as "the lessor took nothing"), and a
+    // note under it, across the card with no figure, says why that part isn't this load's cost. No part: the whole share.
+    ...(l.lessor >= 0.5
+      ? lessorRows.minimum === null
+        ? [f("pay.lessorShare", DELIVERED.lessor(share), minus(lessorRows.share), l.load, lessorRows.counted)]
+        : [
+            f(
+              "pay.lessorShare",
+              lessorRows.counted >= 0.5 ? PENDING.payLessorPast(share, fdFull(lessorRows.share)) : PENDING.payLessorAllMinimum(share, fdFull(lessorRows.share)),
+              lessorRows.counted >= 0.5 ? minus(lessorRows.counted) : "0",
+              l.load,
+              lessorRows.counted,
+              lessorRows.minimum,
+            ),
+            ["", <span class="small muted paylessornote">{PENDING.payLessorNote(lessorRows.counted >= 0.5 ? fdFull(lessorRows.minimum) : null)}</span>, true] as [string, JSX.Element, boolean],
+          ]
+      : []),
     ...(l.settlement >= 0.5 ? [f("pay.settlement", DELIVERED.settlement(pct(settlementShare(GAME_CONFIG))), minus(l.settlement), l.load)] : []),
     ...(l.draw >= 0.5 ? ([[PENDING.payYourPay, minus(l.draw)]] as [string, string][]) : []),
   ];

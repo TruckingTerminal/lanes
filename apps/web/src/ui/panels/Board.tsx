@@ -30,7 +30,7 @@ import { perkChips, wonLine } from "../../standingui.js";
 import { STANDING_UX } from "../../copy-standing.js";
 import { FIXES } from "../../copy-fixes.js";
 import { selectOnFocus } from "../fields.js";
-import { boardShown, bookedSitOf, nothingPaysLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
+import { boardLegend, boardShown, bookedSitOf, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
 import { limitsShown } from "../../limitsui.js";
 
 /**
@@ -199,6 +199,8 @@ export function Loads(): JSX.Element {
           </select>
         ) : null}
       </div>
+      {/* Page batch P8, item 5: what the chip's figure is, in one line (its own label is a hover title only); above the all-red line. */}
+      {boardLegend(w) ? <p class="small muted boardlegend">{boardLegend(w)}</p> : null}
       {/* Page batch P1, B1: listed to the truck's empty miles now, from an idle or sat card's "Bid by hand". */}
       {reachFrom && reachFrom.truckId === truck.id && maxDh === reachFrom.mi && reachFrom.mi > MANUAL_BID_MAX_DEADHEAD_MI ? <p class="small boardreach">{PENDING.boardReachFromCard(truckNo(truck.id), fdFull(reachFrom.mi))}</p> : null}
       {/* R22: when every load in reach fails the same wall, one line says it above the cards. */}
@@ -531,8 +533,9 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // Page batch P5, S1: the cash at delivery as a row under Profit, its terms the note under it.
   const cash = sheetCashOf(w, me(), truck, r);
   // Page batch P5, B2: where bids clear under break-even, on a load whose Book now pays 0 or more the line is about bids and
-  // ends on Book now's figure; with Book now red too, as before.
-  const laneLine = bookUp ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : PENDING.laneUnderBreakEven(rateShown(l, clears), r.be.toFixed(2));
+  // ends on Book now's figure; with Book now red too, as before, but for page batch P8, item 3: red by less than your pay
+  // says it still leaves you ahead (sitsui.ts redLaneLine, from this sheet's own rows).
+  const laneLine = bookUp ? PENDING.laneUnderBreakEvenBook(rateShown(l, clears), r.be.toFixed(2), rateShown(l, l.bookNow), signed(r.profitBook)) : redLaneLine(w, r, rateShown(l, clears));
   const betLine = liveBid !== null && liveBid < r.be - 0.005 ? PENDING.bidUnderBreakEven(money(bidProfit)) : clears < r.be ? laneLine : liveBid !== null && liveBid > l.bookNow + 0.005 ? PENDING.bidGambleNet(fdFull(bidProfit - r.profitBook), nextRoundHour(), rateShown(l, l.bookNow)) : r.suggest === null ? (clearsNearSource(w, l).from !== "lane" ? MENUS.bidMarketGuide(rateShown(l, clears)) : PENDING.bidBookBetter) : null;
   // R20: a refusal in the writer's words where the engine's reason is a vetting block; otherwise the engine's own.
   const refusal = (reason: string): string => {

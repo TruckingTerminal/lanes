@@ -88,6 +88,24 @@ export function rowYourPay(w: World, row: BoardRow): number | null {
   return row.draw;
 }
 
+/**
+ * Page batch P8, item 3: the load sheet's line under the bid box where bids clear under break-even and Book now is red too
+ * (Board.tsx laneLine, when Book now's profit is under 0). When the sheet shows your pay as the driver (rowYourPay) and Book
+ * now's loss is smaller than it, the line says the load still leaves you ahead, from the sheet's own figures in whole FD:
+ * the Profit at book-now row's (its size) and the Your pay row's, and the pay less the loss. Else, a loss of your pay or
+ * more or a hired driver, the line as before. `clears`, where bids clear as the sheet shows it.
+ */
+export function redLaneLine(w: World, r: BoardRow, clears: string): string {
+  const be = r.be.toFixed(2);
+  const pay = rowYourPay(w, r);
+  const loss = Math.round(Math.abs(r.profitBook));
+  if (pay === null || r.profitBook >= 0 || loss >= Math.round(pay)) return PENDING.laneUnderBreakEven(clears, be);
+  return PENDING.laneUnderBreakEvenPay(clears, be, fdFull(loss), fdFull(pay), fdFull(Math.round(pay) - loss));
+}
+
+/** Page batch P8, item 5: the board's legend under its header line, with the limits on; null with them off. */
+export const boardLegend = (w: World): string | null => (limitsShown(w) ? PENDING.boardChipLegend : null);
+
 /** The board's line when no load in view shows a profit for the truck: one line, why. Null when one does, or with the limits off. */
 export function nothingPaysLine(w: World, rows: readonly BoardRow[]): string | null {
   if (!limitsShown(w)) return null;

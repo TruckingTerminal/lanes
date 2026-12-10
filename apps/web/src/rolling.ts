@@ -259,14 +259,17 @@ export function wholeLine(l: PayLine): PayLine {
 }
 
 /**
- * Page batch P7, item 1: the limits' pay card's lessor rows from a whole line. `share`, the lessor's whole share, a cost
- * row; `minimum`, the part of it that went to the week's lease minimum (with the credit counted, `minimum` true), a plus
- * row under it, or null when no part did (under 0.5 FD). The two add to the old single row (the share past the minimum), so
- * the card's Profit is unchanged.
+ * The limits' pay card's lessor row from a whole line (page batch P7, item 1; P8, item 1). `share`, the lessor's whole share,
+ * as wholeLine reads it (its share of the load's whole figure, never the rounding remainder), named in the row's words;
+ * `minimum`, the part of it that paid the week's lease minimum (with the credit counted, `minimum` true), or null when no
+ * part did (under 0.5 FD); `counted`, the row's figure, the share past that part (the whole share when none), which is
+ * what Profit counts, so the card's rows add to Profit as before. A row with a plus is money that came in: the minimum's
+ * part is a note under the row, with no figure.
  */
-export function lessorRowsOf(l: PayLine, minimum: boolean): { share: number; minimum: number | null } {
+export function lessorRowsOf(l: PayLine, minimum: boolean): { share: number; minimum: number | null; counted: number } {
   const rent = minimum ? l.rent ?? 0 : 0;
-  return { share: l.lessor, minimum: l.lessor >= 0.5 && rent >= 0.5 ? rent : null };
+  const part = l.lessor >= 0.5 && rent >= 0.5 ? rent : null;
+  return { share: l.lessor, minimum: part, counted: l.lessor - (part ?? 0) };
 }
 
 /**

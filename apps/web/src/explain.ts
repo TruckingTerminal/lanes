@@ -60,6 +60,8 @@ export interface FigureCtx {
   fd?: number;
   /** The figure itself as its row shows it, when the component worked it out (the pay card's whole FD), so the sheet's total is the row's. */
   total?: number;
+  /** Page batch P8, item 1: the part of the lessor's share that paid the week's lease minimum, as the pay card shows it (whole FD). */
+  minimum?: number;
   replacing?: boolean;
   /** The truck a loan figure reads (equipmentFinance.purchase.collateral). */
   truck?: Collateral;
@@ -494,8 +496,19 @@ const BREAKDOWNS: Record<string, Fn> = {
       total: { label: "Cash needed now", value: fd(p.loanNowFd ?? 0) },
     };
   },
-  "pay.lessorShare": (w, _c, ctx) =>
-    ctx.fd === undefined ? null : { rows: [{ label: "What the load paid", value: fd(ctx.fd) }, { label: "× the lessor's share", value: pct(w.cfg.costs.npcLeaseShareOfGross) }], total: { label: "The lessor's share", value: fd(ctx.total ?? ctx.fd * w.cfg.costs.npcLeaseShareOfGross) } },
+  "pay.lessorShare": (w, _c, ctx) => {
+    if (ctx.fd === undefined) return null;
+    const head = [{ label: "What the load paid", value: fd(ctx.fd) }, { label: "× the lessor's share", value: pct(w.cfg.costs.npcLeaseShareOfGross) }];
+    // Page batch P8, item 1: the pay card's row when a part of the share paid the week's lease minimum: the whole share (the
+    // row's figure plus that part, the card's own whole FD), the part, and what is left, the row's figure, as the total.
+    if (ctx.minimum !== undefined && ctx.total !== undefined) {
+      return {
+        rows: [...head, { label: PENDING.lessorSheetShare, value: fd(ctx.total + ctx.minimum) }, { label: PENDING.lessorSheetMinimum, value: fd(-ctx.minimum) }],
+        total: { label: PENDING.lessorSheetCounted, value: fd(ctx.total) },
+      };
+    }
+    return { rows: head, total: { label: "The lessor's share", value: fd(ctx.total ?? ctx.fd * w.cfg.costs.npcLeaseShareOfGross) } };
+  },
   "standing.onTime": (_w, c) => ({ rows: [{ label: "Loads on time", value: String(c.onTime) }, { label: "Loads delivered", value: String(c.delivered) }], total: { label: "On time", value: c.delivered ? pct(c.onTime / c.delivered) : "—" } }),
   "standing.reputation": (w, c) => {
     const k = w.cfg.reputation;

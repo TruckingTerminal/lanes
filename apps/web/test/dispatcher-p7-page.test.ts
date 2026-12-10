@@ -99,7 +99,8 @@ const clearBoard = (g: TestGame): void => {
 const rowOf = (g: TestGame, c: Company, truck: Truck, l: Load): BoardRow => boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "", id: l.id })[0]!;
 
 describe("1: the pay card's lessor rows", () => {
-  it("the whole share as a cost and, under it, the minimum's part as a plus; the two add to the old row, so Profit is unchanged", async () => {
+  // Page batch P8, item 1: one cost row (the share past the minimum) and a note with no figure; Profit unchanged.
+  it("the whole share and the minimum's part; the row counts the share past it, so Profit is unchanged", async () => {
     const { g, truck } = await sitting(0);
     const w = g.w;
     clearBoard(g);
@@ -109,21 +110,22 @@ describe("1: the pay card's lessor rows", () => {
     const gross = l.bookNow * l.miles;
     const cost = gross * 0.7;
     const before = { emptyMi: 25, depositFd: (truck.depositFd ?? 0) - 40 };
-    // The whole share went to the minimum: the preview's "−0" row is now −share, then +share.
+    // The whole share went to the minimum: the row counts 0 (page batch P8: shown with no sign).
     const whole = wholeLine(payLine(w, truck, l, gross, cost, before, gross * s));
     const a = lessorRowsOf(whole, true);
     expect(a.share).toBe(whole.lessor);
     expect(a.minimum).toBe(whole.lessor);
-    expect(a.minimum! - a.share === whole.rent! - whole.lessor).toBe(true);
+    expect(a.counted).toBe(0);
     // A part of it: the share whole, the part its own figure.
     const part = wholeLine(payLine(w, truck, l, gross, cost, before, 68.4));
     const b = lessorRowsOf(part, true);
     expect(b.share).toBe(part.lessor);
     expect(b.minimum).toBe(68);
+    expect(b.counted).toBe(part.lessor - 68);
     // The rows add down to Profit as the old single row did.
     for (const x of [whole, part]) {
       const r = lessorRowsOf(x, true);
-      const rows = x.load + x.detention - x.fuel - x.tolls - x.driver - x.upkeep - r.share + (r.minimum ?? 0) - x.settlement - x.draw;
+      const rows = x.load + x.detention - x.fuel - x.tolls - x.driver - x.upkeep - r.counted - x.settlement - x.draw;
       expect(rows).toBe(profitOfCard(x, true));
       // The cash sentence still adds up: Profit, plus your pay, less the hold, less that part, less any fee.
       const fee = { fd: 12.4 };
@@ -131,8 +133,8 @@ describe("1: the pay card's lessor rows", () => {
     }
     // No part to the minimum: one row, the whole share; and with the credit not counted, the same.
     const none = wholeLine(payLine(w, truck, l, gross, cost, before));
-    expect(lessorRowsOf(none, true)).toEqual({ share: none.lessor, minimum: null });
-    expect(lessorRowsOf(part, false)).toEqual({ share: part.lessor, minimum: null });
+    expect(lessorRowsOf(none, true)).toEqual({ share: none.lessor, minimum: null, counted: none.lessor });
+    expect(lessorRowsOf(part, false)).toEqual({ share: part.lessor, minimum: null, counted: part.lessor });
     // The cash sentence's clause names only the money.
     expect(cashTerms(684, 225, 306, null, null, false, { share: "25%", allFd: 306 })).toBe("the profit, plus your pay 684, less 225 held toward your own truck, still yours (see Money) and the 306 lease minimum");
     expect(PENDING.payCash("+110", null, cashTerms(684, 225, 306, null, null, false, { share: "25%", allFd: 306 }))).toBe(
@@ -142,10 +144,10 @@ describe("1: the pay card's lessor rows", () => {
     expect(cashTerms(684, 0, 306, null)).toContain("306 to the lessor toward this week's lease minimum");
     // The rows' words.
     expect(DELIVERED.lessor("25%")).toBe("The lessor's 25%");
-    expect(PENDING.payLessorMinimumPart).toBe("Of it, this week's lease minimum, owed with or without a load");
+    // Page batch P8, item 1: the minimum's part is no longer a plus row (dispatcher-p8-page.test.ts has the new rows).
+    expect("payLessorMinimumPart" in PENDING).toBe(false);
     const card = src("ui", "panels", "Rolling.tsx");
-    expect(card).toContain('f("pay.lessorShare", DELIVERED.lessor(share), minus(lessorRows.share), l.load, l.lessor)');
-    expect(card).toContain("lessorRows.minimum !== null ? ([[PENDING.payLessorMinimumPart, `+${fdFull(lessorRows.minimum)}`]]");
+    expect(card).toContain('f("pay.lessorShare", DELIVERED.lessor(share), minus(lessorRows.share), l.load, lessorRows.counted)');
     expect(card).not.toContain("payLessorPastMinimum");
   }, 120_000);
 });

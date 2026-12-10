@@ -357,6 +357,11 @@ export const PENDING = withGrammar({
   laneUnderBreakEven: (clears: string, be: string) => `Bids here clear near ${clears}, under your break-even of ${be}, and Book now loses too: this load likely loses money either way.`,
   // Page batch P5, B2: the same, on a load whose Book now pays 0 or more: the line is about bids, and Book now's figure ends it.
   laneUnderBreakEvenBook: (clears: string, be: string, rate: string, profit: string) => `Bids here clear near ${clears}, under your break-even of ${be}, so a winning bid would likely lose money. Book now at ${rate} pays ${profit}.`,
+  // Page batch P8, item 3: the load sheet's line under the bid box (Board.tsx laneLine, sitsui.ts laneRedLine) where Book
+  // now is red too but by less than the owner's pay as the driver (the sheet's "Your pay as the driver" row): `loss`, the
+  // Profit at book-now row's figure without its sign; `pay`, the Your pay row's; `ahead`, the pay less the loss.
+  laneUnderBreakEvenPay: (clears: string, be: string, loss: string, pay: string, ahead: string) =>
+    `Bids here clear near ${clears}, under your break-even of ${be}, and Book now is red too. At Book now it is red by ${loss}, less than your pay of ${pay}, so it still leaves you about ${ahead} ahead.`,
   // Client batch 8b items 26 and 64 (the director's J): the dollar price under the FD button, plain text on a first-truck
   // screen (a company that owns no truck yet), a button elsewhere; "to the launch pool" goes.
   orUsd: (usd: string) => `Or ${usd}`,
@@ -972,11 +977,14 @@ export const PENDING = withGrammar({
   // A bid's empty miles to its pickup, as the entry kept them.
   didEmptyMi: (mi: string) => `, ${mi} mi empty`,
   // Page batch P5, B3: after a won bid's empty miles when they are over the owner's own figure (`own`): how long the truck
-  // had had no load at the bid (null when the truck has been idle again since, and the clock is gone).
+  // had had no load at the bid (null when the truck has been idle again since, and the clock is gone). Page batch P8,
+  // item 4: `hours` is given only at a day or more (limitsui.ts pastYours); under a day it is null and the line falls to
+  // its form without hours.
   // The writer's pass of 2026-12-09: `hours` counts from Truck.idleSinceT, which an empty run's arrival restarts, so it can be
   // shorter than the time with no load (the one clock, sitSinceT): the lines say "idle", which it always is.
   didPastYours: (own: string, hours: string | null) => ` (past your ${own} mi${hours ? `, after ${hours} idle` : ": your dispatcher looks farther each day a truck has no load"})`,
-  // The same on the truck card while it heads empty to that pickup, once, under its status.
+  // The same on the truck card while it heads empty to that pickup, once, under its status (Page batch P8, item 4: `hours`
+  // null under a day, as above).
   wonPastYoursCard: (mi: string, own: string, hours: string | null) =>
     `${mi} mi empty to this pickup, past your ${own} mi: your dispatcher looks farther each day a truck has no load${hours ? `, and this one had been idle ${hours}` : ""}.`,
   // Page batch P6, B2: a round the dispatcher placed no bid for an idle truck (the engine's own entry, dispatcherLimits.ts
@@ -1087,6 +1095,10 @@ export const PENDING = withGrammar({
   // The board's header line when no load in view shows a profit: the owner drives the truck, or a hired driver does.
   boardNothingPaysYourPay: "Every load here is red: none covers its costs plus your pay as the driver. Your pay still comes to you.",
   boardNothingPays: "No load here covers this truck's break-even.",
+  // Page batch P8, item 5: the board's legend, one small muted line under its header line ("Loads from Los Angeles · 50 ·
+  // next round 18:00", Board.tsx boardhead), with the limits on, above the all-red line when that shows. The chip's own
+  // label is a hover title only, which a phone never shows.
+  boardChipLegend: "The green or red figure on each load is its profit.",
   // Julia's board beats on a first board with the limits on (ui/Walkthrough.tsx tutorialBeat), in place of the chip beat
   // and, when nothing is green, of the first-load beat. `lessor`: a leased truck; `own`: the owner drives it.
   // Page batch P1, D7: for a truck its owner drives, the beat says what "your pay" under the chip is (the owner's own pay
@@ -1145,12 +1157,25 @@ export const PENDING = withGrammar({
     return `Cash is under zero only because ${andList(parts)}. Without ${parts.length > 1 ? "them" : "it"} it would be ${without}.`;
   },
   // Page batch P5, S8, and P7, item 1: on the pay card, the minimum's part of the lessor's share in the cash sentence's
-  // list. The card's rows show the whole share and this part (payLessorMinimumPart), so the clause names only the money.
+  // list. The card's lessor row and its note give the whole share and this part (payLessorPast, payLessorNote), so the
+  // clause names only the money (Page batch P8, item 1: unchanged; it reads after the note's "It still leaves cash, below.").
   cashMinimumOf: (fd: string) => `the ${fd} lease minimum`,
   // The pay card, with the limits on (ui/panels/Rolling.tsx ProfitCard): its rows run from the load down to Profit.
-  // Page batch P7, item 1: under "The lessor's 25%" (the whole share, a cost), the part of it that went to the week's
-  // minimum, as a plus. The card is written at delivery, and the settlement bills the week of the delivery: this week's.
-  payLessorMinimumPart: "Of it, this week's lease minimum, owed with or without a load",
+  // Page batch P8, item 1 (a row with a plus is money that came in): when a part of the lessor's share paid the week's
+  // lease minimum, one cost row whose figure is the share past the minimum, with the whole share (`fd`, its `pct`) in its
+  // words. The card is written at delivery, and the settlement bills the week of the delivery: this week's.
+  payLessorPast: (pct: string, fd: string) => `The lessor's ${pct} is ${fd}. This load's cost is the part past this week's lease minimum`,
+  // Page batch P8, item 1: the same row when all of the share paid the minimum; its figure reads 0, with no sign.
+  payLessorAllMinimum: (pct: string, fd: string) => `The lessor's ${pct} is ${fd}. All of it paid this week's lease minimum`,
+  // Page batch P8, item 1: the note under that row, across the card with no figure: `other`, the part that paid the
+  // minimum, when the row's figure is over 0; null when all of the share did.
+  payLessorNote: (other: string | null) =>
+    `${other ? `The other ${other} paid this week's lease minimum. ` : ""}You owe that with or without a load, so it isn't this load's cost. It still leaves cash, below.`,
+  // Page batch P8, item 1: the lessor row's figure sheet (explain.ts pay.lessorShare) when a part paid the minimum: the
+  // whole share, the part that paid the minimum, and the figure the card counts, the row's own.
+  lessorSheetShare: "The lessor's share",
+  lessorSheetMinimum: "Less what paid this week's lease minimum",
+  lessorSheetCounted: "This load's cost",
   payYourPay: "Your pay as the driver",
   payProfit: "Profit",
   // The cash line under Profit: `when` null when the money lands today, else the day it lands ("Jan 18").
@@ -1158,7 +1183,8 @@ export const PENDING = withGrammar({
   // The board-said line: the booking figure, and each set-aside the settlement doesn't charge (paySaidRun and the rest),
   // so the figure plus them is the profit but for the estimate's error. `dispatcher`: a load the dispatcher booked.
   // Page batch P4, U1: `rent`, what the lessor's share put toward the lease minimum at delivery against what the
-  // board counted at booking, as one figure `fd` and its way (`more`: more went to the minimum, so more profit);
+  // board counted at booking, as one figure `fd` and its way (`more`: more went to the minimum, so more profit; Page batch
+  // P8, item 2: worded as what the card does and doesn't count against the load, never as "more profit");
   // `newWeek`: it was booked in an earlier lease week than it delivered in. `card`, each null under 1 FD:
   // `detention`, detention paid with the load (the board doesn't count it); `paid`, the load's row against what it was
   // booked at (`less` when it paid less); `trip`, what is left, the trip's own cost against the board's estimate (`more`
@@ -1170,7 +1196,7 @@ export const PENDING = withGrammar({
     rent: { fd: string; more: boolean; newWeek: boolean } | null,
     card: { detention: string | null; paid: { fd: string; less: boolean } | null; trip: { fd: string; more: boolean } | null } | null = null,
   ) =>
-    `${dispatcher ? "When your dispatcher booked it, the board said" : "At booking the board said"} ${fd}${asides.length ? `, after setting aside ${asides.length > 1 ? `${asides.slice(0, -1).join(", ")} and ${asides[asides.length - 1]}` : asides[0]}. This card doesn't charge ${asides.length > 1 ? "those; they come" : "that; it comes"} later` : ""}.${rent ? (rent.more ? ` ${rent.newWeek ? "It delivered in a new lease week, so " : ""}${rent.fd} more of the lessor's share than the board counted went to this week's lease minimum, which you owe anyway: ${rent.fd} more profit.` : ` ${rent.fd} less of the lessor's share than the board counted went to this week's lease minimum, so more of it counts as a cost: ${rent.fd} less profit.`) : ""}${card?.detention ? ` Detention added ${card.detention}, which the board doesn't count.` : ""}${card?.paid ? ` The load paid ${card.paid.fd} ${card.paid.less ? "less" : "more"} than it was booked at.` : ""}${card?.trip ? ` The trip cost ${card.trip.fd} ${card.trip.more ? "more" : "less"} than the board's estimate.` : ""}`,
+    `${dispatcher ? "When your dispatcher booked it, the board said" : "At booking the board said"} ${fd}${asides.length ? `, after setting aside ${asides.length > 1 ? `${asides.slice(0, -1).join(", ")} and ${asides[asides.length - 1]}` : asides[0]}. This card doesn't charge ${asides.length > 1 ? "those; they come" : "that; it comes"} later` : ""}.${rent ? (rent.more ? ` ${rent.newWeek ? "It delivered in a new lease week, so " : ""}${rent.fd} more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. This card doesn't count that ${rent.fd} against the load.` : ` ${rent.fd} less of the lessor's share than the board counted paid this week's lease minimum, so this card counts ${rent.fd} more against the load.`) : ""}${card?.detention ? ` Detention added ${card.detention}, which the board doesn't count.` : ""}${card?.paid ? ` The load paid ${card.paid.fd} ${card.paid.less ? "less" : "more"} than it was booked at.` : ""}${card?.trip ? ` The trip cost ${card.trip.fd} ${card.trip.more ? "more" : "less"} than the board's estimate.` : ""}`,
   paySaidRun: (fd: string) => `${fd} ${ASIDE_WHAT.run}`,
   paySaidRepairs: (fd: string) => `${fd} ${ASIDE_WHAT.repairs}`,
   paySaidInsurance: (fd: string) => `${fd} ${ASIDE_WHAT.insurance}`,
