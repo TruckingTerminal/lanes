@@ -1,5 +1,35 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-10 — the producer, on page batch P10 (baf9695), the home buttons, the phone's small controls and one name
+  per rule: live the same day as a page-only republish, with no rules change and no restart. It takes three of the
+  four items P9 left; the fourth, the dispatcher's log on rounds it leaves no line for, is the engine's and waits for
+  the next ruleset.
+  1. What it does. The truck card's home buttons (Send home · back to work, Home time · N days off and the two Send
+     home now), the ways-out list's run home and What now?'s Send home take P9's second tap: a confirm row with the
+     run's own miles and cost, one row open on the page at a time. "Send home after this run" stays one tap. On a
+     phone every button, field, select and fold header is at least 40 px tall. The switch-on sheet opens with its
+     empty-miles line and its no-run line first. Julia's "The reload" step leaves once a load is picked. The form's
+     floor and home region lead with their names, the guide's Standing orders table is one row per form field, built
+     from the form's own strings, and the guide's staff page and the truck card name the home rule as the form does.
+     The board's market chip reads "Reno: market hot", and the hub card uses the Rates table's and the load sheet's
+     words.
+  2. The worker's correction. The producer's brief asked for the chip to say "reload good". The worker showed that the
+     chip measures loads per truck, the Rates table's measure (hot, tight, loose, balanced), while the load sheet's
+     reload line is another measure, so each keeps its own words. The producer took the correction.
+  3. Seen and not seen. In a local preview at phone width the producer saw the confirm row on both Send home now
+     buttons and on the idle truck's Send home, with the same figures as the button's own price line: the first tap
+     spends nothing, a tap on the other home button swaps the row, Escape closes it. Every control measured was 40 px
+     or more, the form's labels matched the guide's table row for row, the chip sat on one line beside the profit
+     figure, the switch-on sheet showed its two lines first, and "The reload" left when a load was booked. Tests alone
+     cover the second tap sending the idle truck home, the confirm in What now? and in the ways-out list, the spend
+     card that follows on a run over a quarter of cash, and laptop width. No first-time player has judged P8, P9 or
+     P10; a pass at phone width is next.
+  4. Not done: Return lease, Fix defects and Send driver act on one tap, as does the tired driver's Send home in Needs
+     you; a few small controls are still under 40 px (the cost chip, the alert dot, the figure links, the return
+     card's links and the company switch); the idle home button's price line runs 8 px past its box on a phone;
+     Julia's "The truck rolls" can show early; the board's chip and the load sheet's reload line are two measures of
+     one town with nothing saying so. The engine's items stand for the next ruleset, the log's missing rounds first.
+
 - 2026-12-10 — the producer, on page batch P9 (6952820), the idle truck and the load it takes next: live the same day
   as a page-only republish, with no rules change and no restart. It takes the first two items left on 2026-12-09 and
   five smaller fixes.
