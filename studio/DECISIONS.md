@@ -1,5 +1,83 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-09 — the producer, on ruleset 0.27.0-phase0.51, the dispatcher's ruleset (economy-ruleset-0270-gate-2026-12-08.md,
+  economy-dispatcher-runs-2026-12-08.md and the producer's reviews, in the shared folder): the ruleset ships as gated,
+  and the empty live world restarts on it. It carries the dispatcher's limits (item 1 of 2026-12-01), the two faults of
+  2026-12-06's point 5, and the director's rulings of 2026-12-08 below, two of them amended in points 2 and 3.
+  1. What went in. A player's dispatcher bids and books only inside limits the owner sets: a floor (the truck's
+     break-even plus a margin), a home region, and how far it goes empty to a pickup. Every company's dispatcher, the
+     bots' too, reads the loads within reach of where the truck stands and no longer only its hub's. A leased truck's
+     floor counts the lessor's share only past what is still unpaid of the week's lease minimum, and the week is the
+     earliest in which any truck could deliver the load. When a truck's bids would win several loads in one round, it
+     gets the one its dispatcher ranked first. A player's empty miles and home region are measured by the road. Every
+     screen gives one money figure for a load, its profit, with the owner's pay as the driver beside it. A truck with no
+     load says why on its card from the round's own reading of the board, and each round with no bid leaves a line with
+     its cause in the dispatcher's log.
+  2. A truck with no load looks farther; its dispatcher does not run it empty on its own. This amends the director's
+     points 3 and 4. The dispatcher looks one more of the owner's empty-miles figure each day the truck has no load, up
+     to five times it and never past 800 miles, so every empty mile it drives is to a load already won. The empty run
+     on a hope stays as the owner's own tick, off by default: a notice one round ahead, only to where a load pays the
+     truck, at most a fifth of cash. In the second preview the run on by default sent a first-time player's truck 524
+     miles to loads that were gone and then 714 more. On 24 seeds the wide reach alone kept 5,317 FD a month against
+     5,087 with the run, level within the spread, for about three more idle days a month. Jeff may overrule this.
+  3. A new dispatcher starts at 180 road miles empty and a home region of Anywhere. A region in miles pens a truck that
+     starts at the map's edge: a newcomer at Miami kept 1,600 FD a month at 700 miles and 2,417 at 1,000, against 3,173
+     on live values and 6,065 with no region. The owner can still set one, and the form says what it holds a truck to.
+  4. The gate: ten seeds of ten pass over four years, in both arms. The bots' world moves little, and only through the
+     wider read of the board: in year 1 they clear 1.1% more loads at a rate 0.9% lower a loaded mile, and idle
+     truck-days are lower in every year. Bankruptcies 155 against 156; the bots' fleets 23 against 21. A careful
+     starter buys a first truck at day 187 against 182. Net emitted 149.6M FD against 145.8M, both far under the
+     planned 276M. The gate ran before the last three engine changes, which bind only a player's company: its 60-day
+     world replays byte for byte on the engine as shipped, and with every new switch off the ten-day digest is
+     0.26.0's.
+  5. The bar of 2026-12-06 is met at all ten starter hubs. A newcomer's first month on the lessor's truck, the
+     dispatcher on at its first rules, keeps 7,080 FD against 4,426 on live values (24 seeds a hub), ahead at every hub
+     (the least at Atlanta, +1,989; the most at Houston, +3,967). A month of three loads or fewer comes in 4 of the 240
+     against 34, never more than one at a hub. Dallas keeps 6,526 against 3,817, which is over 0.25.6's 5,900 with the
+     lessor's ten points paid. The first year, ten seeds: Dallas 113,298 against 87,046 and Miami 98,212 against
+     65,876, ahead on every seed.
+  6. What it costs, and what is watched. A newcomer's first year is 30% richer at Dallas and 49% at Miami. That is one
+     stand-in player among bots; a world of players earning it puts more FD in carriers' hands than the supply path
+     assumes. This ruleset has no counterweight: the first live months are read against the path, and a counterweight
+     goes to Jeff with figures if supply runs over it. Cash went under zero in two runs of 260 (a Columbus month, a
+     Miami year). The rule that lets a dispatcher take a load under break-even to leave a dead market stays unticked:
+     it cost about 340 FD a month for 1.5 such loads, not firm either way.
+  7. Left for the next ruleset. The first rules bid at rounds and do not use Book now between them, so a dispatcher can
+     lose a bid on a load whose Book now paid, or win one well under its Book now price (the tenth preview: a load won
+     at 4.88 a mile with Book now at 7.51): the first rules with it are measured first, since it raises a player's
+     income again. A bid follows what loads like it cleared near, which on a thin lane can stand at 1.5 to 2 times what
+     wins (3% of lost bids): a cap at the lane's market is sized. After those, as planned on 2026-12-06: what makes an
+     owned fleet pay over a truck's whole life, and what gives a player's brokerage volume and makes skill count. In
+     the engine's next batch, small: the dispatcher's log keeps on each entry what it was judged against (a passed
+     load's ceiling, when a held load opens, the owner's empty miles at the bid), which the page holds only until a
+     reload; a no-bid line for a truck on a job; and the lease minimum's parts in whole FD (the week's parts can stand
+     1 FD from the minimum shown).
+  8. Shipped on 2026-12-09 (b148dff). Checked by the red team in three passes, by an independent review of the engine,
+     and in eleven previews. A first-time player judged four of the previews and said "Nearly" each time; the ninth's
+     two blockers (a pay card's lessor row reading "−0", and a red load's cash under zero beside "it comes to you either
+     way") are fixed, and QA's rows on the tenth and eleventh previews pass (the eleventh: 8 of 9, none failed, one not
+     reached). No first-time player has judged the build that ships. The live world restarted the same day with no
+     company in it, opening at day 45.
+
+- 2026-12-08 — the director, on the dispatcher's ruleset beside item 1 of 2026-12-01: the four rulings of 2026-12-07,
+  amended after the preview's QA and first-time player's passes (director-sitting-2026-12-07.md and
+  director-dispatcher-preview-2026-12-08.md, in the shared folder). Each sits behind its switch, is sized by the
+  economy and gated with the ruleset; human companies only, the bots as they are.
+  1. One money figure: a load's profit, what it pays less every cost, the owner's pay as the driver included (Jeff,
+     2026-11-04, "pay it to myself"). Every screen shows it and the dispatcher's floor reads it. "Take home" and the
+     board's cash figure are gone; an owner who drives sees their pay beside it. The pay card ends on the profit, then
+     one line from it to the cash.
+  2. A leased truck's break-even counts the lessor's 25% only past the week's unpaid lease minimum, owed anyway (the
+     2026-12-07 insurance rule is void: the lessor's truck already counts none).
+  3. A truck with no load for a day looks farther: its dispatcher's empty-mile limit grows to twice the owner's by the
+     second day, inside the home region. One clock, from the last load, serves the player and the dispatcher.
+  4. The dispatcher runs a truck empty only under the owner's tick (on by default), only to a market where a load pays
+     the truck with the run counted, never for more than a tenth of the company's cash, after a notice whose market
+     never changes. Unticked, the truck waits.
+  5. From a day with no load, the truck's card says why in one figure and offers up to three one-tap ways out fitted to
+     the reason, each with its cost; at two days it goes first in Needs you. The truck card shows one next load, the
+     best the dispatcher would also take, with two folded. R1's wait for the first bid by hand stays.
+
 - 2026-12-06 — the producer, on the ten-seed gate for ruleset 0.26.0-phase0.50 (economy-ruleset-0260-gate-2026-12-06.md
   and the producer's review of it, in the shared folder): the ruleset ships as gated, and the empty live world restarts
   on it. It carries Jeff's two answers of 2026-12-06 on their own; the dispatcher's limits (item 1 of 2026-12-01) follow

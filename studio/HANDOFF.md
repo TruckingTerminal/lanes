@@ -39,16 +39,17 @@ or `/private/tmp/claude-501/…` are the old laptop's; the repo is wherever you 
 Append a dated line to the state log saying the studio now runs on the Mac Studio (use `date`, mark it REAL CLOCK).
 
 ## 4. Verify the world (read-only; change nothing)
-1. The public test page: `curl -s https://truckingterminal.github.io/lanes-play/ | grep -c "0.26.0-phase0.50"` should
+1. The public test page: `curl -s https://truckingterminal.github.io/lanes-play/ | grep -c "0.27.0-phase0.51"` should
    print 1 (the build that CI deployed from `main`). `gh run list --limit 3` shows the deploys. The live profile's
-   ten-day digest, `npx tsx apps/sim/src/determinism.ts` (behind the test gate), reads `1494b42cdcb61d01` at
-   0.26.0-phase0.50 on the Mac Studio's Node; CI's Node reads another value, so no test pins it. Anything new behind a
-   switch must leave it unchanged.
-2. The live page is the artifact https://claude.ai/artifact/SRYhczap5Lpcr8AucRf9wy (v66 at 16063b7, ruleset
-   lanes-live-1/0.26.0-phase0.50, published 2026-12-06; the world restarted on it the same day, opening at day 45).
+   ten-day digest, `npx tsx apps/sim/src/determinism.ts` (behind the test gate), reads `7eb6fc5389daed73` at
+   0.27.0-phase0.51 on the Mac Studio's Node; CI's Node reads another value, so no test pins it. Anything new behind a
+   switch must leave it unchanged. With 0.27.0's fifteen levers off (the dispatcher's block in
+   `packages/config/src/live.ts`) it reads 0.26.0's `1494b42cdcb61d01`.
+2. The live page is the artifact https://claude.ai/artifact/SRYhczap5Lpcr8AucRf9wy (v67 at b148dff, ruleset
+   lanes-live-1/0.27.0-phase0.51, published 2026-12-09; the world restarted on it the same day, opening at day 45).
    With the ArtifactData tool (db_get and db_list in the desktop app), `get` collection `world` doc `meta`:
-   it should read `{v 1, seed 488271919, epochMs 1795612116000, msPerGameHour 900000, ruleset
-   "lanes-live-1/0.26.0-phase0.50"}` at version 37. `list` the `players` collection; it was empty on 2026-12-06. Do not
+   it should read `{v 1, seed 962065791, epochMs 1795884836000, msPerGameHour 900000, ruleset
+   "lanes-live-1/0.27.0-phase0.51"}` at version 38. `list` the `players` collection; it was empty on 2026-12-09. Do not
    write either. The page's db rules (restate all five on any publish that passes capabilities): players read view,
    write owner; players/{self} write interact; reports read admin, write owner; reports/{self} read and write
    interact; world read view, write owner. The live version holds 469 of the build's 836 files: the page, a filtered
@@ -56,8 +57,8 @@ Append a dated line to the state log saying the studio now runs on the Mac Studi
    (kit.json entries marked live: false, Julia's unused breathing loop, the Back Lot's files, the city weather loops
    and city stills stay on the test site only).
 3. The studio board is https://claude.ai/artifact/2kmePVzETFib467bWP2J34.
-4. Build the live page once to prove the recipe, without publishing: `git worktree add ../lanes-live 16063b7`, then in
-   it `node apps/web/build.mjs` → `apps/web/dist/lanes.html` (about 4.8 MB). Publishing is the producer's, after QA's
+4. Build the live page once to prove the recipe, without publishing: `git worktree add ../lanes-live b148dff`, then in
+   it `node apps/web/build.mjs` → `apps/web/dist/lanes.html` (about 5.0 MB). Publishing is the producer's, after QA's
    replay finds no blockers; a restart with players in the world is Jeff's call.
 
 ## 5. Things that could not travel in git
@@ -96,7 +97,7 @@ Give the economy role that file and the retune in the backlog, with the sim limi
   app the publish is publish_files: `index.html` alone, in the default patch mode, with the artifact's slug and the
   live version as `base_version`, so the filtered manifest and the art stay. It reads only files inside the session's
   folder, so copy the built page into the repo's ignored `apps/web/dist/` first. Afterwards list_files shows
-  `index.html` at the build's size plus 546 bytes (the server's wrapper; the same on v65 and v66) and every other file
+  `index.html` at the build's size plus 546 bytes (the server's wrapper; the same on v65, v66 and v67) and every other file
   unchanged.
 - **Restart the live world (a rules change):** only with `players` empty or Jeff's explicit word. Publish the page
   first, then `set` `world/meta` pinned to its current version: `{v: 1, seed: <new 9 digits>, epochMs: <publish time
