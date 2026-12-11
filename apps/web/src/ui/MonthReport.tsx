@@ -1,6 +1,6 @@
 import { Window } from "./Window.js";
 import { moving } from "../motion.js";
-import type { JSX } from "preact";
+import { Fragment, type JSX } from "preact";
 import { PENDING } from "../copy-pending.js";
 import { closedMonths, monthReport, moneyEvents, openMonth, shownReport, type MoneyEvent, type MonthReport } from "../books.js";
 import { MONTH, NEWS } from "../copy.js";
@@ -64,15 +64,102 @@ function Row({ label, value, k, strong, bad }: { label: string; value: string; k
   );
 }
 
+/** The Spent rows a kind no card carried sits in (books.ts OffCard), for the bridge to name only kinds a row shows above 0. */
+const KIND_ROWS: Record<string, readonly string[]> = {
+  minimum: ["lessor"],
+  minimumShort: ["lessor"],
+  lessor: ["lessor"],
+  idleFuel: ["fuel"],
+  runs: ["fuel", "maintenance", "tolls", "wages", "taxes"],
+  perDiem: ["wages"],
+  bus: ["wages"],
+};
+
+/**
+ * Page batch P14, item 1: the month card from the pay cards to Kept, in the whole FD the card shows. `pay`, the month's
+ * pay as the driver (labor.owner.drawStays), and `profit`, Kept less it, the month's profit on the pay cards' footing (null
+ * both, a month with no owner's pay: Kept is that profit then). `line`, the sentence from the cards (null without the
+ * month's split): their sum, the difference to the profit row (Kept with no pay) as the whole figures shown give it, the
+ * kinds no card carried that make it (books.ts OffCard: each with 0.5 FD or more, in a row the card shows above 0), and
+ * what it leaves. `fuelIdle`, under the Fuel row: of it, idle or resting (null under 0.5 FD). `heading`, the card's.
+ */
+export function monthBridge(r: MonthReport): { heading: string; pay: number | null; profit: number | null; line: string | null; fuelIdle: string | null; kinds: string[]; diff: number | null } {
+  const month = monthName(midDay(r));
+  const pay = r.drawFd >= 0.5 ? Math.round(r.drawFd) : null;
+  const profit = pay === null ? null : r.keptFd - pay;
+  const heading = profit === null ? MONTH.header(month, fdFull(r.keptFd)) : PENDING.monthHeaderProfit(month, signedFd(profit), fdFull(r.keptFd));
+  const fuelRow = r.spent.find((x) => x.line === "fuel")?.fd ?? 0;
+  const idle = Math.min(Math.round(r.idleFuelFd), fuelRow);
+  const fuelIdle = idle >= 1 ? PENDING.monthFuelIdle(fdFull(idle)) : null;
+  const d = r.delivered;
+  // The producer's amendment: the sentence only when the cards counted are all of the month's deliveries (the engine's own
+  // count, MonthReport.loads). A page that reloads a test world mid-month replays it before it listens for deliveries
+  // (main.tsx), so its cards are then part of the month's and their sum is not the month's.
+  if (!d || d.dispatcher.loads + d.owner.loads !== r.loads) return { heading, pay, profit, line: null, fuelIdle, kinds: [], diff: null };
+  const sum = d.dispatcher.profitFd + d.owner.profitFd;
+  const target = profit ?? r.keptFd;
+  const diff = sum - target;
+  // The rows above 0 a cost kind may sit in: the Spent rows, and a Fees row under 0 (the fees, an Earned row, no card counts).
+  const shown = new Set<string>([...r.spent.filter((x) => x.fd > 0).map((x) => x.line), ...r.earned.filter((x) => x.line === "fees" && x.fd < 0).map((x) => x.line)]);
+  // The producer's amendment: a month the books began counting part-way through (books.ts OffCard partial) names no kinds.
+  const off = r.offCard && !r.offCard.partial ? r.offCard : undefined;
+  // What the cards' rounding to whole FD and the month's can make between them (half an FD each).
+  const noise = (d.dispatcher.loads + d.owner.loads + 1) / 2;
+  const costs: [string, number][] = [];
+  // An income's kind: an Earned row's, or a cost kind that came back into cash on net (`back`).
+  const income: [string, number, boolean?][] = [];
+  if (off) {
+    const c = { ...off.costs };
+    // The minimum: the cards' own part of the share and the unpaid part charged at the week's close are one kind, "the weekly
+    // lease minimum", once any card paid part of it; the close's charge alone reads as such.
+    if ((c.minimum ?? 0) >= 0.5 && c.minimumShort !== undefined) {
+      c.minimum! += c.minimumShort;
+      delete c.minimumShort;
+    }
+    // The owner's pay on miles no card counted: the month's draw less the cards' own rows, named only past what the cards'
+    // rounding to whole FD and the month's can make (half an FD each).
+    const payOff = pay === null ? 0 : pay - off.cardDrawFd;
+    if ((c.runs ?? 0) >= 0.5 && payOff > noise) {
+      c.runsPay = c.runs!;
+      delete c.runs;
+    } else if (payOff > noise) c.pay = payOff;
+    for (const [k, fd] of Object.entries(c)) {
+      const rows = k === "runsPay" ? KIND_ROWS.runs! : (KIND_ROWS[k] ?? [k]);
+      if (fd >= 0.5 && (k === "pay" || rows.some((x) => shown.has(x)))) costs.push([k, fd]);
+      else if (fd <= -0.5) income.push([k, -fd, true]);
+    }
+    for (const [k, fd] of Object.entries(off.income)) if (fd >= 0.5) income.push([k, fd]);
+  }
+  const words = (xs: [string, number, boolean?][]): string | null => (xs.length ? andWords(xs.sort((a, b) => b[1] - a[1]).map(([k, , back]) => (back ? PENDING.monthKindBack(kindWords(k)) : kindWords(k)))) : null);
+  const kinds = costs.map(([k]) => k);
+  const leaves = profit === null ? PENDING.monthLeavesKept(signedFd(r.keptFd)) : PENDING.monthLeaves(signedFd(profit));
+  let middle = "";
+  if (diff > 0 && costs.length) middle = PENDING.monthOffCosts(fdFull(diff), words(costs)!, words(income));
+  else if (diff < 0 && income.length) middle = PENDING.monthOffIncome(fdFull(-diff), words(income)!, words(costs));
+  // The producer's amendment: the rounding sentence only for a difference the rounding can make; a larger one with no kind
+  // to name (a month kept before this batch) is said without kinds.
+  else if (diff !== 0) middle = Math.abs(diff) <= noise ? PENDING.monthOffRounding(fdFull(Math.abs(diff))) : diff > 0 ? PENDING.monthOffCostsBare(fdFull(diff)) : PENDING.monthOffIncomeBare(fdFull(-diff));
+  const cards = PENDING.monthCards(signedFd(sum), d.dispatcher.loads, signedFd(d.dispatcher.profitFd), d.owner.loads, signedFd(d.owner.profitFd));
+  return { heading, pay, profit, line: [cards, middle, leaves].filter((x) => x).join(" "), fuelIdle, kinds, diff };
+}
+/** A kind in words: a cost's own, or an income's (an Earned row, or a cost that came back, "paid back"). */
+const kindWords = (k: string): string => PENDING.monthKind[k] ?? MONTH.row[k]?.toLowerCase() ?? k;
+/** A list in words; with semicolons when a kind's own words carry a comma ("office, permits and bonds"). */
+const andWords = (xs: string[]): string => {
+  const sep = xs.some((x) => x.includes(",")) ? "; " : ", ";
+  return xs.length > 1 ? `${xs.slice(0, -1).join(sep)}${sep === "; " ? "; and " : " and "}${xs[xs.length - 1]}` : xs[0] ?? "";
+};
+
 /** One month's books: earned, spent, kept, why cash moved differently, and the month's three lines. */
 export function MonthCard({ r, title, first }: { r: MonthReport; title?: string; first: boolean }): JSX.Element {
   const owedLabel = r.owedChange >= 0 ? MONTH.owedUp : MONTH.owedDown;
   const payLabel = r.payChange >= 0 ? MONTH.payUp : MONTH.payDown;
+  const b = monthBridge(r);
   return (
-    <Card class="monthcard" title={title ?? MONTH.header(monthName(midDay(r)), fdFull(r.keptFd))}>
+    <Card class="monthcard" title={title ?? b.heading}>
       {/* The menu system §3: the cover, your own ledger on the desk under the lamp; then the report on paper. */}
       <Window name="ledger-desk" fallback="office" />
-      {title ? <p class="small"><b>{MONTH.header(monthName(midDay(r)), fdFull(r.keptFd))}</b></p> : null}
+      {title ? <p class="small"><b>{b.heading}</b></p> : null}
       <table class="books" data-month={r.closedDay}>
         <tbody>
           <tr class="head">
@@ -85,13 +172,31 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
             <td colSpan={2}>{MONTH.spent}</td>
           </tr>
           {r.spent.map((x) => (
-            <Row key={x.line} label={rowName(x.line)} value={amount(x.fd)} k={LINE_KEY[x.line]} />
+            <Fragment key={x.line}>
+              <Row label={rowName(x.line)} value={amount(x.fd)} k={LINE_KEY[x.line]} />
+              {/* Page batch P14, item 1: of the Fuel row, the diesel burned idle or resting (a figure beside the books, no row). */}
+              {x.line === "fuel" && b.fuelIdle ? (
+                <tr class="fuelidle">
+                  <td colSpan={2} class="small muted">
+                    {b.fuelIdle}
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
           ))}
           <Row label={MONTH.kept} value={amount(r.keptFd)} strong bad={r.keptFd < 0} />
-          {r.drawFd >= 0.5 ? (
-            <tr>
+          {/* Page batch P14, item 1: the owner's pay as the driver, then Kept less it, the profit on the pay cards' footing; then
+              the sentence from the pay cards to that profit (monthBridge), in place of the draw line and the delivered line. */}
+          {b.pay !== null && b.profit !== null ? (
+            <>
+              <Row label={PENDING.monthPayRow} value={`−${amount(b.pay)}`} />
+              <Row label={PENDING.monthProfitRow} value={signed(b.profit)} strong bad={b.profit < 0} />
+            </>
+          ) : null}
+          {b.line ? (
+            <tr class="monthbridge">
               <td colSpan={2} class="small muted">
-                {MONTH.draw(fdFull(r.drawFd))}
+                {b.line}
               </td>
             </tr>
           ) : null}
@@ -118,8 +223,6 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
       </table>
       {r.taken > 0 ? <p class="small bad">{PENDING.monthTaken(r.taken, fdFull(r.takenLoansFd))}</p> : null}
       <p class="small muted">{r.loads > 0 ? MONTH.lines(r.loads, pct(r.onTimePct ?? 0), Math.round(r.loadedMi).toLocaleString("en-US"), Math.round(r.allMi).toLocaleString("en-US"), pct(r.allMi > 0 ? r.loadedMi / r.allMi : 0)) : MONTH.noLoads}</p>
-      {/* dispatcher.limits (ruling 1, rule 5): the month's deliveries, the dispatcher's beside the owner's own, each the sum of its pay cards' Profit (books.ts noteDelivered). */}
-      {r.delivered ? <p class="small muted">{PENDING.monthDelivered(r.delivered.dispatcher.loads, signedFd(r.delivered.dispatcher.profitFd), r.delivered.owner.loads, signedFd(r.delivered.owner.profitFd))}</p> : null}
       <StandingMoves r={r} />
       <MonthClaims r={r} />
     </Card>

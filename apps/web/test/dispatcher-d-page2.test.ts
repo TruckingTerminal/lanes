@@ -14,7 +14,7 @@ import { cashShareWords, didLines, emptyRunShown, noticeLine, placeWithState, re
 import { idleHours, idleLabel, idleTitle, idleWhy, satTitle, satTruck } from "../src/logic.js";
 import { emptyRun } from "../src/rolling.js";
 import { paysFrom } from "../src/exits.js";
-import { payingInReach, reachIdleLine, REACH_STEP_MI, setAsides, sheetCashLine, sitFigure, sitWays, type SitWay } from "../src/sitsui.js";
+import { losingWhat, payingInReach, reachIdleLine, REACH_STEP_MI, setAsides, sheetCashLine, sitFigure, sitWays, type SitWay } from "../src/sitsui.js";
 import { S, truckNo } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
 import { off027 } from "./off027.js";
@@ -315,7 +315,8 @@ describe("the idle reasons (ruling 6) and the ways out by reason (ruling 7)", ()
       const lane = `${placeWithState(w, a)} → ${placeWithState(w, b)}`;
       const lost = { kind: "bid" as const, t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_999, order: 0, atFloor: false, result: "lost" as const, rate: 4.76, breakEven: 4, netFd: 50, fromPlace: a, toPlace: b };
       logDispatch(w, c, { ...lost, lostTo: { companyId: 1, rate: 4.06, name: "Trujillo & Sons", why: null } });
-      expect(sitFigure(w, truck)).toBe(PENDING.sitLosing(n, trailer, hh, from, to, "4.76", lane, "Trujillo & Sons", "4.06", null));
+      // Page batch P14, item 2: the bid's entry not at the floor, then what the owner can do (losingWhat).
+      expect(sitFigure(w, truck)).toBe(PENDING.sitLosing(n, trailer, hh, from, to, "4.76", lane, "Trujillo & Sons", "4.06", null, false, losingWhat(c)));
       expect(sitFigure(w, truck)).toContain(`:00. Its bids are losing. Its last bid: 4.76 a mile on ${lane}; Trujillo & Sons won at 4.06.`);
       logDispatch(w, c, { ...lost, rate: 4.9, lostTo: { companyId: 1, rate: 5.2, name: "Trujillo & Sons", why: "nearer" } });
       expect(sitFigure(w, truck)).toContain("Trujillo & Sons won at 5.20 with a truck nearer the pickup.");

@@ -70,7 +70,44 @@ interface Open {
    * Absent while the switch is off.
    */
   delivered?: DeliveredSplit;
+  /**
+   * Page batch P14, item 1: what no load's pay card carries, kept beside the books (no line, no sum: every figure here is
+   * also in a line). Absent on a month kept before it.
+   */
+  offCard?: OffCard;
 }
+/**
+ * Page batch P14, item 1. A pay card's Profit (rolling.ts payProfit) is the load and its detention less what the delivery
+ * cost (the engine's own cost for the trip, trips.ts deliver: its fuel, tolls, wages, upkeep, sales tax on the upkeep, the
+ * settlement fee, the lessor's share and a late claim, all posted on the load's ref at the delivery), less the card's own
+ * pay as the driver, plus the part of the lessor's share that paid the week's lease minimum (dispatcher.limits.rentCredit).
+ * Everything else the company earned or spent in the month is on no card: postings on any other ref, the fees (an Earned
+ * line), the minimum's part of the share (`minimum`, from the cards), and the owner's pay on miles no card counted (the
+ * month's draw less the cards' own). Keyed by kind: `minimum`, the cards' part of the lessor's share that paid the week's lease
+ * minimum; `minimumShort`, the minimum's unpaid part charged at the week's close (capacity.ts, ref rent:{truck}); `idleFuel`, sink:idle_fuel (fuel
+ * while idle or resting); `runs`, trip costs settled on an empty run's ref (reposition, abandon, turn, release, crash);
+ * `perDiem` and `bus`, sink:per_diem on its two refs; else the Spent line's own name, or `fees`.
+ */
+export interface OffCard {
+  /** FD by kind: + out of cash, − back into it. */
+  costs: Record<string, number>;
+  /** FD in by Earned line (goods sold to the market, other income). */
+  income: Record<string, number>;
+  /** The cards' "Your pay as the driver" rows, summed in whole FD. */
+  cardDrawFd: number;
+  /** Of the Fuel line, the diesel burned idle or resting (sink:idle_fuel), as Money's week counts it (P13, item 4). */
+  idleFuelFd: number;
+  /**
+   * The producer's amendment: the books began counting part-way through the month (a month already open in a world kept
+   * before this batch), so its kinds and its idle fuel are not the whole month's and the card names neither.
+   */
+  partial?: boolean;
+}
+/** A posting a delivered load's pay card counts: the load's own ref (its settlement fee's too), a late claim, its detention. */
+const ON_CARD = /^(?:(?:fee:)?load:\d+|claim:late:\d+|detention:.*)$/;
+/** Trip costs settled on an empty run's ref (trips.ts payTripCosts' callers other than the delivery; safety.ts crash). */
+const RUN_REF = /^(?:reposition|abandon|turn|release|crash):\d+$/;
+const offOf = (o: Open): OffCard => (o.offCard ??= { costs: {}, income: {}, cardDrawFd: 0, idleFuelFd: 0, partial: true });
 /** Loads delivered, and the sum of their pay cards' Profit, by who booked them. */
 export interface DeliveredSplit {
   dispatcher: { loads: number; profitFd: number };
@@ -304,7 +341,7 @@ function booksOf(w: World, c: Company, cashBefore: number): CompanyBooks {
   const wb = BOOKS.get(w)!;
   let b = wb.byCompany.get(c.id);
   if (!b) {
-    b = { open: { fromDay: dayOfT(w, w.t), cashStart: cashBefore, owedStart: owedTo(w, c), goodsOwedStart: goodsOwed(w, c), payStart: owedBy(w, c), flows: {}, loadedMi: 0, emptyMi: 0, drawStart: c.ownerDrawFd, taken: 0, takenLoansFd: 0, owedIdsStart: owedIds(w, c) }, closed: [], mark: c.lastMonth?.closedDay ?? null, events: [], odo: new Map(), loans: new Map() };
+    b = { open: { fromDay: dayOfT(w, w.t), cashStart: cashBefore, owedStart: owedTo(w, c), goodsOwedStart: goodsOwed(w, c), payStart: owedBy(w, c), flows: {}, loadedMi: 0, emptyMi: 0, drawStart: c.ownerDrawFd, taken: 0, takenLoansFd: 0, owedIdsStart: owedIds(w, c), offCard: { costs: {}, income: {}, cardDrawFd: 0, idleFuelFd: 0 } }, closed: [], mark: c.lastMonth?.closedDay ?? null, events: [], odo: new Map(), loans: new Map() };
     wb.byCompany.set(c.id, b);
   }
   return b;
@@ -365,7 +402,32 @@ function note(w: World, acct: string, other: string, fd: number, ref: string, in
     const week = Math.floor(dayOfT(w, w.t) / 7);
     b.idleFuel = { week, fd: (b.idleFuel?.week === week ? b.idleFuel.fd : 0) + fd };
   }
+  offCardNote(b.open, line, other, ref, inflow ? fd : -fd);
   if (!inflow && fd > 0 && costHook && (SPENT as readonly string[]).includes(line)) costHook(w, c, fd, line as (typeof SPENT)[number], ref);
+}
+
+/** Page batch P14, item 1: a posting no load's pay card counts, by kind (OffCard), beside its line. `signed`: + into cash. */
+function offCardNote(o: Open, line: BookLine, other: string, ref: string, signed: number): void {
+  const off = offOf(o);
+  if (other === "sink:idle_fuel") off.idleFuelFd -= signed;
+  if ((EARNED as readonly string[]).includes(line)) {
+    if (line === "loads" || line === "detention") return;
+    if (line === "fees") off.costs.fees = (off.costs.fees ?? 0) - signed;
+    else off.income[line] = (off.income[line] ?? 0) + signed;
+    return;
+  }
+  if (!(SPENT as readonly string[]).includes(line) || ON_CARD.test(ref)) return;
+  const kind =
+    other === "sink:idle_fuel"
+      ? "idleFuel"
+      : other === "sink:per_diem"
+        ? ref.startsWith("bus:") ? "bus" : "perDiem"
+        : RUN_REF.test(ref)
+          ? "runs"
+          : line === "lessor" && /^rent:\d+$/.test(ref)
+            ? "minimumShort"
+            : line;
+  off.costs[kind] = (off.costs[kind] ?? 0) - signed;
 }
 
 /**
@@ -506,7 +568,7 @@ export function booksAfterHour(w: World): void {
       const payEnd = owedBy(w, c);
       b.closed.push({ ...b.open, closedDay: closed, cashEnd, owedEnd, owedEarlierEnd: b.open.owedIdsStart ? owedEarlierEnd : undefined, goodsOwedEnd, payEnd, loads: c.lastMonth!.loads, onTime: c.lastMonth!.onTime, drawEnd: c.ownerDrawFd });
       if (b.closed.length > 24) b.closed.shift();
-      b.open = { fromDay: closed, cashStart: cashEnd, owedStart: owedEnd, goodsOwedStart: goodsOwedEnd, payStart: payEnd, flows: {}, loadedMi: 0, emptyMi: 0, drawStart: c.ownerDrawFd, taken: 0, takenLoansFd: 0, owedIdsStart: owedIds(w, c) };
+      b.open = { fromDay: closed, cashStart: cashEnd, owedStart: owedEnd, goodsOwedStart: goodsOwedEnd, payStart: payEnd, flows: {}, loadedMi: 0, emptyMi: 0, drawStart: c.ownerDrawFd, taken: 0, takenLoansFd: 0, owedIdsStart: owedIds(w, c), offCard: { costs: {}, income: {}, cardDrawFd: 0, idleFuelFd: 0 } };
     }
   } catch (e) {
     console.error(e);
@@ -544,12 +606,18 @@ function takenOf(w: World, c: Company, b: CompanyBooks): void {
  * booked it. The page calls it at each delivery (main.tsx), a replay's included, so the month line is the sum of the
  * month's pay cards. Nothing for a company the books don't watch.
  */
-export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number): void {
+export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number, card: { rentFd: number; drawFd: number } | null = null): void {
   const b = BOOKS.get(w)?.byCompany.get(companyId);
   if (!b) return;
   const x = (b.open.delivered ??= { dispatcher: { loads: 0, profitFd: 0 }, owner: { loads: 0, profitFd: 0 } });
   x[by].loads++;
   x[by].profitFd += Math.round(profitFd);
+  // Page batch P14, item 1: the card's own minimum part (it adds it back above Profit) and its pay row, in whole FD.
+  if (card) {
+    const off = offOf(b.open);
+    if (card.rentFd !== 0) off.costs.minimum = (off.costs.minimum ?? 0) + card.rentFd;
+    off.cardDrawFd += card.drawFd;
+  }
 }
 
 /** The hour's miles, loaded or empty by what the truck was doing as the hour began. */
@@ -631,6 +699,10 @@ export interface MonthReport {
   takenLoansFd: number;
   /** dispatcher.limits: the month's deliveries and their pay cards' Profit, the dispatcher's beside the owner's; absent with the switch off. */
   delivered?: DeliveredSplit;
+  /** Page batch P14, item 1: what no load's pay card carried, beside the books (OffCard); absent on a month kept before it. */
+  offCard?: OffCard;
+  /** Page batch P14, item 1: of the Fuel row, the diesel burned idle or resting (0 on a month kept before it). */
+  idleFuelFd: number;
 }
 
 /**
@@ -678,7 +750,7 @@ export function shownReport(r: MonthReport): MonthReport {
   const owedChange = -path[0]!;
   const owedEarlierPaid = r.owedEarlierPaid === undefined ? undefined : Math.round(r.owedEarlierPaid);
   const owedNew = owedEarlierPaid === undefined ? undefined : owedChange + owedEarlierPaid;
-  return { ...r, earned, spent, earnedFd, spentFd, keptFd, cashStart, cashEnd, owedChange, owedNew, owedEarlierPaid, payChange: path[1]!, moved, drawFd: Math.round(r.drawFd) };
+  return { ...r, earned, spent, earnedFd, spentFd, keptFd, cashStart, cashEnd, owedChange, owedNew, owedEarlierPaid, payChange: path[1]!, moved, drawFd: Math.round(r.drawFd), idleFuelFd: Math.round(r.idleFuelFd) };
 }
 
 export function monthReport(m: MonthBooks): MonthReport {
@@ -716,5 +788,7 @@ export function monthReport(m: MonthBooks): MonthReport {
     taken: m.taken ?? 0,
     takenLoansFd: m.takenLoansFd ?? 0,
     ...(m.delivered ? { delivered: m.delivered } : {}),
+    ...(m.offCard ? { offCard: m.offCard } : {}),
+    idleFuelFd: m.offCard && !m.offCard.partial ? m.offCard.idleFuelFd : 0,
   };
 }

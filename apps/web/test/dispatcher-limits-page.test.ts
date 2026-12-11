@@ -294,7 +294,8 @@ describe("the month report sets the dispatcher's deliveries beside the owner's (
     expect(openMonth(w, c)!.delivered).toEqual(d);
     const m = { ...openMonth(w, c)!, closedDay: 30, cashEnd: 0, owedEnd: 0, goodsOwedEnd: 0, payEnd: 0, loads: 0, onTime: 0, drawEnd: 0 };
     expect(monthReport(m).delivered).toEqual(d);
-    expect(PENDING.monthDelivered(2, "+150", 1, "−21")).toBe("Delivered this month: 2 loads your dispatcher booked, profit +150; 1 you booked, profit −21.");
+    // Page batch P14, item 1: the split is carried by the month card's line from the pay cards (monthCards), not a line of its own.
+    expect(PENDING.monthCards("+129", 2, "+150", 1, "−21")).toBe("Your loads' pay cards came to +129 (2 your dispatcher booked, +150; 1 you booked, −21).");
   });
 
   it("off: no split is kept and the report has none", async () => {

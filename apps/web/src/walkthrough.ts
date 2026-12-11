@@ -133,8 +133,10 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       mood: "laugh",
       // Client batch 8a item 58 (the director's B): right after the first hand-booked load, with her line.
       brief: "It bids for your truck while you're away. You can still book by hand any time.",
+      // Page batch P14, item 8: where the orders are, as a way there ("Scroll down the Truck tab to Your dispatcher.") in
+      // place of "at the bottom of the Truck tab"; "the Truck tab", not "this tab", since the list under More › Julia gives it too.
       say: [
-        `Nobody bids every load by hand past two trucks, and the clock is indifferent to your sleep. The standing orders at the bottom of the Truck tab are your rules: where to bid, how low, which lanes, when the drivers go home. Your dispatcher follows them for every truck you don't handle yourself.`,
+        `Nobody bids every load by hand past two trucks, and the clock is indifferent to your sleep. The standing orders are your rules: where to bid, how low, which lanes, when the drivers go home. Your dispatcher follows them for every truck you don't handle yourself. Scroll down the Truck tab to Your dispatcher.`,
         `Set them before you need them, then audit what they did, because a rule that looked clever on Tuesday finds a way to be foolish by Friday. I've managed rules. I've managed people. The rules, at least, have never asked me to invest in a cousin's restaurant.`,
       ],
       do: "Check the dispatcher is on in Standing orders on the Truck tab, then watch a round clear.",
@@ -368,6 +370,17 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
  */
 export function ordersWait(w: World, c: Company, payCardOpen: boolean): boolean {
   return payCardOpen || !(w.trucksByCompany.get(c.id) ?? []).some((t) => t.status === "idle");
+}
+
+/**
+ * Page batch P14, item 10: with the dispatcher off (no bid order), "Set your dispatcher before you go" (orders) is not done,
+ * and comes before "The reload", so once a delivery left a truck empty it took the caption back and the reload's moment
+ * never played. It waits for the reload while: no bid order, a second load delivered, the reload not done, a truck standing
+ * idle with no load, and the reload's moment not yet said or skipped (`said`). Then the reload plays once, and orders comes back.
+ */
+export function reloadAhead(w: World, c: Company, said: boolean): boolean {
+  if (said || c.orders.some((o) => o.kind === "bid") || c.delivered < 2 || c.delivered >= 3 || reloadPicked(w, c)) return false;
+  return (w.trucksByCompany.get(c.id) ?? []).some((t) => t.status === "idle" && t.loadId === null);
 }
 
 /**

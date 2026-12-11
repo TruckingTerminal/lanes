@@ -162,6 +162,9 @@ export function costChipWord(line: string, ref: string): string {
   // Page batch P13, item 4: and the diesel a truck burns while its driver rests for the night on the road (sites.ts posts it
   // to the same sink on the ref "rest:{truck}"), which Money's row counts with it.
   if (line === "fuel" && ref.startsWith("rest:")) return PENDING.chipRestFuel;
+  // Page batch P14, item 5: per diem (labor.ts posts it to sink:per_diem on the ref "perdiem:{driver}") by its own name;
+  // wages, and a bus fare on the same sink, keep the row's.
+  if (line === "wages" && ref.startsWith("perdiem:")) return PENDING.chipPerDiem;
   return ((MONTH.row as Record<string, string | undefined>)[line] ?? line).toLowerCase();
 }
 

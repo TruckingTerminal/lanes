@@ -25,7 +25,7 @@ import { FIXES } from "../copy-fixes.js";
 import { aboutFd } from "../brokersignal.js";
 import { emptyRun } from "../rolling.js";
 import { askFigures, askLines, homeNoDrive, spanLabel, whenAt } from "../windowsui.js";
-import { exitHomeTap, homeDaysOf, homeTap, returnLeaseTap, runTap, type TapAsk } from "../sitsui.js";
+import { exitHomeTap, homeDaysOf, homeTap, returnLeaseOpens, returnLeaseTap, runTap, type TapAsk } from "../sitsui.js";
 import { TwoTap } from "./SitsUI.js";
 
 /**
@@ -123,7 +123,8 @@ export function WhatNowAnswer(): JSX.Element | null {
  * (the home-due "Send home"; a stranded truck's run home), the truck and its confirm: the first tap opens P9's row in the
  * button's place (ui/SitsUI.tsx TwoTap), and the row's action does `go`.
  */
-export type Words = { action: string; reason: string; button: string; go: () => void; red?: boolean; tap?: { t: Truck; x: TapAsk } };
+// Page batch P14, item 9: `noButton`, an answer that offers no button now (a lease inside its minimum term).
+export type Words = { action: string; reason: string; button: string; go: () => void; red?: boolean; tap?: { t: Truck; x: TapAsk }; noButton?: boolean };
 
 /** What now?'s top answer now, for the return card's last row (R21). */
 export function whatNowWords(): Words | null {
@@ -206,6 +207,10 @@ function words(a: NextAction): Words {
       // Page batch P11, item 1: returning the lease can't be undone: P9's second tap, the row with the engine's effects.
       if (l?.kind === "lease") {
         const lt = w.trucks[l.truckId - 1]!;
+        // Page batch P14, item 9: inside the lease's minimum term the engine refuses the return (capacity.ts returnLease):
+        // the answer gives the day it opens (returnLeaseOpens) and no button.
+        const opens = returnLeaseOpens(w, lt);
+        if (opens) return { red: true, action: NOW.leaseAction(truckNo(l.truckId)), reason: `${reason} ${NOW.leaseReason2(fd(leaseMinFor(w, lt)))} ${opens}`, button: NOW.leaseButton, go: () => {}, noButton: true };
         return { red: true, action: NOW.leaseAction(truckNo(l.truckId)), reason: `${reason} ${NOW.leaseReason2(fd(leaseMinFor(w, lt)))}`, button: NOW.leaseButton, go: () => act({ type: "return_lease", truckId: l.truckId }, NOW.leaseButton), tap: { t: lt, x: { ...returnLeaseTap(w, lt), key: "now:lease:return" } } };
       }
       if (l?.kind === "sell") return { red: true, action: NOW.sellAction(truckNo(l.truckId)), reason: `${reason} ${NOW.sellReason2(fd(l.valueFd), fd(a.debt.shortFd))}`, button: NOW.sellButton, go: () => setTab("fleet") };
@@ -371,11 +376,12 @@ function idleReason(w: World, truckId: number, profitFd: number, grossFd: number
  * The answer's button (What now?, the return card's last row): one tap does it, or, for an answer with a `tap` (page batch
  * P10, item 1), the first opens the confirm row in its place and the row's action does it. `done` closes the answer after.
  */
-export function AnswerButton({ view, done }: { view: Words; done: () => void }): JSX.Element {
+export function AnswerButton({ view, done }: { view: Words; done: () => void }): JSX.Element | null {
   const go = () => {
     view.go();
     done();
   };
+  if (view.noButton) return null;
   if (!view.tap) {
     return (
       <Btn sm primary onClick={go}>

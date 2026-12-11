@@ -7,7 +7,7 @@ import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
-import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
@@ -339,7 +339,8 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
           {PENDING.nextMore(rest.length)}
         </Btn>
       ) : null}
-      <p class="muted small">{insteadLine(w, c, t)}</p>
+      {/* Page batch P14, item 3: under a first card the round places no bid on, the line says the round is for other loads. */}
+      <p class="muted small">{insteadLine(w, c, t, cards[0]!)}</p>
     </div>
   );
 }
@@ -400,6 +401,8 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {held ? <p class="small muted nextheld">{held}</p> : null}
       <p class="muted small">{PENDING.nextCardLeaves(to, x.outRatio.toFixed(2))}</p>
       {x.mark ? <p class="small warn nextmark">{nextMarkLine(w, ownerOf(t), x.mark)}</p> : null}
+      {/* Page batch P14, item 3: a load the dispatcher bids on at the next round: its rate, the round and the profit if it wins. */}
+      {x.bid ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}
       <div class={isPhone() ? "stack" : "row"}>
         {/* Page batch P11, item 1: Book now takes P9's second tap, the row with the card's own lane, empty miles and profit
             (sitsui.ts nextBookTap); the row's action is the one tap's book, days-off warning and all. Bid stays one tap

@@ -5,7 +5,7 @@ import { MoveMoneyLink } from "./Brokerage.js";
 import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, shortDate, usd, plural } from "../../format.js";
 import { DEBT, MONEY } from "../../copy.js";
-import { invoices, milesOf, weekCosts } from "../../ledger.js";
+import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekCosts } from "../../ledger.js";
 import { FinanceLinks } from "./Finance.js";
 import { Fig } from "../Explain.js";
 import { cashDipAhead, cushion, debtCountdown } from "../../figures.js";
@@ -23,6 +23,7 @@ import { depositWhole } from "../../board.js";
 import { RESERVE } from "../../copy-reserve.js";
 import { reserveCard, reserveDebtLine, reserveNeed } from "../../reserveui.js";
 import { ReserveCardView, ReserveSheet, withdrawShort } from "../ReserveCard.js";
+import { whenAt } from "../../windowsui.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -58,6 +59,9 @@ export function Money(): JSX.Element {
   const owed = invoices(w, c);
   const week = weekCosts(w, c);
   const idleFuel = idleFuelWeek(w, c);
+  // Page batch P14, items 4 and 5: the fuel tax so far this month, and per diem's rule and whether it charges now.
+  const tax = fuelTaxSoFar(w, c);
+  const perDiem = perDiemRule(w, c);
   const loans = loanRows(w, c);
   const loanWeek = loans.reduce((s, l) => s + l.weeklyFd, 0);
   const ef = w.cfg.equipmentFinance;
@@ -242,12 +246,20 @@ export function Money(): JSX.Element {
             [MONEY.leaseMin, `${fdFull(week.leaseMinimum)} FD`],
             [MONEY.insurance, <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(week.insurance)} FD`}</Fig>],
             [MONEY.yard, `${fdFull(week.yard)} FD`],
-            [MONEY.perDiem, MONEY.perDiemValue(fdFull(week.perDiemPerDay))],
+            // Page batch P14, item 5: the rule's rate and when it applies, with a sleeper's half, and whether it charges now.
+            [MONEY.perDiem, PENDING.moneyPerDiem(fdFull(perDiem.perDay), perDiem.sleepers === 0 ? null : perDiem.sleepers === perDiem.trucks ? "all" : fdFull(perDiem.perDay / 2), perDiem.nowFd >= 0.5 ? fdFull(perDiem.nowFd) : null), "stack"],
             // Page batch P13, item 4: the idle fuel this week so far, once any truck has burned some, and when it is charged.
             ...(idleFuel >= 0.5
               ? ([
                   [PENDING.moneyIdleFuel, PENDING.moneyIdleFuelValue(fdFull(idleFuel))],
                   ["", <span class="small muted">{PENDING.moneyIdleFuelNote}</span>, true],
+                ] as ([string, string] | [string, JSX.Element, boolean])[])
+              : []),
+            // Page batch P14, item 4: the fuel tax the month's gallons so far bear, charged at the month's close (not this week's).
+            ...(tax
+              ? ([
+                  [PENDING.moneyFuelTax, `${fdFull(tax.fd)} FD`],
+                  ["", <span class="small muted">{PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true))}</span>, true],
                 ] as ([string, string] | [string, JSX.Element, boolean])[])
               : []),
             // The player's long runs, item 1: the loans' payments are a week's cost too, and missed ones say what follows.

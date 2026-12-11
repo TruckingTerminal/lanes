@@ -1,5 +1,6 @@
 import {
   bestRunFor,
+  repositionPaysOn,
   bookingCapWouldBlock,
   breakEvenCosts,
   brokerBooks,
@@ -65,7 +66,7 @@ import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
-import { bidsNow, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { truckNumber } from "./trucknos.js";
 import { truckPlan, whenAt } from "./windowsui.js";
@@ -933,9 +934,23 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
     }
     const lane = lost.fromPlace !== null && lost.toPlace !== null ? `${placeWithState(w, lost.fromPlace)} → ${placeWithState(w, lost.toPlace)}` : PENDING.didALoad;
     const win = lost.winner;
-    return PENDING.sitLosing(n, trailer, nextRoundHH(w), from, to, lost.rate.toFixed(2), lane, win ? win.name : null, win ? win.rate.toFixed(2) : "", win?.why ? PENDING.lostBeat[win.why] : null);
+    return PENDING.sitLosing(n, trailer, nextRoundHH(w), from, to, lost.rate.toFixed(2), lane, win ? win.name : null, win ? win.rate.toFixed(2) : "", win?.why ? PENDING.lostBeat[win.why] : null, lostAtFloor(w, t, lost), losingWhat(c));
   }
   return lead + shortLine(w, c, t, why, from, to);
+}
+
+/** Page batch P14, item 2: whether a truck's lost bid (lastLostBid's) had its rate set by the floor, from its log entry. */
+export function lostAtFloor(w: World, t: Truck, lost: { t: number; loadId: number }): boolean {
+  return dispatchLogOf(w, t.companyId).some((e) => e.kind === "bid" && e.truckId === t.id && e.loadId === lost.loadId && e.t === lost.t && e.result === "lost" && e.atFloor);
+}
+/**
+ * Page batch P14, item 2: after a losing bid, what the owner can do, true of the form: the floor's margin as set (the floor
+ * order's, the owner's pick; it eases as the truck waits) and the form's least (0, dispatcherform.ts), and Book now by hand.
+ */
+export function losingWhat(c: Company): string {
+  const floor = c.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
+  const pct = Math.round((floor?.breakEvenPlusPct ?? 0) * 100);
+  return PENDING.losingWhat(PENDING.limitsFloorWords(pct), pct <= 0);
 }
 
 /**
@@ -957,7 +972,7 @@ function promiseLine(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, tr
   if (lost) {
     const lane = lost.fromPlace !== null && lost.toPlace !== null ? `${placeWithState(w, lost.fromPlace)} → ${placeWithState(w, lost.toPlace)}` : PENDING.didALoad;
     const win = lost.winner;
-    return PENDING.sitLosing(n, trailer, hh, from, to, lost.rate.toFixed(2), lane, win ? win.name : null, win ? win.rate.toFixed(2) : "", win?.why ? PENDING.lostBeat[win.why] : null) + skip;
+    return PENDING.sitLosing(n, trailer, hh, from, to, lost.rate.toFixed(2), lane, win ? win.name : null, win ? win.rate.toFixed(2) : "", win?.why ? PENDING.lostBeat[win.why] : null, lostAtFloor(w, t, lost), losingWhat(c)) + skip;
   }
   const row = rowOf(w, c, t, l.id);
   const be = (row?.be ?? b.breakEven).toFixed(2);
@@ -1408,13 +1423,14 @@ export function afterHomeTap(w: World, c: Company, t: Truck, which: "work" | "da
   const job = queuedJob(w, c, t);
   const hw = w.cfg.fatigue.homeward;
   // Page batch P13, item 6: the run home's cost from the job's end, by the idle row's estimate (afterRunHome).
-  const run = which === "work" ? afterRunHome(w, c, t) : null;
+  // Page batch P14, item 7: Home time's row gives the same run home, the figures of the Send home row beside it.
+  const run = afterRunHome(w, c, t);
   // Page batch P13, item 3: the days off end no sooner than the job in hand (windows.ts freeOf) and the days after it.
   const due = which === "days" ? homeMinimumDue(w, t, freeOf(w, t).run.t + days * w.cfg.time.gameMinutesPerDay) : null;
   return {
     key: `home:after:${which}`,
     sig: [w.round, t.status, t.loadId ?? "", t.nextLoadId ?? "", job.mi ?? "", run?.fd ?? "", due ?? "", which === "work" ? "" : days].join("|"),
-    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi, run?.fd ?? null, run?.cash ?? false) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days, due),
+    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi, run?.fd ?? null, run?.cash ?? false) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days, due, job.end && job.mi && run ? PENDING.afterDaysRun(job.end, job.mi, run.fd, run.cash) : null),
     go: which === "work" ? PENDING.sitConfirmHomeGo : PENDING.homeConfirmDaysGo,
   };
 }
@@ -1515,6 +1531,41 @@ export function refurbTap(w: World, tr: { id: number; type: Equipment }): TapAsk
 }
 
 /** A tap on such a button: its confirm, in place of any other (one at a time); nothing else. */
+/**
+ * Page batch P14, item 6: Julia's "Turn it on" for the reposition order (ui/OrderOffers.tsx), its second tap. What it switches
+ * on (game.ts DEFAULT_ORDERS' reposition order: after `rounds` idle rounds, a hub within `mi` hub miles; with repositionPays
+ * on for the company, board.ts orderTarget: only a hub where a load pays with the run counted, and only a run whose cash is
+ * within emptyRun.cashShare of the company's cash, truckSits.ts payingMoves.fails), what a run costs (the truck's best run
+ * now, bestRunFor within the order's miles, else a mile of an empty run from the truck's town to the nearest other market by road:
+ * trips.ts emptyRunCost, its cash where the limits are on, as rolling.ts emptyRun reads it), and where to switch it off.
+ * `t`, the truck that stood where nothing paid (or the company's first); `rounds` and `mi`, the order's own.
+ */
+export function offerRunTap(w: World, c: Company, t: Truck | null, rounds: number, mi: number): TapAsk {
+  const pays = repositionPaysOn(w, c);
+  const share = pays ? cashShareWords(w) : null;
+  const cash = w.cfg.dispatcher.limits.enabled;
+  let cost: string | null = null;
+  if (t) {
+    const best = pays && t.status === "idle" ? bestRunFor(w, t, mi) : null;
+    const fd = best ? (cash ? best.cashFd : best.costFd) : 0;
+    if (best && best.emptyMi >= 1) cost = PENDING.offerRunNow(truckNumber(w, t), placeWithState(w, placeOfHub(best.hub)), fdFull(Math.round(best.emptyMi)), fdFull(Math.round(fd)), (fd / best.emptyMi).toFixed(2), cash);
+    else {
+      // The nearest other market by road from the town the truck stands in (placeLegMiles), never through the hubs' own miles.
+      let near = -1;
+      let nearMi = Infinity;
+      for (let j = 0; j < w.net.hubs.length; j++) {
+        if (j === t.hub) continue;
+        const d = placeLegMiles(w, t.place, placeOfHub(j));
+        if (d < nearMi) (near = j), (nearMi = d);
+      }
+      const r = near >= 0 ? emptyRunCost(w, t, t.hub, near) : null;
+      if (r && r.mi >= 1) cost = PENDING.offerRunMile(((cash ? r.cashFd : r.costFd) / r.mi).toFixed(2), cash);
+    }
+  }
+  const ask = PENDING.offerRunAsk(rounds, fdFull(mi), pays, share, cost);
+  return { key: "offer:reposition", sig: ask, ask, go: PENDING.offerYes };
+}
+
 export const tapAsk = (t: { id: number }, x: TapAsk): SitConfirm => ({ truckId: t.id, key: x.key, sig: x.sig });
 
 /** Whether the confirm open is this button's, on this truck, against the figures it shows now. */

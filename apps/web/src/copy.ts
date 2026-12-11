@@ -1177,8 +1177,6 @@ export const MONTH = {
   payDown: "Earlier bills paid this month",
   lines: (loads: number, onTime: string, loaded: string, all: string, share: string) => `${loads === 1 ? "1 load" : `${loads} loads`} delivered · ${onTime} on time · ${loaded} of ${all} miles loaded (${share})`,
   noLoads: "No loads delivered.",
-  /** labor.owner.drawStays: break-even prices the owner's driving, but the draw stays in cash (engineering's, for the writer). */
-  draw: (fd: string) => `Kept includes ${fd} FD of your draw as the driver: it stayed with the company.`,
   none: "Your first month's report comes at its close.",
   /** The report's rows: earned, spent, and the other ways cash moved (a negative label where the sign flips its sense). */
   row: {

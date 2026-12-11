@@ -40,10 +40,10 @@ import {
   type Truck,
   type World,
 } from "@lanes/engine";
-import { boardRows, ceilingShown, marketHeat, type BoardRow } from "./board.js";
+import { boardRows, ceilingShown, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
-import { fdFull, hoursLabel, plural, TRAILER_NAME } from "./format.js";
+import { fdFull, hoursLabel, plural, profitSigned, TRAILER_NAME } from "./format.js";
 import { paysFrom } from "./exits.js";
 import { emptyRun } from "./rolling.js";
 import { truckNumber } from "./trucknos.js";
@@ -226,6 +226,40 @@ export interface NextCard {
   outRatio: number;
   /** The first of the dispatcher's limits that stops it; null inside them, or with the dispatcher not bidding. */
   mark: NextMark | null;
+  /**
+   * Page batch P14, item 3: the dispatcher's own bid on this load at the next round, from the engine's answer
+   * (dispatcherWouldBid, as wouldBidOf reads it): its rate, the round's minute, the page's profit at that rate (board.ts
+   * profitOver, as the card's Book now profit is), and the floor it bid from (the answer's own); null where it places none.
+   */
+  bid: NextBid | null;
+}
+export interface NextBid {
+  rate: number;
+  roundT: number;
+  profitFd: number;
+  floor: number;
+}
+
+/** Page batch P14, item 3: the engine's bid on a card's load at the next round (NextCard.bid), or null. */
+export function nextBidOf(w: World, c: Company, truck: Truck, row: BoardRow): NextBid | null {
+  if (!dispatcherBids(w, c)) return null;
+  const ans = wouldBidOf(w, c, truck);
+  const b = ans && ans.skip === null ? ans.bids.find((x) => x.loadId === row.l.id) : undefined;
+  if (!ans || !b) return null;
+  return { rate: b.rate, roundT: ans.roundT, profitFd: profitOver(w, truck, b.rate, row.be, row.l.miles, row.l), floor: b.floor };
+}
+
+/**
+ * Page batch P14, item 3: a card's line on its dispatcher's bid (NextCard.bid): where Book now is under the floor the bid
+ * came from, that the dispatcher won't book it there; then the rate it bids at the round, and the profit at that rate if it
+ * wins. Null with no bid.
+ */
+export function nextBidLine(w: World, x: NextCard): string | null {
+  const b = x.bid;
+  if (!b) return null;
+  const l = x.row.l;
+  const under = l.bookNow < b.floor - 0.005 ? PENDING.nextWontBook(l.bookNow.toFixed(2), rateShown(l, b.floor)) : null;
+  return PENDING.nextBidsAt(rateShown(l, b.rate), whenAt(w, b.roundT), profitSigned(b.profitFd), under);
 }
 
 const DAY_MIN_FLOOR = 60;
@@ -341,7 +375,7 @@ export function nextThree(w: World, c: Company, truck: Truck): NextCard[] {
     // 07:00 to load" for a load its sheet loads Fri 18:00. The days and the pick stay on the engine's plan.
     const run = truckPlan(w, truck, row.l, reach) ?? reach;
     const readyT = truck.status === "idle" && !readyToday(w, row.l) && row.l.readyT !== undefined ? row.l.readyT : null;
-    cards.push({ row, pick: "best", netFd: row.profitBook, days, perDayFd: row.profitBook / days, payFd: owner && row.draw >= 0.5 ? row.draw : null, pickupT: run.pickupT, loadT: run.loadT ?? run.pickupT, deliverByT: row.l.latestDeliveryT ?? row.l.appointmentT, readyT, outRatio: marketHeat(w, row.l.dest, row.l.equipment), mark: nextMark(w, c, truck, row, fromHub, free.place) });
+    cards.push({ row, pick: "best", netFd: row.profitBook, days, perDayFd: row.profitBook / days, payFd: owner && row.draw >= 0.5 ? row.draw : null, pickupT: run.pickupT, loadT: run.loadT ?? run.pickupT, deliverByT: row.l.latestDeliveryT ?? row.l.appointmentT, readyT, outRatio: marketHeat(w, row.l.dest, row.l.equipment), mark: nextMark(w, c, truck, row, fromHub, free.place), bid: nextBidOf(w, c, truck, row) });
   }
   const byDay = [...cards].sort((a, b) => b.perDayFd - a.perDayFd || a.row.l.id - b.row.l.id);
   // Page batch P2, G5: the first card is a load ready today when there is one.
@@ -399,6 +433,9 @@ export function nextMarkLine(w: World, c: Company, m: NextMark): string {
   if (m.kind === "home") return PENDING.nextWontHome(m.none);
   if (m.kind === "wont") return PENDING.nextWont(wontWords(w, m.why, m.opensT));
   if (m.most) return PENDING.nextWont(PENDING.wontFloorMost(ceilingShown(m.rate), m.floor.toFixed(2), m.yours ?? null));
+  // Page batch P14, item 3: Book now under the floor, on a load the engine's answer does not read now (past the reach, ready
+  // on a later day, a truck it reads no load for): the dispatcher won't book it, which is all the page can say; it may yet
+  // bid on it at a later round, so not "won't take it".
   return PENDING.nextWontFloor(m.rate.toFixed(2), m.floor.toFixed(2), m.yours ?? null);
 }
 
@@ -460,7 +497,7 @@ export function easedYours(w: World, c: Company, t: Truck, yours: number): strin
  * they have widened while the truck sits (dispatcherLimits.ts reachLimit), or that it is off and the truck waits. "Off":
  * no bid order, or the orders wait for the owner's first bid by hand (standingOrders.ts ordersWaitForHand).
  */
-export function insteadLine(w: World, c: Company, t: Truck): string {
+export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | null = null): string {
   const bid = find(c.orders, "bid");
   if (!bid || ordersWaitForHand(w, c)) return PENDING.nextLoadsOff;
   // Page batch P7, item 10: a truck on a job (loaded, or waiting at a dock). The line said "your dispatcher bids at Sun
@@ -484,7 +521,13 @@ export function insteadLine(w: World, c: Company, t: Truck): string {
   const widened = lim && lim.currentMi > lim.ownerMi + 0.5 ? PENDING.nextReachWidened(fdFull(lim.ownerMi)) : null;
   const now = floorNowPct(w, c, t);
   const yours = floorPickEased(c, now);
-  return PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, PENDING.limitsFloorWords(Math.round(now * 100)), fdFull(mi), widened, yours !== null ? easedYours(w, c, t, yours) : null);
+  // Page batch P14, item 3: under a first card the round places no bid on (not ready until a later day, outside the region
+  // or the empty miles, the driver due home), the line says the round is for other loads.
+  // The producer's amendment: only where the engine's answer reads the round for this truck (wouldBidOf with no skip); with
+  // no answer the page cannot say which loads the round is for.
+  const ans = wouldBidOf(w, c, t);
+  const other = first !== null && first.bid === null && ans !== null && ans.skip === null;
+  return PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, PENDING.limitsFloorWords(Math.round(now * 100)), fdFull(mi), widened, yours !== null ? easedYours(w, c, t, yours) : null, other);
 }
 
 /** Page batch P7, item 10: a truck on a job's reading of the next round, from the engine's answer; null when it names no bid. */
@@ -567,7 +610,11 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // Page batch P5, B3: a won bid's empty miles past the owner's own figure say so (pastYours).
     const past = e.result === "won" ? pastYours(w, c, e) : null;
     const empty = e.dhMi !== undefined && e.dhMi >= 0.5 ? PENDING.didEmptyMi(fdFull(Math.round(e.dhMi))) + (past ? PENDING.didPastYours(past.own, past.hours) : "") : "";
-    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty);
+    // Page batch P14, item 2: a lost bid whose rate the floor set (the entry's atFloor) says so. The producer's amendment: only
+    // where a carrier won it at a lower rate; a bid lost because the truck won another load, or that no carrier took, or that a
+    // dearer carrier won, was not lost to its floor.
+    const underbid = e.result === "lost" && e.atFloor && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
+    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : "");
   }
   if (e.kind === "book") return PENDING.didBook(when, no, lane(e), e.rate.toFixed(2), e.via === "tender", profit(e));
   if (e.kind === "notice") {

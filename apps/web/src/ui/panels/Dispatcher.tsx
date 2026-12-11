@@ -294,6 +294,8 @@ export function DispatcherCard(): JSX.Element {
         <input type="number" id="o-pct" step="1" min="0" max="120" defaultValue={text("o-pct", f0.pct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
         <span class="muted">{bid?.price.mode === "ceilingPct" ? DISPATCHER.ceilingSuffix : "%"}</span>
       </div>
+      {/* Page batch P14, item 2: what sets a bid when loads clear under the floor (standingOrders.ts priceLoad, floorRate). */}
+      {(bid?.price.mode ?? "clearsNear") === "clearsNear" ? <p class="muted small bidfloorline">{PENDING.bidFloorLine}</p> : null}
       <div class="row">
         {/* Page batch P4, L5: the pickup's empty miles, not an empty run (the run order is under More rules). */}
         <Label for="o-dh">{PENDING.emptyUpToPickup}</Label>

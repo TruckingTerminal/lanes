@@ -4,6 +4,8 @@ import { PENDING } from "../copy-pending.js";
 import { DEFAULT_ORDERS } from "../game.js";
 import { wallTrucks } from "../logic.js";
 import { act, bumpData, carrierCo, markKey, S, setOnboard, useData } from "../state.js";
+import { offerRunTap } from "../sitsui.js";
+import { TwoTap } from "./SitsUI.js";
 import { Btn } from "./bits.js";
 import { Julia } from "./Walkthrough.js";
 
@@ -54,19 +56,37 @@ export function OrderOffers(): JSX.Element | null {
   };
   // Page batch P12, item 9: the move's offer says what it costs (offerRepositionCost).
   const text = k === "reposition" ? PENDING.offerRepositionCost : k === "contracts" ? PENDING.offerContracts : PENDING.offerBookNow;
+  const buttons = (onYes: (ev: MouseEvent) => void) => (
+    <div class="row">
+      <Btn sm primary onClick={onYes}>
+        {PENDING.offerYes}
+      </Btn>
+      <Btn sm ghost onClick={() => (done(), bumpData())}>
+        {PENDING.offerNo}
+      </Btn>
+    </div>
+  );
+  // Page batch P14, item 6: the move's "Turn it on" takes the second tap, its row naming what it switches on, how far a run
+  // goes, what it costs and where to switch it off (sitsui.ts offerRunTap). The order's own rounds and miles.
+  let tap = null;
+  if (k === "reposition") {
+    const base = DEFAULT_ORDERS.find((o): o is Extract<StandingOrder, { kind: "reposition" }> => o.kind === "reposition")!;
+    const mi = typeof base.to === "object" && "openLoadsWithinMi" in base.to ? base.to.openLoadsWithinMi : 0;
+    const t = wallTrucks()[0] ?? S.game!.w.trucksByCompany.get(c.id)?.[0] ?? null;
+    tap = offerRunTap(S.game!.w, c, t, base.afterIdleRounds, mi);
+  }
   return (
     <div class="caption iuliia">
       <Julia mood="point" size={64} />
       <div class="stack">
         <span class="small">{text}</span>
-        <div class="row">
-          <Btn sm primary onClick={yes}>
-            {PENDING.offerYes}
-          </Btn>
-          <Btn sm ghost onClick={() => (done(), bumpData())}>
-            {PENDING.offerNo}
-          </Btn>
-        </div>
+        {tap ? (
+          <TwoTap t={{ id: 0 }} x={tap} go={yes}>
+            {(ask) => buttons(ask)}
+          </TwoTap>
+        ) : (
+          buttons(yes)
+        )}
       </div>
     </div>
   );

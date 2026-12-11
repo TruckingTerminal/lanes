@@ -7,7 +7,7 @@ import { dayOf, type Company, type World } from "@lanes/engine";
 const DISPATCHER_LINE_DAYS = 2;
 import { settleShown, useSettled } from "../settle.js";
 import { GAME_CONFIG } from "../game.js";
-import { haulSubject, ordersWait, skippedSteps, stepDo, stepKey, stepText, walkProgress, walkSteps, type Mood, type WalkStep } from "../walkthrough.js";
+import { haulSubject, ordersWait, reloadAhead, skippedSteps, stepDo, stepKey, stepText, walkProgress, walkSteps, type Mood, type WalkStep } from "../walkthrough.js";
 import { iuliiaFace, iuliiaMuted, iuliiaNow, setIuliiaMuted } from "../iuliia.js";
 import { ASSETS, hasAsset } from "../mapart.js";
 import { drawPortrait, type PortraitMood } from "../portrait.js";
@@ -176,6 +176,32 @@ function loadBeats(beats: string[]): string[] {
   return beats.map((x, i) => (i === 1 ? b.chip : i === beats.length - 1 && b.first ? b.first : x));
 }
 
+/**
+ * Page batch P14, item 8: after her Next, her card's top comes back under the bar, so the new beat is read from its first
+ * word: in the phone sheet's scroller (.sheetbody), in a laptop's panel scroller (.panelbox), and in the window under the
+ * sticky top bar (and a laptop's sticky rack bar) when the card's top has gone above it or below the screen. Read once the
+ * new beat has drawn (two frames); the card stays the same element across beats (settleShown).
+ */
+export function walkTop(card: Element | null): void {
+  if (!card || typeof window === "undefined") return;
+  const gap = 8;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!card.isConnected) return;
+      // The producer's amendment: the nearest ancestor that scrolls. On a phone the card sits in a .panelbox that does not
+      // scroll, inside the .sheetbody that does; taking the nearest of the two by name left the sheet where it was.
+      let box: HTMLElement | null = card.parentElement;
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      if (box) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
+      const bar = [...document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")]
+        .filter((b) => getComputedStyle(b).position === "sticky")
+        .reduce((m, b) => Math.max(m, b.getBoundingClientRect().bottom), 0);
+      const top = card.getBoundingClientRect().top;
+      if (top < bar + gap || top > window.innerHeight - 4 * gap) window.scrollBy({ top: top - bar - gap });
+    }),
+  );
+}
+
 /** Her beats over the Truck and Loads screens until the first load (TUTORIAL): one card, Next, the last one's way on. */
 export function FirstLoad(): JSX.Element | null {
   useData();
@@ -201,7 +227,7 @@ export function FirstLoad(): JSX.Element | null {
           <p class="small">{b.beats[b.i]}</p>
           <div class="row">
             {!last ? (
-              <Btn sm primary onClick={() => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark())}>
+              <Btn sm primary onClick={(ev: MouseEvent) => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
                 {CAPTION.next}
               </Btn>
             ) : b.screen === "truck" ? (
@@ -249,7 +275,11 @@ function currentStep(): WalkStep | null {
 /** Page batch P11, item 7: the page's reasons a step waits (walkthrough.ts ordersWait): the pay card open, no truck idle. */
 function stepWaits(step: WalkStep): boolean {
   const g = S.game!;
-  return step.id === "orders" && ordersWait(g.w, g.player!, S.delivered !== null);
+  if (step.id !== "orders") return false;
+  const c = g.player!;
+  // Page batch P14, item 10: with the dispatcher off, orders also waits for "The reload" to play once (reloadAhead).
+  const said = S.onboard.seen.includes(stepKey(g.w, c, "say:reload")) || skippedSteps(S.onboard.seen, g.w, c).includes("reload");
+  return ordersWait(g.w, c, S.delivered !== null) || reloadAhead(g.w, c, said);
 }
 
 /**
@@ -301,7 +331,8 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
             </p>
           ))}
           <div class="row">
-            <Btn sm primary onClick={mark}>
+            {/* Page batch P14, item 8: a next step's moment in the same card is read from its top. */}
+            <Btn sm primary onClick={(ev: MouseEvent) => (mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
               {CAPTION.next}
             </Btn>
             {step.id === "law" && S.tab !== "company" ? (

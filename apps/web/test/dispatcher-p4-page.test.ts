@@ -174,8 +174,8 @@ describe("U2: the floor's easing is said where it is picked and where it shows",
     expect(floorPickEased(c, 0.1)).toBeNull();
     expect(floorPickEased({ ...c, orders: switchOnOrders(c.orders, { regionMi: null, margin: 0, cheapOut: false }) } as Company, 0)).toBeNull();
     // The Next load card's floor mark and the idle card's reason say it too.
-    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3, yours: PENDING.limitsFloorYours(10) })).toBe("Your dispatcher won't take it: Book now pays 2.10 a mile, under your floor of 2.30 for it (+10% as you set it).");
-    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3 })).toBe("Your dispatcher won't take it: Book now pays 2.10 a mile, under your floor of 2.30 for it.");
+    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3, yours: PENDING.limitsFloorYours(10) })).toBe("Your dispatcher won't book it at 2.10 a mile, under your floor of 2.30 for it (+10% as you set it).");
+    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3 })).toBe("Your dispatcher won't book it at 2.10 a mile, under your floor of 2.30 for it."); // Page batch P14, item 3: "won't book it"
     // Page batch P6, A1: the idle card's floor reason no longer gives the floor or its easing (the Leave-it line carries it).
     expect(src("sitsui.ts")).not.toContain("easedYours(w, c, t, yours)");
   }, 120_000);

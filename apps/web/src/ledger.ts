@@ -1,4 +1,4 @@
-import { insuredValue, leaseValueFd, stakeDiscount, yardPerTruck, type Company, type Truck, type World } from "@lanes/engine";
+import { dayOf, insuredValue, leaseValueFd, stakeDiscount, yardPerTruck, type Company, type Truck, type World } from "@lanes/engine";
 
 /**
  * Money as a ledger (specs/first-ten-minutes.md, S8): what is owed to the company and when, what this week will cost
@@ -65,6 +65,32 @@ export function weekCosts(w: World, c: Company): WeekCosts {
     perDiemPerDay += w.cfg.labor.driver.perDiemFd * (t.mods.sleeper ? 0.5 : 1);
   }
   return { leaseMinimum, insurance, insuranceLiability, insuranceDamage, yard, perDiemPerDay };
+}
+
+/**
+ * Page batch P14, item 4: the fuel tax on the month's gallons so far (fuelTax.ts monthlyFuelTax: every gallon burned in the
+ * month, on the road as each trip settles and idling at each day's end, Company.fuelGalMonth, taxed at costs.fuelTax.perGal
+ * at the month's close), the rate, and the minute the close charges it (step.ts: the end of the day before a multiple of
+ * time.daysPerMonth, as figures.ts nextEvent reads it). Read from the world, never stored; null with the tax off or no
+ * gallon burned this month.
+ */
+export function fuelTaxSoFar(w: World, c: Company): { fd: number; perGal: number; closesT: number } | null {
+  const k = w.cfg.costs.fuelTax;
+  if (!k.enabled || !(c.fuelGalMonth > 0)) return null;
+  let m = dayOf(w.t, w.cfg);
+  while ((m + 1) % w.cfg.time.daysPerMonth !== 0) m++;
+  return { fd: c.fuelGalMonth * k.perGal, perGal: k.perGal, closesT: (m + 1) * w.cfg.time.gameMinutesPerDay };
+}
+
+/**
+ * Page batch P14, item 5: per diem as the rule charges it (labor.ts dailyDrivers): at each day's end, for each driver of a
+ * truck that stood idle away from home all that day (idle a full day or more, undriven); a sleeper halves it. `perDay`, the
+ * rule's rate (labor.driver.perDiemFd); `sleepers`, how many of the company's trucks have a sleeper, of `trucks`; `nowFd`,
+ * what a day costs at the trucks as they stand now (weekCosts' perDiemPerDay, 0: not charging now).
+ */
+export function perDiemRule(w: World, c: Company): { perDay: number; sleepers: number; trucks: number; nowFd: number } {
+  const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
+  return { perDay: w.cfg.labor.driver.perDiemFd, sleepers: trucks.filter((t) => t.mods.sleeper).length, trucks: trucks.length, nowFd: weekCosts(w, c).perDiemPerDay };
 }
 
 /** Miles: the company's standing in the beta. */
