@@ -1,5 +1,97 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-11 — the producer, on a first-time player's pass over the P17 build and on page batch P18 (0151fd8, with a
+  follow-up at 22d6d18), the page reads the round's answer as the round will find the truck, Defaults puts back a new
+  game's rules, and a driver due home is told of the run home: live on 2026-12-11 as a page-only republish, with no
+  rules change and no restart.
+  1. The player's verdict. A first-time player at phone width, on the P17 build, said "Nearly" and gave 7 of 10, the
+     third pass running at that mark. The month added up to profit and cash in its world (9 loads, cards +17,312, of
+     which 2 the player booked for +3,107 and 7 the dispatcher booked for +14,205). One bid lost, and the truck sat
+     about 2.3 days with a paying Book now on its card, a seventh test world to show it. It had one blocker. Idle at
+     Kingman, the card read "Leave it and your dispatcher bids 3.63 at Wed 18:00: about +1,004 if it wins." and "It is
+     the only load it bids on at Wed 18:00", beside a Book now at +2,015; at the round the log read "bid Phoenix, AZ →
+     Bakersfield, CA at 3.87/mi, 183 mi empty (past your 180 mi, after 1 d 4 h idle): won, profit about +210 FD". The
+     same at Billings: "no load to bid on at Tue 18:00, so the truck may sit", then a win 222 mi empty. Its later
+     items: three 250 FD tickets for nights on the shoulder with the night-stop tick off, none of them in Needs you,
+     under a strip that read "Tonight: your dispatcher picks the stop on the way."; with days off ordered on a load
+     ending 273 mi from home, Today said the truck sets off for home at the next round while the card said it may sit,
+     and the log named no run home; every idle reading named a bid under the Book now beside it, and the dispatcher
+     twice won the card's own load for 537 and 660 FD less; a pass closed by weather read "broken down" on the truck
+     card; the month's lessor note came to 3 FD over its row; a card at home counted "22 days from home"; the
+     empty-run order said nothing through two idle rounds; and the idle line named a town seen nowhere else on the
+     screen. It did not reach a lease week the loads did not pay, days off on a load ending inside the home radius, or
+     Needs you at 2.
+  2. The blocker's cause. The page asked the engine what the dispatcher would bid at the round, and the engine built
+     that answer from the truck as it stood at the reading. A truck's reach and its floor both ease with the hours it
+     has no load, so by the round the truck looked farther and asked less than the line had said.
+  3. What P18 does. For an idle truck the page asks the engine on a view of the world at the round's minute: the
+     clock, the driver's days away as each day's end will count them, and the rent week. The line's rate, profit,
+     reach and floor are then the round's; the rules sentence reads "up to 360 mi empty by then (your 180 mi, wider
+     after a day with no load)" where the reach will be wider; and "It is the only load it bids on" stands only where
+     the round's answer holds one bid. Tests play the hours to the round with the board held still and compare the
+     engine's logged bids with the page's reading. Defaults asks first ("Put back a new game's rules? ...") and writes
+     the rules a new game's switch-on gives, keeping the company's other orders. With a driver due home and the truck
+     outside the home radius, the Leave-it line, the idle card and the log say what the home rule does: bids on loads
+     toward home, else the run home empty at a named round with its miles and cost, then the days off. A shoulder
+     ticket stays in Needs you with the month's count and sum, a "Tick it" button behind a confirm row and a "Leave it
+     off"; the strip no longer says the dispatcher picks the stop where no stop is in reach. A stop on the road is
+     named by its cause (held by weather, broken down, out of service, stopped for the police report), and weather and
+     the police report are not counted in Needs you. The month's lessor note gives its sum and its distance from the
+     row. A bid under the card's own Book now adds "Book now makes 1,011 more, and the load is yours now; the bid may
+     win it for less, or lose it." Days off at home read "5 days off, from Sat 00:00 to Thu 00:00, 4 days left", with
+     no count of days from home. The empty-run order says why no run is planned. A pickup the truck cannot make names
+     the load. A won round with named losses reads as one account, and one tap on Stop empty runs opens one row.
+  4. The worker's corrections and limits. "Book now pays" became "makes", the figure being profit. The lines say "its
+     driver is due home", since the engine's flag is set by the owner's order and by the home-time rule alike. For an
+     idle truck the Leave-it line's floor is the round's, which replaces the earlier rule that it reads the floor as
+     it stands now. The log's line for a run home, the shoulder tickets and the cause of a stop are kept by the page,
+     not the engine: a reload loses them, and a stop whose cause the page did not see reads "stopped". The log's
+     no-bid line gives only the rounds the empty-run order had waited, since a reading taken after the round does not
+     see the board the order read.
+  5. QA in a browser. A QA worker at 375 px on the worker's build: 7 passed, 2 failed, 2 not reached. Passed: Defaults
+     (a 5-line row, two buttons 40 px tall, nothing saved before Put back, then the switch-on sheet's rules with every
+     tick off); days off "from Thu 00:00 to Tue 00:00" with "5 days left" and then "4 days left"; "Book now makes
+     1,013 more"; and six rounds where the last reading named the load the round bid on, three of them to the cent.
+     Failed: the log's line for a run home read "116 mi, about 100 FD" for a run the Leave-it line had given as "273
+     mi, about 244 FD" and that cost 244; and two readings said "bids 5.38 at Fri 06:00" where the round bid 5.52 on
+     the same load.
+  6. The producer's first amendments. The run home's log line was priced after the run began, and for a truck already
+     running empty the live world prices a turn at the nearest town; the tests ran with that switch off. The line is
+     now priced for the truck as it stood idle, and a test sets the switch. A bid priced from what loads usually clear
+     near moves with every load booked from that market before the round, which the page cannot know: the line now
+     reads "bids about 5.38", and a bid priced over break-even keeps the plain rate. A truck running home empty was
+     told "this load ends at home": it now reads "this run ends at home, so the 5 days off start when it arrives". The
+     eased floor's words end "by then" wherever they are the round's and not the present's.
+  7. The re-check and the producer's second amendments. A second QA worker on the amended build: 6 passed, 1 failed, 1
+     not reached. Passed: the run home's log line with the Leave-it line's own figures ("273 mi, about 244 FD", the
+     card at 273 mi to go, cash down 244); "bids about" at every reading (5.27 read, 5.27 bid); "by then" on every
+     eased count; "up to 42 mi empty by then (your 40 mi, wider after a day with no load)" with the log's 42 mi; Stop
+     empty runs' row in the tapped card only; and Defaults then Put back. Failed: at 98 and at 44 mi from home, still
+     running, the card read "places no bid for this truck while its driver is on days off" and "the driver is home and
+     due days off". Both lines now speak of the run: "... the 5 days off start when it arrives, unless a load is
+     booked ahead first. Your dispatcher places no bid for this truck until they end." From the same pass: with the
+     clock paused, ordering days off left the card's earlier bid line beside the new line, the page having kept its
+     answer for that minute, and the answer is now read afresh; the empty-run reasons begin "As things stand", the
+     order having planned a run an hour after the card said none was planned; and the best other bid's rate takes
+     "about".
+  8. Seen and not seen. Seen in a browser by the two QA workers: everything marked passed in points 5 and 7. The
+     second amendments were not seen in a browser: tests play a run home inside the home radius and read both lines,
+     and read the answer before and after days off are ordered on one minute. Tests alone cover the shoulder ticket's
+     card and its two buttons (no ticket came in either pass), a stop named by its cause, the lessor note on a played
+     month (it was tested on cards built in code), the pickup the truck cannot make and the won round's one account.
+     The whole page suite ran clean before CI, 882 tests, the files that timed out under another program's load
+     passing when run alone.
+  9. Left. For the page: the hand-run offer calls a run "the best now" where nothing pays at its end; after Put back
+     the log says a planned run was dropped because "you stepped in"; a truck held about 25 hours by the 70-hour rule
+     read "On time" while its ETA slid; per diem is named in the sitting line at one sit and not at later ones; the
+     month has no count of days sat or bids lost; and Julia's step after Book it takes about 4 seconds to rise. For
+     the engine, from the worker: an answer read at a future round with the engine's own clock advanced; a log entry
+     for the home rule's run; a record of a ticket seen; a cause on a stopped truck; and the empty-run order's reason
+     in the log. For the next ruleset: the dispatcher bidding under a live Book now on the same load, and letting a
+     truck sit beside a paying one; whether trucks should stop in a town at night by default, three tickets and 750 FD
+     in one new player's month; whether a days-off order may be called off; idle fuel on days off at home; and whether
+     a day's end near home should count as home time.
+
 - 2026-12-11 — the producer, on a first-time player's pass over the P16 build and on page batch P17 (2349720), the
   page says both ways a bid it names can come to nothing, keeps each log line's words from the hour it was written and
   brings Julia's step into view on a phone: live on 2026-12-11 as a page-only republish, with no rules change and no
