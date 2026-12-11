@@ -1,5 +1,84 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-10 — the producer, on a first-time player's pass over the P13 build and on page batch P14 (891936d), the
+  month card adds up from the pay cards to the profit after the owner's pay: live the same day as a page-only
+  republish, with no rules change and no restart.
+  1. The player's verdict. A first-time player at phone width, on the P13 build, said "Nearly" and gave 6 of 10; the
+     pass before gave 7. Both of P12's blockers were fixed: a red load's row said cash −126, its pay card said −145
+     and the page explained the 19 between them, and Julia's step inside the pay card was readable. Its blocker was
+     the month card. "January · kept 4,608 FD", "Kept includes 3,859 FD of your draw" and "Delivered this month: 4
+     loads your dispatcher booked, profit +2,338; 3 you booked, profit +960" stood on one card and could not be put
+     together: what the month made after the owner's pay was 749, and the card did not say so. Later on its list: with
+     the dispatcher at its default settings the truck lost five bids at 10 to 50% over the winner (3.54 a mile against
+     2.64, 4.93 against 3.38, 3.92 against 2.59, 3.56 against 2.34 and 6.11 against 2.99) and sat about four days in
+     two spells at −62 a day while Book now loads of +216 and +394 stood on its card, and nothing said what had set
+     those bids; the Next load card never said what leaving a load to the dispatcher would earn, and said "won't take
+     it" on a load the dispatcher then bid on and won; a fuel tax of 503 came out on the 1st unannounced; per diem
+     went by three names; Julia's "Turn it on" for empty runs acted on one tap; the Home time row named no cost;
+     Julia's Next scrolled her words under the bar, and her dispatcher step pointed at a card 1,000 px away; the pay
+     card's NEXT and OK look alike and the card is 1,367 px tall; the load sheet's arrival time ignores a night's
+     rest; and the month card's "Starting money +5,000" stood against a top bar that opened at 4,700. It did not reach
+     Return lease or a short lease week.
+  2. What P14 does. Under Kept an owner's month card now has "Your pay as the driver, which stayed with the company"
+     and "Profit, with your pay counted as a cost", its heading leads with that profit, and one sentence runs from the
+     pay cards' sum, by who booked, through the costs on no load's card, named by kind, to the same profit; the Fuel
+     row says how much was burned idle or resting; the draw line and the delivered line are gone. A losing bid says
+     what set it: the dispatcher's form says it never bids under the floor for the load and what the floor counts, the
+     log adds "Its bid was your floor for that load.", and Needs you and the idle card say the floor set the bids and
+     name booking by hand. The Next load card gives the dispatcher's own bid on the load, its round and the profit if
+     it wins, says "Your dispatcher won't book it" at Book now's rate in place of "won't take it" under the floor, and
+     says "on other loads, not this one" under a card it won't bid on. Money gives the fuel tax so far this month, its
+     rate and the day it is charged, and per diem's rule with whether it is charging now, and the cost chip names per
+     diem. Julia's "Turn it on" for empty runs asks a second tap, with what it switches on, how far, the cost from
+     cash and where to switch it off. Home time after this run gives the run home's miles and cost. Julia's Next
+     brings her card's top back under the bar, and her dispatcher step says to scroll down the Truck tab. What now?
+     gives the day Return lease opens and no button inside the term. And with the dispatcher off, "The reload" shows
+     once after the second delivery.
+  3. The worker's corrections. The brief allowed for a month whose trips cost less than their cards set aside; that
+     cannot happen, since a pay card counts the trip's actual cost at delivery, and the worker left the case out. It
+     dropped the brief's "whose row says what it does to cash" from the losing-bid sentence, since only a red load's
+     row says it, wrote "the Truck tab" where the brief said "this tab" on text that shows on two tabs, found that
+     Money's costs card has no total row for the tax to join, and reported that the reload step shows once, at exactly
+     two deliveries with no bid order set.
+  4. The producer's six amendments. From the review: where the month's sentence had no kind of cost to name, it called
+     any difference between the cards and the books "each card rounded to whole FD"; it now says that only for a
+     difference rounding can make and otherwise gives the figure plainly, a month the books joined part-way names no
+     kinds and no idle fuel, and "on other loads, not this one" is said only where the engine's answer reads the
+     round. From the browser check: on the test page a world reloaded in the middle of a month counts only the pay
+     cards since the reload, so the sentence would have summed part of a month against all of it; it is now written
+     only when every delivery's card was counted, and such a month shows the two new rows without it. The log read
+     "lost, the truck won another load this round. Its bid was your floor for that load."; the floor sentence now
+     follows only a bid another carrier won at a lower rate. And Julia's Next did nothing on a phone: the helper took
+     the nearest of two boxes by name, which on a phone is one that does not scroll, inside the sheet that does. A
+     real tap left her card's top at 315 px with the sheet's top at 439, her heading out of sight. It now takes the
+     nearest ancestor that scrolls, and her card's top lands at 447. The batch's tests had passed on the first form,
+     because they pinned its source text. From here on anything that scrolls or moves the page is judged by a real tap
+     at phone width and a measured box, whoever wrote it.
+  5. Seen and not seen. In a local preview at 375 px, by screenshot or measured box, the producer saw a whole January
+     played without a reload: "January · profit +5,841 FD · kept 10,287 FD", the pay row at −4,446, the profit row at
+     +5,841, and "Your loads' pay cards came to +8,317 (6 your dispatcher booked, +5,757; 2 you booked, +2,560). 2,476
+     of the month's costs were on no load's card: the weekly lease minimum; fuel tax; office, permits and bonds; fuel
+     while idle or resting; and per diem. That leaves +5,841.", every sum of which holds, ink on paper, 337 px wide.
+     Also seen: the Fuel row's "of which 288 FD while idle or resting"; Money's fuel tax row with its rate and close
+     date and the per diem row; the Next load card's "Leave it and your dispatcher bids 4.80 at Mon 18:00: about +517
+     if it wins." above a Book now of +726; the Home time row with "about 894 mi, about 863 FD from cash", whole above
+     the tab bar with 40 px buttons; "The reload" with the dispatcher off, once a market line of Julia's that held the
+     caption was dismissed; her Next landing the next card's top 8 px under the sheet's top; and at 1,280 px the same
+     helper finding the panel. Tests alone cover the "Its bids are losing" sentence and the log's floor sentence (in
+     the producer's world the dispatcher won most rounds, and the two lost bids its log showed were above their
+     floors), Julia's "Turn it on" second tap, What now?'s Return lease answer, and the fuel tax and per diem chips.
+     No first-time player has judged P14; the next pass plays through a month's close without reloading.
+  6. Not done, and what waits for the next ruleset. On the page: the pay card's NEXT and OK look alike and the card is
+     tall; the load sheet's arrival time ignores a night's rest; the month card's "Starting money" against the top
+     bar's opening cash; the test page does not recount a month's pay cards after a reload; the dispatcher form's new
+     floor line is 105 px tall on a phone; nothing lists a day's costs once the chip has faded; and the smaller items
+     the P13 entry lists. For the next ruleset: at its default settings the dispatcher bids over the market and the
+     truck sits while Book now loads that pay stand in reach. Two worlds now show it: the player's five lost bids at
+     the floor, and in the producer's world a bid of 4.65 a mile that lost to 3.51 where the usual clearing rate, not
+     the floor, set it, and a won load of 88 miles at 7.21 that earned about +13 after 128 empty miles. Whether the
+     dispatcher should take a Book now load when its own bids keep losing is Jeff's open question; the producer
+     recommends that it should. The rules questions the P11 and P13 entries list wait with it.
+
 - 2026-12-10 — the producer, on a first-time player's pass over the P12 build and on page batch P13 (5aed9ba), a red
   load says what it does to cash and the cost chip names what it took: live the same day as a page-only republish,
   with no rules change and no restart.
