@@ -12,7 +12,7 @@ import { fdFull, profitSigned } from "../src/format.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { operationsPages } from "../src/guide/operations.js";
 import { hubFacts, marketLine, marketWord } from "../src/hubcard.js";
-import { hubWithState, nextThree, placeWithState } from "../src/limitsui.js";
+import { hubWithState, nextThree, placeWithState, roundHH, wouldBidOf } from "../src/limitsui.js";
 import { wallFarther, wallLine } from "../src/logic.js";
 import { nightStop, shoulderPointerShown } from "../src/rolling.js";
 import {
@@ -354,9 +354,14 @@ describe("2: the idle line names whose reach; the wall card names a load past it
       // Nothing on the board: nothing pays within the reach, the reach named (the figure the reach line gives now).
       truck.idleSinceT = w.t - 30 * 60;
       const mi = fdFull(wallReachMi(w, c, truck));
-      expect(wallLine(truck)).toBe(PENDING.stuckPaysReach(n, place, mi));
-      expect(wallLine(truck)).toBe(`Truck ${n} is idle at ${place}. Nothing within your dispatcher's ${mi} mi pays.`);
-      expect(PENDING.stuckBidsReach(1, "Denver", "180", "18:00")).toBe("Truck 1 is idle at Denver. Nothing within your dispatcher's 180 mi pays at Book now; it bids at 18:00.");
+      // Page batch P15, item 1: with the engine's answer read and no bid in it, the round's hour and that it holds no load.
+      const hh = (): string | null => {
+        const a = wouldBidOf(w, c, truck);
+        return a && a.skip === null && a.bids.length === 0 ? roundHH(w, a.roundT) : null;
+      };
+      expect(wallLine(truck)).toBe(PENDING.stuckPaysReach(n, place, mi, hh()));
+      expect(wallLine(truck)).toBe(`Truck ${n} is idle at ${place}. Nothing within your dispatcher's ${mi} mi pays.${hh() ? ` Its next round is at ${hh()}; as the board stands, it has no load to bid on.` : ""}`);
+      expect(PENDING.stuckBidsReach(1, "Denver", "180", "18:00")).toBe("Truck 1 is idle at Denver. Nothing within your dispatcher's 180 mi pays at Book now; as the board stands, it bids at 18:00.");
       expect(wallFarther(truck)).toBeNull();
       // A load past the reach that pays at Book now and may be booked by hand: named under the heading, the card's figures.
       const reach = wallReachMi(w, c, truck);
@@ -377,7 +382,7 @@ describe("2: the idle line names whose reach; the wall card names a load past it
       expect(line).toBe(PENDING.stuckFarther(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(first.row.dh), profitSigned(first.row.profitBook)));
       expect(line).toMatch(/^Farther out you can book .+ → .+ yourself: [\d,]+ mi empty, profit \+[\d,]+\.$/);
       // The heading above it still names the reach: the two read together.
-      expect(wallLine(truck)).toBe(PENDING.stuckPaysReach(n, place, mi));
+      expect(wallLine(truck)).toBe(PENDING.stuckPaysReach(n, place, mi, hh()));
       // One that doesn't pay at Book now: no Farther line (a new time, so the Next load cards are read again).
       l.bookNow = 0.3;
       l.ceiling = 0.4;
@@ -447,7 +452,8 @@ describe("4: the night tick's name leads, and the shoulder line points to it", (
     const cfg = { ...GAME_CONFIG, businesses: { ...GAME_CONFIG.businesses, enabled: true, parking: { ...GAME_CONFIG.businesses.parking, stopInTown: true } } };
     const html = operationsPages(cfg).find((p) => p.id === "orders")!.html;
     expect(html).toContain(`<td>${PENDING.nightStopSwitchName}</td>`);
-    expect(PENDING.shoulderPointer(PENDING.nightStopSwitchName)).toBe(`To stop in a town when one is in reach, tick ${PENDING.nightStopSwitchName} on your dispatcher's card.`);
+    // Page batch P15, item 8(b): the card, its tab and the switch's place under the fold.
+    expect(PENDING.shoulderPointer(PENDING.nightStopSwitchName)).toBe(`To stop in a town when one is in reach, tick ${PENDING.nightStopSwitchName} on Your dispatcher's card, on the Truck tab, just under More rules.`);
   });
 
   it("the pointer: shown with the tick off where a tick changes tonight, not with it on, not where it isn't offered", async () => {
@@ -469,7 +475,7 @@ describe("4: the night tick's name leads, and the shoulder line points to it", (
     delete c.nightStop;
     offer(false);
     expect(shoulderPointerShown(w, truck, c)).toBe(false);
-    expect(src("ui", "panels", "Rolling.tsx")).toContain("shoulderPointerShown(w, t, c) ? ` ${PENDING.shoulderPointer(PENDING.nightStopSwitchName)}` : \"\"");
+    expect(src("ui", "panels", "Rolling.tsx")).toContain("shoulderPointerShown(w, t, c) ? ` ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}` : \"\"");
   }, 120_000);
 });
 

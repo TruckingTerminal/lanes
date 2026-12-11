@@ -426,11 +426,21 @@ export const placeWithState = (w: World, p: number): string => {
   return x.state ? `${x.name}, ${x.state}` : x.name;
 };
 
+/**
+ * Page batch P15, item 10: under the form's "Head for home after", what it does, from the engine's rules and the company's
+ * own home rule (its restDays; standingOrders.ts homePlan, labor.ts dailyDrivers and homeArrival).
+ */
+export function homeAfterLine(w: World, c: Company): string {
+  const k = w.cfg.labor.dueHomePlan;
+  const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
+  return PENDING.homeAfterRule(k?.enabled ? k.leadDays : null, hm?.restDays ?? w.cfg.fatigue.resetDays, fdFull(w.cfg.map.nearbyRadiusMi));
+}
+
 /** A card's mark in words: the first limit that stops it (ruling 4, rule 4). */
 export function nextMarkLine(w: World, c: Company, m: NextMark): string {
   if (m.kind === "region") return PENDING.nextWontRegion(fdFull(m.mi), placeWithState(w, placeOfHub(c.homeHub)), fdFull(m.radiusMi));
   if (m.kind === "empty") return PENDING.nextWontEmpty(fdFull(m.mi), fdFull(m.reachMi));
-  if (m.kind === "home") return PENDING.nextWontHome(m.none);
+  if (m.kind === "home") return PENDING.nextWontHome(m.none, fdFull(w.cfg.map.nearbyRadiusMi));
   if (m.kind === "wont") return PENDING.nextWont(wontWords(w, m.why, m.opensT));
   if (m.most) return PENDING.nextWont(PENDING.wontFloorMost(ceilingShown(m.rate), m.floor.toFixed(2), m.yours ?? null));
   // Page batch P14, item 3: Book now under the floor, on a load the engine's answer does not read now (past the reach, ready
@@ -526,8 +536,44 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   // The producer's amendment: only where the engine's answer reads the round for this truck (wouldBidOf with no skip); with
   // no answer the page cannot say which loads the round is for.
   const ans = wouldBidOf(w, c, t);
-  const other = first !== null && first.bid === null && ans !== null && ans.skip === null;
-  return PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, PENDING.limitsFloorWords(Math.round(now * 100)), fdFull(mi), widened, yours !== null ? easedYours(w, c, t, yours) : null, other);
+  // Page batch P15, item 1: and no bid in the answer on the card's own load (the card's bid is that answer's; a card that
+  // lost it some other way says the rules' line).
+  // An idle truck only: a truck on a job with no jobLine keeps the rules' line (P7's amendment: a truck not yet near enough to
+  // free is planned by the round, so the answer read now can miss what the round places).
+  const other = first !== null && first.bid === null && ans !== null && ans.skip === null && t.status === "idle" && !ans.bids.some((b) => b.loadId === first.row.l.id);
+  const floorWords = PENDING.limitsFloorWords(Math.round(now * 100));
+  const eased = yours !== null ? easedYours(w, c, t, yours) : null;
+  // Page batch P15, item 1: under a first card the round places no bid on, what the round holds as the board stands: no bid
+  // at all (the truck may sit), or its bids on other loads, how many, and the most one of them can make if it wins (the
+  // truck takes one load a round at most). The rules follow as its limits.
+  if (other) {
+    const rules = PENDING.insteadRules(where, floorWords, fdFull(mi), widened, eased);
+    const when = whenAt(w, ans!.roundT);
+    if (ans!.bids.length === 0) return PENDING.insteadNoBid(when, rules);
+    const best = otherBidsBest(w, c, t, ans!);
+    const skip = ans!.mayBeSkipped ? ` ${PENDING.sitMayBeSkipped}` : "";
+    return PENDING.insteadOtherBids(when, ans!.bids.length, best.priced, best.top ? { lane: best.top.lane, rate: best.top.rate, profit: best.top.profit } : null, rules) + skip;
+  }
+  return PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, floorWords, fdFull(mi), widened, eased, false);
+}
+
+/**
+ * Page batch P15, item 1: of the engine's bids for the truck at the next round (wouldBidOf), those the page can price, and of
+ * them the one with the most profit if it wins: the page's profit at the bid's rate by the card's own arithmetic (board.ts
+ * profitOver over the load's board row's break-even, as nextBidOf prices a card's bid), its lane with states and its rate as
+ * the board shows it. A bid whose load the board gives no row for this truck is counted, not named. `priced`: how many were.
+ */
+export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWouldBid): { priced: number; top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null } {
+  let priced = 0;
+  let top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null = null;
+  for (const b of ans.bids) {
+    const row = boardRows(w, c, t, { dest: "any", maxDh: Infinity, query: "", id: b.loadId })[0];
+    if (!row) continue;
+    priced++;
+    const fd = profitOver(w, t, b.rate, row.be, row.l.miles, row.l);
+    if (top === null || fd > top.profitFd) top = { lane: `${placeWithState(w, row.l.originPlace)} → ${placeWithState(w, row.l.destPlace)}`, rate: rateShown(row.l, b.rate), profit: profitSigned(fd), profitFd: fd, loadId: b.loadId };
+  }
+  return { priced, top };
 }
 
 /** Page batch P7, item 10: a truck on a job's reading of the next round, from the engine's answer; null when it names no bid. */
@@ -614,7 +660,14 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // where a carrier won it at a lower rate; a bid lost because the truck won another load, or that no carrier took, or that a
     // dearer carrier won, was not lost to its floor.
     const underbid = e.result === "lost" && e.atFloor && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
-    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : "");
+    // Page batch P15, item 4: the same loss with its entry saying the floor did not set the rate: the bid order's ask did
+    // (priceLoad). The order is the entry's own (its place in the orders); its price mode names how it asks, no figure.
+    const overFloor = e.result === "lost" && e.atFloor === false && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
+    const placed = c.orders[e.order];
+    // The producer's amendment: how the order priced as first read for the entry, kept in the page's memory by world and
+    // entry (as pastYours keeps the owner's miles), so a line already shown is not reworded when the order is changed after.
+    const clears = overFloor && clearsKept(w, e, placed?.kind === "bid" && placed.price.mode === "clearsNear");
+    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : overFloor ? PENDING.didOverFloor(clears) : "");
   }
   if (e.kind === "book") return PENDING.didBook(when, no, lane(e), e.rate.toFixed(2), e.via === "tender", profit(e));
   if (e.kind === "notice") {
@@ -662,6 +715,15 @@ export function pastYours(w: World, c: Company, e: { truckId: number; t: number;
   return { own: fdFull(own), hours: e.t - t.idleSinceT >= 24 * 60 ? hoursLabel((e.t - t.idleSinceT) / 60) : null };
 }
 const OWN_KEPT = new WeakMap<World, Map<string, number>>();
+const CLEARS_KEPT = new WeakMap<World, Map<string, boolean>>();
+function clearsKept(w: World, e: { truckId: number; t: number; loadId: number; order: number }, now: boolean): boolean {
+  let kept = CLEARS_KEPT.get(w);
+  if (!kept) CLEARS_KEPT.set(w, (kept = new Map()));
+  const key = `${e.truckId}:${e.t}:${e.loadId}:${e.order}`;
+  const was = kept.get(key) ?? now;
+  kept.set(key, was);
+  return was;
+}
 
 /**
  * Page batch P5, B3: on the truck card while it heads empty to a pickup the dispatcher won past the owner's own empty
@@ -685,9 +747,33 @@ export function wonFarLine(w: World, c: Company, t: Truck): string | null {
  * line ("the truck won another load this round") without its won line.
  */
 export function didLines(w: World, c: Company): string[] {
+  return didLinesUpTo(w, c, DID_LINES);
+}
+
+/**
+ * Page batch P15, item 5: the ten lines after the five (the "Earlier" fold under them), newest first, from the same log the
+ * five read; the engine keeps 14 game days of it, at most 40 entries a truck and 600 in all (dispatcherLimits.ts logCapOf).
+ */
+export const DID_EARLIER = 10;
+export function didEarlierLines(w: World, c: Company): string[] {
+  return didLinesUpTo(w, c, DID_LINES + DID_EARLIER).slice(DID_LINES);
+}
+
+function didLinesUpTo(w: World, c: Company, n: number): string[] {
   // Page batch P6, B2: with the rounds' no-bid entries in their places (dispatcherLimits.ts dispatchLogWithNoBids), each
   // one line by its own time; they count toward the five like any other line.
   const log = dispatchLogWithNoBids(w, c.id);
+  // Page batch P15, item 5: a truck's round with a win folds the bids it lost only because of that win (no carrier named:
+  // the lines that would read didLostWonOther) into the won line's count, and shows none of them on their own. A bid lost to
+  // a named carrier keeps its line.
+  const wonRound = new Set(log.flatMap((e) => (e.kind === "bid" && e.result === "won" ? [`${e.truckId}:${e.round}`] : [])));
+  const folded = new Map<string, number>();
+  for (const e of log) {
+    if (e.kind !== "bid" || e.result !== "lost" || e.lostTo !== undefined) continue;
+    const k = `${e.truckId}:${e.round}`;
+    if (wonRound.has(k)) folded.set(k, (folded.get(k) ?? 0) + 1);
+  }
+  const alsoRan = (e: DispatchLogEntry | NoBidEntry): boolean => e.kind === "bid" && e.result === "lost" && e.lostTo === undefined && wonRound.has(`${e.truckId}:${e.round}`);
   // Page batch P7, item 3(a): a round's no-bid line is that round's answer for the truck, so the same round's passes over
   // the floor or the region for that truck are not shown beside it (a tender refused is its own decision and stays).
   const noBidRound = new Set(log.flatMap((e) => (e.kind === "noBid" ? [`${e.truckId}:${e.round}`] : [])));
@@ -695,7 +781,10 @@ export function didLines(w: World, c: Company): string[] {
   for (let i = log.length - 1; i >= 0; i--) {
     const e = log[i]!;
     if (e.kind === "passed" && e.via !== "tender" && noBidRound.has(`${e.truckId}:${e.round}`)) continue;
-    const s = e.kind === "noBid" ? noBidLine(w, c, e) : didLine(w, c, e);
+    if (alsoRan(e)) continue;
+    const line = e.kind === "noBid" ? noBidLine(w, c, e) : didLine(w, c, e);
+    const more = e.kind === "bid" && e.result === "won" ? (folded.get(`${e.truckId}:${e.round}`) ?? 0) : 0;
+    const s = line && more > 0 ? line + PENDING.didAlsoBid(more) : line;
     if (s) shown.push({ e, s });
   }
   const sameRound = (a: DispatchLogEntry | NoBidEntry, b: DispatchLogEntry | NoBidEntry): boolean => a.kind === "bid" && b.kind === "bid" && a.round === b.round && a.truckId === b.truckId;
@@ -705,7 +794,7 @@ export function didLines(w: World, c: Company): string[] {
     const first = shown.findIndex((x) => sameRound(x.e, won.e));
     if (first >= 0 && first < i) shown.splice(first, 0, ...shown.splice(i, 1));
   }
-  return shown.slice(0, DID_LINES).map((x) => x.s);
+  return shown.slice(0, n).map((x) => x.s);
 }
 
 /**

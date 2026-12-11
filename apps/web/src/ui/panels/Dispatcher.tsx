@@ -13,7 +13,7 @@ import { iuliiaFirst } from "../../iuliia.js";
 import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
 import { selectOnFocus, Switch } from "../fields.js";
-import { cashShareWords, defaultEmptyMi, emptyRunShown, firstOrders, limitsShown, runCounted } from "../../limitsui.js";
+import { cashShareWords, defaultEmptyMi, emptyRunShown, firstOrders, homeAfterLine, limitsShown, runCounted } from "../../limitsui.js";
 import { DispatcherDid, LimitsFields, openLimitsSheet, regionField } from "../LimitsUI.js";
 import { reachSheetLine, reachShown } from "../../sitsui.js";
 import { fdFull } from "../../format.js";
@@ -313,6 +313,8 @@ export function DispatcherCard(): JSX.Element {
         <input type="number" id="o-home-after" min="1" max="365" defaultValue={text("o-home-after", f0.homeAfter)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
         <span class="muted">days</span>
       </div>
+      {/* Page batch P15, item 10: what the field does, and when the count starts again. */}
+      <p class="muted small homeafterrule">{homeAfterLine(w, c)}</p>
       <details class="fold">
         <summary class="tap40" onClick={() => iuliiaFirst("dispatcher:rules")}>{DISPATCHER.moreRules}</summary>
         {limits ? null : floorRows}

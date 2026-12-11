@@ -75,6 +75,19 @@ interface Open {
    * also in a line). Absent on a month kept before it.
    */
   offCard?: OffCard;
+  /**
+   * Page batch P15, item 3(c): the minute the books began for a company they saw begin (its cash 0 before its first
+   * posting): the starting money paid in that minute (`grantFd`, the Starting money row's line), the costs charged in it by
+   * Spent line (`costs`: the carrier's authority, sink:permits, at formation, world.ts payPermits), and the cash once that
+   * minute's postings were done (`cashFd`, the first figure the top bar gave). Display only; absent otherwise.
+   */
+  opening?: Opening;
+}
+export interface Opening {
+  t: number;
+  grantFd: number;
+  costs: Record<string, number>;
+  cashFd: number;
 }
 /**
  * Page batch P14, item 1. A pay card's Profit (rolling.ts payProfit) is the load and its detention less what the delivery
@@ -102,6 +115,22 @@ export interface OffCard {
    * before this batch), so its kinds and its idle fuel are not the whole month's and the card names neither.
    */
   partial?: boolean;
+  /**
+   * Page batch P15, item 3(b): FD out by Spent line on a delivered load's own refs (ON_CARD: the trip's fuel, upkeep, the
+   * sales tax on the upkeep, tolls, a hired driver's pay, the lessor's share, the settlement fee, a late claim), the costs the
+   * month's pay cards split into their rows.
+   */
+  onCard?: Record<string, number>;
+  /**
+   * Page batch P15, item 3(b): the Taxes line by part, FD out: `cards`, sales tax posted on a delivered load's ref (the tax on
+   * its upkeep, trips.ts serviceBill); else the sink's own tag (sales_tax on other bills, holding_cost, profit_tax).
+   */
+  taxBy?: Record<string, number>;
+  /**
+   * Page batch P15, item 3(b): the month's pay cards' Fuel, Truck upkeep, Tolls and hired driver's rows, each summed in the
+   * whole FD each card showed (rolling.ts wholeLine), noted at each delivery beside its Profit (noteDelivered).
+   */
+  cardRows?: { fuel: number; upkeep: number; tolls: number; driver: number };
 }
 /** A posting a delivered load's pay card counts: the load's own ref (its settlement fee's too), a late claim, its detention. */
 const ON_CARD = /^(?:(?:fee:)?load:\d+|claim:late:\d+|detention:.*)$/;
@@ -342,6 +371,8 @@ function booksOf(w: World, c: Company, cashBefore: number): CompanyBooks {
   let b = wb.byCompany.get(c.id);
   if (!b) {
     b = { open: { fromDay: dayOfT(w, w.t), cashStart: cashBefore, owedStart: owedTo(w, c), goodsOwedStart: goodsOwed(w, c), payStart: owedBy(w, c), flows: {}, loadedMi: 0, emptyMi: 0, drawStart: c.ownerDrawFd, taken: 0, takenLoansFd: 0, owedIdsStart: owedIds(w, c), offCard: { costs: {}, income: {}, cardDrawFd: 0, idleFuelFd: 0 } }, closed: [], mark: c.lastMonth?.closedDay ?? null, events: [], odo: new Map(), loans: new Map() };
+    // Page batch P15, item 3(c): a company the books see begin (no cash before its first posting) keeps its opening minute.
+    if (Math.abs(cashBefore) < 0.005) b.open.opening = { t: w.t, grantFd: 0, costs: {}, cashFd: cashBefore };
     wb.byCompany.set(c.id, b);
   }
   return b;
@@ -403,6 +434,13 @@ function note(w: World, acct: string, other: string, fd: number, ref: string, in
     b.idleFuel = { week, fd: (b.idleFuel?.week === week ? b.idleFuel.fd : 0) + fd };
   }
   offCardNote(b.open, line, other, ref, inflow ? fd : -fd);
+  // Page batch P15, item 3(c): the minute the books began, for a company seen from its first posting.
+  const op = b.open.opening;
+  if (op && op.t === w.t) {
+    if (inflow && line === "capital") op.grantFd += fd;
+    if (!inflow && (SPENT as readonly string[]).includes(line)) op.costs[line] = (op.costs[line] ?? 0) + fd;
+    op.cashFd = w.ledger.balance(acct);
+  }
   if (!inflow && fd > 0 && costHook && (SPENT as readonly string[]).includes(line)) costHook(w, c, fd, line as (typeof SPENT)[number], ref);
 }
 
@@ -410,6 +448,16 @@ function note(w: World, acct: string, other: string, fd: number, ref: string, in
 function offCardNote(o: Open, line: BookLine, other: string, ref: string, signed: number): void {
   const off = offOf(o);
   if (other === "sink:idle_fuel") off.idleFuelFd -= signed;
+  // Page batch P15, item 3(b): the Taxes line by part, and every Spent line's part on a delivered load's refs.
+  if (line === "taxes") {
+    const by = (off.taxBy ??= {});
+    const k = ON_CARD.test(ref) ? "cards" : tagOf(other);
+    by[k] = (by[k] ?? 0) - signed;
+  }
+  if ((SPENT as readonly string[]).includes(line) && ON_CARD.test(ref)) {
+    const on = (off.onCard ??= {});
+    on[line] = (on[line] ?? 0) - signed;
+  }
   if ((EARNED as readonly string[]).includes(line)) {
     if (line === "loads" || line === "detention") return;
     if (line === "fees") off.costs.fees = (off.costs.fees ?? 0) - signed;
@@ -606,7 +654,7 @@ function takenOf(w: World, c: Company, b: CompanyBooks): void {
  * booked it. The page calls it at each delivery (main.tsx), a replay's included, so the month line is the sum of the
  * month's pay cards. Nothing for a company the books don't watch.
  */
-export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number, card: { rentFd: number; drawFd: number } | null = null): void {
+export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number, card: { rentFd: number; drawFd: number; rows?: { fuel: number; upkeep: number; tolls: number; driver: number } } | null = null): void {
   const b = BOOKS.get(w)?.byCompany.get(companyId);
   if (!b) return;
   const x = (b.open.delivered ??= { dispatcher: { loads: 0, profitFd: 0 }, owner: { loads: 0, profitFd: 0 } });
@@ -617,6 +665,14 @@ export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "o
     const off = offOf(b.open);
     if (card.rentFd !== 0) off.costs.minimum = (off.costs.minimum ?? 0) + card.rentFd;
     off.cardDrawFd += card.drawFd;
+    // Page batch P15, item 3(b): the card's own cost rows, in its whole FD.
+    if (card.rows) {
+      const r = (off.cardRows ??= { fuel: 0, upkeep: 0, tolls: 0, driver: 0 });
+      r.fuel += card.rows.fuel;
+      r.upkeep += card.rows.upkeep;
+      r.tolls += card.rows.tolls;
+      r.driver += card.rows.driver;
+    }
   }
 }
 
@@ -703,6 +759,8 @@ export interface MonthReport {
   offCard?: OffCard;
   /** Page batch P14, item 1: of the Fuel row, the diesel burned idle or resting (0 on a month kept before it). */
   idleFuelFd: number;
+  /** Page batch P15, item 3(c): the minute the books began, in a company's first month (Open.opening); absent otherwise. */
+  opening?: Opening;
 }
 
 /**
@@ -790,5 +848,6 @@ export function monthReport(m: MonthBooks): MonthReport {
     ...(m.delivered ? { delivered: m.delivered } : {}),
     ...(m.offCard ? { offCard: m.offCard } : {}),
     idleFuelFd: m.offCard && !m.offCard.partial ? m.offCard.idleFuelFd : 0,
+    ...(m.opening ? { opening: m.opening } : {}),
   };
 }

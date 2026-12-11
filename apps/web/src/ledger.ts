@@ -1,4 +1,4 @@
-import { dayOf, insuredValue, leaseValueFd, stakeDiscount, yardPerTruck, type Company, type Truck, type World } from "@lanes/engine";
+import { dayOf, fuelPrice, hubMiles, insuredValue, leaseValueFd, locksOn, peekDiscount, stakeDiscount, yardPerTruck, type Company, type Truck, type World } from "@lanes/engine";
 
 /**
  * Money as a ledger (specs/first-ten-minutes.md, S8): what is owed to the company and when, what this week will cost
@@ -95,3 +95,24 @@ export function perDiemRule(w: World, c: Company): { perDay: number; sleepers: n
 
 /** Miles: the company's standing in the beta. */
 export const milesOf = (c: Company): number => c.milesHistory.reduce((a, b) => a + b, 0) + c.milesTotal;
+
+/**
+ * Page batch P15, item 8(a): what sitting costs a day, by the engine's own rules, for the idle card (the wall card and the sat
+ * card). Fuel (step.ts, at each day's end): a crewed truck idle as the day ends burns costs.idleFuelGalPerDay at the day's
+ * diesel price (fuelPrice), half with an APU, less the stake's discount (staking.ts lockCost: a lock's discount where locks
+ * are on, else the stake's tier). Per diem (labor.ts dailyDrivers, at each day's end): each seated driver of a truck idle a
+ * full day or more, standing outside the home radius (map.nearbyRadiusMi of the home hub), who drove no hours that day,
+ * costs labor.driver.perDiemFd, half with a sleeper; named only where it is charging now (idle a full day, away). Whole FD,
+ * "about": the price of diesel moves each day. Null for a truck that isn't idle and crewed, or with nothing to say.
+ */
+export function sitCostOf(w: World, t: Truck): { fuelFd: number; perDiemFd: number } | null {
+  const c = w.companies[t.companyId - 1];
+  if (!c || t.status !== "idle" || !t.driverId) return null;
+  const gross = w.cfg.costs.idleFuelGalPerDay * fuelPrice(w) * (t.mods.apu ? 0.5 : 1);
+  const fuelFd = Math.round(locksOn(w) ? gross - peekDiscount(w, c, gross) : gross * (1 - stakeDiscount(w, c)));
+  const away = hubMiles(w, c.homeHub, t.hub) > w.cfg.map.nearbyRadiusMi;
+  const day = w.cfg.time.gameMinutesPerDay;
+  const seated = [t.driverId, t.coDriverId].filter((id) => id > 0).length;
+  const perDiemFd = away && w.t - t.idleSinceT >= day ? Math.round(w.cfg.labor.driver.perDiemFd * (t.mods.sleeper ? 0.5 : 1) * seated) : 0;
+  return fuelFd > 0 || perDiemFd > 0 ? { fuelFd, perDiemFd } : null;
+}

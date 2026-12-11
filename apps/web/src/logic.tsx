@@ -170,7 +170,10 @@ export function wallLine(t: Truck): string {
   const reach = limitsShown(w) ? reachLimit(w, c, t) : null;
   if (reach) {
     const mi = fdFull(wallReachMi(w, c, t));
-    return bids ? PENDING.stuckBidsReach(truckNo(t.id), place, mi, roundHH(w, ans!.roundT)) : PENDING.stuckPaysReach(truckNo(t.id), place, mi);
+    // Page batch P15, item 1: with the answer read and no bid in it, the round's hour and that it holds nothing as the board
+    // stands, as the Next load card's line says it.
+    const none = ans !== null && ans.skip === null && ans.bids.length === 0;
+    return bids ? PENDING.stuckBidsReach(truckNo(t.id), place, mi, roundHH(w, ans!.roundT)) : PENDING.stuckPaysReach(truckNo(t.id), place, mi, none ? roundHH(w, ans!.roundT) : null);
   }
   if (bids) return PENDING.stuckBids(truckNo(t.id), place, roundHH(w, ans!.roundT));
   return NEEDS.stuckPays(truckNo(t.id), place);

@@ -109,7 +109,8 @@ describe("the log reads from its entries alone (ruling 2; the review's E3 and E4
       PENDING.didNoticeRepost(when, no, hub(3), "no load there pays this truck now", hub(4), whenAt(w, w.t + 1440), { fd: "1,020", cash: false }),
       PENDING.didNoticePost(when, no, hub(3), whenAt(w, w.t + 720), { fd: "890", cash: false }),
       PENDING.didPassedFloor(when, no, lane, "3.92", "4.20"),
-      PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck nearer the pickup", ", 237 mi empty"),
+      // Page batch P15, item 4: lost to a lower rate over the floor: what priced it.
+      PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck nearer the pickup", ", 237 mi empty") + PENDING.didOverFloor(c.orders[0]?.kind === "bid" && c.orders[0].price.mode === "clearsNear"),
     ]);
     expect(lines[1]).toBe(`${when} · Truck ${no} won't go to ${hub(3)}: no load there pays this truck now. Will run empty to ${hub(4)} at ${whenAt(w, w.t + 1440)} instead, about 1,020 FD.`);
     expect(lines[3]).toBe(`${when} · Truck ${no} passed ${lane}: it would have bid 3.92 a mile, under your floor of 4.20`);
@@ -347,14 +348,14 @@ describe("the idle reasons (ruling 6) and the ways out by reason (ruling 7)", ()
     expect(why.home?.rule).toBe("homeward");
     expect(why.home!.held).toBeGreaterThan(0);
     await withGame(g, () => {
-      expect(sitFigure(w, truck)).toBe(PENDING.sitHomeOnly("dry van"));
+      expect(sitFigure(w, truck)).toBe(PENDING.sitHomeOnly("dry van", fdFull(w.cfg.map.nearbyRadiusMi)));
       expect(payingInReach(w, c, truck)).toBe(0);
     });
     // Not due home, the same board: the card reads the loads again.
     w.staff[truck.driverId - 1]!.wantsHome = false;
     c.orders = [...c.orders];
     expect(whySits(w, truck).home).toBeUndefined();
-    await withGame(g, () => expect(sitFigure(w, truck)).not.toBe(PENDING.sitHomeOnly("dry van")));
+    await withGame(g, () => expect(sitFigure(w, truck)).not.toBe(PENDING.sitHomeOnly("dry van", fdFull(w.cfg.map.nearbyRadiusMi))));
   }, 120_000);
 
   it("the floor: the shortfall is the engine's, never 0.00, and the line's figures add; margin offers the floor to break-even", async () => {

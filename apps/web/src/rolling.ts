@@ -230,6 +230,8 @@ export interface LastSettled {
   to: string;
   day: number;
   line: PayLine;
+  /** Page batch P15, item 2: the quick-pay or factor fee on the load (payTermsAt), which the pay card's cash takes off. */
+  fee?: { kind: "quick" | "factor"; fd: number } | null;
 }
 const LAST = new Map<string, LastSettled>();
 /**

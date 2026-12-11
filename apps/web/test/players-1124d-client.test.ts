@@ -170,7 +170,8 @@ describe("item 5: the first-truck card names one goal", () => {
 describe("item 6: the guide's costs step names every cost, and its figures add to what was kept", () => {
   it("QA's load: tolls and the settlement fee named; paid less every figure is kept", () => {
     const p = costsFigures(qaLine);
-    expect(p).toEqual({ paid: 4163, fuel: 387, rest: [624, 110, 0, 4, 42], held: 1249, kept: 1747 });
+    // Page batch P15, item 2: and the cash Julia gives, the pay card's (no fee on this load).
+    expect(p).toEqual({ paid: 4163, fuel: 387, rest: [624, 110, 0, 4, 42], held: 1249, kept: 1747, fee: null, cash: 1747 });
     expect(p.paid - p.fuel - p.rest.reduce((a, b) => a + b, 0) - p.held).toBe(p.kept);
   });
 

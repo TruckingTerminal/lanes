@@ -244,10 +244,13 @@ describe("A3: What the dispatcher did keeps a round's won line", () => {
     for (let i = 0; i < 5; i++) logDispatch(w, c, bid(9_000_010 + i, w.round, "lost"));
     await withGame(g, () => {
       const lines = didLines(w, c);
-      expect(lines).toHaveLength(DID_LINES);
+      // Page batch P15, item 5: the round's five also-rans fold into its won line, which stays first; the older round's
+      // line follows it.
       const won = didLine(w, c, bid(9_000_002, w.round, "won"))!;
-      expect(lines[0]).toBe(won);
-      expect(lines.slice(1).every((s) => s.includes(PENDING.didLostWonOther))).toBe(true);
+      expect(lines[0]).toBe(won + PENDING.didAlsoBid(5));
+      expect(lines.some((s) => s.includes(PENDING.didLostWonOther))).toBe(false);
+      expect(lines).toHaveLength(2);
+      expect(lines.length).toBeLessThanOrEqual(DID_LINES);
     });
   }, 120_000);
 });

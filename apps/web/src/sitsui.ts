@@ -68,6 +68,7 @@ import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
 import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
+import { sitCostOf } from "./ledger.js";
 import { truckNumber } from "./trucknos.js";
 import { truckPlan, whenAt } from "./windowsui.js";
 
@@ -258,7 +259,35 @@ export function homeMinimumDue(w: World, t: Truck, offUntilT: number): string | 
   if (!limitsShown(w) || !c || !rentCreditOn(w, c) || t.lease === "owned") return null;
   const r = weekRent(w, t);
   if (!r || minimumPaid(r) === null || !(offUntilT > weekCloseT(w))) return null;
-  return PENDING.homeMinimumDue(weekClosesAt(w), fdFull(Math.round(r.minimumFd) - Math.round(r.paidFd)));
+  const unpaid = Math.round(r.minimumFd) - Math.round(r.paidFd);
+  // Page batch P15, item 7: what the load in hand's lessor share pays of it when it delivers before the close.
+  const pays = minimumPaidByLoad(w, t, unpaid);
+  return PENDING.homeMinimumDue(weekClosesAt(w), fdFull(unpaid), pays === null ? null : pays >= unpaid ? "all" : fdFull(pays));
+}
+
+/** Page batch P15, item 8(a): the idle card's line (ledger.ts sitCostOf, the engine's rules for what sitting costs a day). */
+export function sitCostLine(w: World, t: Truck): string | null {
+  const x = sitCostOf(w, t);
+  return x ? PENDING.sitCost(fdFull(x.fuelFd), x.perDiemFd > 0 ? fdFull(x.perDiemFd) : null) : null;
+}
+
+/**
+ * Page batch P15, item 7: of this week's unpaid minimum (`unpaid`, whole FD as the row gives it), what the lessor's share of
+ * the load booked or aboard (Truck.loadId; not the company's own goods, which pay the lessor no share: standingOrders.ts
+ * rentWeek) pays when it delivers, in whole FD, at most `unpaid`. The share is the engine's own figure for a held load
+ * (npcLeaseShareOfGross × its cleared rate × its miles, rentWeek's), posted to the week the delivery falls in
+ * (capacity.ts: the shares tallied in the week pay its minimum). The delivery is the page's projection of the job's end
+ * (windows.ts freeOf, the job in hand); null when that is at or after the week's close, when the projection runs into days
+ * off, or with no such load. A load booked ahead of it (Truck.nextLoadId) is not counted: the page does not project it.
+ */
+export function minimumPaidByLoad(w: World, t: Truck, unpaid: number): number | null {
+  if (!(unpaid > 0) || t.loadId === null) return null;
+  const l = w.loads.get(t.loadId);
+  if (!l || l.shipperId === t.companyId) return null;
+  const free = freeOf(w, t);
+  if (free.daysOffUntil !== undefined || !(free.run.t < weekCloseT(w))) return null;
+  const share = Math.round(w.cfg.costs.npcLeaseShareOfGross * l.clearedRate * l.miles);
+  return share > 0 ? Math.min(unpaid, share) : null;
 }
 
 /**
@@ -856,7 +885,7 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   if (ans && ans.skip === null && ans.bids.length > 0) return promiseLine(w, c, t, ans, trailer);
   if (why.limit === "nothing" || !why.load) {
     // Loads in reach, every one held by the home rules (truckSits.ts WhySits.home): the truck is due home, not out of loads.
-    if (why.home?.rule === "homeward" && why.home.held > 0) return PENDING.sitHomeOnly(trailer);
+    if (why.home?.rule === "homeward" && why.home.held > 0) return PENDING.sitHomeOnly(trailer, fdFull(w.cfg.map.nearbyRadiusMi));
     // Page batch P2, G9: due home and at home (WhySits.home "none"): nothing leaves until the days off end, said with when
     // they end once they have started (the driver's homeUntilDay).
     if (why.home?.rule === "none") return PENDING.sitHomeNone(daysOffEnd(w, t));
@@ -918,7 +947,7 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   }
   if (why.limit === null) {
     const n = payingInReach(w, c, t);
-    if (n === 0) return PENDING.sitHomeOnly(trailer);
+    if (n === 0) return PENDING.sitHomeOnly(trailer, fdFull(w.cfg.map.nearbyRadiusMi));
     const lost = lastLostBid(w, t);
     // Page batch P4, U3; P5, B1: no lost bid yet. Book now's figure first when it pays 0 or more there, else what Book now
     // loses; the figure named is the load's break-even, as its sheet names it (the board row's, else the engine's).

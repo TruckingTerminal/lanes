@@ -7,12 +7,12 @@ import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
-import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
-import { nextRoundHour, wallTrucks, withDaysOffWarning } from "../logic.js";
+import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { nextRoundHour, stuckTrucks, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
-import { bookedSitOf, nextBookTap, nextHeldLine, reachShown, reachStepMi, reachWidest } from "../sitsui.js";
+import { bookedSitOf, nextBookTap, nextHeldLine, reachShown, reachStepMi, reachWidest, sitCostLine } from "../sitsui.js";
 import { TwoTap } from "./SitsUI.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
@@ -238,6 +238,9 @@ export function DispatcherDid({ c }: { c: Company }): JSX.Element | null {
   // Page batch P6, B2: a round with no bid is the engine's own entry among the lines (limitsui.ts didLines, noBidLine), in
   // place of the page's guess at draw time (P5, S4).
   const lines = didLines(w, c);
+  // Page batch P15, item 5: the next ten, newest first, under a closed fold (the one new control). The producer's amendment:
+  // the fold's own summary rule and a 40 px target at a phone's width (page.html details.fold, tap40).
+  const earlier = lines.length ? didEarlierLines(w, c) : [];
   return (
     <div class="stack dispatcherdid">
       <h4 class="label">{PENDING.didTitle}</h4>
@@ -250,6 +253,16 @@ export function DispatcherDid({ c }: { c: Company }): JSX.Element | null {
       ) : (
         <p class="small muted">{PENDING.didNone}</p>
       )}
+      {earlier.length ? (
+        <details class="fold didearlier">
+          <summary class="small tap40">{PENDING.didEarlier}</summary>
+          {earlier.map((s, i) => (
+            <p class="small" key={i}>
+              {s}
+            </p>
+          ))}
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -312,6 +325,9 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
   }, [cards.length > 0]);
   if (!on) return null;
   const stop = (ev: MouseEvent) => ev.stopPropagation();
+  // The producer's amendment (page batch P15, item 8(a)): what sitting costs a day, under the Leave-it line of an idle truck
+  // with no card of its own at the top of the tab (the wall, idle and sat cards give it there: logic.tsx wallTrucks, stuckTrucks).
+  const sit = t.status === "idle" && !wallTrucks().some((x) => x.id === t.id) && !stuckTrucks().some((x) => x.id === t.id) ? sitCostLine(w, t) : null;
   if (!open) {
     const taken = slotTakenLine(w, c, t);
     return taken ? <p class="small" onClick={stop}>{taken}</p> : null;
@@ -323,6 +339,7 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
       <div class="stack nextloads" onClick={stop}>
         <WaysOutRows t={t} label />
         <p class="muted small">{insteadLine(w, c, t)}</p>
+        {sit ? <p class="small sitcost">{sit}</p> : null}
       </div>
     );
   }
@@ -341,6 +358,7 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
       ) : null}
       {/* Page batch P14, item 3: under a first card the round places no bid on, the line says the round is for other loads. */}
       <p class="muted small">{insteadLine(w, c, t, cards[0]!)}</p>
+      {sit ? <p class="small sitcost">{sit}</p> : null}
     </div>
   );
 }

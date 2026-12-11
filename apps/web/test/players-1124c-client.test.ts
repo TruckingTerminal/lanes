@@ -167,7 +167,7 @@ describe("items 7, 8 and 9 from a test world", () => {
     if (!lastSettled(worldScope(w, c))) expect(costsStepDo(w, c)).toBe(PENDING.costsNoLoad(when));
     const line = { load: 2943, detention: 0, fuel: 497, lessor: 441, upkeep: 106, driver: 0, tolls: 39, settlement: 40, held: 883, yours: 937, draw: 0 } as PayLine;
     noteSettled(worldScope(w, c), { from: "Gahanna", to: "Bridgeport", day: m, line });
-    expect(costsStepDo(w, c)).toBe(PENDING.costsLastLoadAll("Gahanna", "Bridgeport", "2,943", "497", ["the lessor 441", "upkeep 106", "tolls 39", "the settlement fee 40"], "883", "937", when));
+    expect(costsStepDo(w, c)).toBe(PENDING.costsLastLoadAll("Gahanna", "Bridgeport", "2,943", "497", ["the lessor 441", "upkeep 106", "tolls 39", "the settlement fee 40"], "883", "+937", when));
     c.lastMonth = { revenueFd: 0, loads: 0, onTime: 0, spentFd: 0, closedDay: m } as typeof c.lastMonth;
     expect(costsStepDo(w, c)).toBe(PENDING.costsMonth);
     c.lastMonth = lastMonth;

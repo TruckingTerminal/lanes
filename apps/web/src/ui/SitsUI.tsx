@@ -5,7 +5,7 @@ import { PENDING_RULES } from "../copy-pending-rules.js";
 import { MOVE, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { satTitle, satTrucks, wallTrucks, waysOut, withDaysOffWarning } from "../logic.js";
-import { askStands, confirmOf, homeDaysOf, isWayKey, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
+import { askStands, confirmOf, homeDaysOf, isWayKey, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitCostLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
 import { placeWithState } from "../limitsui.js";
 import { boardRows } from "../board.js";
 import { emptyRun } from "../rolling.js";
@@ -352,12 +352,15 @@ function SatCard({ t }: { t: Truck }): JSX.Element {
   const c = ownerOf(t);
   const figure = sitFigure(w, t);
   const rent = satRentLine(w, t);
+  const cost = sitCostLine(w, t);
   const looks = satLooksLine(w, c, t);
   // The wall card's need key or the idle card's, whichever the truck's one card stands in for.
   const wall = wallTrucks().some((x) => x.id === t.id);
   return (
     <Card class="satcard" alert need={`${wall ? "wall" : "idle"}:${t.id}`} title={satTitle(t)}>
       {figure ? <p>{figure}</p> : null}
+      {/* Page batch P15, item 8(a): what sitting costs a day. */}
+      {cost ? <p class="small sitcost">{cost}</p> : null}
       {rent ? <p class="small">{rent}</p> : null}
       {looks ? <p class="small">{looks}</p> : null}
       <NoticeLine t={t} />

@@ -221,12 +221,16 @@ describe("1: the month card adds up from the pay cards to Kept", () => {
     expect(3_298 - b.diff!).toBe(b.profit);
     // The kinds: the minimum's part of the share, the tax, the idle fuel, the office, the runs with the pay for them (the
     // month's draw 12 over the cards' rows), the per diem and the taxes, largest first; each a Spent row above 0.
+    // Page batch P15, item 3(a): each kind with its figure, the figures making 2,549.
     expect(b.line).toBe(
-      "Your loads' pay cards came to +3,298 (4 your dispatcher booked, +2,338; 3 you booked, +960). 2,549 of the month's costs were on no load's card: the weekly lease minimum; fuel tax; fuel while idle or resting; office, permits and bonds; runs with no load (their fuel, tolls and upkeep, and your pay for driving them); per diem; and taxes. That leaves +749.",
+      "Your loads' pay cards came to +3,298 (4 your dispatcher booked, +2,338; 3 you booked, +960). 2,549 of the month's costs were on no load's card: the weekly lease minimum, 1,072; fuel tax, 503; fuel while idle or resting, 330; office, permits and bonds, 300; runs with no load (their fuel, tolls and upkeep, and your pay for driving them), 172; per diem, 90; and taxes, 82. That leaves +749.",
     );
     expect(b.fuelIdle).toBe("of which 330 FD while idle or resting");
-    // The pay on other miles within the rounding the cards can make is not named.
-    expect(monthBridge(month({ offCard: { ...month({}).offCard!, cardDrawFd: 3_855, costs: { minimum: 1_072, fuelTax: 503, overhead: 300, taxes: 86, idleFuel: 330, perDiem: 90, runs: 164 } } })).line).toContain("runs with no load (their fuel, tolls and upkeep); per diem");
+    // The pay on other miles within the rounding the cards can make is not named. Page batch P15, the producer's amendment:
+    // the kinds keep their figures, and the sentence says what they come to and how far that is from the total.
+    const near = monthBridge(month({ offCard: { ...month({}).offCard!, cardDrawFd: 3_855, costs: { minimum: 1_072, fuelTax: 503, overhead: 300, taxes: 86, idleFuel: 330, perDiem: 90, runs: 164 } } })).line;
+    expect(near).toContain("runs with no load (their fuel, tolls and upkeep), 164; per diem, 90;");
+    expect(near).toContain("Those come to 2,545, within 4 FD of it: each figure is rounded. That leaves +749.");
     // A kind whose row the card does not show above 0 is not named (no Insurance row).
     expect(monthBridge(month({ offCard: { ...month({}).offCard!, costs: { ...month({}).offCard!.costs, insurance: 40 } } })).line).not.toContain("insurance");
   });
@@ -245,11 +249,11 @@ describe("1: the month card adds up from the pay cards to Kept", () => {
     const b = monthBridge(r);
     expect(b.diff).toBe(149 - 749);
     expect(149 - b.diff!).toBe(b.profit);
-    expect(b.line).toBe("Your loads' pay cards came to +149 (2 your dispatcher booked, +100; 1 you booked, +49). The month took in 600 more on no load's card than it spent on none: goods sold to the market, less office, permits and bonds. That leaves +749.");
+    expect(b.line).toBe("Your loads' pay cards came to +149 (2 your dispatcher booked, +100; 1 you booked, +49). The month took in 600 more on no load's card than it spent on none: goods sold to the market, 900, less office, permits and bonds, 300. That leaves +749.");
     expect(b.fuelIdle).toBeNull();
     // Costs over the cards, with income on none too: net of it.
     const net = monthBridge(month({ offCard: { costs: { overhead: 3_000 }, income: { otherIn: 451 }, cardDrawFd: 3_859, idleFuelFd: 0 } }));
-    expect(net.line).toContain("2,549 of the month's costs, net of income on no load's card, were on none: office, permits and bonds, less other income.");
+    expect(net.line).toContain("2,549 of the month's costs, net of income on no load's card, were on none: office, permits and bonds, 3,000, less other income, 451.");
   });
 
   it("a difference of 0, a hired-driver month, a month without the split, a loss", () => {
@@ -264,7 +268,7 @@ describe("1: the month card adds up from the pay cards to Kept", () => {
     expect(hired.heading).toBe(MONTH.header("January", "4,608"));
     expect(hired.heading).toBe("January · kept 4,608 FD");
     expect(hired.diff).toBe(5_501 - 4_608);
-    expect(hired.line).toBe("Your loads' pay cards came to +5,501 (5 loads, all your dispatcher's). 893 of the month's costs were on no load's card: fuel tax; office, permits and bonds; and per diem. That leaves Kept at +4,608.");
+    expect(hired.line).toBe("Your loads' pay cards came to +5,501 (5 loads, all your dispatcher's). 893 of the month's costs were on no load's card: fuel tax, 503; office, permits and bonds, 300; and per diem, 90. That leaves Kept at +4,608.");
     // Without the split: the two rows only.
     const none = monthBridge(month({ delivered: undefined }));
     expect(none.line).toBeNull();
@@ -343,7 +347,9 @@ describe("2: a losing bid says what set it", () => {
     const lostTo = { companyId: 1, rate: 2.9, name: "Rival Lines" };
     const at = didLine(w, c, { ...base, result: "lost", atFloor: true, lostTo } as DispatchLogEntry)!;
     expect(at.endsWith("lost to Rival Lines at 2.90/mi. Its bid was your floor for that load.")).toBe(true);
-    expect(didLine(w, c, { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry)).not.toContain("your floor");
+    // Page batch P15, item 4: over the floor, the line says what priced it, not the floor.
+    expect(didLine(w, c, { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry)).not.toContain("your floor for that load");
+    expect(didLine(w, c, { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry)).toContain(". Its bid was over your floor, priced ");
     // The producer's amendment: only a bid a carrier won at a lower rate; not one no carrier took, nor one a dearer carrier won.
     expect(didLine(w, c, { ...base, result: "lost", atFloor: true } as DispatchLogEntry)).not.toContain("your floor");
     expect(didLine(w, c, { ...base, result: "lost", atFloor: true, lostTo: { ...lostTo, rate: 3.3 } } as DispatchLogEntry)).not.toContain("your floor");
@@ -406,7 +412,9 @@ describe("3: the Next load card says what leaving it to the dispatcher does", ()
       // No bid: no line.
       expect(nextBidLine(w, { ...x, bid: null })).toBeNull();
       // Under a first card the round places no bid on, "Leave it" is for other loads; under one it bids on, as before.
-      expect(insteadLine(w, c, truck, { ...card, bid: null })).toMatch(/^Leave it and your dispatcher bids at .+ on other loads, not this one: loads that end /);
+      // Page batch P15, item 1: a card whose load the answer bids on reads the rules' line; under a card it places no bid on,
+      // what the round holds (dispatcher-p15-page).
+      expect(insteadLine(w, c, truck, { ...card, bid: null })).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
       expect(insteadLine(w, c, truck, card)).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
       expect(insteadLine(w, c, truck)).toBe(insteadLine(w, c, truck, card));
     });
@@ -436,7 +444,8 @@ describe("4: the fuel tax on Money before it is charged", () => {
     const today = dayOf(w.t, w.cfg);
     expect(x.closesT).toBe((Math.floor(today / per) + 1) * per * w.cfg.time.gameMinutesPerDay);
     expect(x.closesT).toBeGreaterThan(w.t);
-    expect(PENDING.moneyFuelTaxNote("0.50", whenAt(w, x.closesT, true))).toBe(`0.50 FD for each gallon burned, charged when the month closes, ${whenAt(w, x.closesT, true)}.`);
+    // Page batch P15, item 9(a): the books' period and the next close.
+    expect(PENDING.moneyFuelTaxNote("0.50", whenAt(w, x.closesT, true), per)).toBe(`0.50 FD for each gallon burned, charged when your books close, every 30 days: next ${whenAt(w, x.closesT, true)}.`);
     expect(PENDING.moneyFuelTax).toBe("Fuel tax so far this month");
     c.fuelGalMonth = 0;
     expect(fuelTaxSoFar(w, c)).toBeNull();
@@ -445,7 +454,7 @@ describe("4: the fuel tax on Money before it is charged", () => {
     expect(fuelTaxSoFar(w, c)).toBeNull();
     const money = src("ui", "panels", "Money.tsx");
     expect(money).toContain("[PENDING.moneyFuelTax, `${fdFull(tax.fd)} FD`],");
-    expect(money).toContain("PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true))");
+    expect(money).toContain("PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true), w.cfg.time.daysPerMonth)");
     // The engine's rule: gallons on the company, taxed at the close.
     const ft = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "packages", "engine", "src", "fuelTax.ts"), "utf8");
     expect(ft).toContain("fuelGalMonth");
@@ -549,7 +558,9 @@ describe("8: Julia's Next keeps her words in view", () => {
   it("Next scrolls her card's top under the bar, in the sheet, the panel and the window; the dispatcher step's way there", async () => {
     const walk = src("ui", "Walkthrough.tsx");
     // The producer's amendment: the nearest ancestor that scrolls (a phone's .panelbox does not; its .sheetbody does).
-    expect(walk).toContain("while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;");
+    // Page batch P15, item 6: the same test, in scrollBoxesOf, shared with the load sheet.
+    expect(walk).toContain("const box = scrollBoxesOf(card, (el) => getComputedStyle(el).overflowY)[0] ?? null;");
+    expect(walk).toContain("if (box.scrollHeight > box.clientHeight && /auto|scroll/.test(overflowY(box))) out.push(box);");
     expect(walk).not.toContain('card.closest<HTMLElement>(".sheetbody, .panelbox")');
     expect(walk).toContain('document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")');
     expect(walk.match(/walkTop\(\(ev\.currentTarget as Element \| null\)\?\.closest\("\.walk\.moment"\) \?\? null\)/g)?.length).toBe(2);

@@ -259,7 +259,7 @@ export function Money(): JSX.Element {
             ...(tax
               ? ([
                   [PENDING.moneyFuelTax, `${fdFull(tax.fd)} FD`],
-                  ["", <span class="small muted">{PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true))}</span>, true],
+                  ["", <span class="small muted">{PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true), w.cfg.time.daysPerMonth)}</span>, true],
                 ] as ([string, string] | [string, JSX.Element, boolean])[])
               : []),
             // The player's long runs, item 1: the loans' payments are a week's cost too, and missed ones say what follows.

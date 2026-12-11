@@ -386,7 +386,7 @@ describe("4: a typed 0 in the empty miles is 0", () => {
     expect(PENDING.nextWontEmpty("12", "0")).toBe("Your dispatcher won't take it: 12 mi empty to the pickup, and it takes only loads that start where the truck stands.");
     expect(PENDING.nextWontEmpty("212", "180")).toBe("Your dispatcher won't take it: 212 mi empty to the pickup, and it looks only 180 mi out now.");
     expect(PENDING.stuckPaysReach(1, "Denver", "0")).toBe("Truck 1 is idle at Denver. Nothing that starts where it stands pays.");
-    expect(PENDING.stuckBidsReach(1, "Denver", "0", "18:00")).toBe("Truck 1 is idle at Denver. Nothing that starts where it stands pays at Book now; it bids at 18:00.");
+    expect(PENDING.stuckBidsReach(1, "Denver", "0", "18:00")).toBe("Truck 1 is idle at Denver. Nothing that starts where it stands pays at Book now; as the board stands, it bids at 18:00.");
     expect(PENDING.sitNothing("dry van", "0")).toBe("No dry van load that starts where the truck stands is one your dispatcher would take today.");
     expect(PENDING.sitNothingLater("dry van", "0", 1, "Wed 18:00", "06:00")).toBe("No dry van load that starts where the truck stands is one your dispatcher would bid on at 06:00 as the board stands. 1 load it would take is ready Wed 18:00: it bids on that then, and on anything that turns up sooner.");
     expect(PENDING.sitNothingLaterNamed("dry van", "0", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toMatch(/^No dry van load that starts where the truck stands is one your dispatcher would bid on at 06:00/);

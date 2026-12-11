@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { condition, crewed, dayOf, homeMiles, ordersWaitForHand, placeOfHub, settlementShare, type Company, type World } from "@lanes/engine";
 import { firstTruckLine } from "./figures.js";
 import { closedMonths } from "./books.js";
-import { lastSettled, wholeLine, type PayLine } from "./rolling.js";
+import { deliveredCash, lastSettled, wholeLine, type PayLine } from "./rolling.js";
 import type { Tab } from "./tabs.js";
 import { STEP9 } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
@@ -447,7 +447,7 @@ export const stepDo = (step: WalkStep, w: World, c: Company): string => step.doN
 
 /**
  * The costs step's Do line (item 8): after the first month's close, the month report; before it, the last delivered load's
- * settlement (what it paid; fuel, the lessor, upkeep and the hold; what you kept) and the day the month report comes; with
+ * settlement (what it paid; fuel, the lessor, upkeep and the hold; the cash from it, page batch P15) and the day the month report comes; with
  * no load delivered yet, that day alone. Never a step with nothing to compare.
  */
 export function costsStepDo(w: World, c: Company): string {
@@ -459,11 +459,16 @@ export function costsStepDo(w: World, c: Company): string {
   const when = shortDate(m + 1);
   const last = lastSettled(worldScope(w, c));
   if (!last) return PENDING.costsNoLoad(when);
-  const p = costsFigures(last.line);
+  const p = costsFigures(last.line, last.fee ?? null);
   const r = fdFull;
   const rest = [PENDING.costsLessor, PENDING.costsUpkeep, PENDING.costsDriver, PENDING.costsTolls, PENDING.costsFee].flatMap((say, i) => (i === 0 || p.rest[i]! > 0 ? [say(r(p.rest[i]!))] : []));
-  return PENDING.costsLastLoadAll(last.from, last.to, r(p.paid), r(p.fuel), rest, r(p.held), r(p.kept), when);
+  // Page batch P15, item 2: a quick-pay or factor fee is a cost before the cash, as the pay card's cash line takes it off.
+  if (p.fee !== null && p.fee.fd > 0) rest.push((p.fee.kind === "quick" ? PENDING.costsQuickPay : PENDING.costsFactor)(r(p.fee.fd)));
+  return PENDING.costsLastLoadAll(last.from, last.to, r(p.paid), r(p.fuel), rest, r(p.held), signedWhole(p.cash), when);
 }
+
+/** Page batch P15, item 2: a whole figure with its sign as the pay card's cash gives it ("+1,051", "−80"). */
+const signedWhole = (x: number): string => `${x < 0 ? "−" : "+"}${fdFull(Math.abs(x))}`;
 
 /**
  * The costs step's figures in whole FD, every cost the settlement charged (QA's players-bc pass: tolls and the settlement
@@ -471,10 +476,13 @@ export function costsStepDo(w: World, c: Company): string {
  * few FD at most) goes to the largest cost, so paid less the costs and the hold is what was kept, as the line reads.
  * `rest`: the lessor, upkeep, the hired driver, tolls, the settlement fee.
  */
-export function costsFigures(l: PayLine): { paid: number; fuel: number; rest: number[]; held: number; kept: number } {
+export function costsFigures(l: PayLine, fee: { kind: "quick" | "factor"; fd: number } | null = null): { paid: number; fuel: number; rest: number[]; held: number; kept: number; fee: { kind: "quick" | "factor"; fd: number } | null; cash: number } {
   // The pay card's own whole figures (rolling.ts wholeLine), so the card and this step never differ by a rounding.
   const w = wholeLine(l);
-  return { paid: w.load + w.detention, fuel: w.fuel, rest: [w.lessor, w.upkeep, w.driver, w.tolls, w.settlement], held: w.held, kept: w.yours };
+  // Page batch P15, item 2: the cash as the pay card's cash line gives it (rolling.ts deliveredCash: the whole line's Yours
+  // less the fee, rounded on its own), so paid less every cost, the fee and the hold is this figure on the screen.
+  const f = fee && Math.round(fee.fd) > 0 ? { kind: fee.kind, fd: Math.round(fee.fd) } : null;
+  return { paid: w.load + w.detention, fuel: w.fuel, rest: [w.lessor, w.upkeep, w.driver, w.tolls, w.settlement], held: w.held, kept: w.yours, fee: f, cash: deliveredCash(l, fee).cash };
 }
 
 /**

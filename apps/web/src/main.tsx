@@ -174,13 +174,13 @@ function onEvent(s: Session, e: GameEvent): void {
     const fd = feed(s).deliveries;
     fd.push({ day: Math.floor(w.t / 1440), grossFd: e.grossFd });
     // The guide's costs step in the first month reads the last settlement (item 8), so it is noted in a replay too.
-    if (truck && load) noteSettled(worldScope(w, s.player), { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], day: Math.floor(w.t / w.cfg.time.gameMinutesPerDay), line: payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }) });
+    if (truck && load) noteSettled(worldScope(w, s.player), { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], day: Math.floor(w.t / w.cfg.time.gameMinutesPerDay), line: payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }), fee: payTermsAt(w, s.player!, truck, fresh, e.grossFd).fee });
     // dispatcher.limits (ruling 1, rule 5): the pay card's Profit into the month's split by who booked it, a replay's too.
     if (truck && load && limitsShown(w)) {
       const by = bookedBy(w, s.player, load.id)?.by ?? (S.handLoads.has(load.id) ? "you" : "dispatcher");
       // Page batch P14, item 1: with the card's own minimum part and its pay row, for the month card's line from the cards.
       const card = wholeLine(payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd));
-      noteDelivered(w, s.player.id, by === "you" ? "owner" : "dispatcher", payProfit(card), { rentFd: card.rent ?? 0, drawFd: card.draw });
+      noteDelivered(w, s.player.id, by === "you" ? "owner" : "dispatcher", payProfit(card), { rentFd: card.rent ?? 0, drawFd: card.draw, rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver } });
     }
     if (fd.length > 60) fd.shift();
     // Not while a replay passes old deliveries (a late order makes the live world replay its history).

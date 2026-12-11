@@ -182,6 +182,23 @@ function loadBeats(beats: string[]): string[] {
  * sticky top bar (and a laptop's sticky rack bar) when the card's top has gone above it or below the screen. Read once the
  * new beat has drawn (two frames); the card stays the same element across beats (settleShown).
  */
+/**
+ * Page batch P15, item 6: the ancestors of `el` that scroll, nearest first, by walkTop's test (content taller than the box and
+ * an overflow-y of auto or scroll). `overflowY` reads an element's computed overflow-y (getComputedStyle in the page; a test
+ * passes its own). On a phone the .panelbox does not scroll and the .sheetbody around it does.
+ */
+export interface ScrollNode {
+  parentElement: ScrollNode | null;
+  scrollHeight: number;
+  clientHeight: number;
+  scrollTop: number;
+}
+export function scrollBoxesOf<T extends ScrollNode>(el: T | null, overflowY: (el: T) => string): T[] {
+  const out: T[] = [];
+  for (let box = (el?.parentElement ?? null) as T | null; box; box = box.parentElement as T | null) if (box.scrollHeight > box.clientHeight && /auto|scroll/.test(overflowY(box))) out.push(box);
+  return out;
+}
+
 export function walkTop(card: Element | null): void {
   if (!card || typeof window === "undefined") return;
   const gap = 8;
@@ -190,8 +207,7 @@ export function walkTop(card: Element | null): void {
       if (!card.isConnected) return;
       // The producer's amendment: the nearest ancestor that scrolls. On a phone the card sits in a .panelbox that does not
       // scroll, inside the .sheetbody that does; taking the nearest of the two by name left the sheet where it was.
-      let box: HTMLElement | null = card.parentElement;
-      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      const box = scrollBoxesOf(card, (el) => getComputedStyle(el).overflowY)[0] ?? null;
       if (box) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
       const bar = [...document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")]
         .filter((b) => getComputedStyle(b).position === "sticky")

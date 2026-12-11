@@ -25,7 +25,7 @@ import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
 import { hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
-import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, SIT_FIGURE_HOURS, sitFigure } from "../../sitsui.js";
+import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, SIT_FIGURE_HOURS, sitCostLine, sitFigure } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
@@ -479,6 +479,8 @@ function IdleAlerts(): JSX.Element {
         return (
           <Card key={`wall-${t.id}`} alert need={`wall:${t.id}`} title={wallLine(t)}>
             {farther ? <p class="small wallfarther">{farther}</p> : null}
+            {/* Page batch P15, item 8(a): what sitting costs a day. */}
+            {limits && sitCostLine(w, t) ? <p class="small sitcost">{sitCostLine(w, t)}</p> : null}
             {figure ? (
               <>
                 <p>{figure}</p>
@@ -506,7 +508,10 @@ function IdleAlerts(): JSX.Element {
                 {d.why}
                 {t.lease === "owned" ? ` ${PENDING.idleFeeAfter(w.cfg.costs.idleFeePerDay, w.cfg.costs.idleFeeAfterDays)}` : ""}
               </p>
-            ) : (
+            ) : null}
+            {/* The producer's amendment (page batch P15, item 8(a)): the idle card gives what sitting costs a day too. */}
+            {limits && sitCostLine(w, t) ? <p class="small sitcost">{sitCostLine(w, t)}</p> : null}
+            {limits ? null : (
               <p>
                 {d.why} It has sat out {plural(t.idleRounds, "bidding round")}
                 {t.lease === "owned" ? ` and pays ${w.cfg.costs.idleFeePerDay} FD a day idle after ${w.cfg.costs.idleFeeAfterDays}` : ""}.

@@ -23,6 +23,7 @@ import { aheadable, agreement, agreeShown, boardable, bookBar, busyNextLine, cle
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { Btn, Card, Kv } from "../bits.js";
 import { LoadsTable } from "./Loads.js";
+import { scrollBoxesOf } from "../Walkthrough.js";
 import { Fig } from "../Explain.js";
 import { PENDING } from "../../copy-pending.js";
 import { WaysOutCard } from "../WaysOut.js";
@@ -335,11 +336,35 @@ function tabAtTop(): void {
     for (const el of document.querySelectorAll<HTMLElement>(".sheetbody, .panelbox")) if (!el.closest(".board.panel") && typeof el.scrollTo === "function") el.scrollTo({ top: 0 });
   });
 }
-/** Opens a load's sheet: full on a phone (S3). */
-function openLoad(id: number | null): void {
+/**
+ * Page batch P15, item 6: where the list stood when a load's sheet opened from it: each box that scrolls around the card
+ * tapped (scrollBoxesOf, walkTop's test), with its scrollTop then. The sheet opens at its top (LoadSheet's sheetAtTop); Back,
+ * or a bid placed, puts the list back (listBack); a booking goes to the Truck tab at its top (tabAtTop) and forgets it.
+ * Page memory only.
+ */
+let listAt: { box: HTMLElement; top: number }[] = [];
+const overflowOf = (el: HTMLElement): string => getComputedStyle(el).overflowY;
+/** Opens a load's sheet: full on a phone (S3). `from`: the card tapped, whose list is put back when the sheet closes. */
+function openLoad(id: number | null, from: Element | null = null): void {
+  if (id !== null) listAt = from instanceof HTMLElement && typeof getComputedStyle !== "undefined" ? scrollBoxesOf(from, overflowOf).map((box) => ({ box, top: box.scrollTop })) : [];
   S.openLoad = id;
   if (id !== null && isPhone()) S.sheet = "full";
   bumpData();
+  if (id === null) listBack();
+}
+/** Page batch P15, item 6: once the list is drawn again, each box it scrolled in goes back to where it stood. */
+function listBack(): void {
+  const at = listAt;
+  listAt = [];
+  if (!at.length || typeof requestAnimationFrame === "undefined") return;
+  requestAnimationFrame(() => {
+    for (const { box, top } of at) if (box.isConnected) box.scrollTop = top;
+  });
+}
+/** Page batch P15, item 6: a sheet opens at its top: each box that scrolls around it, nearest first, to 0. */
+function sheetAtTop(el: HTMLElement | null): void {
+  if (!el || typeof getComputedStyle === "undefined") return;
+  for (const box of scrollBoxesOf(el, overflowOf)) box.scrollTop = 0;
 }
 
 /** The pair at book-now for a board row (the row's own profit and hold); with the limits on, the profit alone (board.ts chipPair). */
@@ -363,7 +388,7 @@ function LoadCard({ r, truck, name }: { r: BoardRow; truck: Truck; name: (i: num
   const pay = r.block ? null : rowYourPay(S.game!.w, r);
   if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!))));
   return (
-    <button type="button" class={cls("loadcard stamped", r.block && "blocked")} onClick={() => openLoad(l.id)} title={`${name(l.origin)} → ${name(l.dest)}`}>
+    <button type="button" class={cls("loadcard stamped", r.block && "blocked")} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)}`}>
       <span class="l1">
         {BOARD.line1(place(l.originPlace), place(l.destPlace), grouped(Math.round(l.miles)))}
       </span>
@@ -400,7 +425,7 @@ function PinnedBid({ r, rate, truck }: { r: BoardRow; rate: number; truck: Truck
         {/* The menu system §2.3 (batch M1): BID IN lands here, on the bid's own card, beside its line, never over a word. */}
         <Stamp word={MENUS.stampBidIn} id={`bid:${truck.id}:${r.l.id}`} size={40} inline />
       </div>
-      <button type="button" class="loadcard" onClick={() => openLoad(r.l.id)}>
+      <button type="button" class="loadcard" onClick={(ev) => openLoad(r.l.id, ev.currentTarget as Element)}>
         <span class="l1">{BOARD.line1(place(r.l.originPlace), place(r.l.destPlace), Math.round(r.l.miles).toLocaleString("en-US"))}</span>
       </button>
       <div class="row">
@@ -501,6 +526,9 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   // Julia on the sheet's first opening in a sitting: a blocked load has its own line (iuliia-lines.md, Loads).
   useEffect(() => iuliiaFirst(r.block ? "load:blocked" : "load:open", r.block ? "screen:loadBlocked" : "screen:load"), []);
+  // Page batch P15, item 6: the sheet opens at its top, whatever the list's scroll was (the box is the list's own).
+  const top = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => sheetAtTop(top.current), [l.id]);
   const k = COMMODITIES[l.commodity]!;
   const poster = l.brokerId !== null ? w.companies[l.brokerId - 1] : l.shipperId !== null ? w.companies[l.shipperId - 1] : null;
   // The bid figure while it's being typed; null when it shows the bid.
@@ -580,6 +608,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     toast(res.at === null ? ROUND.toastBooked : ROUND.booked(w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, fdFull(r.total)));
     S.openLoad = null;
     S.sheet = "half";
+    listAt = [];
     setTab("fleet");
     tabAtTop();
   };
@@ -609,6 +638,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     S.openLoad = null;
     S.sheet = "half";
     bumpData();
+    // Page batch P15, item 6: a bid leaves the sheet for the board, which goes back to where the player was.
+    listBack();
   };
   const op = w.net.places[l.originPlace]!;
   // The docks' own hours (board.ts dockWaits, which draws nothing): a shut pickup dock is when it loads, and a receiver
@@ -663,7 +694,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // Page batch P13, item 1: with the truck, so it gives this sheet's own cash figure (sitsui.ts bookCashOf, sheetCashOf).
   const redLine = bookRedLine(w, r, truck);
   return (
-    <div class="stack loadsheet">
+    <div class="stack loadsheet" ref={top}>
       <div class="row">
         <Btn sm ghost onClick={() => openLoad(null)}>
           ‹ {LOAD.back}

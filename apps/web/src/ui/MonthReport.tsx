@@ -4,7 +4,7 @@ import { Fragment, type JSX } from "preact";
 import { PENDING } from "../copy-pending.js";
 import { closedMonths, monthReport, moneyEvents, openMonth, shownReport, type MoneyEvent, type MonthReport } from "../books.js";
 import { MONTH, NEWS } from "../copy.js";
-import { cls, fdFull, monthName, pct } from "../format.js";
+import { cls, fdFull, monthName, pct, shortDate } from "../format.js";
 import { isPhone, me, S, setTab, truckNo } from "../state.js";
 import { Card } from "./bits.js";
 import { Fig } from "./Explain.js";
@@ -83,7 +83,7 @@ const KIND_ROWS: Record<string, readonly string[]> = {
  * kinds no card carried that make it (books.ts OffCard: each with 0.5 FD or more, in a row the card shows above 0), and
  * what it leaves. `fuelIdle`, under the Fuel row: of it, idle or resting (null under 0.5 FD). `heading`, the card's.
  */
-export function monthBridge(r: MonthReport): { heading: string; pay: number | null; profit: number | null; line: string | null; fuelIdle: string | null; kinds: string[]; diff: number | null } {
+export function monthBridge(r: MonthReport): { heading: string; pay: number | null; profit: number | null; line: string | null; fuelIdle: string | null; kinds: string[]; diff: number | null; figures: boolean; upkeepNote: string | null; taxNote: string | null } {
   const month = monthName(midDay(r));
   const pay = r.drawFd >= 0.5 ? Math.round(r.drawFd) : null;
   const profit = pay === null ? null : r.keptFd - pay;
@@ -95,7 +95,9 @@ export function monthBridge(r: MonthReport): { heading: string; pay: number | nu
   // The producer's amendment: the sentence only when the cards counted are all of the month's deliveries (the engine's own
   // count, MonthReport.loads). A page that reloads a test world mid-month replays it before it listens for deliveries
   // (main.tsx), so its cards are then part of the month's and their sum is not the month's.
-  if (!d || d.dispatcher.loads + d.owner.loads !== r.loads) return { heading, pay, profit, line: null, fuelIdle, kinds: [], diff: null };
+  // Page batch P15, item 3(b): the Taxes row by part, wherever the books kept the parts whole (taxNote).
+  const taxNote = taxesNote(r);
+  if (!d || d.dispatcher.loads + d.owner.loads !== r.loads) return { heading, pay, profit, line: null, fuelIdle, kinds: [], diff: null, figures: false, upkeepNote: null, taxNote };
   const sum = d.dispatcher.profitFd + d.owner.profitFd;
   const target = profit ?? r.keptFd;
   const diff = sum - target;
@@ -120,7 +122,8 @@ export function monthBridge(r: MonthReport): { heading: string; pay: number | nu
     // rounding to whole FD and the month's can make (half an FD each).
     const payOff = pay === null ? 0 : pay - off.cardDrawFd;
     if ((c.runs ?? 0) >= 0.5 && payOff > noise) {
-      c.runsPay = c.runs!;
+      // Page batch P15, item 3(a): the kind's figure is both parts, the runs and the pay for driving them.
+      c.runsPay = c.runs! + payOff;
       delete c.runs;
     } else if (payOff > noise) c.pay = payOff;
     for (const [k, fd] of Object.entries(c)) {
@@ -130,17 +133,115 @@ export function monthBridge(r: MonthReport): { heading: string; pay: number | nu
     }
     for (const [k, fd] of Object.entries(off.income)) if (fd >= 0.5) income.push([k, fd]);
   }
-  const words = (xs: [string, number, boolean?][]): string | null => (xs.length ? andWords(xs.sort((a, b) => b[1] - a[1]).map(([k, , back]) => (back ? PENDING.monthKindBack(kindWords(k)) : kindWords(k)))) : null);
+  // Page batch P15, item 3(a): each kind with its figure, in whole FD, only where those figures make the sentence's total as
+  // shown (the costs less the income, or the other way round); else the kinds without figures, as before.
+  const whole = (xs: [string, number, boolean?][]): number => xs.reduce((a, [, fd]) => a + Math.round(fd), 0);
+  // The producer's amendment: also where they miss it by no more than rounding to whole FD can make (the cards' and the
+  // month's, `noise`, and half an FD for each kind listed): the figures are given, then what they come to and how far that
+  // is from the total (monthKindsRound), so the list can still be added up on the screen. A played month seldom adds to the FD.
+  const listed = diff > 0 ? whole(costs) - whole(income) : whole(income) - whole(costs);
+  const rest = Math.abs(diff) - listed;
+  const figures = ((diff > 0 && costs.length > 0) || (diff < 0 && income.length > 0)) && Math.abs(rest) <= noise + (costs.length + income.length) / 2;
+  const round = figures && rest !== 0 ? ` ${PENDING.monthKindsRound(fdFull(listed), fdFull(Math.abs(rest)))}` : "";
+  const words = (xs: [string, number, boolean?][]): string | null =>
+    xs.length ? andWords(xs.sort((a, b) => b[1] - a[1]).map(([k, fd, back]) => { const say = back ? PENDING.monthKindBack(kindWords(k)) : kindWords(k); return figures ? PENDING.monthKindFd(say, fdFull(Math.round(fd))) : say; })) : null;
   const kinds = costs.map(([k]) => k);
   const leaves = profit === null ? PENDING.monthLeavesKept(signedFd(r.keptFd)) : PENDING.monthLeaves(signedFd(profit));
   let middle = "";
-  if (diff > 0 && costs.length) middle = PENDING.monthOffCosts(fdFull(diff), words(costs)!, words(income));
-  else if (diff < 0 && income.length) middle = PENDING.monthOffIncome(fdFull(-diff), words(income)!, words(costs));
+  if (diff > 0 && costs.length) middle = PENDING.monthOffCosts(fdFull(diff), words(costs)!, words(income)) + round;
+  else if (diff < 0 && income.length) middle = PENDING.monthOffIncome(fdFull(-diff), words(income)!, words(costs)) + round;
   // The producer's amendment: the rounding sentence only for a difference the rounding can make; a larger one with no kind
   // to name (a month kept before this batch) is said without kinds.
   else if (diff !== 0) middle = Math.abs(diff) <= noise ? PENDING.monthOffRounding(fdFull(Math.abs(diff))) : diff > 0 ? PENDING.monthOffCostsBare(fdFull(diff)) : PENDING.monthOffIncomeBare(fdFull(-diff));
   const cards = PENDING.monthCards(signedFd(sum), d.dispatcher.loads, signedFd(d.dispatcher.profitFd), d.owner.loads, signedFd(d.owner.profitFd));
-  return { heading, pay, profit, line: [cards, middle, leaves].filter((x) => x).join(" "), fuelIdle, kinds, diff };
+  const middleFigures = figures && middle !== "";
+  return { heading, pay, profit, line: [cards, middle, leaves].filter((x) => x).join(" "), fuelIdle, kinds, diff, figures: middleFigures, upkeepNote: off ? upkeepNoteOf(off, noise, r.spent) : null, taxNote };
+}
+
+/**
+ * Page batch P15, item 3(b): under the Maintenance row, with every delivery's pay card counted and the month's books whole,
+ * how the pay cards' cost rows tie to the books. A card splits its trip's cost (the engine's fuel, upkeep with the sales tax
+ * on it, tolls, a hired driver's pay and any late claim, all on the load's ref) into Fuel, Truck upkeep, Tolls and a hired
+ * driver's rows in the proportions of the page's own estimate of them (rolling.ts payLine), so a row on the cards and its
+ * row here differ: only the rows together tie. The cards' rows as the cards gave them (OffCard.cardRows), then the same costs
+ * as the books posted them on the loads' refs (OffCard.onCard), each rounded, and their sum; the two sums apart only by
+ * the cards' rounding (`noise`), said where it is not 0. Null where they are farther apart, or with nothing kept.
+ */
+function upkeepNoteOf(off: NonNullable<MonthReport["offCard"]>, noise: number, spent: MonthReport["spent"]): string | null {
+  const rows = off.cardRows;
+  const on = off.onCard;
+  if (!rows || !on || !(rows.upkeep > 0)) return null;
+  // The producer's amendment: a kind whose whole row was on the loads (the loads' amount within 1 FD of the row as the card
+  // shows it, a whole figure by books.ts shownReport's largest remainder) takes the row's own figure, so the note never gives
+  // "tolls 54" over a Tolls row of 53.
+  const whole = (k: string, fd: number): number => {
+    const row = spent.find((x) => x.line === k)?.fd;
+    return row !== undefined && Math.abs(fd - row) < 1 ? row : Math.round(fd);
+  };
+  const cards = rows.fuel + rows.upkeep + rows.tolls + rows.driver;
+  const parts: [string, number][] = (
+    [
+      ["fuel", on.fuel ?? 0],
+      ["maintenance", on.maintenance ?? 0],
+      ["tolls", on.tolls ?? 0],
+      ["taxes", on.taxes ?? 0],
+      ["wages", on.wages ?? 0],
+      ["claims", on.claims ?? 0],
+    ] as [string, number][]
+  )
+    .map(([k, fd]): [string, number] => [k, whole(k, fd)])
+    .filter(([, fd]) => fd > 0);
+  const books = parts.reduce((a, [, fd]) => a + fd, 0);
+  const apart = cards - books;
+  if (Math.abs(apart) > noise) return null;
+  const named = [PENDING.monthCardRow.upkeep, PENDING.monthCardRow.fuel, ...(rows.tolls > 0 ? [PENDING.monthCardRow.tolls] : []), ...(rows.driver > 0 ? [PENDING.monthCardRow.driver] : [])];
+  return PENDING.monthUpkeepNote(fdFull(rows.upkeep), named, fdFull(cards), parts.map(([k, fd]) => PENDING.monthOnCardPart(k, fdFull(fd))), fdFull(books), apart);
+}
+
+/**
+ * Page batch P15, item 3(b): under the Taxes row, the month's taxes by part (OffCard.taxBy: the sales tax on the loads'
+ * upkeep, inside the pay cards' costs; sales tax on other bills; the holding cost; profit tax), each in whole FD, written
+ * only when the parts make the row's figure as shown. Null otherwise, or with no row.
+ */
+export function taxesNote(r: MonthReport): string | null {
+  const row = r.spent.find((x) => x.line === "taxes")?.fd ?? 0;
+  const by = r.offCard && !r.offCard.partial ? r.offCard.taxBy : undefined;
+  if (!(row > 0) || !by) return null;
+  const merged = new Map<string, number>();
+  for (const [k, fd] of Object.entries(by)) {
+    const key = k === "profit_tax_burn" ? "profit_tax" : k;
+    merged.set(key, (merged.get(key) ?? 0) + fd);
+  }
+  const parts = [...merged].map(([k, fd]): [string, number] => [k, Math.round(fd)]).filter(([, fd]) => fd !== 0).sort((a, b) => b[1] - a[1]);
+  if (!parts.length || parts.reduce((a, [, fd]) => a + fd, 0) !== row) return null;
+  return PENDING.monthTaxParts(parts.map(([k, fd]) => PENDING.monthTaxPart(k, fdFull(fd))));
+}
+
+/**
+ * Page batch P15, item 9(b): the days a month card covers, from the report's own start (the company's first day, or the day
+ * after the last close) to the day before its close (closedDay is the first day of the next month: intel.ts monthlyIntel
+ * runs as that day begins). A first month's fromDay is the day the company began; a later month's is the previous close's
+ * closedDay, already its own first day.
+ */
+export function monthSpan(r: Pick<MonthReport, "fromDay" | "closedDay">): string {
+  return PENDING.monthSpan(shortDate(r.fromDay), shortDate(Math.max(r.fromDay, r.closedDay - 1)));
+}
+
+/**
+ * Page batch P15, item 3(c): in a company's first month, beside the Starting money row, what the books saw in the minute the
+ * company began (books.ts Opening): the starting money, the costs charged that minute by kind and the cash after them, the
+ * first figure the top bar gave. Written only when those whole figures add up on the screen and the starting money is the
+ * row's own figure; null otherwise.
+ */
+export function openingLine(r: MonthReport): string | null {
+  const o = r.opening;
+  const row = r.moved.find((x) => x.line === "capital")?.fd;
+  if (!o || row === undefined) return null;
+  const grant = Math.round(o.grantFd);
+  const costs = Object.entries(o.costs).map(([k, fd]): [string, number] => [k, Math.round(fd)]).filter(([, fd]) => fd > 0);
+  const cost = costs.reduce((a, [, fd]) => a + fd, 0);
+  if (grant !== row || cost <= 0 || grant - cost !== Math.round(o.cashFd)) return null;
+  return PENDING.monthOpening(fdFull(grant), fdFull(cost), andWords(costs.map(([k]) => kindWords(k))), fdFull(grant - cost));
 }
 /** A kind in words: a cost's own, or an income's (an Earned row, or a cost that came back, "paid back"). */
 const kindWords = (k: string): string => PENDING.monthKind[k] ?? MONTH.row[k]?.toLowerCase() ?? k;
@@ -155,11 +256,14 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
   const owedLabel = r.owedChange >= 0 ? MONTH.owedUp : MONTH.owedDown;
   const payLabel = r.payChange >= 0 ? MONTH.payUp : MONTH.payDown;
   const b = monthBridge(r);
+  const opening = first ? openingLine(r) : null;
   return (
     <Card class="monthcard" title={title ?? b.heading}>
       {/* The menu system §3: the cover, your own ledger on the desk under the lamp; then the report on paper. */}
       <Window name="ledger-desk" fallback="office" />
       {title ? <p class="small"><b>{b.heading}</b></p> : null}
+      {/* Page batch P15, item 9(b): the days the card covers, from its own start to the day before its close. */}
+      <p class="small muted monthspan">{monthSpan(r)}</p>
       <table class="books" data-month={r.closedDay}>
         <tbody>
           <tr class="head">
@@ -179,6 +283,21 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
                 <tr class="fuelidle">
                   <td colSpan={2} class="small muted">
                     {b.fuelIdle}
+                  </td>
+                </tr>
+              ) : null}
+              {/* Page batch P15, item 3(b): how the pay cards' cost rows tie to the books, and the Taxes row by part. */}
+              {x.line === "maintenance" && b.upkeepNote ? (
+                <tr class="upkeepnote">
+                  <td colSpan={2} class="small muted">
+                    {b.upkeepNote}
+                  </td>
+                </tr>
+              ) : null}
+              {x.line === "taxes" && b.taxNote ? (
+                <tr class="taxnote">
+                  <td colSpan={2} class="small muted">
+                    {b.taxNote}
                   </td>
                 </tr>
               ) : null}
@@ -216,7 +335,17 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
           ) : null}
           {Math.abs(r.payChange) >= 0.5 ? <Row label={payLabel} value={signed(r.payChange)} /> : null}
           {r.moved.map((x) => (
-            <Row key={x.line} label={(x.fd > 0 ? MONTH.rowBack[x.line] : undefined) ?? rowName(x.line)} value={signed(x.fd)} />
+            <Fragment key={x.line}>
+              <Row label={(x.fd > 0 ? MONTH.rowBack[x.line] : undefined) ?? rowName(x.line)} value={signed(x.fd)} />
+              {/* Page batch P15, item 3(c): in the first month, what went out the day the company began. */}
+              {x.line === "capital" && first && opening ? (
+                <tr class="openingline">
+                  <td colSpan={2} class="small muted">
+                    {opening}
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
           ))}
           <Row label={MONTH.cashEnd} value={amount(r.cashEnd)} strong bad={r.cashEnd < 0} />
         </tbody>
