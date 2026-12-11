@@ -1,5 +1,81 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-11 — the producer, on a first-time player's pass over the P15 build and on page batch P16 (8127728), the
+  page gives a truck on a job the dispatcher's own answer, announces an empty run only where the engine will run it
+  and opens a tab at its top or at Julia's step: live on 2026-12-11 as a page-only republish, with no rules change and
+  no restart.
+  1. The player's verdict. A first-time player at phone width, on the P15 build, said "Nearly" and gave 7 of 10; the
+     two passes before gave 6. The month card added up from the pay cards kind by kind in its world (8 loads, cards
+     +6,362, of which 3 the dispatcher booked for +979 and 5 the player booked for +5,383; 2,763 on no load's card;
+     profit +3,599; cash 6,899 by its own ledger). It had two blockers. While the truck was loading, loaded or
+     unloading, "Leave it" named a round and gave no figure: it left a Book now at +1,659 beside that line, the
+     round's two bids lost, and the truck sat about two days. And with the standing empty-run order on, the card said
+     "Runs empty to Indianapolis, IN at Sat 18:00 … 322 mi, about 259 FD from cash. 0 loads there pay this truck now."
+     while two lines under it the same card said the truck may sit; at the round the log said it would not run.
+  2. What else it found, all taken into P16: Julia's steps opened out of sight after a delivery or a tab switch; the
+     idle card named strict vetting and gave no way on; each Monday said nothing of last week's lease minimum, and
+     Money listed it like a cost from cash; the month card's rows used other names than the pay cards'; a tap on
+     "Needs you: 1" opened nothing; the two home buttons began with the same words; idle fuel was charged on home time
+     at home while Money said it burns with the driver aboard; and, smaller, an empty "⋯" menu, a fold in the log that
+     did not say what it dropped, and a lost bid with no word on how a load is awarded. In its January the dispatcher
+     at its defaults lost 8 bids, and the truck sat about 3½ days with a Book now load that paid standing on its card.
+     It did not reach a lease minimum taken from cash, a ticket, a second truck or a defect.
+  3. What P16 does, in page code only. "Leave it" reads the engine's answer for a truck on a job too: before the
+     dispatcher has planned the truck's next load it says when the truck is free, when the dispatcher starts looking
+     and the first round it bids at; once planned it gives the round's other bids and the most they can win; and every
+     form that names a bid ends on "it may win none". A standing empty run is tested as the engine will test it at the
+     round, and is never announced as running where that test fails, in the card's line, the log and Needs you. A tab
+     opened from the bar opens at its top, or at Julia's step when one waits there, and her step comes into view after
+     the pay card's OK. The vetting line says whose rule it is, how many loads it holds and what is open. Money notes
+     how the lease minimum is paid, and Monday's line on Today says when the loads paid the week. The month card takes
+     the pay cards' name for the settlement fee. "Needs you: 1" lands on the need's card. The home buttons say what
+     each does. Idle fuel on days off is said on Money and shown on the truck's card. The first month's close goes by
+     the world's calendar. The log's fold says what was dropped. No empty "⋯". A bid lost to a carrier that bid more
+     says so, with the award rule. Julia's buttons are outlined inside another card.
+  4. The worker's corrections of the producer's brief, all kept. The days-off button goes home on a load or empty, so
+     it reads "Head home after this load for 5 days off", not "Run home". A load's poster scores the bids, on four
+     parts (the rate, the carrier's record, the empty miles to the pickup and a home edge), so the lost-bid line does
+     not say shippers weigh two. The engine tests a standing empty run at every round, not once at its due time, so
+     the line says so. And the first month's close counts from the world's calendar, not the company's first day.
+  5. A browser check by a QA worker before the producer's review, with a measured checklist at 375 px on the worker's
+     build, played from Jan 11 to Feb 3. Three fails. A tab tap dropped a sheet dragged to full height back to half,
+     so with Julia's step at the sheet's top her Next stood 112 to 236 px under the tab bar's top. On home time "Leave
+     it" said "your dispatcher bids at Fri 06:00" and no bid was placed, three rounds running: the round's answer was
+     a skip, and the old line named the round all the same. And one tab tap of five did not open at its top: it landed
+     on a pay card not yet acknowledged, which is the pay card's own rule and stays. Smaller: the sitting line twice
+     on a home-time card; "closes in 1 days"; a confirm button that said "Run home" under words that said the truck
+     may go on a load; and the month's lessor row under the cards' name, 8,908, where a card's lessor row leaves out
+     the part of the share that paid the week's minimum.
+  6. The producer's amendments. (a) A truck the round reads no load for is told "your dispatcher places no bid for
+     this truck", with the days off left for a driver at home, in place of a round it would not bid at. (b) The
+     not-yet-planned line gives the truck's free time first, then when the dispatcher starts looking, then the round
+     by name. (c) A tab tap raises the phone's sheet and never lowers it, and a tab opened at Julia's step opens the
+     sheet at full height. (d) The sitting line shows once on home time. (e) The month's close counts "1 day". (f) The
+     days-off row's confirm button reads "Head home". (g) The month's lessor row keeps its own name; only the
+     settlement fee takes the cards'.
+  7. Seen at 375 px by a screenshot or a measured box, by real taps. By the QA worker on the worker's build: four tabs
+     opening at their top (and one at 1,280 px); a load's sheet and Back; Needs you landing on the truck's card;
+     Julia's outlined buttons against the pay card's filled OK; the home buttons and their confirm rows inside the
+     screen; twelve Leave-it readings on a truck on a job, each not-yet-planned round the first round the dispatcher
+     then bid at; the lease minimum note, and two Mondays with "Nothing came out of cash" and cash unchanged; the
+     home-time sitting line with its 32 FD chip; the month's countdown; and no console errors. By the producer on the
+     amended build: with the sheet at half, a tab with no step opened at half; the Truck tab with Julia's step waiting
+     opened the sheet full, her card's top 8 px under the sheet's and her buttons 141 px above the tab bar; from full
+     a tab stayed full; the days-off line with "4 days left" beside the card's "4 days off left"; the sitting line
+     once; and the month's two rows. Covered by tests alone: the empty-run notice where the engine's test fails, the
+     vetting line, a week the loads paid in part, a bid lost to a carrier that bid more, Return lease's day on a
+     phone, Needs you at 2 or more, "1 day" and the "Head home" button.
+  8. Left. For the page: the Leave-it paragraphs run six to eight lines on a phone; the pay card is long; the reload
+     card's buttons sit under the fold; the form's floor reads 0 before switch-on; the test page does not recount pay
+     cards after a reload; the month gives no count of days sat or bids lost; and, in the test world only, Space
+     unticks a focused checkbox. The worker's report on the pay card's cost rows: the books carry each load's postings
+     by kind, so a card's Fuel, Truck upkeep and Tolls rows could be the books' own and tie to the month by kind, with
+     empty runs, idle fuel and repairs between loads still on no card. For the next ruleset: in five test worlds now
+     the dispatcher at its defaults let a truck sit while Book now loads with profit stood on its card, so whether it
+     may take a Book now load when its bids keep losing is the first question; whether idle fuel should be charged on
+     days off at home; whether a day's end near home should count as home time; and whether trucks should stop in a
+     town at night by default.
+
 - 2026-12-11 — the producer, on a first-time player's pass over the P14 build and on page batch P15 (aa60cd7), the
   page says what leaving a load to the dispatcher holds, what sitting costs a day and how the month's rows tie to the
   pay cards: live on 2026-12-11 as a page-only republish, with no rules change and no restart.
