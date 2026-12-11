@@ -102,9 +102,11 @@ export function exitsFor(w: World, c: Company, t: Truck): Exit[] {
  * export): the first reposition order whose idle rounds are up at that round (the round counts one more idle round first,
  * board.ts runBoardRound) and whose hub passes the run test. Page batch P16, item 2 (limitsui.ts noticeFate).
  */
-export function otherMarket(w: World, c: Company, t: Truck, m: PayingMoves): number | null {
+// Page batch P18, item 9: `ahead`, the idle rounds the round adds first (1 before the round; 0 read at the round's own minute,
+// after it ran).
+export function otherMarket(w: World, c: Company, t: Truck, m: PayingMoves, ahead = 1): number | null {
   for (const o of c.orders) {
-    if (o.kind !== "reposition" || t.idleRounds + 1 < o.afterIdleRounds) continue;
+    if (o.kind !== "reposition" || t.idleRounds + ahead < o.afterIdleRounds) continue;
     let target: number | null;
     if (o.to === "nearestStarterHub") {
       if (w.net.starterIdx.includes(t.hub)) continue;

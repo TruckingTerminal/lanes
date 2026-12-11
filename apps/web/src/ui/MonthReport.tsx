@@ -176,7 +176,10 @@ function lessorNoteOf(off: NonNullable<MonthReport["offCard"]>, noise: number, s
   const other = Math.round(part + short);
   if (Math.abs(Math.round(cards) + other - Math.round(row)) > noise + 1) return null;
   const share = pct(GAME_CONFIG.costs.npcLeaseShareOfGross);
-  return PENDING.monthLessorNote(fdFull(Math.round(cards)), fdFull(other), share, short >= 0.5 ? { share: fdFull(Math.round(part)), cash: fdFull(Math.round(short)) } : null);
+  // Page batch P18, item 6: each card shows its share in whole FD (rolling.ts wholeLine), the row the books' sum rounded once,
+  // so the two figures can miss the row by that rounding: their sum and how far it is from the row, as the upkeep note says its own.
+  const apart = Math.round(cards) + other - Math.round(row);
+  return PENDING.monthLessorNote(fdFull(Math.round(cards)), fdFull(other), share, short >= 0.5 ? { share: fdFull(Math.round(part)), cash: fdFull(Math.round(short)) } : null, apart, fdFull(Math.round(cards) + other));
 }
 
 /**

@@ -12,7 +12,7 @@ import { FIXES } from "../src/copy-fixes.js";
 import { PENDING } from "../src/copy-pending.js";
 import { breakdown, centsAddingTo } from "../src/explain.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, floorNowPct, floorPickEased, hubWithState, insteadLine, nextMarkLine, nextThree, placeWithState, switchOnOrders } from "../src/limitsui.js";
+import { didLine, floorAtRound, floorNowPct, floorPickEased, hubWithState, insteadLine, nextMarkLine, nextThree, placeWithState, switchOnOrders } from "../src/limitsui.js";
 import { statusText } from "../src/logic.js";
 import { boardSaidAt, boardSaidLine, dispatcherSaidAt, handOn, leaseWeekOf, setAsides, sitFigure, sitWays, type BoardSaid, type SitWay } from "../src/sitsui.js";
 import { S } from "../src/state.js";
@@ -161,14 +161,18 @@ describe("U2: the floor's easing is said where it is picked and where it shows",
     await withGame(g, () => {
       truck.idleSinceT = w.t;
       expect(Math.round(floorNowPct(w, c, truck) * 100)).toBe(10);
-      expect(insteadLine(w, c, truck)).toContain("at break-even +10% or better, up to");
-      expect(insteadLine(w, c, truck)).not.toContain("your +10%");
+      // Page batch P18, item 1: the floor the next round reads; eased by then, the words end "by then".
+      const fresh = Math.round(floorAtRound(w, c, truck) * 100);
+      expect(insteadLine(w, c, truck)).toContain(fresh === 10 ? "at break-even +10% or better, up to" : `at ${PENDING.limitsFloorWords(fresh)} or better (eased from your +10%: no load for `);
+      if (fresh !== 10) expect(insteadLine(w, c, truck)).toContain("half as much at home by then), up to");
       // Twelve hours idle (at home, Los Angeles): eased.
       truck.idleSinceT = w.t - 12 * 60;
       const now = Math.round(floorNowPct(w, c, truck) * 100);
       expect(now).toBeLessThan(10);
       // Page batch P4b, item 2: the pick with its cause, the engine's own hours without a load (desperationParts).
-      expect(insteadLine(w, c, truck)).toContain(`at ${PENDING.limitsFloorWords(now)} or better (eased from your +10%: no load for 12 h, half as much at home), up to`);
+      // Page batch P18, item 1: the floor and its cause as the next round reads them.
+      expect(insteadLine(w, c, truck)).toContain(`at ${PENDING.limitsFloorWords(Math.round(floorAtRound(w, c, truck) * 100))} or better (eased from your +10%: no load for `);
+      expect(insteadLine(w, c, truck)).toContain("half as much at home by then), up to");
     });
     expect(floorPickEased(c, 0.09)).toBe(10);
     expect(floorPickEased(c, 0.1)).toBeNull();

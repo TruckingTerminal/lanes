@@ -26,7 +26,7 @@ import { fdFull, profitSigned } from "../src/format.js";
 import { CHIP } from "../src/copy.js";
 import { emptyRun } from "../src/rolling.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { cheapOutLossFd, didLines, DID_LINES, insteadLine, limitsShown, nextMarkLine, nextThree, noteClauses, noticeLine, sheetChoice, switchOnOrders, TOWARD_HOME_MI, type NextCard } from "../src/limitsui.js";
+import { cheapOutLossFd, didLines, floorAtRound, DID_LINES, insteadLine, limitsShown, nextMarkLine, nextThree, noteClauses, noticeLine, sheetChoice, switchOnOrders, TOWARD_HOME_MI, type NextCard } from "../src/limitsui.js";
 import { letDispatcherBid } from "../src/logic.js";
 import { S } from "../src/state.js";
 import { DispatcherDid, NextLoadCard, NoticeLine } from "../src/ui/LimitsUI.js";
@@ -231,7 +231,8 @@ describe("the truck card's next load: one card and a fold (ruling 4 of 2026-12-0
     c.orders = switchOnOrders(c.orders, { regionMi: 600, margin: 0.05, cheapOut: false });
     c.firstHandBidDay = 0;
     const line = insteadLine(w, c, truck);
-    expect(line).toContain("break-even +5%");
+    // Page batch P18, item 1: the floor the next round reads.
+    expect(line).toContain(PENDING.limitsFloorWords(Math.round(floorAtRound(w, c, truck) * 100)));
     expect(line).toContain(`600 mi of ${w.net.hubs[c.homeHub]!.name}`);
   });
 });

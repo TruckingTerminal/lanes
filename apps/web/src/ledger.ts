@@ -114,6 +114,19 @@ export function hubAtHome(w: World, c: Company, hub: number): boolean {
   return hubMiles(w, c.homeHub, hub) <= w.cfg.map.nearbyRadiusMi;
 }
 
+/**
+ * Page batch P18, item 3: the home rule for a truck whose driver wants home (board.ts maybeReposition, at each round for an
+ * idle truck after the round's bids clear), standing idle at `hub`: inside the home radius the days off start there
+ * ("home", labor.ts startHomeTime); within fatigue.homeward.deadheadWithinMi of the home hub by the hubs it runs home empty
+ * at that round ("runs"); else it waits for a load toward home and runs home empty at the round its idle rounds reach
+ * fatigue.homeward.deadheadAfterRounds ("waits").
+ */
+export function homeRunRule(w: World, c: Company, hub: number): "home" | "runs" | "waits" {
+  const miles = hubMiles(w, hub, c.homeHub);
+  if (miles <= w.cfg.map.nearbyRadiusMi) return "home";
+  return miles <= w.cfg.fatigue.homeward.deadheadWithinMi ? "runs" : "waits";
+}
+
 export function sitCostOf(w: World, t: Truck): { fuelFd: number; perDiemFd: number } | null {
   const c = w.companies[t.companyId - 1];
   if (!c || t.status !== "idle" || !t.driverId) return null;

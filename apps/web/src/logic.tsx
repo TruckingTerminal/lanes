@@ -63,7 +63,7 @@ import { tabOpen, teaserTabs, type Tab } from "./tabs.js";
 import { leaseMinFor } from "./ledger.js";
 import { rebuild as rebuildLines } from "./confirmspecs.js";
 import { confirmAct, confirmSpend } from "./ui/Confirm.js";
-import { emptyRun } from "./rolling.js";
+import { emptyRun, holdNeeds, holdOf, holdWords, letShoulderPass, shoulderNeedOf } from "./rolling.js";
 import { firstLoadLocked } from "./tutorial.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { walkTop } from "./ui/Walkthrough.js";
@@ -71,7 +71,7 @@ import { myTenders } from "./ui/panels/Contracts.js";
 import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, shortDate, signedPct, TRAILER_NAME, weekday } from "./format.js";
 import { Btn } from "./ui/bits.js";
 import { economyConfig } from "@lanes/config";
-import { askFigures, atHomeMarket, brokerageClosing, claimCause, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
+import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
 import { firstOrders, limitsShown, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
@@ -599,7 +599,8 @@ function needsInView(fleet: boolean): Need[] {
       /* QA's 0.25.5 replay (item 2): the seat is held for a rider on the bus to it; the truck's card says who and when */
     } else if (!crewed(t) && t.status !== "listed")
       out.push({ key: `driver:${t.id}`, text: held && held.truckId === t.id ? `${held.text} ${held.way}` : NEEDS.noDriver(n, fd(truckDayCostFd(w, c, t))), ...at, target: `[data-need="driver:${t.id}"]`, button: NEEDS.hire, run: goStaff, icon: "staff", riskFdPerDay: truckDayCostFd(w, c, t) });
-    else if (t.breakdownMin > 0)
+    // Page batch P18, item 5: only a stop the player's own buttons may answer (rolling.ts holdNeeds); not weather.
+    else if (t.breakdownMin > 0 && holdNeeds(w, t))
       out.push({ key: `down:${t.id}`, text: NEEDS.truckDown(n, here(t.place), `${weekday(Math.floor((w.t + t.breakdownMin) / w.cfg.time.gameMinutesPerDay))} ${hhmm(w.t + t.breakdownMin)}`), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.seeTruck, run: () => seeTruck(t.id), riskFdPerDay: truckDayCostFd(w, c, t), dueMin: w.t + t.breakdownMin });
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked")) {
       const cost = t.defects * w.cfg.safety.maintenance.fixFdPerDefect;
@@ -670,9 +671,11 @@ function needsInView(fleet: boolean): Need[] {
       const n = repositionNotice(w, t);
       if (!n) continue;
       // Page batch P17, item 12: Needs you's button opens the truck card's confirm row (stopRunsTap) instead of acting at once.
-      const ask = stopRunsTap(w, c);
-      const second = { button: PENDING.stopRuns, run: () => askStopRuns(t, ask.key, ask.sig) };
+      // Page batch P18, item 11: the row of the card Needs you lands on, and only that one: the sat, wall or idle card at the top
+      // of the tab where the truck has one, else the truck card's (NoticeLine's place).
       const own = out.find((x) => (x.key === `wall:${t.id}` || x.key === `idle:${t.id}`) && !x.second);
+      const ask = stopRunsTap(w, c, !own ? "card" : satTruck(t) ? "sat" : own.key.startsWith("wall:") ? "wall" : "idle");
+      const second = { button: PENDING.stopRuns, run: () => askStopRuns(t, ask.key, ask.sig) };
       if (own) own.second = second;
       // Page batch P2, G2: the run's figure as the notice posted it, what it takes from cash (else its cost; none before either was kept).
       else {
@@ -685,6 +688,29 @@ function needsInView(fleet: boolean): Need[] {
         out.push({ key: `notice:${t.id}`, text, tab: "fleet", target: ".noticeline", button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", second });
       }
     }
+  }
+  // Page batch P18, item 4: a shoulder ticket with the night-stop tick off stays here until the owner ticks it or lets it pass.
+  const ticket = fleet ? shoulderNeedOf(w, c) : null;
+  const ticketed = ticket ? w.trucks[ticket.truckId - 1] : undefined;
+  if (ticket && ticketed) {
+    const k = w.cfg.businesses.parking;
+    out.push({
+      key: "shoulder",
+      text: PENDING.needShoulder(truckNo(ticketed.id), fdFull(ticket.fd), whenAt(w, ticket.t), ticket.count, fdFull(ticket.sumFd), PENDING.nightStopSwitchName),
+      tab: "fleet",
+      target: ".nightstopname",
+      button: PENDING.shoulderTick,
+      run: () => act({ type: "set_night_stop", choice: "town" }, PENDING_RULES.nightStopSaved),
+      icon: "fleet",
+      tap: needTap(ticketed, { key: "shoulder", sig: String(ticket.t), ask: PENDING.shoulderAsk(k.stopInTownMidLeg === true, k.stopInTownMaxMi ?? null), go: PENDING.shoulderTick }),
+      second: {
+        button: PENDING.shoulderLeaveOff,
+        run: () => {
+          letShoulderPass(w, c);
+          bumpData();
+        },
+      },
+    });
   }
   if (page && S.result && !S.result.seen) out.push({ key: "result", text: NEEDS.result(S.result.won), tab: "loads", target: ".resultcard", button: NEEDS.seeResult, icon: "loads" });
   return [...out, ...rebuilds];
@@ -873,7 +899,7 @@ export function idleWhy(t: Truck): IdleWhy {
   const board = <Btn onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>;
   if (!crewed(t)) return { why: "No driver is seated, so it can't run.", fixes: [<Btn primary onClick={goStaff}>Hire a driver</Btn>] };
   if (c.authority.status !== "active") return { why: c.authority.status === "revoked" ? "Your authority is revoked: nothing can haul." : "Your authority is suspended: nothing can haul until it's back.", fixes: [] };
-  if (t.breakdownMin > 0) return { why: `Broken down: about ${Math.ceil(t.breakdownMin / 60)} h until the tow and repair are done.`, fixes: [] };
+  if (t.breakdownMin > 0) return { why: PENDING.holdWhy(holdOf(w, t), Math.max(1, Math.ceil(t.breakdownMin / 60))), fixes: [] };
   // Home time is rest, not a losing dispatcher (the director's gate, sprint 1).
   if (resting(w, t)) {
     const d = w.staff[t.driverId - 1]!;
@@ -1021,6 +1047,9 @@ export function StatusLine({ t }: { t: Truck }): ComponentChildren {
         if (market) return <>{market}</>;
         const d = w.staff[t.driverId - 1]!;
         const left = d.homeUntilDay! - Math.floor(clockMin() / 1440) - (d.drivenMinToday > 0 ? 1 : 0);
+        // Page batch P18, item 8: the days off by the engine's clock (windowsui.ts daysOffClockWords).
+        const clock = daysOffClockWords(w, ownerOf(t), t);
+        if (clock) return <>{homeTimeWhere(t)}: {clock}</>;
         return (
           <>
             {homeTimeWhere(t)}: {plural(Math.max(1, left), "day")} off{d.drivenMinToday > 0 ? ", starting tomorrow" : " left"}
@@ -1041,7 +1070,8 @@ export function StatusLine({ t }: { t: Truck }): ComponentChildren {
       return (
         <>
           Loaded {name(t.place)} → {name(t.targetPlace)} · {Math.round(t.remainingMi)} mi to go{l ? ` · ${l.clearedRate.toFixed(2)}/mi` : ""}
-          {t.breakdownMin > 0 ? <span class="bad"> · broken down</span> : null}
+          {/* Page batch P18, item 5: what stopped it, with the hours left (rolling.ts holdWords); red only for a breakdown or an out-of-service order. */}
+          {t.breakdownMin > 0 ? <span class={holdNeeds(w, t) ? "bad" : "warn"}> · {holdWords(w, t)}</span> : null}
         </>
       );
     }

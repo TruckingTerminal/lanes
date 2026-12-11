@@ -363,7 +363,7 @@ function SatCard({ t }: { t: Truck }): JSX.Element {
       {cost ? <p class="small sitcost">{cost}</p> : null}
       {rent ? <p class="small">{rent}</p> : null}
       {looks ? <p class="small">{looks}</p> : null}
-      <NoticeLine t={t} />
+      <NoticeLine t={t} place="sat" />
       <SitWays t={t} />
     </Card>
   );

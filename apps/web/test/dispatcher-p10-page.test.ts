@@ -357,7 +357,7 @@ describe("5: one name for each of the dispatcher's rules, and the guide's table 
     expect(fields).toContain("{PENDING.limitsCheapOut}");
     // Rows the form never shows with the live rules go; the new rows' words, with the config's figure.
     for (const gone of ["Bid at break-even plus %", "Bid at % of the ceiling", "Max empty miles", "Bring drivers home", "Book loads between rounds<"]) expect(html).not.toContain(`<td>${gone}`);
-    expect(html).toContain(PENDING.guideBidClears(DISPATCHER.bidAt));
+    expect(html).toContain(PENDING.guideBidClears(0));
     expect(html).toContain(`for up to ${Math.round(GAME_CONFIG.dispatcher.limits.cheapOutShare * 100)}% under break-even.`);
     expect(html).toContain(PENDING.guideContracts);
     expect(html).not.toContain("\u2014");

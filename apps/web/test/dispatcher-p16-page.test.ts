@@ -123,7 +123,7 @@ describe("1: 'Leave it' for a truck on a job", () => {
   it("the words: not yet planned; planned with no bid; one bid; several; the card's own load among them", () => {
     const rules = "loads that end anywhere, at break-even +5% or better, up to 180 mi empty";
     expect(PENDING.insteadNotFree(12, "Fri 14:00", "Fri 06:00", rules)).toBe(
-      "Leave it: the truck is free about Fri 14:00, often sooner. Your dispatcher first bids 12 hours before: Fri 06:00 as things stand, or a round sooner or later. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty; it may win none.",
+      "Leave it: the truck is free about Fri 14:00, often sooner. Your dispatcher bids from 12 h before: first at Fri 06:00 as things stand, or a round sooner or later. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty; it may win none.",
     );
     expect(PENDING.insteadNoBid("Fri 18:00", rules, "job")).toBe(
       "Leave it and, as the board stands, your dispatcher has no load to bid on at Fri 18:00, so the truck may sit once it is empty. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty.",
@@ -185,7 +185,7 @@ describe("1: 'Leave it' for a truck on a job", () => {
             while (roundT(w, r) < free.run.t - hours * 60) r++;
             predicted = roundT(w, r);
             lastFree = free.run.t;
-            expect(line.startsWith(`Leave it: the truck is free about ${whenAt(w, free.run.t)}, often sooner. Your dispatcher first bids ${hours} hours before: ${whenAt(w, predicted)} as things stand, or a round sooner or later. It bids on loads that end anywhere`)).toBe(true);
+            expect(line.startsWith(`Leave it: the truck is free about ${whenAt(w, free.run.t)}, often sooner.`) && line.includes(`Your dispatcher bids from ${hours} h before: first at ${whenAt(w, predicted)} as things stand, or a round sooner or later. It bids on loads that end anywhere`)).toBe(true);
             expect(line.endsWith("; it may win none.")).toBe(true);
           } else if (ans.skip === null) {
             // The first answer that reads the truck: by the engine's rule (free within the hours of now), and, where the
@@ -643,7 +643,8 @@ describe("10: small things", () => {
       logDispatch(w, c, entry(w.round, { result: "lost" }));
       logDispatch(w, c, entry(w.round, { result: "lost" }));
       const lines = didLines(w, c);
-      expect(lines[0]!.endsWith(" (its bids on 2 other loads were dropped when this one won)")).toBe(true);
+      // Page batch P18, item 11: with a loss to a named carrier in the round, the won line gives the round's whole account.
+      expect(lines[0]!.endsWith(" (4 bids this round: this one won, 2 dropped when it won, 1 lost to other carriers, each on its own line)")).toBe(true);
       expect(lines.filter((s) => s.includes("lost to Rival Lines")).length).toBe(1);
     });
     expect(PENDING.didAlsoBid(1)).toBe(" (its bid on 1 other load was dropped when this one won)");
@@ -700,7 +701,8 @@ describe("the producer's amendments", () => {
       "Leave it: as things stand, your dispatcher places no bid for this truck at Fri 06:00. When it bids, it bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty.",
     );
     const src = readFileSync(new URL("../src/limitsui.ts", import.meta.url), "utf8");
-    expect(src).toContain('if (ans.skip === "daysOff" || ans.skip === "homeNone") return PENDING.insteadDaysOff(daysOffLeft(w, t), rules);');
+    // Page batch P18, item 8: the days off by the engine's clock where an end is set, else the days left as before.
+    expect(src).toContain("return clock ? PENDING.insteadDaysOffClock(clock, rules) : PENDING.insteadDaysOff(daysOffLeft(w, t), rules);");
     expect(src).toContain("if (ans.skip !== null) return PENDING.insteadSkip(whenAt(w, ans.roundT), rules);");
   });
 

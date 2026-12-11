@@ -340,7 +340,9 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       expect(before, k).toContain("onClick");
       expect(before, k).not.toContain("<TwoTap");
     }
-    expect(count(src("ui", "panels", "Dispatcher.tsx"), "<TwoTap")).toBe(0);
+    // Page batch P18, item 2: Defaults asks first (its confirm row); nothing else on the form does.
+    expect(count(src("ui", "panels", "Dispatcher.tsx"), "<TwoTap")).toBe(1);
+    expect(src("ui", "panels", "Dispatcher.tsx")).toContain("x={defaultsTap(w, c)}");
   });
 });
 
@@ -382,8 +384,10 @@ describe("2: the idle line names whose reach; the wall card names a load past it
       const line = wallFarther(truck);
       expect(line).toBe(PENDING.stuckFarther(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(first.row.dh), profitSigned(first.row.profitBook)));
       expect(line).toMatch(/^Farther out you can book .+ → .+ yourself: [\d,]+ mi empty, profit \+[\d,]+\.$/);
-      // The heading above it still names the reach: the two read together.
-      expect(wallLine(truck)).toBe(PENDING.stuckPaysReach(n, place, mi, hh()));
+      // The heading above it still names the reach: the two read together. Page batch P18, item 1: the round reads the truck's
+      // reach as it will be then, wider after the hours to it, so it may bid on the load past the reach now.
+      const a = wouldBidOf(w, c, truck);
+      expect(wallLine(truck)).toBe(a && a.skip === null && a.bids.length > 0 ? PENDING.stuckBidsReach(n, place, mi, roundHH(w, a.roundT)) : PENDING.stuckPaysReach(n, place, mi, hh()));
       // One that doesn't pay at Book now: no Farther line (a new time, so the Next load cards are read again).
       l.bookNow = 0.3;
       l.ceiling = 0.4;

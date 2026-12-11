@@ -9,7 +9,7 @@ import { boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { hoursLabel } from "../src/format.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { floorNowPct, insteadLine, limitsShown, nextThree, sheetChoice, slotOpen, switchOnOrders, RUN_AFTER_ROUNDS } from "../src/limitsui.js";
+import { floorAtRound, floorNowPct, insteadLine, limitsShown, nextThree, sheetChoice, slotOpen, switchOnOrders, RUN_AFTER_ROUNDS } from "../src/limitsui.js";
 import { nextAction } from "../src/nextstep.js";
 import { deliveredCash, payLine, wholeLine } from "../src/rolling.js";
 import { cashTerms, reachDone, REACH_STEP_MI, setAsides, sitWays, wholeAsides, type SitWay } from "../src/sitsui.js";
@@ -188,7 +188,8 @@ describe("C2: Stop empty runs", () => {
     expect(canStopRuns(g.w, c)).toBe(false);
     // On the truck's card under the notice, and in Needs you beside it.
     // Page batch P17, item 12: through the confirm row (TwoTap; Needs you opens it on the truck card).
-    expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={stopRunsTap(w, c)} go={() => stopEmptyRuns(c)}>");
+    // Page batch P18, item 11: the row keyed by the card it stands in (NoticeLine's place).
+    expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>");
     expect(src("logic.tsx")).toContain("button: PENDING.stopRuns, run: () => askStopRuns(t, ask.key, ask.sig)");
   }, 120_000);
 });
@@ -258,7 +259,8 @@ describe("D8: Leave it gives the floor as it stands now for the truck", () => {
     expect(g.act({ type: "set_standing_orders", orders: switchOnOrders(c.orders, { regionMi: null, margin: 0.2, cheapOut: false }) }).ok).toBe(true);
     const probe = { origin: truck.hub, dest: truck.hub, equipment: truck.trailer } as Parameters<typeof truckFloor>[3];
     expect(floorNowPct(g.w, c, truck)).toBeCloseTo(0.2, 6);
-    await withGame(g, () => expect(insteadLine(g.w, c, truck)).toContain("at break-even +20% or better"));
+    // Page batch P18, item 1: the floor the next round reads (the hours to it count), not now's.
+    await withGame(g, () => expect(insteadLine(g.w, c, truck)).toContain(`at ${PENDING.limitsFloorWords(Math.round(floorAtRound(g.w, c, truck) * 100))} or better`));
     // Idle past bookNow.desperation.idleHours: the floor eases toward break-even, and the line reads it.
     truck.idleSinceT = g.w.t - 40 * 60;
     truck.sitSinceT = g.w.t - 40 * 60;
@@ -266,7 +268,7 @@ describe("D8: Leave it gives the floor as it stands now for the truck", () => {
     const eased = floorNowPct(g.w, c, truck);
     expect(eased).toBeCloseTo(Math.max(0, truckFloor(g.w, c, truck, probe, 1) - 1), 9);
     expect(eased).toBeLessThan(0.2);
-    await withGame(g, () => expect(insteadLine(g.w, c, truck)).toContain(`at ${PENDING.limitsFloorWords(Math.round(eased * 100))} or better`));
+    await withGame(g, () => expect(insteadLine(g.w, c, truck)).toContain(`at ${PENDING.limitsFloorWords(Math.round(floorAtRound(g.w, c, truck) * 100))} or better`));
     expect(PLAYER_DISPATCHER_ORDERS.some((o) => o.kind === "floor")).toBe(true);
   }, 120_000);
 });

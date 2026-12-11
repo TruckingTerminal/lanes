@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { ordersWaitForHand, type StandingOrder } from "@lanes/engine";
 import { DISPATCHER } from "../../copy.js";
-import { DEFAULT_ORDERS, DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "../../game.js";
+import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "../../game.js";
 import { act, isPhone, me, onWorldReset, S, setSheet, useData } from "../../state.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { PENDING } from "../../copy-pending.js";
@@ -13,9 +13,10 @@ import { iuliiaFirst } from "../../iuliia.js";
 import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, FLOOR_MAX_PCT, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
 import { selectOnFocus, Switch } from "../fields.js";
-import { cashShareWords, defaultEmptyMi, emptyRunShown, firstOrders, homeAfterLine, limitsShown, runCounted } from "../../limitsui.js";
+import { cashShareWords, defaultEmptyMi, defaultsOrders, defaultsTap, emptyRunShown, firstOrders, homeAfterLine, limitsShown, runCounted } from "../../limitsui.js";
 import { DispatcherDid, LimitsFields, openLimitsSheet, regionField } from "../LimitsUI.js";
 import { reachSheetLine, reachShown } from "../../sitsui.js";
+import { TwoTap } from "../SitsUI.js";
 import { fdFull } from "../../format.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
@@ -383,15 +384,20 @@ export function DispatcherCard(): JSX.Element {
         <Btn primary onClick={() => save(on)}>
           {DISPATCHER.save}
         </Btn>
-        <Btn
-          onClick={() => {
-            recordSent(c.id, DEFAULT_ORDERS);
+        {/* Page batch P18, item 2: Defaults puts back the rules a new game's switch-on gives (limitsui.ts defaultsOrders), the
+            company's other orders kept, and asks first in the confirm row (defaultsTap). */}
+        <TwoTap
+          t={{ id: 0 }}
+          x={defaultsTap(w, c)}
+          go={() => {
+            const orders = defaultsOrders(w, c);
+            recordSent(c.id, orders);
             setSaves((n) => n + 1);
-            act({ type: "set_standing_orders", orders: DEFAULT_ORDERS }, DISPATCHER.defaults);
+            act({ type: "set_standing_orders", orders }, DISPATCHER.defaults);
           }}
         >
-          Defaults
-        </Btn>
+          {(tap) => <Btn onClick={tap}>Defaults</Btn>}
+        </TwoTap>
       </div>
       {/* dispatcher.limits, rule 6: the last five lines of its log, newest first. */}
       {limits ? <DispatcherDid c={c} /> : null}

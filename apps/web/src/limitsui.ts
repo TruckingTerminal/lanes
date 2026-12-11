@@ -5,6 +5,7 @@ import {
   homeMiles,
   placeEndsInRegion,
   placeMiles,
+  placeLegMiles,
   placeOfHub,
   truckFloor,
   crewed,
@@ -18,6 +19,7 @@ import {
   homeAllows,
   homePlan,
   homePlanNow,
+  isRoundBoundary,
   lookaheadValue,
   handReachMi,
   nextRoundT,
@@ -28,6 +30,7 @@ import {
   regionRadiusMi,
   rentDueWeek,
   rentPlanNext,
+  rentWeekOfT,
   repositionNotice,
   roundT,
   sitSince,
@@ -43,16 +46,16 @@ import {
   type Truck,
   type World,
 } from "@lanes/engine";
-import { hubAtHome } from "./ledger.js";
+import { homeRunRule, hubAtHome } from "./ledger.js";
 import { boardRows, ceilingShown, daysOffLeft, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { fdFull, hoursLabel, plural, profitSigned } from "./format.js";
 import { movesFor, otherMarket, paysFrom } from "./exits.js";
-import { emptyRun } from "./rolling.js";
+import { deliveryEtaMin, emptyRun } from "./rolling.js";
 import { afterHour } from "./books.js";
 import { truckNumber } from "./trucknos.js";
-import { boardable, claimsAt, releaseCostFd, truckPlan, urgentFrom, whenAt } from "./windowsui.js";
+import { boardable, claimsAt, daysOffClockWords, releaseCostFd, truckPlan, urgentFrom, whenAt } from "./windowsui.js";
 
 /**
  * The dispatcher inside the owner's limits, on the page (dispatcher.limits.enabled; the director's Q1, the page batch C1):
@@ -179,6 +182,34 @@ export function switchOnOrders(orders: readonly StandingOrder[], x: LimitsChoice
 }
 
 /**
+ * Page batch P18, item 2: what the form's Defaults writes, the rules a new world's switch-on gives at its own defaults. With
+ * the limits on: the switch-on sheet's (switchOnOrders) at the sheet's defaults for a company with no dispatcher's orders
+ * (sheetChoice: the config's home region, DEFAULT_MARGIN, the cheap way out and the empty run unticked) and the world's
+ * empty miles (defaultEmptyMi), the company's own figure not kept; off, the first rules (firstOrders) as the switch's one
+ * button writes them (logic.tsx letDispatcherBid). The company's orders that are not the dispatcher's are kept as the
+ * switch-on keeps them; game.ts DEFAULT_ORDERS is not read.
+ */
+export function defaultsOrders(w: World, c: Company): StandingOrder[] {
+  const rest = c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind));
+  if (!limitsShown(w)) return [...firstOrders(w), ...rest];
+  const x: LimitsChoice = { regionMi: w.cfg.dispatcher.limits.defaultRegionMi ?? null, margin: DEFAULT_MARGIN, cheapOut: false };
+  if (emptyRunShown(w)) x.emptyRun = false;
+  return switchOnOrders(rest, x, null, defaultEmptyMi(w));
+}
+
+/** Page batch P18, item 2: the confirm row's key, figures and words for the form's Defaults (TwoTap). */
+export const DEFAULTS_KEY = "defaults";
+export function defaultsTap(w: World, c: Company): { key: string; sig: string; ask: string; go: string } {
+  const orders = defaultsOrders(w, c);
+  const bid = find(orders, "bid");
+  const floor = find(orders, "floor");
+  const region = find(orders, "region");
+  const pct = bid && bid.price.mode !== "ceilingPct" ? Math.round(bid.price.pct * 100) : 0;
+  const ask = PENDING.defaultsAsk(pct, fdFull(bid?.maxDeadheadMi ?? defaultEmptyMi(w)), limitsShown(w) ? regionWords(region?.radiusMi ?? null) : null, PENDING.limitsFloorWords(Math.round((floor?.breakEvenPlusPct ?? 0) * 100)));
+  return { key: DEFAULTS_KEY, sig: JSON.stringify(orders), ask, go: PENDING.defaultsGo };
+}
+
+/**
  * The most one load can lose with the cheap way out ticked: an 800-mile load at the deepest the rule allows under the
  * truck's own break-even for it (economics.ts breakEvenPerMile, no empty miles), as the engine's profit counts it
  * (standingOrders.ts profitAt), in whole FD.
@@ -243,6 +274,11 @@ export interface NextBid {
   roundT: number;
   profitFd: number;
   floor: number;
+  /**
+   * The bid is priced from what loads usually clear near (a bid order's clearsNear price): every load booked from that
+   * market before the round moves that figure (board.ts assign, freight.ts noteClear), so the rate is "about".
+   */
+  near?: boolean;
 }
 
 /** Page batch P14, item 3: the engine's bid on a card's load at the next round (NextCard.bid), or null. */
@@ -251,7 +287,11 @@ export function nextBidOf(w: World, c: Company, truck: Truck, row: BoardRow): Ne
   const ans = wouldBidOf(w, c, truck);
   const b = ans && ans.skip === null ? ans.bids.find((x) => x.loadId === row.l.id) : undefined;
   if (!ans || !b) return null;
-  return { rate: b.rate, roundT: ans.roundT, profitFd: profitOver(w, truck, b.rate, row.be, row.l.miles, row.l), floor: b.floor };
+  // Page batch P18, item 1: for an idle truck the answer is the round's (roundWorld), so the profit is the engine's own at the
+  // round (pricedAt over the round's break-even), the figure its log gives the bid; two readings of one round then agree.
+  const idle = roundWorld(w, c, truck, ans.roundT) !== null;
+  const near = c.orders.some((o) => o.kind === "bid" && o.price.mode === "clearsNear");
+  return { rate: b.rate, roundT: ans.roundT, profitFd: idle ? b.profitFd : profitOver(w, truck, b.rate, row.be, row.l.miles, row.l), floor: b.floor, near };
 }
 
 /**
@@ -264,7 +304,11 @@ export function nextBidLine(w: World, x: NextCard): string | null {
   if (!b) return null;
   const l = x.row.l;
   const under = l.bookNow < b.floor - 0.005 ? PENDING.nextWontBook(l.bookNow.toFixed(2), rateShown(l, b.floor)) : null;
-  return PENDING.nextBidsAt(rateShown(l, b.rate), whenAt(w, b.roundT), profitSigned(b.profitFd), under);
+  const line = PENDING.nextBidsAt(rateShown(l, b.rate), whenAt(w, b.roundT), profitSigned(b.profitFd), under, b.near === true);
+  // Page batch P18, item 7: a bid under the card's own Book now: how much more Book now makes, the card's two profits apart.
+  // A won bid is paid at its own rate (board.ts award: clearedRate is the bid's rate), and the round may award it elsewhere.
+  const more = Math.round(x.netFd - b.profitFd);
+  return b.rate < l.bookNow - 0.005 && more >= 1 ? `${line} ${PENDING.nextBookMore(fdFull(more))}` : line;
 }
 
 const DAY_MIN_FLOOR = 60;
@@ -293,11 +337,66 @@ export function wouldBidOf(w: World, c: Company, t: Truck, roundAt?: number): Di
   const key = `${c.id}:${t.id}:${t.place}:${t.status}:${t.nextLoadId ?? ""}:${w.manualBids.has(t.id) ? 1 : 0}:${roundAt ?? ""}`;
   const hit = wouldMemo.at.get(key);
   if (hit && hit.orders === c.orders) return hit.ans;
-  const raw = roundAt === undefined ? dispatcherWouldBid(w, c, t) : dispatcherWouldBid(w, c, t, roundAt);
+  // Page batch P18, item 1: an idle truck is read on the world as the round will stand (roundWorld), so its reach, floor and
+  // driver's days out are the round's, not this minute's.
+  const at = roundAt ?? roundT(w, w.round + 1);
+  const view = roundWorld(w, c, t, at);
+  const raw = view ? dispatcherWouldBid(view.w, c, view.t, at) : roundAt === undefined ? dispatcherWouldBid(w, c, t) : dispatcherWouldBid(w, c, t, roundAt);
   const shown = raw && raw.bids.some((b) => b.offBoard) ? { ...raw, bids: raw.bids.filter((b) => !b.offBoard) } : raw;
   const ans = shown ? idleByRound(w, t, shown) : shown;
   wouldMemo.at.set(key, { orders: c.orders, ans });
   return ans;
+}
+
+/**
+ * Page batch P18, item 1: the world as the round at `at` reads an idle truck that stays idle and where it is until then, for
+ * the engine's own answer (dispatcherWouldBid) and its reach (reachLimit). The engine reads the truck's time with no load
+ * (the reach's multiple and the floor's idle part), the day's diesel, the truck's hours and its days off on the world's
+ * clock, so the view's clock is the round's minute. What changes at each day's end between now and the round, as the
+ * engine changes it: each seated driver's days out (labor.ts dailyDrivers: back to 0 at home, one more a day away; a driver
+ * with days off set is left as is), and, where a lease week closes, the week's lessor shares paid (capacity.ts
+ * chargeMinimumRent sets them to 0), which the rent credit reads. Null for a truck not idle, one holding its next load, or a
+ * round not after now: the world as it stands is the round's then.
+ */
+export function roundWorld(w: World, c: Company, t: Truck, at: number): { w: World; t: Truck } | null {
+  if (t.status !== "idle" || t.nextLoadId !== undefined || !(at > w.t)) return null;
+  const day = w.cfg.time.gameMinutesPerDay;
+  // The day ends the round comes after: a round on a midnight runs before that day's end (step.ts stepHour).
+  const nights = Math.floor((at - 1) / day) - Math.floor(w.t / day);
+  const props: PropertyDescriptorMap = { t: { value: at } };
+  let truck = t;
+  if (nights > 0) {
+    const home = hubAtHome(w, c, t.hub);
+    let staff: typeof w.staff | null = null;
+    for (const id of [t.driverId, t.coDriverId]) {
+      const d = id > 0 ? w.staff[id - 1] : undefined;
+      if (!d || d.status !== "employed" || d.kind !== "driver" || d.homeUntilDay !== null) continue;
+      staff ??= [...w.staff];
+      staff[id - 1] = { ...d, awayDays: home ? 0 : d.awayDays + nights };
+    }
+    if (staff) props.staff = { value: staff };
+    if (w.cfg.freeEntry.leases.enabled && rentWeekOfT(w, at - 1) > rentWeekOfT(w, w.t) && t.leaseShareWeekFd !== 0) {
+      truck = { ...t, leaseShareWeekFd: 0 };
+      const trucks = [...w.trucks];
+      trucks[t.id - 1] = truck;
+      props.trucks = { value: trucks };
+    }
+  }
+  return { w: Object.create(w, props) as World, t: truck };
+}
+
+/** Page batch P18, item 1: the floor share the next round reads for the truck (roundWorld), or now's where it reads none. */
+export function floorAtRound(w: World, c: Company, t: Truck): number {
+  const view = roundWorld(w, c, t, roundT(w, w.round + 1));
+  return view ? floorNowPct(view.w, c, view.t) : floorNowPct(w, c, t);
+}
+/**
+ * Page batch P18, item 1: the truck's reach at the round the Leave-it lines read (the next round, or `roundAt`), for an idle
+ * truck on the round's view (roundWorld); now for any other. Null for a company with neither empty-mile order.
+ */
+export function reachAtRound(w: World, c: Company, t: Truck, roundAt?: number): ReturnType<typeof reachLimit> {
+  const view = roundWorld(w, c, t, roundAt ?? roundT(w, w.round + 1));
+  return view ? reachLimit(view.w, c, view.t) : reachLimit(w, c, t);
 }
 
 /**
@@ -523,7 +622,8 @@ export function floorPickEased(c: Company, nowShare: number): number | null {
 export function easedYours(w: World, c: Company, t: Truck, yours: number): string {
   const p = desperationParts(w, c, t);
   if (!(p.value > 0)) return PENDING.limitsFloorYours(yours);
-  const cause = p.idle.part >= p.away.part ? PENDING.easedNoLoad(hoursLabel(p.idle.hours)) : PENDING.easedAway(plural(Math.floor(p.away.days), "day"));
+  // Page batch P18, item 8: at home the away part counts no days from home (the engine's count resets at the day's end).
+  const cause = p.idle.part >= p.away.part ? PENDING.easedNoLoad(hoursLabel(p.idle.hours)) : p.atHome ? PENDING.easedAwayHome : PENDING.easedAway(plural(Math.floor(p.away.days), "day"));
   return PENDING.limitsFloorEased(yours, cause, p.atHome);
 }
 
@@ -542,15 +642,27 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   const home = t.driverId > 0 && homePlan(w, c, t, { at: t, startT: freeOf(w, t).run.t }).homewardOnly;
   const where = home ? PENDING.limitsWhereHome : r === null ? PENDING.limitsWhereAnywhere : PENDING.limitsWhereWithin(fdFull(r), placeWithState(w, placeOfHub(c.homeHub)));
   const lim = reachLimit(w, c, t);
-  const mi = lim ? lim.currentMi : bid.maxDeadheadMi;
+  // Page batch P18, item 1: an idle truck's rules are the round's (roundWorld): the reach and the floor it will bid with
+  // there. Where the reach is wider by then, the line gives that reach, "by then", with the owner's figure and why it grows.
+  const view = roundWorld(w, c, t, roundT(w, w.round + 1));
+  const then = view ? reachLimit(view.w, c, view.t) : null;
+  const grows = lim !== null && then !== null && then.currentMi > lim.currentMi + 0.5;
+  const mi = grows ? then!.currentMi : lim ? lim.currentMi : bid.maxDeadheadMi;
   // Page batch P2, G4: "widened" only when the limit now is past the owner's figure (reach.capMi can hold it there).
-  const widened = lim && lim.currentMi > lim.ownerMi + 0.5 ? PENDING.nextReachWidened(fdFull(lim.ownerMi)) : null;
-  const now = floorNowPct(w, c, t);
+  const widened = grows ? PENDING.nextReachByThen(fdFull(lim!.ownerMi), w.cfg.bookNow.desperation.idleHours) : lim && lim.currentMi > lim.ownerMi + 0.5 ? PENDING.nextReachWidened(fdFull(lim.ownerMi)) : null;
+  const fw = view?.w ?? w;
+  const ft = view?.t ?? t;
+  const now = floorNowPct(fw, c, ft);
   const yours = floorPickEased(c, now);
   const floorWords = PENDING.limitsFloorWords(Math.round(now * 100));
-  const eased = yours !== null ? easedYours(w, c, t, yours) : null;
-  const rules = PENDING.insteadRules(where, floorWords, fdFull(mi), widened, eased);
-  const ruleLine = (): string => PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, floorWords, fdFull(mi), widened, eased, false);
+  const easedNow = yours !== null ? easedYours(fw, c, ft, yours) : null;
+  // The eased words are the round's: wherever they differ from the words as things stand now (the floor eased further by
+  // then, or the same floor with the round's count of hours), they end "by then".
+  const yoursAtNow = view ? floorPickEased(c, floorNowPct(w, c, t)) : null;
+  const easedAtNow = yoursAtNow !== null ? easedYours(w, c, t, yoursAtNow) : null;
+  const eased = easedNow !== null && view && easedNow !== easedAtNow ? PENDING.easedByThen(easedNow) : easedNow;
+  const rules = PENDING.insteadRules(where, floorWords, fdFull(mi), widened, eased, grows);
+  const ruleLine = (): string => PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, floorWords, fdFull(mi), widened, eased, false, grows);
   // Page batch P6, B1 / P15, item 1 / P16, item 1: the engine's answer for the truck at the next round (wouldBidOf). Page
   // batch P16, item 1: a truck on a job reads it too. P7's amendment kept the rules' line for a truck on a job with no bid to
   // name: its three misses were notFree answers (the truck not yet free within windows.planAheadHoursHuman of the reading,
@@ -558,6 +670,11 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   const ans = wouldBidOf(w, c, t);
   const job = t.status !== "idle";
   if (!ans) return ruleLine();
+  // Page batch P18, item 3: days off ordered, the truck idle or free outside the home radius: what the home rule does.
+  if (ans.skip === null || ans.skip === "notFree") {
+    const home = homeRunLine(w, c, t, ans);
+    if (home) return home;
+  }
   if (ans.skip === "notFree" && job) {
     const line = notFreeLine(w, c, t, rules);
     if (line) return line;
@@ -567,7 +684,11 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   // no bid until the days off end, with the days left as the truck's card counts them (board.ts daysOffLeft). Any other
   // skip: no bid at that round as things stand, then the rules. On home time the line read "bids at Fri 06:00" for three
   // rounds running and no bid was placed.
-  if (ans.skip === "daysOff" || ans.skip === "homeNone") return PENDING.insteadDaysOff(daysOffLeft(w, t), rules);
+  if (ans.skip === "daysOff" || ans.skip === "homeNone") {
+    // Page batch P18, item 8: the days off by the engine's clock where an end is set (windowsui.ts daysOffClockWords).
+    const clock = daysOffClockWords(w, c, t);
+    return clock ? PENDING.insteadDaysOffClock(clock, rules) : PENDING.insteadDaysOff(daysOffLeft(w, t), rules);
+  }
   if (ans.skip !== null) return PENDING.insteadSkip(whenAt(w, ans.roundT), rules);
   const when = whenAt(w, ans.roundT);
   // What follows if it wins none: an idle truck sits, a truck on a job sits once it is empty, and an idle truck under a
@@ -635,9 +756,103 @@ function notFreeLine(w: World, c: Company, t: Truck, rules: string): string | nu
   const endHub = w.net.places[free.place]?.market;
   if (seated.some((d) => d.wantsHome) && endHub !== undefined && hubAtHome(w, c, endHub)) {
     const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
-    return PENDING.insteadHomeOnDelivery(hm?.restDays ?? w.cfg.fatigue.resetDays, whenAt(w, roundT(w, r)));
+    // A truck running home empty holds no load: the same rule, in the run's words.
+    const days = hm?.restDays ?? w.cfg.fatigue.resetDays;
+    return t.status === "repositioning" ? PENDING.insteadHomeOnArrival(days, whenAt(w, roundT(w, r))) : PENDING.insteadHomeOnDelivery(days, whenAt(w, roundT(w, r)));
   }
   return PENDING.insteadNotFree(hours, whenAt(w, free.run.t), whenAt(w, roundT(w, r)), rules);
+}
+
+/**
+ * Page batch P18, item 10: under the Leave-it line of a truck on a load not yet planned, where the engine's free time
+ * (windows.ts freeOf) is more than 6 hours past the strip's ETA (rolling.ts deliveryEtaMin), what the free time counts that
+ * the ETA does not. Null otherwise.
+ */
+export function freeCountsLine(w: World, c: Company, t: Truck): string | null {
+  if (!windowsOn(w) || t.status === "idle" || t.nextLoadId !== undefined || t.loadId === null) return null;
+  const cur = w.loads.get(t.loadId);
+  if (!cur) return null;
+  const free = freeOf(w, t);
+  if (free.why !== null) return null;
+  const eta = deliveryEtaMin(w, t, c, cur);
+  return free.run.t - eta > 6 * 60 ? PENDING.freeCounts(whenAt(w, free.run.t), whenAt(w, eta)) : null;
+}
+
+// --- Page batch P18, item 3: days off ordered, the home rule's run ------------------------------------------------------
+
+/** Days off ordered for the truck: a seated driver who wants home (Staff.wantsHome; labor.ts, the send-home order). */
+export function daysOffOrdered(w: World, t: Truck): boolean {
+  return [t.driverId, t.coDriverId].some((id) => id > 0 && w.staff[id - 1]?.wantsHome === true);
+}
+
+/**
+ * Page batch P18, item 3: what the home rule does for a truck with days off ordered, as things stand (board.ts maybeReposition,
+ * read through ledger.ts homeRunRule): from where it is idle (an idle truck's town, or where a truck on a job is free by the
+ * engine's own figure, windows.ts freeOf), at the first round it stands idle there the bid loop bids only on loads toward home;
+ * the run home empty comes at that round where the hub is within fatigue.homeward.deadheadWithinMi of home, else at the round
+ * its idle rounds (Truck.idleRounds, one more each round it stands idle, 0 again as it delivers) reach
+ * fatigue.homeward.deadheadAfterRounds. `runT`, that round's minute; `first`, whether it is the first round; the run's miles
+ * and cash as the page prices an empty run (rolling.ts emptyRun), and the days off (the home rule's restDays, else
+ * fatigue.resetDays). Null without days off ordered, for a truck holding its next load, with no free time, or where the truck
+ * stands (or is free) inside the home radius: the days off start there.
+ */
+export interface HomeRunPlan {
+  job: boolean;
+  fromPlace: number;
+  runT: number;
+  first: boolean;
+  rounds: number;
+  mi: string;
+  fd: string;
+  days: number;
+}
+export function homeRunPlan(w: World, c: Company, t: Truck): HomeRunPlan | null {
+  if (!daysOffOrdered(w, t) || t.nextLoadId !== undefined || t.status === "parked" || t.status === "listed" || t.status === "retired") return null;
+  const job = t.status !== "idle";
+  let fromPlace = t.place;
+  let fromHub = t.hub;
+  let r = w.round + 1;
+  let idle0 = t.idleRounds;
+  if (job) {
+    const free = freeOf(w, t);
+    if (free.why !== null) return null;
+    fromPlace = free.place;
+    fromHub = w.net.places[free.place]?.market ?? t.hub;
+    for (let i = 0; i < 200 && roundT(w, r) < free.run.t; i++) r++;
+    idle0 = 0;
+  }
+  const rule = homeRunRule(w, c, fromHub);
+  if (rule === "home") return null;
+  const k = w.cfg.fatigue.homeward.deadheadAfterRounds;
+  const ahead = rule === "runs" ? 0 : Math.max(0, k - idle0 - 1);
+  const run = emptyRun(w, t, fromHub, c.homeHub);
+  const hm = find(c.orders, "homeTime");
+  return { job, fromPlace, runT: roundT(w, r + ahead), first: ahead === 0, rounds: job ? ahead + 1 : idle0 + ahead + 1, mi: run.mi, fd: run.fd, days: hm?.restDays ?? w.cfg.fatigue.resetDays };
+}
+
+/**
+ * Page batch P18, item 3: the Leave-it line with days off ordered and the truck idle, or free, outside the home radius
+ * (homeRunPlan): the bid loop bids only on loads toward home (standingOrders.ts homePlan), so for an idle truck the round's
+ * answer (wouldBidOf) is those bids; then the run home empty, at the round and with the figures homeRunPlan gives, if it gets
+ * none. Never "the truck may sit": the engine runs it home. Null where homeRunPlan is null.
+ */
+export function homeRunLine(w: World, c: Company, t: Truck, ans: DispatcherWouldBid | null, lead = true): string | null {
+  const plan = homeRunPlan(w, c, t);
+  if (!plan) return null;
+  const runAt = whenAt(w, plan.runT);
+  let bids: string | null = null;
+  let run: string;
+  if (plan.job) run = PENDING.homeRunJob(placeWithState(w, plan.fromPlace), plan.first, runAt, plan.rounds, plan.mi, plan.fd);
+  else {
+    const next = ans && ans.skip === null ? ans : null;
+    const when = whenAt(w, next?.roundT ?? roundT(w, w.round + 1));
+    if (next && next.bids.length > 0) {
+      const best = otherBidsBest(w, c, t, next);
+      bids = PENDING.homeRunBids(when, next.bids.length, best.top ? best.top.profit : null);
+      run = PENDING.homeRunIfNone(plan.first, runAt, plan.mi, plan.fd);
+    } else run = PENDING.homeRunNoBid(when, plan.first, runAt, plan.mi, plan.fd);
+  }
+  return PENDING.homeRunInstead(bids, run, plan.days, lead);
 }
 
 /**
@@ -841,27 +1056,44 @@ function didLinesUpTo(w: World, c: Company, n: number): string[] {
   // a named carrier keeps its line.
   const wonRound = new Set(log.flatMap((e) => (e.kind === "bid" && e.result === "won" ? [`${e.truckId}:${e.round}`] : [])));
   const folded = new Map<string, number>();
+  // Page batch P18, item 11: and the same round's bids lost to a named carrier, which keep their lines, counted on the won line.
+  const lostNamed = new Map<string, number>();
   for (const e of log) {
-    if (e.kind !== "bid" || e.result !== "lost" || e.lostTo !== undefined) continue;
+    if (e.kind !== "bid" || e.result !== "lost") continue;
     const k = `${e.truckId}:${e.round}`;
-    if (wonRound.has(k)) folded.set(k, (folded.get(k) ?? 0) + 1);
+    if (!wonRound.has(k)) continue;
+    if (e.lostTo === undefined) folded.set(k, (folded.get(k) ?? 0) + 1);
+    else lostNamed.set(k, (lostNamed.get(k) ?? 0) + 1);
   }
   const alsoRan = (e: DispatchLogEntry | NoBidEntry): boolean => e.kind === "bid" && e.result === "lost" && e.lostTo === undefined && wonRound.has(`${e.truckId}:${e.round}`);
   // Page batch P7, item 3(a): a round's no-bid line is that round's answer for the truck, so the same round's passes over
   // the floor or the region for that truck are not shown beside it (a tender refused is its own decision and stays).
   const noBidRound = new Set(log.flatMap((e) => (e.kind === "noBid" ? [`${e.truckId}:${e.round}`] : [])));
-  const shown: { e: DispatchLogEntry | NoBidEntry; s: string }[] = [];
+  const shown: { e: DispatchLogEntry | NoBidEntry | HomeRunSeen; s: string }[] = [];
   for (let i = log.length - 1; i >= 0; i--) {
     const e = log[i]!;
     if (e.kind === "passed" && e.via !== "tender" && noBidRound.has(`${e.truckId}:${e.round}`)) continue;
     if (alsoRan(e)) continue;
     const line = e.kind === "noBid" ? noBidLine(w, c, e) : didLine(w, c, e);
     const more = e.kind === "bid" && e.result === "won" ? (folded.get(`${e.truckId}:${e.round}`) ?? 0) : 0;
+    const named = e.kind === "bid" && e.result === "won" ? (lostNamed.get(`${e.truckId}:${e.round}`) ?? 0) : 0;
     const before = e.kind === "noBid" ? also.get(e) : undefined;
-    const s = line && more > 0 ? line + PENDING.didAlsoBid(more) : line && before ? line + PENDING.didNoBidAlso(before.length, whenAt(w, before[0]!.t)) : line;
+    const s = line && named > 0 ? line + PENDING.didRoundAccount(more, named) : line && more > 0 ? line + PENDING.didAlsoBid(more) : line && before ? line + PENDING.didNoBidAlso(before.length, whenAt(w, before[0]!.t)) : line;
     if (s) shown.push({ e, s });
   }
-  const sameRound = (a: DispatchLogEntry | NoBidEntry, b: DispatchLogEntry | NoBidEntry): boolean => a.kind === "bid" && b.kind === "bid" && a.round === b.round && a.truckId === b.truckId;
+  // Page batch P18, item 3: the home rule's run home for days off, which the engine's log does not hold, from the page's
+  // record (noteHomeRuns), in its place by time; it stands for that round's no-bid line for the truck, which it replaces.
+  for (const x of HOME_RUNS.get(w)?.get(c.id) ?? []) {
+    const t = w.trucks[x.truckId - 1];
+    const item = { e: x, s: PENDING.didHomeRun(whenAt(w, x.t), t ? truckNumber(w, t) : x.truckId, x.mi, x.fd) };
+    const same = shown.findIndex((y) => y.e.kind === "noBid" && y.e.truckId === x.truckId && y.e.round === x.round);
+    if (same >= 0) shown.splice(same, 1, item);
+    else {
+      const at = shown.findIndex((y) => y.e.t < x.t);
+      shown.splice(at < 0 ? shown.length : at, 0, item);
+    }
+  }
+  const sameRound = (a: DispatchLogEntry | NoBidEntry | HomeRunSeen, b: DispatchLogEntry | NoBidEntry | HomeRunSeen): boolean => a.kind === "bid" && b.kind === "bid" && a.round === b.round && a.truckId === b.truckId;
   for (let i = 0; i < shown.length; i++) {
     const won = shown[i]!;
     if (won.e.kind !== "bid" || won.e.result !== "won") continue;
@@ -881,6 +1113,105 @@ function didLinesUpTo(w: World, c: Company, n: number): string[] {
   }
   return shown.slice(0, n).map((x) => x.s);
 }
+
+// --- Page batch P18, item 3: the run home for days off, which the engine's log does not hold -----------------------------
+
+/**
+ * A run home empty for days off the page saw start at a round (noteHomeRuns): the round's minute and number, the truck, and
+ * the run's miles and cash as the page priced it then (rolling.ts emptyRun from the truck's hub). Page memory by world, never
+ * on it: a reload loses it, and the log then shows the round's no-bid line as the engine wrote it.
+ */
+type HomeRunSeen = { kind: "homeRun"; t: number; round: number; truckId: number; mi: string; fd: string };
+const HOME_RUNS = new WeakMap<World, Map<number, HomeRunSeen[]>>();
+const IDLE_SEEN = new WeakMap<World, Set<number>>();
+/**
+ * Once an hour, after the engine's (books.ts afterHour): a truck of a human company that was idle at the hour before and now,
+ * on a round's minute, runs empty to its home hub with days off ordered, its whole leg still ahead (the home rule's run,
+ * board.ts maybeReposition, set as the round ended; a run the owner orders starts between hours and has moved by then).
+ */
+function noteHomeRuns(w: World): void {
+  const before = IDLE_SEEN.get(w);
+  const idle = new Set<number>();
+  const round = isRoundBoundary(w.t, w.cfg);
+  for (const c of w.companies) {
+    if (!c.human) continue;
+    for (const t of w.trucksByCompany.get(c.id) ?? []) {
+      if (t.status === "idle") idle.add(t.id);
+      if (!round || !before?.has(t.id) || t.status !== "repositioning" || t.targetHub !== c.homeHub || !daysOffOrdered(w, t)) continue;
+      if (Math.abs(t.remainingMi - placeLegMiles(w, t.place, t.targetPlace)) > 0.5) continue;
+      let m = HOME_RUNS.get(w);
+      if (!m) HOME_RUNS.set(w, (m = new Map()));
+      const list = m.get(c.id) ?? [];
+      // Priced for the truck standing idle, as homeRunPlan priced it before the round: for a truck already running empty the
+      // engine prices a turn at the nearest town (trips.ts emptyRunCost), which is another run.
+      const run = emptyRun(w, Object.create(t, { status: { value: "idle" } }) as Truck, t.hub, c.homeHub);
+      if (!list.some((x) => x.truckId === t.id && x.t === w.t)) list.push({ kind: "homeRun", t: w.t, round: w.round, truckId: t.id, mi: run.mi, fd: run.fd });
+      const oldest = w.t - w.cfg.dispatcher.limits.logDays * w.cfg.time.gameMinutesPerDay;
+      m.set(c.id, list.filter((x) => x.t >= oldest));
+    }
+  }
+  IDLE_SEEN.set(w, idle);
+}
+afterHour(noteHomeRuns);
+/** Tests: the page's record of runs home goes, as on a reload. */
+export const forgetHomeRuns = (w: World): void => {
+  HOME_RUNS.delete(w);
+  IDLE_SEEN.delete(w);
+};
+
+// --- Page batch P18, item 9: why the empty-run order plans no run -------------------------------------------------------
+
+/**
+ * For an idle truck with the empty-run order ticked and no run posted for it (repositionNotice): why the order plans none
+ * at the next round, by the engine's test (board.ts repositionPaid, its order's idle rounds; truckSits.ts payingMoves, as
+ * exits.ts movesFor reads it; board.ts orderTarget, as exits.ts otherMarket mirrors it). "waits": the order's idle rounds are
+ * not up at the next round (`k` rounds, `passed` so far, the round it first looks, `fromT`); "here": a load within the truck's
+ * reach pays it where it stands, which holds the truck there; "none": no hub within the order's miles (`mi`; null for an
+ * order that names a hub) passes the run test. Null where the order will post a run at the round as things stand, or with
+ * no order, the rule off, or a truck that is not idle.
+ */
+export type RunWhy = { kind: "waits"; k: number; passed: number; fromT: number } | { kind: "here" } | { kind: "none"; mi: number | null };
+export function emptyRunWhy(w: World, c: Company, t: Truck, ahead = 1): RunWhy | null {
+  if (t.status !== "idle" || !emptyRunShown(w) || repositionNotice(w, t)) return null;
+  const orders = c.orders.filter((o): o is Extract<StandingOrder, { kind: "reposition" }> => o.kind === "reposition");
+  if (!orders.length) return null;
+  const k = Math.min(...orders.map((o) => o.afterIdleRounds));
+  if (t.idleRounds + ahead < k) return { kind: "waits", k, passed: t.idleRounds, fromT: roundT(w, w.round + k - t.idleRounds) };
+  const m = movesFor(w, c, t);
+  if (m.here()) return { kind: "here" };
+  if (otherMarket(w, c, t, m, ahead) !== null) return null;
+  const within = orders.filter((o) => t.idleRounds + ahead >= o.afterIdleRounds && typeof o.to === "object" && "openLoadsWithinMi" in o.to).map((o) => (o.to as { openLoadsWithinMi: number }).openLoadsWithinMi);
+  return { kind: "none", mi: within.length ? Math.max(...within) : null };
+}
+/** emptyRunWhy in the idle card's words. */
+export function emptyRunWhyLine(w: World, c: Company, t: Truck): string | null {
+  const y = emptyRunWhy(w, c, t);
+  if (!y) return null;
+  return y.kind === "waits" ? PENDING.runWhyWaits(y.k, y.passed, whenAt(w, y.fromT)) : y.kind === "here" ? PENDING.runWhyHere : PENDING.runWhyNone(y.mi === null ? null : fdFull(y.mi));
+}
+/**
+ * For the log's no-bid line of a round (noBidLine): a truck still idle once the round has run (the afterHour hook), with the
+ * empty-run order's idle rounds up (`k`, the fewest of its orders; `passed`, the truck's idle rounds then) and no run posted
+ * or made. The engine logs no reason for planning none, and the board the page reads after the round is not the one the
+ * order read, so the line gives only the rounds. Page memory by world; a reload loses it, and the line reads as the engine
+ * wrote it.
+ */
+const RUN_WAITED = new WeakMap<World, Map<string, { k: number; passed: number }>>();
+function noteRunWaited(w: World): void {
+  if (!isRoundBoundary(w.t, w.cfg) || !emptyRunShown(w)) return;
+  for (const c of w.companies) {
+    if (!c.human) continue;
+    for (const t of w.trucksByCompany.get(c.id) ?? []) {
+      if (t.status !== "idle" || repositionNotice(w, t)) continue;
+      const ks = c.orders.flatMap((o) => (o.kind === "reposition" ? [o.afterIdleRounds] : []));
+      if (!ks.length || t.idleRounds < Math.min(...ks)) continue;
+      let m = RUN_WAITED.get(w);
+      if (!m) RUN_WAITED.set(w, (m = new Map()));
+      m.set(`${t.id}:${w.round}`, { k: Math.min(...ks), passed: t.idleRounds });
+    }
+  }
+}
+afterHour(noteRunWaited);
 
 // --- Page batch P17, item 1(d): what became of a load a Leave-it line named --------------------------------------------
 
@@ -1150,7 +1481,10 @@ export function noBidLine(w: World, c: Company, e: NoBidEntry): string {
       }
     }
   })();
-  return PENDING.didNoBid(whenAt(w, e.t), no, words);
+  // Page batch P18, item 9: once the empty-run order's rounds have passed, that they had and that it planned no run
+  // (noteRunWaited).
+  const run = RUN_WAITED.get(w)?.get(`${e.truckId}:${e.round}`);
+  return PENDING.didNoBid(whenAt(w, e.t), no, run ? `${words}. ${PENDING.didRunWaited(run.k, run.passed)}` : words);
 }
 
 // --- The notice before an empty move (rule 5; the director's ruling 2 of 2026-12-08) -------------------------------------

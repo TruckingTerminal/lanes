@@ -17,7 +17,7 @@ import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
 import { invoices } from "./ledger.js";
-import { deliveredCash, lessorRowsOf, nightStop, noteSettled, ticketWithPointer, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
+import { deliveredCash, lessorRowsOf, nightStop, noteHold, noteSettled, noteShoulder, ticketWithPointer, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
 import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
@@ -122,6 +122,10 @@ const deductions = new Map<number, number>();
 
 function onEvent(s: Session, e: GameEvent): void {
   const w = s.w;
+  // Page batch P18, item 5: what set a truck's stop minutes, for the truck card's words (rolling.ts noteHold).
+  noteHold(w, e);
+  // Page batch P18, item 4: a shoulder ticket, for Needs you's card (rolling.ts noteShoulder).
+  noteShoulder(w, e);
   // The feed names cities, never airport codes (copy-audit.md), and a load by its own places, the ones its card showed
   // (QA, 2026-11-02: the load said Carrollton → El Dorado, the result Dallas → Wichita).
   const hubName = (i: number) => w.net.hubs[i]!.name;

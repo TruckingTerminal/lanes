@@ -67,7 +67,7 @@ import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
-import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, nextThree, placeWithState, reachAtRound, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
@@ -884,6 +884,10 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   // Page batch P6, B1: the promise is the engine's own (limitsui.ts wouldBidOf, standingOrders.ts dispatcherWouldBid): with a
   // bid in its answer for the next round, the card says it bids, how many and which first, before any other reason.
   const ans = wouldBidOf(w, c, t, roundAt);
+  // Page batch P18, item 3: days off ordered and the truck idle outside the home radius: when the home rule runs it home
+  // empty (limitsui.ts homeRunPlan), never that it sits.
+  const homeRun = homeRunPlan(w, c, t);
+  if (homeRun && !homeRun.job) return PENDING.sitHomeRun(whenAt(w, homeRun.runT), homeRun.mi, homeRun.fd);
   if (ans && ans.skip === null && ans.bids.length > 0) return promiseLine(w, c, t, ans, trailer);
   if (why.limit === "nothing" || !why.load) {
     // Loads in reach, every one held by the home rules (truckSits.ts WhySits.home): the truck is due home, not out of loads.
@@ -891,7 +895,8 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
     // Page batch P2, G9: due home and at home (WhySits.home "none"): nothing leaves until the days off end, said with when
     // they end once they have started (the driver's homeUntilDay).
     if (why.home?.rule === "none") return PENDING.sitHomeNone(daysOffEnd(w, t));
-    const lim = reachLimit(w, c, t);
+    // Page batch P18, item 1: the reach the round reads (limitsui.ts reachAtRound), since the answer is the round's.
+    const lim = reachAtRound(w, c, t, roundAt);
     if (!lim) return null;
     // Page batch P5, B4: the loads on the board in reach for the trailer past those it would take later, which it won't take:
     // one clause says where each says why.

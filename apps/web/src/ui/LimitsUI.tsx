@@ -7,7 +7,7 @@ import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
-import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, stuckTrucks, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, setTab, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
@@ -272,7 +272,9 @@ export function DispatcherDid({ c }: { c: Company }): JSX.Element | null {
  * (dispatcher.limits.repositionPays) and the order that posted it, a button beside it that stops empty runs (page batch
  * P1, C2: stopEmptyRuns).
  */
-export function NoticeLine({ t }: { t: Truck }): JSX.Element | null {
+// Page batch P18, item 11: `place`, which card the line stands in ("card", the truck card's Next load; "wall", "idle", "sat",
+// the cards at the top of the tab; "ways", the Ways out card), so a tap opens the confirm row in that card only.
+export function NoticeLine({ t, place = "card" }: { t: Truck; place?: string }): JSX.Element | null {
   const w = S.game!.w;
   const c = ownerOf(t);
   const line = noticeLine(w, c, t);
@@ -282,7 +284,7 @@ export function NoticeLine({ t }: { t: Truck }): JSX.Element | null {
       <p class="small warn noticeline">{line}</p>
       {/* Page batch P17, item 12: the second tap, saying what the button switches off (stopRunsTap). */}
       {canStopRuns(w, c) ? (
-        <TwoTap t={t} x={stopRunsTap(w, c)} go={() => stopEmptyRuns(c)}>
+        <TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>
           {(tap) => (
             <Btn class="stopruns" onClick={tap}>
               {PENDING.stopRuns}
@@ -300,13 +302,13 @@ export function NoticeLine({ t }: { t: Truck }): JSX.Element | null {
  */
 /** Page batch P17, item 12: the confirm row's key, figures and words for "Stop empty runs" (TwoTap). */
 export const STOP_RUNS_KEY = "stopruns";
-export function stopRunsTap(w: World, c: Company): { key: string; sig: string; ask: string; go: string } {
+export function stopRunsTap(w: World, c: Company, place = "card"): { key: string; sig: string; ask: string; go: string } {
   const notices = (w.trucksByCompany.get(c.id) ?? []).flatMap((x) => {
     const n = repositionNotice(w, x);
     return n ? [n] : [];
   });
   const due = notices.length === 1 && notices[0]!.dueT !== undefined ? whenAt(w, notices[0]!.dueT) : null;
-  return { key: STOP_RUNS_KEY, sig: `${w.round}:${notices.map((n) => `${n.hub}@${n.round}`).join(",")}`, ask: PENDING.stopRunsConfirm(notices.length, due), go: PENDING.stopRuns };
+  return { key: place === "card" ? STOP_RUNS_KEY : `${STOP_RUNS_KEY}:${place}`, sig: `${w.round}:${notices.map((n) => `${n.hub}@${n.round}`).join(",")}`, ask: PENDING.stopRunsConfirm(notices.length, due), go: PENDING.stopRuns };
 }
 
 export const canStopRuns = (w: World, c: Company): boolean => emptyRunShown(w) && c.orders.some((o) => o.kind === "reposition");
@@ -360,7 +362,7 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
     if (t.status !== "idle" || wallTrucks().some((x) => x.id === t.id)) return null;
     return (
       <div class="stack nextloads" onClick={stop}>
-        <WaysOutRows t={t} label />
+        <WaysOutRows t={t} label place="card" />
         <p class="muted small">{insteadLine(w, c, t)}</p>
         {sit ? <p class="small sitcost">{sit}</p> : null}
       </div>
@@ -381,6 +383,8 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
       ) : null}
       {/* Page batch P14, item 3: under a first card the round places no bid on, the line says the round is for other loads. */}
       <p class="muted small">{insteadLine(w, c, t, cards[0]!)}</p>
+      {/* Page batch P18, item 10: a free time well past the strip's ETA says what it counts. */}
+      {freeCountsLine(w, c, t) ? <p class="muted small freecounts">{freeCountsLine(w, c, t)}</p> : null}
       {sit ? <p class="small sitcost">{sit}</p> : null}
     </div>
   );

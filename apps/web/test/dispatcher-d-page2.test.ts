@@ -10,7 +10,7 @@ import { boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DH_CAP, DH_CAP_LIMITS, formOf, ordersFrom, REPO_MI } from "../src/dispatcherform.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { cashShareWords, didLines, emptyRunShown, noticeFate, noticeLine, placeWithState, regionChoices, roundHH, RUN_AFTER_ROUNDS, runCounted, sheetChoice, switchOnOrders, wouldBidOf } from "../src/limitsui.js";
+import { cashShareWords, didLines, emptyRunShown, homeRunPlan, noticeFate, noticeLine, placeWithState, regionChoices, roundHH, RUN_AFTER_ROUNDS, runCounted, sheetChoice, switchOnOrders, wouldBidOf } from "../src/limitsui.js";
 import { idleHours, idleLabel, idleTitle, idleWhy, satTitle, satTruck } from "../src/logic.js";
 import { emptyRun } from "../src/rolling.js";
 import { paysFrom } from "../src/exits.js";
@@ -180,10 +180,11 @@ describe("the notice as posted (ruling 2)", () => {
     });
     // On every card that speaks for the idle truck: the Ways out rows (the truck card's no-card branch and the wall card),
     // the Next load cards, the idle card and the sat card.
-    expect(src("ui", "WaysOut.tsx")).toContain("<NoticeLine t={t} />");
+    // Page batch P18, item 11: each NoticeLine names the card it stands in, for its own confirm row.
+    expect(src("ui", "WaysOut.tsx")).toContain("<NoticeLine t={t} place={place} />");
     expect(src("ui", "LimitsUI.tsx")).toContain("<NoticeLine t={t} />");
-    expect(src("ui", "SitsUI.tsx")).toContain("<NoticeLine t={t} />");
-    expect(src("ui", "panels", "Fleet.tsx").match(/<NoticeLine t=\{t\} \/>/g)?.length).toBe(2);
+    expect(src("ui", "SitsUI.tsx")).toContain('<NoticeLine t={t} place="sat" />');
+    expect(src("ui", "panels", "Fleet.tsx").match(/<NoticeLine t=\{t\} place="(wall|idle)" \/>/g)?.length).toBe(2);
   }, 120_000);
 
   it("every empty run the page prices is the engine's emptyRunCost", async () => {
@@ -357,7 +358,9 @@ describe("the idle reasons (ruling 6) and the ways out by reason (ruling 7)", ()
     expect(why.home?.rule).toBe("homeward");
     expect(why.home!.held).toBeGreaterThan(0);
     await withGame(g, () => {
-      expect(sitFigure(w, truck)).toBe(PENDING.sitHomeOnly("dry van", fdFull(w.cfg.map.nearbyRadiusMi)));
+      // Page batch P18, item 3: due home outside the home radius, the card says when the home rule runs the truck home.
+      const plan = homeRunPlan(w, c, truck);
+      expect(sitFigure(w, truck)).toBe(plan && !plan.job ? PENDING.sitHomeRun(whenAt(w, plan.runT), plan.mi, plan.fd) : PENDING.sitHomeOnly("dry van", fdFull(w.cfg.map.nearbyRadiusMi)));
       expect(payingInReach(w, c, truck)).toBe(0);
     });
     // Not due home, the same board: the card reads the loads again.

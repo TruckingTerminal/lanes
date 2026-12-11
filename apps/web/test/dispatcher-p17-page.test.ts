@@ -265,7 +265,7 @@ describe("1(e): a load in its locals-first round, for a carrier that is not loca
 describe("2: the not-yet-planned line", () => {
   it("the words, at most six lines with the default rules, and seven at a long region", () => {
     const s = PENDING.insteadNotFree(12, "Tue 12:42", "Tue 06:00", RULES);
-    expect(s).toBe("Leave it: the truck is free about Tue 12:42, often sooner. Your dispatcher first bids 12 hours before: Tue 06:00 as things stand, or a round sooner or later. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty; it may win none.");
+    expect(s).toBe("Leave it: the truck is free about Tue 12:42, often sooner. Your dispatcher bids from 12 h before: first at Tue 06:00 as things stand, or a round sooner or later. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty; it may win none.");
     expect(lines44(s)).toBeLessThanOrEqual(6);
     expect(lines44(PENDING.insteadNotFree(12, "Tue 12:42", "Tue 06:00", LONG_RULES))).toBeLessThanOrEqual(7);
     expect(PENDING.nextCardWhen("Tue 12:42", "Wed 18:00")).toBe("Pick up about Tue 12:42 · Deliver by Wed 18:00");
@@ -512,7 +512,8 @@ describe("12: Stop empty runs asks first", () => {
       expect(x.ask).toBe("Stop empty runs? This turns the order off for every truck and drops any planned run. Ticked again under More rules on Your dispatcher's card, it plans afresh at a later round.");
       expect(PENDING.stopRunsConfirm(1, "Fri 18:00")).toBe("Stop empty runs? This turns the order off for every truck and drops the run planned for Fri 18:00. Ticked again under More rules on Your dispatcher's card, it plans afresh at a later round.");
       expect(lines44(PENDING.stopRunsConfirm(1, "Fri 18:00"))).toBeLessThanOrEqual(5);
-      expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={stopRunsTap(w, c)} go={() => stopEmptyRuns(c)}>");
+      // Page batch P18, item 11: the row keyed by the card it stands in (NoticeLine's place).
+      expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>");
       expect(src("logic.tsx")).toContain("run: () => askStopRuns(t, ask.key, ask.sig)");
     });
   });
@@ -663,10 +664,10 @@ describe("the producer's amendments", () => {
       expect(insteadLine(g.w, c, truck)).toContain("often sooner");
       const d = g.w.staff[truck.driverId - 1]!;
       const home = c.homeHub;
-      // Ordered, and the load ends away from home: the usual line.
+      // Ordered, and the load ends away from home: page batch P18, item 3, what the home rule does for the truck after it.
       d.wantsHome = true;
       expect(hubMiles(g.w, home, l.dest)).toBeGreaterThan(g.w.cfg.map.nearbyRadiusMi);
-      expect(insteadLine(g.w, c, truck)).toContain("often sooner");
+      expect(insteadLine(g.w, c, truck)).toContain("Leave it: its driver is due home, so your dispatcher bids only on loads toward home.");
       // The load ends at home: the days off start at the delivery.
       c.homeHub = l.dest;
       const line = insteadLine(g.w, c, truck);

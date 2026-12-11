@@ -104,7 +104,8 @@ describe("P4b item 2: the eased floor says what eased it", () => {
     expect(easedYours(w, c, truck, 10)).toBe(`eased from your +10%: no load for ${hoursLabel(p.idle.hours)}, half as much at home`);
     expect(easedYours(w, c, truck, 10)).toBe("eased from your +10%: no load for 12 h, half as much at home");
     // The Leave-it line carries it.
-    withGame(g, () => expect(insteadLine(w, c, truck)).toContain("(eased from your +10%: no load for 12 h, half as much at home), up to"));
+    // Page batch P18, item 1: the floor as the round will read it, the hours with no load counted to the round.
+    withGame(g, () => expect(insteadLine(w, c, truck)).toMatch(/\(eased from your \+10%: no load for [^,]+, half as much at home by then\), up to/));
     // The driver 16 days from home, no hours idle, away from home: the days win.
     const far = w.net.hubs.findIndex((_, i) => i !== c.homeHub && placeLegMiles(w, placeOfHub(i), placeOfHub(c.homeHub)) > 1_000);
     truck.idleSinceT = w.t;

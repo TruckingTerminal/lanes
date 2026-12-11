@@ -203,7 +203,8 @@ describe("client batch X: QA's 0.25.0 replay", () => {
       const { w, c, truck } = await started();
       const l = windowed(w)[0]!;
       const chip = reachChip(w, l, { ok: false, why: "pickup", freeT: w.t, freePlace: truck.place, pickupT: l.latestPickupT + 60, deliverT: l.latestDeliveryT }, 1)!;
-      expect(chip).toContain(`after the ${whenAt(w, l.latestPickupT)} pickup`);
+      // Page batch P18, item 10: the chip names the load by its lane, then the close.
+      expect(chip).toContain(`its pickup closes ${whenAt(w, l.latestPickupT)},`);
       expect(whenAt(w, l.latestPickupT)).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /);
       void c;
     }, 120_000);

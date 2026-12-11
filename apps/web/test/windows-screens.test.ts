@@ -67,7 +67,8 @@ describe("client batch W: delivery windows on the page", () => {
     row.l.latestPickupT = w.t + 5; // closes before the truck could get there
     const again = boardRows(w, c, truck, any).find((x) => x.l.id === row.l.id)!;
     expect(again.reach?.ok).toBe(false);
-    expect(again.block).toMatch(/^Truck 1 reaches .+, after the (Mon|Tue|Wed|Thu|Fri|Sat|Sun)( [A-Z][a-z]{2} \d{1,2})? \d\d:\d\d pickup\.$/);
+    // Page batch P18, item 10: the chip names the load by its lane.
+    expect(again.block).toMatch(/^Truck 1 can't make the .+ → .+ load: its pickup closes (Mon|Tue|Wed|Thu|Fri|Sat|Sun)( [A-Z][a-z]{2} \d{1,2})? \d\d:\d\d, and the truck reaches .+\.$/);
   }, 120_000);
 
   it("books ahead from where the truck will be free, one deep and never two, and the card shows now and next", async () => {

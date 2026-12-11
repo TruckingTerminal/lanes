@@ -142,7 +142,8 @@ export function reachChip(w: World, l: Load, r: Reach, truckNo: number): string 
   // Page batch P2, G10 (with the limits on): canMake refuses an arrival with less than windows.planMarginMinutes to spare,
   // so one at or before the close says it is too tight to plan on; one after the close keeps its line.
   if (r.why === "pickup" && r.pickupT <= l.latestPickupT! && w.cfg.dispatcher.limits.enabled) return PENDING.cantPickupTight(truckNo, place(w, l.originPlace), whenAt(w, r.pickupT), spanLabel(w.cfg.windows?.planMarginMinutes ?? 0), whenAt(w, l.latestPickupT!));
-  if (r.why === "pickup") return WINDOWS.cantPickup(truckNo, place(w, l.originPlace), whenAt(w, r.pickupT), whenAt(w, l.latestPickupT!));
+  // Page batch P18, item 10: the load by its lane, since the chip can stand where no card shows it (logic.tsx wallAt).
+  if (r.why === "pickup") return PENDING.cantPickupLoad(truckNo, place(w, l.originPlace), place(w, l.destPlace), whenAt(w, r.pickupT), whenAt(w, l.latestPickupT!));
   if (r.why === "delivery") return WINDOWS.cantDeliver(truckNo, place(w, l.destPlace), whenAt(w, r.deliverT), whenAt(w, l.latestDeliveryT!));
   if (r.why === "daysOff") return FIXES.cantDaysOff(truckNo, whenAt(w, r.freeT), whenAt(w, l.latestPickupT!)); // the director's ruling 17
   return null;
@@ -484,13 +485,30 @@ export function homeMarketLine(w: World, c: Company, t: Truck): string | null {
   const d = w.staff[t.driverId - 1]!;
   const today = dayOf(w.t, w.cfg);
   if (d.homeUntilDay === null || d.homeUntilDay <= today) return null;
-  const tomorrow = d.drivenMinToday > 0;
-  const left = Math.max(1, d.homeUntilDay - today - (tomorrow ? 1 : 0));
   const who = d.owner ? "You're" : `${d.name} is`;
-  // Batch M2 (QA: "N days off, starting now" every day): "starting" only on the days off's first day (no day off counted
-  // yet, labor.ts restDays), then a count of the days left.
-  if (!tomorrow && d.restDays > 0) return MENUS.homeDaysLeft(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, left);
-  return WINDOWS.homeInMarket(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, left, tomorrow);
+  // Page batch P18, item 8: the days off by the engine's clock (daysOffClock), in place of "starting tomorrow" and "starting now".
+  return PENDING.homeInMarketClock(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, daysOffClockWords(w, c, t)!);
+}
+
+/**
+ * Page batch P18, item 8: a driver's days off by the engine's clock (labor.ts startHomeTime): they end at 00:00 on
+ * homeUntilDay, and start at 00:00 that many days before, the ordered days off (homeTime.restDays, else fatigue.resetDays);
+ * a day driven on is not one of them, so the first is tomorrow then. `left`, the days off from today to the end, today
+ * counted, as the truck's card counts them (board.ts daysOffLeft), or null before they start. Null with no end set.
+ */
+export function daysOffClock(w: World, c: Company, t: Truck): { days: number; startT: number; endT: number; left: number | null } | null {
+  const d = t.driverId ? w.staff[t.driverId - 1] : undefined;
+  const today = dayOf(w.t, w.cfg);
+  if (!d || d.homeUntilDay === null || d.homeUntilDay === undefined || d.homeUntilDay <= today) return null;
+  const ordered = c.orders.find((o): o is Extract<typeof o, { kind: "homeTime" }> => o.kind === "homeTime")?.restDays ?? w.cfg.fatigue.resetDays;
+  const start = d.drivenMinToday > 0 ? Math.max(today + 1, d.homeUntilDay - ordered) : Math.min(today, d.homeUntilDay - ordered);
+  const D = w.cfg.time.gameMinutesPerDay;
+  return { days: d.homeUntilDay - start, startT: start * D, endT: d.homeUntilDay * D, left: start <= today ? d.homeUntilDay - today : null };
+}
+/** daysOffClock in words: "5 days off, from Sat 00:00 to Thu 00:00", and ", 4 days left" once they have started. */
+export function daysOffClockWords(w: World, c: Company, t: Truck): string | null {
+  const k = daysOffClock(w, c, t);
+  return k ? PENDING.daysOffClock(k.days, whenAt(w, k.startT), whenAt(w, k.endT), k.left) : null;
 }
 /**
  * labor.homeNeedsDispatcher (the director's ruling 3): with the dispatcher off (no bidding order), the home rule never

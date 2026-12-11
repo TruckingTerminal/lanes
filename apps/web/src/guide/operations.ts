@@ -6,11 +6,17 @@ import { PENDING_RULES } from "../copy-pending-rules.js";
 import { DISPATCHER } from "../copy.js";
 import { DH_CAP, dhCapLimits } from "../dispatcherform.js";
 import { cashShareWords, emptyRunShown, runCounted } from "../limitsui.js";
+import { PLAYER_DISPATCHER_ORDERS } from "../game.js";
 
 /** The director's §29 words: "within two hours". */
 const hoursWord = (h: number) => (h === 1 ? "an hour" : h === 2 ? "two hours" : `${h} hours`);
 
 const S = "Running trucks";
+/** Page batch P18, item 2: the bid's share a new game's rules give (game.ts PLAYER_DISPATCHER_ORDERS), which Defaults puts back. */
+const defaultsBidPct = ((): number => {
+  const bid = PLAYER_DISPATCHER_ORDERS.find((o): o is Extract<(typeof PLAYER_DISPATCHER_ORDERS)[number], { kind: "bid" }> => o.kind === "bid");
+  return bid && bid.price.mode !== "ceilingPct" ? Math.round(bid.price.pct * 100) : 0;
+})();
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 /**
@@ -58,7 +64,7 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
   const lim = limitsRows(cfg);
   const night = cfg.businesses.parking;
   const rows: [string, string][] = [
-    [`${DISPATCHER.bidAtClears} … %`, PENDING.guideBidClears(DISPATCHER.bidAt)],
+    [`${DISPATCHER.bidAtClears} … %`, PENDING.guideBidClears(defaultsBidPct)],
     [`${PENDING.emptyUpToPickup} … mi`, lim.emptyMi],
     ...(lim.region ? [lim.region] : []),
     [`${PENDING.floorLabel} … %`, PENDING.floorGuide],

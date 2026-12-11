@@ -1,8 +1,8 @@
-import { cycleLimitMin, drivingLimitMin, dutyResetAt, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, planNight, settlementShare, tripCost, type Company, type Load, type Receivable, type Truck, type World, ownerDrawFd } from "@lanes/engine";
+import { cycleLimitMin, drivingLimitMin, dutyResetAt, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, planNight, settlementShare, tripCost, type Company, type GameEvent, type Load, type Receivable, type Truck, type World, ownerDrawFd } from "@lanes/engine";
 import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
-import { shortDate } from "./format.js";
+import { calendarDate, shortDate } from "./format.js";
 
 /**
  * A truck on the road, as the Truck tab shows it (specs/first-ten-minutes.md, S6–S7), read without touching the
@@ -415,3 +415,97 @@ export function restingUntil(w: World, t: Truck, c: Company): number | null {
   const weekSpent = w.cfg.hos.cycleHours > 0 && t.cycleMin !== undefined && t.cycleMin >= cycleLimitMin(w, t) - 1e-6;
   return daySpent || weekSpent ? resetAt : null;
 }
+
+// --- Page batch P18, item 5: why a truck stands stopped on the road ---------------------------------------------------------
+
+/**
+ * What set a truck's stop minutes (Truck.breakdownMin, which the engine keeps with no cause): a breakdown (trips.ts breakDown,
+ * the "breakdown" event), a pass closed by weather (trips.ts beginLeg's notice), an inspection's out-of-service order
+ * (safety.ts, its notice), or the police report after a theft (risk.ts, its notice). The newest event's cause for the truck,
+ * read from the engine's own events as they come (main.tsx onEvent). Page memory by world, never on it: a reload loses it,
+ * and the card then says only that the truck is stopped, with the hours left.
+ */
+export type HoldCause = "breakdown" | "weather" | "oos" | "police";
+const HOLDS = new WeakMap<World, Map<number, HoldCause>>();
+export function noteHold(w: World, e: GameEvent): void {
+  let truckId = 0;
+  let cause: HoldCause | null = null;
+  if (e.kind === "breakdown") {
+    truckId = e.truckId;
+    cause = "breakdown";
+  } else if (e.kind === "notice" && e.truckId) {
+    truckId = e.truckId;
+    // The engine's own notice words for each (trips.ts beginLeg, safety.ts, risk.ts).
+    cause = e.text.includes("the pass is closed by weather") ? "weather" : e.text.includes("out of service until repaired") ? "oos" : e.text.includes("the load was stolen overnight") ? "police" : null;
+  }
+  if (!cause || !truckId) return;
+  let m = HOLDS.get(w);
+  if (!m) HOLDS.set(w, (m = new Map()));
+  m.set(truckId, cause);
+}
+/** The cause of a truck's stop now (noteHold), or null when it has none or the page did not see it set. */
+export function holdOf(w: World, t: Truck): HoldCause | null {
+  if (!(t.breakdownMin > 0)) return null;
+  return HOLDS.get(w)?.get(t.id) ?? null;
+}
+/** Tests: the page's memory of the causes goes, as on a reload. */
+export const forgetHolds = (w: World): void => void HOLDS.delete(w);
+/** The truck card's words for a stop: its cause where the page saw it set, and the hours left the engine holds. */
+export function holdWords(w: World, t: Truck): string | null {
+  if (!(t.breakdownMin > 0)) return null;
+  return PENDING.holdWords(holdOf(w, t), Math.max(1, Math.ceil(t.breakdownMin / 60)));
+}
+/**
+ * Whether Needs you counts the stop: not a pass closed by weather nor a police report, which nothing the player does moves;
+ * a breakdown or an out-of-service order, and a stop whose cause the page did not see (after a reload), as before.
+ */
+export const holdNeeds = (w: World, t: Truck): boolean => {
+  const h = holdOf(w, t);
+  return h !== "weather" && h !== "police";
+};
+
+// --- Page batch P18, item 4: a night on the shoulder, held in Needs you ----------------------------------------------------
+
+/**
+ * The shoulder tickets the page saw come in (the engine's notice, sites.ts: "Truck N: ticketed F FD for shutting down on the
+ * shoulder"), per company, and the minute of the newest one the owner let pass (Leave it off). The engine keeps no flag for
+ * a ticket seen, so this is page memory by world, never on it: a reload loses the list and the minute, and the card comes
+ * back only with the next ticket.
+ */
+type Ticket = { t: number; truckId: number; fd: number };
+const TICKETS = new WeakMap<World, Map<number, { list: Ticket[]; seenT: number }>>();
+const TICKET_TEXT = /^Truck \d+: ticketed (\d+) FD for shutting down on the shoulder/;
+export function noteShoulder(w: World, e: GameEvent): void {
+  if (e.kind !== "notice" || !e.truckId || e.companyId === undefined) return;
+  const m = TICKET_TEXT.exec(e.text);
+  if (!m) return;
+  let by = TICKETS.get(w);
+  if (!by) TICKETS.set(w, (by = new Map()));
+  const rec = by.get(e.companyId) ?? { list: [], seenT: -1 };
+  rec.list.push({ t: w.t, truckId: e.truckId, fd: Number(m[1]) });
+  // Kept for the month the card counts: 40 days.
+  rec.list = rec.list.filter((x) => x.t >= w.t - 40 * w.cfg.time.gameMinutesPerDay);
+  by.set(e.companyId, rec);
+}
+/**
+ * Needs you's ticket card: the newest ticket after the last one let pass, with the count and sum of the tickets in its
+ * calendar month, while the night-stop choice is offered (businesses.parking.stopInTown) and not ticked. Null otherwise.
+ */
+export function shoulderNeedOf(w: World, c: Company): { t: number; truckId: number; fd: number; count: number; sumFd: number } | null {
+  const k = w.cfg.businesses;
+  if (!k.enabled || !k.parking.stopInTown || c.nightStop === "town") return null;
+  const rec = TICKETS.get(w)?.get(c.id);
+  const last = rec?.list[rec.list.length - 1];
+  if (!rec || !last || last.t <= rec.seenT) return null;
+  const D = w.cfg.time.gameMinutesPerDay;
+  const month = calendarDate(Math.floor(last.t / D)).month;
+  const same = rec.list.filter((x) => calendarDate(Math.floor(x.t / D)).month === month && last.t - x.t < 32 * D);
+  return { ...last, count: same.length, sumFd: same.reduce((a, x) => a + x.fd, 0) };
+}
+/** "Leave it off": the card goes until the next ticket. */
+export function letShoulderPass(w: World, c: Company): void {
+  const rec = TICKETS.get(w)?.get(c.id);
+  if (rec) rec.seenT = rec.list[rec.list.length - 1]?.t ?? w.t;
+}
+/** Tests: the page's memory of tickets goes, as on a reload. */
+export const forgetTickets = (w: World): void => void TICKETS.delete(w);

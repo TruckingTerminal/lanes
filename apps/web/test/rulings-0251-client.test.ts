@@ -4,7 +4,7 @@ import { dayOf, hubMiles, onTimeBy } from "@lanes/engine";
 import { WINDOWS } from "../src/copy-windows.js";
 import { MENUS } from "../src/copy-menus.js";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
-import { atHomeMarket, homeMarketLine, homeNoDrive } from "../src/windowsui.js";
+import { atHomeMarket, homeMarketLine, homeNoDrive, whenAt } from "../src/windowsui.js";
 
 /**
  * The director's three 0.25.1 rulings on the page (director-0250-rulings-2026-11-13.md): the late chips on "Deliver by"
@@ -44,12 +44,17 @@ describe("the 0.25.1 rulings on the page", () => {
     const d = w.staff[t.driverId - 1]!;
     d.drivenMinToday = 0;
     d.restDays = 0; // the days off's first day
-    d.homeUntilDay = dayOf(w.t, w.cfg) + 5;
-    expect(homeMarketLine(w, c, t)).toBe(WINDOWS.homeInMarket(d.owner ? "You're" : `${d.name} is`, w.net.places[t.place]!.name, w.net.hubs[c.homeHub]!.name, 5, false));
-    // Batch M2: from the second day on, a count of the days left, not "starting now" again.
+    const day = dayOf(w.t, w.cfg);
+    const D = w.cfg.time.gameMinutesPerDay;
+    const ordered = c.orders.find((o) => o.kind === "homeTime")?.restDays ?? w.cfg.fatigue.resetDays;
+    d.homeUntilDay = day + ordered;
+    const who = d.owner ? "You're" : `${d.name} is`;
+    // Page batch P18, item 8: the days off by the engine's clock, from 00:00 on the first to 00:00 after the last, and the
+    // days left counted down by it (today counted), in place of "starting now" and the bare count.
+    expect(homeMarketLine(w, c, t)).toBe(`${who} home (${w.net.places[t.place]!.name}, ${w.net.hubs[c.homeHub]!.name} market): ${ordered} days off, from ${whenAt(w, day * D)} to ${whenAt(w, (day + ordered) * D)}, ${ordered} days left.`);
     d.restDays = 2;
-    d.homeUntilDay = dayOf(w.t, w.cfg) + 3;
-    expect(homeMarketLine(w, c, t)).toBe(MENUS.homeDaysLeft(d.owner ? "You're" : `${d.name} is`, w.net.places[t.place]!.name, w.net.hubs[c.homeHub]!.name, 3));
+    d.homeUntilDay = day + 3;
+    expect(homeMarketLine(w, c, t)).toBe(`${who} home (${w.net.places[t.place]!.name}, ${w.net.hubs[c.homeHub]!.name} market): ${ordered} days off, from ${whenAt(w, (day + 3 - ordered) * D)} to ${whenAt(w, (day + 3) * D)}, 3 days left.`);
     // Off: home is the home hub itself, and the old line stands.
     const off = await started(OFF);
     off.t.hub = near;

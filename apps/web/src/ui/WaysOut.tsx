@@ -42,14 +42,15 @@ export function WaysOutCard({ t }: { t: Truck }): JSX.Element {
 }
 
 /** The exits' rows alone, labelled, for a card that has its own title (the Truck tab's stranded card). */
-export function WaysOutRows({ t, label }: { t: Truck; label?: boolean }): JSX.Element {
+// Page batch P18, item 11: `place`, the card the rows stand in, for the notice's confirm row (NoticeLine).
+export function WaysOutRows({ t, label, place = "ways" }: { t: Truck; label?: boolean; place?: string }): JSX.Element {
   const w = S.game!.w;
   const exits = exitsFor(w, me(), t).slice(0, 4);
   return (
     <>
       {label ? <h4 class="label">{PENDING.waysOutTitle}</h4> : null}
       {/* dispatcher.limits, rule 5: the move the dispatcher has posted for this truck, on top of its ways out. */}
-      <NoticeLine t={t} />
+      <NoticeLine t={t} place={place} />
       {exits.length ? (
         exits.map((e, i) => (
           <div class="row" key={e.hub}>

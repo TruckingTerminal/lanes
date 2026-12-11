@@ -564,7 +564,8 @@ describe("5: the log folds a round's also-rans into its won line", () => {
       logDispatch(w, c, entry(w, truck, l, r2, w.t + 60, { result: "lost", lostTo: { companyId: 1, rate: 2.9, name: "Rival Lines" } }));
       logDispatch(w, c, entry(w, truck, l, r2, w.t + 60, { result: "lost" }));
       lines = didLines(w, c);
-      expect(lines[0]!.endsWith(" (its bid on 1 other load was dropped when this one won)")).toBe(true);
+      // Page batch P18, item 11: with a loss to a named carrier in the round, the won line gives the round's whole account.
+      expect(lines[0]!.endsWith(PENDING.didRoundAccount(1, 1))).toBe(true);
       expect(lines.some((s) => s.includes("lost to Rival Lines at 2.90/mi"))).toBe(true);
       // Round 3: no win; its losses keep their lines.
       const r3 = r2 + 1;
