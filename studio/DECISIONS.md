@@ -1,5 +1,69 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-11 — the producer, on a first-time player's pass over the P14 build and on page batch P15 (aa60cd7), the
+  page says what leaving a load to the dispatcher holds, what sitting costs a day and how the month's rows tie to the
+  pay cards: live on 2026-12-11 as a page-only republish, with no rules change and no restart.
+  1. The player's verdict. A first-time player at phone width, on the P14 build, said "Nearly" and gave 6 of 10, as
+     the pass before did. P13's blocker was fixed: the month card added up to the FD in its world (9 loads, pay cards
+     +21,788, 2,841 on no load's card, profit +18,947). It had two blockers. Under a Next load card the dispatcher
+     would not bid on, "Leave it" said the dispatcher bids "on other loads, not this one" and gave no figure; in that
+     world it left Book now loads at +2,058 and +2,239 on the card and then won a load at about +52. And Julia's
+     last-load line ended "you kept −80 FD", which was the load's cash, beside a month card whose "kept" is not cash.
+     The first was the producer's own amendment to P14: the line showed whenever the round's answer had no skip,
+     without asking whether the answer held any bid.
+  2. What else it found, for later, all taken into P15: the month's rows against the pay cards by kind (upkeep 1,863
+     against 1,763, a Taxes row of 124 no card named, fuel 19 apart, the 300 of the first day); a bid lost at 8.89 a
+     mile to 3.38 with no reason given; a log of five lines; a load's sheet opening at the board's scroll; "due home"
+     with no word on home time; "318 unpaid" where the load in hand pays it; no cost of sitting on the idle card;
+     where the night-stop tick is; and a month named January that closed on Jan 31 00:00. It did not reach Julia's
+     "Turn it on", Return lease, a minimum taken from cash, a ticket or per diem charging.
+  3. What P15 does, in page code only. "Leave it" under a card the round places no bid on says what the round holds as
+     the board stands: no load to bid on, so the truck may sit, or how many other loads it bids on, that it can win
+     one at most, and the most it can win with its lane and rate; the idle card agrees. Julia's last-load line ends
+     "Cash from this load", the pay card's own cash, with a quick-pay or factor fee named. The month card gives each
+     kind's figure where the kinds add, notes under Maintenance how the cards' cost rows tie to the books, splits
+     Taxes by part, says where the opening 300 went and gives the month's days. A bid lost over the floor says what
+     priced it. The log folds the bids a truck lost only because it won another into the won line and keeps ten more
+     lines under Earlier. A load's sheet opens at its top and Back puts the list back where it was. Home time says
+     when the load in hand's lessor share pays the unpaid minimum. The idle card says what sitting costs a day, and
+     the shoulder line says where the night-stop tick is. The fuel tax note gives the books' 30-day period, and "Head
+     for home after" says what it does and when the days out count again.
+  4. The worker's corrections of the producer's brief, all kept. A pay card splits its load's whole cost into Fuel,
+     Truck upkeep and Tolls rows by the page's own estimate, so a card's row and the month's row differ and only the
+     rows together tie to the books; the note says so and gives both sums. The night-stop tick is just under More
+     rules, not inside it. Days off do start when a due driver's truck stands within 150 mi of home, and the days out
+     count from 0 at the end of any day the truck stands there, days off or not. Sitting's fuel is charged at each
+     day's end, so the line gives a daily figure.
+  5. The producer's five amendments. (a) The month's sentence gives the kinds' figures also where they miss the total
+     by no more than rounding can make, then "Those come to N, within R FD of it: each figure is rounded."; the
+     worker's draft gave no figures unless they added to the FD, which a played month seldom does. (b) A lost bid's
+     line keeps its words when the bid order is changed after. (c) What sitting costs a day is also on the idle card
+     of a truck a day idle with loads in reach that pay, which the worker's change had left out and which is the first
+     such card a player meets, and under the Leave-it line of an idle truck with no card of its own. (d) The log's
+     Earlier takes the fold's rule and a 40 px target at a phone's width; it was 21 px. (e) The upkeep note gave
+     "tolls 54" over a Tolls row of 53, because the month's rows are made whole together and the note rounded alone; a
+     kind whose whole row was on the loads now takes the row's own figure. (c), (d) and (e) were found in the browser,
+     not by a test.
+  6. Seen in a local preview at 375 px, by screenshot or measured box and by real taps: a load's sheet opening at its
+     top from a card 2,976 px down the board and Back returning there (and at 1,280 px); the Home time row with "318
+     unpaid now; this load's lessor share pays it when it delivers", whole above the tab bar; the Leave-it line with
+     no bid and with one other load; the sitting line on the idle card, the sat card and, as page text, under the
+     Leave-it line; the log's lost-over-the-floor words and Earlier opened by a tap; Julia's "Cash from this load:
+     +171 FD" equal to the pay card's cash; Money's fuel tax note; and three month cards, one whose cards were
+     part-counted (no sentence) and two whole months whose sentences and notes were added up by hand, the last on the
+     final build with every part of the note equal to its row. Covered by tests alone: the Leave-it line with several
+     other loads, the shoulder sentence, a load that pays part of the minimum, a fee in Julia's line, and a month
+     where income leads.
+  7. Left. For the page: the pay card's Next and OK look alike and the card is long on a phone; the reload card's
+     buttons sit under the fold; the form's floor reads 0 before switch-on and 5 after; Money's "Lease minimum 318"
+     beside the truck card's paid figure; the Leave-it line is long on a phone; the test page does not recount pay
+     cards after a reload, so a month reloaded part-way gets no sentence; and the pay card's cost rows could be the
+     books' own postings, so cards and month would tie by kind. For the next ruleset: in four test worlds now the
+     dispatcher at its defaults let a truck sit while Book now loads with profit stood on its card, so whether it may
+     take a Book now load when its bids keep losing is the first question; whether a day's end near home should count
+     as home time; and whether trucks should stop in a town at night by default (the tick is off by default, and the
+     producer's test world paid 250 to 500 a month in fines).
+
 - 2026-12-10 — the producer, on a first-time player's pass over the P13 build and on page batch P14 (891936d), the
   month card adds up from the pay cards to the profit after the owner's pay: live the same day as a page-only
   republish, with no rules change and no restart.
