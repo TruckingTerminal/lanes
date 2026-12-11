@@ -264,7 +264,7 @@ export function homeMinimumDue(w: World, t: Truck, offUntilT: number): string | 
   const unpaid = Math.round(r.minimumFd) - Math.round(r.paidFd);
   // Page batch P15, item 7: what the load in hand's lessor share pays of it when it delivers before the close.
   const pays = minimumPaidByLoad(w, t, unpaid);
-  return PENDING.homeMinimumDue(weekClosesAt(w), fdFull(unpaid), pays === null ? null : pays >= unpaid ? "all" : fdFull(pays));
+  return PENDING.homeMinimumDue(weekClosesAt(w), fdFull(unpaid), pays === null ? null : pays >= unpaid ? "all" : fdFull(pays), pays !== null && pays < unpaid ? fdFull(unpaid - pays) : null);
 }
 
 /** Page batch P15, item 8(a): the idle card's line (ledger.ts sitCostOf, the engine's rules for what sitting costs a day). */
@@ -1438,7 +1438,9 @@ export function queuedJob(w: World, c: Company, t: Truck): { lane: string | null
   const id = t.nextLoadId ?? t.loadId ?? undefined;
   const l = id === undefined ? undefined : w.loads.get(id);
   if (!l) return { lane: null, end: null, mi: null };
-  const lane = `${w.net.places[l.originPlace]!.name} → ${w.net.places[l.destPlace]!.name}`;
+  // Page batch P17, item 9: the lane with states, as the board gave it; the end town (`end`) stays as its line names it.
+  const st = (p: number): string => (w.net.places[p]!.state ? `${w.net.places[p]!.name}, ${w.net.places[p]!.state}` : w.net.places[p]!.name);
+  const lane = `${st(l.originPlace)} → ${st(l.destPlace)}`;
   if (l.dest === c.homeHub) return { lane, end: null, mi: null };
   return { lane, end: w.net.places[l.destPlace]!.name, mi: fdFull(placeLegMiles(w, l.destPlace, placeOfHub(c.homeHub))) };
 }

@@ -110,7 +110,7 @@ describe("the log reads from its entries alone (ruling 2; the review's E3 and E4
       PENDING.didNoticePost(when, no, hub(3), whenAt(w, w.t + 720), { fd: "890", cash: false }),
       PENDING.didPassedFloor(when, no, lane, "3.92", "4.20"),
       // Page batch P15, item 4: lost to a lower rate over the floor: what priced it.
-      PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck nearer the pickup", ", 237 mi empty") + PENDING.didOverFloor(c.orders[0]?.kind === "bid" && c.orders[0].price.mode === "clearsNear"),
+      PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck nearer the pickup", ", 237 mi empty") + PENDING.didOverFloorPlain, // page batch P17, item 8(b): the plain words, the entry alone
     ]);
     // Page batch P16, item 2: a planned run, which goes only if a load there still pays then.
     expect(lines[1]).toBe(`${when} · Truck ${no} won't go to ${hub(3)}: no load there pays this truck now. Planned an empty run to ${hub(4)} at ${whenAt(w, w.t + 1440)} instead, about 1,020 FD, which goes only if a load there still pays then.`);

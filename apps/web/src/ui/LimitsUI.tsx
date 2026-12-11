@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { handReachMi, homeMiles, hubMiles, placeOfHub, resting, type Company, type Truck, type World } from "@lanes/engine";
+import { handReachMi, homeMiles, hubMiles, placeOfHub, repositionNotice, resting, type Company, type Truck, type World } from "@lanes/engine";
 import { rateShown } from "../board.js";
 import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
@@ -9,11 +9,11 @@ import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
 import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, stuckTrucks, wallTrucks, withDaysOffWarning } from "../logic.js";
-import { act, bumpData, carrierCo, isPhone, ownerOf, S, useData } from "../state.js";
+import { act, bumpData, carrierCo, isPhone, ownerOf, S, setTab, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
 import { bookedSitOf, nextBookTap, nextHeldLine, reachShown, reachStepMi, reachWidest, sitCostLine } from "../sitsui.js";
-import { TwoTap } from "./SitsUI.js";
+import { setTapConfirm, TwoTap } from "./SitsUI.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
 import { recordSent } from "./panels/Dispatcher.js";
@@ -280,10 +280,15 @@ export function NoticeLine({ t }: { t: Truck }): JSX.Element | null {
   return (
     <>
       <p class="small warn noticeline">{line}</p>
+      {/* Page batch P17, item 12: the second tap, saying what the button switches off (stopRunsTap). */}
       {canStopRuns(w, c) ? (
-        <Btn class="stopruns" onClick={() => stopEmptyRuns(c)}>
-          {PENDING.stopRuns}
-        </Btn>
+        <TwoTap t={t} x={stopRunsTap(w, c)} go={() => stopEmptyRuns(c)}>
+          {(tap) => (
+            <Btn class="stopruns" onClick={tap}>
+              {PENDING.stopRuns}
+            </Btn>
+          )}
+        </TwoTap>
       ) : null}
     </>
   );
@@ -293,6 +298,17 @@ export function NoticeLine({ t }: { t: Truck }): JSX.Element | null {
  * Whether "Stop empty runs" is offered: the empty-run rule on for the world (with it, the reposition order is the only
  * empty run the dispatcher makes to another market, board.ts repositionPaid) and the company holds the order.
  */
+/** Page batch P17, item 12: the confirm row's key, figures and words for "Stop empty runs" (TwoTap). */
+export const STOP_RUNS_KEY = "stopruns";
+export function stopRunsTap(w: World, c: Company): { key: string; sig: string; ask: string; go: string } {
+  const notices = (w.trucksByCompany.get(c.id) ?? []).flatMap((x) => {
+    const n = repositionNotice(w, x);
+    return n ? [n] : [];
+  });
+  const due = notices.length === 1 && notices[0]!.dueT !== undefined ? whenAt(w, notices[0]!.dueT) : null;
+  return { key: STOP_RUNS_KEY, sig: `${w.round}:${notices.map((n) => `${n.hub}@${n.round}`).join(",")}`, ask: PENDING.stopRunsConfirm(notices.length, due), go: PENDING.stopRuns };
+}
+
 export const canStopRuns = (w: World, c: Company): boolean => emptyRunShown(w) && c.orders.some((o) => o.kind === "reposition");
 
 /**
@@ -300,6 +316,12 @@ export const canStopRuns = (w: World, c: Company): boolean => emptyRunShown(w) &
  * form shows it unticked at once); saving the orders withdraws every posted notice (dispatcherLimits.ts ownerActed). The
  * toast says the dispatcher runs no truck empty to another market on its own now, and where to turn it back on.
  */
+/** Page batch P17, item 12: Needs you's "Stop empty runs": the Truck tab, with the truck card's confirm row open. */
+export function askStopRuns(t: Truck, key: string, sig: string): void {
+  setTapConfirm({ truckId: t.id, key, sig });
+  setTab("fleet");
+}
+
 export function stopEmptyRuns(c: Company): void {
   const orders = c.orders.filter((o) => o.kind !== "reposition");
   recordSent(c.id, orders);

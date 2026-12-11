@@ -8,6 +8,7 @@ import { settlementShare } from "@lanes/engine";
 import { cls, fdFull, monthName, pct, shortDate } from "../format.js";
 import { isPhone, me, S, setTab, truckNo } from "../state.js";
 import { Card } from "./bits.js";
+import { GAME_CONFIG } from "../game.js";
 import { Fig } from "./Explain.js";
 import { STANDING } from "../copy-standing.js";
 import { FIXES } from "../copy-fixes.js";
@@ -84,7 +85,7 @@ const KIND_ROWS: Record<string, readonly string[]> = {
  * kinds no card carried that make it (books.ts OffCard: each with 0.5 FD or more, in a row the card shows above 0), and
  * what it leaves. `fuelIdle`, under the Fuel row: of it, idle or resting (null under 0.5 FD). `heading`, the card's.
  */
-export function monthBridge(r: MonthReport): { heading: string; pay: number | null; profit: number | null; line: string | null; fuelIdle: string | null; kinds: string[]; diff: number | null; figures: boolean; upkeepNote: string | null; taxNote: string | null } {
+export function monthBridge(r: MonthReport): { heading: string; pay: number | null; profit: number | null; line: string | null; fuelIdle: string | null; kinds: string[]; diff: number | null; figures: boolean; upkeepNote: string | null; taxNote: string | null; lessorNote?: string | null } {
   const month = monthName(midDay(r));
   const pay = r.drawFd >= 0.5 ? Math.round(r.drawFd) : null;
   const profit = pay === null ? null : r.keptFd - pay;
@@ -156,7 +157,26 @@ export function monthBridge(r: MonthReport): { heading: string; pay: number | nu
   else if (diff !== 0) middle = Math.abs(diff) <= noise ? PENDING.monthOffRounding(fdFull(Math.abs(diff))) : diff > 0 ? PENDING.monthOffCostsBare(fdFull(diff)) : PENDING.monthOffIncomeBare(fdFull(-diff));
   const cards = PENDING.monthCards(signedFd(sum), d.dispatcher.loads, signedFd(d.dispatcher.profitFd), d.owner.loads, signedFd(d.owner.profitFd));
   const middleFigures = figures && middle !== "";
-  return { heading, pay, profit, line: [cards, middle, leaves].filter((x) => x).join(" "), fuelIdle, kinds, diff, figures: middleFigures, upkeepNote: off ? upkeepNoteOf(off, noise, r.spent) : null, taxNote };
+  return { heading, pay, profit, line: [cards, middle, leaves].filter((x) => x).join(" "), fuelIdle, kinds, diff, figures: middleFigures, upkeepNote: off ? upkeepNoteOf(off, noise, r.spent) : null, taxNote, lessorNote: off ? lessorNoteOf(off, noise, r.spent) : null };
+}
+
+/**
+ * Page batch P17, item 7: under the lessor's row, with every delivery's pay card counted and the month's books whole (as the
+ * sentence above), how the row ties to the cards: the cards' lessor rows as the cards showed them (OffCard.cardRows.lessor,
+ * each card's whole FD), and the week's lease minimum as the sentence gives it (the cards' own minimum parts, OffCard.costs
+ * minimum, with any unpaid part charged at a week's close, minimumShort, which came from cash, not the share). Null where
+ * the two do not come to the row within the cards' rounding (`noise`) and half an FD for each part, or with nothing kept.
+ */
+function lessorNoteOf(off: NonNullable<MonthReport["offCard"]>, noise: number, spent: MonthReport["spent"]): string | null {
+  const cards = off.cardRows?.lessor;
+  const row = spent.find((x) => x.line === "lessor")?.fd ?? 0;
+  const part = off.costs.minimum ?? 0;
+  const short = off.costs.minimumShort ?? 0;
+  if (cards === undefined || !(row >= 0.5) || !(part + short >= 0.5)) return null;
+  const other = Math.round(part + short);
+  if (Math.abs(Math.round(cards) + other - Math.round(row)) > noise + 1) return null;
+  const share = pct(GAME_CONFIG.costs.npcLeaseShareOfGross);
+  return PENDING.monthLessorNote(fdFull(Math.round(cards)), fdFull(other), share, short >= 0.5 ? { share: fdFull(Math.round(part)), cash: fdFull(Math.round(short)) } : null);
 }
 
 /**
@@ -288,6 +308,14 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
                 </tr>
               ) : null}
               {/* Page batch P15, item 3(b): how the pay cards' cost rows tie to the books, and the Taxes row by part. */}
+              {/* Page batch P17, item 7: how the lessor's row ties to the pay cards' lessor rows. */}
+              {x.line === "lessor" && b.lessorNote ? (
+                <tr class="lessornote">
+                  <td colSpan={2} class="small muted">
+                    {b.lessorNote}
+                  </td>
+                </tr>
+              ) : null}
               {x.line === "maintenance" && b.upkeepNote ? (
                 <tr class="upkeepnote">
                   <td colSpan={2} class="small muted">

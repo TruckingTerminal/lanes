@@ -16,6 +16,11 @@ import { claimCosts, releaseStanding } from "./standingui.js";
  */
 
 const place = (w: World, i: number): string => w.net.places[i]!.name;
+/** Page batch P17, item 9: a place with its state, as the board gives it (limitsui.ts placeWithState, which imports this file). */
+const placeSt = (w: World, i: number): string => {
+  const x = w.net.places[i]!;
+  return x.state ? `${x.name}, ${x.state}` : x.name;
+};
 /** Hours and minutes as the sheet says a margin: "16 h", "3 h 20 min", "40 min". */
 export function spanLabel(min: number): string {
   const m = Math.max(0, Math.round(min));
@@ -282,8 +287,9 @@ export function nowNext(w: World, c: Company, t: Truck): { now: string | null; n
   const cur = t.loadId !== null ? w.loads.get(t.loadId) : undefined;
   const nxt = t.nextLoadId !== undefined ? w.loads.get(t.nextLoadId) : undefined;
   if (!nxt) return { now: null, next: null };
-  const now = cur ? WINDOWS.nowLine(place(w, cur.originPlace), place(w, cur.destPlace), whenAt(w, deliveryEtaMin(w, t, c, cur))) : null;
-  return { now, next: WINDOWS.nextLine(place(w, nxt.originPlace), place(w, nxt.destPlace), whenAt(w, nxt.latestPickupT ?? nxt.appointmentT)) };
+  // Page batch P17, item 9: the lanes with states, as the board gave them.
+  const now = cur ? WINDOWS.nowLine(placeSt(w, cur.originPlace), placeSt(w, cur.destPlace), whenAt(w, deliveryEtaMin(w, t, c, cur))) : null;
+  return { now, next: WINDOWS.nextLine(placeSt(w, nxt.originPlace), placeSt(w, nxt.destPlace), whenAt(w, nxt.latestPickupT ?? nxt.appointmentT)) };
 }
 
 /**

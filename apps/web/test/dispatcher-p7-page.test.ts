@@ -10,7 +10,7 @@ import { DELIVERED, DOCK } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, didLines, insteadLine, nextMarkLine, nextThree, noBidLine, placeWithState, wouldBidOf } from "../src/limitsui.js";
+import { didLine, didLines, insteadLine, nextMarkLine, nextThree, noBidLine, noteClauses, placeWithState, wouldBidOf } from "../src/limitsui.js";
 import { checkIdleAlerts, todayIdleLine } from "../src/logic.js";
 import { mergeCost } from "../src/moneymotion.js";
 import { deliveredCash, lessorRowsOf, payLine, wholeLine } from "../src/rolling.js";
@@ -349,8 +349,12 @@ describe("3: the log, one line for one decision", () => {
       w.round++;
       const l = loadAt(g, truck, { localUntilRound: w.round + 1, ceiling: 50, bookNow: 40 });
       logNoBid(w, c, truck, { cause: "notDispatchers", loads: 1, n: 1, which: [{ why: "local", n: 1 }] });
-      const said = PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], whenAt(w, roundT(w, l.localUntilRound + 1))));
       const line = () => didLines(w, c).find((x) => x.includes(`Truck ${no}: no bid.`));
+      // Page batch P17, item 8(b): with no record, no time. Round 2: the time from the page's record at the round's first hour
+      // (books.ts afterHour), the same from then on.
+      expect(line()).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null)));
+      noteClauses(w);
+      const said = PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], whenAt(w, roundT(w, l.localUntilRound + 1))));
       expect(line()).toBe(said);
       // The load leaves the truck's reach (booked by hand elsewhere, or gone): the answer no longer holds it.
       w.loads.delete(l.id);
@@ -361,7 +365,7 @@ describe("3: the log, one line for one decision", () => {
       expect(line()).toBe(said);
       truck.status = "idle";
     });
-    expect(src("limitsui.ts")).toContain("const opens = kept.has(key) ? kept.get(key)! : local && t && e.round === w.round ? localOpensT(w, c, t, e.round) : null;");
+    expect(src("limitsui.ts")).not.toContain("localOpensT(");
     void noBidLine;
   }, 120_000);
 });
@@ -498,7 +502,7 @@ describe("10: a truck on a job reads the engine's answer for the load after this
             expect(line).toMatch(/once it is empty\.$|once it is empty\. /);
           } else if (ans!.skip === "notFree") {
             notFree++;
-            expect(line.startsWith("Leave it: your dispatcher hasn't looked for this truck's next load yet.")).toBe(true);
+            expect(line.startsWith("Leave it: the truck is free about ")).toBe(true);
           }
           expect(line).not.toContain("nothing your dispatcher would bid on");
         }
@@ -581,19 +585,26 @@ describe("the producer's amendments after the eleventh preview", () => {
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
       const own = reachLimit(w, c, truck)!.ownerMi;
       const base = { kind: "bid", round: w.round, truckId: truck.id, order: 0, atFloor: false, result: "won", rate: 2.5, breakEven: 2, netFd: 100, profitFd: 100, fromPlace: a, toPlace: b } as const;
-      const far = { ...base, t: w.t - 120, loadId: 9001, dhMi: own + 40 } as unknown as DispatchLogEntry;
-      const near = { ...base, t: w.t - 60, loadId: 9002, dhMi: own - 30 } as unknown as DispatchLogEntry;
+      // Page batch P17, round 2: the owner's figure as the page recorded it at the bids' first hour (noteClauses).
+      const far = { ...base, t: w.t, loadId: 9001, dhMi: own + 40 } as unknown as DispatchLogEntry;
+      const near = { ...base, t: w.t, loadId: 9002, dhMi: own - 30 } as unknown as DispatchLogEntry;
+      logDispatch(w, c, far);
+      logDispatch(w, c, near);
+      noteClauses(w);
       const lineOf = (e: DispatchLogEntry): string => didLine(w, c, e) ?? "";
       expect(lineOf(far)).toContain(`(past your ${fdFull(own)} mi`);
       expect(lineOf(near)).not.toContain("past your");
+      const [far0, near0] = [lineOf(far), lineOf(near)];
       const tight = c.orders.map((o) => (o.kind === "bid" ? { ...o, maxDeadheadMi: 30 } : o));
       expect(g.act({ type: "set_standing_orders", orders: tight }).ok).toBe(true);
       expect(reachLimit(w, c, truck)!.ownerMi).toBe(30);
-      // Both lines read as they did: the bids were placed under the old figure.
-      expect(lineOf(far)).toContain(`(past your ${fdFull(own)} mi`);
-      expect(lineOf(near)).not.toContain("past your");
-      // A bid won under the new figure reads against it.
+      // Both lines read as they did.
+      expect(lineOf(far)).toBe(far0);
+      expect(lineOf(near)).toBe(near0);
+      // A bid recorded under the new figure reads against it.
       const next = { ...base, t: w.t, loadId: 9003, dhMi: own - 30 } as unknown as DispatchLogEntry;
+      logDispatch(w, c, next);
+      noteClauses(w);
       expect(lineOf(next)).toContain("(past your 30 mi");
     });
   }, 120_000);

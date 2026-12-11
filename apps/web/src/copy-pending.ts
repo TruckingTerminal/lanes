@@ -67,9 +67,15 @@ type Sits = "idle" | "job" | "runs";
  * home edge there) and what gave the winner the most (`why`, lostBeat's words, board.ts lostBidWhy), when kept.
  */
 const dearerWon = (why: string | null): string => `: a load goes on rate, the carrier's record, its home market and how near its truck is${why ? `, and it won ${why}` : ""}`;
-/** Page batch P16, item 1: the caution every Leave-it form that names a bid ends on, once (`n`, the round's bids). */
+/**
+ * Page batch P16, item 1: the caution every Leave-it form that names a bid ends on, once (`n`, the round's bids).
+ * Page batch P17, item 1(c): both ways a bid named for a later round comes to nothing: another carrier books the load at
+ * its Book now between the reading and the round (board.ts autoBook), or the bid loses at the round.
+ */
 const winNone = (n: number, sits: Sits): string =>
-  `${n === 1 ? "It may not win it" : "It may win none of them"}${sits === "idle" ? ", and then the truck sits" : sits === "job" ? ", and then the truck sits once it is empty" : ""}.`;
+  n === 1
+    ? `Another carrier can book it before then, or the bid can lose${sits === "idle" ? "; either way the truck sits" : sits === "job" ? "; either way the truck sits once it is empty" : ""}.`
+    : `It wins one at most and may win none: bids can lose, and other carriers can book loads before the round${sits === "idle" ? "; then the truck sits" : sits === "job" ? "; then the truck sits once it is empty" : ""}.`;
 /** Page batch P13, item 3: how the week's lease minimum gets paid, said beside it while part is unpaid. */
 const minimumPaysIt = (share: string): string => `the lessor's ${share} of each load pays it`;
 /**
@@ -93,6 +99,8 @@ const noneWithin = (trailer: string, mi: string, hh: string): string =>
  * Page batch P11, items 1 and 3: the home-time rule for a truck sent home for days off after its run (board.ts
  * maybeReposition, fatigue.homeward): the queued line's own clause, in the queued line, its toast and the confirm row.
  */
+/** Page batch P17, item 10(a): the same rule, short, for the after-this-load row and the truck card's order line. */
+const homeQueuedShort = (mi: string, days: number): string => `On a load toward home, or empty once within ${mi} mi or after ${days} ${days === 1 ? "day's" : "days'"} wait`;
 const homeQueuedRule = (mi: string, days: number): string => `on a load headed that way, or empty once it's within ${mi} mi of home or has waited ${days} ${days === 1 ? "day" : "days"} for one`;
 /**
  * Page batch P8, item 2, and P11, item 8: the pay card's board-said line's lease clause (paySaid's `rent`), two short
@@ -344,6 +352,16 @@ export const PENDING = withGrammar({
   homeTimeQueuedJob: (lane: string | null, mi: string, days: number) => `Home for days off after ${lane ?? "this run"}: ${homeQueuedRule(mi, days)}. A load booked ahead goes first.`,
   homeTimeWaiting: (days: number) => `Waiting for a load headed home, for days off there. With none in ${days} ${days === 1 ? "day" : "days"} idle, it runs home empty.`,
   homeTimeNextRound: "Sets off for home and days off at the next round.",
+  // Page batch P17, item 5 (ui/panels/Fleet.tsx OrderedLine, the truck card under its lease line, from the confirm until the
+  // driver is home): days off ordered (labor.ts send_home on a truck at work: Staff.wantsHome) and how the truck gets home,
+  // board.ts maybeReposition's rule (`mi`, fatigue.homeward.deadheadWithinMi; `wait`, its idle rounds in days); `heading`,
+  // already running empty for home; `days`, the company's days off (its home rule's restDays).
+  daysOffOrdered: (home: string, mi: string, wait: number, days: number, heading: boolean) =>
+    heading
+      ? `Days off ordered: running empty home to ${home} now; then ${days} ${days === 1 ? "day" : "days"} off.`
+      : `Days off ordered: home to ${home} on a load headed that way, or empty once within ${mi} mi or after ${wait} ${wait === 1 ? "day's" : "days'"} wait; then ${days} ${days === 1 ? "day" : "days"} off.`,
+  // The same for "Run home after this load, then keep working" (Truck.homeAfter "work", trips.ts setIdle): its own words.
+  runHomeOrdered: (home: string) => `Run home ordered: empty to ${home} after this load, then back to work with no days off.`,
   // Client batch 8b item 49 (the stubborn specialist: the card said its rule in two wordings): the toast says the card's.
   homeTimeQueuedToast: (mi: string, days: number) => `Home for days off after this run: ${homeQueuedRule(mi, days)}`,
   // Rolling.tsx under businesses.parking.stopInTown, "town" chosen: tonight's stop in the town it stands in.
@@ -1053,9 +1071,12 @@ export const PENDING = withGrammar({
   // The lane with states ("Cedar Rapids, IA → Billings, MT"), then its empty and loaded miles.
   nextCardLane: (from: string, to: string) => `${from} → ${to}`,
   nextCardMiles: (empty: string, loaded: string) => `${empty} mi empty · ${loaded} mi loaded`,
-  nextCardWhen: (pickup: string, deliverBy: string) => `Pick up ${pickup} · Deliver by ${deliverBy}`,
+  // Page batch P17, item 2(d): "about": the arrival is the planner's (windows.ts canMake, from freeOf for a truck on a job:
+  // its dwell at its longest), so the truck is often there sooner. Shown at a Book now that read "Pick up Tue 12:42".
+  nextCardWhen: (pickup: string, deliverBy: string) => `Pick up about ${pickup} · Deliver by ${deliverBy}`,
   // Page batch P2, G5: loading starts later than the truck arrives (the load not ready yet, or the dock shut): it waits.
-  nextCardWhenWaits: (arrive: string, loads: string, deliverBy: string) => `Arrives ${arrive}, waits until ${loads} to load · Deliver by ${deliverBy}`,
+  // Page batch P17, item 2(d): "about", as nextCardWhen.
+  nextCardWhenWaits: (arrive: string, loads: string, deliverBy: string) => `Arrives about ${arrive}, waits until ${loads} to load · Deliver by ${deliverBy}`,
   // A load not ready today, for an idle truck: when it is ready, and (with the dispatcher bidding) that it bids on it only
   // from that day (the bid loop offers an idle truck only loads ready today).
   // `bids`: the dispatcher bids on loads now and would take this one (page batch P4, L4: a load it won't take says only when).
@@ -1149,12 +1170,14 @@ export const PENDING = withGrammar({
   // (a truck on a job with nothing in reach that pays by the cards' test): no "other", no "not this one".
   insteadOtherBids: (when: string, n: number, priced: number, top: { lane: string; rate: string; profit: string } | null, rules: string, sits: Sits = "idle", skip: string | null = null, card = true) => {
     const loads = `${n === 1 ? "1" : n}${card ? " other" : ""} ${n === 1 ? "load" : "loads"}`;
-    const lead = `Leave it and, as the board stands, your dispatcher bids at ${when} on ${loads}${card ? ", not this one" : ""}`;
+    // Page batch P17, item 1(c): "as the board stands" cut; the caution at the end (winNone) now says how the board moves.
+    const lead = `Leave it and your dispatcher bids at ${when} on ${loads}${card ? ", not this one" : ""}`;
     const tail = `Its limits: ${rules}.${skip ? ` ${skip}` : ""} ${winNone(n, sits)}`;
     if (!top) return `${lead}. ${tail}`;
     if (n === 1) return `${lead}: ${top.lane} at ${top.rate}/mi, about ${top.profit} if it wins. ${tail}`;
     const of = priced < n ? ` of the ${priced} on your board` : "";
-    return `${lead}, and can win one at most. The most it can win${of}: about ${top.profit} (${top.lane} at ${top.rate}/mi). ${tail}`;
+    // Page batch P17, item 1(c): "and can win one at most" moves into the caution (winNone).
+    return `${lead}. The most it can win${of}: about ${top.profit} (${top.lane} at ${top.rate}/mi). ${tail}`;
   },
   // Page batch P16, item 1(b) (ui/LimitsUI.tsx NextLoads, limitsui.ts insteadLine): under a first card whose load the round
   // bids on, whose own line (nextBidsAt) gives that bid and its profit: only what that line does not. `others`, the round's
@@ -1162,10 +1185,12 @@ export const PENDING = withGrammar({
   // the card's; `priced`, how many of the others the page can price; then that it wins one load at most and may win none.
   insteadAlsoBids: (when: string, others: number, priced: number, top: { lane: string; rate: string; profit: string } | null, sits: Sits = "idle", skip: string | null = null) => {
     const tail = `${skip ? `${skip} ` : ""}${winNone(others + 1, sits)}`;
-    if (others === 0) return `As the board stands, this is the only load your dispatcher bids on at ${when}. ${tail}`;
-    const lead = `As the board stands, your dispatcher also bids at ${when} on ${others === 1 ? "1 other load" : `${others} other loads`}`;
+    // Page batch P17, item 1(c): "As the board stands" cut from both leads; the caution (winNone) says how the board moves.
+    if (others === 0) return `It is the only load it bids on at ${when}. ${tail}`;
+    const lead = `Your dispatcher also bids at ${when} on ${others === 1 ? "1 other load" : `${others} other loads`}`;
     const more = !top ? "" : others === 1 ? `, which makes more if it wins: ${top.lane} at ${top.rate}/mi, about ${top.profit}` : `; the most one of them can win${priced < others ? ` of the ${priced} on your board` : ""}: about ${top.profit} (${top.lane} at ${top.rate}/mi)`;
-    return `${lead}${more}. It can win one load at most. ${tail}`;
+    // Page batch P17, item 1(c): "It can win one load at most." moves into the caution (winNone).
+    return `${lead}${more}. ${tail}`;
   },
   // Page batch P16, item 1(d): a truck on a job the engine's answer does not read yet (skip notFree, windows.ts dispatchPlan):
   // `hours`, windows.planAheadHoursHuman; `free`, when the truck is free by the engine's own figure (windows.ts freeOf);
@@ -1178,8 +1203,17 @@ export const PENDING = withGrammar({
   insteadSkip: (when: string, rules: string) => `Leave it: as things stand, your dispatcher places no bid for this truck at ${when}. When it bids, it bids on ${rules}.`,
   // The producer's amendment: the truck's free time first, then the hours before it and the round by name, so "the next round
   // after that" never stands beside a free time later than the round.
+  // Page batch P17, item 2(b): the free time is the planner's (windows.ts freeOf: dwell at its longest, a dock closing within
+  // the margin counted shut), so the real one is often sooner; a breakdown, a closed pass or an inspection can make it later,
+  // and the first round moves with it either way.
+  // The producer's amendment to P17 (limitsui.ts notFreeLine; the Leave-it line of a truck on a job not yet planned): days
+  // off are ordered and the job in hand ends inside the home radius, so they start at the delivery (labor.ts homeArrival)
+  // and the round the line would name is no promise; a load booked ahead is hauled first (trips.ts setIdle, labor.dueHomePlan).
+  // `days`: the days off; `round`: the first round it could bid at.
+  insteadHomeOnDelivery: (days: number, round: string) =>
+    `Leave it: days off are ordered and this load ends at home, so the ${days} days off start when it delivers, unless a load is booked ahead first. Your dispatcher bids at ${round} only if the load has not delivered by then, and not during the days off.`,
   insteadNotFree: (hours: number, free: string, round: string, rules: string) =>
-    `Leave it: your dispatcher hasn't looked for this truck's next load yet. The truck is free about ${free}; your dispatcher starts looking ${hours} hours before that and, as things stand, first bids for it at ${round}. Until then it has no figure to set beside Book now. It bids on ${rules}, and may win none.`,
+    `Leave it: the truck is free about ${free}, often sooner. Your dispatcher first bids ${hours} hours before: ${round} as things stand, or a round sooner or later. It bids on ${rules}; it may win none.`,
   insteadRules: (where: string, floor: string, mi: string, widened: string | null, yours: string | null = null) =>
     `loads that end ${where}, at ${floor} or better${yours ? ` (${yours})` : ""}, ${mi === ZERO_MI ? `only on loads that start ${STANDS}` : `up to ${mi} mi empty${widened ? ` (${widened})` : ""}`}`,
   nextReachWidened: (yours: string) => `${yours} mi in your dispatcher's rules, widened while it sits`,
@@ -1213,13 +1247,27 @@ export const PENDING = withGrammar({
   didLostTo: (who: string, rate: string, why: string | null = null, mine: string | null = null) =>
     mine ? `lost to ${who} at ${rate}/mi, above your ${mine}${dearerWon(why)}` : `lost to ${who} at ${rate}/mi${why ? ` ${why}` : ""}`,
   // Page batch P14, item 2: after a lost bid's result in the log, when its entry says the floor set the rate (atFloor).
-  didAtFloor: ". Its bid was your floor for that load.",
+  didAtFloor: ". Your bid was your floor for that load.",
   // Page batch P15, item 4: after a bid another carrier won at a lower rate whose entry says the floor did not set it (atFloor
   // false): what did (standingOrders.ts priceLoad: the bid order's ask, eased toward the floor as the truck waits and held to
   // the load's ceiling, so "priced from", not "at"). `clears`: the order that placed it prices from what loads usually clear
-  // near ("Bid at what loads usually clear near, plus N %").
+  // near ("Bid at what loads usually clear near, plus N %"). Page batch P17, round 2: as the page recorded the order at the
+  // bid's first hour (limitsui.ts noteClauses).
   didOverFloor: (clears: boolean) =>
-    clears ? ". Its bid was over your floor, priced from what loads like it usually clear near; this one cleared lower." : ". Its bid was over your floor, priced by your bid order; this one cleared lower.",
+    clears ? ". Your bid was over your floor, priced from what loads like it usually clear near; this one cleared lower." : ". Your bid was over your floor, priced by your bid order; this one cleared lower.",
+  // Page batch P17, item 8(b) (limitsui.ts didLine): the same with no record of how the order priced (a reload, or an entry
+  // older than the page's memory): the entry keeps the order's place, not how it priced.
+  didOverFloorPlain: ". Your bid was over your floor; this one cleared lower.",
+  // Page batch P17, item 1(d) (limitsui.ts didLines): after a round's line for a truck whose Leave-it line the page showed
+  // naming a load the round then placed no bid on: what became of it, as the page read it (`how`): booked by another carrier
+  // between the reading and the round; held for local carriers again at the round (a first call's hold coming back, standing.ts
+  // declineFirstCall); or gone from the board some other way, or seen too late to say.
+  didGone: (lane: string, how: "booked" | "local" | "gone") =>
+    ` The load it was going to bid on, ${lane}, ${how === "booked" ? "was booked by another carrier before the round" : how === "local" ? "went back to local carriers first as the round opened" : "was off the board by the round"}.`,
+  // Page batch P17, item 8 (limitsui.ts didLines): the engine keeps only a truck's newest no-bid entry of a run with nothing
+  // else between (dispatcherLimits.ts logNoBid), so a no-bid line the page saw before says the earlier rounds of the run it
+  // read: `first`, the earliest; `n`, how many.
+  didNoBidAlso: (n: number, first: string) => (n === 1 ? ` No bid at ${first} either.` : ` No bid at the ${n} rounds before either, from ${first}.`),
   didPending: "waiting for the round",
   // A bid's empty miles to its pickup, as the entry kept them.
   didEmptyMi: (mi: string) => `, ${mi} mi empty`,
@@ -1344,6 +1392,12 @@ export const PENDING = withGrammar({
   // you, a button that takes the empty-run order out of the standing orders (which withdraws every notice), and its toast:
   // the dispatcher sends no truck empty to another market on its own, and where to turn it back on.
   stopRuns: "Stop empty runs",
+  // Page batch P17, item 12 (ui/LimitsUI.tsx stopRunsTap, the second tap on "Stop empty runs"): what saving the orders without
+  // the empty-run order does (dispatcherLimits.ts ownerActs: every notice of the company's trucks is withdrawn): `when`, the
+  // one planned run's time; `n`, how many trucks have one. Ticked again and saved, the order posts a notice afresh at a later
+  // round (a notice is posted at a round and runs at the next), so the run it dropped goes a round or more later.
+  stopRunsConfirm: (n: number, when: string | null) =>
+    `Stop empty runs? This turns the order off for every truck and drops ${n === 1 && when ? `the run planned for ${when}` : n <= 1 ? "any planned run" : `the ${n} planned runs`}. Ticked again under More rules on Your dispatcher's card, it plans afresh at a later round.`,
   stopRunsDone: "Empty runs stopped: your dispatcher won't send a truck empty to another market. To turn them back on: Truck tab, Your dispatcher, More rules.",
   // Needs you's line for a truck with a notice and no other line there: where and when it runs.
   // Page batch P2, G2: `fd`, the run's figure as the notice posted it (null before it was kept); `cash`, what it takes from cash.
@@ -1773,13 +1827,16 @@ export const PENDING = withGrammar({
   // `due`, homeMinimumDue's sentence for a leased truck whose days off run past the week's close, before the close.
   // Page batch P16, item 8: in the buttons' words; `load`, a load in hand (Truck.loadId), as the button says.
   afterHomeConfirm: (from: string | null, mi: string | null, fd: string | null = null, cash = false, load = false) =>
-    `Run it home after this ${load ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead.${from && mi ? ` From ${from}, about ${mi} mi empty${fd ? `, ${runFd(fd, cash)}` : ""}.` : ""} ${AFTER_SET}`,
+    // Page batch P17, item 10(a): the run's figures join the sentence before them, as on the days-off row.
+    `Run it home after this ${load ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead${from && mi ? `: from ${from} about ${mi} mi${fd ? `, ${runFd(fd, cash)}` : ""}` : ""}. ${AFTER_SET}`,
   // Page batch P14, item 7: `run`, afterDaysRun, before the lease line: the run home from the job's end, as the Send home row gives it.
   afterDaysConfirm: (mi: string, waitDays: number, days: number, due: string | null = null, run: string | null = null, load = false) =>
-    `Head home after this ${load ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? It goes home ${homeQueuedRule(mi, waitDays)}.${run ? ` ${run}` : ""}${due ? ` ${due}` : ""} ${AFTER_SET}`,
+    // Page batch P17, item 10(a): the rule short (homeQueuedShort) and the run's figures (afterDaysRun) in its sentence.
+    `Head home after this ${load ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? ${homeQueuedShort(mi, waitDays)}${run ? `: ${run}` : ""}.${due ? ` ${due}` : ""} ${AFTER_SET}`,
   // Page batch P14, item 7 (the truck card's Home time after this run, sitsui.ts afterHomeTap): the run home empty from the
   // job's end (`from`), its miles and its cost (sitsui.ts afterRunHome), the Send home after this run row's own figures.
-  afterDaysRun: (from: string, mi: string, fd: string, cash: boolean) => `If it runs home empty from ${from}: about ${mi} mi, ${runFd(fd, cash)}.`,
+  // Page batch P17, item 10(a): a clause of afterDaysConfirm's rule sentence, after its "or empty once…".
+  afterDaysRun: (from: string, mi: string, fd: string, cash: boolean) => `from ${from} ${mi} mi, ${runFd(fd, cash)}`,
   // Page batch P11, item 1, Return lease (the truck card, and What now?'s lease answer): what actions.ts return_lease does
   // (capacity.ts returnLease, world.ts detachTruck): the truck goes back to the lessor; its crew stays on with no truck
   // (`crew`: "you" for the owner, else the driver's name; null with none seated); its lease deposit comes back to cash
@@ -1839,8 +1896,14 @@ export const PENDING = withGrammar({
   // truck card's minimum less its paid as shown.
   // Page batch P15, item 7: `pays`, what the lessor's share of the load in hand pays of it when it delivers before the close
   // (sitsui.ts minimumPaidByLoad): "all", or a figure under the unpaid; null, the line as before.
-  homeMinimumDue: (closes: string, unpaid: string, pays: string | null = null) =>
-    pays === null ? `This week's lease minimum still comes due ${closes}: ${unpaid} unpaid.` : `This week's lease minimum still comes due ${closes}: ${unpaid} unpaid now; this load's lessor share pays ${pays === "all" ? "it" : `${pays} of it`} when it delivers.`,
+  // Page batch P17, item 10(a): shorter. A load's share pays only where minimumPaidByLoad finds it delivers before the close;
+  // `rest`, the unpaid less what it pays (whole FD), what is still due at the close.
+  homeMinimumDue: (closes: string, unpaid: string, pays: string | null = null, rest: string | null = null) =>
+    pays === "all"
+      ? `This load's share pays the week's ${unpaid} unpaid lease minimum.`
+      : pays !== null
+        ? `This load pays ${pays} of the ${unpaid} lease minimum unpaid; ${rest ?? unpaid} is due ${closes}.`
+        : `The week's ${unpaid} unpaid lease minimum is due ${closes}.`,
   homeConfirmDaysGo: "Run home",
   // The producer's amendment (page batch P16): the after-this-load row for days off (afterDaysConfirm) goes home on a load
   // or empty, so its button does not say "Run home".
@@ -1908,6 +1971,8 @@ export const PENDING = withGrammar({
   guideEmptyMiZero: `At 0 it takes only loads that start ${STANDS}, and never looks farther.`,
   // Page batch P12, item 4: Save's toast when the empty miles typed are not the miles saved (Dispatcher.tsx): `mi` the figure
   // written, `most` true when the field's top held it, false when its least (0) did.
+  // Page batch P17, item 13(a) (ui/panels/Dispatcher.tsx savedToast): a floor typed over the engine's bound, saved at it.
+  savedFloorCut: (most: number) => `Floor saved as +${most}%, the most it takes.`,
   savedEmptyMi: (saved: string, mi: string, most: boolean) => `${saved} Empty miles saved as ${mi}, the ${most ? "most" : "least"} it takes.`,
   // The empty-run row's lead, before the form's own hint (limitsRunHint) and limitsNoRunStays: a new dispatcher has no run order.
   guideRunOff: "Off unless you tick it.",
@@ -2033,6 +2098,13 @@ export const PENDING = withGrammar({
   // The producer's amendment to item 3(a): after the list, where the kinds' whole figures miss the sentence's total by no
   // more than rounding to whole FD can make: what they come to (`listed`) and how far that is from the total (`rest`). It
   // names no cause: a few FD of the owner's pay on miles no card counted can sit inside it (monthBridge's `noise`).
+  // Page batch P17, item 7 (ui/MonthReport.tsx lessorNoteOf, under the month's lessor row): the pay cards' lessor rows
+  // (`cards`), and the rest of the row, the week's lease minimum (`other`), out of the lessor's share (`share`, "25%"); `split`
+  // where part of the minimum went unpaid at a week's close and was charged from cash: the share's part and the cash part.
+  monthLessorNote: (cards: string, other: string, share: string, split: { share: string; cash: string } | null) =>
+    split
+      ? `Your pay cards' lessor rows came to ${cards}. The other ${other} is the weekly lease minimum: ${split.share} of it out of the same ${share}, ${split.cash} from cash at a week's close.`
+      : `Your pay cards' lessor rows came to ${cards}. The other ${other} is the weekly lease minimum, paid out of the same ${share}.`,
   monthKindsRound: (listed: string, rest: string) => `Those come to ${listed}, within ${rest} FD of it: each figure is rounded.`,
   // Page batch P15, item 3(b) (ui/MonthReport.tsx, under the Maintenance row): the pay cards' cost rows against the books.
   // `upkeep`, the cards' Truck upkeep rows summed; `rows`, the card rows' names, Truck upkeep first; `cards`, those rows

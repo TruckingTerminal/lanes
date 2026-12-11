@@ -130,7 +130,7 @@ export interface OffCard {
    * Page batch P15, item 3(b): the month's pay cards' Fuel, Truck upkeep, Tolls and hired driver's rows, each summed in the
    * whole FD each card showed (rolling.ts wholeLine), noted at each delivery beside its Profit (noteDelivered).
    */
-  cardRows?: { fuel: number; upkeep: number; tolls: number; driver: number };
+  cardRows?: { fuel: number; upkeep: number; tolls: number; driver: number; lessor?: number };
 }
 /** A posting a delivered load's pay card counts: the load's own ref (its settlement fee's too), a late claim, its detention. */
 const ON_CARD = /^(?:(?:fee:)?load:\d+|claim:late:\d+|detention:.*)$/;
@@ -609,8 +609,24 @@ export function watchBooks(w: World, from: BooksState | null = null): void {
 }
 
 /** After each game hour (TestGame.stepHour, LiveWorld.advance): the miles, and the month close once the engine has written it. */
+/**
+ * Page batch P17, items 1(d) and 8: other page memories read once an hour, after the engine's hour (limitsui.ts registers
+ * its own). Page state only: nothing here is written to the world.
+ */
+const HOUR_HOOKS: ((w: World) => void)[] = [];
+export const afterHour = (f: (w: World) => void): void => {
+  if (!HOUR_HOOKS.includes(f)) HOUR_HOOKS.push(f);
+};
+
 export function booksAfterHour(w: World): void {
   numberTrucks(w); // client batch 8a: each truck's number, given once (trucknos.ts)
+  for (const f of HOUR_HOOKS) {
+    try {
+      f(w);
+    } catch (e) {
+      console.error(e);
+    }
+  }
   const wb = BOOKS.get(w);
   if (!wb) return;
   try {
@@ -668,7 +684,7 @@ function takenOf(w: World, c: Company, b: CompanyBooks): void {
  * booked it. The page calls it at each delivery (main.tsx), a replay's included, so the month line is the sum of the
  * month's pay cards. Nothing for a company the books don't watch.
  */
-export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number, card: { rentFd: number; drawFd: number; rows?: { fuel: number; upkeep: number; tolls: number; driver: number } } | null = null): void {
+export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number, card: { rentFd: number; drawFd: number; rows?: { fuel: number; upkeep: number; tolls: number; driver: number; lessor?: number } } | null = null): void {
   const b = BOOKS.get(w)?.byCompany.get(companyId);
   if (!b) return;
   const x = (b.open.delivered ??= { dispatcher: { loads: 0, profitFd: 0 }, owner: { loads: 0, profitFd: 0 } });
@@ -681,11 +697,15 @@ export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "o
     off.cardDrawFd += card.drawFd;
     // Page batch P15, item 3(b): the card's own cost rows, in its whole FD.
     if (card.rows) {
+      const first = off.cardRows === undefined;
       const r = (off.cardRows ??= { fuel: 0, upkeep: 0, tolls: 0, driver: 0 });
       r.fuel += card.rows.fuel;
       r.upkeep += card.rows.upkeep;
       r.tolls += card.rows.tolls;
       r.driver += card.rows.driver;
+      // Page batch P17, item 7: the card's lessor row as it showed it (rolling.ts lessorRowsOf: the share, or the part past
+      // the week's minimum, 0 when all of it went there). A month whose first card came before this was kept has none.
+      if (card.rows.lessor !== undefined && (first || r.lessor !== undefined)) r.lessor = (r.lessor ?? 0) + card.rows.lessor;
     }
   }
 }

@@ -17,7 +17,7 @@ import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
 import { invoices } from "./ledger.js";
-import { deliveredCash, nightStop, noteSettled, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
+import { deliveredCash, lessorRowsOf, nightStop, noteSettled, ticketWithPointer, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
 import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
@@ -31,7 +31,7 @@ import { returnFor, saveVisit } from "./returncard.js";
 import { checkVersion } from "./version.js";
 import { boardEstimate, lostWhy, profitOver } from "./board.js";
 import { boardSaidAt, bookedBy, dispatcherSaidAt, leaseMinimumLine, signedFd } from "./sitsui.js";
-import { limitsShown } from "./limitsui.js";
+import { limitsShown, placeWithState } from "./limitsui.js";
 import { firstTruckLine } from "./figures.js";
 import { PENDING } from "./copy-pending.js";
 import { panelsMoved } from "./panelclock.js";
@@ -150,7 +150,9 @@ function onEvent(s: Session, e: GameEvent): void {
     }
   }
   if (e.kind === "won") {
-    const [from, to] = ends(e.loadId, e.origin, e.dest);
+    // Page batch P17, item 9: Today's booked and won lines name the lane with states, as the board gave it.
+    const l = w.loads.get(e.loadId);
+    const [from, to] = l ? [placeWithState(w, l.originPlace), placeWithState(w, l.destPlace)] : ends(e.loadId, e.origin, e.dest);
     const booked = S.bookedLoads.delete(e.loadId);
     const load = w.loads.get(e.loadId);
     // A book-now (by hand, or by the dispatcher's book-now rule) clears at the load's book-now rate; a bid rarely lands on it.
@@ -180,7 +182,10 @@ function onEvent(s: Session, e: GameEvent): void {
       const by = bookedBy(w, s.player, load.id)?.by ?? (S.handLoads.has(load.id) ? "you" : "dispatcher");
       // Page batch P14, item 1: with the card's own minimum part and its pay row, for the month card's line from the cards.
       const card = wholeLine(payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd));
-      noteDelivered(w, s.player.id, by === "you" ? "owner" : "dispatcher", payProfit(card), { rentFd: card.rent ?? 0, drawFd: card.draw, rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver } });
+      // Page batch P17, item 7: and its lessor row as the card shows it (ui/panels/Rolling.tsx ProfitCard, lessorRowsOf).
+      const lr = card.lessor >= 0.5 ? lessorRowsOf(card, rentCreditOn(w, s.player) && e.rentOwedFd !== undefined) : null;
+      const lessor = lr === null ? 0 : lr.minimum === null ? lr.share : lr.counted >= 0.5 ? lr.counted : 0;
+      noteDelivered(w, s.player.id, by === "you" ? "owner" : "dispatcher", payProfit(card), { rentFd: card.rent ?? 0, drawFd: card.draw, rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });
     }
     if (fd.length > 60) fd.shift();
     // Not while a replay passes old deliveries (a late order makes the live world replay its history).
@@ -252,7 +257,8 @@ function onEvent(s: Session, e: GameEvent): void {
     if (s === S.game && !rebuilding && e.what === "firstCall") toastHeld(STANDING_UX.callToast(w.net.hubs[e.hub]!.name));
   }
   if (e.kind === "notice") {
-    const text = s === S.game ? truckWords(e.text) : e.text;
+    // Page batch P17, item 4: the shoulder ticket points to the night-stop tick (rolling.ts ticketWithPointer).
+    const text = s === S.game ? truckWords(ticketWithPointer(w, other ? null : s.player, e.text)) : e.text;
     push(s, text, e.tone === "good" ? "good" : e.tone === "bad" ? "bad" : "", e.companyId);
     if (other) return;
     if (s === S.game && (e.topic === "crash" || e.topic === "authority")) toast(text, e.tone === "bad");

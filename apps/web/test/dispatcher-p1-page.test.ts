@@ -187,8 +187,9 @@ describe("C2: Stop empty runs", () => {
     expect(truck.moveNotice).toBeUndefined();
     expect(canStopRuns(g.w, c)).toBe(false);
     // On the truck's card under the notice, and in Needs you beside it.
-    expect(src("ui", "LimitsUI.tsx")).toContain("<Btn class=\"stopruns\" onClick={() => stopEmptyRuns(c)}>");
-    expect(src("logic.tsx")).toContain("button: PENDING.stopRuns, run: () => stopEmptyRuns(c)");
+    // Page batch P17, item 12: through the confirm row (TwoTap; Needs you opens it on the truck card).
+    expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={stopRunsTap(w, c)} go={() => stopEmptyRuns(c)}>");
+    expect(src("logic.tsx")).toContain("button: PENDING.stopRuns, run: () => askStopRuns(t, ask.key, ask.sig)");
   }, 120_000);
 });
 

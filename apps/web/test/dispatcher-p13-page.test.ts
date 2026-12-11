@@ -13,7 +13,7 @@ import { MENUS } from "../src/copy-menus.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, profitSigned, weekdayDate } from "../src/format.js";
 import { GAME_CONFIG, hubState, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLines, hubWithState, noBidLine, noBidReachMi, placeWithState } from "../src/limitsui.js";
+import { didLines, hubWithState, noBidLine, noBidReachMi, noteClauses, placeWithState } from "../src/limitsui.js";
 import { costChipText, costChipWord, mergeCost, MERGE_MS } from "../src/moneymotion.js";
 import { emptyRun } from "../src/rolling.js";
 import {
@@ -218,7 +218,7 @@ describe("3: the lease line says how the minimum gets paid", () => {
     expect(truck.lease).toBe("npc");
     expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, Mon 00:00");
     expect(PENDING.satRent("0", "318", "Mon 00:00", "25%")).toBe("This week's lease minimum: 0 of 318 paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, Mon 00:00.");
-    expect(PENDING.homeMinimumDue("Mon 00:00", "318")).toBe("This week's lease minimum still comes due Mon 00:00: 318 unpaid.");
+    expect(PENDING.homeMinimumDue("Mon 00:00", "318")).toBe("The week's 318 unpaid lease minimum is due Mon 00:00.");
     await withGame(g, () => {
       // None paid.
       truck.leaseShareWeekFd = 0;
@@ -262,11 +262,11 @@ describe("3: the lease line says how the minimum gets paid", () => {
     await withGame(g, () => {
       truck.leaseShareWeekFd = 0;
       const min = Math.round(Number(leaseLine(w, truck)!.match(/0 of ([\d,]+) paid/)![1]!.replace(/,/g, "")));
-      const due = `This week's lease minimum still comes due ${weekClosesAt(w)}: ${fdFull(min)} unpaid.`;
+      const due = `The week's ${fdFull(min)} unpaid lease minimum is due ${weekClosesAt(w)}.`;
       // Days off long enough to pass the close (it is at most 7 days off): idle row and after this run.
       const idle = homeTap(w, c, truck, "days", 8);
       // Page batch P16, item 8: the row in the button's words.
-      expect(idle.ask).toMatch(/^Run it home for 8 days off\? .* mi empty · .*\. This week's lease minimum still comes due /);
+      expect(idle.ask).toMatch(/^Run it home for 8 days off\? .* mi empty · .*\. The week's [\d,]+ unpaid lease minimum is due /);
       expect(idle.ask.endsWith(due)).toBe(true);
       const after = afterHomeTap(w, c, truck, "days", 8);
       expect(after.ask).toMatch(/^Head home after this (load|run) for 8 days off\? /);
@@ -281,7 +281,7 @@ describe("3: the lease line says how the minimum gets paid", () => {
       expect(afterHomeTap(w, c, truck, "days", 8).ask).not.toContain("lease minimum");
       // Part paid: the card's minimum less its paid.
       truck.leaseShareWeekFd = 100.4;
-      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`This week's lease minimum still comes due ${weekClosesAt(w)}: ${fdFull(min - 100)} unpaid.`);
+      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's ${fdFull(min - 100)} unpaid lease minimum is due ${weekClosesAt(w)}.`);
       // The truck's own: nothing.
       truck.lease = "owned";
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBeNull();
@@ -381,13 +381,13 @@ describe("6: the after-this-run rows", () => {
       expect(run.cash).toBe(idle.cash);
       expect(run.mi).toBe(fdFull(emptyRunCost(w, there, l.dest, c.homeHub).mi));
       const x = afterHomeTap(w, c, truck, "work", homeDaysOf(w, c));
-      expect(x.ask).toBe(`Run it home after this ${truck.loadId !== null ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead. From ${job.end}, about ${job.mi} mi empty, about ${idle.fd} FD from cash. Once set, it can't be called off.`);
+      expect(x.ask).toBe(`Run it home after this ${truck.loadId !== null ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead: from ${job.end} about ${job.mi} mi, about ${idle.fd} FD from cash. Once set, it can't be called off.`);
       const days = homeDaysOf(w, c);
       expect(afterHomeTap(w, c, truck, "days", days).ask).toMatch(/\. Once set, it can't be called off\.$/);
       expect(afterHomeTap(w, c, truck, "days", days).ask).not.toContain("You can't call it off");
     });
-    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. From Ravenna, about 145 mi empty, about 130 FD from cash. Once set, it can't be called off.");
-    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", false)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. From Ravenna, about 145 mi empty, about 130 FD. Once set, it can't be called off.");
+    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD from cash. Once set, it can't be called off.");
+    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", false)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD. Once set, it can't be called off.");
   }, 120_000);
 });
 
@@ -417,7 +417,8 @@ describe("7: Julia after the first delivery", () => {
     expect(costs).toContain("The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.");
     expect(costs).not.toContain("twenty days");
     const haul = stepText(steps.find((s) => s.id === "haul")!, g.w, c).say.join(" ");
-    expect(haul).toContain("Watch the ETA on the truck's card, waiting included,");
+    // Page batch P17, item 10(b): shorter, the ETA still on the truck's card.
+    expect(haul).toContain("The ETA on its card counts the wait.");
     expect(haul).not.toContain("Fleet card");
   }, 120_000);
 });
@@ -467,6 +468,10 @@ describe("10: the log's words for a round with no bid", () => {
       const no = truckNumber(w, truck);
       await withGame(g, () => {
         logNoBid(w, c, truck, { cause: "nothing", loads: 0 });
+        // Page batch P17, item 8(b): with no record, the plain words. Round 2: the reach from the page's record at the
+        // round's first hour (books.ts afterHour runs it after each hour).
+        expect(didLines(w, c)[0]).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul in reach.`);
+        noteClauses(w);
         const line = didLines(w, c)[0]!;
         const lim = Math.round(reachLimit(w, c, truck)!.currentMi);
         if (emptyMi === 0) {

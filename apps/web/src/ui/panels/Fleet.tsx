@@ -19,7 +19,7 @@ import { TendersCard } from "./Contracts.js";
 import { MoneyEventRows } from "../MonthReport.js";
 import { DispatcherCard } from "./Dispatcher.js";
 import { DeliveredCard, RollingCards } from "./Rolling.js";
-import { emptyRun, restingUntil } from "../../rolling.js";
+import { dayDrivenMin, emptyRun, restingUntil } from "../../rolling.js";
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
@@ -127,7 +127,24 @@ function homeTimeLine(w: World, c: Company, t: Truck): string {
  * An owner-operator's "back to work" after a delivery, and turning a truck that's running empty now, need the engine (the
  * batch's report); until then the queued one is home time, said so on the button.
  */
-function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.Element | null {
+/**
+ * Page batch P17, item 5: on the truck card, under its lease line, the order to go home while it stands and the driver is not
+ * home yet (ordered: every driver wantsHome; or Truck.homeAfter "work"). Null otherwise.
+ */
+export function orderedLine(w: World, c: Company, t: Truck): string | null {
+  if (!crewed(t) || resting(w, t)) return null;
+  const crew = [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
+  const home = hubWithState(w, c.homeHub);
+  if (crew.length > 0 && crew.every((d) => d.wantsHome)) {
+    const hw = w.cfg.fatigue.homeward;
+    const heading = t.status === "repositioning" && t.targetHub === c.homeHub;
+    return PENDING.daysOffOrdered(home, hw.deadheadWithinMi.toLocaleString("en-US"), homeWaitDays(w), homeDaysOf(w, c), heading);
+  }
+  if (t.homeAfter === "work" && queuedJob(w, c, t).end !== null) return PENDING.runHomeOrdered(home);
+  return null;
+}
+
+function SendHomeActions({ t, primary, card }: { t: Truck; primary?: boolean; card?: boolean }): JSX.Element | null {
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
   const c = ownerOf(t);
@@ -135,10 +152,12 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
   const crew = [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
   const owner = crew.some((d) => d.owner);
   const days = homeDays(c);
-  if (crew.every((d) => d.wantsHome)) return <p class="muted small">{homeTimeLine(w, c, t)}</p>;
+  // Page batch P17, item 5: on the truck card the order's own line under the lease line says it (orderedLine), so not twice.
+  if (crew.every((d) => d.wantsHome)) return card ? null : <p class="muted small">{homeTimeLine(w, c, t)}</p>;
   // Page batch P11, item 3: the queued line names the job the run home follows, the miles home from its end when the page
   // names one, and that a load booked ahead goes first (trips.ts setIdle).
   if (t.homeAfter === "work") {
+    if (card && orderedLine(w, c, t) !== null) return null;
     const job = queuedJob(w, c, t);
     return <p class="muted small">{PENDING_RULES.homeAfterWorkQueuedJob(job.lane, job.end, job.mi)}</p>;
   }
@@ -564,7 +583,10 @@ function HoursLines({ t }: { t: Truck }): JSX.Element | null {
   // a smaller week); the week's stands alone.
   const reset = restingUntil(w, t, ownerOf(t));
   const weekOn = k.hos.cycleHours > 0 && t.cycleMin !== undefined;
-  const day = reset !== null ? "" : HOURS.day(h(t.shiftDrivenMin), k.hos.drivingHoursPerDay);
+  // Page batch P17, item 13(b): the day's hours as the planner reads them (windows.ts Run.start): once the duty day's reset
+  // has passed (trips.ts dutyResetAt) it is a fresh day, 0 h, though the engine clears shiftDrivenMin only when the truck
+  // next drives; an empty run leaving at a round read the last shift's 5.1 h, then 3.8 h four hours on.
+  const day = reset !== null ? "" : HOURS.day(h(dayDrivenMin(w, t)), k.hos.drivingHoursPerDay);
   const week = weekOn ? `${day ? " · " : ""}${HOURS.week(h(t.cycleMin!), k.hos.cycleHours)}` : "";
   const pause = t.pauseMin ?? 0;
   const now =
@@ -711,6 +733,7 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
   // The player round of 2026-11-24 (item 1): a truck whose loan is in default isn't simply "owned": the lender takes it.
   const inDefault = truckDefault(w, t);
   const held = !crewed(t) ? heldHireLines(w, c, truckNo) : null;
+  const ordered = orderedLine(w, c, t);
   // dispatcher.limits with the week's minimum credit (the director's ruling 1 of 2026-12-08): one line for the lessor and the minimum.
   const kind = leaseLine(w, t) ?? (t.lease === "npc" ? TRUCK.leased(share) : t.lease === "lessor" ? TRUCK.secondLease(share, fdFull(leaseMinFor(w, t))) : leasedIn ? `Leased from another carrier` : inDefault ? (
         <>
@@ -810,6 +833,8 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
             Truck {truckNo(t.id)} · {TIER_NAME[t.tier]} · {TRAILER_NAME[t.trailer]}
           </h3>
           <p class="muted">{kind}</p>
+          {/* Page batch P17, item 5: an order to go home, while it stands. */}
+          {ordered ? <p class="muted small ordered">{ordered}</p> : null}
         </div>
       </div>
       <p>
@@ -852,7 +877,7 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           </>
         ) : null}
         {/* Send home on any truck, whenever the player asks (the director, 2026-11-09); the tired card has its own. */}
-        {tiredTrucks().includes(t) ? null : <SendHomeActions t={t} />}
+        {tiredTrucks().includes(t) ? null : <SendHomeActions t={t} card />}
         {/* Page batch P16, item 10(c): ⋯ is not drawn when its row holds nothing (page.html: .overflow with an empty row). */}
         {isPhone() ? (t.status === "idle" || t.status === "parked" || t.defects > 0 || (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty) ? (
           <details class="overflow">

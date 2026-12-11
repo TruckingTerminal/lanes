@@ -279,7 +279,7 @@ describe("G5: the Next load cards say the wait at the shipper and a load not rea
       const rows = boardRows(w, c, truck, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block && r.profitBook >= 0);
       if (rows.some((r) => readyToday(w, r.l)) && cards.some((x) => x.readyT === null)) expect(cards[0]!.readyT).toBeNull();
     });
-    expect(PENDING.nextCardWhenWaits("Tue 09:00", "Wed 06:00", "Thu 18:00")).toBe("Arrives Tue 09:00, waits until Wed 06:00 to load · Deliver by Thu 18:00");
+    expect(PENDING.nextCardWhenWaits("Tue 09:00", "Wed 06:00", "Thu 18:00")).toBe("Arrives about Tue 09:00, waits until Wed 06:00 to load · Deliver by Thu 18:00");
     expect(PENDING.nextCardNotReady("Wed 06:00", true)).toBe("Not ready until Wed 06:00: your dispatcher bids on it only from that day.");
     expect(PENDING.nextCardNotReady("Wed 06:00", false)).toBe("Not ready until Wed 06:00.");
     expect(PENDING.nextWontHome(true)).toBe("Your dispatcher won't take it: the driver is home and due days off, so nothing leaves until they end.");

@@ -10,7 +10,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { Btn, Card, Label } from "../bits.js";
 import { Julia } from "../Walkthrough.js";
 import { iuliiaFirst } from "../../iuliia.js";
-import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
+import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, FLOOR_MAX_PCT, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
 import { selectOnFocus, Switch } from "../fields.js";
 import { cashShareWords, defaultEmptyMi, emptyRunShown, firstOrders, homeAfterLine, limitsShown, runCounted } from "../../limitsui.js";
@@ -31,10 +31,12 @@ const checked = (id: string): boolean => Boolean((document.getElementById(id) as
  * Page batch P12, item 4: Save's toast. "Dispatcher saved.", and when the empty miles typed (`typed`, NaN for an empty field)
  * are not the miles written (the bid order's in `rules`, held to the field's 0 and its top, `cap`), what was saved and why.
  */
-export function savedToast(typed: number, rules: readonly StandingOrder[], cap: number): string {
+export function savedToast(typed: number, rules: readonly StandingOrder[], cap: number, floorTyped = Number.NaN): string {
   const bid = rules.find((o): o is Extract<StandingOrder, { kind: "bid" }> => o.kind === "bid");
-  if (!bid || !Number.isFinite(typed) || Math.abs(typed - bid.maxDeadheadMi) < 1e-9) return DISPATCHER.saved;
-  return PENDING.savedEmptyMi(DISPATCHER.saved, fdFull(bid.maxDeadheadMi), bid.maxDeadheadMi >= cap);
+  // Page batch P17, item 13(a): a floor typed over the engine's bound is saved at it, and the toast says so.
+  const floorCut = Number.isFinite(floorTyped) && floorTyped > FLOOR_MAX_PCT ? ` ${PENDING.savedFloorCut(FLOOR_MAX_PCT)}` : "";
+  if (!bid || !Number.isFinite(typed) || Math.abs(typed - bid.maxDeadheadMi) < 1e-9) return DISPATCHER.saved + floorCut;
+  return PENDING.savedEmptyMi(DISPATCHER.saved, fdFull(bid.maxDeadheadMi), bid.maxDeadheadMi >= cap) + floorCut;
 }
 
 /**
@@ -218,7 +220,7 @@ export function DispatcherCard(): JSX.Element {
     setSaves((n) => n + 1);
     // Page batch P12, item 4: a typed figure the field's limits change is said in the toast, with what was saved.
     const typed = numOrEmpty("o-dh");
-    return act({ type: "set_standing_orders", orders: list }, savedToast(typed, rules, limits ? dhCapLimits(w) : DH_CAP), said);
+    return act({ type: "set_standing_orders", orders: list }, savedToast(typed, rules, limits ? dhCapLimits(w) : DH_CAP, numOrEmpty("o-floor")), said);
   };
   // The switch keeps the rules: off sets the bidding rules aside, on brings them back (or the defaults, the first time).
   // The player round of 2026-11-24: what's typed and not saved goes with the switch, never dropped: on, the form's rules
@@ -277,7 +279,7 @@ export function DispatcherCard(): JSX.Element {
     <>
       <div class="row">
         <Label for="o-floor">{PENDING.floorLabel}</Label>
-        <input type="number" id="o-floor" min="0" max="50" defaultValue={text("o-floor", f0.floor)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+        <input type="number" id="o-floor" min="0" max={FLOOR_MAX_PCT} defaultValue={text("o-floor", f0.floor)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
         <span class="muted">%</span>
       </div>
       {/* The floor relaxes as the truck needs to move (standingOrders.ts floorRate, desperation): said, not "never below" (QA, client batch 4). */}

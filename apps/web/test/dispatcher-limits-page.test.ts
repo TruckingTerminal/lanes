@@ -26,7 +26,7 @@ import { fdFull, profitSigned } from "../src/format.js";
 import { CHIP } from "../src/copy.js";
 import { emptyRun } from "../src/rolling.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { cheapOutLossFd, didLines, DID_LINES, insteadLine, limitsShown, nextMarkLine, nextThree, noticeLine, sheetChoice, switchOnOrders, TOWARD_HOME_MI, type NextCard } from "../src/limitsui.js";
+import { cheapOutLossFd, didLines, DID_LINES, insteadLine, limitsShown, nextMarkLine, nextThree, noteClauses, noticeLine, sheetChoice, switchOnOrders, TOWARD_HOME_MI, type NextCard } from "../src/limitsui.js";
 import { letDispatcherBid } from "../src/logic.js";
 import { S } from "../src/state.js";
 import { DispatcherDid, NextLoadCard, NoticeLine } from "../src/ui/LimitsUI.js";
@@ -251,12 +251,14 @@ describe("what the dispatcher did, and the notice before an empty move", () => {
     logDispatch(w, c, { kind: "passed", t: w.t, round: w.round, truckId: truck.id, loadId: l.id, limit: "region", ...p });
     logDispatch(w, c, { kind: "hand", t: w.t, truckId: truck.id, loadId: l.id, ...p });
     await withGame(g, () => {
+      // Page batch P17, round 2: the page's record at the entries' first hour (books.ts afterHour runs it after each hour).
+      noteClauses(w);
       const lines = didLines(w, c);
       expect(lines).toHaveLength(DID_LINES);
       expect(lines[0]).toContain("ends outside your home region");
       expect(lines[1]).toContain(`ran empty to ${w.net.hubs[3]!.name}`);
-      // The bid's empty miles as the entry kept them; past the owner's own figure (read from the orders now, page batch
-      // P5, B3) it says so, and with the truck idle under an hour, without the hours.
+      // The bid's empty miles as the entry kept them; past the owner's own figure (page batch P5, B3; since page batch P17,
+      // round 2, as recorded at the entry's first hour) it says so, and with the truck idle under an hour, without the hours.
       expect(lines[4]).toContain(`, ${own + 110} mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load):`);
       expect(lines[4]).toContain("won, profit about +200 FD");
       expect(DispatcherDid({ c })).not.toBeNull();
@@ -304,7 +306,7 @@ describe("the month report sets the dispatcher's deliveries beside the owner's (
     expect(openMonth(g.w, c)?.delivered).toBeUndefined();
     // The page notes deliveries only with the limits on.
     const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "main.tsx"), "utf8");
-    expect(main.slice(main.indexOf("limitsShown(w)) {"), main.indexOf("limitsShown(w)) {") + 600)).toContain("noteDelivered(");
+    expect(main.slice(main.indexOf("limitsShown(w)) {"), main.indexOf("limitsShown(w)) {") + 1200)).toContain("noteDelivered(");
   });
 });
 

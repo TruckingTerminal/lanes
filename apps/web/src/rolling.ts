@@ -1,5 +1,5 @@
-import { cycleLimitMin, drivingLimitMin, dutyResetAt, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, planNight, settlementShare, tripCost, type Company, type Load, type Receivable, type Truck, type World, ownerDrawFd } from "@lanes/engine";
-import { DELIVERED, MOVE } from "./copy.js";
+import { cycleLimitMin, drivingLimitMin, dutyResetAt, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, planNight, settlementShare, tripCost, type Company, type Load, type Receivable, type Truck, type World, ownerDrawFd } from "@lanes/engine";
+import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
 import { shortDate } from "./format.js";
@@ -126,6 +126,30 @@ export function shoulderPointerShown(w: World, t: Truck, c: Company): boolean {
   if (!k.enabled || !k.parking.stopInTown || c.nightStop === "town") return false;
   const ticked = nightStop(w, t, { ...c, nightStop: "town" });
   return ticked !== null && ticked.kind !== "shoulder";
+}
+
+/**
+ * Page batch P17, item 4: the engine's shoulder ticket (sites.ts, a notice whose words are the engine's and stay as they
+ * are), with the page's pointer to the night-stop tick after it (shoulderPointer) where the choice is offered
+ * (businesses.parking.stopInTown), not already ticked, and the form that holds the tick is on screen (ui/panels/Dispatcher.tsx
+ * shows it, outside More rules, whenever the orders do not wait for the first bid by hand: standingOrders.ts
+ * ordersWaitForHand). The tick is read by the night's stop (trips.ts, Company.nightStop) with the dispatcher on or off.
+ */
+/**
+ * Page batch P17, item 13(b) (ui/panels/Fleet.tsx HoursLines, "Driving N h of 11 today"): the day's driving minutes as the
+ * planner reads them (windows.ts Run.start): once the duty day's reset has passed (trips.ts dutyResetAt) a fresh day, 0,
+ * though the engine clears Truck.shiftDrivenMin only when the truck next drives.
+ */
+export function dayDrivenMin(w: World, t: Truck): number {
+  const reset = dutyResetAt(w, t);
+  return reset === null || w.t >= reset ? 0 : t.shiftDrivenMin;
+}
+
+export function ticketWithPointer(w: World, c: Company | null | undefined, text: string): string {
+  if (!c || !/^Truck \d+: ticketed \d+ FD for shutting down on the shoulder/.test(text)) return text;
+  const k = w.cfg.businesses;
+  if (!k.enabled || !k.parking.stopInTown || c.nightStop === "town" || ordersWaitForHand(w, c)) return text;
+  return `${text} ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}`;
 }
 
 function siteMile(w: World, route: NonNullable<ReturnType<typeof legRoute>>, siteId: number): number {

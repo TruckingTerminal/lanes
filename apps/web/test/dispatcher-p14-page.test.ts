@@ -349,10 +349,10 @@ describe("2: a losing bid says what set it", () => {
     const base = { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: l.id, order: 0, rate: 3.1, breakEven: 3.1, netFd: 0, dhMi: 0, fromPlace: l.originPlace, toPlace: l.destPlace } as unknown as DispatchLogEntry;
     const lostTo = { companyId: 1, rate: 2.9, name: "Rival Lines" };
     const at = didLine(w, c, { ...base, result: "lost", atFloor: true, lostTo } as DispatchLogEntry)!;
-    expect(at.endsWith("lost to Rival Lines at 2.90/mi. Its bid was your floor for that load.")).toBe(true);
+    expect(at.endsWith("lost to Rival Lines at 2.90/mi. Your bid was your floor for that load.")).toBe(true);
     // Page batch P15, item 4: over the floor, the line says what priced it, not the floor.
     expect(didLine(w, c, { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry)).not.toContain("your floor for that load");
-    expect(didLine(w, c, { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry)).toContain(". Its bid was over your floor, priced ");
+    expect(didLine(w, c, { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry)).toContain(". Your bid was over your floor; this one cleared lower.");
     // The producer's amendment: only a bid a carrier won at a lower rate; not one no carrier took, nor one a dearer carrier won.
     expect(didLine(w, c, { ...base, result: "lost", atFloor: true } as DispatchLogEntry)).not.toContain("your floor");
     expect(didLine(w, c, { ...base, result: "lost", atFloor: true, lostTo: { ...lostTo, rate: 3.3 } } as DispatchLogEntry)).not.toContain("your floor");
@@ -419,7 +419,7 @@ describe("3: the Next load card says what leaving it to the dispatcher does", ()
       // what the round holds (dispatcher-p15-page).
       expect(insteadLine(w, c, truck, { ...card, bid: null })).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
       // Page batch P16, item 1(b): under a card the round bids on, only what the card's own line does not say.
-      expect(insteadLine(w, c, truck, card)).toMatch(/^As the board stands, /);
+      expect(insteadLine(w, c, truck, card)).toMatch(/^(It is the only load it bids on|Your dispatcher also bids) at /);
       expect(insteadLine(w, c, truck, card)).not.toContain(rateShown(l, b.rate) + " at");
     });
   }, 120_000);
@@ -542,19 +542,20 @@ describe("7: Home time after this run gives the run's cost", () => {
       const run = afterRunHome(w, c, truck)!;
       const days = homeDaysOf(w, c);
       const ask = afterHomeTap(w, c, truck, "days", days).ask;
-      const said = `If it runs home empty from ${job.end}: about ${job.mi} mi, about ${run.fd} FD from cash.`;
-      expect(ask).toContain(` ${said} `);
+      // Page batch P17, item 10(a): the run's figures in the rule's sentence.
+      const said = `: from ${job.end} ${job.mi} mi, about ${run.fd} FD from cash.`;
+      expect(ask).toContain(`${said} `);
       console.log("P14 item 7 ask:", ask);
       // The Send home row's own figures.
-      expect(afterHomeTap(w, c, truck, "work", days).ask).toContain(`From ${job.end}, about ${job.mi} mi empty, about ${run.fd} FD from cash.`);
+      expect(afterHomeTap(w, c, truck, "work", days).ask).toContain(`: from ${job.end} about ${job.mi} mi, about ${run.fd} FD from cash.`);
       // Before the lease line, when one is said.
       truck.leaseShareWeekFd = 0;
       const long = afterHomeTap(w, c, truck, "days", 8).ask;
-      if (long.includes("lease minimum")) expect(long.indexOf(said)).toBeLessThan(long.indexOf("This week's lease minimum"));
+      if (long.includes("lease minimum")) expect(long.indexOf(said)).toBeLessThan(long.indexOf("lease minimum"));
       expect(long.endsWith("Once set, it can't be called off.")).toBe(true);
     });
-    expect(PENDING.afterDaysRun("Fresno", "212", "380", true)).toBe("If it runs home empty from Fresno: about 212 mi, about 380 FD from cash.");
-    expect(PENDING.afterDaysConfirm("150", 2, 3, null, null)).not.toContain("runs home empty from");
+    expect(PENDING.afterDaysRun("Fresno", "212", "380", true)).toBe("from Fresno 212 mi, about 380 FD from cash");
+    expect(PENDING.afterDaysConfirm("150", 2, 3, null, null)).not.toContain(": from ");
   }, 120_000);
 });
 

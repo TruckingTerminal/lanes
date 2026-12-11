@@ -75,7 +75,7 @@ import { askFigures, atHomeMarket, brokerageClosing, claimCause, homeMarketLine,
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
 import { firstOrders, limitsShown, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
-import { canStopRuns, openLimitsSheet, stopEmptyRuns } from "./ui/LimitsUI.js";
+import { askStopRuns, canStopRuns, openLimitsSheet, stopRunsTap } from "./ui/LimitsUI.js";
 import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
 import { SitWays, TwoTap } from "./ui/SitsUI.js";
 
@@ -669,7 +669,9 @@ function needsInView(fleet: boolean): Need[] {
     for (const t of trucks) {
       const n = repositionNotice(w, t);
       if (!n) continue;
-      const second = { button: PENDING.stopRuns, run: () => stopEmptyRuns(c) };
+      // Page batch P17, item 12: Needs you's button opens the truck card's confirm row (stopRunsTap) instead of acting at once.
+      const ask = stopRunsTap(w, c);
+      const second = { button: PENDING.stopRuns, run: () => askStopRuns(t, ask.key, ask.sig) };
       const own = out.find((x) => (x.key === `wall:${t.id}` || x.key === `idle:${t.id}`) && !x.second);
       if (own) own.second = second;
       // Page batch P2, G2: the run's figure as the notice posted it, what it takes from cash (else its cost; none before either was kept).

@@ -11,7 +11,7 @@ import { DH_CAP_LIMITS, dhCapLimits, formOf, ordersFrom } from "../src/dispatche
 import { breakdown } from "../src/explain.js";
 import { fdFull, hoursLabel, profitSigned, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, placeWithState, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
+import { didLine, noteClauses, placeWithState, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
 import { cardRoundHH, cashTerms, handOn, laterNamed, sheetCashLine, sheetCashOf, signedFd, sitFigure, sitWays } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
@@ -157,17 +157,20 @@ describe("B3: a win past the owner's own empty miles, and the reach on the switc
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
       truck.idleSinceT = w.t - (2 * 24 + 15) * 60;
       const won = { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_998, order: 0, atFloor: false, result: "won", rate: 3.38, breakEven: 3, netFd: 117, profitFd: 117, dhMi: 757, fromPlace: a, toPlace: b } as DispatchLogEntry;
+      // Page batch P17, item 8(b): with no record, no clause. Round 2: the page's record at the bid's first hour gives it.
+      expect(didLine(w, c, won)).not.toContain("past your");
+      logDispatch(w, c, won);
+      noteClauses(w);
       const line = didLine(w, c, won)!;
       expect(line).toContain(`, 757 mi empty (past your ${fdFull(own)} mi, after ${hoursLabel(63)} idle): won, profit about +117 FD`);
       // Within the owner's figure: no clause. A lost bid: none either.
       expect(didLine(w, c, { ...won, dhMi: own } as DispatchLogEntry)).not.toContain("past your");
       expect(didLine(w, c, { ...won, result: "lost" } as DispatchLogEntry)).not.toContain("past your");
-      // Idle again since the bid: the clock is gone, and the line says why it reached so far.
+      // Idle again since the bid: the line reads the same, from the record.
       truck.idleSinceT = w.t + 60;
-      expect(didLine(w, c, won)).toContain(`(past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load)`);
+      expect(didLine(w, c, won)).toBe(line);
       // The truck card while it heads empty to that pickup.
       truck.idleSinceT = w.t - (2 * 24 + 15) * 60;
-      logDispatch(w, c, won);
       const keep = { status: truck.status, loadId: truck.loadId };
       truck.status = "toPickup";
       truck.loadId = 9_999_998;

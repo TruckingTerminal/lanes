@@ -165,10 +165,12 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       tab: "fleet",
       mood: "idle",
       brief: `It's yours. Now the slow part, which is most of trucking: ${hours} driving hours a day, fuel every 400 miles, docks with their own hours.`,
+      // Page batch P17, item 10(b): nine lines at a phone's width in place of fourteen, every fact the step asks the player to
+      // act on kept (the hours and the rest, fuel, where it stops at night and the shoulder's ticket, the docks' hours and the
+      // wait, the ETA on the truck's card counting it). Round 2: one line of her own back at the end, eleven lines in all.
       say: [
-        `It's yours. Now the slow part, which is most of trucking and, I'm told, most of life. A driver may drive ${hours} hours in a day, then must rest, and the game counts; the truck fuels about every 400 miles, and the gallons are money. At night it sleeps where it stands: a truck stop is safe, a rest area is free, and the shoulder is illegal, about which the patrol writes a very courteous ticket.`,
-        // Page batch P13, item 7: the tab is Truck, so "the truck's card" (it said "the Fleet card").
-        `Docks keep their own hours. The big dry-van docks never close; the rest work business hours, and a truck that arrives at midnight waits for the morning like a diplomat at a border. Watch the ETA on the truck's card, waiting included, and the truck on the map. My grandfather drove the Moscow–Leningrad road for thirty years. I know a long haul when I see one, and I still like watching them go.`,
+        `It's yours. Now the slow part: ${hours} driving hours a day, then rest, and fuel about every 400 miles, which is money. At night it stops: a truck stop is safe, a rest area is free, the shoulder gets a ticket.`,
+        `Docks keep hours too. Big dry-van docks never close; the rest keep business hours, so a truck there at night waits for morning. The ETA on its card counts the wait. I know a long haul when I see one, and I still like watching them go.`,
       ],
       do: "Watch the ETA. Note where it sleeps tonight.",
       why: "Hours, fuel and docks decide how many loads a week a truck can do; the rate only decides what each one pays.",

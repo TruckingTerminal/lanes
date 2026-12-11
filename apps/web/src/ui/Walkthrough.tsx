@@ -273,7 +273,11 @@ export function stepIntoView(): void {
     const bar = [...document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")]
       .filter((b) => getComputedStyle(b).position === "sticky")
       .reduce((m, b) => Math.max(m, b.getBoundingClientRect().bottom), 0);
-    if (outOfView(card.getBoundingClientRect().top, Math.max(view.top, bar), Math.min(view.bottom, window.innerHeight))) walkTop(card);
+    // Page batch P17, item 3: on a phone the sheet rises to full and her card's top comes under the bar, as tabTop does.
+    if (isPhone()) {
+      setSheet("full");
+      walkTop(card);
+    } else if (outOfView(card.getBoundingClientRect().top, Math.max(view.top, bar), Math.min(view.bottom, window.innerHeight))) walkTop(card);
     return true;
   };
   requestAnimationFrame(() =>
@@ -382,6 +386,30 @@ function subjectHere(step: WalkStep): boolean {
  * moment the step becomes current, with Next and Skip; the caption keeps quiet about it meanwhile, and the list under
  * More › Julia stays for rereading. `only` places one step's moment inside its card (the settlement card).
  */
+/**
+ * Page batch P17, item 3: what a step card that comes onto the open tab on its own does (StepArrive): on a phone, a step new
+ * since the last one that arrived ("raise": the sheet to full, never lower, and her card's top under the bar, tabTop's rule);
+ * with a pay card open and not yet acknowledged, nothing yet ("wait": the pay card keeps the view, and stepIntoView brings
+ * her card in after its OK); on a laptop, or the same step again (the clock ticking, a re-render), nothing ("none").
+ */
+export function stepArrives(last: string | null, id: string, phone: boolean, payOpen: boolean): "raise" | "wait" | "none" {
+  if (!phone || id === last) return "none";
+  return payOpen ? "wait" : "raise";
+}
+let lastArrived: string | null = null;
+/** Inside her step card: runs once as a step mounts, by stepArrives. */
+function StepArrive({ id }: { id: string }): null {
+  useEffect(() => {
+    const what = stepArrives(lastArrived, id, isPhone(), S.delivered !== null);
+    if (what === "none") return;
+    lastArrived = id;
+    if (what === "wait") return;
+    setSheet("full");
+    walkTop(document.querySelector(STEP_CARD));
+  }, [id]);
+  return null;
+}
+
 export function StepMoment({ only }: { only?: string }): JSX.Element | null {
   useData();
   const g = S.game;
@@ -403,6 +431,7 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
   const t = stepText(step, g.w, c);
   return (
     <Card class="walk moment" title={step.title}>
+      {only ? null : <StepArrive id={step.id} />}
       <div class="walkbody">
         <Julia mood={step.mood} size={96} />
         <div class="walktext">

@@ -84,6 +84,12 @@ export function formOf(orders: readonly StandingOrder[], emptyMi = 150): Dispatc
  * (with dispatcher.limits.repositionPays): the reposition order's hub miles are the form's. Off, the orders are exactly
  * as before.
  */
+/**
+ * Page batch P17, item 13(a): the most the floor's field takes, in whole percent over break-even: the engine's own bound on
+ * the order (world.ts invalidOrders refuses a floor's breakEvenPlusPct outside 0 to 5). The field's max was 50, which the
+ * browser's number field does not enforce on typing, so 60 was saved and used as typed.
+ */
+export const FLOOR_MAX_PCT = 500;
 export function ordersFrom(f: DispatcherForm, bidding: boolean, prior: readonly StandingOrder[], limits = false, run = false, emptyMi = DH_CAP, capLimits = DH_CAP_LIMITS): StandingOrder[] {
   const bid = find(prior, "bid");
   const hm = find(prior, "homeTime");
@@ -101,7 +107,9 @@ export function ordersFrom(f: DispatcherForm, bidding: boolean, prior: readonly 
   const list: StandingOrder[] = [];
   if (bidding) {
     list.push({ kind: "bid", maxDeadheadMi: dh, price: { mode: bid?.price.mode ?? "clearsNear", pct: Math.max(0, fin(f.pct, 0)) / 100 } });
-    list.push(limits ? { kind: "floor", breakEvenPlusPct: Math.max(0, fin(f.floor, 0)) / 100, cheapOut: f.cheapOut === true } : { kind: "floor", breakEvenPlusPct: Math.max(0, fin(f.floor, 0)) / 100 });
+    // Page batch P17, item 13(a): the floor at most the engine's own bound (world.ts invalidOrders: 0 to 5, so 500%).
+    const floorPct = Math.min(FLOOR_MAX_PCT, Math.max(0, fin(f.floor, 0)));
+    list.push(limits ? { kind: "floor", breakEvenPlusPct: floorPct / 100, cheapOut: f.cheapOut === true } : { kind: "floor", breakEvenPlusPct: floorPct / 100 });
     if (f.repo) list.push({ kind: "reposition", afterIdleRounds: Math.max(1, fin(f.repoRounds, 1)), to: { openLoadsWithinMi: repoMi } });
     if (f.bn) list.push({ kind: "bookNow", breakEvenPlusPct: Math.min(5, Math.max(0, fin(f.bnPct, 0) / 100)), maxDeadheadMi: dh });
     const spotAbovePct = f.ctSpot === "always" ? null : Number(f.ctSpot);

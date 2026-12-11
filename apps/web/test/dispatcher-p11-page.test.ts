@@ -288,9 +288,9 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       // Page batch P13, item 3: for a leased truck whose days off run past the week's close, the minimum still due.
       const due = homeMinimumDue(w, truck, freeOf(w, truck).run.t + days * w.cfg.time.gameMinutesPerDay);
       // Page batch P16, item 8: in the button's words.
-      expect(off.ask).toBe(`Head home after this ${truck.loadId !== null ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? It goes home ${PENDING.homeTimeQueued(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length).replace(/^[^:]*: /, "").replace(/\.$/, "")}.${due ? ` ${due}` : ""} Once set, it can't be called off.`);
+      expect(off.ask).toBe(`Head home after this ${truck.loadId !== null ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? On a load toward home, or empty once within ${hw.deadheadWithinMi.toLocaleString("en-US")} mi or after ${hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length} days' wait.${due ? ` ${due}` : ""} Once set, it can't be called off.`);
       // Page batch P13, item 6: the close reads "Once set, it can't be called off."; the run's cost is P13's own test.
-      expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. From Phoenix, about 370 mi empty. Once set, it can't be called off.");
+      expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Phoenix about 370 mi. Once set, it can't be called off.");
       expect(PENDING.afterHomeConfirm(null, null)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. Once set, it can't be called off.");
     });
   }, 120_000);
@@ -415,7 +415,8 @@ describe("3: the queued trip home names the job it follows", () => {
     const dal = w.net.hubs.findIndex((h) => h.id === "DAL");
     const l = loadFrom(g, truck, dal, {});
     truck.loadId = l.id;
-    const lane = `${w.net.places[l.originPlace]!.name} → ${w.net.places[l.destPlace]!.name}`;
+    // Page batch P17, item 9: the lane with states.
+    const lane = `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`;
     const job = queuedJob(w, c, truck);
     expect(job.lane).toBe(lane);
     expect(job.end).toBe(w.net.places[l.destPlace]!.name);
@@ -423,7 +424,7 @@ describe("3: the queued trip home names the job it follows", () => {
     // A load booked ahead goes first (trips.ts setIdle): the line names it.
     const ahead = loadFrom(g, truck, dal, {}, 1);
     truck.nextLoadId = ahead.id;
-    expect(queuedJob(w, c, truck).lane).toBe(`${w.net.places[ahead.originPlace]!.name} → ${w.net.places[ahead.destPlace]!.name}`);
+    expect(queuedJob(w, c, truck).lane).toBe(`${placeWithState(w, ahead.originPlace)} → ${placeWithState(w, ahead.destPlace)}`);
     delete truck.nextLoadId;
     // Ending at home: no run home, no miles.
     const home = { ...l, id: w.nextLoadId++, dest: c.homeHub, destPlace: placeOfHub(c.homeHub) } as Load;

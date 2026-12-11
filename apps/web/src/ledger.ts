@@ -102,17 +102,40 @@ export const milesOf = (c: Company): number => c.milesHistory.reduce((a, b) => a
  * diesel price (fuelPrice), half with an APU, less the stake's discount (staking.ts lockCost: a lock's discount where locks
  * are on, else the stake's tier). Per diem (labor.ts dailyDrivers, at each day's end): each seated driver of a truck idle a
  * full day or more, standing outside the home radius (map.nearbyRadiusMi of the home hub), who drove no hours that day,
- * costs labor.driver.perDiemFd, half with a sleeper; named only where it is charging now (idle a full day, away). Whole FD,
+ * costs labor.driver.perDiemFd, half with a sleeper; named only where this day's end will charge it. Whole FD,
  * "about": the price of diesel moves each day. Null for a truck that isn't idle and crewed, or with nothing to say.
  */
+/**
+ * The engine's at-home test for a truck standing at `hub` (labor.ts standingAtHome): inside the home radius, by the hubs.
+ * This is the radius that starts ordered days off and stops per diem, not the dispatcher's home region, which the page
+ * reads on towns (limitsui.ts).
+ */
+export function hubAtHome(w: World, c: Company, hub: number): boolean {
+  return hubMiles(w, c.homeHub, hub) <= w.cfg.map.nearbyRadiusMi;
+}
+
 export function sitCostOf(w: World, t: Truck): { fuelFd: number; perDiemFd: number } | null {
   const c = w.companies[t.companyId - 1];
   if (!c || t.status !== "idle" || !t.driverId) return null;
   const gross = w.cfg.costs.idleFuelGalPerDay * fuelPrice(w) * (t.mods.apu ? 0.5 : 1);
   const fuelFd = Math.round(locksOn(w) ? gross - peekDiscount(w, c, gross) : gross * (1 - stakeDiscount(w, c)));
-  const away = hubMiles(w, c.homeHub, t.hub) > w.cfg.map.nearbyRadiusMi;
+  // Page batch P17, item 6: per diem as the engine will charge it at this day's end (labor.ts dailyDrivers), each seated
+  // driver's own: not home then (the truck standing idle within the home radius, standingAtHome, or a day off that counts
+  // there; the engine's day then is today + 1), no hours driven today, and the truck idle a full day by the day's end. It was read as "idle a full day now",
+  // so a line drawn before the hour the day's idling passed 24 h left it out and one drawn after named it, the same day.
+  const atHome = hubAtHome(w, c, t.hub);
   const day = w.cfg.time.gameMinutesPerDay;
-  const seated = [t.driverId, t.coDriverId].filter((id) => id > 0).length;
-  const perDiemFd = away && w.t - t.idleSinceT >= day ? Math.round(w.cfg.labor.driver.perDiemFd * (t.mods.sleeper ? 0.5 : 1) * seated) : 0;
+  const today = Math.floor(w.t / day);
+  const end = (today + 1) * day;
+  const lab = w.cfg.labor;
+  let perDiemFd = 0;
+  for (const id of [t.driverId, t.coDriverId]) {
+    if (!(id > 0)) continue;
+    const d = w.staff[id - 1]!;
+    const dayOff = lab.daysOffFull === true && d.homeUntilDay !== null && today + 1 <= d.homeUntilDay && d.drivenMinToday === 0 && (!lab.truckLessHomeByHub || atHome);
+    if (atHome || dayOff || d.drivenMinToday > 0 || end - t.idleSinceT < day) continue;
+    perDiemFd += lab.driver.perDiemFd * (t.mods.sleeper ? 0.5 : 1);
+  }
+  perDiemFd = Math.round(perDiemFd);
   return fuelFd > 0 || perDiemFd > 0 ? { fuelFd, perDiemFd } : null;
 }
