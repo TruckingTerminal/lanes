@@ -563,11 +563,13 @@ describe("B3: the week's lease minimum", () => {
     const e = seen[0]!;
     expect(e.truckId).toBe(truck.id);
     const line = leaseMinimumLine(w, e);
-    if (e.paidFd < 0.5) expect(line).toBe(`Lease minimum for last week: ${fdFull(Math.round(e.takenFd))} FD from cash to the lessor. No load paid toward it.`);
-    else expect(line).toBe(PENDING.todayLeaseMinimum(fdFull(Math.round(e.takenFd)), fdFull(Math.round(e.minimumFd)), true));
-    expect(PENDING.todayLeaseMinimum("318", "500", false)).toBe("Lease minimum for last week: 318 FD from cash to the lessor. No load paid toward it.");
-    expect(PENDING.todayLeaseMinimum("118", "500", true)).toBe("Lease minimum for last week: 118 FD from cash to the lessor, the part of the 500 FD your loads didn't cover.");
-    expect(PENDING.todayLeaseMinimum("118", "500", true, 2)).toMatch(/^Truck 2's lease minimum for last week: /);
+    // Page batch P16, item 5: the week's figures, what the loads paid and what came out of cash at the close.
+    const when = whenAt(w, w.t);
+    if (e.paidFd < 0.5) expect(line).toBe(`Last week's lease minimum was ${fdFull(Math.round(e.minimumFd))}: no load paid toward it, so ${fdFull(Math.round(e.takenFd))} came out of cash at ${when}.`);
+    else expect(line).toBe(PENDING.todayLeaseMinimum(fdFull(Math.round(e.takenFd)), fdFull(Math.round(e.minimumFd)), fdFull(Math.round(e.minimumFd) - Math.round(e.takenFd)), when));
+    expect(PENDING.todayLeaseMinimum("318", "318", null, "Mon 00:00")).toBe("Last week's lease minimum was 318: no load paid toward it, so 318 came out of cash at Mon 00:00.");
+    expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00")).toBe("Last week's lease minimum was 318: the lessor's share of your loads paid 200 and 118 came out of cash at Mon 00:00.");
+    expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00", 2)).toMatch(/^Truck 2's lease minimum last week was 318: /);
     expect(src("main.tsx")).toContain('if (e.kind === "leaseMinimum") push(s, leaseMinimumLine(w, e), "warn");');
   }, 300_000);
 });

@@ -3,7 +3,7 @@ import { useEffect } from "preact/hooks";
 import { InvoiceRows } from "./CashNow.js";
 import { MoveMoneyLink } from "./Brokerage.js";
 import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
-import { cls, dateLabel, fd, fdFull, shortDate, usd, plural } from "../../format.js";
+import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural } from "../../format.js";
 import { DEBT, MONEY } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekCosts } from "../../ledger.js";
 import { FinanceLinks } from "./Finance.js";
@@ -24,6 +24,7 @@ import { RESERVE } from "../../copy-reserve.js";
 import { reserveCard, reserveDebtLine, reserveNeed } from "../../reserveui.js";
 import { ReserveCardView, ReserveSheet, withdrawShort } from "../ReserveCard.js";
 import { whenAt } from "../../windowsui.js";
+import { leaseWeekPaid, weekClosesAt } from "../../sitsui.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -58,6 +59,7 @@ export function Money(): JSX.Element {
   const live = tokenLive(w);
   const owed = invoices(w, c);
   const week = weekCosts(w, c);
+  const leaseWeek = week.leaseMinimum >= 0.5 ? leaseWeekPaid(w, c) : null;
   const idleFuel = idleFuelWeek(w, c);
   // Page batch P14, items 4 and 5: the fuel tax so far this month, and per diem's rule and whether it charges now.
   const tax = fuelTaxSoFar(w, c);
@@ -244,6 +246,10 @@ export function Money(): JSX.Element {
         <Kv
           rows={[
             [MONEY.leaseMin, `${fdFull(week.leaseMinimum)} FD`],
+            // Page batch P16, item 5: how it is paid, the truck cards' own figures (sitsui.ts leaseWeekPaid).
+            ...(leaseWeek
+              ? ([["", <span class="small muted leasemin">{PENDING.moneyLeaseMinNote(pct(w.cfg.costs.npcLeaseShareOfGross), fdFull(leaseWeek.paidFd), fdFull(leaseWeek.minFd), leaseWeek.all, weekClosesAt(w))}</span>, true]] as [string, JSX.Element, boolean][])
+              : []),
             [MONEY.insurance, <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(week.insurance)} FD`}</Fig>],
             [MONEY.yard, `${fdFull(week.yard)} FD`],
             // Page batch P14, item 5: the rule's rate and when it applies, with a sleeper's half, and whether it charges now.

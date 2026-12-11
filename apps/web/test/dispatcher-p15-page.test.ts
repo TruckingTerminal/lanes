@@ -12,7 +12,7 @@ import { PENDING, PENDING_EXPLAIN } from "../src/copy-pending.js";
 import { fdFull, profitSigned, shortDate } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { fuelTaxSoFar, sitCostOf } from "../src/ledger.js";
-import { didEarlierLines, didLine, didLines, DID_EARLIER, DID_LINES, homeAfterLine, insteadLine, jobLine, nextThree, otherBidsBest, placeWithState, wouldBidOf, type NextCard } from "../src/limitsui.js";
+import { didEarlierLines, didLine, didLines, DID_EARLIER, DID_LINES, homeAfterLine, insteadLine, nextThree, otherBidsBest, placeWithState, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { wallLine } from "../src/logic.js";
 import { deliveredCash, payLine, payProfit, wholeLine, type PayLine, type TruckBefore } from "../src/rolling.js";
 import { homeMinimumDue, leaseLine, minimumPaidByLoad, sitCostLine, weekCloseT, weekClosesAt } from "../src/sitsui.js";
@@ -293,10 +293,11 @@ describe("1: 'Leave it' says what the round holds", () => {
       expect(insteadLine(w, c, truck, card)).toMatch(new RegExp(`^Leave it and, as the board stands, your dispatcher bids at ${whenAt(w, ans.roundT)} on 2 other loads, not this one\\. Its limits: loads that end anywhere`));
       // The dispatch team may pass the truck over (mayBeSkipped): said after it, so nothing promises the round.
       ans.mayBeSkipped = true;
-      expect(insteadLine(w, c, truck, card).endsWith(` ${PENDING.sitMayBeSkipped}`)).toBe(true);
-      // (c) A skip: the rules' line, with no "other".
+      // Page batch P16, item 1: then the caution every form naming a bid ends on.
+      expect(insteadLine(w, c, truck, card).endsWith(` ${PENDING.sitMayBeSkipped} It may win none of them, and then the truck sits.`)).toBe(true);
+      // (c) A skip: no bid at that round as things stand, then the rules, with no "other" (the producer's amendment to P16).
       (ans as { skip: string | null }).skip = "coverage";
-      expect(insteadLine(w, c, truck, card)).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
+      expect(insteadLine(w, c, truck, card)).toMatch(/^Leave it: as things stand, your dispatcher places no bid for this truck at .+\. When it bids, it bids on loads that end /);
     });
     // (c) No answer (the limits off): the rules' line.
     withLimits(g, { enabled: false });
@@ -304,16 +305,17 @@ describe("1: 'Leave it' says what the round holds", () => {
       expect(wouldBidOf(w, c, truck)).toBeNull();
       expect(insteadLine(w, c, truck, noBidCard(g, c, truck, far))).not.toContain("as the board stands");
     });
-    // A truck on a job keeps jobLine, or the rules' line where it gives none (P7's amendment).
+    // Page batch P16, item 1: a truck on a job reads the answer too (jobLine is gone): as the board stands where it reads the
+    // truck, when it starts where it does not yet (notFree), and for any other skip that it places no bid (dispatcher-p16-page).
     withLimits(g, ALL_ON);
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: one.id }).ok).toBe(true);
     fresh(g);
     await withGame(g, () => {
-      const job = jobLine(w, c, truck);
+      const ans = wouldBidOf(w, c, truck)!;
       const line = insteadLine(w, c, truck, noBidCard(g, c, truck, far));
-      if (job) expect(line).toBe(job);
-      else expect(line).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
-      expect(line).not.toContain("as the board stands, your dispatcher");
+      if (ans.skip === null) expect(line).toContain("once it is empty");
+      else if (ans.skip === "notFree") expect(line.startsWith("Leave it: your dispatcher hasn't looked for this truck's next load yet.")).toBe(true);
+      else expect(line).toMatch(/^Leave it: (as things stand, your dispatcher places no bid for this truck at |your dispatcher places no bid for this truck while its driver is on days off)/);
     });
   }, 300_000);
 
@@ -323,10 +325,10 @@ describe("1: 'Leave it' says what the round holds", () => {
     );
     const rules = "loads that end anywhere, at break-even +4% or better, up to 180 mi empty";
     expect(PENDING.insteadOtherBids("Sat 06:00", 1, 1, { lane: "Phoenix, AZ → Chula Vista, CA", rate: "2.02", profit: "+52" }, rules)).toBe(
-      "Leave it and, as the board stands, your dispatcher bids at Sat 06:00 on 1 other load, not this one: Phoenix, AZ → Chula Vista, CA at 2.02/mi, about +52 if it wins. Its limits: loads that end anywhere, at break-even +4% or better, up to 180 mi empty.",
+      "Leave it and, as the board stands, your dispatcher bids at Sat 06:00 on 1 other load, not this one: Phoenix, AZ → Chula Vista, CA at 2.02/mi, about +52 if it wins. Its limits: loads that end anywhere, at break-even +4% or better, up to 180 mi empty. It may not win it, and then the truck sits.",
     );
     expect(PENDING.insteadOtherBids("Sat 06:00", 3, 3, { lane: "Phoenix, AZ → Chula Vista, CA", rate: "2.02", profit: "+52" }, rules)).toBe(
-      "Leave it and, as the board stands, your dispatcher bids at Sat 06:00 on 3 other loads, not this one, and can win one at most. The most it can win: about +52 (Phoenix, AZ → Chula Vista, CA at 2.02/mi). Its limits: loads that end anywhere, at break-even +4% or better, up to 180 mi empty.",
+      "Leave it and, as the board stands, your dispatcher bids at Sat 06:00 on 3 other loads, not this one, and can win one at most. The most it can win: about +52 (Phoenix, AZ → Chula Vista, CA at 2.02/mi). Its limits: loads that end anywhere, at break-even +4% or better, up to 180 mi empty. It may win none of them, and then the truck sits.",
     );
     expect(PENDING.insteadRules("anywhere", "break-even", "0", null)).toBe("loads that end anywhere, at break-even or better, only on loads that start where the truck stands");
     expect(PENDING.stuckBidsReach(1, "Phoenix", "180", "18:00")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays at Book now; as the board stands, it bids at 18:00.");
@@ -540,7 +542,7 @@ describe("5: the log folds a round's also-rans into its won line", () => {
       for (let i = 0; i < 4; i++) logDispatch(w, c, entry(w, truck, l, r1, w.t, { result: "lost" }));
       let lines = didLines(w, c);
       expect(lines.filter((s) => s.includes(PENDING.didLostWonOther)).length).toBe(0);
-      expect(lines[0]!.endsWith(" (it also bid on 4 other loads that round)")).toBe(true);
+      expect(lines[0]!.endsWith(" (its bids on 4 other loads were dropped when this one won)")).toBe(true);
       expect(lines[0]).toContain(`Truck ${no} bid`);
       // Round 2: a win, one lost to a named carrier (its own line), one also-ran.
       const r2 = r1 + 1;
@@ -548,7 +550,7 @@ describe("5: the log folds a round's also-rans into its won line", () => {
       logDispatch(w, c, entry(w, truck, l, r2, w.t + 60, { result: "lost", lostTo: { companyId: 1, rate: 2.9, name: "Rival Lines" } }));
       logDispatch(w, c, entry(w, truck, l, r2, w.t + 60, { result: "lost" }));
       lines = didLines(w, c);
-      expect(lines[0]!.endsWith(" (it also bid on 1 other load that round)")).toBe(true);
+      expect(lines[0]!.endsWith(" (its bid on 1 other load was dropped when this one won)")).toBe(true);
       expect(lines.some((s) => s.includes("lost to Rival Lines at 2.90/mi"))).toBe(true);
       // Round 3: no win; its losses keep their lines.
       const r3 = r2 + 1;
@@ -574,7 +576,7 @@ describe("5: the log folds a round's also-rans into its won line", () => {
     // The producer's amendment: the summary takes the fold's rule and the phone's 40 px target.
     expect(ui).toContain('<summary class="small tap40">{PENDING.didEarlier}</summary>');
     expect(PENDING.didEarlier).toBe("Earlier");
-    expect(PENDING.didAlsoBid(1)).toBe(" (it also bid on 1 other load that round)");
+    expect(PENDING.didAlsoBid(1)).toBe(" (its bid on 1 other load was dropped when this one won)");
     // The engine keeps 14 days, 40 entries a truck and 600 in all.
     expect(w.cfg.dispatcher.limits.logDays).toBe(14);
     expect(logCapOf(w, c)).toBe(Math.min(600, 40 * (w.trucksByCompany.get(c.id)?.length ?? 1)));
@@ -718,7 +720,7 @@ describe("8: sitting's cost, and where the night-stop tick is", () => {
     // of an idle truck with no card of its own at the top of the tab.
     expect(src("ui", "panels", "Fleet.tsx").split('{limits && sitCostLine(w, t) ? <p class="small sitcost">{sitCostLine(w, t)}</p> : null}').length - 1).toBe(2);
     expect(src("ui", "LimitsUI.tsx").split('{sit ? <p class="small sitcost">{sit}</p> : null}').length - 1).toBe(2);
-    expect(src("ui", "LimitsUI.tsx")).toContain('const sit = t.status === "idle" && !wallTrucks().some((x) => x.id === t.id) && !stuckTrucks().some((x) => x.id === t.id) ? sitCostLine(w, t) : null;');
+    expect(src("ui", "LimitsUI.tsx")).toContain('const sit = t.status === "idle" && !resting(w, t) && !wallTrucks().some((x) => x.id === t.id) && !stuckTrucks().some((x) => x.id === t.id) ? sitCostLine(w, t) : null;');
   }, 300_000);
 
   it("the shoulder sentence names the card, the tab and the switch's place against the form", () => {

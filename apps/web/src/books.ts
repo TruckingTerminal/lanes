@@ -168,9 +168,20 @@ interface CompanyBooks {
   brokered?: Map<string, number>;
   /** Page batch P13, item 4: the diesel idle trucks burned in a lease week (sink:idle_fuel), for Money's row; display only. */
   idleFuel?: { week: number; fd: number };
+  /**
+   * Page batch P16, item 5: by truck, the game minute of its last lease minimum charge (capacity.ts chargeMinimumRent posts
+   * the week's unpaid part to sink:npc_lease, ref rent:{truck}, at the week's close; nothing when the shares paid it all),
+   * and the FD it took, for Today's line after a close; display only.
+   */
+  rentAt?: Record<number, { t: number; fd: number }>;
 }
 interface WorldBooks {
   byCompany: Map<number, CompanyBooks>;
+  /**
+   * Page batch P16, item 5: the game minute the books began reading the ledger on this world (watchBooks), so a line that
+   * reads an absence (no lease charge at a close) is said only for a close the books saw; absent on books from before it.
+   */
+  sinceT?: number;
 }
 const BOOKS = new WeakMap<World, WorldBooks>();
 /** The books as the replay built them, hour by hour: what a local cut carries beside the world (cuts.ts cutExtras). */
@@ -433,6 +444,9 @@ function note(w: World, acct: string, other: string, fd: number, ref: string, in
     const week = Math.floor(dayOfT(w, w.t) / 7);
     b.idleFuel = { week, fd: (b.idleFuel?.week === week ? b.idleFuel.fd : 0) + fd };
   }
+  // Page batch P16, item 5: a lease minimum's charge at the week's close, by truck.
+  const rent = !inflow && other === "sink:npc_lease" ? /^rent:(\d+)$/.exec(ref) : null;
+  if (rent) (b.rentAt ??= {})[Number(rent[1])] = { t: w.t, fd };
   offCardNote(b.open, line, other, ref, inflow ? fd : -fd);
   // Page batch P15, item 3(c): the minute the books began, for a company seen from its first posting.
   const op = b.open.opening;
@@ -559,7 +573,7 @@ function noteSeizure(w: World, from: string, to: string, fd: number, ref: string
 export function watchBooks(w: World, from: BooksState | null = null): void {
   if (BOOKS.has(w)) return;
   // A world restored from a local cut (cuts.ts) takes back the books the replay had built to then.
-  BOOKS.set(w, from ?? { byCompany: new Map() });
+  BOOKS.set(w, from ?? { byCompany: new Map(), sinceT: w.t });
   const ledger = w.ledger;
   const post = ledger.post.bind(ledger);
   ledger.post = (t, from, to, amountFd, ref, mode) => {
@@ -711,6 +725,19 @@ export function closedMonths(w: World, c: Company): MonthBooks[] {
 export function idleFuelWeek(w: World, c: Company): number {
   const x = BOOKS.get(w)?.byCompany.get(c.id)?.idleFuel;
   return x && x.week === Math.floor(dayOfT(w, w.t) / 7) ? x.fd : 0;
+}
+/**
+ * Page batch P16, item 5: a truck's lease minimum charge at the week's close at `closeT` (the FD it took from cash), or null
+ * when the books saw none then (the week's lessor shares paid it all, or it billed nothing).
+ */
+/** Page batch P16, item 5: whether the books were reading the ledger before the game minute `t` (watchBooks' sinceT). */
+export const booksSawT = (w: World, t: number): boolean => {
+  const since = BOOKS.get(w)?.sinceT;
+  return since !== undefined && since < t;
+};
+export function rentChargedAt(w: World, c: Company, truckId: number, closeT: number): number | null {
+  const x = BOOKS.get(w)?.byCompany.get(c.id)?.rentAt?.[truckId];
+  return x && x.t === closeT ? x.fd : null;
 }
 /** The month so far (what "This week" and the chip may read), or null before the company's first posting. */
 export function openMonth(w: World, c: Company): Open | null {

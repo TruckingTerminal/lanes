@@ -287,8 +287,8 @@ export function TwoTap({ t, x, go, children }: { t: { id: number }; x: TapAsk; g
 /**
  * What the truck card's home buttons did on one tap before page batch P10 (ui/panels/Fleet.tsx SendHomeActions), now their
  * confirm's action: on an idle truck, the run home priced and past R6's card over guard.confirmShareOfCash of cash
- * (confirmSpend, as the button's MoveBtn did), to work ("Send home · back to work": reposition_truck) or for days off
- * ("Home time · N days off": send_home); on a truck running empty, the turn for home (send_home, with `work` to work).
+ * (confirmSpend, as the button's MoveBtn did), to work ("Run home now, then keep working": reposition_truck) or for days off
+ * ("Run home now for N days off": send_home); on a truck running empty, the turn for home (send_home, with `work` to work).
  */
 export function homePress(t: Truck, which: HomeWhich, ev?: MouseEvent): void {
   const w = S.game!.w;

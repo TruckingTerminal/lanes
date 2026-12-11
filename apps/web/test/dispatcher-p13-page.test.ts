@@ -265,10 +265,12 @@ describe("3: the lease line says how the minimum gets paid", () => {
       const due = `This week's lease minimum still comes due ${weekClosesAt(w)}: ${fdFull(min)} unpaid.`;
       // Days off long enough to pass the close (it is at most 7 days off): idle row and after this run.
       const idle = homeTap(w, c, truck, "days", 8);
-      expect(idle.ask).toMatch(/ · 8 days off\. This week's lease minimum still comes due /);
+      // Page batch P16, item 8: the row in the button's words.
+      expect(idle.ask).toMatch(/^Run it home for 8 days off\? .* mi empty · .*\. This week's lease minimum still comes due /);
       expect(idle.ask.endsWith(due)).toBe(true);
       const after = afterHomeTap(w, c, truck, "days", 8);
-      expect(after.ask).toContain(`· 8 days off. ${due} Once set, it can't be called off.`);
+      expect(after.ask).toMatch(/^Head home after this (load|run) for 8 days off\? /);
+      expect(after.ask).toContain(`. ${due} Once set, it can't be called off.`);
       // The minute the days off end, against the close: before it, nothing.
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(due);
       expect(homeMinimumDue(w, truck, weekCloseT(w))).toBeNull();
@@ -336,7 +338,8 @@ describe("4: the chip names two costs; Money counts the idle fuel", () => {
     expect(idleFuelWeek(w, c)).toBe(0);
     expect(PENDING.moneyIdleFuel).toBe("Fuel while idle or resting");
     expect(PENDING.moneyIdleFuelValue("32")).toBe("32 FD so far");
-    expect(PENDING.moneyIdleFuelNote).toBe("Burned with the driver aboard: at each day's end by a truck that stands idle, and at each night's rest on the road.");
+    // Page batch P16, item 9: on the driver's days off too.
+    expect(PENDING.moneyIdleFuelNote).toBe("Charged at each day's end for a truck that stands idle with a driver on it, on the driver's days off too, and at each night's rest on the road.");
     // A night's rest on the road posts to the same sink on its own ref: the week's figure counts it too.
     w.t = week * 7 * w.cfg.time.gameMinutesPerDay + 120;
     const before = idleFuelWeek(w, c);
@@ -378,13 +381,13 @@ describe("6: the after-this-run rows", () => {
       expect(run.cash).toBe(idle.cash);
       expect(run.mi).toBe(fdFull(emptyRunCost(w, there, l.dest, c.homeHub).mi));
       const x = afterHomeTap(w, c, truck, "work", homeDaysOf(w, c));
-      expect(x.ask).toBe(`Send it home after this run? It runs home empty once a job ends with no load booked ahead. From ${job.end}, about ${job.mi} mi empty, about ${idle.fd} FD from cash. Once set, it can't be called off.`);
+      expect(x.ask).toBe(`Run it home after this ${truck.loadId !== null ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead. From ${job.end}, about ${job.mi} mi empty, about ${idle.fd} FD from cash. Once set, it can't be called off.`);
       const days = homeDaysOf(w, c);
       expect(afterHomeTap(w, c, truck, "days", days).ask).toMatch(/\. Once set, it can't be called off\.$/);
       expect(afterHomeTap(w, c, truck, "days", days).ask).not.toContain("You can't call it off");
     });
-    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Send it home after this run? It runs home empty once a job ends with no load booked ahead. From Ravenna, about 145 mi empty, about 130 FD from cash. Once set, it can't be called off.");
-    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", false)).toBe("Send it home after this run? It runs home empty once a job ends with no load booked ahead. From Ravenna, about 145 mi empty, about 130 FD. Once set, it can't be called off.");
+    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. From Ravenna, about 145 mi empty, about 130 FD from cash. Once set, it can't be called off.");
+    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", false)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. From Ravenna, about 145 mi empty, about 130 FD. Once set, it can't be called off.");
   }, 120_000);
 });
 

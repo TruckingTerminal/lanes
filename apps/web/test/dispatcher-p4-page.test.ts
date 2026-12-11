@@ -319,7 +319,8 @@ describe("L4 to L7", () => {
       const log = dispatchLogOf(w, c.id);
       expect(didLine(w, c, log.at(-2)!)).toMatch(/: lost, the truck won another load this round$/);
       logDispatch(w, c, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: a!.id, order: 0, atFloor: false, result: "lost", lostTo: { companyId: 1, rate: 2.98, name: "S. Maldonado Trucking", why: "nearer" }, ...p });
-      expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(/: lost to S\. Maldonado Trucking at 2\.98\/mi with a truck nearer the pickup$/);
+      // Page batch P16, item 10(d): the winner bid more than this bid's 2.50, so the line says so, with the award rule.
+      expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(/: lost to S\. Maldonado Trucking at 2\.98\/mi, above your [\d.]+: a load goes on rate, the carrier's record, its home market and how near its truck is, and it won with a truck nearer the pickup$/);
     });
   }, 120_000);
 });

@@ -14,7 +14,7 @@ import { Book, BrokerageTab, BrokerMoney, Carriers } from "./panels/Brokerage.js
 import { Btn, Card } from "./bits.js";
 import { ChooseHub, choosing } from "./ChooseHub.js";
 import { isNew, More, TabIcon, TeaserCard, TeaserRow } from "./More.js";
-import { Caption, IuliiaPanel, ReportCard, StepMoment } from "./Walkthrough.js";
+import { Caption, IuliiaPanel, ReportCard, StepMoment, tabTop } from "./Walkthrough.js";
 import { Business } from "./panels/Business.js";
 import { Company } from "./panels/Company.js";
 import { Dealer } from "./panels/Dealer.js";
@@ -78,9 +78,15 @@ export function Nav(): JSX.Element | null {
   const locked = (id: Tab) => !!g.player && tabLocked(g.w, g.player, id);
   const moreNew = !!g.player && teaserTabs().some((t) => tabOpen(t.id, g.w, g.player) && isNew(t.id));
   // On a phone a nav tap raises the sheet: half for most, full for Loads (specs/first-ten-minutes.md).
+  // Page batch P16, item 3: a tab the player opens here opens at its top, or with Julia's step for it under the bar
+  // (Walkthrough.tsx tabTop). Navigation with a target of its own (a need's card, Julia's "See your dispatcher", the
+  // board's Back) calls setTab itself and keeps its target.
   const go = (id: Tab) => {
-    if (isPhone()) S.sheet = id === "loads" ? "full" : "half";
+    // The producer's amendment (page batch P16): a tab tap raises the sheet and never lowers it; a sheet dragged to full
+    // height dropped to half at each tab tap, and the tab opened on a third of the screen.
+    if (isPhone()) S.sheet = id === "loads" || S.sheet === "full" ? "full" : "half";
     setTab(id);
+    tabTop();
   };
   return (
     <nav class="tabs" aria-label="Tabs">

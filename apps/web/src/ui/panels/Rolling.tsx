@@ -13,7 +13,7 @@ import { boardSaidLine, cashTerms } from "../../sitsui.js";
 import { bumpData, isPhone, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
-import { StepMoment } from "../Walkthrough.js";
+import { StepMoment, stepIntoView } from "../Walkthrough.js";
 import { onTimeBy, settlementShare } from "@lanes/engine";
 
 
@@ -125,6 +125,8 @@ export function DeliveredCard(): JSX.Element | null {
           onClick={() => {
             S.delivered = null;
             bumpData();
+            // Page batch P16, item 3: Julia's step on this tab, out of view behind the pay card, comes under the bar.
+            stepIntoView();
           }}
         >
           {DELIVERED.ok}
@@ -253,6 +255,8 @@ export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limi
           onClick={() => {
             S.delivered = null;
             bumpData();
+            // Page batch P16, item 3: Julia's step on this tab, out of view behind the pay card, comes under the bar.
+            stepIntoView();
           }}
         >
           {DELIVERED.ok}

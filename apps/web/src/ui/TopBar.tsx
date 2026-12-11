@@ -151,13 +151,15 @@ function NeedsButton(): JSX.Element {
       document.removeEventListener("keydown", esc);
     };
   }, [open]);
-  const tap = () => (list.length === 1 ? openNeed(list[0]!) : setOpen(!open));
+  // Page batch P16, item 7: one thing waiting opens it, its own card top under the bar; with no card of its own on the
+  // screen (logic.tsx needCardOf), the list opens with its one row, as it does for several.
+  const tap = () => (list.length === 1 && !open ? openNeed(list[0]!, () => setOpen(true)) : setOpen(!open));
   return (
     <span class="needswrap" ref={wrap}>
-      <button type="button" class="alertdot" aria-label={NEEDS.badge(list.length)} aria-expanded={list.length > 1 ? open : undefined} onClick={tap}>
+      <button type="button" class="alertdot" aria-label={NEEDS.badge(list.length)} aria-expanded={list.length > 1 || open ? open : undefined} onClick={tap}>
         {list.length}
       </button>
-      {open && list.length > 1 ? (
+      {open && list.length > 0 ? (
         <div class="needslist" role="group" aria-label={NEEDS.title}>
           {list.map((n) => (
             <div class="needrow" key={n.key} data-key={n.key}>

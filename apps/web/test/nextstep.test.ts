@@ -239,7 +239,8 @@ describe("sprint 3's cheap list", () => {
     // A strict load before the authority's age: both counts; the local-first wall names the next round.
     const strict = [...w.loads.values()].find((l) => l.status === "open")!;
     strict.vet = 2;
-    expect(blockReason(w, c, truck, strict)).toMatch(/^Strict vetting: \d+ days' authority and \d+ loads\. You have \d+ days, \d+ loads\.$/);
+    // Page batch P16, item 4: whose rule it is, in plain words.
+    expect(blockReason(w, c, truck, strict)).toMatch(/^Its broker vets strictly: \d+ days in business and \d+ loads delivered\. You have \d+ days, \d+ loads?\.$/);
     // Send home and send empty show a price and a time before the tap.
     const other = w.net.hubs.findIndex((_, i) => i !== truck.hub);
     const run = emptyRun(w, truck, truck.hub, other);

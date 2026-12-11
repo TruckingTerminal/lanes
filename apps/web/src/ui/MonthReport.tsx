@@ -3,7 +3,8 @@ import { moving } from "../motion.js";
 import { Fragment, type JSX } from "preact";
 import { PENDING } from "../copy-pending.js";
 import { closedMonths, monthReport, moneyEvents, openMonth, shownReport, type MoneyEvent, type MonthReport } from "../books.js";
-import { MONTH, NEWS } from "../copy.js";
+import { DELIVERED, MONTH, NEWS } from "../copy.js";
+import { settlementShare } from "@lanes/engine";
 import { cls, fdFull, monthName, pct, shortDate } from "../format.js";
 import { isPhone, me, S, setTab, truckNo } from "../state.js";
 import { Card } from "./bits.js";
@@ -277,7 +278,7 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
           </tr>
           {r.spent.map((x) => (
             <Fragment key={x.line}>
-              <Row label={rowName(x.line)} value={amount(x.fd)} k={LINE_KEY[x.line]} />
+              <Row label={spentName(r, x.line, x.fd)} value={amount(x.fd)} k={LINE_KEY[x.line]} />
               {/* Page batch P14, item 1: of the Fuel row, the diesel burned idle or resting (a figure beside the books, no row). */}
               {x.line === "fuel" && b.fuelIdle ? (
                 <tr class="fuelidle">
@@ -514,6 +515,23 @@ export function ThisWeekCard(): JSX.Element | null {
   const w = S.game!.w;
   const rows = MoneyEventRows({ sinceT: w.t - 7 * w.cfg.time.gameMinutesPerDay });
   return rows ? <Card title={NEWS.thisWeek}>{rows}</Card> : null;
+}
+
+/**
+ * Page batch P16, item 6: a Spent row the pay cards carry under a name of their own (the settlement fee: rolling.ts payLine's
+ * row, DELIVERED.settlement) takes the cards' name where the row is the cards' rows to the
+ * FD: the books kept the month whole (OffCard, not partial) and its postings on the loads' own refs (OffCard.onCard, the
+ * cards' figures) come within half an FD of the row. A row with more in it (the lease minimum's unpaid part at a week's
+ * close, a rented trailer, a settlement fee on a sale) keeps the month's name, which the cards' sum does not make.
+ */
+export function spentName(r: MonthReport, line: string, fd: number): string {
+  // The producer's amendment: the settlement fee only. A pay card's lessor row counts the share past the part that paid the
+  // week's lease minimum (Rolling.tsx lessorRows), so the cards' "The lessor's 25%" figures come to less than the month's row
+  // by the minimums, and the month's row keeps its own name: one name over two sums read as an error.
+  const card = line === "settlement" ? DELIVERED.settlement : null;
+  const on = r.offCard && !r.offCard.partial ? r.offCard.onCard?.[line] : undefined;
+  if (!card || on === undefined || Math.abs(on - fd) >= 0.5 || !S.game) return rowName(line);
+  return card(pct(settlementShare(S.game.w.cfg)));
 }
 
 /** A row's name: the claims row carries the delivery windows' claims too (client batch 4, placeholder for the writer). */

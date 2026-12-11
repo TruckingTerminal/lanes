@@ -317,7 +317,7 @@ function words(a: NextAction): Words {
         reason: `${PENDING.strandedReason(exitLine(w, first))}${next ? ` ${PENDING.strandedNext(exitLine(w, next))}` : ""}`,
         button: exitButton(w, first),
         go: () => takeExit(t, first),
-        // Page batch P10, item 1: the run home ("Send home · back to work") takes a second tap, as on the Truck tab. Page batch
+        // Page batch P10, item 1: the run home ("Run home now, then keep working") takes a second tap, as on the Truck tab. Page batch
         // P11, item 1: a run to another town too (runTap).
         tap: { t, x: first.home ? exitHomeTap(w, first) : runTap(w, first, "now") },
       };

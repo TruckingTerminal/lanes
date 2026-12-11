@@ -218,6 +218,23 @@ export function nextRoundHH(w: World): string {
 /** The load sheet's line for a block: "Not yet: …", except a released load's, which is a sentence of its own (QA's 0.25.4 replay). */
 export const blockLine = (block: string): string => (block === FIXES.releasedByYou ? block : LOAD.blocked(block.replace(/\.\s*$/, "")));
 
+/**
+ * Page batch P16, item 4: which of the vetting walls blockReason gives a load (fraud.ts vettingBlock on the poster's vet
+ * level, fraud.vetting): "standard" (days in business short of standard.minAuthorityDays), "strictDate" (strict, the loads
+ * there and only the days short), "strict" (strict, the days or the loads short); null for any other block or none. Mirrors
+ * blockReason's own order: a load this company released says that first.
+ */
+export function vetWall(w: World, c: Company, l: Load): "standard" | "strictDate" | "strict" | null {
+  if (l.releasedBy?.includes(c.id)) return null;
+  const v = vettingBlock(w, c, l);
+  if (!v) return null;
+  const k = w.cfg.fraud.vetting;
+  if (v.startsWith("authority under") && l.vet === 1) return "standard";
+  if (v.startsWith("authority under") && c.delivered >= k.strict.minDelivered) return "strictDate";
+  if (v.startsWith("authority under") || v.startsWith("fewer than")) return "strict";
+  return null;
+}
+
 /** The chip's words for a load this company can't take (copy-first-ten-minutes.md, S2 "Blocked chips"). */
 export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLine: string | null = null): string | null {
   // QA's 0.25.3 replay: a load this company released comes back to the board, never to it (the red team's finding 1). Said

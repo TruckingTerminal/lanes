@@ -6,7 +6,7 @@ import { condition, crewed, hubMiles, ordersOf, rebuildable, rebuildCost, restin
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
 import { DISPATCHER, HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
-import { AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallFarther, wallLine, wallTrucks, waysOut } from "../../logic.js";
+import { AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallAt, wallFarther, wallLine, wallTrucks, waysOut } from "../../logic.js";
 import { freeDriverFor, isFreeDriver } from "../../nextstep.js";
 import { focusTruck } from "../../mapview.js";
 import { act, describe, isPhone, me, myTrucks, ownerOf, S, selectTruck, truckNo, useData, todaysTicker } from "../../state.js";
@@ -25,11 +25,11 @@ import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
 import { hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
-import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, SIT_FIGURE_HOURS, sitCostLine, sitFigure } from "../../sitsui.js";
+import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, leasePaidLines, SIT_FIGURE_HOURS, sitCostLine, sitFigure, sitWays } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
-import { paysFrom } from "../../exits.js";
+import { exitsFor, paysFrom } from "../../exits.js";
 import { confirmAct, confirmSpend } from "../Confirm.js";
 import { rebuild as rebuildLines, sell as sellLines, sellsFor } from "../../confirmspecs.js";
 import { CapsLine } from "../Caps.js";
@@ -120,8 +120,8 @@ function homeTimeLine(w: World, c: Company, t: Truck): string {
 /**
  * Send home (the director, 2026-11-09), on any truck, whenever the player asks; the home-time rule's 24 days stays the
  * rule for a driver's own demand (TiredAlerts). Never time off nobody asked for, and the days on the button:
- * - idle away from home, an owner-operator gets two: "Send home · back to work" (an empty run home, no days off) and
- *   "Home time · n days off" (send_home); a hired driver's Send home is home time, as its rule stands;
+ * - idle away from home, an owner-operator gets two: "Run home now, then keep working" (an empty run home, no days off) and
+ *   "Run home now for n days off" (send_home); a hired driver's Send home is home time, as its rule stands;
  * - working (loaded, heading to a pickup, loading or unloading, or running empty elsewhere), it's queued: home time after
  *   this delivery, so the load is never abandoned (labor.sendHomeWhileMoving). Once asked it says so, and the button goes.
  * An owner-operator's "back to work" after a delivery, and turning a truck that's running empty now, need the engine (the
@@ -191,13 +191,13 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
     );
   }
   // labor.sendHomeToWork: an owner-operator's home to work after the job in hand, no days off. Page batch P11, item 1: the
-  // two "Send home after this run" buttons queue a trip that can't be called off, so each takes P9's second tap, its row
+  // two after-this-load buttons ("Run home after this load, then keep working", "Head home after this load for N days off") queue a trip that can't be called off, so each takes P9's second tap, its row
   // saying what the order does (sitsui.ts afterHomeTap); the row's action is the one tap's send_home.
   const work = owner && w.cfg.labor.sendHomeToWork ? (
     <TwoTap t={t} x={afterHomeTap(w, c, t, "work", days)} go={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}>
       {(tap) => (
         <Btn primary={primary} class="wrapbtn" onClick={tap}>
-          {PENDING_RULES.homeAfterWork}
+          {PENDING_RULES.homeAfterWork(t.loadId !== null)}
         </Btn>
       )}
     </TwoTap>
@@ -210,7 +210,7 @@ function SendHomeActions({ t, primary }: { t: Truck; primary?: boolean }): JSX.E
       <TwoTap t={t} x={afterHomeTap(w, c, t, "days", days)} go={() => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeQueuedToast(w.cfg.fatigue.homeward.deadheadWithinMi.toLocaleString("en-US"), homeWaitDays(w)), "truck:sendHome")}>
         {(tap) => (
           <Btn primary={primary && !work} class="wrapbtn" onClick={tap}>
-            {PENDING.sendHomeAfter} · {PENDING.homeTimeDays(days)}
+            {PENDING.headHomeAfterDays(days, t.loadId !== null)}
           </Btn>
         )}
       </TwoTap>
@@ -385,10 +385,17 @@ function TodayCard(): JSX.Element | null {
   const lines = todaysTicker()
     .filter((l) => !l.cls.split(" ").includes("money"))
     .slice(0, 8);
-  if (!lines.length && !MoneyEventRows({ sinceT: midnight })) return null;
+  // Page batch P16, item 5: the day a lease week closes, each truck whose minimum the loads' shares met (sitsui.ts leasePaidLines).
+  const paid = leasePaidLines(w, me());
+  if (!lines.length && !paid.length && !MoneyEventRows({ sinceT: midnight })) return null;
   return (
     <Card class="todaycard" title={TRUCK.today}>
       {money}
+      {paid.map((x) => (
+        <p key={x} class="small leasepaid">
+          {x}
+        </p>
+      ))}
       {lines.map((l, i) => (
         <p key={i} class={cls("small", l.cls)}>
           {l.text}
@@ -464,6 +471,19 @@ function homeRuleLine(c: Company, d: Staff): string {
   return d.awayDays >= hm.afterDays ? HOME_RULE.on(hm.afterDays) : HOME_RULE.soon(hm.afterDays);
 }
 
+/**
+ * Page batch P16, item 4: the wall card's line under a vetting wall, from the ways the card itself draws: a load farther out
+ * to Book now (`farther`, its wallFarther line; with the figure, a Book now way among its ways), and the run buttons
+ * (with the figure, a run way among SitWays; else WaysOutRows' exits, the "Ways out" rows).
+ */
+function vetOpenLine(t: Truck, figure: boolean, farther: boolean): string | null {
+  const w = S.game!.w;
+  const ways = figure ? sitWays(w, ownerOf(t), t) : [];
+  const book = farther || ways.some((x) => x.kind === "book");
+  const move = figure ? (ways.some((x) => x.kind === "run") ? "Run empty" : null) : exitsFor(w, me(), t).length > 0 ? PENDING.waysOutTitle : null;
+  return PENDING.vetOpen(book, move);
+}
+
 function IdleAlerts(): JSX.Element {
   const w = S.game!.w;
   // dispatcher.limits (the director's rulings 5 to 7 of 2026-12-08): one clock in the title, the reason in one figure from
@@ -478,6 +498,8 @@ function IdleAlerts(): JSX.Element {
         const farther = wallFarther(t);
         return (
           <Card key={`wall-${t.id}`} alert need={`wall:${t.id}`} title={wallLine(t)}>
+            {/* Page batch P16, item 4: under a vetting wall, the ways this card shows. */}
+            {wallAt(t).vet && vetOpenLine(t, figure !== null, farther !== null) ? <p class="small vetopen">{vetOpenLine(t, figure !== null, farther !== null)}</p> : null}
             {farther ? <p class="small wallfarther">{farther}</p> : null}
             {/* Page batch P15, item 8(a): what sitting costs a day. */}
             {limits && sitCostLine(w, t) ? <p class="small sitcost">{sitCostLine(w, t)}</p> : null}
@@ -737,8 +759,9 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
               does with its figures (sitsui.ts returnLeaseTap). */}
           {/* Page batch P13, item 11: inside the lease's minimum term the engine refuses the return (capacity.ts returnLease), so
               no button: one muted line in its place says when it opens (sitsui.ts returnLeaseOpens). */}
+          {/* Page batch P16, item 10(c): on a phone the line stands under the action row (below), not inside the closed ⋯. */}
           {t.lease === "lessor" && returnLeaseOpens(w, t) !== null ? (
-            <span class="muted small returnopens">{returnLeaseOpens(w, t)}</span>
+            isPhone() ? null : <span class="muted small returnopens">{returnLeaseOpens(w, t)}</span>
           ) : t.lease === "lessor" && t.status === "idle" ? (
             <TwoTap t={t} x={returnLeaseTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Lease returned")}>
               {(tap) => <Btn onClick={tap}>Return lease</Btn>}
@@ -793,6 +816,9 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
         <StatusLine t={t} />
         {t.breakdownMin > 0 && t.status !== "loaded" ? <span class="bad"> · stopped</span> : null}
       </p>
+      {/* Page batch P16, item 9: on the driver's days off the truck stands idle with its driver on it, so the day's-end fuel
+          is charged; the idle card's line says what sitting costs a day. */}
+      {limitsShown(w) && t.status === "idle" && resting(w, t) && sitCostLine(w, t) ? <p class="small sitcost">{sitCostLine(w, t)}</p> : null}
       {/* Page batch P5, B3: heading empty to a pickup the dispatcher won past your own empty miles, said once. */}
       {wonFarLine(w, c, t) ? <p class="small muted">{wonFarLine(w, c, t)}</p> : null}
       {/* dispatcher.limits.reach (ruling 2): how far the dispatcher looks for this idle truck now, and your own figure. */}
@@ -827,6 +853,7 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
         ) : null}
         {/* Send home on any truck, whenever the player asks (the director, 2026-11-09); the tired card has its own. */}
         {tiredTrucks().includes(t) ? null : <SendHomeActions t={t} />}
+        {/* Page batch P16, item 10(c): ⋯ is not drawn when its row holds nothing (page.html: .overflow with an empty row). */}
         {isPhone() ? (t.status === "idle" || t.status === "parked" || t.defects > 0 || (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty) ? (
           <details class="overflow">
             <summary aria-label="More actions">⋯</summary>
@@ -836,6 +863,8 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           more
         )}
       </div>
+      {/* Page batch P16, item 10(c): on a phone, Return lease's opening day on the card itself, inside the lease's term. */}
+      {isPhone() && t.lease === "lessor" && returnLeaseOpens(w, t) !== null ? <p class="muted small returnopens">{returnLeaseOpens(w, t)}</p> : null}
       {/* Item 13: Scrap in a row of its own at the card's foot, apart from Sell and the rest; it asks first. */}
       <div class="row scraprow" onClick={stop}>
         <TruckAssetActions t={t} only="scrap" />

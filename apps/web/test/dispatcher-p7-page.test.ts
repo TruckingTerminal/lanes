@@ -10,7 +10,7 @@ import { DELIVERED, DOCK } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, didLines, insteadLine, jobLine, nextMarkLine, nextThree, noBidLine, placeWithState, wouldBidOf } from "../src/limitsui.js";
+import { didLine, didLines, insteadLine, nextMarkLine, nextThree, noBidLine, placeWithState, wouldBidOf } from "../src/limitsui.js";
 import { checkIdleAlerts, todayIdleLine } from "../src/logic.js";
 import { mergeCost } from "../src/moneymotion.js";
 import { deliveredCash, lessorRowsOf, payLine, wholeLine } from "../src/rolling.js";
@@ -471,7 +471,9 @@ describe("7: words", () => {
 });
 
 describe("10: a truck on a job reads the engine's answer for the load after this one", () => {
-  it("wouldBidOf answers for a truck on a job; the line is its reading when it names a bid, else the rules' own", async () => {
+  // Page batch P16, item 1: jobLine (nextJobBids) is gone; a truck on a job reads the engine's answer as an idle truck's
+  // line does, and an answer not yet planned (notFree) says so with when it starts (dispatcher-p16-page).
+  it("wouldBidOf answers for a truck on a job; the line is its reading when it reads the truck, and says when it starts when it doesn't", async () => {
     const { g, c, truck } = await sitting(0);
     withCfg(g, (x) => ({ ...x, windows: { ...x.windows!, enabled: true } }));
     const w = g.w;
@@ -481,29 +483,24 @@ describe("10: a truck on a job reads the engine's answer for the load after this
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: first.l.id })).toEqual({ ok: true });
     let read = 0;
     let planned = 0;
-    let named = 0;
-    let plain = 0;
+    let notFree = 0;
     await withGame(g, () => {
       for (let h = 0; h < 72 && truck.status !== "idle"; h++) {
         if (truck.nextLoadId === undefined) {
           const ans = wouldBidOf(w, c, truck);
           expect(ans).not.toBeNull();
           read++;
-          if (ans!.skip === null) planned++;
           const line = insteadLine(w, c, truck);
-          const job = jobLine(w, c, truck);
-          if (ans!.skip === null && ans!.bids.length) {
-            expect(line).toBe(job);
-            expect(line.startsWith(`As things stand, your dispatcher bids on `)).toBe(true);
+          if (ans!.skip === null) {
+            planned++;
+            expect(line).toContain("as the board stands");
             expect(line).toContain(whenAt(w, ans!.roundT));
-            named++;
-          } else {
-            // No bid to name: the rules' own line, never a "nothing" the round can belie.
-            expect(job).toBeNull();
-            expect(line.startsWith("As things stand")).toBe(false);
-            expect(line).not.toContain("nothing your dispatcher would bid on");
-            plain++;
+            expect(line).toMatch(/once it is empty\.$|once it is empty\. /);
+          } else if (ans!.skip === "notFree") {
+            notFree++;
+            expect(line.startsWith("Leave it: your dispatcher hasn't looked for this truck's next load yet.")).toBe(true);
           }
+          expect(line).not.toContain("nothing your dispatcher would bid on");
         }
         g.stepHour();
       }
@@ -511,9 +508,9 @@ describe("10: a truck on a job reads the engine's answer for the load after this
     expect(read).toBeGreaterThan(0);
     // A truck planned one load ahead (windows.ts dispatchPlan: free within planAheadHoursHuman): the engine reads it.
     expect(planned).toBeGreaterThan(0);
-    expect(named + plain).toBe(read);
     expect("nextJobNone" in PENDING).toBe(false);
-    expect(PENDING.nextJobBids(1, "dry van", "Sun 06:00", "A, TX", "B, TX")).toBe("As things stand, your dispatcher bids on A, TX → B, TX at Sun 06:00.");
+    expect("nextJobBids" in PENDING).toBe(false);
+    void notFree;
   }, 300_000);
 });
 
@@ -543,7 +540,8 @@ describe("12: the lease minimum's chip gives Today's figure", () => {
     for (const taken of [318.4, 318.49, 318.5, 319.2]) {
       const chip = mergeCost(null, taken, "lease", 0);
       const today = leaseMinimumLine(w, { truckId: truck.id, minimumFd: taken, paidFd: 0, takenFd: taken, companyId: c.id });
-      expect(today).toContain(`${fdFull(chip.fd)} FD`);
+      // Page batch P16, item 5: the figure that came out of cash, as the chip gives it.
+      expect(today).toContain(`so ${fdFull(chip.fd)} came out of cash`);
       expect(fdFull(Math.round(chip.fd))).toBe(fdFull(Math.round(taken)));
     }
     // Merged, the figures add as their rows read.

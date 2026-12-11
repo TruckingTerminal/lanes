@@ -213,7 +213,8 @@ describe("milestones (milestones.ts)", () => {
     const win = g.w.cfg.guide.milestoneWindowDays;
     const seen = new Set<string>();
     const s = (k: string) => seen.has(k);
-    const month = c.createdDay + 30;
+    // Page batch P16, item 10(a): the books' first close by the world's calendar, not 30 days from the start.
+    const month = (Math.floor(c.createdDay / g.w.cfg.time.daysPerMonth) + 1) * g.w.cfg.time.daysPerMonth;
     // Before the window: no month-close line.
     expect(milestones(g.w, c).find((m) => m.key === "monthClose")).toMatchObject({ day: month, happened: false });
     g.w.t = (month - win - 1) * perDay;

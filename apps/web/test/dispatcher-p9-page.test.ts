@@ -305,7 +305,7 @@ describe("2: a second tap before a way out that books a load or runs the truck e
       // Page batch P11, item 1: a run to another town names the town, as the button did.
       const to = `Send it to ${hubWithState(w, 3)}? 708 mi empty · about 596 FD from cash`;
       expect(confirmWords(w, run)).toEqual({ ask: to, go: "Run empty" });
-      expect(confirmWords(w, home)).toEqual({ ask: "Send it home? 1,021 mi empty · about 917 FD from cash", go: "Send home" });
+      expect(confirmWords(w, home)).toEqual({ ask: "Run it home, then keep working? 1,021 mi empty · about 917 FD from cash", go: "Run home" });
       expect(confirmOf(w, truck, [run], t.open)?.ask).toBe(to);
       // A cost that moves: the first step.
       const dearer = { ...run, facts: "708 mi · about 640 FD from cash", exit: { ...(run as Extract<SitWay, { kind: "run" }>).exit, fd: "640" } } as SitWay;

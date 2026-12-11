@@ -89,6 +89,11 @@ html[data-motion="full"] .badge.live::before { animation: blink 2s steps(2, end)
 /* Cards and panels */
 .card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .card.walk { border-color: var(--accent, var(--border)); }
+/* Page batch P16, item 10(e): Julia's buttons inside her frame where her step sits inside another card (the pay card's
+   "Getting paid"): outlined in the frame's colour, so the card's own filled OK is told apart from her Next. */
+.card .card.walk .btn, html[data-kit] .card .card.walk .btn { background: transparent; border: 2px solid var(--accent); border-image: none; color: var(--accent); }
+.card .card.walk .btn:hover, html[data-kit] .card .card.walk .btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.card .card.walk .btn::after { content: none; }
 .walkbody { display: flex; gap: 10px; align-items: flex-start; }
 .card.walk .welcome { max-width: 100%; justify-self: center; image-rendering: pixelated; }
 .walkbody .walktext { min-width: 0; flex: 1; display: grid; gap: 6px; }
@@ -273,6 +278,8 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .overflow > summary { list-style: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .overflow > summary::-webkit-details-marker { display: none; }
 .overflow[open] { flex-basis: 100%; }
+/* Page batch P16, item 10(c): the truck card's ⋯ is not drawn when its row holds nothing (home time, a leased truck). */
+.overflow:has(> .row:empty) { display: none; }
 .explainhead .grow { min-width: 0; }
 .explainnow { padding: 6px 0; border-top: 1px solid var(--border); }
 .explainx { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-secondary); font-size: 24px; cursor: pointer; }

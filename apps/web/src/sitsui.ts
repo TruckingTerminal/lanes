@@ -49,6 +49,7 @@ import {
   truckFloor,
   vetAllowed,
   weekRent,
+  weeklyMinimumRentFd,
   whySits,
   windowsOn,
   roundT,
@@ -69,6 +70,7 @@ import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAI
 import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, hubWithState, limitsShown, nextThree, placeWithState, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { sitCostOf } from "./ledger.js";
+import { booksSawT, rentChargedAt } from "./books.js";
 import { truckNumber } from "./trucknos.js";
 import { truckPlan, whenAt } from "./windowsui.js";
 
@@ -1348,10 +1350,10 @@ export interface TapAsk {
 
 /**
  * The truck card's home buttons that start an empty run home on one tap, or take the truck off work for days:
- * `work`, "Send home · back to work" on an idle truck (reposition_truck home); `days`, "Home time · N days off" on an idle
+ * `work`, "Run home now, then keep working" on an idle truck (reposition_truck home); `days`, "Run home now for N days off" on an idle
  * truck, and What now?'s home-due "Send home" (send_home: home empty, then days off); `nowWork` and `nowDays`, "Send home
  * now …" on a truck running empty, which turns it for home from the nearest town (send_home under labor.turnWhileEmpty).
- * "Send home after this run" queues the trip and costs nothing now, so it has none.
+ * Its after-this-load buttons queue the trip and costs nothing now, so it has none.
  */
 export type HomeWhich = "work" | "days" | "nowWork" | "nowDays";
 
@@ -1384,7 +1386,7 @@ export function homeTap(w: World, c: Company, t: Truck, which: HomeWhich, days: 
   };
 }
 
-/** The ways-out list's run home (ui/WaysOut.tsx, "Send home · back to work"): its confirm, from the row's own figures. */
+/** The ways-out list's run home (ui/WaysOut.tsx, "Run home now, then keep working"): its confirm, from the row's own figures. */
 export function exitHomeTap(w: World, e: Exit): TapAsk {
   return { key: `home:exit:${e.hub}`, sig: [w.round, e.hub, e.mi, e.fd, e.cash].join("|"), ask: PENDING.sitConfirmRun(e.mi, e.fd, e.cash, true), go: PENDING.sitConfirmHomeGo };
 }
@@ -1442,7 +1444,7 @@ export function queuedJob(w: World, c: Company, t: Truck): { lane: string | null
 }
 
 /**
- * The truck card's two "Send home after this run" buttons (ui/panels/Fleet.tsx SendHomeActions) and Needs you's "Send home
+ * The truck card's two after-this-load buttons ("Run home after this load, then keep working", "Head home after this load for N days off") (ui/panels/Fleet.tsx SendHomeActions) and Needs you's "Send home
  * when idle" (logic.tsx needsInView), which queue the trip home for after the job (send_home on a truck at work):
  * `work`, back to work (Truck.homeAfter), with the miles home when one job is named; `days`, home time (the drivers'
  * wantsHome), with the queued line's rule and the days off. Neither can be called off (no action clears either). `sig`: the
@@ -1459,8 +1461,8 @@ export function afterHomeTap(w: World, c: Company, t: Truck, which: "work" | "da
   return {
     key: `home:after:${which}`,
     sig: [w.round, t.status, t.loadId ?? "", t.nextLoadId ?? "", job.mi ?? "", run?.fd ?? "", due ?? "", which === "work" ? "" : days].join("|"),
-    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi, run?.fd ?? null, run?.cash ?? false) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days, due, job.end && job.mi && run ? PENDING.afterDaysRun(job.end, job.mi, run.fd, run.cash) : null),
-    go: which === "work" ? PENDING.sitConfirmHomeGo : PENDING.homeConfirmDaysGo,
+    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi, run?.fd ?? null, run?.cash ?? false, t.loadId !== null) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days, due, job.end && job.mi && run ? PENDING.afterDaysRun(job.end, job.mi, run.fd, run.cash) : null, t.loadId !== null),
+    go: which === "work" ? PENDING.sitConfirmHomeGo : PENDING.afterDaysConfirmGo,
   };
 }
 
@@ -1608,7 +1610,54 @@ export const askStands = (open: SitConfirm | null, t: { id: number }, x: TapAsk)
 export function leaseMinimumLine(w: World, e: { truckId: number; minimumFd: number; paidFd: number; takenFd: number; companyId: number }): string {
   const t = w.trucks[e.truckId - 1];
   const many = (w.trucksByCompany.get(e.companyId)?.filter((x) => x.status !== "retired").length ?? 0) > 1;
-  return PENDING.todayLeaseMinimum(fdFull(Math.round(e.takenFd)), fdFull(Math.round(e.minimumFd)), e.paidFd >= 0.5, many && t ? truckNumber(w, t) : null);
+  // Page batch P16, item 5: the part the loads paid as the minimum less what cash paid, in the whole figures shown.
+  const min = Math.round(e.minimumFd);
+  const taken = Math.round(e.takenFd);
+  return PENDING.todayLeaseMinimum(fdFull(taken), fdFull(min), e.paidFd >= 0.5 ? fdFull(Math.max(0, min - taken)) : null, whenAt(w, w.t), many && t ? truckNumber(w, t) : null);
+}
+
+/**
+ * Page batch P16, item 5: Today's lines on the day a lease week closes (capacity.ts chargeMinimumRent at the first minute of
+ * days 7, 14, ...: rentWeekOfT's weeks), for each of the company's trucks billed a minimum then (economics.ts
+ * weeklyMinimumRentFd over 0, not retired, on the books before the close) that the books saw no charge for at that minute
+ * (books.ts rentChargedAt): the week's lessor shares met its minimum and cash paid nothing. A truck charged has the engine's
+ * own line (the GameEvent leaseMinimum, leaseMinimumLine). Empty on any other day, or with leases off.
+ */
+export function leasePaidLines(w: World, c: Company): string[] {
+  const dayMin = w.cfg.time.gameMinutesPerDay;
+  const day = dayOf(w.t, w.cfg);
+  const closeT = day * dayMin;
+  // The books must have been reading the ledger at the close (books.ts booksSawT), or no charge seen says nothing.
+  if (!w.cfg.freeEntry.leases.enabled || day === 0 || day % 7 !== 0 || c.createdDay >= day || !booksSawT(w, closeT)) return [];
+  const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
+  const out: string[] = [];
+  for (const t of trucks) {
+    const min = weeklyMinimumRentFd(w.cfg, t);
+    if (!(min > 0) || (t.lease === "lessor" && (t.leasedDay ?? 0) >= day) || rentChargedAt(w, c, t.id, closeT) !== null) continue;
+    out.push(PENDING.todayLeasePaid(fdFull(Math.round(min)), trucks.length > 1 ? truckNumber(w, t) : null));
+  }
+  return out;
+}
+
+/**
+ * Page batch P16, item 5: Money's lease minimum this week, from the truck cards' own figures (engine weekRent per truck: its
+ * minimum and what the lessor's shares paid of it, in whole FD, the paid capped at the minimum, as leaseLine says "met"):
+ * the sum of the minimums, the sum paid, and whether every truck's is met. Null with none billed.
+ */
+export function leaseWeekPaid(w: World, c: Company): { minFd: number; paidFd: number; all: boolean } | null {
+  let minFd = 0;
+  let paidFd = 0;
+  let all = true;
+  for (const t of w.trucksByCompany.get(c.id) ?? []) {
+    const r = weekRent(w, t);
+    if (!r) continue;
+    const min = Math.round(r.minimumFd);
+    const paid = Math.min(min, Math.round(r.paidFd));
+    minFd += min;
+    paidFd += paid;
+    if (paid < min) all = false;
+  }
+  return minFd > 0 ? { minFd, paidFd, all } : null;
 }
 
 /** The sat card's minimum line: how much of the week's minimum the loads have paid, capped (null for a truck it doesn't bill). */

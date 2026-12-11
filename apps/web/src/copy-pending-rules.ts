@@ -15,23 +15,26 @@ export const PENDING_RULES = {
   // Fleet.tsx SendHomeActions under labor.sendHomeToWork: an owner-operator's truck at work, home to work after the job.
   // Client pass 2 (the director): the button is "Send home after this run" (the writer's), and the queued line and toast
   // say what was chosen: back to work, no days off.
-  homeAfterWork: "Send home after this run · back to work",
-  homeAfterWorkToast: "Home after this run, then back to work",
+  // Page batch P16, item 8: the button says what it does ("back to work" read as "cancel home"): `load`, the truck has a
+  // load in hand (Truck.loadId), else it is on a run with none.
+  homeAfterWork: (load = true) => `Run home after this ${load ? "load" : "run"}, then keep working`,
+  homeAfterWorkToast: "Runs home after this run, then keeps working",
   // QA's 0.24.1 replay, item 10: no days off, so the days-away count doesn't clear (the director's H: "your days-away count
   // won't clear").
-  homeAfterWorkQueued: "Home after this run, then back to work. With no days off, the days-away count doesn't clear.",
+  homeAfterWorkQueued: "Runs home after this run, then keeps working. With no days off, the days-away count doesn't clear.",
   // Page batch P11, item 3 (Fleet.tsx SendHomeActions, in place of homeAfterWorkQueued): the job the run home follows
   // (`lane`, "Los Angeles → Cheyenne": the load booked ahead when there is one, else the job in hand; null for an empty run
   // with no load), the engine's rule that a load booked ahead goes first (trips.ts setIdle), and, when the page names the job,
   // the miles home from where it ends (`end` its town, `mi` the engine's leg miles, world.ts placeLegMiles, as trips.ts
   // startEmptyRun drives it; null when it ends at home).
   homeAfterWorkQueuedJob: (lane: string | null, end: string | null, mi: string | null) =>
-    `Home after ${lane ?? "this run"}, then back to work${end && mi ? `: about ${mi} mi empty from ${end}` : ""}. A load booked ahead goes first. With no days off, the days-away count doesn't clear.`,
+    `Runs home after ${lane ?? "this run"}, then keeps working${end && mi ? `: about ${mi} mi empty from ${end}` : ""}. A load booked ahead goes first. With no days off, the days-away count doesn't clear.`,
   // Under labor.turnWhileEmpty: a truck running empty turns now. An owner-operator gets both buttons, as at work.
-  sendHomeNowWork: "Send home now · back to work",
-  sendHomeNowDays: (days: number) => `Send home now · Home time · ${days} ${days === 1 ? "day" : "days"} off`,
+  // Page batch P16, item 8: what each does, in the idle buttons' words.
+  sendHomeNowWork: "Run home now, then keep working",
+  sendHomeNowDays: (days: number) => `Run home now for ${days} ${days === 1 ? "day" : "days"} off`,
   turnedToast: "Turned: it heads there from the nearest town",
-  turnedWorkToast: "Turned for home: back to work from there, no days off",
+  turnedWorkToast: "Turned for home: it keeps working from there, no days off",
   turnedDaysToast: "Turned for home: days off when it gets there",
   // Dispatcher.tsx under businesses.parking.stopInTown: the night choice the shoulder ticket assumes. Client batch 8c item
   // 68 (the director, 2026-11-12): what it does today, honestly; it applies at a leg's start only (trips.ts moveTrucks).

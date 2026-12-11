@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { handReachMi, homeMiles, hubMiles, placeOfHub, type Company, type Truck, type World } from "@lanes/engine";
+import { handReachMi, homeMiles, hubMiles, placeOfHub, resting, type Company, type Truck, type World } from "@lanes/engine";
 import { rateShown } from "../board.js";
 import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
@@ -327,7 +327,8 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
   const stop = (ev: MouseEvent) => ev.stopPropagation();
   // The producer's amendment (page batch P15, item 8(a)): what sitting costs a day, under the Leave-it line of an idle truck
   // with no card of its own at the top of the tab (the wall, idle and sat cards give it there: logic.tsx wallTrucks, stuckTrucks).
-  const sit = t.status === "idle" && !wallTrucks().some((x) => x.id === t.id) && !stuckTrucks().some((x) => x.id === t.id) ? sitCostLine(w, t) : null;
+  // Page batch P16: nor on home time, where the truck's card gives it (Fleet.tsx); it stood twice on that card.
+  const sit = t.status === "idle" && !resting(w, t) && !wallTrucks().some((x) => x.id === t.id) && !stuckTrucks().some((x) => x.id === t.id) ? sitCostLine(w, t) : null;
   if (!open) {
     const taken = slotTakenLine(w, c, t);
     return taken ? <p class="small" onClick={stop}>{taken}</p> : null;

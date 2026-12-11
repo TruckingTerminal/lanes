@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { emptyRunCost, homewardFrom, hubMiles, logDispatch, nearestPayingLoad, noLoadFor, placeEndsInRegion, placeOfHub, regionRadiusMi, whySits, type Company, type StandingOrder, type Truck } from "@lanes/engine";
+import { emptyRunCost, homewardFrom, hubMiles, logDispatch, nearestPayingLoad, nextRoundT, noLoadFor, placeEndsInRegion, placeOfHub, regionRadiusMi, whySits, type Company, type StandingOrder, type Truck } from "@lanes/engine";
 import { fdFull } from "../src/format.js";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DH_CAP, DH_CAP_LIMITS, formOf, ordersFrom, REPO_MI } from "../src/dispatcherform.js";
 import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { cashShareWords, didLines, emptyRunShown, noticeLine, placeWithState, regionChoices, roundHH, RUN_AFTER_ROUNDS, runCounted, sheetChoice, switchOnOrders, wouldBidOf } from "../src/limitsui.js";
+import { cashShareWords, didLines, emptyRunShown, noticeFate, noticeLine, placeWithState, regionChoices, roundHH, RUN_AFTER_ROUNDS, runCounted, sheetChoice, switchOnOrders, wouldBidOf } from "../src/limitsui.js";
 import { idleHours, idleLabel, idleTitle, idleWhy, satTitle, satTruck } from "../src/logic.js";
 import { emptyRun } from "../src/rolling.js";
 import { paysFrom } from "../src/exits.js";
@@ -112,7 +112,8 @@ describe("the log reads from its entries alone (ruling 2; the review's E3 and E4
       // Page batch P15, item 4: lost to a lower rate over the floor: what priced it.
       PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck nearer the pickup", ", 237 mi empty") + PENDING.didOverFloor(c.orders[0]?.kind === "bid" && c.orders[0].price.mode === "clearsNear"),
     ]);
-    expect(lines[1]).toBe(`${when} · Truck ${no} won't go to ${hub(3)}: no load there pays this truck now. Will run empty to ${hub(4)} at ${whenAt(w, w.t + 1440)} instead, about 1,020 FD.`);
+    // Page batch P16, item 2: a planned run, which goes only if a load there still pays then.
+    expect(lines[1]).toBe(`${when} · Truck ${no} won't go to ${hub(3)}: no load there pays this truck now. Planned an empty run to ${hub(4)} at ${whenAt(w, w.t + 1440)} instead, about 1,020 FD, which goes only if a load there still pays then.`);
     expect(lines[3]).toBe(`${when} · Truck ${no} passed ${lane}: it would have bid 3.92 a mile, under your floor of 4.20`);
     // A day later, with the rounds run and the orders changed, every line reads the same.
     const t0 = w.t;
@@ -160,11 +161,18 @@ describe("the notice as posted (ruling 2)", () => {
       const now = paysFrom(w, c, truck, hub)!;
       const pay = `${now} ${now === 1 ? "load there pays" : "loads there pay"}`;
       // The live run test counts none of the run (0.27.0, emptyRun.paysShare 0), so the line never says "even after the run".
-      expect(line).toBe(`Runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you act: 684 mi, costing about 890 FD. ${pay} this truck.`);
+      // Page batch P16, item 2: where the engine's test fails as things stand (noticeFate), the plan and that it won't run,
+      // with the same frozen figures; never "Runs".
+      const fate = noticeFate(w, c, truck);
+      const wont = (changed: string | null) => PENDING.noticeWontRun(placeWithState(w, placeOfHub(hub)), whenAt(w, w.t + 720), "684", "890", false, fate!.cause!, cashShareWords(w), whenAt(w, nextRoundT(w)), fate!.then, changed);
+      if (fate?.cause) expect(line).toBe(wont(null));
+      else expect(line).toBe(`Runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you act: 684 mi, costing about 890 FD. ${pay} this truck.`);
+      expect(line).toContain("684 mi");
       // Not re-priced: the run's own price now is another figure, and the line keeps the posted one.
       expect(Math.round(emptyRun(w, truck, truck.hub, hub).costFd)).not.toBe(890);
       logDispatch(w, c, { kind: "notice", step: "repost", t: w.t, truckId: truck.id, hub, round: w.round + 1, via: "order", dueT: w.t + 720, emptyMi: 684.4, costFd: 890.2, payingLoads: 4, was: { hub: 3, cause: "loads" } });
-      expect(noticeLine(w, c, truck)).toBe(`Plan changed: no load at ${placeWithState(w, placeOfHub(3))} pays this truck any more. Now runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you act: 684 mi, costing about 890 FD. ${pay} this truck.`);
+      if (fate?.cause) expect(noticeLine(w, c, truck)).toBe(wont(`no load at ${placeWithState(w, placeOfHub(3))} pays this truck any more`));
+      else expect(noticeLine(w, c, truck)).toBe(`Plan changed: no load at ${placeWithState(w, placeOfHub(3))} pays this truck any more. Now runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you act: 684 mi, costing about 890 FD. ${pay} this truck.`);
       // An as-built notice (no frozen figures): the old line, priced by the page.
       truck.moveNotice = { round: w.round + 1, hub, postedRound: w.round };
       expect(noticeLine(w, c, truck)).toContain("unless you book or bid");
@@ -320,7 +328,8 @@ describe("the idle reasons (ruling 6) and the ways out by reason (ruling 7)", ()
       expect(sitFigure(w, truck)).toBe(PENDING.sitLosing(n, trailer, hh, from, to, "4.76", lane, "Trujillo & Sons", "4.06", null, false, losingWhat(c)));
       expect(sitFigure(w, truck)).toContain(`:00. Its bids are losing. Its last bid: 4.76 a mile on ${lane}; Trujillo & Sons won at 4.06.`);
       logDispatch(w, c, { ...lost, rate: 4.9, lostTo: { companyId: 1, rate: 5.2, name: "Trujillo & Sons", why: "nearer" } });
-      expect(sitFigure(w, truck)).toContain("Trujillo & Sons won at 5.20 with a truck nearer the pickup.");
+      // Page batch P16, item 10(d): a carrier that bid more won: said so, with the award rule.
+      expect(sitFigure(w, truck)).toContain("Trujillo & Sons won at 5.20, above your 4.90: a load goes on rate, the carrier's record, its home market and how near its truck is, and it won with a truck nearer the pickup.");
       logDispatch(w, c, { ...lost, rate: 5 });
       expect(sitFigure(w, truck)).toContain("; no carrier took it.");
       // "It has sat out N bidding rounds" goes with the limits on.

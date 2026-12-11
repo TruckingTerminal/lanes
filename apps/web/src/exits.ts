@@ -26,9 +26,11 @@ export interface Exit {
 export const EXIT_WITHIN_MI = 600;
 const EXIT_HUBS = 10;
 
-let memo: { w: World | null; t: number; at: Map<string, Exit[]>; pays: Map<string, number | null>; moves: Map<string, PayingMoves> } = { w: null, t: -1, at: new Map(), pays: new Map(), moves: new Map() };
+// Page batch P16, item 2: kept for the world's config too (as limitsui.ts wouldBidOf is), so a switch moved inside the minute
+// reads afresh.
+let memo: { w: World | null; t: number; cfg: unknown; at: Map<string, Exit[]>; pays: Map<string, number | null>; moves: Map<string, PayingMoves> } = { w: null, t: -1, cfg: null, at: new Map(), pays: new Map(), moves: new Map() };
 const fresh = (w: World) => {
-  if (memo.w !== w || memo.t !== w.t) memo = { w, t: w.t, at: new Map(), pays: new Map(), moves: new Map() };
+  if (memo.w !== w || memo.t !== w.t || memo.cfg !== w.cfg) memo = { w, t: w.t, cfg: w.cfg, at: new Map(), pays: new Map(), moves: new Map() };
 };
 
 /** The engine's run test for an idle truck (truckSits.ts payingMoves), read once a game minute per truck and its orders. */
@@ -93,4 +95,27 @@ export function exitsFor(w: World, c: Company, t: Truck): Exit[] {
   out.sort((a, b) => a.runFd - b.runFd || a.hub - b.hub);
   memo.at.set(key, out);
   return out;
+}
+
+/**
+ * The hub the reposition order would pick at the next round as things stand (board.ts orderTarget, which the engine does not
+ * export): the first reposition order whose idle rounds are up at that round (the round counts one more idle round first,
+ * board.ts runBoardRound) and whose hub passes the run test. Page batch P16, item 2 (limitsui.ts noticeFate).
+ */
+export function otherMarket(w: World, c: Company, t: Truck, m: PayingMoves): number | null {
+  for (const o of c.orders) {
+    if (o.kind !== "reposition" || t.idleRounds + 1 < o.afterIdleRounds) continue;
+    let target: number | null;
+    if (o.to === "nearestStarterHub") {
+      if (w.net.starterIdx.includes(t.hub)) continue;
+      target = w.net.starterIdx.reduce((best, s) => (hubMiles(w, t.hub, s) < hubMiles(w, t.hub, best) ? s : best));
+    } else if ("openLoadsWithinMi" in o.to) target = m.best(o.to.openLoadsWithinMi);
+    else {
+      const id = o.to.hubId;
+      target = w.net.hubs.findIndex((h) => h.id === id);
+    }
+    if (target === null || target < 0 || target === t.hub || m.fails(target) !== null) continue;
+    return target;
+  }
+  return null;
 }

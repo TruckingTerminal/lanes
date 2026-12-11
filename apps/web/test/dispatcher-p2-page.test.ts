@@ -35,7 +35,7 @@ import { exitsFor, paysFrom } from "../src/exits.js";
 import { breakdown } from "../src/explain.js";
 import { fdFull } from "../src/format.js";
 import { TestGame } from "../src/game.js";
-import { didLine, nextThree, noticeLine, switchOnOrders } from "../src/limitsui.js";
+import { didLine, nextThree, noticeFate, noticeLine, switchOnOrders } from "../src/limitsui.js";
 import { checkIdleAlerts, idleTitle, statusText, todayIdleLine } from "../src/logic.js";
 import { emptyRun, payLine, wholeLine } from "../src/rolling.js";
 import { boardSaidLine, bookedBy, dispatcherSaidAt, reachIdleLine, reachSheetLine, reachWidest, saidParts, sitFigure, wholeAsides } from "../src/sitsui.js";
@@ -167,15 +167,18 @@ describe("G2: every empty run's figure is what it takes from cash, said so", () 
     // The notice as posted, by its cash figure; one posted before cashFd: its cost, said as before.
     truck.moveNotice = { round: w.round + 1, hub, postedRound: w.round, emptyMi: x.mi, payingLoads: 2, dueT: w.t + 120, costFd: x.costFd, cashFd: x.cashFd };
     await withGame(g, () => {
-      expect(noticeLine(w, c, truck)).toContain(`mi, about ${fdFull(Math.round(x.cashFd))} FD from cash.`);
+      // Page batch P16, item 2: where the engine's test fails as things stand the line gives the plan, with the same figure.
+      const runs = noticeFate(w, c, truck)?.cause === null;
+      expect(noticeLine(w, c, truck)).toContain(runs ? `mi, about ${fdFull(Math.round(x.cashFd))} FD from cash.` : `mi, about ${fdFull(Math.round(x.cashFd))} FD from cash). `);
       delete truck.moveNotice!.cashFd;
-      expect(noticeLine(w, c, truck)).toContain(`costing about ${fdFull(Math.round(x.costFd))} FD`);
+      expect(noticeLine(w, c, truck)).toContain(runs ? `costing about ${fdFull(Math.round(x.costFd))} FD` : `mi, about ${fdFull(Math.round(x.costFd))} FD). `);
     });
     delete truck.moveNotice;
     // The log's notice and run lines: from the entry alone.
     const e = { t: w.t, truckId: truck.id, hub, via: "order" as const };
     logDispatch(w, c, { kind: "notice", round: w.round, step: "post", dueT: w.t + 60, emptyMi: x.mi, payingLoads: 2, costFd: x.costFd, cashFd: x.cashFd, ...e });
-    expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(new RegExp(`, about ${fdFull(Math.round(x.cashFd))} FD from cash, unless a load turns up\\.$`));
+    // Page batch P16, item 2: the post says the run is planned and when it goes.
+    expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(new RegExp(`, about ${fdFull(Math.round(x.cashFd))} FD from cash\\. It goes only if a load there still pays then and none in reach pays it where it stands\\.$`));
     logDispatch(w, c, { kind: "reposition", emptyMi: x.mi, costFd: x.costFd, ...e });
     expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(new RegExp(`, about ${fdFull(Math.round(x.costFd))} FD\\.$`));
     logDispatch(w, c, { kind: "reposition", emptyMi: x.mi, ...e });

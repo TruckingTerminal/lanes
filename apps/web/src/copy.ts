@@ -65,8 +65,9 @@ export const CONFIRM = {
 /** Every button answers (the writer's copy-player4.md, R20): BID's result, and BOOK NOW's refusal on a vetted load. */
 export const ANSWER = {
   bid: (rate: string, origin: string, dest: string, hh: string) => `Bid in: ${rate}/mi on ${origin} to ${dest}. It clears at ${hh}.`,
-  bookVetting: (days: number, loads: number, d: number, l: number) => `Strict vetting: needs ${days} days of authority and ${loads} loads delivered. You have ${d} and ${l}.`,
-  bookVettingStd: (days: number, d: number) => `Standard vetting: needs ${days} days of authority. You have ${d}.`,
+  // Page batch P16, item 4: whose rule it is and in plain words ("days in business", as the wall card says it).
+  bookVetting: (days: number, loads: number, d: number, l: number) => `This load's broker vets strictly: ${days} days in business and ${loads} loads delivered. You have ${d} ${d === 1 ? "day" : "days"} and ${l}.`,
+  bookVettingStd: (days: number, d: number) => `This load's broker vets: ${days} days in business. You have ${d}.`,
   ceiling: (ceiling: string) => `Above the ceiling: this shipper pays at most ${ceiling}/mi.`,
   lease: (make: string, hub: string, deposit: string) => `Leased: a ${make} at ${hub}, ${deposit} FD deposit paid. It's on the Truck tab.`,
   leaseDeposit: (fd: string, have: string) => `Deposit ${fd} FD: you have ${have}.`,
@@ -88,9 +89,10 @@ export const ANSWER = {
 
 /** One true reason, where the wall is (the writer's copy-player5.md, R22): the engine's first refusal, vetting before local-first. */
 export const WALL = {
-  vettingStandard: (days: number, date: string) => `Needs ${days}-day authority: yours reaches it ${date}.`,
-  vettingStrict: (days: number, n: number, d: number, l: number) => `Strict vetting: ${days} days' authority and ${n} loads. You have ${d} days, ${l} loads.`,
-  vettingStrictDate: (days: number, date: string) => `Strict vetting needs ${days} days' authority: yours reaches it on ${date}.`,
+  // Page batch P16, item 4: the board's chips and load sheet in the wall card's plain words ("days in business").
+  vettingStandard: (days: number, date: string) => `Its broker vets: ${days} days in business, which yours reaches ${date}.`,
+  vettingStrict: (days: number, n: number, d: number, l: number) => `Its broker vets strictly: ${days} days in business and ${n} loads delivered. You have ${d} days, ${l} loads.`,
+  vettingStrictDate: (days: number, date: string) => `Its broker vets strictly: ${days} days in business, which yours reaches on ${date}.`,
   localFirst: (hh: string) => `Local carriers first this round. Open to everyone from ${hh}.`,
   hot: "A hot load needs a team.",
   /** R22: one line under the board's header when every load in reach fails the same wall (engineering's, for the writer). */
@@ -1411,7 +1413,7 @@ export const MILESTONE = {
   },
   monthClose: {
     name: "Your first month",
-    before: (n: number) => `Your first month closes in ${n} days. Monthly bills land with it.`,
+    before: (n: number) => `Your first month closes in ${n === 1 ? "1 day" : `${n} days`}. Monthly bills land with it.`,
     at: (earned: string, spent: string, kept: string) => `Your first month: earned ${earned}, spent ${spent}, kept ${kept} FD.`,
     /** The director: until the engine's first month-close record exists. */
     atNoRecord: "Your first month has closed. Money has all of it.",

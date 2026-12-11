@@ -108,15 +108,16 @@ describe("1: the truck card's home buttons take a second tap", () => {
       const r = emptyRun(w, truck, truck.hub, c.homeHub);
       const work = homeTap(w, c, truck, "work", days);
       expect(work.ask).toBe(PENDING.sitConfirmRun(r.mi, r.fd, r.cash, true));
-      expect(work.ask).toMatch(/^Send it home\? [\d,]+ mi empty · /);
-      expect(work.go).toBe("Send home");
+      // Page batch P16, item 8: the buttons' own words.
+      expect(work.ask).toMatch(/^Run it home, then keep working\? [\d,]+ mi empty · /);
+      expect(work.go).toBe("Run home");
       const off = homeTap(w, c, truck, "days", days);
       // Page batch P13, item 3: for a leased truck whose days off run past the week's close, the minimum still due after it.
       const due = homeMinimumDue(w, truck, (r.arriveT ?? w.t) + days * w.cfg.time.gameMinutesPerDay);
-      expect(off.ask).toBe(`Home time? ${r.mi} mi empty · ${PENDING.sitConfirmRun(r.mi, r.fd, r.cash, true).split(" mi empty · ")[1]} · ${days} ${days === 1 ? "day" : "days"} off${due ? `. ${due}` : ""}`);
-      expect(off.go).toBe("Home time");
-      expect(PENDING.homeConfirmDays("310", "243", true, 2)).toBe("Home time? 310 mi empty · about 243 FD from cash · 2 days off");
-      expect(PENDING.sitConfirmRun("310", "243", true, true)).toBe("Send it home? 310 mi empty · about 243 FD from cash");
+      expect(off.ask).toBe(`Run it home for ${days} ${days === 1 ? "day" : "days"} off? ${r.mi} mi empty · ${PENDING.sitConfirmRun(r.mi, r.fd, r.cash, true).split(" mi empty · ")[1]}${due ? `. ${due}` : ""}`);
+      expect(off.go).toBe("Run home");
+      expect(PENDING.homeConfirmDays("310", "243", true, 2)).toBe("Run it home for 2 days off? 310 mi empty · about 243 FD from cash");
+      expect(PENDING.sitConfirmRun("310", "243", true, true)).toBe("Run it home, then keep working? 310 mi empty · about 243 FD from cash");
       // One source: the button's own price line carries the same miles and FD.
       const price = PENDING.movePrice(r.mi, r.fd, r.time, r.cash);
       expect(price).toContain(r.mi);
@@ -201,7 +202,7 @@ describe("1: the truck card's home buttons take a second tap", () => {
       const x = homeTap(w, a.c, a.truck, "nowDays", homeDaysOf(w, a.c));
       setTapConfirm(tapAsk(a.truck, x));
       expect(a.truck.targetHub).not.toBe(a.c.homeHub);
-      expect(x.ask).toMatch(/^Home time\? [\d,]+ mi empty · .* off$/);
+      expect(x.ask).toMatch(/^Run it home for \d+ days? off\? [\d,]+ mi empty · /);
       homePress(a.truck, "nowDays");
     });
     expect(b.g.act({ type: "send_home", truckId: b.truck.id }).ok).toBe(true);
@@ -213,8 +214,8 @@ describe("1: the truck card's home buttons take a second tap", () => {
     const { g, truck } = await sitting();
     await withGame(g, () => {
       const x = exitHomeTap(g.w, e as never);
-      expect(x.ask).toBe("Send it home? 1,021 mi empty · about 917 FD from cash");
-      expect(x.go).toBe("Send home");
+      expect(x.ask).toBe("Run it home, then keep working? 1,021 mi empty · about 917 FD from cash");
+      expect(x.go).toBe("Run home");
       setTapConfirm(tapAsk(truck, x));
       expect(askStands(S.tapConfirm, truck, exitHomeTap(g.w, { ...e, fd: "940" } as never))).toBe(false);
     });
@@ -224,7 +225,8 @@ describe("1: the truck card's home buttons take a second tap", () => {
     for (const k of ["work", "days", "nowWork", "nowDays"]) expect(fleet).toContain(`x={homeTap(w, c, t, "${k}", days)} go={(ev) => homePress(t, "${k}", ev)}`);
     // The two after this run queue the trip. Page batch P11, item 1: they take the row too, their action the one tap's.
     expect(fleet).toContain('go={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}');
-    expect(PENDING_RULES.homeAfterWork.length).toBeGreaterThan(0);
+    // Page batch P16, item 8: the button's words, a load in hand or a run.
+    expect(PENDING_RULES.homeAfterWork(true)).toBe("Run home after this load, then keep working");
     // Page batch P11, item 1: a run to another town takes the row too (runTap).
     expect(src("ui", "WaysOut.tsx")).toContain('<TwoTap t={t} x={e.home ? exitHomeTap(w, e) : runTap(w, e, "exit")} go={(ev) => takeExit(t, e, ev)}>');
     const now = src("ui", "WhatNow.tsx");

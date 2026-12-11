@@ -5,13 +5,13 @@ import { dayOf, type Company, type World } from "@lanes/engine";
 
 /** How long Julia's "your dispatcher bids when you don't" line stands after the first bid by hand, in game days (QA's 0.24.1 replay, item 12). */
 const DISPATCHER_LINE_DAYS = 2;
-import { settleShown, useSettled } from "../settle.js";
+import { SETTLE_MS, settleShown, useSettled } from "../settle.js";
 import { GAME_CONFIG } from "../game.js";
 import { haulSubject, ordersWait, reloadAhead, skippedSteps, stepDo, stepKey, stepText, walkProgress, walkSteps, type Mood, type WalkStep } from "../walkthrough.js";
 import { iuliiaFace, iuliiaMuted, iuliiaNow, setIuliiaMuted } from "../iuliia.js";
 import { ASSETS, hasAsset } from "../mapart.js";
 import { drawPortrait, type PortraitMood } from "../portrait.js";
-import { bumpData, myTrucks, S, setOnboard, setTab, toast, useData } from "../state.js";
+import { bumpData, isPhone, myTrucks, S, setOnboard, setSheet, setTab, toast, useData } from "../state.js";
 import { limitsShown } from "../limitsui.js";
 import { ARRIVAL, CAPTION, DISPATCHER, INTEL, NOW, TUTORIAL } from "../copy.js";
 import { firstLoadLocked, unlockedBy } from "../tutorial.js";
@@ -214,6 +214,71 @@ export function walkTop(card: Element | null): void {
         .reduce((m, b) => Math.max(m, b.getBoundingClientRect().bottom), 0);
       const top = card.getBoundingClientRect().top;
       if (top < bar + gap || top > window.innerHeight - 4 * gap) window.scrollBy({ top: top - bar - gap });
+    }),
+  );
+}
+
+/**
+ * Page batch P16, item 3: Julia's step card for the open tab, drawn at the top of its panel (Rack.tsx RackBody: StepMoment,
+ * FirstLoad), not one inside another card (the pay card's "Getting paid").
+ */
+export const STEP_CARD = ".panelbox > .walk.moment";
+
+/**
+ * Page batch P16, item 3: a tab opened by a tap on the tab bar (Rack.tsx Nav) opens at its top: with Julia's step for that
+ * tab showing (`step`), her card's top comes under the bar by walkTop's rule; else every box that scrolls the tab (`boxes`:
+ * the phone's .sheetbody, which every tab shares, and the laptop's .panelbox) goes back to 0, so one tab's scroll never
+ * carries over to the next. Returns which it did. Pure over its nodes, so a test passes its own.
+ */
+export function tabOpenScroll<T extends { scrollTop: number }>(step: Element | null, boxes: readonly T[], top: (card: Element) => void = walkTop): "step" | "top" {
+  if (step) {
+    top(step);
+    return "step";
+  }
+  for (const b of boxes) b.scrollTop = 0;
+  return "top";
+}
+export function tabTop(): void {
+  if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") return;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const step = document.querySelector(STEP_CARD);
+      // The producer's amendment: on a phone a tab that opens at Julia's step opens the sheet at full height. Her cards are
+      // taller than the half sheet, so with her card's top under the bar her Next stood under the tab bar.
+      if (step && isPhone()) setSheet("full");
+      tabOpenScroll(step, [...document.querySelectorAll<HTMLElement>(".sheetbody, .panelbox")]);
+    }),
+  );
+}
+
+/**
+ * Page batch P16, item 3: whether a card stands out of its scroll box's view: its top above the view's top (under the
+ * sticky bar), or lower than the view's foot less `foot` px (so a card whose head only peeps in counts as out).
+ */
+export const outOfView = (cardTop: number, viewTop: number, viewBottom: number, foot = 48): boolean => cardTop < viewTop || cardTop > viewBottom - foot;
+
+/**
+ * Page batch P16, item 3: after the player's OK on a pay card (Rolling.tsx), Julia's step card on the open tab, when it
+ * stands out of view, comes top under the bar (walkTop). A step card new to the screen shows only once the page has had
+ * no input for settle.ts SETTLE_MS, so where none stands two frames after the tap it is looked for once more just after
+ * that. Only from the tap: nothing here runs on the clock's own tick.
+ */
+export function stepIntoView(): void {
+  if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") return;
+  const look = (): boolean => {
+    const card = document.querySelector(STEP_CARD);
+    if (!card) return false;
+    const box = scrollBoxesOf(card, (el) => getComputedStyle(el).overflowY)[0] ?? null;
+    const view = box ? box.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const bar = [...document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")]
+      .filter((b) => getComputedStyle(b).position === "sticky")
+      .reduce((m, b) => Math.max(m, b.getBoundingClientRect().bottom), 0);
+    if (outOfView(card.getBoundingClientRect().top, Math.max(view.top, bar), Math.min(view.bottom, window.innerHeight))) walkTop(card);
+    return true;
+  };
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!look()) setTimeout(look, SETTLE_MS + 100);
     }),
   );
 }

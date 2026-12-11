@@ -8,6 +8,7 @@ import {
   placeOfHub,
   truckFloor,
   crewed,
+  dayOf,
   dispatcherWouldBid,
   dispatchLogOf,
   dispatchLogWithNoBids,
@@ -30,6 +31,7 @@ import {
   roundT,
   sitSince,
   teamOf,
+  windowsOn,
   type Company,
   type DispatcherWouldBid,
   type DispatchLogEntry,
@@ -40,11 +42,11 @@ import {
   type Truck,
   type World,
 } from "@lanes/engine";
-import { boardRows, ceilingShown, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
+import { boardRows, ceilingShown, daysOffLeft, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
-import { fdFull, hoursLabel, plural, profitSigned, TRAILER_NAME } from "./format.js";
-import { paysFrom } from "./exits.js";
+import { fdFull, hoursLabel, plural, profitSigned } from "./format.js";
+import { movesFor, otherMarket, paysFrom } from "./exits.js";
 import { emptyRun } from "./rolling.js";
 import { truckNumber } from "./trucknos.js";
 import { boardable, claimsAt, releaseCostFd, truckPlan, urgentFrom, whenAt } from "./windowsui.js";
@@ -289,9 +291,29 @@ export function wouldBidOf(w: World, c: Company, t: Truck, roundAt?: number): Di
   const hit = wouldMemo.at.get(key);
   if (hit && hit.orders === c.orders) return hit.ans;
   const raw = roundAt === undefined ? dispatcherWouldBid(w, c, t) : dispatcherWouldBid(w, c, t, roundAt);
-  const ans = raw && raw.bids.some((b) => b.offBoard) ? { ...raw, bids: raw.bids.filter((b) => !b.offBoard) } : raw;
+  const shown = raw && raw.bids.some((b) => b.offBoard) ? { ...raw, bids: raw.bids.filter((b) => !b.offBoard) } : raw;
+  const ans = shown ? idleByRound(w, t, shown) : shown;
   wouldMemo.at.set(key, { orders: c.orders, ans });
   return ans;
+}
+
+/**
+ * Page batch P16, item 1: a truck on a job is read now as planned ahead (windows.ts dispatchPlan, ahead: it also reads loads
+ * ready up to the day after it is free, planLoads). One that will be free by the round's minute is idle at the round, and an
+ * idle truck reads only the loads ready by the round's day (indexOpenLoads at the round's day, readyToday), so its bids and
+ * refusals on loads ready later are left out: the round would not read them.
+ */
+function idleByRound(w: World, t: Truck, ans: DispatcherWouldBid): DispatcherWouldBid {
+  if (ans.skip !== null || t.status === "idle" || !windowsOn(w)) return ans;
+  const free = freeOf(w, t);
+  if (free.why !== null || free.run.t > ans.roundT) return ans;
+  const day = dayOf(ans.roundT, w.cfg);
+  const later = (id: number): boolean => {
+    const l = w.loads.get(id);
+    return l?.readyT !== undefined && dayOf(l.readyT, w.cfg) > day;
+  };
+  if (!ans.bids.some((b) => later(b.loadId)) && ![...ans.wont.keys()].some(later)) return ans;
+  return { ...ans, bids: ans.bids.filter((b) => !later(b.loadId)), wont: new Map([...ans.wont].filter(([id]) => !later(id))) };
 }
 
 /** A round's minute as the board's line gives it: "06:00". */
@@ -510,15 +532,6 @@ export function easedYours(w: World, c: Company, t: Truck, yours: number): strin
 export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | null = null): string {
   const bid = find(c.orders, "bid");
   if (!bid || ordersWaitForHand(w, c)) return PENDING.nextLoadsOff;
-  // Page batch P7, item 10: a truck on a job (loaded, or waiting at a dock). The line said "your dispatcher bids at Sun
-  // 06:00" and the round placed no bid and wrote nothing (the engine logs a no-bid round for an idle truck only). Where the
-  // engine's answer reads the truck (wouldBidOf: windows.ts dispatchPlan plans it from where it will be free), the line is
-  // a reading like the idle card's when it has a bid to name. With none the line stays the rules' own (the producer's
-  // amendment after the tenth preview's QA): the answer reads the truck as it stands, and a truck not yet near enough to
-  // free to be planned is planned by the round, so "nothing it would bid on" was followed by a bid three times.
-  const job = t.status !== "idle" ? jobLine(w, c, t) : null;
-  if (job) return job;
-  const floor = find(c.orders, "floor");
   const r = regionRadiusMi(w, c);
   // The producer's amendment after the eleventh preview's QA: a truck whose driver is due home takes only loads toward
   // home (standingOrders.ts homePlan, as the bid path reads it from when the truck is free), and the line says so; it read
@@ -531,30 +544,77 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   const widened = lim && lim.currentMi > lim.ownerMi + 0.5 ? PENDING.nextReachWidened(fdFull(lim.ownerMi)) : null;
   const now = floorNowPct(w, c, t);
   const yours = floorPickEased(c, now);
-  // Page batch P14, item 3: under a first card the round places no bid on (not ready until a later day, outside the region
-  // or the empty miles, the driver due home), the line says the round is for other loads.
-  // The producer's amendment: only where the engine's answer reads the round for this truck (wouldBidOf with no skip); with
-  // no answer the page cannot say which loads the round is for.
-  const ans = wouldBidOf(w, c, t);
-  // Page batch P15, item 1: and no bid in the answer on the card's own load (the card's bid is that answer's; a card that
-  // lost it some other way says the rules' line).
-  // An idle truck only: a truck on a job with no jobLine keeps the rules' line (P7's amendment: a truck not yet near enough to
-  // free is planned by the round, so the answer read now can miss what the round places).
-  const other = first !== null && first.bid === null && ans !== null && ans.skip === null && t.status === "idle" && !ans.bids.some((b) => b.loadId === first.row.l.id);
   const floorWords = PENDING.limitsFloorWords(Math.round(now * 100));
   const eased = yours !== null ? easedYours(w, c, t, yours) : null;
-  // Page batch P15, item 1: under a first card the round places no bid on, what the round holds as the board stands: no bid
-  // at all (the truck may sit), or its bids on other loads, how many, and the most one of them can make if it wins (the
-  // truck takes one load a round at most). The rules follow as its limits.
-  if (other) {
-    const rules = PENDING.insteadRules(where, floorWords, fdFull(mi), widened, eased);
-    const when = whenAt(w, ans!.roundT);
-    if (ans!.bids.length === 0) return PENDING.insteadNoBid(when, rules);
-    const best = otherBidsBest(w, c, t, ans!);
-    const skip = ans!.mayBeSkipped ? ` ${PENDING.sitMayBeSkipped}` : "";
-    return PENDING.insteadOtherBids(when, ans!.bids.length, best.priced, best.top ? { lane: best.top.lane, rate: best.top.rate, profit: best.top.profit } : null, rules) + skip;
+  const rules = PENDING.insteadRules(where, floorWords, fdFull(mi), widened, eased);
+  const ruleLine = (): string => PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, floorWords, fdFull(mi), widened, eased, false);
+  // Page batch P6, B1 / P15, item 1 / P16, item 1: the engine's answer for the truck at the next round (wouldBidOf). Page
+  // batch P16, item 1: a truck on a job reads it too. P7's amendment kept the rules' line for a truck on a job with no bid to
+  // name: its three misses were notFree answers (the truck not yet free within windows.planAheadHoursHuman of the reading,
+  // windows.ts dispatchPlan) read as empty ones, and a truck free by the round is read as idle at it (idleByRound).
+  const ans = wouldBidOf(w, c, t);
+  const job = t.status !== "idle";
+  if (!ans) return ruleLine();
+  if (ans.skip === "notFree" && job) {
+    const line = notFreeLine(w, c, t, rules);
+    if (line) return line;
   }
-  return PENDING.nextLoadsInstead(whenAt(w, nextRoundT(w)), where, floorWords, fdFull(mi), widened, eased, false);
+  // The producer's amendment: a truck the round reads no load for (the answer's skip) is never told "your dispatcher bids
+  // at" that round. A driver on days off, or due home with the truck home (standingOrders.ts BidSkip daysOff, homeNone):
+  // no bid until the days off end, with the days left as the truck's card counts them (board.ts daysOffLeft). Any other
+  // skip: no bid at that round as things stand, then the rules. On home time the line read "bids at Fri 06:00" for three
+  // rounds running and no bid was placed.
+  if (ans.skip === "daysOff" || ans.skip === "homeNone") return PENDING.insteadDaysOff(daysOffLeft(w, t), rules);
+  if (ans.skip !== null) return PENDING.insteadSkip(whenAt(w, ans.roundT), rules);
+  const when = whenAt(w, ans.roundT);
+  // What follows if it wins none: an idle truck sits, a truck on a job sits once it is empty, and an idle truck under a
+  // standing notice that runs (noticeGoes) runs empty as that line says, so nothing here says it sits.
+  const sits: "idle" | "job" | "runs" = job ? "job" : noticeGoes(w, c, t) ? "runs" : "idle";
+  const skip = ans.mayBeSkipped ? PENDING.sitMayBeSkipped : null;
+  if (first === null) {
+    // No card (nothing in reach pays by the cards' test): an idle truck's cards above speak for it, so the rules' line; a
+    // truck on a job, what the round holds, as under a card the round places no bid on, with no "not this one".
+    if (!job) return ruleLine();
+    if (ans.bids.length === 0) return PENDING.insteadNoBid(when, rules, sits);
+    const best = otherBidsBest(w, c, t, ans);
+    return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip, false);
+  }
+  const own = ans.bids.find((b) => b.loadId === first.row.l.id);
+  // Page batch P16, item 1(b): the card's own line gives its bid and its profit (nextBidLine), so the line under the cards
+  // says only what that line does not: the round's other bids, the most one of them can win where that is more than the
+  // card's, that the truck wins one load at most, and that it may win none.
+  if (own && first.bid) {
+    const best = otherBidsBest(w, c, t, ans, own.loadId);
+    const top = best.top && best.top.profitFd > first.bid.profitFd + 0.5 ? best.top : null;
+    return PENDING.insteadAlsoBids(when, ans.bids.length - 1, best.priced, top, sits, skip);
+  }
+  // A card whose load the answer bids on but whose own bid line is missing: the rules' line, as before.
+  if (own) return ruleLine();
+  // Page batch P15, item 1, and P16, item 1(a) and (c): under a first card the round places no bid on, what the round holds
+  // as the board stands: no bid at all, or its bids on other loads, how many, and the most one of them can make if it wins
+  // (the truck takes one load a round at most). The rules follow as its limits.
+  if (ans.bids.length === 0) return PENDING.insteadNoBid(when, rules, sits);
+  const best = otherBidsBest(w, c, t, ans);
+  return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip);
+}
+
+/**
+ * Page batch P16, item 1(d): a truck on a job that the engine's answer does not read yet (skip notFree: windows.ts
+ * dispatchPlan plans a truck on a job only once it is free within windows.planAheadHoursHuman of the reading, or
+ * planAheadHours for a company the limits don't bind): when it is free by the engine's own figure (freeOf), and the first
+ * round at or after that many hours before it, the round the dispatcher first bids for it at as things stand. Null when the
+ * engine gives no free time (freeOf's why), or for a truck it does not plan ahead at all.
+ */
+function notFreeLine(w: World, c: Company, t: Truck, rules: string): string | null {
+  const k = w.cfg.windows;
+  if (!windowsOn(w) || !k || t.nextLoadId !== undefined) return null;
+  const free = freeOf(w, t);
+  if (free.why !== null) return null;
+  const hours = w.cfg.dispatcher.limits.enabled && c.human ? k.planAheadHoursHuman : k.planAheadHours;
+  const from = free.run.t - hours * 60;
+  let r = w.round + 1;
+  for (let i = 0; i < 200 && roundT(w, r) < from; i++) r++;
+  return PENDING.insteadNotFree(hours, whenAt(w, free.run.t), whenAt(w, roundT(w, r)), rules);
 }
 
 /**
@@ -563,10 +623,12 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
  * profitOver over the load's board row's break-even, as nextBidOf prices a card's bid), its lane with states and its rate as
  * the board shows it. A bid whose load the board gives no row for this truck is counted, not named. `priced`: how many were.
  */
-export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWouldBid): { priced: number; top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null } {
+export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, except: number | null = null): { priced: number; top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null } {
   let priced = 0;
   let top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null = null;
+  // Page batch P16, item 1(b): `except`, the card's own load, which its own line prices.
   for (const b of ans.bids) {
+    if (b.loadId === except) continue;
     const row = boardRows(w, c, t, { dest: "any", maxDh: Infinity, query: "", id: b.loadId })[0];
     if (!row) continue;
     priced++;
@@ -574,17 +636,6 @@ export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWou
     if (top === null || fd > top.profitFd) top = { lane: `${placeWithState(w, row.l.originPlace)} → ${placeWithState(w, row.l.destPlace)}`, rate: rateShown(row.l, b.rate), profit: profitSigned(fd), profitFd: fd, loadId: b.loadId };
   }
   return { priced, top };
-}
-
-/** Page batch P7, item 10: a truck on a job's reading of the next round, from the engine's answer; null when it names no bid. */
-export function jobLine(w: World, c: Company, t: Truck): string | null {
-  const ans = wouldBidOf(w, c, t);
-  if (!ans) return null;
-  const when = whenAt(w, ans.roundT);
-  const first = ans.skip === null ? ans.bids[0] : undefined;
-  const l = first ? w.loads.get(first.loadId) : undefined;
-  if (!l) return null;
-  return PENDING.nextJobBids(ans.bids.length, TRAILER_NAME[t.trailer].toLowerCase(), when, placeWithState(w, l.originPlace), placeWithState(w, l.destPlace));
 }
 
 /**
@@ -651,7 +702,9 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // (dispatcherLimits.ts settleLoggedBids keeps the winner whenever one did); when the same truck won another of its
     // bids at that round (the round's other entries in this log), the line says so instead.
     const wonOther = () => dispatchLogOf(w, c.id).some((x) => x.kind === "bid" && x !== e && x.truckId === e.truckId && x.round === e.round && x.result === "won");
-    const lost = e.lostTo ? PENDING.didLostTo(e.lostTo.name ?? w.companies[e.lostTo.companyId - 1]?.name ?? "", e.lostTo.rate.toFixed(2), e.lostTo.why ? PENDING.lostBeat[e.lostTo.why] : null) : wonOther() ? PENDING.didLostWonOther : PENDING.didLostOpen;
+    // Page batch P16, item 10(d): a carrier that bid more won: the line says so, with the award rule.
+    const dearer = e.lostTo !== undefined && e.lostTo.rate > e.rate + 0.005;
+    const lost = e.lostTo ? PENDING.didLostTo(e.lostTo.name ?? w.companies[e.lostTo.companyId - 1]?.name ?? "", e.lostTo.rate.toFixed(2), e.lostTo.why ? PENDING.lostBeat[e.lostTo.why] : null, dearer ? e.rate.toFixed(2) : null) : wonOther() ? PENDING.didLostWonOther : PENDING.didLostOpen;
     const result = e.result === "won" ? PENDING.didWon(profit(e)) : e.result === "lost" ? lost : PENDING.didPending;
     // Page batch P5, B3: a won bid's empty miles past the owner's own figure say so (pastYours).
     const past = e.result === "won" ? pastYours(w, c, e) : null;
@@ -923,6 +976,12 @@ export function noticeLine(w: World, c: Company, t: Truck): string | null {
     // Page batch P2: the cost as posted, what it takes from cash (cashFd; a notice posted before it was kept gives its cost);
     // the count as it stands now (exits.ts paysFrom, the run button's own), never the count frozen at posting.
     const fd = n.cashFd ?? n.costFd;
+    // Page batch P16, item 2: the engine's own test, read now for the next round (noticeFate): where it fails, the line
+    // never says "Runs": it gives the plan, why it won't run as things stand, and what the engine does at its next round.
+    const fate = noticeFate(w, c, t);
+    if (fate && fate.cause !== null) {
+      return PENDING.noticeWontRun(hub, whenAt(w, n.dueT), fdFull(Math.round(n.emptyMi)), fdFull(Math.round(fd)), n.cashFd !== undefined, fate.cause, cashShareWords(w), whenAt(w, nextRoundT(w)), fate.then, changed);
+    }
     const now = paysFrom(w, c, t, n.hub);
     return PENDING.noticeRuns(hub, whenAt(w, n.dueT), fdFull(Math.round(n.emptyMi)), fdFull(Math.round(fd)), now ?? n.payingLoads, changed, runCounted(w), n.cashFd !== undefined);
   }
@@ -930,3 +989,26 @@ export function noticeLine(w: World, c: Company, t: Truck): string | null {
   const pays = n.payingLoads ?? paysFrom(w, c, t, n.hub);
   return PENDING.noticeLine(w.net.hubs[n.hub]!.name, whenAt(w, roundT(w, n.round)), run.mi, run.fd, pays, run.cash);
 }
+
+/**
+ * Page batch P16, item 2: what the engine does with an idle truck's standing notice at its next round, read now (board.ts
+ * repositionPaid, dispatcher.limits.repositionPays): with the round's board read for the truck (truckSits.ts payingMoves,
+ * the page's exits.ts movesFor, at the next round's day), a load in reach that pays the truck where it stands takes the
+ * notice away ("paysHere", then: null); else the notice's hub is tested (payingMoves.fails): it passes (cause null) and the
+ * run goes at the notice's round, or it fails and the notice goes, and the reposition order looks for another hub (orderTarget,
+ * mirrored in otherMarket): "another", a new notice for that hub a round ahead (repositionNoticeRounds), or "none", the
+ * notice withdrawn. Null for a notice without the frozen figures (the rule off) or a truck that is not idle (the round
+ * reads only idle trucks). Between now and the round the board, the cash and the truck's reach can move, so it is a reading.
+ */
+export function noticeFate(w: World, c: Company, t: Truck): { cause: "paysHere" | "region" | "loads" | "cash" | null; then: "another" | "none" | null } | null {
+  const n = repositionNotice(w, t);
+  if (!n || n.dueT === undefined || n.costFd === undefined || t.status !== "idle" || !emptyRunShown(w)) return null;
+  const m = movesFor(w, c, t);
+  if (m.here()) return { cause: "paysHere", then: null };
+  const cause = m.fails(n.hub);
+  if (cause === null) return { cause: null, then: null };
+  return { cause, then: w.cfg.dispatcher.limits.repositionNoticeRounds > 0 && otherMarket(w, c, t, m) !== null ? "another" : "none" };
+}
+
+/** Page batch P16, item 2: whether an idle truck's standing notice runs at its round as things stand (noticeFate). */
+export const noticeGoes = (w: World, c: Company, t: Truck): boolean => noticeFate(w, c, t)?.cause === null;

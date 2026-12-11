@@ -54,7 +54,7 @@ export function WaysOutRows({ t, label }: { t: Truck; label?: boolean }): JSX.El
         exits.map((e, i) => (
           <div class="row" key={e.hub}>
             <span class="small grow">{exitLine(w, e)}</span>
-            {/* Page batch P10, item 1: the run home ("Send home · back to work") takes P9's second tap, with the row's own
+            {/* Page batch P10, item 1: the run home ("Run home now, then keep working") takes P9's second tap, with the row's own
                 figures (sitsui.ts exitHomeTap). Page batch P11, item 1: a run to another town takes it too, the row naming the
                 town (sitsui.ts runTap); the row's action is the old press, R6's card still following over a share of cash. */}
             <TwoTap t={t} x={e.home ? exitHomeTap(w, e) : runTap(w, e, "exit")} go={(ev) => takeExit(t, e, ev)}>

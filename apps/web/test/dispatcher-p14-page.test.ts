@@ -306,7 +306,10 @@ describe("1: the month card adds up from the pay cards to Kept", () => {
     expect(monthReport(kept as unknown as Parameters<typeof monthReport>[0]).idleFuelFd).toBe(0);
     expect(src("books.ts")).toContain("idleFuelFd: 0, partial: true })");
     // "Other loads, not this one" only where the engine's answer reads the round for the truck.
-    expect(src("limitsui.ts")).toContain("first.bid === null && ans !== null && ans.skip === null");
+    // Page batch P16, item 1: insteadLine returns the rules' line for no answer, and for a skip that it places no bid, before
+    // any form that names the round's bids.
+    expect(src("limitsui.ts")).toContain("if (!ans) return ruleLine();");
+    expect(src("limitsui.ts")).toContain("if (ans.skip !== null) return PENDING.insteadSkip(whenAt(w, ans.roundT), rules);");
   });
 
   it("the Fuel row's line with idle fuel and without; the card's rows in place of the old lines", () => {
@@ -415,8 +418,9 @@ describe("3: the Next load card says what leaving it to the dispatcher does", ()
       // Page batch P15, item 1: a card whose load the answer bids on reads the rules' line; under a card it places no bid on,
       // what the round holds (dispatcher-p15-page).
       expect(insteadLine(w, c, truck, { ...card, bid: null })).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
-      expect(insteadLine(w, c, truck, card)).toMatch(/^Leave it, and your dispatcher bids at .+ on loads that end /);
-      expect(insteadLine(w, c, truck)).toBe(insteadLine(w, c, truck, card));
+      // Page batch P16, item 1(b): under a card the round bids on, only what the card's own line does not say.
+      expect(insteadLine(w, c, truck, card)).toMatch(/^As the board stands, /);
+      expect(insteadLine(w, c, truck, card)).not.toContain(rateShown(l, b.rate) + " at");
     });
   }, 120_000);
 

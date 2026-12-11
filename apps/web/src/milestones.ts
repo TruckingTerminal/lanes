@@ -50,6 +50,16 @@ export function firstMoodDay(w: World, since: number, state: "booming" | "slumpi
 }
 export const firstBoomDay = (w: World, since: number): number | null => firstMoodDay(w, since, "booming");
 
+/**
+ * Page batch P16, item 10(a): the day the company's first month closes (the day after the last day of the world's month it
+ * began in: the first day after createdDay that is a multiple of time.daysPerMonth), as figures.ts nextEvent and ledger.ts
+ * fuelTaxSoFar read the close.
+ */
+export function firstMonthClose(w: World, c: Company): number {
+  const per = w.cfg.time.daysPerMonth;
+  return (Math.floor(c.createdDay / per) + 1) * per;
+}
+
 /** Every milestone to day 91 that has happened or has a known date ahead. */
 export function milestones(w: World, c: Company): Milestone[] {
   const now = today(w);
@@ -80,8 +90,12 @@ export function milestones(w: World, c: Company): Milestone[] {
   const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length;
   if (disp) out.push({ key: "dispatcher", day: disp.hiredDay, happened: true, before: false });
   else if (trucks >= 3) out.push({ key: "dispatcher", day: null, happened: true, before: false, via: "trucks" });
-  const month = c.createdDay + 30;
-  out.push({ key: "monthClose", day: month, happened: now >= month, before: true });
+  // Page batch P16, item 10(a): the books' first close, by the world's calendar (step.ts closes a month at the end of each
+  // day before a multiple of time.daysPerMonth, so the first close the company sees is the first such multiple after the
+  // day it began), not 30 days from its start: a company begun on day 10 closes its first month on day 30.
+  const month = firstMonthClose(w, c);
+  // The engine's first close record (intel.ts monthlyIntel, c.firstMonth) says it happened, whatever the day.
+  out.push({ key: "monthClose", day: month, happened: now >= month || c.firstMonth !== undefined, before: true });
   const ladder = w.cfg.unlockLadder;
   if (ladder.enabled || ladder.beta.enabled) {
     out.push({ key: "day28", day: ladder.layers.businesses.afterDays, happened: now >= ladder.layers.businesses.afterDays, before: true });

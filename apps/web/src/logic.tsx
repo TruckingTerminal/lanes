@@ -1,4 +1,3 @@
-import { moving } from "./motion.js";
 import { seatHeld } from "./busui.js";
 import { cardsUx, firstCallsFor, standingShown } from "./standingui.js";
 import { passFirstCall } from "./ui/Standing.js";
@@ -11,6 +10,7 @@ import {
   companyAccount,
   condition,
   crewed,
+  dayOf,
   handReachMi,
   offeredContracts,
   rebuildable,
@@ -46,7 +46,7 @@ import {
 } from "@lanes/engine";
 import { DISPATCHER_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { trueBreakEven } from "./breakeven.js";
-import { boardRows, cutsDaysOff, daysOffLeft, profitOver } from "./board.js";
+import { boardRows, cutsDaysOff, daysOffLeft, profitOver, vetWall } from "./board.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { ARRIVAL, BROKERAGE, DEBT, DISPATCHER, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
@@ -66,14 +66,15 @@ import { confirmAct, confirmSpend } from "./ui/Confirm.js";
 import { emptyRun } from "./rolling.js";
 import { firstLoadLocked } from "./tutorial.js";
 import { askWhatNow } from "./ui/WhatNow.js";
+import { walkTop } from "./ui/Walkthrough.js";
 import { myTenders } from "./ui/panels/Contracts.js";
-import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, signedPct, TRAILER_NAME, weekday } from "./format.js";
+import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, shortDate, signedPct, TRAILER_NAME, weekday } from "./format.js";
 import { Btn } from "./ui/bits.js";
 import { economyConfig } from "@lanes/config";
 import { askFigures, atHomeMarket, brokerageClosing, claimCause, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
-import { firstOrders, limitsShown, nextThree, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
+import { firstOrders, limitsShown, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
 import { canStopRuns, openLimitsSheet, stopEmptyRuns } from "./ui/LimitsUI.js";
 import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
 import { SitWays, TwoTap } from "./ui/SitsUI.js";
@@ -114,6 +115,11 @@ export interface Wall {
   /** Loads in reach the truck may take that clear break-even. */
   pays: number;
   rows: number;
+  /**
+   * Page batch P16, item 4: where the one reason is a vetting wall (board.ts vetWall), which, and how many of the loads in
+   * reach it holds back (the rows carrying that reason); null otherwise.
+   */
+  vet: { kind: "standard" | "strictDate" | "strict"; n: number } | null;
 }
 let wallMemo: { t: number; at: Map<string, Wall> } = { t: -1, at: new Map() };
 onWorldReset(() => {
@@ -133,13 +139,17 @@ export function wallAt(t: Truck): Wall {
   const pays = rows.filter((r) => !r.block && r.profitBook > 0).length;
   let reason: string | null = null;
   let same = false;
+  let vet: Wall["vet"] = null;
   if (rows.length && rows.every((r) => r.block)) {
     const n = new Map<string, number>();
     for (const r of rows) n.set(r.block!, (n.get(r.block!) ?? 0) + 1);
-    reason = [...n.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+    const top = [...n.entries()].sort((a, b) => b[1] - a[1])[0]!;
+    reason = top[0];
     same = n.size === 1;
+    const kind = vetWall(w, c, rows.find((r) => r.block === reason)!.l);
+    if (kind) vet = { kind, n: top[1] };
   }
-  const out = { reason, same, pays, rows: rows.length };
+  const out = { reason, same, pays, rows: rows.length, vet };
   wallMemo.at.set(key, out);
   return out;
 }
@@ -163,6 +173,14 @@ export function wallLine(t: Truck): string {
   const w = S.game!.w;
   const wall = wallAt(t);
   const place = w.net.places[t.place]!.name;
+  // Page batch P16, item 4: a vetting wall says whose rule it is, how many loads in reach it holds back and what it needs.
+  if (wall.vet) {
+    const k = w.cfg.fraud.vetting;
+    const c = ownerOf(t);
+    const age = dayOf(w.t, w.cfg) - c.authority.since;
+    const days = wall.vet.kind === "standard" ? k.standard.minAuthorityDays : k.strict.minAuthorityDays;
+    return PENDING.stuckVet(truckNo(t.id), place, wall.vet.n, wall.vet.kind, days, k.strict.minDelivered, age, c.delivered, shortDate(c.authority.since + days));
+  }
   if (wall.reason) return NEEDS.stuck(truckNo(t.id), place, wall.reason);
   const c = ownerOf(t);
   const ans = limitsShown(w) ? wouldBidOf(w, c, t) : null;
@@ -655,7 +673,15 @@ function needsInView(fleet: boolean): Need[] {
       const own = out.find((x) => (x.key === `wall:${t.id}` || x.key === `idle:${t.id}`) && !x.second);
       if (own) own.second = second;
       // Page batch P2, G2: the run's figure as the notice posted it, what it takes from cash (else its cost; none before either was kept).
-      else out.push({ key: `notice:${t.id}`, text: PENDING.needNotice(truckName(t), placeWithState(w, placeOfHub(n.hub)), whenAt(w, n.dueT ?? roundT(w, n.round)), (n.cashFd ?? n.costFd) === undefined ? null : fdFull(Math.round((n.cashFd ?? n.costFd)!)), n.cashFd !== undefined), tab: "fleet", target: ".noticeline", button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", second });
+      else {
+        // Page batch P16, item 2: where the engine's test fails as things stand (limitsui.ts noticeFate), the row says the
+        // planned run won't go; it never says "runs".
+        const fate = noticeFate(w, c, t);
+        const hub = placeWithState(w, placeOfHub(n.hub));
+        const when = whenAt(w, n.dueT ?? roundT(w, n.round));
+        const text = fate && fate.cause !== null ? PENDING.needNoticeWont(truckName(t), hub, when, fate.cause) : PENDING.needNotice(truckName(t), hub, when, (n.cashFd ?? n.costFd) === undefined ? null : fdFull(Math.round((n.cashFd ?? n.costFd)!)), n.cashFd !== undefined);
+        out.push({ key: `notice:${t.id}`, text, tab: "fleet", target: ".noticeline", button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", second });
+      }
     }
   }
   if (page && S.result && !S.result.seen) out.push({ key: "result", text: NEEDS.result(S.result.won), tab: "loads", target: ".resultcard", button: NEEDS.seeResult, icon: "loads" });
@@ -751,21 +777,42 @@ export function settleHandBids(s: Session): void {
 }
 
 /** Opens a waiting thing's tab (the sheet at half on a phone) and scrolls its card into view, flashing it once. */
-export function openNeed(n: Need): void {
+export function openNeed(n: Need, missing?: () => void): void {
   if (n.company && S.game && kindInView(S.game) !== n.company) switchCompany(n.company);
   if (isPhone() && S.sheet === "strip") S.sheet = "half";
   setTab(n.tab);
   // Two frames: the tab renders, then the sheet has its height.
+  // Page batch P16, item 7: the need's own card (needCardOf) comes top under the bar by Julia's rule (Walkthrough.tsx
+  // walkTop: the nearest box that scrolls, then the window under the sticky bar), on a phone and a laptop. It had scrolled
+  // its target into view by the browser's own rule, smoothly while the clock ran: that puts the target's top at the top of
+  // the window, under the sticky top bar, and a small line near a card's foot (the notice's .noticeline on the truck card,
+  // just above the dispatcher card) left the dispatcher card filling the screen. With no card of its own on the screen,
+  // `missing` (the Needs button opens its list with the one row).
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(n.target);
-      if (!el) return;
-      el.scrollIntoView({ block: "start", behavior: !moving() ? "auto" : "smooth" });
+      const card = needCardOf(el);
+      if (!el || !card) return missing?.();
+      walkTop(card);
       el.classList.remove("flash");
       void el.offsetWidth;
       el.classList.add("flash");
     }),
   );
+}
+
+/**
+ * Page batch P16, item 7: the card a need's target stands for, or null when it has none of its own on the screen: the target
+ * itself when it is a card; the card around a target that carries its own data-need (a row of Needs you's card) or a first
+ * call's data-firstcall (the target itself when no card is around it); the card around a plain line only when that card is
+ * no other thing's (it carries no data-need: the truck card's .noticeline is not the need's own card).
+ */
+export function needCardOf(el: Element | null): Element | null {
+  if (!el) return null;
+  if (el.classList.contains("card")) return el;
+  const card = el.closest(".card");
+  if (el.hasAttribute("data-need") || el.hasAttribute("data-firstcall")) return card ?? el;
+  return card && !card.hasAttribute("data-need") ? card : null;
 }
 
 /** Says each new item once, as a toast, the moment it appears. */
