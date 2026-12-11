@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { boardRows, type BoardRow } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { DEFAULT_MARGIN, DEFAULTS_KEY, defaultEmptyMi, defaultsOrders, defaultsTap, didLine, didLines, easedYours, emptyRunWhy, emptyRunWhyLine, nextBidLine, firstOrders, forgetHomeRuns, homeRunPlan, insteadLine, nextBidOf, placeWithState, reachAtRound, regionWords, roundWorld, sheetChoice, switchOnOrders, wouldBidOf, type NextCard } from "../src/limitsui.js";
+import { DEFAULT_MARGIN, DEFAULTS_KEY, defaultEmptyMi, defaultsOrders, defaultsTap, didLine, didLines, easedYours, emptyRunWhy, emptyRunWhyLine, nextBidLine, firstOrders, forgetHomeRuns, homeRunPlan, insteadLine, nextBidOf, nextMarkLine, nextThree, otherBidsBest, placeWithState, reachAtRound, regionWords, roundWorld, sheetChoice, switchOnOrders, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { emptyRun, forgetHolds, forgetTickets, holdNeeds, holdOf, holdWords, lessorRowsOf, letShoulderPass, noteHold, noteShoulder, shoulderNeedOf, wholeLine, type PayLine } from "../src/rolling.js";
 import { monthBridge } from "../src/ui/MonthReport.js";
 import { STOP_RUNS_KEY, stopRunsTap } from "../src/ui/LimitsUI.js";
@@ -687,7 +687,7 @@ describe("P18 item 9: the empty-run order says why no run is planned", () => {
     expect(emptyRunWhyLine(w, c, truck)).toBe(`No empty run planned yet: your empty-run order waits 2 rounds with no load, and 0 have passed. It first looks at ${whenAt(w, roundT(w, w.round + 2))}.`);
     truck.idleRounds = 1;
     expect(emptyRunWhy(w, c, truck)).toEqual({ kind: "none", mi: 800 });
-    expect(emptyRunWhyLine(w, c, truck)).toBe("No empty run planned: no market within 800 mi has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.");
+    expect(emptyRunWhyLine(w, c, truck)).toBe("As things stand no empty run is planned: no market within 800 mi has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.");
     expect(lines44(emptyRunWhyLine(w, c, truck)!)).toBeLessThanOrEqual(5);
     toRoundAt(g, 6);
     expect(truck.status).toBe("idle");
@@ -745,7 +745,13 @@ describe("the producer's amendments", () => {
     const line = insteadLine(g.w, c, truck, null);
     expect(line).not.toContain("this load");
     expect(line).not.toContain("delivers");
-    console.log("P18 amendment, the Leave-it line on the run home:", line);
+    // Inside the home radius the round reads no load for the truck: the line still speaks of the run, never of days off begun.
+    expect(["daysOff", "homeNone"]).toContain(dispatcherWouldBid(g.w, c, truck)?.skip);
+    expect(line).toMatch(/^Leave it: days off are ordered and this run ends at home, so the \d+ days off start when it arrives, unless a load is booked ahead first\. Your dispatcher places no bid for this truck until they end\.$/);
+    expect(line).not.toContain("is on days off");
+    expect(lines44(line)).toBeLessThanOrEqual(6);
+    expect(nextMarkLine(g.w, c, { kind: "home", none: true, run: true })).toBe("Your dispatcher won't take it: the driver is due days off when this run ends at home, so nothing leaves until they end.");
+    expect(nextMarkLine(g.w, c, { kind: "home", none: true })).toBe("Your dispatcher won't take it: the driver is home and due days off, so nothing leaves until they end.");
     const arrive = PENDING.insteadHomeOnArrival(5, "Wed 18:00");
     expect(arrive).toBe("Leave it: days off are ordered and this run ends at home, so the 5 days off start when it arrives, unless a load is booked ahead first. Your dispatcher bids at Wed 18:00 only if it has not arrived by then, and not during the days off.");
     expect(lines44(arrive)).toBeLessThanOrEqual(6);
@@ -785,6 +791,8 @@ describe("the producer's amendments", () => {
       const x = { row: { l }, netFd: 0, bid } as unknown as NextCard;
       expect(nextBidLine(g.w, x)!).toContain("your dispatcher bids about ");
       expect(lines44(nextBidLine(g.w, { ...x, netFd: 9_999, bid: { ...bid, rate: 2, profitFd: 10 } })!)).toBeLessThanOrEqual(6);
+      // The best other bid's rate, in the sentence that counts the round's bids, is "about" the same way.
+      expect(otherBidsBest(g.w, c, truck, wouldBidOf(g.w, c, truck)!).top?.rate).toMatch(/^about \d/);
       // A bid priced over break-even is the engine's own figure for the round: no "about" on the rate.
       c.orders = c.orders.map((o) => (o.kind === "bid" ? { ...o, price: { mode: "breakEvenPlus", pct: 0.25 } } : o)) as StandingOrder[];
       const plain = nextBidOf(g.w, c, truck, rowOf(g, c, truck, l));
@@ -793,5 +801,27 @@ describe("the producer's amendments", () => {
         expect(nextBidLine(g.w, { ...x, bid: plain })!).not.toContain("bids about");
       }
     });
+  });
+
+  it("days off ordered with the clock standing still: the round's answer and the cards are read afresh", async () => {
+    const { g, c, truck } = await sitting(7_214, 0);
+    clearBoard(g);
+    loadAt(g, truck, truck.hub, { bookNow: 3, ceiling: 30 });
+    await withGame(g, () => {
+      const ans = wouldBidOf(g.w, c, truck);
+      const cards = nextThree(g.w, c, truck);
+      expect(wouldBidOf(g.w, c, truck)).toBe(ans);
+      expect(nextThree(g.w, c, truck)).toBe(cards);
+      // The order sets the driver's wish for home; the clock, the config and the company's orders are as they were.
+      g.w.staff[truck.driverId - 1]!.wantsHome = true;
+      expect(wouldBidOf(g.w, c, truck)).not.toBe(ans);
+      expect(nextThree(g.w, c, truck)).not.toBe(cards);
+    });
+  });
+
+  it("the empty-run order's reasons are readings of the board as it stands", () => {
+    expect(PENDING.runWhyHere).toBe("As things stand no empty run is planned: a load within its reach pays it where it stands, so the order keeps it here.");
+    expect(PENDING.runWhyNone("800")).toBe("As things stand no empty run is planned: no market within 800 mi has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.");
+    expect(lines44(PENDING.runWhyNone("800"))).toBeLessThanOrEqual(5);
   });
 });

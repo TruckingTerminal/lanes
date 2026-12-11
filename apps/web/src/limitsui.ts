@@ -237,7 +237,7 @@ export type NextMark =
   | { kind: "empty"; mi: number; reachMi: number }
   /** `most`: the engine's floor reason (NoBidWhy "floor"), whose `rate` is the most it may bid, not Book now. */
   | { kind: "floor"; rate: number; floor: number; /** The eased-floor words beside the floor (easedYours), or null. */ yours?: string | null; most?: boolean }
-  | { kind: "home"; none: boolean }
+  | { kind: "home"; none: boolean; /** The truck is still running home empty: the driver is not home yet. */ run?: boolean }
   /** Page batch P6, B1: the engine's other reasons (NoBidWhy); `opensT`, for a load held for local carriers, when it opens. */
   | { kind: "wont"; why: NoBidWhy; opensT: number | null };
 export interface NextCard {
@@ -332,9 +332,12 @@ let wouldMemo: { w: World | null; t: number; round: number; cfg: unknown; at: Ma
  * the round opens; the board shows the owner that load only once the tender has lapsed) is left out of `bids`, so nothing
  * the page says names or counts it.
  */
+/** The seated drivers' wish for home, for the memo keys: days off ordered sets it while the clock stands on one minute. */
+const homeKey = (w: World, t: Truck): string => [t.driverId, t.coDriverId].map((id) => (id > 0 && w.staff[id - 1]?.wantsHome ? 1 : 0)).join("");
+
 export function wouldBidOf(w: World, c: Company, t: Truck, roundAt?: number): DispatcherWouldBid | null {
   if (wouldMemo.w !== w || wouldMemo.t !== w.t || wouldMemo.round !== w.round || wouldMemo.cfg !== w.cfg) wouldMemo = { w, t: w.t, round: w.round, cfg: w.cfg, at: new Map() };
-  const key = `${c.id}:${t.id}:${t.place}:${t.status}:${t.nextLoadId ?? ""}:${w.manualBids.has(t.id) ? 1 : 0}:${roundAt ?? ""}`;
+  const key = `${c.id}:${t.id}:${t.place}:${t.status}:${t.nextLoadId ?? ""}:${w.manualBids.has(t.id) ? 1 : 0}:${roundAt ?? ""}:${homeKey(w, t)}`;
   const hit = wouldMemo.at.get(key);
   if (hit && hit.orders === c.orders) return hit.ans;
   // Page batch P18, item 1: an idle truck is read on the world as the round will stand (roundWorld), so its reach, floor and
@@ -450,7 +453,7 @@ export function nextMark(w: World, c: Company, truck: Truck, row: BoardRow, from
     if (ans.bids.some((b) => b.loadId === row.l.id)) return null;
     const why = ans.wont.get(row.l.id);
     if (why) return markOfWhy(w, c, truck, row, why);
-  } else if (ans?.skip === "homeNone") return { kind: "home", none: true };
+  } else if (ans?.skip === "homeNone") return { kind: "home", none: true, run: truck.status === "repositioning" };
   const radius = regionRadiusMi(w, c);
   // Page batch P4b, item 1: the region on towns, as the bid loop judges it (region.ts placeEndsInRegion, from the place the
   // truck is free in to the delivery's town), and the delivery town's miles from the home town (homeMiles).
@@ -465,7 +468,7 @@ export function nextMark(w: World, c: Company, truck: Truck, row: BoardRow, from
   // Page batch P2, G5: the driver's home rules as the bid path reads them (truckSits.ts homePlanNow, homeAllows), so a card
   // under an idle card that says nothing in reach says why it differs.
   const home = homePlanNow(w, c, truck);
-  if ((home.none || home.homewardOnly) && !homeAllows(w, c, home, fromHub, row.l)) return { kind: "home", none: home.none };
+  if ((home.none || home.homewardOnly) && !homeAllows(w, c, home, fromHub, row.l)) return { kind: "home", none: home.none, run: truck.status === "repositioning" };
   return null;
 }
 
@@ -479,7 +482,7 @@ export function nextMark(w: World, c: Company, truck: Truck, row: BoardRow, from
  */
 export function nextThree(w: World, c: Company, truck: Truck): NextCard[] {
   if (nextMemo.w !== w || nextMemo.t !== w.t) nextMemo = { w, t: w.t, at: new Map() };
-  const key = `${c.id}:${truck.id}:${truck.place}:${truck.status}`;
+  const key = `${c.id}:${truck.id}:${truck.place}:${truck.status}:${homeKey(w, truck)}`;
   const hit = nextMemo.at.get(key);
   if (hit && hit.orders === c.orders) return hit.cards;
   const free = freeOf(w, truck);
@@ -564,7 +567,7 @@ export function homeAfterLine(w: World, c: Company): string {
 export function nextMarkLine(w: World, c: Company, m: NextMark): string {
   if (m.kind === "region") return PENDING.nextWontRegion(fdFull(m.mi), placeWithState(w, placeOfHub(c.homeHub)), fdFull(m.radiusMi));
   if (m.kind === "empty") return PENDING.nextWontEmpty(fdFull(m.mi), fdFull(m.reachMi));
-  if (m.kind === "home") return PENDING.nextWontHome(m.none, fdFull(w.cfg.map.nearbyRadiusMi));
+  if (m.kind === "home") return PENDING.nextWontHome(m.none, fdFull(w.cfg.map.nearbyRadiusMi), m.run === true);
   if (m.kind === "wont") return PENDING.nextWont(wontWords(w, m.why, m.opensT));
   if (m.most) return PENDING.nextWont(PENDING.wontFloorMost(ceilingShown(m.rate), m.floor.toFixed(2), m.yours ?? null));
   // Page batch P14, item 3: Book now under the floor, on a load the engine's answer does not read now (past the reach, ready
@@ -685,6 +688,9 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   // skip: no bid at that round as things stand, then the rules. On home time the line read "bids at Fri 06:00" for three
   // rounds running and no bid was placed.
   if (ans.skip === "daysOff" || ans.skip === "homeNone") {
+    // The producer's amendment to P18: a truck still running home empty is not on days off and its driver is not home yet;
+    // the days off start as it goes idle there (labor.ts homeArrival), and no bid is placed for it before they end.
+    if (t.status === "repositioning") return PENDING.insteadHomeRunEnds(find(c.orders, "homeTime")?.restDays ?? w.cfg.fatigue.resetDays);
     // Page batch P18, item 8: the days off by the engine's clock where an end is set (windowsui.ts daysOffClockWords).
     const clock = daysOffClockWords(w, c, t);
     return clock ? PENDING.insteadDaysOffClock(clock, rules) : PENDING.insteadDaysOff(daysOffLeft(w, t), rules);
@@ -863,6 +869,8 @@ export function homeRunLine(w: World, c: Company, t: Truck, ans: DispatcherWould
  */
 export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, except: number | null = null): { priced: number; top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null } {
   let priced = 0;
+  // As nextBidOf's `near`: a rate priced from what loads clear near moves with every load booked before the round.
+  const near = c.orders.some((o) => o.kind === "bid" && o.price.mode === "clearsNear");
   let top: { lane: string; rate: string; profit: string; profitFd: number; loadId: number } | null = null;
   // Page batch P16, item 1(b): `except`, the card's own load, which its own line prices.
   for (const b of ans.bids) {
@@ -871,7 +879,7 @@ export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWou
     if (!row) continue;
     priced++;
     const fd = profitOver(w, t, b.rate, row.be, row.l.miles, row.l);
-    if (top === null || fd > top.profitFd) top = { lane: `${placeWithState(w, row.l.originPlace)} → ${placeWithState(w, row.l.destPlace)}`, rate: rateShown(row.l, b.rate), profit: profitSigned(fd), profitFd: fd, loadId: b.loadId };
+    if (top === null || fd > top.profitFd) top = { lane: `${placeWithState(w, row.l.originPlace)} → ${placeWithState(w, row.l.destPlace)}`, rate: `${near ? "about " : ""}${rateShown(row.l, b.rate)}`, profit: profitSigned(fd), profitFd: fd, loadId: b.loadId };
   }
   return { priced, top };
 }

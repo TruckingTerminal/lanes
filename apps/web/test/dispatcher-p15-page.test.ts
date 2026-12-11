@@ -256,7 +256,7 @@ describe("1: 'Leave it' says what the round holds", () => {
       if (own?.bid) expect(own.bid.profitFd).toBe(fd);
       const lane = `${placeWithState(w, one.originPlace)} → ${placeWithState(w, one.destPlace)}`;
       const line = insteadLine(w, c, truck, card);
-      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 1 other load, not this one: ${lane} at ${rateShown(one, b.rate)}/mi, about ${profitSigned(fd)} if it wins. Its limits: loads that end anywhere, at break-even or better, up to `)).toBe(true);
+      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 1 other load, not this one: ${lane} at about ${rateShown(one, b.rate)}/mi, about ${profitSigned(fd)} if it wins. Its limits: loads that end anywhere, at break-even or better, up to `)).toBe(true);
       console.log("P15 item 1 (b) one:", line);
       const wall = wallLine(truck);
       console.log("P15 item 1 idle card (b):", wall);
@@ -280,7 +280,7 @@ describe("1: 'Leave it' says what the round holds", () => {
       const top = priced.reduce((a, x) => (x.fd > a.fd ? x : a));
       const lane = `${placeWithState(w, top.l.originPlace)} → ${placeWithState(w, top.l.destPlace)}`;
       const line = insteadLine(w, c, truck, card);
-      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 3 other loads, not this one. The most it can win: about ${profitSigned(top.fd)} (${lane} at ${rateShown(top.l, top.b.rate)}/mi). Its limits: loads that end anywhere`)).toBe(true);
+      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 3 other loads, not this one. The most it can win: about ${profitSigned(top.fd)} (${lane} at about ${rateShown(top.l, top.b.rate)}/mi). Its limits: loads that end anywhere`)).toBe(true);
       expect(otherBidsBest(w, c, truck, ans).top!.loadId).toBe(top.l.id);
       console.log("P15 item 1 (b) several:", line);
       // A bid the page can't price (no row for the truck): counted, not named, and the most is "of the 3 on your board".

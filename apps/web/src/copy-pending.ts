@@ -1117,8 +1117,9 @@ export const PENDING = withGrammar({
   // Page batch P2, G5: the driver's home rules hold it (`none`: due home and at home, nothing leaves).
   // Page batch P15, item 10: due home, with when the days out count from 0 again (`radius`: map.nearbyRadiusMi, labor.ts
   // dailyDrivers: any day's end the truck stands idle, parked or in the shop that near home, days off or not).
-  nextWontHome: (none: boolean, radius: string | null = null) =>
-    none ? "Your dispatcher won't take it: the driver is home and due days off, so nothing leaves until they end." : `Your dispatcher won't take it: the driver is due home, so it takes only loads toward home.${radius ? ` ${homeCountAgain(radius)}` : ""}`,
+  // `run`: the truck is still running home empty, so the driver is not home yet.
+  nextWontHome: (none: boolean, radius: string | null = null, run = false) =>
+    none ? (run ? "Your dispatcher won't take it: the driver is due days off when this run ends at home, so nothing leaves until they end." : "Your dispatcher won't take it: the driver is home and due days off, so nothing leaves until they end.") : `Your dispatcher won't take it: the driver is due home, so it takes only loads toward home.${radius ? ` ${homeCountAgain(radius)}` : ""}`,
   // `yours`: limitsFloorEased (limitsui.ts easedYours) when the floor shown is eased under the owner's pick (page batches P4, P4b).
   // Page batch P14, item 3: "won't book it" in place of "won't take it: Book now pays": the page reads this only where the
   // engine's answer does not read the load now, so the dispatcher may yet bid on it (limitsui.ts nextMarkLine).
@@ -1247,6 +1248,9 @@ export const PENDING = withGrammar({
   // `days`: the days off; `round`: the first round it could bid at.
   insteadHomeOnDelivery: (days: number, round: string) =>
     `Leave it: days off are ordered and this load ends at home, so the ${days} days off start when it delivers, unless a load is booked ahead first. Your dispatcher bids at ${round} only if the load has not delivered by then, and not during the days off.`,
+  // The same once the round reads no load for the truck (it is inside the home radius, still running): no bid until they end.
+  insteadHomeRunEnds: (days: number) =>
+    `Leave it: days off are ordered and this run ends at home, so the ${days} days off start when it arrives, unless a load is booked ahead first. Your dispatcher places no bid for this truck until they end.`,
   // The same for a truck running home empty (it holds no load): the days off start when it arrives.
   insteadHomeOnArrival: (days: number, round: string) =>
     `Leave it: days off are ordered and this run ends at home, so the ${days} days off start when it arrives, unless a load is booked ahead first. Your dispatcher bids at ${round} only if it has not arrived by then, and not during the days off.`,
@@ -1376,9 +1380,10 @@ export const PENDING = withGrammar({
   // for an order that names a hub).
   runWhyWaits: (k: number, passed: number, when: string) =>
     `No empty run planned yet: your empty-run order waits ${k} ${k === 1 ? "round" : "rounds"} with no load, and ${passed} ${passed === 1 ? "has" : "have"} passed. It first looks at ${when}.`,
-  runWhyHere: "No empty run planned: a load within its reach pays it where it stands, so the order keeps it here.",
+  // "As things stand": the page reads the board now; the order reads it at the round, after the round's new loads.
+  runWhyHere: "As things stand no empty run is planned: a load within its reach pays it where it stands, so the order keeps it here.",
   runWhyNone: (mi: string | null) =>
-    `No empty run planned: no market${mi ? ` within ${mi} mi` : ""} has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.`,
+    `As things stand no empty run is planned: no market${mi ? ` within ${mi} mi` : ""} has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.`,
   // The log's no-bid line (noBidLine), after its own reason: the order's rounds (`k`) had passed (`passed` idle rounds) and it
   // planned no run that round.
   didRunWaited: (k: number, passed: number) => `Your empty-run order waits ${k} ${k === 1 ? "round" : "rounds"}; ${passed} had passed, and it planned no run`,
