@@ -334,7 +334,33 @@ export function daysOffHold(w: World, truck: Truck): number | null {
  * and the unloading), an empty run's arrival, or the shop's end. Reads only.
  */
 export function freeOf(w: World, truck: Truck, fromArrival?: boolean): Free {
-  const r = Run.start(w, truck, fromArrival);
+  return freeFrom(w, truck, Run.start(w, truck, fromArrival));
+}
+
+/**
+ * The director's ruling 4 of 2026-12-11, the usual free time: freeOf's run of the job in hand, with each dwell still to
+ * come at the middle of its range (a dwell under way as it stands), the docks' hours as they fall and no planning margin
+ * (a dock open on arrival is open, however soon it closes; the day's drive runs to the end of its hours), a set slot as
+ * set (early: its early window; missed: the next slot at the middle of its range), the shop, a stop and the days off as
+ * freeOf reads them. It draws no random number and changes no state. Never later than freeOf's time.
+ */
+export function usualFreeOf(w: World, truck: Truck): Free {
+  return freeFrom(w, truck, Run.start(w, truck, undefined, true));
+}
+
+/**
+ * For the page (ruling 4): a truck's two free times of its job in hand, the usual (usualFreeOf) and the latest (freeOf,
+ * the time the dispatcher holds a load to: canMake), as game minutes, and the place it is free in. Now and here for an
+ * idle truck. Null for a truck that cannot take loads (parked, listed or retired).
+ */
+export function freeTimesOf(w: World, truck: Truck): { usualT: number; latestT: number; place: number } | null {
+  const latest = freeOf(w, truck);
+  if (latest.why !== null) return null;
+  return { usualT: usualFreeOf(w, truck).run.t, latestT: latest.run.t, place: latest.place };
+}
+
+/** freeOf's body, on a run started by the caller (freeOf: the latest; usualFreeOf: the usual). */
+function freeFrom(w: World, truck: Truck, r: Run): Free {
   if (truck.status === "parked" || truck.status === "listed" || truck.status === "retired") return { run: r, place: truck.place, why: "busy" };
   if (truck.status === "repair") r.until(Math.max(r.t, truck.repairUntilT ?? r.t));
   r.stop(truck.breakdownMin + (truck.pauseMin ?? 0));
@@ -369,6 +395,9 @@ export function freeOf(w: World, truck: Truck, fromArrival?: boolean): Free {
   return { run: r, place, why: null };
 }
 
+/** The middle of a [least, most] range (usualFreeOf's dwells and missed slot). */
+const mid = (range: readonly [number, number] | readonly number[]): number => (range[0]! + range[1]!) / 2;
+
 /**
  * canMake's clock: a truck's time and its legal driving hours left in the shift, run forward by stops and drives. The
  * route's hours at this driver's own pace (skill and fatigue, as safety.ts mphFor; never the company's speeding), within
@@ -394,13 +423,15 @@ export class Run {
     private readonly cycleFull: number,
     /** windows.marginFromArrival: the margin at the shipper's dock counts from the arrival, not the ready time (haul). */
     private readonly fromArrival: boolean,
+    /** usualFreeOf (ruling 4): the dwells and a missed slot's wait at the middle of their ranges, and no planning margin. */
+    private readonly usual: boolean = false,
   ) {}
 
   /**
    * From now: the day's hours left read without opening a new duty day (dutyResetAt), a fresh day once it has reset.
    * `fromArrival`: windows.marginFromArrival for this plan (the page's sheet asks for it whatever the switch).
    */
-  static start(w: World, truck: Truck, fromArrival: boolean = w.cfg.windows?.marginFromArrival === true): Run {
+  static start(w: World, truck: Truck, fromArrival: boolean = w.cfg.windows?.marginFromArrival === true, usual = false): Run {
     const limit = legalDrivingMin(w, truck);
     const reset = dutyResetAt(w, truck);
     const fresh = reset === null || w.t >= reset;
@@ -410,11 +441,11 @@ export class Run {
     const cycleFull = hos.cycleHours > 0 ? cycleLimitMin(w, truck) : Infinity;
     const restarted = truck.cycleLastT !== undefined && w.t - truck.cycleLastT >= hos.restartHours * MINUTES_PER_HOUR;
     const cycleLeft = hos.cycleHours > 0 ? cycleFull - (restarted ? 0 : (truck.cycleMin ?? 0)) : Infinity;
-    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival);
+    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual);
   }
 
   copy(): Run {
-    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival);
+    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual);
   }
 
   private get restart(): number {
@@ -502,7 +533,7 @@ export class Run {
     if (k.enabled && l.slotT > 0) {
       const a = k.appointment;
       if (this.t < l.slotT - a.earlyMinutes) this.until(l.slotT - a.earlyMinutes);
-      else if (this.t > l.slotT + a.graceMinutes) this.stop(a.nextSlotHours[1] * MINUTES_PER_HOUR);
+      else if (this.t > l.slotT + a.graceMinutes) this.stop((this.usual ? mid(a.nextSlotHours) : a.nextSlotHours[1]) * MINUTES_PER_HOUR);
     }
     const unloadT = this.t;
     this.stop(this.unloadDwell(l));
@@ -524,16 +555,19 @@ export class Run {
   }
 
   private get margin(): number {
+    if (this.usual) return 0;
     return this.w.cfg.windows?.planMarginMinutes ?? 0;
   }
 
   loadDwell(l: Load): number {
     const ops = this.w.cfg.equipmentOps;
+    if (this.usual) return mid(this.w.cfg.dwell.loadMinutes) + (ops.enabled && l.equipment === "flatbed" ? mid(ops.flatbedSecureMinutes) : 0);
     return this.w.cfg.dwell.loadMinutes[1] + (ops.enabled && l.equipment === "flatbed" ? ops.flatbedSecureMinutes[1] : 0);
   }
 
   unloadDwell(l: Load): number {
     const ops = this.w.cfg.equipmentOps;
+    if (this.usual) return mid(this.w.cfg.dwell.unloadMinutes) + (ops.enabled && l.equipment === "flatbed" ? mid(ops.flatbedUntarpMinutes) : 0);
     return this.w.cfg.dwell.unloadMinutes[1] + (ops.enabled && l.equipment === "flatbed" ? ops.flatbedUntarpMinutes[1] : 0);
   }
 
@@ -777,6 +811,12 @@ export interface Plan {
   ahead: boolean;
   /** When the truck sets out for the pickup: now, or when it's free. */
   startT: number;
+  /**
+   * windows.planFromUsual (the director's ruling 4 of 2026-12-11), for a truck planned ahead: its usual free time
+   * (usualFreeOf), from which the wait to a pickup is counted in its ranking (standingOrders.ts planWaitCost). Absent
+   * with the switch off, for an idle truck, and for a company the switch does not bind.
+   */
+  usualT?: number;
 }
 
 export function dispatchPlan(w: World, truck: Truck): Plan | null {
@@ -788,11 +828,14 @@ export function dispatchPlan(w: World, truck: Truck): Plan | null {
   // dispatcher.limits, rule 4: a human company's truck is planned once free within windows.planAheadHoursHuman.
   const human = w.cfg.dispatcher.limits.enabled && w.companies[truck.companyId - 1]?.human === true;
   const hours = human ? w.cfg.windows!.planAheadHoursHuman : w.cfg.windows!.planAheadHours;
-  if (free.why !== null || free.run.t - w.t > hours * MINUTES_PER_HOUR) return null;
+  // windows.planFromUsual (ruling 4): such a truck is planned once its usual free time is within the hours; it still takes
+  // only what it can make from the latest (`free`, which planMakes reads).
+  const usual = human && w.cfg.windows!.planFromUsual === true && free.why === null ? usualFreeOf(w, truck) : null;
+  if (free.why !== null || (usual ? usual.run.t : free.run.t) - w.t > hours * MINUTES_PER_HOUR) return null;
   const place = free.place;
   const hub = w.net.places[place]!.market;
   const at: Truck = { ...truck, status: "idle", loadId: null, place, targetPlace: place, hub, targetHub: hub, remainingMi: 0, idleSinceT: free.run.t };
-  return { at, free, ahead: true, startT: free.run.t };
+  return usual ? { at, free, ahead: true, startT: free.run.t, usualT: usual.run.t } : { at, free, ahead: true, startT: free.run.t };
 }
 
 /** Whether a planned truck may take this load: always, unless windows are on and it's booked ahead or windowed (canMake). */
@@ -804,11 +847,17 @@ export function planMakes(w: World, truck: Truck, plan: Plan, load: Load): boole
 /**
  * The open loads a planned truck reads at a hub, from the board index (standingOrders.ts indexOpenLoads): the freight ready
  * today, as today; a truck planned ahead also reads what will be ready by the day after it's free (its readyKey days),
- * which canMake then sorts.
+ * which canMake then sorts. `idleAhead` (dispatcher.limits.readyAheadDays, ruling 1 rule 5): an idle truck also reads the
+ * loads ready by the end of `days` game days past `day`, the day the index was built for; absent or 0, today's only.
  */
-export function planLoads(w: World, plan: Plan, idx: Map<string, Load[]>, hub: number, eq: string, boardKey: (hub: number, eq: string) => string, readyKey: (hub: number, eq: string, day: number) => string): Load[] | undefined {
+export function planLoads(w: World, plan: Plan, idx: Map<string, Load[]>, hub: number, eq: string, boardKey: (hub: number, eq: string) => string, readyKey: (hub: number, eq: string, day: number) => string, idleAhead?: { day: number; days: number }): Load[] | undefined {
   const today = idx.get(boardKey(hub, eq));
-  if (!plan.ahead) return today;
+  if (!plan.ahead) {
+    if (!idleAhead || idleAhead.days <= 0) return today;
+    const out = today ? [...today] : [];
+    for (let d = idleAhead.day + 1; d <= idleAhead.day + idleAhead.days; d++) out.push(...(idx.get(readyKey(hub, eq, d)) ?? []));
+    return out;
+  }
   const out = today ? [...today] : [];
   for (let d = dayOf(w.t, w.cfg) + 1; d <= dayOf(plan.startT, w.cfg) + 1; d++) out.push(...(idx.get(readyKey(hub, eq, d)) ?? []));
   return out;

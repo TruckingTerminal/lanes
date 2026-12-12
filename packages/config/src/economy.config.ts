@@ -1219,6 +1219,13 @@ export const economyConfig = {
     // The dispatcher's limits (dispatcher.limits.enabled, rule 4): a human company's truck on a job is planned for its next
     // load only once it will be free within this many hours; the AI's keep planAheadHours.
     planAheadHoursHuman: 12,
+    // The director's ruling 4 of 2026-12-11 (human companies the dispatcher's limits bind): a truck on a load is planned
+    // for its next load once its usual free time (windows.ts usualFreeOf: each dwell at the middle of its range, the
+    // docks' hours as they fall, a set slot as set, no planning margin) is within planAheadHoursHuman, and it still
+    // takes only the loads it can make from its latest free time (freeOf, canMake); the wait from the usual time to a
+    // pickup counts against the load in its ranking (standingOrders.ts pickupWaitCost). Off: planned once the latest
+    // free time is within planAheadHoursHuman, as before.
+    planFromUsual: false,
     // canMake's margin at the planning's knife edges (batch 3): a dock that closes within this many minutes of the arrival
     // counts as closed (a Friday-night close costs a weekend); a day that can't finish its drive with this much of its hours
     // to spare ends this much early, as a truck stops at the last site within its hours (sites.ts planNight); and the pickup
@@ -2212,6 +2219,21 @@ export const economyConfig = {
       // and the other load stays open for the next bid on it (board.ts clearRound). The dispatcher's bids only, never a
       // hand bid.
       bestWin: false,
+      // bookNowFirst (the director's ruling 1 of 2026-12-11, rules 1 to 4 and 6 to 8; human companies the limits bind):
+      // the dispatcher's ask on a load is at least the load's Book now at the round, after the floor's easing
+      // (standingOrders.ts priceLoad); the bookNow order books the best load whose Book now is at or over the truck's
+      // floor × (1 + the order's own margin), the floor eased as the bids' floor is (standingOrders.ts floorRate), with no
+      // other test of the order's margin; and at a round the look runs before that round's bids (board.ts
+      // lookBeforeRound) and not again after it. A booking's log entry gives its Book now and the floor it cleared, and a
+      // bid's gives the load's Book now and the floor, and whether the ask was raised to the Book now. Optional in the
+      // type, so a config written before it reads as off.
+      ...({ bookNowFirst: { enabled: false } } as { bookNowFirst?: { enabled: boolean } }),
+      // readyAheadDays (ruling 1 rule 5; human companies the limits bind): an idle truck's dispatcher also reads the loads
+      // ready by the end of this many game days past the round's (or the look's) day, for bids and for bookings, and the
+      // hours the truck would wait at the pickup for the ready time count against the load in its ranking at the dock
+      // wait's price (standingOrders.ts pickupWaitCost). 0: only the loads ready that day, as before. Optional in the
+      // type, so a config written before it reads as 0.
+      ...({ readyAheadDays: 0 } as { readyAheadDays?: number }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },

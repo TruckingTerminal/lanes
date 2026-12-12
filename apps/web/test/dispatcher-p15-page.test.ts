@@ -535,7 +535,8 @@ describe("4: a lost bid says what set its rate", () => {
     ]) expect(didLine(w, c, e as DispatchLogEntry)).not.toMatch(/your floor/);
     // The engine's rule (standingOrders.ts priceLoad), which the notes state.
     const so = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "packages", "engine", "src", "standingOrders.ts"), "utf8");
-    expect(so).toContain("const rate = Math.max(least, Math.min(ask * (1 - desperate * 0.5) + least * desperate * 0.5, hardCap(w, load)));");
+    expect(so).toContain("const eased = ask * (1 - desperate * 0.5) + least * desperate * 0.5;");
+    expect(so).toContain("const plain = Math.max(least, Math.min(eased, hardCap(w, load)));");
     expect(so).toContain("atFloor: rate === least");
   }, 120_000);
 });

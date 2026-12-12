@@ -337,9 +337,12 @@ describe("2: a losing bid says what set it", () => {
     // The engine's rule the line states: the rate never under `least` (the floor), atFloor when it is the floor, and no
     // bid when the floor is over the ceiling with refuseOverCeiling on.
     const so = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "packages", "engine", "src", "standingOrders.ts"), "utf8");
-    expect(so).toContain("const rate = Math.max(least, Math.min(ask * (1 - desperate * 0.5) + least * desperate * 0.5, hardCap(w, load)));");
+    expect(so).toContain("const eased = ask * (1 - desperate * 0.5) + least * desperate * 0.5;");
+    expect(so).toContain("const plain = Math.max(least, Math.min(eased, hardCap(w, load)));");
+    // With dispatcher.limits.bookNowFirst off the rate is `plain`; on, an ask under the load's Book now is raised to it.
+    expect(so).toContain("const rate = atLeastBookNow && eased < load.bookNow ? Math.max(least, Math.min(load.bookNow, hardCap(w, load))) : plain;");
     expect(so).toContain("if (w.cfg.board.refuseOverCeiling && rate > load.ceiling + 1e-9) continue;");
-    expect(so).toContain("return { rate, breakEven, least, order: o, atFloor: rate === least };");
+    expect(so).toContain("return { rate, breakEven, least, order: o, atFloor: rate === least, raised: rate > plain };");
   });
 
   it("the log's lost bid at the floor ends with the floor; a lost bid over it and a won bid at it do not", async () => {
