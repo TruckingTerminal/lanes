@@ -13,7 +13,7 @@ import { homeEdge } from "./home.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
 import type { Network } from "@lanes/data";
-import { bookNowFirstOn, cheapOutBelow, figures, humanOwner, laneOf, limitsOn, logDispatch, logNoBid, noLoadClockOn, noLoadFor, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, rentCreditOn, type NoBidCause } from "./dispatcherLimits.js";
+import { bookNowFirstOn, cheapOutBelow, figures, humanOwner, laneOf, leadNoFartherOn, limitsOn, logDispatch, logNoBid, noLoadClockOn, noLoadFor, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, rentCreditOn, type NoBidCause } from "./dispatcherLimits.js";
 import type { TruckSpec } from "./wear.js";
 import { canMake, dispatchPlan, freeOf, onTimeBy, planLoads, planMakes, windowsOn, type Plan } from "./windows.js";
 import { crewed, crewOf, hubMiles, hubToll, type World, placeLegMiles, placeMiles, placeOfHub, placeToll, roadMilesOn } from "./world.js";
@@ -129,6 +129,12 @@ export function needsHome(w: World, c: Company, t: Truck): boolean {
 export interface HomePlan {
   homewardOnly: boolean;
   none: boolean;
+  /**
+   * labor.homeRun.leadNoFarther (the director's ruling 3 of 2026-12-11, rule 2; a company the limits bind): set in the
+   * lead days of labor.dueHomePlan (before the home rule's days out, not yet due), where a load toward home is one that
+   * ends inside the home radius or no farther from home than where the truck will be free (homeTakes). Absent otherwise.
+   */
+  noFarther?: true;
 }
 
 /**
@@ -145,7 +151,24 @@ export function homePlan(w: World, c: Company, t: Truck, plan: { at: Truck; star
   const days = d.awayDays + Math.max(0, Math.floor((plan.startT - w.t) / w.cfg.time.gameMinutesPerDay));
   const due = d.wantsHome || (hm !== undefined && days >= hm.afterDays);
   const atHome = hubMiles(w, plan.at.hub, c.homeHub) <= w.cfg.map.nearbyRadiusMi;
-  return { homewardOnly: goHome || due || (hm !== undefined && days >= hm.afterDays - k.leadDays), none: due && atHome };
+  const lead = hm !== undefined && days >= hm.afterDays - k.leadDays;
+  const out: HomePlan = { homewardOnly: goHome || due || lead, none: due && atHome };
+  // labor.homeRun.leadNoFarther (ruling 3 rule 2): in the lead days only; from the due day, loads toward home as before.
+  if (lead && !goHome && !due && leadNoFartherOn(w, c)) out.noFarther = true;
+  return out;
+}
+
+/**
+ * Whether the truck's home rules (`home`, homePlan) let the dispatcher take this load, judged for the truck free at
+ * `fromHub`: any load when they don't limit it; under homewardOnly a load toward home (homewardFrom); in the lead days
+ * with labor.homeRun.leadNoFarther (HomePlan.noFarther), a load that ends inside the home radius or no farther from home
+ * than `fromHub`.
+ */
+export function homeTakes(w: World, c: Company, home: HomePlan, fromHub: number, load: Load): boolean {
+  if (!home.homewardOnly) return true;
+  if (home.noFarther !== true) return homewardFrom(w, c, fromHub, load);
+  const toHome = hubMiles(w, load.dest, c.homeHub);
+  return toHome <= w.cfg.map.nearbyRadiusMi || toHome <= hubMiles(w, fromHub, c.homeHub);
 }
 
 /** A load that brings a truck due home closer: delivers within the home radius, or well on the way. */
@@ -737,7 +760,7 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         if (nd !== "tendered" && nd !== "held") wont?.set(load.id, { kind: "notDispatchers", why: nd });
         continue;
       }
-      if (goHome && !homeward(w, company, at, load)) {
+      if (goHome && !homeTakes(w, company, home, at.hub, load)) {
         if (lim) held++;
         wont?.set(load.id, { kind: "home" });
         continue; // due home: only loads that head that way

@@ -4,7 +4,7 @@ import { clamp, finiteIn, fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import type { Company, Load, ManagerKind, Staff, Truck, StandingOrder } from "./types.js";
 import { condition } from "./wear.js";
-import { noLoadClockOn } from "./dispatcherLimits.js";
+import { carryNoLoadClock, homeCallOffOn, noIdleFuelOnDaysOffOn, noLoadClockOn } from "./dispatcherLimits.js";
 import { askingPay, clocksFollowDriver, companyById, crewed, crewOf, marketPay, newStaff, seatDriver, staffById, syncTruck, truckById, unseatDriver, type World, hubMiles } from "./world.js";
 
 /**
@@ -482,6 +482,77 @@ export function homeArrival(w: World, t: Truck): void {
   if (!standingAtHome(w, c, t)) return;
   if (seatedDrivers(w, t).some((d) => d.wantsHome) || (w.cfg.labor.homeAtOnce && dueHomeNow(w, c, t))) startHomeTime(w, c, t);
 }
+/**
+ * An order for days off on a truck (labor.homeRun, the director's ruling 3 of 2026-12-11), for the page. Reads only.
+ * - `ordered`: an order for days off stands: a seated driver wants home (Staff.wantsHome: "Head home for days off" or
+ *   Send home, by send_home, or the home rule's own run home) and the days off have not started.
+ * - `started`: the days off have started (a driver the home rules read, crewOf, is home until a later day).
+ * - `canCallOff`: `ordered`, and call_off_home would take it now (labor.homeRun.callOff, a company the limits bind).
+ * - `due`: a driver the home rules read is at or past the home rule's days out. Calling off leaves this as it is.
+ * - `run`: the home rule's run home posted on the truck (labor.homeRun.noticeRounds; Truck.moveNotice via "home"): the
+ *   round and the game minute it goes at, the home hub, the empty miles, the cost and what it takes from the cash, as
+ *   posted. Null with none.
+ * Null for a truck with no company or nobody driving it.
+ */
+export interface HomeOrder {
+  ordered: boolean;
+  started: boolean;
+  canCallOff: boolean;
+  due: boolean;
+  run: { round: number; dueT: number; hub: number; emptyMi: number; costFd: number; cashFd: number } | null;
+}
+
+export function homeOrderOf(w: World, t: Truck): HomeOrder | null {
+  if (!t.companyId || !crewed(t)) return null;
+  const c = companyById(w, t.companyId);
+  const day = dayOf(w.t, w.cfg);
+  const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
+  const started = crewOf(w, t).some((d) => d.homeUntilDay !== null && d.homeUntilDay > day);
+  const ordered = !started && seatedDrivers(w, t).some((d) => d.wantsHome);
+  const due = hm !== undefined && crewOf(w, t).some((d) => d.awayDays >= hm.afterDays);
+  const n = t.moveNotice;
+  const run = n !== undefined && n.via === "home" ? { round: n.round, dueT: n.dueT ?? 0, hub: n.hub, emptyMi: n.emptyMi ?? 0, costFd: n.costFd ?? 0, cashFd: n.cashFd ?? 0 } : null;
+  return { ordered, started, canCallOff: ordered && homeCallOffOn(w, c), due, run };
+}
+
+/**
+ * labor.homeRun.callOff (ruling 3 rule 1): the call_off_home action's work, or why it is refused. It takes the order for
+ * days off off the truck: each seated driver's Staff.wantsHome is cleared, and nothing else is changed. Before the truck
+ * sets out nothing moves (a truck on a job finishes it and is free as any other). A truck already running empty to its
+ * home hub runs on as the owner's own empty move: the idle clock runs on over it, as over reposition_truck's
+ * (dispatcherLimits.ts carryNoLoadClock), and the owner may turn it as any other. A driver at or past the home rule's
+ * days out is still due, so the home rule reads them as before. A run home posted on the truck is taken away by the
+ * act (dispatcherLimits.ts ownerActs, logged with cause "owner"). Refused once the days off have started.
+ */
+export function callOffHome(w: World, c: Company, t: Truck): string | null {
+  if (!homeCallOffOn(w, c)) return "days off can't be called off yet";
+  if (!crewed(t)) return "nobody is driving it";
+  const order = homeOrderOf(w, t);
+  if (order?.started) return "the days off have started";
+  if (!order?.ordered) return "no days off are ordered for this truck";
+  for (const d of seatedDrivers(w, t)) d.wantsHome = false;
+  if (t.status === "repositioning" && t.targetHub === c.homeHub) carryNoLoadClock(w, t);
+  return null;
+}
+
+/**
+ * labor.homeRun.noIdleFuelOnDaysOff (ruling 3 rule 5): the trucks that burn no idle fuel at the end of `day` (step.ts
+ * endOfDay, read before dailyLabor moves the drivers' days on): idle within the home radius (standingAtHome) for a
+ * company the switch binds, with a driver the home rules read (crewOf) on days off that day and undriven, as
+ * dailyDrivers counts a day off (home until a later day). Null with the switch off for every company, reading nothing.
+ */
+export function offAtHomeTrucks(w: World, day: number): Set<number> | null {
+  if (w.cfg.labor.homeRun?.noIdleFuelOnDaysOff !== true) return null;
+  const out = new Set<number>();
+  for (const t of w.trucks) {
+    if (t.status !== "idle" || !t.companyId || !t.driverId) continue;
+    const c = companyById(w, t.companyId);
+    if (!noIdleFuelOnDaysOffOn(w, c) || !standingAtHome(w, c, t)) continue;
+    if (crewOf(w, t).some((d) => d.homeUntilDay !== null && d.homeUntilDay > day && d.drivenMinToday === 0)) out.add(t.id);
+  }
+  return out;
+}
+
 /** standingOrders.ts needsHome by the home rule's days out, for a driver not already on days off (no import edge to it). */
 function dueHomeNow(w: World, c: Company, t: Truck): boolean {
   const day = dayOf(w.t, w.cfg);

@@ -30,7 +30,7 @@ import { monthlyDealerPrices } from "./dealer.js";
 import { monthlyFuelTax } from "./fuelTax.js";
 import { weeklyBusinesses } from "./businesses.js";
 import { monthlySites } from "./sites.js";
-import { dailyLabor, hourlyLabor, monthlyLabor, payDispatchers, weeklyLabor } from "./labor.js";
+import { dailyLabor, hourlyLabor, monthlyLabor, offAtHomeTrucks, payDispatchers, weeklyLabor } from "./labor.js";
 import { dailyStaking, lockCost, stakeDiscount } from "./staking.js";
 import { dailyPools, poolAccount, poolMarkup, poolsOn } from "./pools.js";
 import { dailyReceivables } from "./receivables.js";
@@ -90,6 +90,9 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
   dailyLadder(w); // layers of the unlock ladder open (ladder.ts)
   dailySafety(w);
   dailyInsurance(w);
+  // labor.homeRun.noIdleFuelOnDaysOff (the director's ruling 3 of 2026-12-11, rule 5): read before dailyLabor moves the
+  // drivers' days on; null with the switch off.
+  const offAtHome = offAtHomeTrucks(w, day);
   dailyLabor(w);
   dailyStaking(w);
   dailyPools(w);
@@ -107,7 +110,8 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
     if (truck.lease === "owned" && unused && day - truck.idleSinceDay >= cfg.costs.idleFeeAfterDays) {
       w.ledger.post(w.t, companyAccount(truck.companyId), "sink:idle_fee", cfg.costs.idleFeePerDay, `idle:${truck.id}`);
     }
-    if (truck.status === "idle" && truck.companyId && truck.driverId && idleFuel > 0) {
+    // labor.homeRun.noIdleFuelOnDaysOff: none for a truck standing at home whose drivers spent the day on their days off.
+    if (truck.status === "idle" && truck.companyId && truck.driverId && idleFuel > 0 && !offAtHome?.has(truck.id)) {
       const c = companyById(w, truck.companyId);
       const burned = lockCost(w, c, idleFuel * (truck.mods.apu ? 0.5 : 1), () => idleFuel * (truck.mods.apu ? 0.5 : 1) * (1 - stakeDiscount(w, c))); // an APU halves it; locked FD earns its discount
       c.fuelGalMonth += cfg.costs.idleFuelGalPerDay * (truck.mods.apu ? 0.5 : 1);

@@ -27,7 +27,7 @@ import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
 import { declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
 import { finiteIn } from "./economics.js";
-import { offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
+import { callOffHome, offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
 import { buyListing, listingBlock, listTrailer, listTruck, withdrawListing } from "./market.js";
 import { canRefile, notice } from "./safety.js";
 import { canMakeHot, homeBlock } from "./standingOrders.js";
@@ -123,6 +123,8 @@ export function badInput(cfg: EconomyConfig, a: Action): string | null {
       return isId(a.loadId) && finiteIn(a.rate, 0.01, 100) ? null : "bad tender";
     case "send_home":
       return isId(a.truckId) && (a.work === undefined || typeof a.work === "boolean") ? null : "bad truck id";
+    case "call_off_home":
+      return isId(a.truckId) ? null : "bad truck id";
     case "release_load":
     case "keep_load":
       return isId(a.loadId) ? null : "bad load";
@@ -576,6 +578,13 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         truck.idleRounds = 0;
       } else startHomeTime(w, company, truck);
       return { ok: true };
+    }
+
+    case "call_off_home": {
+      // labor.homeRun.callOff (ruling 3 rule 1): the order for days off taken off the truck until they start.
+      const truck = truckById(w, action.truckId);
+      if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
+      return result(callOffHome(w, company, truck));
     }
 
     case "buy_asset": {

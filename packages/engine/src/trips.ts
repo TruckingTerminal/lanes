@@ -13,7 +13,7 @@ import { dockPriority, standingDelivered, standingTerms } from "./standing.js";
 import { flatbedDamage, reeferUnit } from "./equipment.js";
 import { winterNow } from "./safety.js";
 import { payLegFuel, roadService, serviceBill, shopAt } from "./businesses.js";
-import { leaveParking, legMile, parkForTheNight, planNight, siteHere, siteInReach } from "./sites.js";
+import { leaveParking, legMile, parkForTheNight, planNight, siteHere, siteInReach, sitesAlong } from "./sites.js";
 import { managerBreakdownMult, managerMaintenanceMult } from "./labor.js";
 import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
 import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } from "./economics.js";
@@ -571,6 +571,16 @@ export function startEmptyRun(w: World, truck: Truck, hub: number): void {
  * (fuel, pay, wear) and the truck resumes from the same point.
  */
 export function nightInTown(w: World, truck: Truck, maxMi = Infinity): { place: number; offMi: number } | null {
+  const pick = townForNight(w, truck, maxMi);
+  if (pick === null) return null;
+  // There and back: the leg is that much longer, on the trip's own settlement.
+  truck.remainingMi += 2 * pick.offMi;
+  truck.legMiles += 2 * pick.offMi;
+  return pick;
+}
+
+/** nightInTown's town for the truck's point on its leg, read only: the town and the miles to it, or null past `maxMi`. */
+function townForNight(w: World, truck: Truck, maxMi: number): { place: number; offMi: number } | null {
   const [lat, lon] = truckLatLon(w, truck);
   const cosLat = dcos((lat * Math.PI) / 180);
   const sq = (p: { lat: number; lon: number }) => {
@@ -603,10 +613,78 @@ export function nightInTown(w: World, truck: Truck, maxMi = Infinity): { place: 
   const pick = toEnd(w.net.places[best]!) >= mine || short < 0 ? best : short;
   const offMi = Math.round(greatCircleMiles({ lat, lon }, w.net.places[pick]!) * 1.2);
   if (offMi > maxMi) return null; // too far off the leg: the shoulder, as before (the red team's finding 2)
-  // There and back: the leg is that much longer, on the trip's own settlement.
-  truck.remainingMi += 2 * offMi;
-  truck.legMiles += 2 * offMi;
   return { place: pick, offMi };
+}
+
+/**
+ * Where a truck on a leg will sleep tonight, as planned now (the director's ruling 2 of 2026-12-11, rule 2), for the
+ * page. Read only: it draws nothing and writes nothing. It runs the night rules of moveTrucks on the truck as it stands,
+ * with the driving minutes it has left now (drivingMinutesLeft's figure, the weekly clock included, read without
+ * opening a duty day) at the leg's pace as moveTrucks drives it (the route's, the driver's and the speed policy's, and
+ * the grades'):
+ * - "town" at the truck's own town (`offMi` 0): a night in town already chosen at the leg's start (Truck.townNight), or
+ *   the leg's start rule (businesses.parking.stopInTown, "town" chosen, less than a full day's hours, the leg not
+ *   finished within them and no site with room in reach);
+ * - "site": the last site with room the hours reach (sites.ts planNight), `mile` its mile on the leg;
+ * - "town" mid-leg (stopInTownMidLeg, "town" chosen): the town nightInTown would pick where the hours run out, and
+ *   the miles off the leg to it (within stopInTownMaxMi);
+ * - "shoulder": none of those; `place` the town nearest where the hours run out (for "near Amarillo"), `mile` that mile
+ *   on the leg. A patrol's ticket there needs businesses.enabled, as parkForTheNight charges it.
+ * Null when the truck is not on a leg (loaded, to its pickup, or running empty), has no company, finishes the leg within
+ * the hours it has left, or has no driving minutes left now (its night is under way: Truck.restSite, Truck.townNight).
+ * The plan can change: sites fill, the pace and the hours move, and a load or a turn changes the leg.
+ */
+export type NightPlan = { kind: "site"; siteId: number; mile: number } | { kind: "town"; place: number; offMi: number } | { kind: "shoulder"; place: number; mile: number };
+
+export function nightPlanOf(w: World, truck: Truck): NightPlan | null {
+  if (truck.status !== "loaded" && truck.status !== "toPickup" && truck.status !== "repositioning") return null;
+  if (!truck.companyId) return null;
+  const { cfg } = w;
+  const c = companyById(w, truck.companyId);
+  const k = cfg.businesses;
+  const town = k.enabled && k.parking.stopInTown && c.nightStop === "town";
+  if (town && truck.townNight) return { kind: "town", place: truck.place, offMi: 0 };
+  const route = placeRoute(w, truck.place, truck.targetPlace);
+  if (!route) return null;
+  // A leg not yet begun (its first hour's move runs beginLeg) is read as beginLeg will set it: its miles from here, and
+  // its mountain miles off the route.
+  const tr = cfg.roads.terrain;
+  const v: Truck = truck.legKey === legKeyOf(w, truck) ? truck : { ...truck, legMiles: truck.remainingMi, legMountainMi: tr.enabled ? routeTerrain(w.net.roads, route, tr).mountainMi : 0 };
+  // drivingMinutesLeft, read without opening a new duty day (a day whose reset has passed reads as fresh).
+  const resetAt = dutyResetAt(w, truck);
+  const fresh = resetAt === null || w.t >= resetAt;
+  const limit = drivingLimitMin(w, truck, c);
+  let hosLeft = limit - (fresh ? 0 : truck.shiftDrivenMin);
+  if (cfg.hos.cycleHours > 0 && limit <= legalDrivingMin(w, truck)) {
+    const restarted = truck.cycleLastT !== undefined && w.t - truck.cycleLastT >= cfg.hos.restartHours * MINUTES_PER_HOUR;
+    hosLeft = Math.min(hosLeft, cycleLimitMin(w, truck) - (restarted ? 0 : (truck.cycleMin ?? 0)));
+  }
+  if (hosLeft <= 1e-9) return null;
+  const roadMph = route.hours > 0 ? route.miles / route.hours : cfg.hos.avgMph;
+  const mile = legMile(v);
+  // The leg's start rule (moveTrucks): its reach at the road's pace, as moveTrucks reads it there.
+  const turned = !fresh && truck.turnedToday === true;
+  if (town && mile <= 1e-6 && !turned) {
+    const startReach = (hosLeft / MINUTES_PER_HOUR) * roadMph;
+    if (hosLeft < limit - 1e-6 && truck.remainingMi > startReach && !siteInReach(w, route, 0, startReach)) return { kind: "town", place: truck.place, offMi: 0 };
+  }
+  const grades = tr.enabled && v.legMiles > 0 && v.legMountainMi > 0 ? v.legMiles / (v.legMiles + v.legMountainMi * (roadMph / tr.mountainMph - 1)) : 1;
+  const mph = mphFor(w, truck, c, roadMph) * grades;
+  if (mph <= 0) return null;
+  const reach = (hosLeft / MINUTES_PER_HOUR) * mph;
+  if (truck.remainingMi <= reach + 1e-9) return null; // the leg ends within the hours
+  const stop = planNight(w, v, route, mile, reach, reach);
+  if (stop !== null) {
+    const at = sitesAlong(w, route).find((x) => x.mile === stop);
+    if (at) return { kind: "site", siteId: at.site, mile: stop };
+  }
+  // Where the hours run out: the truck's point that many miles on.
+  const there: Truck = { ...v, remainingMi: truck.remainingMi - reach };
+  if (town && k.parking.stopInTownMidLeg && mile + reach > 1e-6) {
+    const pick = townForNight(w, there, k.parking.stopInTownMaxMi ?? Infinity);
+    if (pick !== null) return { kind: "town", place: pick.place, offMi: pick.offMi };
+  }
+  return { kind: "shoulder", place: nearestTown(w, there).place, mile: mile + reach };
 }
 
 /**

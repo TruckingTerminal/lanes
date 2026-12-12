@@ -579,10 +579,12 @@ describe("8: the home buttons say what they do", () => {
 describe("9: Money's idle fuel note is true on days off", () => {
   it("the engine charges an idle truck with a driver on it at the day's end, on the driver's days off too", async () => {
     expect(PENDING.moneyIdleFuelNote).toBe("Charged at each day's end for a truck that stands idle with a driver on it, on the driver's days off too, and at each night's rest on the road.");
-    // The engine's rule (step.ts): idle, a company's, a driver on it; nothing about days off.
-    expect(engineSrc("step.ts")).toContain('if (truck.status === "idle" && truck.companyId && truck.driverId && idleFuel > 0) {');
+    // The engine's rule (step.ts): idle, a company's, a driver on it; days off change nothing while
+    // labor.homeRun.noIdleFuelOnDaysOff is off, as it is in this world.
+    expect(engineSrc("step.ts")).toContain('if (truck.status === "idle" && truck.companyId && truck.driverId && idleFuel > 0 && !offAtHome?.has(truck.id)) {');
     const { g, c, truck } = await game();
     const w = g.w;
+    expect(w.cfg.labor.homeRun?.noIdleFuelOnDaysOff === true).toBe(false);
     // Days off at home (send_home at the home hub starts them, actions.ts startHomeTime).
     expect(g.act({ type: "send_home", truckId: truck.id }).ok).toBe(true);
     expect(resting(w, truck)).toBe(true);

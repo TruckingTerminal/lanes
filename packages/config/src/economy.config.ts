@@ -973,7 +973,12 @@ export const economyConfig = {
     // that one lies beyond the hours; the miles there and back count as driven. Off: such a night is on the shoulder.
     // stopInTownMaxMi (the red team's bundle pass, finding 2; engineering's placeholder for the economy): a town further
     // than this, one way, and the night stays on the shoulder as before.
-    parking: { spaces: [5, 40] as const, shoulderFineFd: 250, patrolOdds: 0.33, defaultPriceFd: 20, priceRange: [10, 40] as const, spacesPerPurchase: 25, spacePriceFd: 1_000, stopInTown: false, stopInTownMidLeg: false, stopInTownMaxMi: 30 },
+    // townByDefault (the director's ruling 2 of 2026-12-11, rule 1; human companies the dispatcher's limits bind): with
+    // stopInTown on, a company a person founds starts with "Stop in a town at night" chosen (Company.nightStop "town",
+    // the state set_night_stop "town" leaves), which the owner may change as before (world.ts formCompany). A bot's
+    // company is untouched. Off: a new company has nothing chosen, so the shoulder, as before. Optional in the type, so a
+    // config written before it reads as off.
+    parking: { spaces: [5, 40] as const, shoulderFineFd: 250, patrolOdds: 0.33, defaultPriceFd: 20, priceRange: [10, 40] as const, spacesPerPurchase: 25, spacePriceFd: 1_000, stopInTown: false, stopInTownMidLeg: false, stopInTownMaxMi: 30, ...({ townByDefault: false } as { townByDefault?: boolean }) },
     // Truck-stop sites: one every so many interstate miles, ranked by the freight that passes (a gravity
     // model over the lanes), the busiest open for sale at the start, more opening as the fleet grows.
     // openPerBuilt: the open count follows coverage too — this many sites for sale per truck stop built.
@@ -2128,6 +2133,21 @@ export const economyConfig = {
     // delivery there, or arriving empty), a load booked ahead held for them (rule H's hold). A loaded truck passing
     // through home doesn't stop. Bots and an owner with the dispatcher on alike. Off: as 0.25.1 left it.
     dueHomePlan: { enabled: false, leadDays: 5 },
+    // The way home (the director's ruling 3 of 2026-12-11; human companies the dispatcher's limits bind), each part apart:
+    // - callOff (rule 1): the owner may call off an order for days off (the call_off_home action) until the days off
+    //   start: the truck's seated drivers no longer want home; a truck on its run home runs on as the owner's own empty
+    //   move. A driver past the home rule's days out stays due.
+    // - leadNoFarther (rule 2): in the lead days of dueHomePlan (before the home rule's days out), the dispatcher takes a
+    //   load that ends inside the home radius or no farther from home than where the truck will be free (standingOrders.ts
+    //   homeTakes). From the due day, only loads toward home, as before.
+    // - noticeRounds (rule 3): the home rule's run home empty (board.ts maybeReposition) is posted on the truck this many
+    //   rounds ahead with its miles and cost (Truck.moveNotice, via "home") and logged; at its round it goes and is
+    //   logged, unless a load was booked or won for the truck first or the owner acted on it, which withdraws the notice
+    //   (logged). 0: the run goes at once, unposted and unlogged, as before.
+    // - noIdleFuelOnDaysOff (rule 5): no idle fuel at the day's end for an idle truck standing within the home radius
+    //   whose drivers spent the day on their days off (step.ts endOfDay, labor.ts offAtHomeTrucks).
+    // Off (or 0): as before. Optional in the type, so a config written before it reads as off.
+    ...({ homeRun: { callOff: false, leadNoFarther: false, noticeRounds: 0, noIdleFuelOnDaysOff: false } } as { homeRun?: { callOff: boolean; leadNoFarther: boolean; noticeRounds: number; noIdleFuelOnDaysOff: boolean } }),
     // The red team's L5 (team trucks): the home rules read every seated driver, not the lead alone (world.ts crewOf). A
     // co-driver on days off holds the truck as the lead's would (resting, rule H, a load held for the days off), and one
     // past due turns it for home (rule C, the dispatcher's home rule, home time at once). Off: the lead driver only.

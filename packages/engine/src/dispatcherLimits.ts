@@ -54,6 +54,26 @@ export function readyAheadDaysOf(w: World, c: Company): number {
   return days > 0 ? Math.floor(days) : 0;
 }
 
+/**
+ * labor.homeRun (the director's ruling 3 of 2026-12-11), each part for a company the limits bind (limitsOn) and never
+ * for an AI company: callOff (rule 1, the call_off_home action), leadNoFarther (rule 2, standingOrders.ts homePlan) and
+ * noIdleFuelOnDaysOff (rule 5, labor.ts offAtHomeTrucks).
+ */
+export const homeCallOffOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.callOff === true;
+export const leadNoFartherOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.leadNoFarther === true;
+export const noIdleFuelOnDaysOffOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.noIdleFuelOnDaysOff === true;
+
+/**
+ * labor.homeRun.noticeRounds (ruling 3 rule 3): the rounds ahead the home rule's run home is posted for a company the
+ * limits bind, a whole number of at least 0; 0 for any other company, or with the setting at 0 or absent (the run goes
+ * at once, as before).
+ */
+export function homeRunNoticeRounds(w: World, c: Company): number {
+  if (!limitsOn(w, c)) return 0;
+  const n = w.cfg.labor.homeRun?.noticeRounds ?? 0;
+  return n > 0 ? Math.floor(n) : 0;
+}
+
 /** Rule 3's radius for a company: its region order's, or the default; null is anywhere. */
 export function regionRadiusMi(w: World, c: Company): number | null {
   const o = c.orders.find((x): x is Extract<StandingOrder, { kind: "region" }> => x.kind === "region");
@@ -218,9 +238,12 @@ export function withdrawNotice(w: World, c: Company, truck: Truck, cause: Notice
   logWithdrawn(w, c, truck, n, cause);
 }
 
-/** With repositionPays on for the company, logs a notice's withdrawal with its cause and the notice's own figures. */
+/**
+ * With repositionPays on for the company, or for the home rule's run home (via "home", posted only with
+ * labor.homeRun.noticeRounds over 0), logs a notice's withdrawal with its cause and the notice's own figures.
+ */
 function logWithdrawn(w: World, c: Company, truck: Truck, n: NonNullable<Truck["moveNotice"]>, cause: NoticeCause): void {
-  if (!repositionPaysOn(w, c)) return;
+  if (!repositionPaysOn(w, c) && n.via !== "home") return;
   logDispatch(w, c, { kind: "notice", step: "withdraw", cause, t: w.t, truckId: truck.id, hub: n.hub, round: n.round, via: n.via ?? "order", ...noticeFigures(n), fromPlace: truck.place });
 }
 
@@ -353,14 +376,19 @@ export type DispatchLogEntry =
    * (trips.ts emptyRunCost costFd and cashFd; an entry written before cashFd was kept has none), and the loads at the hub
    * that pay the truck with the run counted; and the place the truck stood at when the entry was written (`fromPlace`, an
    * index into the network's places, where the run would start), kept as written.
+   * labor.homeRun.noticeRounds (ruling 3 rule 3): `via: "home"` is the home rule's run home empty for days off, the hub
+   * the company's home hub, written with `step` "post" (with the run's figures, no `payingLoads`) or "withdraw" (why in
+   * `cause`: "booked", a load booked or won for the truck by the dispatcher; "owner", the owner booked a load, sent the
+   * truck, called off the order or otherwise acted on it; "held", the truck is no longer the home rule's to run now).
    */
-  | { kind: "notice"; t: number; truckId: number; hub: number; round: number; via: "order" | "stuck"; updated?: true; emptyMi?: number; payingLoads?: number; step?: "post" | "repost" | "withdraw"; dueT?: number; costFd?: number; cashFd?: number; cause?: NoticeCause; was?: { hub: number; cause: NoticeCause }; fromPlace?: number }
+  | { kind: "notice"; t: number; truckId: number; hub: number; round: number; via: "order" | "stuck" | "home"; updated?: true; emptyMi?: number; payingLoads?: number; step?: "post" | "repost" | "withdraw"; dueT?: number; costFd?: number; cashFd?: number; cause?: NoticeCause; was?: { hub: number; cause: NoticeCause }; fromPlace?: number }
   /**
    * The move made, and its empty miles (the truck's town to the hub's). repositionPays: also the run's cost and what it
    * takes from the company's cash (trips.ts emptyRunCost costFd and cashFd, as the truck sets out); an entry written
-   * before they were kept has only `emptyMi`.
+   * before they were kept has only `emptyMi`. `via: "home"` (labor.homeRun.noticeRounds over 0): the home rule's run home
+   * empty for days off, as it sets out, with its empty miles, cost and cash.
    */
-  | { kind: "reposition"; t: number; truckId: number; hub: number; via: "order" | "stuck"; emptyMi?: number; costFd?: number; cashFd?: number }
+  | { kind: "reposition"; t: number; truckId: number; hub: number; via: "order" | "stuck" | "home"; emptyMi?: number; costFd?: number; cashFd?: number }
   /**
    * Once a round per truck: the best load passed over for a limit, and which, at the rate the dispatcher would have bid
    * (`rate`); for the floor, the least the limits allow (`floorRate`). `via: "tender"`: a contract or own-brokerage tender

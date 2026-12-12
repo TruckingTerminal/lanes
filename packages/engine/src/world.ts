@@ -14,6 +14,7 @@ import { fitTrailer, handBack, hook, hookedTrailer, newTrailer } from "./trailer
 import type { AssetSale } from "./assetSales.js";
 import { signPolicy } from "./insurance.js";
 import { seedPool } from "./labor.js";
+import { limitsOn } from "./dispatcherLimits.js";
 import { MetricsRecorder } from "./metrics.js";
 import { leaseValueFd } from "./wear.js";
 
@@ -756,6 +757,10 @@ export function formCompany(w: World, c: NewCompany): Company {
     company.safety.rating = "satisfactory";
     company.safety.ratingDay = company.authority.since;
   }
+  // businesses.parking.townByDefault (the director's ruling 2 of 2026-12-11, rule 1): a company a person founds, the
+  // limits binding it (limitsOn), starts with "Stop in a town at night" chosen where the choice is offered (stopInTown),
+  // the state set_night_stop "town" leaves; the owner may change it as before. A bot's company is untouched.
+  if (w.cfg.businesses.parking.townByDefault === true && w.cfg.businesses.parking.stopInTown && limitsOn(w, company)) company.nightStop = "town";
   w.companies.push(company);
   w.trucksByCompany.set(company.id, []);
   w.trailersByCompany.set(company.id, []);

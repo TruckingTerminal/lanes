@@ -9,8 +9,8 @@ import { rebrokerLoad, vettingBlock } from "./fraud.js";
 import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeward, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
-import { bookNowFirstOn, cheapOutBelow, dropNotice, figures, laneOf, limitsOn, logDispatch, noLoadClockOn, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, repositionPaysOn, settleLoggedBids, withdrawNotice, type LostBidWhy, type NoticeCause } from "./dispatcherLimits.js";
+import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
+import { bookNowFirstOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, noLoadClockOn, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, repositionPaysOn, settleLoggedBids, withdrawNotice, type LostBidWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtRoundInHand, teamOf, type PayingMoves } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
 import type { DispatchProfile } from "./labor.js";
@@ -435,7 +435,7 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
       // dispatcherWouldBook: a load whose pickup closes by the look's minute is gone by then.
       if (ctx.ahead && load.latestPickupT !== undefined && windowsOn(w) && ctx.ahead.closeT >= load.latestPickupT) continue;
       if (!dispatcherMayTake(w, company, truck, load, allowed, ctx.ahead?.view)) continue;
-      if (goHome && !homeward(w, company, at, load)) continue;
+      if (goHome && !homeTakes(w, company, home, at.hub, load)) continue;
       if (!planMakes(w, truck, plan, load)) continue; // never what the truck can't make (canMake)
       if (lim && !placeEndsInRegion(w, company, at.place, load.destPlace)) continue; // dispatcher.limits, rule 3 (on towns), after the home rules
       // dispatcher.limits, rule 1: the card's break-even, no noise; off, the dispatcher's noisy read.
@@ -591,7 +591,9 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
   // truck keeps taking loads that head home (bids and book-now only consider those) and
   // runs empty only once it's near, or after a couple of days without a homeward load.
   if (needsHome(w, company, truck)) {
-    held(); // dispatcher.limits: the home rule goes first, and its empty run home is not the reposition order's
+    // labor.homeRun.noticeRounds: the home rule's own posted run home (via "home") stays while the rule still runs it.
+    const posted = truck.moveNotice?.via === "home";
+    if (!posted) held(); // dispatcher.limits: the home rule goes first, and its empty run home is not the reposition order's
     const miles = hubMiles(w, truck.hub, company.homeHub);
     // labor.homeNeedsDispatcher (the director's ruling 3): with the dispatcher off (no bidding order), the home rule moves no
     // truck. Inside the radius the days off start, as they would; outside, nothing: the player's Send home runs it (a
@@ -599,24 +601,37 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
     // builds. Every bot bids, so this is a player's company.
     const crew = [truck.driverId, truck.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
     if (w.cfg.labor.homeNeedsDispatcher && !company.orders.some((o) => o.kind === "bid") && !crew.some((d) => d.wantsHome)) {
+      if (posted) held();
       if (miles <= w.cfg.map.nearbyRadiusMi) startHomeTime(w, company, truck);
       return;
     }
     for (const d of crew) d.wantsHome = true;
     const hw = w.cfg.fatigue.homeward;
     if (miles <= w.cfg.map.nearbyRadiusMi) {
+      if (posted) held();
       startHomeTime(w, company, truck);
       return;
     }
     if (miles <= hw.deadheadWithinMi || truck.idleRounds >= hw.deadheadAfterRounds) {
-      truck.status = "repositioning";
-      truck.targetHub = company.homeHub;
-      truck.targetPlace = placeOfHub(company.homeHub);
-      truck.remainingMi = placeLegMiles(w, truck.place, truck.targetPlace);
-      truck.idleRounds = 0;
-    }
+      // labor.homeRun.noticeRounds (the director's ruling 3 of 2026-12-11, rule 3; a company the limits bind): at the round
+      // the run would go, it is posted that many rounds ahead instead, and goes at its round. 0: at once, as before.
+      const ahead = homeRunNoticeRounds(w, company);
+      if (ahead > 0) {
+        const n = truck.moveNotice;
+        if (n === undefined) return postHomeRun(w, company, truck, ahead);
+        if (w.round < n.round) return; // posted, not yet due
+        dropNotice(truck);
+        const run = emptyRunCost(w, truck, truck.hub, company.homeHub); // read before the truck sets out
+        runHome(w, company, truck);
+        logDispatch(w, company, { kind: "reposition", t: w.t, truckId: truck.id, hub: company.homeHub, via: "home", emptyMi: run.mi, costFd: run.costFd, cashFd: run.cashFd });
+        return;
+      }
+      runHome(w, company, truck);
+    } else if (posted) held();
     return;
   }
+  // labor.homeRun.noticeRounds: a run home posted for a driver no longer due is taken away (logged).
+  if (truck.moveNotice?.via === "home") held();
   // assets.handOverAtTruck (the director's sprint §6): a leased truck whose replacement is ready elsewhere runs there
   // empty, for a company whose dispatcher bids (every bot); with the dispatcher off the game never moves it.
   const ho = handOverWaiting(w, company, truck);
@@ -654,6 +669,29 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
   dropNotice(truck);
   moveEmpty(w, company, truck, move.hub);
   logDispatch(w, company, { kind: "reposition", t: w.t, truckId: truck.id, hub: move.hub, via: move.via });
+}
+
+/** The home rule's run home empty for days off (maybeReposition): the truck sets out for its home hub's town. */
+function runHome(w: World, company: Company, truck: Truck): void {
+  truck.status = "repositioning";
+  truck.targetHub = company.homeHub;
+  truck.targetPlace = placeOfHub(company.homeHub);
+  truck.remainingMi = placeLegMiles(w, truck.place, truck.targetPlace);
+  truck.idleRounds = 0;
+}
+
+/**
+ * labor.homeRun.noticeRounds (ruling 3 rule 3): posts the home rule's run home `ahead` rounds on (Truck.moveNotice via
+ * "home": the home hub, the minute it is due, and the run's empty miles, cost and cash as trips.ts emptyRunCost reads
+ * them now), and logs it. Its figures are not changed after.
+ */
+function postHomeRun(w: World, company: Company, truck: Truck, ahead: number): void {
+  const round = w.round + ahead;
+  const hub = company.homeHub;
+  const run = emptyRunCost(w, truck, truck.hub, hub);
+  const n: NonNullable<Truck["moveNotice"]> = { round, hub, postedRound: w.round, emptyMi: run.mi, dueT: roundT(w, round), costFd: run.costFd, cashFd: run.cashFd, via: "home" };
+  truck.moveNotice = n;
+  logDispatch(w, company, { kind: "notice", step: "post", t: w.t, truckId: truck.id, hub, round, via: "home", ...noticeFigures(n), fromPlace: truck.place });
 }
 
 /**

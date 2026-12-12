@@ -905,7 +905,11 @@ export interface Truck {
     dueT?: number;
     costFd?: number;
     cashFd?: number;
-    via?: "order" | "stuck";
+    /**
+     * What posted it: the reposition order, the stuck run, or (labor.homeRun.noticeRounds over 0, ruling 3 rule 3) the
+     * home rule's run home empty for days off ("home"; hub the home hub, with emptyMi, dueT, costFd and cashFd).
+     */
+    via?: "order" | "stuck" | "home";
   };
   /**
    * The idle clock (dispatcherLimits.ts noLoadFor; a human company's truck, with dispatcher.limits or its reach on): held
@@ -1442,6 +1446,11 @@ export type Action =
   /** Send an idle truck home for its driver's days off (home time). */
   /** `work` (labor.sendHomeToWork): home to work, no days off; at once when idle, else after the job in hand. */
   | { type: "send_home"; truckId: number; work?: boolean }
+  /**
+   * labor.homeRun.callOff (the director's ruling 3 of 2026-12-11, rule 1): call off the order for days off on a truck
+   * (send_home's, either way it is given, or the home rule's run home) until the days off start (labor.ts callOffHome).
+   */
+  | { type: "call_off_home"; truckId: number }
   /** Contracts: take or decline a local shipper's offer; take a tender onto an idle truck, or leave it for the board. */
   | { type: "accept_contract"; contractId: number }
   | { type: "decline_contract"; contractId: number }

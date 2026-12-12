@@ -5,7 +5,7 @@ import { fuelPrice, ownerDrawFd } from "./economics.js";
 import { clearsNear } from "./freight.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { desperation, desperationAt, dispatcherMayTake, floorRate, homePlan, homewardFrom, nextRoundView, profitAt, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
+import { desperation, desperationAt, dispatcherMayTake, floorRate, homePlan, homeTakes, nextRoundView, profitAt, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
 import type { RoundView } from "./contracts.js";
 import { emptyRunCost } from "./trips.js";
 import type { Company, Load, StandingOrder, Truck } from "./types.js";
@@ -42,12 +42,12 @@ export const NO_HOME_RULE: HomePlan = { homewardOnly: false, none: false };
 
 /**
  * Whether the home rules let the dispatcher take a load for a truck standing at `fromHub`, as the bid path applies them:
- * nothing under `none`; under `homewardOnly`, only a load toward home judged from that hub (standingOrders.ts
- * homewardFrom).
+ * nothing under `none`; under `homewardOnly`, only a load toward home judged from that hub (standingOrders.ts homeTakes:
+ * homewardFrom, or in the lead days with labor.homeRun.leadNoFarther, no farther from home than that hub).
  */
 export function homeAllows(w: World, c: Company, home: HomePlan, fromHub: number, load: Load): boolean {
   if (home.none) return false;
-  return !home.homewardOnly || homewardFrom(w, c, fromHub, load);
+  return homeTakes(w, c, home, fromHub, load);
 }
 
 /**
