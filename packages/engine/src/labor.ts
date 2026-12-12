@@ -427,8 +427,12 @@ export function creditDriving(w: World, t: Truck, minutes: number): void {
   } else if (d) d.drivenMinToday += minutes;
 }
 
-/** A truck standing still within the home radius: its drivers are home. */
-const standingAtHome = (w: World, c: Company, t: Truck) =>
+/**
+ * A truck standing still within the home radius: its drivers are home. Read at the day's end (dailyDrivers: the days out
+ * back to 0, and an undriven day a rest day), so for the page (the director's ruling 5 of 2026-12-11, rule 5) it answers
+ * whether the truck is home tonight as it stands now.
+ */
+export const standingAtHome = (w: World, c: Company, t: Truck): boolean =>
   (t.status === "idle" || t.status === "parked" || t.status === "repair") && hubMiles(w, c.homeHub, t.hub) <= w.cfg.map.nearbyRadiusMi;
 
 const seatedDrivers = (w: World, t: Truck): Staff[] => [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);

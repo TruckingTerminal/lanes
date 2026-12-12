@@ -9,8 +9,8 @@ import { rebrokerLoad, vettingBlock } from "./fraud.js";
 import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
-import { bookNowFirstOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, noLoadClockOn, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, repositionPaysOn, settleLoggedBids, withdrawNotice, type LostBidWhy, type NoticeCause } from "./dispatcherLimits.js";
+import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, clocksAt, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
+import { bookNowFirstOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtRoundInHand, teamOf, type PayingMoves } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
 import type { DispatchProfile } from "./labor.js";
@@ -382,13 +382,20 @@ function lookCtx(w: World, company: Company, idx: BoardIndex, fuel: number, ahea
   return ctx;
 }
 
-/** The load a look books for a truck: its empty miles, its ranking, the break-even and the truck's floor it cleared. */
+/**
+ * The load a look books for a truck: its empty miles, its ranking, the break-even and the truck's floor it cleared; and
+ * (dispatcher.limits.record, the log's Judged) the reach the look read, the order's own figure, desperation and the plan.
+ */
 interface LookPick {
   load: Load;
   dh: number;
   profit: number;
   be: number;
   floorRate: number;
+  maxDh: number;
+  ownMi: number;
+  desperate: number;
+  plan: NonNullable<ReturnType<typeof dispatchPlan>>;
 }
 
 /**
@@ -447,7 +454,7 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
       if (load.bookNow < min) continue;
       if (ownLoadBlock(w, company, load, load.bookNow) !== null) continue; // brokerage.ownCarrierFloor
       const profit = (load.bookNow - be) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait);
-      if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit, be, floorRate: fl };
+      if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit, be, floorRate: fl, maxDh, ownMi, desperate, plan };
     }
   }
   return best;
@@ -462,13 +469,33 @@ function lookFor(w: World, company: Company, idx: BoardIndex, fuel: number, book
   const draw = () => team.coverage < 1 && rng.next() >= team.coverage;
   for (const truck of w.trucksByCompany.get(company.id)!) {
     const best = lookPick(w, company, ctx, truck, draw);
+    // dispatcher.limits.record: the hours with no load as the look read them, before a booking stops the clock.
+    const rec = best !== null && ctx.lim && recordOn(w, company);
+    const noLoadHours = rec ? (noLoadFor(w, truck)?.hours ?? 0) : 0;
     if (best && bookLoad(w, company, truck, best.load, best.dh, false, undefined, books) === null) {
       creditDispatch(w, company);
       // Rule 6; dispatcher.limits.bookNowFirst, rule 8: the Book now booked at and the truck's floor it cleared.
-      const vs = ctx.first ? { bookNow: best.load.clearedRate, floorRate: best.floorRate } : {};
-      if (ctx.lim) logDispatch(w, company, { kind: "book", t: w.t, truckId: truck.id, loadId: best.load.id, via: "bookNow", ...vs, ...figures(best.load.clearedRate, best.be, best.load.miles, pricedAt(w, truck, best.load.clearedRate, best.be, best.load.miles, best.load)), ...laneOf(best.load) });
+      // dispatcher.limits.record (ruling 5 rule 2): those whatever bookNowFirst, and what the look was judged against.
+      const vs = ctx.first || rec ? { bookNow: best.load.clearedRate, floorRate: best.floorRate } : {};
+      const judged = rec ? lookJudged(ctx, best, noLoadHours) : {};
+      if (ctx.lim) logDispatch(w, company, { kind: "book", t: w.t, truckId: truck.id, loadId: best.load.id, via: "bookNow", ...vs, ...judged, ...figures(best.load.clearedRate, best.be, best.load.miles, pricedAt(w, truck, best.load.clearedRate, best.be, best.load.miles, best.load)), ...laneOf(best.load) });
     }
   }
+}
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 2): what a look's booking was judged against (dispatcherLimits.ts Judged): the
+ * reach it read, the bookNow order's own figure, the truck's hours with no load (read before the booking stopped the
+ * clock, as the look read them), the floor's margin as desperation left it, the order's own margin (`mode` "bookNow") and
+ * the plan ahead.
+ */
+function lookJudged(ctx: LookCtx, pick: LookPick, noLoadHours: number): Judged {
+  const out: Judged = { reachMi: pick.maxDh, ownerMi: pick.ownMi, noLoadHours, floorPct: (ctx.floor?.breakEvenPlusPct ?? 0) * (1 - pick.desperate), price: { mode: "bookNow", pct: ctx.order.breakEvenPlusPct } };
+  if (pick.plan.ahead) {
+    out.ahead = true;
+    out.freeT = pick.plan.startT;
+  }
+  return out;
 }
 
 /**
@@ -506,11 +533,23 @@ export interface WouldBook {
  * loads whose pickup closes by it left out, and at a round's minute that round's local-first window and lapsing tenders.
  * Null when the look would book nothing for the truck, and for a company the limits do not bind (an AI company's look
  * prices with noise) or a truck not of the company.
+ * dispatcher.limits.record (the director's ruling 5 of 2026-12-11, rule 5): an idle truck is read with its clocks at the
+ * look's minute (standingOrders.ts clocksAt: its hours with no load, the reach, the floor's ease, the days away and the
+ * rent week); a truck on a job is read as it stands, since its free time runs from now.
  */
 export function dispatcherWouldBook(w: World, c: Company, truck: Truck): WouldBook | null {
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
   const lookT = nextLookT(w, c);
   const atRound = isRoundBoundary(lookT, w.cfg) && lookT === roundT(w, w.round + 1);
+  const view = recordOn(w, c) ? clocksAt(w, c, truck, lookT) : null;
+  return view ? wouldBookOn(view.w, c, view.truck, lookT, atRound) : wouldBookOn(w, c, truck, lookT, atRound);
+}
+
+/**
+ * dispatcherWouldBook's answer on the world given (the world itself, or clocksAt's view of it), for the look at `lookT`;
+ * `atRound`, that minute is the next round's (read on the world itself: a view's clock stands at `lookT`).
+ */
+function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound: boolean): WouldBook | null {
   const ahead: NonNullable<LookCtx["ahead"]> = atRound ? { view: { round: w.round + 1, lapseT: lookT }, closeT: lookT } : { closeT: lookT };
   const ctx = lookCtx(w, c, indexOpenLoads(w, dayOf(lookT, w.cfg)), fuelPrice(w), ahead);
   if (!ctx) return null;
@@ -626,7 +665,10 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
         logDispatch(w, company, { kind: "reposition", t: w.t, truckId: truck.id, hub: company.homeHub, via: "home", emptyMi: run.mi, costFd: run.costFd, cashFd: run.cashFd });
         return;
       }
+      // dispatcher.limits.record (ruling 5 rule 3): the run home that goes at once is logged as it sets out, as a posted one is.
+      const run = recordOn(w, company) ? emptyRunCost(w, truck, truck.hub, company.homeHub) : null;
       runHome(w, company, truck);
+      if (run) logDispatch(w, company, { kind: "reposition", t: w.t, truckId: truck.id, hub: company.homeHub, via: "home", emptyMi: run.mi, costFd: run.costFd, cashFd: run.cashFd });
     } else if (posted) held();
     return;
   }
@@ -710,6 +752,10 @@ function repositionPaid(w: World, company: Company, truck: Truck, surplus: Map<s
   if (!n && !eligible) return; // nothing posted, and no order's idle rounds up: nothing to work out
   // The board as the rule has always read it at the round's minute (the round in hand), not the page's next round.
   const pays = payingMoves(w, company, truck, sitsAtRoundInHand(w));
+  // dispatcher.limits.record (the director's ruling 5 of 2026-12-11, rule 3): the order is due, nothing is posted, and a
+  // load in reach pays the truck where it stands: no run this round, and why.
+  const rec = recordOn(w, company);
+  if (n === undefined && rec && pays.here()) return logNoRun(w, company, truck, { why: "paysHere", order: firstDue(company, truck) });
   if (pays.here()) return withdrawNotice(w, company, truck, "paysHere");
   const ahead = w.cfg.dispatcher.limits.repositionNoticeRounds;
   if (n) {
@@ -723,15 +769,60 @@ function repositionPaid(w: World, company: Company, truck: Truck, surplus: Map<s
     if (next === null || ahead <= 0) {
       logDispatch(w, company, { kind: "notice", step: "withdraw", cause, t: w.t, truckId: truck.id, hub: n.hub, round: n.round, via: n.via ?? "order", ...noticeFigures(n), fromPlace: truck.place });
       if (next !== null) movePaid(w, company, truck, next, surplus);
+      else if (rec && eligible) logNoRun(w, company, truck, orderMiss(w, company, truck, pays)); // record: no run this round, and why
       return;
     }
     postNotice(w, company, truck, pays, next, { hub: n.hub, cause });
     return;
   }
   const target = orderTarget(w, company, truck, pays);
-  if (target === null) return;
+  if (target === null) {
+    if (rec) logNoRun(w, company, truck, orderMiss(w, company, truck, pays)); // record: no run this round, and why
+    return;
+  }
   if (ahead <= 0) return movePaid(w, company, truck, target, surplus);
   postNotice(w, company, truck, pays, target, null);
+}
+
+/** dispatcher.limits.record: why the empty-run order plans no run (dispatcherLimits.ts NoRunWhy), the order's index, and the hub and miles read. */
+type NoRun = { why: NoRunWhy; order: number; hub?: number; withinMi?: number };
+
+/** The index of the first reposition order whose idle rounds are up for the truck (-1 with none). */
+const firstDue = (company: Company, truck: Truck): number => company.orders.findIndex((o) => o.kind === "reposition" && truck.idleRounds >= o.afterIdleRounds);
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 3): why the first reposition order whose idle rounds are up names no hub that
+ * passes the run test, read as orderTarget reads it: at a starter hub already ("atStarter"); its named hub is where the
+ * truck stands ("atHub") or names none ("noHub"); for the open-loads order, no hub within its miles ("nothing") or the
+ * nearest of them (hub miles, the lowest index on a tie) and the test it failed; else its hub and the test it failed
+ * (truckSits.ts payingMoves.fails). Reads only.
+ */
+function orderMiss(w: World, company: Company, truck: Truck, pays: PayingMoves): NoRun {
+  const order = firstDue(company, truck);
+  const o = company.orders[order];
+  if (!o || o.kind !== "reposition") return { why: "nothing", order };
+  const failed = (hub: number): NoRun => ({ why: hub === truck.hub ? "atHub" : (pays.fails(hub) ?? "loads"), order, hub });
+  if (o.to === "nearestStarterHub") {
+    if (w.net.starterIdx.includes(truck.hub)) return { why: "atStarter", order };
+    return failed(w.net.starterIdx.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best)));
+  }
+  if ("openLoadsWithinMi" in o.to) {
+    const withinMi = o.to.openLoadsWithinMi;
+    let near = -1;
+    for (let j = 0; j < w.net.hubs.length; j++) {
+      if (j === truck.hub || hubMiles(w, truck.hub, j) > withinMi) continue;
+      if (near < 0 || hubMiles(w, truck.hub, j) < hubMiles(w, truck.hub, near)) near = j;
+    }
+    return near < 0 ? { why: "nothing", order, withinMi } : { ...failed(near), withinMi };
+  }
+  const hubId = o.to.hubId;
+  const target = w.net.hubs.findIndex((h) => h.id === hubId);
+  return target < 0 ? { why: "noHub", order } : failed(target);
+}
+
+/** dispatcher.limits.record: a round the empty-run order was due and planned no run, kept in the company's record. */
+function logNoRun(w: World, company: Company, truck: Truck, x: NoRun): void {
+  logRecord(w, company, { kind: "noRun", t: w.t, round: w.round, truckId: truck.id, order: x.order, why: x.why, ...(x.hub !== undefined ? { hub: x.hub } : {}), ...(x.withinMi !== undefined ? { withinMi: x.withinMi } : {}) });
 }
 
 /** repositionPays: posts a notice repositionNoticeRounds ahead with its frozen figures, and logs it (a re-post names the hub it replaces and why). */

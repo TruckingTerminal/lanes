@@ -10,10 +10,10 @@ import { clearsNear, expectedReloadDeadheadMi } from "./freight.js";
 import { vettingBlock } from "./fraud.js";
 import { ownLoadBlock } from "./brokerage.js";
 import { homeEdge } from "./home.js";
-import { dispatchProfile, type DispatchProfile } from "./labor.js";
+import { dispatchProfile, standingAtHome, type DispatchProfile } from "./labor.js";
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
 import type { Network } from "@lanes/data";
-import { bookNowFirstOn, cheapOutBelow, figures, humanOwner, laneOf, leadNoFartherOn, limitsOn, logDispatch, logNoBid, noLoadClockOn, noLoadFor, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, rentCreditOn, type NoBidCause } from "./dispatcherLimits.js";
+import { bookNowFirstOn, cheapOutBelow, figures, humanOwner, laneOf, leadNoFartherOn, limitsOn, logDispatch, logNoBid, noLoadClockOn, noLoadFor, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, rentCreditOn, type Judged, type JudgedPrice, type NamedLoad, type NoBidCause } from "./dispatcherLimits.js";
 import type { TruckSpec } from "./wear.js";
 import { canMake, dispatchPlan, freeOf, onTimeBy, planLoads, planMakes, windowsOn, type Plan } from "./windows.js";
 import { crewed, crewOf, hubMiles, hubToll, type World, placeLegMiles, placeMiles, placeOfHub, placeToll, roadMilesOn } from "./world.js";
@@ -682,19 +682,24 @@ interface Candidate {
   dhMi: number;
   /** bookNowFirst: the ask was raised to the load's Book now (priceLoad). */
   raised: boolean;
+  /** The bid order that priced it (dispatcher.limits.record: its price rule on the log's entry). */
+  by: Extract<StandingOrder, { kind: "bid" }>;
 }
 
 /** The loop's read of one truck: its candidates in its order, the load it passed over for a limit, and (`wont`, with the limits on) why each other load in reach got no bid. */
 type TruckRead =
-  | { skip: BidSkip }
+  | { skip: BidSkip; plan?: Plan }
   | {
       skip: null;
       candidates: Candidate[];
-      passed: { load: Load; profit: number; limit: "floor" | "region"; rate: number; breakEven: number; floorRate?: number } | null;
+      passed: { load: Load; profit: number; limit: "floor" | "region"; rate: number; breakEven: number; floorRate?: number; by: Extract<StandingOrder, { kind: "bid" }> } | null;
       inRange: number;
       held: number;
       reach: number;
       wont: Map<number, NoBidWhy> | null;
+      /** The plan the truck was read on, and desperation as read for it (dispatcher.limits.record: the log's Judged). */
+      plan: Plan;
+      desperate: number;
     };
 
 /**
@@ -712,9 +717,9 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
   if (!crewed(truck)) return { skip: "noDriver" };
   if (resting(w, truck)) return { skip: "daysOff" };
   const at = plan.at;
-  if (draw !== null && draw()) return { skip: "coverage" }; // past the dispatch team's span: the loop's draw passes it over
+  if (draw !== null && draw()) return { skip: "coverage", plan }; // past the dispatch team's span: the loop's draw passes it over
   const home = homePlan(w, company, truck, plan);
-  if (home.none) return { skip: "homeNone" }; // labor.dueHomePlan: due, and home: nothing leaves home
+  if (home.none) return { skip: "homeNone", plan }; // labor.dueHomePlan: due, and home: nothing leaves home
   if (handOverWaiting(w, company, truck)) return { skip: "handOver" }; // §6: its replacement is ready elsewhere; it goes there next
   const goHome = home.homewardOnly;
   const desperate = desperation(w, company, at);
@@ -775,7 +780,7 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         const p = priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, below, mult, capMi, first);
         if (p !== null) {
           const profit = (p.rate - p.breakEven) * load.miles;
-          if (!passed || profit > passed.profit) passed = { load, profit, limit: "region", rate: p.rate, breakEven: p.breakEven };
+          if (!passed || profit > passed.profit) passed = { load, profit, limit: "region", rate: p.rate, breakEven: p.breakEven, by: p.order };
         }
         held++;
         wont?.set(load.id, { kind: "region" });
@@ -788,7 +793,7 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         const old = lim ? priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, w.cfg.bookNow.desperation.belowBreakEven, mult, capMi, first) : null;
         if (old !== null) {
           const profit = (old.rate - old.breakEven) * load.miles;
-          if (!passed || profit > passed.profit) passed = { load, profit, limit: "floor", rate: old.rate, breakEven: old.breakEven, floorRate: floorRate(w, load, old.breakEven, floor, desperate, below) };
+          if (!passed || profit > passed.profit) passed = { load, profit, limit: "floor", rate: old.rate, breakEven: old.breakEven, floorRate: floorRate(w, load, old.breakEven, floor, desperate, below), by: old.order };
         }
         if (wont) wont.set(load.id, priceMiss(w, load, dh, bidOrders, floorRate(w, load, cardBe!, floor, desperate, below), mult, capMi));
         continue;
@@ -805,6 +810,7 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         miles: load.miles,
         dhMi: dh,
         raised: priced.raised,
+        by: priced.order,
         profit: (priced.rate - priced.breakEven) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait),
         bid: {
           loadId: load.id,
@@ -830,7 +836,7 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
       if (l && ((l.tenderedTo !== 0 && l.tenderedTo !== company.id) || l.hold)) wont.delete(id);
     }
   }
-  return { skip: null, candidates, passed, inRange, held, reach, wont };
+  return { skip: null, candidates, passed, inRange, held, reach, wont, plan, desperate };
 }
 
 /**
@@ -865,13 +871,19 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
   const { team, lim } = ctx;
   const rng = w.rng.dispatch;
   const draw = () => team.coverage < 1 && rng.next() >= team.coverage;
+  // dispatcher.limits.record (the director's ruling 5 of 2026-12-11): every round with no bid for a truck idle or planned
+  // ahead keeps its own entry, and each entry what it was judged against.
+  const rec = recordOn(w, company);
 
   for (const truck of fleet) {
     const r = readTruck(w, company, ctx, truck, handTrucks, draw);
     if (r.skip !== null) {
       // Rule 6, Job C: an idle truck due home and at home (its days off start), or one the draw passed over, gets the
-      // round's one no-bid entry.
-      if (lim && truck.status === "idle" && (r.skip === "homeNone" || r.skip === "coverage")) logNoBid(w, company, truck, r.skip === "homeNone" ? { cause: "home", loads: 0, n: 0, none: true } : { cause: "skipped", loads: 0 });
+      // round's one no-bid entry (record: a truck planned ahead too).
+      if (lim && (r.skip === "homeNone" || r.skip === "coverage") && (truck.status === "idle" || (rec && r.plan?.ahead === true))) {
+        const cause: NoBidCause = r.skip === "homeNone" ? { cause: "home", loads: 0, n: 0, none: true } : { cause: "skipped", loads: 0 };
+        logNoBid(w, company, truck, cause, rec && r.plan ? judgedOf(w, company, ctx, truck, r.plan, desperation(w, company, r.plan.at), null, ctx.bidOrders[0]!) : undefined);
+      }
       continue;
     }
     const { candidates, passed } = r;
@@ -888,13 +900,27 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
       if (lim) {
         const l = w.loads.get(c.bid.loadId)!;
         // dispatcher.limits.bookNowFirst, rule 8: the load's Book now and the floor the bid was priced against, and a raise.
-        const vs = ctx.first ? { bookNow: l.bookNow, floorRate: c.least, ...(c.raised ? { raisedToBookNow: true as const } : {}) } : {};
-        logDispatch(w, company, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: c.bid.loadId, order: c.order, atFloor: c.atFloor, result: "pending", dhMi: c.dhMi, ...vs, ...figures(c.bid.rate, c.breakEven, c.miles, pricedAt(w, truck, c.bid.rate, c.breakEven, c.miles, l)), ...laneOf(l) });
+        // dispatcher.limits.record (ruling 5 rule 2): the Book now and the floor whatever bookNowFirst, and what it was judged against.
+        const vs = ctx.first || rec ? { bookNow: l.bookNow, floorRate: c.least, ...(ctx.first && c.raised ? { raisedToBookNow: true as const } : {}) } : {};
+        const judged = rec ? judgedOf(w, company, ctx, truck, r.plan, r.desperate, r.reach, c.by) : {};
+        logDispatch(w, company, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: c.bid.loadId, order: c.order, atFloor: c.atFloor, result: "pending", dhMi: c.dhMi, ...vs, ...judged, ...figures(c.bid.rate, c.breakEven, c.miles, pricedAt(w, truck, c.bid.rate, c.breakEven, c.miles, l)), ...laneOf(l) });
       }
     }
-    if (passed) logDispatch(w, company, { kind: "passed", t: w.t, round: w.round, truckId: truck.id, loadId: passed.load.id, limit: passed.limit, ...(passed.floorRate !== undefined ? { floorRate: passed.floorRate } : {}), ...(passed.limit === "region" ? { region: regionMeasure(w, company, passed.load.destPlace) } : {}), ...figures(passed.rate, passed.breakEven, passed.load.miles, pricedAt(w, truck, passed.rate, passed.breakEven, passed.load.miles, passed.load)), ...laneOf(passed.load) });
+    if (passed) {
+      const judged = rec ? judgedOf(w, company, ctx, truck, r.plan, r.desperate, r.reach, passed.by) : {};
+      logDispatch(w, company, { kind: "passed", t: w.t, round: w.round, truckId: truck.id, loadId: passed.load.id, limit: passed.limit, ...(passed.floorRate !== undefined ? { floorRate: passed.floorRate } : {}), ...(passed.limit === "region" ? { region: regionMeasure(w, company, passed.load.destPlace) } : {}), ...judged, ...figures(passed.rate, passed.breakEven, passed.load.miles, pricedAt(w, truck, passed.rate, passed.breakEven, passed.load.miles, passed.load)), ...laneOf(passed.load) });
+    }
     // Rule 6, Job C: an idle truck the dispatcher placed no bid for gets one entry for the round, with why (noBidCause).
-    if (lim && candidates.length === 0 && truck.status === "idle") logNoBid(w, company, truck, noBidCause(w, r.wont!));
+    // dispatcher.limits.record (ruling 5 rules 1 and 2): a truck planned ahead too, each round its own entry, with what it
+    // was judged against and the load it names.
+    if (lim && candidates.length === 0 && (truck.status === "idle" || (rec && r.plan.ahead))) {
+      const cause = noBidCause(w, r.wont!);
+      if (!rec) logNoBid(w, company, truck, cause);
+      else {
+        const named = cause.cause === "floor" ? null : namedLoad(w, r.plan.at, r.wont!, cause);
+        logNoBid(w, company, truck, cause, { ...judgedOf(w, company, ctx, truck, r.plan, r.desperate, r.reach, ctx.bidOrders[0]!), ...(named ? { named } : {}) });
+      }
+    }
   }
   return out;
 }
@@ -910,9 +936,18 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
  * same loads at the same rates in the same order, unless `mayBeSkipped` and the loop's draw passes the truck over. The
  * loads read are those ready by the round's day (windows.ts readyToday at roundT). Null for a company the limits do not
  * bind (limitsOn: its prices draw noise, which this does not), or a truck not of the company.
+ * dispatcher.limits.record (the director's ruling 5 of 2026-12-11, rule 5): an idle truck is read with its clocks at the
+ * round's minute (clocksAt: its hours with no load, the reach, the floor's ease, the days away and the rent week); a truck
+ * on a job is read as it stands, since its free time runs from now.
  */
 export function dispatcherWouldBid(w: World, c: Company, truck: Truck, roundAt: number = roundT(w, w.round + 1)): DispatcherWouldBid | null {
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
+  const at = recordOn(w, c) ? clocksAt(w, c, truck, roundAt) : null;
+  return at ? wouldBidOn(at.w, c, at.truck, roundAt) : wouldBidOn(w, c, truck, roundAt);
+}
+
+/** dispatcherWouldBid's answer on the world given (the world itself, or clocksAt's view of it). */
+function wouldBidOn(w: World, c: Company, truck: Truck, roundAt: number): DispatcherWouldBid {
   const view: RoundView = { round: w.round + 1, lapseT: roundAt };
   const empty = (skip: BidSkip, mayBeSkipped = false): DispatcherWouldBid => ({ round: view.round, roundT: roundAt, skip, mayBeSkipped, reachMi: 0, bids: [], wont: new Map() });
   const ctx = bidCtx(w, c, indexOpenLoads(w, dayOf(roundAt, w.cfg)), { view, closeT: roundAt });
@@ -966,6 +1001,95 @@ function noBidCause(w: World, wont: ReadonlyMap<number, NoBidWhy>): NoBidCause {
     return { cause: "notDispatchers", loads, n: list.reduce((s, x) => s + x.n, 0), which: list };
   }
   return { cause: "closes", loads, n: count.get("closes") ?? 0 };
+}
+
+/** A bid order's price rule as an entry keeps it (dispatcherLimits.ts JudgedPrice). */
+const priceOf = (o: Extract<StandingOrder, { kind: "bid" }>): JudgedPrice => ({ mode: o.price.mode, pct: o.price.pct });
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 2): what a bid-loop entry for the truck was judged against (dispatcherLimits.ts
+ * Judged): the reach read (`reach`; null for a truck the loop passed over before its reach was read, which is then read
+ * here as the loop reads it), the owner's figure (the bid orders' largest, read at most reach.capMi), the truck's hours
+ * with no load, the floor's margin as `desperate` left it, the price rule of `by`, and the plan ahead. Reads only.
+ */
+function judgedOf(w: World, company: Company, ctx: BidCtx, truck: Truck, plan: Plan, desperate: number, reach: number | null, by: Extract<StandingOrder, { kind: "bid" }>): Judged {
+  let mi = reach;
+  if (mi === null) {
+    const mult = reachMult(w, company, truck);
+    mi = mult === 1 ? ctx.maxDh : reachMi(w, ctx.maxDh, mult);
+  }
+  const out: Judged = { reachMi: mi, ownerMi: ctx.maxDh, noLoadHours: noLoadFor(w, truck)?.hours ?? 0, floorPct: (ctx.floor?.breakEvenPlusPct ?? 0) * (1 - desperate), price: priceOf(by) };
+  if (plan.ahead) {
+    out.ahead = true;
+    out.freeT = plan.startT;
+  }
+  return out;
+}
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 2): the load a no-bid entry names for a cause other than the floor
+ * (dispatcherLimits.ts NamedLoad): of the loads in `wont` held at the cause's stage, the one whose pickup is nearest the
+ * truck as planned (`at`; the scan's estimate, placeMiles; the lowest id on a tie); for "notDispatchers" with loads held for
+ * local carriers, the one that opens to the company soonest (its localUntilRound, then the nearest), with the minute of the
+ * round it opens at. Null when no load is held at the cause's stage ("nothing", "skipped"). Reads only.
+ */
+function namedLoad(w: World, at: Truck, wont: ReadonlyMap<number, NoBidWhy>, cause: NoBidCause): NamedLoad | null {
+  const local = cause.cause === "notDispatchers" && cause.which.some((x) => x.why === "local");
+  const stage = (why: NoBidWhy): boolean => {
+    if (cause.cause === "notDispatchers") return why.kind === "notDispatchers" && (!local || why.why === "local");
+    if (cause.cause === "closes") return why.kind === "closes";
+    return why.kind === cause.cause;
+  };
+  let best: { load: Load; opens: number; mi: number } | null = null;
+  for (const [id, why] of wont) {
+    if (!stage(why)) continue;
+    const load = w.loads.get(id);
+    if (!load) continue;
+    const opens = local ? load.localUntilRound : 0;
+    const mi = placeMiles(w, at.place, load.originPlace);
+    if (!best || opens < best.opens || (opens === best.opens && (mi < best.mi || (mi === best.mi && load.id < best.load.id)))) best = { load, opens, mi };
+  }
+  if (!best) return null;
+  const out: NamedLoad = { loadId: best.load.id, ...laneOf(best.load) };
+  if (local) out.opensT = roundT(w, best.load.localUntilRound + 1); // held through that round (contracts.ts mayTakeWhy)
+  return out;
+}
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 5): the world as an answer for the game minute `at` reads an idle truck that
+ * stays idle where it stands until then. The clock is `at`, so the truck's hours with no load (noLoadFor), its reach
+ * (reachMult), the floor's ease (desperation) and its days off read as they will stand then. Each seated driver's days out
+ * are moved on by the day's ends between now and `at` as labor.ts dailyDrivers moves them: back to 0 for a truck standing
+ * at home (labor.ts standingAtHome), one more a day away; a driver with days off set is left as is. Where a lease week
+ * closes between, the week's lessor shares paid are 0, as capacity.ts chargeMinimumRent leaves them, so the rent credit
+ * reads the week `at` falls in. A round at a midnight runs before that day's end (step.ts stepHour), so a day's end at
+ * `at` itself is not counted. A view over the world: it draws nothing and writes nothing to the world. Null for a truck
+ * not idle or holding its next load, and for a minute not after now (the world as it stands is that minute's).
+ */
+export function clocksAt(w: World, c: Company, truck: Truck, at: number): { w: World; truck: Truck } | null {
+  if (truck.status !== "idle" || truck.nextLoadId !== undefined || !(at > w.t)) return null;
+  const day = w.cfg.time.gameMinutesPerDay;
+  const nights = Math.floor((at - 1) / day) - Math.floor(w.t / day);
+  const props: PropertyDescriptorMap = { t: { value: at } };
+  let t = truck;
+  if (nights > 0) {
+    const home = standingAtHome(w, c, truck);
+    let staff: World["staff"] | null = null;
+    for (const id of [truck.driverId, truck.coDriverId]) {
+      const d = id > 0 ? w.staff[id - 1] : undefined;
+      if (!d || d.status !== "employed" || d.kind !== "driver" || d.homeUntilDay !== null) continue;
+      staff ??= [...w.staff];
+      staff[id - 1] = { ...d, awayDays: home ? 0 : d.awayDays + nights };
+    }
+    if (staff) props.staff = { value: staff };
+    if (w.cfg.freeEntry.leases.enabled && rentWeekOfT(w, at - 1) > rentWeekOfT(w, w.t) && truck.leaseShareWeekFd !== 0) {
+      t = { ...truck, leaseShareWeekFd: 0 };
+      const trucks = [...w.trucks];
+      trucks[truck.id - 1] = t;
+      props.trucks = { value: trucks };
+    }
+  }
+  return { w: Object.create(w, props) as World, truck: t };
 }
 
 /**

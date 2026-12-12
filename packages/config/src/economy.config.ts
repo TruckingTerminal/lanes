@@ -2254,6 +2254,17 @@ export const economyConfig = {
       // wait's price (standingOrders.ts pickupWaitCost). 0: only the loads ready that day, as before. Optional in the
       // type, so a config written before it reads as 0.
       ...({ readyAheadDays: 0 } as { readyAheadDays?: number }),
+      // record (the director's ruling 5 of 2026-12-11; human companies the limits bind): the engine keeps what the page's
+      // log and cards read after a reload. Every round the dispatcher reads a truck, idle or planned ahead, and places no
+      // bid gets its own no-bid entry (none dropped for a newer one); each entry the dispatcher writes (a bid, a booking,
+      // a pass, a no-bid entry) keeps what it was judged against (the reach used and the owner's figure, the floor, the
+      // price rule, the load it names and when a held load opens); a round the empty-run order is due and plans no run
+      // keeps its reason, and the home rule's run home is logged as it sets out; a stopped truck keeps its cause and its
+      // expected end (Truck.stop) and the log keeps the stop; each shoulder ticket is kept (the time, the truck, the
+      // place, the sum); and the dispatcher's answers for a later minute (standingOrders.ts dispatcherWouldBid, board.ts
+      // dispatcherWouldBook) read an idle truck's clocks at that minute. Optional in the type, so a config written
+      // before it reads as off.
+      ...({ record: { enabled: false } } as { record?: { enabled: boolean } }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },

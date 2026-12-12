@@ -1,5 +1,5 @@
 import { brokerageLog, samePerson } from "./brokerage.js";
-import { commodityAttract, hubTheftRisk, stealCargo, truckLatLon } from "./risk.js";
+import { commodityAttract, hubTheftRisk, stealCargo, townNear, truckLatLon } from "./risk.js";
 import { securityTheftMult } from "./labor.js";
 import { crewStrike } from "./robbery.js";
 import { scaleDiscount } from "./scale.js";
@@ -17,7 +17,7 @@ import { leaveParking, legMile, parkForTheNight, planNight, siteHere, siteInReac
 import { managerBreakdownMult, managerMaintenanceMult } from "./labor.js";
 import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
 import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } from "./economics.js";
-import { carryNoLoadClock, noLoadClockOn, rentCreditOn } from "./dispatcherLimits.js";
+import { carryNoLoadClock, clearStop, noLoadClockOn, noteStop, rentCreditOn } from "./dispatcherLimits.js";
 import { noteEmissionCommitment, npcPayKind } from "./emission.js";
 import { settleDoubleBroker } from "./fraud.js";
 import { chargeSettlement } from "./settlement.js";
@@ -318,6 +318,7 @@ export function moveTrucks(w: World): void {
         const d = Math.min(budget, truck.breakdownMin);
         truck.breakdownMin -= d;
         budget -= d;
+        if (truck.stop !== undefined && truck.breakdownMin <= 1e-9) clearStop(truck); // dispatcher.limits.record: the stop is over
         continue;
       }
       // R12: a break or a fuel stop, on duty and not driving.
@@ -368,7 +369,7 @@ export function moveTrucks(w: World): void {
       const key = legKey(w, truck);
       if (truck.legKey !== key) {
         truck.legKey = key;
-        beginLeg(w, truck, placeRoute(w, truck.place, truck.targetPlace));
+        beginLeg(w, truck, placeRoute(w, truck.place, truck.targetPlace), now);
       }
       // businesses.parking.stopInTown: a company that chose the town doesn't set out, at a leg's start, on a run its hours
       // left can't finish with no site with room in reach: it sleeps here, the duty day closed now. With a full day's
@@ -445,7 +446,7 @@ export function moveTrucks(w: World): void {
       if (truck.lease === "owned") truck.milesSinceRebuild += miles;
       if (truck.trailerId) addTrailerMiles(w, truck, miles); // assets: the trailer wears with its own miles
       creditMiles(w, truck, miles);
-      if (miles > 0 && w.rng.ops.next() < (breakdownsPer1000Mi(cfg, truck) * managerBreakdownMult(w, companyById(w, truck.companyId)) * terrainBreakdownMult(w, truck) * miles) / 1000) breakDown(w, truck);
+      if (miles > 0 && w.rng.ops.next() < (breakdownsPer1000Mi(cfg, truck) * managerBreakdownMult(w, companyById(w, truck.companyId)) * terrainBreakdownMult(w, truck) * miles) / 1000) breakDown(w, truck, w.t + (MINUTES_PER_HOUR - budget));
       if (truck.remainingMi <= 1e-6) truck.remainingMi = 0;
       // Enforcement and crashes (safety.ts): a crash ends the truck's hour; an out-of-service order stops it.
       if (miles > 0 && safetyTick(w, truck, miles, truck.legMiles > 0 ? 1 - truck.remainingMi / truck.legMiles : 1) === "crash") break;
@@ -455,9 +456,10 @@ export function moveTrucks(w: World): void {
 
 /**
  * A new leg: its length, tolls, highway share and terrain (roads.terrain) are read off the route; in
- * winter a leg over a pass may be held by a closure (a chain law) for a few hours before it moves.
+ * winter a leg over a pass may be held by a closure (a chain law) for a few hours before it moves. `at`: the game minute
+ * the leg begins (the hour's start by default), for the stop's record (dispatcher.limits.record).
  */
-export function beginLeg(w: World, truck: Truck, route: Route | null): void {
+export function beginLeg(w: World, truck: Truck, route: Route | null, at: number = w.t): void {
   const { cfg } = w;
   truck.legMiles = truck.remainingMi;
   truck.nextStation = 0;
@@ -472,6 +474,7 @@ export function beginLeg(w: World, truck: Truck, route: Route | null): void {
   if (tr.enabled && t.passMi > 0 && winterNow(w) && w.rng.ops.next() < 1 - dexp(-tr.closureOddsPerPassMi * t.passMi)) {
     const hours = w.rng.ops.int(tr.closureHours[0], tr.closureHours[1]);
     truck.breakdownMin += hours * MINUTES_PER_HOUR;
+    noteStop(w, truck, "weather", townNear, at); // dispatcher.limits.record: the stop's cause (a person's company the switch binds)
     w.metrics.onPassClosure();
     if (truck.companyId) w.listener?.({ kind: "notice", companyId: truck.companyId, topic: "safety", text: `Truck ${truck.id}: the pass is closed by weather — chain law, about ${hours} hours.`, tone: "bad", truckId: truck.id });
   }
@@ -499,7 +502,8 @@ function arrive(w: World, truck: Truck, now: number): void {
   else arriveEmpty(w, truck);
 }
 
-function breakDown(w: World, truck: Truck): void {
+/** A breakdown on the road; `at`, the game minute it happens, for the stop's record (dispatcher.limits.record). */
+function breakDown(w: World, truck: Truck, at: number = w.t): void {
   const { breakdowns } = w.cfg;
   truck.breakdownMin = w.rng.ops.int(breakdowns.delayHours[0], breakdowns.delayHours[1]) * MINUTES_PER_HOUR;
   // Major repairs on an NPC lease are the lessor's (§Owned vs. leased).
@@ -512,6 +516,7 @@ function breakDown(w: World, truck: Truck): void {
     company.operating.costFd += service.paid;
     truck.breakdownMin += service.delayMin;
   }
+  noteStop(w, truck, "breakdown", townNear, at); // dispatcher.limits.record: the stop's cause (a person's company the switch binds)
   w.listener?.({ kind: "breakdown", companyId: truck.companyId, truckId: truck.id, repairFd: bill });
   w.metrics.onBreakdown();
   // Delivery windows, batch 4: a breakdown that breaks the plan for the load booked ahead (windows.ts afterBreakdown);
@@ -625,7 +630,10 @@ function townForNight(w: World, truck: Truck, maxMi: number): { place: number; o
  * - "town" at the truck's own town (`offMi` 0): a night in town already chosen at the leg's start (Truck.townNight), or
  *   the leg's start rule (businesses.parking.stopInTown, "town" chosen, less than a full day's hours, the leg not
  *   finished within them and no site with room in reach);
- * - "site": the last site with room the hours reach (sites.ts planNight), `mile` its mile on the leg;
+ * - "site": the last site with room the hours reach (sites.ts planNight), or a site with room within a mile and a half of
+ *   where they run out (sites.ts siteHere, as moveTrucks parks there), `mile` its mile on the leg. With the weekly clock
+ *   tighter than the day, moveTrucks's stop at a site spends the clock's minutes and not the day's, and the truck drives
+ *   on with what is left of both: the plan follows it there;
  * - "town" mid-leg (stopInTownMidLeg, "town" chosen): the town nightInTown would pick where the hours run out, and
  *   the miles off the leg to it (within stopInTownMaxMi);
  * - "shoulder": none of those; `place` the town nearest where the hours run out (for "near Amarillo"), `mile` that mile
@@ -654,11 +662,13 @@ export function nightPlanOf(w: World, truck: Truck): NightPlan | null {
   const resetAt = dutyResetAt(w, truck);
   const fresh = resetAt === null || w.t >= resetAt;
   const limit = drivingLimitMin(w, truck, c);
-  let hosLeft = limit - (fresh ? 0 : truck.shiftDrivenMin);
+  let dayLeft = limit - (fresh ? 0 : truck.shiftDrivenMin);
+  let cycleLeft = Infinity;
   if (cfg.hos.cycleHours > 0 && limit <= legalDrivingMin(w, truck)) {
     const restarted = truck.cycleLastT !== undefined && w.t - truck.cycleLastT >= cfg.hos.restartHours * MINUTES_PER_HOUR;
-    hosLeft = Math.min(hosLeft, cycleLimitMin(w, truck) - (restarted ? 0 : (truck.cycleMin ?? 0)));
+    cycleLeft = cycleLimitMin(w, truck) - (restarted ? 0 : (truck.cycleMin ?? 0));
   }
+  let hosLeft = Math.min(dayLeft, cycleLeft);
   if (hosLeft <= 1e-9) return null;
   const roadMph = route.hours > 0 ? route.miles / route.hours : cfg.hos.avgMph;
   const mile = legMile(v);
@@ -671,20 +681,38 @@ export function nightPlanOf(w: World, truck: Truck): NightPlan | null {
   const grades = tr.enabled && v.legMiles > 0 && v.legMountainMi > 0 ? v.legMiles / (v.legMiles + v.legMountainMi * (roadMph / tr.mountainMph - 1)) : 1;
   const mph = mphFor(w, truck, c, roadMph) * grades;
   if (mph <= 0) return null;
-  const reach = (hosLeft / MINUTES_PER_HOUR) * mph;
-  if (truck.remainingMi <= reach + 1e-9) return null; // the leg ends within the hours
-  const stop = planNight(w, v, route, mile, reach, reach);
-  if (stop !== null) {
-    const at = sitesAlong(w, route).find((x) => x.mile === stop);
-    if (at) return { kind: "site", siteId: at.site, mile: stop };
+  let from = mile;
+  for (let pass = 0; ; pass++) {
+    const reach = (hosLeft / MINUTES_PER_HOUR) * mph;
+    if (truck.remainingMi - (from - mile) <= reach + 1e-9) return null; // the leg ends within the hours
+    const stop = planNight(w, v, route, from, reach, reach);
+    const at = stop === null ? undefined : sitesAlong(w, route).find((x) => x.mile === stop);
+    if (stop !== null && at) {
+      // moveTrucks ends the day at the site by the minutes it read (Job C of 2026-12-11): with the weekly clock the
+      // tighter, those are the clock's and not the day's, so the day keeps the difference and the truck drives on from
+      // the site with what is left of both. A few passes at most: each spends the clock's minutes.
+      if (cycleLeft < dayLeft - 1e-9 && pass < 8) {
+        dayLeft -= cycleLeft;
+        cycleLeft -= ((stop - from) / mph) * MINUTES_PER_HOUR;
+        hosLeft = Math.min(dayLeft, cycleLeft);
+        from = stop;
+        if (hosLeft > 1e-9) continue;
+      }
+      return { kind: "site", siteId: at.site, mile: stop };
+    }
+    // Where the hours run out: the truck's point that many miles on. moveTrucks parks at a site with room within a mile
+    // and a half of it (sites.ts siteHere) before it looks for a town or takes the shoulder (Job C of 2026-12-11: a site
+    // just past the hours' reach, which planNight leaves out, was read as the shoulder).
+    const end = from + reach;
+    const atEnd = siteHere(w, route, end);
+    if (atEnd && atEnd.parked < atEnd.spaces) return { kind: "site", siteId: atEnd.id, mile: sitesAlong(w, route).find((x) => x.site === atEnd.id)?.mile ?? end };
+    const there: Truck = { ...v, remainingMi: truck.remainingMi - (end - mile) };
+    if (town && k.parking.stopInTownMidLeg && end > 1e-6) {
+      const pick = townForNight(w, there, k.parking.stopInTownMaxMi ?? Infinity);
+      if (pick !== null) return { kind: "town", place: pick.place, offMi: pick.offMi };
+    }
+    return { kind: "shoulder", place: nearestTown(w, there).place, mile: end };
   }
-  // Where the hours run out: the truck's point that many miles on.
-  const there: Truck = { ...v, remainingMi: truck.remainingMi - reach };
-  if (town && k.parking.stopInTownMidLeg && mile + reach > 1e-6) {
-    const pick = townForNight(w, there, k.parking.stopInTownMaxMi ?? Infinity);
-    if (pick !== null) return { kind: "town", place: pick.place, offMi: pick.offMi };
-  }
-  return { kind: "shoulder", place: nearestTown(w, there).place, mile: mile + reach };
 }
 
 /**

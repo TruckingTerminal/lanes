@@ -12,6 +12,7 @@ import { clamp } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { payClaim } from "./pools.js";
 import { loseLoad } from "./safety.js";
+import { noteStop } from "./dispatcherLimits.js";
 import type { Company, Load, Truck } from "./types.js";
 import type { World } from "./world.js";
 
@@ -104,6 +105,27 @@ export function truckLatLon(w: World, truck: Truck): [number, number] {
 }
 
 /**
+ * dispatcher.limits.record (ruling 5): the town nearest a truck's point on its leg (truckLatLon), as trips.ts nearestTown
+ * finds it, for the record of a stop or a ticket. Reads only.
+ */
+export function townNear(w: World, truck: Truck): number {
+  const [lat, lon] = truckLatLon(w, truck);
+  const cosLat = dcos((lat * Math.PI) / 180);
+  let best = truck.place;
+  let bd = Infinity;
+  w.net.places.forEach((p, i) => {
+    const dy = p.lat - lat;
+    const dx = (p.lon - lon) * cosLat;
+    const d = dy * dy + dx * dx;
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/**
  * The night's exposure: the place's risk times where the truck sleeps. It moves the fleet's average
  * (its insurance), and a loaded truck may be robbed.
  */
@@ -143,6 +165,7 @@ export function stealCargo(w: World, truck: Truck, c: Company, load: Load, waive
   truck.loadId = null;
   truck.status = "repositioning";
   truck.breakdownMin += k.reportHours * 60;
+  noteStop(w, truck, "police", townNear); // dispatcher.limits.record: the stop's cause (a person's company the switch binds)
   w.metrics.onCargoTheft(load.cargoValue);
   w.listener?.({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id}: the load was stolen overnight. ${waiveDeductible ? "The lessor's policy carries the deductible" : `You pay the ${Math.round(deductible)} FD cargo deductible`} and you won't be paid for it; the truck goes on empty after the police report.`, tone: "bad", truckId: truck.id });
 }

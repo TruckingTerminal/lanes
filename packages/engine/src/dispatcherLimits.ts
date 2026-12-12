@@ -74,6 +74,12 @@ export function homeRunNoticeRounds(w: World, c: Company): number {
   return n > 0 ? Math.floor(n) : 0;
 }
 
+/**
+ * dispatcher.limits.record (the director's ruling 5 of 2026-12-11): the switch on, for a company the limits bind
+ * (limitsOn). Never true for an AI company.
+ */
+export const recordOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.dispatcher.limits.record?.enabled === true;
+
 /** Rule 3's radius for a company: its region order's, or the default; null is anywhere. */
 export function regionRadiusMi(w: World, c: Company): number | null {
   const o = c.orders.find((x): x is Extract<StandingOrder, { kind: "region" }> => x.kind === "region");
@@ -345,6 +351,47 @@ interface Lane {
   toPlace?: number;
 }
 
+/** A price rule as an entry keeps it (Judged): a bid order's price, or ("bookNow") the bookNow order's own margin. */
+export type JudgedPrice = { mode: "ceilingPct" | "breakEvenPlus" | "clearsNear" | "bookNow"; pct: number };
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 2): what a dispatcher's entry was judged against when it was written, kept on a
+ * bid, a booking at book-now, a pass and a no-bid entry written with the switch on (absent with it off, on any other
+ * entry, and on an entry written before they were kept):
+ * - `reachMi`: the empty-mile limit the dispatcher read the truck's loads within, the owner's figure as the reach widened
+ *   it then; `ownerMi`: the owner's own figure (the bid orders' largest for a bid, a pass or a no-bid entry; the bookNow
+ *   order's for a booking), read at most reach.capMi (orderEmptyMi);
+ * - `noLoadHours`: the truck's hours with no load then (noLoadFor; 0 for a truck holding a load);
+ * - `floorPct`: the floor order's margin over break-even as desperation left it then (margin × (1 − desperation); 0
+ *   with no floor order), before the cheap way out;
+ * - `price`: the price rule: the bid order that priced a bid or a pass, the company's first bid order for a no-bid entry,
+ *   or for a booking the bookNow order's own margin (`mode` "bookNow");
+ * - `ahead` and `freeT`: the truck was planned ahead, on a job, from the minute it is free at the latest (windows.ts
+ *   dispatchPlan's start).
+ */
+export interface Judged {
+  reachMi?: number;
+  ownerMi?: number;
+  noLoadHours?: number;
+  floorPct?: number;
+  price?: JudgedPrice;
+  ahead?: true;
+  freeT?: number;
+}
+
+/**
+ * dispatcher.limits.record (ruling 5 rule 2): the load a no-bid entry names when its cause is not the floor (the floor's
+ * entry names its own): of the loads held at the cause's stage, the one whose pickup is nearest the truck (the scan's
+ * estimate; the lowest id on a tie), with its lane; for a load held for local carriers ("notDispatchers", "local"), the
+ * one that opens soonest, and `opensT`, the game minute of the round at which it opens to the company.
+ */
+export interface NamedLoad {
+  loadId: number;
+  fromPlace: number;
+  toPlace: number;
+  opensT?: number;
+}
+
 /** What beat a bid the clearing gave to a higher one (board.ts lostBidWhy): the winner's record, its truck nearer the pickup, or its home there. */
 export type LostBidWhy = "record" | "nearer" | "home";
 
@@ -359,14 +406,14 @@ export type DispatchLogEntry =
    * ask was raised to the Book now (the rate is then the Book now, or the floor where that is higher). Absent with the
    * switch off, and on an entry written before they were kept.
    */
-  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true } & Priced & Lane)
+  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true } & Priced & Lane & Judged)
   /**
    * A booking at book-now, or a contract or own-brokerage tender taken under the contracts order. With
    * dispatcher.limits.bookNowFirst (ruling 1 rule 8), a booking at book-now also gives the Book now it booked at
    * (`bookNow`, the same as `rate`) and the truck's floor it cleared (`floorRate`, the floor as desperation leaves it,
    * before the order's own margin).
    */
-  | ({ kind: "book"; t: number; truckId: number; loadId: number; via: "bookNow" | "tender"; bookNow?: number; floorRate?: number } & Priced & Lane)
+  | ({ kind: "book"; t: number; truckId: number; loadId: number; via: "bookNow" | "tender"; bookNow?: number; floorRate?: number } & Priced & Lane & Judged)
   /**
    * A reposition posted ahead (rule 5): by the reposition order, or the stuck run; `round` the round it is due at.
    * `updated`: the posted notice's hub brought up to date (its round stands; repositionPays off).
@@ -397,7 +444,7 @@ export type DispatchLogEntry =
    * company's own empty-mile measure (an entry written when the rule read markets holds the hub miles between them, and keeps them);
    * an entry written before it was kept has none.
    */
-  | ({ kind: "passed"; t: number; round: number; truckId: number; loadId: number; limit: "floor" | "region"; floorRate?: number; via?: "tender"; region?: { radiusMi: number | null; destMi: number } } & Priced & Lane)
+  | ({ kind: "passed"; t: number; round: number; truckId: number; loadId: number; limit: "floor" | "region"; floorRate?: number; via?: "tender"; region?: { radiusMi: number | null; destMi: number } } & Priced & Lane & Judged)
   /** The owner's own booking or won hand bid, priced on the card's break-even, so the page can set the dispatcher's beside it. */
   | ({ kind: "hand"; t: number; truckId: number; loadId: number } & Priced & Lane);
 
@@ -406,8 +453,11 @@ export type DispatchLogEntry =
  * reach. One entry a round; a truck's run of them keeps only the newest (logNoBid), so they never push its other entries
  * out. Kept in the company's list beside the others, but apart from DispatchLogEntry: dispatchLogOf leaves them out,
  * and dispatchLogWithNoBids gives the list with them.
+ * dispatcher.limits.record (ruling 5 rules 1 and 2): every such round keeps its own entry, none dropped for a newer one,
+ * for a truck idle or planned ahead on a job (`ahead`), with what it was judged against (Judged) and, for a cause other
+ * than the floor, the load it names (`named`).
  */
-export type NoBidEntry = { kind: "noBid"; t: number; round: number; truckId: number } & NoBidCause;
+export type NoBidEntry = { kind: "noBid"; t: number; round: number; truckId: number } & NoBidCause & Judged & { named?: NamedLoad };
 
 /** An entry as the company's list keeps it: DispatchLogEntry, or a round's no-bid entry. */
 export type StoredLogEntry = DispatchLogEntry | NoBidEntry;
@@ -436,10 +486,57 @@ export type NoBidCause =
   | { cause: "home"; loads: number; n: number; none?: true }
   | { cause: "notDispatchers"; loads: number; n: number; which: { why: NotDispatchers; n: number }[] };
 
-/** The log, by company id; made on the first entry. */
+/**
+ * What put a truck's stop minutes (Truck.breakdownMin) on it (dispatcher.limits.record, ruling 5 rule 4): a breakdown
+ * (trips.ts breakDown, the tow and road service included), a pass closed by weather (trips.ts beginLeg), an inspection
+ * that put the driver out of service for driving past the hours ("inspection", safety.ts inspect), an inspection that put
+ * the truck out of service until its defects are repaired ("outOfService", safety.ts inspect; it wins over "inspection"
+ * when one inspection does both), or the police report after a cargo theft ("police", risk.ts stealCargo).
+ */
+export type StopCause = "breakdown" | "weather" | "inspection" | "outOfService" | "police";
+
+/**
+ * Why the empty-run order (the reposition order with repositionPays), due this round, plans no run (dispatcher.limits.record,
+ * ruling 5 rule 3), for the first of the company's reposition orders whose idle rounds are up: a load in the truck's reach
+ * pays it where it stands ("paysHere"); the order's hub is the one the truck stands at ("atHub"; "atStarter" for the
+ * nearest starter hub's order at a starter hub), or names no hub of the network ("noHub"); no hub within the order's miles
+ * (`withinMi`) other than its own ("nothing"); or the hub it names (`hub`: its named hub, the nearest starter hub, or for
+ * the open-loads order the nearest hub within its miles) failed the run test (truckSits.ts payingMoves.fails: "region",
+ * "loads", "cash").
+ */
+export type NoRunWhy = "paysHere" | "atStarter" | "atHub" | "noHub" | "nothing" | "region" | "loads" | "cash";
+
+/**
+ * dispatcher.limits.record: entries of the record kept beside the dispatcher's log, read by no rule (dispatchRecordOf):
+ * - "stop" (ruling 5 rule 4): a stop put on a truck, as it began: its cause, the minute it is expected to end and the town
+ *   the truck stood nearest;
+ * - "noRun" (rule 3): a round the empty-run order was due and planned no run, the order (its index in the orders) and why.
+ */
+export type RecordEntry =
+  | { kind: "stop"; t: number; truckId: number; cause: StopCause; endT: number; place: number }
+  | { kind: "noRun"; t: number; round: number; truckId: number; order: number; why: NoRunWhy; hub?: number; withinMi?: number };
+
+/** A night's ticket on the shoulder (dispatcher.limits.record, ruling 5 rule 6): when, the truck, the town it stood nearest, the sum in FD. */
+export interface ShoulderTicket {
+  t: number;
+  truckId: number;
+  place: number;
+  fd: number;
+}
+
+/**
+ * The log, by company id; made on the first entry. With dispatcher.limits.record, `record` (RecordEntry, held to logDays
+ * and logCapOf as the log is) and `tickets` (ShoulderTicket, kept TICKET_KEEP_DAYS game days), by company id, each made on
+ * its first entry.
+ */
 export interface DispatchLog {
   byCompany: Record<number, StoredLogEntry[]>;
+  record?: Record<number, RecordEntry[]>;
+  tickets?: Record<number, ShoulderTicket[]>;
 }
+
+/** The game days a shoulder ticket is kept: the longest calendar month and the days a month's count reaches back past it. */
+export const TICKET_KEEP_DAYS = 40;
 
 /**
  * The most entries a company's log keeps: min(logCap, logPerTruck × max(1, its trucks)); logCap alone without
@@ -466,11 +563,13 @@ function logKeeps(w: World, c: Company, e: StoredLogEntry): boolean {
  * Rule 6, Job C: the round's no-bid entry for a truck. A truck's run of no-bid entries keeps only the newest: the truck's
  * last no-bid entry is dropped first when no entry of that truck other than a pass or a notice was written after it (a
  * bid, a booking, a hand booking or a move ends the run), so the cap never drops a truck's won, booked or lost entries
- * for a run of rounds with no bid.
+ * for a run of rounds with no bid. `judged` (dispatcher.limits.record, given only with the switch on for the company):
+ * the entry keeps it, and no earlier entry is dropped.
  */
-export function logNoBid(w: World, c: Company, truck: Truck, cause: NoBidCause): void {
+export function logNoBid(w: World, c: Company, truck: Truck, cause: NoBidCause, judged?: Judged & { named?: NamedLoad }): void {
   const list = w.dispatchLog?.byCompany[c.id];
-  if (list) {
+  // dispatcher.limits.record (ruling 5 rule 1): each round keeps its own entry, with what it was judged against.
+  if (list && judged === undefined) {
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i]!;
       if (e.truckId !== truck.id) continue;
@@ -481,7 +580,7 @@ export function logNoBid(w: World, c: Company, truck: Truck, cause: NoBidCause):
       if (e.kind !== "passed" && e.kind !== "notice") break;
     }
   }
-  logDispatch(w, c, { kind: "noBid", t: w.t, round: w.round, truckId: truck.id, ...cause });
+  logDispatch(w, c, judged === undefined ? { kind: "noBid", t: w.t, round: w.round, truckId: truck.id, ...cause } : { kind: "noBid", t: w.t, round: w.round, truckId: truck.id, ...cause, ...judged });
 }
 
 /**
@@ -535,6 +634,106 @@ export function pruneDispatchLog(w: World): void {
     trimLog(w, c, list);
     if (list.length === 0) delete log.byCompany[id];
   }
+  // dispatcher.limits.record: the record and the tickets the same way (absent with the switch off).
+  if (log.record) {
+    for (const key of Object.keys(log.record)) {
+      const id = Number(key);
+      const c = w.companies[id - 1];
+      const list = log.record[id]!;
+      if (!c || c.retiredDay !== undefined) {
+        delete log.record[id];
+        continue;
+      }
+      trimRecord(w, c, list);
+      if (list.length === 0) delete log.record[id];
+    }
+  }
+  if (log.tickets) {
+    const oldest = w.t - TICKET_KEEP_DAYS * w.cfg.time.gameMinutesPerDay;
+    for (const key of Object.keys(log.tickets)) {
+      const id = Number(key);
+      const c = w.companies[id - 1];
+      const list = log.tickets[id]!;
+      const kept = !c || c.retiredDay !== undefined ? [] : list.filter((x) => x.t >= oldest);
+      if (kept.length === 0) delete log.tickets[id];
+      else if (kept.length < list.length) log.tickets[id] = kept;
+    }
+  }
+}
+
+// --- dispatcher.limits.record (the director's ruling 5 of 2026-12-11) ------------------------------------------------
+
+/** Holds a company's record to logDays game days and logCapOf entries, the oldest dropped first. */
+function trimRecord(w: World, c: Company, list: RecordEntry[]): void {
+  const oldest = w.t - w.cfg.dispatcher.limits.logDays * w.cfg.time.gameMinutesPerDay;
+  let drop = 0;
+  while (drop < list.length && list[drop]!.t < oldest) drop++;
+  drop = Math.max(drop, list.length - logCapOf(w, c));
+  if (drop > 0) list.splice(0, drop);
+}
+
+/** Adds an entry to a company's record (RecordEntry), then holds it to logDays and logCapOf. */
+export function logRecord(w: World, c: Company, e: RecordEntry): void {
+  const log = (w.dispatchLog ??= { byCompany: {} });
+  const by = (log.record ??= {});
+  const list = (by[c.id] ??= []);
+  list.push(e);
+  trimRecord(w, c, list);
+}
+
+/** For the page: a company's record (stops and rounds the empty-run order planned no run), oldest first, within logDays. */
+export function dispatchRecordOf(w: World, companyId: number): readonly RecordEntry[] {
+  const list = w.dispatchLog?.record?.[companyId];
+  if (!list) return [];
+  const oldest = w.t - w.cfg.dispatcher.limits.logDays * w.cfg.time.gameMinutesPerDay;
+  return list[0] !== undefined && list[0].t >= oldest ? list : list.filter((e) => e.t >= oldest);
+}
+
+/**
+ * Rule 4: a stop just put on a truck (its stop minutes, Truck.breakdownMin, already added), for a company the switch binds:
+ * the truck keeps its cause, the minute `at` it began, the minute it is expected to end (`at` plus the stop minutes
+ * now) and the town it stands nearest (`near`, risk.ts townNear), and the record keeps the stop as it began. A stop added
+ * to one under way takes the newest cause, the end counted over both. Does nothing for any other company, and reads
+ * nothing past the company.
+ */
+export function noteStop(w: World, truck: Truck, cause: StopCause, near: (w: World, truck: Truck) => number, at: number = w.t): void {
+  if (truck.companyId === 0 || !(truck.breakdownMin > 0)) return;
+  const c = w.companies[truck.companyId - 1];
+  if (!c || !recordOn(w, c)) return;
+  const place = near(w, truck);
+  const endT = at + truck.breakdownMin;
+  truck.stop = { cause, sinceT: at, endT, place };
+  logRecord(w, c, { kind: "stop", t: at, truckId: truck.id, cause, endT, place });
+}
+
+/** For the page: a truck's stop while it lasts (Truck.stop while its stop minutes run), or null. */
+export function stopOf(_w: World, truck: Truck): NonNullable<Truck["stop"]> | null {
+  return truck.stop !== undefined && truck.breakdownMin > 0 ? truck.stop : null;
+}
+
+/** Takes a truck's stop record away (its stop minutes ran out or were cleared). A no-op without one. */
+export function clearStop(truck: Truck): void {
+  if (truck.stop !== undefined) delete truck.stop;
+}
+
+/**
+ * Rule 6: a shoulder ticket just charged to a truck, for a company the switch binds: the minute, the truck, the town it
+ * stands nearest (`near`, risk.ts townNear) and the sum, kept TICKET_KEEP_DAYS game days. Whether the owner has opened
+ * it is the page's. Does nothing for any other company.
+ */
+export function noteTicket(w: World, c: Company, truck: Truck, fd: number, near: (w: World, truck: Truck) => number): void {
+  if (!recordOn(w, c)) return;
+  const log = (w.dispatchLog ??= { byCompany: {} });
+  const by = (log.tickets ??= {});
+  (by[c.id] ??= []).push({ t: w.t, truckId: truck.id, place: near(w, truck), fd });
+}
+
+/** For the page: a company's shoulder tickets (rule 6), oldest first, within TICKET_KEEP_DAYS game days. */
+export function ticketsOf(w: World, companyId: number): readonly ShoulderTicket[] {
+  const list = w.dispatchLog?.tickets?.[companyId];
+  if (!list) return [];
+  const oldest = w.t - TICKET_KEEP_DAYS * w.cfg.time.gameMinutesPerDay;
+  return list[0] !== undefined && list[0].t >= oldest ? list : list.filter((x) => x.t >= oldest);
 }
 
 /**

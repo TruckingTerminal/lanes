@@ -641,6 +641,7 @@ export function freshPaperwork(truck: Truck): void {
   truck.emptyMi = 0;
   truck.loadedMi = 0;
   truck.breakdownMin = 0;
+  if (truck.stop !== undefined) delete truck.stop; // dispatcher.limits.record: the stop goes with the minutes
   truck.legKey = -1;
   truck.legTollFd = 0;
 }

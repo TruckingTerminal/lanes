@@ -13,7 +13,8 @@ import { companyAccount } from "./ledger.js";
 import { chargeSalesTax } from "./salesTax.js";
 import { lockCost, stakeDiscount } from "./staking.js";
 import { reeferUnit } from "./equipment.js";
-import { nightTheft, theftRiskAt, truckLatLon } from "./risk.js";
+import { nightTheft, theftRiskAt, townNear, truckLatLon } from "./risk.js";
+import { noteTicket } from "./dispatcherLimits.js";
 import type { Business, Truck, TruckStopSite } from "./types.js";
 import { companyById, placeRoute, type World } from "./world.js";
 
@@ -255,6 +256,7 @@ export function parkForTheNight(w: World, truck: Truck, site: TruckStopSite | nu
     c.operating.costFd += p.shoulderFineFd;
     c.safety.finesFd += p.shoulderFineFd; // the Company page's fines row counts tickets too (diary 2, row 7); no rule reads it
     w.metrics.onTicket();
+    noteTicket(w, c, truck, p.shoulderFineFd, townNear); // dispatcher.limits.record: the ticket kept (a person's company the switch binds)
     w.listener?.({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id}: ticketed ${p.shoulderFineFd} FD for shutting down on the shoulder — sleep at a rest area or a truck stop.`, tone: "bad", truckId: truck.id });
   }
   // A loaded reefer's unit runs through the night (equipmentOps).

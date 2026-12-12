@@ -843,6 +843,13 @@ export interface Truck {
   dwellMin: number;
   /** Minutes left stopped after a breakdown (tow and repair). */
   breakdownMin: number;
+  /**
+   * dispatcher.limits.record (the director's ruling 5 of 2026-12-11, rule 4; a company the limits bind): what put the
+   * truck's stop minutes (`breakdownMin`) on it, the newest cause first (dispatcherLimits.ts StopCause), the game minute it
+   * began, the minute it is expected to end (that minute plus the stop minutes then), and the town it stands nearest.
+   * Cleared when the stop minutes run out or are cleared; read through dispatcherLimits.ts stopOf. Absent otherwise.
+   */
+  stop?: { cause: import("./dispatcherLimits.js").StopCause; sinceT: number; endT: number; place: number };
   /** When a rebuild in the shop finishes. */
   repairUntilT: number | null;
   /** Lifetime miles (drives the million-mile level) and miles since the last rebuild (drives wear). */

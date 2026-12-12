@@ -19,6 +19,8 @@ import { condition } from "./wear.js";
 import { payTripCosts } from "./trips.js";
 import { companyById, detachTruck, hubRoute, staffById, syncFleet, type World, placeRoute } from "./world.js";
 import { setThreeParts, threePartsOn } from "./reputation.js";
+import { clearStop, noteStop } from "./dispatcherLimits.js";
+import { townNear } from "./risk.js";
 
 /**
  * Safety and compliance (design proposal, Jeff 2026-10-28). Owners pick how legal
@@ -295,6 +297,7 @@ export function inspect(w: World, t: Truck, c: Company, level: number, where: st
   c.safety.inspections.push(day);
   const found: string[] = [];
   let oosMin = 0;
+  let truckOos = false; // dispatcher.limits.record: the truck, not only the driver, put out of service
   if (level === 1 || level === 3) {
     // Over hours right now: the ELD shows it.
     if (t.overMin > 0 && rng.next() < Math.min(0.95, e.logDetect + 0.3)) {
@@ -339,6 +342,7 @@ export function inspect(w: World, t: Truck, c: Company, level: number, where: st
         w.ledger.post(w.t, companyAccount(c.id), "sink:repairs", rng.int(e.oosRepairFd[0], e.oosRepairFd[1]) * bad, `oos:${t.id}`);
         t.defects -= bad;
         oosMin = Math.max(oosMin, rng.int(e.oosHours.defect[0], e.oosHours.defect[1]) * MINUTES_PER_HOUR);
+        truckOos = true;
         found[found.length - 1] += " (truck out of service until repaired)";
       }
     }
@@ -347,6 +351,7 @@ export function inspect(w: World, t: Truck, c: Company, level: number, where: st
   if (oosMin > 0) {
     c.safety.outOfService++;
     t.breakdownMin += oosMin;
+    noteStop(w, t, truckOos ? "outOfService" : "inspection", townNear); // dispatcher.limits.record (a person's company the switch binds)
   }
   notice(
     w,
@@ -446,6 +451,7 @@ export function crash(w: World, t: Truck, c: Company): void {
     t.targetHub = t.hub;
     t.targetPlace = t.place;
     t.breakdownMin = 0;
+    clearStop(t); // dispatcher.limits.record: the shop's time is no stop on the road
     t.defects = 0;
     t.legKey = -1;
   }
