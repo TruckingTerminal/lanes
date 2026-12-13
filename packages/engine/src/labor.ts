@@ -443,10 +443,14 @@ export function startHomeTime(w: World, c: Company, t: Truck): void {
   const days = hm?.restDays ?? w.cfg.fatigue.resetDays;
   const today = dayOf(w.t, w.cfg);
   let endDay = -1;
+  // labor.homeRun.noIdleFuelOnDaysOff: when the days off begin, kept for offAtHomeTrucks (for a company the switch binds).
+  const keepFrom = noIdleFuelOnDaysOffOn(w, c);
   for (const d of seatedDrivers(w, t)) {
     d.wantsHome = false;
     // A day they drove home on isn't a day off: the days off start tomorrow.
     d.homeUntilDay = (d.drivenMinToday > 0 ? today + 1 : today) + days;
+    if (keepFrom) d.daysOffFromT = d.drivenMinToday > 0 ? (today + 1) * w.cfg.time.gameMinutesPerDay : w.t;
+    else if (d.daysOffFromT !== undefined) delete d.daysOffFromT; // an earlier days off' minute is not these days off
     if (d.homeUntilDay > endDay) endDay = d.homeUntilDay;
     notice(w, c.id, `${d.owner ? "You're" : `${label(d)} is`} home for ${days} days off${d.fatigue >= w.cfg.fatigue.tiredAt ? " (and need them)" : ""}.`, "info", t.id);
   }
@@ -543,7 +547,10 @@ export function callOffHome(w: World, c: Company, t: Truck): string | null {
  * labor.homeRun.noIdleFuelOnDaysOff (ruling 3 rule 5): the trucks that burn no idle fuel at the end of `day` (step.ts
  * endOfDay, read before dailyLabor moves the drivers' days on): idle within the home radius (standingAtHome) for a
  * company the switch binds, with a driver the home rules read (crewOf) on days off that day and undriven, as
- * dailyDrivers counts a day off (home until a later day). Null with the switch off for every company, reading nothing.
+ * dailyDrivers counts a day off (home until a later day), whose days off had begun when the day began (Staff.daysOffFromT
+ * at or before the day's first minute): days off ordered during a day waive nothing that day, and a driver who drove home
+ * has the next day waived. A driver whose days off carry no daysOffFromT (set before it was kept, or while the switch was
+ * off) waives no day until the next days off set it. Null with the switch off for every company, reading nothing.
  */
 export function offAtHomeTrucks(w: World, day: number): Set<number> | null {
   if (w.cfg.labor.homeRun?.noIdleFuelOnDaysOff !== true) return null;
@@ -552,7 +559,8 @@ export function offAtHomeTrucks(w: World, day: number): Set<number> | null {
     if (t.status !== "idle" || !t.companyId || !t.driverId) continue;
     const c = companyById(w, t.companyId);
     if (!noIdleFuelOnDaysOffOn(w, c) || !standingAtHome(w, c, t)) continue;
-    if (crewOf(w, t).some((d) => d.homeUntilDay !== null && d.homeUntilDay > day && d.drivenMinToday === 0)) out.add(t.id);
+    const dayStart = day * w.cfg.time.gameMinutesPerDay;
+    if (crewOf(w, t).some((d) => d.homeUntilDay !== null && d.homeUntilDay > day && d.drivenMinToday === 0 && d.daysOffFromT !== undefined && d.daysOffFromT <= dayStart)) out.add(t.id);
   }
   return out;
 }
@@ -811,6 +819,7 @@ function busHome(w: World, c: Company, s: Staff, t: Truck | null, today: number)
       const days = hm?.restDays ?? w.cfg.fatigue.resetDays;
       s.wantsHome = false;
       s.homeUntilDay = today + days;
+      if (s.daysOffFromT !== undefined) delete s.daysOffFromT; // not kept for days off begun off the bus (offAtHomeTrucks)
       notice(w, c.id, `${s.owner ? "You're" : `${label(s)} is`} home off the bus, for ${days} days off${s.fatigue >= w.cfg.fatigue.tiredAt ? " (and need them)" : ""}.`, "info");
     }
     return false;

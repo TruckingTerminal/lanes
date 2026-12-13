@@ -8,6 +8,7 @@ import {
   autoBook,
   companyAccount,
   createWorld,
+  dayOf,
   dispatcherWouldBid,
   dispatcherWouldBook,
   dispatchLogOf,
@@ -146,6 +147,8 @@ function lookMisses(w: World, c: Company, truck: Truck, at: string): string[] | 
 interface Run {
   bidChecks: number;
   lookChecks: number;
+  /** Bid-loop answers with a load whose wait for a later ready day counts in its floor (dispatcher.limits.readyWaitFloor, part 7). */
+  waitChecks: number;
   orderChecks: number;
   /**
    * Runs the empty-run order made at a round past a load a later look (after the round) would book: the order reads the
@@ -165,7 +168,7 @@ interface Run {
  * no paying load (the clocks read at two minutes), the case is kept apart in `pastLaterLook`.
  */
 function play(cfg: EconomyConfig, seeds: number[], days: number, hubsOf: string[], rules: () => StandingOrder[]): Run {
-  const out: Run = { bidChecks: 0, lookChecks: 0, orderChecks: 0, pastLaterLook: [], misses: [] };
+  const out: Run = { bidChecks: 0, lookChecks: 0, waitChecks: 0, orderChecks: 0, pastLaterLook: [], misses: [] };
   for (const seed of seeds) {
     const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
     populate(w, { freeOwnerOperators: 40, fleets: 8, brokers: 6 });
@@ -178,7 +181,9 @@ function play(cfg: EconomyConfig, seeds: number[], days: number, hubsOf: string[
         named = [];
         for (const { c, truck } of players) {
           const b = truck.status === "idle" ? dispatcherWouldBook(w, c, truck) : null;
-          if (b) named.push({ c, truck, loadId: b.loadId, lookT: b.lookT, hereNow: payingMoves(w, c, truck, sitsNow(w)).here() });
+          // The reading at the round's own minute, the clocks as they stand: on a round's tick before the round runs,
+          // sitsNow reads the round after it (its day and the loads ready by it), so the minute and day are set here.
+          if (b) named.push({ c, truck, loadId: b.loadId, lookT: b.lookT, hereNow: payingMoves(w, c, truck, { ...sitsNow(w), closeT: w.t, day: dayOf(w.t, w.cfg) }).here() });
         }
       });
       if (w.round !== round) {
@@ -216,6 +221,7 @@ function play(cfg: EconomyConfig, seeds: number[], days: number, hubsOf: string[
         const ans = dispatcherWouldBid(w, c, truck)!;
         if (ans.skip !== null) continue;
         out.bidChecks++;
+        if (ans.bids.some((b) => (b.readyWaitPerMile ?? 0) > 0) || [...ans.wont.values()].some((x) => x.kind === "floor" && (x.readyWaitPerMile ?? 0) > 0)) out.waitChecks++;
         out.misses.push(...bidMisses(w, c, truck, ans, at));
       }
     }
@@ -231,11 +237,13 @@ describe("the agreement: the readers against the bid loop's and the look's answe
       expect(r.misses).toEqual([]);
       expect(r.bidChecks).toBeGreaterThan(80);
       expect(r.lookChecks).toBeGreaterThan(5);
+      // dispatcher.limits.readyWaitFloor (part 7), on in the live levers: answers where the wait counted in the floor.
+      expect(r.waitChecks).toBeGreaterThan(0);
     },
     900_000,
   );
 
-  for (const path of ["dispatcher.limits.readyAheadDays", "dispatcher.limits.bookNowFirst.enabled", "dispatcher.limits.record.enabled"]) {
+  for (const path of ["dispatcher.limits.readyAheadDays", "dispatcher.limits.bookNowFirst.enabled", "dispatcher.limits.record.enabled", "dispatcher.limits.readyWaitFloor.enabled", "dispatcher.limits.lookAfterRound.enabled"]) {
     it(
       `with ${path} set off by path, three seeds, ten owner-operators at the starter hubs, 12 days: no miss`,
       () => {

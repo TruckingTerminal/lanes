@@ -711,6 +711,12 @@ export interface Staff {
   drivenMinToday: number;
   /** On home time until this day: the dispatcher leaves the truck alone. */
   homeUntilDay: number | null;
+  /**
+   * labor.homeRun.noIdleFuelOnDaysOff, for a company the switch binds: the game minute the days off set by startHomeTime
+   * began (now; the next day's first minute for a driver who drove that day). Optional, so a world saved before it reads;
+   * absent, offAtHomeTrucks waives no day for these days off, only for the next ones that set it.
+   */
+  daysOffFromT?: number;
   /** Heading home for days off (a home-time order or send_home). */
   wantsHome: boolean;
 }

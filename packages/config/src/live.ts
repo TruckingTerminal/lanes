@@ -413,6 +413,11 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // when the owner ticks it (truckSits.ts truckFloor), so the empty-run order and the cards read the floor the
   // dispatcher bids and books at.
   "dispatcher.limits.readersFloor.enabled": true,
+  // A load ready on a later day must clear the floor with the wait for it priced in, in the look, the bids and the
+  // readers alike (standingOrders.ts readyWaitPerMile).
+  "dispatcher.limits.readyWaitFloor.enabled": true,
+  // At a round's hour the look for Book now also runs after the round's new freight is posted (board.ts autoBook).
+  "dispatcher.limits.lookAfterRound.enabled": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

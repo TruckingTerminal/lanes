@@ -13,7 +13,7 @@ import { homeEdge } from "./home.js";
 import { dispatchProfile, standingAtHome, type DispatchProfile } from "./labor.js";
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
 import type { Network } from "@lanes/data";
-import { bookNowFirstOn, cheapOutBelow, figures, humanOwner, laneOf, leadNoFartherOn, limitsOn, logDispatch, logNoBid, noLoadClockOn, noLoadFor, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, rentCreditOn, type Judged, type JudgedPrice, type NamedLoad, type NoBidCause } from "./dispatcherLimits.js";
+import { bookNowFirstOn, cheapOutBelow, readyWaitFloorOn, figures, humanOwner, laneOf, leadNoFartherOn, limitsOn, logDispatch, logNoBid, noLoadClockOn, noLoadFor, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, rentCreditOn, type Judged, type JudgedPrice, type NamedLoad, type NoBidCause } from "./dispatcherLimits.js";
 import type { TruckSpec } from "./wear.js";
 import { canMake, dispatchPlan, freeOf, onTimeBy, planLoads, planMakes, windowsOn, type Plan } from "./windows.js";
 import { crewed, crewOf, hubMiles, hubToll, type World, placeLegMiles, placeMiles, placeOfHub, placeToll, roadMilesOn } from "./world.js";
@@ -553,8 +553,10 @@ export function scanMarkets(w: World, at: Truck, maxDh: number): number[] {
  * (homePlan's homewardOnly: only loads toward home); "cantMake": the truck can't make its pickup or its delivery
  * (windows.ts canMake); "region": it ends outside the home region and no nearer home (region.ts placeEndsInRegion);
  * "order": no bid order covers it (its trailer, its origin markets, the order's own empty miles, its least ceiling);
- * "floor": the floor is over the most a bid may be (`floorRate`, the least the dispatcher may bid, as desperation leaves
- * it; `mostRate`, the ceiling, or the poster's hard cap with board.refuseOverCeiling off); "overCeiling": a bid order
+ * "floor": the floor is over the most a bid may be (`floorRate`, the truck's floor as desperation leaves it;
+ * dispatcher.limits.readyWaitFloor: `readyWaitPerMile`, over 0 for a load ready on a later day, the wait the least adds
+ * to the floor, so the least the dispatcher may bid is `floorRate` plus it; `mostRate`, the ceiling, or the poster's hard
+ * cap with board.refuseOverCeiling off); "overCeiling": a bid order
  * would ask over the ceiling with board.refuseOverCeiling on, though the floor is under it (never with
  * board.overCeilingMax at 1); "ownFloor": the own-carrier floor at the rate it would bid (brokerage.ts ownLoadBlock);
  * "pastBids": it ranks past the truck's bids for the round (board.maxBidsPerTruckPerRound; `rank`, its place).
@@ -566,7 +568,7 @@ export type NoBidWhy =
   | { kind: "cantMake" }
   | { kind: "region" }
   | { kind: "order" }
-  | { kind: "floor"; mostRate: number; floorRate: number }
+  | { kind: "floor"; mostRate: number; floorRate: number; readyWaitPerMile?: number }
   | { kind: "overCeiling" }
   | { kind: "ownFloor" }
   | { kind: "pastBids"; rank: number };
@@ -585,8 +587,10 @@ export type BidSkip = "noBidOrder" | "authority" | "firstByHand" | "handBid" | "
 /**
  * A bid the dispatcher's bid orders would place for a truck: the load, the rate per mile, its rank among the truck's bids
  * (0 first: the loop's own order, by (rate − break-even) × loaded miles, the destination's lookahead and the dock waits),
- * the empty miles to the pickup it is priced on, the card's break-even, the floor (the least the dispatcher may bid, as
- * desperation leaves it) and the profit at the rate (pricedAt, as the log's entry gives it).
+ * the empty miles to the pickup it is priced on, the card's break-even, the floor (the truck's floor as desperation leaves
+ * it) and the profit at the rate (pricedAt, as the log's entry gives it). dispatcher.limits.readyWaitFloor:
+ * `readyWaitPerMile`, over 0 for a load ready on a later day, the wait added to the floor (readyWaitPerMile, FD per loaded
+ * mile): `floor` is without it, and the least the dispatcher may bid is `floor` plus it. Absent where nothing is added.
  */
 export interface WouldBid {
   loadId: number;
@@ -607,6 +611,7 @@ export interface WouldBid {
    */
   bookNow?: number;
   raisedToBookNow?: true;
+  readyWaitPerMile?: number;
 }
 
 /**
@@ -677,7 +682,10 @@ interface Candidate {
   order: number;
   atFloor: boolean;
   breakEven: number;
+  /** The truck's floor on the load (floorRate), without the wait for a later ready day (`wait`). */
   least: number;
+  /** dispatcher.limits.readyWaitFloor: readyWaitPerMile for the load (0 when nothing is added); the bid's least is `least` plus it. */
+  wait: number;
   miles: number;
   dhMi: number;
   /** bookNowFirst: the ask was raised to the load's Book now (priceLoad). */
@@ -776,8 +784,10 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
       }
       // dispatcher.limits, rule 1: the card's break-even (no noise, no draw) wherever it prices; rule 3 after the home rules.
       const cardBe = lim ? trueBreakEven(w, at, load, dh, placeToll(w, at.place, load.originPlace), team.foresightDays, team.reloadWeight, fuel) : undefined;
+      // dispatcher.limits.readyWaitFloor: the wait for a load ready on a later day, added to the least (0 otherwise).
+      const wait = lim ? planReadyWait(w, company, load, dh, team, plan, ctx.day) : 0;
       if (lim && !placeEndsInRegion(w, company, at.place, load.destPlace)) {
-        const p = priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, below, mult, capMi, first);
+        const p = priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, below, mult, capMi, first, wait);
         if (p !== null) {
           const profit = (p.rate - p.breakEven) * load.miles;
           if (!passed || profit > passed.profit) passed = { load, profit, limit: "region", rate: p.rate, breakEven: p.breakEven, by: p.order };
@@ -787,15 +797,15 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         continue;
       }
       inRange++;
-      const priced = priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, below, mult, capMi, first);
+      const priced = priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, below, mult, capMi, first, wait);
       if (priced === null) {
         // Rule 1: one the old floor (bookNow.desperation.belowBreakEven) would have bid on is passed over for the floor.
-        const old = lim ? priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, w.cfg.bookNow.desperation.belowBreakEven, mult, capMi, first) : null;
+        const old = lim ? priceLoad(w, at, load, dh, fuel, bidOrders, floor, team, desperate, cardBe, w.cfg.bookNow.desperation.belowBreakEven, mult, capMi, first, wait) : null;
         if (old !== null) {
           const profit = (old.rate - old.breakEven) * load.miles;
           if (!passed || profit > passed.profit) passed = { load, profit, limit: "floor", rate: old.rate, breakEven: old.breakEven, floorRate: floorRate(w, load, old.breakEven, floor, desperate, below), by: old.order };
         }
-        if (wont) wont.set(load.id, priceMiss(w, load, dh, bidOrders, floorRate(w, load, cardBe!, floor, desperate, below), mult, capMi));
+        if (wont) wont.set(load.id, priceMiss(w, load, dh, bidOrders, floorRate(w, load, cardBe!, floor, desperate, below), mult, capMi, wait));
         continue;
       }
       if (ownLoadBlock(w, company, load, priced.rate) !== null) {
@@ -806,7 +816,8 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         order: lim ? company.orders.indexOf(priced.order) : -1,
         atFloor: priced.atFloor,
         breakEven: priced.breakEven,
-        least: priced.least,
+        least: wait > 0 ? floorRate(w, load, priced.breakEven, floor, desperate, below) : priced.least,
+        wait,
         miles: load.miles,
         dhMi: dh,
         raised: priced.raised,
@@ -841,9 +852,10 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
 
 /**
  * Why priceLoad gave no rate for a load the bid orders were read for (NoBidWhy): no order covers it ("order"); the floor
- * `least` over the most a bid may be ("floor"); else an order's ask over the ceiling with board.refuseOverCeiling on.
+ * `least`, with `wait` (dispatcher.limits.readyWaitFloor's readyWaitPerMile) added, over the most a bid may be ("floor");
+ * else an order's ask over the ceiling with board.refuseOverCeiling on.
  */
-function priceMiss(w: World, load: Load, dh: number, bidOrders: Extract<StandingOrder, { kind: "bid" }>[], least: number, reachMultiple: number, capMi: number): NoBidWhy {
+function priceMiss(w: World, load: Load, dh: number, bidOrders: Extract<StandingOrder, { kind: "bid" }>[], least: number, reachMultiple: number, capMi: number, wait = 0): NoBidWhy {
   const hubId = w.net.hubs[load.origin]!.id;
   const covers = bidOrders.some((o) => {
     if (o.equipment && !o.equipment.includes(load.equipment)) return false;
@@ -854,7 +866,7 @@ function priceMiss(w: World, load: Load, dh: number, bidOrders: Extract<Standing
   });
   if (!covers) return { kind: "order" };
   const most = w.cfg.board.refuseOverCeiling ? Math.min(load.ceiling, hardCap(w, load)) : hardCap(w, load);
-  if (!(least <= most) || !(most > 0)) return { kind: "floor", mostRate: most, floorRate: least };
+  if (!(least + wait <= most) || !(most > 0)) return wait > 0 ? { kind: "floor", mostRate: most, floorRate: least, readyWaitPerMile: wait } : { kind: "floor", mostRate: most, floorRate: least };
   return { kind: "overCeiling" };
 }
 
@@ -903,7 +915,8 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
         // dispatcher.limits.record (ruling 5 rule 2): the Book now and the floor whatever bookNowFirst, and what it was judged against.
         const vs = ctx.first || rec ? { bookNow: l.bookNow, floorRate: c.least, ...(ctx.first && c.raised ? { raisedToBookNow: true as const } : {}) } : {};
         const judged = rec ? judgedOf(w, company, ctx, truck, r.plan, r.desperate, r.reach, c.by) : {};
-        logDispatch(w, company, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: c.bid.loadId, order: c.order, atFloor: c.atFloor, result: "pending", dhMi: c.dhMi, ...vs, ...judged, ...figures(c.bid.rate, c.breakEven, c.miles, pricedAt(w, truck, c.bid.rate, c.breakEven, c.miles, l)), ...laneOf(l) });
+        const wait = c.wait > 0 ? { readyWaitPerMile: c.wait } : {}; // dispatcher.limits.readyWaitFloor
+        logDispatch(w, company, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: c.bid.loadId, order: c.order, atFloor: c.atFloor, result: "pending", dhMi: c.dhMi, ...vs, ...wait, ...judged, ...figures(c.bid.rate, c.breakEven, c.miles, pricedAt(w, truck, c.bid.rate, c.breakEven, c.miles, l)), ...laneOf(l) });
       }
     }
     if (passed) {
@@ -967,6 +980,7 @@ function wouldBidOn(w: World, c: Company, truck: Truck, roundAt: number): Dispat
   const bids = r.candidates.slice(0, w.cfg.board.maxBidsPerTruckPerRound).map((x, rank): WouldBid => {
     const l = w.loads.get(x.bid.loadId)!;
     const bid: WouldBid = { loadId: x.bid.loadId, rate: x.bid.rate, rank, dhMi: x.dhMi, breakEven: x.breakEven, floor: x.least, profitFd: pricedAt(w, truck, x.bid.rate, x.breakEven, x.miles, l).profitFd };
+    if (x.wait > 0) bid.readyWaitPerMile = x.wait; // dispatcher.limits.readyWaitFloor
     // A tender to another carrier that lapses as the round opens: the loop bids on the load, and the board does not show
     // it to this company until then.
     if (l.tenderedTo !== 0 && l.tenderedTo !== c.id) bid.offBoard = true;
@@ -1152,6 +1166,36 @@ export function planWaitCost(w: World, at: Truck, load: Load, dh: number, team: 
   return pickupWaitCost(w, load, dh, team, plan.usualT ?? plan.startT);
 }
 
+/**
+ * dispatcher.limits.readyWaitFloor (the producer's amendment to the director's ruling 1 rule 5; a company the limits bind,
+ * readyWaitFloorOn): what a load ready on a later day must clear over the truck's floor, FD per loaded mile. For a load
+ * whose ready time falls on a later game day than `readDay`, the hours from the truck's arrival at the shipper (setting
+ * out at `fromT`, `dh` empty miles at the nominal pace) to the ready time, priced as pickupWaitCost prices them (its first
+ * term: the routing time value times the team's skill; not the docks' own waits), over the load's loaded miles. 0 with
+ * the switch off, for any other company, for a load ready on `readDay` or before (or with no ready time), where the truck
+ * arrives after the ready time, and for a team with no skill. The one figure the look (board.ts lookPick), the bid loop
+ * (priceLoad's least) and the readers (truckSits.ts) add.
+ */
+export function readyWaitPerMile(w: World, c: Company, load: Load, dh: number, team: DispatchProfile, fromT: number, readDay: number): number {
+  if (!readyWaitFloorOn(w, c) || load.readyT === undefined || !(load.miles > 0) || team.skill <= 0) return 0;
+  if (dayOf(load.readyT, w.cfg) <= readDay) return 0;
+  const arrive = fromT + (dh / w.cfg.hos.avgMph) * MINUTES_PER_HOUR;
+  if (load.readyT <= arrive) return 0;
+  return (((load.readyT - arrive) / MINUTES_PER_HOUR) * w.cfg.roads.routing.timeValueFdPerHour * team.skill) / load.miles;
+}
+
+/**
+ * readyWaitPerMile for a truck on its plan (windows.ts dispatchPlan), as the bid loop and the look read it: an idle truck
+ * from now, the day read being `readDay` (the day the look or the round reads); a truck planned from its usual free time
+ * (windows.planFromUsual) from that time, the day read being that time's day. 0 for a truck planned ahead without a usual
+ * free time, whose wait for a ready time is not counted (planWaitCost counts the docks' waits only).
+ */
+export function planReadyWait(w: World, c: Company, load: Load, dh: number, team: DispatchProfile, plan: Plan, readDay: number): number {
+  if (!plan.ahead) return readyWaitPerMile(w, c, load, dh, team, plan.startT, readDay);
+  if (plan.usualT === undefined) return 0;
+  return readyWaitPerMile(w, c, load, dh, team, plan.usualT, dayOf(plan.usualT, w.cfg));
+}
+
 /** A dispatch team's read of a load's break-even for this truck: the true figure, off by their noise. */
 export function estimateBreakEven(w: World, truck: Truck, load: Load, dh: number, fuel: number, team: DispatchProfile): number {
   // Price in the empty run out of the destination, so a cheap load into a dead market isn't worth taking —
@@ -1214,11 +1258,13 @@ function priceLoad(
   reachMultiple = 1,
   capMi = Infinity,
   atLeastBookNow = false,
+  waitPerMile = 0,
 ): { rate: number; breakEven: number; least: number; order: Extract<StandingOrder, { kind: "bid" }>; atFloor: boolean; raised: boolean } | null {
   const hubId = w.net.hubs[load.origin]!.id;
   // dispatcher.limits (a human company): the card's break-even, read by the caller, and its cheap way out; off, the noisy read.
   const breakEven = cardBreakEven ?? estimateBreakEven(w, truck, load, dh, fuel, team);
-  const least = floorRate(w, load, breakEven, floor, desperate, below);
+  // dispatcher.limits.readyWaitFloor: the least raised by the wait for a load ready on a later day (readyWaitPerMile).
+  const least = floorRate(w, load, breakEven, floor, desperate, below) + waitPerMile;
   for (const o of bidOrders) {
     if (o.equipment && !o.equipment.includes(load.equipment)) continue;
     if (o.originHubs && !o.originHubs.includes(hubId)) continue;

@@ -86,6 +86,18 @@ export const recordOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.c
  */
 export const readersFloorOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.dispatcher.limits.readersFloor?.enabled === true;
 
+/**
+ * dispatcher.limits.readyWaitFloor: the switch on, for a company the limits bind (limitsOn): the wait for a load ready on a
+ * later day counts in the floor's test (standingOrders.ts readyWaitPerMile). Never true for an AI company.
+ */
+export const readyWaitFloorOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.dispatcher.limits.readyWaitFloor?.enabled === true;
+
+/**
+ * dispatcher.limits.lookAfterRound: the switch on, for a company dispatcher.limits.bookNowFirst binds (bookNowFirstOn): at a
+ * round's hour its look for Book now also runs after the round (board.ts autoBook). Never true for an AI company.
+ */
+export const lookAfterRoundOn = (w: World, c: Company): boolean => bookNowFirstOn(w, c) && w.cfg.dispatcher.limits.lookAfterRound?.enabled === true;
+
 /** Rule 3's radius for a company: its region order's, or the default; null is anywhere. */
 export function regionRadiusMi(w: World, c: Company): number | null {
   const o = c.orders.find((x): x is Extract<StandingOrder, { kind: "region" }> => x.kind === "region");
@@ -411,15 +423,20 @@ export type DispatchLogEntry =
    * desperation leaves it; a Book now under it is why the dispatcher bid and did not book), and `raisedToBookNow` when the
    * ask was raised to the Book now (the rate is then the Book now, or the floor where that is higher). Absent with the
    * switch off, and on an entry written before they were kept.
+   * dispatcher.limits.readyWaitFloor: `readyWaitPerMile`, over 0 for a load ready on a later day, the wait added to the
+   * floor (standingOrders.ts readyWaitPerMile, FD per loaded mile): `floorRate` is the floor without it, and the least the
+   * dispatcher may bid is `floorRate` plus it. Absent where nothing is added.
    */
-  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true } & Priced & Lane & Judged)
+  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true; readyWaitPerMile?: number } & Priced & Lane & Judged)
   /**
    * A booking at book-now, or a contract or own-brokerage tender taken under the contracts order. With
    * dispatcher.limits.bookNowFirst (ruling 1 rule 8), a booking at book-now also gives the Book now it booked at
    * (`bookNow`, the same as `rate`) and the truck's floor it cleared (`floorRate`, the floor as desperation leaves it,
-   * before the order's own margin).
+   * before the order's own margin). dispatcher.limits.readyWaitFloor: `readyWaitPerMile`, over 0 for a load ready on a
+   * later day, the wait the Book now cleared over the floor times one plus the order's margin (standingOrders.ts
+   * readyWaitPerMile); `floorRate` is the floor without it. Absent where nothing is added.
    */
-  | ({ kind: "book"; t: number; truckId: number; loadId: number; via: "bookNow" | "tender"; bookNow?: number; floorRate?: number } & Priced & Lane & Judged)
+  | ({ kind: "book"; t: number; truckId: number; loadId: number; via: "bookNow" | "tender"; bookNow?: number; floorRate?: number; readyWaitPerMile?: number } & Priced & Lane & Judged)
   /**
    * A reposition posted ahead (rule 5): by the reposition order, or the stuck run; `round` the round it is due at.
    * `updated`: the posted notice's hub brought up to date (its round stands; repositionPays off).

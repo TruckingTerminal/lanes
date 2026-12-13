@@ -2244,16 +2244,31 @@ export const economyConfig = {
       // (standingOrders.ts priceLoad); the bookNow order books the best load whose Book now is at or over the truck's
       // floor × (1 + the order's own margin), the floor eased as the bids' floor is (standingOrders.ts floorRate), with no
       // other test of the order's margin; and at a round the look runs before that round's bids (board.ts
-      // lookBeforeRound) and not again after it. A booking's log entry gives its Book now and the floor it cleared, and a
+      // lookBeforeRound), and again after it only with lookAfterRound (below). A booking's log entry gives its Book now and the floor it cleared, and a
       // bid's gives the load's Book now and the floor, and whether the ask was raised to the Book now. Optional in the
       // type, so a config written before it reads as off.
       ...({ bookNowFirst: { enabled: false } } as { bookNowFirst?: { enabled: boolean } }),
+      // lookAfterRound (human companies bookNowFirst binds): at a round's hour the look for Book now also runs after the
+      // round, on the board as it stands once the round's new freight is posted (step.ts runs autoBook after the round;
+      // board.ts autoBook), with the look's own tests; a truck that booked or won at the round holds its load and is not
+      // looked for. Off: such a company's next look after the round is the next one on the bookNow.autoEveryHours grid.
+      // Optional in the type, so a config written before it reads as off.
+      ...({ lookAfterRound: { enabled: false } } as { lookAfterRound?: { enabled: boolean } }),
       // readyAheadDays (ruling 1 rule 5; human companies the limits bind): an idle truck's dispatcher also reads the loads
       // ready by the end of this many game days past the round's (or the look's) day, for bids and for bookings, and the
       // hours the truck would wait at the pickup for the ready time count against the load in its ranking at the dock
       // wait's price (standingOrders.ts pickupWaitCost). 0: only the loads ready that day, as before. Optional in the
       // type, so a config written before it reads as 0.
       ...({ readyAheadDays: 0 } as { readyAheadDays?: number }),
+      // readyWaitFloor (the producer's amendment to the director's ruling 1 rule 5; human companies the limits bind): for a
+      // load whose ready time falls on a later day than the day the truck's plan reads from (an idle truck: the day the look
+      // or the round reads; a truck planned ahead: its usual free time's day, or the day it is free), the hours from the
+      // truck's arrival at the shipper to the ready time, priced as standingOrders.ts pickupWaitCost prices them (the
+      // routing time value times the team's skill), per loaded mile, are added to what the load must clear: the look's
+      // test of Book now, the bid's least, and the readers' test of the ceiling (truckSits.ts), from one function
+      // (standingOrders.ts readyWaitPerMile). Off: the wait only ranks such a load. Optional in the type, so a config
+      // written before it reads as off.
+      ...({ readyWaitFloor: { enabled: false } } as { readyWaitFloor?: { enabled: boolean } }),
       // record (the director's ruling 5 of 2026-12-11; human companies the limits bind): the engine keeps what the page's
       // log and cards read after a reload. Every round the dispatcher reads a truck, idle or planned ahead, and places no
       // bid gets its own no-bid entry (none dropped for a newer one); each entry the dispatcher writes (a bid, a booking,

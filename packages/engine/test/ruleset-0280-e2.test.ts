@@ -437,7 +437,10 @@ describe("ruling 3 rule 5: no idle fuel on days off at home (labor.homeRun.noIdl
     const w = world(cfgWith({ noIdleFuelOnDaysOff: on }), 2 * DAY + 23 * HOUR);
     const me = carrier(w, "Mine", human, [HOME, BID()], place);
     expect(w.trucks).toHaveLength(1);
-    if (daysOff) driverOf(w, me.truck).homeUntilDay = 5;
+    if (daysOff) {
+      driverOf(w, me.truck).homeUntilDay = 5;
+      driverOf(w, me.truck).daysOffFromT = 2 * DAY - 6 * HOUR; // begun on day 1, before day 2 began
+    }
     const idle = () => (w.ledger.totals.get("sink:idle_fuel") ?? 0) / 100;
     const before = idle();
     stepHour(w);
@@ -447,6 +450,15 @@ describe("ruling 3 rule 5: no idle fuel on days off at home (labor.homeRun.noIdl
   it("on: none for a truck at home whose driver is on days off; off: charged as before", () => {
     expect(fuelAtDayEnd(true, true)).toBe(0);
     expect(fuelAtDayEnd(false, true)).toBeGreaterThan(0);
+  });
+
+  it("on: days off with no minute kept for their start (a world saved before it) waive nothing", () => {
+    const w = world(cfgWith({ noIdleFuelOnDaysOff: true }), 2 * DAY + 23 * HOUR);
+    const me = carrier(w, "Mine", true, [HOME, BID()]);
+    driverOf(w, me.truck).homeUntilDay = 5;
+    const before = w.ledger.totals.get("sink:idle_fuel") ?? 0;
+    stepHour(w);
+    expect((w.ledger.totals.get("sink:idle_fuel") ?? 0) - before).toBeGreaterThan(0);
   });
 
   it("on: a truck at home with no days off still burns it, as does a truck on days off away from home, and a bot's", () => {

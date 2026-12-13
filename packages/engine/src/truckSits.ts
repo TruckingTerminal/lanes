@@ -5,7 +5,7 @@ import { fuelPrice, ownerDrawFd } from "./economics.js";
 import { clearsNear } from "./freight.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { answerClocks, desperation, desperationAt, dispatcherMayTake, floorRate, homePlan, homeTakes, nextRoundView, profitAt, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
+import { answerClocks, desperation, desperationAt, dispatcherMayTake, floorRate, homePlan, homeTakes, nextRoundView, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
 import type { RoundView } from "./contracts.js";
 import { emptyRunCost } from "./trips.js";
 import type { Company, Load, StandingOrder, Truck } from "./types.js";
@@ -225,6 +225,17 @@ export function truckFloor(w: World, c: Company, at: Truck, load: Load, be: numb
 }
 
 /**
+ * dispatcher.limits.readyWaitFloor in a reading for `at`: what a load ready on a later day must clear over the truck's
+ * floor (standingOrders.ts readyWaitPerMile, the one figure the bid loop and the look add), for the truck setting out
+ * from where it stands at the reading's clock (sitsView's world: its clocks at `at.t` with dispatcher.limits.record, as
+ * the answers read them; else now) over the empty miles the company reads (world.ts emptyMiles), the day read being
+ * `at.day`, as the bid loop and the look read an idle truck's day. 0 with the switch off and for any other company.
+ */
+function waitHere(w: World, c: Company, truck: Truck, load: Load, team: DispatchProfile, at: SitsAt): number {
+  return readyWaitPerMile(w, c, load, emptyMiles(w, c, truck.place, load.originPlace), team, w.t, at.day);
+}
+
+/**
  * Open loads for a trailer, by the market of their pickup (the market they file under): those ready by `day`, or with
  * `later` those ready on a later day (delivery windows' readyT).
  */
@@ -241,7 +252,11 @@ function openByOrigin(w: World, trailer: Truck["trailer"], day: number, later = 
 
 /** repositionPays: the loads that pay an idle truck, read once a round for the truck (each figure worked out on first use). */
 export interface PayingMoves {
-  /** Whether a load within the truck's current empty-mile limit (dispatcher.limits.reach) pays it where it stands. */
+  /**
+   * Whether a load within the truck's current empty-mile limit (dispatcher.limits.reach) pays it where it stands: its
+   * ceiling at or over the truck's floor, with dispatcher.limits.readyWaitFloor's wait added for a load ready on a later
+   * day (waitHere).
+   */
   here(): boolean;
   /** The empty run to a hub from where the truck stands (trips.ts emptyRunCost): its miles, its cost and what it takes from cash. */
   run(hub: number): { mi: number; costFd: number; cashFd: number };
@@ -251,7 +266,8 @@ export interface PayingMoves {
    * or for a truck with no bid or bookNow order (no dispatcher reach) within the owner's hand limit,
    * MANUAL_BID_MAX_DEADHEAD_MI (300 miles, what handReachMi answers for such a company); its ceiling at or over the truck's
    * floor for it at the owner's own pick (truckFloor with desperationAt: the idle part 0, the driver's days away as on
-   * arrival), since a run is worth its cost only for a load that pays the owner's margin (the floor the truck then bids at
+   * arrival; with dispatcher.limits.readyWaitFloor's wait for a load ready on a later day added, counted from the truck's
+   * arrival at the hub), since a run is worth its cost only for a load that pays the owner's margin (the floor the truck then bids at
    * on arrival is the eased one, standingOrders.ts desperation); its break-even priced with paysShare × the run's miles
    * added to the empty miles from the hub's place to the pickup; and takeable from the hub's place (the home rules'
    * homeward judged from that hub, canMake from the truck's arrival there, the region from the hub's own place). 0 at a
@@ -317,10 +333,15 @@ export function payingMoves(w0: World, c: Company, truck0: Truck, at: SitsAt = s
       const runMi = k.paysShare * run(hub).mi;
       const free = windowsOn(w) ? freeAfterRun(w, truck, hub) : undefined;
       const desperate = desperationAt(w, c, truck, hub, false); // the owner's own pick: the idle part 0, the driver's days as on arrival
+      // dispatcher.limits.readyWaitFloor: the wait for a load ready on a later day, counted from the truck's arrival at the
+      // hub's place (with windows off, from the reading's clock), the day read the later of the reading's and the arrival's.
+      const fromT = free ? free.run.t : w.t;
+      const day = Math.max(at.day, dayOf(fromT, w.cfg));
       for (const l of loads) {
         if (pastLimit(w, c, from, l.originPlace, lim) || !takeableOn(w, c, truck, l, hub, false, free, allowed, home, from, at)) continue;
         const be = trueBreakEven(w, truck, l, runMi + emptyMiles(w, c, from, l.originPlace), placeToll(w, from, l.originPlace), team.foresightDays, team.reloadWeight, fuel);
-        if (l.ceiling >= truckFloor(w, c, truck, l, be, desperate)) n++;
+        const wait = readyWaitPerMile(w, c, l, emptyMiles(w, c, from, l.originPlace), team, fromT, day);
+        if (l.ceiling >= truckFloor(w, c, truck, l, be, desperate) + wait) n++;
       }
     }
     counts.set(hub, n);
@@ -342,7 +363,7 @@ export function payingMoves(w0: World, c: Company, truck0: Truck, at: SitsAt = s
       for (const hub of scanMarkets(w, truck, lim.currentMi)) {
         for (const l of byOrigin.get(hub) ?? []) {
           if (pastLimit(w, c, truck.place, l.originPlace, lim.currentMi) || !takeableOn(w, c, truck, l, truck.hub, false, free, allowed, home, truck.place, at)) continue;
-          if (l.ceiling >= truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel))) return (here = true);
+          if (l.ceiling >= truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel)) + waitHere(w, c, truck, l, team, at)) return (here = true);
         }
       }
       return here;
@@ -412,8 +433,17 @@ export interface WhySits {
   floor: number;
   /** The limit that holds it; null when none does (the load pays the truck at its ceiling). */
   limit: SitLimit | null;
-  /** Held by break-even or the margin: how far the load's ceiling, the most the dispatcher could bid, falls under the floor, per mile (over 0); else 0. */
+  /**
+   * Held by break-even or the margin: how far the load's ceiling, the most the dispatcher could bid, falls under the floor
+   * with `readyWaitPerMile` added, per mile (over 0); else 0.
+   */
   shortPerMile: number;
+  /**
+   * dispatcher.limits.readyWaitFloor: over 0 for a best load ready on a later day, the wait it must clear over the floor
+   * (standingOrders.ts readyWaitPerMile, FD per loaded mile); `floor` is without it, and the limit is read against
+   * `floor` plus it ("margin" where the ceiling clears break-even). Absent where nothing is added.
+   */
+  readyWaitPerMile?: number;
   /**
    * Set when the truck's home rules limit its dispatcher now (homePlanNow): "homeward", only loads toward home; "none", due
    * and at home, no load at all. `held`: the loads in reach the dispatcher could otherwise take (the region aside) that the
@@ -435,7 +465,7 @@ export interface WhySits {
  * empty-mile limit (dispatcher.limits.reach, the bid and bookNow orders') of where it stands; the best by profit at its
  * ceiling among those that end inside the home region (with the limits on), else the best of the rest, held by the
  * region. The best held by break-even when its ceiling is under the card's break-even, by the margin when under the
- * truck's floor. `later`: the loads in reach it could take on a later ready day, counted apart (the figures above read
+ * truck's floor (with dispatcher.limits.readyWaitFloor's wait added for a load ready on a later day: `readyWaitPerMile`). `later`: the loads in reach it could take on a later ready day, counted apart (the figures above read
  * only loads ready today). Read for `at` as takeable and payingMoves read it (SitsAt; the next round by default): "today"
  * is `at`'s day and, for a company dispatcher.limits.readyAheadDays binds, that many days past it, and with
  * dispatcher.limits.record the truck's clocks at `at.t` (sitsView).
@@ -490,11 +520,14 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
     return out;
   }
   const floor = truckFloor(w, c, truck, best.load, best.be);
-  // Under the floor: under break-even, or over it and under the margin. A floor eased under break-even
+  // dispatcher.limits.readyWaitFloor: a load ready on a later day must clear the floor plus the wait for it.
+  const wait = waitHere(w, c, truck, best.load, team, at);
+  // Under the floor (with the wait): under break-even, or over it and under the margin. A floor eased under break-even
   // (dispatcher.limits.readersFloor, the cheap way out) leaves a load between the floor and break-even paying.
-  const limit: SitLimit | null = !inRegion ? "region" : best.load.ceiling >= floor ? null : best.load.ceiling < best.be ? "breakEven" : "margin";
-  const shortPerMile = limit === "breakEven" || limit === "margin" ? floor - best.load.ceiling : 0;
+  const limit: SitLimit | null = !inRegion ? "region" : best.load.ceiling >= floor + wait ? null : best.load.ceiling < best.be ? "breakEven" : "margin";
+  const shortPerMile = limit === "breakEven" || limit === "margin" ? floor + wait - best.load.ceiling : 0;
   const out: WhySits = { load: best.load, profitAtCeilingFd: best.profit, clearsNear: clearsNear(w, best.load), breakEven: best.be, floor, limit, shortPerMile };
+  if (wait > 0) out.readyWaitPerMile = wait;
   if (home) out.home = home;
   if (later) out.later = later;
   return out;
@@ -504,8 +537,8 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
  * For the page (nothing in reach): the nearest load past the truck's current empty-mile limit (reachLimit.currentMi) and
  * within twice it, by the empty miles from the town the truck stands in to the pickup (world.ts emptyMiles, the miles
  * `emptyMi` gives; with board.roadMilesHuman on, past the reach by the estimate or the road, as the scan holds it), that the dispatcher could take
- * (takeable, its home rules as it stands) and that pays the truck where it stands (its ceiling at or over the truck's floor for it); ties to the
- * lower load id. Null with none, or for a company with no bid or bookNow order. Read for `at` as whySits reads it.
+ * (takeable, its home rules as it stands) and that pays the truck where it stands (its ceiling at or over the truck's floor for it, with
+ * dispatcher.limits.readyWaitFloor's wait added for a load ready on a later day, waitHere); ties to the lower load id. Null with none, or for a company with no bid or bookNow order. Read for `at` as whySits reads it.
  */
 export function nearestPayingLoad(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w0)): { load: Load; emptyMi: number } | null {
   const c = w0.companies[truck0.companyId - 1];
@@ -528,7 +561,7 @@ export function nearestPayingLoad(w0: World, truck0: Truck, at: SitsAt = sitsAtN
       if (!pastLimit(w, c, truck.place, l.originPlace, lim.currentMi) || est > 2 * lim.currentMi || mi > 2 * lim.currentMi) continue;
       if (best && (mi > best.emptyMi || (mi === best.emptyMi && l.id > best.load.id))) continue;
       if (!takeableOn(w, c, truck, l, truck.hub, false, free, allowed, home, truck.place, at)) continue;
-      if (l.ceiling < truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel))) continue;
+      if (l.ceiling < truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel)) + waitHere(w, c, truck, l, team, at)) continue;
       best = { load: l, emptyMi: mi };
     }
   }
