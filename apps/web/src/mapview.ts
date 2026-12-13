@@ -12,6 +12,7 @@ import { bumpData, clockMin, myTrucks, S, selectTruck, setTab } from "./state.js
 import { hasTwo, kindInView, switchCompany } from "./companies.js";
 import { rankStarters } from "./hubcard.js";
 import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
+import { drivingLeftMin } from "./rolling.js";
 import { signedPct, TRAILER_NAME } from "./format.js";
 import { SECURITY } from "./copy.js";
 
@@ -371,7 +372,10 @@ function truckXY(t: Truck): [number, number] | null {
   const route = hubRoute(w, t.hub, t.targetHub);
   const total = t.legMiles > 0 ? t.legMiles : route ? route.miles : hubMiles(w, t.hub, t.targetHub);
   const { hos } = w.cfg;
-  const rolling = t.dwellMin <= 0 && t.breakdownMin <= 0 && (t.pauseMin ?? 0) <= 0 && t.shiftDrivenMin < hos.drivingHoursPerDay * 60;
+  // Page batch P27, item 1: rolling by the driving minutes the engine gives at this minute (rolling.ts drivingLeftMin: the
+  // day's back at its reset, the week's back after the restart).
+  const owner = w.companies[t.companyId - 1];
+  const rolling = t.dwellMin <= 0 && t.breakdownMin <= 0 && (t.pauseMin ?? 0) <= 0 && (owner ? drivingLeftMin(w, t, owner) > 0 : t.shiftDrivenMin < hos.drivingHoursPerDay * 60);
   const pace = route && route.hours > 0 ? route.miles / route.hours : hos.avgMph;
   const ahead = rolling ? (Math.min(60, clockMin() - w.t) / 60) * pace : 0;
   const left = Math.max(0, t.remainingMi - ahead);

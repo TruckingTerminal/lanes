@@ -19,7 +19,7 @@ import { TendersCard } from "./Contracts.js";
 import { MoneyEventRows } from "../MonthReport.js";
 import { DispatcherCard } from "./Dispatcher.js";
 import { DeliveredCard, RollingCards } from "./Rolling.js";
-import { dayDrivenMin, emptyRun, restingUntil, weekHeldUntil } from "../../rolling.js";
+import { cycleMinAt, dayDrivenMin, emptyRun, restingUntil, weekHeldUntil } from "../../rolling.js";
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
@@ -620,7 +620,8 @@ function HoursLines({ t }: { t: Truck }): JSX.Element | null {
   // has passed (trips.ts dutyResetAt) it is a fresh day, 0 h, though the engine clears shiftDrivenMin only when the truck
   // next drives; an empty run leaving at a round read the last shift's 5.1 h, then 3.8 h four hours on.
   const day = reset !== null ? "" : HOURS.day(h(dayDrivenMin(w, t)), k.hos.drivingHoursPerDay);
-  const week = weekOn ? `${day ? " · " : ""}${HOURS.week(h(t.cycleMin!), k.hos.cycleHours)}` : "";
+  // Page batch P27, item 1: the week's hours as the engine gives them at this minute: back once the restart has passed.
+  const week = weekOn ? `${day ? " · " : ""}${HOURS.week(h(cycleMinAt(w, t)), k.hos.cycleHours)}` : "";
   const pause = t.pauseMin ?? 0;
   const now =
     weekHeld !== null

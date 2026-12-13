@@ -987,13 +987,15 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   const skip = ans.mayBeSkipped ? PENDING.sitMayBeSkipped : null;
   // Page batch P24, item 2: with the look after the round, a truck that wins none is looked for again in the round's minute.
   const after = lookAfterShown(w, c);
+  // Page batch P27, item 2: with the Book-now order, the next look before the round, named in the no-load line.
+  const lookFirst = nextLookBefore(w, c, ans);
   if (first === null) {
     // No card (nothing in reach pays by the cards' test): an idle truck's cards above speak for it, so the rules' line; a
     // truck on a job, what the round holds, as under a card the round places no bid on, with no "not this one".
     if (!job) return ruleLine();
     if (ans.bids.length === 0) {
       shownBids(w, c, t, []);
-      return PENDING.insteadNoBid(when, rules, sits, after);
+      return PENDING.insteadNoBid(when, rules, sits, after, lookFirst);
     }
     const best = otherBidsBest(w, c, t, ans);
     shownBids(w, c, t, best.top ? [best.top] : []);
@@ -1017,11 +1019,33 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   // (the truck takes one load a round at most). The rules follow as its limits.
   if (ans.bids.length === 0) {
     shownBids(w, c, t, []);
-    return PENDING.insteadNoBid(when, rules, sits, after);
+    return PENDING.insteadNoBid(when, rules, sits, after, lookFirst);
   }
   const best = otherBidsBest(w, c, t, ans);
   shownBids(w, c, t, best.top ? [best.top] : []);
   return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip, true, after);
+}
+
+/**
+ * Page batch P27, item 3: the Leave-it line for a truck on a job whose Next load block has no card (`cards`, nextThree, empty:
+ * nothing on the board it can make pays it): insteadLine with no card, which says what the dispatcher does for it at its
+ * next look and round. Null for an idle truck (its Ways out rows and line stand there), with a card, or where the block is
+ * not drawn (the limits not shown, no crew, or a next load already held).
+ */
+export function jobNoCardLine(w: World, c: Company, t: Truck, cards: readonly NextCard[]): string | null {
+  if (t.status === "idle" || cards.length > 0 || !limitsShown(w) || !slotOpen(w, t)) return null;
+  return insteadLine(w, c, t);
+}
+
+/**
+ * Page batch P27, item 2: the company's next look for Book now (board.ts nextLookT, the engine's own minute) where it comes
+ * before the round the answer reads (`ans`, wouldBidOf), with the look's step in hours (bookNow.autoEveryHours); null where
+ * nextLookHH gives no look (no order to book, the switch off, the truck passed over) or the next look is the round's own.
+ */
+export function nextLookBefore(w: World, c: Company, ans: DispatcherWouldBid): { at: string; every: number } | null {
+  if (nextLookHH(w, c, ans) === null) return null;
+  const at = nextLookT(w, c);
+  return at < ans.roundT ? { at: whenAt(w, at), every: w.cfg.bookNow.autoEveryHours } : null;
 }
 
 /**

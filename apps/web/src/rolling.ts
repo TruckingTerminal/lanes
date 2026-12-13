@@ -14,13 +14,28 @@ const MIN_PER_HOUR = 60;
 
 /**
  * Driving minutes left in the truck's duty day. The engine's drivingMinutesLeft (trips.ts) also opens the next duty
- * day when the last one has run out, which writes to the truck, so the screen reads this copy of its arithmetic.
+ * day when the last one has run out, which writes to the truck, so the screen reads this copy of its arithmetic. Page batch
+ * P27, item 1: and, as drivingMinutesLeft gives them, no more than the week's minutes left on a legal log (cycleMinAt: the
+ * week back once hos.restartHours have passed since the last driven minute).
  */
 export function drivingLeftMin(w: World, t: Truck, c: Company): number {
   const limit = drivingLimitMin(w, t, c);
   const reset = dutyResetAt(w, t);
   const expired = reset === null || w.t >= reset;
-  return Math.max(0, expired ? limit : limit - t.shiftDrivenMin);
+  const day = Math.max(0, expired ? limit : limit - t.shiftDrivenMin);
+  if (!(w.cfg.hos.cycleHours > 0) || limit > legalDrivingMin(w, t)) return day;
+  return Math.max(0, Math.min(day, cycleLimitMin(w, t) - cycleMinAt(w, t)));
+}
+
+/**
+ * Page batch P27, item 1: the week's driven minutes as the engine gives them at this minute (trips.ts drivingMinutesLeft):
+ * 0 once hos.restartHours have passed since the last driven minute (Truck.cycleLastT), though the truck's own field keeps
+ * the spent week until the engine next asks; else Truck.cycleMin.
+ */
+export function cycleMinAt(w: World, t: Truck): number {
+  const hos = w.cfg.hos;
+  if (hos.cycleHours > 0 && t.cycleLastT !== undefined && w.t - t.cycleLastT >= hos.restartHours * MIN_PER_HOUR) return 0;
+  return t.cycleMin ?? 0;
 }
 
 /** The road's pace for this truck on its leg (the route's miles over its hours, then the driver and the speed policy). */
@@ -506,7 +521,9 @@ export function restingUntil(w: World, t: Truck, c: Company): number | null {
   const resetAt = dutyResetAt(w, t);
   if (resetAt === null || resetAt <= w.t) return null;
   const daySpent = t.shiftDrivenMin >= drivingLimitMin(w, t, c) - 1e-6;
-  const weekSpent = w.cfg.hos.cycleHours > 0 && t.cycleMin !== undefined && t.cycleMin >= cycleLimitMin(w, t) - 1e-6;
+  // Page batch P27, item 1: the week as the engine gives it at this minute (cycleMinAt), so at the restart's minute the truck
+  // that rolls then is not said to rest until the next duty reset.
+  const weekSpent = w.cfg.hos.cycleHours > 0 && t.cycleMin !== undefined && cycleMinAt(w, t) >= cycleLimitMin(w, t) - 1e-6;
   return daySpent || weekSpent ? resetAt : null;
 }
 

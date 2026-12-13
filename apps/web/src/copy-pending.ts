@@ -1415,8 +1415,13 @@ export const PENDING = withGrammar({
   // line says, so no "may sit" here and the run is not said twice.
   // Page batch P22, item 1: "It bids on" the rules goes where it runs the line past six lines.
   // Page batch P24, item 2: `after`, the look after the round (winNone's): said in place of "the truck may sit".
-  insteadNoBid: (when: string, rules: string, sits: Sits = "idle", after = false) => {
-    const lead = `Leave it and, as the board stands, your dispatcher has no load to bid on at ${when}${after && sits !== "runs" ? `; ${LOOK_AFTER}` : sits === "idle" ? ", so the truck may sit" : sits === "job" ? ", so the truck may sit once it is empty" : ""}.`;
+  // Page batch P27, item 2: `look`, the next look for Book now before the round (limitsui.ts nextLookBefore: its minute and
+  // the looks' step in hours), said first, so no booking at a look comes before the minutes the line names.
+  insteadNoBid: (when: string, rules: string, sits: Sits = "idle", after = false, look: { at: string; every: number } | null = null) => {
+    const tail = `${after && sits !== "runs" ? `; ${LOOK_AFTER}` : sits === "idle" ? ", so the truck may sit" : sits === "job" ? ", so the truck may sit once it is empty" : ""}.`;
+    const lead = look
+      ? `Leave it: from ${look.at} your dispatcher looks every ${look.every} h for a load to book at Book now. As the board stands, it has no load to bid on at ${when}${tail}`
+      : `Leave it and, as the board stands, your dispatcher has no load to bid on at ${when}${tail}`;
     return firstFit(`${lead} It bids on ${rules}.`, lead);
   },
   // With bids, none on this card's load: how many (`n`), and of those the page can price (`priced`), the one with the most

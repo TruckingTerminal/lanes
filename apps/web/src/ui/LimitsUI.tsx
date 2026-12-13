@@ -7,7 +7,7 @@ import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
-import { bidsNow, bookFirstShown, nextLookLine, wouldBookOf, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { bidsNow, bookFirstShown, nextLookLine, wouldBookOf, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, jobNoCardLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, stuckTrucks, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, setTab, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
@@ -369,6 +369,17 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
   }
   // With none: the Ways out card (the wall card at the top of the tab already holds it for a truck at a wall).
   if (!cards.length) {
+    // Page batch P27, item 3: a truck on a job with no card (nothing on the board it can make pays it, as overnight before a
+    // round posts) still has the Leave-it line: what the dispatcher does at its next look and round (limitsui.ts jobNoCardLine).
+    const job = jobNoCardLine(w, c, t, cards);
+    if (job !== null)
+      return (
+        <div class="stack nextloads" onClick={stop}>
+          <NoticeLine t={t} />
+          <p class="muted small">{job}</p>
+          {freeCountsLine(w, c, t) ? <p class="muted small freecounts">{freeCountsLine(w, c, t)}</p> : null}
+        </div>
+      );
     if (t.status !== "idle" || wallTrucks().some((x) => x.id === t.id)) return null;
     return (
       <div class="stack nextloads" onClick={stop}>
