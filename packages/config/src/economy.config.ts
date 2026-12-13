@@ -978,7 +978,13 @@ export const economyConfig = {
     // the state set_night_stop "town" leaves), which the owner may change as before (world.ts formCompany). A bot's
     // company is untouched. Off: a new company has nothing chosen, so the shoulder, as before. Optional in the type, so a
     // config written before it reads as off.
-    parking: { spaces: [5, 40] as const, shoulderFineFd: 250, patrolOdds: 0.33, defaultPriceFd: 20, priceRange: [10, 40] as const, spacesPerPurchase: 25, spacePriceFd: 1_000, stopInTown: false, stopInTownMidLeg: false, stopInTownMaxMi: 30, ...({ townByDefault: false } as { townByDefault?: boolean }) },
+    // townOncePerStay (the producer's brief of 2026-12-12, engineering part 10): a truck that took its night in a town
+    // (mid-leg, nightInTown's detour, or at a leg's start, Truck.townNight) and has not driven since stays in that town
+    // for every further night of the stay (R12's restart opens a duty day every restHours without a mile driven): no
+    // miles are added to its leg again, and the night is a night in that town (trips.ts moveTrucks, Truck.townStay).
+    // Driving on ends the stay; the next night's town is found afresh. Off: each duty day's night takes the town again
+    // (the mid-leg detour's miles added each time). Optional in the type, so a config written before it reads as off.
+    parking: { spaces: [5, 40] as const, shoulderFineFd: 250, patrolOdds: 0.33, defaultPriceFd: 20, priceRange: [10, 40] as const, spacesPerPurchase: 25, spacePriceFd: 1_000, stopInTown: false, stopInTownMidLeg: false, stopInTownMaxMi: 30, ...({ townByDefault: false, townOncePerStay: false } as { townByDefault?: boolean; townOncePerStay?: boolean }) },
     // Truck-stop sites: one every so many interstate miles, ranked by the freight that passes (a gravity
     // model over the lanes), the busiest open for sale at the start, more opening as the fleet grows.
     // openPerBuilt: the open count follows coverage too — this many sites for sale per truck stop built.

@@ -342,6 +342,12 @@ export function moveTrucks(w: World): void {
           // businesses.parking.stopInTown: the town it chose to sleep in (below), a legal stop.
           if (truck.townNight) {
             delete truck.townNight;
+            noteTownStay(w, truck, truck.place); // businesses.parking.townOncePerStay: the stay begins in this town
+            parkForTheNight(w, truck, null, true);
+            break;
+          }
+          // businesses.parking.townOncePerStay: a truck that has not driven since its night in a town is still there.
+          if (townStayOf(w, truck) !== null) {
             parkForTheNight(w, truck, null, true);
             break;
           }
@@ -355,7 +361,9 @@ export function moveTrucks(w: World): void {
           // The red team's bundle pass, finding 2: once a night (the branch runs every off-duty hour; parkForTheNight's own
           // guard came after the detour), and only to a town within parking.stopInTownMaxMi.
           if (!site && truck.restShiftT !== truck.shiftStartT && cfg.businesses.enabled && cfg.businesses.parking.stopInTown && cfg.businesses.parking.stopInTownMidLeg && truck.companyId && legMile(truck) > 1e-6 && companyById(w, truck.companyId).nightStop === "town") {
-            if (nightInTown(w, truck, cfg.businesses.parking.stopInTownMaxMi ?? Infinity)) {
+            const pick = nightInTown(w, truck, cfg.businesses.parking.stopInTownMaxMi ?? Infinity);
+            if (pick) {
+              noteTownStay(w, truck, pick.place); // businesses.parking.townOncePerStay: the stay begins in this town
               parkForTheNight(w, truck, null, true);
               break;
             }
@@ -418,6 +426,7 @@ export function moveTrucks(w: World): void {
       }
       const limit = truck.shiftDrivenMin + hosLeft;
       truck.remainingMi -= miles;
+      if (miles > 0 && truck.townStay) delete truck.townStay; // driven on: the stay in town is over
       truck.shiftDrivenMin += minutes;
       if (cfg.hos.restHours > 0 && minutes > 0) truck.offDutySinceT = now + minutes;
       if (cfg.hos.breakMinutes > 0 && truck.breakShiftT !== truck.shiftStartT && truck.shiftDrivenMin >= breakAfter - 1e-6 && !dayDone && truck.remainingMi > 1e-6) {
@@ -584,6 +593,26 @@ export function nightInTown(w: World, truck: Truck, maxMi = Infinity): { place: 
   return pick;
 }
 
+/**
+ * businesses.parking.townOncePerStay: the stay begins in `place`, the town the truck takes its night in, at its leg and
+ * miles as they stand now (after nightInTown's detour). Off: nothing kept.
+ */
+function noteTownStay(w: World, truck: Truck, place: number): void {
+  if (w.cfg.businesses.parking.townOncePerStay !== true) return;
+  truck.townStay = { place, legKey: legKeyOf(w, truck), legMiles: truck.legMiles, remainingMi: truck.remainingMi };
+}
+
+/**
+ * businesses.parking.townOncePerStay: the town the truck is staying in, if it has not driven since its night there (the
+ * same leg, its legMiles and remainingMi as they were); null otherwise, or with the switch off. Reads only.
+ */
+export function townStayOf(w: World, truck: Truck): number | null {
+  const s = truck.townStay;
+  if (!s || w.cfg.businesses.parking.townOncePerStay !== true) return null;
+  if (s.legKey !== legKeyOf(w, truck) || Math.abs(s.legMiles - truck.legMiles) > 1e-6 || Math.abs(s.remainingMi - truck.remainingMi) > 1e-6) return null;
+  return s.place;
+}
+
 /** nightInTown's town for the truck's point on its leg, read only: the town and the miles to it, or null past `maxMi`. */
 function townForNight(w: World, truck: Truck, maxMi: number): { place: number; offMi: number } | null {
   const [lat, lon] = truckLatLon(w, truck);
@@ -641,7 +670,9 @@ function townForNight(w: World, truck: Truck, maxMi: number): { place: number; o
  * Null when the truck is not on a leg (loaded, to its pickup, or running empty), has no company, is stopped (its stop
  * minutes, Truck.breakdownMin: a breakdown, out of service, weather, a police report; it sits past the duty reset and then
  * drives a fresh day, and the stop's own record, Truck.stop, says when it moves), finishes the leg within the hours it
- * has left, or has no driving minutes left now (its night is under way: Truck.restSite, Truck.townNight).
+ * has left, or has no driving minutes left now (its night is under way: Truck.restSite, Truck.townNight). With
+ * businesses.parking.townOncePerStay, a truck with no driving minutes left that has not driven since its night in a town
+ * (Truck.townStay) answers "town" at that town, `offMi` 0: the miles off the leg were taken at its first night there.
  * The plan can change: sites fill, the pace and the hours move, and a load or a turn changes the leg.
  */
 export type NightPlan = { kind: "site"; siteId: number; mile: number } | { kind: "town"; place: number; offMi: number } | { kind: "shoulder"; place: number; mile: number };
@@ -672,7 +703,12 @@ export function nightPlanOf(w: World, truck: Truck): NightPlan | null {
     cycleLeft = cycleLimitMin(w, truck) - (restarted ? 0 : (truck.cycleMin ?? 0));
   }
   let hosLeft = Math.min(dayLeft, cycleLeft);
-  if (hosLeft <= 1e-9) return null;
+  if (hosLeft <= 1e-9) {
+    // businesses.parking.townOncePerStay: a night under way in a town the truck has stayed in since its night there (no
+    // further miles off the leg: they were taken at the first night).
+    const stay = townStayOf(w, truck);
+    return stay !== null ? { kind: "town", place: stay, offMi: 0 } : null;
+  }
   const roadMph = route.hours > 0 ? route.miles / route.hours : cfg.hos.avgMph;
   const mile = legMile(v);
   // The leg's start rule (moveTrucks): its reach at the road's pace, as moveTrucks reads it there.

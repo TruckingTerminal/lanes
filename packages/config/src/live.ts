@@ -420,6 +420,9 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "dispatcher.limits.lookAfterRound.enabled": true,
   // canMake's clock knows a resting truck's duty reset, so its free times stand still through the rest (windows.ts Run.start).
   "windows.restUntilReset": true,
+  // A night in a town is taken once for a stay: a truck that has not driven since stays in that town, its leg's miles
+  // not added to again (trips.ts moveTrucks, Truck.townStay).
+  "businesses.parking.townOncePerStay": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */
