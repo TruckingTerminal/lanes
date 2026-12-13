@@ -131,12 +131,13 @@ function floorOf(w: World, c: Company, truck: Truck, l: Load): { floor: number; 
 }
 
 describe("the switches", () => {
-  it("all three are off in the base config and stay off in the live levers; each can be set by its config path", () => {
-    for (const cfg of [economyConfig, LIVE]) {
-      expect(cfg.dispatcher.limits.bookNowFirst?.enabled).toBe(false);
-      expect(cfg.dispatcher.limits.readyAheadDays).toBe(0);
-      expect(cfg.windows.planFromUsual).toBe(false);
-    }
+  it("all three are off in the base config and on in the live levers (readyAheadDays 1); each can be set by its config path", () => {
+    expect(economyConfig.dispatcher.limits.bookNowFirst?.enabled).toBe(false);
+    expect(economyConfig.dispatcher.limits.readyAheadDays).toBe(0);
+    expect(economyConfig.windows.planFromUsual).toBe(false);
+    expect(LIVE.dispatcher.limits.bookNowFirst?.enabled).toBe(true);
+    expect(LIVE.dispatcher.limits.readyAheadDays).toBe(1);
+    expect(LIVE.windows.planFromUsual).toBe(true);
     const on = applyLevers(LIVE, { "dispatcher.limits.bookNowFirst.enabled": true, "dispatcher.limits.readyAheadDays": 1, "windows.planFromUsual": true });
     expect(on.dispatcher.limits.bookNowFirst?.enabled).toBe(true);
     expect(on.dispatcher.limits.readyAheadDays).toBe(1);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
   addTruck,
@@ -112,8 +112,8 @@ const notices = (w: World, c: Company) => dispatchLogOf(w, c.id).filter((e): e i
 
 describe("item 1: the home rules in the sitting truck's tests", () => {
   /** Dallas → San Antonio in reach and Houston → San Antonio at a hub past it: neither toward Chicago. */
-  const world = (away: number) => {
-    const s = setup(away, [LOOK(), HOME_TIME, TO(HOU)]);
+  const world = (away: number, cfg?: EconomyConfig) => {
+    const s = setup(away, [LOOK(), HOME_TIME, TO(HOU)], cfg);
     const here = load(s.w, DAL, SAT);
     const there = load(s.w, HOU, SAT);
     return { ...s, here, there };
@@ -135,7 +135,8 @@ describe("item 1: the home rules in the sitting truck's tests", () => {
   });
 
   it("due home (labor.dueHomePlan's lead days): the same loads are refused by every test, and whySits says the home rules hold them", () => {
-    const { w, c, truck, here, there } = world(7);
+    // The lead days with labor.homeRun.leadNoFarther: ruleset-0280-e2.test.ts, ruling 3 rule 2.
+    const { w, c, truck, here, there } = world(7, applyLevers(cfgWith(PAYS), { "labor.homeRun.leadNoFarther": false }));
     expect(homePlanNow(w, c, truck)).toEqual({ homewardOnly: true, none: false });
     expect(homeward(w, c, truck, here)).toBe(false);
     expect(homewardFrom(w, c, HOU, there)).toBe(false);
@@ -179,7 +180,8 @@ describe("item 1: the home rules in the sitting truck's tests", () => {
   });
 
   it("a load at another hub is judged toward home from that hub, as the bid path judges it once the truck stands there; a run there, away from home, is not made", () => {
-    const { w, c, truck } = setup(7, [LOOK(), HOME_TIME, TO(HOU)]);
+    // The lead days with labor.homeRun.leadNoFarther: ruleset-0280-e2.test.ts, ruling 3 rule 2.
+    const { w, c, truck } = setup(7, [LOOK(), HOME_TIME, TO(HOU)], applyLevers(cfgWith(PAYS), { "labor.homeRun.leadNoFarther": false }));
     const l = load(w, HOU, DAL); // nearer Chicago than Houston, not than Dallas
     expect(homewardFrom(w, c, HOU, l)).toBe(true);
     expect(homeward(w, c, { ...truck, hub: HOU }, l)).toBe(true);

@@ -9,9 +9,9 @@ import { rebrokerLoad, vettingBlock } from "./fraud.js";
 import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { bidsFromStandingOrders, boardKey, readyKey, canMakeHot, clocksAt, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
+import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
 import { bookNowFirstOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
-import { cardBreakEvenAt, payingMoves, sitsAtRoundInHand, teamOf, type PayingMoves } from "./truckSits.js";
+import { cardBreakEvenAt, payingMoves, sitsAtNextRound, sitsAtRoundInHand, teamOf, type PayingMoves, type SitsAt } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
 import type { DispatchProfile } from "./labor.js";
 import { emptyRunCost, startEmptyRun, startJob } from "./trips.js";
@@ -540,9 +540,24 @@ export interface WouldBook {
 export function dispatcherWouldBook(w: World, c: Company, truck: Truck): WouldBook | null {
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
   const lookT = nextLookT(w, c);
-  const atRound = isRoundBoundary(lookT, w.cfg) && lookT === roundT(w, w.round + 1);
-  const view = recordOn(w, c) ? clocksAt(w, c, truck, lookT) : null;
+  const atRound = lookAtRound(w, lookT);
+  const view = answerClocks(w, c, truck, lookT);
   return view ? wouldBookOn(view.w, c, view.truck, lookT, atRound) : wouldBookOn(w, c, truck, lookT, atRound);
+}
+
+/** Whether a look at `lookT` (nextLookT) is the next round's own, run before its bids (lookBeforeRound). */
+const lookAtRound = (w: World, lookT: number): boolean => isRoundBoundary(lookT, w.cfg) && lookT === roundT(w, w.round + 1);
+
+/**
+ * For the page and the engine's tests: the reading truckSits.ts's selectors take (SitsAt) for the company's next look for
+ * Book now (nextLookT), as dispatcherWouldBook reads the board and the truck. At the next round's minute, that round's
+ * (sitsAtNextRound); between rounds, the round in hand's local-first window with tenders as they stand, the loads whose
+ * pickup closes by the look's minute given up, the loads ready by its day, and an idle truck's clocks at its minute.
+ */
+export function sitsAtNextLook(w: World, c: Company): SitsAt {
+  const lookT = nextLookT(w, c);
+  if (lookAtRound(w, lookT)) return sitsAtNextRound(w);
+  return { view: { round: w.round, lapseT: null }, closeT: lookT, day: dayOf(lookT, w.cfg), t: lookT };
 }
 
 /**

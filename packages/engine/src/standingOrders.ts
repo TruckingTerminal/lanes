@@ -942,8 +942,17 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
  */
 export function dispatcherWouldBid(w: World, c: Company, truck: Truck, roundAt: number = roundT(w, w.round + 1)): DispatcherWouldBid | null {
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
-  const at = recordOn(w, c) ? clocksAt(w, c, truck, roundAt) : null;
+  const at = answerClocks(w, c, truck, roundAt);
   return at ? wouldBidOn(at.w, c, at.truck, roundAt) : wouldBidOn(w, c, truck, roundAt);
+}
+
+/**
+ * The view an answer for the game minute `at` reads a truck through (dispatcherWouldBid, board.ts dispatcherWouldBook and
+ * truckSits.ts's readers): clocksAt's, for a company dispatcher.limits.record binds (recordOn); null for any other
+ * company, and where clocksAt gives none (a truck not idle or holding its next load, or `at` not after now).
+ */
+export function answerClocks(w: World, c: Company, truck: Truck, at: number): { w: World; truck: Truck } | null {
+  return recordOn(w, c) ? clocksAt(w, c, truck, at) : null;
 }
 
 /** dispatcherWouldBid's answer on the world given (the world itself, or clocksAt's view of it). */

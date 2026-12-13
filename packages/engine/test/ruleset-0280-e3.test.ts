@@ -123,8 +123,9 @@ const JUDGED = ["reachMi", "ownerMi", "noLoadHours", "floorPct", "price", "ahead
 const hasJudged = (e: object) => JUDGED.some((k) => k in e);
 
 describe("the switch", () => {
-  it("is off in the base config and in the live levers, and can be set by its path", () => {
-    for (const cfg of [economyConfig, LIVE]) expect(cfg.dispatcher.limits.record?.enabled ?? false).toBe(false);
+  it("is off in the base config and on in the live levers, and can be set by its path", () => {
+    expect(economyConfig.dispatcher.limits.record?.enabled ?? false).toBe(false);
+    expect(LIVE.dispatcher.limits.record?.enabled).toBe(true);
     expect(applyLevers(LIVE, { "dispatcher.limits.record.enabled": true }).dispatcher.limits.record).toEqual({ enabled: true });
   });
 });
@@ -171,7 +172,8 @@ describe("rule 1: a line for every round with no bid", () => {
 describe("rule 2: what each entry was judged against", () => {
   it("a bid and a no-bid entry: on, the reach and the owner's figure, the hours with no load, the floor, the price rule; off, none", () => {
     for (const on of [false, true]) {
-      const w = world(cfgWith(on));
+      // The Book now and the floor on a bid entry with bookNowFirst on: ruleset-0280-e1.test.ts, ruling 1 rule 1.
+      const w = world(applyLevers(cfgWith(on), { "dispatcher.limits.bookNowFirst.enabled": false }));
       const me = carrier(w, "Mine", true, [HOME, FLOOR, BID(300, 0.1)]);
       me.truck.idleSinceT = w.t - 6 * HOUR;
       load(w, DALLAS, HOUSTON);
@@ -218,7 +220,8 @@ describe("rule 2: what each entry was judged against", () => {
 
   it("a booking at Book now: on, the reach, the order's figure, the hours, the floor and the order's own margin; off, none", () => {
     for (const on of [false, true]) {
-      const w = world(cfgWith(on), 2 * DAY + 8 * HOUR);
+      // The Book now and the floor on a booking with bookNowFirst on: ruleset-0280-e1.test.ts, ruling 1 rules 2 and 3.
+      const w = world(applyLevers(cfgWith(on), { "dispatcher.limits.bookNowFirst.enabled": false }), 2 * DAY + 8 * HOUR);
       const me = carrier(w, "Mine", true, [HOME, FLOOR, { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 250 }]);
       me.truck.idleSinceT = w.t - 3 * HOUR;
       load(w, DALLAS, HOUSTON);
@@ -281,7 +284,8 @@ describe("rule 3: the empty-run order's rounds with no run, and the run home", (
 
   it("the home rule's run home that goes at once: on, logged as it sets out with its miles and cost; off, unlogged", () => {
     for (const on of [false, true]) {
-      const w = world(cfgWith(on));
+      // The run home posted a round ahead: ruleset-0280-e2.test.ts, ruling 3 rule 3.
+      const w = world(applyLevers(cfgWith(on), { "labor.homeRun.noticeRounds": 0 }));
       const me = carrier(w, "Mine", true, [HOME, BID()], HOUSTON);
       driverOf(w, me.truck).awayDays = 22;
       nextRound(w);

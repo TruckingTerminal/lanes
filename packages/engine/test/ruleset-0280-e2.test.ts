@@ -118,11 +118,11 @@ function nextRound(w: World): void {
 }
 
 describe("the switches", () => {
-  it("are off in the base config and in the live levers, and each can be set by its path", () => {
-    for (const cfg of [economyConfig, LIVE]) {
-      expect(cfg.businesses.parking.townByDefault ?? false).toBe(false);
-      expect(cfg.labor.homeRun ?? NONE).toEqual(NONE);
-    }
+  it("are off in the base config, and in the live levers all on but noIdleFuelOnDaysOff (noticeRounds 1); each can be set by its path", () => {
+    expect(economyConfig.businesses.parking.townByDefault ?? false).toBe(false);
+    expect(economyConfig.labor.homeRun ?? NONE).toEqual(NONE);
+    expect(LIVE.businesses.parking.townByDefault).toBe(true);
+    expect(LIVE.labor.homeRun).toEqual({ callOff: true, leadNoFarther: true, noticeRounds: 1, noIdleFuelOnDaysOff: false });
     const on = applyLevers(LIVE, { "businesses.parking.townByDefault": true, "labor.homeRun.callOff": true, "labor.homeRun.leadNoFarther": true, "labor.homeRun.noticeRounds": 1, "labor.homeRun.noIdleFuelOnDaysOff": true });
     expect(on.businesses.parking.townByDefault).toBe(true);
     expect(on.labor.homeRun).toEqual({ callOff: true, leadNoFarther: true, noticeRounds: 1, noIdleFuelOnDaysOff: true });
@@ -343,8 +343,8 @@ describe("ruling 3 rule 2: the lead days (labor.homeRun.leadNoFarther)", () => {
 
 describe("ruling 3 rule 3: the run home posted ahead (labor.homeRun.noticeRounds)", () => {
   /** A due driver's truck idle at Houston (within deadheadWithinMi of Dallas, outside the radius), at a round's minute. */
-  function due(notice: number, human = true, callOff = false) {
-    const w = world(cfgWith({ noticeRounds: notice, callOff }));
+  function due(notice: number, human = true, callOff = false, levers: Record<string, unknown> = {}) {
+    const w = world(applyLevers(cfgWith({ noticeRounds: notice, callOff }), levers));
     const me = carrier(w, "Mine", human, [HOME, BID()], HOUSTON);
     driverOf(w, me.truck).awayDays = 21;
     return { w, ...me };
@@ -352,7 +352,8 @@ describe("ruling 3 rule 3: the run home posted ahead (labor.homeRun.noticeRounds
 
   it("0: the run goes at the round, unposted and unlogged, as before", () => {
     expect(hubMiles({ net } as World, HOU, DAL)).toBeLessThanOrEqual(LIVE.fatigue.homeward.deadheadWithinMi);
-    const { w, c, truck } = due(0);
+    // The run home at once as logged with the record on: ruleset-0280-e3.test.ts, rule 3.
+    const { w, c, truck } = due(0, true, false, { "dispatcher.limits.record.enabled": false });
     runBoardRound(w);
     expect(truck.status).toBe("repositioning");
     expect(truck.targetHub).toBe(DAL);

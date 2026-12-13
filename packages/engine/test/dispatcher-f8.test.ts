@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers } from "@lanes/config";
+import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -211,8 +211,8 @@ const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");
 const BASE = withLiveLevers();
 
-function bare(seed = 7): World {
-  const w = createWorld({ cfg: BASE, net, feeds: neutralFeeds, seed });
+function bare(seed = 7, cfg: EconomyConfig = BASE): World {
+  const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
   w.loads.clear();
   return w;
 }
@@ -329,7 +329,8 @@ describe("part 8, case 2: the home rule's days are counted from now to when the 
 
 describe("part 8, job C: the round's no-bid entry", () => {
   it("an idle truck with every load in reach held for local carriers gets one entry for the round, which says so; a run of them keeps only the newest", () => {
-    const w = bare();
+    // Every round its own entry with dispatcher.limits.record: ruleset-0280-e3.test.ts, rule 1.
+    const w = bare(7, applyLevers(BASE, { "dispatcher.limits.record.enabled": false }));
     const { c, truck } = company(w, "MIA");
     standAt(truck, DAL);
     const a = load(w, DAL);
@@ -355,7 +356,8 @@ describe("part 8, job C: the round's no-bid entry", () => {
   });
 
   it("nothing in reach, and under the floor with the load that came nearest", () => {
-    const w = bare();
+    // Every round its own entry with dispatcher.limits.record: ruleset-0280-e3.test.ts, rule 1.
+    const w = bare(7, applyLevers(BASE, { "dispatcher.limits.record.enabled": false }));
     const { c, truck } = company(w, "DAL");
     w.round++;
     bidsFromStandingOrders(w, c, indexOpenLoads(w));
