@@ -1,4 +1,4 @@
-import { cycleLimitMin, drivingLimitMin, dutyResetAt, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, nightPlanOf, planNight, settlementShare, stopOf, ticketsOf, tripCost, type Company, type Load, type Receivable, type StopCause, type Truck, type World, ownerDrawFd } from "@lanes/engine";
+import { cycleLimitMin, drivingLimitMin, dutyResetAt, legalDrivingMin, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, nightPlanOf, planNight, settlementShare, stopOf, ticketsOf, tripCost, type Company, type Load, type Receivable, type StopCause, type Truck, type World, ownerDrawFd } from "@lanes/engine";
 import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
@@ -36,27 +36,84 @@ function legMph(w: World, t: Truck, c: Company): number {
 export function etaMin(w: World, t: Truck, c: Company): number {
   const mph = legMph(w, t, c);
   if (mph <= 0) return w.t;
-  return drive(w, t, c, w.t + (t.pauseMin ?? 0), drivingLeftMin(w, t, c), (t.remainingMi / mph) * MIN_PER_HOUR, mph)[0];
+  const s = rollFrom(w, t, c, w.t + (t.pauseMin ?? 0));
+  return drive(w, t, c, s.at, s.day, (t.remainingMi / mph) * MIN_PER_HOUR, mph, s.week)[0];
 }
 
 /**
- * From `at`, with `today` driving minutes left in the duty day, `left` minutes of driving at `mph`: when it ends, and
- * what's left of that day. R12's stops count, as the engine runs them: the rest between days (hos.restHours, or the rest
- * of the 24 hours), a break in each long day, and a fuel stop every fuel.stopEveryMi.
+ * Page batch P26, item 2: the minute a truck can next drive from `base` (now, or once a pause or a dock's time is over), with
+ * the driving minutes of its duty day (`day`) and of its week (`week`, Infinity where the weekly clock does not bind) it
+ * has then, as trips.ts moveTrucks and drivingMinutesLeft give them, read without opening a duty day:
+ * - the day's hours come back at the duty day's reset (dutyResetAt: the time off duty already taken counts), and moveTrucks
+ *   rolls on from that minute;
+ * - the week's come back with the restart (hos.restartHours off duty after the last drive, Truck.cycleLastT), which
+ *   drivingMinutesLeft reads at each hour's start and at a duty reset, so a truck whose week is spent rolls at the first
+ *   whole hour at or after it, or at the first duty reset at or after it, whichever comes first, with a fresh day;
+ * - the week binds a legal log only (drivingLimitMin at most legalDrivingMin), as drivingMinutesLeft has it.
+ * It reads only fields the clock does not move while the truck stands, so it stands still through a rest.
  */
-function drive(w: World, t: Truck, c: Company, at: number, today: number, left: number, mph = w.cfg.hos.avgMph): [number, number] {
+export function rollFrom(w: World, t: Truck, c: Company, base: number): { at: number; day: number; week: number } {
+  const hos = w.cfg.hos;
+  const limit = drivingLimitMin(w, t, c);
+  const reset = dutyResetAt(w, t);
+  const fresh = (at: number) => reset === null || at >= reset;
+  let day = fresh(base) ? limit : Math.max(0, limit - t.shiftDrivenMin);
+  // The day's hours spent: they come back at the reset.
+  const dayAt = day <= 1e-6 && reset !== null ? Math.max(base, reset) : base;
+  if (dayAt > base) day = limit;
+  if (!(hos.cycleHours > 0) || limit > legalDrivingMin(w, t)) return { at: dayAt, day, week: Infinity };
+  const full = cycleLimitMin(w, t);
+  const restartAt = t.cycleLastT !== undefined ? t.cycleLastT + hos.restartHours * MIN_PER_HOUR : -Infinity;
+  const weekLeft = (at: number) => full - (at >= restartAt ? 0 : (t.cycleMin ?? 0));
+  if (weekLeft(dayAt) > 1e-6) return { at: dayAt, day, week: weekLeft(dayAt) };
+  // The week's hours spent: the restart, at the first hour's start at or after it, or the first duty reset at or after it
+  // when that comes first. Resting, moveTrucks opens each new duty day at the last one's reset, so the resets run on from
+  // this one a rest apart.
+  const hour = Math.ceil(restartAt / MIN_PER_HOUR) * MIN_PER_HOUR;
+  const step = (hos.restHours > 0 ? hos.restHours : hos.dutyDayHours) * MIN_PER_HOUR;
+  const next = reset !== null && step > 0 ? reset + Math.max(0, Math.ceil((restartAt - reset) / step)) * step : Infinity;
+  return { at: Math.max(dayAt, Math.min(hour, next)), day: limit, week: full };
+}
+
+/**
+ * Page batch P26, item 3: while the truck's weekly hours are what hold it (spent and not yet restarted, on a legal log), the
+ * minute it rolls again (rollFrom); null otherwise.
+ */
+export function weekHeldUntil(w: World, t: Truck, c: Company): number | null {
+  const hos = w.cfg.hos;
+  if (!(hos.cycleHours > 0) || t.cycleLastT === undefined || drivingLimitMin(w, t, c) > legalDrivingMin(w, t)) return null;
+  if (w.t >= t.cycleLastT + hos.restartHours * MIN_PER_HOUR || (t.cycleMin ?? 0) < cycleLimitMin(w, t) - 1e-6) return null;
+  return rollFrom(w, t, c, w.t).at;
+}
+
+/**
+ * From `at`, with `today` driving minutes left in the duty day and `week` in the weekly clock, `left` minutes of driving at
+ * `mph`: when it ends, what's left of that day and of the week. R12's stops count, as the engine runs them: the rest
+ * between days (hos.restHours, or the rest of the 24 hours), a break in each long day, a fuel stop every fuel.stopEveryMi,
+ * and, page batch P26, item 2, a restart (hos.restartHours) where the week's hours run out first, which gives the day's
+ * back too.
+ */
+function drive(w: World, t: Truck, c: Company, at: number, today: number, left: number, mph = w.cfg.hos.avgMph, week = Infinity): [number, number, number] {
   const { hos, fuel } = w.cfg;
   const full = drivingLimitMin(w, t, c);
+  const weekFull = hos.cycleHours > 0 ? cycleLimitMin(w, t) : Infinity;
   const off = hos.restHours > 0 ? hos.restHours * MIN_PER_HOUR : (24 - hos.drivingHoursPerDay) * MIN_PER_HOUR;
   const breakAfter = hos.breakAfterHours * MIN_PER_HOUR;
   const pauses = (drivenToday: number, driven: number) =>
     (hos.breakMinutes > 0 && drivenToday > breakAfter ? hos.breakMinutes : 0) + (fuel.stopEveryMi > 0 ? Math.floor(((driven / MIN_PER_HOUR) * mph) / fuel.stopEveryMi) * fuel.stopMinutes : 0);
-  while (left > today + 1e-6) {
-    at += today + pauses(today, today) + off;
-    left -= today;
+  let d = Math.min(today, week);
+  while (left > d + 1e-6) {
+    at += d + pauses(d, d);
+    left -= d;
+    week -= d;
+    if (week <= 1e-6) {
+      at += hos.restartHours * MIN_PER_HOUR;
+      week = weekFull;
+    } else at += off;
     today = full;
+    d = Math.min(today, week);
   }
-  return [at + left + pauses(full - today + left, left), today - left];
+  return [at + left + pauses(full - today + left, left), today - left, week - left];
 }
 
 /**
@@ -73,10 +130,12 @@ export function deliveryEtaMin(w: World, t: Truck, c: Company, l: Load): number 
   const loadedMin = mph > 0 ? (l.miles / mph) * MIN_PER_HOUR : 0;
   if (t.status === "toPickup") {
     const legMphNow = legMph(w, t, c);
-    const [atPickup, todayLeft] = legMphNow > 0 ? drive(w, t, c, w.t, drivingLeftMin(w, t, c), (t.remainingMi / legMphNow) * MIN_PER_HOUR) : [w.t, drivingLeftMin(w, t, c)];
-    return drive(w, t, c, atPickup + dwell, todayLeft, loadedMin)[0];
+    const s = rollFrom(w, t, c, w.t);
+    const [atPickup, todayLeft, weekLeft] = legMphNow > 0 ? drive(w, t, c, s.at, s.day, (t.remainingMi / legMphNow) * MIN_PER_HOUR, w.cfg.hos.avgMph, s.week) : [s.at, s.day, s.week];
+    return drive(w, t, c, atPickup + dwell, todayLeft, loadedMin, w.cfg.hos.avgMph, weekLeft)[0];
   }
-  return drive(w, t, c, w.t + (t.status === "loading" ? t.dwellMin : dwell), drivingLeftMin(w, t, c), loadedMin)[0];
+  const s = rollFrom(w, t, c, w.t + (t.status === "loading" ? t.dwellMin : dwell));
+  return drive(w, t, c, s.at, s.day, loadedMin, w.cfg.hos.avgMph, s.week)[0];
 }
 
 /**
@@ -441,6 +500,9 @@ export function emptyRun(w: World, t: Truck, fromHub: number, toHub: number): Em
  * night's reset.
  */
 export function restingUntil(w: World, t: Truck, c: Company): number | null {
+  // Page batch P26, item 3: with the week's hours spent, the minute they come back (weekHeldUntil), not the day's reset.
+  const week = weekHeldUntil(w, t, c);
+  if (week !== null) return week;
   const resetAt = dutyResetAt(w, t);
   if (resetAt === null || resetAt <= w.t) return null;
   const daySpent = t.shiftDrivenMin >= drivingLimitMin(w, t, c) - 1e-6;

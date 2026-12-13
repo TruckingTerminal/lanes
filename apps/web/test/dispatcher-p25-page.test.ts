@@ -133,7 +133,8 @@ describe("P25 item 1: every beat of Julia's opens with her card's top under the 
     const ui = src("ui", "Walkthrough.tsx");
     expect(ui).toMatch(/S\.sheet = "full";\s*\n\s*setTab\("loads"\);\s*\n\s*tabTop\(\);/);
     expect(ui).toContain("<BeatArrive id={`${b.screen}:${b.i}`} />");
-    expect(ui).toContain("if (box) box.scrollTop = topUnder(box.scrollTop, card.getBoundingClientRect().top, box.getBoundingClientRect().top, gap);");
+    // Page batch P26, item 1: walkTop's scroll is cardShift's, which keeps topUnder's rule where the card fits its view.
+    expect(ui).toContain("box.scrollTop = Math.max(0, box.scrollTop + cardShift(c.top, c.bottom, r.top, viewFoot(r), gap));");
     // The buttons keep their look: Next, Show me the board and Got it are still small primary buttons.
     expect(ui).toContain("<Btn sm primary onClick={toBoard}>");
     expect(ui).toContain('<Btn sm primary onClick={() => mark(["arrival", "say:board"])}>');

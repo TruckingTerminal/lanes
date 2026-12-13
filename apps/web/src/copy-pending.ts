@@ -329,6 +329,10 @@ export const PENDING = withGrammar({
   // patrol's odds (patrolOdds), as sites.ts charges it; `maxMi`, the town rule's miles when a town is chosen and the
   // mid-leg rule is on.
   tonightTownPlan: (place: string, offMi: string | null) => `Tonight, as planned now: a night in town at ${place}${offMi ? `, ${offMi} mi off the road each way` : ""}, no ticket.`,
+  // Page batch P26, item 3: the resting line where the weekly hours hold the truck: the minute they come back (rolling.ts
+  // weekHeldUntil), on the truck's card (Fleet.tsx HoursLines) and in the return card (ReturnCard.tsx).
+  weekRests: (at: string) => `Week's hours used up: rolls again ${at}`,
+  doingWeekRest: (place: string, at: string) => `It's resting near ${place} with the week's hours used up, and rolls again ${at}.`,
   tonightShoulderPlan: (near: string, fd: string, odds: string, maxMi: number | null) =>
     `Tonight, as planned now: the shoulder near ${near}, ${maxMi !== null ? `with no legal stop or town within ${maxMi} mi where its hours run out` : "with no legal stop in reach"}: a ${fd} FD ticket if a patrol comes by, ${odds}.`,
   // Page batch P20, item 10 (the player's change 9): a hand bid's confirm row (sitsui.ts handBidTap; the Next load card's Bid

@@ -19,7 +19,7 @@ import { TendersCard } from "./Contracts.js";
 import { MoneyEventRows } from "../MonthReport.js";
 import { DispatcherCard } from "./Dispatcher.js";
 import { DeliveredCard, RollingCards } from "./Rolling.js";
-import { dayDrivenMin, emptyRun, restingUntil } from "../../rolling.js";
+import { dayDrivenMin, emptyRun, restingUntil, weekHeldUntil } from "../../rolling.js";
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
@@ -613,6 +613,8 @@ function HoursLines({ t }: { t: Truck }): JSX.Element | null {
   // day's figure goes (a town night or an early stop books the day's hours as spent, so it read "11.0 h of 11 today" above
   // a smaller week); the week's stands alone.
   const reset = restingUntil(w, t, ownerOf(t));
+  // Page batch P26, item 3: where the week's hours hold the truck, the line says so, with the day and minute they come back.
+  const weekHeld = weekHeldUntil(w, t, ownerOf(t));
   const weekOn = k.hos.cycleHours > 0 && t.cycleMin !== undefined;
   // Page batch P17, item 13(b): the day's hours as the planner reads them (windows.ts Run.start): once the duty day's reset
   // has passed (trips.ts dutyResetAt) it is a fresh day, 0 h, though the engine clears shiftDrivenMin only when the truck
@@ -621,15 +623,17 @@ function HoursLines({ t }: { t: Truck }): JSX.Element | null {
   const week = weekOn ? `${day ? " · " : ""}${HOURS.week(h(t.cycleMin!), k.hos.cycleHours)}` : "";
   const pause = t.pauseMin ?? 0;
   const now =
-    reset !== null
-      ? HOURS.resting(hhmm(reset))
-      : pause > 0.5
-        ? k.fuel.stopEveryMi > 0 && (t.fuelMi ?? 0) < 1 && pause <= k.fuel.stopMinutes + 1e-6
-          ? HOURS.fueling(Math.ceil(pause))
-          : HOURS.onBreak(k.hos.breakMinutes, Math.ceil(pause))
-        : k.fuel.stopEveryMi > 0
-          ? HOURS.fuelIn(Math.max(0, Math.round((k.fuel.stopEveryMi - (t.fuelMi ?? 0)) / 10) * 10))
-          : null;
+    weekHeld !== null
+      ? PENDING.weekRests(whenAt(w, weekHeld))
+      : reset !== null
+        ? HOURS.resting(hhmm(reset))
+        : pause > 0.5
+          ? k.fuel.stopEveryMi > 0 && (t.fuelMi ?? 0) < 1 && pause <= k.fuel.stopMinutes + 1e-6
+            ? HOURS.fueling(Math.ceil(pause))
+            : HOURS.onBreak(k.hos.breakMinutes, Math.ceil(pause))
+          : k.fuel.stopEveryMi > 0
+            ? HOURS.fuelIn(Math.max(0, Math.round((k.fuel.stopEveryMi - (t.fuelMi ?? 0)) / 10) * 10))
+            : null;
   return (
     <p class="muted small">
       {day}

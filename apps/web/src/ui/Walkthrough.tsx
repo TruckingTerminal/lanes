@@ -208,12 +208,17 @@ export function walkTop(card: Element | null): void {
       // The producer's amendment: the nearest ancestor that scrolls. On a phone the card sits in a .panelbox that does not
       // scroll, inside the .sheetbody that does; taking the nearest of the two by name left the sheet where it was.
       const box = scrollBoxesOf(card, (el) => getComputedStyle(el).overflowY)[0] ?? null;
-      if (box) box.scrollTop = topUnder(box.scrollTop, card.getBoundingClientRect().top, box.getBoundingClientRect().top, gap);
+      if (box) {
+        // Page batch P26, item 1: the room is the box's view down to what covers its foot (viewFoot: the phone's tab bar).
+        const r = box.getBoundingClientRect();
+        const c = card.getBoundingClientRect();
+        box.scrollTop = Math.max(0, box.scrollTop + cardShift(c.top, c.bottom, r.top, viewFoot(r), gap));
+      }
       const bar = [...document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")]
         .filter((b) => getComputedStyle(b).position === "sticky")
         .reduce((m, b) => Math.max(m, b.getBoundingClientRect().bottom), 0);
-      const top = card.getBoundingClientRect().top;
-      if (top < bar + gap || top > window.innerHeight - 4 * gap) window.scrollBy({ top: top - bar - gap });
+      const c = card.getBoundingClientRect();
+      if (c.top < bar + gap || c.top > window.innerHeight - 4 * gap) window.scrollBy({ top: cardShift(c.top, c.bottom, bar, window.innerHeight, gap) });
     }),
   );
 }
@@ -223,6 +228,26 @@ export function walkTop(card: Element | null): void {
  * the card's top and the box's top on screen; never under 0, as a browser holds it.
  */
 export const topUnder = (scrollTop: number, cardTop: number, boxTop: number, gap = 8): number => Math.max(0, scrollTop + cardTop - boxTop - gap);
+
+/**
+ * Page batch P26, item 1: how far to scroll so a card opens in its view (`viewTop` to `viewFoot`, on screen): where the whole
+ * card fits between `gap` px under the view's top and `gap` px above its foot, its top comes `gap` px under the view's top
+ * (topUnder's rule); where it does not, its foot, with the button at the card's foot, comes `gap` px above the view's foot and
+ * the top gives way. Positive scrolls down.
+ */
+export function cardShift(cardTop: number, cardBottom: number, viewTop: number, viewFoot: number, gap = 8): number {
+  if (cardBottom - cardTop <= viewFoot - viewTop - 2 * gap) return cardTop - viewTop - gap;
+  return cardBottom - (viewFoot - gap);
+}
+
+/**
+ * Page batch P26, item 1: the foot of a scroll box's view on screen: the box's bottom, the window's, and the top of the tab bar
+ * (.tabs, fixed at the foot on a phone) where it stands over the box; a laptop's tab bar sits above its panel and is passed over.
+ */
+export function viewFoot(box: { top: number; bottom: number }): number {
+  const bars = [...document.querySelectorAll<HTMLElement>(".tabs")].map((b) => b.getBoundingClientRect().top).filter((top) => top > box.top && top < box.bottom);
+  return Math.min(box.bottom, window.innerHeight, ...bars);
+}
 
 /**
  * Page batch P16, item 3: Julia's step card for the open tab, drawn at the top of its panel (Rack.tsx RackBody: StepMoment,

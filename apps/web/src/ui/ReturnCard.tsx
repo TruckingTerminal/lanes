@@ -4,7 +4,7 @@ import { needs, wallAt } from "../logic.js";
 import { RETURN } from "../copy.js";
 import { fdFull, hhmm, pct, shortDate, weekdayDate } from "../format.js";
 import { PENDING } from "../copy-pending.js";
-import { drivingLeftMin, etaMin } from "../rolling.js";
+import { drivingLeftMin, etaMin, weekHeldUntil } from "../rolling.js";
 import { bumpData, S, setTab, truckNo } from "../state.js";
 import { Btn } from "./bits.js";
 import { Julia } from "./Walkthrough.js";
@@ -48,7 +48,10 @@ function truckLines(w: World, c: Company, t: Truck, who?: string): string[] {
   const dest = placeName(w, t.targetPlace);
   const lines = [RETURN.whereMoving(Math.round(t.remainingMi).toLocaleString("en-US"), dest, when(etaMin(w, t, c)), who)];
   const reset = dutyResetAt(w, t);
-  if (drivingLeftMin(w, t, c) <= 0 && reset !== null) lines.push(RETURN.doingResting(placeName(w, t.place), hhmm(reset)));
+  // Page batch P26, item 3: where the week's hours hold the truck, the minute they come back (rolling.ts weekHeldUntil).
+  const week = weekHeldUntil(w, t, c);
+  if (week !== null) lines.push(PENDING.doingWeekRest(placeName(w, t.place), when(week)));
+  else if (drivingLeftMin(w, t, c) <= 0 && reset !== null) lines.push(RETURN.doingResting(placeName(w, t.place), hhmm(reset)));
   return lines;
 }
 
