@@ -200,8 +200,9 @@ describe("1: the load sheet's Book now asks once", () => {
     // Page batch P13, item 1: with the hold and the block, as the board's row has them.
     expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")');
     expect(loads).toContain("<Btn primary disabled={off} onClick={tap}>");
-    expect(count(loads, "<TwoTap")).toBe(1);
-    expect(loads).toContain('onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}');
+    // Page batch P21: the table's bid asks first too, in its own row, the one tap's action and days-off warning its go.
+    expect(count(loads, "<TwoTap")).toBe(2);
+    expect(loads).toContain('x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}');
     // After a sheet booking the shared scroll box goes back to its top.
     expect(board).toContain('setTab("fleet");\n    tabAtTop();');
     expect(board).toContain('document.querySelectorAll<HTMLElement>(".sheetbody, .panelbox")');

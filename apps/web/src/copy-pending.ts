@@ -1219,22 +1219,29 @@ export const PENDING = withGrammar({
         : `Leave it and your dispatcher bids ${about ? "about " : ""}${rate} at ${when}, not under its Book now: about ${profit} if it wins.`,
   // Page batch P20, item 3 (limitsui.ts nextLookLine): the next look for Book now (board.ts dispatcherWouldBook) books this
   // card's load, or another one, before the round.
-  nextLookBooksThis: (when: string) => `Leave it and your dispatcher books it at its Book now at ${when}, unless another carrier books it first.`,
-  nextLookBooksOther: (when: string, lane: string) => `Leave it and your dispatcher books ${lane} at its Book now at ${when} instead, not this one.`,
+  // Page batch P21: the first look that books, through the round's own; `eased`, the truck's floor at that look where it is
+  // later than the next one (the floor eases with each hour the truck has no load, standingOrders.ts partsAt).
+  nextLookBooksThis: (when: string, eased: string | null = null) =>
+    `Leave it and your dispatcher books it at its Book now at ${when}${eased ? `, with your floor eased to ${eased} by then` : ""}, unless another carrier books it first.`,
+  nextLookBooksOther: (when: string, lane: string, eased: string | null = null) =>
+    `Leave it and your dispatcher books ${lane} at its Book now at ${when} instead${eased ? `, with your floor eased to ${eased} by then` : ""}, not this one.`,
   // Page batch P20, item 3 (limitsui.ts lookLine): the truck card's line for the same. `atRound`, the look is the round's own
   // minute, run before its bids (board.ts lookBeforeRound); `rate`, its Book now; `floor`, the truck's floor it clears;
   // `profit`, the engine's profit at Book now (pricedAt), the figure its log gives; `skip`, the dispatch team may pass the
   // truck over (board.ts DispatcherBook mayBeSkipped: its coverage under all); `wait`, a load ready after the truck reaches
   // it (limitsui.ts readyWait), said only where there is no skip, to keep the line to six lines at a phone's width.
-  // `lead`: false on the idle card (sitsui.ts sitFigure), where the line has no "Leave it".
-  lookBooks: (when: string, atRound: boolean, lane: string, rate: string, dh: string, floor: string, profit: string, skip: boolean, wait: string | null, lead = true) =>
-    `${lead ? "Leave it: at" : "At"} ${when}${atRound ? ", before the bids," : ""} your dispatcher books ${lane} at Book now, ${rate}/mi, ${dh} mi empty, over your ${floor} floor: about ${profit}, if no one books it first.${skip ? " It may skip this truck: your team can't cover them all." : wait ? ` Then the truck waits about ${wait} for the pickup.` : ""}`,
+  // `lead`: false on the idle card (sitsui.ts sitFigure), where the line has no "Leave it". Page batch P21: `later`, the look
+  // is later than the next one, so the floor it clears is the floor eased by then.
+  lookBooks: (when: string, atRound: boolean, lane: string, rate: string, dh: string, floor: string, profit: string, skip: boolean, wait: string | null, lead = true, later = false) =>
+    `${lead ? "Leave it: at" : "At"} ${when}${atRound ? ", before the bids," : ""} your dispatcher books ${lane} at Book now, ${rate}/mi, ${dh} mi empty, over your ${later ? `floor, eased to ${floor} by then` : `${floor} floor`}: about ${profit}, if no one books it first.${skip ? " It may pass this truck over." : wait ? ` The truck waits about ${wait} there.` : ""}`,
   // Page batch P20, item 3: a pickup that closes before the next round (`round`, its hour): with Book now under the truck's
-  // floor (`floor`) the look won't book it; else the next look books nothing for the truck as things stand.
-  wontClosesFirst: (closes: string, round: string, floor: string | null) =>
+  // floor (`floor`) the look won't book it; else no look books it before then as things stand. Page batch P21: said only where
+  // no look before the pickup closes books it (limitsui.ts wouldBookOf), and `floor` is the truck's floor at the last look
+  // before the close, the lowest it gets in time (`eased`, that look is later than the next one).
+  wontClosesFirst: (closes: string, round: string, floor: string | null, eased = false) =>
     floor !== null
-      ? `Its pickup closes ${closes}, before the ${round} round, and Book now is under your floor of ${floor} for it: your dispatcher leaves it.`
-      : `Its pickup closes ${closes}, before the ${round} round, and as things stand your dispatcher's next look for Book now books nothing for this truck: it leaves it.`,
+      ? `Its pickup closes ${closes}, before the ${round} round, and Book now is under your floor of ${floor} for it${eased ? ", eased as far as it gets by then" : ""}: your dispatcher leaves it.`
+      : `Its pickup closes ${closes}, before the ${round} round, and as things stand no look of your dispatcher's books it before then: it leaves it.`,
   // Page batch P20, item 3 (change 2's second half): the time the truck misses by the engine's own test (windows.ts canMake):
   // when it would be there (`at`), how late (`late`), the time the planner needs (`need`: the close less
   // windows.planMarginMinutes, `margin`) and the close itself.
@@ -1598,7 +1605,7 @@ export const PENDING = withGrammar({
   // `running`: the truck is running home empty now, and runs on to the home hub as the owner's own empty move.
   callOffHome: "Call off",
   callOffHomeAsk: (due: boolean, running: boolean) =>
-    `Call off the days off? The driver stays on the road${running ? ": the truck still runs on home, as your own empty move, and you can turn it" : ""}.${due ? " The driver is past your home rule's days out, so it can order the days off again at a round the truck stands idle." : ""}`,
+    `Call off the days off? The driver stays on the road${running ? ": the truck still runs on home, as your own empty move, and you can turn it" : ""}.${due ? " The driver is past your home rule's days out, so the home rule can order the days off again at a round the truck stands idle." : ""}`,
   callOffHomeDone: "Days off called off.",
   // Page batch P20, item 8 (limitsui.ts insteadLine): the lead days with labor.homeRun.leadNoFarther (standingOrders.ts
   // homePlan noFarther, homeTakes): a load that ends inside the home radius, or no farther from home than where the truck

@@ -1496,9 +1496,10 @@ export function afterHomeTap(w: World, c: Company, t: Truck, which: "work" | "da
 /**
  * Page batch P20, item 10 (the player's change 9): a hand bid asks first, in the confirm row's form: the rate, the lane, the
  * round it clears at (logic.ts nextRoundHour, the hour the toast gives), that it can be withdrawn until then, and what a win
- * does. `where`: the Next load card's Bid ("card") or the load sheet's ("sheet"), each its own row.
+ * does. `where`: the Next load card's Bid ("card"), the load sheet's ("sheet") or, page batch P21, the loads table's
+ * ("table", ui/panels/Loads.tsx), each its own row.
  */
-export function handBidTap(w: World, l: Load, t: Truck, rate: number, where: "card" | "sheet"): TapAsk {
+export function handBidTap(w: World, l: Load, t: Truck, rate: number, where: "card" | "sheet" | "table"): TapAsk {
   const hh = nextRoundHourOf(w);
   return {
     key: `bid:${where}:${l.id}`,

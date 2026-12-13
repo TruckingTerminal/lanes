@@ -18,7 +18,7 @@ import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
 import { Portrait } from "../Loop.js";
-import { nextBookTap } from "../../sitsui.js";
+import { handBidTap, nextBookTap } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
 
 /**
@@ -328,6 +328,10 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
   // leverage.localHoldHandBids: Book now stays shut through the hold; a bid is filed for its opening round.
   const bidOff = off && !r.files;
   const bidId = `bid-${l.id}`;
+  // Page batch P21: the typed figure, read as placeBid reads it, for the bid's confirm row (sitsui.ts handBidTap).
+  const [typed, setTyped] = useState(mine && pendingRate !== undefined ? pendingRate.toFixed(2) : r.suggest !== null ? r.suggest.toFixed(2) : "");
+  const read = typedRate(typed);
+  const askRate = read.kind === "rate" && !overCeiling(l, clampToCeiling(l, read.rate)) ? clampToCeiling(l, read.rate) : null;
   const placeBid = () => {
     // Client batch 7: a typed bid within a cent above the shown ceiling is the shown ceiling (board.ts clampToCeiling).
     // Client batch 8b item 10: something other than a rate is said; an empty field places nothing (pass 2b).
@@ -364,7 +368,8 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
       </div>
       <div class="row loadacts" ref={acts}>
         {/* Page batch P12, item 1: Book now takes P9's second tap, the load sheet's row from the same builder (sitsui.ts
-            nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid stays one tap.
+            nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid was one tap
+            (page batch P21: it asks first, below).
             Page batch P13, item 1: with the hold and the block, as the board's row has them, so a red row gives the sheet's cash. */}
         <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way"), ev)}>
           {(tap) => (
@@ -373,10 +378,17 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             </Btn>
           )}
         </TwoTap>
-        <input type="number" id={bidId} step="0.01" min="0.5" max={bidCeiling(l).toFixed(2)} defaultValue={mine && pendingRate !== undefined ? pendingRate.toFixed(2) : r.suggest !== null ? r.suggest.toFixed(2) : ""} aria-label="Your bid per mile" disabled={bidOff} />
-        <Btn on={mine} disabled={bidOff} onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}>
-          {mine ? "Change bid" : "Bid"}
-        </Btn>
+        <input type="number" id={bidId} step="0.01" min="0.5" max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} />
+        {/* Page batch P21: the bid asks first, in the confirm row the card's and the sheet's bids give (sitsui.ts handBidTap),
+            at the typed rate; the row's action is the one tap's, days-off warning and all. A figure that is not a rate, or is
+            over the ceiling, goes straight to placeBid, which says why nothing is placed. */}
+        <TwoTap t={truck} x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}>
+          {(tap) => (
+            <Btn on={mine} disabled={bidOff} onClick={(ev: MouseEvent) => (askRate === null ? withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev) : tap(ev))}>
+              {mine ? "Change bid" : "Bid"}
+            </Btn>
+          )}
+        </TwoTap>
       </div>
       <div class="detail">
         <div>

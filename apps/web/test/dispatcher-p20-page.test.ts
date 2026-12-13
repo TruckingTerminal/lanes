@@ -351,7 +351,7 @@ describe("P20 item 8: the way home", () => {
       expect(x.ask).toBe(PENDING.callOffHomeAsk(o.due, false));
       expect(x.ask.startsWith("Call off the days off? The driver stays on the road.")).toBe(true);
       expect(PENDING.callOffHomeAsk(true, true)).toBe(
-        "Call off the days off? The driver stays on the road: the truck still runs on home, as your own empty move, and you can turn it. The driver is past your home rule's days out, so it can order the days off again at a round the truck stands idle.",
+        "Call off the days off? The driver stays on the road: the truck still runs on home, as your own empty move, and you can turn it. The driver is past your home rule's days out, so the home rule can order the days off again at a round the truck stands idle.", // page batch P21: the home rule named
       );
       // The action the row sends does what it says: the order goes, nothing else.
       expect(g.act({ type: "call_off_home", truckId: truck.id }).ok).toBe(true);

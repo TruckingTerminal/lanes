@@ -536,13 +536,37 @@ export interface WouldBook {
  * dispatcher.limits.record (the director's ruling 5 of 2026-12-11, rule 5): an idle truck is read with its clocks at the
  * look's minute (standingOrders.ts clocksAt: its hours with no load, the reach, the floor's ease, the days away and the
  * rent week); a truck on a job is read as it stands, since its free time runs from now.
+ * `at` (page batch P21): the look at that minute in place of the next, one of lookTimesToRound's (else null), read the same
+ * way: the truck's clocks at that minute, the board as it stands, the loads ready by that minute's day, and the round's
+ * own reading at the next round's minute. Nothing earlier looks are taken to book is taken off the board.
  */
-export function dispatcherWouldBook(w: World, c: Company, truck: Truck): WouldBook | null {
+export function dispatcherWouldBook(w: World, c: Company, truck: Truck, at?: number): WouldBook | null {
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
-  const lookT = nextLookT(w, c);
+  // With `at` (page batch P21): the company's look at that minute, one of lookTimesToRound's, read as the next look's is
+  // read; any other minute, null.
+  if (at !== undefined && !lookTimesToRound(w, c).includes(at)) return null;
+  const lookT = at ?? nextLookT(w, c);
   const atRound = lookAtRound(w, lookT);
   const view = answerClocks(w, c, truck, lookT);
   return view ? wouldBookOn(view.w, c, view.truck, lookT, atRound) : wouldBookOn(w, c, truck, lookT, atRound);
+}
+
+/**
+ * For the page (page batch P21): the minutes of the company's looks for Book now from the next (nextLookT) through the next
+ * round's own, ascending, that dispatcherWouldBook may be asked for. With dispatcher.limits.bookNowFirst for the company:
+ * each multiple of bookNow.autoEveryHours after the next look and before the next round's minute (step.ts runs autoBook
+ * then), and the next round's minute (lookBeforeRound; autoBook leaves the company out at a round's hour). Without it, the
+ * next look only. Reads only.
+ */
+export function lookTimesToRound(w: World, c: Company): number[] {
+  const first = nextLookT(w, c);
+  if (!bookNowFirstOn(w, c)) return [first];
+  const step = w.cfg.bookNow.autoEveryHours * MINUTES_PER_HOUR;
+  const end = roundT(w, w.round + 1);
+  const out = [first];
+  for (let t = (Math.floor(first / step) + 1) * step; t < end; t += step) out.push(t);
+  if (out[out.length - 1]! < end) out.push(end);
+  return out;
 }
 
 /** Whether a look at `lookT` (nextLookT) is the next round's own, run before its bids (lookBeforeRound). */

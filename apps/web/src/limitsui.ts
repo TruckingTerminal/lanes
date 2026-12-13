@@ -14,6 +14,8 @@ import {
   dayOf,
   dispatcherWouldBid,
   dispatcherWouldBook,
+  lookTimesToRound,
+  nextLookT,
   dispatchLogOf,
   dispatchLogWithNoBids,
   dispatchRecordOf,
@@ -374,11 +376,14 @@ export function nextBidLine(w: World, x: NextCard): string | null {
 let lookMemo: { w: World | null; t: number; cfg: unknown; at: Map<string, { orders: readonly StandingOrder[]; ans: WouldBook | null }> } = { w: null, t: -1, cfg: null, at: new Map() };
 
 /**
- * Page batch P20, item 3 (the director's ruling 1): the load the company's next look for Book now would book for the truck,
- * the engine's own answer (board.ts dispatcherWouldBook: the look's minute, the load, its Book now, the truck's floor it
- * clears, the empty miles and the profit at Book now as the log gives it), read as the board stands. Null with
- * dispatcher.limits.bookNowFirst off for the company (dispatcherLimits.ts bookNowFirstOn: the page then reads as before),
- * with the dispatcher not bidding, or when the look books nothing for the truck. Kept per game minute, as wouldBidOf is.
+ * Page batch P20, item 3 (the director's ruling 1): the load the company's look for Book now would book for the truck, the
+ * engine's own answer (board.ts dispatcherWouldBook: the look's minute, the load, its Book now, the truck's floor it clears,
+ * the empty miles and the profit at Book now as the log gives it), read as the board stands. Page batch P21: the first look
+ * that books, from the next through the next round's own (board.ts lookTimesToRound, each minute's answer read as the
+ * engine reads it: the floor eases with each hour the truck has no load, so a later look may book what the next one leaves).
+ * Null with dispatcher.limits.bookNowFirst off for the company (dispatcherLimits.ts bookNowFirstOn: the page then reads as
+ * before), with the dispatcher not bidding, or when no look through the round's books a load for the truck. Kept per game
+ * minute, as wouldBidOf is.
  */
 export function wouldBookOf(w: World, c: Company, t: Truck): WouldBook | null {
   if (!bookNowFirstOn(w, c) || !dispatcherBids(w, c)) return null;
@@ -386,7 +391,11 @@ export function wouldBookOf(w: World, c: Company, t: Truck): WouldBook | null {
   const key = `${c.id}:${t.id}:${t.place}:${t.status}:${t.nextLoadId ?? ""}:${w.manualBids.has(t.id) ? 1 : 0}:${homeKey(w, t)}`;
   const hit = lookMemo.at.get(key);
   if (hit && hit.orders === c.orders) return hit.ans;
-  const ans = dispatcherWouldBook(w, c, t);
+  let ans: WouldBook | null = null;
+  for (const at of lookTimesToRound(w, c)) {
+    ans = dispatcherWouldBook(w, c, t, at);
+    if (ans) break;
+  }
   lookMemo.at.set(key, { orders: c.orders, ans });
   return ans;
 }
@@ -422,7 +431,12 @@ export function lookLine(w: World, c: Company, t: Truck, lead = true): string | 
   if (!l) return null;
   const atRound = b.lookT === roundT(w, w.round + 1);
   const wait = readyWait(w, t, l);
-  return PENDING.lookBooks(whenAt(w, b.lookT), atRound, laneOf(w, l), rateShown(l, b.bookNow), fdFull(Math.round(b.dhMi)), rateShown(l, b.floorRate), profitSigned(b.profitFd), b.mayBeSkipped, wait?.wait ?? null, lead);
+  return PENDING.lookBooks(whenAt(w, b.lookT), atRound, laneOf(w, l), rateShown(l, b.bookNow), fdFull(Math.round(b.dhMi)), rateShown(l, b.floorRate), profitSigned(b.profitFd), b.mayBeSkipped, wait?.wait ?? null, lead, lookLater(w, c, b));
+}
+
+/** Page batch P21: the look that books is later than the next one, so the floor it clears is the floor eased by then. */
+function lookLater(w: World, c: Company, b: WouldBook): boolean {
+  return b.lookT > nextLookT(w, c);
 }
 
 /**
@@ -434,9 +448,11 @@ export function nextLookLine(w: World, c: Company, t: Truck, x: NextCard): strin
   const b = wouldBookOf(w, c, t);
   if (!b) return null;
   const when = whenAt(w, b.lookT);
-  if (b.loadId === x.row.l.id) return PENDING.nextLookBooksThis(when);
   const l = w.loads.get(b.loadId);
-  return l ? PENDING.nextLookBooksOther(when, laneOf(w, l)) : null;
+  if (!l) return null;
+  const eased = lookLater(w, c, b) ? rateShown(l, b.floorRate) : null;
+  if (b.loadId === x.row.l.id) return PENDING.nextLookBooksThis(when, eased);
+  return PENDING.nextLookBooksOther(when, laneOf(w, l), eased);
 }
 
 const DAY_MIN_FLOOR = 60;
@@ -707,8 +723,19 @@ function wontFirst(w: World, c: Company, t: Truck, x: NextCard, why: NoBidWhy): 
   const l = x.row.l;
   const round = roundHH(w, roundT(w, w.round + 1));
   if (why.kind === "closes" && l.latestPickupT !== undefined) {
-    const floor = truckFloor(w, c, t, l, x.row.be);
-    return PENDING.wontClosesFirst(whenAt(w, l.latestPickupT), round, l.bookNow < floor - 0.005 ? rateShown(l, floor) : null);
+    // Page batch P21: where a look before the pickup closes books this load, the card says the look (wouldBookOf; the mark is
+    // not drawn), so this line is said only where none does. The floor is the truck's floor for it at the last look before
+    // the close, on the engine's reading for that minute (answerClocks), the lowest it gets in time; with no look before the
+    // close, the floor now.
+    const close = l.latestPickupT;
+    const b = wouldBookOf(w, c, t);
+    if (b && b.loadId === l.id) return PENDING.nextLookBooksThis(whenAt(w, b.lookT), lookLater(w, c, b) ? rateShown(l, b.floorRate) : null);
+    const looks = lookTimesToRound(w, c).filter((at) => at < close);
+    const last = looks[looks.length - 1];
+    const v = last !== undefined ? answerClocks(w, c, t, last) : null;
+    const floor = v ? truckFloor(v.w, c, v.truck, l, x.row.be) : truckFloor(w, c, t, l, x.row.be);
+    const eased = last !== undefined && last > nextLookT(w, c) && v !== null;
+    return PENDING.wontClosesFirst(whenAt(w, close), round, l.bookNow < floor - 0.005 ? rateShown(l, floor) : null, eased);
   }
   if (why.kind === "cantMake") {
     const v = roundView(w, c, t);
