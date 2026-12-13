@@ -13,7 +13,7 @@ import { MENUS } from "../src/copy-menus.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, profitSigned, weekdayDate } from "../src/format.js";
 import { GAME_CONFIG, hubState, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLines, hubWithState, noBidLine, noBidReachMi, noteClauses, placeWithState } from "../src/limitsui.js";
+import { didLines, hubWithState, noBidLine, placeWithState } from "../src/limitsui.js";
 import { costChipText, costChipWord, mergeCost, MERGE_MS } from "../src/moneymotion.js";
 import { emptyRun } from "../src/rolling.js";
 import {
@@ -467,13 +467,13 @@ describe("10: the log's words for a round with no bid", () => {
       truck.sitSinceT = undefined;
       const no = truckNumber(w, truck);
       await withGame(g, () => {
-        logNoBid(w, c, truck, { cause: "nothing", loads: 0 });
-        // Page batch P17, item 8(b): with no record, the plain words. Round 2: the reach from the page's record at the
-        // round's first hour (books.ts afterHour runs it after each hour).
-        expect(didLines(w, c)[0]).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul in reach.`);
-        noteClauses(w);
-        const line = didLines(w, c)[0]!;
+        // Page batch P17, item 8(b): an entry without the reach it used, the plain words.
+        const plain = { kind: "noBid" as const, t: w.t - 1, round: w.round, truckId: truck.id, cause: "nothing" as const, loads: 0 };
+        expect(noBidLine(w, c, plain)).toBe(`${whenAt(w, w.t - 1)} · Truck ${no}: no bid. No load it can haul in reach.`);
+        // Page batch P19, item 3: the engine's entry keeps the reach it used (dispatcher.limits.record), and the line gives it.
         const lim = Math.round(reachLimit(w, c, truck)!.currentMi);
+        logNoBid(w, c, truck, { cause: "nothing", loads: 0 }, { reachMi: reachLimit(w, c, truck)!.currentMi });
+        const line = didLines(w, c)[0]!;
         if (emptyMi === 0) {
           expect(line).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul starts where the truck stands (empty miles 0).`);
         } else if (idleH === 0) {
@@ -484,11 +484,9 @@ describe("10: the log's words for a round with no bid", () => {
           expect(line).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul within ${fdFull(lim)} mi empty.`);
         }
         expect(line).not.toContain("for its trailer");
-        // A round from an earlier idle spell: the page can't tell the reach, so no figure.
-        const e = { kind: "noBid" as const, t: w.t - 1, round: w.round, truckId: truck.id, cause: "nothing" as const, loads: 0 };
+        // The figure is the entry's: the truck's clock started again after it changes nothing.
         truck.sitSinceT = w.t;
-        expect(noBidReachMi(w, c, e)).toBeNull();
-        expect(noBidLine(w, c, e)).toContain("no bid. No load it can haul in reach.");
+        expect(didLines(w, c)[0]).toBe(line);
       });
     }
   }, 300_000);

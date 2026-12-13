@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { emptyMiles, profitOverCredit, rentCreditFd, settlementShare, weekRent, whySits, type Company, type StandingOrder, type Truck } from "@lanes/engine";
 import { fdFull } from "../src/format.js";
 import type { EconomyConfig } from "@lanes/config";
-import { boardRows, chipPair, rateShown, type BoardRow } from "../src/board.js";
+import { boardRows, chipPair, clearsNear, rateShown, type BoardRow } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { exitsFor } from "../src/exits.js";
 import { breakdown } from "../src/explain.js";
@@ -354,7 +354,9 @@ describe("a truck that has sat (ruling 3, dispatcher.limits.enabled)", () => {
     expect(why.limit === "margin" || why.limit === "breakEven").toBe(true);
     const l = why.load!;
     const name = (p: number) => placeWithState(g.w, p);
-    const clears = rateShown(l, why.clearsNear);
+    // Page batch P19, item 1: the card's clears figure is the board's present one (board.ts clearsNear at now); whySits
+    // reads it at the next round's minute, and the time-weighted figure moves between the two.
+    const clears = rateShown(l, clearsNear(g.w, l));
     const line = sitFigure(g.w, truck)!;
     // Page batch P6, A1: the ceiling a mile and what the trip makes or loses at it in FD (the engine's profit at the
     // ceiling), with its empty miles named; no floor a mile.

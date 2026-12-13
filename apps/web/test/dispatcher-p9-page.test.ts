@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { ComponentChildren, VNode } from "preact";
-import { placeLegMiles, placeOfHub, reachLimit, whySits, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { dayOf, placeLegMiles, placeOfHub, reachLimit, readyAheadDaysOf, roundT, whySits, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, rateShown, type BoardRow } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -112,10 +112,13 @@ function loadAt(g: TestGame, truck: Truck, x: Partial<Load>, nth = 0): Load {
 const clearBoard = (g: TestGame): void => {
   for (const [id, l] of g.w.loads) if (l.status === "open") g.w.loads.delete(id);
 };
-/** Tomorrow at 18:00 (a load ready on a later day than the next round's). */
+/**
+ * A load ready later: at `hh` on the day after the next round's and the days dispatcher.limits.readyAheadDays reads ahead
+ * (page batch P19, item 2: an idle truck reads the loads ready by the end of those days as the round's).
+ */
 const tomorrow = (g: TestGame, hh = 18): number => {
   const day = g.w.cfg.time.gameMinutesPerDay;
-  return (Math.floor(g.w.t / day) + 1) * day + hh * 60;
+  return (dayOf(roundT(g.w, g.w.round + 1), g.w.cfg) + 1 + (g.w.cfg.dispatcher.limits.readyAheadDays ?? 0)) * day + hh * 60;
 };
 /** The truck's board row for a load as the truck card's Next load reads it (the hand reach). */
 const handRow = (g: TestGame, c: Company, truck: Truck, l: Load): BoardRow | undefined => boardRows(g.w, c, truck, { dest: "any", maxDh: 10_000, query: "", id: l.id })[0];
@@ -155,10 +158,10 @@ describe("1: the idle card names the load ready later, with its Book now first",
       const trailer = TRAILER_NAME[truck.trailer].toLowerCase();
       const mi = fdFull(reachLimit(w, c, truck)!.currentMi);
       const line = sitFigure(w, truck);
-      expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, cardRoundHH(w, c, truck), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(Math.round(card.row.dh)), whenAt(w, readyT), profitSigned(card.netFd), 0, true));
+      expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, cardRoundHH(w, c, truck), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(Math.round(card.row.dh)), whenAt(w, readyT), profitSigned(card.netFd), 0, true, readyAheadDaysOf(w, c)));
       expect(line).toContain(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}, ${fdFull(Math.round(card.row.dh))} mi away, is ready ${whenAt(w, readyT)}: profit ${profitSigned(card.netFd)}.`);
       // Page batch P12, item 6: leaving it is a bid only if no one has booked it first.
-      expect(line).toContain("Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it then if no one has booked it first, and on anything that turns up sooner.");
+      expect(line).toContain("Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it from the day before if no one has booked it first, and on anything that turns up sooner.");
       // Book now first, named as the Next load card names its Book now; any run after it.
       const ways = sitWays(w, c, truck);
       const first = ways[0] as Extract<SitWay, { kind: "book" }>;
@@ -187,7 +190,7 @@ describe("1: the idle card names the load ready later, with its Book now first",
       expect(named.row.profitBook).toBeGreaterThan(handRow(g, c, truck, low)!.profitBook);
       const line = sitFigure(w, truck)!;
       expect(line).toContain(" 1 more load it would take is ready later too.");
-      expect(line).toContain("your dispatcher bids on each from its day if no one has booked it first, and on anything that turns up sooner.");
+      expect(line).toContain("your dispatcher bids on each from the day before if no one has booked it first, and on anything that turns up sooner.");
       expect(line).toContain(`is ready ${whenAt(w, high.readyT!)}: profit ${profitSigned(named.row.profitBook)}.`);
     });
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "Thornton, CO", "Baton Rouge, LA", "12", "Tue 06:00", "+2,002", 0, true)).toBe(
@@ -212,7 +215,7 @@ describe("1: the idle card names the load ready later, with its Book now first",
       expect(named.book).toBe(false);
       const line = sitFigure(w, truck)!;
       // The producer's amendment: a red Book now is said as that, not as a "profit" beside "your dispatcher bids on it".
-      expect(line).toContain(`is ready ${whenAt(w, readyT)}. Book now would be red by ${profitSigned(named.row.profitBook).slice(1)} on it. Your dispatcher bids on it then, and on anything that turns up sooner.`);
+      expect(line).toContain(`is ready ${whenAt(w, readyT)}. Book now would be red by ${profitSigned(named.row.profitBook).slice(1)} on it. Your dispatcher bids on it from the day before, and on anything that turns up sooner.`);
       expect(line).not.toContain("profit −");
       expect(line).not.toContain("Book it now");
       expect(sitWays(w, c, truck).some((x) => x.kind === "book")).toBe(false);

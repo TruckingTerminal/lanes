@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { handReachMi, homeMiles, hubMiles, placeOfHub, repositionNotice, resting, type Company, type Truck, type World } from "@lanes/engine";
+import { handReachMi, homeMiles, hubMiles, placeOfHub, readyAheadDaysOf, repositionNotice, resting, type Company, type Truck, type World } from "@lanes/engine";
 import { rateShown } from "../board.js";
 import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
@@ -282,8 +282,9 @@ export function NoticeLine({ t, place = "card" }: { t: Truck; place?: string }):
   return (
     <>
       <p class="small warn noticeline">{line}</p>
-      {/* Page batch P17, item 12: the second tap, saying what the button switches off (stopRunsTap). */}
-      {canStopRuns(w, c) ? (
+      {/* Page batch P17, item 12: the second tap, saying what the button switches off (stopRunsTap). Page batch P19, item 3:
+          none for the home rule's run home (via "home"), which the empty-run order did not post. */}
+      {canStopRuns(w, c) && repositionNotice(w, t)?.via !== "home" ? (
         <TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>
           {(tap) => (
             <Btn class="stopruns" onClick={tap}>
@@ -305,7 +306,8 @@ export const STOP_RUNS_KEY = "stopruns";
 export function stopRunsTap(w: World, c: Company, place = "card"): { key: string; sig: string; ask: string; go: string } {
   const notices = (w.trucksByCompany.get(c.id) ?? []).flatMap((x) => {
     const n = repositionNotice(w, x);
-    return n ? [n] : [];
+    // Page batch P19, item 3: the empty-run order's notices only; the home rule's run home (via "home") is not stopped here.
+    return n && n.via !== "home" ? [n] : [];
   });
   const due = notices.length === 1 && notices[0]!.dueT !== undefined ? whenAt(w, notices[0]!.dueT) : null;
   return { key: place === "card" ? STOP_RUNS_KEY : `${STOP_RUNS_KEY}:${place}`, sig: `${w.round}:${notices.map((n) => `${n.hub}@${n.round}`).join(",")}`, ask: PENDING.stopRunsConfirm(notices.length, due), go: PENDING.stopRuns };
@@ -437,7 +439,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {/* Page batch P2, G5: when loading starts later than the arrival, the card says the truck waits for it. */}
       <p class="small">{x.loadT > x.pickupT + 0.5 ? PENDING.nextCardWhenWaits(whenAt(w, x.pickupT), whenAt(w, x.loadT), whenAt(w, x.deliverByT)) : PENDING.nextCardWhen(whenAt(w, x.pickupT), whenAt(w, x.deliverByT))}</p>
       {/* Page batch P4, L4: a load the dispatcher won't take (its mark) says only when it's ready. */}
-      {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null)}</p> : null}
+      {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)))}</p> : null}
       {/* Page batch P9, item 4: the time the job takes, the span its rank a day is worked out over (nextTakes), in place of
           the rate; item 7: a profit that rounds to 0 reads "0" (profitSigned). */}
       <p class="small">{PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x))}</p>

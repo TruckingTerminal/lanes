@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { homePlan, logDispatch, logNoBid, placeLegMiles, placeOfHub, reachLimit, rentCreditFd, roundT, whySits, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { dayOf, homePlan, logDispatch, logNoBid, placeLegMiles, placeOfHub, reachLimit, rentCreditFd, roundT, whySits, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { bidCeiling, bidLossFd, boardRows, ceilingShown, clearsNear, dockWaits, profitOver, rateShown, type BoardRow } from "../src/board.js";
 import { DELIVERED, DOCK } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, didLines, insteadLine, nextMarkLine, nextThree, noBidLine, noteClauses, placeWithState, wouldBidOf } from "../src/limitsui.js";
+import { didLine, didLines, insteadLine, nextMarkLine, nextThree, noBidLine, placeWithState, wouldBidOf } from "../src/limitsui.js";
 import { checkIdleAlerts, todayIdleLine } from "../src/logic.js";
 import { mergeCost } from "../src/moneymotion.js";
 import { deliveredCash, lessorRowsOf, payLine, wholeLine } from "../src/rolling.js";
@@ -350,11 +350,12 @@ describe("3: the log, one line for one decision", () => {
       const l = loadAt(g, truck, { localUntilRound: w.round + 1, ceiling: 50, bookNow: 40 });
       logNoBid(w, c, truck, { cause: "notDispatchers", loads: 1, n: 1, which: [{ why: "local", n: 1 }] });
       const line = () => didLines(w, c).find((x) => x.includes(`Truck ${no}: no bid.`));
-      // Page batch P17, item 8(b): with no record, no time. Round 2: the time from the page's record at the round's first hour
-      // (books.ts afterHour), the same from then on.
+      // Page batch P17, item 8(b): an entry without the load it names, no time. Page batch P19, item 3: the load and when it
+      // opens are the entry's own (dispatcher.limits.record, NamedLoad), the same from then on.
       expect(line()).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null)));
-      noteClauses(w);
-      const said = PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], whenAt(w, roundT(w, l.localUntilRound + 1))));
+      const opensT = roundT(w, l.localUntilRound + 1);
+      logNoBid(w, c, truck, { cause: "notDispatchers", loads: 1, n: 1, which: [{ why: "local", n: 1 }] }, { named: { loadId: l.id, fromPlace: l.originPlace, toPlace: l.destPlace, opensT } });
+      const said = PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null) + PENDING.didNoBidOpens(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`, whenAt(w, opensT)));
       expect(line()).toBe(said);
       // The load leaves the truck's reach (booked by hand elsewhere, or gone): the answer no longer holds it.
       w.loads.delete(l.id);
@@ -371,9 +372,16 @@ describe("3: the log, one line for one decision", () => {
 });
 
 describe("4 and 6: the idle card's Book now and Bid by hand buttons each carry a second line", () => {
+  // Page batch P19, item 2: with dispatcher.limits.readyAheadDays 1 (the live levers) an idle truck also reads the loads ready
+  // tomorrow; these tests read a load the owner may book now, so only the loads ready today stay on the board.
+  const readyToday = (g: TestGame): void => {
+    const w = g.w;
+    for (const [id, x] of w.loads) if (x.status === "open" && x.readyT !== undefined && dayOf(x.readyT, w.cfg) > dayOf(w.t, w.cfg)) w.loads.delete(id);
+  };
   it("Book now: the empty miles to the pickup and the sheet's cash, one short line", async () => {
     const { g, c, truck } = await sitting(0);
     const w = g.w;
+    readyToday(g);
     const l = whySits(w, truck).load!;
     l.ceiling = 50;
     l.bookNow = 40;
@@ -401,6 +409,7 @@ describe("4 and 6: the idle card's Book now and Bid by hand buttons each carry a
   it("Bid by hand: where bids clear and the break-even, from the load's board row; none without a row", async () => {
     const { g, c, truck } = await sitting(0);
     const w = g.w;
+    readyToday(g);
     const l = whySits(w, truck).load!;
     l.ceiling = 50;
     l.bookNow = 0.5;
@@ -431,7 +440,7 @@ describe("5: the idle card leads with the next round, the later load second", ()
       "No dry van load within 293 mi your dispatcher would bid on at 18:00 as the board stands. 1 load it would take is ready Mon 07:00: it bids on that then, and on anything that turns up sooner.",
     );
     const sits = src("sitsui.ts");
-    expect(sits).toContain("cardRoundHH(w, c, t, roundAt)) + tail;");
+    expect(sits).toContain("cardRoundHH(w, c, t, roundAt), readyAheadDaysOf(w, c)) + tail;");
     expect(sits).toContain("laterLead(w, c, t, cardRoundHH(w, c, t, roundAt))");
   });
 });
@@ -585,12 +594,11 @@ describe("the producer's amendments after the eleventh preview", () => {
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
       const own = reachLimit(w, c, truck)!.ownerMi;
       const base = { kind: "bid", round: w.round, truckId: truck.id, order: 0, atFloor: false, result: "won", rate: 2.5, breakEven: 2, netFd: 100, profitFd: 100, fromPlace: a, toPlace: b } as const;
-      // Page batch P17, round 2: the owner's figure as the page recorded it at the bids' first hour (noteClauses).
-      const far = { ...base, t: w.t, loadId: 9001, dhMi: own + 40 } as unknown as DispatchLogEntry;
-      const near = { ...base, t: w.t, loadId: 9002, dhMi: own - 30 } as unknown as DispatchLogEntry;
+      // Page batch P19, item 3: the owner's figure the entry kept (dispatcher.limits.record, Judged.ownerMi).
+      const far = { ...base, t: w.t, loadId: 9001, dhMi: own + 40, ownerMi: own, noLoadHours: 0 } as unknown as DispatchLogEntry;
+      const near = { ...base, t: w.t, loadId: 9002, dhMi: own - 30, ownerMi: own, noLoadHours: 0 } as unknown as DispatchLogEntry;
       logDispatch(w, c, far);
       logDispatch(w, c, near);
-      noteClauses(w);
       const lineOf = (e: DispatchLogEntry): string => didLine(w, c, e) ?? "";
       expect(lineOf(far)).toContain(`(past your ${fdFull(own)} mi`);
       expect(lineOf(near)).not.toContain("past your");
@@ -602,9 +610,8 @@ describe("the producer's amendments after the eleventh preview", () => {
       expect(lineOf(far)).toBe(far0);
       expect(lineOf(near)).toBe(near0);
       // A bid recorded under the new figure reads against it.
-      const next = { ...base, t: w.t, loadId: 9003, dhMi: own - 30 } as unknown as DispatchLogEntry;
+      const next = { ...base, t: w.t, loadId: 9003, dhMi: own - 30, ownerMi: 30, noLoadHours: 0 } as unknown as DispatchLogEntry;
       logDispatch(w, c, next);
-      noteClauses(w);
       expect(lineOf(next)).toContain("(past your 30 mi");
     });
   }, 120_000);

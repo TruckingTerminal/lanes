@@ -42,6 +42,8 @@ import {
   reachMi,
   scanMarkets,
   sitsAtNextRound,
+  sitsNow,
+  readyAheadDaysOf,
   homePlanNow,
   takeable,
   teamOf,
@@ -67,7 +69,7 @@ import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
-import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, nextThree, placeWithState, reachAtRound, regionChoices, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, nextThree, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
@@ -838,20 +840,22 @@ function dueHome(w: World, c: Company, t: Truck): boolean {
 }
 
 /**
- * Bids losing's count: the loads within the dispatcher's reach now, inside the home region, that it could take for the
- * truck (truckSits.ts takeable) and that pay the truck at their ceiling (its floor on the card's break-even, as whySits
+ * Bids losing's count: the loads within the dispatcher's reach at the next round, inside the home region, that it could take
+ * for the truck (truckSits.ts takeable) and that pay the truck at their ceiling (its floor on the card's break-even, as whySits
  * reads them); for a truck due home, only those toward home (standingOrders.ts homeward, the bid path's own home rule,
- * which takeable leaves out).
+ * which takeable leaves out). Page batch P19, item 1: the reach, the floor and the free time are read on the engine's own
+ * reading of the truck at the round (limitsui.ts roundView), as whySits reads them beside it.
  */
 export function payingInReach(w: World, c: Company, t: Truck): number {
   const memo = sitOf(w, t);
   if (memo.paying !== undefined) return memo.paying;
-  const lim = reachLimit(w, c, t);
+  const v = roundView(w, c, t);
+  const lim = reachLimit(v.w, c, v.t);
   let n = 0;
   if (lim) {
     const team = teamOf(w, c);
     const fuel = fuelPrice(w);
-    const free = windowsOn(w) ? freeOf(w, t) : undefined;
+    const free = windowsOn(w) ? freeOf(v.w, v.t) : undefined;
     const allowed = vetAllowed(w, c);
     const home = dueHome(w, c, t);
     for (const l of w.loads.values()) {
@@ -860,7 +864,7 @@ export function payingInReach(w: World, c: Company, t: Truck): number {
       if (l.status !== "open" || l.equipment !== t.trailer || placeMiles(w, t.place, l.originPlace) > lim.currentMi || emptyMiles(w, c, t.place, l.originPlace) > lim.currentMi) continue;
       if (!takeable(w, c, t, l, t.hub, false, free, allowed)) continue;
       if (home && !homeward(w, c, t, l)) continue;
-      if (l.ceiling >= truckFloor(w, c, t, l, cardBreakEvenAt(w, t, l, team, fuel))) n++;
+      if (l.ceiling >= truckFloor(v.w, c, v.t, l, cardBreakEvenAt(w, t, l, team, fuel))) n++;
     }
   }
   memo.paying = n;
@@ -929,15 +933,17 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
     const named = why.later ? laterNamed(w, c, t, roundAt) : null;
     if (named) {
       const nl = named.row.l;
-      return PENDING.sitNothingLaterNamed(trailer, fdFull(lim.currentMi), cardRoundHH(w, c, t, roundAt), placeWithState(w, nl.originPlace), placeWithState(w, nl.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, nl.readyT!), profitSigned(named.row.profitBook), named.more, named.book) + tail;
+      return PENDING.sitNothingLaterNamed(trailer, fdFull(lim.currentMi), cardRoundHH(w, c, t, roundAt), placeWithState(w, nl.originPlace), placeWithState(w, nl.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, nl.readyT!), profitSigned(named.row.profitBook), named.more, named.book, readyAheadDaysOf(w, c)) + tail;
     }
-    if (why.later) return PENDING.sitNothingLater(trailer, fdFull(lim.currentMi), why.later.count, whenAt(w, why.later.readyT), cardRoundHH(w, c, t, roundAt)) + tail;
+    if (why.later) return PENDING.sitNothingLater(trailer, fdFull(lim.currentMi), why.later.count, whenAt(w, why.later.readyT), cardRoundHH(w, c, t, roundAt), readyAheadDaysOf(w, c)) + tail;
     return PENDING.sitNothing(trailer, fdFull(lim.currentMi)) + tail;
   }
   const l = why.load;
   const from = placeWithState(w, l.originPlace);
   const to = placeWithState(w, l.destPlace);
-  const clears = rateShown(l, why.clearsNear);
+  // Page batch P19, item 1: what loads like it clear near as the board gives it now (board.ts clearsNear), the present's
+  // figure; whySits reads it at the round's minute.
+  const clears = rateShown(l, clearsNear(w, l));
   // Page batch P5, S3: a load the dispatcher will bid on from its ready day leads, before a best-in-reach load the owner's
   // rules refuse.
   const lead = why.later && why.limit !== null ? laterLead(w, c, t, cardRoundHH(w, c, t, roundAt)) : "";
@@ -1044,7 +1050,7 @@ function shortLine(w: World, c: Company, t: Truck, why: WhySits, from: string, t
  */
 function laterLead(w: World, c: Company, t: Truck, hh: string): string {
   const x = nextThree(w, c, t).find((n) => n.readyT !== null && n.mark === null);
-  return x ? `${PENDING.sitLaterLead(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), whenAt(w, x.readyT!), hh)} ` : "";
+  return x ? `${PENDING.sitLaterLead(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), whenAt(w, x.readyT!), hh, readyAheadDaysOf(w, c))} ` : "";
 }
 
 /**
@@ -1058,27 +1064,31 @@ export function cardRoundHH(w: World, c: Company, t: Truck, roundAt?: number): s
 
 /**
  * Page batch P9, item 1: the loads truckSits.ts whySits counts in WhySits.later, read with the engine's own selectors as
- * whySits reads them: filed under a market the dispatcher's scan reaches (standingOrders.ts scanMarkets at the reach now),
- * open for the truck's trailer, ready on a later day than the next round's (sitsAtNextRound), the pickup within the reach
+ * whySits reads them: filed under a market the dispatcher's scan reaches (standingOrders.ts scanMarkets at the round's reach),
+ * open for the truck's trailer, ready on a later day than the next round's (sitsAtNextRound) and, for an idle truck, than
+ * the days dispatcher.limits.readyAheadDays reads ahead of it (page batch P19, item 2: readyAheadDaysOf), the pickup within the reach
  * by the quick estimate and by the miles its company reads (as payingInReach holds it), and one the dispatcher could take
  * on its ready day (truckSits.ts takeable with the next round's reading at that day: the region, the home rules as the bid
  * path reads them, homePlanNow, and the rest). Null for a truck with no reach (no bid or bookNow order); none with the
  * delivery windows off (every load is ready).
  */
 export function laterLoads(w: World, c: Company, t: Truck): Load[] | null {
-  const lim = reachLimit(w, c, t);
+  // Page batch P19, item 1: on the engine's reading of the truck at the round (limitsui.ts roundView), as whySits reads it.
+  const v = roundView(w, c, t);
+  const lim = reachLimit(v.w, c, v.t);
   if (!lim) return null;
   if (!windowsOn(w)) return [];
   const at = sitsAtNextRound(w);
-  const free = freeOf(w, t);
+  const free = freeOf(v.w, v.t);
   const allowed = vetAllowed(w, c);
-  const home = homePlanNow(w, c, t);
-  const hubs = new Set(scanMarkets(w, t, lim.currentMi));
+  const home = homePlanNow(v.w, c, v.t);
+  const hubs = new Set(scanMarkets(v.w, v.t, lim.currentMi));
+  const ahead = t.status === "idle" ? readyAheadDaysOf(w, c) : 0;
   const out: Load[] = [];
   for (const l of w.loads.values()) {
     if (l.status !== "open" || l.equipment !== t.trailer || l.readyT === undefined || !hubs.has(l.origin)) continue;
     const day = dayOf(l.readyT, w.cfg);
-    if (day <= at.day) continue;
+    if (day <= at.day + ahead) continue;
     if (placeMiles(w, t.place, l.originPlace) > lim.currentMi || emptyMiles(w, c, t.place, l.originPlace) > lim.currentMi) continue;
     if (takeable(w, c, t, l, t.hub, false, free, allowed, home, t.place, { ...at, day })) out.push(l);
   }
@@ -1267,7 +1277,8 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   // (c) the run. With a notice posted for another town, the button says why the two differ (it picks as before).
   const posted = emptyRunShown(w) ? repositionNotice(w, t) : null;
   const differs = (hub: number): string | null => (posted && posted.hub !== hub ? PENDING.sitRunNotNotice(hubWithState(w, posted.hub)) : null);
-  const best = bestRunFor(w, t);
+  // Page batch P19, item 1: a run the owner makes now, so the truck's clocks as they stand (truckSits.ts sitsNow).
+  const best = bestRunFor(w, t, undefined, sitsNow(w));
   if (best) {
     // Page batch P2: the run's figure and arrival as every run gives them (rolling.ts emptyRun: what it takes from cash).
     const r = emptyRun(w, t, t.hub, best.hub);
@@ -1584,7 +1595,7 @@ export function offerRunTap(w: World, c: Company, t: Truck | null, rounds: numbe
   const cash = w.cfg.dispatcher.limits.enabled;
   let cost: string | null = null;
   if (t) {
-    const best = pays && t.status === "idle" ? bestRunFor(w, t, mi) : null;
+    const best = pays && t.status === "idle" ? bestRunFor(w, t, mi, sitsNow(w)) : null;
     const fd = best ? (cash ? best.cashFd : best.costFd) : 0;
     if (best && best.emptyMi >= 1) cost = PENDING.offerRunNow(truckNumber(w, t), placeWithState(w, placeOfHub(best.hub)), fdFull(Math.round(best.emptyMi)), fdFull(Math.round(fd)), (fd / best.emptyMi).toFixed(2), cash);
     else {

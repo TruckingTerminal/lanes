@@ -39,7 +39,7 @@ import { fdFull, hoursLabel, TRAILER_NAME } from "../src/format.js";
 /** Page batch P13, item 10: the reach as the no-bid line says it. */
 const reachSaid = (mi: number | null): string | null => (mi === null ? null : fdFull(mi));
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, didLines, DID_LINES, nextMarkLine, nextThree, noBidLine, noBidReachMi, noteClauses, placeWithState, rentWeekSaid, roundHH, wontWords, wouldBidOf } from "../src/limitsui.js";
+import { didLine, didLines, DID_LINES, nextMarkLine, nextThree, noBidLine, placeWithState, rentWeekSaid, roundHH, wontWords, wouldBidOf } from "../src/limitsui.js";
 import { checkIdleAlerts, satTitle, todayIdleLine, wallLine, wallTrucks } from "../src/logic.js";
 import { bookableNow, handOn, leaseMinimumLine, rentCreditLine, runYoursLine, sheetCashOf, signedFd, sitFigure, sitWays, wallReachMi } from "../src/sitsui.js";
 import { feed, S } from "../src/state.js";
@@ -517,23 +517,25 @@ describe("B2: the no-bid line reads the engine's entry", () => {
       logNoBid(w, c, truck, { cause: "nothing", loads: 0 });
       // Page batch P17, item 8(b): with no record, the plain words.
       expect(didLines(w, c)[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(null)));
-      // Round 2: the page's record at the round's first hour (books.ts afterHour) gives the reach the round used (page batch
-      // P13, item 10; sitting(0): empty miles 0, where the truck stands).
-      noteClauses(w);
-      expect(didLines(w, c)[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(reachSaid(noBidReachMi(w, c, { kind: "noBid", t: w.t, round: w.round, truckId: truck.id, cause: "nothing", loads: 0 })))));
+      // Page batch P19, item 3: the entry's own reach (dispatcher.limits.record, Judged.reachMi) gives the reach the round
+      // used (page batch P13, item 10; sitting(0): empty miles 0, where the truck stands).
+      const judged = { kind: "noBid" as const, t: w.t, round: w.round, truckId: truck.id, cause: "nothing" as const, loads: 0, reachMi: 0 };
+      expect(noBidLine(w, c, judged)).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(reachSaid(0))));
       // The next round: the run keeps one line, at that round.
       const t0 = w.t;
       w.t += 6 * 60;
       w.round++;
       const l = loadAt(g, truck, { localUntilRound: w.round + 1, ceiling: 50, bookNow: 40 });
+      // Written without what it was judged against (the record off), the engine keeps only the newest entry of the run.
       logNoBid(w, c, truck, { cause: "notDispatchers", loads: 1, n: 1, which: [{ why: "local", n: 1 }] });
-      noteClauses(w);
-      const lines = didLines(w, c).filter((x) => x.includes(`Truck ${no}: no bid.`));
+      const lines = didLines(w, c).filter((x) => x.includes(`Truck ${no}: no bid`));
       expect(lines).toHaveLength(1);
-      // Page batch P17, round 2: when the held load opens, as recorded at the round's first hour. The earlier round's entry was
-      // never seen by an hour's step here, so nothing is added for it (dispatcher-p17-page covers the hour-by-hour case).
-      expect(lines[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], whenAt(w, roundT(w, l.localUntilRound + 1)))));
+      expect(lines[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null)));
       expect(lines[0]).not.toContain(whenAt(w, t0) + " ·");
+      // Page batch P19, item 3: when the held load opens is the entry's own (NamedLoad.opensT), with its lane.
+      const opensT = roundT(w, l.localUntilRound + 1);
+      const named = { kind: "noBid" as const, t: w.t, round: w.round, truckId: truck.id, cause: "notDispatchers" as const, loads: 1, n: 1, which: [{ why: "local" as const, n: 1 }], named: { loadId: l.id, fromPlace: l.originPlace, toPlace: l.destPlace, opensT } };
+      expect(noBidLine(w, c, named)).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null) + PENDING.didNoBidOpens(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`, whenAt(w, opensT))));
       const floor = { cause: "floor" as const, loads: 2, n: 2, loadId: l.id, mostRate: 3.1, floorRate: 3.4, fromPlace: l.originPlace, toPlace: l.destPlace };
       const e = { kind: "noBid" as const, t: w.t, round: w.round, truckId: truck.id };
       expect(noBidLine(w, c, { ...e, ...floor })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, `Closest to your floor: ${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}, paying at most 3.10/mi against 3.40/mi`));
@@ -546,7 +548,7 @@ describe("B2: the no-bid line reads the engine's entry", () => {
         PENDING.didNoBid(whenAt(w, w.t), no, "1 load in reach held for local carriers; 1 load in reach whose broker's vetting you don't pass yet"),
       );
       // Loads off the owner's board are not counted: with only those, nothing in reach.
-      expect(noBidLine(w, c, { ...e, cause: "notDispatchers", loads: 2, n: 2, which: [{ why: "tendered", n: 1 }, { why: "held", n: 1 }] })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(reachSaid(noBidReachMi(w, c, { ...e, cause: "nothing", loads: 0 })))));
+      expect(noBidLine(w, c, { ...e, cause: "notDispatchers", loads: 2, n: 2, which: [{ why: "tendered", n: 1 }, { why: "held", n: 1 }] })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNothing(null)));
       expect(noBidLine(w, c, { ...e, round: w.round - 1, cause: "notDispatchers", loads: 2, n: 2, which: [{ why: "tendered", n: 1 }, { why: "vetting", n: 1 }] })).not.toMatch(/another carrier|brokerage/);
       // Among the other lines by time, and within the five.
       expect(didLines(w, c).length).toBeLessThanOrEqual(DID_LINES);

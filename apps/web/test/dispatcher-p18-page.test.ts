@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { dayOf, dispatcherWouldBid, dispatchLogOf, hourOf, hubMiles, logDispatch, type DispatchLogEntry, type GameEvent, placeLegMiles, placeMiles, placeOfHub, reachLimit, roundT, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { dayOf, dispatcherWouldBid, dispatchLogOf, dispatchRecordOf, hourOf, hubMiles, logDispatch, noteStop, noteTicket, townNear, type DispatchLogEntry, placeLegMiles, placeMiles, placeOfHub, reachLimit, roundT, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, type BoardRow } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { DEFAULT_MARGIN, DEFAULTS_KEY, defaultEmptyMi, defaultsOrders, defaultsTap, didLine, didLines, easedYours, emptyRunWhy, emptyRunWhyLine, nextBidLine, firstOrders, forgetHomeRuns, homeRunPlan, insteadLine, nextBidOf, nextMarkLine, nextThree, otherBidsBest, placeWithState, reachAtRound, regionWords, roundWorld, sheetChoice, switchOnOrders, wouldBidOf, type NextCard } from "../src/limitsui.js";
-import { emptyRun, forgetHolds, forgetTickets, holdNeeds, holdOf, holdWords, lessorRowsOf, letShoulderPass, noteHold, noteShoulder, shoulderNeedOf, wholeLine, type PayLine } from "../src/rolling.js";
+import { DEFAULT_MARGIN, DEFAULTS_KEY, defaultEmptyMi, runWhyWords, defaultsOrders, defaultsTap, didLine, didLines, easedYours, emptyRunWhy, emptyRunWhyLine, nextBidLine, firstOrders, homeRunPlan, insteadLine, nextBidOf, nextMarkLine, nextThree, otherBidsBest, placeWithState, reachAtRound, regionWords, roundView, sheetChoice, switchOnOrders, wouldBidOf, type NextCard } from "../src/limitsui.js";
+import { emptyRun, forgetTickets, holdNeeds, holdOf, holdWhy, holdWords, lessorRowsOf, letShoulderPass, shoulderNeedOf, wholeLine, type PayLine } from "../src/rolling.js";
 import { monthBridge } from "../src/ui/MonthReport.js";
 import { STOP_RUNS_KEY, stopRunsTap } from "../src/ui/LimitsUI.js";
 import { sitFigure } from "../src/sitsui.js";
@@ -169,6 +169,19 @@ const sameBids = (a: { loadId: number; rate: number; profitFd: number }[], b: { 
     expect(A[i]!.profitFd).toBeCloseTo(B[i]!.profitFd, 4);
   }
 };
+/**
+ * Page batch P19, item 1: the engine's answer on the world as it stands, the reading the page took before P18 (the clocks
+ * as they are now): dispatcher.limits.record off by path, so the answer reads no clocks at the round's minute.
+ */
+const asIsBids = (g: TestGame, c: Company, truck: Truck): ReturnType<typeof dispatcherWouldBid> => {
+  const cfg = g.w.cfg;
+  g.w.cfg = { ...cfg, dispatcher: { ...cfg.dispatcher, limits: { ...cfg.dispatcher.limits, record: { enabled: false } } as Limits } };
+  try {
+    return dispatcherWouldBid(g.w, c, truck);
+  } finally {
+    g.w.cfg = cfg;
+  }
+};
 /** The truck idle since `hours` before now on the no-load clock, standing in its town. */
 const idleFor = (g: TestGame, truck: Truck, hours: number): void => {
   expect(truck.status).toBe("idle");
@@ -192,7 +205,7 @@ describe("P18 item 1: the round's answer is read at the round's hour", () => {
     expect(then.currentMi).toBeCloseTo(255, 6);
     expect(placeLegMiles(g.w, truck.place, far.originPlace)).toBeGreaterThan(now.currentMi);
     // The old reading (the engine's answer on the world as it stands) leaves the far load out: its reach is 180 now.
-    expect(dispatcherWouldBid(g.w, c, truck)!.bids.map((b) => b.loadId)).toEqual([near.id]);
+    expect(asIsBids(g, c, truck)!.bids.map((b) => b.loadId)).toEqual([near.id]);
     const read = answerBids(g, c, truck);
     expect(read.bids.map((b) => b.loadId).sort()).toEqual([near.id, far.id].sort());
     const played = playToRound(g, c, truck, new Set([near.id, far.id]));
@@ -208,7 +221,7 @@ describe("P18 item 1: the round's answer is read at the round's hour", () => {
     const near = biddable(g, c, truck, truck.hub);
     idleFor(g, truck, 4);
     // The engine's answer on the world as it stands (the old reading): the floor and the ask at 4 h with no load.
-    const asIs = dispatcherWouldBid(g.w, c, truck)!.bids[0]!.rate;
+    const asIs = asIsBids(g, c, truck)!.bids[0]!.rate;
     const read = answerBids(g, c, truck);
     expect(read.bids.map((b) => b.loadId)).toEqual([near.id]);
     // The floor eases by the round (the idle part grows from 4 h to 16 h): the round's rate is under the rate read now.
@@ -225,7 +238,7 @@ describe("P18 item 1: the round's answer is read at the round's hour", () => {
     const near = biddable(g, c, truck, truck.hub);
     const other = biddable(g, c, truck, truck.hub, 1);
     idleFor(g, truck, 2);
-    const asIs = dispatcherWouldBid(g.w, c, truck)!.bids;
+    const asIs = asIsBids(g, c, truck)!.bids;
     const read = answerBids(g, c, truck);
     expect(read.bids.length).toBe(2);
     // Under a day the ask still comes down toward the floor as the hours with no load grow (standingOrders.ts priceLoad), so
@@ -246,7 +259,7 @@ describe("P18 item 1: the round's answer is read at the round's hour", () => {
     const far = biddable(g, c, truck, hubBetween(g, truck, 186, 250));
     idleFor(g, truck, 22);
     expect(reachAtRound(g.w, c, truck)!.currentMi).toBeCloseTo(180, 6);
-    const asIs = dispatcherWouldBid(g.w, c, truck)!.bids[0]!.rate;
+    const asIs = asIsBids(g, c, truck)!.bids[0]!.rate;
     const read = answerBids(g, c, truck);
     expect(read.bids.map((b) => b.loadId)).toEqual([near.id]);
     expect(read.bids[0]!.rate).toBeLessThan(asIs - 0.005);
@@ -272,7 +285,9 @@ describe("P18 item 1: the round's answer is read at the round's hour", () => {
     d.awayDays = 24;
     truck.leaseShareWeekFd = 100;
     g.w.cfg = { ...g.w.cfg };
-    const view = roundWorld(g.w, c, truck, wouldBidOf(g.w, c, truck)!.roundT)!;
+    // Page batch P19, item 1: the engine's own reading at the round's minute (standingOrders.ts answerClocks, limitsui.ts roundView).
+    const view = roundView(g.w, c, truck, wouldBidOf(g.w, c, truck)!.roundT);
+    expect(view.w).not.toBe(g.w);
     expect(view.w.staff[truck.driverId - 1]!.awayDays).toBe(25);
     expect(g.w.staff[truck.driverId - 1]!.awayDays).toBe(24);
     expect(g.w.cfg.freeEntry.leases.enabled).toBe(true);
@@ -412,15 +427,25 @@ describe("P18 item 3: days off ordered, the lines say what the home rule does", 
     clearBoard(g);
     c.homeHub = farHome(g, truck, 200, 380);
     order(g, truck);
+    // Page batch P19: with labor.homeRun.noticeRounds 1 (the live levers) the round posts the run, and it goes a round later.
+    expect(g.w.cfg.labor.homeRun?.noticeRounds).toBe(1);
     const plan = homeRunPlan(g.w, c, truck)!;
-    expect(plan.first).toBe(true);
+    expect(plan.first).toBe(false);
+    expect(plan.runT).toBe(roundT(g.w, g.w.round + 2));
     const run = emptyRun(g.w, truck, truck.hub, c.homeHub);
-    const when = whenAt(g.w, roundT(g.w, g.w.round + 1));
+    const when = whenAt(g.w, plan.runT);
     const line = insteadLine(g.w, c, truck, null);
-    expect(line).toBe(`Leave it: its driver is due home, so your dispatcher bids only on loads toward home. It has none to bid on at ${when}, so the truck runs home empty then: ${run.mi} mi, about ${run.fd} FD. Then ${plan.days} days off.`);
+    expect(line).toContain(`If it gets none by ${when}, the truck runs home empty then: ${run.mi} mi, about ${run.fd} FD.`);
     expect(line).not.toContain("may sit");
     expect(lines44(line)).toBeLessThanOrEqual(6);
     expect(sitFigure(g.w, truck)).toBe(`Its driver is due home: unless the truck wins a load toward home first, it runs home empty at ${when}, ${run.mi} mi, about ${run.fd} FD.`);
+    // Once the round has posted it, the run is the notice's: its own round, the first, and its own figures.
+    playToRound(g, c, truck, new Set());
+    clearBoard(g);
+    const posted = homeRunPlan(g.w, c, truck)!;
+    expect(posted.first).toBe(true);
+    expect(posted.runT).toBe(plan.runT);
+    expect(insteadLine(g.w, c, truck, null)).toBe(`Leave it: its driver is due home, so your dispatcher bids only on loads toward home. It has none to bid on at ${when}, so the truck runs home empty then: ${posted.mi} mi, about ${posted.fd} FD. Then ${plan.days} days off.`);
   });
 
   it("idle farther than the run's miles: it waits for a load toward home until its idle rounds are up", async () => {
@@ -434,7 +459,8 @@ describe("P18 item 3: days off ordered, the lines say what the home rule does", 
     const k = g.w.cfg.fatigue.homeward.deadheadAfterRounds;
     const plan = homeRunPlan(g.w, c, truck)!;
     expect(plan.first).toBe(false);
-    expect(plan.runT).toBe(roundT(g.w, g.w.round + k - 1));
+    // The round the rule runs it posts it (labor.homeRun.noticeRounds 1), and it goes a round after.
+    expect(plan.runT).toBe(roundT(g.w, g.w.round + k));
     const line = insteadLine(g.w, c, truck, null);
     expect(line).toContain(`If it gets none by ${whenAt(g.w, plan.runT)}, the truck runs home empty then:`);
     expect(line).not.toContain("may sit");
@@ -448,17 +474,25 @@ describe("P18 item 3: days off ordered, the lines say what the home rule does", 
     c.homeHub = farHome(g, truck, 200, 380);
     order(g, truck);
     const run = emptyRun(g.w, truck, truck.hub, c.homeHub);
+    // Page batch P19, item 3: the first round posts the run home (labor.homeRun.noticeRounds 1), the next runs it; both lines
+    // are the engine's own entries (via "home"), so a reload reads them the same.
+    const posted = playToRound(g, c, truck, new Set());
+    expect(posted.bids).toEqual([]);
+    expect(truck.status).toBe("idle");
+    expect(truck.moveNotice?.via).toBe("home");
+    const no = truckNumber(g.w, truck);
+    expect(didLines(g.w, c)).toContain(
+      `${whenAt(g.w, posted.roundT)} · Truck ${no}: plans to run home empty to ${placeWithState(g.w, placeOfHub(c.homeHub))} at ${whenAt(g.w, truck.moveNotice!.dueT!)} for days off, unless a load toward home turns up or you act: ${run.mi} mi, about ${run.fd} FD.`,
+    );
     const played = playToRound(g, c, truck, new Set());
     expect(played.bids).toEqual([]);
     expect(truck.status).toBe("repositioning");
     expect(truck.targetHub).toBe(c.homeHub);
     const lines = didLines(g.w, c);
     const at = whenAt(g.w, played.roundT);
-    expect(lines).toContain(`${at} · Truck ${truckNumber(g.w, truck)} runs home empty for days off: ${run.mi} mi, about ${run.fd} FD.`);
-    expect(lines.some((s) => s.startsWith(`${at} · Truck ${truckNumber(g.w, truck)}: no bid`))).toBe(false);
-    // A reload loses the page's record: the engine's own no-bid line is back.
-    forgetHomeRuns(g.w);
-    expect(didLines(g.w, c).some((s) => s.includes("runs home empty for days off"))).toBe(false);
+    expect(lines).toContain(`${at} · Truck ${no} runs home empty for days off: ${run.mi} mi, about ${run.fd} FD.`);
+    expect(lines.some((s) => s.startsWith(`${at} · Truck ${no}: no bid`))).toBe(false);
+    expect(dispatchLogOf(g.w, c.id).some((e) => e.kind === "reposition" && e.via === "home" && e.t === played.roundT)).toBe(true);
   });
 
   it("on a job ending outside the home radius: the run from where it is free, at the first round after it is empty", async () => {
@@ -485,33 +519,33 @@ describe("P18 item 5: a stop on the road named by what set it", () => {
   it("weather is held by weather, with its hours, and Needs you does not count it; a breakdown is broken down and counts", async () => {
     const { g, truck } = await game(7_201);
     truck.breakdownMin = 7 * 60 + 20;
+    // Page batch P19, item 4: no cause kept by the engine: the hours left, as before.
     expect(holdWords(g.w, truck)).toBe("stopped, about 8 h");
-    noteHold(g.w, { kind: "notice", companyId: truck.companyId, topic: "safety", text: `Truck ${truck.id}: the pass is closed by weather — chain law, about 8 hours.`, tone: "bad", truckId: truck.id } as GameEvent);
-    expect(holdOf(g.w, truck)).toBe("weather");
-    expect(holdWords(g.w, truck)).toBe("held by weather, about 8 h");
+    const town = placeWithState(g.w, townNear(g.w, truck));
+    const end = whenAt(g.w, g.w.t + truck.breakdownMin);
+    // The engine's record of the stop (dispatcherLimits.ts noteStop, as trips.ts, safety.ts and risk.ts call it).
+    noteStop(g.w, truck, "weather", townNear);
+    expect(holdOf(g.w, truck)?.cause).toBe("weather");
+    expect(holdWords(g.w, truck)).toBe(`held by weather near ${town}, moves about ${end}`);
     expect(holdNeeds(g.w, truck)).toBe(false);
-    expect(PENDING.holdWhy("weather", 8)).toBe("Held by weather: the pass opens in about 8 h.");
-    noteHold(g.w, { kind: "breakdown", companyId: truck.companyId, truckId: truck.id, repairFd: 400 } as GameEvent);
-    expect(holdWords(g.w, truck)).toBe("broken down, about 8 h");
+    noteStop(g.w, truck, "breakdown", townNear);
+    expect(holdWords(g.w, truck)).toBe(`broken down near ${town}, moves about ${end}`);
     expect(holdNeeds(g.w, truck)).toBe(true);
-    noteHold(g.w, { kind: "notice", companyId: truck.companyId, topic: "safety", text: `Truck ${truck.id}: inspection found 2 vehicle defects (truck out of service until repaired).`, tone: "bad", truckId: truck.id } as GameEvent);
-    expect(holdWords(g.w, truck)).toBe("out of service, about 8 h");
+    noteStop(g.w, truck, "outOfService", townNear);
+    expect(holdWords(g.w, truck)).toBe(`out of service near ${town}, moves about ${end}`);
     expect(holdNeeds(g.w, truck)).toBe(true);
-    noteHold(g.w, { kind: "notice", companyId: truck.companyId, topic: "safety", text: `Truck ${truck.id}: the load was stolen overnight. You pay the 500 FD cargo deductible.`, tone: "bad", truckId: truck.id } as GameEvent);
-    expect(holdWords(g.w, truck)).toBe("stopped for the police report, about 8 h");
+    noteStop(g.w, truck, "police", townNear);
+    expect(holdWords(g.w, truck)).toBe(`stopped for the police report near ${town}, moves about ${end}`);
     expect(holdNeeds(g.w, truck)).toBe(false);
+    expect(holdWhy(g.w, truck)).toContain(`it goes on about ${end}.`);
     truck.breakdownMin = 0;
     expect(holdWords(g.w, truck)).toBeNull();
     expect(holdOf(g.w, truck)).toBeNull();
-    // A reload loses the cause: the card says only that it is stopped, and Needs you counts it, as it did before.
-    truck.breakdownMin = 120;
-    forgetHolds(g.w);
-    expect(holdWords(g.w, truck)).toBe("stopped, about 2 h");
-    expect(holdNeeds(g.w, truck)).toBe(true);
     const logic = src("logic.tsx");
     expect(logic).toContain("else if (t.breakdownMin > 0 && holdNeeds(w, t))");
     expect(logic).not.toContain('<span class="bad"> · broken down</span>');
-    expect(src("main.tsx")).toContain("noteHold(w, e);");
+    // Page batch P19, item 4: the page reads no events for it any more.
+    expect(src("main.tsx")).not.toContain("noteHold(w, e);");
   });
 });
 
@@ -587,16 +621,17 @@ describe("P18 item 4: a shoulder ticket stays in Needs you, and the strip does n
     const b = g.w.cfg.businesses;
     g.w.cfg = { ...g.w.cfg, businesses: { ...b, enabled: true, parking: { ...b.parking, stopInTown: true } } };
   };
-  const ticket = (g: TestGame, c: Company, truck: Truck): GameEvent => ({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id}: ticketed 250 FD for shutting down on the shoulder — sleep at a rest area or a truck stop.`, tone: "bad", truckId: truck.id }) as GameEvent;
-  it("the newest ticket with the month's count and sum, until Leave it off or the tick; a reload forgets it", async () => {
+  // Page batch P19, item 4: the engine's own record of the ticket (dispatcherLimits.ts noteTicket, as sites.ts calls it).
+  const ticket = (g: TestGame, c: Company, truck: Truck): void => noteTicket(g.w, c, truck, 250, townNear);
+  it("the newest ticket with the month's count and sum, until Leave it off or the tick; a reload forgets only Leave it off", async () => {
     const { g, c, truck } = await game(7_211);
     parking(g);
     c.nightStop = "shoulder" as Company["nightStop"];
     expect(shoulderNeedOf(g.w, c)).toBeNull();
-    noteShoulder(g.w, ticket(g, c, truck));
+    ticket(g, c, truck);
     expect(shoulderNeedOf(g.w, c)).toMatchObject({ fd: 250, count: 1, sumFd: 250, truckId: truck.id });
     g.stepHour();
-    noteShoulder(g.w, ticket(g, c, truck));
+    ticket(g, c, truck);
     const two = shoulderNeedOf(g.w, c)!;
     expect(two).toMatchObject({ count: 2, sumFd: 500, t: g.w.t });
     const text = PENDING.needShoulder(1, "250", "Tue 02:00", 2, "500", PENDING.nightStopSwitchName);
@@ -613,16 +648,19 @@ describe("P18 item 4: a shoulder ticket stays in Needs you, and the strip does n
     letShoulderPass(g.w, c);
     expect(shoulderNeedOf(g.w, c)).toBeNull();
     g.stepHour();
-    noteShoulder(g.w, ticket(g, c, truck));
+    ticket(g, c, truck);
     expect(shoulderNeedOf(g.w, c)).toMatchObject({ count: 3, sumFd: 750 });
-    forgetTickets(g.w);
+    letShoulderPass(g.w, c);
     expect(shoulderNeedOf(g.w, c)).toBeNull();
+    // A reload keeps the tickets (the engine's) and loses only the minute let pass (the page's): the card is back.
+    forgetTickets(g.w);
+    expect(shoulderNeedOf(g.w, c)).toMatchObject({ count: 3, sumFd: 750 });
     // The card's buttons: the tick through the confirm row, and Leave it off beside it.
     const logic = src("logic.tsx");
     expect(logic).toContain('run: () => act({ type: "set_night_stop", choice: "town" }, PENDING_RULES.nightStopSaved),');
     expect(logic).toContain('tap: needTap(ticketed, { key: "shoulder"');
     expect(logic).toContain("button: PENDING.shoulderLeaveOff,");
-    expect(src("main.tsx")).toContain("noteShoulder(w, e);");
+    expect(src("main.tsx")).not.toContain("noteShoulder(w, e);");
     // The strip: no "your dispatcher picks the stop" where the truck can only reach the shoulder.
     expect(src("ui", "panels", "Rolling.tsx")).not.toContain("ROLLING.tonightDispatcher");
   });
@@ -674,7 +712,7 @@ describe("P18 item 8: days off at home by the engine's clock, no days from home"
 });
 
 describe("P18 item 9: the empty-run order says why no run is planned", () => {
-  it("before its rounds are up, the rounds it waits and those gone by; after, no market within its miles; the log's no-bid line gives the rounds", async () => {
+  it("before its rounds are up, the rounds it waits and those gone by; after, the reason the engine's record then keeps, in the log too", async () => {
     const { g, c, truck } = await sitting(7_214);
     const w = g.w;
     clearBoard(g);
@@ -686,16 +724,24 @@ describe("P18 item 9: the empty-run order says why no run is planned", () => {
     expect(waits).toEqual({ kind: "waits", k: 2, passed: 0, fromT: roundT(w, w.round + 2) });
     expect(emptyRunWhyLine(w, c, truck)).toBe(`No empty run planned yet: your empty-run order waits 2 rounds with no load, and 0 have passed. It first looks at ${whenAt(w, roundT(w, w.round + 2))}.`);
     truck.idleRounds = 1;
-    expect(emptyRunWhy(w, c, truck)).toEqual({ kind: "none", mi: 800 });
-    expect(emptyRunWhyLine(w, c, truck)).toBe("As things stand no empty run is planned: no market within 800 mi has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.");
-    expect(lines44(emptyRunWhyLine(w, c, truck)!)).toBeLessThanOrEqual(5);
-    toRoundAt(g, 6);
+    // Page batch P19, item 3: the reason the order's own test gives for the next round (board.ts orderMiss), which the
+    // engine's record keeps when the round comes (dispatcherLimits.ts RecordEntry "noRun").
+    const miss = emptyRunWhy(w, c, truck)!;
+    expect(miss.kind).toBe("miss");
+    const line = emptyRunWhyLine(w, c, truck)!;
+    expect(line.startsWith("As things stand no empty run is planned: ")).toBe(true);
+    expect(lines44(line)).toBeLessThanOrEqual(6);
+    const played = playToRound(g, c, truck, new Set());
     expect(truck.status).toBe("idle");
+    const rec = dispatchRecordOf(w, c.id).find((x) => x.kind === "noRun" && x.truckId === truck.id && x.t === played.roundT);
+    expect(rec).toBeDefined();
+    if (miss.kind !== "miss" || rec?.kind !== "noRun") throw new Error("no reason");
+    expect({ why: rec.why, hub: rec.hub ?? null, withinMi: rec.withinMi ?? null }).toEqual({ why: miss.why, hub: miss.hub, withinMi: miss.withinMi });
     await withGame(g, () => {
-      const at = whenAt(w, w.t);
-      const line = didLines(w, c).find((s) => s.startsWith(`${at} · Truck ${truckNumber(w, truck)}: no bid.`));
-      expect(line).toBeDefined();
-      expect(line).toContain(` Your empty-run order waits 2 rounds; ${truck.idleRounds} had passed, and it planned no run.`);
+      const at = whenAt(w, played.roundT);
+      const said = didLines(w, c).find((s) => s.startsWith(`${at} · Truck ${truckNumber(w, truck)}: no bid.`));
+      expect(said).toBeDefined();
+      expect(said).toContain(` Your empty-run order planned no run: ${runWhyWords(w, rec, true)}.`);
     });
   });
 });
@@ -735,6 +781,10 @@ describe("the producer's amendments", () => {
     expect(insteadLine(g.w, c, truck, null)).toContain(`the truck runs home empty then: ${plan.mi} mi, about ${plan.fd} FD.`);
     // An idle truck keeps its last leg's miles: here twice the run's, so the engine reads the truck as midway on its leg.
     truck.legMiles = 2 * placeLegMiles(g.w, truck.place, placeOfHub(c.homeHub));
+    // Page batch P19: the first round posts the run home (labor.homeRun.noticeRounds 1), the next runs it, and the engine
+    // logs it with its figures as it sets out.
+    playToRound(g, c, truck, new Set());
+    expect(truck.moveNotice?.via).toBe("home");
     const played = playToRound(g, c, truck, new Set());
     expect(truck.status).toBe("repositioning");
     expect(truck.targetHub).toBe(c.homeHub);
@@ -767,6 +817,9 @@ describe("the producer's amendments", () => {
     g.w.cfg = { ...g.w.cfg };
     // Past the home rule's miles, it runs home empty once it has waited the rule's rounds.
     truck.idleRounds = g.w.cfg.fatigue.homeward.deadheadAfterRounds;
+    // Page batch P19: posted at the first round (labor.homeRun.noticeRounds 1), run at the next.
+    playToRound(g, c, truck, new Set());
+    expect(truck.moveNotice?.via).toBe("home");
     playToRound(g, c, truck, new Set());
     expect(truck.status).toBe("repositioning");
     expect(truck.targetHub).toBe(c.homeHub);
@@ -821,7 +874,9 @@ describe("the producer's amendments", () => {
 
   it("the empty-run order's reasons are readings of the board as it stands", () => {
     expect(PENDING.runWhyHere).toBe("As things stand no empty run is planned: a load within its reach pays it where it stands, so the order keeps it here.");
-    expect(PENDING.runWhyNone("800")).toBe("As things stand no empty run is planned: no market within 800 mi has a load that pays this truck with the run counted, inside your home region, for a run your cash covers.");
-    expect(lines44(PENDING.runWhyNone("800"))).toBeLessThanOrEqual(5);
+    // Page batch P19, item 3: the reason the engine's record keeps (NoRunWhy), read for the next round.
+    const none = PENDING.runWhyMiss(PENDING.runWhy("nothing", null, "800", null, false));
+    expect(none).toBe("As things stand no empty run is planned: no other market is within 800 mi.");
+    expect(lines44(none)).toBeLessThanOrEqual(5);
   });
 });

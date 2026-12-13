@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { desperationParts, freeOf, handReachMi, homeMiles, placeEndsInRegion, placeLegMiles, placeOfHub, reachLimit, whySits, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { dayOf, desperationParts, freeOf, readyAheadDaysOf, roundT, handReachMi, homeMiles, placeEndsInRegion, placeLegMiles, placeOfHub, reachLimit, whySits, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -138,7 +138,8 @@ describe("P4b item 3: nothing ready today, and the loads in reach that are ready
     expect(w.cfg.windows?.enabled).toBe(true);
     for (const [id, l] of w.loads) if (l.status === "open") w.loads.delete(id);
     const day = w.cfg.time.gameMinutesPerDay;
-    const readyT = (Math.floor(w.t / day) + 1) * day + 18 * 60;
+    // Page batch P19, item 2: ready on a day after the next round's and the days dispatcher.limits.readyAheadDays reads ahead.
+    const readyT = (dayOf(roundT(w, w.round + 1), w.cfg) + 1 + readyAheadDaysOf(w, c)) * day + 18 * 60;
     const lane = w.net.lanes.find((x) => x.origin === truck.hub && x.dest !== truck.hub)!;
     const from = truck.place;
     const to = placeOfHub(lane.dest);
@@ -162,7 +163,7 @@ describe("P4b item 3: nothing ready today, and the loads in reach that are ready
     // Page batch P9, item 1: the card names the load the count counts (P5, B4 and P7, item 5 gave the count alone).
     const named = withGame(g, () => laterNamed(w, c, truck))!;
     expect(named.row.l.id).toBe(l.id);
-    expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, from), placeWithState(w, to), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book));
+    expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, from), placeWithState(w, to), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book, readyAheadDaysOf(w, c)));
     // The next round still leads.
     expect(line).toContain(`No ${trailer} load within ${mi} mi your dispatcher would bid on at ${hh} as the board stands. ${placeWithState(w, from)} → `);
     // With no load in reach at all, the plain line.

@@ -194,6 +194,9 @@ describe("U3: the loads the idle card says pay the truck match what the player t
     why0.load!.ceiling = 50;
     // Page batch P5, B1: Book now red, so the card's move is the bid.
     why0.load!.bookNow = 0.5;
+    // Page batch P19: with the next ruleset's levers (the bids ranked with the loads ready tomorrow, a bid never under Book
+    // now), the engine's answer can put another load first; the named load is the only one on the board here.
+    for (const [id, x] of w.loads) if (x.status === "open" && id !== why0.load!.id) w.loads.delete(id);
     c.orders = [...c.orders];
     const why = whySits(w, truck);
     expect(why.limit).toBeNull();
@@ -289,7 +292,10 @@ describe("U3: the loads the idle card says pay the truck match what the player t
 describe("L4 to L7", () => {
   it("L4: a Next load card the dispatcher won't take says only when the load is ready", () => {
     expect(PENDING.nextCardNotReady("Tue 06:00", false)).toBe("Not ready until Tue 06:00.");
-    expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null)");
+    expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)))");
+    // Page batch P19, item 2: with dispatcher.limits.readyAheadDays the dispatcher reads a load from the day before it is ready.
+    expect(PENDING.nextCardNotReady("Tue 06:00", true, 1)).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from the day before.");
+    expect(PENDING.nextCardNotReady("Tue 06:00", true)).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from that day.");
   });
 
   it("L5: the form's empty miles read as a pickup's; with the limits on, the region and the floor sit in the first rows", () => {

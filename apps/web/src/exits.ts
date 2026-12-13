@@ -1,4 +1,4 @@
-import { hubMiles, payingMoves, placeOfHub, type Company, type PayingMoves, type Truck, type World } from "@lanes/engine";
+import { hubMiles, payingMoves, placeOfHub, sitsNow, type Company, type NoRunWhy, type PayingMoves, type Truck, type World } from "@lanes/engine";
 import { boardRows } from "./board.js";
 import { emptyRun } from "./rolling.js";
 
@@ -33,12 +33,17 @@ const fresh = (w: World) => {
   if (memo.w !== w || memo.t !== w.t || memo.cfg !== w.cfg) memo = { w, t: w.t, cfg: w.cfg, at: new Map(), pays: new Map(), moves: new Map() };
 };
 
-/** The engine's run test for an idle truck (truckSits.ts payingMoves), read once a game minute per truck and its orders. */
-export function movesFor(w: World, c: Company, t: Truck): PayingMoves {
+/**
+ * The engine's run test for an idle truck (truckSits.ts payingMoves), read once a game minute per truck and its orders.
+ * Page batch P19, item 1: `when`, the reading it asks for: "round" (the default), the next round with the truck's clocks at
+ * its minute, as the empty-run order reads the truck there (board.ts repositionPaid); "now", the next round's board with the
+ * clocks as they stand (truckSits.ts sitsNow), for a run the owner makes now.
+ */
+export function movesFor(w: World, c: Company, t: Truck, when: "round" | "now" = "round"): PayingMoves {
   fresh(w);
-  const key = `${c.id}:${t.id}:${t.place}:${t.status}`;
+  const key = `${c.id}:${t.id}:${t.place}:${t.status}:${when}`;
   let m = memo.moves.get(key);
-  if (!m) memo.moves.set(key, (m = payingMoves(w, c, t)));
+  if (!m) memo.moves.set(key, (m = when === "now" ? payingMoves(w, c, t, sitsNow(w)) : payingMoves(w, c, t)));
   return m;
 }
 
@@ -63,7 +68,8 @@ export function paysFrom(w: World, c: Company, t: Truck, hub: number): number | 
   const limits = w.cfg.dispatcher.limits.enabled;
   let n: number | null;
   if (limits && t.status !== "idle") n = null;
-  else if (limits && w.cfg.dispatcher.limits.repositionPays && c.human) n = movesFor(w, c, t).count(hub);
+  // Page batch P19, item 1: a run the owner makes now (the ways out, the run button), so the truck's clocks as they stand.
+  else if (limits && w.cfg.dispatcher.limits.repositionPays && c.human) n = movesFor(w, c, t, "now").count(hub);
   else {
     const there: Truck = { ...t, hub, place: placeOfHub(hub) };
     n = boardRows(w, c, there, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block && r.profitBook > 0).length;
@@ -120,4 +126,33 @@ export function otherMarket(w: World, c: Company, t: Truck, m: PayingMoves, ahea
     return target;
   }
   return null;
+}
+
+/**
+ * Page batch P19, item 3: why the first reposition order whose idle rounds are up at the next round (the round counts one
+ * more idle round first, `ahead`) names no hub that passes the run test, read as board.ts orderMiss reads it (the engine
+ * does not export it): at a starter hub already ("atStarter"); its named hub is where the truck stands ("atHub") or names
+ * none ("noHub"); for the open-loads order, no hub within its miles ("nothing") or the nearest of them (hub miles, the lowest
+ * index on a tie) and the test it failed; else its hub and the test it failed (truckSits.ts payingMoves.fails).
+ */
+export function orderMissAt(w: World, c: Company, t: Truck, m: PayingMoves, ahead = 1): { why: NoRunWhy; hub?: number; withinMi?: number } {
+  const o = c.orders.find((x) => x.kind === "reposition" && t.idleRounds + ahead >= x.afterIdleRounds);
+  if (!o || o.kind !== "reposition") return { why: "nothing" };
+  const failed = (hub: number): { why: NoRunWhy; hub: number } => ({ why: hub === t.hub ? "atHub" : (m.fails(hub) ?? "loads"), hub });
+  if (o.to === "nearestStarterHub") {
+    if (w.net.starterIdx.includes(t.hub)) return { why: "atStarter" };
+    return failed(w.net.starterIdx.reduce((best, s) => (hubMiles(w, t.hub, s) < hubMiles(w, t.hub, best) ? s : best)));
+  }
+  if ("openLoadsWithinMi" in o.to) {
+    const withinMi = o.to.openLoadsWithinMi;
+    let near = -1;
+    for (let j = 0; j < w.net.hubs.length; j++) {
+      if (j === t.hub || hubMiles(w, t.hub, j) > withinMi) continue;
+      if (near < 0 || hubMiles(w, t.hub, j) < hubMiles(w, t.hub, near)) near = j;
+    }
+    return near < 0 ? { why: "nothing", withinMi } : { ...failed(near), withinMi };
+  }
+  const hubId = o.to.hubId;
+  const target = w.net.hubs.findIndex((h) => h.id === hubId);
+  return target < 0 ? { why: "noHub" } : failed(target);
 }

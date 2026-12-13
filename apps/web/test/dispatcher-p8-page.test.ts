@@ -12,7 +12,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { breakdown } from "../src/explain.js";
 import { fdFull, hoursLabel } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, forgetClauses, noteClauses, pastYours, wonFarLine } from "../src/limitsui.js";
+import { didLine, pastOfEntry, wonFarLine } from "../src/limitsui.js";
 import { lessorRowsOf, payLine, wholeLine, type PayLine } from "../src/rolling.js";
 import { boardLegend, boardSaidLine, bookRedLine, cashSaid, redLaneLine, rowYourPay, sheetCashOf, type BoardSaid } from "../src/sitsui.js";
 import { S } from "../src/state.js";
@@ -307,42 +307,36 @@ describe("4: the hours beside a pickup past the owner's empty miles, only at a d
     await withGame(g, () => {
       const own = reachLimit(w, c, truck)!.ownerMi;
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
-      const won = { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_997, order: 0, atFloor: false, result: "won", rate: 4.89, breakEven: 3, netFd: 2_487, profitFd: 2_487, dhMi: 359, fromPlace: a, toPlace: b } as DispatchLogEntry;
+      const plain = { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_997, order: 0, atFloor: false, result: "won", rate: 4.89, breakEven: 3, netFd: 2_487, profitFd: 2_487, dhMi: 359, fromPlace: a, toPlace: b } as Extract<DispatchLogEntry, { kind: "bid" }>;
       expect(359).toBeGreaterThan(own + 0.5);
-      logDispatch(w, c, won);
-      const recordAt = (): void => {
-        forgetClauses(w);
-        noteClauses(w);
-      };
+      // Page batch P19, item 3: the owner's figure and the hours with no load are the entry's own (dispatcher.limits.record,
+      // Judged ownerMi and noLoadHours); the truck's clocks after the bid change nothing.
+      const at = (h: number) => ({ ...plain, ownerMi: own, noLoadHours: h }) as Extract<DispatchLogEntry, { kind: "bid" }>;
       for (const h of [1, 9, 23.98]) {
-        truck.idleSinceT = w.t - h * 60;
-        expect(pastYours(w, c, won)).toEqual({ own: fdFull(own), hours: null });
-        // Page batch P17, round 2: the log's clause from the page's record at the bid's first hour (made afresh for each case).
-        recordAt();
-        expect(didLine(w, c, won)).toContain(`, 359 mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load)`);
-        expect(didLine(w, c, won)).not.toContain(" idle");
+        expect(pastOfEntry(at(h))).toEqual({ own: fdFull(own), hours: null });
+        expect(didLine(w, c, at(h))).toContain(`, 359 mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load)`);
+        expect(didLine(w, c, at(h))).not.toContain(" with no load)");
       }
       for (const h of [24, 32, 63]) {
-        truck.idleSinceT = w.t - h * 60;
-        expect(pastYours(w, c, won)).toEqual({ own: fdFull(own), hours: hoursLabel(h) });
-        recordAt();
-        expect(didLine(w, c, won)).toContain(`(past your ${fdFull(own)} mi, after ${hoursLabel(h)} idle)`);
+        expect(pastOfEntry(at(h))).toEqual({ own: fdFull(own), hours: hoursLabel(h) });
+        expect(didLine(w, c, at(h))).toContain(`(past your ${fdFull(own)} mi, after ${hoursLabel(h)} with no load)`);
       }
-      // The truck card below reads the truck now (pastYours) where the page holds no record.
-      forgetClauses(w);
-      // The truck card while it heads empty to that pickup.
+      // Without the owner's figure kept: no clause.
+      expect(pastOfEntry(plain)).toBeNull();
+      // The truck card while it heads empty to that pickup: from the newest won entry for its load.
       const keep = { status: truck.status, loadId: truck.loadId };
       truck.status = "toPickup";
       truck.loadId = 9_999_997;
-      truck.idleSinceT = w.t - 9 * 60;
+      logDispatch(w, c, at(9));
+      truck.idleSinceT = w.t - 40 * 60;
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), null));
       expect(wonFarLine(w, c, truck)).toBe(`359 mi empty to this pickup, past your ${fdFull(own)} mi: your dispatcher looks farther for each day with no load after the first.`);
-      truck.idleSinceT = w.t - 32 * 60;
+      logDispatch(w, c, at(32));
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), hoursLabel(32)));
       truck.status = keep.status;
       truck.loadId = keep.loadId;
     });
-    expect(src("limitsui.ts")).toContain("hours: e.t - t.idleSinceT >= 24 * 60 ? hoursLabel((e.t - t.idleSinceT) / 60) : null");
+    expect(src("limitsui.ts")).toContain("hours: e.noLoadHours !== undefined && e.noLoadHours >= 24 ? hoursLabel(e.noLoadHours) : null");
   }, 120_000);
 });
 

@@ -63,7 +63,7 @@ import { tabOpen, teaserTabs, type Tab } from "./tabs.js";
 import { leaseMinFor } from "./ledger.js";
 import { rebuild as rebuildLines } from "./confirmspecs.js";
 import { confirmAct, confirmSpend } from "./ui/Confirm.js";
-import { emptyRun, holdNeeds, holdOf, holdWords, letShoulderPass, shoulderNeedOf } from "./rolling.js";
+import { emptyRun, holdNeeds, holdOf, holdWhy, holdWords, letShoulderPass, shoulderNeedOf } from "./rolling.js";
 import { firstLoadLocked } from "./tutorial.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { walkTop } from "./ui/Walkthrough.js";
@@ -600,8 +600,11 @@ function needsInView(fleet: boolean): Need[] {
     } else if (!crewed(t) && t.status !== "listed")
       out.push({ key: `driver:${t.id}`, text: held && held.truckId === t.id ? `${held.text} ${held.way}` : NEEDS.noDriver(n, fd(truckDayCostFd(w, c, t))), ...at, target: `[data-need="driver:${t.id}"]`, button: NEEDS.hire, run: goStaff, icon: "staff", riskFdPerDay: truckDayCostFd(w, c, t) });
     // Page batch P18, item 5: only a stop the player's own buttons may answer (rolling.ts holdNeeds); not weather.
-    else if (t.breakdownMin > 0 && holdNeeds(w, t))
-      out.push({ key: `down:${t.id}`, text: NEEDS.truckDown(n, here(t.place), `${weekday(Math.floor((w.t + t.breakdownMin) / w.cfg.time.gameMinutesPerDay))} ${hhmm(w.t + t.breakdownMin)}`), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.seeTruck, run: () => seeTruck(t.id), riskFdPerDay: truckDayCostFd(w, c, t), dueMin: w.t + t.breakdownMin });
+    // Page batch P19, item 4: its expected end is the engine's (rolling.ts holdOf, Truck.stop's endT), else the minutes left.
+    else if (t.breakdownMin > 0 && holdNeeds(w, t)) {
+      const endT = holdOf(w, t)?.endT ?? w.t + t.breakdownMin;
+      out.push({ key: `down:${t.id}`, text: NEEDS.truckDown(n, here(t.place), `${weekday(Math.floor(endT / w.cfg.time.gameMinutesPerDay))} ${hhmm(endT)}`), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.seeTruck, run: () => seeTruck(t.id), riskFdPerDay: truckDayCostFd(w, c, t), dueMin: endT });
+    }
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked")) {
       const cost = t.defects * w.cfg.safety.maintenance.fixFdPerDefect;
       out.push({ key: `defects:${t.id}`, text: NEEDS.defects(n, t.defects), ...at, target: `[data-need="defects:${t.id}"]`, button: NEEDS.fix(fd(cost)), run: () => act({ type: "fix_defects", truckId: t.id }, "Defects fixed"), tap: needTap(t, fixTap(w, t)) });
@@ -669,7 +672,8 @@ function needsInView(fleet: boolean): Need[] {
   if (fleet && canStopRuns(w, c)) {
     for (const t of trucks) {
       const n = repositionNotice(w, t);
-      if (!n) continue;
+      // Page batch P19, item 3: the home rule's run home (via "home") is not the empty-run order's: no row and no button here.
+      if (!n || n.via === "home") continue;
       // Page batch P17, item 12: Needs you's button opens the truck card's confirm row (stopRunsTap) instead of acting at once.
       // Page batch P18, item 11: the row of the card Needs you lands on, and only that one: the sat, wall or idle card at the top
       // of the tab where the truck has one, else the truck card's (NoticeLine's place).
@@ -899,7 +903,7 @@ export function idleWhy(t: Truck): IdleWhy {
   const board = <Btn onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>;
   if (!crewed(t)) return { why: "No driver is seated, so it can't run.", fixes: [<Btn primary onClick={goStaff}>Hire a driver</Btn>] };
   if (c.authority.status !== "active") return { why: c.authority.status === "revoked" ? "Your authority is revoked: nothing can haul." : "Your authority is suspended: nothing can haul until it's back.", fixes: [] };
-  if (t.breakdownMin > 0) return { why: PENDING.holdWhy(holdOf(w, t), Math.max(1, Math.ceil(t.breakdownMin / 60))), fixes: [] };
+  if (t.breakdownMin > 0) return { why: holdWhy(w, t)!, fixes: [] };
   // Home time is rest, not a losing dispatcher (the director's gate, sprint 1).
   if (resting(w, t)) {
     const d = w.staff[t.driverId - 1]!;

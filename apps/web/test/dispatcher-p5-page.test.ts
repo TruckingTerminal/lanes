@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { logDispatch, placeLegMiles, placeOfHub, reachLimit, vetAllowed, whySits, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { dayOf, logDispatch, placeLegMiles, readyAheadDaysOf, roundT, placeOfHub, reachLimit, vetAllowed, whySits, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, rateShown } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -11,7 +11,7 @@ import { DH_CAP_LIMITS, dhCapLimits, formOf, ordersFrom } from "../src/dispatche
 import { breakdown } from "../src/explain.js";
 import { fdFull, hoursLabel, profitSigned, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, noteClauses, placeWithState, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
+import { didLine, placeWithState, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
 import { cardRoundHH, cashTerms, handOn, laterNamed, sheetCashLine, sheetCashOf, signedFd, sitFigure, sitWays } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
@@ -156,13 +156,14 @@ describe("B3: a win past the owner's own empty miles, and the reach on the switc
       const own = reachLimit(w, c, truck)!.ownerMi;
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
       truck.idleSinceT = w.t - (2 * 24 + 15) * 60;
-      const won = { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_998, order: 0, atFloor: false, result: "won", rate: 3.38, breakEven: 3, netFd: 117, profitFd: 117, dhMi: 757, fromPlace: a, toPlace: b } as DispatchLogEntry;
-      // Page batch P17, item 8(b): with no record, no clause. Round 2: the page's record at the bid's first hour gives it.
-      expect(didLine(w, c, won)).not.toContain("past your");
+      const plain = { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_998, order: 0, atFloor: false, result: "won", rate: 3.38, breakEven: 3, netFd: 117, profitFd: 117, dhMi: 757, fromPlace: a, toPlace: b } as DispatchLogEntry;
+      // Page batch P17, item 8(b): without the owner's figure kept, no clause. Page batch P19, item 3: the entry's own
+      // owner's figure and hours with no load (dispatcher.limits.record, Judged ownerMi and noLoadHours) give it.
+      expect(didLine(w, c, plain)).not.toContain("past your");
+      const won = { ...plain, ownerMi: own, noLoadHours: 63 } as DispatchLogEntry;
       logDispatch(w, c, won);
-      noteClauses(w);
       const line = didLine(w, c, won)!;
-      expect(line).toContain(`, 757 mi empty (past your ${fdFull(own)} mi, after ${hoursLabel(63)} idle): won, profit about +117 FD`);
+      expect(line).toContain(`, 757 mi empty (past your ${fdFull(own)} mi, after ${hoursLabel(63)} with no load): won, profit about +117 FD`);
       // Within the owner's figure: no clause. A lost bid: none either.
       expect(didLine(w, c, { ...won, dhMi: own } as DispatchLogEntry)).not.toContain("past your");
       expect(didLine(w, c, { ...won, result: "lost" } as DispatchLogEntry)).not.toContain("past your");
@@ -205,7 +206,8 @@ describe("B4: the idle card's nothing-lines say what is counted, and follow a fo
     const w = g.w;
     for (const [id, l] of w.loads) if (l.status === "open") w.loads.delete(id);
     const day = w.cfg.time.gameMinutesPerDay;
-    const readyT = (Math.floor(w.t / day) + 1) * day + 18 * 60;
+    // Page batch P19, item 2: ready on a day after the next round's and the days dispatcher.limits.readyAheadDays reads ahead.
+    const readyT = (dayOf(roundT(w, w.round + 1), w.cfg) + 1 + readyAheadDaysOf(w, c)) * day + 18 * 60;
     const later = loadAt(g, truck, { readyT });
     // A load ready today that strict vetting keeps from a new authority: on the board, never the dispatcher's.
     expect(vetAllowed(w, c)[2]).toBe(false);
@@ -222,7 +224,7 @@ describe("B4: the idle card's nothing-lines say what is counted, and follow a fo
     // Page batch P9, item 1: the load the count counts is named (before, "1 load it would take is ready ..."); the others said.
     const named = (await withGame(g, () => laterNamed(w, c, truck)))!;
     expect(named.row.l.id).toBe(later.id);
-    const named0 = PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, later.originPlace), placeWithState(w, later.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book);
+    const named0 = PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, later.originPlace), placeWithState(w, later.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book, readyAheadDaysOf(w, c));
     expect(line).toBe(`${named0} ${PENDING.sitNothingOthers(1)}`);
     expect(line).toMatch(/^No dry van load within \d+ mi your dispatcher would bid on at \d\d:00 as the board stands\. .+ → .+, \d+ mi away, is ready /);
   }, 120_000);

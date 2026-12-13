@@ -12,7 +12,7 @@ import { PENDING, PENDING_EXPLAIN } from "../src/copy-pending.js";
 import { fdFull, profitSigned, shortDate } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { fuelTaxSoFar, sitCostOf } from "../src/ledger.js";
-import { didEarlierLines, didLine, didLines, DID_EARLIER, DID_LINES, homeAfterLine, insteadLine, nextThree, noteClauses, otherBidsBest, placeWithState, wouldBidOf, type NextCard } from "../src/limitsui.js";
+import { didEarlierLines, didLine, didLines, DID_EARLIER, DID_LINES, homeAfterLine, insteadLine, nextThree, otherBidsBest, placeWithState, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { wallLine } from "../src/logic.js";
 import { deliveredCash, payLine, payProfit, wholeLine, type PayLine, type TruckBefore } from "../src/rolling.js";
 import { homeMinimumDue, leaseLine, minimumPaidByLoad, sitCostLine, weekCloseT, weekClosesAt } from "../src/sitsui.js";
@@ -508,24 +508,22 @@ describe("4: a lost bid says what set its rate", () => {
     // Page batch P17, item 8(b): with no record of how the order priced, the plain words.
     const over = { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry;
     expect(didLine(w, c, over)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor; this one cleared lower.")).toBe(true);
-    // Round 2: the order's price mode as the page recorded it at the bid's first hour (books.ts afterHour runs noteClauses).
-    logDispatch(w, c, over);
-    noteClauses(w);
-    expect(didLine(w, c, over)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor, priced from what loads like it usually clear near; this one cleared lower.")).toBe(true);
-    // The producer's amendment: a line already shown keeps its words when the order's price mode is changed after.
+    // Page batch P19, item 3: the price rule the entry kept (dispatcherLimits.ts Judged.price), the engine's own record.
+    const near = { ...over, price: { mode: "clearsNear", pct: 0.1 } } as DispatchLogEntry;
+    logDispatch(w, c, near);
+    expect(didLine(w, c, near)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor, priced from what loads like it usually clear near; this one cleared lower.")).toBe(true);
+    // A line keeps its words when the order's price mode is changed after.
     const mode = bidOrder.price.mode;
     (bidOrder.price as { mode: string }).mode = "breakEvenPlus";
-    expect(didLine(w, c, over)!.endsWith("priced from what loads like it usually clear near; this one cleared lower.")).toBe(true);
-    // A bid placed while the order prices another way: no "clear near".
-    const other = { ...over, loadId: l.id + 1_000_000 } as DispatchLogEntry;
-    logDispatch(w, c, other);
-    noteClauses(w);
-    expect(didLine(w, c, other)!.endsWith("Your bid was over your floor, priced by your bid order; this one cleared lower.")).toBe(true);
+    expect(didLine(w, c, near)!.endsWith("priced from what loads like it usually clear near; this one cleared lower.")).toBe(true);
     (bidOrder.price as { mode: string }).mode = mode;
-    // No bid order at the entry's place: the plain words.
+    // A bid its order priced another way: no "clear near".
+    const other = { ...over, loadId: l.id + 1_000_000, price: { mode: "breakEvenPlus", pct: 0.1 } } as DispatchLogEntry;
+    logDispatch(w, c, other);
+    expect(didLine(w, c, other)!.endsWith("Your bid was over your floor, priced by your bid order; this one cleared lower.")).toBe(true);
+    // No price rule kept (the record off, or an entry from before): the plain words.
     const none = { ...over, order: c.orders.length + 5 } as DispatchLogEntry;
     logDispatch(w, c, none);
-    noteClauses(w);
     expect(didLine(w, c, none)!.endsWith("Your bid was over your floor; this one cleared lower.")).toBe(true);
     // A dearer carrier, no carrier, a win: nothing added.
     for (const e of [

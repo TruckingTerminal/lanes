@@ -11,11 +11,12 @@ import { PENDING } from "../src/copy-pending.js";
 import { FLOOR_MAX_PCT, formOf, ordersFrom } from "../src/dispatcherform.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { sitCostOf } from "../src/ledger.js";
-import { clauseRecorded, didLine, didLines, forgetClauses, forgetNoBids, forgetShown, insteadLine, nextBidOf, nextThree, noBidLine, noBidReachMi, noteClauses, placeWithState, slotTakenLine, type NextCard } from "../src/limitsui.js";
+import { didLine, didLines, forgetShown, insteadLine, nextBidOf, nextThree, noBidLine, placeWithState, slotTakenLine, type NextCard } from "../src/limitsui.js";
 import { fdFull, hoursLabel } from "../src/format.js";
 import { dayDrivenMin, ticketWithPointer } from "../src/rolling.js";
 import { queuedJob } from "../src/sitsui.js";
 import { S } from "../src/state.js";
+import { truckNumber } from "../src/trucknos.js";
 import { stopRunsTap } from "../src/ui/LimitsUI.js";
 import { monthBridge } from "../src/ui/MonthReport.js";
 import { savedToast } from "../src/ui/panels/Dispatcher.js";
@@ -241,7 +242,11 @@ describe("1(d): the log says what became of the load the card named", () => {
   };
   it("booked by another carrier; held for local carriers; off the board; and nothing once the memory is gone", async () => {
     expect(await shown("booked")).toContain("was booked by another carrier before the round.");
-    expect(await shown("local")).toContain("went back to local carriers first as the round opened.");
+    // Page batch P19, item 3: the round's no-bid entry names the held load and when it opens (NamedLoad), so its line says
+    // it and the page adds nothing of its own.
+    const local = await shown("local");
+    expect(local).toMatch(/ → .+ opens to everyone from /);
+    expect(local).not.toContain("went back to local carriers first as the round opened.");
     expect(await shown("gone")).toContain("was off the board by the round.");
     expect(await shown("forgot")).not.toContain("The load it was going to bid on");
   });
@@ -323,6 +328,9 @@ describe("4: the shoulder ticket points to the tick", () => {
     const b = g.w.cfg.businesses;
     g.w.cfg = { ...g.w.cfg, businesses: { ...b, enabled: true, parking: { ...b.parking, stopInTown: true } } };
     const pointer = PENDING.shoulderPointer(PENDING.nightStopSwitchName, "Your dispatcher", "More rules");
+    // businesses.parking.townByDefault (the live levers since 0.28.0): a new company starts with the tick on; off here.
+    expect(c.nightStop).toBe("town");
+    c.nightStop = "shoulder" as Company["nightStop"];
     c.firstHandBidDay = 0;
     expect(ticketWithPointer(g.w, c, text)).toBe(`${text} ${pointer}`);
     c.orders = c.orders.filter((o) => o.kind !== "bid");
@@ -417,7 +425,7 @@ describe("7: the month's lessor row ties to the pay cards' rows", () => {
 });
 
 describe("8: the round with no line, rebuilt; 8(b): a logged line reads the same", () => {
-  it("the engine keeps only the newest no-bid of a run; the page names the round it dropped", async () => {
+  it("the engine keeps every round's no-bid entry, and the log folds the run into one line; with the record off, the newest only", async () => {
     const { g, c, truck } = await sitting();
     await withGame(g, () => {
       c.orders = c.orders.filter((o) => o.kind !== "reposition");
@@ -431,12 +439,31 @@ describe("8: the round with no line, rebuilt; 8(b): a logged line reads the same
       clearBoard(g);
       const r2 = toRound(g);
       const log = dispatchLogWithNoBids(g.w, c.id).filter((e): e is NoBidEntry => e.kind === "noBid" && e.truckId === truck.id);
-      // dispatcherLimits.ts logNoBid: the first round's entry is gone, the second's kept.
+      // Page batch P19, item 3: with dispatcher.limits.record (the live levers) logNoBid keeps each round's entry, and the
+      // log folds the run into one line in the director's form, from the first round's time to the last's.
+      expect(log.map((e) => e.round)).toEqual([r1, r2]);
+      const line = didLines(g.w, c).find((s) => s.includes(`Truck ${truckNumber(g.w, truck)}: no bid`))!;
+      expect(line.startsWith(`${whenAt(g.w, first.t)} to ${whenAt(g.w, log[1]!.t)} · Truck ${truckNumber(g.w, truck)}: no bid, 2 rounds. `)).toBe(true);
+      expect(line).not.toContain("either");
+    });
+  });
+
+  it("with the record off, the engine keeps only the newest no-bid of a run, and its line is that round's alone", async () => {
+    const { g, c, truck } = await sitting();
+    g.w.cfg = { ...g.w.cfg, dispatcher: { ...g.w.cfg.dispatcher, limits: { ...g.w.cfg.dispatcher.limits, record: { enabled: false } } as Limits } };
+    await withGame(g, () => {
+      c.orders = c.orders.filter((o) => o.kind !== "reposition");
+      clearBoard(g);
+      fresh(g);
+      toRound(g);
+      clearBoard(g);
+      for (let i = 0; i < 6; i++) g.stepHour();
+      clearBoard(g);
+      const r2 = toRound(g);
+      const log = dispatchLogWithNoBids(g.w, c.id).filter((e): e is NoBidEntry => e.kind === "noBid" && e.truckId === truck.id);
       expect(log.map((e) => e.round)).toEqual([r2]);
-      const line = didLines(g.w, c).find((s) => s.includes("no bid."))!;
-      expect(line).toContain(` No bid at ${whenAt(g.w, first.t)} either.`);
-      forgetNoBids(g.w);
-      expect(didLines(g.w, c).find((s) => s.includes("no bid."))!.endsWith(" either.")).toBe(false);
+      const line = didLines(g.w, c).find((s) => s.includes(`Truck ${truckNumber(g.w, truck)}: no bid`))!;
+      expect(line.startsWith(`${whenAt(g.w, log[0]!.t)} · Truck ${truckNumber(g.w, truck)}: no bid. `)).toBe(true);
     });
   });
 
@@ -546,10 +573,10 @@ describe("13: the floor's bound and the day's hours", () => {
   });
 });
 
-describe("R1 (round 2): the log's clauses from the page's record at the entry's first hour", () => {
+describe("R1 (round 2), since page batch P19: the log's clauses from the engine's own entry", () => {
   /** The truck's no-bid entry written at this minute, from the engine's log. */
   const noBidNow = (g: TestGame, c: Company, truck: Truck): NoBidEntry =>
-    dispatchLogWithNoBids(g.w, c.id).find((e): e is NoBidEntry => e.kind === "noBid" && e.truckId === truck.id && e.t === g.w.t)!;
+    dispatchLogWithNoBids(g.w, c.id).filter((e): e is NoBidEntry => e.kind === "noBid" && e.truckId === truck.id && e.t === g.w.t).pop()!;
   /** The same words with the truck idle, moving and loaded, and with the bid order's figures and price mode changed after. */
   const sameEverywhere = (g: TestGame, c: Company, truck: Truck, read: () => string): void => {
     const was = read();
@@ -562,45 +589,28 @@ describe("R1 (round 2): the log's clauses from the page's record at the entry's 
     truck.sitSinceT = g.w.t + 60;
     c.orders = c.orders.map((o) => (o.kind === "bid" ? { ...o, maxDeadheadMi: 30, price: { ...o.price, mode: o.price.mode === "clearsNear" ? "breakEvenPlus" : "clearsNear" } } as StandingOrder : o));
     expect(read()).toBe(was);
+    g.stepHour();
+    expect(read()).toBe(was);
     Object.assign(truck, { status: keep.status, idleSinceT: keep.idleSinceT, sitSinceT: keep.sitSinceT });
     c.orders = keep.orders;
   };
 
-  it("a no-bid round's reach: from the record, the same whatever the truck and orders do after; plain with none, and still plain an hour on", async () => {
+  it("a no-bid round's reach: the entry's own (Judged.reachMi), the same whatever the truck and orders do after; plain without it", async () => {
     const { g, c, truck } = await sitting();
     await withGame(g, () => {
       clearBoard(g);
       logNoBid(g.w, c, truck, { cause: "nothing", loads: 0 });
+      const plain = noBidNow(g, c, truck);
+      expect(noBidLine(g.w, c, plain)).toContain("No load it can haul in reach.");
+      logNoBid(g.w, c, truck, { cause: "nothing", loads: 0 }, { reachMi: 236.4, ownerMi: 180, noLoadHours: 30 });
       const e = noBidNow(g, c, truck);
-      const mi = noBidReachMi(g.w, c, e)!;
-      expect(mi).toBeGreaterThan(0);
-      expect(noBidLine(g.w, c, e)).toContain("No load it can haul in reach.");
-      noteClauses(g.w);
-      expect(clauseRecorded(g.w, c, e)).toBe(true);
-      expect(noBidLine(g.w, c, e)).toContain(`No load it can haul within ${fdFull(mi)} mi empty.`);
+      expect(noBidLine(g.w, c, e)).toContain("No load it can haul within 236 mi empty.");
       sameEverywhere(g, c, truck, () => noBidLine(g.w, c, e));
-      // The memory gone (a reload): the plain words, and an hour on still the plain words (no record is made later).
-      forgetClauses(g.w);
-      expect(noBidLine(g.w, c, e)).toContain("No load it can haul in reach.");
-      g.stepHour();
-      expect(clauseRecorded(g.w, c, e)).toBe(false);
-      expect(noBidLine(g.w, c, e)).toContain("No load it can haul in reach.");
+      expect(noBidLine(g.w, c, plain)).toContain("No load it can haul in reach.");
     });
   });
 
-  it("an entry first seen an hour after its round gets no record", async () => {
-    const { g, c, truck } = await sitting();
-    await withGame(g, () => {
-      clearBoard(g);
-      logNoBid(g.w, c, truck, { cause: "nothing", loads: 0 });
-      const e = noBidNow(g, c, truck);
-      g.stepHour();
-      expect(clauseRecorded(g.w, c, e)).toBe(false);
-      expect(noBidLine(g.w, c, e)).toContain("No load it can haul in reach.");
-    });
-  });
-
-  it("a held load whose hold runs a round past the next opens at its own round", async () => {
+  it("a held load names its lane and opens at its own round, from the entry (NamedLoad.opensT)", async () => {
     const { g, c, truck } = await sitting();
     await withGame(g, () => {
       clearBoard(g);
@@ -609,44 +619,39 @@ describe("R1 (round 2): the log's clauses from the page's record at the entry's 
       l.localUntilRound = g.w.round + 2;
       fresh(g);
       logNoBid(g.w, c, truck, { cause: "notDispatchers", loads: 1, n: 1, which: [{ why: "local", n: 1 }] });
-      const e = noBidNow(g, c, truck);
+      expect(noBidLine(g.w, c, noBidNow(g, c, truck))).toMatch(/held for local carriers\.$/);
       const opens = roundT(g.w, l.localUntilRound + 1);
-      expect(opens).toBeGreaterThan(roundT(g.w, g.w.round + 2));
-      expect(noBidLine(g.w, c, e)).toMatch(/held for local carriers\.$/);
-      noteClauses(g.w);
+      logNoBid(g.w, c, truck, { cause: "notDispatchers", loads: 1, n: 1, which: [{ why: "local", n: 1 }] }, { reachMi: 180, named: { loadId: l.id, fromPlace: l.originPlace, toPlace: l.destPlace, opensT: opens } });
+      const e = noBidNow(g, c, truck);
       const line = noBidLine(g.w, c, e);
-      expect(line.endsWith(`${PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], whenAt(g.w, opens))}.`)).toBe(true);
+      const lane = `${placeWithState(g.w, l.originPlace)} → ${placeWithState(g.w, l.destPlace)}`;
+      expect(line.endsWith(`${PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null)}${PENDING.didNoBidOpens(lane, whenAt(g.w, opens))}.`)).toBe(true);
       sameEverywhere(g, c, truck, () => noBidLine(g.w, c, e));
-      // The load gone after: the record stands.
+      // The load gone after: the entry stands.
       g.w.loads.delete(l.id);
       expect(noBidLine(g.w, c, e)).toBe(line);
-      forgetClauses(g.w);
-      expect(noBidLine(g.w, c, e)).toMatch(/held for local carriers\.$/);
     });
   });
 
-  it("a lost bid over the floor says how its order priced; a won bid past the owner's figure says so, with the idle time", async () => {
+  it("a lost bid over the floor says how its order priced; a won bid past the owner's figure says so, with the hours with no load", async () => {
     const { g, c, truck } = await sitting();
     await withGame(g, () => {
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
       const order = c.orders.findIndex((o) => o.kind === "bid");
-      const placed = c.orders[order] as Extract<StandingOrder, { kind: "bid" }>;
-      const own = reachLimit(g.w, c, truck)!.ownerMi;
-      truck.idleSinceT = g.w.t - 63 * 60;
+      const own = 180;
       const base = { kind: "bid", t: g.w.t, round: g.w.round, truckId: truck.id, order, rate: 3.1, breakEven: 3, netFd: 50, profitFd: 50, fromPlace: a, toPlace: b } as const;
       const lost = { ...base, loadId: 9_100_001, dhMi: 20, atFloor: false, result: "lost", lostTo: { companyId: 1, rate: 2.9, name: "Rival Lines" } } as unknown as DispatchLogEntry;
       const won = { ...base, loadId: 9_100_002, dhMi: own + 100, atFloor: false, result: "won" } as unknown as DispatchLogEntry;
-      logDispatch(g.w, c, lost);
-      logDispatch(g.w, c, won);
+      // Written without what they were judged against (the record off, or before it was kept): the plain words.
       expect(didLine(g.w, c, lost)!.endsWith("Your bid was over your floor; this one cleared lower.")).toBe(true);
       expect(didLine(g.w, c, won)).not.toContain("past your");
-      noteClauses(g.w);
-      expect(didLine(g.w, c, lost)!.endsWith(PENDING.didOverFloor(placed.price.mode === "clearsNear"))).toBe(true);
-      expect(didLine(g.w, c, won)).toContain(`, ${fdFull(own + 100)} mi empty (past your ${fdFull(own)} mi, after ${hoursLabel(63)} idle): won`);
-      sameEverywhere(g, c, truck, () => `${didLine(g.w, c, lost)} | ${didLine(g.w, c, won)}`);
-      forgetClauses(g.w);
-      expect(didLine(g.w, c, lost)!.endsWith("Your bid was over your floor; this one cleared lower.")).toBe(true);
-      expect(didLine(g.w, c, won)).not.toContain("past your");
+      const lostJ = { ...lost, price: { mode: "clearsNear", pct: 0.1 }, ownerMi: own, noLoadHours: 63, reachMi: 300 } as unknown as DispatchLogEntry;
+      const wonJ = { ...won, price: { mode: "breakEvenPlus", pct: 0.1 }, ownerMi: own, noLoadHours: 63, reachMi: 300 } as unknown as DispatchLogEntry;
+      logDispatch(g.w, c, lostJ);
+      logDispatch(g.w, c, wonJ);
+      expect(didLine(g.w, c, lostJ)!.endsWith(PENDING.didOverFloor(true))).toBe(true);
+      expect(didLine(g.w, c, wonJ)).toContain(`, ${fdFull(own + 100)} mi empty (past your ${fdFull(own)} mi, after ${hoursLabel(63)} with no load): won`);
+      sameEverywhere(g, c, truck, () => `${didLine(g.w, c, lostJ)} | ${didLine(g.w, c, wonJ)}`);
     });
   });
 });
