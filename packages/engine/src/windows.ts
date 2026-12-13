@@ -40,7 +40,7 @@ import { legalDrivingMin, reopenLoad } from "./safety.js";
 import { standingHit } from "./standing.js";
 import { reserveHeldFd } from "./cashReserve.js";
 import { cycleLimitMin, dutyResetAt, legKeyOf, standAtTown } from "./trips.js";
-import { noLoadClockOn } from "./dispatcherLimits.js";
+import { limitsOn, noLoadClockOn } from "./dispatcherLimits.js";
 import type { Company, Facility, Load, Truck } from "./types.js";
 import { companyById, crewed, crewOf, placeHours, placeLegMiles, placeRoute, type World } from "./world.js";
 import { repFailed } from "./reputation.js";
@@ -407,7 +407,9 @@ const mid = (range: readonly [number, number] | readonly number[]): number => (r
  * restarts it. Docks by nextOpen and the appointment slot already set (no draw; a missed slot's wait at its longest).
  * windows.planMarginMinutes at the edges: a dock closing within it counts as closed, and a day that can't finish the drive
  * with that much of its hours to spare ends that much early (a truck stops at the last site within its hours, sites.ts
- * planNight). canMake asks the same margin to spare at the pickup and the deadline.
+ * planNight). canMake asks the same margin to spare at the pickup and the deadline. windows.restUntilReset (a truck of a
+ * company the dispatcher's limits bind, standing off duty with its duty day's reset ahead): until the run first drives,
+ * that reset is known (`reset`), as trips.ts moveTrucks keeps the truck off duty until it and sets out from it.
  */
 export class Run {
   private constructor(
@@ -425,6 +427,11 @@ export class Run {
     private readonly fromArrival: boolean,
     /** usualFreeOf (ruling 4): the dwells and a missed slot's wait at the middle of their ranges, and no planning margin. */
     private readonly usual: boolean = false,
+    /**
+     * windows.restUntilReset: the game minute the truck's duty day resets (trips.ts dutyResetAt), known while the run has
+     * not yet driven; null otherwise. Reaching it gives the day's hours back; a run out of hours stands until it.
+     */
+    private reset: number | null = null,
   ) {}
 
   /**
@@ -435,17 +442,29 @@ export class Run {
     const limit = legalDrivingMin(w, truck);
     const reset = dutyResetAt(w, truck);
     const fresh = reset === null || w.t >= reset;
+    // windows.restUntilReset, for a company the limits bind: a day not yet reset comes back at its reset, as moveTrucks has
+    // it (the time off duty already taken counts); a fresh day, or any other company, as before.
+    const company = truck.companyId ? w.companies[truck.companyId - 1] : undefined;
+    const known = !fresh && w.cfg.windows?.restUntilReset === true && company !== undefined && limitsOn(w, company) ? reset : null;
     const skill = 1 + w.cfg.labor.driver.mphRange * (truck.driverSkill - 0.5);
     const tired = 1 - w.cfg.fatigue.paceLoss * driverFatigue(w, truck);
     const hos = w.cfg.hos;
     const cycleFull = hos.cycleHours > 0 ? cycleLimitMin(w, truck) : Infinity;
     const restarted = truck.cycleLastT !== undefined && w.t - truck.cycleLastT >= hos.restartHours * MINUTES_PER_HOUR;
     const cycleLeft = hos.cycleHours > 0 ? cycleFull - (restarted ? 0 : (truck.cycleMin ?? 0)) : Infinity;
-    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual);
+    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual, known);
   }
 
   copy(): Run {
-    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual);
+    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual, this.reset);
+  }
+
+  /** windows.restUntilReset: the known reset reached, the day's hours come back (drivingMinutesLeft opens a new duty day). */
+  private resetReached(): void {
+    if (this.reset === null || this.t < this.reset) return;
+    this.left = this.limit;
+    this.shift = 0;
+    this.reset = null;
   }
 
   private get restart(): number {
@@ -466,6 +485,7 @@ export class Run {
       this.shift = 0;
     }
     if (min >= this.restart) this.cycleLeft = this.cycleFull;
+    this.resetReached(); // windows.restUntilReset: a stop that reaches the known reset
   }
 
   until(at: number): void {
@@ -486,9 +506,13 @@ export class Run {
         continue;
       }
       if (this.left <= 1e-9) {
-        this.t += this.rest;
+        // windows.restUntilReset: out of hours before the run has driven, the truck stands until its known reset (trips.ts
+        // moveTrucks: off duty until dutyResetAt, rolling on from there); else a whole rest from here.
+        if (this.reset !== null) this.t = Math.max(this.t, this.reset);
+        else this.t += this.rest;
         this.left = this.limit;
         this.shift = 0;
+        this.reset = null;
         continue;
       }
       let d = Math.min(need, this.left, this.cycleLeft);
@@ -502,6 +526,7 @@ export class Run {
       this.left -= d;
       this.cycleLeft -= d;
       this.shift += d;
+      if (d > 0) this.reset = null; // driven: the time off duty starts again (the known reset no longer stands)
       if (breakDue) this.t += hos.breakMinutes;
       else if (ends) this.left = 0;
     }

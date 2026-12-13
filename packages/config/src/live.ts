@@ -418,6 +418,8 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "dispatcher.limits.readyWaitFloor.enabled": true,
   // At a round's hour the look for Book now also runs after the round's new freight is posted (board.ts autoBook).
   "dispatcher.limits.lookAfterRound.enabled": true,
+  // canMake's clock knows a resting truck's duty reset, so its free times stand still through the rest (windows.ts Run.start).
+  "windows.restUntilReset": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

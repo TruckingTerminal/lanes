@@ -1231,6 +1231,13 @@ export const economyConfig = {
     // pickup counts against the load in its ranking (standingOrders.ts pickupWaitCost). Off: planned once the latest
     // free time is within planAheadHoursHuman, as before.
     planFromUsual: false,
+    // The producer's part 8 (human companies the dispatcher's limits bind): canMake's clock (windows.ts Run.start) for a
+    // truck standing off duty with its duty day's reset still ahead (trips.ts dutyResetAt) knows that reset, as
+    // trips.ts moveTrucks does: where the run would take a rest for want of hours before it has driven, it stands until
+    // the reset instead, and a stop that reaches the reset gives the day's hours back. So the free times (freeOf,
+    // usualFreeOf) stand still through a rest. Off: such a run takes a whole hos.restHours rest from where its hours run
+    // out, as before.
+    restUntilReset: false,
     // canMake's margin at the planning's knife edges (batch 3): a dock that closes within this many minutes of the arrival
     // counts as closed (a Friday-night close costs a weekend); a day that can't finish its drive with this much of its hours
     // to spare ends this much early, as a truck stops at the last site within its hours (sites.ts planNight); and the pickup

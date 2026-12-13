@@ -111,7 +111,11 @@ function bidMisses(w: World, c: Company, truck: Truck, ans: DispatcherWouldBid, 
   const shown = ans.bids.filter((b) => !b.offBoard);
   const bid = new Set(shown.map((b) => b.loadId));
   const why = whySits(w, truck);
-  if (why.load && why.limit === null && !bid.has(why.load.id)) misses.push(`${at}: whySits pays ${why.load.id}, answer ${JSON.stringify(ans.wont.get(why.load.id) ?? null)}`);
+  // whySits's load pays and the truck bids, the load ranked past its bids for the round (board.maxBidsPerTruckPerRound):
+  // whySits picks the best by profit at the ceiling, the loop ranks by its own order, so with more paying loads than bids
+  // it may fall past them. Not a miss: the truck has its bids.
+  const past = why.load !== null && ans.wont.get(why.load.id)?.kind === "pastBids" && shown.length > 0;
+  if (why.load && why.limit === null && !bid.has(why.load.id) && !past) misses.push(`${at}: whySits pays ${why.load.id}, answer ${JSON.stringify(ans.wont.get(why.load.id) ?? null)}`);
   if (why.load && why.limit === "region" && ans.wont.get(why.load.id)?.kind !== "region") misses.push(`${at}: whySits region ${why.load.id}`);
   if (why.load && (why.limit === "breakEven" || why.limit === "margin") && ans.wont.get(why.load.id)?.kind !== "floor") misses.push(`${at}: whySits ${why.limit} ${why.load.id}`);
   if (why.limit === "nothing" && shown.length > 0) misses.push(`${at}: whySits nothing, answer bids ${[...bid].join(",")}`);
