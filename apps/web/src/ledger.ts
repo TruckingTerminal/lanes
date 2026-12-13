@@ -42,8 +42,16 @@ export function leaseMinFor(w: World, t: Truck): number {
   const leased = t.lease === "lessor" || (rules.byValue.enabled && t.lease === "npc");
   if (!leased) return 0;
   const byValue = rules.byValue.enabled ? rules.byValue.weeklyShareOfValue * leaseValueFd(w.cfg, t) : 0;
-  return Math.max(t.lease === "lessor" ? rules.minWeeklyFd : 0, byValue);
+  // Page batch P20, item 10: in the ledger's cents, the figure the week's close posts (ledgerFd).
+  return ledgerFd(Math.max(t.lease === "lessor" ? rules.minWeeklyFd : 0, byValue));
 }
+
+/**
+ * Page batch P20, item 10 (the player's change 6): an amount as the engine's ledger posts it, in whole cents (ledger.ts
+ * toCents). A lease minimum the rules work out at 318.4999... FD is posted as 318.50, so the cost chip and the month's
+ * sums read 319 where the page's own rounding read 318; every line that gives the minimum reads it in cents first.
+ */
+export const ledgerFd = (fd: number): number => Math.round(fd * 100) / 100;
 
 export function weekCosts(w: World, c: Company): WeekCosts {
   const rules = w.cfg.freeEntry.leases;

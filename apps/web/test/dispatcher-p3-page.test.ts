@@ -10,7 +10,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { formOf, ordersFrom } from "../src/dispatcherform.js";
 import { breakdown } from "../src/explain.js";
 import { TestGame, PLAYER_DISPATCHER_ORDERS } from "../src/game.js";
-import { defaultEmptyMi, didLine, firstOrders, ownEmptyMi, switchOnOrders } from "../src/limitsui.js";
+import { bookFirstShown, defaultEmptyMi, didLine, firstOrders, ownEmptyMi, switchOnOrders } from "../src/limitsui.js";
 import { boardSaidAt, boardSaidLine, bookedSitOf, cashTerms, dispatcherSaidAt, rentCreditLine, saidParts, setAsides, type BoardSaid, type CardFigures } from "../src/sitsui.js";
 import { payLine, wholeLine } from "../src/rolling.js";
 import { S } from "../src/state.js";
@@ -179,7 +179,10 @@ describe("H4: the first rules' empty miles read dispatcher.limits.defaultEmptyMi
     withLimits(g, { ...ALL_ON, defaultEmptyMi: 180 } as Partial<Limits>);
     const w = g.w;
     expect(defaultEmptyMi(w)).toBe(180);
-    expect(emptyOf(firstOrders(w))).toEqual(emptyOf(PLAYER_DISPATCHER_ORDERS).map(() => 180));
+    // Page batch P20, item 1: with Book now first (on in the live levers) the first rules also carry the order to book
+    // between rounds, at the same empty miles.
+    expect(bookFirstShown(w)).toBe(true);
+    expect(emptyOf(firstOrders(w))).toEqual([...emptyOf(PLAYER_DISPATCHER_ORDERS), 0].map(() => 180));
     // A company with no bid or book-now order: the sheet's switch-on saves 180, and says so.
     expect(ownEmptyMi(c.orders.filter((o) => o.kind !== "bid" && o.kind !== "bookNow"))).toBeNull();
     const fresh = switchOnOrders([], { regionMi: 600, margin: 0.05, cheapOut: false }, null, defaultEmptyMi(w));

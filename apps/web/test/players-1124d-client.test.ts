@@ -43,7 +43,7 @@ describe("item 1: each switch has a short name of its own; its long text describ
 
   it("every switch on the page is drawn by Switch, the dispatcher's two with their short names", () => {
     const d = src("ui", "panels", "Dispatcher.tsx");
-    expect(d).toContain("<Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={flip} />");
+    expect(d).toContain("<Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={"); // page batch P20, item 10: off asks first
     expect(d).toContain('<Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label"');
     expect(src("ui", "Walkthrough.tsx")).toContain("<Switch on={iuliiaMuted()} name={CAPTION.quiet} onFlip={setIuliiaMuted} />");
     expect(src("ui", "panels", "Brokerage.tsx")).toContain("<Switch on={ownFirst} name={BROKERAGE.ownFirst(partner.name)} onFlip={setOwnFirst} />");

@@ -36,6 +36,7 @@ import { FIXES } from "../src/copy-fixes.js";
 import { SECURITY, WALL } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, hoursLabel, TRAILER_NAME } from "../src/format.js";
+import { ledgerFd } from "../src/ledger.js";
 /** Page batch P13, item 10: the reach as the no-bid line says it. */
 const reachSaid = (mi: number | null): string | null => (mi === null ? null : fdFull(mi));
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
@@ -574,8 +575,11 @@ describe("B3: the week's lease minimum", () => {
     const line = leaseMinimumLine(w, e);
     // Page batch P16, item 5: the week's figures, what the loads paid and what came out of cash at the close.
     const when = whenAt(w, w.t);
-    if (e.paidFd < 0.5) expect(line).toBe(`Last week's lease minimum was ${fdFull(Math.round(e.minimumFd))}: no load paid toward it, so ${fdFull(Math.round(e.takenFd))} came out of cash at ${when}.`);
-    else expect(line).toBe(PENDING.todayLeaseMinimum(fdFull(Math.round(e.takenFd)), fdFull(Math.round(e.minimumFd)), fdFull(Math.round(e.minimumFd) - Math.round(e.takenFd)), when));
+    // Page batch P20, item 10: the figures in the ledger's cents first (ledger.ts ledgerFd), as the week's close posts them.
+    const min = Math.round(ledgerFd(e.minimumFd));
+    const taken = Math.round(ledgerFd(e.takenFd));
+    if (e.paidFd < 0.5) expect(line).toBe(`Last week's lease minimum was ${fdFull(min)}: no load paid toward it, so ${fdFull(taken)} came out of cash at ${when}.`);
+    else expect(line).toBe(PENDING.todayLeaseMinimum(fdFull(taken), fdFull(min), fdFull(min - taken), when));
     expect(PENDING.todayLeaseMinimum("318", "318", null, "Mon 00:00")).toBe("Last week's lease minimum was 318: no load paid toward it, so 318 came out of cash at Mon 00:00.");
     expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00")).toBe("Last week's lease minimum was 318: the lessor's share of your loads paid 200 and 118 came out of cash at Mon 00:00.");
     expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00", 2)).toMatch(/^Truck 2's lease minimum last week was 318: /);

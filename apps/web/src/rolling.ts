@@ -1,4 +1,4 @@
-import { cycleLimitMin, drivingLimitMin, dutyResetAt, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, planNight, settlementShare, stopOf, ticketsOf, tripCost, type Company, type Load, type Receivable, type StopCause, type Truck, type World, ownerDrawFd } from "@lanes/engine";
+import { cycleLimitMin, drivingLimitMin, dutyResetAt, ordersWaitForHand, emptyRunArrival, emptyRunCost, fuelPrice, legRoute, legMile, mphFor, nightPlanOf, planNight, settlementShare, stopOf, ticketsOf, tripCost, type Company, type Load, type Receivable, type StopCause, type Truck, type World, ownerDrawFd } from "@lanes/engine";
 import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
@@ -78,8 +78,25 @@ export function deliveryEtaMin(w: World, t: Truck, c: Company, l: Load): number 
   return drive(w, t, c, w.t + (t.status === "loading" ? t.dwellMin : dwell), drivingLeftMin(w, t, c), loadedMin)[0];
 }
 
-/** Where tonight's stop is planned, or null when the leg ends within today's hours. */
-export type NightStop = { kind: "site"; siteId: number; lat: number; lon: number } | { kind: "town"; place: number } | { kind: "townNear"; maxMi: number | null } | { kind: "shoulder" } | null;
+/**
+ * Where tonight's stop is planned, or null when the leg ends within today's hours. Page batch P20, item 7: from the engine's
+ * own plan (trips.ts nightPlanOf), a town's miles off the leg (`offMi`) and the town nearest the shoulder (`place`).
+ */
+export type NightStop = { kind: "site"; siteId: number; lat: number; lon: number } | { kind: "town"; place: number; offMi?: number } | { kind: "townNear"; maxMi: number | null } | { kind: "shoulder"; place?: number } | null;
+
+/**
+ * Page batch P20, item 7 (the director's ruling 2): with businesses.parking.townByDefault for a person's company (the
+ * dispatcher's limits on: dispatcherLimits.ts limitsOn) and the night-stop choice offered (parking.stopInTown), the night's
+ * words read the engine's own plan (trips.ts nightPlanOf). Off, the page's working-out as before.
+ */
+export const nightFirstShown = (w: World): boolean => w.cfg.dispatcher.limits.enabled && w.cfg.businesses.parking.townByDefault === true && w.cfg.businesses.parking.stopInTown;
+
+/** The patrol's odds (businesses.parking.patrolOdds) in words: "about one night in three". */
+export function oddsWords(p: number): string {
+  const n = Math.max(1, Math.round(1 / Math.max(p, 1e-9)));
+  const words = ["", "every", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  return n === 1 ? "every night" : `about one night in ${words[n] ?? String(n)}`;
+}
 
 /**
  * Tonight's planned stop (engineering's answer to the spec's question, read-only): the engine's own planNight
@@ -88,6 +105,18 @@ export type NightStop = { kind: "site"; siteId: number; lat: number; lon: number
  */
 export function nightStop(w: World, t: Truck, c: Company): NightStop {
   if (t.status !== "loaded" && t.status !== "toPickup" && t.status !== "repositioning") return null;
+  // Page batch P20, item 7: the engine's own plan for the truck's company as it stands (nightPlanOf reads the company the
+  // truck is of, so a reading with another choice, shoulderPointerShown's, keeps the page's working-out).
+  if (nightFirstShown(w) && w.companies[t.companyId - 1] === c && w.cfg.businesses.enabled) {
+    const p = nightPlanOf(w, t);
+    if (!p) return null;
+    if (p.kind === "site") {
+      const s = w.sites[p.siteId - 1];
+      return s ? { kind: "site", siteId: p.siteId, lat: s.lat, lon: s.lon } : { kind: "shoulder" };
+    }
+    if (p.kind === "town") return { kind: "town", place: p.place, offMi: p.offMi };
+    return { kind: "shoulder", place: p.place };
+  }
   const route = legRoute(w, t);
   if (!route) return null;
   const reach = (drivingLeftMin(w, t, c) / MIN_PER_HOUR) * legMph(w, t, c);

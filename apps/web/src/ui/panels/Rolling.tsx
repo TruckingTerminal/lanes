@@ -2,13 +2,13 @@ import { Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
 import { useEffect } from "preact/hooks";
-import type { Truck } from "@lanes/engine";
+import type { Company, Truck, World } from "@lanes/engine";
 import { DELIVERED, DISPATCHER, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
 import { cls, fdFull, pct, profitNotRed, profitSigned } from "../../format.js";
 import { whenAt } from "../../windowsui.js";
 import { GAME_CONFIG } from "../../game.js";
-import { etaMin, lessorRowsOf, nearestPlace, nightStop, payProfit, shoulderPointerShown, wholeLine, type PayLine } from "../../rolling.js";
+import { etaMin, lessorRowsOf, nearestPlace, nightFirstShown, nightStop, oddsWords, payProfit, shoulderPointerShown, wholeLine, type NightStop, type PayLine } from "../../rolling.js";
 import { boardSaidLine, cashTerms } from "../../sitsui.js";
 import { bumpData, isPhone, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
@@ -54,9 +54,23 @@ function RollingCard({ t }: { t: Truck }): JSX.Element | null {
         <span class={cls("chip", lateH > 0 ? "bad" : "good")}>{lateH > 0 ? ROLLING.late(lateH) : ROLLING.onTime}</span>
       </div>
       {/* The shoulder names its ticket ahead (the diaries: a 250 FD ticket nobody was told of); the choice of a stop is the engine's (the batch's report). */}
-      {stop ? <p class="muted small">{stop.kind === "site" ? ROLLING.tonightSite(w.sites[stop.siteId - 1]!.businessId !== 0, nearestPlace(w, stop.lat, stop.lon)) : stop.kind === "town" ? PENDING.tonightTown(place(stop.place)) : stop.kind === "townNear" ? PENDING.tonightTownNear(stop.maxMi) : `${PENDING.shoulderAhead(fdFull(w.cfg.businesses.parking.shoulderFineFd))}${shoulderPointerShown(w, t, c) ? ` ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}` : ""}`}</p> : null}
+      {/* Page batch P20, item 7: with the night's stop from the engine's plan (rolling.ts nightFirstShown), its own words. */}
+      {stop && nightFirstShown(w) ? <p class="muted small tonight">{tonightLine(w, t, c, stop)}</p> : stop ? <p class="muted small">{stop.kind === "site" ? ROLLING.tonightSite(w.sites[stop.siteId - 1]!.businessId !== 0, nearestPlace(w, stop.lat, stop.lon)) : stop.kind === "town" ? PENDING.tonightTown(place(stop.place)) : stop.kind === "townNear" ? PENDING.tonightTownNear(stop.maxMi) : `${PENDING.shoulderAhead(fdFull(w.cfg.businesses.parking.shoulderFineFd))}${shoulderPointerShown(w, t, c) ? ` ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}` : ""}`}</p> : null}
     </Card>
   );
+}
+
+/**
+ * Page batch P20, item 7: tonight's line from the engine's plan (rolling.ts nightStop, trips.ts nightPlanOf), with the
+ * night-stop pointer where ticking it would give a town tonight (shoulderPointerShown).
+ */
+export function tonightLine(w: World, t: Truck, c: Company, stop: NonNullable<NightStop>): string {
+  const k = w.cfg.businesses.parking;
+  if (stop.kind === "site") return ROLLING.tonightSite(w.sites[stop.siteId - 1]!.businessId !== 0, nearestPlace(w, stop.lat, stop.lon));
+  if (stop.kind === "town") return PENDING.tonightTownPlan(w.net.places[stop.place]!.name, stop.offMi !== undefined && stop.offMi >= 0.5 ? Math.round(stop.offMi).toLocaleString("en-US") : null);
+  if (stop.kind === "townNear") return PENDING.tonightTownNear(stop.maxMi);
+  const line = stop.place === undefined ? PENDING.shoulderAhead(fdFull(k.shoulderFineFd)) : PENDING.tonightShoulderPlan(w.net.places[stop.place]!.name, fdFull(k.shoulderFineFd), oddsWords(k.patrolOdds), c.nightStop === "town" && k.stopInTownMidLeg ? (k.stopInTownMaxMi ?? null) : null);
+  return shoulderPointerShown(w, t, c) ? `${line} ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}` : line;
 }
 
 /** The last delivery's pay line (S7), on the Truck tab until OK. */

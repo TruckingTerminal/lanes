@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { dayOf, desperationParts, freeOf, readyAheadDaysOf, roundT, handReachMi, homeMiles, placeEndsInRegion, placeLegMiles, placeOfHub, reachLimit, whySits, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { bookNowFirstOn, dayOf, desperationParts, freeOf, readyAheadDaysOf, roundT, handReachMi, homeMiles, placeEndsInRegion, placeLegMiles, placeOfHub, reachLimit, whySits, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, hoursLabel, profitSigned, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { easedYours, insteadLine, nextMark, placeWithState, wouldBidOf } from "../src/limitsui.js";
+import { easedYours, insteadLine, nextMark, placeWithState, readyWait, wouldBidOf } from "../src/limitsui.js";
 import { cardRoundHH, laterNamed, sitFigure } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
@@ -163,9 +163,9 @@ describe("P4b item 3: nothing ready today, and the loads in reach that are ready
     // Page batch P9, item 1: the card names the load the count counts (P5, B4 and P7, item 5 gave the count alone).
     const named = withGame(g, () => laterNamed(w, c, truck))!;
     expect(named.row.l.id).toBe(l.id);
-    expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, from), placeWithState(w, to), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book, readyAheadDaysOf(w, c)));
-    // The next round still leads.
-    expect(line).toContain(`No ${trailer} load within ${mi} mi your dispatcher would bid on at ${hh} as the board stands. ${placeWithState(w, from)} → `);
+    expect(line).toBe(PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, from), placeWithState(w, to), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book, readyAheadDaysOf(w, c), readyWait(w, truck, l)?.wait ?? null, bookNowFirstOn(w, c)));
+    // The next round still leads (page batch P20, item 6: in the named line's short lead).
+    expect(line).toContain(`Nothing within ${mi} mi to bid on at ${hh}. ${placeWithState(w, from)} → `);
     // With no load in reach at all, the plain line.
     w.loads.delete(l.id);
     w.t += 1; // a fresh minute for the page's memo

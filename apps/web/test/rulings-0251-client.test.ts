@@ -33,6 +33,9 @@ describe("the 0.25.1 rulings on the page", () => {
 
   it("ruling 2: home is the market's radius; on days off there, the card names the place and the market", async () => {
     const { w, c, t } = await started(ON);
+    // Page batch P20, item 8: the line as ruling 2 gave it (labor.homeRun.callOff off); with it on, the Home line says since
+    // when and the days out as well, dispatcher-p20-page's.
+    if (w.cfg.labor.homeRun) w.cfg = { ...w.cfg, labor: { ...w.cfg.labor, homeRun: { ...w.cfg.labor.homeRun, callOff: false } } };
     const near = w.net.hubs.findIndex((_, i) => i !== c.homeHub && hubMiles(w, i, c.homeHub) <= w.cfg.map.nearbyRadiusMi);
     const far = w.net.hubs.findIndex((_, i) => hubMiles(w, i, c.homeHub) > w.cfg.map.nearbyRadiusMi);
     expect(near).toBeGreaterThanOrEqual(0);

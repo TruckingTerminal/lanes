@@ -399,7 +399,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     expect(lines44(said)).toBeLessThanOrEqual(6);
     truck.status = "toPickup";
     truck.loadId = base.loadId;
-    expect(wonFarLine(w, c, truck)).toBe("320 mi empty to this pickup, past your 180 mi: your dispatcher looks farther for each day with no load after the first, and this truck had had no load for 1 d 16 h.");
+    expect(wonFarLine(w, c, truck)).toBe("320 mi empty to this pickup, past your 180 mi: your dispatcher looks farther by the hour after the first day with no load, and this truck had had no load for 1 d 16 h.");
     expect(lines44(wonFarLine(w, c, truck)!)).toBeLessThanOrEqual(6);
     Object.assign(truck, keep);
   }, 120_000);

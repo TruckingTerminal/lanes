@@ -193,9 +193,9 @@ describe("1: the load sheet's Book now asks once", () => {
     const board = src("ui", "panels", "Board.tsx");
     expect(board).toContain('<TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => void book(), ev)}>');
     expect(board).toContain("<Btn primary={bookUp} disabled={!!r.block || !crewed(truck)} onClick={tap}>");
-    expect(count(board, "<TwoTap")).toBe(1);
-    // The bid's button keeps its own one-tap press.
-    expect(board).toContain('onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}');
+    // Page batch P20, item 10: the bid asks first too, in its own row, the one tap's action and days-off warning its go.
+    expect(count(board, "<TwoTap")).toBe(2);
+    expect(board).toContain('x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}');
     const loads = src("ui", "panels", "Loads.tsx");
     // Page batch P13, item 1: with the hold and the block, as the board's row has them.
     expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")');
@@ -389,7 +389,7 @@ describe("4: a typed 0 in the empty miles is 0", () => {
     expect(PENDING.stuckBidsReach(1, "Denver", "0", "18:00")).toBe("Truck 1 is idle at Denver. Nothing that starts where it stands pays at Book now; as the board stands, it bids at 18:00.");
     expect(PENDING.sitNothing("dry van", "0")).toBe("No dry van load that starts where the truck stands is one your dispatcher would take today.");
     expect(PENDING.sitNothingLater("dry van", "0", 1, "Wed 18:00", "06:00")).toBe("No dry van load that starts where the truck stands is one your dispatcher would bid on at 06:00 as the board stands. 1 load it would take is ready Wed 18:00: it bids on that then, and on anything that turns up sooner.");
-    expect(PENDING.sitNothingLaterNamed("dry van", "0", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toMatch(/^No dry van load that starts where the truck stands is one your dispatcher would bid on at 06:00/);
+    expect(PENDING.sitNothingLaterNamed("dry van", "0", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toMatch(/^Nothing where the truck stands to bid on at 06:00\./);
     expect(PENDING.nextLoadsInstead("18:00", "anywhere", "break-even", "0", null)).toBe("Leave it, and your dispatcher bids at 18:00 on loads that end anywhere, at break-even or better, only on loads that start where the truck stands.");
     expect(PENDING.limitsNoRun(null, "0")).toContain("doesn't look farther while it sits");
     expect(PENDING.sitReach("50", "0")).toBe("Set empty miles to 50 (now 0)");
@@ -432,14 +432,14 @@ describe("5: the idle card's Book now speaks in profit", () => {
 });
 
 describe("6: the \"leave it\" clause", () => {
-  it("with Book now on offer: if no one has booked it first; without, as before", () => {
+  it("with Book now on offer: Book it holds it, or leave it; without, the bid alone (page batch P20, item 6: the line cut to six lines)", () => {
     expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "White Oak, OH", "Pittsburgh, PA", "0", "Wed 18:00", "+470", 0, true)).toBe(
-      "No dry van load within 180 mi your dispatcher would bid on at 06:00 as the board stands. White Oak, OH → Pittsburgh, PA, 0 mi away, is ready Wed 18:00: profit +470. Book it now to hold it (the truck then waits for it), or leave it: your dispatcher bids on it then if no one has booked it first, and on anything that turns up sooner.",
+      "Nothing within 180 mi to bid on at 06:00. White Oak, OH → Pittsburgh, PA, 0 mi away, is ready Wed 18:00: profit +470. Book it to hold it, or leave it: your dispatcher bids on it then.",
     );
     expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toBe(
-      "No dry van load within 180 mi your dispatcher would bid on at 06:00 as the board stands. A → B, 0 mi away, is ready Wed 18:00: profit +470. Your dispatcher bids on it then, and on anything that turns up sooner.",
+      "Nothing within 180 mi to bid on at 06:00. A → B, 0 mi away, is ready Wed 18:00: profit +470. Your dispatcher bids on it then.",
     );
-    expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "A", "B", "0", "Wed 18:00", "+470", 2, true)).toContain("or leave it: your dispatcher bids on each from its day if no one has booked it first, and on anything that turns up sooner.");
+    expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "A", "B", "0", "Wed 18:00", "+470", 2, true)).toContain("or leave it: your dispatcher bids on each from its day.");
   });
 });
 

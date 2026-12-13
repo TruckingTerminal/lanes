@@ -130,7 +130,7 @@ describe("items 5 and 6: the name box's count, and the switches' names", () => {
 
   it("each switch is named by its own short name, its long text its description (third batch, item 1)", () => {
     const d = src("ui", "panels", "Dispatcher.tsx");
-    expect(d).toContain("<Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={flip} />");
+    expect(d).toContain("<Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={"); // page batch P20, item 10: off asks first
     expect(d).toContain('name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label"');
     expect(d).toContain('id="nightstop-switch-label"');
   });

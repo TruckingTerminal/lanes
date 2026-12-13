@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { EQUIPMENT, freeOf, placeLegMiles, placeOfHub, planIndex, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { EQUIPMENT, freeOf, homeCallOffOn, placeLegMiles, placeOfHub, planIndex, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { WINDOWS } from "../src/copy-windows.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -288,7 +288,7 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       // Page batch P13, item 3: for a leased truck whose days off run past the week's close, the minimum still due.
       const due = homeMinimumDue(w, truck, freeOf(w, truck).run.t + days * w.cfg.time.gameMinutesPerDay);
       // Page batch P16, item 8: in the button's words.
-      expect(off.ask).toBe(`Head home after this ${truck.loadId !== null ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? On a load toward home, or empty once within ${hw.deadheadWithinMi.toLocaleString("en-US")} mi or after ${hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length} days' wait.${due ? ` ${due}` : ""} Once set, it can't be called off.`);
+      expect(off.ask).toBe(`Head home after this ${truck.loadId !== null ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? On a load toward home, or empty once within ${hw.deadheadWithinMi.toLocaleString("en-US")} mi or after ${hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length} days' wait.${due ? ` ${due}` : ""} ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off."}`);
       // Page batch P13, item 6: the close reads "Once set, it can't be called off."; the run's cost is P13's own test.
       expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Phoenix about 370 mi. Once set, it can't be called off.");
       expect(PENDING.afterHomeConfirm(null, null)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. Once set, it can't be called off.");
@@ -340,8 +340,10 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       expect(before, k).toContain("onClick");
       expect(before, k).not.toContain("<TwoTap");
     }
-    // Page batch P18, item 2: Defaults asks first (its confirm row); nothing else on the form does.
-    expect(count(src("ui", "panels", "Dispatcher.tsx"), "<TwoTap")).toBe(1);
+    // Page batch P18, item 2: Defaults asks first (its confirm row); page batch P20, item 10: so does turning the
+    // dispatcher off; nothing else on the form does.
+    expect(count(src("ui", "panels", "Dispatcher.tsx"), "<TwoTap")).toBe(2);
+    expect(src("ui", "panels", "Dispatcher.tsx")).toContain('key: "dispatcher:off"');
     expect(src("ui", "panels", "Dispatcher.tsx")).toContain("x={defaultsTap(w, c)}");
   });
 });

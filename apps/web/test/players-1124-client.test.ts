@@ -146,7 +146,7 @@ describe("the dispatcher's form after a save, before the order takes effect (liv
     expect(sentOf(905)).toBe(sentOrders); // still waiting on the saved orders
     const panel = src("ui", "panels", "Dispatcher.tsx");
     expect(panel).toContain("const view = shownOrders(c.id, shown);");
-    expect(panel).toContain("const f0 = formOf(view, limits ? defaultEmptyMi(w) : 150);");
+    expect(panel).toContain("const f0 = formOf(view, limits ? defaultEmptyMi(w) : 150, bookFirst ? 0 : 0.2);");
     expect(panel).toContain("recordSent(c.id, rules);");
     expect(panel).toContain("recordSent(c.id, typed);");
     // Page batch P18, item 2: Defaults writes a new game's rules (limitsui.ts defaultsOrders), recorded as sent the same way.

@@ -135,7 +135,7 @@ describe("B2 and B3: the reach button gives the owner's new figure, its toast th
     expect(src("ui", "SitsUI.tsx")).toContain("<small class=\"btnnote\">{x.note}</small>");
     expect(REACH_STEP_MI).toBe(50);
     // B4: a truck not yet a day without a load reads when the reach starts to widen, from the config.
-    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_CONFIG.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_CONFIG.bookNow.desperation.idleHours} hours, it looks 150 mi farther each day, up to 300 mi.`);
+    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_CONFIG.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_CONFIG.bookNow.desperation.idleHours} hours, it looks 150 mi farther a day, added by the hour, up to 300 mi.`);
     delete truck.sitSinceT;
   }, 120_000);
 });

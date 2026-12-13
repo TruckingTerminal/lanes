@@ -12,7 +12,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { PENDING_RULES } from "../src/copy-pending-rules.js";
 import { fdFull, shortDate } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { sitCostOf } from "../src/ledger.js";
+import { ledgerFd, sitCostOf } from "../src/ledger.js";
 import { didLine, didLines, insteadLine, nextThree, noticeFate, noticeLine, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { needCardOf, wallAt, wallLine } from "../src/logic.js";
 import { firstMonthClose, milestones } from "../src/milestones.js";
@@ -158,6 +158,9 @@ describe("1: 'Leave it' for a truck on a job", () => {
   it("a truck on a long job: not yet planned (when it starts, by the engine's own figures), then planned: each form", async () => {
     const { g, c, truck } = await sitting();
     const w = g.w;
+    // Page batch P20, item 5: planned from the latest time, as this test was written for (windows.planFromUsual off); the
+    // usual time's form is dispatcher-p20-page's.
+    w.cfg = { ...w.cfg, windows: { ...w.cfg.windows!, planFromUsual: false } };
     clearBoard(g);
     // The longest lane out: the truck is free well past 12 hours on.
     const lanes = w.net.lanes.filter((y) => y.origin === truck.hub && y.dest !== truck.hub);
@@ -416,8 +419,9 @@ describe("5: the lease minimum last week, and on Money", () => {
     await withGame(g, () => {
       const r = weekRent(w, truck)!;
       const x = leaseWeekPaid(w, c)!;
-      expect(x.minFd).toBe(Math.round(r.minimumFd));
-      expect(x.paidFd).toBe(Math.min(Math.round(r.minimumFd), Math.round(r.paidFd)));
+      // Page batch P20, item 10: the minimum in the ledger's cents first, the figure the week's close posts.
+      expect(x.minFd).toBe(Math.round(ledgerFd(r.minimumFd)));
+      expect(x.paidFd).toBe(Math.min(Math.round(ledgerFd(r.minimumFd)), Math.round(r.paidFd)));
     });
     // A week played to its close: the engine's own line where cash paid part, else the books' line that the loads paid it.
     const seen: { minimumFd: number; paidFd: number; takenFd: number; truckId: number; companyId: number }[] = [];
@@ -432,7 +436,7 @@ describe("5: the lease minimum last week, and on Money", () => {
       if (seen.length > 0) {
         expect(lines).toEqual([]);
         expect(leaseMinimumLine(w, seen[0]!)).toMatch(/^Last week's lease minimum was [\d,]+: /);
-      } else expect(lines).toEqual([PENDING.todayLeasePaid(fdFull(Math.round(weekRent(w, truck)?.minimumFd ?? 0)))]);
+      } else expect(lines).toEqual([PENDING.todayLeasePaid(fdFull(Math.round(ledgerFd(weekRent(w, truck)?.minimumFd ?? 0))))]);
       // The day after, nothing.
     });
     w.t += day;

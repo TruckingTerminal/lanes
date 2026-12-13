@@ -448,7 +448,7 @@ describe("5: the idle card leads with the next round, the later load second", ()
 describe("7: words", () => {
   it("the either week says as planned; the reach lines never say as you set it; the receiver line says whose time, from the truck's plan", async () => {
     expect(PENDING.cashMinimum("120", "either")).toBe("120 to the lessor toward this week's lease minimum (next week's if it delivers after Sunday, as planned)");
-    expect(PENDING.reachNoLoad("180", "180", "growing", "800", null, 24)).toBe("Looking 180 mi out for a load: 180 mi in your dispatcher's rules, plus 180 mi for each day with no load after the first, up to 800 mi.");
+    expect(PENDING.reachNoLoad("180", "180", "growing", "800", null, 24)).toBe("Looking 180 mi out for a load: 180 mi in your dispatcher's rules, plus 180 mi a day with no load after the first, added by the hour, up to 800 mi.");
     expect(PENDING.reachNoLoad("180", "180", "soon", "800", null, 24)).not.toContain("as you set it");
     expect(PENDING.reachNoLoad("800", "800", "never", "800", null, 24, "800")).not.toContain("as you set it");
     expect(PENDING.reachNoLoad("800", "180", "widest", "800", null, 24)).not.toContain("as you set it");
@@ -632,8 +632,17 @@ describe("the producer's amendments after the eleventh preview", () => {
       d.awayDays = hm.afterDays - 4;
       expect(homePlan(w, c, truck, { at: truck, startT: w.t }).homewardOnly).toBe(true);
       const line = insteadLine(w, c, truck);
-      expect(line).toContain("on loads that end nearer home (the driver is due home),");
+      // Page batch P20, item 8: in the lead days with labor.homeRun.leadNoFarther, the engine takes loads that end inside
+      // the home radius or no farther from home than where the truck is free (standingOrders.ts homePlan noFarther).
+      const lead = homePlan(w, c, truck, { at: truck, startT: w.t }).noFarther === true;
+      expect(lead).toBe(w.cfg.labor.homeRun?.leadNoFarther === true);
+      expect(line).toContain(lead ? `mi of ${w.net.hubs[c.homeHub]!.name}` : "on loads that end nearer home (the driver is due home),");
+      if (lead) expect(line).toContain("or no farther from it than where the truck is free (the driver is due home soon),");
       expect(line).not.toContain("anywhere");
+      // Off: the old words.
+      withCfg(g, (x) => ({ ...x, labor: { ...x.labor, homeRun: x.labor.homeRun ? { ...x.labor.homeRun, leadNoFarther: false } : x.labor.homeRun } }));
+      expect(homePlan(w, c, truck, { at: truck, startT: w.t }).noFarther ?? false).toBe(false);
+      expect(insteadLine(w, c, truck)).toContain("on loads that end nearer home (the driver is due home),");
     });
   }, 120_000);
 });

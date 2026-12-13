@@ -51,7 +51,12 @@ const find = <K extends StandingOrder["kind"]>(orders: readonly StandingOrder[],
 const def = <K extends StandingOrder["kind"]>(k: K) => find([...PLAYER_DISPATCHER_ORDERS, ...DEFAULT_ORDERS], k);
 
 /** The form as the panel shows it for these orders. */
-export function formOf(orders: readonly StandingOrder[], emptyMi = 150): DispatcherForm {
+/**
+ * `bnShare`: the Book-now field's figure with no order to book (a share): 20% over break-even as before; page batch P20, item 1,
+ * 0 with Book now first (limitsui.ts bookFirstShown), where the order's margin is over the owner's floor and the first rules
+ * book at the floor.
+ */
+export function formOf(orders: readonly StandingOrder[], emptyMi = 150, bnShare = 0.2): DispatcherForm {
   const bid = find(orders, "bid");
   const floor = find(orders, "floor");
   const repo = find(orders, "reposition");
@@ -67,7 +72,7 @@ export function formOf(orders: readonly StandingOrder[], emptyMi = 150): Dispatc
     repoRounds: repo?.afterIdleRounds ?? 2,
     repoMi: repo && typeof repo.to === "object" && "openLoadsWithinMi" in repo.to ? repo.to.openLoadsWithinMi : REPO_MI,
     bn: Boolean(bn),
-    bnPct: Math.round((bn?.breakEvenPlusPct ?? 0.2) * 100),
+    bnPct: Math.round((bn?.breakEvenPlusPct ?? bnShare) * 100),
     // The box is the offers, not the order: a contracts order that takes tenders but no offers shows it unticked.
     ct: ct?.acceptOffers === true,
     ctSpot: ct ? (ct.spotAbovePct === null ? "always" : String(ct.spotAbovePct)) : "always",

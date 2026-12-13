@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { dayOf, logDispatch, placeLegMiles, readyAheadDaysOf, roundT, placeOfHub, reachLimit, vetAllowed, whySits, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { bookNowFirstOn, dayOf, logDispatch, placeLegMiles, readyAheadDaysOf, roundT, placeOfHub, reachLimit, vetAllowed, whySits, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, rateShown } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -11,7 +11,7 @@ import { DH_CAP_LIMITS, dhCapLimits, formOf, ordersFrom } from "../src/dispatche
 import { breakdown } from "../src/explain.js";
 import { fdFull, hoursLabel, profitSigned, TRAILER_NAME } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { didLine, placeWithState, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
+import { didLine, placeWithState, readyWait, roundHH, wonFarLine, wouldBidOf } from "../src/limitsui.js";
 import { cardRoundHH, cashTerms, handOn, laterNamed, sheetCashLine, sheetCashOf, signedFd, sitFigure, sitWays } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
@@ -190,9 +190,9 @@ describe("B3: a win past the owner's own empty miles, and the reach on the switc
     const x = { regionMi: 700, margin: 0.05, cheapOut: false };
     const line = emptyLine(w, c);
     // Page batch P9, item 5: the rate, the owner's figure again each day after the first (reach.perDay 1).
-    expect(line).toMatch(/^It sends a truck up to (\d+) mi empty to a pickup, plus \1 mi for each day with no load after the first, up to 800 mi\. You can change the \1 in the dispatcher's form\.$/);
+    expect(line).toMatch(/^It sends a truck up to (\d+) mi empty to a pickup, plus \1 mi a day with no load after the first, added by the hour, up to 800 mi\. You can change the \1 in the dispatcher's form\.$/);
     expect(noRunLine(w, c, x)).toBe(PENDING.limitsNoRunStays);
-    expect(PENDING.limitsEmptyMiWidens("180", "800", "180", 24)).toBe("It sends a truck up to 180 mi empty to a pickup, plus 180 mi for each day with no load after the first, up to 800 mi. You can change the 180 in the dispatcher's form.");
+    expect(PENDING.limitsEmptyMiWidens("180", "800", "180", 24)).toBe("It sends a truck up to 180 mi empty to a pickup, plus 180 mi a day with no load after the first, added by the hour, up to 800 mi. You can change the 180 in the dispatcher's form.");
     // The reach rule off: the plain sentence, and the old last line.
     withLimits(g, { reach: { enabled: false, perDay: 1, capMult: 2 } });
     expect(emptyLine(w, c)).toMatch(/^It sends a truck up to \d+ mi empty to a pickup\./);
@@ -224,9 +224,10 @@ describe("B4: the idle card's nothing-lines say what is counted, and follow a fo
     // Page batch P9, item 1: the load the count counts is named (before, "1 load it would take is ready ..."); the others said.
     const named = (await withGame(g, () => laterNamed(w, c, truck)))!;
     expect(named.row.l.id).toBe(later.id);
-    const named0 = PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, later.originPlace), placeWithState(w, later.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book, readyAheadDaysOf(w, c));
+    const named0 = PENDING.sitNothingLaterNamed(trailer, mi, hh, placeWithState(w, later.originPlace), placeWithState(w, later.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, readyT), profitSigned(named.row.profitBook), 0, named.book, readyAheadDaysOf(w, c), readyWait(w, truck, later)?.wait ?? null, bookNowFirstOn(w, c));
     expect(line).toBe(`${named0} ${PENDING.sitNothingOthers(1)}`);
-    expect(line).toMatch(/^No dry van load within \d+ mi your dispatcher would bid on at \d\d:00 as the board stands\. .+ → .+, \d+ mi away, is ready /);
+    // Page batch P20, item 6: the named line's short lead.
+    expect(line).toMatch(/^Nothing within \d+ mi to bid on at \d\d:00\. .+ → .+, \d+ mi away, is ready /);
   }, 120_000);
 
   it("the drafts", () => {

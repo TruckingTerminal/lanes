@@ -5,7 +5,8 @@ import { PENDING } from "../copy-pending.js";
 import { PENDING_RULES } from "../copy-pending-rules.js";
 import { DISPATCHER } from "../copy.js";
 import { DH_CAP, dhCapLimits } from "../dispatcherform.js";
-import { cashShareWords, emptyRunShown, runCounted } from "../limitsui.js";
+import { cashShareWords, emptyRunShown, roundHoursWords, runCounted } from "../limitsui.js";
+import { oddsWords } from "../rolling.js";
 import { PLAYER_DISPATCHER_ORDERS } from "../game.js";
 
 /** The director's §29 words: "within two hours". */
@@ -43,6 +44,28 @@ function limitsRows(cfg: EconomyConfig): { emptyMi: string; run: [string, string
 
 /** The Book loads between rounds row's words (the limits on or off). */
 const bookNowGuide = "Takes a load at its book-now price when it clears break-even plus your margin; the margin shrinks the longer the truck sits and the farther its driver is from home";
+/**
+ * Page batch P20, item 11: the next ruleset's switches as the guide reads them, from the config alone (the guide's reader
+ * is a person, whose company the dispatcher's limits bind when they are on): Book now first (dispatcher.limits.bookNowFirst),
+ * the planner's two free times (windows.planFromUsual), the loads ready ahead (readyAheadDays), a new company's night in a
+ * town (businesses.parking.townByDefault) and the way home (labor.homeRun).
+ */
+const bookFirstCfg = (cfg: EconomyConfig): boolean => cfg.dispatcher.limits.enabled && cfg.dispatcher.limits.bookNowFirst?.enabled === true;
+const homeRunCfg = (cfg: EconomyConfig): { callOff: boolean; leadNoFarther: boolean; noIdleFuelOnDaysOff: boolean } | null => {
+  const k = (cfg.labor as { homeRun?: { callOff: boolean; leadNoFarther: boolean; noIdleFuelOnDaysOff: boolean } }).homeRun;
+  return cfg.dispatcher.limits.enabled && k ? k : null;
+};
+/** "When it works": the rounds' hours, the looks for Book now and the planner's free times, and the way home, from the config. */
+function whenItWorks(cfg: EconomyConfig): string {
+  const lim = cfg.dispatcher.limits;
+  const usual = lim.enabled && cfg.windows?.enabled === true && cfg.windows.planFromUsual === true ? cfg.windows.planAheadHoursHuman : null;
+  const ahead = lim.enabled ? Math.max(0, Math.floor(lim.readyAheadDays ?? 0)) : 0;
+  // The way home (labor.homeRun), where it binds: its own paragraphs, the table's home row left as it was.
+  const k = homeRunCfg(cfg);
+  const home = k ? PENDING.guideHomeRun(String(cfg.map.nearbyRadiusMi), k.callOff, k.leadNoFarther && cfg.labor.dueHomePlan?.enabled === true, k.noIdleFuelOnDaysOff) : [];
+  return [...PENDING.guideRounds(roundHoursWords({ cfg }), bookFirstCfg(cfg) ? cfg.bookNow.autoEveryHours : null, usual, ahead), ...home].map(p).join("");
+}
+
 /** The old move order's row (the limits off, or the run rule off). */
 const moveIdleGuide = "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer";
 /** The home rule's row (the limits on or off). */
@@ -70,11 +93,15 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
     [`${PENDING.floorLabel} … %`, PENDING.floorGuide],
     [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
     [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
-    [`${DISPATCHER.bookNow} … %`, bookNowGuide],
+    // Page batch P20, items 2 and 11: with Book now first, the form's own label and what the order then does.
+    bookFirstCfg(cfg) ? [`${PENDING.bookFirstLabel} … %`, PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }))] : [`${DISPATCHER.bookNow} … %`, bookNowGuide],
     lim.run ?? [`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, moveIdleGuide],
     [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
   ];
-  if (night.stopInTown) rows.push([PENDING.nightStopSwitchName, night.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(night.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel]);
+  // Page batch P20, items 7 and 11: a new company starts with it ticked (businesses.parking.townByDefault), and what the
+  // shoulder costs, the ticket and the patrol's odds from the config (sites.ts).
+  const town = cfg.dispatcher.limits.enabled && night.townByDefault === true && cfg.businesses.enabled ? PENDING.guideNightTown(String(night.shoulderFineFd), oddsWords(night.patrolOdds)) : "";
+  if (night.stopInTown) rows.push([PENDING.nightStopSwitchName, `${night.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(night.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}${town}`]);
   // Page batch P11, item 9: one style in the second column: every row ends with a period, as the rows of more than one
   // sentence already did.
   return rows.map(([rule, does]) => [rule, ended(does)]);
@@ -125,7 +152,9 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
                 ["Bring drivers home", homeGuide(cfg)],
               ],
         ) +
-        p(`Each truck bids on up to ${cfg.board.maxBidsPerTruckPerRound} loads a round, most profitable first; it wins at most one. You get ${cfg.board.freeStandingOrders} standing orders plus a floor.`),
+        p(`Each truck bids on up to ${cfg.board.maxBidsPerTruckPerRound} loads a round, most profitable first; it wins at most one. You get ${cfg.board.freeStandingOrders} standing orders plus a floor.`) +
+        // Page batch P20, item 11: when the dispatcher works, from the config.
+        (cfg.dispatcher.limits.enabled ? whenItWorks(cfg) : ""),
     },
     {
       id: "hours",

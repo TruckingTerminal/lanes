@@ -201,7 +201,9 @@ describe("the truck card's next load: one card and a fold (ruling 4 of 2026-12-0
     const buttons = (x: NextCard) => {
       const v = NextLoadCard({ t: truck, x });
       // Page batch P11, item 1: Book now sits in a TwoTap, whose children are the button given its first tap: read as drawn.
-      return { bid: find(v, "nextbid").length, all: JSON.stringify(v, (k, val) => (k === "__o" || k === "_owner" || k === "__" || k === "_parent" ? undefined : k === "children" && typeof val === "function" ? val(() => undefined) : val)) };
+      // Page batch P20, item 10: Bid sits in a TwoTap too, so it is counted as drawn.
+      const all = JSON.stringify(v, (k, val) => (k === "__o" || k === "_owner" || k === "__" || k === "_parent" ? undefined : k === "children" && typeof val === "function" ? val(() => undefined) : val));
+      return { bid: (all.match(/"class":"nextbid"/g) ?? []).length, all };
     };
     try {
       await withGame(g, () => {
@@ -258,7 +260,7 @@ describe("what the dispatcher did, and the notice before an empty move", () => {
       expect(lines[1]).toContain(`ran empty to ${w.net.hubs[3]!.name}`);
       // The bid's empty miles as the entry kept them; past the owner's own figure (page batch P5, B3; since page batch P19,
       // item 3, the entry's own ownerMi) it says so, and with no load for under a day (noLoadHours), without the hours.
-      expect(lines[4]).toContain(`, ${own + 110} mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load):`);
+      expect(lines[4]).toContain(`, ${own + 110} mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther by the hour while a truck has no load):`);
       expect(lines[4]).toContain("won, profit about +200 FD");
       expect(DispatcherDid({ c })).not.toBeNull();
     });

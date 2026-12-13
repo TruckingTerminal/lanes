@@ -1,18 +1,18 @@
 import type { JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { handReachMi, homeMiles, hubMiles, placeOfHub, readyAheadDaysOf, repositionNotice, resting, type Company, type Truck, type World } from "@lanes/engine";
+import { bookNowFirstOn, handReachMi, homeMiles, hubMiles, placeOfHub, readyAheadDaysOf, repositionNotice, resting, type Company, type Truck, type World } from "@lanes/engine";
 import { rateShown } from "../board.js";
 import { PENDING } from "../copy-pending.js";
 import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
-import { bidsNow, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
+import { bidsNow, bookFirstShown, nextLookLine, wouldBookOf, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, stuckTrucks, wallTrucks, withDaysOffWarning } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, setTab, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
-import { bookedSitOf, nextBookTap, nextHeldLine, reachShown, reachStepMi, reachWidest, sitCostLine } from "../sitsui.js";
+import { bookedSitOf, handBidTap, nextBookTap, nextHeldLine, reachShown, reachStepMi, reachWidest, sitCostLine } from "../sitsui.js";
 import { setTapConfirm, TwoTap } from "./SitsUI.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
@@ -55,6 +55,12 @@ export function LimitsSheet(): JSX.Element | null {
   return <SheetBody key={S.limitsSheet} />;
 }
 
+/** Page batch P20, item 2: the owner's own Book now margin the sheet keeps (switchOnOrders), "5%", or null at 0 or none. */
+function ownBookNowPlus(c: { orders: readonly { kind: string }[] }): string | null {
+  const o = c.orders.find((x): x is { kind: "bookNow"; breakEvenPlusPct: number } => x.kind === "bookNow");
+  return o && o.breakEvenPlusPct > 0 ? `${Math.round(o.breakEvenPlusPct * 100)}%` : null;
+}
+
 function SheetBody(): JSX.Element {
   const w = S.game!.w;
   const c = carrierCo();
@@ -73,7 +79,7 @@ function SheetBody(): JSX.Element {
   const outside = truck && x.regionMi !== null && homeMi > x.regionMi ? PENDING.limitsTruckOutside(truckNumber(w, truck), fdFull(Math.round(homeMi)), placeWithState(w, placeOfHub(c.homeHub))) : null;
   const go = () => {
     closeSheet();
-    act({ type: "set_standing_orders", orders: switchOnOrders(c.orders, x, run ? w.cfg.dispatcher.limits.emptyRun.maxMi : null, defaultEmptyMi(w)) }, PENDING.limitsSaved, "dispatcher:on", "carrier");
+    act({ type: "set_standing_orders", orders: switchOnOrders(c.orders, x, run ? w.cfg.dispatcher.limits.emptyRun.maxMi : null, defaultEmptyMi(w), bookFirstShown(w)) }, PENDING.limitsSaved, "dispatcher:on", "carrier");
   };
   return createPortal(
     <>
@@ -109,6 +115,8 @@ function SheetBody(): JSX.Element {
           </div>
           {/* Page batch P4, U2: a pick over break-even eases as a truck sits (bookNow.desperation), said where it's picked. */}
           {x.margin > 0 ? <p class="muted small limitseases">{PENDING.limitsFloorEases(w.cfg.bookNow.desperation.idleHours)}</p> : null}
+          {/* Page batch P20, item 2: the first rules carry the order to book at Book now over this floor (switchOnOrders). */}
+          {bookFirstShown(w) ? <p class="muted small limitsbookfirst">{PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c))}</p> : null}
           <label class="row limitstick">
             <input type="checkbox" id="limits-cheapout" checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
             <span>{PENDING.limitsCheapOut}</span>
@@ -138,7 +146,7 @@ function SheetBody(): JSX.Element {
 export function noRunLine(w: World, c: Company, x: LimitsChoice): string {
   if (!reachShown(w)) return PENDING.limitsNoRun(null, null);
   let owner = -1;
-  for (const o of switchOnOrders(c.orders, x, null, defaultEmptyMi(w))) if ((o.kind === "bid" || o.kind === "bookNow") && o.maxDeadheadMi > owner) owner = o.maxDeadheadMi;
+  for (const o of switchOnOrders(c.orders, x, null, defaultEmptyMi(w), bookFirstShown(w))) if ((o.kind === "bid" || o.kind === "bookNow") && o.maxDeadheadMi > owner) owner = o.maxDeadheadMi;
   if (owner < 0) return PENDING.limitsNoRun(null, null);
   const widest = reachWidest(w, owner);
   // Page batch P5, B3: the widening is said where the reach is given (emptyLine); this line keeps only that the truck stays.
@@ -421,6 +429,8 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
   const bidIn = w.manualBids.get(t.id)?.loadId === l.id;
   const suggest = x.row.suggest;
   const held = nextHeldLine(w, x.row);
+  const look = nextLookLine(w, c, t, x);
+  const lookThis = look !== null && wouldBookOf(w, c, t)?.loadId === l.id;
   const bid = () => {
     if (suggest === null) return;
     S.handBids.set(l.id, { rate: suggest, be: x.row.be, truckId: t.id, from: w.net.places[l.originPlace]!.name, to: w.net.places[l.destPlace]!.name });
@@ -439,7 +449,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {/* Page batch P2, G5: when loading starts later than the arrival, the card says the truck waits for it. */}
       <p class="small">{x.loadT > x.pickupT + 0.5 ? PENDING.nextCardWhenWaits(whenAt(w, x.pickupT), whenAt(w, x.loadT), whenAt(w, x.deliverByT)) : PENDING.nextCardWhen(whenAt(w, x.pickupT), whenAt(w, x.deliverByT))}</p>
       {/* Page batch P4, L4: a load the dispatcher won't take (its mark) says only when it's ready. */}
-      {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)))}</p> : null}
+      {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)), bookNowFirstOn(w, ownerOf(t)))}</p> : null}
       {/* Page batch P9, item 4: the time the job takes, the span its rank a day is worked out over (nextTakes), in place of
           the rate; item 7: a profit that rounds to 0 reads "0" (profitSigned). */}
       <p class="small">{PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x))}</p>
@@ -447,13 +457,15 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {/* Page batch P9, item 3: what the lease holds of it toward the owner's own truck, the load sheet's figure. */}
       {held ? <p class="small muted nextheld">{held}</p> : null}
       <p class="muted small">{PENDING.nextCardLeaves(to, x.outRatio.toFixed(2))}</p>
-      {x.mark ? <p class="small warn nextmark">{nextMarkLine(w, ownerOf(t), x.mark)}</p> : null}
+      {/* Page batch P20, item 3: the next look for Book now, where it books this load or another before the round. */}
+      {x.mark && !lookThis ? <p class="small warn nextmark">{nextMarkLine(w, ownerOf(t), x.mark, t, x)}</p> : null}
+      {look ? <p class="small nextbidline nextlook">{look}</p> : null}
       {/* Page batch P14, item 3: a load the dispatcher bids on at the next round: its rate, the round and the profit if it wins. */}
-      {x.bid ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}
+      {x.bid && !look ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}
       <div class={isPhone() ? "stack" : "row"}>
         {/* Page batch P11, item 1: Book now takes P9's second tap, the row with the card's own lane, empty miles and profit
-            (sitsui.ts nextBookTap); the row's action is the one tap's book, days-off warning and all. Bid stays one tap
-            (a bid can be withdrawn: cancel_bid). Page batch P12, items 1 and 3: with the truck, the row says its wait for a load
+            (sitsui.ts nextBookTap); the row's action is the one tap's book, days-off warning and all. Bid was one tap
+            (a bid can be withdrawn: cancel_bid); page batch P20, item 10: it asks first too (handBidTap). Page batch P12, items 1 and 3: with the truck, the row says its wait for a load
             ready later, and a red Book now's one sentence (sitsui.ts bookAsk). */}
         <TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>
           {(tap) => (
@@ -463,10 +475,15 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
             </Btn>
           )}
         </TwoTap>
+        {/* Page batch P20, item 10 (the player's change 9): Bid asks first, in the confirm row (sitsui.ts handBidTap). */}
         {suggest !== null && !bidOut && !bidIn ? (
-          <Btn sm class="nextbid" onClick={bid}>
-            {PENDING.nextCardBid(suggest.toFixed(2))}
-          </Btn>
+          <TwoTap t={t} x={handBidTap(w, l, t, suggest, "card")} go={bid}>
+            {(tap) => (
+              <Btn sm class="nextbid" onClick={tap}>
+                {PENDING.nextCardBid(suggest.toFixed(2))}
+              </Btn>
+            )}
+          </TwoTap>
         ) : null}
       </div>
     </div>

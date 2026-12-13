@@ -338,7 +338,8 @@ describe("5: one name for each of the dispatcher's rules, and the guide's table 
       `${PENDING.floorLabel} … %`,
       `${DISPATCHER.homeAfter} … days`,
       PENDING.limitsCheapOut,
-      `${DISPATCHER.bookNow} … %`,
+      // Page batch P20, items 2 and 11: with Book now first, the form's own label for the order.
+      `${GAME_CONFIG.dispatcher.limits.bookNowFirst?.enabled === true ? PENDING.bookFirstLabel : DISPATCHER.bookNow} … %`,
       `${PENDING.runFormLead} … ${PENDING.runFormRounds} … mi`,
       `${PENDING.contractsFormLabel} …`,
       ...(GAME_CONFIG.businesses.parking.stopInTown ? [PENDING.nightStopSwitchName] : []),
@@ -346,7 +347,7 @@ describe("5: one name for each of the dispatcher's rules, and the guide's table 
     expect(first).toEqual(want);
     // The form draws them in that order, from the same strings.
     const form = src("ui", "panels", "Dispatcher.tsx");
-    const order = ["DISPATCHER.bidAtClears", "PENDING.emptyUpToPickup", 'only="region"', "{limits ? floorRows : null}", "DISPATCHER.homeAfter}", 'only="cheapOut"', "{DISPATCHER.bookNow}", "{PENDING.runFormLead}", "{PENDING.contractsFormLabel}", "name={PENDING.nightStopSwitchName}"];
+    const order = ["DISPATCHER.bidAtClears", "PENDING.emptyUpToPickup", 'only="region"', "{limits ? floorRows : null}", "DISPATCHER.homeAfter}", 'only="cheapOut"', "PENDING.bookFirstLabel : DISPATCHER.bookNow}", "{PENDING.runFormLead}", "{PENDING.contractsFormLabel}", "name={PENDING.nightStopSwitchName}"];
     const at = order.map((x) => form.indexOf(x));
     for (const i of at) expect(i).toBeGreaterThan(-1);
     for (let i = 1; i < at.length; i++) expect(at[i]!).toBeGreaterThan(at[i - 1]!);

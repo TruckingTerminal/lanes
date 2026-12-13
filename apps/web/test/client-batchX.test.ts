@@ -96,7 +96,9 @@ describe("client batch X: QA's 0.25.0 replay", () => {
 
   it("fail 5: with the mid-leg town on and chosen, tonight's line says the rule, never the shoulder outright", async () => {
     const b = GAME_CONFIG.businesses;
-    const MID = { ...WIN, businesses: { ...b, enabled: true, parking: { ...b.parking, stopInTown: true, stopInTownMidLeg: true } } };
+    // Page batch P20, item 7: the rule's line as it stood (businesses.parking.townByDefault off); with it on the strip reads
+    // the engine's plan (trips.ts nightPlanOf), dispatcher-p20-page's.
+    const MID = { ...WIN, businesses: { ...b, enabled: true, parking: { ...b.parking, stopInTown: true, stopInTownMidLeg: true, townByDefault: false } } };
     const { g, w, c, truck } = await started(41, MID);
     for (const s of w.sites) s.spaces = 0; // no site with room: what's left is a town or the shoulder
     c.nightStop = "town" as typeof c.nightStop;

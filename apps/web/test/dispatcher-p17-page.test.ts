@@ -11,7 +11,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { FLOOR_MAX_PCT, formOf, ordersFrom } from "../src/dispatcherform.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { sitCostOf } from "../src/ledger.js";
-import { didLine, didLines, forgetShown, insteadLine, nextBidOf, nextThree, noBidLine, placeWithState, slotTakenLine, type NextCard } from "../src/limitsui.js";
+import { didLine, didLines, forgetShown, insteadLine, nextBidOf, nextThree, noBidLine, placeWithState, slotTakenLine, usualShown, type NextCard } from "../src/limitsui.js";
 import { fdFull, hoursLabel } from "../src/format.js";
 import { dayDrivenMin, ticketWithPointer } from "../src/rolling.js";
 import { queuedJob } from "../src/sitsui.js";
@@ -666,7 +666,8 @@ describe("the producer's amendments", () => {
       const l = loadFrom(g, truck, truck.hub, { bookNow: 3, ceiling: 4 }, lanes.indexOf(far));
       expect(g.act({ type: "book_load", truckId: truck.id, loadId: l.id }).ok).toBe(true);
       expect(dispatcherWouldBid(g.w, c, truck)?.skip).toBe("notFree");
-      expect(insteadLine(g.w, c, truck)).toContain("often sooner");
+      // Page batch P20, item 5: with windows.planFromUsual, the usual free time in place of "often sooner".
+      expect(insteadLine(g.w, c, truck)).toContain(usualShown(g.w, c) ? "usually free about" : "often sooner");
       const d = g.w.staff[truck.driverId - 1]!;
       const home = c.homeHub;
       // Ordered, and the load ends away from home: page batch P18, item 3, what the home rule does for the truck after it.
@@ -680,7 +681,7 @@ describe("the producer's amendments", () => {
       expect(lines44(line)).toBeLessThanOrEqual(6);
       // Not ordered: the usual line again.
       d.wantsHome = false;
-      expect(insteadLine(g.w, c, truck)).toContain("often sooner");
+      expect(insteadLine(g.w, c, truck)).toContain(usualShown(g.w, c) ? "usually free about" : "often sooner");
       c.homeHub = home;
     });
   });

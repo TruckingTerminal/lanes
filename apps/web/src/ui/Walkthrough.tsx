@@ -416,6 +416,12 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
   const c = g?.player;
   const pending = g && c ? currentStep() : null;
   const ready = useSettled(pending ? `say:${pending.id}` : null);
+  // Page batch P20, item 10 (the player's change 7): on a phone the sheet rises as her step is due here, before her card is
+  // placed, so it never sits behind the half sheet while the settle runs; stepIntoView then brings it under the bar.
+  const due = pending && g && c && !(only ? pending.id !== only : pending.id === "paid") && momentHere(pending) ? pending.id : null;
+  useEffect(() => {
+    if (due !== null && isPhone() && S.sheet !== "full") setSheet("full");
+  }, [due]);
   if (!ready) return null;
   if (!g || !c || kindInView(g) === "brokerage" || c.liquidatingSince !== null) return null;
   const step = currentStep();
@@ -442,7 +448,9 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
           ))}
           <div class="row">
             {/* Page batch P14, item 8: a next step's moment in the same card is read from its top. */}
-            <Btn sm primary onClick={(ev: MouseEvent) => (mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
+            {/* Page batch P20, item 10 (the player's change 7): inside another card (the pay card's "Getting paid", `only`) her
+                Next is not filled as the card's own OK is, so the two read apart by class as well as by the frame's outline. */}
+            <Btn sm primary={!only} onClick={(ev: MouseEvent) => (mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
               {CAPTION.next}
             </Btn>
             {step.id === "law" && S.tab !== "company" ? (

@@ -2,7 +2,7 @@ import { recentStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import { condition, crewed, hubMiles, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Load, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { condition, crewed, homeOrderOf, hubMiles, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Load, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
 import { DISPATCHER, HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
@@ -144,6 +144,33 @@ export function orderedLine(w: World, c: Company, t: Truck): string | null {
   return null;
 }
 
+/**
+ * Page batch P20, item 8 (the director's ruling 3, rule 1): with days off ordered and labor.homeRun.callOff binding the
+ * company (labor.ts homeOrderOf canCallOff), a "Call off" button whose confirm row (callOffTap) sends call_off_home: it
+ * clears the seated drivers' order for days off and nothing else (labor.ts callOffHome); a posted run home is withdrawn.
+ */
+export function callOffTap(w: World, t: Truck): { key: string; sig: string; ask: string; go: string } | null {
+  const o = homeOrderOf(w, t);
+  if (!o?.canCallOff) return null;
+  const c = ownerOf(t);
+  const running = t.status === "repositioning" && t.targetHub === c.homeHub;
+  return { key: "calloffhome", sig: `${w.round}:${t.status}:${o.due ? 1 : 0}`, ask: PENDING.callOffHomeAsk(o.due, running), go: PENDING.callOffHome };
+}
+function CallOffHome({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const x = callOffTap(w, t);
+  if (!x) return null;
+  return (
+    <TwoTap t={t} x={x} go={() => act({ type: "call_off_home", truckId: t.id }, PENDING.callOffHomeDone)}>
+      {(tap) => (
+        <Btn sm class="callofhome" onClick={tap}>
+          {PENDING.callOffHome}
+        </Btn>
+      )}
+    </TwoTap>
+  );
+}
+
 function SendHomeActions({ t, primary, card }: { t: Truck; primary?: boolean; card?: boolean }): JSX.Element | null {
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
@@ -153,7 +180,9 @@ function SendHomeActions({ t, primary, card }: { t: Truck; primary?: boolean; ca
   const owner = crew.some((d) => d.owner);
   const days = homeDays(c);
   // Page batch P17, item 5: on the truck card the order's own line under the lease line says it (orderedLine), so not twice.
-  if (crew.every((d) => d.wantsHome)) return card ? null : <p class="muted small">{homeTimeLine(w, c, t)}</p>;
+  // Page batch P20, item 8 (the player's change 5): an idle truck outside the home market keeps its run-home buttons with days
+  // off ordered (the home rule orders them once the driver is due): send_home runs it home now (actions.ts).
+  if (crew.every((d) => d.wantsHome) && !(card && t.status === "idle" && !atHomeMarket(w, c, t))) return card ? null : <p class="muted small">{homeTimeLine(w, c, t)}</p>;
   // Page batch P11, item 3: the queued line names the job the run home follows, the miles home from its end when the page
   // names one, and that a load booked ahead goes first (trips.ts setIdle).
   if (t.homeAfter === "work") {
@@ -837,6 +866,8 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           <p class="muted">{kind}</p>
           {/* Page batch P17, item 5: an order to go home, while it stands. */}
           {ordered ? <p class="muted small ordered">{ordered}</p> : null}
+          {/* Page batch P20, item 8: days off ordered can be called off until they start (labor.homeRun.callOff). */}
+          <CallOffHome t={t} />
         </div>
       </div>
       <p>

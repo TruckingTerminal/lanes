@@ -11,7 +11,7 @@ import { DISPATCHER, MONTH } from "../src/copy.js";
 import { PENDING, PENDING_EXPLAIN } from "../src/copy-pending.js";
 import { fdFull, profitSigned, shortDate } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { fuelTaxSoFar, sitCostOf } from "../src/ledger.js";
+import { fuelTaxSoFar, ledgerFd, sitCostOf } from "../src/ledger.js";
 import { didEarlierLines, didLine, didLines, DID_EARLIER, DID_LINES, homeAfterLine, insteadLine, nextThree, otherBidsBest, placeWithState, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { wallLine } from "../src/logic.js";
 import { deliveredCash, payLine, payProfit, wholeLine, type PayLine, type TruckBefore } from "../src/rolling.js";
@@ -637,12 +637,13 @@ describe("7: Home time and a load that pays the minimum", () => {
       // No load: the line as before.
       const r0 = weekRent(w, truck)!;
       expect(truck.lease).not.toBe("owned");
-      const unpaid0 = Math.round(r0.minimumFd) - Math.round(r0.paidFd);
+      // Page batch P20, item 10: the minimum in the ledger's cents first (ledger.ts ledgerFd), the figure the week's close posts.
+      const unpaid0 = Math.round(ledgerFd(r0.minimumFd)) - Math.round(r0.paidFd);
       expect(unpaid0).toBeGreaterThan(0);
       expect(minimumPaidByLoad(w, truck, unpaid0)).toBeNull();
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's ${fdFull(unpaid0)} unpaid lease minimum is due ${weekClosesAt(w)}.`);
       // The truck card's figures: paid of the minimum, and the unpaid is their difference.
-      expect(leaseLine(w, truck)).toContain(`${fdFull(Math.round(r0.paidFd))} of ${fdFull(Math.round(r0.minimumFd))} paid`);
+      expect(leaseLine(w, truck)).toContain(`${fdFull(Math.round(r0.paidFd))} of ${fdFull(Math.round(ledgerFd(r0.minimumFd)))} paid`);
     });
     // A load booked: its lessor share, when it delivers before the close.
     clearBoard(g);
@@ -650,7 +651,7 @@ describe("7: Home time and a load that pays the minimum", () => {
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: l.id }).ok).toBe(true);
     await withGame(g, () => {
       const r = weekRent(w, truck)!;
-      const unpaid = Math.round(r.minimumFd) - Math.round(r.paidFd);
+      const unpaid = Math.round(ledgerFd(r.minimumFd)) - Math.round(r.paidFd); // page batch P20, item 10: in the ledger's cents first
       const share = Math.round(w.cfg.costs.npcLeaseShareOfGross * l.clearedRate * l.miles);
       expect(freeOf(w, truck).run.t).toBeLessThan(weekCloseT(w));
       expect(minimumPaidByLoad(w, truck, unpaid)).toBe(Math.min(unpaid, share));
@@ -757,7 +758,7 @@ describe("9: the books' month in days", () => {
     // Before the close, the next close is the close itself; after it, one period later.
     expect(p.closes.before).toBe(p.closes.closedT);
     expect(p.closes.after! - p.closes.before!).toBe(days * w.cfg.time.gameMinutesPerDay);
-    expect(PENDING.moneyFuelTaxNote("0.20", "Fri Mar 2 00:00", days)).toBe("0.20 FD for each gallon burned, charged when your books close, every 30 days: next Fri Mar 2 00:00.");
+    expect(PENDING.moneyFuelTaxNote("0.20", "Fri Mar 2 00:00", days)).toBe("0.20 FD for each gallon burned, billed when this 30-day month closes: Fri Mar 2 00:00."); // page batch P20, item 10
     expect(src("ui", "panels", "Money.tsx")).toContain("PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true), w.cfg.time.daysPerMonth)");
     // The card's days: the first month from the day the company began to the day before its close; a later one from the
     // close (its first day) to the day before the next.

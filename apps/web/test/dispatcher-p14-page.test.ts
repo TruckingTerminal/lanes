@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { bestRunFor, dayOf, dispatchLogOf, emptyRunCost, logDispatch, placeLegMiles, placeOfHub, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { bestRunFor, dayOf, homeCallOffOn, dispatchLogOf, emptyRunCost, logDispatch, placeLegMiles, placeOfHub, type Company, type DispatchLogEntry, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, profitOver, rateShown, type BoardRow } from "../src/board.js";
 import { closedMonths, monthReport, noteDelivered, shownReport, type MonthReport } from "../src/books.js";
@@ -432,7 +432,8 @@ describe("3: the Next load card says what leaving it to the dispatcher does", ()
     expect(PENDING.nextWontBook("2.40", "3.10")).toBe("Your dispatcher won't book it at 2.40 a mile, under your floor of 3.10 for it.");
     expect(PENDING.nextBidsAt("3.10", "Tue Jan 2 06:00", "+48", PENDING.nextWontBook("2.40", "3.10"))).toBe("Your dispatcher won't book it at 2.40 a mile, under your floor of 3.10 for it. Leave it and it bids 3.10 at Tue Jan 2 06:00: about +48 if it wins.");
     const card = src("ui", "LimitsUI.tsx");
-    expect(card).toContain('{x.bid ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}');
+    // Page batch P20, item 3: where the next look books this load, the look's line stands in the bid's place.
+    expect(card).toContain('{x.bid && !look ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}');
     expect(card).toContain("<p class=\"muted small\">{insteadLine(w, c, t, cards[0]!)}</p>");
   });
 });
@@ -451,8 +452,9 @@ describe("4: the fuel tax on Money before it is charged", () => {
     const today = dayOf(w.t, w.cfg);
     expect(x.closesT).toBe((Math.floor(today / per) + 1) * per * w.cfg.time.gameMinutesPerDay);
     expect(x.closesT).toBeGreaterThan(w.t);
-    // Page batch P15, item 9(a): the books' period and the next close.
-    expect(PENDING.moneyFuelTaxNote("0.50", whenAt(w, x.closesT, true), per)).toBe(`0.50 FD for each gallon burned, charged when your books close, every 30 days: next ${whenAt(w, x.closesT, true)}.`);
+    // Page batch P15, item 9(a): the books' period and the next close (page batch P20, item 10: one form of words, "this
+    // 30-day month", the period the row's "this month" reads).
+    expect(PENDING.moneyFuelTaxNote("0.50", whenAt(w, x.closesT, true), per)).toBe(`0.50 FD for each gallon burned, billed when this ${per}-day month closes: ${whenAt(w, x.closesT, true)}.`);
     expect(PENDING.moneyFuelTax).toBe("Fuel tax so far this month");
     c.fuelGalMonth = 0;
     expect(fuelTaxSoFar(w, c)).toBeNull();
@@ -555,7 +557,8 @@ describe("7: Home time after this run gives the run's cost", () => {
       truck.leaseShareWeekFd = 0;
       const long = afterHomeTap(w, c, truck, "days", 8).ask;
       if (long.includes("lease minimum")) expect(long.indexOf(said)).toBeLessThan(long.indexOf("lease minimum"));
-      expect(long.endsWith("Once set, it can't be called off.")).toBe(true);
+      // Page batch P20, item 8: where calling off is on, the row says it can be, until the days off start.
+      expect(long.endsWith(homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off.")).toBe(true);
     });
     expect(PENDING.afterDaysRun("Fresno", "212", "380", true)).toBe("from Fresno 212 mi, about 380 FD from cash");
     expect(PENDING.afterDaysConfirm("150", 2, 3, null, null)).not.toContain(": from ");

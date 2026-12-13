@@ -7,6 +7,7 @@ import {
   crewed,
   ownLoadBlock,
   pickupClosed,
+  bookNowFirstOn,
   cardBreakEvenAt,
   dayOf,
   dispatchLogOf,
@@ -17,8 +18,9 @@ import {
   expectedRepairPerMile,
   freeOf,
   fuelPrice,
+  homeCallOffOn,
   homePlan,
-  homeward,
+  homeTakes,
   homeMiles,
   hookedTrailer,
   placeLegMiles,
@@ -69,9 +71,9 @@ import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
-import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, nextThree, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
-import { sitCostOf } from "./ledger.js";
+import { ledgerFd, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
 import { truckNumber } from "./trucknos.js";
 import { truckPlan, whenAt } from "./windowsui.js";
@@ -212,7 +214,7 @@ export function creditWhole(w: World, truck: Truck, l: Load): number | null {
   // Counted against this week: the engine's credit is this week's unpaid part (weekRent's figures), all of it.
   const thisWeek = r !== null && w.cfg.dispatcher.limits.rentCredit.share === 1 && Math.abs(credit - Math.max(0, r.minimumFd - r.paidFd - r.heldFd)) < 1e-6;
   if (!thisWeek || !(credit > 0)) return Math.round(credit);
-  return Math.max(0, Math.round(r.minimumFd) - Math.round(r.paidFd) - Math.round(r.heldFd));
+  return Math.max(0, Math.round(ledgerFd(r.minimumFd)) - Math.round(r.paidFd) - Math.round(r.heldFd));
 }
 
 /**
@@ -221,7 +223,7 @@ export function creditWhole(w: World, truck: Truck, l: Load): number | null {
  */
 function minimumPaid(r: { paidFd: number; minimumFd: number }): string | null {
   const paid = Math.round(r.paidFd);
-  const min = Math.round(r.minimumFd);
+  const min = Math.round(ledgerFd(r.minimumFd));
   return paid >= min ? null : fdFull(paid);
 }
 
@@ -235,7 +237,7 @@ export function leaseLine(w: World, t: Truck): string | null {
   const r = weekRent(w, t);
   if (!r) return null;
   const paid = minimumPaid(r);
-  return PENDING.leasedMinimum(t.lease === "lessor", pct(w.cfg.costs.npcLeaseShareOfGross), paid, fdFull(Math.round(r.minimumFd)), paid === null ? null : weekClosesAt(w));
+  return PENDING.leasedMinimum(t.lease === "lessor", pct(w.cfg.costs.npcLeaseShareOfGross), paid, fdFull(Math.round(ledgerFd(r.minimumFd))), paid === null ? null : weekClosesAt(w));
 }
 
 /**
@@ -263,7 +265,7 @@ export function homeMinimumDue(w: World, t: Truck, offUntilT: number): string | 
   if (!limitsShown(w) || !c || !rentCreditOn(w, c) || t.lease === "owned") return null;
   const r = weekRent(w, t);
   if (!r || minimumPaid(r) === null || !(offUntilT > weekCloseT(w))) return null;
-  const unpaid = Math.round(r.minimumFd) - Math.round(r.paidFd);
+  const unpaid = Math.round(ledgerFd(r.minimumFd)) - Math.round(r.paidFd);
   // Page batch P15, item 7: what the load in hand's lessor share pays of it when it delivers before the close.
   const pays = minimumPaidByLoad(w, t, unpaid);
   return PENDING.homeMinimumDue(weekClosesAt(w), fdFull(unpaid), pays === null ? null : pays >= unpaid ? "all" : fdFull(pays), pays !== null && pays < unpaid ? fdFull(unpaid - pays) : null);
@@ -857,13 +859,15 @@ export function payingInReach(w: World, c: Company, t: Truck): number {
     const fuel = fuelPrice(w);
     const free = windowsOn(w) ? freeOf(v.w, v.t) : undefined;
     const allowed = vetAllowed(w, c);
-    const home = dueHome(w, c, t);
+    // Page batch P20, item 8: the engine's own home test (standingOrders.ts homeTakes, which the bid loop and the look call),
+    // with labor.homeRun.leadNoFarther in the lead days; standingOrders.ts homeward was narrower there.
+    const home = dueHome(w, c, t) ? homePlan(w, c, t, { at: t, startT: freeOf(w, t).run.t }) : null;
     for (const l of w.loads.values()) {
       // Past the reach as the engine's scan holds it (truckSits.ts pastLimit): by the quick estimate, or by the road's miles
       // for a human company with board.roadMilesHuman on (world.ts emptyMiles; page batch P2, G7).
       if (l.status !== "open" || l.equipment !== t.trailer || placeMiles(w, t.place, l.originPlace) > lim.currentMi || emptyMiles(w, c, t.place, l.originPlace) > lim.currentMi) continue;
       if (!takeable(w, c, t, l, t.hub, false, free, allowed)) continue;
-      if (home && !homeward(w, c, t, l)) continue;
+      if (home && !homeTakes(w, c, home, t.hub, l)) continue;
       if (l.ceiling >= truckFloor(v.w, c, v.t, l, cardBreakEvenAt(w, t, l, team, fuel))) n++;
     }
   }
@@ -892,10 +896,15 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   // empty (limitsui.ts homeRunPlan), never that it sits.
   const homeRun = homeRunPlan(w, c, t);
   if (homeRun && !homeRun.job) return PENDING.sitHomeRun(whenAt(w, homeRun.runT), homeRun.mi, homeRun.fd);
+  // Page batch P20, item 3: with Book now first, the next look for Book now comes before the round's bids: where it books a
+  // load for the truck (limitsui.ts lookLine, board.ts dispatcherWouldBook), the card says that first.
+  const look = lookLine(w, c, t, false);
+  if (look) return look;
   if (ans && ans.skip === null && ans.bids.length > 0) return promiseLine(w, c, t, ans, trailer);
   if (why.limit === "nothing" || !why.load) {
     // Loads in reach, every one held by the home rules (truckSits.ts WhySits.home): the truck is due home, not out of loads.
-    if (why.home?.rule === "homeward" && why.home.held > 0) return PENDING.sitHomeOnly(trailer, fdFull(w.cfg.map.nearbyRadiusMi));
+    // Page batch P20, item 8: in the lead days with labor.homeRun.leadNoFarther, the engine's test is "no farther from home".
+    if (why.home?.rule === "homeward" && why.home.held > 0) return PENDING.sitHomeOnly(trailer, fdFull(w.cfg.map.nearbyRadiusMi), homePlan(w, c, t, { at: t, startT: freeOf(w, t).run.t }).noFarther === true);
     // Page batch P2, G9: due home and at home (WhySits.home "none"): nothing leaves until the days off end, said with when
     // they end once they have started (the driver's homeUntilDay).
     if (why.home?.rule === "none") return PENDING.sitHomeNone(daysOffEnd(w, t));
@@ -933,7 +942,7 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
     const named = why.later ? laterNamed(w, c, t, roundAt) : null;
     if (named) {
       const nl = named.row.l;
-      return PENDING.sitNothingLaterNamed(trailer, fdFull(lim.currentMi), cardRoundHH(w, c, t, roundAt), placeWithState(w, nl.originPlace), placeWithState(w, nl.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, nl.readyT!), profitSigned(named.row.profitBook), named.more, named.book, readyAheadDaysOf(w, c)) + tail;
+      return PENDING.sitNothingLaterNamed(trailer, fdFull(lim.currentMi), cardRoundHH(w, c, t, roundAt), placeWithState(w, nl.originPlace), placeWithState(w, nl.destPlace), fdFull(Math.round(named.row.dh)), whenAt(w, nl.readyT!), profitSigned(named.row.profitBook), named.more, named.book, readyAheadDaysOf(w, c), readyWait(w, t, nl)?.wait ?? null, bookNowFirstOn(w, c)) + tail;
     }
     if (why.later) return PENDING.sitNothingLater(trailer, fdFull(lim.currentMi), why.later.count, whenAt(w, why.later.readyT), cardRoundHH(w, c, t, roundAt), readyAheadDaysOf(w, c)) + tail;
     return PENDING.sitNothing(trailer, fdFull(lim.currentMi)) + tail;
@@ -1479,10 +1488,27 @@ export function afterHomeTap(w: World, c: Company, t: Truck, which: "work" | "da
   return {
     key: `home:after:${which}`,
     sig: [w.round, t.status, t.loadId ?? "", t.nextLoadId ?? "", job.mi ?? "", run?.fd ?? "", due ?? "", which === "work" ? "" : days].join("|"),
-    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi, run?.fd ?? null, run?.cash ?? false, t.loadId !== null) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days, due, job.end && job.mi && run ? PENDING.afterDaysRun(job.end, job.mi, run.fd, run.cash) : null, t.loadId !== null),
+    ask: which === "work" ? PENDING.afterHomeConfirm(job.end, job.mi, run?.fd ?? null, run?.cash ?? false, t.loadId !== null) : PENDING.afterDaysConfirm(hw.deadheadWithinMi.toLocaleString("en-US"), hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length, days, due, job.end && job.mi && run ? PENDING.afterDaysRun(job.end, job.mi, run.fd, run.cash) : null, t.loadId !== null, homeCallOffOn(w, c)),
     go: which === "work" ? PENDING.sitConfirmHomeGo : PENDING.afterDaysConfirmGo,
   };
 }
+
+/**
+ * Page batch P20, item 10 (the player's change 9): a hand bid asks first, in the confirm row's form: the rate, the lane, the
+ * round it clears at (logic.ts nextRoundHour, the hour the toast gives), that it can be withdrawn until then, and what a win
+ * does. `where`: the Next load card's Bid ("card") or the load sheet's ("sheet"), each its own row.
+ */
+export function handBidTap(w: World, l: Load, t: Truck, rate: number, where: "card" | "sheet"): TapAsk {
+  const hh = nextRoundHourOf(w);
+  return {
+    key: `bid:${where}:${l.id}`,
+    sig: [w.round, rate.toFixed(2), t.status, w.manualBids.get(t.id)?.loadId ?? ""].join("|"),
+    ask: PENDING.handBidAsk(rate.toFixed(2), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), hh),
+    go: PENDING.handBidGo,
+  };
+}
+/** The next round's hour, "18:00" (limitsui.ts roundHH of the next round's minute: the round the bids clear at). */
+const nextRoundHourOf = (w: World): string => roundHH(w, roundT(w, w.round + 1));
 
 /**
  * Return lease (the truck card's, and What now?'s lease answer): what actions.ts return_lease does (capacity.ts returnLease,
@@ -1629,8 +1655,9 @@ export function leaseMinimumLine(w: World, e: { truckId: number; minimumFd: numb
   const t = w.trucks[e.truckId - 1];
   const many = (w.trucksByCompany.get(e.companyId)?.filter((x) => x.status !== "retired").length ?? 0) > 1;
   // Page batch P16, item 5: the part the loads paid as the minimum less what cash paid, in the whole figures shown.
-  const min = Math.round(e.minimumFd);
-  const taken = Math.round(e.takenFd);
+  // Page batch P20, item 10: in the ledger's cents first (ledger.ts ledgerFd), the figure the chip and the month give.
+  const min = Math.round(ledgerFd(e.minimumFd));
+  const taken = Math.round(ledgerFd(e.takenFd));
   return PENDING.todayLeaseMinimum(fdFull(taken), fdFull(min), e.paidFd >= 0.5 ? fdFull(Math.max(0, min - taken)) : null, whenAt(w, w.t), many && t ? truckNumber(w, t) : null);
 }
 
@@ -1652,7 +1679,7 @@ export function leasePaidLines(w: World, c: Company): string[] {
   for (const t of trucks) {
     const min = weeklyMinimumRentFd(w.cfg, t);
     if (!(min > 0) || (t.lease === "lessor" && (t.leasedDay ?? 0) >= day) || rentChargedAt(w, c, t.id, closeT) !== null) continue;
-    out.push(PENDING.todayLeasePaid(fdFull(Math.round(min)), trucks.length > 1 ? truckNumber(w, t) : null));
+    out.push(PENDING.todayLeasePaid(fdFull(Math.round(ledgerFd(min))), trucks.length > 1 ? truckNumber(w, t) : null));
   }
   return out;
 }
@@ -1669,7 +1696,7 @@ export function leaseWeekPaid(w: World, c: Company): { minFd: number; paidFd: nu
   for (const t of w.trucksByCompany.get(c.id) ?? []) {
     const r = weekRent(w, t);
     if (!r) continue;
-    const min = Math.round(r.minimumFd);
+    const min = Math.round(ledgerFd(r.minimumFd));
     const paid = Math.min(min, Math.round(r.paidFd));
     minFd += min;
     paidFd += paid;
@@ -1685,7 +1712,7 @@ export function satRentLine(w: World, t: Truck): string | null {
   // Page batch P12, item 10: while part is unpaid, when the rest leaves cash.
   const paid = minimumPaid(r);
   // Page batch P13, item 3: and that the lessor's share of each load pays it.
-  return PENDING.satRent(paid, fdFull(Math.round(r.minimumFd)), paid === null ? null : weekClosesAt(w), pct(w.cfg.costs.npcLeaseShareOfGross));
+  return PENDING.satRent(paid, fdFull(Math.round(ledgerFd(r.minimumFd))), paid === null ? null : weekClosesAt(w), pct(w.cfg.costs.npcLeaseShareOfGross));
 }
 
 /**

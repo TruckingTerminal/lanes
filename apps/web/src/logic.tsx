@@ -700,7 +700,7 @@ function needsInView(fleet: boolean): Need[] {
     const k = w.cfg.businesses.parking;
     out.push({
       key: "shoulder",
-      text: PENDING.needShoulder(truckNo(ticketed.id), fdFull(ticket.fd), whenAt(w, ticket.t), ticket.count, fdFull(ticket.sumFd), PENDING.nightStopSwitchName),
+      text: PENDING.needShoulder(truckNo(ticketed.id), fdFull(ticket.fd), whenAt(w, ticket.t), ticket.count, fdFull(ticket.sumFd), PENDING.nightStopSwitchName, w.net.places[ticket.place]?.name ?? null),
       tab: "fleet",
       target: ".nightstopname",
       button: PENDING.shoulderTick,

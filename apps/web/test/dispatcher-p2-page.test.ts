@@ -247,7 +247,7 @@ describe("G4: the reach lines give the widest in miles, the cap counted", () => 
     expect(g.act({ type: "set_standing_orders", orders: bidding(c.orders, 900) }).ok).toBe(true);
     expect(reachLimit(w, c, truck)).toMatchObject({ ownerMi: 800, currentMi: 800, atCap: true });
     expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load, the farthest it goes: your 900 mi counts as 800.");
-    expect(reachSheetLine(w)).toBe("After a day idle it looks this far again each day: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
+    expect(reachSheetLine(w)).toBe("After a day idle it looks this far again a day, added by the hour: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
     // The switch-on sheet's line: the widest in miles, or that it keeps looking as far as set.
     expect(PENDING.limitsNoRun(fdFull(reachWidest(w, 200).mi), "200")).toContain("up to 800 mi empty.");
     expect(PENDING.limitsNoRun(null, "900")).toBe("A truck with no load in reach stays where it is until you move it or its driver heads home. Your dispatcher keeps looking 900 mi out for a load.");

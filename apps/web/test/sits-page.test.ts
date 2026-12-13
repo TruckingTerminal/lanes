@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { emptyMiles, profitOverCredit, rentCreditFd, settlementShare, weekRent, whySits, type Company, type StandingOrder, type Truck } from "@lanes/engine";
 import { fdFull } from "../src/format.js";
+import { ledgerFd } from "../src/ledger.js";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, chipPair, clearsNear, rateShown, type BoardRow } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -182,17 +183,20 @@ describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
     const r = rowsOf(g, c, truck)[0]!;
     const credit = rentCreditFd(g.w, truck, r.l)!;
     expect(credit).toBeGreaterThan(0.5);
-    expect(rentCreditLine(g.w, truck, r.l)).toBe(PENDING.rentCreditSheet(`${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`, Math.round(credit).toLocaleString("en-US")));
+    // Page batch P20, item 10: the unpaid minimum in the ledger's cents first (ledger.ts ledgerFd), as the week's close posts it.
+    expect(rentCreditLine(g.w, truck, r.l)).toBe(PENDING.rentCreditSheet(`${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`, Math.round(ledgerFd(credit)).toLocaleString("en-US")));
     // The truck card's one line needs the limits on too.
     expect(leaseLine(g.w, truck)).toBeNull();
     withLimits(g, ALL_ON);
     const wk = weekRent(g.w, truck)!;
-    const paid = Math.round(wk.paidFd) >= Math.round(wk.minimumFd) ? null : Math.round(wk.paidFd).toLocaleString("en-US");
+    // Page batch P20, item 10: the minimum in the ledger's cents first (ledger.ts ledgerFd), as the week's close posts it.
+    const minWk = Math.round(ledgerFd(wk.minimumFd));
+    const paid = Math.round(wk.paidFd) >= minWk ? null : Math.round(wk.paidFd).toLocaleString("en-US");
     // Page batch P12, item 10: while part is unpaid, when the rest leaves cash (the week's close).
     const closes = paid === null ? null : weekClosesAt(g.w);
-    expect(leaseLine(g.w, truck)).toBe(PENDING.leasedMinimum(truck.lease === "lessor", `${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`, paid, Math.round(wk.minimumFd).toLocaleString("en-US"), closes));
+    expect(leaseLine(g.w, truck)).toBe(PENDING.leasedMinimum(truck.lease === "lessor", `${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`, paid, minWk.toLocaleString("en-US"), closes));
     // Page batch P13, item 3: and, while part is unpaid, that the lessor's share of each load pays it.
-    expect(satRentLine(g.w, truck)).toBe(PENDING.satRent(paid, Math.round(wk.minimumFd).toLocaleString("en-US"), closes, `${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`));
+    expect(satRentLine(g.w, truck)).toBe(PENDING.satRent(paid, minWk.toLocaleString("en-US"), closes, `${Math.round(g.w.cfg.costs.npcLeaseShareOfGross * 100)}%`));
     // Capped: never "X of Y" with X over Y.
     expect(PENDING.leasedMinimum(false, "25%", null, "318")).toContain("minimum met");
     expect(PENDING.satRent(null, "318")).toBe("This week's lease minimum: met.");
@@ -318,10 +322,10 @@ describe("reach (ruling 2, dispatcher.limits.reach)", () => {
     expect(reachIdleLine(g.w, c, truck)).toBe(PENDING.reachIdle("225", "150", "growing"));
     truck.idleSinceT = g.w.t - 60 * 60;
     expect(reachIdleLine(g.w, c, truck)).toBe(PENDING.reachIdle("300", "150", "widest"));
-    // Page batch P9, item 5: the rate (reach.perDay 1: this far again each day) before the most it reaches.
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again each day, up to twice this far.");
+    // Page batch P9, item 5: the rate (reach.perDay 1: this far again a day, added by the hour) before the most it reaches.
+    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again a day, added by the hour, up to twice this far.");
     withLimits(g, { enabled: true });
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again each day, up to twice this far, inside your home region.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again a day, added by the hour, up to twice this far, inside your home region.");
     // The wall card reads the dispatcher's current limit with the limits on.
     expect(wallReachMi(g.w, c, truck)).toBe(300);
     truck.idleSinceT = g.w.t - 36 * 60;
@@ -331,7 +335,7 @@ describe("reach (ruling 2, dispatcher.limits.reach)", () => {
     });
     // The live reach (0.27.0): five times the figure, never past 800 mi.
     g.w.cfg = GAME_CONFIG;
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again each day: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again a day, added by the hour: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
   }, 120_000);
 });
 

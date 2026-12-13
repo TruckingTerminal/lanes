@@ -292,7 +292,8 @@ describe("U3: the loads the idle card says pay the truck match what the player t
 describe("L4 to L7", () => {
   it("L4: a Next load card the dispatcher won't take says only when the load is ready", () => {
     expect(PENDING.nextCardNotReady("Tue 06:00", false)).toBe("Not ready until Tue 06:00.");
-    expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)))");
+    // Page batch P20, item 1: with Book now first's verb.
+    expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)), bookNowFirstOn(w, ownerOf(t)))");
     // Page batch P19, item 2: with dispatcher.limits.readyAheadDays the dispatcher reads a load from the day before it is ready.
     expect(PENDING.nextCardNotReady("Tue 06:00", true, 1)).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from the day before.");
     expect(PENDING.nextCardNotReady("Tue 06:00", true)).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from that day.");

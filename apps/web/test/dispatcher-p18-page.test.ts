@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { boardRows, type BoardRow } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
-import { DEFAULT_MARGIN, DEFAULTS_KEY, defaultEmptyMi, runWhyWords, defaultsOrders, defaultsTap, didLine, didLines, easedYours, emptyRunWhy, emptyRunWhyLine, nextBidLine, firstOrders, homeRunPlan, insteadLine, nextBidOf, nextMarkLine, nextThree, otherBidsBest, placeWithState, reachAtRound, regionWords, roundView, sheetChoice, switchOnOrders, wouldBidOf, type NextCard } from "../src/limitsui.js";
+import { bookFirstShown, DEFAULT_MARGIN, DEFAULTS_KEY, defaultEmptyMi, runWhyWords, defaultsOrders, defaultsTap, didLine, didLines, easedYours, emptyRunWhy, emptyRunWhyLine, nextBidLine, firstOrders, homeRunPlan, insteadLine, nextBidOf, nextMarkLine, nextThree, otherBidsBest, placeWithState, reachAtRound, regionWords, roundView, sheetChoice, switchOnOrders, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { emptyRun, forgetTickets, holdNeeds, holdOf, holdWhy, holdWords, lessorRowsOf, letShoulderPass, shoulderNeedOf, wholeLine, type PayLine } from "../src/rolling.js";
 import { monthBridge } from "../src/ui/MonthReport.js";
 import { STOP_RUNS_KEY, stopRunsTap } from "../src/ui/LimitsUI.js";
@@ -375,14 +375,17 @@ describe("P18 item 2: Defaults puts back a new world's rules, and asks first", (
     expect(of("bid")).toEqual([{ kind: "bid", maxDeadheadMi: mi, price: { mode: "clearsNear", pct: 0 } }]);
     expect(of("floor")).toEqual([{ kind: "floor", breakEvenPlusPct: DEFAULT_MARGIN, cheapOut: false }]);
     expect(of("reposition")).toEqual([]);
-    expect(of("bookNow")).toEqual([]);
+    // Page batch P20, item 1: with Book now first (on in the live levers), Defaults puts back the order to book between rounds
+    // at the floor and the bid's empty miles, never the owner's own; off, none, as before.
+    expect(bookFirstShown(g.w)).toBe(true);
+    expect(of("bookNow")).toEqual([{ kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: mi }]);
     expect(of("contracts")).toEqual([{ kind: "contracts", acceptOffers: false, spotAbovePct: null, maxDeadheadMi: mi }]);
     expect(of("homeTime")).toEqual([{ kind: "homeTime", afterDays: 10, restDays: 3 }]);
     expect(of("region")).toEqual([{ kind: "region", radiusMi: g.w.cfg.dispatcher.limits.defaultRegionMi ?? null }]);
     // The same rules a new company's switch-on sheet saves at its defaults.
     const { c: fresh } = await game(7_192);
     const x = sheetChoice(g.w, { ...fresh, orders: fresh.orders.filter((o) => o.kind !== "region") });
-    const sheet = switchOnOrders([], x, null, mi).filter((o) => o.kind !== "region");
+    const sheet = switchOnOrders([], x, null, mi, bookFirstShown(g.w)).filter((o) => o.kind !== "region");
     expect(out.filter((o) => o.kind !== "region" && o.kind !== "homeTime")).toEqual(sheet);
     // game.ts DEFAULT_ORDERS stays as it is.
     expect(DEFAULT_ORDERS.find((o) => o.kind === "bid")).toEqual({ kind: "bid", maxDeadheadMi: 150, price: { mode: "breakEvenPlus", pct: 0.25 } });
@@ -634,8 +637,9 @@ describe("P18 item 4: a shoulder ticket stays in Needs you, and the strip does n
     ticket(g, c, truck);
     const two = shoulderNeedOf(g.w, c)!;
     expect(two).toMatchObject({ count: 2, sumFd: 500, t: g.w.t });
-    const text = PENDING.needShoulder(1, "250", "Tue 02:00", 2, "500", PENDING.nightStopSwitchName);
-    expect(text).toBe(`Truck 1 was ticketed 250 FD Tue 02:00 for a night on the shoulder (2 this month, 500 FD). "Stop in a town at night" is on Your dispatcher's card, under More rules.`);
+    // Page batch P20, item 7: the town the ticket was near, and the switch's place just under More rules.
+    const text = PENDING.needShoulder(1, "250", "Tue 02:00", 2, "500", PENDING.nightStopSwitchName, "Barstow, CA");
+    expect(text).toBe(`Truck 1 was ticketed 250 FD Tue 02:00 for a night on the shoulder near Barstow, CA (2 this month, 500 FD). Tick it here, or tick "Stop in a town at night" on Your dispatcher's card, just under More rules.`);
     expect(lines44(text)).toBeLessThanOrEqual(5);
     expect(PENDING.needShoulder(1, "250", "Tue 02:00", 1, "250", PENDING.nightStopSwitchName)).not.toContain("this month");
     for (const mid of [true, false]) expect(lines44(PENDING.shoulderAsk(mid, 30))).toBeLessThanOrEqual(5);
@@ -842,7 +846,8 @@ describe("the producer's amendments", () => {
       const bid = nextBidOf(g.w, c, truck, rowOf(g, c, truck, l))!;
       expect(bid.near).toBe(true);
       const x = { row: { l }, netFd: 0, bid } as unknown as NextCard;
-      expect(nextBidLine(g.w, x)!).toContain("your dispatcher bids about ");
+      // Page batch P20, item 2: with Book now first a bid raised to Book now gives "at least" the near figure.
+      expect(nextBidLine(g.w, x)!).toMatch(bid.raised === true ? /your dispatcher bids at least / : /your dispatcher bids about /);
       expect(lines44(nextBidLine(g.w, { ...x, netFd: 9_999, bid: { ...bid, rate: 2, profitFd: 10 } })!)).toBeLessThanOrEqual(6);
       // The best other bid's rate, in the sentence that counts the round's bids, is "about" the same way.
       expect(otherBidsBest(g.w, c, truck, wouldBidOf(g.w, c, truck)!).top?.rate).toMatch(/^about \d/);

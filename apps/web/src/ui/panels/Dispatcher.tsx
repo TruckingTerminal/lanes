@@ -13,11 +13,12 @@ import { iuliiaFirst } from "../../iuliia.js";
 import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, FLOOR_MAX_PCT, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
 import { selectOnFocus, Switch } from "../fields.js";
-import { cashShareWords, defaultEmptyMi, defaultsOrders, defaultsTap, emptyRunShown, firstOrders, homeAfterLine, limitsShown, runCounted } from "../../limitsui.js";
+import { bookFirstShown, cashShareWords, defaultEmptyMi, defaultsOrders, defaultsTap, emptyRunShown, firstOrders, homeAfterLine, limitsShown, roundHoursWords, runCounted } from "../../limitsui.js";
 import { DispatcherDid, LimitsFields, openLimitsSheet, regionField } from "../LimitsUI.js";
 import { reachSheetLine, reachShown } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
 import { fdFull } from "../../format.js";
+import { oddsWords } from "../../rolling.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 /**
@@ -166,7 +167,9 @@ export function DispatcherCard(): JSX.Element {
   const shown = on || waiting ? c.orders : [...(asideOf(c) ?? firstOrders(w)), ...c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind))];
   // A field shows the draft, then what was last written from the form, then the saved orders.
   const view = shownOrders(c.id, shown);
-  const f0 = formOf(view, limits ? defaultEmptyMi(w) : 150);
+  // Page batch P20, items 1 and 2: with Book now first, the order to book between rounds is over the owner's floor.
+  const bookFirst = bookFirstShown(w);
+  const f0 = formOf(view, limits ? defaultEmptyMi(w) : 150, bookFirst ? 0 : 0.2);
   const draft = draftOf(c.id);
   // Page batch P7, item 11: each field's value without the draft, as the fields are drawn, for the unsaved line.
   const base: Record<string, string | boolean> = {};
@@ -181,6 +184,8 @@ export function DispatcherCard(): JSX.Element {
   const [, redraw] = useState(0);
   // The empty-run tick as last changed in the form (null: as shown), so its off line follows the box.
   const [runTicked, setRunTicked] = useState<boolean | null>(null);
+  // Page batch P20, item 2: the Book now order's hint follows its tick as it is drawn.
+  const [bnTicked, setBnTicked] = useState<boolean | null>(null);
   const record = (e: Event) => {
     const was = draftDiffers(draftOf(c.id), base);
     const fresh = recordDraft(c.id, e.target as HTMLInputElement | null);
@@ -247,13 +252,20 @@ export function DispatcherCard(): JSX.Element {
     act({ type: "set_standing_orders", orders: to ? [...back, ...rest] : rest }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
   };
   const switchOn = waiting ? Boolean(bid) : on;
+  // Page batch P20, item 10 (the player's change 9): turning the dispatcher off asks first, in the page's confirm row; on
+  // goes at once (the first time through the switch-on sheet, as before).
+  const offTap = { key: "dispatcher:off", sig: `${c.orders.length}:${switchOn ? 1 : 0}`, ask: PENDING.dispatcherOffAsk, go: PENDING.dispatcherOffGo };
   const switchRow = (
-    <label class="row switchrow">
-      {/* The switch's state in the markup too (aria-checked), for readers that don't take a checkbox's own state. */}
-      {/* Named by its own short name (QA: both switches read "on", the box's value, not their words, even labelled by an id). */}
-      <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={flip} />
-      <span id="dispatcher-switch-label">{DISPATCHER.switchLabel}</span>
-    </label>
+    <TwoTap t={{ id: 0 }} x={offTap} go={() => flip(false)}>
+      {(tap) => (
+        <label class="row switchrow">
+          {/* The switch's state in the markup too (aria-checked), for readers that don't take a checkbox's own state. */}
+          {/* Named by its own short name (QA: both switches read "on", the box's value, not their words, even labelled by an id). */}
+          <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={(to) => (to || !switchOn ? flip(to) : tap(undefined as unknown as MouseEvent))} />
+          <span id="dispatcher-switch-label">{DISPATCHER.switchLabel}</span>
+        </label>
+      )}
+    </TwoTap>
   );
   if (waiting) {
     return (
@@ -324,11 +336,13 @@ export function DispatcherCard(): JSX.Element {
         {limits ? <LimitsFields only="cheapOut" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}
         <div class="row">
           <label class="label tap40">
-            <input type="checkbox" id="o-bn" defaultChecked={tick("o-bn", f0.bn)} /> {DISPATCHER.bookNow}
+            <input type="checkbox" id="o-bn" defaultChecked={tick("o-bn", f0.bn)} onChange={(e) => setBnTicked((e.currentTarget as HTMLInputElement).checked)} /> {bookFirst ? PENDING.bookFirstLabel : DISPATCHER.bookNow}
           </label>
           <input type="number" id="o-bn-pct" min="0" max="100" defaultValue={text("o-bn-pct", f0.bnPct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
           <span class="muted">%</span>
         </div>
+        {/* Page batch P20, item 2: with Book now first, what the order does, with the look's hours and the rounds' from the config. */}
+        {bookFirst ? <p class="muted small bookfirst">{(bnTicked ?? tick("o-bn", f0.bn)) ? PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w)) : PENDING.bookFirstOff(roundHoursWords(w))}</p> : null}
         {run ? (
           <>
             {/* The empty-run order (ruling 3): after [rounds] with nothing, up to [miles]; unticked, the truck waits for you. */}
@@ -375,6 +389,8 @@ export function DispatcherCard(): JSX.Element {
           <span class="stack nightstoptext">
             <span class="nightstopname">{PENDING.nightStopSwitchName}</span>
             <span class="small" id="nightstop-switch-label">{w.cfg.businesses.parking.stopInTownMidLeg ? PENDING.nightStopLabelMidLeg(w.cfg.businesses.parking.stopInTownMaxMi ?? null) : PENDING_RULES.nightStopLabel}</span>
+            {/* Page batch P20, item 7: off, what the shoulder costs, the ticket and the patrol's odds from the config (sites.ts). */}
+            {c.nightStop !== "town" && w.cfg.businesses.enabled ? <span class="small muted nightstopoff">{PENDING.nightStopOffHint(fdFull(w.cfg.businesses.parking.shoulderFineFd), oddsWords(w.cfg.businesses.parking.patrolOdds))}</span> : null}
           </span>
         </label>
       ) : null}

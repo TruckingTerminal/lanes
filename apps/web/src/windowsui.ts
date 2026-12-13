@@ -1,5 +1,5 @@
 import { MENUS } from "./copy-menus.js";
-import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, clearsWhen, companyAccount, crewed, hubMiles, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
+import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, noIdleFuelOnDaysOffOn, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { WINDOWS } from "./copy-windows.js";
 import { FIXES } from "./copy-fixes.js";
@@ -486,6 +486,13 @@ export function homeMarketLine(w: World, c: Company, t: Truck): string | null {
   const today = dayOf(w.t, w.cfg);
   if (d.homeUntilDay === null || d.homeUntilDay <= today) return null;
   const who = d.owner ? "You're" : `${d.name} is`;
+  // Page batch P20, item 8 (ruling 3's Home, with labor.homeRun.callOff for the company): since when the truck has stood
+  // there, the days out (labor.ts dailyDrivers sets them to 0 at the end of a day it stands within the home radius), the
+  // days off, and "No idle fuel while off" only with labor.homeRun.noIdleFuelOnDaysOff for the company (step.ts endOfDay).
+  if (homeCallOffOn(w, c)) {
+    const since = t.status === "idle" ? whenAt(w, t.idleSinceT) : null;
+    return PENDING.homeSince(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, since, d.awayDays === 0, daysOffClockWords(w, c, t)!, noIdleFuelOnDaysOffOn(w, c));
+  }
   // Page batch P18, item 8: the days off by the engine's clock (daysOffClock), in place of "starting tomorrow" and "starting now".
   return PENDING.homeInMarketClock(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, daysOffClockWords(w, c, t)!);
 }

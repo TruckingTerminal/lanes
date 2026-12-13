@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildNetwork, commoditiesFor, hubs, loadPlaces, marketMix, originWeights, PLACE_OF_HUB } from "@lanes/data";
-import { dayOf, emptyRunCost, EQUIPMENT, logNoBid, placeLegMiles, placeOfHub, reachLimit, weekRent, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
+import { dayOf, emptyRunCost, EQUIPMENT, homeCallOffOn, logNoBid, placeLegMiles, placeOfHub, reachLimit, weekRent, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
 import { boardRows, leaseHold, rateShown, type BoardRow } from "../src/board.js";
 import { idleFuelWeek } from "../src/books.js";
@@ -12,6 +12,7 @@ import { CHIP } from "../src/copy.js";
 import { MENUS } from "../src/copy-menus.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, profitSigned, weekdayDate } from "../src/format.js";
+import { ledgerFd } from "../src/ledger.js";
 import { GAME_CONFIG, hubState, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { didLines, hubWithState, noBidLine, placeWithState } from "../src/limitsui.js";
 import { costChipText, costChipWord, mergeCost, MERGE_MS } from "../src/moneymotion.js";
@@ -222,7 +223,8 @@ describe("3: the lease line says how the minimum gets paid", () => {
     await withGame(g, () => {
       // None paid.
       truck.leaseShareWeekFd = 0;
-      const m = Math.round(weekRent(w, truck)!.minimumFd);
+      // Page batch P20, item 10: the minimum in the ledger's cents first, the figure the week's close posts.
+      const m = Math.round(ledgerFd(weekRent(w, truck)!.minimumFd));
       const min = fdFull(m);
       expect(leaseLine(w, truck)).toBe(`Leased: the lessor keeps 25% · this week's minimum 0 of ${min} paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, ${closes}`);
       expect(satRentLine(w, truck)).toBe(`This week's lease minimum: 0 of ${min} paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, ${closes}.`);
@@ -270,7 +272,8 @@ describe("3: the lease line says how the minimum gets paid", () => {
       expect(idle.ask.endsWith(due)).toBe(true);
       const after = afterHomeTap(w, c, truck, "days", 8);
       expect(after.ask).toMatch(/^Head home after this (load|run) for 8 days off\? /);
-      expect(after.ask).toContain(`. ${due} Once set, it can't be called off.`);
+      // Page batch P20, item 8: where calling off is on (labor.homeRun.callOff), the row says it can be, until the days off start.
+      expect(after.ask).toContain(`. ${due} ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off."}`);
       // The minute the days off end, against the close: before it, nothing.
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(due);
       expect(homeMinimumDue(w, truck, weekCloseT(w))).toBeNull();
@@ -383,7 +386,7 @@ describe("6: the after-this-run rows", () => {
       const x = afterHomeTap(w, c, truck, "work", homeDaysOf(w, c));
       expect(x.ask).toBe(`Run it home after this ${truck.loadId !== null ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead: from ${job.end} about ${job.mi} mi, about ${idle.fd} FD from cash. Once set, it can't be called off.`);
       const days = homeDaysOf(w, c);
-      expect(afterHomeTap(w, c, truck, "days", days).ask).toMatch(/\. Once set, it can't be called off\.$/);
+      expect(afterHomeTap(w, c, truck, "days", days).ask.endsWith(`. ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off."}`)).toBe(true);
       expect(afterHomeTap(w, c, truck, "days", days).ask).not.toContain("You can't call it off");
     });
     expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD from cash. Once set, it can't be called off.");

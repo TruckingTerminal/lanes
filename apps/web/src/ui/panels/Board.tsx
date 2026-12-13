@@ -32,7 +32,7 @@ import { perkChips, wonLine } from "../../standingui.js";
 import { STANDING_UX } from "../../copy-standing.js";
 import { FIXES } from "../../copy-fixes.js";
 import { selectOnFocus } from "../fields.js";
-import { boardLegend, boardShown, bookedSitOf, bookRedLine, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
+import { boardLegend, boardShown, bookedSitOf, bookRedLine, handBidTap, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
 import { limitsShown } from "../../limitsui.js";
 
@@ -858,18 +858,24 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           {hi - lo < 0.005 ? <span class="muted small">{FIXES.noBidPays(r.be.toFixed(2), hi.toFixed(2))}</span> : <Fig k="board.bid" label={LOAD.bidButton("")} ctx={{ ...fx, fd: bid ?? undefined }}><span class="muted small">{LOAD.range(lo.toFixed(2), hi.toFixed(2))}</span></Fig>}
         </div>
         <div class="row">
-          <Btn
-            primary={!bookUp && liveBid !== null}
-            disabled={bidShut || bidOut || liveBid === null}
-            // Batch M1: pressed while the field is being typed in, the field keeps its focus, so a phone's keyboard doesn't
-            // close and drop the pinned row under the finger before the tap ends (rule 4.4); the typed figure is the bid.
-            onPointerDown={(ev) => {
-              if ((document.activeElement as HTMLElement | null)?.classList.contains("bidinput")) ev.preventDefault();
-            }}
-            onClick={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}
-          >
-            {bidHere ? LOAD.changeBid : liveBid === null ? PENDING.bidChipEmpty : bidHeld >= 0.5 ? CHIP.bidAlone(signed(bidProfit), chipCash(bidProfit - bidHeld + r.draw)) : CHIP.bid(signed(bidProfit))}
-          </Btn>
+          {/* Page batch P20, item 10 (the player's change 9): the bid asks first, in the confirm row (sitsui.ts handBidTap), at
+              the rate the field holds; the row's action is the one tap's, days-off warning and all. */}
+          <TwoTap t={truck} x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}>
+            {(tap) => (
+              <Btn
+                primary={!bookUp && liveBid !== null}
+                disabled={bidShut || bidOut || liveBid === null}
+                // Batch M1: pressed while the field is being typed in, the field keeps its focus, so a phone's keyboard doesn't
+                // close and drop the pinned row under the finger before the tap ends (rule 4.4); the typed figure is the bid.
+                onPointerDown={(ev) => {
+                  if ((document.activeElement as HTMLElement | null)?.classList.contains("bidinput")) ev.preventDefault();
+                }}
+                onClick={tap}
+              >
+                {bidHere ? LOAD.changeBid : liveBid === null ? PENDING.bidChipEmpty : bidHeld >= 0.5 ? CHIP.bidAlone(signed(bidProfit), chipCash(bidProfit - bidHeld + r.draw)) : CHIP.bid(signed(bidProfit))}
+              </Btn>
+            )}
+          </TwoTap>
           {bidHere ? (
             <Btn ghost onClick={() => void withdraw(truck)}>
               {LOAD.withdraw}

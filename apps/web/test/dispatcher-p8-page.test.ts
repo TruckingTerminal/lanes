@@ -314,7 +314,7 @@ describe("4: the hours beside a pickup past the owner's empty miles, only at a d
       const at = (h: number) => ({ ...plain, ownerMi: own, noLoadHours: h }) as Extract<DispatchLogEntry, { kind: "bid" }>;
       for (const h of [1, 9, 23.98]) {
         expect(pastOfEntry(at(h))).toEqual({ own: fdFull(own), hours: null });
-        expect(didLine(w, c, at(h))).toContain(`, 359 mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther each day a truck has no load)`);
+        expect(didLine(w, c, at(h))).toContain(`, 359 mi empty (past your ${fdFull(own)} mi: your dispatcher looks farther by the hour while a truck has no load)`);
         expect(didLine(w, c, at(h))).not.toContain(" with no load)");
       }
       for (const h of [24, 32, 63]) {
@@ -330,7 +330,7 @@ describe("4: the hours beside a pickup past the owner's empty miles, only at a d
       logDispatch(w, c, at(9));
       truck.idleSinceT = w.t - 40 * 60;
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), null));
-      expect(wonFarLine(w, c, truck)).toBe(`359 mi empty to this pickup, past your ${fdFull(own)} mi: your dispatcher looks farther for each day with no load after the first.`);
+      expect(wonFarLine(w, c, truck)).toBe(`359 mi empty to this pickup, past your ${fdFull(own)} mi: your dispatcher looks farther by the hour after the first day with no load.`);
       logDispatch(w, c, at(32));
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), hoursLabel(32)));
       truck.status = keep.status;
