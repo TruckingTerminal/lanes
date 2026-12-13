@@ -260,6 +260,31 @@ describe("the agreement: the readers against the bid loop's and the look's answe
   );
 });
 
+/** LOOK_RULES with the owner's floor taking the cheap way out (the floor order's cheapOut). */
+const CHEAP_RULES = (): StandingOrder[] => LOOK_RULES().map((o) => (o.kind === "floor" ? { ...o, cheapOut: true } : o));
+
+describe("the agreement with the cheap way out ticked (dispatcher.limits.readersFloor, part 6)", () => {
+  it(
+    "on the live levers, six seeds, four owner-operators whose floor takes the cheap way out, 20 days: no miss",
+    () => {
+      const r = play(LIVE, [11, 23, 37, 41, 59, 73], 20, ["DAL", "MIA", "ATL", "CHI"], CHEAP_RULES);
+      expect(r.misses).toEqual([]);
+      expect(r.bidChecks).toBeGreaterThan(80);
+      expect(r.lookChecks).toBeGreaterThan(5);
+    },
+    900_000,
+  );
+
+  it(
+    "with dispatcher.limits.readersFloor set off by path, the same world: the misses the switch clears",
+    () => {
+      const r = play(applyLevers(LIVE, { "dispatcher.limits.readersFloor.enabled": false }), [11, 23, 37, 41, 59, 73], 20, ["DAL", "MIA", "ATL", "CHI"], CHEAP_RULES);
+      expect(r.misses.length).toBeGreaterThan(0);
+    },
+    900_000,
+  );
+});
+
 // --- Small worlds: one company, the loads set by hand ------------------------------------------------------------
 
 function bare(cfg: EconomyConfig = LIVE, t = 1 * DAY + 1 * HOUR): World {

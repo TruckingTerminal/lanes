@@ -362,6 +362,19 @@ interface LookCtx {
   day: number;
   /** dispatcherWouldBook: the round the look reads (absent between rounds), and the minute its pickups close by. */
   ahead?: { view?: RoundView; closeT: number };
+  /**
+   * Loads the look leaves for others: with dispatcher.limits.bookNowFirst for the company, the loads its own trucks have a
+   * hand bid on (World.manualBids), left for the round to clear; for fleetWouldBook, also the loads an earlier truck's or
+   * an earlier look's answer took.
+   */
+  skip?: ReadonlySet<number>;
+}
+
+/** The loads the company's trucks have a hand bid on for the next round (World.manualBids). */
+function handBidLoads(w: World, company: Company): Set<number> {
+  const out = new Set<number>();
+  for (const [truckId, mb] of w.manualBids) if (w.trucks[truckId - 1]?.companyId === company.id) out.add(mb.loadId);
+  return out;
 }
 
 /** The company's look, or null when it has none: not an active carrier, no bookNow order, or the first bid by hand to come. */
@@ -377,8 +390,15 @@ function lookCtx(w: World, company: Company, idx: BoardIndex, fuel: number, ahea
   const lim = limitsOn(w, company);
   const below = lim ? cheapOutBelow(w, floor) : undefined;
   const day = dayOf(ahead ? ahead.closeT : w.t, w.cfg);
-  const ctx: LookCtx = { order, floor, team, allowed, lim, below, fuel, idx, first: bookNowFirstOn(w, company), readyDays: readyAheadDaysOf(w, company), day };
+  const first = bookNowFirstOn(w, company);
+  const ctx: LookCtx = { order, floor, team, allowed, lim, below, fuel, idx, first, readyDays: readyAheadDaysOf(w, company), day };
   if (ahead) ctx.ahead = ahead;
+  // dispatcher.limits.bookNowFirst: a load one of the company's trucks has a hand bid on stays for the round's clearing,
+  // where the hand bid wins or loses as it would have.
+  if (first) {
+    const hand = handBidLoads(w, company);
+    if (hand.size > 0) ctx.skip = hand;
+  }
   return ctx;
 }
 
@@ -433,6 +453,7 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
     if (!loads) continue;
     for (const load of loads) {
       if (load.status !== "open") continue; // booked a moment ago by another truck
+      if (ctx.skip?.has(load.id)) continue; // a hand bid's load (bookNowFirst), or taken in fleetWouldBook's answer
       // The scan's bound: the quick estimate; then, for a human company with board.roadMilesHuman, the road's miles,
       // which the load is held to the reach on and priced and ranked by.
       const est = placeMiles(w, at.place, load.originPlace);
@@ -529,7 +550,8 @@ export interface WouldBook {
 /**
  * For the page (ruling 1): the load the company's next look for Book now would book for the truck, with the world as
  * it stands now: the look's own tests and ranking (lookPick, which the look itself calls), the truck's clocks as now,
- * with nothing booked, logged or drawn. Read for the look's minute (nextLookT): the loads ready by that minute's day, the
+ * with nothing booked, logged or drawn. It reads the truck alone: a load another of the company's trucks would take
+ * first in the same look, or an earlier look, is still offered to it (fleetWouldBook reads the fleet together). Read for the look's minute (nextLookT): the loads ready by that minute's day, the
  * loads whose pickup closes by it left out, and at a round's minute that round's local-first window and lapsing tenders.
  * Null when the look would book nothing for the truck, and for a company the limits do not bind (an AI company's look
  * prices with noise) or a truck not of the company.
@@ -585,13 +607,50 @@ export function sitsAtNextLook(w: World, c: Company): SitsAt {
 }
 
 /**
- * dispatcherWouldBook's answer on the world given (the world itself, or clocksAt's view of it), for the look at `lookT`;
- * `atRound`, that minute is the next round's (read on the world itself: a view's clock stands at `lookT`).
+ * For the page: each truck's first look for Book now that books it a load, from the next look through the next round's
+ * own (lookTimesToRound), with the world as it stands now, as the company's looks run in turn: the looks in time order,
+ * and at each look the company's trucks in the look's own order (lookFor's); a load one truck's answer takes is not
+ * offered to a later truck or a later look, and a truck once answered is not read again. Each truck is read as
+ * dispatcherWouldBook reads it at that look's minute (an idle truck's clocks at the minute with
+ * dispatcher.limits.record, the loads ready by that minute's day, those whose pickup closes by it left out, and at the
+ * next round's minute that round's own reading). `mayBeSkipped` as dispatcherWouldBook gives it: a truck the dispatch
+ * team may pass over is still taken as booked, its load kept from the trucks and looks after it. Nothing is drawn,
+ * booked or logged; the open loads are indexed once for each day read. A map from truck id to its answer, with no entry
+ * for a truck no look books; empty for a company the limits do not bind.
  */
-function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound: boolean): WouldBook | null {
+export function fleetWouldBook(w: World, c: Company): Map<number, WouldBook> {
+  const out = new Map<number, WouldBook>();
+  if (!limitsOn(w, c)) return out;
+  const fleet = w.trucksByCompany.get(c.id) ?? [];
+  const taken = new Set<number>();
+  const idxByDay = new Map<number, BoardIndex>();
+  for (const lookT of lookTimesToRound(w, c)) {
+    const atRound = lookAtRound(w, lookT);
+    const day = dayOf(lookT, w.cfg);
+    let idx = idxByDay.get(day);
+    if (!idx) idxByDay.set(day, (idx = indexOpenLoads(w, day)));
+    for (const truck of fleet) {
+      if (out.has(truck.id)) continue;
+      const view = answerClocks(w, c, truck, lookT);
+      const ans = view ? wouldBookOn(view.w, c, view.truck, lookT, atRound, idx, taken) : wouldBookOn(w, c, truck, lookT, atRound, idx, taken);
+      if (!ans) continue;
+      out.set(truck.id, ans);
+      taken.add(ans.loadId);
+    }
+  }
+  return out;
+}
+
+/**
+ * dispatcherWouldBook's answer on the world given (the world itself, or clocksAt's view of it), for the look at `lookT`;
+ * `atRound`, that minute is the next round's (read on the world itself: a view's clock stands at `lookT`). fleetWouldBook
+ * passes the index of open loads for the look's day (built once a day read) and the loads its earlier answers took.
+ */
+function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound: boolean, idx?: BoardIndex, taken?: ReadonlySet<number>): WouldBook | null {
   const ahead: NonNullable<LookCtx["ahead"]> = atRound ? { view: { round: w.round + 1, lapseT: lookT }, closeT: lookT } : { closeT: lookT };
-  const ctx = lookCtx(w, c, indexOpenLoads(w, dayOf(lookT, w.cfg)), fuelPrice(w), ahead);
+  const ctx = lookCtx(w, c, idx ?? indexOpenLoads(w, dayOf(lookT, w.cfg)), fuelPrice(w), ahead);
   if (!ctx) return null;
+  if (taken && taken.size > 0) ctx.skip = ctx.skip ? new Set([...ctx.skip, ...taken]) : taken;
   const best = lookPick(w, c, ctx, truck, null);
   if (!best) return null;
   const l = best.load;

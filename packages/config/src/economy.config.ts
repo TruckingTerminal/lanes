@@ -2265,6 +2265,14 @@ export const economyConfig = {
       // dispatcherWouldBook) read an idle truck's clocks at that minute. Optional in the type, so a config written
       // before it reads as off.
       ...({ record: { enabled: false } } as { record?: { enabled: boolean } }),
+      // readersFloor (human companies the limits bind): the floor the engine's readers for a sitting truck judge a load
+      // by (truckSits.ts truckFloor: payingMoves's here, count, fails and best, whySits, nearestPayingLoad, bestRunFor, and
+      // so the empty-run order, board.ts repositionPaid) is the dispatcher's own: with the floor order's cheapOut ticked,
+      // eased under break-even by cheapOutShare × desperation toward a better market, as the bid loop
+      // (standingOrders.ts priceLoad), the look (board.ts lookPick) and the tenders (contracts.ts) ease it
+      // (dispatcherLimits.ts cheapOutBelow). Off: the readers' floor never goes under break-even. Optional in the type, so
+      // a config written before it reads as off.
+      ...({ readersFloor: { enabled: false } } as { readersFloor?: { enabled: boolean } }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },

@@ -80,6 +80,12 @@ export function homeRunNoticeRounds(w: World, c: Company): number {
  */
 export const recordOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.dispatcher.limits.record?.enabled === true;
 
+/**
+ * dispatcher.limits.readersFloor: the switch on, for a company the limits bind (limitsOn): the readers for a sitting truck
+ * (truckSits.ts truckFloor) take the dispatcher's cheap way out (cheapOutBelow). Never true for an AI company.
+ */
+export const readersFloorOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.dispatcher.limits.readersFloor?.enabled === true;
+
 /** Rule 3's radius for a company: its region order's, or the default; null is anywhere. */
 export function regionRadiusMi(w: World, c: Company): number | null {
   const o = c.orders.find((x): x is Extract<StandingOrder, { kind: "region" }> => x.kind === "region");

@@ -1,6 +1,6 @@
 import { ownLoadBlock } from "./brokerage.js";
 import { dayOf } from "./clock.js";
-import { limitsOn, MANUAL_BID_MAX_DEADHEAD_MI, reachLimit, readyAheadDaysOf } from "./dispatcherLimits.js";
+import { cheapOutBelow, limitsOn, MANUAL_BID_MAX_DEADHEAD_MI, reachLimit, readersFloorOn, readyAheadDaysOf } from "./dispatcherLimits.js";
 import { fuelPrice, ownerDrawFd } from "./economics.js";
 import { clearsNear } from "./freight.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
@@ -214,11 +214,14 @@ function pastLimit(w: World, c: Company, from: number, to: number, limitMi: numb
 
 /**
  * The truck's floor on a load (the limits' rule 1): the card's break-even `be` plus the floor order's margin, as
- * desperation leaves it (the truck's own now, or `desperate` when given).
+ * desperation leaves it (the truck's own now, or `desperate` when given). With dispatcher.limits.readersFloor for the
+ * company (readersFloorOn), the dispatcher's own floor: with the floor order's cheapOut ticked, eased under break-even
+ * toward a better market by cheapOutShare × desperation (dispatcherLimits.ts cheapOutBelow), as the bid loop
+ * (standingOrders.ts priceLoad), the look (board.ts lookPick) and the tenders ease it; off, never under break-even.
  */
 export function truckFloor(w: World, c: Company, at: Truck, load: Load, be: number, desperate: number = desperation(w, c, at)): number {
   const floor = c.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
-  return floorRate(w, load, be, floor, desperate, 0);
+  return floorRate(w, load, be, floor, desperate, readersFloorOn(w, c) ? cheapOutBelow(w, floor) : 0);
 }
 
 /**
@@ -487,7 +490,9 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
     return out;
   }
   const floor = truckFloor(w, c, truck, best.load, best.be);
-  const limit: SitLimit | null = !inRegion ? "region" : best.load.ceiling < best.be ? "breakEven" : best.load.ceiling < floor ? "margin" : null;
+  // Under the floor: under break-even, or over it and under the margin. A floor eased under break-even
+  // (dispatcher.limits.readersFloor, the cheap way out) leaves a load between the floor and break-even paying.
+  const limit: SitLimit | null = !inRegion ? "region" : best.load.ceiling >= floor ? null : best.load.ceiling < best.be ? "breakEven" : "margin";
   const shortPerMile = limit === "breakEven" || limit === "margin" ? floor - best.load.ceiling : 0;
   const out: WhySits = { load: best.load, profitAtCeilingFd: best.profit, clearsNear: clearsNear(w, best.load), breakEven: best.be, floor, limit, shortPerMile };
   if (home) out.home = home;

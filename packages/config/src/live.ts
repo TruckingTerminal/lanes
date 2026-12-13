@@ -409,6 +409,10 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "labor.homeRun.leadNoFarther": true,
   "labor.homeRun.noticeRounds": 1,
   "dispatcher.limits.record.enabled": true,
+  // The engine's readers for a sitting truck judge a load by the dispatcher's own floor, the cheap way out included
+  // when the owner ticks it (truckSits.ts truckFloor), so the empty-run order and the cards read the floor the
+  // dispatcher bids and books at.
+  "dispatcher.limits.readersFloor.enabled": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

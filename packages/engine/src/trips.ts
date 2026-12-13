@@ -449,7 +449,7 @@ export function moveTrucks(w: World): void {
       if (miles > 0 && w.rng.ops.next() < (breakdownsPer1000Mi(cfg, truck) * managerBreakdownMult(w, companyById(w, truck.companyId)) * terrainBreakdownMult(w, truck) * miles) / 1000) breakDown(w, truck, w.t + (MINUTES_PER_HOUR - budget));
       if (truck.remainingMi <= 1e-6) truck.remainingMi = 0;
       // Enforcement and crashes (safety.ts): a crash ends the truck's hour; an out-of-service order stops it.
-      if (miles > 0 && safetyTick(w, truck, miles, truck.legMiles > 0 ? 1 - truck.remainingMi / truck.legMiles : 1) === "crash") break;
+      if (miles > 0 && safetyTick(w, truck, miles, truck.legMiles > 0 ? 1 - truck.remainingMi / truck.legMiles : 1, w.t + (MINUTES_PER_HOUR - budget)) === "crash") break;
     }
   }
 }
@@ -638,8 +638,10 @@ function townForNight(w: World, truck: Truck, maxMi: number): { place: number; o
  *   the miles off the leg to it (within stopInTownMaxMi);
  * - "shoulder": none of those; `place` the town nearest where the hours run out (for "near Amarillo"), `mile` that mile
  *   on the leg. A patrol's ticket there needs businesses.enabled, as parkForTheNight charges it.
- * Null when the truck is not on a leg (loaded, to its pickup, or running empty), has no company, finishes the leg within
- * the hours it has left, or has no driving minutes left now (its night is under way: Truck.restSite, Truck.townNight).
+ * Null when the truck is not on a leg (loaded, to its pickup, or running empty), has no company, is stopped (its stop
+ * minutes, Truck.breakdownMin: a breakdown, out of service, weather, a police report; it sits past the duty reset and then
+ * drives a fresh day, and the stop's own record, Truck.stop, says when it moves), finishes the leg within the hours it
+ * has left, or has no driving minutes left now (its night is under way: Truck.restSite, Truck.townNight).
  * The plan can change: sites fill, the pace and the hours move, and a load or a turn changes the leg.
  */
 export type NightPlan = { kind: "site"; siteId: number; mile: number } | { kind: "town"; place: number; offMi: number } | { kind: "shoulder"; place: number; mile: number };
@@ -647,6 +649,7 @@ export type NightPlan = { kind: "site"; siteId: number; mile: number } | { kind:
 export function nightPlanOf(w: World, truck: Truck): NightPlan | null {
   if (truck.status !== "loaded" && truck.status !== "toPickup" && truck.status !== "repositioning") return null;
   if (!truck.companyId) return null;
+  if (truck.breakdownMin > 0) return null; // stopped: today's hours are not tonight's
   const { cfg } = w;
   const c = companyById(w, truck.companyId);
   const k = cfg.businesses;

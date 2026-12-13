@@ -221,9 +221,10 @@ export function crashMultiplier(w: World, t: Truck, c: Company): number {
  * Everything that can happen to a truck over `miles` it just drove, from fraction
  * `from` to `to` of its leg: defects from skipped maintenance, a crash, a police
  * stop, and each weigh station it passes. "crash" ends the truck's hour; "stop"
- * means it was put out of service and has stopped minutes to sit out.
+ * means it was put out of service and has stopped minutes to sit out. `at`: the game minute the drive step ends (the
+ * hour's start by default), the minute an inspection's stop begins in the stop's record (dispatcher.limits.record).
  */
-export function safetyTick(w: World, t: Truck, miles: number, to: number): "crash" | "stop" | null {
+export function safetyTick(w: World, t: Truck, miles: number, to: number, at: number = w.t): "crash" | "stop" | null {
   if (t.companyId === 0) return null;
   const c = companyById(w, t.companyId);
   const { safety } = w.cfg;
@@ -237,12 +238,12 @@ export function safetyTick(w: World, t: Truck, miles: number, to: number): "cras
   let stopped = false;
   const fast = speeding(w, t, c);
   if (rng.next() < (safety.enforcement.policePer1000Mi * miles * (fast ? safety.enforcement.fastStopMult : 1)) / 1000) {
-    stopped = policeStop(w, t, c, fast) || stopped;
+    stopped = policeStop(w, t, c, fast, at) || stopped;
   }
   const stations = stationsOnLeg(w, t.place, t.targetPlace);
   while (t.nextStation < stations.length && stations[t.nextStation]!.frac <= to) {
     const s = stations[t.nextStation++]!;
-    stopped = weighStation(w, t, c, s.station) || stopped;
+    stopped = weighStation(w, t, c, s.station, at) || stopped;
   }
   return stopped ? "stop" : null;
 }
@@ -256,16 +257,16 @@ function pullInOdds(w: World, c: Company): number {
   return (odds + heatPullInAdd(w, c)) * opsPullInMult(w, c); // an operations manager keeps the paperwork straight (labor.ts)
 }
 
-function weighStation(w: World, t: Truck, c: Company, station: number): boolean {
+function weighStation(w: World, t: Truck, c: Company, station: number, at: number): boolean {
   const e = w.cfg.safety.enforcement;
   const rng = w.rng.safety;
   if (rng.next() >= e.stationOpen || rng.next() >= pullInOdds(w, c) || rng.next() >= e.inspectShare) return false;
   const level = 1 + rng.weighted(e.levels);
   const s = weighStations[station]!;
-  return inspect(w, t, c, level, `the ${s.name} scale (${s.route})`);
+  return inspect(w, t, c, level, `the ${s.name} scale (${s.route})`, at);
 }
 
-function policeStop(w: World, t: Truck, c: Company, fast: boolean): boolean {
+function policeStop(w: World, t: Truck, c: Company, fast: boolean, at: number): boolean {
   const e = w.cfg.safety.enforcement;
   const rng = w.rng.safety;
   let ticketed = false;
@@ -279,7 +280,7 @@ function policeStop(w: World, t: Truck, c: Company, fast: boolean): boolean {
     ticketed = true;
     notice(w, c.id, "safety", `Truck ${t.id} pulled over for speeding: ${amount} FD ticket.`, "bad", t.id);
   }
-  if (rng.next() < e.stopInspect) return inspect(w, t, c, 3, "a police stop");
+  if (rng.next() < e.stopInspect) return inspect(w, t, c, 3, "a police stop", at);
   if (ticketed) c.safety.inspections.push(today(w));
   return false;
 }
@@ -288,9 +289,10 @@ function policeStop(w: World, t: Truck, c: Company, fast: boolean): boolean {
  * A roadside inspection. Level 1 checks driver and truck, 2 a walk-around of the
  * truck, 3 the driver and logs. Falsified logs from the last 8 days and defects
  * can turn up; serious ones put the driver or truck out of service on the spot.
- * Returns whether the truck was put out of service.
+ * Returns whether the truck was put out of service. `at`: the game minute of the inspection (the hour's start by
+ * default), where an out-of-service stop begins in the stop's record (dispatcher.limits.record).
  */
-export function inspect(w: World, t: Truck, c: Company, level: number, where: string): boolean {
+export function inspect(w: World, t: Truck, c: Company, level: number, where: string, at: number = w.t): boolean {
   const e = w.cfg.safety.enforcement;
   const rng = w.rng.safety;
   const day = today(w);
@@ -351,7 +353,7 @@ export function inspect(w: World, t: Truck, c: Company, level: number, where: st
   if (oosMin > 0) {
     c.safety.outOfService++;
     t.breakdownMin += oosMin;
-    noteStop(w, t, truckOos ? "outOfService" : "inspection", townNear); // dispatcher.limits.record (a person's company the switch binds)
+    noteStop(w, t, truckOos ? "outOfService" : "inspection", townNear, at); // dispatcher.limits.record (a person's company the switch binds)
   }
   notice(
     w,
