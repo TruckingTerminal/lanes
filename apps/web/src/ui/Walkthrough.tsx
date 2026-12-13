@@ -208,7 +208,7 @@ export function walkTop(card: Element | null): void {
       // The producer's amendment: the nearest ancestor that scrolls. On a phone the card sits in a .panelbox that does not
       // scroll, inside the .sheetbody that does; taking the nearest of the two by name left the sheet where it was.
       const box = scrollBoxesOf(card, (el) => getComputedStyle(el).overflowY)[0] ?? null;
-      if (box) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
+      if (box) box.scrollTop = topUnder(box.scrollTop, card.getBoundingClientRect().top, box.getBoundingClientRect().top, gap);
       const bar = [...document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")]
         .filter((b) => getComputedStyle(b).position === "sticky")
         .reduce((m, b) => Math.max(m, b.getBoundingClientRect().bottom), 0);
@@ -217,6 +217,12 @@ export function walkTop(card: Element | null): void {
     }),
   );
 }
+
+/**
+ * Page batch P25, item 1: the scroll that brings a card's top `gap` px under its scroll box's top, from the box's scroll now,
+ * the card's top and the box's top on screen; never under 0, as a browser holds it.
+ */
+export const topUnder = (scrollTop: number, cardTop: number, boxTop: number, gap = 8): number => Math.max(0, scrollTop + cardTop - boxTop - gap);
 
 /**
  * Page batch P16, item 3: Julia's step card for the open tab, drawn at the top of its panel (Rack.tsx RackBody: StepMoment,
@@ -287,6 +293,25 @@ export function stepIntoView(): void {
   );
 }
 
+/**
+ * Page batch P25, item 1: whether a beat of hers that comes onto the screen brings her card's top under the bar: a beat new
+ * since the last one that arrived (the first board beat after "Show me the board" opened in the sheet at the Truck tab's
+ * scroll, her title and portrait above the screen); never the same beat again (the clock ticking, a re-render, the board's
+ * list back after a load's sheet), so the player's own scroll stays.
+ */
+export const beatArrives = (last: string | null, id: string): boolean => id !== last;
+let lastBeat: string | null = null;
+/** Inside her beat card: runs once as a beat mounts, by beatArrives; walkTop places the card, at every width. */
+function BeatArrive({ id }: { id: string }): null {
+  useEffect(() => {
+    if (!beatArrives(lastBeat, id)) return;
+    lastBeat = id;
+    const cards = document.querySelectorAll(STEP_CARD);
+    walkTop(cards[cards.length - 1] ?? null);
+  }, [id]);
+  return null;
+}
+
 /** Her beats over the Truck and Loads screens until the first load (TUTORIAL): one card, Next, the last one's way on. */
 export function FirstLoad(): JSX.Element | null {
   useData();
@@ -298,14 +323,17 @@ export function FirstLoad(): JSX.Element | null {
   const last = b.i === b.beats.length - 1;
   const mark = (more: string[] = []) => setOnboard({ seen: [...S.onboard.seen, stepKey(g.w, c, `tut:${b.screen}:${b.i}`), ...more.map((k) => stepKey(g.w, c, k))] });
   // Her Truck beats carry the arrival line's matter, and her last Loads beat the board step's, so neither speaks again.
+  // Page batch P25, item 1: the board opens at its top, as a tab tap opens it (tabTop), not at the Truck tab's scroll.
   const toBoard = () => {
     mark(["arrival"]);
     S.sheet = "full";
     setTab("loads");
+    tabTop();
   };
   const moods: Mood[] = b.screen === "truck" ? ["wave", "point", "idle"] : ["point", "point", "idle", "point", "wave"];
   return (
     <Card class="walk moment" title={b.screen === "truck" ? TUTORIAL.truckTitle : TUTORIAL.loadsTitle}>
+      <BeatArrive id={`${b.screen}:${b.i}`} />
       <div class="walkbody">
         <Julia mood={moods[b.i] ?? "point"} size={96} />
         <div class="walktext">

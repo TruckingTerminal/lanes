@@ -1278,7 +1278,8 @@ export const PENDING = withGrammar({
   // `yours`: limitsFloorEased (limitsui.ts easedYours) when the floor shown is eased under the owner's pick (page batches P4, P4b).
   // Page batch P14, item 3: "won't book it" in place of "won't take it: Book now pays": the page reads this only where the
   // engine's answer does not read the load now, so the dispatcher may yet bid on it (limitsui.ts nextMarkLine).
-  nextWontFloor: (rate: string, floor: string, yours: string | null = null) => `Your dispatcher won't book it at ${rate} a mile, under your floor of ${floor} for it${yours ? ` (${yours})` : ""}.`,
+  // Page batch P25, item 2: `wait`, the wait at the pickup the look adds to the floor for a load ready on a later day.
+  nextWontFloor: (rate: string, floor: string, yours: string | null = null, wait: string | null = null) => `Your dispatcher won't book it at ${rate} a mile, under your floor of ${floor} for it${yours ? ` (${yours})` : ""}${plusWait(wait)}.`,
   // Page batch P14, item 3 (ui/LimitsUI.tsx NextLoadCard, limitsui.ts nextBidLine): a load the engine's answer bids on at
   // the next round: the rate (`rate`), the round's day and time (`when`) and the page's profit at that rate (`profit`), and
   // that it has to win; first, where Book now is under the floor the bid came from, `under` (nextWontBook).
@@ -1338,9 +1339,10 @@ export const PENDING = withGrammar({
   // floor (`floor`) the look won't book it; else no look books it before then as things stand. Page batch P21: said only where
   // no look before the pickup closes books it (limitsui.ts wouldBookOf), and `floor` is the truck's floor at the last look
   // before the close, the lowest it gets in time (`eased`, that look is later than the next one).
-  wontClosesFirst: (closes: string, round: string, floor: string | null, eased = false) =>
+  // Page batch P25, item 2: `wait`, the wait at the pickup that look adds to the floor for a load ready on a later day.
+  wontClosesFirst: (closes: string, round: string, floor: string | null, eased = false, wait: string | null = null) =>
     floor !== null
-      ? `Its pickup closes ${closes}, before the ${round} round, and Book now is under your floor of ${floor} for it${eased ? ", eased as far as it gets by then" : ""}: your dispatcher leaves it.`
+      ? `Its pickup closes ${closes}, before the ${round} round, and Book now is under your floor of ${floor} for it${eased ? ", eased as far as it gets by then" : ""}${plusWait(wait)}: your dispatcher leaves it.`
       : `Its pickup closes ${closes}, before the ${round} round, and as things stand no look of your dispatcher's books it before then: it leaves it.`,
   // Page batch P20, item 3 (change 2's second half): the time the truck misses by the engine's own test (windows.ts canMake):
   // when it would be there (`at`), how late (`late`), the time the planner needs (`need`: the close less

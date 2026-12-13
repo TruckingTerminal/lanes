@@ -12,6 +12,7 @@ import {
   truckFloor,
   crewed,
   dayOf,
+  dispatchPlan,
   dispatcherWouldBid,
   fleetWouldBook,
   handOverWaiting,
@@ -36,6 +37,7 @@ import {
   handReachMi,
   nextRoundT,
   ordersWaitForHand,
+  planReadyWait,
   profitAt,
   reachLimit,
   readyAheadDaysOf,
@@ -637,14 +639,36 @@ export function nextMark(w: World, c: Company, truck: Truck, row: BoardRow, from
   const lim = reachLimit(w, c, truck);
   if (lim && row.dh > lim.currentMi + 0.5) return { kind: "empty", mi: row.dh, reachMi: lim.currentMi };
   const floor = truckFloor(w, c, truck, row.l, row.be);
-  if (row.l.bookNow < floor - 0.005) {
-    return { kind: "floor", rate: row.l.bookNow, floor, yours: floorYours(w, c, truck, floor, row.be) };
+  // Page batch P25, item 2: Book now must clear the floor plus the wait the look adds for a load ready on a later day (lookWait).
+  const wait = lookWait(w, c, truck, row.l, row.dh);
+  if (row.l.bookNow < floor + wait - 0.005) {
+    const m: NextMark = { kind: "floor", rate: row.l.bookNow, floor, yours: floorYours(w, c, truck, floor, row.be) };
+    if (wait > 0) m.wait = wait;
+    return m;
   }
   // Page batch P2, G5: the driver's home rules as the bid path reads them (truckSits.ts homePlanNow, homeAllows), so a card
   // under an idle card that says nothing in reach says why it differs.
   const home = homePlanNow(w, c, truck);
   if ((home.none || home.homewardOnly) && !homeAllows(w, c, home, fromHub, row.l)) return home.noFarther === true && !home.none ? { kind: "home", none: false, run: truck.status === "repositioning", lead: true } : { kind: "home", none: home.none, run: truck.status === "repositioning" };
   return null;
+}
+
+/**
+ * Page batch P25, item 2: the wait per mile the look adds to the truck's floor for a load ready on a later day
+ * (dispatcher.limits.readyWaitFloor), from the engine's planReadyWait, which reads the truck on its plan as the look reads
+ * it (windows.ts dispatchPlan): an idle truck from now, the day read today; a truck on a job from its usual free time with
+ * windows.planFromUsual, else none. A truck on a job the look does not plan yet is read as the look will plan it: from
+ * when it is free (freeTimesOf), with its usual free time under windows.planFromUsual. 0 for a load ready on the day read
+ * or with the truck there after it is ready, and for an idle truck holding its next load, which the look passes over.
+ * `dh`: the empty miles from where the truck is free to the pickup.
+ */
+export function lookWait(w: World, c: Company, t: Truck, l: Load, dh: number): number {
+  let plan = dispatchPlan(w, t);
+  if (!plan && t.status !== "idle") {
+    const free = freeTimesOf(w, t);
+    if (free) plan = { at: t, free: null, ahead: true, startT: free.latestT, ...(w.cfg.windows?.planFromUsual === true ? { usualT: free.usualT } : {}) };
+  }
+  return plan ? planReadyWait(w, c, l, dh, teamOf(w, c), plan, dayOf(w.t, w.cfg)) : 0;
 }
 
 /**
@@ -767,7 +791,7 @@ export function nextMarkLine(w: World, c: Company, m: NextMark, t?: Truck, x?: N
   // Page batch P14, item 3: Book now under the floor, on a load the engine's answer does not read now (past the reach, ready
   // on a later day, a truck it reads no load for): the dispatcher won't book it, which is all the page can say; it may yet
   // bid on it at a later round, so not "won't take it".
-  return PENDING.nextWontFloor(m.rate.toFixed(2), m.floor.toFixed(2), m.yours ?? null);
+  return PENDING.nextWontFloor(m.rate.toFixed(2), m.floor.toFixed(2), m.yours ?? null, waitShown(m.wait));
 }
 
 /**
@@ -793,8 +817,10 @@ function wontFirst(w: World, c: Company, t: Truck, x: NextCard, why: NoBidWhy): 
     const last = looks[looks.length - 1];
     const v = last !== undefined ? answerClocks(w, c, t, last) : null;
     const floor = v ? truckFloor(v.w, c, v.truck, l, x.row.be) : truckFloor(w, c, t, l, x.row.be);
+    // Page batch P25, item 2: plus the wait that look adds for a load ready on a later day than it reads (lookWait).
+    const wait = v ? lookWait(v.w, c, v.truck, l, x.row.dh) : lookWait(w, c, t, l, x.row.dh);
     const eased = last !== undefined && last > nextLookT(w, c) && v !== null;
-    return PENDING.wontClosesFirst(whenAt(w, close), round, l.bookNow < floor - 0.005 ? rateShown(l, floor) : null, eased);
+    return PENDING.wontClosesFirst(whenAt(w, close), round, l.bookNow < floor + wait - 0.005 ? rateShown(l, floor) : null, eased, waitShown(wait));
   }
   if (why.kind === "cantMake") {
     const v = roundView(w, c, t);
