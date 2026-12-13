@@ -4,9 +4,9 @@ import { PENDING } from "../copy-pending.js";
 import { PENDING_RULES } from "../copy-pending-rules.js";
 import { MOVE, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
-import { satTitle, satTrucks, wallTrucks, waysOut, withDaysOffWarning } from "../logic.js";
-import { askStands, confirmOf, homeDaysOf, isWayKey, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitCostLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
-import { placeWithState } from "../limitsui.js";
+import { satTitle, satTrucks, wallTrucks, waysOut } from "../logic.js";
+import { askStands, confirmOf, homeDaysOf, isWayKey, loadGoneLine, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitCostLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
+import { homeRunCardLine, placeWithState } from "../limitsui.js";
 import { boardRows } from "../board.js";
 import { emptyRun } from "../rolling.js";
 import { openLoadOf } from "./WhatNow.js";
@@ -48,7 +48,7 @@ export function SatCards(): JSX.Element | null {
 /**
  * The ways out for the reason a truck sits (the director's ruling 7 of 2026-12-08; sitsui.ts sitWays), on the idle card from
  * 24 h and the sat card at 48 h: at most three, stacked, each saying what it does and costs. Each takes the path the page
- * already has: Book now with its days-off warning; the bid sheet for the load; an order change saved as the dispatcher's
+ * already has: Book now (its row says what it does to days off); the bid sheet for the load; an order change saved as the dispatcher's
  * form saves it (recorded as sent, an owner's act that clears a notice), with a toast naming the change; the run by
  * takeExit, with its spend check. With none, the board from here.
  *
@@ -72,10 +72,20 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
   // A confirm of this card's whose way or figures have moved goes back to the first step for good.
   const mine = (x: SitConfirm | null): boolean => x !== null && x.truckId === t.id && isWayKey(x.key);
   useEffect(() => {
-    if (mine(open) && !live) setTapConfirm(null);
+    if (mine(open) && !live) {
+      // Page batch P28, item 1: a Book now whose load left the board while its row stood says so.
+      sayGoneWay(open, c.id);
+      setTapConfirm(null);
+    }
   });
-  // The card gone, or showing another truck: its confirm goes too.
-  useEffect(() => () => dropTapConfirm(mine), [t.id]);
+  // The card gone, or showing another truck: its confirm goes too (and says so where its load left the board).
+  useEffect(
+    () => () => {
+      if (mine(S.tapConfirm)) sayGoneWay(S.tapConfirm, c.id);
+      dropTapConfirm(mine);
+    },
+    [t.id],
+  );
   const liveKey = live ? wayKey(live.way) : null;
   const tap = (x: SitWay, ev: MouseEvent) => {
     const r = tapWay(w, t, x);
@@ -134,8 +144,28 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
   );
 }
 
+/** Page batch P28, item 1: a way's Book now row (key book:<load id>) whose load is no longer open: a toast saying so. */
+function sayGoneWay(open: SitConfirm | null, companyId: number): void {
+  const m = open ? /^book:(\d+)$/.exec(open.key) : null;
+  const line = m && S.game ? loadGoneLine(S.game.w, Number(m[1]), null, companyId) : null;
+  if (line) toast(line, true);
+}
+
 /**
- * Page batch P9, item 2: what a way out does, as its one tap did before: Book now with its days-off warning; the bid sheet
+ * The producer's amendment to page batch P28: the truck's own company's id (state.ts ownerOf's rule: what is said about a
+ * truck reads its own company, never the company in view), or null with no world; a load that company holds is not gone.
+ */
+const ownerIdOf = (truckId: number): number | null => S.game?.w.trucks[truckId - 1]?.companyId ?? null;
+
+/** Page batch P28, item 1: a TwoTap row for a load (TapAsk.load) whose load is no longer open: a toast saying so. */
+function sayGoneTap(x: TapAsk, companyId: number | null): void {
+  const line = x.load && S.game && companyId !== null ? loadGoneLine(S.game.w, x.load.id, x.load.lane, companyId) : null;
+  if (line) toast(line, true);
+}
+
+/**
+ * Page batch P9, item 2: what a way out does, as its one tap did before: Book now (page batch P28, item 1: the row says what
+ * it does to days off, so no second sheet); the bid sheet
  * for the load; an order change saved as the dispatcher's form saves it; the run by takeExit, with its spend check.
  */
 export function wayGo(t: Truck, x: SitWay, ev?: MouseEvent): void {
@@ -145,19 +175,11 @@ export function wayGo(t: Truck, x: SitWay, ev?: MouseEvent): void {
     const row = x.row;
     const l = row.l;
     const place = (p: number) => w.net.places[p]!.name;
-    withDaysOffWarning(
-      t,
-      "Book",
-      PENDING.cutDaysOffItem,
-      () => {
-        S.bookedLoads.add(l.id);
-        S.handLoads.add(l.id);
-        S.bookedBe.set(l.id, row.be);
-        S.bookedSit.set(l.id, bookedSitOf(w, t, row));
-        act({ type: "book_load", truckId: t.id, loadId: l.id }, ROUND.booked(place(l.originPlace), place(l.destPlace), fdFull(row.total)));
-      },
-      ev,
-    );
+    S.bookedLoads.add(l.id);
+    S.handLoads.add(l.id);
+    S.bookedBe.set(l.id, row.be);
+    S.bookedSit.set(l.id, bookedSitOf(w, t, row));
+    act({ type: "book_load", truckId: t.id, loadId: l.id }, ROUND.booked(place(l.originPlace), place(l.destPlace), fdFull(row.total)));
   } else if (x.kind === "bid") bidByHand(t, x.loadId, x.rate);
   else if (x.kind === "order") {
     recordSent(c.id, x.orders);
@@ -265,10 +287,20 @@ export function TwoTap({ t, x, go, children }: { t: { id: number }; x: TapAsk; g
   const open = S.tapConfirm;
   const live = askStands(open, t, x) ? x : null;
   const same = (o: SitConfirm | null): boolean => o !== null && o.truckId === t.id && o.key === x.key;
+  // Page batch P28, item 1: a row for a load that left the board while it stood says so, as it closes or as its button goes.
   useEffect(() => {
-    if (same(open) && !live) setTapConfirm(null);
+    if (same(open) && !live) {
+      sayGoneTap(x, ownerIdOf(t.id));
+      setTapConfirm(null);
+    }
   });
-  useEffect(() => () => dropTapConfirm(same), [t.id, x.key]);
+  useEffect(
+    () => () => {
+      if (same(S.tapConfirm)) sayGoneTap(x, ownerIdOf(t.id));
+      dropTapConfirm(same);
+    },
+    [t.id, x.key],
+  );
   return (
     <TwoTapSlot
       k={x.key}
@@ -364,6 +396,8 @@ function SatCard({ t }: { t: Truck }): JSX.Element {
       {rent ? <p class="small">{rent}</p> : null}
       {looks ? <p class="small">{looks}</p> : null}
       <NoticeLine t={t} place="sat" />
+      {/* Page batch P28, item 4: days off ordered and the run not yet posted: when it is posted and goes. */}
+      {homeRunCardLine(w, c, t) ? <p class="small homerun">{homeRunCardLine(w, c, t)}</p> : null}
       <SitWays t={t} />
     </Card>
   );

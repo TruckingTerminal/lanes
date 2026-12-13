@@ -47,7 +47,7 @@ import {
 } from "@lanes/engine";
 import { DISPATCHER_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { trueBreakEven } from "./breakeven.js";
-import { boardRows, cutsDaysOff, daysOffLeft, profitOver, vetWall } from "./board.js";
+import { boardRows, profitOver, vetWall } from "./board.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { ARRIVAL, BROKERAGE, DEBT, DISPATCHER, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
@@ -75,7 +75,7 @@ import { economyConfig } from "@lanes/config";
 import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
-import { firstOrders, limitsShown, nextLookHH, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
+import { firstOrders, limitsShown, nextLookHH, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf, wouldBookOf } from "./limitsui.js";
 import { askStopRuns, canStopRuns, openLimitsSheet, stopRunsTap } from "./ui/LimitsUI.js";
 import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
 import { SitWays, TwoTap } from "./ui/SitsUI.js";
@@ -186,6 +186,12 @@ export function wallLine(t: Truck): string {
   }
   if (wall.reason) return NEEDS.stuck(truckNo(t.id), place, wall.reason);
   const c = ownerOf(t);
+  // Page batch P28, item 3: where the engine's answer for the next look for Book now books a load for the truck
+  // (limitsui.ts wouldBookOf, as the truck card's look line reads it), the heading says that load and the look's hour, so
+  // "nothing pays at Book now" stands only where the look books nothing.
+  const booked = limitsShown(w) ? wouldBookOf(w, c, t) : null;
+  const bl = booked ? w.loads.get(booked.loadId) : undefined;
+  if (booked && bl) return PENDING.stuckLookBooks(truckNo(t.id), place, whenAt(w, booked.lookT), booked.lookT === roundT(w, w.round + 1), `${placeWithState(w, bl.originPlace)} → ${placeWithState(w, bl.destPlace)}`);
   const ans = limitsShown(w) ? wouldBidOf(w, c, t) : null;
   const bids = ans !== null && ans.skip === null && ans.bids.length > 0;
   const reach = limitsShown(w) ? reachLimit(w, c, t) : null;
@@ -970,17 +976,6 @@ export function idleWhy(t: Truck): IdleWhy {
   if (payable.length === 0) return { why: PENDING.idleUnderFloor(loads.length, trailer, Math.round(floorPct * 100)), fixes: [board] };
   if (prof.coverage < 1) return { why: `Your dispatcher is stretched: ${prof.span} trucks' worth of attention for the ${running} you run, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary onClick={goStaff}>Hire a dispatcher</Btn>, board] };
   return { why: PENDING.idleBidsLosing(payable.length, trailer), fixes: [<Btn primary onClick={() => goLoads(t.id)}>Bid by hand</Btn>] };
-}
-
-/**
- * The director's rule H, the owner's half (board.ts cutsDaysOff): an owner-operator on home time who books or bids goes
- * back out early, so the page warns first; otherwise the order goes at once.
- */
-export function withDaysOffWarning(truck: Truck, verb: string, item: string, run: () => void, ev?: MouseEvent): void {
-  const days = cutsDaysOff(S.game!.w, truck);
-  if (days === null) return run();
-  const left = daysOffLeft(S.game!.w, truck);
-  confirmAct({ verb, item, costFd: null, does: left !== null ? PENDING.cutDaysOffLeft(days, left) : PENDING.cutDaysOff(days), risk: null, go: PENDING.cutDaysOffGo, run }, ev);
 }
 
 /**

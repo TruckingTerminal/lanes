@@ -13,7 +13,7 @@ import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../
 import { cls, fdFull, grouped, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { FRAME } from "../../frame.js";
 import { boardCards, guardScrolls, type ListEl } from "../../latecards.js";
-import { nextRoundHour, nextRoundLabel, nextRoundWait, reloadLabel, roundProgress, seasonSwing, withDaysOffWarning } from "../../logic.js";
+import { nextRoundHour, nextRoundLabel, nextRoundWait, reloadLabel, roundProgress, seasonSwing } from "../../logic.js";
 import { bumpData, isPhone, markVisited, me, myTrucks, openIntel, order, redrawBegan, S, selectTruck, setTab, toast, truckNo, useData, visited } from "../../state.js";
 import { deliveryEtaMin, etaMin } from "../../rolling.js";
 import { tabOpen } from "../../tabs.js";
@@ -32,7 +32,7 @@ import { perkChips, wonLine } from "../../standingui.js";
 import { STANDING_UX } from "../../copy-standing.js";
 import { FIXES } from "../../copy-fixes.js";
 import { selectOnFocus } from "../fields.js";
-import { boardLegend, boardShown, bookedSitOf, bookRedLine, handBidTap, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
+import { boardLegend, boardShown, bookedSitOf, bookRedLine, handBidTap, loadGoneLine, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
 import { limitsShown } from "../../limitsui.js";
 
@@ -144,6 +144,13 @@ export function Loads(): JSX.Element {
   // the list doesn't hold is read alone (board.ts BoardFilter.id).
   const open = S.openLoad !== null ? (rows.find((r) => r.l.id === S.openLoad) ?? (limitsShown(w) ? boardRows(w, c, truck, { dest: "any", maxDh: Infinity, query: "", id: S.openLoad })[0] : undefined)) : undefined;
   if (open) return <LoadSheet r={open} truck={truck} />;
+  // Page batch P28, item 1: a load sheet whose load left the board while it stood open (another carrier took it, or it
+  // closed) says so, in place of turning back into the list without a word.
+  const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id) : null;
+  if (gone !== null) {
+    S.openLoad = null;
+    queueMicrotask(() => toast(gone, true));
+  }
   const pending = w.manualBids.get(truck.id);
   const pinned = pending ? rows.find((r) => r.l.id === pending.loadId) : undefined;
   // The menu system §3 and rule 4.4: loads that arrive while the board is open wait behind a pill, so the list never
@@ -679,10 +686,10 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       ];
   // Book now's button: first in the pinned block, or second after the bid (bidFirst).
   // Page batch P12, item 1: it takes P9's second tap, the Next load card's row from the same builder (sitsui.ts nextBookTap)
-  // with this sheet's own figures; the row's action is the one tap's, days-off warning and all. Shut (a block, no driver), it
+  // with this sheet's own figures; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). Shut (a block, no driver), it
   // opens no row. The bid stays one tap (a bid can be withdrawn).
   const bookButton = (
-    <TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => void book(), ev)}>
+    <TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>
       {(tap) => (
         <Btn primary={bookUp} disabled={!!r.block || !crewed(truck)} onClick={tap}>
           {CHIP.book(rateShown(l, l.bookNow), signed(r.profitBook))}
@@ -859,8 +866,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         </div>
         <div class="row">
           {/* Page batch P20, item 10 (the player's change 9): the bid asks first, in the confirm row (sitsui.ts handBidTap), at
-              the rate the field holds; the row's action is the one tap's, days-off warning and all. */}
-          <TwoTap t={truck} x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}>
+              the rate the field holds; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). */}
+          <TwoTap t={truck} x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={() => void placeBid()}>
             {(tap) => (
               <Btn
                 primary={!bookUp && liveBid !== null}

@@ -9,7 +9,7 @@ import { BOARD, LOAD } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { trueBreakEven } from "../../breakeven.js";
 import { cls, fd, fdFull, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_CODE, TRAILER_NAME } from "../../format.js";
-import { nextRoundLabel, openLoadsAt, reloadClass, reloadLabel, SeasonNote, seasonSwing, statusText, withDaysOffWarning } from "../../logic.js";
+import { nextRoundLabel, openLoadsAt, reloadClass, reloadLabel, SeasonNote, seasonSwing, statusText } from "../../logic.js";
 import { act, bumpData, me, myTrucks, S, selectTruck, toast, truckNo, useData } from "../../state.js";
 import { PENDING } from "../../copy-pending.js";
 import { WINDOWS } from "../../copy-windows.js";
@@ -371,7 +371,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid was one tap
             (page batch P21: it asks first, below).
             Page batch P13, item 1: with the hold and the block, as the board's row has them, so a red row gives the sheet's cash. */}
-        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way"), ev)}>
+        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way")}>
           {(tap) => (
             <Btn primary disabled={off} onClick={tap}>
               Book now · {rateShown(l, l.bookNow)}
@@ -380,11 +380,11 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
         </TwoTap>
         <input type="number" id={bidId} step="0.01" min="0.5" max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} />
         {/* Page batch P21: the bid asks first, in the confirm row the card's and the sheet's bids give (sitsui.ts handBidTap),
-            at the typed rate; the row's action is the one tap's, days-off warning and all. A figure that is not a rate, or is
+            at the typed rate; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). A figure that is not a rate, or is
             over the ceiling, goes straight to placeBid, which says why nothing is placed. */}
-        <TwoTap t={truck} x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}>
+        <TwoTap t={truck} x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}>
           {(tap) => (
-            <Btn on={mine} disabled={bidOff} onClick={(ev: MouseEvent) => (askRate === null ? withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev) : tap(ev))}>
+            <Btn on={mine} disabled={bidOff} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
               {mine ? "Change bid" : "Bid"}
             </Btn>
           )}

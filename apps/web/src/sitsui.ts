@@ -19,6 +19,7 @@ import {
   freeOf,
   fuelPrice,
   homeCallOffOn,
+  ownerOutEndsDaysOffOn,
   homePlan,
   homeTakes,
   homeMiles,
@@ -68,12 +69,12 @@ import {
 } from "@lanes/engine";
 import type { Equipment } from "@lanes/config";
 import { actsApplied } from "./actsapplied.js";
-import { bidCeiling, bidRange, boardRows, clearsNear, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
+import { bidCeiling, bidRange, boardRows, clearsNear, cutsDaysOff, daysOffLeft, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
-import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
@@ -742,9 +743,37 @@ export function bookWait(w: World, t: Truck, row: Pick<BoardRow, "l" | "dh">): s
  * miles and the profit at Book now (the row's own), Book now's red sentence in place of the profit for a red load
  * (bookRedLine), and the truck's wait for a load it would wait for (bookWait, with the truck).
  */
+// Page batch P28, item 1: where the booking cuts an owner's days off, the days-off line (cutDaysOffWords) ends the question,
+// so the one row says it and no second sheet follows.
 export function bookAsk(w: World, row: BookRow, t: Truck | null = null): string {
   const l = row.l;
-  return PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(row.dh), profitSigned(row.profitBook), bookRedLine(w, row, t), t ? bookWait(w, t, row) : null);
+  const ask = PENDING.sitConfirmBook(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(row.dh), profitSigned(row.profitBook), bookRedLine(w, row, t), t ? bookWait(w, t, row) : null);
+  const cut = cutDaysOffWords(w, t, l, false);
+  // The producer's amendment after the browser check: the question's figures end with a full stop before the days-off line.
+  return cut ? `${/[.?!]$/.test(ask) ? ask : `${ask}.`} ${cut}` : ask;
+}
+
+/** Page batch P28, item 1: a Book now row's action, "Book it", or where it cuts the owner's days off, that it does. */
+export const bookGo = (w: World, t: Truck | null): string => (t && cutsDaysOff(w, t) !== null ? PENDING.cutDaysOffBookGo : PENDING.sitConfirmBookGo);
+
+/**
+ * Page batch P28, item 1: the director's rule H, the owner's half (board.ts cutsDaysOff: an owner-operator on days off at
+ * home, labor.homeTimeHolds): what booking `l` (or, `bid`, a hand bid on it that wins) does to the days off, in the words of
+ * the engine (copy-pending.ts cutDaysOffLine). With labor.homeRun.ownerOutEndsDaysOff for the company the days off end as
+ * the truck sets out on the job (trips.ts startJob, labor.ts ownerBackOut): the days off had at home (Staff.restDays) and
+ * left (daysOffLeft), the days out as they stand (Staff.awayDays), fatigue.resetDays, and the home rule's days out. Without
+ * it, the days off stand to their end (Staff.homeUntilDay). Null where the booking cuts no days off.
+ */
+export function cutDaysOffWords(w: World, t: Truck | null, l: Load, bid: boolean): string | null {
+  if (!t) return null;
+  const had = cutsDaysOff(w, t);
+  if (had === null) return null;
+  const c = w.companies[t.companyId - 1]!;
+  const d = w.staff[t.driverId - 1]!;
+  const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
+  const until = d.homeUntilDay !== null ? whenAt(w, d.homeUntilDay * w.cfg.time.gameMinutesPerDay) : null;
+  const lane = `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`;
+  return PENDING.cutDaysOffLine(lane, bid, ownerOutEndsDaysOffOn(w, c), had, daysOffLeft(w, t), d.awayDays, w.cfg.fatigue.resetDays, hm?.afterDays ?? null, until);
 }
 
 /**
@@ -1304,7 +1333,9 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
     }
   }
   // (c) the run. With a notice posted for another town, the button says why the two differ (it picks as before).
-  const posted = emptyRunShown(w) ? repositionNotice(w, t) : null;
+  // Page batch P28, item 4: the note compares the owner's run with the empty-run order's notice (its best run when posted);
+  // the home rule's run home (a notice via "home") is not a best run, and beside it the note is not said.
+  const posted = emptyRunShown(w) && !nextMoveHome(w, c, t) ? repositionNotice(w, t) : null;
   const differs = (hub: number): string | null => (posted && posted.hub !== hub ? PENDING.sitRunNotNotice(hubWithState(w, posted.hub)) : null);
   // Page batch P19, item 1: a run the owner makes now, so the truck's clocks as they stand (truckSits.ts sitsNow).
   const best = bestRunFor(w, t, undefined, sitsNow(w));
@@ -1360,7 +1391,7 @@ export function tapWay(w: World, t: Truck, x: SitWay): { open: SitConfirm | null
 export function confirmWords(w: World, x: SitWay, t: Truck | null = null): { ask: string; go: string } | null {
   // Page batch P11, item 1: the empty miles to the pickup beside the profit, and the town a run goes to, as every such row says them.
   // Page batch P12, items 1 and 5: the one Book now question (bookAsk), with the truck's wait for a load ready later.
-  if (x.kind === "book") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: PENDING.sitConfirmBookGo };
+  if (x.kind === "book") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: bookGo(w, t) };
   if (x.kind === "run") return { ask: PENDING.sitConfirmRun(x.exit.mi, x.exit.fd, x.exit.cash, x.exit.home, x.exit.home ? null : hubWithState(w, x.exit.hub)), go: x.exit.home ? PENDING.sitConfirmHomeGo : PENDING.sitConfirmRunGo };
   return null;
 }
@@ -1391,6 +1422,20 @@ export interface TapAsk {
   sig: string;
   ask: string;
   go: string;
+  /** Page batch P28, item 1: a Book now's or a bid's load and its lane, so a row whose load leaves the board says so. */
+  load?: { id: number; lane: string };
+}
+
+/**
+ * Page batch P28, item 1: the words for a load the player was booking or bidding on that is no longer open on the board
+ * (another carrier booked it, or it closed): copy-pending.ts loadGone with its lane. Null while it is open or once
+ * `companyId` holds it.
+ */
+export function loadGoneLine(w: World, id: number, lane: string | null, companyId: number): string | null {
+  const l = w.loads.get(id);
+  // Open still, or booked by this company (the row's own booking, or the dispatcher's): not gone.
+  if (l && (l.status === "open" || l.carrierId === companyId)) return null;
+  return PENDING.loadGone(lane ?? (l ? `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` : null));
 }
 
 /**
@@ -1452,7 +1497,8 @@ export function nextBookTap(w: World, row: BookRow, t: Truck | null = null, wher
     key: `${where}:book:${l.id}`,
     sig: [w.round, l.id, l.bookNow.toFixed(2), profitSigned(row.profitBook), fdFull(row.dh), ask].join("|"),
     ask,
-    go: PENDING.sitConfirmBookGo,
+    go: bookGo(w, t),
+    load: { id: l.id, lane: `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` },
   };
 }
 
@@ -1521,11 +1567,15 @@ export function afterHomeTap(w: World, c: Company, t: Truck, which: "work" | "da
  */
 export function handBidTap(w: World, l: Load, t: Truck, rate: number, where: "card" | "sheet" | "table"): TapAsk {
   const hh = nextRoundHourOf(w);
+  // Page batch P28, item 1: where a win cuts the owner's days off, the row says what it does to them, and its action so.
+  const cut = cutDaysOffWords(w, t, l, true);
+  const ask = PENDING.handBidAsk(rate.toFixed(2), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), hh);
   return {
     key: `bid:${where}:${l.id}`,
-    sig: [w.round, rate.toFixed(2), t.status, w.manualBids.get(t.id)?.loadId ?? ""].join("|"),
-    ask: PENDING.handBidAsk(rate.toFixed(2), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), hh),
-    go: PENDING.handBidGo,
+    sig: [w.round, rate.toFixed(2), t.status, w.manualBids.get(t.id)?.loadId ?? "", cut ?? ""].join("|"),
+    ask: cut ? `${ask} ${cut}` : ask,
+    go: cut ? PENDING.cutDaysOffBidGo : PENDING.handBidGo,
+    load: { id: l.id, lane: `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` },
   };
 }
 /** The next round's hour, "18:00" (limitsui.ts roundHH of the next round's minute: the round the bids clear at). */
@@ -1742,8 +1792,10 @@ export function satRentLine(w: World, t: Truck): string | null {
  * empty-run rule on (dispatcher.limits.repositionPays: the dispatcher's own stuck run is off) and the dispatcher bidding
  * with no reposition order, the dispatcher never moves the truck empty, so the run is the owner's call. Null otherwise.
  */
+// Page batch P28, item 4: not where the truck's next move is its run home (limitsui.ts nextMoveHome): the line speaks for the
+// empty-run order, which never moves the truck to find a load; the home rule's run home is another rule, said on its own line.
 export function runYoursLine(w: World, c: Company, t: Truck): string | null {
-  if (!emptyRunShown(w) || t.status !== "idle" || !bidsNow(w, c) || c.orders.some((o) => o.kind === "reposition")) return null;
+  if (!emptyRunShown(w) || t.status !== "idle" || !bidsNow(w, c) || c.orders.some((o) => o.kind === "reposition") || nextMoveHome(w, c, t)) return null;
   const h = noLoadHours(w, t);
   return h !== null && h >= SIT_FIGURE_HOURS ? PENDING.sitRunYours : null;
 }

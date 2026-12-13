@@ -975,6 +975,9 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
     // The producer's amendment to P18: a truck still running home empty is not on days off and its driver is not home yet;
     // the days off start as it goes idle there (labor.ts homeArrival), and no bid is placed for it before they end.
     if (t.status === "repositioning") return PENDING.insteadHomeRunEnds(find(c.orders, "homeTime")?.restDays ?? w.cfg.fatigue.resetDays);
+    // Page batch P28, items 2 and 4: a truck still on its load home (the round reads it at home: homeNone) is not on days
+    // off yet; they start when it delivers there.
+    if (ans.skip === "homeNone" && t.status !== "idle" && !resting(w, t)) return PENDING.insteadHomeDeliveryEnds(find(c.orders, "homeTime")?.restDays ?? w.cfg.fatigue.resetDays);
     // Page batch P18, item 8: the days off by the engine's clock where an end is set (windowsui.ts daysOffClockWords).
     const clock = daysOffClockWords(w, c, t);
     return clock ? PENDING.insteadDaysOffClock(clock, rules) : PENDING.insteadDaysOff(daysOffLeft(w, t), rules);
@@ -1088,6 +1091,10 @@ function notFreeLine(w: World, c: Company, t: Truck, rules: string): string | nu
     const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
     // A truck running home empty holds no load: the same rule, in the run's words.
     const days = hm?.restDays ?? w.cfg.fatigue.resetDays;
+    // Page batch P28, item 4: with labor.dueHomePlan, once the truck is planned (within the planning window) it is read where
+    // it will be free, at home, and a due driver at home gets no bid (standingOrders.ts homePlan none, BidSkip "homeNone"),
+    // so the round named would never see a bid: no bid until the days off end, as the line says once the round reads it.
+    if (w.cfg.labor.dueHomePlan?.enabled) return t.status === "repositioning" ? PENDING.insteadHomeRunEnds(days) : PENDING.insteadHomeDeliveryEnds(days);
     return t.status === "repositioning" ? PENDING.insteadHomeOnArrival(days, whenAt(w, roundT(w, r))) : PENDING.insteadHomeOnDelivery(days, whenAt(w, roundT(w, r)));
   }
   const look = lookAhead(w, c, from);
@@ -1168,10 +1175,13 @@ export function daysOffOrdered(w: World, t: Truck): boolean {
  * fatigue.resetDays). Null without days off ordered, for a truck holding its next load, with no free time, or where the truck
  * stands (or is free) inside the home radius: the days off start there.
  */
+// Page batch P28, item 4: `postT`, the minute the run's notice is posted (labor.homeRun.noticeRounds rounds before it goes,
+// board.ts postHomeRun), or null where it is posted already or the switch posts none.
 export interface HomeRunPlan {
   job: boolean;
   fromPlace: number;
   runT: number;
+  postT: number | null;
   first: boolean;
   rounds: number;
   mi: string;
@@ -1188,7 +1198,7 @@ export function homeRunPlan(w: World, c: Company, t: Truck): HomeRunPlan | null 
   const posted = job ? null : homeOrderOf(w, t)?.run;
   if (posted) {
     const fd = limitsShown(w) ? posted.cashFd : posted.costFd;
-    return { job, fromPlace: t.place, runT: posted.dueT, first: posted.round === w.round + 1, rounds: t.idleRounds + posted.round - w.round, mi: fdFull(Math.round(posted.emptyMi)), fd: fdFull(Math.round(fd)), days };
+    return { job, fromPlace: t.place, runT: posted.dueT, postT: null, first: posted.round === w.round + 1, rounds: t.idleRounds + posted.round - w.round, mi: fdFull(Math.round(posted.emptyMi)), fd: fdFull(Math.round(fd)), days };
   }
   let fromPlace = t.place;
   let fromHub = t.hub;
@@ -1207,9 +1217,10 @@ export function homeRunPlan(w: World, c: Company, t: Truck): HomeRunPlan | null 
   const k = w.cfg.fatigue.homeward.deadheadAfterRounds;
   // Page batch P19, item 3: at the round the rule would run it, with labor.homeRun.noticeRounds over 0 it posts the run that
   // many rounds ahead instead, and the run goes then (board.ts maybeReposition, postHomeRun).
-  const ahead = (rule === "runs" ? 0 : Math.max(0, k - idle0 - 1)) + homeRunNoticeRounds(w, c);
+  const notice = homeRunNoticeRounds(w, c);
+  const ahead = (rule === "runs" ? 0 : Math.max(0, k - idle0 - 1)) + notice;
   const run = emptyRun(w, t, fromHub, c.homeHub);
-  return { job, fromPlace, runT: roundT(w, r + ahead), first: ahead === 0, rounds: job ? ahead + 1 : idle0 + ahead + 1, mi: run.mi, fd: run.fd, days };
+  return { job, fromPlace, runT: roundT(w, r + ahead), postT: notice > 0 ? roundT(w, r + ahead - notice) : null, first: ahead === 0, rounds: job ? ahead + 1 : idle0 + ahead + 1, mi: run.mi, fd: run.fd, days };
 }
 
 /**
@@ -1239,7 +1250,33 @@ export function homeRunLine(w: World, c: Company, t: Truck, ans: DispatcherWould
       short = { bids: PENDING.homeRunBids(when, next.bids.length, null), run };
     } else run = PENDING.homeRunNoBid(when, plan.first, runAt, plan.mi, plan.fd);
   }
-  return PENDING.homeRunInstead(bids, run, plan.days, lead, short);
+  // Page batch P28, item 4: the minute the run's notice posts, where it is still to come.
+  return PENDING.homeRunInstead(bids, run, plan.days, lead, short, plan.postT !== null ? whenAt(w, plan.postT) : null);
+}
+
+/**
+ * Page batch P28, item 4: an idle truck's card line with days off ordered and the truck outside the home radius, from the
+ * hour they are ordered: what the home rule does as things stand (homeRunLine without "Leave it": the bids toward home, then
+ * when the run home empty is posted and goes, its miles and cost, and the days off). Null where homeRunPlan is null, for a
+ * truck on a job, or once the run is posted (the notice's own line, NoticeLine, gives it then).
+ */
+export function homeRunCardLine(w: World, c: Company, t: Truck): string | null {
+  if (!limitsShown(w) || t.status !== "idle" || homeOrderOf(w, t)?.run) return null;
+  const plan = homeRunPlan(w, c, t);
+  if (!plan || plan.job) return null;
+  return homeRunLine(w, c, t, wouldBidOf(w, c, t), false);
+}
+
+/**
+ * Page batch P28, item 4: the truck's next move is its run home: days off ordered and the home rule's run home planned for
+ * the idle truck (homeRunPlan), or that run posted (labor.ts homeOrderOf's run). The empty-run order's lines (sitsui.ts
+ * runYoursLine, the run button's note on the notice) do not stand beside it.
+ */
+export function nextMoveHome(w: World, c: Company, t: Truck): boolean {
+  if (t.status !== "idle") return false;
+  if (homeOrderOf(w, t)?.run) return true;
+  const plan = homeRunPlan(w, c, t);
+  return plan !== null && !plan.job;
 }
 
 /**

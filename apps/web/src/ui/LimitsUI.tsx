@@ -8,7 +8,7 @@ import { CHIP, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
 import { bidsNow, bookFirstShown, nextLookLine, wouldBookOf, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, jobNoCardLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
-import { nextRoundHour, stuckTrucks, wallTrucks, withDaysOffWarning } from "../logic.js";
+import { nextRoundHour, stuckTrucks, wallTrucks } from "../logic.js";
 import { act, bumpData, carrierCo, isPhone, ownerOf, S, setTab, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { NEXT_THREE_ONCE, nextThreeLine } from "../walkthrough.js";
@@ -422,20 +422,14 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
   const { l } = x.row;
   const from = placeWithState(w, l.originPlace);
   const to = placeWithState(w, l.destPlace);
-  const book = (ev: MouseEvent) =>
-    withDaysOffWarning(
-      t,
-      "Book",
-      PENDING.cutDaysOffItem,
-      () => {
-        S.bookedLoads.add(l.id);
-        S.handLoads.add(l.id);
-        S.bookedBe.set(l.id, x.row.be);
-        S.bookedSit.set(l.id, bookedSitOf(w, t, x.row));
-        act({ type: "book_load", truckId: t.id, loadId: l.id }, ROUND.booked(w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, fdFull(x.row.total)));
-      },
-      ev,
-    );
+  // Page batch P28, item 1: the confirm row says what the booking does to days off (sitsui.ts bookAsk), so no second sheet.
+  const book = () => {
+    S.bookedLoads.add(l.id);
+    S.handLoads.add(l.id);
+    S.bookedBe.set(l.id, x.row.be);
+    S.bookedSit.set(l.id, bookedSitOf(w, t, x.row));
+    act({ type: "book_load", truckId: t.id, loadId: l.id }, ROUND.booked(w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, fdFull(x.row.total)));
+  };
   const bidOut = !w.cfg.board.bidReachFromTown && hubMiles(w, t.hub, l.origin) > handReachMi(w, c, t);
   const bidIn = w.manualBids.get(t.id)?.loadId === l.id;
   const suggest = x.row.suggest;
@@ -475,7 +469,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {x.bid && !look ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}
       <div class={isPhone() ? "stack" : "row"}>
         {/* Page batch P11, item 1: Book now takes P9's second tap, the row with the card's own lane, empty miles and profit
-            (sitsui.ts nextBookTap); the row's action is the one tap's book, days-off warning and all. Bid was one tap
+            (sitsui.ts nextBookTap); the row's action is the one tap's book (page batch P28, item 1: the row itself says what it does to days off). Bid was one tap
             (a bid can be withdrawn: cancel_bid); page batch P20, item 10: it asks first too (handBidTap). Page batch P12, items 1 and 3: with the truck, the row says its wait for a load
             ready later, and a red Book now's one sentence (sitsui.ts bookAsk). */}
         <TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>

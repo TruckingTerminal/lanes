@@ -792,8 +792,11 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   table.ratesmarkets td[data-label]::before { content: attr(data-label) " "; color: var(--text-secondary); font-family: var(--font-body); }
   .townhead { flex-wrap: wrap; }
   .townhead .townpic { max-width: 100%; height: auto; }
-  /* Naming's pinned Start row never covers the last field (the gamer: START sat over "How you start"): room under it to scroll past. */
-  .namingform { padding-bottom: 72px; }
+  /* Page batch P28, item 5: at a phone's width Naming's Back / Start row sits in the flow after the last field, not pinned.
+     Pinned to the foot of the sheet's scroll box, the row (two buttons of 42 px and more, with its own padding) covered the
+     lowest part of a half-height sheet at every scroll short of the end, where "How you start" stands; the room once padded
+     under the form lay below the row (a pinned row is held inside its form), so it never lifted the choices clear of it. */
+  .namingform .row.pinned { position: static; }
   /* P6 (dispatcher preview, the UX pass): at a phone's width the load sheet's Book now / bid block sits at the sheet's end
      in the flow, not pinned: pinned, its three rows took half a half-height sheet and covered the money lines under it. */
   .loadsheet .actions.pinned { position: static; }

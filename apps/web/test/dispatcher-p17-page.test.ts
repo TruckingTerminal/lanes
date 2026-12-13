@@ -680,7 +680,9 @@ describe("the producer's amendments", () => {
       // The load ends at home: the days off start at the delivery.
       c.homeHub = l.dest;
       const line = insteadLine(g.w, c, truck);
-      expect(line).toMatch(/^Leave it: days off are ordered and this load ends at home, so the \d+ days off start when it delivers, unless a load is booked ahead first\. Your dispatcher bids at \S.* only if the load has not delivered by then, and not during the days off\.$/);
+      // Page batch P28, item 4: with labor.dueHomePlan the round reads the truck at home once it is planned and places no bid
+      // (BidSkip homeNone), so no round is named: no bid until the days off end.
+      expect(line).toMatch(/^Leave it: days off are ordered and this load ends at home, so the \d+ days off start when it delivers, unless a load is booked ahead first\. Your dispatcher places no bid for this truck until they end\.$/);
       expect(lines44(line)).toBeLessThanOrEqual(6);
       // Not ordered: the usual line again.
       d.wantsHome = false;

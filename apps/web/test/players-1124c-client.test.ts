@@ -251,8 +251,10 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
     expect(daysOffLeft(w, t)).toBeNull();
     d.homeUntilDay = was.until;
     d.drivenMinToday = was.driven;
-    expect(PENDING.cutDaysOffLeft(4, 1)).toContain("4 days at home, 1 day off left");
-    expect(src("logic.tsx")).toContain("PENDING.cutDaysOffLeft(days, left)");
+    // Page batch P28, item 1: the days-off line is the confirm row's (sitsui.ts cutDaysOffWords), with the days left as the
+    // truck's card counts them.
+    expect(PENDING.cutDaysOffLine("A → B", false, true, 4, 1, 0, 5, 21, null)).toContain("after 4 days at home with 1 day off left");
+    expect(src("sitsui.ts")).toContain("daysOffLeft(w, t), d.awayDays");
   }, 120_000);
 });
 

@@ -854,9 +854,30 @@ export const PENDING = withGrammar({
   // her words; and her warning before an owner-operator cuts their own days off.
   homeUntil: (name: string, back: string, pickup: string) => `${name} is home until ${back}; this pickup is ${pickup}.`,
   pastDueHome: (name: string) => `${name} is past due home: loads toward home only, until you send them home.`,
-  cutDaysOff: (days: number) => `You'll go back out with ${days} ${days === 1 ? "day" : "days"} at home; your days-away count won't clear.`,
-  cutDaysOffGo: "Go back out",
-  cutDaysOffItem: "this load on your days off",
+  // Page batch P28, item 1: the days-off line in the one confirm row of a Book now or a hand bid that cuts an owner's days
+  // off (sitsui.ts cutDaysOffWords), the load named (`lane`). `ends`, labor.homeRun.ownerOutEndsDaysOff for the company:
+  // the days off end as the truck sets out (labor.ts ownerBackOut), after `had` days off ended at home (Staff.restDays),
+  // `left` of them left as the truck card counts them (board.ts daysOffLeft); the days out (Staff.awayDays, `away`) stand
+  // as they are, 0 once a day has ended at home, and count again from the end of the day it drives out (labor.ts
+  // dailyDrivers); fatigue rests fully only after `rest` days off at home in a row (fatigue.resetDays); nothing stays
+  // ordered, so the home rule (`after`, its days out, or null with none) calls the driver home again at its figure. Not
+  // `ends`: the days off stand until `until` wherever the truck is then.
+  cutDaysOffLine: (lane: string, bid: boolean, ends: boolean, had: number, left: number | null, away: number, rest: number, after: number | null, until: string | null) => {
+    const ds = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+    if (!ends)
+      return `${bid ? `If this bid on ${lane} wins, the truck goes out` : `Booking ${lane} takes the truck out`} during your days off. They still run${until ? ` until ${until}` : ""}, so after the load the truck waits them out where it ends.`;
+    const lead = `${bid ? `If this bid on ${lane} wins, your days off end as the truck sets out` : `Booking ${lane} ends your days off now`}, ${had === 0 ? "before a full day at home" : `after ${ds(had)} at home`}${left !== null ? ` with ${ds(left)} off left` : ""}.`;
+    const out = away === 0 ? "Your days out stay at 0 and count again from the end of today." : `Your days out stay at ${away}: no day has ended at home yet.`;
+    const fresh = had < rest ? ` You miss the ${rest} days off in a row at home that fully rest you.` : "";
+    const home = after === null ? "" : away >= after ? ` You're already at your home rule's ${after} days out, so it can order days off again.` : ` Your home rule calls you home again at ${after} days out.`;
+    return `${lead} ${out}${fresh}${home}`;
+  },
+  // Page batch P28, item 1: the row's action where it cuts the days off. The producer's amendment after the browser check:
+  // short enough for the row's button at a phone's width, where the longer words were cut off at both ends.
+  cutDaysOffBookGo: "Book and go out",
+  cutDaysOffBidGo: "Bid and go out",
+  // Page batch P28, item 1: a Book now or bid whose load left the board while its confirm or sheet stood open.
+  loadGone: (lane: string | null) => (lane ? `${lane} is gone from the board: another carrier took it, or it closed. Nothing was booked.` : "That load is gone from the board: another carrier took it, or it closed. Nothing was booked."),
   // Client batch 8e (QA's 8d replay, items 71 to 77): placeholders for the writer.
   soundHeldListing: "It's a used listing: gone if someone else buys it first.",
   soundListingGone: "The used truck behind \"Buy it now\" is no longer for sale; the plan is back on the trucks that stay for sale.",
@@ -1090,8 +1111,6 @@ export const PENDING = withGrammar({
   unlockedOpen: "Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company.",
   // Item 10c: the bar's share with its figures: cash and the hold toward the truck, of what the truck takes in all.
   soundProgressOf: (pct: string, have: string, of: string) => `${pct} of the way: ${have} of ${of} FD, counting what's held toward your truck`,
-  // Item 10e: the days-off warning counts the days left as the truck's card does (board.ts daysOffLeft).
-  cutDaysOffLeft: (had: number, left: number) => `You've had ${had} ${had === 1 ? "day" : "days"} at home, ${left} ${left === 1 ? "day" : "days"} off left. Go back out now and your days-away count won't clear.`,
   // Engineering's placeholders for the writer (the player round of 2026-11-24, third page batch: what QA saw).
   // Item 1: the switches' own short names (aria-label); their long text describes them (aria-describedby).
   nightStopSwitchName: "Stop in a town at night",
@@ -1508,6 +1527,10 @@ export const PENDING = withGrammar({
   // The same once the round reads no load for the truck (it is inside the home radius, still running): no bid until they end.
   insteadHomeRunEnds: (days: number) =>
     `Leave it: days off are ordered and this run ends at home, so the ${days} days off start when it arrives, unless a load is booked ahead first. Your dispatcher places no bid for this truck until they end.`,
+  // Page batch P28, item 4: the same for a truck whose load ends at home, where the round reads it at home (labor.dueHomePlan:
+  // a due driver at home gets no bid): no bid until the days off end.
+  insteadHomeDeliveryEnds: (days: number) =>
+    `Leave it: days off are ordered and this load ends at home, so the ${days} days off start when it delivers, unless a load is booked ahead first. Your dispatcher places no bid for this truck until they end.`,
   // The same for a truck running home empty (it holds no load): the days off start when it arrives.
   insteadHomeOnArrival: (days: number, round: string) =>
     `Leave it: days off are ordered and this run ends at home, so the ${days} days off start when it arrives, unless a load is booked ahead first. Your dispatcher bids at ${round} only if it has not arrived by then, and not during the days off.`,
@@ -1517,9 +1540,11 @@ export const PENDING = withGrammar({
   // card, where the line has no "Leave it".
   // Page batch P22, item 1: `short`, the same in fewer words (homeRunBids with no best, homeRunJob with no place), said where
   // the line runs past six lines.
-  homeRunInstead: (bids: string | null, run: string, days: number, lead = true, short: { bids: string | null; run: string } | null = null) => {
-    const form = (b: string | null, r: string): string => `${lead ? "Leave it: its" : "Its"} driver is due home, so your dispatcher bids only on loads toward home${b ? `: ${b}` : ""}. ${r} Then ${days} days off.`;
-    return short ? firstFit(form(bids, run), form(short.bids, short.run)) : form(bids, run);
+  // Page batch P28, item 4: `post`, the minute the run's notice is posted (labor.homeRun.noticeRounds), where it is still to
+  // come; dropped before the short form where the line runs past six lines.
+  homeRunInstead: (bids: string | null, run: string, days: number, lead = true, short: { bids: string | null; run: string } | null = null, post: string | null = null) => {
+    const form = (b: string | null, r: string, p: string | null): string => `${lead ? "Leave it: its" : "Its"} driver is due home, so your dispatcher bids only on loads toward home${b ? `: ${b}` : ""}. ${r}${p ? ` The run is posted at ${p}.` : ""} Then ${days} days off.`;
+    return short ? firstFit(form(bids, run, post), form(bids, run, null), form(short.bids, short.run, post), form(short.bids, short.run, null)) : firstFit(form(bids, run, post), form(bids, run, null));
   },
   // The round's bids toward home (`n`), and the most one of them makes if it wins (`best`, the card's arithmetic).
   homeRunBids: (when: string, n: number, best: string | null) => `at ${when} on ${n === 1 ? "1 load" : `${n} loads`}${best ? `, ${n === 1 ? "about" : "the best about"} ${best} if it wins` : ""}`,
@@ -2192,6 +2217,11 @@ export const PENDING = withGrammar({
   // Page batch P6, B1: the wall card's heading (in place of copy.ts NEEDS.stuckPays) when nothing in reach pays at Book now
   // but the engine's answer bids at the next round (`hh`), so the heading never says nothing pays over a body that bids.
   // The writer's pass of 2026-12-09: "plans to", a reading like the body's "As things stand", never a promise.
+  // Page batch P28, item 3 (logic.tsx wallLine): where the next look for Book now books a load for the truck (board.ts
+  // dispatcherWouldBook, through limitsui.ts wouldBookOf), the heading names it and the look's hour (`when`), as the truck
+  // card's look line does; `atRound`, the look is the round's own minute, run before its bids.
+  stuckLookBooks: (n: number, place: string, when: string, atRound: boolean, lane: string) =>
+    `Truck ${n} is idle at ${place}. As things stand, at ${when}${atRound ? ", before the bids," : ""} your dispatcher books ${lane} at Book now.`,
   stuckBids: (n: number, place: string, hh: string) => `Truck ${n} is idle at ${place}: nothing pays at Book now, but your dispatcher plans to bid at ${hh}.`,
   // Page batch P11, item 2 (logic.tsx wallLine: the wall card's heading and Needs you's row), with the limits on and a reach
   // for the truck (dispatcherLimits.ts reachLimit): the reach it counted (`mi`, the figure the truck card's reach line gives),

@@ -182,7 +182,8 @@ describe("1: the load sheet's Book now asks once", () => {
     for (const where of ["next", "sheet", "table"] as const) expect(nextBookTap(w, red, null, where).ask).toBe(bookAsk(w, red));
     expect(PENDING.sitConfirmBook("Bedford, PA", "White Oak, OH", "141", "−194", PENDING.bookRed("194", "404", 210))).toBe("Book it? Bedford, PA → White Oak, OH · 141 mi empty. Red by 194 at Book now. With your pay of 404 you end about 210 ahead.");
     // The idle card's book way reads the same question (confirmWords → bookAsk).
-    expect(src("sitsui.ts")).toContain("if (x.kind === \"book\") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: PENDING.sitConfirmBookGo };");
+    // Page batch P28, item 1: the action names the cut of an owner's days off where the booking makes one (bookGo).
+    expect(src("sitsui.ts")).toContain("if (x.kind === \"book\") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: bookGo(w, t) };");
     // Limits off: no money lines, the P11 clause.
     withLimits(g, { enabled: false });
     expect(bookRedLine(w, red, truck)).toBeNull();
@@ -191,18 +192,19 @@ describe("1: the load sheet's Book now asks once", () => {
 
   it("where the row sits: the sheet's Book now and the table's; Bid stays one tap; a shut Book now opens none; the Truck tab at its top", () => {
     const board = src("ui", "panels", "Board.tsx");
-    expect(board).toContain('<TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={(ev) => withDaysOffWarning(truck, "Book", PENDING.cutDaysOffItem, () => void book(), ev)}>');
+    // Page batch P28, item 1: the row's action is the booking itself; the row says what it does to days off (one confirm).
+    expect(board).toContain('<TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>');
     expect(board).toContain("<Btn primary={bookUp} disabled={!!r.block || !crewed(truck)} onClick={tap}>");
-    // Page batch P20, item 10: the bid asks first too, in its own row, the one tap's action and days-off warning its go.
+    // Page batch P20, item 10: the bid asks first too, in its own row, the one tap's action its go.
     expect(count(board, "<TwoTap")).toBe(2);
-    expect(board).toContain('x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, () => void placeBid(), ev)}');
+    expect(board).toContain('x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={() => void placeBid()}');
     const loads = src("ui", "panels", "Loads.tsx");
     // Page batch P13, item 1: with the hold and the block, as the board's row has them.
     expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")');
     expect(loads).toContain("<Btn primary disabled={off} onClick={tap}>");
-    // Page batch P21: the table's bid asks first too, in its own row, the one tap's action and days-off warning its go.
+    // Page batch P21: the table's bid asks first too, in its own row, the one tap's action its go.
     expect(count(loads, "<TwoTap")).toBe(2);
-    expect(loads).toContain('x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={(ev) => withDaysOffWarning(truck, "Bid", PENDING.cutDaysOffItem, placeBid, ev)}');
+    expect(loads).toContain('x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}');
     // After a sheet booking the shared scroll box goes back to its top.
     expect(board).toContain('setTab("fleet");\n    tabAtTop();');
     expect(board).toContain('document.querySelectorAll<HTMLElement>(".sheetbody, .panelbox")');

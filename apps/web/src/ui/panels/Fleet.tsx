@@ -24,7 +24,7 @@ import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
-import { emptyRunWhyLine, hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
+import { emptyRunWhyLine, homeRunCardLine, hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
 import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, leasePaidLines, SIT_FIGURE_HOURS, sitCostLine, sitFigure, sitWays } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
@@ -546,6 +546,8 @@ function IdleAlerts(): JSX.Element {
         const farther = wallFarther(t);
         return (
           <Card key={`wall-${t.id}`} alert need={`wall:${t.id}`} title={wallLine(t)}>
+            {/* Page batch P28, item 4: days off ordered, from the hour they are: when the run home is posted and goes. */}
+            {homeRunCardLine(w, ownerOf(t), t) ? <p class="small homerun">{homeRunCardLine(w, ownerOf(t), t)}</p> : null}
             {/* Page batch P16, item 4: under a vetting wall, the ways this card shows. */}
             {wallAt(t).vet && vetOpenLine(t, figure !== null, farther !== null) ? <p class="small vetopen">{vetOpenLine(t, figure !== null, farther !== null)}</p> : null}
             {farther ? <p class="small wallfarther">{farther}</p> : null}
@@ -588,6 +590,8 @@ function IdleAlerts(): JSX.Element {
               </p>
             )}
             {limits ? <NoticeLine t={t} place="idle" /> : null}
+            {/* Page batch P28, item 4: days off ordered, from the hour they are: when the run home is posted and goes. */}
+            {homeRunCardLine(w, ownerOf(t), t) ? <p class="small homerun">{homeRunCardLine(w, ownerOf(t), t)}</p> : null}
             {/* Page batch P18, item 9: with the empty-run order ticked and no run posted, why it plans none. */}
             {limits && emptyRunWhyLine(w, ownerOf(t), t) ? <p class="small runwhy">{emptyRunWhyLine(w, ownerOf(t), t)}</p> : null}
             {d.fixes.length ? <div class="row">{d.fixes}</div> : null}

@@ -832,7 +832,9 @@ describe("the producer's amendments", () => {
     expect(truck.targetHub).toBe(c.homeHub);
     expect(dispatcherWouldBid(g.w, c, truck)?.skip).toBe("notFree");
     const line = insteadLine(g.w, c, truck, null);
-    expect(line).toMatch(/^Leave it: days off are ordered and this run ends at home, so the \d+ days off start when it arrives, unless a load is booked ahead first\. Your dispatcher bids at \S.* only if it has not arrived by then, and not during the days off\.$/);
+    // Page batch P28, item 4: with labor.dueHomePlan the round reads the truck at home once it is planned and places no bid
+    // (BidSkip homeNone), so no round is named: no bid until the days off end.
+    expect(line).toMatch(/^Leave it: days off are ordered and this run ends at home, so the \d+ days off start when it arrives, unless a load is booked ahead first\. Your dispatcher places no bid for this truck until they end\.$/);
     expect(lines44(line)).toBeLessThanOrEqual(6);
   });
 
