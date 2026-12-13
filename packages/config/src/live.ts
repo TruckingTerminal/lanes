@@ -423,6 +423,8 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // A night in a town is taken once for a stay: a truck that has not driven since stays in that town, its leg's miles
   // not added to again (trips.ts moveTrucks, Truck.townStay).
   "businesses.parking.townOncePerStay": true,
+  // An owner-operator on days off whose truck sets out on a job is no longer on days off (labor.ts ownerBackOut).
+  "labor.homeRun.ownerOutEndsDaysOff": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

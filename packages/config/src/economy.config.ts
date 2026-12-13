@@ -2159,8 +2159,12 @@ export const economyConfig = {
     //   (logged). 0: the run goes at once, unposted and unlogged, as before.
     // - noIdleFuelOnDaysOff (rule 5): no idle fuel at the day's end for an idle truck standing within the home radius
     //   whose drivers spent the day on their days off (step.ts endOfDay, labor.ts offAtHomeTrucks).
+    // - ownerOutEndsDaysOff (the producer's brief of 2026-12-12, engineering part 11): an owner-operator on days off whose
+    //   truck sets out on a job (the owner books it by hand; trips.ts startJob) is no longer on days off from that minute
+    //   (labor.ts ownerBackOut: Staff.homeUntilDay and daysOffFromT cleared for the owner). A hired driver's days off are
+    //   unchanged.
     // Off (or 0): as before. Optional in the type, so a config written before it reads as off.
-    ...({ homeRun: { callOff: false, leadNoFarther: false, noticeRounds: 0, noIdleFuelOnDaysOff: false } } as { homeRun?: { callOff: boolean; leadNoFarther: boolean; noticeRounds: number; noIdleFuelOnDaysOff: boolean } }),
+    ...({ homeRun: { callOff: false, leadNoFarther: false, noticeRounds: 0, noIdleFuelOnDaysOff: false, ownerOutEndsDaysOff: false } } as { homeRun?: { callOff: boolean; leadNoFarther: boolean; noticeRounds: number; noIdleFuelOnDaysOff: boolean; ownerOutEndsDaysOff?: boolean } }),
     // The red team's L5 (team trucks): the home rules read every seated driver, not the lead alone (world.ts crewOf). A
     // co-driver on days off holds the truck as the lead's would (resting, rule H, a load held for the days off), and one
     // past due turns it for home (rule C, the dispatcher's home rule, home time at once). Off: the lead driver only.

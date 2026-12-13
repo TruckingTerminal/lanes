@@ -120,12 +120,13 @@ function nextRound(w: World): void {
 describe("the switches", () => {
   it("are off in the base config, and in the live levers all on but noIdleFuelOnDaysOff (noticeRounds 1); each can be set by its path", () => {
     expect(economyConfig.businesses.parking.townByDefault ?? false).toBe(false);
-    expect(economyConfig.labor.homeRun ?? NONE).toEqual(NONE);
+    // Part 11's ownerOutEndsDaysOff sits in the same block (ruleset-0280-e11).
+    expect(economyConfig.labor.homeRun ?? NONE).toEqual({ ...NONE, ownerOutEndsDaysOff: false });
     expect(LIVE.businesses.parking.townByDefault).toBe(true);
-    expect(LIVE.labor.homeRun).toEqual({ callOff: true, leadNoFarther: true, noticeRounds: 1, noIdleFuelOnDaysOff: false });
+    expect(LIVE.labor.homeRun).toEqual({ callOff: true, leadNoFarther: true, noticeRounds: 1, noIdleFuelOnDaysOff: false, ownerOutEndsDaysOff: true });
     const on = applyLevers(LIVE, { "businesses.parking.townByDefault": true, "labor.homeRun.callOff": true, "labor.homeRun.leadNoFarther": true, "labor.homeRun.noticeRounds": 1, "labor.homeRun.noIdleFuelOnDaysOff": true });
     expect(on.businesses.parking.townByDefault).toBe(true);
-    expect(on.labor.homeRun).toEqual({ callOff: true, leadNoFarther: true, noticeRounds: 1, noIdleFuelOnDaysOff: true });
+    expect(on.labor.homeRun).toEqual({ callOff: true, leadNoFarther: true, noticeRounds: 1, noIdleFuelOnDaysOff: true, ownerOutEndsDaysOff: true });
   });
 });
 

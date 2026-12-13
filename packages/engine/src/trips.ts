@@ -24,7 +24,7 @@ import { chargeSettlement } from "./settlement.js";
 import { bill, factoringLog } from "./receivables.js";
 import { lockCost, locksOn, peekDiscount, stakeDiscount } from "./staking.js";
 import { salesTaxOn } from "./salesTax.js";
-import { creditMiles, creditDriving, homeArrival, homeTimeDue, homeTimeWaits } from "./labor.js";
+import { creditMiles, creditDriving, homeArrival, homeTimeDue, homeTimeWaits, ownerBackOut } from "./labor.js";
 import { companyAccount } from "./ledger.js";
 import { closeDutyDay, drivingLimitMin, legalDrivingMin, mphFor, safetyTick } from "./safety.js";
 import type { Company, Load, Receivable, Truck } from "./types.js";
@@ -91,6 +91,8 @@ export function startJob(w: World, truck: Truck, load: Load, deadheadMi: number)
   if (load.latestDeliveryT !== undefined) load.dueT = Math.min(load.dueT, load.latestDeliveryT);
   truck.loadId = load.id;
   truck.idleRounds = 0;
+  // labor.homeRun.ownerOutEndsDaysOff: an owner-operator on days off who sets out on a job is no longer on days off.
+  if (truck.companyId) ownerBackOut(w, w.companies[truck.companyId - 1]!, truck);
   if (deadheadMi === 0) {
     startLoading(w, truck, load);
   } else {

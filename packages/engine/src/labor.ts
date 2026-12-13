@@ -4,7 +4,7 @@ import { clamp, finiteIn, fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import type { Company, Load, ManagerKind, Staff, Truck, StandingOrder } from "./types.js";
 import { condition } from "./wear.js";
-import { carryNoLoadClock, homeCallOffOn, noIdleFuelOnDaysOffOn, noLoadClockOn } from "./dispatcherLimits.js";
+import { carryNoLoadClock, homeCallOffOn, noIdleFuelOnDaysOffOn, noLoadClockOn, ownerOutEndsDaysOffOn } from "./dispatcherLimits.js";
 import { askingPay, clocksFollowDriver, companyById, crewed, crewOf, marketPay, newStaff, seatDriver, staffById, syncTruck, truckById, unseatDriver, type World, hubMiles } from "./world.js";
 
 /**
@@ -456,6 +456,24 @@ export function startHomeTime(w: World, c: Company, t: Truck): void {
   }
   // The idle clock (dispatcherLimits.ts noLoadFor) starts again when the days off end (standingOrders.ts resting).
   if (endDay >= 0 && t.loadId === null && t.nextLoadId === undefined && noLoadClockOn(w, c)) t.sitSinceT = endDay * w.cfg.time.gameMinutesPerDay;
+}
+
+/**
+ * labor.homeRun.ownerOutEndsDaysOff (for a company the switch binds): the truck sets out on a job (trips.ts startJob: off
+ * to the pickup, or loading where it stands) while its owner-operator, seated on it, is on days off (home until a later
+ * day): from this minute the owner is not on days off. The owner's Staff.homeUntilDay is cleared, and with it the minute
+ * the days off began (Staff.daysOffFromT). Nothing else is changed: the days off already ended at home were counted by
+ * dailyDrivers as each day ended, the days-away count stands as it is, and a hired driver seated with the owner keeps
+ * their days off (rule H holds such a truck before a job can start). Off, or another company: nothing.
+ */
+export function ownerBackOut(w: World, c: Company, t: Truck): void {
+  if (!ownerOutEndsDaysOffOn(w, c)) return;
+  const today = dayOf(w.t, w.cfg);
+  for (const d of seatedDrivers(w, t)) {
+    if (!d.owner || d.homeUntilDay === null || d.homeUntilDay <= today) continue;
+    d.homeUntilDay = null;
+    if (d.daysOffFromT !== undefined) delete d.daysOffFromT;
+  }
 }
 
 /** homeArrival's test, reading only: the truck stands at home, and its days off would start now. */

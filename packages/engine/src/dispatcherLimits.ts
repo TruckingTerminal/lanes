@@ -62,6 +62,7 @@ export function readyAheadDaysOf(w: World, c: Company): number {
 export const homeCallOffOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.callOff === true;
 export const leadNoFartherOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.leadNoFarther === true;
 export const noIdleFuelOnDaysOffOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.noIdleFuelOnDaysOff === true;
+export const ownerOutEndsDaysOffOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.labor.homeRun?.ownerOutEndsDaysOff === true;
 
 /**
  * labor.homeRun.noticeRounds (ruling 3 rule 3): the rounds ahead the home rule's run home is posted for a company the
