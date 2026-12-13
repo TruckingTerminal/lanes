@@ -44,6 +44,7 @@ import {
   reachMi,
   scanMarkets,
   sitsAtNextRound,
+  readyWaitPerMile,
   sitsNow,
   readyAheadDaysOf,
   homePlanNow,
@@ -72,7 +73,7 @@ import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
-import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
@@ -871,13 +872,17 @@ export function payingInReach(w: World, c: Company, t: Truck): number {
     // Page batch P20, item 8: the engine's own home test (standingOrders.ts homeTakes, which the bid loop and the look call),
     // with labor.homeRun.leadNoFarther in the lead days; standingOrders.ts homeward was narrower there.
     const home = dueHome(w, c, t) ? homePlan(w, c, t, { at: t, startT: freeOf(w, t).run.t }) : null;
+    // Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): a load ready on a later day pays only at or over the floor plus
+    // the wait for it, as whySits reads it beside this count (truckSits.ts waitHere: from the reading's clock, the round's day).
+    const day = sitsAtNextRound(w).day;
     for (const l of w.loads.values()) {
       // Past the reach as the engine's scan holds it (truckSits.ts pastLimit): by the quick estimate, or by the road's miles
       // for a human company with board.roadMilesHuman on (world.ts emptyMiles; page batch P2, G7).
       if (l.status !== "open" || l.equipment !== t.trailer || placeMiles(w, t.place, l.originPlace) > lim.currentMi || emptyMiles(w, c, t.place, l.originPlace) > lim.currentMi) continue;
       if (!takeable(w, c, t, l, t.hub, false, free, allowed)) continue;
       if (home && !homeTakes(w, c, home, t.hub, l)) continue;
-      if (l.ceiling >= truckFloor(v.w, c, v.t, l, cardBreakEvenAt(w, t, l, team, fuel))) n++;
+      const wait = readyWaitPerMile(v.w, c, l, emptyMiles(w, c, t.place, l.originPlace), team, v.w.t, day);
+      if (l.ceiling >= truckFloor(v.w, c, v.t, l, cardBreakEvenAt(w, t, l, team, fuel)) + wait) n++;
     }
   }
   memo.paying = n;
@@ -1058,8 +1063,12 @@ function shortLine(w: World, c: Company, t: Truck, why: WhySits, from: string, t
   const dhMi = Math.round(emptyMiles(w, c, t.place, l.originPlace));
   const dh = dhMi >= 1 ? fdFull(dhMi) : null;
   const p = Math.round(why.profitAtCeilingFd);
+  // Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): a load ready on a later day must clear the floor plus the wait
+  // for it (WhySits.readyWaitPerMile). Its ceiling at or over the floor: the wait is what holds it, said with both figures.
+  const wait = waitShown(why.readyWaitPerMile);
+  if (wait !== null && l.ceiling >= why.floor) return PENDING.sitShortWait(from, to, ceiling, floorWords(l, why.floor, why.breakEven), `${wait}/mi`);
   if (p < 0) return PENDING.sitShortLoss(from, to, ceiling, fdFull(-p), dh);
-  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(l, why.floor, why.breakEven));
+  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(l, why.floor, why.breakEven), wait !== null ? `${wait}/mi` : null);
 }
 
 /**
@@ -1278,9 +1287,11 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
       const mi = r === null ? null : fdFull(r);
       out.push({ kind: "order", change: "region", orders: withOrder(c.orders, { kind: "region", radiusMi: r }), label: PENDING.sitWiden(mi, placeWithState(w, placeOfHub(c.homeHub))), done: PENDING.sitWidenDone(mi), note: PENDING.sitOrderNote });
     }
-  } else if (l && why.limit === "margin" && floor && floor.breakEvenPlusPct > 0) {
+    // Page batch P24, item 1: a load held by the wait for it (WhySits.readyWaitPerMile) is offered the floor at break-even
+    // only where its ceiling clears break-even plus the wait; the cheap way out likewise, with the wait added.
+  } else if (l && why.limit === "margin" && floor && floor.breakEvenPlusPct > 0 && l.ceiling >= why.breakEven + (why.readyWaitPerMile ?? 0)) {
     out.push({ kind: "order", change: "floor", orders: withOrder(c.orders, { ...floor, breakEvenPlusPct: 0 }), label: PENDING.satFloor(PENDING.limitsMarginPlus(Math.round(floor.breakEvenPlusPct * 100))), done: PENDING.satFloorDone, note: PENDING.sitOrderNote });
-  } else if (l && why.limit === "breakEven" && floor?.cheapOut !== true && l.ceiling >= why.breakEven * (1 - w.cfg.dispatcher.limits.cheapOutShare)) {
+  } else if (l && why.limit === "breakEven" && floor?.cheapOut !== true && l.ceiling >= why.breakEven * (1 - w.cfg.dispatcher.limits.cheapOutShare) + (why.readyWaitPerMile ?? 0)) {
     const ticked: FloorOrder = floor ? { ...floor, cheapOut: true } : { kind: "floor", breakEvenPlusPct: 0, cheapOut: true };
     out.push({ kind: "order", change: "cheapOut", orders: withOrder(c.orders, ticked), label: PENDING.satCheapOut(fdFull(cheapOutLossFd(w, t)), fdFull(CHEAP_OUT_MILES)), done: PENDING.satCheapOutDone, note: PENDING.sitOrderNote });
   } else if (why.limit === "nothing") {

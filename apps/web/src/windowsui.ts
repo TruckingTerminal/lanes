@@ -1,5 +1,5 @@
 import { MENUS } from "./copy-menus.js";
-import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, noIdleFuelOnDaysOffOn, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
+import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { WINDOWS } from "./copy-windows.js";
 import { FIXES } from "./copy-fixes.js";
@@ -489,9 +489,11 @@ export function homeMarketLine(w: World, c: Company, t: Truck): string | null {
   // Page batch P20, item 8 (ruling 3's Home, with labor.homeRun.callOff for the company): since when the truck has stood
   // there, the days out (labor.ts dailyDrivers sets them to 0 at the end of a day it stands within the home radius), the
   // days off, and "No idle fuel while off" only with labor.homeRun.noIdleFuelOnDaysOff for the company (step.ts endOfDay).
+  // Page batch P24, item 3: only where the engine's own rule waives today's idle fuel for the truck as things stand
+  // (labor.ts offAtHomeTrucks for today: a whole day off, begun with the driver already off and undriven), said so.
   if (homeCallOffOn(w, c)) {
     const since = t.status === "idle" ? whenAt(w, t.idleSinceT) : null;
-    return PENDING.homeSince(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, since, d.awayDays === 0, daysOffClockWords(w, c, t)!, noIdleFuelOnDaysOffOn(w, c));
+    return PENDING.homeSince(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, since, d.awayDays === 0, daysOffClockWords(w, c, t)!, offAtHomeTrucks(w, today)?.has(t.id) === true);
   }
   // Page batch P18, item 8: the days off by the engine's clock (daysOffClock), in place of "starting tomorrow" and "starting now".
   return PENDING.homeInMarketClock(who, place(w, t.place), w.net.hubs[c.homeHub]!.name, daysOffClockWords(w, c, t)!);

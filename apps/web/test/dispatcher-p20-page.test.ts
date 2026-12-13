@@ -158,7 +158,8 @@ describe("P20 item 2: the sheet and More rules say what the order does", () => {
     );
     const form = src("ui", "panels", "Dispatcher.tsx");
     expect(form).toContain("bookFirst ? PENDING.bookFirstLabel : DISPATCHER.bookNow");
-    expect(form).toContain("PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w), w.cfg.bookNow.desperation.idleHours)");
+    // Page batch P24, item 2: and the look after the round from its switch.
+    expect(form).toContain("PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w), w.cfg.bookNow.desperation.idleHours, w.cfg.dispatcher.limits.lookAfterRound?.enabled === true)");
     expect(src("ui", "LimitsUI.tsx")).toContain("bookFirstShown(w) ? <p class=\"muted small limitsbookfirst\">");
   }, 120_000);
 });
@@ -377,9 +378,14 @@ describe("P20 item 8: the way home", () => {
       d.awayDays = 0;
       const home = homeMarketLine(w, c, truck)!;
       expect(home).toContain("days out back to 0.");
-      expect(home).not.toContain("No idle fuel while off.");
+      expect(home).not.toContain("No idle fuel");
       withHomeRun(g, { noIdleFuelOnDaysOff: true });
-      expect(homeMarketLine(w, c, truck)!).toContain("No idle fuel while off.");
+      // Page batch P24, item 3: only where the engine waives today's idle fuel (labor.ts offAtHomeTrucks): days off begun
+      // before today began and no driving today; days off with no minute kept waive nothing.
+      expect(homeMarketLine(w, c, truck)!).not.toContain("No idle fuel");
+      d.daysOffFromT = today * w.cfg.time.gameMinutesPerDay - 60;
+      d.drivenMinToday = 0;
+      expect(homeMarketLine(w, c, truck)!).toContain("No idle fuel today: a whole day off.");
       expect(lines44(homeMarketLine(w, c, truck)!)).toBeLessThanOrEqual(6);
       withHomeRun(g, { noIdleFuelOnDaysOff: false, callOff: false });
       expect(homeMarketLine(w, c, truck)!).not.toContain("days out");

@@ -11,6 +11,7 @@ import {
   fuelPrice,
   logDispatch,
   payingMoves,
+  sitsNow,
   placeLegMiles,
   placeMiles,
   placeOfHub,
@@ -195,11 +196,15 @@ describe("G2: every empty run's figure is what it takes from cash, said so", () 
 });
 
 describe("G3: the count beside a run is the paying moves' count for an idle truck; none for a truck not idle", () => {
-  it("with emptyRunShown every exit's count is payingMoves(...).count(hub); a busy truck gives none; off, the board's", async () => {
+  it("with emptyRunShown every exit's count is payingMoves(...).count(hub) read now; a busy truck gives none; off, the board's", async () => {
     const { g, c, truck } = await game();
     withLimits(g, ALL_ON);
     const w = g.w;
-    const moves = payingMoves(w, c, truck);
+    // Page batch P24, item 4: since P19 a run the owner makes now is counted on the reading with the truck's clocks as they
+    // stand (exits.ts paysFrom, movesFor "now": truckSits.ts sitsNow), so the count compared is that reading's. With
+    // dispatcher.limits.readyWaitFloor a load ready on a later day counts its wait from the truck's arrival at the hub, which
+    // differs between a run made now and the round's reading.
+    const moves = payingMoves(w, c, truck, sitsNow(w));
     const exits = exitsFor(w, c, truck);
     for (const e of exits) expect(e.pays).toBe(moves.count(e.hub));
     for (const hub of hubsNear(g, truck)) expect(paysFrom(w, c, truck, hub)).toBe(moves.count(hub));

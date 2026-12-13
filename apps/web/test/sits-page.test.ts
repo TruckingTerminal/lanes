@@ -36,7 +36,7 @@ import {
   wallReachMi,
   type SitWay,
 } from "../src/sitsui.js";
-import { limitsShown, placeWithState } from "../src/limitsui.js";
+import { limitsShown, placeWithState, waitShown } from "../src/limitsui.js";
 import { feed, S, truckNo } from "../src/state.js";
 import { ReachLine } from "../src/ui/SitsUI.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
@@ -368,7 +368,11 @@ describe("a truck that has sat (ruling 3, dispatcher.limits.enabled)", () => {
     const dhMi = Math.round(emptyMiles(g.w, c, truck.place, l.originPlace));
     const dh = dhMi >= 1 ? fdFull(dhMi) : null;
     const ceiling = (Math.floor(l.ceiling * 100 + 1e-6) / 100).toFixed(2);
-    expect(line).toBe(p < 0 ? PENDING.sitShortLoss(name(l.originPlace), name(l.destPlace), ceiling, fdFull(-p), dh) : PENDING.sitShortUnder(name(l.originPlace), name(l.destPlace), ceiling, `+${fdFull(p)}`, dh, PENDING.limitsFloorWords(Math.max(0, Math.round((why.floor / why.breakEven - 1) * 100)))));
+    // Page batch P24, item 1: a best load ready on a later day says the wait the engine adds to the floor (WhySits.readyWaitPerMile);
+    // its ceiling at or over the floor, the wait alone holds it (sitShortWait).
+    const wait = waitShown(why.readyWaitPerMile);
+    const fw = PENDING.limitsFloorWords(Math.max(0, Math.round((why.floor / why.breakEven - 1) * 100)));
+    expect(line).toBe(wait !== null && l.ceiling >= why.floor ? PENDING.sitShortWait(name(l.originPlace), name(l.destPlace), ceiling, fw, `${wait}/mi`) : p < 0 ? PENDING.sitShortLoss(name(l.originPlace), name(l.destPlace), ceiling, fdFull(-p), dh) : PENDING.sitShortUnder(name(l.originPlace), name(l.destPlace), ceiling, `+${fdFull(p)}`, dh, fw, wait !== null ? `${wait}/mi` : null));
     // The figure matches the board's own for that load: its break-even and what it usually clears near.
     const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 1_000, query: "" }).find((r) => r.l.id === l.id)!;
     expect(row.be).toBeCloseTo(why.breakEven, 9);

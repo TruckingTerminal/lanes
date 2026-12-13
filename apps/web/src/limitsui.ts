@@ -19,6 +19,7 @@ import {
   repositionPaysOn,
   resting,
   lookTimesToRound,
+  lookAfterRoundOn,
   nextLookT,
   dispatchLogOf,
   dispatchLogWithNoBids,
@@ -290,7 +291,16 @@ export type NextMark =
   | { kind: "region"; mi: number; radiusMi: number }
   | { kind: "empty"; mi: number; reachMi: number }
   /** `most`: the engine's floor reason (NoBidWhy "floor"), whose `rate` is the most it may bid, not Book now. */
-  | { kind: "floor"; rate: number; floor: number; /** The eased-floor words beside the floor (easedYours), or null. */ yours?: string | null; most?: boolean }
+  | {
+      kind: "floor";
+      rate: number;
+      floor: number;
+      /** The eased-floor words beside the floor (easedYours), or null. */
+      yours?: string | null;
+      most?: boolean;
+      /** Page batch P24, item 1: the engine's wait for a load ready on a later day, added to the floor (NoBidWhy readyWaitPerMile). */
+      wait?: number;
+    }
   | { kind: "home"; none: boolean; /** The truck is still running home empty: the driver is not home yet. */ run?: boolean; /** Page batch P20, item 8: the lead days with labor.homeRun.leadNoFarther (HomePlan.noFarther). */ lead?: boolean }
   /** Page batch P6, B1: the engine's other reasons (NoBidWhy); `opensT`, for a load held for local carriers, when it opens. */
   | { kind: "wont"; why: NoBidWhy; opensT: number | null };
@@ -339,7 +349,18 @@ export interface NextBid {
    */
   first?: boolean;
   raised?: boolean;
+  /**
+   * Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): the wait for a load ready on a later day the engine adds to the
+   * floor (WouldBid.readyWaitPerMile, a figure a loaded mile): the least it bids is `floor` plus it. Absent with none.
+   */
+  wait?: number;
 }
+
+/**
+ * Page batch P24, item 1: the wait for a load ready on a later day that the engine adds to a floor (standingOrders.ts
+ * readyWaitPerMile, on its answers and log entries as `readyWaitPerMile`), to the cent and at least 0.01; null with none.
+ */
+export const waitShown = (x: number | undefined): string | null => (x !== undefined && x > 0 ? Math.max(0.01, Math.round(x * 100) / 100).toFixed(2) : null);
 
 /** Page batch P14, item 3: the engine's bid on a card's load at the next round (NextCard.bid), or null. */
 export function nextBidOf(w: World, c: Company, truck: Truck, row: BoardRow): NextBid | null {
@@ -353,6 +374,7 @@ export function nextBidOf(w: World, c: Company, truck: Truck, row: BoardRow): Ne
   const idle = answerClocks(w, c, truck, ans.roundT) !== null;
   const near = c.orders.some((o) => o.kind === "bid" && o.price.mode === "clearsNear");
   const out: NextBid = { rate: b.rate, roundT: ans.roundT, profitFd: idle ? b.profitFd : profitOver(w, truck, b.rate, row.be, row.l.miles, row.l), floor: b.floor, near };
+  if (b.readyWaitPerMile !== undefined && b.readyWaitPerMile > 0) out.wait = b.readyWaitPerMile; // dispatcher.limits.readyWaitFloor
   if (bookNowFirstOn(w, c)) {
     out.first = true;
     if (b.raisedToBookNow === true) out.raised = true;
@@ -369,7 +391,10 @@ export function nextBidLine(w: World, x: NextCard): string | null {
   const b = x.bid;
   if (!b) return null;
   const l = x.row.l;
-  const under = l.bookNow < b.floor - 0.005 ? PENDING.nextWontBook(l.bookNow.toFixed(2), rateShown(l, b.floor)) : null;
+  // Page batch P24, item 1: Book now is read against the floor with the wait for a load ready on a later day added (the
+  // look's own test, board.ts lookPick), and the wait is said beside the floor.
+  const least = b.floor + (b.wait ?? 0);
+  const under = l.bookNow < least - 0.005 ? PENDING.nextWontBook(l.bookNow.toFixed(2), rateShown(l, b.floor), waitShown(b.wait)) : null;
   const line = PENDING.nextBidsAt(rateShown(l, b.rate), whenAt(w, b.roundT), profitSigned(b.profitFd), under, b.near === true);
   // Page batch P18, item 7: a bid under the card's own Book now: how much more Book now makes, the card's two profits apart.
   // A won bid is paid at its own rate (board.ts award: clearedRate is the bid's rate), and the round may award it elsewhere.
@@ -378,8 +403,8 @@ export function nextBidLine(w: World, x: NextCard): string | null {
   // sentence never comes up; the line says instead where the ask was raised to Book now, and that the bid is the gamble for
   // more where Book now is under the floor.
   if (b.first) {
-    const under = l.bookNow < b.floor - 0.005;
-    return PENDING.nextBidsFirst(rateShown(l, b.rate), whenAt(w, b.roundT), profitSigned(b.profitFd), under ? { rate: l.bookNow.toFixed(2), floor: rateShown(l, b.floor) } : null, b.raised === true, b.near === true);
+    const under = l.bookNow < least - 0.005;
+    return PENDING.nextBidsFirst(rateShown(l, b.rate), whenAt(w, b.roundT), profitSigned(b.profitFd), under ? { rate: l.bookNow.toFixed(2), floor: rateShown(l, b.floor), wait: waitShown(b.wait) } : null, b.raised === true, b.near === true);
   }
   return b.rate < l.bookNow - 0.005 && more >= 1 ? `${line} ${PENDING.nextBookMore(fdFull(more))}` : line;
 }
@@ -456,7 +481,8 @@ export function lookLine(w: World, c: Company, t: Truck, lead = true): string | 
   if (!l) return null;
   const atRound = b.lookT === roundT(w, w.round + 1);
   const wait = readyWait(w, t, l);
-  return PENDING.lookBooks(whenAt(w, b.lookT), atRound, laneOf(w, l), rateShown(l, b.bookNow), fdFull(Math.round(b.dhMi)), rateShown(l, b.floorRate), profitSigned(b.profitFd), b.mayBeSkipped, wait?.wait ?? null, lead, lookLater(w, c, b));
+  // Page batch P24, item 1: the wait for a load ready on a later day that the Book now clears over the floor (readyWaitPerMile).
+  return PENDING.lookBooks(whenAt(w, b.lookT), atRound, laneOf(w, l), rateShown(l, b.bookNow), fdFull(Math.round(b.dhMi)), rateShown(l, b.floorRate), profitSigned(b.profitFd), b.mayBeSkipped, wait?.wait ?? null, lead, lookLater(w, c, b), waitShown(b.readyWaitPerMile));
 }
 
 /** Page batch P21: the look that books is later than the next one, so the floor it clears is the floor eased by then. */
@@ -476,8 +502,10 @@ export function nextLookLine(w: World, c: Company, t: Truck, x: NextCard): strin
   const l = w.loads.get(b.loadId);
   if (!l) return null;
   const eased = lookLater(w, c, b) ? rateShown(l, b.floorRate) : null;
-  if (b.loadId === x.row.l.id) return PENDING.nextLookBooksThis(when, eased);
-  return PENDING.nextLookBooksOther(when, laneOf(w, l), eased);
+  // Page batch P24, item 1: beside the eased floor, the wait for a load ready on a later day it clears too.
+  const wait = waitShown(b.readyWaitPerMile);
+  if (b.loadId === x.row.l.id) return PENDING.nextLookBooksThis(when, eased, wait);
+  return PENDING.nextLookBooksOther(when, laneOf(w, l), eased, wait);
 }
 
 const DAY_MIN_FLOOR = 60;
@@ -579,7 +607,10 @@ function markOfWhy(w: World, c: Company, truck: Truck, row: BoardRow, why: NoBid
   const radius = regionRadiusMi(w, c);
   if (why.kind === "region" && radius !== null) return { kind: "region", mi: homeMiles(w, c, row.l.destPlace), radiusMi: radius };
   if (why.kind === "floor") {
-    return { kind: "floor", rate: why.mostRate, floor: why.floorRate, yours: floorYours(w, c, truck, why.floorRate, row.be), most: true };
+    // Page batch P24, item 1: with the wait for a load ready on a later day the engine added to the floor (readyWaitPerMile).
+    const m: NextMark = { kind: "floor", rate: why.mostRate, floor: why.floorRate, yours: floorYours(w, c, truck, why.floorRate, row.be), most: true };
+    if (why.readyWaitPerMile !== undefined && why.readyWaitPerMile > 0) m.wait = why.readyWaitPerMile;
+    return m;
   }
   const local = why.kind === "notDispatchers" && why.why === "local" && row.l.localUntilRound > w.round;
   return { kind: "wont", why, opensT: local ? roundT(w, row.l.localUntilRound + 1) : null };
@@ -732,7 +763,7 @@ export function nextMarkLine(w: World, c: Company, m: NextMark, t?: Truck, x?: N
     if (said) return said;
   }
   if (m.kind === "wont") return PENDING.nextWont(wontWords(w, m.why, m.opensT));
-  if (m.most) return PENDING.nextWont(PENDING.wontFloorMost(ceilingShown(m.rate), m.floor.toFixed(2), m.yours ?? null));
+  if (m.most) return PENDING.nextWont(PENDING.wontFloorMost(ceilingShown(m.rate), m.floor.toFixed(2), m.yours ?? null, waitShown(m.wait)));
   // Page batch P14, item 3: Book now under the floor, on a load the engine's answer does not read now (past the reach, ready
   // on a later day, a truck it reads no load for): the dispatcher won't book it, which is all the page can say; it may yet
   // bid on it at a later round, so not "won't take it".
@@ -757,7 +788,7 @@ function wontFirst(w: World, c: Company, t: Truck, x: NextCard, why: NoBidWhy): 
     // close, the floor now.
     const close = l.latestPickupT;
     const b = wouldBookOf(w, c, t);
-    if (b && b.loadId === l.id) return PENDING.nextLookBooksThis(whenAt(w, b.lookT), lookLater(w, c, b) ? rateShown(l, b.floorRate) : null);
+    if (b && b.loadId === l.id) return PENDING.nextLookBooksThis(whenAt(w, b.lookT), lookLater(w, c, b) ? rateShown(l, b.floorRate) : null, waitShown(b.readyWaitPerMile));
     const looks = lookTimesToRound(w, c).filter((at) => at < close);
     const last = looks[looks.length - 1];
     const v = last !== undefined ? answerClocks(w, c, t, last) : null;
@@ -801,7 +832,7 @@ export function wontWords(w: World, why: NoBidWhy, opensT: number | null = null)
     case "order":
       return PENDING.wontOrder;
     case "floor":
-      return PENDING.wontFloorMost(ceilingShown(why.mostRate), why.floorRate.toFixed(2));
+      return PENDING.wontFloorMost(ceilingShown(why.mostRate), why.floorRate.toFixed(2), null, waitShown(why.readyWaitPerMile));
     case "overCeiling":
       return PENDING.wontOverCeiling;
     case "ownFloor":
@@ -928,17 +959,19 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   // standing notice that runs (noticeGoes) runs empty as that line says, so nothing here says it sits.
   const sits: "idle" | "job" | "runs" = job ? "job" : noticeGoes(w, c, t) ? "runs" : "idle";
   const skip = ans.mayBeSkipped ? PENDING.sitMayBeSkipped : null;
+  // Page batch P24, item 2: with the look after the round, a truck that wins none is looked for again in the round's minute.
+  const after = lookAfterShown(w, c);
   if (first === null) {
     // No card (nothing in reach pays by the cards' test): an idle truck's cards above speak for it, so the rules' line; a
     // truck on a job, what the round holds, as under a card the round places no bid on, with no "not this one".
     if (!job) return ruleLine();
     if (ans.bids.length === 0) {
       shownBids(w, c, t, []);
-      return PENDING.insteadNoBid(when, rules, sits);
+      return PENDING.insteadNoBid(when, rules, sits, after);
     }
     const best = otherBidsBest(w, c, t, ans);
     shownBids(w, c, t, best.top ? [best.top] : []);
-    return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip, false);
+    return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip, false, after);
   }
   const own = ans.bids.find((b) => b.loadId === first.row.l.id);
   // Page batch P16, item 1(b): the card's own line gives its bid and its profit (nextBidLine), so the line under the cards
@@ -949,7 +982,7 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
     const top = best.top && best.top.profitFd > first.bid.profitFd + 0.5 ? best.top : null;
     const l = first.row.l;
     shownBids(w, c, t, [{ loadId: l.id, lane: `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`, profitFd: first.bid.profitFd }, ...(top ? [top] : [])]);
-    return PENDING.insteadAlsoBids(when, ans.bids.length - 1, best.priced, top, sits, skip);
+    return PENDING.insteadAlsoBids(when, ans.bids.length - 1, best.priced, top, sits, skip, after);
   }
   // A card whose load the answer bids on but whose own bid line is missing: the rules' line, as before.
   if (own) return ruleLine();
@@ -958,11 +991,21 @@ export function insteadLine(w: World, c: Company, t: Truck, first: NextCard | nu
   // (the truck takes one load a round at most). The rules follow as its limits.
   if (ans.bids.length === 0) {
     shownBids(w, c, t, []);
-    return PENDING.insteadNoBid(when, rules, sits);
+    return PENDING.insteadNoBid(when, rules, sits, after);
   }
   const best = otherBidsBest(w, c, t, ans);
   shownBids(w, c, t, best.top ? [best.top] : []);
-  return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip);
+  return PENDING.insteadOtherBids(when, ans.bids.length, best.priced, best.top, rules, sits, skip, true, after);
+}
+
+/**
+ * Page batch P24, item 2: whether the company's look for Book now also runs at each round once the round's new loads are
+ * posted (dispatcherLimits.ts lookAfterRoundOn; board.ts autoBook, in the round's own minute), with an order to book and the
+ * dispatcher bidding. No engine reader answers that look ahead (its freight is not yet posted), so the Leave-it lines say
+ * it runs in place of the truck sitting past the round.
+ */
+export function lookAfterShown(w: World, c: Company): boolean {
+  return lookAfterRoundOn(w, c) && find(c.orders, "bookNow") !== undefined && dispatcherBids(w, c);
 }
 
 /**
@@ -1247,7 +1290,8 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     const past = e.result === "won" ? pastOfEntry(e) : null;
     // Page batch P20, item 4: the load's Book now against the floor the bid was priced from, and a raise to Book now, from the
     // entry (dispatcher.limits.bookNowFirst, or the record); an entry without them reads as before.
-    const bn = e.bookNow !== undefined && e.floorRate !== undefined ? PENDING.didBidBookNow(e.bookNow.toFixed(2), e.floorRate.toFixed(2), e.bookNow < e.floorRate - 0.005, e.raisedToBookNow === true, e.rate > e.bookNow + 0.005) : "";
+    // Page batch P24, item 1: the entry's wait for a load ready on a later day (readyWaitPerMile) is added to the floor, and said.
+    const bn = e.bookNow !== undefined && e.floorRate !== undefined ? PENDING.didBidBookNow(e.bookNow.toFixed(2), e.floorRate.toFixed(2), e.bookNow < e.floorRate + (e.readyWaitPerMile ?? 0) - 0.005, e.raisedToBookNow === true, e.rate > e.bookNow + 0.005, waitShown(e.readyWaitPerMile)) : "";
     const empty = bn + (e.dhMi !== undefined && e.dhMi >= 0.5 ? PENDING.didEmptyMi(fdFull(Math.round(e.dhMi))) + (past ? PENDING.didPastYours(past.own, past.hours) : "") : "");
     // Page batch P14, item 2: a lost bid whose rate the floor set (the entry's atFloor) says so. The producer's amendment: only
     // where a carrier won it at a lower rate; a bid lost because the truck won another load, or that no carrier took, or that a
@@ -1261,7 +1305,8 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
   }
   // Page batch P20, item 4: a booking at Book now with the Book now and the floor it cleared, from the entry.
-  if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.floorRate !== undefined) return PENDING.didBookAtBookNow(when, no, lane(e), e.bookNow.toFixed(2), profit(e), e.floorRate.toFixed(2));
+  // Page batch P24, item 1: with the entry's wait for a load ready on a later day (readyWaitPerMile).
+  if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.floorRate !== undefined) return PENDING.didBookAtBookNow(when, no, lane(e), e.bookNow.toFixed(2), profit(e), e.floorRate.toFixed(2), waitShown(e.readyWaitPerMile));
   if (e.kind === "book") return PENDING.didBook(when, no, lane(e), e.rate.toFixed(2), e.via === "tender", profit(e));
   if (e.kind === "notice") {
     const hub = hubWithState(w, e.hub);
@@ -1286,7 +1331,9 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     return e.emptyMi !== undefined ? PENDING.didMovedMi(when, no, hubWithState(w, e.hub), fdFull(Math.round(e.emptyMi)), runCost(e)) : PENDING.didMoved(when, no, w.net.hubs[e.hub]!.name);
   }
   const tender = e.via === "tender";
-  if (e.limit === "floor" && e.floorRate !== undefined && !tender) return PENDING.didPassedFloor(when, no, lane(e), e.rate.toFixed(2), e.floorRate.toFixed(2));
+  // Page batch P24, item 1: a rate at or over the floor was held by the wait for a load ready on a later day (the entry keeps
+  // no figure for it), so the line never says it was under the floor alone.
+  if (e.limit === "floor" && e.floorRate !== undefined && !tender) return PENDING.didPassedFloor(when, no, lane(e), e.rate.toFixed(2), e.floorRate.toFixed(2), e.rate >= e.floorRate);
   // Page batch P3, H2: a region pass with its measure (region.ts regionMeasure: since engine part 6 the delivery town's miles
   // from the home town; an entry written before keeps the hubs' figures) gives the miles; an older entry, as before.
   const miles = e.limit === "region" && e.region ? { dest: fdFull(Math.round(e.region.destMi)), radius: e.region.radiusMi === null ? null : fdFull(Math.round(e.region.radiusMi)) } : null;
@@ -1566,7 +1613,9 @@ function noBidShown(w: World, c: Company, e: NoBidEntry, run: NoRunEntry | null)
       case "skipped":
         return PENDING.didNoBidSkipped;
       case "floor":
-        return PENDING.didNoBidFloorAt(e.fromPlace !== undefined && e.toPlace !== undefined ? lane({ fromPlace: e.fromPlace, toPlace: e.toPlace }) : PENDING.didALoad, ceilingShown(e.mostRate), e.floorRate.toFixed(2));
+        // Page batch P24, item 1: the most it could bid at or over the floor: the wait for a load ready on a later day held it
+        // (the entry keeps no figure for it).
+        return PENDING.didNoBidFloorAt(e.fromPlace !== undefined && e.toPlace !== undefined ? lane({ fromPlace: e.fromPlace, toPlace: e.toPlace }) : PENDING.didALoad, ceilingShown(e.mostRate), e.floorRate.toFixed(2), e.mostRate > 0 && e.mostRate >= e.floorRate);
       case "order":
         return PENDING.didNoBidOrder + nearest;
       case "overCeiling":

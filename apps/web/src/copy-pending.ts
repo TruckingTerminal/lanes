@@ -76,14 +76,19 @@ const dearerWon = (why: string | null): string => `: a load goes on rate, the ca
  */
 // Page batch P22, item 1: `short`, the caution cut to what is needed to be true, for a Leave-it line that runs past six
 // lines with the long one.
-const winNone = (n: number, sits: Sits, short = false): string =>
+// Page batch P24, item 2: `after`, dispatcher.limits.lookAfterRound binds the company and it has an order to book (limitsui.ts
+// lookAfterShown): the look for Book now runs again once the round's new loads are posted, in the round's own minute
+// (board.ts autoBook), so the truck is never said to sit past the round; the caution says that look instead.
+const winNone = (n: number, sits: Sits, short = false, after = false): string =>
   short
     ? n === 1
       ? "It may not win it."
       : "It wins one at most and may win none."
     : n === 1
-      ? `Another carrier can book it before then, or the bid can lose${sits === "idle" ? "; either way the truck sits" : sits === "job" ? "; either way the truck sits once it is empty" : ""}.`
-      : `It wins one at most and may win none: bids can lose, and other carriers can book loads before the round${sits === "idle" ? "; then the truck sits" : sits === "job" ? "; then the truck sits once it is empty" : ""}.`;
+      ? `Another carrier can book it before then, or the bid can lose${after && sits !== "runs" ? `; ${LOOK_AFTER}` : sits === "idle" ? "; either way the truck sits" : sits === "job" ? "; either way the truck sits once it is empty" : ""}.`
+      : `It wins one at most and may win none: bids can lose, and other carriers can book loads before the round${after && sits !== "runs" ? `; ${LOOK_AFTER}` : sits === "idle" ? "; then the truck sits" : sits === "job" ? "; then the truck sits once it is empty" : ""}.`;
+/** Page batch P24, item 2: the look after the round (board.ts autoBook with dispatcher.limits.lookAfterRound), in a clause. */
+const LOOK_AFTER = "then it looks again once the round's new loads post";
 /**
  * Page batch P22, item 1: the truck card's Leave-it line holds to six lines at a phone's width (44 characters a line, 264
  * in all). `lines44` wraps on spaces as the page's 375 px column does; `firstFit` takes the first form that fits, else the
@@ -106,6 +111,12 @@ export const lines44 = (s: string): number => {
 };
 export const fitsSix = (s: string): boolean => s.length <= SIX_LINES && lines44(s) <= 6;
 const firstFit = (...forms: string[]): string => forms.find(fitsSix) ?? forms[forms.length - 1]!;
+/**
+ * Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): after a floor's words, the wait for a load ready on a later day
+ * that the engine adds to what the load must clear (standingOrders.ts readyWaitPerMile, a figure a loaded mile; `wait`,
+ * shown to the cent, limitsui.ts waitShown); "" with none. `short`: without "at the pickup", for a line pressed for room.
+ */
+const plusWait = (wait: string | null, short = false): string => (wait ? `, plus ${wait} for the wait${short ? "" : " at the pickup"}` : "");
 /** Page batch P22, item 5: the idle card's next look for Book now (stuckPaysReach, stuckBidsReach). */
 const stuckLook = (hh: string): string => ` It next looks for a load to book at Book now at ${hh}.`;
 /**
@@ -336,36 +347,49 @@ export const PENDING = withGrammar({
   // time, with the config's figures.
   // Page batch P23, item 5: `idleH`, bookNow.desperation.idleHours: the floor the look reads is the truck's at the look,
   // eased by the hours it has had no load (board.ts lookPick, standingOrders.ts floorRate at its desperation).
-  guideBookFirst: (every: number, rounds: string, idleH: number) =>
-    `Every ${every} hours, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} hours. It never bids under Book now`,
+  // Page batch P24, item 2: `after`, dispatcher.limits.lookAfterRound: the look runs again at each round once its new loads
+  // are posted (board.ts autoBook). Here and in guideRounds, bookFirstOn and limitsBookFirst.
+  // In fewer words with it, to stay within six lines at a phone's width.
+  guideBookFirst: (every: number, rounds: string, idleH: number, after = false) =>
+    after
+      ? `Every ${every} hours, at each round before the bids and once its new loads post, your dispatcher books the load in reach paying most whose Book now is at least its floor plus this margin. The floor eases with no load, fully by ${idleH} hours. It never bids under Book now`
+      : `Every ${every} hours, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} hours. It never bids under Book now`,
   // `every`, bookNow.autoEveryHours with Book now first (else null); `hours`, windows.planAheadHoursHuman with
   // windows.planFromUsual (else null); `ahead`, dispatcher.limits.readyAheadDays.
-  guideRounds: (rounds: string, every: number | null, hours: number | null, ahead: number): string[] => [
-    `<b>When it works.</b> The bids clear at ${rounds}.${every !== null ? ` With the order to book at Book now, your dispatcher also looks every ${every} hours, and at each round before the bids.` : ""}`,
+  guideRounds: (rounds: string, every: number | null, hours: number | null, ahead: number, after = false): string[] => [
+    `<b>When it works.</b> The bids clear at ${rounds}.${every !== null ? ` With the order to book at Book now, your dispatcher also looks every ${every} hours, and at each round before the bids${after ? " and once its new loads post" : ""}.` : ""}`,
     // Page batch P23, item 5: the late free time is the one the plan counts with each dock's time at its longest, not a
     // time the truck cannot pass (windows.ts freeOf).
     ...(hours !== null ? [`A truck on a job is planned once its usual free time is within ${hours} hours. That time counts each dock at the middle of its range. The truck takes only loads it could make from a late time, each dock at its longest, though it can run later.`] : []),
     ...(ahead > 0 ? [`An idle truck also reads the loads ready by the end of ${ahead === 1 ? "the next day" : `the next ${ahead} days`}, and the wait at the pickup counts against them.`] : []),
   ],
   guideNightTown: (fd: string, odds: string) => ` A new company starts with it ticked. Off, a truck with no legal stop in reach sleeps on the shoulder: a ${fd} FD ticket if a patrol comes by, ${odds}`,
+  // Page batch P24, item 3: `noFuel`, labor.homeRun.noIdleFuelOnDaysOff: no idle fuel for a whole day off, one that begins
+  // with the driver already off (labor.ts offAtHomeTrucks), so not the day days off are ordered.
   guideHomeRun: (radius: string, callOff: boolean, lead: boolean, noFuel: boolean): string[] =>
     [
       lead ? `<b>Days off.</b> In the days before a driver is due home, your dispatcher takes only loads that end within ${radius} miles of home or no farther from home than where the truck is free.` : "",
-      `${callOff ? "Days off you order can be called off on the truck's card until they start." : ""}${callOff && noFuel ? " " : ""}${noFuel ? "A truck at home burns no idle fuel while its driver is off." : ""}`,
+      `${callOff ? "Days off you order can be called off on the truck's card until they start." : ""}${callOff && noFuel ? " " : ""}${noFuel ? "A truck at home burns no idle fuel on a whole day off: a day that begins with its driver already off." : ""}`,
     ].filter((x) => x !== "").map((x, i) => (i === 0 && !lead ? `<b>Days off.</b> ${x}` : x)),
   // Page batch P20, item 2 (dispatcher.limits.bookNowFirst; board.ts lookPick, lookBeforeRound): the order to book between
   // rounds, said as a margin over the owner's floor (the look's threshold is the truck's eased floor times one plus the
   // order's margin). `every`, bookNow.autoEveryHours; `rounds`, the round hours (time.boardRoundHours).
   bookFirstLabel: "Book at Book now when it pays your floor plus",
   // Page batch P23, item 5: `idleH`, as guideBookFirst's.
-  bookFirstOn: (every: number, rounds: string, idleH: number) =>
-    `Every ${every} h, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} h. It never bids under Book now.`,
+  // Page batch P24, item 2: `after`, as guideBookFirst's, in fewer words.
+  bookFirstOn: (every: number, rounds: string, idleH: number, after = false) =>
+    after
+      ? `Every ${every} h, at each round before the bids, and once its new loads post, your dispatcher books the load in reach paying most whose Book now is at least its floor plus this margin. The floor eases with no load, fully by ${idleH} h. It never bids under Book now.`
+      : `Every ${every} h, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} h. It never bids under Book now.`,
   bookFirstOff: (rounds: string) => `Unticked, your dispatcher only bids, at ${rounds}, and never under a load's Book now. A load booked at Book now goes to whoever books it first.`,
   // The switch-on sheet (ui/LimitsUI.tsx SheetBody), under the floor's choice: the first rules carry the order (limitsui.ts
   // switchOnOrders): `plus`, its margin over the floor when the owner had set one, else null.
   // Page batch P23, item 5: `idleH`, as guideBookFirst's.
-  limitsBookFirst: (every: number, plus: string | null, idleH: number) =>
-    `Every ${every} h, and at each round before its bids, it also books any load whose Book now pays this floor${plus ? ` plus ${plus}` : ""}, at its Book now: the floor as it stands then, eased the longer the truck has no load, fully by ${idleH} h. It never bids under a load's Book now.`,
+  // Page batch P24, item 2: `after`, as guideBookFirst's, in fewer words.
+  limitsBookFirst: (every: number, plus: string | null, idleH: number, after = false) =>
+    after
+      ? `Every ${every} h, and at each round before its bids and once its new loads post, it also books any load whose Book now pays this floor${plus ? ` plus ${plus}` : ""}, at its Book now: the floor then, eased with no load, fully by ${idleH} h. It never bids under a load's Book now.`
+      : `Every ${every} h, and at each round before its bids, it also books any load whose Book now pays this floor${plus ? ` plus ${plus}` : ""}, at its Book now: the floor as it stands then, eased the longer the truck has no load, fully by ${idleH} h. It never bids under a load's Book now.`,
   // Page batch P20, item 7: the night-stop tick's hint while it is off (ui/panels/Dispatcher.tsx), with the ticket and the
   // patrol's odds from the config (businesses.parking.shoulderFineFd, patrolOdds; sites.ts).
   nightStopOffHint: (fd: string, odds: string) => `Off, a truck with no legal stop in reach sleeps on the shoulder: a ${fd} FD ticket if a patrol comes by, ${odds}.`,
@@ -1272,9 +1296,10 @@ export const PENDING = withGrammar({
   // now): `under`, Book now under the floor the bid came from, so the bid is the gamble for more; `raised`, the ask was raised
   // to the load's Book now; `about`, priced from what loads usually clear near (raised, "at least": that figure can move past
   // Book now before the round, and the ask is the larger).
-  nextBidsFirst: (rate: string, when: string, profit: string, under: { rate: string; floor: string } | null, raised: boolean, about: boolean) =>
+  // Page batch P24, item 1: `under.wait`, the wait for a load ready on a later day added to the floor (plusWait).
+  nextBidsFirst: (rate: string, when: string, profit: string, under: { rate: string; floor: string; wait?: string | null } | null, raised: boolean, about: boolean) =>
     under
-      ? `Book now pays ${under.rate} a mile, under your floor of ${under.floor} for it, so your dispatcher won't book it. Leave it and it bids ${about ? "about " : ""}${rate} at ${when} for more: about ${profit} if it wins.`
+      ? `Book now pays ${under.rate} a mile, under your floor of ${under.floor} for it${plusWait(under.wait ?? null)}, so your dispatcher won't book it. Leave it and it bids ${about ? "about " : ""}${rate} at ${when} for more: about ${profit} if it wins.`
       : raised
         ? `Leave it and your dispatcher bids ${about ? "at least " : ""}${rate} at ${when}, its Book now, since it never bids under Book now: about ${profit} if it wins.`
         : `Leave it and your dispatcher bids ${about ? "about " : ""}${rate} at ${when}, not under its Book now: about ${profit} if it wins.`,
@@ -1282,10 +1307,11 @@ export const PENDING = withGrammar({
   // card's load, or another one, before the round.
   // Page batch P21: the first look that books, through the round's own; `eased`, the truck's floor at that look where it is
   // later than the next one (the floor eases with each hour the truck has no load, standingOrders.ts partsAt).
-  nextLookBooksThis: (when: string, eased: string | null = null) =>
-    `Leave it and your dispatcher books it at its Book now at ${when}${eased ? `, with your floor eased to ${eased} by then` : ""}, unless another carrier books it first.`,
-  nextLookBooksOther: (when: string, lane: string, eased: string | null = null) =>
-    `Leave it and your dispatcher books ${lane} at its Book now at ${when} instead${eased ? `, with your floor eased to ${eased} by then` : ""}, not this one.`,
+  // Page batch P24, item 1: `wait`, said beside the eased floor (plusWait).
+  nextLookBooksThis: (when: string, eased: string | null = null, wait: string | null = null) =>
+    `Leave it and your dispatcher books it at its Book now at ${when}${eased ? `, with your floor eased to ${eased} by then${plusWait(wait)}` : ""}, unless another carrier books it first.`,
+  nextLookBooksOther: (when: string, lane: string, eased: string | null = null, wait: string | null = null) =>
+    `Leave it and your dispatcher books ${lane} at its Book now at ${when} instead${eased ? `, with your floor eased to ${eased} by then${plusWait(wait)}` : ""}, not this one.`,
   // Page batch P20, item 3 (limitsui.ts lookLine): the truck card's line for the same. `atRound`, the look is the round's own
   // minute, run before its bids (board.ts lookBeforeRound); `rate`, its Book now; `floor`, the truck's floor it clears;
   // `profit`, the engine's profit at Book now (pricedAt), the figure its log gives; `skip`, the dispatch team may pass the
@@ -1295,15 +1321,17 @@ export const PENDING = withGrammar({
   // is later than the next one, so the floor it clears is the floor eased by then.
   // Page batch P22, item 1: where the line runs past six lines (a long lane), "before the bids" goes first, then the wait at
   // the pickup, with "eased to" and the skip's caution in fewer words.
-  lookBooks: (when: string, atRound: boolean, lane: string, rate: string, dh: string, floor: string, profit: string, skip: boolean, wait: string | null, lead = true, later = false) => {
+  // Page batch P24, item 1: `plus`, the wait for a load ready on a later day that the Book now clears over the floor
+  // (board.ts WouldBook readyWaitPerMile; plusWait), said after the floor; in the shortest form without "at the pickup".
+  lookBooks: (when: string, atRound: boolean, lane: string, rate: string, dh: string, floor: string, profit: string, skip: boolean, wait: string | null, lead = true, later = false, plus: string | null = null) => {
     const at = `${lead ? "Leave it: at" : "At"} ${when}`;
-    const body = (over: string): string => `your dispatcher books ${lane} at Book now, ${rate}/mi, ${dh} mi empty, over your ${over}: about ${profit}, if no one books it first.`;
+    const body = (over: string, short = false): string => `your dispatcher books ${lane} at Book now, ${rate}/mi, ${dh} mi empty, over your ${over}${plusWait(plus, short)}: about ${profit}, if no one books it first.`;
     const eased = later ? `floor, eased to ${floor} by then` : `${floor} floor`;
     const tail = skip ? " It may pass this truck over." : wait ? ` The truck waits about ${wait} there.` : "";
     return firstFit(
       `${at}${atRound ? ", before the bids," : ""} ${body(eased)}${tail}`,
       `${at} ${body(eased)}${tail}`,
-      `${at} ${body(later ? `floor of ${floor} by then` : `${floor} floor`)}${skip ? " It may skip this truck." : ""}`,
+      `${at} ${body(later ? `floor of ${floor} by then` : `${floor} floor`, true)}${skip ? " It may skip this truck." : ""}`,
     );
   },
   // Page batch P20, item 3: a pickup that closes before the next round (`round`, its hour): with Book now under the truck's
@@ -1321,12 +1349,14 @@ export const PENDING = withGrammar({
     why === "pickup"
       ? `Your dispatcher won't take it: the truck would reach the pickup about ${at}, ${late} late. The planner needs it there by ${need}${margin ? `, ${margin} before the pickup closes at ${close}` : ""}.`
       : `Your dispatcher won't take it: the truck would reach the receiver about ${at}, ${late} late. The planner needs it there by ${need}${margin ? `, ${margin} before Deliver by at ${close}` : ""}.`,
-  nextWontBook: (rate: string, floor: string) => `Your dispatcher won't book it at ${rate} a mile, under your floor of ${floor} for it.`,
+  // Page batch P24, item 1: `wait`, the wait for a load ready on a later day added to the floor (plusWait).
+  nextWontBook: (rate: string, floor: string, wait: string | null = null) => `Your dispatcher won't book it at ${rate} a mile, under your floor of ${floor} for it${plusWait(wait)}.`,
   // Page batch P6, B1: the engine's own reason for a load in reach it places no bid on at the next round
   // (standingOrders.ts dispatcherWouldBid, NoBidWhy), after "Your dispatcher won't take it: " (nextWont).
   nextWont: (why: string) => `Your dispatcher won't take it: ${why}.`,
   // The floor over the most it may bid (`rate`: the load's ceiling, the engine's mostRate; `floor`: its floorRate).
-  wontFloorMost: (rate: string, floor: string, yours: string | null = null) => `it pays at most ${rate} a mile, under your floor of ${floor} for it${yours ? ` (${yours})` : ""}`,
+  // Page batch P24, item 1: `wait`, the wait for a load ready on a later day added to the floor (plusWait).
+  wontFloorMost: (rate: string, floor: string, yours: string | null = null, wait: string | null = null) => `it pays at most ${rate} a mile, under your floor of ${floor} for it${yours ? ` (${yours})` : ""}${plusWait(wait)}`,
   wontCloses: "its pickup closes before the next round",
   wontHome: "the driver is due home, so it takes only loads toward home",
   wontRegion: "it ends outside your home region",
@@ -1378,8 +1408,9 @@ export const PENDING = withGrammar({
   // sits once it is empty; an idle truck under a standing notice that runs (limitsui.ts noticeGoes) runs empty as the notice
   // line says, so no "may sit" here and the run is not said twice.
   // Page batch P22, item 1: "It bids on" the rules goes where it runs the line past six lines.
-  insteadNoBid: (when: string, rules: string, sits: Sits = "idle") => {
-    const lead = `Leave it and, as the board stands, your dispatcher has no load to bid on at ${when}${sits === "idle" ? ", so the truck may sit" : sits === "job" ? ", so the truck may sit once it is empty" : ""}.`;
+  // Page batch P24, item 2: `after`, the look after the round (winNone's): said in place of "the truck may sit".
+  insteadNoBid: (when: string, rules: string, sits: Sits = "idle", after = false) => {
+    const lead = `Leave it and, as the board stands, your dispatcher has no load to bid on at ${when}${after && sits !== "runs" ? `; ${LOOK_AFTER}` : sits === "idle" ? ", so the truck may sit" : sits === "job" ? ", so the truck may sit once it is empty" : ""}.`;
     return firstFit(`${lead} It bids on ${rules}.`, lead);
   },
   // With bids, none on this card's load: how many (`n`), and of those the page can price (`priced`), the one with the most
@@ -1389,7 +1420,8 @@ export const PENDING = withGrammar({
   // Page batch P16, item 1(a): for a truck on a job too. `skip`, sitMayBeSkipped where the dispatch team may pass the truck
   // over; then the caution every form that names a bid ends on (winNone). `card`: false where no card stands above the line
   // (a truck on a job with nothing in reach that pays by the cards' test): no "other", no "not this one".
-  insteadOtherBids: (when: string, n: number, priced: number, top: { lane: string; rate: string; profit: string } | null, rules: string, sits: Sits = "idle", skip: string | null = null, card = true) => {
+  // Page batch P24, item 2: `after`, as winNone's.
+  insteadOtherBids: (when: string, n: number, priced: number, top: { lane: string; rate: string; profit: string } | null, rules: string, sits: Sits = "idle", skip: string | null = null, card = true, after = false) => {
     const loads = `${n === 1 ? "1" : n}${card ? " other" : ""} ${n === 1 ? "load" : "loads"}`;
     // Page batch P17, item 1(c): "as the board stands" cut; the caution at the end (winNone) now says how the board moves.
     const lead = `Leave it and your dispatcher bids at ${when} on ${loads}${card ? ", not this one" : ""}`;
@@ -1400,8 +1432,8 @@ export const PENDING = withGrammar({
     // Last, for a lane too long to fit, the most it can win without the lane and its rate.
     const bare = !top ? head : n === 1 ? `${lead}, about ${top.profit} if it wins.` : `${lead}. The most it can win${of}: about ${top.profit}.`;
     return firstFit(
-      `${head} Its limits: ${rules}.${skip ? ` ${skip}` : ""} ${winNone(n, sits)}`,
-      `${head}${skip ? ` ${skip}` : ""} ${winNone(n, sits)}`,
+      `${head} Its limits: ${rules}.${skip ? ` ${skip}` : ""} ${winNone(n, sits, false, after)}`,
+      `${head}${skip ? ` ${skip}` : ""} ${winNone(n, sits, false, after)}`,
       `${head} ${shortCaution(n, skip !== null)}`,
       `${bare} ${shortCaution(n, skip !== null)}`,
     );
@@ -1410,9 +1442,10 @@ export const PENDING = withGrammar({
   // bids on, whose own line (nextBidsAt) gives that bid and its profit: only what that line does not. `others`, the round's
   // other bids; `top`, the most one of them can win (otherBidsBest, the card's arithmetic), given only where it is more than
   // the card's; `priced`, how many of the others the page can price; then that it wins one load at most and may win none.
-  insteadAlsoBids: (when: string, others: number, priced: number, top: { lane: string; rate: string; profit: string } | null, sits: Sits = "idle", skip: string | null = null) => {
+  // Page batch P24, item 2: `after`, as winNone's.
+  insteadAlsoBids: (when: string, others: number, priced: number, top: { lane: string; rate: string; profit: string } | null, sits: Sits = "idle", skip: string | null = null, after = false) => {
     // Page batch P22, item 1: where the line runs past six lines, the caution shortens.
-    const tail = (short: boolean): string => (short ? shortCaution(others + 1, skip !== null) : `${skip ? `${skip} ` : ""}${winNone(others + 1, sits)}`);
+    const tail = (short: boolean): string => (short ? shortCaution(others + 1, skip !== null) : `${skip ? `${skip} ` : ""}${winNone(others + 1, sits, false, after)}`);
     // Page batch P17, item 1(c): "As the board stands" cut from both leads; the caution (winNone) says how the board moves.
     if (others === 0) return firstFit(`It is the only load it bids on at ${when}. ${tail(false)}`, `It is the only load it bids on at ${when}. ${tail(true)}`);
     const lead = `Your dispatcher also bids at ${when} on ${others === 1 ? "1 other load" : `${others} other loads`}`;
@@ -1700,7 +1733,9 @@ export const PENDING = withGrammar({
   didNoBidSkipped: "Your dispatch team didn't get to it",
   // The load that came nearest: its lane ("Dallas, TX → Waco, TX", or didALoad), the most it could bid a mile (its ceiling)
   // and the floor.
-  didNoBidFloorAt: (lane: string, most: string, floor: string) => `Closest to your floor: ${lane}, paying at most ${most}/mi against ${floor}/mi`,
+  // Page batch P24, item 1: `waited`, the most it could bid is at or over the floor, so the wait for a load ready on a later
+  // day (dispatcher.limits.readyWaitFloor) held it; the entry keeps no figure for the wait (dispatcherLimits.ts NoBidCause).
+  didNoBidFloorAt: (lane: string, most: string, floor: string, waited = false) => `Closest to your floor: ${lane}, paying at most ${most}/mi against ${floor}/mi${waited ? " plus the wait at the pickup" : ""}`,
   didNoBidOrder: "Your bid orders cover none of the loads in reach",
   didNoBidOverCeiling: "Your bid orders would ask over the loads' ceilings",
   didNoBidOwnFloor: "Your own brokerage posted the loads in reach, and the bids would be under the lane's floor it must pay you",
@@ -1748,15 +1783,20 @@ export const PENDING = withGrammar({
   // Page batch P20, item 8: the home line once home (labor.homeRun on: ruling 3's Home): since when the truck has stood at
   // home (`since`, Truck.idleSinceT), the days out (labor.ts dailyDrivers: 0 at the end of a day the truck stands within the
   // home radius; `zero`, they are 0 now), the days off (`clock`, daysOffClock's words), and, with
-  // labor.homeRun.noIdleFuelOnDaysOff for the company, that no idle fuel is charged for the days off at home.
+  // labor.homeRun.noIdleFuelOnDaysOff for the company, that no idle fuel is charged for the days off at home. Page batch P24,
+  // item 3: `noFuel` only where the engine waives today's (labor.ts offAtHomeTrucks: a whole day off, begun with the driver
+  // already off), so the line says today.
   homeSince: (who: string, place: string, market: string, since: string | null, zero: boolean, clock: string, noFuel: boolean) =>
-    `${who} home (${place}, ${market} market)${since ? ` since ${since}` : ""}: days out ${zero ? "back to 0" : "back to 0 at the day's end"}. ${clock.charAt(0).toUpperCase()}${clock.slice(1)}.${noFuel ? " No idle fuel while off." : ""}`,
-  didBookAtBookNow: (when: string, truck: number, lane: string, rate: string, net: string, floor: string) =>
-    `${when} · Truck ${truck} booked ${lane} at its Book now, ${rate}/mi: profit about ${net} FD, clearing your floor of ${floor}`,
+    `${who} home (${place}, ${market} market)${since ? ` since ${since}` : ""}: days out ${zero ? "back to 0" : "back to 0 at the day's end"}. ${clock.charAt(0).toUpperCase()}${clock.slice(1)}.${noFuel ? " No idle fuel today: a whole day off." : ""}`,
+  // Page batch P24, item 1: `wait`, the entry's wait for a load ready on a later day, added to the floor (plusWait).
+  didBookAtBookNow: (when: string, truck: number, lane: string, rate: string, net: string, floor: string, wait: string | null = null) =>
+    `${when} · Truck ${truck} booked ${lane} at its Book now, ${rate}/mi: profit about ${net} FD, clearing your floor of ${floor}${plusWait(wait)}`,
   // Page batch P20, item 4: in a bid's line, the load's Book now as the bid was priced against the floor it was priced from
   // (`under`: Book now under the floor, so it bid for more); `raised`, the ask raised to the Book now; `over`, a bid over it.
-  didBidBookNow: (bookNow: string, floor: string, under: boolean, raised: boolean, over: boolean) =>
-    under ? ` (its Book now ${bookNow} was under your floor of ${floor})` : raised ? ` (raised to its Book now: it never bids under Book now)` : over ? ` (over its Book now ${bookNow})` : "",
+  // Page batch P24, item 1: `wait`, the entry's wait for a load ready on a later day, added to the floor (plusWait); `under`
+  // then reads against the floor with it.
+  didBidBookNow: (bookNow: string, floor: string, under: boolean, raised: boolean, over: boolean, wait: string | null = null) =>
+    under ? ` (its Book now ${bookNow} was under your floor of ${floor}${plusWait(wait)})` : raised ? ` (raised to its Book now: it never bids under Book now)` : over ? ` (over its Book now ${bookNow})` : "",
   didBook: (when: string, truck: number, lane: string, rate: string, tender: boolean, net: string) => `${when} · Truck ${truck} booked ${lane} at ${rate}/mi${tender ? " on a contract tender" : ""}, profit about ${net} FD`,
   // An entry written before the entries kept their figures (no dueT, no emptyMi, no floorRate): the old words.
   didNotice: (when: string, truck: number, hub: string, at: string, updated: boolean) => `${when} · Truck ${truck}: ${updated ? "move changed, now" : "move posted"} to ${hub}, ${at}`,
@@ -1769,7 +1809,9 @@ export const PENDING = withGrammar({
   // The director's ruling 2 of 2026-12-08: each line from its entry alone, so it reads the same a day later. A pass for
   // the floor: the rate the dispatcher would have bid under the old floor (`rate`, the engine's passed rate: its ask, not
   // the load's ceiling; page batch P7, item 3(b)) and the floor (`floor`), a mile.
-  didPassedFloor: (when: string, truck: number, lane: string, rate: string, floor: string) => `${when} · Truck ${truck} passed ${lane}: it would have bid ${rate} a mile, under your floor of ${floor}`,
+  // Page batch P24, item 1: `waited`, the rate is at or over the floor, so the wait for a load ready on a later day held it
+  // (dispatcher.limits.readyWaitFloor); the entry keeps no figure for the wait.
+  didPassedFloor: (when: string, truck: number, lane: string, rate: string, floor: string, waited = false) => `${when} · Truck ${truck} passed ${lane}: it would have bid ${rate} a mile, under your floor of ${floor}${waited ? " plus the wait at the pickup" : ""}`,
   // A notice posted, re-posted for another hub (`was` the hub it named, `cause` why that one went), withdrawn, and the run.
   // Page batch P2, G2: `cost`, the run's figure as the entry kept it (what it takes from cash, `cash`; else its cost), null
   // for an entry written before either was kept.
@@ -2094,8 +2136,14 @@ export const PENDING = withGrammar({
   sitShortLoss: (from: string, to: string, ceiling: string, loss: string, dh: string | null) =>
     `Best in reach: ${from} → ${to} loses ${loss} FD even at its ceiling of ${ceiling}/mi${dh ? `, counting its ${dh} empty miles to the pickup` : ""}.`,
   // The trip pays at the ceiling, but under the owner's margin (`floorWords`: limitsFloorWords, the floor as it stands now).
-  sitShortUnder: (from: string, to: string, ceiling: string, profit: string, dh: string | null, floorWords: string) =>
-    `Best in reach: ${from} → ${to} makes ${profit} FD at its ceiling of ${ceiling}/mi${dh ? `, counting its ${dh} empty miles to the pickup` : ""}: not enough for your floor of ${floorWords}.`,
+  // Page batch P24, item 1: `wait`, the wait for a load ready on a later day added to the floor (WhySits readyWaitPerMile,
+  // "0.35/mi"; plusWait).
+  sitShortUnder: (from: string, to: string, ceiling: string, profit: string, dh: string | null, floorWords: string, wait: string | null = null) =>
+    `Best in reach: ${from} → ${to} makes ${profit} FD at its ceiling of ${ceiling}/mi${dh ? `, counting its ${dh} empty miles to the pickup` : ""}: not enough for your floor of ${floorWords}${plusWait(wait)}.`,
+  // Page batch P24, item 1: the best load in reach pays at its ceiling at or over the floor but not the wait for it, ready on
+  // a later day (WhySits readyWaitPerMile, "0.35/mi"): the floor (`floorWords`) and the wait.
+  sitShortWait: (from: string, to: string, ceiling: string, floorWords: string, wait: string) =>
+    `Best in reach: ${from} → ${to} pays at most ${ceiling}/mi. That clears your floor of ${floorWords}, but not the ${wait} more for the wait at the pickup: it is ready on a later day.`,
   // `mi`: the load's end in hub miles from home; `region`: the home region's miles.
   sitRegion: (from: string, to: string, clears: string, mi: string, home: string, region: string) =>
     `Best in reach: ${from} → ${to}, clearing near ${clears} a mile, but it ends ${mi} mi from ${home}, and your home region stops at ${region} mi.`,

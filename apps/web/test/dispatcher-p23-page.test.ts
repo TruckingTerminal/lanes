@@ -486,9 +486,10 @@ describe("P23 item 5: the order to book, the late free time and a stopped truck"
       expect(lines44(s)).toBeLessThanOrEqual(6);
       expect(s).not.toContain("\u2014");
     }
-    expect(src("ui", "panels", "Dispatcher.tsx")).toContain("PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w), w.cfg.bookNow.desperation.idleHours)");
-    expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c), w.cfg.bookNow.desperation.idleHours)");
-    expect(src("guide", "operations.ts")).toContain("PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }), cfg.bookNow.desperation.idleHours)");
+    // Page batch P24, item 2: and the look after the round from its switch.
+    expect(src("ui", "panels", "Dispatcher.tsx")).toContain("PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w), w.cfg.bookNow.desperation.idleHours, w.cfg.dispatcher.limits.lookAfterRound?.enabled === true)");
+    expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c), w.cfg.bookNow.desperation.idleHours, w.cfg.dispatcher.limits.lookAfterRound?.enabled === true)");
+    expect(src("guide", "operations.ts")).toContain("PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }), cfg.bookNow.desperation.idleHours, lookAfterCfg(cfg))");
   }, 180_000);
 
   it("the late free time is the time the dispatcher plans for, never a bound", () => {

@@ -51,6 +51,8 @@ const bookNowGuide = "Takes a load at its book-now price when it clears break-ev
  * town (businesses.parking.townByDefault) and the way home (labor.homeRun).
  */
 const bookFirstCfg = (cfg: EconomyConfig): boolean => cfg.dispatcher.limits.enabled && cfg.dispatcher.limits.bookNowFirst?.enabled === true;
+/** Page batch P24, item 2: the look for Book now runs again at each round once its new loads are posted (dispatcher.limits.lookAfterRound). */
+const lookAfterCfg = (cfg: EconomyConfig): boolean => bookFirstCfg(cfg) && cfg.dispatcher.limits.lookAfterRound?.enabled === true;
 const homeRunCfg = (cfg: EconomyConfig): { callOff: boolean; leadNoFarther: boolean; noIdleFuelOnDaysOff: boolean } | null => {
   const k = (cfg.labor as { homeRun?: { callOff: boolean; leadNoFarther: boolean; noIdleFuelOnDaysOff: boolean } }).homeRun;
   return cfg.dispatcher.limits.enabled && k ? k : null;
@@ -63,7 +65,7 @@ function whenItWorks(cfg: EconomyConfig): string {
   // The way home (labor.homeRun), where it binds: its own paragraphs, the table's home row left as it was.
   const k = homeRunCfg(cfg);
   const home = k ? PENDING.guideHomeRun(String(cfg.map.nearbyRadiusMi), k.callOff, k.leadNoFarther && cfg.labor.dueHomePlan?.enabled === true, k.noIdleFuelOnDaysOff) : [];
-  return [...PENDING.guideRounds(roundHoursWords({ cfg }), bookFirstCfg(cfg) ? cfg.bookNow.autoEveryHours : null, usual, ahead), ...home].map(p).join("");
+  return [...PENDING.guideRounds(roundHoursWords({ cfg }), bookFirstCfg(cfg) ? cfg.bookNow.autoEveryHours : null, usual, ahead, lookAfterCfg(cfg)), ...home].map(p).join("");
 }
 
 /** The old move order's row (the limits off, or the run rule off). */
@@ -94,7 +96,7 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
     [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
     [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
     // Page batch P20, items 2 and 11: with Book now first, the form's own label and what the order then does.
-    bookFirstCfg(cfg) ? [`${PENDING.bookFirstLabel} … %`, PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }), cfg.bookNow.desperation.idleHours)] : [`${DISPATCHER.bookNow} … %`, bookNowGuide],
+    bookFirstCfg(cfg) ? [`${PENDING.bookFirstLabel} … %`, PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }), cfg.bookNow.desperation.idleHours, lookAfterCfg(cfg))] : [`${DISPATCHER.bookNow} … %`, bookNowGuide],
     lim.run ?? [`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, moveIdleGuide],
     [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
   ];
