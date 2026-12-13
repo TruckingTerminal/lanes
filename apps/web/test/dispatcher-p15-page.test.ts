@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { boardRows, profitOver, rateShown, type BoardRow } from "../src/board.js";
 import { closedMonths, monthReport, noteDelivered, shownReport, type MonthReport } from "../src/books.js";
 import { DISPATCHER, MONTH } from "../src/copy.js";
-import { PENDING, PENDING_EXPLAIN } from "../src/copy-pending.js";
+import { PENDING, PENDING_EXPLAIN, lines44 } from "../src/copy-pending.js";
 import { fdFull, profitSigned, shortDate } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { fuelTaxSoFar, ledgerFd, sitCostOf } from "../src/ledger.js";
@@ -256,7 +256,10 @@ describe("1: 'Leave it' says what the round holds", () => {
       if (own?.bid) expect(own.bid.profitFd).toBe(fd);
       const lane = `${placeWithState(w, one.originPlace)} → ${placeWithState(w, one.destPlace)}`;
       const line = insteadLine(w, c, truck, card);
-      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 1 other load, not this one: ${lane} at about ${rateShown(one, b.rate)}/mi, about ${profitSigned(fd)} if it wins. Its limits: loads that end anywhere, at break-even or better, up to `)).toBe(true);
+      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 1 other load, not this one: ${lane} at about ${rateShown(one, b.rate)}/mi, about ${profitSigned(fd)} if it wins. `)).toBe(true);
+      // Page batch P22, item 1: the limits only where the line fits six lines with them.
+      expect(line.includes(" Its limits: loads that end anywhere, at break-even or better, up to ") || !line.includes("Its limits")).toBe(true);
+      expect(lines44(line)).toBeLessThanOrEqual(6);
       console.log("P15 item 1 (b) one:", line);
       const wall = wallLine(truck);
       console.log("P15 item 1 idle card (b):", wall);
@@ -280,7 +283,9 @@ describe("1: 'Leave it' says what the round holds", () => {
       const top = priced.reduce((a, x) => (x.fd > a.fd ? x : a));
       const lane = `${placeWithState(w, top.l.originPlace)} → ${placeWithState(w, top.l.destPlace)}`;
       const line = insteadLine(w, c, truck, card);
-      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 3 other loads, not this one. The most it can win: about ${profitSigned(top.fd)} (${lane} at about ${rateShown(top.l, top.b.rate)}/mi). Its limits: loads that end anywhere`)).toBe(true);
+      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 3 other loads, not this one. The most it can win: about ${profitSigned(top.fd)} (${lane} at about ${rateShown(top.l, top.b.rate)}/mi). `)).toBe(true);
+      // Page batch P22, item 1: the limits only where the line fits six lines with them.
+      expect(lines44(line)).toBeLessThanOrEqual(6);
       expect(otherBidsBest(w, c, truck, ans).top!.loadId).toBe(top.l.id);
       console.log("P15 item 1 (b) several:", line);
       // A bid the page can't price (no row for the truck): counted, not named, and the most is "of the 3 on your board".
@@ -290,11 +295,14 @@ describe("1: 'Leave it' says what the round holds", () => {
       expect(four).toContain("on 4 other loads, not this one. The most it can win of the 3 on your board: about ");
       // None priced: the count alone.
       ans.bids.splice(0, ans.bids.length, fake, { ...fake, loadId: 9_999_998 });
-      expect(insteadLine(w, c, truck, card)).toMatch(new RegExp(`^Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 2 other loads, not this one\\. Its limits: loads that end anywhere`));
+      expect(insteadLine(w, c, truck, card)).toMatch(new RegExp(`^Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 2 other loads, not this one\\. `));
       // The dispatch team may pass the truck over (mayBeSkipped): said after it, so nothing promises the round.
       ans.mayBeSkipped = true;
       // Page batch P16, item 1: then the caution every form naming a bid ends on.
-      expect(insteadLine(w, c, truck, card).endsWith(` ${PENDING.sitMayBeSkipped} It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.`)).toBe(true);
+      // Page batch P22, item 1: the long caution where the line fits six lines with it, else the short one with the team's.
+      const skipped = insteadLine(w, c, truck, card);
+      expect(skipped.endsWith(` ${PENDING.sitMayBeSkipped} It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.`) || skipped.endsWith(" It may skip this truck; it wins one at most and may win none.")).toBe(true);
+      expect(lines44(skipped)).toBeLessThanOrEqual(6);
       // (c) A skip: no bid at that round as things stand, then the rules, with no "other" (the producer's amendment to P16).
       (ans as { skip: string | null }).skip = "coverage";
       expect(insteadLine(w, c, truck, card)).toMatch(/^Leave it: as things stand, your dispatcher places no bid for this truck at .+\. When it bids, it bids on loads that end /);
@@ -324,11 +332,13 @@ describe("1: 'Leave it' says what the round holds", () => {
       "Leave it and, as the board stands, your dispatcher has no load to bid on at Sat 06:00, so the truck may sit. It bids on loads that end anywhere, at break-even +4% or better (eased from your +5%: no load for 4 h), up to 180 mi empty.",
     );
     const rules = "loads that end anywhere, at break-even +4% or better, up to 180 mi empty";
+    // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     expect(PENDING.insteadOtherBids("Sat 06:00", 1, 1, { lane: "Phoenix, AZ → Chula Vista, CA", rate: "2.02", profit: "+52" }, rules)).toBe(
-      "Leave it and your dispatcher bids at Sat 06:00 on 1 other load, not this one: Phoenix, AZ → Chula Vista, CA at 2.02/mi, about +52 if it wins. Its limits: loads that end anywhere, at break-even +4% or better, up to 180 mi empty. Another carrier can book it before then, or the bid can lose; either way the truck sits.",
+      "Leave it and your dispatcher bids at Sat 06:00 on 1 other load, not this one: Phoenix, AZ → Chula Vista, CA at 2.02/mi, about +52 if it wins. Another carrier can book it before then, or the bid can lose; either way the truck sits.",
     );
+    // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     expect(PENDING.insteadOtherBids("Sat 06:00", 3, 3, { lane: "Phoenix, AZ → Chula Vista, CA", rate: "2.02", profit: "+52" }, rules)).toBe(
-      "Leave it and your dispatcher bids at Sat 06:00 on 3 other loads, not this one. The most it can win: about +52 (Phoenix, AZ → Chula Vista, CA at 2.02/mi). Its limits: loads that end anywhere, at break-even +4% or better, up to 180 mi empty. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.",
+      "Leave it and your dispatcher bids at Sat 06:00 on 3 other loads, not this one. The most it can win: about +52 (Phoenix, AZ → Chula Vista, CA at 2.02/mi). It wins one at most and may win none.",
     );
     expect(PENDING.insteadRules("anywhere", "break-even", "0", null)).toBe("loads that end anywhere, at break-even or better, only on loads that start where the truck stands");
     expect(PENDING.stuckBidsReach(1, "Phoenix", "180", "18:00")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays at Book now; as the board stands, it bids at 18:00.");

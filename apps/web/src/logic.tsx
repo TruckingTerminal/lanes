@@ -74,7 +74,7 @@ import { economyConfig } from "@lanes/config";
 import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
-import { firstOrders, limitsShown, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
+import { firstOrders, limitsShown, nextLookHH, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf } from "./limitsui.js";
 import { askStopRuns, canStopRuns, openLimitsSheet, stopRunsTap } from "./ui/LimitsUI.js";
 import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
 import { SitWays, TwoTap } from "./ui/SitsUI.js";
@@ -191,7 +191,9 @@ export function wallLine(t: Truck): string {
     // Page batch P15, item 1: with the answer read and no bid in it, the round's hour and that it holds nothing as the board
     // stands, as the Next load card's line says it.
     const none = ans !== null && ans.skip === null && ans.bids.length === 0;
-    return bids ? PENDING.stuckBidsReach(truckNo(t.id), place, mi, roundHH(w, ans!.roundT)) : PENDING.stuckPaysReach(truckNo(t.id), place, mi, none ? roundHH(w, ans!.roundT) : null);
+    // Page batch P22, item 5: with Book now first and an order to book, the hour of the next look for Book now.
+    const look = nextLookHH(w, c, ans);
+    return bids ? PENDING.stuckBidsReach(truckNo(t.id), place, mi, roundHH(w, ans!.roundT), look) : PENDING.stuckPaysReach(truckNo(t.id), place, mi, none ? roundHH(w, ans!.roundT) : null, look);
   }
   if (bids) return PENDING.stuckBids(truckNo(t.id), place, roundHH(w, ans!.roundT));
   return NEEDS.stuckPays(truckNo(t.id), place);

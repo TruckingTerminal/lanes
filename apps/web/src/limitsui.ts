@@ -56,7 +56,7 @@ import {
 } from "@lanes/engine";
 import { homeRunRule, hubAtHome } from "./ledger.js";
 import { boardRows, ceilingShown, daysOffLeft, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
-import { PENDING, type RentWeek } from "./copy-pending.js";
+import { PENDING, type NotFreeLook, type RentWeek } from "./copy-pending.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { fdFull, hoursLabel, plural, profitSigned } from "./format.js";
 import { movesFor, orderMissAt, otherMarket, paysFrom } from "./exits.js";
@@ -246,7 +246,15 @@ export function defaultsTap(w: World, c: Company): { key: string; sig: string; a
   const floor = find(orders, "floor");
   const region = find(orders, "region");
   const pct = bid && bid.price.mode !== "ceilingPct" ? Math.round(bid.price.pct * 100) : 0;
-  const ask = PENDING.defaultsAsk(pct, fdFull(bid?.maxDeadheadMi ?? defaultEmptyMi(w)), limitsShown(w) ? regionWords(region?.radiusMi ?? null) : null, PENDING.limitsFloorWords(Math.round((floor?.breakEvenPlusPct ?? 0) * 100)));
+  // Page batch P22, item 5: each tick under More rules as the orders written leave it (ui/panels/Dispatcher.tsx, formOf: the
+  // order to book, the cheap way out with the limits on, the empty run, the contracts' offers), and the night-stop switch
+  // below the fold, which the orders don't hold, as it is.
+  const book = find(orders, "bookNow");
+  const k = PENDING.defaultsTicks;
+  const off = [...(book ? [] : [k.bookNow]), ...(limitsShown(w) && floor?.cheapOut !== true ? [k.cheapOut] : []), ...(find(orders, "reposition") ? [] : [k.emptyRun]), ...(find(orders, "contracts")?.acceptOffers === true ? [] : [k.contracts])];
+  const off0 = off.map((x, i) => (i === 0 ? x[0]!.toUpperCase() + x.slice(1) : x));
+  const bookAt = book ? PENDING.defaultsBookAt(Math.round(book.breakEvenPlusPct * 100), bookNowFirstOn(w, c)) : null;
+  const ask = PENDING.defaultsAsk(pct, fdFull(bid?.maxDeadheadMi ?? defaultEmptyMi(w)), limitsShown(w) ? regionWords(region?.radiusMi ?? null) : null, PENDING.limitsFloorWords(Math.round((floor?.breakEvenPlusPct ?? 0) * 100)), bookAt, off0, w.cfg.businesses.parking.stopInTown === true);
   return { key: DEFAULTS_KEY, sig: JSON.stringify(orders), ask, go: PENDING.defaultsGo };
 }
 
@@ -956,8 +964,38 @@ function notFreeLine(w: World, c: Company, t: Truck, rules: string): string | nu
     const days = hm?.restDays ?? w.cfg.fatigue.resetDays;
     return t.status === "repositioning" ? PENDING.insteadHomeOnArrival(days, whenAt(w, roundT(w, r))) : PENDING.insteadHomeOnDelivery(days, whenAt(w, roundT(w, r)));
   }
-  if (two) return PENDING.insteadNotFreeUsual(whenAt(w, two.usualT), two.latestT - two.usualT >= 60 ? whenAt(w, two.latestT) : null, hours, whenAt(w, roundT(w, r)), rules);
+  const look = lookAhead(w, c, from);
+  if (two) return PENDING.insteadNotFreeUsual(whenAt(w, two.usualT), two.latestT - two.usualT >= 60 ? whenAt(w, two.latestT) : null, hours, whenAt(w, roundT(w, r)), rules, look);
+  if (look) return PENDING.insteadNotFree(hours, whenAt(w, free.run.t), whenAt(w, roundT(w, r)), rules, look);
   return PENDING.insteadNotFree(hours, whenAt(w, free.run.t), whenAt(w, roundT(w, r)), rules);
+}
+
+/**
+ * Page batch P22, item 2: with dispatcher.limits.bookNowFirst for the company (bookNowFirstOn) and an order to book, the
+ * looks for Book now (board.ts autoBook every bookNow.autoEveryHours, and lookBeforeRound at a round before its bids) book
+ * for a truck on a job once windows.ts dispatchPlan plans it (from `from`, the planning window's start), as for an idle
+ * truck: lookPick reads the truck as it will stand when free, and books the load that pays it most whose Book now is at
+ * least its floor times one plus the order's own margin. The first look at or after `from` on the looks' grid, the step
+ * in hours, and the margin ("5%", or null at none). Null without the switch or the order (the words as before).
+ */
+function lookAhead(w: World, c: Company, from: number): NotFreeLook | null {
+  const book = find(c.orders, "bookNow");
+  if (!book || !bookNowFirstOn(w, c) || ordersWaitForHand(w, c)) return null;
+  const every = w.cfg.bookNow.autoEveryHours;
+  const step = every * 60;
+  const first = Math.max(Math.ceil(from / step), Math.floor(w.t / step) + 1) * step;
+  return { first: whenAt(w, first), every, margin: book.breakEvenPlusPct > 0 ? `${Math.round(book.breakEvenPlusPct * 100)}%` : null };
+}
+
+/**
+ * Page batch P22, item 5: the hour of the company's next look for Book now (board.ts nextLookT) for an idle truck's card,
+ * with dispatcher.limits.bookNowFirst for the company, an order to book and the dispatcher bidding, where the round's answer
+ * for the truck (`ans`, wouldBidOf) reads it (no skip, or the dispatch team's coverage, which the look draws for too); null
+ * otherwise (no look books for a truck on days off, held for a hand bid or holding its next load: board.ts lookPick).
+ */
+export function nextLookHH(w: World, c: Company, ans: DispatcherWouldBid | null): string | null {
+  if (!ans || (ans.skip !== null && ans.skip !== "coverage") || !find(c.orders, "bookNow") || !bookNowFirstOn(w, c) || !dispatcherBids(w, c)) return null;
+  return roundHH(w, nextLookT(w, c));
 }
 
 /**
@@ -1060,17 +1098,22 @@ export function homeRunLine(w: World, c: Company, t: Truck, ans: DispatcherWould
   const runAt = whenAt(w, plan.runT);
   let bids: string | null = null;
   let run: string;
-  if (plan.job) run = PENDING.homeRunJob(placeWithState(w, plan.fromPlace), plan.first, runAt, plan.rounds, plan.mi, plan.fd);
-  else {
+  // Page batch P22, item 1: the same in fewer words, for a line that runs past six lines: no best figure, no place named.
+  let short: { bids: string | null; run: string } | null = null;
+  if (plan.job) {
+    run = PENDING.homeRunJob(placeWithState(w, plan.fromPlace), plan.first, runAt, plan.rounds, plan.mi, plan.fd);
+    short = { bids: null, run: PENDING.homeRunJob(null, plan.first, runAt, plan.rounds, plan.mi, plan.fd) };
+  } else {
     const next = ans && ans.skip === null ? ans : null;
     const when = whenAt(w, next?.roundT ?? roundT(w, w.round + 1));
     if (next && next.bids.length > 0) {
       const best = otherBidsBest(w, c, t, next);
       bids = PENDING.homeRunBids(when, next.bids.length, best.top ? best.top.profit : null);
       run = PENDING.homeRunIfNone(plan.first, runAt, plan.mi, plan.fd);
+      short = { bids: PENDING.homeRunBids(when, next.bids.length, null), run };
     } else run = PENDING.homeRunNoBid(when, plan.first, runAt, plan.mi, plan.fd);
   }
-  return PENDING.homeRunInstead(bids, run, plan.days, lead);
+  return PENDING.homeRunInstead(bids, run, plan.days, lead, short);
 }
 
 /**
@@ -1179,9 +1222,10 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     const underbid = e.result === "lost" && e.atFloor && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
     // Page batch P15, item 4: the same loss with its entry saying the floor did not set the rate: the bid order's ask did
     // (priceLoad). Page batch P19, item 3: how the order priced is the entry's own price rule (Judged.price); without it, only
-    // that the bid was over the floor (didOverFloorPlain).
+    // that the bid was over the floor (didOverFloorPlain). Page batch P22, item 4: an ask raised to the load's Book now
+    // (the entry's raisedToBookNow) says the Book now set it (didOverFloorRaised).
     const overFloor = e.result === "lost" && e.atFloor === false && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
-    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : overFloor ? (e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
+    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
   }
   // Page batch P20, item 4: a booking at Book now with the Book now and the floor it cleared, from the entry.
   if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.floorRate !== undefined) return PENDING.didBookAtBookNow(when, no, lane(e), e.bookNow.toFixed(2), profit(e), e.floorRate.toFixed(2));

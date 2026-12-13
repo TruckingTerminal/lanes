@@ -201,19 +201,22 @@ describe("1(c): every form that names a bid says both ways it can come to nothin
     const only = PENDING.insteadAlsoBids("Sat 06:00", 0, 0, null);
     expect(only).toBe("It is the only load it bids on at Sat 06:00. Another carrier can book it before then, or the bid can lose; either way the truck sits.");
     expect(lines44(only)).toBeLessThanOrEqual(3);
+    // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     const several = PENDING.insteadAlsoBids("Sat 18:00", 10, 10, top, "job");
     expect(several).toBe(
-      "Your dispatcher also bids at Sat 18:00 on 10 other loads; the most one of them can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty.",
+      "Your dispatcher also bids at Sat 18:00 on 10 other loads; the most one of them can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none.",
     );
     expect(lines44(several)).toBeLessThanOrEqual(7);
+    // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     const one = PENDING.insteadOtherBids("Sun 18:00", 1, 1, top, RULES, "job");
     expect(one).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 1 other load, not this one: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14 if it wins. Its limits: loads that end anywhere, at break-even +5% or better, up to 180 mi empty. Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty.",
+      "Leave it and your dispatcher bids at Sun 18:00 on 1 other load, not this one: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14 if it wins. Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty.",
     );
     expect(lines44(one)).toBeLessThanOrEqual(8);
+    // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     const three = PENDING.insteadOtherBids("Sun 18:00", 3, 3, top, RULES, "idle");
     expect(three).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 3 other loads, not this one. The most it can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). Its limits: loads that end anywhere, at break-even +5% or better, up to 180 mi empty. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.",
+      "Leave it and your dispatcher bids at Sun 18:00 on 3 other loads, not this one. The most it can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none.",
     );
     expect(lines44(three)).toBeLessThanOrEqual(9);
     // A truck under a notice that runs: nothing about sitting.

@@ -3,6 +3,7 @@ import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
 import { calendarDate, shortDate } from "./format.js";
+import { ledgerFd } from "./ledger.js";
 
 /**
  * A truck on the road, as the Truck tab shows it (specs/first-ten-minutes.md, S6–S7), read without touching the
@@ -323,7 +324,9 @@ export function wholeLine(l: PayLine): PayLine {
   out[big] += off;
   // dispatcher.limits.rentCredit's rows (added back above the profit, taken off below the draw) move no total, so they
   // take no remainder: the whole share's figure when the rent is the whole share, else its own, never over the lessor's row.
-  if (l.rent !== undefined) out.rent = Math.abs(l.rent - l.lessor) < 1e-6 ? out.lessor : Math.min(out.lessor, r(l.rent));
+  // Page batch P22, item 3: the minimum's part from the ledger's cents first (ledger.ts ledgerFd), as every line that gives
+  // the minimum reads it: a share that paid a minimum of 318.4999... FD paid the 318.50 the ledger posts, so 319.
+  if (l.rent !== undefined) out.rent = Math.abs(l.rent - l.lessor) < 1e-6 ? out.lessor : Math.min(out.lessor, r(ledgerFd(l.rent)));
   return out;
 }
 

@@ -242,14 +242,15 @@ export function DispatcherCard(): JSX.Element {
       const others = rest.filter((o) => o.kind !== "homeTime" && o.kind !== "region");
       if (!to) putAside(c, bidding);
       recordSent(c.id, typed);
-      act({ type: "set_standing_orders", orders: to ? [...bidding, ...home, ...others] : [...home, ...others] }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
+      // Page batch P22, item 5: off, the toast says it is off and the rules are kept (putAside), not "Dispatcher saved.".
+      act({ type: "set_standing_orders", orders: to ? [...bidding, ...home, ...others] : [...home, ...others] }, to ? DISPATCHER.saved : PENDING.dispatcherOffToast, to ? "dispatcher:on" : "dispatcher:off");
       return;
     }
     // dispatcher.limits: switched on the first time, the sheet asks the region and the least a load must leave first.
     if (to && limits && !asideOf(c)) return openLimitsSheet();
     if (!to) putAside(c, c.orders);
     const back = asideOf(c) ?? firstOrders(w);
-    act({ type: "set_standing_orders", orders: to ? [...back, ...rest] : rest }, DISPATCHER.saved, to ? "dispatcher:on" : "dispatcher:off");
+    act({ type: "set_standing_orders", orders: to ? [...back, ...rest] : rest }, to ? DISPATCHER.saved : PENDING.dispatcherOffToast, to ? "dispatcher:on" : "dispatcher:off");
   };
   const switchOn = waiting ? Boolean(bid) : on;
   // Page batch P20, item 10 (the player's change 9): turning the dispatcher off asks first, in the page's confirm row; on

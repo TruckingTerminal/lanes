@@ -73,7 +73,7 @@ import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
 import { bidsNow, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
-import { ledgerFd, sitCostOf } from "./ledger.js";
+import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
 import { truckNumber } from "./trucknos.js";
 import { truckPlan, whenAt } from "./windowsui.js";
@@ -214,7 +214,8 @@ export function creditWhole(w: World, truck: Truck, l: Load): number | null {
   // Counted against this week: the engine's credit is this week's unpaid part (weekRent's figures), all of it.
   const thisWeek = r !== null && w.cfg.dispatcher.limits.rentCredit.share === 1 && Math.abs(credit - Math.max(0, r.minimumFd - r.paidFd - r.heldFd)) < 1e-6;
   if (!thisWeek || !(credit > 0)) return Math.round(credit);
-  return Math.max(0, Math.round(ledgerFd(r.minimumFd)) - Math.round(r.paidFd) - Math.round(r.heldFd));
+  // Page batch P22, item 3: the unpaid part as every line gives it (ledger.ts minimumWhole).
+  return Math.max(0, minimumWhole(r.minimumFd, r.paidFd).unpaid - Math.round(r.heldFd));
 }
 
 /**
@@ -222,9 +223,9 @@ export function creditWhole(w: World, truck: Truck, l: Load): number | null {
  * the shares the pay cards showed), in whole FD, or null once they reach it ("met"); never "X of Y" with X over Y.
  */
 function minimumPaid(r: { paidFd: number; minimumFd: number }): string | null {
-  const paid = Math.round(r.paidFd);
-  const min = Math.round(ledgerFd(r.minimumFd));
-  return paid >= min ? null : fdFull(paid);
+  // Page batch P22, item 3: the paid part as the minimum less the unpaid, both from the ledger's cents (ledger.ts minimumWhole).
+  const x = minimumWhole(r.minimumFd, r.paidFd);
+  return x.unpaid === 0 ? null : fdFull(x.paid);
 }
 
 /**
@@ -265,7 +266,7 @@ export function homeMinimumDue(w: World, t: Truck, offUntilT: number): string | 
   if (!limitsShown(w) || !c || !rentCreditOn(w, c) || t.lease === "owned") return null;
   const r = weekRent(w, t);
   if (!r || minimumPaid(r) === null || !(offUntilT > weekCloseT(w))) return null;
-  const unpaid = Math.round(ledgerFd(r.minimumFd)) - Math.round(r.paidFd);
+  const unpaid = minimumWhole(r.minimumFd, r.paidFd).unpaid;
   // Page batch P15, item 7: what the load in hand's lessor share pays of it when it delivers before the close.
   const pays = minimumPaidByLoad(w, t, unpaid);
   return PENDING.homeMinimumDue(weekClosesAt(w), fdFull(unpaid), pays === null ? null : pays >= unpaid ? "all" : fdFull(pays), pays !== null && pays < unpaid ? fdFull(unpaid - pays) : null);
@@ -1657,9 +1658,10 @@ export function leaseMinimumLine(w: World, e: { truckId: number; minimumFd: numb
   const many = (w.trucksByCompany.get(e.companyId)?.filter((x) => x.status !== "retired").length ?? 0) > 1;
   // Page batch P16, item 5: the part the loads paid as the minimum less what cash paid, in the whole figures shown.
   // Page batch P20, item 10: in the ledger's cents first (ledger.ts ledgerFd), the figure the chip and the month give.
-  const min = Math.round(ledgerFd(e.minimumFd));
-  const taken = Math.round(ledgerFd(e.takenFd));
-  return PENDING.todayLeaseMinimum(fdFull(taken), fdFull(min), e.paidFd >= 0.5 ? fdFull(Math.max(0, min - taken)) : null, whenAt(w, w.t), many && t ? truckNumber(w, t) : null);
+  // Page batch P22, item 3: the minimum and the unpaid part (what the close took: takenFd, the minimum less paidFd) from the
+  // ledger's cents, the paid part their difference (ledger.ts minimumWhole).
+  const x = minimumWhole(e.minimumFd, e.paidFd);
+  return PENDING.todayLeaseMinimum(fdFull(x.unpaid), fdFull(x.min), e.paidFd >= 0.5 ? fdFull(x.paid) : null, whenAt(w, w.t), many && t ? truckNumber(w, t) : null);
 }
 
 /**
@@ -1697,8 +1699,8 @@ export function leaseWeekPaid(w: World, c: Company): { minFd: number; paidFd: nu
   for (const t of w.trucksByCompany.get(c.id) ?? []) {
     const r = weekRent(w, t);
     if (!r) continue;
-    const min = Math.round(ledgerFd(r.minimumFd));
-    const paid = Math.min(min, Math.round(r.paidFd));
+    // Page batch P22, item 3: each truck's as its card gives it (ledger.ts minimumWhole).
+    const { min, paid } = minimumWhole(r.minimumFd, r.paidFd);
     minFd += min;
     paidFd += paid;
     if (paid < min) all = false;

@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { boardRows, vetWall, type BoardRow } from "../src/board.js";
 import { closedMonths, monthReport, shownReport } from "../src/books.js";
 import { MILESTONE, MONTH } from "../src/copy.js";
-import { PENDING } from "../src/copy-pending.js";
+import { PENDING, lines44 } from "../src/copy-pending.js";
 import { PENDING_RULES } from "../src/copy-pending-rules.js";
 import { fdFull, shortDate } from "../src/format.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
@@ -130,14 +130,16 @@ describe("1: 'Leave it' for a truck on a job", () => {
     );
     const top = { lane: "Columbus, GA → Edwardsville, IL", rate: "2.21", profit: "+14" };
     expect(PENDING.insteadOtherBids("Sun 18:00", 1, 1, top, rules, "job")).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 1 other load, not this one: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14 if it wins. Its limits: loads that end anywhere, at break-even +5% or better, up to 180 mi empty. Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty.",
+      // Page batch P22, item 1: with its limits the line ran past six lines, so the limits go (they stand on the card).
+      "Leave it and your dispatcher bids at Sun 18:00 on 1 other load, not this one: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14 if it wins. Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty.",
     );
     expect(PENDING.insteadOtherBids("Sun 18:00", 3, 3, top, rules, "job")).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 3 other loads, not this one. The most it can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). Its limits: loads that end anywhere, at break-even +5% or better, up to 180 mi empty. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty.",
+      // Page batch P22, item 1: the limits go, then the caution shortens.
+      "Leave it and your dispatcher bids at Sun 18:00 on 3 other loads, not this one. The most it can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none.",
     );
     // No card above it (nothing in reach pays by the cards' test): no "other", no "not this one".
     expect(PENDING.insteadOtherBids("Sun 18:00", 2, 0, null, rules, "job", null, false)).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 2 loads. Its limits: loads that end anywhere, at break-even +5% or better, up to 180 mi empty. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty.",
+      "Leave it and your dispatcher bids at Sun 18:00 on 2 loads. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty.",
     );
     // (b) The card's own load among them: never the card's bid a second time.
     expect(PENDING.insteadAlsoBids("Tue 18:00", 0, 0, null)).toBe("It is the only load it bids on at Tue 18:00. Another carrier can book it before then, or the bid can lose; either way the truck sits.");
@@ -145,10 +147,10 @@ describe("1: 'Leave it' for a truck on a job", () => {
       "Your dispatcher also bids at Tue 18:00 on 1 other load. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty.",
     );
     expect(PENDING.insteadAlsoBids("Tue 18:00", 1, 1, top)).toBe(
-      "Your dispatcher also bids at Tue 18:00 on 1 other load, which makes more if it wins: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14. It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.",
+      "Your dispatcher also bids at Tue 18:00 on 1 other load, which makes more if it wins: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14. It wins one at most and may win none.",
     );
     expect(PENDING.insteadAlsoBids("Tue 18:00", 3, 2, top)).toBe(
-      "Your dispatcher also bids at Tue 18:00 on 3 other loads; the most one of them can win of the 2 on your board: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.",
+      "Your dispatcher also bids at Tue 18:00 on 3 other loads; the most one of them can win of the 2 on your board: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none.",
     );
     // An idle truck under a standing notice that runs: no "sits", the notice line says the run.
     expect(PENDING.insteadNoBid("Fri 18:00", rules, "runs")).toBe("Leave it and, as the board stands, your dispatcher has no load to bid on at Fri 18:00. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty.");
@@ -209,9 +211,11 @@ describe("1: 'Leave it' for a truck on a job", () => {
             // With bids made up for the case (the answer is the memo's own object): one, several, the card's own.
             const saved = [...ans.bids];
             ans.bids.splice(0, ans.bids.length, { ...(saved[0] ?? ({ rate: 3, loadId: 0 } as never)), loadId: 9_999_991 });
-            expect(insteadLine(w, c, truck)).toMatch(new RegExp(`^Leave it and your dispatcher bids at ${when} on 1 load\\. Its limits: .+ Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty\\.$`));
+            // Page batch P22, item 1: the limits only where the line fits six lines with them.
+            expect(insteadLine(w, c, truck)).toMatch(new RegExp(`^Leave it and your dispatcher bids at ${when} on 1 load\\. (Its limits: .+ )?Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty\\.$`));
+            expect(lines44(insteadLine(w, c, truck))).toBeLessThanOrEqual(6);
             ans.bids.push({ ...ans.bids[0]!, loadId: 9_999_992 });
-            expect(insteadLine(w, c, truck)).toMatch(/ on 2 loads\. Its limits: .+ It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty\.$/);
+            expect(insteadLine(w, c, truck)).toMatch(/ on 2 loads\. (Its limits: .+ )?It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits once it is empty\.$/);
             ans.bids.splice(0, ans.bids.length, ...saved);
           }
           expect(line).not.toContain("nothing your dispatcher would bid on");
@@ -245,7 +249,9 @@ describe("1: 'Leave it' for a truck on a job", () => {
       console.log("P16 item 1 (b):", line);
       const when = whenAt(w, ans.roundT);
       expect(line.startsWith(`Your dispatcher also bids at ${when} on 1 other load`)).toBe(true);
-      expect(line.endsWith("It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.")).toBe(true);
+      // Page batch P22, item 1: the long caution where it fits six lines, else the short one.
+      expect(line.endsWith("It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.") || line.endsWith(". It wins one at most and may win none.")).toBe(true);
+      expect(lines44(line)).toBeLessThanOrEqual(6);
       // Never the card's own bid a second time.
       expect(line).not.toContain(card!.bid!.rate.toFixed(2) + "/mi");
       // The other's figure only where it makes more than the card's.
@@ -650,7 +656,7 @@ describe("10: small things", () => {
       logDispatch(w, c, entry(w.round, { result: "lost" }));
       const lines = didLines(w, c);
       // Page batch P18, item 11: with a loss to a named carrier in the round, the won line gives the round's whole account.
-      expect(lines[0]!.endsWith(" (4 bids this round: this one won, 2 dropped when it won, 1 lost to other carriers, each on its own line)")).toBe(true);
+      expect(lines[0]!.endsWith(" (4 bids this round: this one won, 2 dropped when it won, 1 lost to other carriers, which has its own line)")).toBe(true);
       expect(lines.filter((s) => s.includes("lost to Rival Lines")).length).toBe(1);
     });
     expect(PENDING.didAlsoBid(1)).toBe(" (its bid on 1 other load was dropped when this one won)");

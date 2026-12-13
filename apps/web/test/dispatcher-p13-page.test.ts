@@ -228,20 +228,21 @@ describe("3: the lease line says how the minimum gets paid", () => {
       const min = fdFull(m);
       expect(leaseLine(w, truck)).toBe(`Leased: the lessor keeps 25% · this week's minimum 0 of ${min} paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, ${closes}`);
       expect(satRentLine(w, truck)).toBe(`This week's lease minimum: 0 of ${min} paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, ${closes}.`);
-      // Part paid: the sheet's "N still unpaid" is the card's minimum less its paid, as shown (166.4 shows as 166).
+      // Part paid: the sheet's "N still unpaid" is the card's minimum less its paid, as shown. Page batch P22, item 3: the
+      // unpaid from the ledger's cents (318.50 less 166.40 is 152.10: 152), the paid the minimum less it (167).
       truck.leaseShareWeekFd = 166.4;
-      expect(leaseLine(w, truck)).toContain(`this week's minimum 166 of ${min} paid · the lessor's 25% of each load pays it`);
+      expect(leaseLine(w, truck)).toContain(`this week's minimum ${fdFull(m - 152)} of ${min} paid · the lessor's 25% of each load pays it`);
       const l = loadFrom(g, truck, truck.hub, { bookNow: 3, ceiling: 4 });
-      expect(creditWhole(w, truck, l)).toBe(m - 166);
-      expect(rentCreditLine(w, truck, l)).toContain(`${fdFull(m - 166)} still unpaid`);
+      expect(creditWhole(w, truck, l)).toBe(152);
+      expect(rentCreditLine(w, truck, l)).toContain("152 still unpaid");
       // The sheet's cash takes that same whole figure off (at most the lessor's share of the load): a cent more paid moves neither.
       const row = rowOf(g, c, truck, l);
       const cash = sheetCashOf(w, c, truck, row)!.cash;
       truck.leaseShareWeekFd = 166.3;
-      expect(creditWhole(w, truck, l)).toBe(m - 166);
+      expect(creditWhole(w, truck, l)).toBe(152);
       expect(sheetCashOf(w, c, truck, row)!.cash).toBe(cash);
-      truck.leaseShareWeekFd = 167;
-      if (m - 167 <= l.bookNow * l.miles * w.cfg.costs.npcLeaseShareOfGross) expect(sheetCashOf(w, c, truck, row)!.cash).toBe(cash + 1);
+      truck.leaseShareWeekFd = 167.6;
+      if (151 <= l.bookNow * l.miles * w.cfg.costs.npcLeaseShareOfGross) expect(sheetCashOf(w, c, truck, row)!.cash).toBe(cash + 1);
       // All paid: the line as it was.
       truck.leaseShareWeekFd = 1e9;
       expect(leaseLine(w, truck)).toBe("Leased: the lessor keeps 25% · this week's minimum met");
@@ -282,9 +283,10 @@ describe("3: the lease line says how the minimum gets paid", () => {
       truck.leaseShareWeekFd = 1e9;
       expect(homeTap(w, c, truck, "days", 8).ask).not.toContain("lease minimum");
       expect(afterHomeTap(w, c, truck, "days", 8).ask).not.toContain("lease minimum");
-      // Part paid: the card's minimum less its paid.
+      // Part paid: the card's minimum less its paid. Page batch P22, item 3: the unpaid from the ledger's cents (318.50 less
+      // 100.40 is 218.10: 218).
       truck.leaseShareWeekFd = 100.4;
-      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's ${fdFull(min - 100)} unpaid lease minimum is due ${weekClosesAt(w)}.`);
+      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's 218 unpaid lease minimum is due ${weekClosesAt(w)}.`);
       // The truck's own: nothing.
       truck.lease = "owned";
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBeNull();

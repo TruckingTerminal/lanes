@@ -279,7 +279,13 @@ describe("P20 item 5, from a test world", () => {
         const from = two.usualT - hours * 60;
         let r = w.round + 1;
         while (roundT(w, r) < from) r++;
-        expect(line).toContain(`From ${hours} h before the usual, first at ${whenAt(w, roundT(w, r))} as things stand, it bids on`);
+        // Page batch P22, item 2: with Book now first and the order to book, the looks book for it from the first look at or
+        // after that time on the looks' grid, and the rounds bid from the first round; without the order, the words as before.
+        const step = w.cfg.bookNow.autoEveryHours * 60;
+        expect(line).toContain(`From ${whenAt(w, Math.ceil(from / step) * step)}`);
+        expect(line).toContain(` from ${whenAt(w, roundT(w, r))}. It may get none.`);
+        c.orders = c.orders.filter((o) => o.kind !== "bookNow");
+        expect(insteadLine(w, c, truck)).toContain(`From ${hours} h before the usual, first at ${whenAt(w, roundT(w, r))} as things stand, it bids on`);
       });
     }
   }, 120_000);

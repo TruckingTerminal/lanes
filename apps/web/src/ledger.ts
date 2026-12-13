@@ -53,6 +53,20 @@ export function leaseMinFor(w: World, t: Truck): number {
  */
 export const ledgerFd = (fd: number): number => Math.round(fd * 100) / 100;
 
+/**
+ * Page batch P22, item 3: a week's lease minimum and what is paid toward it and unpaid, as every line that gives them says
+ * them (the truck card, Money, Today, the idle and sat lines, the Home time rows, the pay card): the minimum from the
+ * ledger's cents (ledgerFd), rounded; the unpaid part from the ledger's cents too (capacity.ts chargeMinimumRent posts the
+ * minimum less the week's lessor shares, in cents, at the week's close), rounded; the paid part as their difference. So the
+ * three always add up, and the unpaid part is what the week's close takes from cash (318.4999... less 307.48 posts 11.02:
+ * 319, 308 paid, 11 unpaid).
+ */
+export function minimumWhole(minimumFd: number, paidFd: number): { min: number; paid: number; unpaid: number } {
+  const min = Math.round(ledgerFd(minimumFd));
+  const unpaid = Math.min(min, Math.max(0, Math.round(ledgerFd(minimumFd - paidFd))));
+  return { min, paid: min - unpaid, unpaid };
+}
+
 export function weekCosts(w: World, c: Company): WeekCosts {
   const rules = w.cfg.freeEntry.leases;
   const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");

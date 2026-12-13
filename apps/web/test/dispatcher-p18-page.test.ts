@@ -404,8 +404,10 @@ describe("P18 item 2: Defaults puts back a new world's rules, and asks first", (
     c.orders = structuredClone(owned);
     const x = defaultsTap(g.w, c);
     expect(x.key).toBe(DEFAULTS_KEY);
-    expect(x.ask).toBe(`Put back a new game's rules? Bid at what loads usually clear near, plus 0%. Empty miles to a pickup, up to ${defaultEmptyMi(g.w)}. Home region: ${regionWords(g.w.cfg.dispatcher.limits.defaultRegionMi ?? null)}. Floor: break-even +5%. The ticks under More rules go off.`);
-    expect(lines44(x.ask)).toBeLessThanOrEqual(5);
+    // Page batch P22, item 5: what Put back does to each tick under More rules, and the night stop left as it is.
+    expect(x.ask.startsWith(`Put back a new game's rules? Bid at what loads usually clear near, plus 0%, up to ${defaultEmptyMi(g.w)} mi empty. Home region: ${regionWords(g.w.cfg.dispatcher.limits.defaultRegionMi ?? null)}. Floor: break-even +5%.`)).toBe(true);
+    expect(x.ask).toContain("Cheap way out, empty run, contracts: unticked.");
+    expect(lines44(x.ask)).toBeLessThanOrEqual(6);
     expect(x.go).toBe("Put back");
     withLimits(g, { enabled: false });
     expect(defaultsTap(g.w, c).ask).not.toContain("Home region");
@@ -602,8 +604,9 @@ describe("P18 item 11: a round with a win reads as one account; one tap opens on
       const lines = didLines(w, c);
       const won = didLine(w, c, bid(9_100_001, "won"))!;
       expect(lines[0]).toBe(won + PENDING.didRoundAccount(3, 4));
-      expect(PENDING.didRoundAccount(3, 4)).toBe(" (8 bids this round: this one won, 3 dropped when it won, 4 lost to other carriers, each on its own line)");
-      expect(PENDING.didRoundAccount(0, 1)).toBe(" (2 bids this round: this one won, 1 lost to other carriers, each on its own line)");
+      // Page batch P22, item 4: only the bids lost to other carriers have lines; the dropped ones are counted.
+      expect(PENDING.didRoundAccount(3, 4)).toBe(" (8 bids this round: this one won, 3 dropped when it won, 4 lost to other carriers, which have their own lines)");
+      expect(PENDING.didRoundAccount(0, 1)).toBe(" (2 bids this round: this one won, 1 lost to other carriers, which has its own line)");
     });
   });
 
