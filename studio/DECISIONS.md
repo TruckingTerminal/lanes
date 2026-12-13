@@ -1,5 +1,104 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-12 — the producer, on ruleset 0.28.0-phase0.52, Book now first (economy-ruleset-0280-gate-2026-12-12.md and
+  the producer's reviews, in the shared folder): the ruleset ships as gated, on Jeff's word of 2026-12-12, and the
+  empty live world restarted on it on 2026-12-13 (b59d35f, page v79). It carries the director's five rulings of
+  2026-12-11 below, one of them amended in point 2, and what a code review, a second read of the rules, six browser
+  checks and a first-time player's pass found on the way. Every rule binds a person's company only and sits behind its
+  own switch, fourteen of them on in the live levers; a world of bots alone is the same with them on and off.
+  1. What went in. A player's dispatcher never bids under a load's Book now. Its first rules book a load at Book now
+     between rounds whenever Book now pays the owner's floor, and bid only for more. An idle truck also reads the
+     loads ready by the end of the next day. A truck on a load is planned from the time it is usually free, 12 hours
+     ahead, and takes only what it can make from the latest. A person's new company starts with "Stop in a town at
+     night" on. An order for days off can be called off until the days off start, a driver due home within five days
+     takes loads that end no farther from home, and the run home empty is posted a round ahead with its miles and
+     cost. The engine keeps what the cards and the log need after a reload: a line for every round with no bid, what
+     each entry was judged against, the run home, and a stopped truck's cause.
+  2. Amended and added by the producer. (a) Ruling 1's rule 5 counted the wait for a load ready on a later day only in
+     the ranking. It now counts in the floor's test too: such a load must clear the floor plus the wait, at the
+     routing's value of an hour, in the look, the bid and every card. On the first measure a newcomer booked 2.7 such
+     loads a month and 27 of 64 waits ran over a day; with the rule, 1.25 a month and waits over a day fall from 1.20
+     to 0.25 a month, for the same net. (b) At a round the look for Book now runs again once the round's new loads are
+     posted, for a truck that took nothing at the round; before, it read the board a moment too early. It books 0.91
+     loads a month. (c) The cards and the empty-run order judge a load by the dispatcher's own floor, the cheap way
+     out included, so a card never calls a load paying that the dispatcher will refuse. (d) The planning clock knows
+     when a resting truck's hours come back, for a night's rest and for the week's restart, so its free time stands
+     still through the rest and the dispatcher plans it on time; before, the time moved an hour later with each hour
+     of the rest. (e) A truck that sleeps in a town and does not drive stays in that town: the town's detour is taken
+     once for a stay, not again at each duty day of a restart. (f) An owner-operator who books a load during days off
+     is no longer on days off once the truck sets out: before, the days off ran on wherever the truck went, with per
+     diem charged away from home and no bid placed. The page asks once, in the row that books the load, and says what
+     the owner gives up: the five days at home in a row that fully rest a driver.
+  3. Idle fuel on days off ships switched off, waiting on Jeff. The director's ruling 3 has a truck on days off at
+     home burn no idle fuel. It is built to waive only a day that began with the driver already on days off, and it
+     stays off until Jeff says, since his rule of 2026-10-29 is that a truck that sits costs money. It is worth 84 FD
+     a month to a newcomer, exactly the fuel waived, and changes no decision in 240 months. The director, the economy
+     and the producer recommend on.
+  4. The gate. A 60-day world of bots alone is byte for byte the same on this ruleset and on live, and the same as the
+     world the 0.27.0 gate proved, so that gate's four years stand: ten seeds of ten pass, carriers at 80% of the twin
+     at the closest against a floor of 75%. The ten-day digest is 0.27.0's.
+  5. The newcomer's first month, ten starter hubs, 24 seeds a hub, the page's first rules, on the engine as it ships:
+     10,162 FD against 7,080 on live values, ahead at every hub. (The gate's own arm ran before point 2's (d) and (e)
+     and read 10,063; the two are level.) Loads 9.10 against 8.14. A month of three loads or fewer comes in none of
+     the 240 against 4, and a month that ends under its starting cash in 26 against 96. Six months, six seeds, on the
+     gate's arm: Dallas +12,398 over live and Miami +7,112, with no liquidation; cash reaches a van's 18,000 dealer
+     price 17 to 28 days sooner.
+  6. What it costs, and what is watched. A newcomer's first month is 44% richer than on live values, on top of
+     0.27.0's rise. One newcomer is paid 4,911 FD a month more in freight than the same seat on live; the world's FD
+     created does not move with it, because the cap's budget holds and the bots' share gives way. About 28M FD of room
+     stands under the planned curve at that date; the economy reads a few hundred such newcomers at once before the
+     cap's rate dial reaches its floor. The supply dial stays frozen. Late loads and no-shows are watched: 6 and 2 in
+     240 months against 3 and 3 on live, tied to no one booking rule; of 1,051 loads booked ahead, those planned while
+     the truck rested ran late no more often than those planned on duty. Jeff may overrule the rise.
+  7. How it was checked. An independent review of the engine found nine things: five are fixed in the engine, three on
+     the page, and one is first on the next list (point 8). A second read of the rules as a player would lean on them
+     led to (a) and (b) of point 2 and to the form of point 3. Four browser checks at phone width compared what each
+     card said the dispatcher would do with what the log then showed: 12 of 14 readings held in the first re-check and
+     10 of 11 in each of the next two, the misses a resting truck's time, fixed in (d), and a line that named the
+     round where the look booked first, fixed on the page. Seen in a browser: no card line over six lines, the lease
+     minimum the same on every card, cards fresh after an order, a resting truck's time standing still and the look
+     booking at the minute named, Julia's cards in view at phone and desktop width, the wait named on bookings and
+     refusals. On tests alone, not reached in a browser: two trucks of one trailer type on one board (no two cards
+     name one load; a hand bid is left alone by the other truck's looks), the look after a round booking a load, the
+     cheap way out's floor on the cards, a stopped truck's card. A first-time player at phone width then played
+     sixteen game days with the dispatcher on: three bookings and a run home came at the minute the card had named
+     (the first ten minutes 8 of 10, real trucking 8, clarity 6). Everything it met was around days off: a hand
+     booking that failed without a word behind a second sheet, days off that followed the truck out (f), a heading
+     that said bid where the card said book, and no word on when the run home would go. Fixed, and looked at in a
+     fifth browser check: 12 of 12 of the dispatcher's actions came as the card had said, and the booking on days off
+     took one row. A sixth, short look confirmed that row's words and button at phone width. The whole suite passes on
+     the shipped tree: 213 test files, 1,971 tests, and the ten-day digest unchanged.
+  8. Left for the next ruleset, in order. The planning clock across a missed appointment's wait can give a latest free
+     time hours early. A town-night truck that begins a leg with under a day of its week left waits in town for its
+     restart, is billed a night at each duty day, and its free time moves at each. A wait for a dock to open counts in
+     a load's ranking and not in the floor's test: the player's truck was booked on a Saturday evening for a dock that
+     opened on Monday. A newcomer's dispatcher takes a load back into a market it was just stranded in. The page's ETA
+     and the free time run on two clocks, so the ETA can move ten hours when a truck stops early for the night. A card
+     has no word when a truck's usual free time is past its load's deliver-by. Two lists on the page are both titled
+     "Needs you". On a loaded leg the card gives the run home's miles from the delivery's hub, the idle card from the
+     town. The floor's line reads backwards where a wait is added to it. Not measured: each lever alone, the cheap way
+     out ticked, more than one person's company after the same Book now, a home region in miles, the first year.
+
+- 2026-12-11 — the director, on the producer's brief after the first-time players' passes over P16 to P18
+  (director-dispatcher-booknow-2026-12-11.md, in the shared folder): five rulings for the next ruleset, beside item 1
+  of 2026-12-01 and the director's rulings of 2026-12-07 and 2026-12-08. Each sits behind its switch, is sized by the
+  economy on the newcomer's month and gated with the ruleset. They apply to human companies only; the bots stay as
+  they are.
+  1. Book now is the sure thing at the posted price; a bid is the gamble for more. A player's dispatcher never bids
+     under a load's Book now. Its first rules book a load at Book now, between rounds, whenever Book now pays the
+     owner's floor, and bid only for more. An idle truck's dispatcher also reads loads ready by the end of the next
+     day, counting the wait at the pickup against them. A pickup that closes before the next round is booked or left.
+     The log gives each booking's floor.
+  2. A person's new company starts with "Stop in a town at night" on. The page says before the night when the truck
+     will sleep on the shoulder, and a ticket stays in Needs you until it is read.
+  3. An order for days off can be called off until the days off start. A driver due home within five days takes loads
+     that end no farther from home. The run home empty is posted a round ahead and logged, with its miles and cost. A
+     truck on days off at home burns no idle fuel, and a night at home still resets the days out.
+  4. For a truck on a load the engine gives the time it is usually free and the latest. The dispatcher starts looking
+     12 hours before the usual time, and books only what the truck can make by the latest.
+  5. The engine keeps what the log and the cards need after a reload: a line for every round with no bid, what each
+     entry was judged against, the run home, the empty-run order's reason and a stopped truck's cause.
+
 - 2026-12-11 — the producer, on a first-time player's pass over the P17 build and on page batch P18 (0151fd8, with a
   follow-up at 22d6d18), the page reads the round's answer as the round will find the truck, Defaults puts back a new
   game's rules, and a driver due home is told of the run home: live on 2026-12-11 as a page-only republish, with no
