@@ -36,7 +36,7 @@ import { samePerson } from "./brokerage.js";
 import { fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { driverFatigue } from "./labor.js";
-import { legalDrivingMin, reopenLoad } from "./safety.js";
+import { drivingLimitMin, legalDrivingMin, reopenLoad } from "./safety.js";
 import { standingHit } from "./standing.js";
 import { reserveHeldFd } from "./cashReserve.js";
 import { cycleLimitMin, dutyResetAt, legKeyOf, standAtTown } from "./trips.js";
@@ -409,7 +409,9 @@ const mid = (range: readonly [number, number] | readonly number[]): number => (r
  * with that much of its hours to spare ends that much early (a truck stops at the last site within its hours, sites.ts
  * planNight). canMake asks the same margin to spare at the pickup and the deadline. windows.restUntilReset (a truck of a
  * company the dispatcher's limits bind, standing off duty with its duty day's reset ahead): until the run first drives,
- * that reset is known (`reset`), as trips.ts moveTrucks keeps the truck off duty until it and sets out from it.
+ * that reset is known (`reset`), as trips.ts moveTrucks keeps the truck off duty until it and sets out from it; and with
+ * its week's hours spent on a legal log, when its weekly hours come back (`restartT`, Run.weekBack), as
+ * drivingMinutesLeft gives them back.
  */
 export class Run {
   private constructor(
@@ -432,6 +434,13 @@ export class Run {
      * not yet driven; null otherwise. Reaching it gives the day's hours back; a run out of hours stands until it.
      */
     private reset: number | null = null,
+    /**
+     * windows.restUntilReset, a week spent: hos.restartHours past the truck's last driven minute, the first minute its
+     * weekly hours can come back, known while the run has not yet driven; null otherwise. `resetsFrom`: the first of the
+     * duty resets that fall while it stands (Run.weekBack).
+     */
+    private restartT: number | null = null,
+    private resetsFrom: number | null = null,
   ) {}
 
   /**
@@ -452,11 +461,51 @@ export class Run {
     const cycleFull = hos.cycleHours > 0 ? cycleLimitMin(w, truck) : Infinity;
     const restarted = truck.cycleLastT !== undefined && w.t - truck.cycleLastT >= hos.restartHours * MINUTES_PER_HOUR;
     const cycleLeft = hos.cycleHours > 0 ? cycleFull - (restarted ? 0 : (truck.cycleMin ?? 0)) : Infinity;
-    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual, known);
+    // windows.restUntilReset, the week spent (the same companies): the minute the weekly hours come back, as
+    // drivingMinutesLeft gives them back; only on a legal log, which the weekly clock binds (a falsified one drives through).
+    const spent = cycleLeft <= 1e-9 && truck.cycleLastT !== undefined && w.cfg.windows?.restUntilReset === true && company !== undefined && limitsOn(w, company) && drivingLimitMin(w, truck, company) <= limit;
+    const restartT = spent ? truck.cycleLastT! + hos.restartHours * MINUTES_PER_HOUR : null;
+    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual, known, restartT, spent ? (fresh ? w.t : reset) : null);
+  }
+
+  /**
+   * windows.restUntilReset: when a truck standing with its week spent gets its weekly hours back, as trips.ts moveTrucks
+   * reads them: drivingMinutesLeft gives the week back at the first minute it is asked at or after `restartT`
+   * (hos.restartHours past the truck's last driven minute), and it is asked at each hour's start (step.ts runs moveTrucks
+   * on the hour) and at each duty reset within an hour (moveTrucks rolls on from the reset). The duty resets from
+   * `resetT` (the day's own; now for a day already reset) come every hos.restHours (each opens a new day at its minute, the
+   * truck still off duty: drivingMinutesLeft sets shiftStartT and offDutySinceT to it), or every dutyDayHours with
+   * restHours at 0. `day`: a duty day has opened by then, so the day's hours are full (none driven since). Reads only.
+   */
+  static weekBack(w: World, restartT: number, resetT: number | null): { t: number; day: boolean } {
+    const hos = w.cfg.hos;
+    let t = Math.ceil(restartT / MINUTES_PER_HOUR - 1e-9) * MINUTES_PER_HOUR;
+    const step = (hos.restHours > 0 ? hos.restHours : hos.dutyDayHours) * MINUTES_PER_HOUR;
+    if (resetT !== null && step > 0) {
+      // The first duty reset at or after restartT, if it falls before that hour's start.
+      const d = resetT >= restartT ? resetT : resetT + Math.ceil((restartT - resetT) / step - 1e-9) * step;
+      if (d < t) t = d;
+    }
+    return { t, day: resetT !== null && resetT <= t };
   }
 
   copy(): Run {
-    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual, this.reset);
+    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual, this.reset, this.restartT, this.resetsFrom);
+  }
+
+  /**
+   * windows.restUntilReset: the week spent and its restart known, the weekly hours come back at `at` (the minute the truck is
+   * next asked at or after restartT), and with a duty day opened by then, the day's hours too.
+   */
+  private weekBackAt(at: number): void {
+    this.cycleLeft = this.cycleFull;
+    if (this.resetsFrom !== null && this.resetsFrom <= at) {
+      this.left = this.limit;
+      this.shift = 0;
+      this.reset = null;
+    }
+    this.restartT = null;
+    this.resetsFrom = null;
   }
 
   /** windows.restUntilReset: the known reset reached, the day's hours come back (drivingMinutesLeft opens a new duty day). */
@@ -486,6 +535,8 @@ export class Run {
     }
     if (min >= this.restart) this.cycleLeft = this.cycleFull;
     this.resetReached(); // windows.restUntilReset: a stop that reaches the known reset
+    // And a stop that reaches the known restart: the truck is asked as it sets out from the stop.
+    if (this.restartT !== null && this.t >= this.restartT) this.weekBackAt(this.t);
   }
 
   until(at: number): void {
@@ -497,6 +548,13 @@ export class Run {
     const breakAfter = hos.breakAfterHours * MINUTES_PER_HOUR;
     let need = min * this.pace;
     while (need > 1e-9) {
+      if (this.cycleLeft <= 1e-9 && this.restartT !== null) {
+        // windows.restUntilReset: the week spent before the run has driven, the truck stands until its weekly hours come
+        // back (Run.weekBack), as moveTrucks sets out then.
+        if (this.t < this.restartT) this.t = Run.weekBack(this.w, this.restartT, this.resetsFrom).t;
+        this.weekBackAt(this.t);
+        continue;
+      }
       if (this.cycleLeft <= 1e-9) {
         // The week's hours are spent: a restart, which gives the day's hours back too.
         this.t += this.restart;
@@ -526,7 +584,12 @@ export class Run {
       this.left -= d;
       this.cycleLeft -= d;
       this.shift += d;
-      if (d > 0) this.reset = null; // driven: the time off duty starts again (the known reset no longer stands)
+      if (d > 0) {
+        // Driven: the time off duty starts again (the known reset and restart no longer stand).
+        this.reset = null;
+        this.restartT = null;
+        this.resetsFrom = null;
+      }
       if (breakDue) this.t += hos.breakMinutes;
       else if (ends) this.left = 0;
     }
