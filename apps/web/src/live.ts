@@ -2,6 +2,7 @@ import { ruleBotHook } from "@lanes/agents";
 import { applyAction, decodeWorld, encodeWorld, stepHour, type Action, type ActionResult, type Company, type GameEvent, type World } from "@lanes/engine";
 import { joinCompany, newWorld, RULESET } from "./game.js";
 import { booksAfterHour } from "./books.js";
+import { noteActApplied } from "./actsapplied.js";
 import { adoptable, cutExtras, cutText, CUTS_KEPT, keptCuts, noAlarm, parseAlarm, parsePointer, parseTrust, readArc, readCut, recLine, REPLAY_BUILD, restoreCutExtras, RH0, rollHash, sha256, trustChain, unpackBody } from "./cuts.js";
 import type { Alarm, BodyRef, BodyStore, CutExtras, CutHead, CutStore, KeptCut, Pointer, TrustDoc } from "./cuts.js";
 import { PENDING } from "./copy-pending.js";
@@ -1812,6 +1813,7 @@ export class LiveWorld {
         return;
       }
       if (!c) return;
+      noteActApplied(); // page batch P23, item 2: a company joined inside the hour
       this.companies.set(uid, c.id);
       if (this.shared) this.joinedAt.set(uid, r.at);
       if (uid === this.uid) this.player = c;
@@ -1828,6 +1830,8 @@ export class LiveWorld {
     } catch {
       res = { ok: false, reason: "that order couldn't be carried out" };
     }
+    // Page batch P23, item 2: the readings kept for the game minute read afresh after it (actsapplied.ts).
+    noteActApplied();
     if (uid === this.uid && !this.replaying) this.onOwnResult?.(r, res);
   }
 }

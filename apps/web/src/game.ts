@@ -1,6 +1,7 @@
 import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
+import { noteActApplied } from "./actsapplied.js";
 import { booksAfterHour, watchBooks } from "./books.js";
 import {
   addTruck,
@@ -312,6 +313,8 @@ export class TestGame {
     const who = as === "brokerage" ? this.brokerage : this.carrier;
     if (!who) return { ok: false, reason: as === "brokerage" ? "you have no brokerage" : "choose your home hub first" };
     const r = applyAction(this.w, who.id, action);
+    // Page batch P23, item 2: the readings kept for the game minute read afresh after it (actsapplied.ts).
+    noteActApplied();
     if (r.ok) this.log.acts.push(as === "brokerage" ? [this.w.t, JSON.parse(JSON.stringify(action)) as Action, as] : [this.w.t, JSON.parse(JSON.stringify(action)) as Action]);
     return r;
   }

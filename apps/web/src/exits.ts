@@ -1,4 +1,5 @@
 import { hubMiles, payingMoves, placeOfHub, sitsNow, type Company, type NoRunWhy, type PayingMoves, type Truck, type World } from "@lanes/engine";
+import { actsApplied } from "./actsapplied.js";
 import { boardRows } from "./board.js";
 import { emptyRun } from "./rolling.js";
 
@@ -27,10 +28,12 @@ export const EXIT_WITHIN_MI = 600;
 const EXIT_HUBS = 10;
 
 // Page batch P16, item 2: kept for the world's config too (as limitsui.ts wouldBidOf is), so a switch moved inside the minute
-// reads afresh.
-let memo: { w: World | null; t: number; cfg: unknown; at: Map<string, Exit[]>; pays: Map<string, number | null>; moves: Map<string, PayingMoves> } = { w: null, t: -1, cfg: null, at: new Map(), pays: new Map(), moves: new Map() };
+// reads afresh. Page batch P23, item 2: and for the actions applied (actsapplied.ts), so an order saved or days off ordered
+// inside the minute read afresh.
+let memo: { w: World | null; t: number; cfg: unknown; acts: number; at: Map<string, Exit[]>; pays: Map<string, number | null>; moves: Map<string, PayingMoves> } = { w: null, t: -1, cfg: null, acts: -1, at: new Map(), pays: new Map(), moves: new Map() };
 const fresh = (w: World) => {
-  if (memo.w !== w || memo.t !== w.t || memo.cfg !== w.cfg) memo = { w, t: w.t, cfg: w.cfg, at: new Map(), pays: new Map(), moves: new Map() };
+  const acts = actsApplied();
+  if (memo.w !== w || memo.t !== w.t || memo.cfg !== w.cfg || memo.acts !== acts) memo = { w, t: w.t, cfg: w.cfg, acts, at: new Map(), pays: new Map(), moves: new Map() };
 };
 
 /**

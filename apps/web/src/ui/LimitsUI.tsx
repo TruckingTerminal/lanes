@@ -116,7 +116,7 @@ function SheetBody(): JSX.Element {
           {/* Page batch P4, U2: a pick over break-even eases as a truck sits (bookNow.desperation), said where it's picked. */}
           {x.margin > 0 ? <p class="muted small limitseases">{PENDING.limitsFloorEases(w.cfg.bookNow.desperation.idleHours)}</p> : null}
           {/* Page batch P20, item 2: the first rules carry the order to book at Book now over this floor (switchOnOrders). */}
-          {bookFirstShown(w) ? <p class="muted small limitsbookfirst">{PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c))}</p> : null}
+          {bookFirstShown(w) ? <p class="muted small limitsbookfirst">{PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c), w.cfg.bookNow.desperation.idleHours)}</p> : null}
           <label class="row limitstick">
             <input type="checkbox" id="limits-cheapout" checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
             <span>{PENDING.limitsCheapOut}</span>

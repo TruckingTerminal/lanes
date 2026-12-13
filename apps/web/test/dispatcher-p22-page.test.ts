@@ -173,7 +173,7 @@ describe("P22 item 2: a truck on a job not yet planned, with Book now first and 
     const s = PENDING.insteadNotFreeUsual("Fri 00:55", null, 12, "Thu 18:00", "loads that end anywhere", look);
     expect(s).toBe("Leave it: usually free about Fri 00:55. From Thu 14:00 as things stand, your dispatcher looks every 2 h for a load whose Book now pays your floor, to book at Book now, and bids for more at the rounds from Thu 18:00. It may get none.");
     const latest = PENDING.insteadNotFreeUsual("Wed 08:30", "Wed 10:53", 12, "Wed 06:00", "x", { first: "Tue 22:00", every: 2, margin: "5%" });
-    expect(latest).toBe("Leave it: usually free about Wed 08:30, Wed 10:53 at the latest, which its next load must fit. From Tue 22:00 it books at Book now a load that pays your floor plus 5% (it looks every 2 h), and bids for more at rounds from Wed 06:00. It may get none.");
+    expect(latest).toBe("Leave it: usually free about Wed 08:30, planned as late as Wed 10:53, which its next load must fit. From Tue 22:00 it books at Book now a load that pays your floor plus 5% (it looks every 2 h), and bids for more at rounds from Wed 06:00. It may get none.");
     expect(PENDING.insteadNotFree(12, "Wed 08:30", "Wed 06:00", "x", { first: "Tue 22:00", every: 2, margin: null })).toBe(
       "Leave it: the truck is free about Wed 08:30, often sooner. From Tue 22:00 as things stand, your dispatcher looks every 2 h for a load whose Book now pays your floor, to book at Book now, and bids for more at the rounds from Wed 06:00. It may get none.",
     );

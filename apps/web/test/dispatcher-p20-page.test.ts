@@ -148,16 +148,17 @@ describe("P20 item 2: the sheet and More rules say what the order does", () => {
     const { g } = await game();
     const rounds = roundHoursWords(g.w);
     expect(rounds).toBe(g.w.cfg.time.boardRoundHours.map((h) => `${String(h).padStart(2, "0")}:00`).join(" and "));
-    for (const s of [PENDING.bookFirstOn(g.w.cfg.bookNow.autoEveryHours, rounds), PENDING.bookFirstOff(rounds), PENDING.limitsBookFirst(2, null), PENDING.limitsBookFirst(2, "5%")]) {
+    for (const s of [PENDING.bookFirstOn(g.w.cfg.bookNow.autoEveryHours, rounds, g.w.cfg.bookNow.desperation.idleHours), PENDING.bookFirstOff(rounds), PENDING.limitsBookFirst(2, null, 24), PENDING.limitsBookFirst(2, "5%", 24)]) {
       expect(lines44(s)).toBeLessThanOrEqual(6);
       noEmDash(s);
     }
-    expect(PENDING.bookFirstOn(2, "06:00 and 18:00")).toBe(
-      "Every 2 h, and at 06:00 and 18:00 before the bids, your dispatcher books the load that pays the truck most among those in reach whose Book now is at least your floor plus this margin. It never bids under Book now.",
+    // Page batch P23, item 5: the floor the look reads is the truck's then, eased while it has no load (bookNow.desperation.idleHours).
+    expect(PENDING.bookFirstOn(2, "06:00 and 18:00", 24)).toBe(
+      "Every 2 h, and at 06:00 and 18:00 before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by 24 h. It never bids under Book now.",
     );
     const form = src("ui", "panels", "Dispatcher.tsx");
     expect(form).toContain("bookFirst ? PENDING.bookFirstLabel : DISPATCHER.bookNow");
-    expect(form).toContain("PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w))");
+    expect(form).toContain("PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w), w.cfg.bookNow.desperation.idleHours)");
     expect(src("ui", "LimitsUI.tsx")).toContain("bookFirstShown(w) ? <p class=\"muted small limitsbookfirst\">");
   }, 120_000);
 });
@@ -235,11 +236,12 @@ describe("P20 item 5: the free time, the usual and the latest", () => {
     expect(usualShown(g.w, c)).toBe(g.w.cfg.windows?.planFromUsual === true);
     expect(usualShown(g.w, c)).toBe(true);
     const on = PENDING.insteadNotFreeUsual("Mon 06:00", "Mon 09:00", 12, "Sun 18:00", "loads that end anywhere, at break-even or better, up to 180 mi empty");
-    expect(on).toBe("Leave it: usually free about Mon 06:00, Mon 09:00 at the latest, which its next load must fit. From 12 h before the usual, first at Sun 18:00 as things stand, it bids on loads that end anywhere, at break-even or better, up to 180 mi empty; it may win none.");
-    expect(PENDING.insteadNotFreeUsual("Mon 06:00", null, 12, "Sun 18:00", "x")).not.toContain("at the latest");
+    // Page batch P23, item 5: the late time the dispatcher plans for, not a time the truck cannot pass.
+    expect(on).toBe("Leave it: usually free about Mon 06:00, planned as late as Mon 09:00, which its next load must fit. From 12 h before the usual, first at Sun 18:00 as things stand, it bids on loads that end anywhere, at break-even or better, up to 180 mi empty; it may win none.");
+    expect(PENDING.insteadNotFreeUsual("Mon 06:00", null, 12, "Sun 18:00", "x")).not.toContain("as late as");
     expect(lines44(on)).toBeLessThanOrEqual(6);
     expect(PENDING.freeCountsUsual("Mon 06:00", "Sun 20:00")).toBe("Usually free about Mon 06:00, not at the ETA's Sun 20:00: it counts the dock time and any wait for the receiver's hours or appointment.");
-    expect(PENDING.didNoBid("Fri 06:00", 1, "No load", true, { at: "Mon 09:00", latest: true })).toBe("Fri 06:00 · Truck 1: no bid for its next load, free Mon 09:00 at the latest. No load.");
+    expect(PENDING.didNoBid("Fri 06:00", 1, "No load", true, { at: "Mon 09:00", latest: true })).toBe("Fri 06:00 · Truck 1: no bid for its next load, planned free as late as Mon 09:00. No load.");
     expect(PENDING.didNoBid("Fri 06:00", 1, "No load", true, { at: "Mon 09:00", latest: false })).toBe("Fri 06:00 · Truck 1: no bid for its next load, free about Mon 09:00. No load.");
     expect(PENDING.didNoBid("Fri 06:00", 1, "No load", true)).toBe("Fri 06:00 · Truck 1: no bid for its next load. No load.");
     // Off: the latest only, as before.
@@ -273,7 +275,7 @@ describe("P20 item 5, from a test world", () => {
           return;
         }
         expect(line.startsWith(`Leave it: usually free about ${whenAt(w, two.usualT)}`)).toBe(true);
-        if (two.latestT - two.usualT >= 60) expect(line).toContain(`${whenAt(w, two.latestT)} at the latest, which its next load must fit.`);
+        if (two.latestT - two.usualT >= 60) expect(line).toContain(`planned as late as ${whenAt(w, two.latestT)}, which its next load must fit.`);
         const hours = w.cfg.windows!.planAheadHoursHuman;
         // The first round named is the first at or after the usual time less the hours (windows.ts dispatchPlan).
         const from = two.usualT - hours * 60;
@@ -438,7 +440,7 @@ describe("P20 item 11: the guide", () => {
     expect(html).toContain(`every ${g.w.cfg.bookNow.autoEveryHours} hours`);
     expect(html).toContain(roundHoursWords(g.w));
     expect(html).toContain("usual");
-    for (const s of [PENDING.guideBookFirst(2, "06:00 and 18:00"), ...PENDING.guideRounds("06:00 and 18:00", 2, 12, 1), PENDING.guideNightTown("250", "about one night in three"), ...PENDING.guideHomeRun("150", true, true, true)]) {
+    for (const s of [PENDING.guideBookFirst(2, "06:00 and 18:00", 24), ...PENDING.guideRounds("06:00 and 18:00", 2, 12, 1), PENDING.guideNightTown("250", "about one night in three"), ...PENDING.guideHomeRun("150", true, true, true)]) {
       expect(s).not.toMatch(/cheat|fraud/i);
       expect(lines44(s.replace(/<\/?b>/g, ""))).toBeLessThanOrEqual(6);
       noEmDash(s);

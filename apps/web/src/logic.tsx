@@ -1,3 +1,4 @@
+import { actsApplied } from "./actsapplied.js";
 import { seatHeld } from "./busui.js";
 import { cardsUx, firstCallsFor, standingShown } from "./standingui.js";
 import { passFirstCall } from "./ui/Standing.js";
@@ -121,15 +122,17 @@ export interface Wall {
    */
   vet: { kind: "standard" | "strictDate" | "strict"; n: number } | null;
 }
-let wallMemo: { t: number; at: Map<string, Wall> } = { t: -1, at: new Map() };
+let wallMemo: { t: number; acts: number; at: Map<string, Wall> } = { t: -1, acts: -1, at: new Map() };
 onWorldReset(() => {
-  wallMemo = { t: -1, at: new Map() };
+  wallMemo = { t: -1, acts: -1, at: new Map() };
   idleAlerted.clear();
 });
 export function wallAt(t: Truck): Wall {
   const w = S.game!.w;
   const c = ownerOf(t);
-  if (wallMemo.t !== w.t) wallMemo = { t: w.t, at: new Map() };
+  // Page batch P23, item 2: dropped too when an action has been applied since (actsapplied.ts): a load booked by hand.
+  const acts = actsApplied();
+  if (wallMemo.t !== w.t || wallMemo.acts !== acts) wallMemo = { t: w.t, acts, at: new Map() };
   // dispatcher.limits (the director's ruling 3): the dispatcher's current empty-mile limit for the truck; else the board's 300.
   const reachMi = wallReachMi(w, c, t);
   const key = `${c.id}:${t.id}:${t.place}:${reachMi}`;

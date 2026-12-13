@@ -66,6 +66,7 @@ import {
   type World,
 } from "@lanes/engine";
 import type { Equipment } from "@lanes/config";
+import { actsApplied } from "./actsapplied.js";
 import { bidCeiling, bidRange, boardRows, clearsNear, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
@@ -817,13 +818,15 @@ function leastPaying(w: World, c: Company, t: Truck, row: BoardRow): number | nu
   }
   return b / 100;
 }
-let sitMemo: { w: World | null; t: number; cfg: unknown; at: Map<string, SitMemo> } = { w: null, t: -1, cfg: null, at: new Map() };
+let sitMemo: { w: World | null; t: number; cfg: unknown; acts: number; at: Map<string, SitMemo> } = { w: null, t: -1, cfg: null, acts: -1, at: new Map() };
 /**
  * The engine's why a truck sits (truckSits.ts whySits), kept for the game minute with what the page works out from it: the
- * idle card reads it on every draw. An order saved within the minute (a way out's order change) reads afresh.
+ * idle card reads it on every draw. An order saved within the minute (a way out's order change) reads afresh. Page batch
+ * P23, item 2: so does any action applied within it (actsapplied.ts: days off ordered or called off, a load booked).
  */
 function sitOf(w: World, t: Truck): SitMemo {
-  if (sitMemo.w !== w || sitMemo.t !== w.t || sitMemo.cfg !== w.cfg) sitMemo = { w, t: w.t, cfg: w.cfg, at: new Map() };
+  const acts = actsApplied();
+  if (sitMemo.w !== w || sitMemo.t !== w.t || sitMemo.cfg !== w.cfg || sitMemo.acts !== acts) sitMemo = { w, t: w.t, cfg: w.cfg, acts, at: new Map() };
   const orders = w.companies[t.companyId - 1]?.orders ?? [];
   const key = `${t.id}:${t.place}:${t.status}`;
   const hit = sitMemo.at.get(key);
@@ -834,8 +837,13 @@ function sitOf(w: World, t: Truck): SitMemo {
 }
 const whyOf = (w: World, t: Truck): WhySits => sitOf(w, t).why;
 
-/** The truck's floor in words: "break-even", or "break-even +5%" as far as the floor stands over it now. */
-const floorWords = (floor: number, be: number): string => PENDING.limitsFloorWords(be > 0 ? Math.max(0, Math.round((floor / be - 1) * 100)) : 0);
+/**
+ * The truck's floor in words: "break-even", or "break-even +5%" as far as the floor stands over it now. Page batch P23, item
+ * 4: a floor under break-even (the cheap way out ticked, a load into a busier market: truckSits.ts truckFloor with
+ * dispatcher.limits.readersFloor) is never called "break-even": its rate for the load, and that the cheap way out took it
+ * under break-even.
+ */
+export const floorWords = (l: Load, floor: number, be: number): string => (be > 0 && floor < be - 0.005 ? PENDING.floorCheapOut(rateShown(l, floor)) : PENDING.limitsFloorWords(be > 0 ? Math.max(0, Math.round((floor / be - 1) * 100)) : 0));
 
 /** Whether the truck's dispatcher takes only loads toward home now (standingOrders.ts homePlan, as the bid path reads it). */
 function dueHome(w: World, c: Company, t: Truck): boolean {
@@ -1051,7 +1059,7 @@ function shortLine(w: World, c: Company, t: Truck, why: WhySits, from: string, t
   const dh = dhMi >= 1 ? fdFull(dhMi) : null;
   const p = Math.round(why.profitAtCeilingFd);
   if (p < 0) return PENDING.sitShortLoss(from, to, ceiling, fdFull(-p), dh);
-  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(why.floor, why.breakEven));
+  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(l, why.floor, why.breakEven));
 }
 
 /**

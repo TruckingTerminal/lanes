@@ -343,7 +343,7 @@ export function DispatcherCard(): JSX.Element {
           <span class="muted">%</span>
         </div>
         {/* Page batch P20, item 2: with Book now first, what the order does, with the look's hours and the rounds' from the config. */}
-        {bookFirst ? <p class="muted small bookfirst">{(bnTicked ?? tick("o-bn", f0.bn)) ? PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w)) : PENDING.bookFirstOff(roundHoursWords(w))}</p> : null}
+        {bookFirst ? <p class="muted small bookfirst">{(bnTicked ?? tick("o-bn", f0.bn)) ? PENDING.bookFirstOn(w.cfg.bookNow.autoEveryHours, roundHoursWords(w), w.cfg.bookNow.desperation.idleHours) : PENDING.bookFirstOff(roundHoursWords(w))}</p> : null}
         {run ? (
           <>
             {/* The empty-run order (ruling 3): after [rounds] with nothing, up to [miles]; unticked, the truck waits for you. */}

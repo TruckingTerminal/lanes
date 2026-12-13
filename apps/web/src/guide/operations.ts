@@ -94,7 +94,7 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
     [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
     [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
     // Page batch P20, items 2 and 11: with Book now first, the form's own label and what the order then does.
-    bookFirstCfg(cfg) ? [`${PENDING.bookFirstLabel} … %`, PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }))] : [`${DISPATCHER.bookNow} … %`, bookNowGuide],
+    bookFirstCfg(cfg) ? [`${PENDING.bookFirstLabel} … %`, PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }), cfg.bookNow.desperation.idleHours)] : [`${DISPATCHER.bookNow} … %`, bookNowGuide],
     lim.run ?? [`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, moveIdleGuide],
     [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
   ];

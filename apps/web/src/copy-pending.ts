@@ -334,13 +334,17 @@ export const PENDING = withGrammar({
   dispatcherOffToast: "Dispatcher off. Your rules are kept for when you turn it on.",
   // Page batch P20, item 11 (guide/operations.ts): the guide's words for Book now first, the night stop, days off and the free
   // time, with the config's figures.
-  guideBookFirst: (every: number, rounds: string) =>
-    `With it ticked, every ${every} hours and before each round's bids at ${rounds}, your dispatcher books at Book now the load in reach that pays the truck most whose Book now is at least its floor plus this margin. It never bids under Book now`,
+  // Page batch P23, item 5: `idleH`, bookNow.desperation.idleHours: the floor the look reads is the truck's at the look,
+  // eased by the hours it has had no load (board.ts lookPick, standingOrders.ts floorRate at its desperation).
+  guideBookFirst: (every: number, rounds: string, idleH: number) =>
+    `Every ${every} hours, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} hours. It never bids under Book now`,
   // `every`, bookNow.autoEveryHours with Book now first (else null); `hours`, windows.planAheadHoursHuman with
   // windows.planFromUsual (else null); `ahead`, dispatcher.limits.readyAheadDays.
   guideRounds: (rounds: string, every: number | null, hours: number | null, ahead: number): string[] => [
     `<b>When it works.</b> The bids clear at ${rounds}.${every !== null ? ` With the order to book at Book now, your dispatcher also looks every ${every} hours, and at each round before the bids.` : ""}`,
-    ...(hours !== null ? [`A truck on a job is planned once its usual free time is within ${hours} hours. The usual time counts the dock time at the middle of its range; the truck takes only loads it can still make from its latest time, which counts it at its longest.`] : []),
+    // Page batch P23, item 5: the late free time is the one the plan counts with each dock's time at its longest, not a
+    // time the truck cannot pass (windows.ts freeOf).
+    ...(hours !== null ? [`A truck on a job is planned once its usual free time is within ${hours} hours. That time counts each dock at the middle of its range. The truck takes only loads it could make from a late time, each dock at its longest, though it can run later.`] : []),
     ...(ahead > 0 ? [`An idle truck also reads the loads ready by the end of ${ahead === 1 ? "the next day" : `the next ${ahead} days`}, and the wait at the pickup counts against them.`] : []),
   ],
   guideNightTown: (fd: string, odds: string) => ` A new company starts with it ticked. Off, a truck with no legal stop in reach sleeps on the shoulder: a ${fd} FD ticket if a patrol comes by, ${odds}`,
@@ -353,13 +357,15 @@ export const PENDING = withGrammar({
   // rounds, said as a margin over the owner's floor (the look's threshold is the truck's eased floor times one plus the
   // order's margin). `every`, bookNow.autoEveryHours; `rounds`, the round hours (time.boardRoundHours).
   bookFirstLabel: "Book at Book now when it pays your floor plus",
-  bookFirstOn: (every: number, rounds: string) =>
-    `Every ${every} h, and at ${rounds} before the bids, your dispatcher books the load that pays the truck most among those in reach whose Book now is at least your floor plus this margin. It never bids under Book now.`,
+  // Page batch P23, item 5: `idleH`, as guideBookFirst's.
+  bookFirstOn: (every: number, rounds: string, idleH: number) =>
+    `Every ${every} h, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} h. It never bids under Book now.`,
   bookFirstOff: (rounds: string) => `Unticked, your dispatcher only bids, at ${rounds}, and never under a load's Book now. A load booked at Book now goes to whoever books it first.`,
   // The switch-on sheet (ui/LimitsUI.tsx SheetBody), under the floor's choice: the first rules carry the order (limitsui.ts
   // switchOnOrders): `plus`, its margin over the floor when the owner had set one, else null.
-  limitsBookFirst: (every: number, plus: string | null) =>
-    `Every ${every} h, and at each round before its bids, it also books any load whose Book now pays this floor${plus ? ` plus ${plus}` : ""}, at its Book now. It never bids under a load's Book now.`,
+  // Page batch P23, item 5: `idleH`, as guideBookFirst's.
+  limitsBookFirst: (every: number, plus: string | null, idleH: number) =>
+    `Every ${every} h, and at each round before its bids, it also books any load whose Book now pays this floor${plus ? ` plus ${plus}` : ""}, at its Book now: the floor as it stands then, eased the longer the truck has no load, fully by ${idleH} h. It never bids under a load's Book now.`,
   // Page batch P20, item 7: the night-stop tick's hint while it is off (ui/panels/Dispatcher.tsx), with the ticket and the
   // patrol's odds from the config (businesses.parking.shoulderFineFd, patrolOdds; sites.ts).
   nightStopOffHint: (fd: string, odds: string) => `Off, a truck with no legal stop in reach sleeps on the shoulder: a ${fd} FD ticket if a patrol comes by, ${odds}.`,
@@ -1140,7 +1146,13 @@ export const PENDING = withGrammar({
   limitsFloorYours: (yours: number) => `+${yours}% as you set it`,
   // Page batch P4b, item 2: beside a floor eased under the owner's pick, what eased it (standingOrders.ts
   // desperationParts, the larger part): `cause` is easedNoLoad or easedAway; `home`: at home the ease is halved.
-  limitsFloorEased: (yours: number, cause: string, home: boolean) => `eased from your +${yours}%: ${cause}${home ? ", half as much at home" : ""}`,
+  // Page batch P23, item 4: `under`, the floor shown stands under break-even (dispatcher.limits.readersFloor: the cheap way
+  // out ticked, a load into a busier market, truckSits.ts truckFloor), said after the cause, as floorUnderBreakEven says it.
+  limitsFloorEased: (yours: number, cause: string, home: boolean, under = false) => `eased from your +${yours}%: ${cause}${home ? ", half as much at home" : ""}${under ? "; under break-even by your cheap way out" : ""}`,
+  // Page batch P23, item 4: a floor the cheap way out has eased under break-even, never called "break-even": in a bracket
+  // beside its rate, and in a sentence as its rate with these words (floorCheapOut).
+  floorUnderBreakEven: "under break-even by your cheap way out",
+  floorCheapOut: (rate: string) => `${rate}/mi, under break-even by your cheap way out`,
   // The hours without a load, as the idle card words them ("2 d 8 h").
   easedNoLoad: (time: string) => `no load for ${time}`,
   // The driver's days away from home ("16 days").
@@ -1516,11 +1528,13 @@ export const PENDING = withGrammar({
   },
   // Page batch P20, item 5 (windows.planFromUsual; windows.ts freeTimesOf, dispatchPlan): the usual free time (`usual`, the
   // dwells and a missed slot's wait at the middle of their ranges), the latest where it is an hour or more later (`latest`,
-  // freeOf's: what the truck is held to, so its next load must fit it), and when the dispatcher starts on it (`hours`
-  // before the usual time; `round`, the first round from then). Six lines at a phone's width with the shortest rules.
+  // freeOf's: the late time the planner holds the next load to, so its next load must fit it; the truck can run later),
+  // and when the dispatcher starts on it (`hours` before the usual time; `round`, the first round from then). Six lines at a phone's width with the shortest rules.
   // Page batch P22, items 1 and 2: as insteadNotFree.
   insteadNotFreeUsual: (usual: string, latest: string | null, hours: number, round: string, rules: string, look: NotFreeLook | null = null) => {
-    const lead = (fit: boolean): string => `Leave it: usually free about ${usual}${latest ? `, ${latest} at the latest${fit ? ", which its next load must fit" : ""}` : ""}.`;
+    // Page batch P23, item 5: the late time is the one the dispatcher plans for (each dock's time at its longest), never
+    // said as a time the truck cannot pass.
+    const lead = (fit: boolean): string => `Leave it: usually free about ${usual}${latest ? `, planned as late as ${latest}${fit ? ", which its next load must fit" : ""}` : ""}.`;
     // With the looks, where the line runs past six lines: the looks in fewer words, then the latest time without its reason.
     if (look) return firstFit(`${lead(true)} ${lookAheadWords(look, round)}`, `${lead(true)} ${lookAheadWords(look, round, true)}`, `${lead(false)} ${lookAheadWords(look, round, true)}`, `${lead(false)} ${lookAheadWords(look, round, "tight")}`);
     return firstFit(
@@ -1666,7 +1680,7 @@ export const PENDING = withGrammar({
   // Page batch P19, item 3: `ahead`, a truck planned ahead on a job (the entry's Judged.ahead): no bid for its next load.
   // Page batch P20, item 5: `free`, a truck planned ahead's free time from the entry (Judged.freeT, the latest).
   didNoBid: (when: string, truck: number, why: string, ahead = false, free: { at: string; latest: boolean } | null = null) =>
-    `${when} · Truck ${truck}: no bid${ahead ? ` for its next load${free ? `, free ${free.latest ? `${free.at} at the latest` : `about ${free.at}`}` : ""}` : ""}. ${why}.`,
+    `${when} · Truck ${truck}: no bid${ahead ? ` for its next load${free ? `, ${free.latest ? `planned free as late as ${free.at}` : `free about ${free.at}`}` : ""}` : ""}. ${why}.`,
   // Page batch P19, item 3: a run of rounds with no bid for a truck, folded (limitsui.ts foldRuns; the director's form): the
   // first and the last round's time, how many rounds, the cause; "nothing" with the oldest round's reach, then the newest's.
   didNoBidRun: (from: string, to: string, truck: number, n: number, why: string, ahead = false) => `${from} to ${to} · Truck ${truck}: no bid${ahead ? " for its next load" : ""}, ${n} rounds. ${why}.`,
