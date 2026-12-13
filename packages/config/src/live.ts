@@ -388,6 +388,27 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // met at all ten hubs. With a home region in miles Dallas kept 5,990 at 700 mi and 6,151 at 1,000 mi with no such
   // month, and Miami 1,600 and 2,417 with five and two, against Miami's 3,173 at 0.26.0's values: a region in miles
   // pens a truck at an outlying start, so the default is anywhere.
+  // 0.28.0 (2026-12-12, the director's rulings of 2026-12-11), for a person's company the dispatcher's limits bind:
+  // the dispatcher never bids under a load's Book now, and with the order to book between rounds it books the best
+  // load whose Book now pays the owner's floor, looking before a round's bids too; an idle truck also reads the loads
+  // ready by the end of the next day, the wait at the pickup counted against them; a truck on a job is planned from
+  // its usual free time and held to what it can make from its latest; a new company starts with the night's stop in
+  // a town; an order for days off can be called off until the days off start, the lead days take a load that ends no
+  // farther from home, and the home rule's run home is posted a round ahead and logged; and the engine keeps the
+  // dispatcher's record (every round with no bid, what each entry was judged against, a stopped truck's cause, the
+  // shoulder tickets). labor.homeRun.noIdleFuelOnDaysOff stays off.
+  // Measured on the newcomer's month at the ten starter hubs, 24 seeds (the economy's runs of 2026-12-11, with the
+  // first three of these on and the order to book between rounds at the owner's floor): FD kept 9,936 against 7,080
+  // over the 240 months (t +11.0), ahead at every hub (the least at Houston, +1,688; the most at Columbus, +3,975),
+  // 9.30 loads a month against 8.14, and a month of three loads or fewer in none of the 240 against 4.
+  "dispatcher.limits.bookNowFirst.enabled": true,
+  "dispatcher.limits.readyAheadDays": 1,
+  "windows.planFromUsual": true,
+  "businesses.parking.townByDefault": true,
+  "labor.homeRun.callOff": true,
+  "labor.homeRun.leadNoFarther": true,
+  "labor.homeRun.noticeRounds": 1,
+  "dispatcher.limits.record.enabled": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */
