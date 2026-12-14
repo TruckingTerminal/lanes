@@ -1,12 +1,13 @@
 import type { JSX } from "preact";
 import type { Equipment } from "@lanes/config";
-import { companyAccount, depositCredit, fuelPrice, homeCrowding, homeEdge, lossRatio, operatingTrucks, PERMANENT_BAR, ratingLabel, seasonality, truckValue, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy } from "@lanes/engine";
+import { fuelPrice, homeCrowding, homeEdge, lossRatio, operatingTrucks, PERMANENT_BAR, ratingLabel, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy } from "@lanes/engine";
 import { cls, dateLabel, fd, pct, signedPct, TRAILER_NAME } from "../../format.js";
 import { H } from "../../handlers.js";
 import { act, clockMin, openIntel, S, truckWords, useData } from "../../state.js";
 import { INTEL, POLICY } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { weekCosts } from "../../ledger.js";
+import { netWorthFd } from "../../finance.js";
 import { Fig } from "../Explain.js";
 import { Btn, Card, Kv, Label, Num, Panel } from "../bits.js";
 import { ContractsCard } from "./Contracts.js";
@@ -26,9 +27,8 @@ export function Company(): JSX.Element {
   const lastDay = w.metrics.days.at(-1);
   const cyc = w.feeds.cycle(day);
   const miles = (x: CompanyT) => x.milesHistory.reduce((a, b) => a + b, 0) + x.milesTotal;
-  // Cash, the trucks at their value, and the FD held toward a truck of your own (depositCredit): Money calls the hold
-  // "your own money", so it counts here too (QA item 8: net worth left it out).
-  const worth = (x: CompanyT) => w.ledger.balance(companyAccount(x.id)) + w.trucksByCompany.get(x.id)!.reduce((s, t) => s + truckValue(w, t), 0) + depositCredit(w, x);
+  // Cash, the trucks it owns, the lease deposit, the Reserve and the stake (finance.ts netWorthFd).
+  const worth = (x: CompanyT) => netWorthFd(w, x);
   const carriers = w.companies.filter((x) => x.role === "carrier");
   // Your own worth is yours to see, on your own card; nobody else's is on any screen (the director's Intel page, row 1).
   const level = c ? Math.min(w.cfg.reputation.maxLevel, Math.floor(Math.sqrt(c.delivered / w.cfg.reputation.loadsPerLevelSq))) : 0;

@@ -16,6 +16,7 @@ import {
   lendNowFd,
   contractOn,
   depositCredit,
+  exitAccount,
   factoringLog,
   factoringRate,
   factoringRateFor,
@@ -23,7 +24,11 @@ import {
   newPrice,
   openPurchaseLoans,
   purchaseTerms,
+  reserveHeldFd,
+  stakeAccount,
+  trailerValue,
   tripCost,
+  truckValue,
   type Company,
   type Loan,
   type PurchaseLoan,
@@ -64,6 +69,25 @@ export function monthOfCosts(w: World, c: Company): number {
 
 /** The lease deposit that counts toward the first truck. */
 export const leaseDeposit = (w: World, c: Company): number => depositCredit(w, c);
+
+/** The trailer hooked to a truck, at its value (truckValue counts it with the tractor); 0 without assets or a trailer. */
+const hookedTrailerFd = (w: World, t: Truck): number => {
+  const tr = w.cfg.assets.enabled && t.trailerId ? w.trailers[t.trailerId - 1] : undefined;
+  return tr ? trailerValue(w, tr) : 0;
+};
+
+/**
+ * The Company card's net worth: cash; the trucks in the fleet at their value, a tractor leased in from another company
+ * (lessorId, as econMonth.ts companyWealthFd reads it) by its hooked trailer only, the tractor being its owner's; the
+ * owner's tractors leased out to other companies; the lease deposit held toward a truck of its own (depositCredit); the
+ * Reserve with what is settling out of it (reserveHeldFd); and the stake with the exit queue (the two ledger accounts).
+ */
+export function netWorthFd(w: World, c: Company): number {
+  let fdHeld = w.ledger.balance(companyAccount(c.id)) + depositCredit(w, c) + reserveHeldFd(w, c.id) + w.ledger.balance(stakeAccount(c.id)) + w.ledger.balance(exitAccount(c.id));
+  for (const t of w.trucksByCompany.get(c.id) ?? []) fdHeld += t.lessorId && t.lessorId !== c.id ? hookedTrailerFd(w, t) : truckValue(w, t);
+  for (const t of w.trucks) if (t.lessorId === c.id && t.companyId !== c.id && t.status !== "retired") fdHeld += truckValue(w, t) - hookedTrailerFd(w, t);
+  return fdHeld;
+}
 
 /** The factoring rate this company would sign at today. */
 export const rateToday = (w: World, c: Company): number => (c.role === "broker" ? w.cfg.token.payment.factoring.contract.brokerRate : factoringRateFor(w, c));
