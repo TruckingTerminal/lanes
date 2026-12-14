@@ -41,7 +41,7 @@ import { cashInvoice, contractOn, endFactoring, setContractTerms, signFactoring 
 import type { Action, Company, Load, RuleScope, Truck } from "./types.js";
 import { AHEAD_STATUSES, canMake, keepLoad, reachRefusal, releaseLoad, windowsOn, type Reach } from "./windows.js";
 import { condition, rebuildable, rebuildCost } from "./wear.js";
-import { availableSupplyFor, companyById, crewed, depositCredit, hubMiles, invalidOrders, releaseDepositFor, seatDriver, staffById, syncFleet, takeSupplyFor, truckById, unseatDriver, type World, emptyMiles, placeOfHub, placeLegMiles } from "./world.js";
+import { availableSupplyFor, companyById, crewed, depositCredit, hubMiles, invalidOrders, knownOrders, releaseDepositFor, seatDriver, staffById, syncFleet, takeSupplyFor, truckById, unseatDriver, type World, emptyMiles, placeOfHub, placeLegMiles } from "./world.js";
 import type { EconomyConfig } from "@lanes/config";
 import { carryNoLoadClock, limitsOn, MANUAL_BID_MAX_DEADHEAD_MI, ownerActs, reachLimit } from "./dispatcherLimits.js";
 
@@ -58,7 +58,7 @@ const isStr = (x: unknown): x is string => typeof x === "string" && x.length <= 
  * prototype key would reach the ledger or a bid score and stop the shared world
  * for everyone, so every field is checked before anything looks at it.
  */
-export function badInput(cfg: EconomyConfig, a: Action): string | null {
+export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: string }[]): string | null {
   if (!a || typeof a !== "object" || typeof a.type !== "string") return "bad action";
   switch (a.type) {
     case "wait":
@@ -66,7 +66,7 @@ export function badInput(cfg: EconomyConfig, a: Action): string | null {
     case "refile_authority":
       return null;
     case "set_standing_orders":
-      return invalidOrders(cfg, a.orders);
+      return invalidOrders(cfg, a.orders, hubs);
     case "buy_asset":
       return TIERS.has(a.tier) && TRAILERS.has(a.trailer) && typeof a.replaceNpcLease === "boolean" && (a.tractorOnly === undefined || typeof a.tractorOnly === "boolean") && (a.dealershipId === undefined || isId(a.dealershipId)) && (a.finance === undefined || typeof a.finance === "boolean") && (a.used === undefined || typeof a.used === "boolean") && (a.expedite === undefined || typeof a.expedite === "boolean") ? null : "bad truck";
     case "buy_trailer":
@@ -173,6 +173,8 @@ export function badInput(cfg: EconomyConfig, a: Action): string | null {
     case "sell_fd":
       return finiteIn(a.fd, 0.01, 1e12) ? null : "bad amount";
     case "stake_fd":
+      // board.knownFieldsOnly: the lock keeps roll (staking.ts openLock), so it is a boolean or left out; off, unchecked as before.
+      if (cfg.board.knownFieldsOnly === true && a.roll !== undefined && typeof a.roll !== "boolean") return "bad stake";
       return finiteIn(a.fd, 0.01, 1e12) ? null : "bad amount";
     case "unstake_fd":
       return finiteIn(a.fd, 0.01, 1e12) && typeof a.instant === "boolean" ? null : "bad amount";
@@ -283,7 +285,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
   const company = companyById(w, companyId);
   const { cfg } = w;
   const acct = companyAccount(company.id);
-  const bad = badInput(cfg, action);
+  const bad = badInput(cfg, action, w.net.hubs);
   if (bad) return { ok: false, reason: bad };
   if (company.authority.status === "revoked" && !ALLOWED_REVOKED.has(action.type)) return { ok: false, reason: "your authority is revoked" };
   if (company.liquidatingSince !== null && LIQUIDATING_BLOCKED.has(action.type)) return { ok: false, reason: "the company is being wound up" };
@@ -429,8 +431,9 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     }
 
     case "set_standing_orders":
-      // Checked field by field in badInput (invalidOrders).
-      company.orders = action.orders;
+      // Checked field by field in badInput (invalidOrders). board.knownFieldsOnly: stored as rebuilt from the checked fields
+      // (world.ts knownOrders), sharing nothing with the action; off, the list as sent.
+      company.orders = cfg.board.knownFieldsOnly === true ? knownOrders(action.orders) : action.orders;
       return { ok: true };
 
     case "book_load": {

@@ -249,6 +249,14 @@ export const economyConfig = {
     roadMilesHuman: false,
     maxBidsPerTruckPerRound: 12, // PoC assumption: performance bound
     freeStandingOrders: 5,
+    // knownFieldsOnly (the producer's brief of 2026-12-14, engineering part 1 of the next ruleset): an action's records are
+    // kept with their known fields only. set_standing_orders stores each rule built afresh from its checked fields, nested
+    // records and lists included (world.ts knownOrders), sharing no object with the action; world.ts invalidOrders takes a
+    // reposition rule's target in exactly one of its forms, its hub id a hub of the network, and refuses a second floor,
+    // home region, home-time or contracts rule in a list; stake_fd's roll is a boolean or left out (actions.ts badInput).
+    // Every company's, the AI's too. Off: the list is stored as sent and checked as before. Optional in the type, so a
+    // config written before it reads as off.
+    ...({ knownFieldsOnly: false } as { knownFieldsOnly?: boolean }),
     // PoC assumption: board fee paid by players who post freight (brokers and player
     // shippers), on what the freight pays them (§Circular economy — sinks)
     posterFeePct: 0.03,

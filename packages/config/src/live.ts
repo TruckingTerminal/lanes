@@ -425,6 +425,10 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "businesses.parking.townOncePerStay": true,
   // An owner-operator on days off whose truck sets out on a job is no longer on days off (labor.ts ownerBackOut).
   "labor.homeRun.ownerOutEndsDaysOff": true,
+  // An action's records are kept with their known fields only: standing orders stored as rebuilt from their checked fields,
+  // one floor, home region, home-time and contracts rule a list, a reposition target in one form (world.ts invalidOrders,
+  // knownOrders).
+  "board.knownFieldsOnly": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

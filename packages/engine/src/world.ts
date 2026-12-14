@@ -465,14 +465,53 @@ export const staffById = (w: World, id: number): Staff => w.staff[id - 1]!;
 
 const finite = (x: unknown, lo: number, hi: number): x is number => typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi;
 
+/** board.knownFieldsOnly: the kinds of rule a list holds at most one of, by the name the refusal gives them. */
+const ONE_A_LIST: ReadonlyMap<string, string> = new Map([
+  ["floor", "floor"],
+  ["region", "home region"],
+  ["homeTime", "home-time"],
+  ["contracts", "contracts"],
+]);
+
+const ownKey = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+
+/**
+ * board.knownFieldsOnly: why a reposition rule's target can't be taken, or null. It is "nearestStarterHub", or a record
+ * holding exactly one of openLoadsWithinMi (0 to 5,000) and hubId (a hub of `hubs`, when given).
+ */
+function badTarget(to: unknown, hubs: readonly { id: string }[] | undefined): string | null {
+  if (to === "nearestStarterHub") return null;
+  if (!to || typeof to !== "object" || Array.isArray(to)) return "bad destination";
+  const within = ownKey(to, "openLoadsWithinMi");
+  if (within === ownKey(to, "hubId")) return "bad destination";
+  if (within) return finite((to as { openLoadsWithinMi: unknown }).openLoadsWithinMi, 0, 5_000) ? null : "bad destination";
+  const id = (to as { hubId: unknown }).hubId;
+  if (typeof id !== "string") return "bad destination";
+  return hubs && !hubs.some((h) => h.id === id) ? "unknown destination hub" : null;
+}
+
 /**
  * Why a set of standing orders can't be taken, or null. Orders come from players'
  * browsers, so every field is checked: a bad number here would reach bid scores
  * and the ledger and stop the shared world for everyone.
+ * `hubs`: the network's hubs, read with board.knownFieldsOnly on for a reposition rule's hub id (not read when left out).
+ * With the switch on, a reposition target is taken in exactly one of its forms, and a list holds at most one floor,
+ * home region, home-time and contracts rule. Off, as before.
  */
-export function invalidOrders(cfg: EconomyConfig, orders: unknown): string | null {
+export function invalidOrders(cfg: EconomyConfig, orders: unknown, hubs?: readonly { id: string }[]): string | null {
   if (!Array.isArray(orders)) return "standing orders must be a list";
   if (orders.length > 20) return "too many standing orders";
+  const known = cfg.board.knownFieldsOnly === true;
+  const had = new Set<string>();
+  // With the switch on, a second rule of a kind the list holds once is refused, naming the kind; off, never.
+  const again = (kind: string): string | null => {
+    if (!known) return null;
+    const name = ONE_A_LIST.get(kind);
+    if (name === undefined) return null;
+    if (had.has(kind)) return `only one ${name} order is allowed`;
+    had.add(kind);
+    return null;
+  };
   let counted = 0;
   for (const o of orders as StandingOrder[]) {
     if (!o || typeof o !== "object") return "bad standing order";
@@ -484,18 +523,30 @@ export function invalidOrders(cfg: EconomyConfig, orders: unknown): string | nul
         if (o.equipment !== undefined && (!Array.isArray(o.equipment) || !o.equipment.every((e) => e === "van" || e === "reefer" || e === "flatbed"))) return "bad equipment list";
         if (o.originHubs !== undefined && (!Array.isArray(o.originHubs) || !o.originHubs.every((h) => typeof h === "string"))) return "bad origin list";
         break;
-      case "floor":
+      case "floor": {
         if (!finite(o.breakEvenPlusPct, 0, 5)) return "bad floor";
-        // dispatcher.limits.enabled: the cheap way out's flag is checked; off, an extra field on the floor is ignored, as before.
+        // dispatcher.limits.enabled: the cheap way out's flag is checked; off, an extra field on the floor is ignored, as before
+        // (and with board.knownFieldsOnly, not stored: knownOrder keeps it only as a boolean).
         if (cfg.dispatcher.limits.enabled && o.cheapOut !== undefined && typeof o.cheapOut !== "boolean") return "bad floor";
+        const twice = again(o.kind);
+        if (twice) return twice;
         continue;
-      case "region":
+      }
+      case "region": {
         // dispatcher.limits.enabled: the home region, hub miles from the home hub or null for anywhere; off, unknown as before.
         if (!cfg.dispatcher.limits.enabled) return "unknown standing order";
         if (o.radiusMi !== null && !finite(o.radiusMi, 0, 5_000)) return "bad region";
+        const twice = again(o.kind);
+        if (twice) return twice;
         continue;
+      }
       case "reposition":
         if (!finite(o.afterIdleRounds, 1, 1_000)) return "bad idle rounds";
+        if (known) {
+          const bad = badTarget(o.to, hubs);
+          if (bad) return bad;
+          break;
+        }
         if (o.to !== "nearestStarterHub" && !(o.to && typeof o.to === "object" && (("openLoadsWithinMi" in o.to && finite(o.to.openLoadsWithinMi, 0, 5_000)) || ("hubId" in o.to && typeof o.to.hubId === "string")))) return "bad destination";
         break;
       case "broker":
@@ -507,18 +558,74 @@ export function invalidOrders(cfg: EconomyConfig, orders: unknown): string | nul
       case "bookNow":
         if (!finite(o.breakEvenPlusPct, 0, 5) || !finite(o.maxDeadheadMi, 0, 2_000)) return "bad book-now order";
         break;
-      case "homeTime":
+      case "homeTime": {
         if (!finite(o.afterDays, 1, 365) || !finite(o.restDays, 1, 60)) return "bad home-time order";
+        const twice = again(o.kind);
+        if (twice) return twice;
         continue;
-      case "contracts":
+      }
+      case "contracts": {
         if (typeof o.acceptOffers !== "boolean" || (o.spotAbovePct !== null && !finite(o.spotAbovePct, 0, 5)) || !finite(o.maxDeadheadMi, 0, 2_000)) return "bad contracts order";
+        const twice = again(o.kind);
+        if (twice) return twice;
         continue;
+      }
       default:
         return "unknown standing order";
     }
     counted++;
   }
   return counted > cfg.board.freeStandingOrders ? "too many standing orders" : null;
+}
+
+type Rule<K extends StandingOrder["kind"]> = Extract<StandingOrder, { kind: K }>;
+
+/** One standing order built afresh from its known fields; an optional field is written only when it holds its type. */
+function knownOrder(o: StandingOrder): StandingOrder {
+  switch (o.kind) {
+    case "bid": {
+      const b: Rule<"bid"> = { kind: "bid", maxDeadheadMi: o.maxDeadheadMi, price: { mode: o.price.mode, pct: o.price.pct } };
+      if (o.equipment !== undefined) b.equipment = Array.from(o.equipment, (e) => e);
+      if (o.originHubs !== undefined) b.originHubs = Array.from(o.originHubs, (h) => h);
+      if (o.minCeilingPerMile !== undefined) b.minCeilingPerMile = o.minCeilingPerMile;
+      return b;
+    }
+    case "floor": {
+      const f: Rule<"floor"> = { kind: "floor", breakEvenPlusPct: o.breakEvenPlusPct };
+      if (typeof o.cheapOut === "boolean") f.cheapOut = o.cheapOut;
+      return f;
+    }
+    case "region":
+      return { kind: "region", radiusMi: o.radiusMi };
+    case "reposition":
+      return {
+        kind: "reposition",
+        afterIdleRounds: o.afterIdleRounds,
+        to: typeof o.to === "string" ? o.to : ownKey(o.to, "hubId") ? { hubId: (o.to as { hubId: string }).hubId } : { openLoadsWithinMi: (o.to as { openLoadsWithinMi: number }).openLoadsWithinMi },
+      };
+    case "bookNow":
+      return { kind: "bookNow", breakEvenPlusPct: o.breakEvenPlusPct, maxDeadheadMi: o.maxDeadheadMi };
+    case "homeTime":
+      return { kind: "homeTime", afterDays: o.afterDays, restDays: o.restDays };
+    case "contracts":
+      return { kind: "contracts", acceptOffers: o.acceptOffers, spotAbovePct: o.spotAbovePct, maxDeadheadMi: o.maxDeadheadMi };
+    case "broker": {
+      const k: Rule<"broker"> = { kind: "broker", marginPct: o.marginPct, maxOpenLoads: o.maxOpenLoads };
+      if (typeof o.ownFirst === "boolean") k.ownFirst = o.ownFirst;
+      return k;
+    }
+    case "rebroker":
+      return { kind: "rebroker", share: o.share, keepPct: o.keepPct, pays: o.pays };
+  }
+}
+
+/**
+ * board.knownFieldsOnly: a list of standing orders that invalidOrders has taken, built afresh rule by rule from the known
+ * fields of each kind, nested records and lists included. Nothing else from the list is kept, and the result shares no
+ * object or array with it.
+ */
+export function knownOrders(orders: readonly StandingOrder[]): StandingOrder[] {
+  return orders.map(knownOrder);
 }
 
 export function ownerOf(w: World, companyId: number): Staff | undefined {
@@ -665,7 +772,7 @@ function seatOwnerIfFree(w: World, truck: Truck): void {
 export function formCompany(w: World, c: NewCompany): Company {
   const homeHub = w.net.hubs.findIndex((h) => h.id === c.homeHubId);
   if (homeHub < 0) throw new Error(`Unknown hub ${c.homeHubId}`);
-  const bad = invalidOrders(w.cfg, c.orders);
+  const bad = invalidOrders(w.cfg, c.orders, w.net.hubs);
   if (bad) throw new Error(bad);
   const day = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const company: Company = {
