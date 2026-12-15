@@ -357,6 +357,15 @@ export const economyConfig = {
     // nothing recorded. A bot's tenders are unchanged. Off: the acceptance is recorded and the tender closed before the
     // booking, as before. Optional in the type, so a config written before it reads as off.
     ...({ acceptAfterBooking: false } as { acceptAfterBooking?: boolean }),
+    // releaseCountsRefused, for a person's company: a load its contract's carrier accepted as a tender and then released
+    // before pickup, or did not show for, counts as that tender refused (contracts.ts tenderReleased, from windows.ts
+    // releaseLoad and noShow): one acceptance less, the tenders as they were, the contract's and the carrier's acceptance each
+    // down by the weight the acceptance added (acceptanceAdjust), never under 0; and the stake slashed as for a refusal
+    // (rejectTender), less the claim charged for the release or the no-show, never under 0, the contract ending as for a
+    // refusal when the stake is spent. Once per load. A release a breakdown forced, one answering the breakdown's ask, or a
+    // no-show with that ask unanswered is not counted. A bot's tenders are unchanged. Off: the claim alone, the acceptance kept. Optional in the type, so a
+    // config written before it reads as off.
+    ...({ releaseCountsRefused: false } as { releaseCountsRefused?: boolean }),
   },
 
   // Standing with a shipper (the director's ten tiers, studio/reviews/director-standing-10.md and director-standing-final.md;
@@ -851,6 +860,22 @@ export const economyConfig = {
     // lending pools are stood down (pools.ts poolsOn) Equipment Finance takes no deposit and writes no loan, for players
     // and bots alike. Withdrawals and repayments go on. false: it lends and takes deposits whatever the pools, as today.
     closedWithPools: false,
+    // lenderHoldsTruck, for a person's company: a truck with an open loan on it (a purchase loan or an Equipment Finance
+    // loan, active or in default) is the lender's security until the loan is paid off. It is not offered for lease nor
+    // taken on lease (playerLeases.ts offerLease, takeLease; an open offer on it is closed), nor scrapped by its owner
+    // (actions.ts scrap_truck); a truck on an open lease offer, leased out or listed for sale is not borrowed against
+    // (finance.ts borrow, lendNowFd); a sale's floor, net of the market's fee, and a trade-in's offer cover what its loans owe (market.ts
+    // loanFloorBlock, dealerships.ts tradeIn); a scrapped tractor's scrap value is paid in before its loans close, and an
+    // Equipment Finance loan on a tractor sold, scrapped or written off is paid from the owner's cash, the proceeds in it,
+    // before any of it is written off (assets.ts scrapTractor, scrapOwnedTractor, writeOffRig; market.ts buyListing,
+    // stepListings); what the truck brought (its sale, trade-in or scrap, the insurer's payout) pays its purchase loan before
+    // anything else its owner owes (world.ts closePurchaseLoan); a purchase loan may be paid off before its term ends, its
+    // balance and a week's interest, from cash (pay_off_loan; purchaseLoans.ts payOffLoan); a leased-out tractor that leaves
+    // the game closes its owner's purchase loan (world.ts detachTruck); and the lender takes a defaulted loan's truck that is leased out back from the
+    // lessee when it is idle at a hub, never closing the loan as lost while the truck runs in another fleet
+    // (purchaseLoans.ts seize). A bot's trucks and loans are unchanged. Off: as before. Optional in the type, so a config
+    // written before it reads as off.
+    ...({ lenderHoldsTruck: false } as { lenderHoldsTruck?: boolean }),
     termWeeks: 26, // PoC assumption: loans amortize over half a season
     missedPaymentsToRepossess: 2,
     // PoC assumption: repossessed trucks list at 85% of market value, drop 10
@@ -1140,6 +1165,16 @@ export const economyConfig = {
     // blocksStandingOrders (the director's ruling 6e of 2026-12-14): a person's company being wound up cannot set standing
     // orders (actions.ts); its orders come back at the restart. Off: the action is taken as before. Optional in the type.
     ...({ blocksStandingOrders: false } as { blocksStandingOrders?: boolean }),
+    // capitalCallBack, for a person's company: each transfer of capital out to the owner's other company (brokerage.ts
+    // transferCapital, the formation's included) is kept on the sender (Company.capitalSent: its day and FD, the fee apart),
+    // those older than `callBackDays` dropped. At the restart after a wind-up, once what it held back is settled
+    // (settleOwed), what it still owes is first called back from the owner's other company: what it moved there within the
+    // `callBackDays` days before the wind-up began, less what came back the other way from the window's start, up to what it
+    // owes, so its cash never goes above zero; the call may take the other company under zero. Then the rest is written off
+    // as before. None when the other company is being wound up, has retired, or there is none. Both companies are told
+    // (GameEvent capitalCalledBack). A bot is untouched. Off: as before. Optional in the type, so a config written before it
+    // reads as off.
+    ...({ capitalCallBack: { enabled: false, callBackDays: 84 } } as { capitalCallBack?: { enabled: boolean; callBackDays: number } }),
     fireSaleStartPctOfValue: 0.7,
     fireSaleStepPctOfValue: 0.1,
     fireSaleFloorPctOfValue: 0.25,
@@ -2425,8 +2460,8 @@ export const economyConfig = {
       crashPerDefect: 0.12,
       knowinglyUnsafeDefects: 3, // running this many known defects counts as willful
       // deferredAnyDay (the director's ruling 6c of 2026-12-14), for a person's company: a day whose close finds the
-      // policy on deferred maintenance sets Company.deferredThisWeek (safety.ts dailySafety); the weekly check records the
-      // week's skipped maintenance for each truck with defects when the policy is deferred then or the flag is set, once,
+      // policy on deferred maintenance sets Company.deferredThisWeek (safety.ts dailySafety), and so does a switch to it
+      // (deferredSwitched); the weekly check records the week's skipped maintenance for each truck with defects when the policy is deferred then or the flag is set, once,
       // and clears the flag (weeklySafety). A bot's records are unchanged. Off: only the policy at the weekly check counts,
       // as before. Optional in the type, so a config written before it reads as off.
       ...({ deferredAnyDay: false } as { deferredAnyDay?: boolean }),

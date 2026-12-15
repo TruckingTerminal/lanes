@@ -33,6 +33,7 @@ import { dockHoursAt, dockRule, nextOpen, type DockHours } from "./docks.js";
 import { EQUIPMENT, planIndex } from "./demand.js";
 import { giveUp } from "./board.js";
 import { samePerson } from "./brokerage.js";
+import { tenderReleased } from "./contracts.js";
 import { fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { driverFatigue } from "./labor.js";
@@ -780,8 +781,11 @@ export function releaseLoad(w: World, company: Company, load: Load, breakdown = 
   const waiting = truck !== undefined && waitingAtDock(w, truck, load);
   const current = onCurrent && load.ahead !== true && truck !== undefined && truck.loadId === load.id && (truck.status === "toPickup" || waiting);
   if ((load.status !== "assigned" && !(current && waiting)) || (load.ahead !== true && !current) || load.carrierId !== company.id) return onCurrent ? "only a load not yet picked up can be released" : "only a load booked ahead can be released";
+  // contracts.releaseCountsRefused: a release a breakdown forced, or one answering the breakdown's ask, leaves an accepted
+  // tender as it was.
+  const forced = breakdown || load.releaseAsk !== undefined;
   if (pickupClosed(w, load)) {
-    noShow(w, load);
+    noShow(w, load, forced);
     return null;
   }
   const k = w.cfg.windows!;
@@ -789,7 +793,8 @@ export function releaseLoad(w: World, company: Company, load: Load, breakdown = 
   // share, wherever the pickup stands (the director): the carrier reported it, as carriers do. The red team's bundle pass,
   // finding 7: the ask's early share lasts a board round from the ask; after that the usual shares apply.
   const early = breakdown || (load.releaseAsk !== undefined && w.t - load.releaseAsk.t <= roundMinutes(w));
-  claimOn(w, company, load, early || !urgent(w, load) ? k.cancelClaimShare.early : k.cancelClaimShare.urgent, "cancel");
+  const claim = claimOn(w, company, load, early || !urgent(w, load) ? k.cancelClaimShare.early : k.cancelClaimShare.urgent, "cancel");
+  tenderReleased(w, company, load, claim, "release", forced); // contracts.releaseCountsRefused
   markFailed(w, company, "release");
   standingHit(w, company, load, "release"); // standing.ts: a hit with the market's shippers
   // Finding 1: the same carrier never books it again, so a load's claims can't repeat through rebooking.
@@ -868,12 +873,15 @@ function loadAsk(w: World, truck: Truck, load: Load, why: string, dispatchers: b
  * A no-show: booked, and its truck not at the shipper when the pickup closed (the round's check, or a truck arriving
  * after it). The no-show claim, the mark on the record, and the load is lost as an unbooked one is (board.ts giveUp: the
  * broker's fall-off, counted): nobody can make a closed pickup. A truck heading for it runs on empty to the town; a load
- * booked ahead just leaves the truck's plan.
+ * booked ahead just leaves the truck's plan. contracts.releaseCountsRefused: an accepted tender counts as refused, unless
+ * `forced` (a release a breakdown forced, or one answering its ask, that found the pickup closed) or with the breakdown's
+ * ask still standing on it, unanswered.
  */
-export function noShow(w: World, load: Load): void {
+export function noShow(w: World, load: Load, forced = false): void {
   const carrier = load.carrierId !== null ? companyById(w, load.carrierId) : null;
   if (carrier) {
-    claimOn(w, carrier, load, w.cfg.windows!.noShowClaimShare, "noshow");
+    const claim = claimOn(w, carrier, load, w.cfg.windows!.noShowClaimShare, "noshow");
+    tenderReleased(w, carrier, load, claim, "noShow", forced || load.releaseAsk !== undefined); // contracts.releaseCountsRefused
     markFailed(w, carrier, "noShow");
     standingHit(w, carrier, load, "noShow"); // standing.ts: a hit with the market's shippers
   }

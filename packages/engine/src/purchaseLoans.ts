@@ -20,7 +20,8 @@ import { companyAccount } from "./ledger.js";
 import { salesTaxOn } from "./salesTax.js";
 import { reopenLoad } from "./safety.js";
 import type { Company, Load, PurchaseLoan, Truck } from "./types.js";
-import { closePurchaseLoan, companyById, detachTruck, loanStakeAccount, truckById, type World } from "./world.js";
+import { closePurchaseLoan, companyById, detachTruck, lenderHoldsOn, loanStakeAccount, truckById, type World } from "./world.js";
+import { endPlayerLease } from "./playerLeases.js";
 
 const lerp = (a: number, b: number, s: number) => a + (b - a) * s;
 
@@ -341,9 +342,7 @@ export function cureLoan(w: World, c: Company, loanId: number): string | null {
   const m = loan.missedOwed ?? { interestFd: 0, premiumFd: 0, principalFd: 0 };
   if (m.premiumFd > 0.005) {
     w.ledger.post(w.t, acct, "sink:loan_risk", m.premiumFd, `loan:${loan.id}`);
-    let t = riskTally.get(w);
-    if (!t) riskTally.set(w, (t = { premiumFd: 0, payingWeeks: 0, breachWeeks: 0, covenantDefaults: 0 }));
-    t.premiumFd += m.premiumFd;
+    premiumPaid(w, m.premiumFd);
   }
   if (m.interestFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", m.interestFd, `loan:${loan.id}`);
   if (m.principalFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", m.principalFd, `loan:${loan.id}`);
@@ -357,6 +356,54 @@ export function cureLoan(w: World, c: Company, loanId: number): string | null {
   recordPayment(c, dueFd, true);
   repaidIfClear(w, loan);
   return null;
+}
+
+/**
+ * equipmentFinance.lenderHoldsTruck: what paying a purchase loan off before its term ends costs today: its balance and a
+ * week's interest on it, at the loan's credit rate and the borrower's risk premium, as the weekly payment charges them; and
+ * the stake that comes back.
+ */
+export function payOffCost(w: World, loan: PurchaseLoan): { balanceFd: number; interestFd: number; premiumFd: number; dueFd: number; stakeFd: number } {
+  const balanceFd = loan.principalFd;
+  const interestFd = balanceFd * loan.weeklyRate;
+  const premiumFd = balanceFd * riskPremium(w, companyById(w, loan.borrowerId)).rate;
+  return { balanceFd, interestFd, premiumFd, dueFd: balanceFd + interestFd + premiumFd, stakeFd: w.ledger.balance(loanStakeAccount(loan.id)) };
+}
+
+/**
+ * equipmentFinance.lenderHoldsTruck, for a person's company: the borrower pays its purchase loan off from cash before its
+ * term ends (payOffCost). The loan is repaid, its stake goes back, and the lender holds the truck no longer. A loan in
+ * default is restored first (cureLoan); one whose truck isn't delivered yet waits for it.
+ */
+export function payOffLoan(w: World, c: Company, loanId: number): string | null {
+  const loan = w.purchaseLoans.find((l) => l.id === loanId);
+  if (!loan || loan.borrowerId !== c.id || (loan.status !== "active" && loan.status !== "defaulted")) return "no such loan";
+  if (!lenderHoldsOn(w, c.id)) return "the lender takes a loan's payments weekly";
+  if (loan.status === "defaulted") return "the loan is in default: restore it first";
+  if (loan.truckId === 0) return "its truck isn't delivered yet";
+  const acct = companyAccount(c.id);
+  const { balanceFd, interestFd, premiumFd, dueFd } = payOffCost(w, loan);
+  const cash = w.ledger.balance(acct);
+  if (cash + 0.005 < dueFd) return `Paying off this loan costs ${asked(dueFd)} FD, its balance and a week's interest. You hold ${held(cash)} FD in cash.`;
+  if (premiumFd > 0.005) {
+    w.ledger.post(w.t, acct, "sink:loan_risk", premiumFd, `loan:${loan.id}`);
+    premiumPaid(w, premiumFd);
+  }
+  if (interestFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", interestFd, `loan:${loan.id}`);
+  if (balanceFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", balanceFd, `loan:${loan.id}`);
+  w.purchaseLending.interestFd += interestFd + premiumFd;
+  loan.principalFd = 0;
+  loan.missed = 0;
+  if (loan.missedOwed) delete loan.missedOwed;
+  repaidIfClear(w, loan);
+  return null;
+}
+
+/** A risk premium paid outside the weekly check, in the reports' tally (riskStats). */
+function premiumPaid(w: World, fd: number): void {
+  let t = riskTally.get(w);
+  if (!t) riskTally.set(w, (t = { premiumFd: 0, payingWeeks: 0, breachWeeks: 0, covenantDefaults: 0 }));
+  t.premiumFd += fd;
 }
 
 /**
@@ -404,8 +451,17 @@ export function seize(w: World, loan: PurchaseLoan): void {
   }
   const truck = truckById(w, loan.truckId);
   if (truck.companyId !== loan.borrowerId) {
-    closePurchaseLoan(w, loan, true);
-    return;
+    // equipmentFinance.lenderHoldsTruck: a person's loan is never closed as lost while its truck runs in another fleet. A
+    // tractor the borrower leased out comes back from the lessee, the lease ended with nothing owed on its term, once it
+    // stands idle at a hub, and is taken as any other; till then the loan waits.
+    if (!lenderHoldsOn(w, loan.borrowerId) || truck.companyId === 0 || truck.status === "retired") {
+      closePurchaseLoan(w, loan, true);
+      return;
+    }
+    if (truck.lessorId !== loan.borrowerId || (truck.status !== "idle" && truck.status !== "parked")) return;
+    const lesseeId = truck.companyId;
+    if (endPlayerLease(w, truck, true) !== null) return;
+    w.listener?.({ kind: "notice", companyId: lesseeId, topic: "fleet", text: `The lender took back Truck ${truck.id}, leased from ${companyById(w, loan.borrowerId).name}: its owner's loan on it is in default.`, tone: "bad", truckId: truck.id });
   }
   if (truck.status !== "idle" && truck.status !== "parked") return;
   const back = seizeAtDeliveryOn(w, loan.borrowerId) ? aheadBackOnBoard(w, truck) : undefined;

@@ -14,6 +14,7 @@ import {
   inCureWeek,
   leaseTakeNeedFd,
   leaseTermLeftFd,
+  loanOnTruck,
   maxLeaseRent,
   newStaff,
   offerLease,
@@ -155,9 +156,9 @@ describe("page batch P31, item C: one list of the bills the next weekly check ch
     // A fourth tractor, so the fleet overhead (the first three free) bills one.
     seatDriver(w, hire(w, c, "driver", 0.6), createTruck(w, c, "owned", "workhorse", "van"));
     // A tractor leased in from another company.
-    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle"))!;
+    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id)))!;
     lessor.human = true;
-    const tractor = w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle")!;
+    const tractor = w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id))!;
     const rent = w.cfg.assets.playerLeases.weeklyFdRange[0];
     expect(offerLease(w, lessor, tractor, rent, 2)).toBeNull();
     setCash(w, c, 60_000);
@@ -392,9 +393,9 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
 describe("page batch P31, item B: five figures read from the engine", () => {
   it("the lease's cap, what taking needs, the hand-back's cost, the other offers' bonuses and the hand bid's floor", async () => {
     const { w, c } = await world(3107);
-    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle"))!;
+    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id)))!;
     lessor.human = true;
-    const truck = w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle")!;
+    const truck = w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id))!;
     expect(leaseRentCap(w, lessor, truck)!.capFd).toBe(Math.floor(maxLeaseRent(w, truck).capFd + 0.005));
     expect(leaseRentCap(w, lessor, truck)!.valueFd).toBe(maxLeaseRent(w, truck).valueFd);
     const rent = w.cfg.assets.playerLeases.weeklyFdRange[0];

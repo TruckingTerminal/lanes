@@ -315,8 +315,11 @@ export function moveTrucks(w: World): void {
         budget -= d;
         if (truck.dwellMin > 1e-9) break;
         truck.dwellMin = 0;
-        if (truck.status === "loading") truck.status = "loaded";
-        else deliver(w, truck, now + d);
+        if (truck.status === "loading") {
+          truck.status = "loaded";
+          const load = w.loads.get(truck.loadId!);
+          if (load?.tenderTaken !== undefined) delete load.tenderTaken; // contracts.releaseCountsRefused: picked up, the tender is kept
+        } else deliver(w, truck, now + d);
         if ((truck.status as Truck["status"]) === "retired") break; // equipmentFinance.purchase.seizeAtDelivery: taken at the delivery
         continue;
       }

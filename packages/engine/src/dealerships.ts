@@ -11,12 +11,13 @@
  */
 import type { Equipment, TractorTier } from "@lanes/config";
 import { deliveryDays, tractorPrice, trailerPrice, truckValue } from "./dealer.js";
-import { activeLoanOn, settleLoanFromSale } from "./finance.js";
+import { fmtInt } from "./economics.js";
+import { activeLoanOn, loansOwedOn, settleLoanFromSale } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import { listTruck } from "./market.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import type { Business, Company, Truck, TruckOrder } from "./types.js";
-import { detachTruck, type World } from "./world.js";
+import { detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
 
 const TIERS: TractorTier[] = ["workhorse", "highwayPro", "flagship"];
@@ -186,6 +187,16 @@ export function monthlyFactory(w: World): void {
 }
 
 /**
+ * equipmentFinance.lenderHoldsTruck: why a person's company may not trade its truck in for `offerFd`: the offer has to clear
+ * every loan on it, its purchase loan's too. Null when it may.
+ */
+export function tradeInLoanBlock(w: World, sellerId: number, truck: Truck, offerFd: number): string | null {
+  const owed = lenderHoldsOn(w, sellerId) ? loansOwedOn(w, truck.id) : 0;
+  if (owed > 0.005 && offerFd + 0.005 < owed) return `The trade-in offer, ${fmtInt(Math.floor(offerFd + 0.005))} FD, doesn't cover the ${fmtInt(Math.ceil(owed - 0.005))} FD owed on Truck ${truck.id}'s loans.`;
+  return null;
+}
+
+/**
  * A trade-in: the dealership's owner pays the trade-in share of the truck's value (which must clear any
  * loan on it), and the truck goes on its used lot at its value, a listing like any other.
  */
@@ -202,6 +213,8 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   const ownerAcct = companyAccount(b.ownerId);
   if (w.ledger.balance(ownerAcct) < offer) return "the dealership can't take it today";
   const loan = activeLoanOn(w, truck.id);
+  const owing = tradeInLoanBlock(w, seller.id, truck, offer); // equipmentFinance.lenderHoldsTruck
+  if (owing) return owing;
   if (loan && offer < loan.principalFd) return "the trade-in doesn't cover the loan on it";
   const sellerAcct = companyAccount(seller.id);
   const ref = `tradein:${b.id}:${truck.id}`;
@@ -209,6 +222,7 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   chargeSettlement(w, seller.id, b.ownerId, offer, ref); // token.settlementFee, from the truck's owner
   w.ledger.lock(sellerAcct, Math.max(0, Math.min(offer, truck.lockedBasisFd ?? 0) - lockedPaid)); // bought with spend-only FD: traded in for the same
   truck.lockedBasisFd = lockedPaid;
+  const left = offer - (loan?.principalFd ?? 0); // what the trade-in leaves for the truck's purchase loan (detachTruck)
   if (loan) settleLoanFromSale(w, loan, sellerAcct, offer);
   b.netFd -= offer;
   const listing = listTruck(w, seller.id, truck, value, value * 0.85, value * 0.03);
@@ -216,7 +230,7 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   listing.sellerId = b.ownerId;
   listing.formerOwnerId = seller.id;
   listing.loanId = null;
-  detachTruck(w, truck);
+  detachTruck(w, truck, left);
   seller.usedSold++;
   w.metrics.onTradeIn();
   return null;

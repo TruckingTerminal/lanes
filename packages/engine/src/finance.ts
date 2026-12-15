@@ -3,7 +3,7 @@ import { companyAccount } from "./ledger.js";
 import type { Loan, Truck } from "./types.js";
 import { truckValue } from "./dealer.js";
 import { poolsOn } from "./pools.js";
-import type { World } from "./world.js";
+import { lenderHoldsOn, purchaseLoanOn, type World } from "./world.js";
 
 /**
  * Equipment Finance (§DeFi buildings), in FD. Depositors buy shares in a pool
@@ -62,6 +62,37 @@ export function activeLoanOn(w: World, truckId: number): Loan | undefined {
   return w.finance.loans.find((l) => l.truckId === truckId && (l.status === "active" || l.status === "defaulted"));
 }
 
+/** An open loan on the truck: a purchase loan or an Equipment Finance loan, active or in default. */
+export const loanOnTruck = (w: World, truckId: number): boolean => purchaseLoanOn(w, truckId) !== undefined || activeLoanOn(w, truckId) !== undefined;
+
+/** What the open loans on a truck owe: its purchase loan's balance and its Equipment Finance loan's; 0 with none. */
+export function loansOwedOn(w: World, truckId: number): number {
+  return (purchaseLoanOn(w, truckId)?.principalFd ?? 0) + (activeLoanOn(w, truckId)?.principalFd ?? 0);
+}
+
+/**
+ * equipmentFinance.lenderHoldsTruck: why a person's company's truck with an open loan on it may not go out on lease or be
+ * scrapped by its owner (playerLeases.ts offerLease, takeLease; actions.ts scrap_truck): the lender holds it until the loan
+ * is paid off. Null when it may: no loan on it, a bot's truck, the switch off.
+ */
+export function loanHoldBlock(w: World, ownerId: number, truck: Truck): string | null {
+  if (!lenderHoldsOn(w, ownerId) || !loanOnTruck(w, truck.id)) return null;
+  return `Truck ${truck.id} has a loan on it: the lender holds it until the loan is paid off.`;
+}
+
+/**
+ * equipmentFinance.lenderHoldsTruck: why a person's company may not borrow against its truck while it stands on an open
+ * lease offer, is leased out to another carrier or is listed for sale (borrow, lendNowFd). Null when nothing stands in the
+ * way.
+ */
+export function leaseHoldBlock(w: World, companyId: number, truck: Truck): string | null {
+  if (!lenderHoldsOn(w, companyId)) return null;
+  if (truck.lessorId === companyId && truck.companyId !== companyId) return `Truck ${truck.id} is leased out: it can't be borrowed against until it comes back.`;
+  if (truck.companyId === companyId && w.leaseOffers.some((o) => o.status === "open" && o.truckId === truck.id)) return `Truck ${truck.id} is offered for lease: it can't be borrowed against while the offer stands.`;
+  if (truck.companyId === companyId && w.listings.some((l) => l.status === "open" && l.truckId === truck.id)) return `Truck ${truck.id} is for sale: it can't be borrowed against while it's listed.`;
+  return null;
+}
+
 /** Most a truck can secure: 35% of its market value, if it isn't already pledged. */
 export function borrowingCapacity(w: World, truck: Truck): number {
   if (truck.lease !== "owned" || activeLoanOn(w, truck.id)) return 0;
@@ -92,13 +123,15 @@ export const BORROW_CAP_SHARE = 0.98;
  * company's to pledge, or with nothing to lend. Pure: `borrow` accepts any amount up to it.
  */
 export function lendNowFd(w: World, companyId: number, truck: Truck): number {
-  if (borrowLender(w) === "off" || truck.companyId !== companyId || (truck.lessorId !== 0 && truck.lessorId !== companyId)) return 0;
+  if (borrowLender(w) === "off" || truck.companyId !== companyId || (truck.lessorId !== 0 && truck.lessorId !== companyId) || leaseHoldBlock(w, companyId, truck)) return 0;
   const fd = Math.floor(Math.min(borrowingCapacity(w, truck) * BORROW_CAP_SHARE, poolCash(w)) / 100) * 100;
   return fd >= 100 ? fd : 0;
 }
 
 export function borrow(w: World, companyId: number, truck: Truck, amountFd: number): string | null {
   if (closed(w)) return "the lending pools are closed";
+  const held = leaseHoldBlock(w, companyId, truck); // equipmentFinance.lenderHoldsTruck
+  if (held) return held;
   if (truck.companyId !== companyId) return "not your truck";
   if (truck.lessorId !== 0 && truck.lessorId !== companyId) return "a leased truck is its owner's to pledge";
   if (amountFd <= 0 || amountFd > borrowingCapacity(w, truck) + 0.01) return "over the loan-to-value limit";

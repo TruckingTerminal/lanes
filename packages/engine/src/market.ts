@@ -3,7 +3,7 @@ import { fmtInt } from "./economics.js";
 import { econUsedSale } from "./econMonth.js";
 import { chargeSettlement } from "./settlement.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
-import { activeLoanOn, closeLoanFromPoolProceeds, POOL_ACCOUNT, settleLoanFromSale, writeOffLoan } from "./finance.js";
+import { activeLoanOn, closeLoanFromPoolProceeds, loansOwedOn, POOL_ACCOUNT, settleLoanFromSale, writeOffLoan } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import type { Listing, Trailer, Truck } from "./types.js";
 import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
@@ -11,7 +11,7 @@ import { dealerPrice } from "./dealer.js";
 import { handBack, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
 import { scrapTractor } from "./assets.js";
 import { truckCap } from "./staking.js";
-import { attachTruck, companyById, detachTruck, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
+import { attachTruck, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
 
 /**
  * The used-truck market. Any owner can list an idle truck; Equipment Finance
@@ -22,6 +22,23 @@ import { attachTruck, companyById, detachTruck, staffById, truckById, unlockFree
  */
 export function openListings(w: World): Listing[] {
   return w.listings.filter((l) => l.status === "open");
+}
+
+/**
+ * equipmentFinance.lenderHoldsTruck: the lowest floor a person's company may list its truck at: what every loan on it owes,
+ * its purchase loan's included, with the market's fee on top, rounded up to the cent. 0 with no loan on it, for a bot, for a
+ * company being wound up (its fire sale), and with the switch off.
+ */
+export function loanFloorFd(w: World, sellerId: number, truck: Truck): number {
+  if (!lenderHoldsOn(w, sellerId) || companyById(w, sellerId).liquidatingSince !== null) return 0;
+  const owed = loansOwedOn(w, truck.id);
+  return owed > 0.005 ? Math.ceil((owed / (1 - w.cfg.usedMarket.feePct)) * 100 - 1e-6) / 100 : 0;
+}
+
+/** equipmentFinance.lenderHoldsTruck: why a person's company may not list its truck at `floorFd` (loanFloorFd; actions.ts list_truck). Null when it may. */
+export function loanFloorBlock(w: World, sellerId: number, truck: Truck, floorFd: number): string | null {
+  if (floorFd + 0.005 >= loanFloorFd(w, sellerId, truck)) return null;
+  return `The floor, after the market's ${Math.round(w.cfg.usedMarket.feePct * 1000) / 10}% fee, must cover the ${fmtInt(Math.ceil(loansOwedOn(w, truck.id) - 0.005))} FD owed on Truck ${truck.id}'s loans.`;
 }
 
 export function listTruck(w: World, sellerId: number, truck: Truck, askFd: number, floorFd: number, stepFd: number): Listing | string {
@@ -140,6 +157,7 @@ export function buyListing(w: World, buyerId: number, listingId: number): string
   const loanOpen = loan !== undefined && (loan.status === "active" || loan.status === "defaulted" || loan.status === "repossessed");
   const basis = truck.lockedBasisFd ?? 0; // what the seller bought it with in spend-only FD comes back locked (ledger.ts)
   let sellerBefore = 0;
+  let left = 0; // what an owner's sale leaves for the truck's purchase loan (detachTruck)
   if (l.sellerId === 0) {
     // A repossession: the pool keeps what it's owed, the former owner gets any surplus.
     lockedPaid += w.ledger.post(w.t, buyerAcct, POOL_ACCOUNT, net, ref, "lockedFirst");
@@ -156,12 +174,14 @@ export function buyListing(w: World, buyerId: number, listingId: number): string
     lockedPaid += carried;
     w.ledger.lock(sellerAcct, Math.max(0, Math.min(net, basis) - carried)); // locked up to the basis in all, what the payment carried included
     chargeSettlement(w, l.sellerId, buyerId, net, ref); // token.settlementFee, on the net to the seller
-    if (loanOpen) settleLoanFromSale(w, loan, sellerAcct, net);
+    left = Math.max(0, net - (loanOpen ? loan.principalFd : 0));
+    // equipmentFinance.lenderHoldsTruck: a person's loan is paid from its cash, the sale's net in it, before any is written off.
+    if (loanOpen) settleLoanFromSale(w, loan, sellerAcct, lenderHoldsOn(w, l.sellerId) ? Math.max(net, w.ledger.balance(sellerAcct)) : net);
   }
   truck.lockedBasisFd = lockedPaid;
 
   if (l.sellerId !== 0) companyById(w, l.sellerId).usedSold++;
-  detachTruck(w, truck); // a purchase loan on it closes here, its stake back to the seller
+  detachTruck(w, truck, left); // a purchase loan on it closes here, its stake back to the seller
   // Client batch 8b item 8 (the exploit hunter: a listing sold without a word): the seller hears it on the day, with
   // the price, the fee, what repaid the truck's loans and what it kept. A listener line only; nothing reads it.
   if (l.sellerId !== 0) {
@@ -287,15 +307,21 @@ export function stepListings(w: World): void {
     // Assets on, nothing is recycled: they go for scrap, the scrap value to the seller (the lender, for a repossession).
     const loan = l.loanId !== null ? w.finance.loans[l.loanId - 1] : undefined;
     l.status = "returned";
+    // equipmentFinance.lenderHoldsTruck: a person's tractor's scrap is paid in before its loans close and pays them, and its
+    // Equipment Finance loan is paid from its cash too before any is written off.
+    const holds = seller !== null && lenderHoldsOn(w, seller.id);
+    const first = holds ? (purchaseLoanOn(w, truck.id)?.principalFd ?? 0) : 0; // the purchase loan's part of the scrap
+    let scrap = 0;
     if (w.cfg.assets.enabled) {
-      scrapTractor(w, truck, seller ? companyAccount(seller.id) : POOL_ACCOUNT, true);
+      scrap = scrapTractor(w, truck, seller ? companyAccount(seller.id) : POOL_ACCOUNT, true, holds);
     } else {
       if (seller) detachTruck(w, truck);
       truck.status = "retired";
       w.supply.tractor[truck.tier]++;
       w.supply.trailer[truck.trailer]++;
     }
-    if (loan && (loan.status === "repossessed" || loan.status === "active" || loan.status === "defaulted")) writeOffLoan(w, loan);
+    if (loan && holds && (loan.status === "active" || loan.status === "defaulted")) settleLoanFromSale(w, loan, companyAccount(seller!.id), Math.max(0, scrap - first, w.ledger.balance(companyAccount(seller!.id))));
+    else if (loan && (loan.status === "repossessed" || loan.status === "active" || loan.status === "defaulted")) writeOffLoan(w, loan);
     w.metrics.onListingReturned();
   }
 }

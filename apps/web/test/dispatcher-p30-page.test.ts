@@ -13,6 +13,7 @@ import {
   handBidFloorBlock,
   holdsFd,
   leaseDepositFd,
+  loanOnTruck,
   offerLease,
   offerStaff,
   ownFloor,
@@ -158,9 +159,9 @@ describe("page batch P30, item 3: the debt lines read the engine's wind-up figur
 describe("page batch P30, item 4: a player's lease, offered, taken and handed back", () => {
   /** A person's company with an idle owned tractor (an NPC carrier's, made a person's for the test). */
   function lessorOf(w: World): { lessor: Company; truck: Truck } {
-    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle"))!;
+    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id)))!;
     lessor.human = true;
-    return { lessor, truck: w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle")! };
+    return { lessor, truck: w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id))! };
   }
 
   it("the rent's cap at the field is the engine's: over it refused in its words, at it taken", async () => {
@@ -216,8 +217,8 @@ describe("page batch P30, item 4: a player's lease, offered, taken and handed ba
 describe("page batch P30: Lease it asks once, with the term it binds the company to", () => {
   it("the rent, the weeks and their total, the free day, the hand-back's cost and what is held; shut when short", async () => {
     const { w, c } = await world();
-    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle"))!;
-    const truck = w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle")!;
+    const lessor = w.companies.find((x) => !x.human && x.role === "carrier" && x.liquidatingSince === null && w.trucksByCompany.get(x.id)!.some((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id)))!;
+    const truck = w.trucksByCompany.get(lessor.id)!.find((t) => t.lease === "owned" && t.status === "idle" && !loanOnTruck(w, t.id))!;
     const k = w.cfg.assets.playerLeases;
     const rent = k.weeklyFdRange[0];
     expect(offerLease(w, lessor, truck, rent, 3)).toBeNull();

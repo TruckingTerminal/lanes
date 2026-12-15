@@ -4,7 +4,7 @@ import type { Equipment } from "@lanes/config";
 import { dlog, marketMix, originWeights, destWeights as placeDestWeights, PLACE_OF_HUB } from "@lanes/data";
 import { dayOf } from "./clock.js";
 import { EQUIPMENT, planIndex } from "./demand.js";
-import { clamp, fscPerMile, fuelPrice } from "./economics.js";
+import { clamp, fmtInt, fscPerMile, fuelPrice } from "./economics.js";
 import { laneDestWeights, reloadFactor } from "./freight.js";
 import { dispatchProfile, salesContracts, salesRatePremium } from "./labor.js";
 import { companyAccount } from "./ledger.js";
@@ -416,21 +416,81 @@ export function rejectTender(w: World, load: Load): void {
   const c = w.contracts.find((k) => k.id === load.contractId);
   if (c) {
     record(w, c, false);
-    // Direct freight: the stake makes the shipper whole, what moving it at spot costs over the contract plus a fee.
-    const d = w.cfg.contracts.direct;
-    if ((d.enabled || c.dedicated) && c.stakeFd > 0.005) {
-      const owed = (Math.max(0, load.bookNow - c.ratePerMile) + d.failFee * c.ratePerMile) * load.miles;
-      const slash = Math.min(owed, w.ledger.balance(contractStakeAccount(c.id)));
-      if (slash > 0.005) w.ledger.post(w.t, contractStakeAccount(c.id), "sink:contract_failure", slash, `contract:${c.id}`);
-      c.stakeFd = w.ledger.balance(contractStakeAccount(c.id));
-      if (c.stakeFd <= 0.01 && c.status === "active") {
-        endContract(w, c);
-        note(w, c.carrierId, `The shipper pulled your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract: the performance stake is spent on loads you didn't cover.`, "bad");
-      }
-    }
+    slashStake(w, c, load, 0);
   }
   load.tenderedTo = 0;
   load.tenderUntil = 0;
+}
+
+/** Whether a refused tender touches the contract's stake: direct freight, or a dedicated lane, with a stake on it. */
+const staked = (w: World, c: Contract): boolean => (w.cfg.contracts.direct.enabled || c.dedicated === true) && c.stakeFd > 0.005;
+
+/**
+ * What a tender refused takes from the contract's stake: what moving it at spot costs the shipper over the contract plus a
+ * fee, less `lessFd` (contracts.releaseCountsRefused: the claim already charged), never under 0 nor over the stake. Reads only.
+ */
+function slashFdOf(w: World, c: Contract, load: Load, lessFd: number): number {
+  if (!staked(w, c)) return 0;
+  const owed = (Math.max(0, load.bookNow - c.ratePerMile) + w.cfg.contracts.direct.failFee * c.ratePerMile) * load.miles;
+  return Math.min(Math.max(0, owed - lessFd), w.ledger.balance(contractStakeAccount(c.id)));
+}
+
+/** Direct freight: a tender refused, the stake makes the shipper whole (slashFdOf). The stake spent, the contract ends. Returns what it took. */
+function slashStake(w: World, c: Contract, load: Load, lessFd: number): number {
+  if (!staked(w, c)) return 0;
+  const slash = slashFdOf(w, c, load, lessFd);
+  if (slash > 0.005) w.ledger.post(w.t, contractStakeAccount(c.id), "sink:contract_failure", slash, `contract:${c.id}`);
+  c.stakeFd = w.ledger.balance(contractStakeAccount(c.id));
+  if (c.stakeFd <= 0.01 && c.status === "active") {
+    endContract(w, c);
+    note(w, c.carrierId, `The shipper pulled your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract: the performance stake is spent on loads you didn't cover.`, "bad");
+  }
+  return slash > 0.005 ? slash : 0;
+}
+
+/** contracts.releaseCountsRefused binds the company: the switch on and the company a person's. */
+const releaseRefusedOn = (w: World, company: Company): boolean => w.cfg.contracts.releaseCountsRefused === true && company.human;
+
+/** contracts.releaseCountsRefused: the load was taken as its contract's tender by a person's company (Load.tenderTaken). */
+function markTaken(w: World, company: Company, load: Load): void {
+  if (releaseRefusedOn(w, company)) load.tenderTaken = true;
+}
+
+/**
+ * contracts.releaseCountsRefused: a load its contract's carrier accepted as a tender (Load.tenderTaken), released before
+ * pickup or not shown for (windows.ts releaseLoad, noShow), counts as that tender refused, once: one acceptance less, the
+ * tenders as they were, the contract's and the carrier's acceptance each down by the weight the acceptance added
+ * (acceptanceAdjust), never under 0; and the stake slashed as for a refusal (rejectTender), less `claimFd`, the claim
+ * charged for the release or the no-show (`kind`), never under 0. `forced`: a release a breakdown forced, or one answering
+ * its ask, is not counted, nor a no-show with the ask unanswered. The mark is cleared either way.
+ */
+export function tenderReleased(w: World, company: Company, load: Load, claimFd: number, kind: "release" | "noShow", forced = false): void {
+  if (load.tenderTaken === undefined) return;
+  delete load.tenderTaken;
+  if (forced || !releaseRefusedOn(w, company)) return;
+  const c = w.contracts.find((k) => k.id === load.contractId);
+  if (!c || c.carrierId !== company.id) return;
+  const a = w.cfg.contracts.acceptanceAdjust;
+  c.accepted = Math.max(0, c.accepted - 1);
+  c.acceptance = Math.max(0, c.acceptance - a);
+  company.tenderAcceptance = Math.max(0, company.tenderAcceptance - a);
+  const slashFd = slashStake(w, c, load, claimFd);
+  w.listener?.({ kind: "notice", companyId: company.id, topic: "contracts", text: `Load #${load.id}, a tender you accepted, was ${kind === "noShow" ? "not picked up before its pickup closed" : "released before pickup"}: it counts as a tender refused${slashFd > 0 ? `, and ${fmtInt(slashFd)} FD of the performance stake goes to the shipper` : ""}.`, tone: "bad" });
+}
+
+/**
+ * contracts.releaseCountsRefused, for the page: what releasing this load now does beyond its claim of `claimFd` when its
+ * carrier accepted it as a contract's tender: `slashFd`, what the stake pays the shipper, `acceptance`, the contract's after
+ * it, and `ends`, whether the stake is spent and the contract ends with it. Null where the release counts nothing: not such a
+ * tender, a breakdown's ask standing on it, a bot, the switch off. Reads only.
+ */
+export function tenderReleaseCost(w: World, company: Company, load: Load, claimFd: number): { slashFd: number; acceptance: number; ends: boolean } | null {
+  if (load.tenderTaken === undefined || load.releaseAsk !== undefined || !releaseRefusedOn(w, company)) return null;
+  const c = w.contracts.find((k) => k.id === load.contractId);
+  if (!c || c.carrierId !== company.id) return null;
+  const slashFd = slashFdOf(w, c, load, claimFd);
+  const left = w.ledger.balance(contractStakeAccount(c.id)) - slashFd;
+  return { slashFd, acceptance: Math.max(0, c.acceptance - w.cfg.contracts.acceptanceAdjust), ends: staked(w, c) && c.status === "active" && left <= 0.01 };
 }
 
 /** Takes a tender at the contract rate onto an idle truck within reach. */
@@ -443,7 +503,10 @@ export function settleTender(w: World, company: Company, load: Load): void {
     return;
   }
   const c = w.contracts.find((k) => k.id === load.contractId);
-  if (c) record(w, c, true);
+  if (c) {
+    record(w, c, true);
+    markTaken(w, company, load);
+  }
   load.tenderedTo = 0;
   load.tenderUntil = 0;
 }
@@ -471,7 +534,10 @@ export function acceptTender(w: World, company: Company, load: Load, truck: Truc
   // acceptance and closes the tender once its own checks pass (board.ts bookLoad, settleTender).
   if (acceptAfterBookingOn(w, company)) return null;
   // Assignment is the board's job (bookLoad with the contract rate); the caller passes it on.
-  if (c && !own) record(w, c, true);
+  if (c && !own) {
+    record(w, c, true);
+    markTaken(w, company, load);
+  }
   load.tenderedTo = 0;
   load.tenderUntil = 0;
   return null;

@@ -17,19 +17,19 @@ import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, 
 import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrailer, syncTrailer, trailerById, trailerCap, trailerCondition, trailerRefurbishable, unhook } from "./trailers.js";
 import { scrapOwnedTractor } from "./assets.js";
 import { dealershipPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, tradeIn } from "./dealerships.js";
-import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, purchaseTerms } from "./purchaseLoans.js";
+import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, payOffLoan, purchaseTerms } from "./purchaseLoans.js";
 import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
 import { facilitiesOf, facilityEquipment } from "./demand.js";
-import { borrow, deposit, repayLoan, withdraw } from "./finance.js";
+import { borrow, deposit, loanHoldBlock, repayLoan, withdraw } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
 import { centUp, declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
 import { finiteIn } from "./economics.js";
 import { callOffHome, fmtPay, offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
-import { buyListing, listingBlock, listTrailer, listTruck, withdrawListing } from "./market.js";
-import { canRefile, notice } from "./safety.js";
+import { buyListing, listingBlock, listTrailer, listTruck, loanFloorBlock, withdrawListing } from "./market.js";
+import { canRefile, deferredSwitched, notice } from "./safety.js";
 import { canMakeHot, homeBlock } from "./standingOrders.js";
 import { standingSeen } from "./standing.js";
 import { inCloseWindow } from "./season.js";
@@ -159,6 +159,7 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
       return isId(a.truckId) && finiteIn(a.amountFd, 0.01, 1e12) ? null : "bad loan";
     case "repay_loan":
     case "cure_loan":
+    case "pay_off_loan":
       return isId(a.loanId) ? null : "bad loan id";
     case "buy_facility":
       return FACILITIES.has(a.facility) && isStr(a.hubId) ? null : "bad facility";
@@ -221,11 +222,11 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
   }
 }
 
-/** What a company being wound up can't do: it isn't buying, bidding or borrowing again, nor restoring a loan in default, until it restarts. */
-const LIQUIDATING_BLOCKED = new Set<Action["type"]>(["place_bid", "book_load", "reposition_truck", "buy_asset", "buy_trailer", "rent_trailer", "buy_facility", "lease_truck", "borrow", "buy_listing", "unpark_truck", "offer_staff", "take_lease", "buy_asset_sale", "list_asset_sale", "expedite_order", "cure_loan"]);
+/** What a company being wound up can't do: it isn't buying, bidding or borrowing again, nor restoring a loan in default or paying one off, until it restarts. */
+const LIQUIDATING_BLOCKED = new Set<Action["type"]>(["place_bid", "book_load", "reposition_truck", "buy_asset", "buy_trailer", "rent_trailer", "buy_facility", "lease_truck", "borrow", "buy_listing", "unpark_truck", "offer_staff", "take_lease", "buy_asset_sale", "list_asset_sale", "expedite_order", "cure_loan", "pay_off_loan"]);
 
 /** What a company whose authority was revoked can still do: wait out the bar, file again, and handle its money. */
-const ALLOWED_REVOKED = new Set<Action["type"]>(["wait", "transfer_capital", "reserve_withdraw", "cash_invoice", "refile_authority", "buy_fd", "bid_auction", "sell_fd", "cancel_withdrawal", "offer_fd", "claim_airdrop_now", "withdraw_finance", "withdraw_listing", "set_compliance", "set_vetting", "set_auto_staff", "standing_seen"]);
+const ALLOWED_REVOKED = new Set<Action["type"]>(["wait", "transfer_capital", "reserve_withdraw", "cash_invoice", "cure_loan", "pay_off_loan", "refile_authority", "buy_fd", "bid_auction", "sell_fd", "cancel_withdrawal", "offer_fd", "claim_airdrop_now", "withdraw_finance", "withdraw_listing", "set_compliance", "set_vetting", "set_auto_staff", "standing_seen"]);
 const SCOPES: RuleScope[] = ["legal", "hot", "always"];
 /**
  * The bad-actor actions: an illegal policy, re-brokering and theft. Players may
@@ -405,7 +406,9 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "set_compliance": {
       const p = action.policy;
       if (!SCOPES.includes(p.hos) || !SCOPES.includes(p.speed) || (p.maintenance !== "full" && p.maintenance !== "deferred")) return { ok: false, reason: "unknown policy" };
+      const was = company.policy.maintenance;
       company.policy = { hos: p.hos, speed: p.speed, maintenance: p.maintenance };
+      if (was !== "deferred" && p.maintenance === "deferred") deferredSwitched(w, company); // safety.maintenance.deferredAnyDay: the switch's day counts
       syncFleet(w, company.id);
       return { ok: true };
     }
@@ -893,6 +896,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
       if (truck.lease !== "owned" || leasedOut(truck)) return { ok: false, reason: "only trucks you own can be scrapped" };
       if (truck.status !== "idle" && truck.status !== "parked") return { ok: false, reason: "the truck must be idle or parked at a hub" };
+      const held = loanHoldBlock(w, company.id, truck); // equipmentFinance.lenderHoldsTruck
+      if (held) return { ok: false, reason: held };
       scrapOwnedTractor(w, company, truck);
       return { ok: true };
     }
@@ -960,6 +965,10 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "list_truck": {
       const truck = truckById(w, action.truckId);
       if (!truck) return { ok: false, reason: "no such truck" };
+      // equipmentFinance.lenderHoldsTruck: the floor covers the truck's loans. A truck that isn't the company's own goes to
+      // listTruck's refusal as before.
+      const floorHeld = truck.companyId === company.id && (truck.lessorId === 0 || truck.lessorId === company.id) ? loanFloorBlock(w, company.id, truck, action.floorFd) : null;
+      if (floorHeld) return { ok: false, reason: floorHeld };
       const listing = listTruck(w, company.id, truck, action.askFd, action.floorFd, action.stepFd);
       return typeof listing === "string" ? { ok: false, reason: listing } : { ok: true };
     }
@@ -1015,6 +1024,9 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
 
     case "cure_loan":
       return result(cureLoan(w, company, action.loanId));
+
+    case "pay_off_loan":
+      return result(payOffLoan(w, company, action.loanId));
 
     case "place_bid": {
       const truck = truckById(w, action.truckId);

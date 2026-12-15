@@ -929,6 +929,12 @@ export function unlockFreePathEarnings(w: World, c: Company): void {
 /** The FD a borrower has locked against one purchase loan (purchaseLoans.ts). */
 export const loanStakeAccount = (loanId: number): string => `co:loanstake:${loanId}`;
 
+/**
+ * equipmentFinance.lenderHoldsTruck binds the company: the switch on and the company a person's. A truck with a loan on it
+ * is the lender's security until the loan is paid off (finance.ts loanHoldBlock).
+ */
+export const lenderHoldsOn = (w: World, companyId: number): boolean => w.cfg.equipmentFinance.lenderHoldsTruck === true && companyId > 0 && w.companies[companyId - 1]?.human === true;
+
 /** The purchase loan open on a truck, if any. */
 export function purchaseLoanOn(w: World, truckId: number): PurchaseLoan | undefined {
   return w.purchaseLoans.find((l) => l.truckId === truckId && (l.status === "active" || l.status === "defaulted"));
@@ -937,9 +943,12 @@ export function purchaseLoanOn(w: World, truckId: number): PurchaseLoan | undefi
 /**
  * Closes a purchase loan from what the borrower has: its cash first (a sale's proceeds land there before
  * the truck leaves), then the stake; the lender writes off any rest, and what's left of the stake goes
- * back. `stakeFirst` for a default, where the stake is the lender's first recourse.
+ * back. `stakeFirst` for a default, where the stake is the lender's first recourse. `proceedsFd`
+ * (equipmentFinance.lenderHoldsTruck): what the truck itself brought, already in the borrower's account (its sale, its
+ * trade-in, its scrap, the insurer's payout): a person's company pays the loan that much before anything else it owes, its
+ * cash under zero or not.
  */
-export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = false): void {
+export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = false, proceedsFd = 0): void {
   const acct = companyAccount(loan.borrowerId);
   const stakeAcct = loanStakeAccount(loan.id);
   let owed = loan.principalFd;
@@ -950,7 +959,7 @@ export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = fal
     return Math.max(0, fd);
   };
   if (stakeFirst) owed -= fromStake(owed);
-  const cash = Math.min(owed, Math.max(0, w.ledger.balance(acct)));
+  const cash = Math.min(owed, Math.max(0, w.ledger.balance(acct), lenderHoldsOn(w, loan.borrowerId) ? proceedsFd : 0));
   if (cash > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", cash, `loan:${loan.id}`);
   owed -= Math.max(0, cash);
   if (!stakeFirst) owed -= fromStake(owed);
@@ -1127,12 +1136,14 @@ export function takeSupplyFor(w: World, kind: TruckOrder["kind"], tier: TractorT
 }
 
 /** Takes a truck out of its company's fleet (sale, repossession, retirement). */
-export function detachTruck(w: World, truck: Truck): void {
+export function detachTruck(w: World, truck: Truck, proceedsFd = 0): void {
   refundLeaseDeposit(w, truck);
   // A truck bought on a purchase loan that leaves its owner (sold, traded in, written off, scrapped, stolen)
   // settles the loan at once.
+  // equipmentFinance.lenderHoldsTruck: a person's tractor leased out to another carrier settles its owner's loan too, and
+  // `proceedsFd`, what the truck brought, pays a person's loan first.
   const loan = purchaseLoanOn(w, truck.id);
-  if (loan && loan.borrowerId === truck.companyId) closePurchaseLoan(w, loan);
+  if (loan && (loan.borrowerId === truck.companyId || (leasedOutBy(truck, loan.borrowerId) && lenderHoldsOn(w, loan.borrowerId)))) closePurchaseLoan(w, loan, false, proceedsFd);
   // The crew stays with the company, without a truck.
   if (truck.coDriverId) unseatDriver(w, staffById(w, truck.coDriverId));
   if (truck.driverId) unseatDriver(w, staffById(w, truck.driverId));
@@ -1156,6 +1167,9 @@ export function detachTruck(w: World, truck: Truck): void {
   truck.companyId = 0;
   truck.lessorId = 0; // sold, repossessed or retired: any player lease on it ends with it
 }
+
+/** The tractor `ownerId` owns runs in another carrier's fleet on a player lease (playerLeases.ts leasedOut). */
+const leasedOutBy = (truck: Truck, ownerId: number): boolean => truck.lessorId === ownerId && truck.companyId !== ownerId;
 
 /** Hands a truck to a new owner, idle where it stands. */
 export function attachTruck(w: World, truck: Truck, companyId: number): void {

@@ -15,7 +15,7 @@ import { notice } from "./safety.js";
 import { fitTrailer, handBack, hookedTrailer, scrapTrailer, trailerGone, trailerScrapFd, trailersOf, trailerWornOut, unhook, yardTheftTonight } from "./trailers.js";
 import type { Company, Trailer, Truck } from "./types.js";
 import { tractorWornOut } from "./wear.js";
-import { detachTruck, type World } from "./world.js";
+import { detachTruck, lenderHoldsOn, purchaseLoanOn, type World } from "./world.js";
 
 const TRAILER_NAME = { van: "dry van", reefer: "reefer", flatbed: "flatbed" } as const;
 
@@ -27,9 +27,9 @@ export function tractorScrapFd(w: World, t: Truck): number {
 /**
  * Scraps a tractor: the scrapyard pays `payTo` its scrap value (a small faucet), and with `withTrailer`
  * its own trailer's too; otherwise its own trailer is dropped in the owner's yard and a rental handed
- * back. The caller settles any loan on it. The tractor leaves the game.
+ * back. The caller settles any loan on it. The tractor leaves the game. Returns the scrap paid.
  */
-export function scrapTractor(w: World, truck: Truck, payTo: string, withTrailer: boolean): void {
+export function scrapTractor(w: World, truck: Truck, payTo: string, withTrailer: boolean, scrapFirst = false): number {
   let scrap = tractorScrapFd(w, truck);
   const tr = hookedTrailer(w, truck);
   // The monthly report's value destroyed (econMonth.ts): the tractor's book value, and its own trailer's when it goes too.
@@ -42,23 +42,35 @@ export function scrapTractor(w: World, truck: Truck, payTo: string, withTrailer:
   } else if (tr && truck.companyId) unhook(w, truck);
   else if (tr) handBack(w, tr);
   for (const l of w.listings) if (l.truckId === truck.id && l.status === "open") l.status = "withdrawn";
-  if (truck.companyId) detachTruck(w, truck);
+  const pay = () => {
+    if (!(scrap > 0.01)) return;
+    w.ledger.post(w.t, "faucet:scrap", payTo, scrap, `scrap:truck:${truck.id}`);
+    w.ledger.lock(payTo, Math.min(scrap, truck.lockedBasisFd ?? 0)); // bought with spend-only FD: scrapped for the same
+  };
+  // equipmentFinance.lenderHoldsTruck (`scrapFirst`): the scrap is paid in before the purchase loan closes, and pays it
+  // (world.ts detachTruck).
+  if (scrapFirst) pay();
+  if (truck.companyId) detachTruck(w, truck, scrapFirst ? scrap : 0);
   truck.status = "retired";
   truck.remainingMi = 0;
   truck.legKey = -1;
-  if (scrap > 0.01) {
-    w.ledger.post(w.t, "faucet:scrap", payTo, scrap, `scrap:truck:${truck.id}`);
-    w.ledger.lock(payTo, Math.min(scrap, truck.lockedBasisFd ?? 0)); // bought with spend-only FD: scrapped for the same
-  }
+  if (!scrapFirst) pay();
   w.metrics.onScrap("tractor");
+  return scrap;
 }
 
 /** An owner scraps its tractor: the scrap value pays down any loan on it first. A leased-out tractor's scrap is its owner's. */
 export function scrapOwnedTractor(w: World, c: Company, truck: Truck): void {
-  const acct = companyAccount(truck.lessorId || c.id);
+  const owner = truck.lessorId || c.id;
+  const acct = companyAccount(owner);
   const loan = activeLoanOn(w, truck.id);
-  scrapTractor(w, truck, acct, false);
-  if (loan) settleLoanFromSale(w, loan, acct, tractorScrapFd(w, truck));
+  // equipmentFinance.lenderHoldsTruck (a tractor at the end of its life; its owner may not scrap one with a loan on it): a
+  // person's scrap is paid in before its loans close and pays them, and its Equipment Finance loan is paid from its cash too
+  // before any of it is written off.
+  const holds = lenderHoldsOn(w, owner);
+  const first = holds ? (purchaseLoanOn(w, truck.id)?.principalFd ?? 0) : 0; // the purchase loan's part of the scrap
+  const scrap = scrapTractor(w, truck, acct, false, holds);
+  if (loan) settleLoanFromSale(w, loan, acct, holds ? Math.max(0, scrap - first, w.ledger.balance(acct)) : tractorScrapFd(w, truck));
 }
 
 /**
@@ -76,8 +88,10 @@ export function writeOffRig(w: World, c: Company, truck: Truck): number {
   else if (tr) handBack(w, tr);
   const paid = payPhysicalDamage(w, c, value, `pd:truck:${truck.id}`, owner, truck.lockedBasisFd ?? 0);
   const loan = activeLoanOn(w, truck.id);
-  if (loan) settleLoanFromSale(w, loan, acct, paid);
-  detachTruck(w, truck);
+  const left = Math.max(0, paid - (loan?.principalFd ?? 0)); // the payout's rest is the purchase loan's (detachTruck)
+  // equipmentFinance.lenderHoldsTruck: a person's loan is paid from its cash, the payout in it, before any is written off.
+  if (loan) settleLoanFromSale(w, loan, acct, lenderHoldsOn(w, owner.id) ? Math.max(paid, w.ledger.balance(acct)) : paid);
+  detachTruck(w, truck, left);
   truck.status = "retired";
   truck.remainingMi = 0;
   truck.legKey = -1;

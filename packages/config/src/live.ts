@@ -463,7 +463,7 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "labor.hiring.bonusHeld": true,
   "labor.hiring.severanceFromPeak": true,
   // For a person's company: a tender is accepted when its booking is made, and a booking refused leaves it open (actions.ts
-  // accept_tender, board.ts autoBook and bookLoad); a day closed on deferred maintenance puts the week's skipped maintenance
+  // accept_tender, board.ts autoBook and bookLoad); a day closed on deferred maintenance, or a switch to it, puts the week's skipped maintenance
   // on the records at the weekly check (safety.ts dailySafety, weeklySafety); a defaulted loan's truck is taken when it
   // delivers, after the delivery is paid, and a load booked ahead for a truck the lender takes goes back on the board with
   // no claim (purchaseLoans.ts loanToSeizeAtDelivery, seize).
@@ -474,6 +474,17 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // by the next weekly check, with a late mark on the credit record; until that check the lender takes no truck
   // (purchaseLoans.ts weeklyPurchaseLoans, cureLoan).
   "equipmentFinance.purchase.cure.enabled": true,
+  // For a person's company: a truck with a loan on it is the lender's until the loan is paid off: not leased out, not
+  // scrapped by its owner, not sold or traded in for less than its loans owe, and a truck on lease is not borrowed against;
+  // what the truck brings pays its loan first, and a purchase loan may be paid off early (purchaseLoans.ts payOffLoan);
+  // the lender takes a leased-out truck in default back from its lessee (finance.ts loanHoldBlock, purchaseLoans.ts seize).
+  "equipmentFinance.lenderHoldsTruck": true,
+  // For a person's company: an accepted tender released before pickup, or not shown for, counts as the tender refused,
+  // the stake slashed as for a refusal less the claim (contracts.ts tenderReleased).
+  "contracts.releaseCountsRefused": true,
+  // For a person's company: at the restart after a wind-up, capital moved to the owner's other company in the 84 days
+  // before the wind-up began is called back first, up to what the company owes (brokerage.ts callBackCapital).
+  "insolvency.capitalCallBack.enabled": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

@@ -390,10 +390,17 @@ export interface Company {
   ownerDispatch: { skill: number; potential: number; experience: number; learned: number };
   policy: CompliancePolicy;
   /**
-   * safety.maintenance.deferredAnyDay (safety.ts dailySafety): a day of this week closed with the policy on deferred
-   * maintenance; read and cleared by the weekly check (weeklySafety). Absent when not set.
+   * safety.maintenance.deferredAnyDay (safety.ts dailySafety, deferredSwitched): a day of this week closed with the policy
+   * on deferred maintenance, or the policy was switched to it this week; read and cleared by the weekly check (weeklySafety). Absent when not set.
    */
   deferredThisWeek?: true;
+  /**
+   * insolvency.capitalCallBack (brokerage.ts transferCapital): each transfer of capital this person's company sent to the
+   * owner's other company, its day and FD (the fee apart), the formation's included; dropped once older than callBackDays
+   * before today (or before the other company's wind-up began, while it is being wound up), and cleared on both companies
+   * at a restart after a wind-up (solvency.ts restart). Absent when there is none.
+   */
+  capitalSent?: { day: number; fd: number }[];
   safety: SafetyRecord;
   authority: Authority;
   /** Vetting this company requires on freight it posts (brokered loads, facility loads). */
@@ -1167,6 +1174,12 @@ export interface Load {
   contractId: number;
   tenderedTo: number;
   tenderUntil: number;
+  /**
+   * contracts.releaseCountsRefused: a person's company accepted this load as its contract's tender (contracts.ts
+   * acceptTender, settleTender). Released before pickup or not shown for, the tender counts as refused (tenderReleased);
+   * deleted then, once it's loaded (trips.ts), and when the load goes back on the board (safety.ts reopenLoad).
+   */
+  tenderTaken?: true;
   /** Rule A (brokerage.ts): the carrier that passed this direct contract tender to its brokerage; it is never tendered back to it. */
   passedBy?: number;
   /** Rule B: a tender from the broker to its own carrier at this pay per mile, inside the lane's band. */
@@ -1517,6 +1530,8 @@ export type Action =
   | { type: "repay_loan"; loanId: number }
   /** equipmentFinance.purchase.cure: restore a purchase loan in default by paying what it owes and the late fee, from cash. */
   | { type: "cure_loan"; loanId: number }
+  /** equipmentFinance.lenderHoldsTruck: pay a purchase loan off before its term ends, its balance and a week's interest, from cash. */
+  | { type: "pay_off_loan"; loanId: number }
   | { type: "buy_facility"; facility: FacilityType; hubId: string; pay?: "usd" }
   | { type: "lease_truck"; trailer: Equipment }
   /** A sealed bid by hand for the next board round (§Load board: sealed bids, plus standing orders). It replaces this truck's standing-order bids that round. */
@@ -1786,6 +1801,13 @@ export type GameEvent =
    * payers pay at its due day and for which the company is paid nothing.
    */
   | { kind: "restarted"; companyId: number; windUps: number; waitedDays: number; paperToFactorFd: number }
+  /**
+   * insolvency.capitalCallBack (solvency.ts restart, brokerage.ts callBackCapital): told to each of the owner's two
+   * companies (`companyId`) at the restart of `woundUpId` after its wind-up, when something was called back: `calledFd`, from
+   * `otherId`, the capital moved to it in the window less what came back, up to what the wound-up company owed; and
+   * `writtenOffFd`, what was written off after it.
+   */
+  | { kind: "capitalCalledBack"; companyId: number; woundUpId: number; otherId: number; calledFd: number; writtenOffFd: number }
   | { kind: "launched" }
   /** Staff, safety and fraud news for a company's feed. */
   | { kind: "notice"; companyId: number; topic: "staff" | "safety" | "crash" | "fraud" | "authority" | "contracts" | "board" | "fleet" | "airdrop"; text: string; tone: "good" | "bad" | "info"; truckId?: number }

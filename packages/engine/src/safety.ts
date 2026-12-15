@@ -509,6 +509,7 @@ export function reopenLoad(w: World, load: Load): void {
   load.truckId = null;
   load.clearedRate = 0;
   if (load.claimRate !== undefined) delete load.claimRate; // windows.claimsOnBookNow: the next carrier's claims are its own
+  if (load.tenderTaken !== undefined) delete load.tenderTaken; // contracts.releaseCountsRefused: the tender was its carrier's
   load.postedRound = w.round;
   load.roundsUnfilled = 0;
 }
@@ -627,6 +628,15 @@ export function measures(w: World, c: Company, sinceDay: number | null = null): 
  * (weeklySafety). False for a bot and with the switch off.
  */
 const deferredAnyDayOn = (w: World, c: Company): boolean => w.cfg.safety.maintenance.deferredAnyDay === true && c.human && c.role === "carrier";
+
+/**
+ * safety.maintenance.deferredAnyDay: a person's carrier switches its maintenance policy to deferred (actions.ts
+ * set_compliance). The week is marked at the switch, as at a day's close on deferred (dailySafety), so a part of a day on
+ * it counts at the weekly check. A switch from it marks nothing: the days it stood through are marked at their close.
+ */
+export function deferredSwitched(w: World, c: Company): void {
+  if (deferredAnyDayOn(w, c)) c.deferredThisWeek = true;
+}
 
 /**
  * Daily: suspensions run out, what's owed on judgments is taken from whatever came in, and a served bar ends in new

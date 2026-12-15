@@ -15,6 +15,7 @@ import type { Company, OwedCount, OwedEntry } from "./types.js";
 import { chargeSettlement } from "./settlement.js";
 import { trailerValue, truckValue } from "./dealer.js";
 import { forfeitAirdrop } from "./token.js";
+import { callBackCapital } from "./brokerage.js";
 import { releaseStake } from "./staking.js";
 import { bondHeld, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
 import { holdsRestart, retireCompany, windsUpFleet } from "./population.js";
@@ -443,12 +444,20 @@ export function restart(w: World, c: Company): void {
   }
   // insolvency.paysFromHoldings: what it held back is paid as far as it can be, and the rest lost, before the write-off.
   settleOwed(w, c);
+  // insolvency.capitalCallBack: then capital moved to the owner's other company is called back, up to what it still owes,
+  // so none of it reaches the bills settleOwed has closed.
+  const call = callBackCapital(w, c);
   const acct = companyAccount(c.id);
   const owed = -w.ledger.balance(acct);
   // The spend-only FD it owes is discharged with the rest (before the write-off, which is free FD and would pay it).
   w.ledger.forgiveLockDebt(acct);
   // Unpaid debt is FD that was spent but never earned: writing it off is a faucet, tagged so it shows.
   if (owed > 0) w.ledger.post(w.t, "faucet:bankruptcy_writeoff", acct, owed, `writeoff:${c.id}`);
+  if (call && call.calledFd > 0) {
+    const ev = { kind: "capitalCalledBack" as const, woundUpId: c.id, otherId: call.other.id, calledFd: call.calledFd, writtenOffFd: owed > 0 ? cents(owed) : 0 };
+    w.listener?.({ ...ev, companyId: c.id });
+    w.listener?.({ ...ev, companyId: call.other.id });
+  }
   const waitedDays = c.liquidatingSince === null ? 0 : dayOf(w.t, w.cfg) - c.liquidatingSince;
   c.liquidatingSince = null;
   c.weeksInDebt = 0;

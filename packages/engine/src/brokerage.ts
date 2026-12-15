@@ -222,6 +222,7 @@ export function transferCapital(w: World, from: Company, to: Company, fd: number
   log.transfers++;
   log.transferFd += fd;
   log.feeFd += fee;
+  keepSent(w, from, to, fd); // insolvency.capitalCallBack
   const pair = log.formed.find((f) => f.brokerId === from.id || f.brokerId === to.id);
   if (pair) {
     if (to.role === "broker") pair.toBrokerFd += fd;
@@ -229,6 +230,78 @@ export function transferCapital(w: World, from: Company, to: Company, fd: number
     pair.feeFd += fee;
   }
   return null;
+}
+
+/** insolvency.capitalCallBack binds the company: the switch on and the company a person's. */
+const callBackOn = (w: World, c: Company): boolean => w.cfg.insolvency.capitalCallBack?.enabled === true && c.human;
+const callBackDays = (w: World): number => w.cfg.insolvency.capitalCallBack?.callBackDays ?? 0;
+
+/**
+ * insolvency.capitalCallBack: a transfer out is kept on its sender (Company.capitalSent), its day and FD, the fee apart; the
+ * sender's transfers older than callBackDays are dropped, counted back from the day the other company's wind-up began while
+ * it is being wound up (what was sent to it then still counts against its call).
+ */
+function keepSent(w: World, from: Company, to: Company, fd: number): void {
+  if (!callBackOn(w, from)) return;
+  const today = dayOf(w.t, w.cfg);
+  const since = Math.min(today, to.liquidatingSince ?? today) - callBackDays(w);
+  const kept = (from.capitalSent ?? []).filter((x) => x.day >= since);
+  kept.push({ day: today, fd });
+  from.capitalSent = kept;
+}
+
+/** What `c` sent to its other company from day `since` on (Company.capitalSent). */
+function sentSince(c: Company, since: number): number {
+  let fd = 0;
+  for (const x of c.capitalSent ?? []) if (x.day >= since) fd += x.fd;
+  return fd;
+}
+
+/**
+ * insolvency.capitalCallBack: what a wind-up of `c` beginning on `startDay` may call back from `other`: what `c` moved to it
+ * within the callBackDays days before, less what came back the other way from the window's start, never under 0.
+ */
+function callableFd(w: World, c: Company, other: Company, startDay: number): number {
+  const since = startDay - callBackDays(w);
+  return Math.max(0, sentSince(c, since) - sentSince(other, since));
+}
+
+/**
+ * insolvency.capitalCallBack, for the page: how much the owner's other company stands to have called back were `c`'s
+ * wind-up to begin today, a transfer out of `fd` today counted with the rest (what `c` moved to it within callBackDays
+ * days, less what came back), and `untilDay`, the last day a wind-up beginning reaches a transfer made today. Null where the
+ * rule doesn't bind: the switch off, a bot, no other company.
+ */
+export function capitalCallBackOf(w: World, c: Company, fd = 0): { calledFd: number; untilDay: number } | null {
+  const other = partnerOf(w, c);
+  if (!other || !callBackOn(w, c)) return null;
+  const today = dayOf(w.t, w.cfg);
+  const since = today - callBackDays(w);
+  return { calledFd: Math.max(0, sentSince(c, since) + Math.max(0, fd) - sentSince(other, since)), untilDay: today + callBackDays(w) };
+}
+
+/**
+ * insolvency.capitalCallBack, at the restart of `c` after its wind-up (solvency.ts restart, after settleOwed and before the
+ * write-off): what it still owes (its cash under zero) is first called back from the owner's other company, up to what is
+ * callable (callableFd): a posting between the two, which may take the other company under zero and never lifts `c` above
+ * zero, so none of it reaches another company's bills. None when the other company is being wound up, has retired, or there
+ * is none (the records of transfers kept as they are). With a call, both companies' records are cleared. Returns the other
+ * company and what was called, or null.
+ */
+export function callBackCapital(w: World, c: Company): { other: Company; calledFd: number } | null {
+  if (!callBackOn(w, c)) return null;
+  const other = partnerOf(w, c);
+  const start = c.liquidatingSince;
+  const ok = other !== null && start !== null && other.liquidatingSince === null && other.retiredDay === undefined;
+  if (!ok) return null;
+  const callable = callableFd(w, c, other, start);
+  // Both records are done with: the call has netted what each sent the other.
+  delete c.capitalSent;
+  if (other.capitalSent !== undefined) delete other.capitalSent;
+  const acct = companyAccount(c.id);
+  const calledFd = Math.round(Math.min(callable, Math.max(0, -w.ledger.balance(acct))) * 100) / 100;
+  if (calledFd >= 0.01) w.ledger.post(w.t, companyAccount(other.id), acct, calledFd, `capital:call:${other.id}:${c.id}`);
+  return { other, calledFd: calledFd >= 0.01 ? calledFd : 0 };
 }
 
 /** Clears a lane's trailing level needs before it is trusted; and the weight of each new clear (about the last 40). */

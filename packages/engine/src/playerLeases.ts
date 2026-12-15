@@ -17,6 +17,7 @@ import { truckCap } from "./staking.js";
 import { chargeSettlement } from "./settlement.js";
 import { holdsFd, payCompany } from "./solvency.js";
 import { fmtInt } from "./economics.js";
+import { loanHoldBlock } from "./finance.js";
 
 export const openLeaseOffers = (w: World): LeaseOffer[] => w.leaseOffers.filter((o) => o.status === "open");
 
@@ -93,6 +94,8 @@ export function offerLease(w: World, c: Company, truck: Truck, weeklyFd: number,
   }
   if (w.listings.some((l) => l.truckId === truck.id && l.status === "open")) return "it's for sale";
   if (openLeaseOffers(w).some((o) => o.truckId === truck.id)) return "it's already offered";
+  const loanHeld = loanHoldBlock(w, c.id, truck); // equipmentFinance.lenderHoldsTruck
+  if (loanHeld) return loanHeld;
   unseatCrew(w, truck);
   unhook(w, truck);
   truck.status = "parked";
@@ -112,6 +115,12 @@ export function withdrawLeaseOffer(w: World, c: Company, offerId: number): strin
 export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | null {
   if (!w.cfg.assets.enabled) return "no player leases";
   if (o.status !== "open") return "that offer is gone";
+  // equipmentFinance.lenderHoldsTruck: an offer whose tractor has a loan on it is closed, and the take refused.
+  const loanHeld = loanHoldBlock(w, o.lessorId, w.trucks[o.truckId - 1]!);
+  if (loanHeld) {
+    o.status = "withdrawn";
+    return loanHeld;
+  }
   if (o.lessorId === lessee.id) return "your own truck";
   if (lessee.role !== "carrier") return "only carriers run trucks";
   if (lessee.liquidatingSince !== null) return "in liquidation";
