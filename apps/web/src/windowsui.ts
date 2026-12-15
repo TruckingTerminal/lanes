@@ -1,5 +1,5 @@
 import { MENUS } from "./copy-menus.js";
-import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
+import { dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, claimFd, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { WINDOWS } from "./copy-windows.js";
 import { FIXES } from "./copy-fixes.js";
@@ -164,11 +164,20 @@ export function reachFor(w: World, t: Truck, l: Load, free?: Free | null): Reach
   return canMake(w, t, l, free ?? freeOf(w, t));
 }
 
-/** The claims a booking at `rate` carries (the economy's shares of the pay as booked, windows.ts claimOn). */
-export function claimsAt(w: World, l: Load, rate: number): { noShowFd: number; lateFd: number; releaseEarlyFd: number; releaseUrgentFd: number } {
+/**
+ * The claims a booking at `rate` carries (the economy's shares of the pay as booked, windows.ts claimOn), each the engine's
+ * own figure (windows.ts claimFd). Page batch P30, item 6: with no rate, the load's own claim rate as the engine charges it,
+ * its claimRate where it has one (a hand bid won under Book now: windows.claimsOnBookNow), else the rate won.
+ */
+export function claimsAt(w: World, l: Load, rate?: number): { noShowFd: number; lateFd: number; releaseEarlyFd: number; releaseUrgentFd: number } {
   const k = w.cfg.windows!;
-  const pay = rate * l.miles;
-  return { noShowFd: k.noShowClaimShare * pay, lateFd: k.lateClaimShare * pay, releaseEarlyFd: k.cancelClaimShare.early * pay, releaseUrgentFd: k.cancelClaimShare.urgent * pay };
+  const on: Load = rate === undefined ? l : { ...l, clearedRate: rate, claimRate: rate };
+  return { noShowFd: claimFd(on, k.noShowClaimShare), lateFd: claimFd(on, k.lateClaimShare), releaseEarlyFd: claimFd(on, k.cancelClaimShare.early), releaseUrgentFd: claimFd(on, k.cancelClaimShare.urgent) };
+}
+
+/** Page batch P30, item 6: a load whose claims are priced on Book now, not the rate won (Load.claimRate), says so; else null. */
+export function claimRateLine(l: Load): string | null {
+  return l.claimRate !== undefined && Math.abs(l.claimRate - l.clearedRate) >= 0.005 ? PENDING.claimOnBookNow(l.claimRate.toFixed(2)) : null;
 }
 
 /** When a load enters its last rounds: from then a release pays the urgent share. */
@@ -322,7 +331,7 @@ export function currentRelease(w: World, t: Truck): { load: Load; priceFd: numbe
   if (!windowsOn(w) || w.cfg.windows?.releaseCurrent !== true || t.loadId === null || (t.status !== "toPickup" && t.status !== "loading")) return null;
   const l = w.loads.get(t.loadId);
   if (!l || (t.status === "toPickup" ? l.status !== "assigned" : !waitingAtDock(w, t, l))) return null;
-  const cl = claimsAt(w, l, l.clearedRate);
+  const cl = claimsAt(w, l);
   const stop = releaseStopOf(w, t);
   return { load: l, priceFd: w.t < urgentFrom(w, l) ? cl.releaseEarlyFd : cl.releaseUrgentFd, town: place(w, stop.place), sunkMi: stop.sunkMi, ask: l.releaseAsk ? askFigures(w, l) : null };
 }
@@ -351,7 +360,7 @@ export function askFigures(w: World, l: Load): AskFigures | null {
   // windows.releaseCurrent: the load the truck is heading to reads the rest of its leg; a load ahead, canMake.
   const reachT = t.loadId === l.id ? pickupReachT(w, t) : canMake(w, t, l).pickupT;
   const repairedT = t.status === "repair" && t.repairUntilT !== null ? t.repairUntilT : w.t + t.breakdownMin;
-  return { load: l, truck: t, repairedT, reachT, lateMin: reachT - l.latestPickupT, releaseFd: l.releaseAsk.fd, noShowFd: claimsAt(w, l, l.clearedRate).noShowFd, closesT: l.latestPickupT };
+  return { load: l, truck: t, repairedT, reachT, lateMin: reachT - l.latestPickupT, releaseFd: l.releaseAsk.fd, noShowFd: claimsAt(w, l).noShowFd, closesT: l.latestPickupT };
 }
 /** The ask's words, in order: the title, the figures, the two choices, the close (or "likely to make it"). */
 export function askLines(w: World, a: AskFigures, truckNo: number): string[] {
@@ -383,7 +392,7 @@ export function windowStates(w: World, c: Company): WindowState[] {
     if (cur && cur.latestPickupT !== undefined && cur.latestDeliveryT !== undefined) {
       if (t.status === "toPickup") {
         const at = etaMin(w, t, c);
-        if (at + margin > cur.latestPickupT) out.push({ kind: "risk", end: "pickup", truckId: t.id, loadId: cur.id, atT: cur.latestPickupT, place: cur.originPlace, claimFd: claimsAt(w, cur, cur.clearedRate).noShowFd });
+        if (at + margin > cur.latestPickupT) out.push({ kind: "risk", end: "pickup", truckId: t.id, loadId: cur.id, atT: cur.latestPickupT, place: cur.originPlace, claimFd: claimsAt(w, cur).noShowFd });
       } else if (t.status === "loading" && cur.readyT !== undefined && cur.readyT > w.t) {
         out.push({ kind: "waiting", truckId: t.id, loadId: cur.id, place: cur.originPlace, readyT: cur.readyT });
       }
@@ -391,15 +400,15 @@ export function windowStates(w: World, c: Company): WindowState[] {
         const arrive = deliveryEtaMin(w, t, c, cur);
         const late = arrive - cur.latestDeliveryT;
         // Loaded and running late: nothing changes it now. Before the load is aboard it's still a risk to act on.
-        if (late > 0 && t.status === "loaded") out.push({ kind: "late", truckId: t.id, loadId: cur.id, lateMin: late, place: cur.destPlace, claimFd: claimsAt(w, cur, cur.clearedRate).lateFd });
-        else if (late + margin > 0 && t.status !== "loaded" && !out.some((x) => x.kind === "risk" && x.truckId === t.id)) out.push({ kind: "risk", end: "delivery", truckId: t.id, loadId: cur.id, atT: cur.latestDeliveryT, place: cur.destPlace, claimFd: claimsAt(w, cur, cur.clearedRate).lateFd });
+        if (late > 0 && t.status === "loaded") out.push({ kind: "late", truckId: t.id, loadId: cur.id, lateMin: late, place: cur.destPlace, claimFd: claimsAt(w, cur).lateFd });
+        else if (late + margin > 0 && t.status !== "loaded" && !out.some((x) => x.kind === "risk" && x.truckId === t.id)) out.push({ kind: "risk", end: "delivery", truckId: t.id, loadId: cur.id, atT: cur.latestDeliveryT, place: cur.destPlace, claimFd: claimsAt(w, cur).lateFd });
       }
     }
     const nxt = t.nextLoadId !== undefined ? w.loads.get(t.nextLoadId) : undefined;
     if (nxt && nxt.latestPickupT !== undefined && !nxt.releaseAsk) {
       const r = canMake(w, t, nxt);
-      if (!r.ok && (r.why === "pickup" || r.why === "daysOff")) out.push({ kind: "risk", end: "pickup", truckId: t.id, loadId: nxt.id, atT: nxt.latestPickupT, place: nxt.originPlace, claimFd: claimsAt(w, nxt, nxt.clearedRate).noShowFd });
-      else if (!r.ok && r.why === "delivery") out.push({ kind: "risk", end: "delivery", truckId: t.id, loadId: nxt.id, atT: nxt.latestDeliveryT!, place: nxt.destPlace, claimFd: claimsAt(w, nxt, nxt.clearedRate).lateFd });
+      if (!r.ok && (r.why === "pickup" || r.why === "daysOff")) out.push({ kind: "risk", end: "pickup", truckId: t.id, loadId: nxt.id, atT: nxt.latestPickupT, place: nxt.originPlace, claimFd: claimsAt(w, nxt).noShowFd });
+      else if (!r.ok && r.why === "delivery") out.push({ kind: "risk", end: "delivery", truckId: t.id, loadId: nxt.id, atT: nxt.latestDeliveryT!, place: nxt.destPlace, claimFd: claimsAt(w, nxt).lateFd });
       else if (r.ok) out.push({ kind: "next", truckId: t.id, loadId: nxt.id, deliversT: r.freeT, place: nxt.originPlace, pickupByT: nxt.latestPickupT });
     }
   }

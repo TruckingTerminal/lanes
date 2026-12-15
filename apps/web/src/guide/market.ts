@@ -49,6 +49,11 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
         ul([
           `Pick an idle truck${cfg.windows.enabled ? " (or one on a job, for the load after it: one ahead, never two)" : ""} and a load with the right trailer up to ${MANUAL_BID_MAX_DEADHEAD_MI} miles away${cfg.windows.enabled ? " (for a truck on a job, from where it will be free)" : ""}.${cfg.dispatcher.limits.enabled ? ` ${PENDING.guideHandReach}` : ""} One bid per truck per round; you can rebid or withdraw until it clears.`,
           `A hand bid replaces your dispatcher's bids for that truck that round.`,
+          // Page batch P30, item 8: the hand-bid floor (board.handBidFloor), claims on Book now (windows.claimsOnBookNow) and
+          // the lane's floor on a load a player's brokerage posted (brokerage.playerCarrierFloor).
+          ...((cfg.board.handBidFloor ?? 0) > 0 ? [`A bid by hand is at least ${cfg.board.handBidFloor === 0.5 ? "half" : pct(cfg.board.handBidFloor!)} of the load's Book now; the field won't take less.`] : []),
+          ...(cfg.windows.enabled && cfg.windows.claimsOnBookNow === true ? [`A load your hand bid wins under its Book now is paid at your bid, but a release, no-show or late claim on it is priced on Book now.`] : []),
+          ...(cfg.brokerage.playerCarrierFloor === true ? [`A load another player's brokerage posted pays its carrier at least the lane's floor, by any route: Book now, a bid or your dispatcher. The load's sheet shows the floor.`] : []),
           `The board shows your break-even for each load: fuel, wages, maintenance, insurance, expected repairs, the lessor's cut${cfg.token.settlementFee?.enabled ? ", the settlement fee" : ""}, the empty miles to the pickup, and the empty miles you'll likely run after delivering (${see("reload", "reload odds")}).`,
         ]) +
         p(`Posters pay a ${pct(b.posterFeePct)} board fee on what the freight pays them. Carriers pay nothing to bid.`) +
@@ -148,6 +153,8 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
         ul([
           `Every week local shippers offer contract lanes to the carriers based nearby with the best record: a weekly volume (${cfg.contracts.loadsPerWeek[0]}–${cfg.contracts.loadsPerWeek[1]} loads) on a lane at a fixed rate for ${cfg.contracts.termDays} days. The rate is the market's trailing contract level, the same brokers get: below spot in a tight season, above it in a slump. You can hold ${cfg.contracts.maxPerCompany} at a time; offers stand ${cfg.contracts.offerDays} days.`,
           `A <b>tender</b> is a load on that lane held for you for ${cfg.contracts.tenderHours} hours at the contract rate. Accept it onto an idle truck within reach, or leave it: it goes to the spot board, where you can still bid for it at spot.`,
+          // Page batch P30, item 8: contracts.acceptAfterBooking.
+          ...(cfg.contracts.acceptAfterBooking === true ? [`A tender counts as accepted once its booking goes through, yours or your dispatcher's. A booking that's refused leaves the tender open as it was.`] : []),
           `<b>Acceptance</b> is what the shipper watches. Below ${pct(cfg.contracts.cutBelow)} after ${cfg.contracts.afterTenders} tenders they cut a load a week, and local shippers pass you over for ${cfg.leverage.unreliableDays} days. At ${pct(cfg.contracts.renewAbove)} or better the term renews at the then-current rate.`,
           `The dispatcher takes offers and honors tenders unless you tell it to let a tender lapse when spot runs a set share above the contract. That's the produce-season choice: keep your customers, or chase the spike.`,
         ]),

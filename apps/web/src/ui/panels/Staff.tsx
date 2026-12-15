@@ -1,7 +1,7 @@
 import { Fragment, type JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { askingPay, askOf, crewed, onTheBus, payFloor, dispatchProfile, poolOf, poolRide, seatBlock, severance, spanOf, weeklyWage, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
-import { fd, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
+import { askingPay, askOf, crewed, fmtPay, holdsFd, onTheBus, payFloor, dispatchProfile, poolOf, poolRide, seatBlock, severance, signOnBonus, spanOf, weeklyWage, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
+import { fd, fdFull, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
 import { atHub, marketPayOf, moraleClass, moraleWord, staffPay, Stars } from "../../logic.js";
 import { act, me, myTrucks, order, S, toast, truckNo, useData } from "../../state.js";
@@ -51,6 +51,30 @@ export function poachResult(w: World, c: Company, text: string): void {
   if (!s) return;
   const line = stayed ? ANSWER.poachStayed(s.name, w.companies[s.companyId - 1]!.name) : ANSWER.poachAccepted(s.name, s.truckId ? truckNo(s.truckId) : null);
   S.poachResults = [{ staffId: s.id, text: line }, ...S.poachResults.filter((r) => r.staffId !== s.id)].slice(0, 5);
+}
+
+/**
+ * Page batch P30, item 7: the least someone may be paid at this company (labor.ts payFloor with the company, every kind of
+ * staff for a person's company), in their pay's unit (fmtPay), with the share of their market rate; null with no floor.
+ */
+export function payFloorWords(w: World, c: Company, s: StaffT): string | null {
+  const floor = payFloor(w, s, c);
+  return floor > 0 ? PENDING.payFloorLine(fmtPay(s, floor), pct(w.cfg.labor.payFloorShareOfMarket)) : null;
+}
+
+/**
+ * Page batch P30, item 7: a poach offer at `pay`, with labor.hiring.bonusHeld binding the company: its sign-on bonus
+ * (labor.ts signOnBonus), due when the person moves, the bonuses of the company's other open poach offers, and what it holds
+ * (solvency.ts holdsFd); `short` when it holds less than the two, which the engine refuses. Null where the rule doesn't bind.
+ */
+export function poachBonusOf(w: World, c: Company, s: StaffT, pay: number): { bonusFd: number; othersFd: number; holdsFd: number; short: boolean; line: string } | null {
+  if (w.cfg.labor.hiring.bonusHeld !== true || !c.human) return null;
+  const bonusFd = signOnBonus(w, s, pay);
+  let othersFd = 0;
+  for (const x of w.staff) if (x !== s && x.status === "employed" && x.offer && x.offer.companyId === c.id) othersFd += signOnBonus(w, x, x.offer.pay);
+  const h = holdsFd(w, c.id);
+  const up = (x: number) => fdFull(Math.ceil(x - 0.005));
+  return { bonusFd, othersFd, holdsFd: h, short: h + 0.005 < bonusFd + othersFd, line: PENDING.poachBonus(s.name, up(bonusFd), othersFd >= 0.005 ? up(othersFd) : null, fdFull(Math.floor(Math.max(0, h) + 0.005))) };
 }
 
 export function Staff(): JSX.Element {
@@ -104,6 +128,11 @@ export function Staff(): JSX.Element {
         </Btn>
       </div>
     );
+  };
+  // The pay control's least value: the floor for this person here, held to the control's step (page batch P30, item 7).
+  const floorMin = (s: StaffT): string => {
+    const f = payFloor(w, s, c);
+    return f > 0 ? (s.kind === "driver" ? (Math.ceil(f * 100 - 1e-6) / 100).toFixed(2) : String(Math.ceil(f))) : "0";
   };
   const setPay = (s: StaffT) => {
     const pay = Math.min(s.kind === "driver" ? 20 : 50_000, Math.max(0.01, num(`pay-${s.id}`)));
@@ -222,8 +251,11 @@ export function Staff(): JSX.Element {
           ) : null}
         </p>
         {offerLine(s)}
+        {!s.owner && payFloorWords(w, c, s) ? <p class="small muted payfloor">{payFloorWords(w, c, s)}</p> : null}
         <div class="row">
-          <input type="number" id={`pay-${s.id}`} step={s.kind === "driver" ? "0.01" : "10"} min="0" defaultValue={s.kind === "driver" ? s.pay.toFixed(2) : String(Math.round(s.pay))} aria-label="Pay" />
+          {/* Page batch P30, item 7: the least the control takes is the engine's floor for this person at this company
+              (labor.ts payFloor, every kind of staff), said under it (payFloorWords). */}
+          <input type="number" id={`pay-${s.id}`} step={s.kind === "driver" ? "0.01" : "10"} min={floorMin(s)} defaultValue={s.kind === "driver" ? s.pay.toFixed(2) : String(Math.round(s.pay))} aria-label="Pay" />
           <Btn onClick={() => setPay(s)}>Set pay</Btn>
           {canSeat ? (
             <>
@@ -266,7 +298,7 @@ export function Staff(): JSX.Element {
           <Btn
             onClick={(ev) =>
               // QA's 0.25.3 replay: let go within the hiring month, the engine charges severance (labor.ts severance); the Confirm says it.
-              confirmAct({ verb: "Let go", item: s.name, costFd: severance(w, s) >= 0.5 ? severance(w, s) : null, ...(severance(w, s) >= 0.5 ? { costLine: FIXES.letGoSeverance(fd(severance(w, s)), w.cfg.labor.hiring.severanceWeeks, w.cfg.labor.hiring.severanceWithinDays) } : {}), does: PENDING.letGoDoes(s.name, s.truckId > 0), risk: PENDING.letGoRisk, go: PENDING.letGoGo(s.name), destructive: true, run: () => act({ type: "release_staff", staffId: s.id }, "Let go") }, ev)
+              confirmAct({ verb: "Let go", item: s.name, costFd: severance(w, s) >= 0.5 ? severance(w, s) : null, ...(severance(w, s) >= 0.5 ? { costLine: (w.cfg.labor.hiring.severanceFromPeak === true && c.human && s.peakPay > s.pay + 1e-9 ? PENDING.letGoSeverancePeak : FIXES.letGoSeverance)(fd(severance(w, s)), w.cfg.labor.hiring.severanceWeeks, w.cfg.labor.hiring.severanceWithinDays) } : {}), does: PENDING.letGoDoes(s.name, s.truckId > 0), risk: PENDING.letGoRisk, go: PENDING.letGoGo(s.name), destructive: true, run: () => act({ type: "release_staff", staffId: s.id }, "Let go") }, ev)
             }
           >
             Let go
@@ -284,7 +316,7 @@ export function Staff(): JSX.Element {
   const hireRef = useRef(hire);
   hireRef.current = hire;
   const PoolRow = ({ s }: { s: StaffT }) => {
-    const ask = Math.max(askOf(w, c, s), payFloor(w, s));
+    const ask = Math.max(askOf(w, c, s), payFloor(w, s, c)); // page batch P30, item 7: the floor this company would pay
     const cap = s.kind === "driver" ? 20 : 50_000;
     const offer = () => Math.min(cap, Math.max(ask, num(`offer-${s.id}`) || ask));
     const driver = s.kind === "driver";
@@ -328,9 +360,11 @@ export function Staff(): JSX.Element {
   const PoachRow = ({ s }: { s: StaffT }) => {
     const lo = w.cfg.labor.morale.loyalty[0];
     const hi = w.cfg.labor.morale.loyalty[1];
-    const needed = Math.max(askingPay(w, s), s.pay * (1 + lo + (hi - lo) * s.morale));
+    // Page batch P30, item 7: never under what they ask of this company nor under its floor for them (labor.ts offerStaff).
+    const needed = Math.max(askOf(w, c, s), payFloor(w, s, c), s.pay * (1 + lo + (hi - lo) * s.morale));
     const driver = s.kind === "driver";
-    const can = !driver || seatsOpen;
+    const bonus = poachBonusOf(w, c, s, needed);
+    const can = (!driver || seatsOpen) && !bonus?.short;
     return (
       <div class="stack poachrow">
         <span class="row">
@@ -355,10 +389,12 @@ export function Staff(): JSX.Element {
                 Offer {staffPay(s, needed)}
               </Btn>
             </>
-          ) : (
+          ) : bonus?.short ? null : (
             <span class="muted">no open seat</span>
           )}
         </span>
+        {/* Page batch P30, item 7: the sign-on bonus due at the move, what the other open offers need and what is held. */}
+        {bonus ? <span class={bonus.short ? "small warn poachbonus" : "small muted poachbonus"}>{bonus.line}</span> : null}
       </div>
     );
   };

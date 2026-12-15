@@ -35,6 +35,8 @@ import { limitsShown, placeWithState } from "./limitsui.js";
 import { firstTruckLine } from "./figures.js";
 import { PENDING } from "./copy-pending.js";
 import { panelsMoved } from "./panelclock.js";
+import { owedEventLine } from "./owedui.js";
+import { datedReason } from "./leaseui.js";
 import { idbCuts, LOCAL_CUTS } from "./cuts.js";
 import { assetBodies, Keeper, localBodies, SHARED_CUTS, worldHash, type AssetsLike } from "./keeper.js";
 import { clockAfter, FRAME, panelsMayRedraw } from "./frame.js";
@@ -243,6 +245,12 @@ function onEvent(s: Session, e: GameEvent): void {
     if (s === S.game && needs) toast(`Truck ${truckNo(e.truckId)} was delivered with no driver. Hire one on the Staff tab or it earns nothing.`, true);
   }
   if (e.kind === "liquidated") push(s, FEED.woundUp, "bad");
+  // Page batch P30, item 1: a bill paid in part and the rest held back, its release or its loss, what a wind-up handed in
+  // and the restart (owedui.ts owedEventLine).
+  if (e.kind === "heldBack" || e.kind === "owedPaid" || e.kind === "owedLost" || e.kind === "owedForfeited" || e.kind === "windUpSettled" || e.kind === "restarted") {
+    const line = owedEventLine(w, e.companyId, e);
+    if (line) push(s, line.text, line.cls);
+  }
   // Standing (standing.ts): a tier change, a first call, one turned down or lapsed, a decay ahead, the first notice. A
   // milestone reached is the hero's (HeroMoment.tsx watchTiers), its line with it; the rest are Julia's.
   if (e.kind === "standing") {
@@ -355,7 +363,7 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     const ok = S.okText.get(r.s);
     S.okText.delete(r.s);
     if (res.ok) toast(ok ?? "Done");
-    else toast(`${r.a.type.replace(/_/g, " ")} failed: ${res.reason}`, true);
+    else toast(`${r.a.type.replace(/_/g, " ")} failed: ${datedReason(res.reason)}`, true);
     bumpData();
   };
   // The live rings (S1): read the starter hubs after each round of the replay's last two game days and from then on, so

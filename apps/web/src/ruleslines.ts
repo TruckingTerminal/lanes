@@ -1,4 +1,5 @@
 import {
+  loanToSeizeAtDelivery,
   busToTruckOn,
   companyAccount,
   crewed,
@@ -32,6 +33,7 @@ import { loanRows } from "./finance.js";
 import { fleetCaps, nextWeeklyCheckDay } from "./figures.js";
 import { CAPS } from "./copy.js";
 import { weekCosts } from "./ledger.js";
+import { windUpParts } from "./reserveui.js";
 
 /**
  * The player round of 2026-11-24, second page batch: screens that hid a rule the engine runs. Each line here says the rule
@@ -65,6 +67,9 @@ export function defaultedLoans(w: World, c: Company): DefaultedLoan[] {
  */
 export function loanTakeLine(w: World, l: DefaultedLoan, truckNo: (id: number) => number): string {
   if (l.truckId === 0) return PENDING.loanTakeOnOrder;
+  // Page batch P30, item 8: where the lender also takes it at its next delivery (purchaseLoans.ts loanToSeizeAtDelivery).
+  const t = w.trucks[l.truckId - 1];
+  if (l.kind === "purchase" && t && loanToSeizeAtDelivery(w, t)) return PENDING.loanTakeDelivery(truckNo(l.truckId), weekdayDate(nextWeeklyCheckDay(w)));
   return l.kind === "purchase" ? PENDING.loanTakeWeekly(truckNo(l.truckId), weekdayDate(nextWeeklyCheckDay(w))) : PENDING.loanTakeDaily(truckNo(l.truckId));
 }
 
@@ -234,7 +239,9 @@ export function debtStop(w: World, c: Company): { lines: string[]; needFd: numbe
   const line = -k.debtLimitFd;
   const need = Math.max(0, line - now + bills);
   const day = weekdayDate(nextWeeklyCheckDay(w));
-  const reserve = k.countReserve === true;
+  // Page batch P30, item 3: the parts the check counts, the lessor's deposit too where it holds any (reserveui.ts windUpParts).
+  const parts = windUpParts(w, c);
+  const reserve: boolean | string = parts.depositFd > 0 ? `${parts.words.charAt(0).toLowerCase()}${parts.words.slice(1)} together` : k.countReserve === true;
   const lines = [need >= 0.5 ? PENDING.debtStop(day, fdFull(line), fdFull(now), fdFull(bills), fdFull(need), reserve) : PENDING.debtStopHold(day, fdFull(line), fdFull(now), fdFull(bills), reserve)];
   const loans = loanRows(w, c);
   if (loans.length) lines.push(PENDING.debtStopLoans(loans.length, fdFull(loans.reduce((s, l) => s + l.weeklyFd, 0))));

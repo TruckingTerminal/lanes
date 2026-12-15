@@ -1,5 +1,5 @@
 import {
-  reserveOn,
+  reserveHeldFd,
   windUpFd,
   cashNowRate,
   ownerDrawFd,
@@ -32,6 +32,7 @@ import {
 import { clearsNear, clearsNearSource, pickupFromPlace, profitOver } from "./board.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { PENDING } from "./copy-pending.js";
+import { windUpParts } from "./reserveui.js";
 import { EXPLAIN, NEWS } from "./copy.js";
 import { FIXES } from "./copy-fixes.js";
 import { moneyEvents, type MoneyEvent } from "./books.js";
@@ -187,10 +188,14 @@ const eventOf = (w: World, c: Company, ctx: FigureCtx): MoneyEvent | undefined =
 function claimParts(w: World, ctx: FigureCtx, kind: "noShow" | "late" | "lost"): Breakdown | null {
   const l = ctx.loadId !== undefined ? w.loads.get(ctx.loadId) : undefined;
   if (!l || !w.cfg.windows || l.latestPickupT === undefined) return null;
-  const rate = l.status === "open" ? l.bookNow : l.clearedRate;
+  // Page batch P30, item 6: a booked load's claims at its own claim rate (windows.ts claimFd: Book now where a hand bid won
+  // it under Book now), said so.
+  const open = l.status === "open";
+  const rate = open ? l.bookNow : (l.claimRate ?? l.clearedRate);
   const k = w.cfg.windows;
-  const cl = claimsAt(w, l, rate);
-  const rows: Row[] = [{ label: "The load's pay", value: fd(rate * l.miles) }];
+  const cl = open ? claimsAt(w, l, rate) : claimsAt(w, l);
+  const onBookNow = !open && l.claimRate !== undefined && Math.abs(l.claimRate - l.clearedRate) >= 0.005;
+  const rows: Row[] = [{ label: onBookNow ? PENDING.explainClaimBookNow : "The load's pay", value: fd(rate * l.miles) }];
   if (kind === "noShow") return { rows: [...rows, { label: "No-show share", value: pct(k.noShowClaimShare) }], total: { label: "No-show claim", value: fd(cl.noShowFd) } };
   if (kind === "late") return { rows: [...rows, { label: "Late share", value: pct(k.lateClaimShare) }], total: { label: "Late claim", value: fd(cl.lateFd) } };
   return {
@@ -457,12 +462,15 @@ const BREAKDOWNS: Record<string, Fn> = {
     const d = debtCountdown(w, c);
     const cashFd = w.ledger.balance(companyAccount(c.id));
     // The writer's §15 item 4: with insolvency.countReserve (and the Reserve on), the check reads cash and the Reserve
-    // together, and what's settling out of it (solvency.ts windUpFd); the rows say so.
-    const both = w.cfg.insolvency.countReserve === true && reserveOn(w);
+    // together, and what's settling out of it (solvency.ts windUpFd); the rows say so. Page batch P30, item 3: with the
+    // wind-up settling in full, a person's company's check also counts the lessor's deposit (leaseDepositFd): its own row.
+    const parts = windUpParts(w, c);
     return {
       rows: [
         { label: "Cash", value: fd(cashFd), key: "money.cash" },
-        ...(both ? [{ label: FIXES.explainReserveRow, value: fd(windUpFd(w, c) - cashFd) }, { label: FIXES.explainTogetherRow, value: fd(windUpFd(w, c)) }] : []),
+        ...(parts.reserve ? [{ label: FIXES.explainReserveRow, value: fd(reserveHeldFd(w, c.id)) }] : []),
+        ...(parts.depositFd > 0 ? [{ label: PENDING.explainDepositRow, value: fd(parts.depositFd), key: "truck.leaseDeposit" }] : []),
+        ...(parts.count > 1 ? [{ label: parts.count === 2 && parts.reserve ? FIXES.explainTogetherRow : `${parts.words} together`, value: fd(windUpFd(w, c)) }] : []),
         { label: "The line", value: fd(-w.cfg.insolvency.debtLimitFd) },
         { label: "Next weekly check", value: weekdayDate(d.nextDay) },
       ],

@@ -37,6 +37,8 @@ export function safetyPages(cfg: EconomyConfig): GuidePage[] {
           `Police make traffic stops on the road, more often for trucks that are speeding.`,
           `An inspection checks the driver and logs, the truck, or both. Problems found mean fines, violations on your record, and sometimes an <b>out-of-service order</b> on the spot: the driver must rest, or the truck is repaired at roadside prices before it moves.`,
           `Defects build up on every truck, slowly with full maintenance. Fix them from the Truck tab before an inspector finds them.`,
+          // Page batch P30, item 8: safety.maintenance.deferredAnyDay.
+          ...(cfg.safety.maintenance.deferredAnyDay === true ? [`A week in which any day ends on deferred maintenance puts that week's skipped maintenance on the record of each truck with defects, at the weekly check.`] : []),
         ]) +
         p(`Every inspection, clean or not, shows up in your ticker.`),
     },

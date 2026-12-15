@@ -14,6 +14,7 @@ import { tabLocked } from "./tutorial.js";
 import { TUTORIAL } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber } from "./trucknos.js";
+import { datedReason } from "./leaseui.js";
 
 /**
  * The screen's shared state: which world is on screen, what is selected, and the
@@ -794,7 +795,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
     if (r.ok) {
       toast(ok);
       if (said) saidHook(said);
-    } else toast(r.reason.charAt(0).toUpperCase() + r.reason.slice(1), true);
+    } else toast(datedReason(r.reason.charAt(0).toUpperCase() + r.reason.slice(1)), true); // page batch P30, item 4: a game day as a date
     bumpData();
     return;
   }
@@ -825,7 +826,7 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
   const g = S.game!;
   const as = actsFor(a, as0);
   S.lastAct = { tab: S.tab, at: performance.now() };
-  const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const sentence = (s: string) => datedReason(s.charAt(0).toUpperCase() + s.slice(1)); // page batch P30, item 4: a game day as a date
   if (g.kind === "test") {
     if (S.testWatching || g.broken) return { ok: false, reason: S.testWatching ? PENDING.testWatching : PENDING.testBroken };
     const r = g.act(a, as);

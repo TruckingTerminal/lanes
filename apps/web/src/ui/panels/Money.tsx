@@ -25,6 +25,7 @@ import { reserveCard, reserveDebtLine, reserveNeed } from "../../reserveui.js";
 import { ReserveCardView, ReserveSheet, withdrawShort } from "../ReserveCard.js";
 import { whenAt } from "../../windowsui.js";
 import { leaseWeekPaid, weekClosesAt } from "../../sitsui.js";
+import { heldBackFor, heldRowLine, type HeldRow } from "../../owedui.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -48,6 +49,36 @@ function Net30Line(): JSX.Element | null {
     <p class="small warn net30">
       {PENDING.net30Warn(dateLabel(dip.day), fdFull(dip.lowFd), dateLabel(dip.landsDay))} <span class="muted">{PENDING.net30Explain}</span>
     </p>
+  );
+}
+
+/**
+ * Page batch P30, item 2: bills held back (insolvency.paysFromHoldings): what this company holds back for others, and what
+ * others hold back for it, each a short list with its total; shown only when there is something to show (owedui.ts).
+ */
+export function HeldBackCard({ c }: { c: Company }): JSX.Element | null {
+  const w = S.game!.w;
+  const h = heldBackFor(w, c);
+  if (!h.owe.length && !h.owed.length) return null;
+  const part = (title: string, rows: HeldRow[], total: number, note: string, cls: string) => (
+    <div class={cls}>
+      <h4>{title}</h4>
+      <ul class="small">
+        {rows.map((r) => (
+          <li key={r.companyId}>{heldRowLine(r)}</li>
+        ))}
+      </ul>
+      <p class="small">
+        <b>{PENDING.heldTotal(fdFull(total))}</b>
+      </p>
+      <p class="muted small">{note}</p>
+    </div>
+  );
+  return (
+    <Card title={PENDING.heldTitle} class="heldback">
+      {h.owe.length ? part(PENDING.heldYouOwe, h.owe, h.oweFd, PENDING.heldYouOweNote, "heldowe") : null}
+      {h.owed.length ? part(PENDING.heldOwedYou, h.owed, h.owedFd, PENDING.heldOwedYouNote, "heldowed") : null}
+    </Card>
   );
 }
 
@@ -241,6 +272,7 @@ export function Money(): JSX.Element {
         <FinanceLinks />
         <MoveMoneyLink />
       </Card>
+      <HeldBackCard c={c} />
       {rv?.open ? <ReserveCardView c={c} /> : null}
       <Card title={MONEY.week}>
         <Kv

@@ -24,7 +24,8 @@ import {
   type Truck,
 } from "@lanes/engine";
 import { dateLabel, fd, pct, TRAILER_NAME, fdFull } from "../../format.js";
-import { act, me, myTrucks, ownerOf, S, setTab, truckNo, useData } from "../../state.js";
+import { act, me, myTrucks, order, ownerOf, S, setTab, toast, truckNo, useData } from "../../state.js";
+import { leaseBackCost, leaseBackShortLine, leaseRentCap } from "../../leaseui.js";
 import { Btn, Card, Kv, Num } from "../bits.js";
 import { confirmAct } from "../Confirm.js";
 import { scrap as scrapLines, tradeIn as tradeInLines } from "../../confirmspecs.js";
@@ -85,6 +86,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const c = ownerOf(t);
   // Page batch P11, item 1: the trailer picked to rent, held by the page so the confirm row names it.
   const [rentType, setRentType] = useState<Equipment>(TYPES[0]!);
+  const [leaseNote, setLeaseNote] = useState<string | null>(null);
   if (!w.cfg.assets.enabled || t.lease !== "owned") return null;
   const leasedIn = t.lessorId !== 0 && t.lessorId !== c.id;
   const standing = t.status === "idle" || t.status === "parked";
@@ -93,7 +95,10 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const spares = atYard ? yardTrailers(w, c) : [];
   const canRent = t.status === "idle" && (cur?.lease !== "owned" || (atYard && c.yard !== "none"));
   const trade = standing && !leasedIn ? dealershipsOpen(w).map((b) => ({ b, offer: tradeInOffer(w, b, t) })).filter((x) => x.offer > 0).sort((a, b) => b.offer - a.offer)[0] : undefined;
-  const leaseFd = Math.round(Math.max(w.cfg.assets.playerLeases.weeklyFdRange[0], 0.02 * truckValue(w, t)));
+  // Page batch P30, item 4: for a person's company, never over the most the rent may be (leaseui.ts leaseRentCap).
+  const cap = leaseRentCap(w, c, t);
+  const leaseFd = Math.round(Math.max(w.cfg.assets.playerLeases.weeklyFdRange[0], Math.min(0.02 * truckValue(w, t), cap ? cap.capFd : Infinity)));
+  const back = leasedIn ? leaseBackCost(w, c, t) : null;
   const scrap =
     standing && !leasedIn ? (
       <Btn danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)}>
@@ -134,16 +139,34 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
       ) : null}
       {standing && !leasedIn && myTrucks().length > 1 ? (
         <>
-          <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} defaultValue={String(leaseFd)} aria-label="Weekly lease price" />
-          <Btn onClick={() => act({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum")}>Offer for lease /wk</Btn>
+          {/* Page batch P30, item 4: the most the weekly rent may be, at the field (leaseui.ts leaseRentCap), and the engine's
+              refusal under it as it comes. */}
+          <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} {...(cap ? { max: String(cap.capFd) } : {})} defaultValue={String(leaseFd)} aria-label="Weekly lease price" />
+          <Btn
+            onClick={() =>
+              void order({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum").then((r) => {
+                setLeaseNote(r.ok ? null : r.reason);
+                if (r.ok) toast("Offered for lease: 4 weeks minimum");
+              })
+            }
+          >
+            Offer for lease /wk
+          </Btn>
+          {cap ? <p class="small muted leasecap">{cap.line}</p> : null}
+          {leaseNote ? <p class="small bad">{leaseNote}</p> : null}
         </>
       ) : null}
       {/* Page batch P11, item 1: it can't be undone, and inside the term the weeks left come from cash: P9's second tap
-          (sitsui.ts ownerReturnTap). */}
+          (sitsui.ts ownerReturnTap). Page batch P30, item 4: holding less than the rest of the term, the button gives way
+          to the line that says what it costs, what the company holds and the day it goes back free (leaseui.ts). */}
       {leasedIn && t.status === "idle" ? (
-        <TwoTap t={t} x={ownerReturnTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>
-          {(tap) => <Btn onClick={tap}>Return to its owner</Btn>}
-        </TwoTap>
+        back?.short ? (
+          <p class="small warn leaseback">{leaseBackShortLine(truckNo(t.id), back)}</p>
+        ) : (
+          <TwoTap t={t} x={ownerReturnTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>
+            {(tap) => <Btn onClick={tap}>Return to its owner</Btn>}
+          </TwoTap>
+        )
       ) : null}
     </>
   );

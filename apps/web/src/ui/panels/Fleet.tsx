@@ -42,7 +42,7 @@ import { FIXES } from "../../copy-fixes.js";
 import { nearestRider, rideWords, riderLine, seatHeld } from "../../busui.js";
 import { heldHireLines, loanTakeLine, truckDefault } from "../../ruleslines.js";
 import { busToTruckOn } from "@lanes/engine";
-import { askFigures, askLines, atHomeMarket, claimsAt, currentRelease, nowNext, releaseCard, releaseCurrentCard, urgentFrom, whenAt } from "../../windowsui.js";
+import { askFigures, askLines, atHomeMarket, claimRateLine, claimsAt, currentRelease, nowNext, releaseCard, releaseCurrentCard, urgentFrom, whenAt } from "../../windowsui.js";
 
 
 
@@ -685,7 +685,7 @@ function WindowsLines({ t }: { t: Truck }): JSX.Element | null {
       </div>
     );
   }
-  const cl = claimsAt(w, next, next.clearedRate);
+  const cl = claimsAt(w, next);
   const price = w.t < urgentFrom(w, next) ? cl.releaseEarlyFd : cl.releaseUrgentFd;
   return (
     <div class="stack small" onClick={stop}>
@@ -704,7 +704,9 @@ function WindowsLines({ t }: { t: Truck }): JSX.Element | null {
 function releaseRuleLine(w: World, l: Load): string {
   const k = w.cfg.windows.cancelClaimShare;
   const from = urgentFrom(w, l);
-  return PENDING.releaseRule(pct(k.early), pct(k.urgent), w.t < from ? whenAt(w, from) : null);
+  // Page batch P30, item 6: and, where claims on it are priced on Book now, that (windowsui.ts claimRateLine).
+  const on = claimRateLine(l);
+  return `${PENDING.releaseRule(pct(k.early), pct(k.urgent), w.t < from ? whenAt(w, from) : null)}${on ? ` ${on}` : ""}`;
 }
 
 /**

@@ -67,6 +67,7 @@ import {
   type Truck,
   type World,
 } from "@lanes/engine";
+import { leaseBackCost, leaseBackWords } from "./leaseui.js";
 import type { Equipment } from "@lanes/config";
 import { actsApplied } from "./actsapplied.js";
 import { bidCeiling, bidRange, boardRows, clearsNear, cutsDaysOff, daysOffLeft, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
@@ -1665,6 +1666,13 @@ export function ownerReturnTap(w: World, t: Truck): TapAsk {
   const seat = [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
   const crew = seat.length === 0 ? null : seat.some((s) => s.owner) ? "you" : seat.map((s) => s.name).join(" and ");
   const today = dayOf(w.t, w.cfg);
+  // Page batch P30, item 4: for a person's company (assets.playerLeases.cashBacked) the row says what the company holds
+  // and the day it goes back free (leaseui.ts leaseBackCost).
+  const back = leaseBackCost(w, w.companies[t.companyId - 1]!, t);
+  if (back) {
+    const v = leaseBackWords(back);
+    return { key: "lease:owner", sig: [w.round, t.status, t.driverId, t.coDriverId, v.owed, v.holds].join("|"), ask: PENDING.ownerReturnConfirmHeld(truckNumber(w, t), crew, v.owed, v.holds, v.free), go: PENDING.ownerReturnGo };
+  }
   const owedFd = today < t.leaseMinUntilDay ? Math.ceil((t.leaseMinUntilDay - today) / 7) * t.leaseWeekFd : 0;
   const owed = owedFd > 0.5 ? fdFull(owedFd) : null;
   return { key: "lease:owner", sig: [w.round, t.status, t.driverId, t.coDriverId, owed ?? ""].join("|"), ask: PENDING.ownerReturnConfirm(truckNumber(w, t), crew, owed), go: PENDING.ownerReturnGo };

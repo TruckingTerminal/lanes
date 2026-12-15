@@ -1,4 +1,4 @@
-import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, type Company, type Load, type Truck, type World } from "@lanes/engine";
+import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, handBidFloorBlock, ownLoadBlock, ownFloor, centUp, pickupClosed, roundT, type Company, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { trueBreakEven } from "./breakeven.js";
 import { LOAD, WALL } from "./copy.js";
@@ -200,12 +200,46 @@ export function bidOfField(l: Load, text: string | null, bid: number | null, hi:
  * Client batch 8a item 61 (the director's G; the stubborn specialist's 2.32 floor above the 2.28 that won): the stepper's
  * floor is break-even itself, to the cent; a bid typed under it is allowed, with the loss said.
  */
-export function bidRange(_w: World, l: Load, be: number, c?: Company): [number, number] {
+export function bidRange(w: World, l: Load, be: number, c?: Company): [number, number] {
   // Standing's first call (QA's 0.25.3 replay; the red team's 0.25.3 pass, finding 1): while the call is open, its holder's
   // bid clears at no more than Book now (engine board.ts manualRoundBids), so the range stops there.
   const held = c !== undefined && l.firstCall?.state === "open" && l.firstCall.companyId === c.id;
   const top = held ? Math.min(bidCeiling(l), Math.floor(l.bookNow * 100 + 1e-6) / 100) : bidCeiling(l);
-  return [Math.min(top, Math.max(0.01, Math.ceil(be * 100 - 1e-6) / 100)), top];
+  // Page batch P30, item 5: never under the least bid the engine takes (bidFloorOf).
+  const floor = w && c ? bidFloorOf(w, c, l) : 0;
+  return [Math.min(top, Math.max(0.01, floor, Math.ceil(be * 100 - 1e-6) / 100)), top];
+}
+
+/**
+ * Page batch P30, item 5: the least whole-cent rate a hand bid by `c` on `l` may be, or 0 with no floor: the hand-bid floor
+ * (actions.ts handBidFloorBlock, board.handBidFloor: its share of Book now for a person's company) and, on a load a player's
+ * brokerage posted, the lane's floor it pays its carrier (brokerage.ts ownLoadBlock: ownCarrierFloor, playerCarrierFloor).
+ * Each applies only where the engine's own check refuses a bid of nothing; the figure is the one its words give.
+ */
+export function bidFloorOf(w: World, c: Company, l: Load): number {
+  const hand = handBidFloorBlock(w, c, l, 0) !== null ? centUp((w.cfg.board.handBidFloor ?? 0) * l.bookNow) : 0;
+  const lane = l.passedBy !== c.id && ownLoadBlock(w, c, l, 0) !== null ? centUp(ownFloor(w, l)) : 0;
+  return Math.max(hand, lane);
+}
+
+/** Page batch P30, item 5: the engine's own words for a hand bid at `rate` under a floor (handBidFloorBlock, ownLoadBlock), else null. */
+export function bidFloorWhy(w: World, c: Company, l: Load, rate: number): string | null {
+  const hand = handBidFloorBlock(w, c, l, rate);
+  if (hand) return hand;
+  if (l.passedBy === c.id) return null; // a block of its own, said where blocks are
+  return sentenceOf(ownLoadBlock(w, c, l, rate));
+}
+
+/** An engine reason as a sentence: capital first, a full stop last. */
+const sentenceOf = (why: string | null): string | null => (why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}${/[.!?]$/.test(why) ? "" : "."}` : null);
+
+/**
+ * Page batch P30, item 5: before the tap, the floor a load posted by a player's brokerage pays its carrier, in the engine's
+ * own words (brokerage.ts ownLoadBlock at no rate: its own brokerage's, or another player's), else null.
+ */
+export function laneFloorLine(w: World, c: Company, l: Load): string | null {
+  if (l.passedBy === c.id) return null;
+  return sentenceOf(ownLoadBlock(w, c, l, 0));
 }
 
 /** The next board round's hour, "18:00": when a round's local-first window opens to everyone. */
@@ -266,7 +300,9 @@ export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLi
   // held for local carriers. A load tendered to another carrier or held for a brokerage's answer never reaches here (the
   // board skips both); a released load is said above.
   const why = mayTakeWhy(w, c, l);
-  if (why === "local") return WALL.localFirst(nextRoundHH(w));
+  // Page batch P30, item 9: the hour the hold lets a visitor's bid clear (localOpensT), and a load whose pickup closes first
+  // said so (localClosesFirst).
+  if (why === "local") return localClosesFirst(w, l) ? PENDING.wallLocalCloses(whenAt(w, l.latestPickupT!)) : WALL.localFirst(opensWords(w, localOpensT(w, l)));
   if (why === "released") return FIXES.releasedByYou;
   if (why !== null) return PENDING.wallNotOffered;
   return null;
@@ -300,8 +336,28 @@ export function cutsDaysOff(w: World, truck: Truck): number | null {
 export function bidFiles(w: World, c: Company, truck: Truck, l: Load): boolean {
   // QA's 0.25.3 replay: a load this company released is never its again, so no bid files for it either.
   if (l.releasedBy?.includes(c.id)) return false;
-  return vettingBlock(w, c, l) === null && !(l.hot > 0 && !canMakeHot(c, truck)) && filesForOpening(w, c, l);
+  // Page batch P30, item 9: no bid offered on a load lost before the round it opens at (localClosesFirst).
+  return vettingBlock(w, c, l) === null && !(l.hot > 0 && !canMakeHot(c, truck)) && filesForOpening(w, c, l) && !localClosesFirst(w, l);
 }
+
+/**
+ * Page batch P30, item 9: the game minute a load held for local carriers opens to a visitor: the clearing after the last
+ * round of its hold (Load.localUntilRound, as contracts.ts mayTakeWhy and filesForOpening read it), at the minute the engine
+ * runs that round (standing.ts roundT). A visitor's bid filed in the hold's last round clears there.
+ */
+export const localOpensT = (w: World, l: Load): number => roundT(w, l.localUntilRound + 1);
+
+/**
+ * Page batch P30, item 9: whether the load's pickup closes before that round, so the round gives it up before it clears
+ * (board.ts runBoardRound: windows.ts pickupClosed, read at that round's minute) and no visitor's bid can win it.
+ */
+export const localClosesFirst = (w: World, l: Load): boolean => l.localUntilRound > 0 && pickupClosed({ ...w, t: localOpensT(w, l) } as World, l);
+
+/** Page batch P30, item 9: when the load opens to a visitor, as the walls say it (localOpensT). */
+export const localOpensWords = (w: World, l: Load): string => opensWords(w, localOpensT(w, l));
+
+/** A round's minute as the walls give it: its hour today ("18:00"), else its day and hour. */
+const opensWords = (w: World, t: number): string => (dayOf(t, w.cfg) === dayOf(w.t, w.cfg) ? `${String(Math.floor((t % w.cfg.time.gameMinutesPerDay) / 60)).padStart(2, "0")}:00` : whenAt(w, t));
 
 /**
  * What the lessor holds back toward the player's own truck from a load paying `grossFd`, as trips.ts settles it: a share

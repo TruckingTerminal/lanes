@@ -1320,7 +1320,7 @@ export function floorNowPct(w: World, c: Company, t: Truck): number {
 export function slotTakenLine(w: World, c: Company, t: Truck): string | null {
   const l = t.nextLoadId !== undefined ? w.loads.get(t.nextLoadId) : undefined;
   if (!l || !w.cfg.windows) return null;
-  const cl = claimsAt(w, l, l.clearedRate);
+  const cl = claimsAt(w, l);
   const fd = releaseCostFd(w, c, w.t < urgentFrom(w, l) ? cl.releaseEarlyFd : cl.releaseUrgentFd);
   // Page batch P17, item 9: the lane with states, as the board gave it.
   return PENDING.nextBookedBy(l.aheadByHand === true, placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), fdFull(fd));

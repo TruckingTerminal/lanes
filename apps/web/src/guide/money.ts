@@ -84,11 +84,22 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
       id: "broke",
       section: S,
       title: "Going broke",
+      // Page batch P30, item 8: with the wind-up settling in full (insolvency.windUpSettlesFully) the check counts the lease's
+      // deposit, the wind-up hands it and the world's invoices in for the debts, and the restart sends other companies'
+      // invoices to the factor; with insolvency.paysFromHoldings, bills between companies are paid from what the payer holds.
       html: ul([
-        `More than ${n(cfg.insolvency.debtLimitFd)} FD in the red at ${cfg.insolvency.weeksInDebt} weekly checks in a row${cfg.insolvency.countReserve === true && cfg.cashReserve.enabled ? ", counting cash and the Reserve together," : ""} and the company is liquidated: bidding stops, staff are let go, owned trucks are fire-sold (from ${pct(cfg.insolvency.fireSaleStartPctOfValue)} of value, down ${pct(cfg.insolvency.fireSaleStepPctOfValue)} a week), facilities close, and extra leases go back.`,
+        `More than ${n(cfg.insolvency.debtLimitFd)} FD in the red at ${cfg.insolvency.weeksInDebt} weekly checks in a row${cfg.insolvency.countReserve === true && cfg.cashReserve.enabled ? (cfg.insolvency.windUpSettlesFully === true ? ", counting cash, the Reserve and the deposit your lease holds together," : ", counting cash and the Reserve together,") : cfg.insolvency.windUpSettlesFully === true ? ", counting cash and the deposit your lease holds together," : ""} and the company is liquidated: bidding stops, staff are let go, owned trucks are fire-sold (from ${pct(cfg.insolvency.fireSaleStartPctOfValue)} of value, down ${pct(cfg.insolvency.fireSaleStepPctOfValue)} a week), facilities close, and extra leases go back.`,
+        ...(cfg.insolvency.windUpSettlesFully === true
+          ? [`As the wind-up starts, the lease's deposit comes back into cash and invoices owed to you by shippers, or by your own other company, are paid at once: both go to your debts. Invoices other companies owe you are paid on their due day.`]
+          : []),
         `A judgment bigger than the company can pay winds it up the same way.`,
         ...(cfg.insolvency.windUpNpcFleets === true ? [`An AI fleet that goes broke closes for good. It doesn't start over.`] : []),
-        `Then you start over on the NPC lease with whatever is left, no grant. Debts are written off, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`,
+        cfg.insolvency.windUpSettlesFully === true
+          ? `Then you start over on the NPC lease with whatever cash is left, no grant. Invoices other companies still owe you, not yet due, go to the factor and pay you nothing. ${cfg.insolvency.paysFromHoldings === true ? "Bills you held back for others are paid as far as your cash goes and the rest is lost to them; what others held back for you is lost. " : ""}The rest of your debts are written off, the lease's deposit starts again from nothing, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`
+          : `Then you start over on the NPC lease with whatever is left, no grant. Debts are written off, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`,
+        ...(cfg.insolvency.paysFromHoldings === true
+          ? [`A bill from one company to another, where either is a player's, is paid from what the payer holds, cash and the Reserve. The rest is held back for the one it's owed to and paid each week, oldest bill first, as what the payer holds climbs back to zero. Money lists what's held back either way.`]
+          : []),
       ]),
     },
     {

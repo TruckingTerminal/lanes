@@ -1,5 +1,6 @@
-import { closeKeepFd, companyAccount, dayOf, holdingCostApplies, inCloseWindow, reserveCapFd, reserveFd, reserveOn, shelteredFd, weekdayName, windUpFd, workingCapital, type Company, type World } from "@lanes/engine";
+import { closeKeepFd, companyAccount, dayOf, holdingCostApplies, inCloseWindow, leaseDepositFd, reserveCapFd, reserveFd, reserveOn, settlesFully, shelteredFd, weekdayName, windUpFd, workingCapital, type Company, type World } from "@lanes/engine";
 import { RESERVE } from "./copy-reserve.js";
+import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { debtCountdown, cashDipAhead, nextWeeklyCheckDay } from "./figures.js";
 import { loanRows } from "./finance.js";
@@ -203,9 +204,24 @@ export function reserveCloseNeed(w: World, c: Company): { key: string; text: str
  * words; null with the switch off (the old line stands) or the count not running.
  */
 export function reserveDebtLine(w: World, c: Company): string | null {
-  if (w.cfg.insolvency.countReserve !== true || !reserveOn(w)) return null;
+  const parts = windUpParts(w, c);
+  if (parts.count < 2) return null;
   const d = debtCountdown(w, c);
   if (!d.under && c.weeksInDebt === 0) return null;
   const windDay = d.nextDay + 7 * Math.max(0, d.of - d.n - 1);
-  return RESERVE.debtTogether(d.under ? fdFull(d.shortFd) : null, fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, weekdayDate(d.nextDay), weekdayDate(windDay));
+  return RESERVE.debtTogether(d.under ? fdFull(d.shortFd) : null, fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, weekdayDate(d.nextDay), weekdayDate(windDay), parts.words, parts.count);
+}
+
+/**
+ * Page batch P30, item 3: what the weekly wind-up check counts for this company (solvency.ts windUpFd), part by part: cash;
+ * the Reserve with what's settling out of it (insolvency.countReserve, the Reserve on); and for a person's company with the
+ * wind-up settling in full (settlesFully) the deposit its NPC lease holds (leaseDepositFd), named while it holds any. The
+ * figures are the engine's; `words` names the parts ("Cash, the Reserve and the lessor's deposit"), `count` how many.
+ */
+export function windUpParts(w: World, c: Company): { reserve: boolean; depositFd: number; count: number; words: string } {
+  const reserve = w.cfg.insolvency.countReserve === true && reserveOn(w);
+  const depositFd = settlesFully(w, c) ? leaseDepositFd(w, c) : 0;
+  const deposit = depositFd >= 0.5;
+  const words = reserve ? (deposit ? PENDING.windUpAll : PENDING.windUpCashReserve) : deposit ? PENDING.windUpCashDeposit : PENDING.windUpCash;
+  return { reserve, depositFd: deposit ? depositFd : 0, count: 1 + (reserve ? 1 : 0) + (deposit ? 1 : 0), words };
 }

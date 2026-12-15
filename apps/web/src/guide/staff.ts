@@ -73,6 +73,14 @@ export function staffPages(cfg: EconomyConfig): GuidePage[] {
           `<b>Morale</b> drifts each week toward a target set mostly by pay against market (every 10% under costs about ${pct(m.payWeight * 0.1)}), plus up to ${pct(m.tenureCap)} for tenure, minus ${pct(m.wornTruckPenalty)} for a worn-out truck, ${pct(m.badRatingPenalty)} for a conditional or unsatisfactory safety rating, and up to ${pct(m.pushedPenalty)} for running outside the rules, which the best drivers mind most.`,
           `<b>Quitting:</b> settled people rarely leave; unhappy ones quit at up to about ${pct(m.quitBase + m.quitSlope * 0.5)} a week. A driver left without a truck walks after ${m.unseatedWeeks} weeks. Anyone mid-trip finishes the load first.`,
           `<b>Poaching:</b> anyone working elsewhere will move for a raise of ${pct(m.loyalty[0])} (miserable) to ${pct(m.loyalty[1])} (happy) over what they make, and at least their asking pay. Their employer gets ${m.noticeDays} days to match. If they match, they stay.`,
+          // Page batch P30, item 8: the pay floor for every kind of staff (labor.payFloorAllStaff) and the sign-on bonus held
+          // (labor.hiring.bonusHeld).
+          ...(lab.payFloorShareOfMarket > 0
+            ? [`<b>The pay floor:</b> nobody ${lab.payFloorAllStaff === true ? "on your staff, drivers, dispatchers or managers," : "driving for you"} may be paid or offered less than ${pct(lab.payFloorShareOfMarket)} of their market rate. The pay box on Staff shows each person's least.`]
+            : []),
+          ...(lab.hiring.bonusHeld === true
+            ? [`<b>The sign-on bonus:</b> hiring someone away costs ${lab.hiring.signOnWeeks} weeks of their new pay, due when they move. You make the offer only holding it, with the bonuses of your other open offers, in cash and the Reserve; if you no longer hold it when they're due to move, the offer lapses and they stay where they are.`]
+            : []),
           `<b>Your people get offers too.</b> The Staff tab flags them with a Match button. Raises keep people; a cut lowers morale on the spot.`,
           `Going broke or losing your authority lets everyone go.`,
         ]),

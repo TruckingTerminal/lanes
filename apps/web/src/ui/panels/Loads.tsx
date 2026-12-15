@@ -3,7 +3,7 @@ import { marketLine } from "../../hubcard.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { crewed, dispatchProfile, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
+import { allInRate, bidCeiling, bidFloorOf, bidFloorWhy, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
 import { ANSWER } from "../../copy.js";
 import { BOARD, LOAD } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
@@ -341,6 +341,9 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
     const rate = clampToCeiling(l, read.rate);
     // Client batch 8a item 4: more than a cent over the shown ceiling is refused in words, and nothing is placed.
     if (overCeiling(l, rate)) return toast(ANSWER.ceiling(bidCeiling(l).toFixed(2)), true);
+    // Page batch P30, item 5: under the engine's floor, its own words, and nothing is placed.
+    const under = bidFloorWhy(w, me(), l, rate);
+    if (under) return toast(under, true);
     // Client batch 8a item 61: a bid under break-even goes in, with the loss said.
     // Page batch P7, item 8: the loss is the bid's profit at the rate (board.ts bidLossFd), as the sheet's bid button gives it.
     const loss = rate < r.be - 0.005 ? ` ${PENDING.bidUnderBreakEven(fdFull(bidLossFd(w, truck, rate, r.be, l)))}` : "";
@@ -378,7 +381,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             </Btn>
           )}
         </TwoTap>
-        <input type="number" id={bidId} step="0.01" min="0.5" max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} />
+        <input type="number" id={bidId} step="0.01" min={bidFloorOf(w, me(), l) > 0 ? bidFloorOf(w, me(), l).toFixed(2) : "0.5"} max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} />
         {/* Page batch P21: the bid asks first, in the confirm row the card's and the sheet's bids give (sitsui.ts handBidTap),
             at the typed rate; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). A figure that is not a rate, or is
             over the ceiling, goes straight to placeBid, which says why nothing is placed. */}

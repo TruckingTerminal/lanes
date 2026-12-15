@@ -67,13 +67,16 @@ export const RESERVE = {
   // The director's §15: the weeks-in-debt warning reads cash and the Reserve together. `under` is how far under the line
   // the two are, null when they're back over it with the count still standing; `next` the next weekly check, `day` the
   // check that would wind the company up (QA's 0.25.5 replay: "week 0 of 4" read like a counter that hadn't started).
-  debtTogether: (under: string | null, limit: string, n: number, of: number, next: string, day: string) => {
+  // Page batch P30, item 3: `parts`, what the check counts (reserveui.ts windUpParts: cash and the Reserve, and with the
+  // wind-up settling in full the lessor's deposit too), `count` how many.
+  debtTogether: (under: string | null, limit: string, n: number, of: number, next: string, day: string, parts = "Cash and the Reserve", count = 2) => {
     const line = `the −${limit} FD line`;
-    if (under === null) return `Cash and the Reserve together are back over ${line}. ${n} of ${of} weekly checks counted them under it; if they stay over, the next check, ${next}, clears the count.`;
-    const head = `Cash and the Reserve together are ${under} FD under ${line}.`;
+    const all = count === 3 ? "the three together" : "the two together";
+    if (under === null) return `${parts} together are back over ${line}. ${n} of ${of} weekly checks counted them under it; if they stay over, the next check, ${next}, clears the count.`;
+    const head = `${parts} together are ${under} FD under ${line}.`;
     if (n === 0) return `${head} No weekly check has counted it yet: the first is ${next}, and ${of === 4 ? "four" : of} in a row under the line wind the company up on ${day}.`;
-    if (n >= of - 1) return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it. Unless the two together are back over the line by the next check, ${next}, it winds the company up.`;
-    return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it; the next is ${next}. Unless the two together are back over the line, the company is wound up on ${day}.`;
+    if (n >= of - 1) return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it. Unless ${all} are back over the line by the next check, ${next}, it winds the company up.`;
+    return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it; the next is ${next}. Unless ${all} are back over the line, the company is wound up on ${day}.`;
   },
   // Its move, on the Needs you card (What now?'s badge row gives it as a button): moving FD between cash and the Reserve
   // changes nothing, since the check counts both.

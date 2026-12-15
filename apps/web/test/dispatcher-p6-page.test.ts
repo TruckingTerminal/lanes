@@ -31,7 +31,7 @@ import {
   type Truck,
 } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
-import { bidCeiling, blockReason, boardRows, nextRoundHH, profitOver, rateShown } from "../src/board.js";
+import { bidCeiling, blockReason, boardRows, localOpensWords, profitOver, rateShown } from "../src/board.js";
 import { FIXES } from "../src/copy-fixes.js";
 import { SECURITY, WALL } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -181,7 +181,7 @@ describe("A2: Book now only for a load the owner may book this minute", () => {
     c.orders = [...c.orders];
     truck.idleSinceT = w.t - 30 * 60;
     expect(whySits(w, truck).limit).toBe("nothing");
-    const hh = nextRoundHH(w);
+    const hh = localOpensWords(w, l); // page batch P30, item 9: the round after the hold's last
     await withGame(g, () => {
       const row = boardRows(w, c, truck, { dest: "any", maxDh: 300, query: "", id: l.id })[0]!;
       expect(row.block).toBe(WALL.localFirst(hh));
@@ -685,7 +685,7 @@ describe("C3: the board hides a load held for a brokerage's answer; the wall say
     await withGame(g, () => {
       const rows = boardRows(w, c, truck, { dest: "any", maxDh: 300, query: "" });
       expect(rows.some((r) => r.l.id === held.id)).toBe(false);
-      expect(rows.find((r) => r.l.id === local.id)?.block).toBe(WALL.localFirst(nextRoundHH(w)));
+      expect(rows.find((r) => r.l.id === local.id)?.block).toBe(WALL.localFirst(localOpensWords(w, local))); // page batch P30, item 9
       // Asked for directly, the held load reads its own words, never the local-carriers wall.
       expect(blockReason(w, c, truck, held)).toBe(PENDING.wallNotOffered);
       held.hold = undefined;

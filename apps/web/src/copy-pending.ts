@@ -1059,10 +1059,12 @@ export const PENDING = withGrammar({
   stakeBack: (days: number, now: string) => `To get it back, unstake: it waits ${days} days in the exit queue, or comes out at once with ${now} back and the rest gone for good.`,
   stakeGo: (fd: string) => `Stake ${fd} FD`,
   // Item 9: what the next weekly check needs for the debt count to stop (solvency.ts checkSolvency after the week's bills).
-  debtStop: (day: string, line: string, now: string, bills: string, need: string, reserve: boolean) =>
-    `To stop the debt count at the ${day} check, ${reserve ? "cash and the Reserve together" : "your cash"} must be above ${line} FD after that day's bills. You have ${now} FD and the bills come to about ${bills} FD, so about ${need} FD more has to come in by then.`,
-  debtStopHold: (day: string, line: string, now: string, bills: string, reserve: boolean) =>
-    `To stop the debt count at the ${day} check, ${reserve ? "cash and the Reserve together" : "your cash"} must be above ${line} FD after that day's bills. You have ${now} FD and the bills come to about ${bills} FD: hold it there and the count stops.`,
+  // Page batch P30, item 3: `reserve`, true for cash and the Reserve, or the parts the check counts in words (reserveui.ts
+  // windUpParts, "cash, the Reserve and the lessor's deposit together").
+  debtStop: (day: string, line: string, now: string, bills: string, need: string, reserve: boolean | string) =>
+    `To stop the debt count at the ${day} check, ${typeof reserve === "string" ? reserve : reserve ? "cash and the Reserve together" : "your cash"} must be above ${line} FD after that day's bills. You have ${now} FD and the bills come to about ${bills} FD, so about ${need} FD more has to come in by then.`,
+  debtStopHold: (day: string, line: string, now: string, bills: string, reserve: boolean | string) =>
+    `To stop the debt count at the ${day} check, ${typeof reserve === "string" ? reserve : reserve ? "cash and the Reserve together" : "your cash"} must be above ${line} FD after that day's bills. You have ${now} FD and the bills come to about ${bills} FD: hold it there and the count stops.`,
   debtStopLoans: (n: number, fd: string) => `${n === 1 ? "Your loan's payment is" : `Your ${n} loans' payments come to`} ${fd} FD that day. Each is taken only if cash covers it; a payment cash can't cover is missed, not taken.`,
   loanDefaultAll: (fd: string, n: number, all: string) => `The next payment is ${fd} FD. With your other ${n === 1 ? "loan" : `${n} loans`}, ${all} FD falls due that day, taken loan by loan while cash covers each.`,
   // Item 10: a brokerage's bond caps what it owes carriers (receivables.ts apCapBlock, postedBondFd).
@@ -1388,8 +1390,9 @@ export const PENDING = withGrammar({
   wontCantMake: "the truck can't make its pickup or delivery in time",
   wontOrder: "your bid orders don't cover it",
   wontOverCeiling: "your bid orders would ask over its ceiling",
-  // brokerage.ownCarrierFloor, in the engine's own words for it (brokerage.ts ownLoadBlock).
-  wontOwnFloor: "your own brokerage posted it, and the bid would be under the lane's floor it must pay you",
+  // brokerage.ownCarrierFloor and brokerage.playerCarrierFloor (brokerage.ts ownLoadBlock): a load your own brokerage or
+  // another player's posted pays its carrier at least the lane's floor.
+  wontOwnFloor: "a player's brokerage posted it, and the bid would be under the lane's floor it must pay you",
   // `max`: board.maxBidsPerTruckPerRound.
   wontPastBids: (max: number) => `it bids on at most ${max} ${max === 1 ? "load" : "loads"} a round for a truck, and this one ranks lower`,
   // Not the dispatcher's to take at the next round (NotDispatchers); held for local carriers with when it opens (`opens`).
@@ -1774,7 +1777,7 @@ export const PENDING = withGrammar({
   didNoBidFloorAt: (lane: string, most: string, floor: string, waited = false) => `Closest to your floor: ${lane}, paying at most ${most}/mi against ${floor}/mi${waited ? " plus the wait at the pickup" : ""}`,
   didNoBidOrder: "Your bid orders cover none of the loads in reach",
   didNoBidOverCeiling: "Your bid orders would ask over the loads' ceilings",
-  didNoBidOwnFloor: "Your own brokerage posted the loads in reach, and the bids would be under the lane's floor it must pay you",
+  didNoBidOwnFloor: "Players' brokerages posted the loads in reach, and the bids would be under the lane's floor they must pay you",
   didNoBidRegion: "The loads in reach end outside your home region",
   didNoBidCantMake: "The truck can't make the loads' pickups or deliveries in time",
   didNoBidHomeward: "Its driver is due home, so it takes only loads toward home",
@@ -2696,6 +2699,83 @@ export const PENDING = withGrammar({
   // Page batch P14, item 1: under Spent's Fuel row, the month's diesel burned idle or resting (books.ts OffCard idleFuelFd,
   // counted as Money's week counts it), whole FD.
   monthFuelIdle: (fd: string) => `of which ${fd} FD while idle or resting`,
+  // Page batch P30, item 1: a bill between two companies the payer paid only in part, from what it held (solvency.ts
+  // payCompany; the heldBack event), to the payer and to the payee; the rest held back, paid as the payer's cash recovers
+  // (releaseOwed: owedPaid) or lost at a wind-up (settleOwed: owedLost, owedForfeited). `bill`, owedui.ts owedBill's words;
+  // `paid` null when nothing was paid at once.
+  heldBackYouPaid: (payee: string, bill: string, billFd: string, paid: string | null, held: string) =>
+    `${paid ? `You paid ${payee} ${paid} FD of ${bill} (${billFd} FD). The other ${held} FD is held back for them` : `You couldn't pay ${payee} any of ${bill} (${billFd} FD). It is held back for them`} and goes to them as your cash recovers. If your company is wound up first, they lose it.`,
+  heldBackPaidYou: (payer: string, bill: string, billFd: string, paid: string | null, held: string) =>
+    `${paid ? `${payer} paid you ${paid} FD of ${bill} (${billFd} FD). The other ${held} FD is held back for you` : `${payer} couldn't pay you any of ${bill} (${billFd} FD). It is held back for you`}: it comes as ${payer}'s cash recovers, or is lost if ${payer} is wound up.`,
+  owedPaid: (payer: string, paid: string, bill: string) => `${payer} paid you ${paid} FD it had held back for ${bill}.`,
+  owedLost: (payer: string, lost: string, retired: boolean) => `${payer} ${retired ? "has left the market" : "was wound up"}: the ${lost} FD it still held back for you is lost.`,
+  owedForfeited: (payer: string, lost: string) => `${payer} still held back ${lost} FD for you. With your company wound up, that is lost.`,
+  // The bills' words (owedui.ts owedBill, from the bill's ledger ref).
+  owedBillLeaseWeek: (truck: number) => `the week's rent on Truck ${truck}`,
+  owedBillLeaseTerm: (truck: number) => `the rest of Truck ${truck}'s lease term`,
+  owedBillDetention: (load: number) => `detention on load #${load}`,
+  owedBillLoadPay: (load: number) => `the pay for load #${load}`,
+  owedBillParking: (truck: number) => `a night's parking for Truck ${truck}`,
+  owedBillInvoice: "an invoice",
+  owedBillLoad: (load: number) => `a bill on load #${load}`,
+  owedBillShop: "a shop bill",
+  owedBillOther: "a bill",
+  // Page batch P30, item 1: at a person's company's wind-up start (solvency.ts startLiquidation; windUpSettled): what was
+  // handed in to pay its debts. Either part left out at zero.
+  windUpSettled: (deposit: string | null, paper: string | null) =>
+    deposit && paper
+      ? `The lessor's deposit of ${deposit} FD and ${paper} FD of invoices owed to you went to your company's debts.`
+      : deposit
+        ? `The lessor's deposit of ${deposit} FD went to your company's debts.`
+        : `${paper} FD of invoices owed to you went to your company's debts.`,
+  // At its restart (solvency.ts restart; restarted): the free lease, the days since the wind-up began, which wind-up this
+  // was, and the invoices other companies owed it, not yet due, that went to the factor (`paper` null at none).
+  restarted: (days: number, nth: string, paper: string | null) =>
+    `Your company restarts on the free lease after ${days === 1 ? "1 day" : `${days} days`}: its ${nth} wind-up.${paper ? ` ${paper} FD of invoices other companies owed you, not yet due, went to the factor and pay your company nothing.` : ""}`,
+  // Page batch P30, item 2: Money's card of bills held back (owedui.ts heldBackFor; Company.owedTo).
+  heldTitle: "Held back",
+  heldYouOwe: "You hold back for others",
+  heldOwedYou: "Others hold back for you",
+  heldRow: (name: string, fd: string, since: string) => `${name} · ${fd} FD · since ${since}`,
+  heldTotal: (fd: string) => `${fd} FD in all`,
+  heldYouOweNote: "Bills you couldn't pay in full from your cash and the Reserve. They go out each week, oldest first, as your cash and the Reserve climb back to zero. If your company is wound up first, they are lost.",
+  heldOwedYouNote: "Bills other companies couldn't pay you in full. Each comes as that company's cash recovers, or is lost if it is wound up.",
+  // Page batch P30, item 3: the debt countdown's explain row for the deposit the wind-up check counts (solvency.ts windUpFd,
+  // leaseDepositFd), and the parts' words (reserveui.ts windUpParts).
+  explainDepositRow: "The lessor's deposit",
+  windUpCash: "Cash",
+  windUpCashReserve: "Cash and the Reserve",
+  windUpCashDeposit: "Cash and the lessor's deposit",
+  windUpAll: "Cash, the Reserve and the lessor's deposit",
+  // Page batch P30, item 4: a tractor leased to or from another company (playerLeases.ts, for a person's company): the most
+  // the weekly rent may be, at the field (offerLease); what taking it needs in hand (takeLease, solvency.ts holdsFd); a
+  // hand-back inside the minimum term (endPlayerLease).
+  leaseRentCap: (cap: string, share: string, value: string) => `At most ${cap} FD a week: ${share} of the tractor's ${value} FD value.`,
+  leaseTakeNeeds: (weeks: string, need: string, holds: string) => `Taking it needs ${weeks} in hand: ${need} FD. You hold ${holds} FD.`,
+  leaseTakeGo: "Lease it",
+  // The ask before a lease is taken (leaseui.ts leaseTakeTap): the rent and the minimum term and their total, the day it
+  // can go back free, the cost of a hand-back before then, and, where the bounds bind the company, what it holds.
+  leaseTakeAsk: (rent: string, weeks: number, total: string, free: string, holds: string | null) =>
+    `Lease this tractor at ${rent} FD a week for at least ${weeks === 1 ? "1 week" : `${weeks} weeks`}: ${total} FD in all. It can go back free from ${free}; handing it back before then costs the rest of the term.${holds === null ? "" : ` You hold ${holds} FD.`}`,
+  leaseBackShort: (truck: number, day: string, owed: string, holds: string) => `Handing Truck ${truck} back before ${day} costs the rest of its term, ${owed} FD, and you hold ${holds} FD. It goes back free from ${day}.`,
+  ownerReturnConfirmHeld: (truck: number, crew: string | null, owed: string, holds: string, free: string) =>
+    `Return Truck ${truck} to its owner? Before ${free} it costs the rest of the lease's minimum term, ${owed} FD, from cash; you hold ${holds} FD. It goes back free from ${free}.${crew === null ? "" : crew === "you" ? " You stay on with no truck." : ` ${crew} ${crew.includes(" and ") ? "stay" : "stays"} on with no truck.`} It can't be undone.`,
+  // Page batch P30, item 6: a load whose claims are priced on Book now, its hand bid having won it under Book now
+  // (windows.claimsOnBookNow; Load.claimRate).
+  claimOnBookNow: (rate: string) => `Your bid won it under Book now, so a release, no-show or late claim on it is priced on Book now, ${rate}/mi.`,
+  explainClaimBookNow: "Book now's pay, which claims on it are priced on",
+  // Page batch P30, item 7: under a person's pay control (labor.ts payFloor with the company, fmtPay), and a poach offer's
+  // sign-on bonus before the tap (labor.hiring.bonusHeld: the bonus with those of the company's other open offers, against
+  // what it holds).
+  payFloorLine: (pay: string, share: string) => `The least you may pay: ${pay}, ${share} of their market rate.`,
+  poachBonus: (name: string, bonus: string, others: string | null, holds: string) => `A sign-on bonus of ${bonus} FD is due when ${name} moves${others ? `, and your other open offers need ${others} FD more` : ""}. You hold ${holds} FD.`,
+  letGoSeverancePeak: (fd: string, weeks: number, days: number) => `${fd} FD of severance: ${weeks} weeks of the most they were paid since you hired them, let go within ${days} days of hiring.`,
+  // Page batch P30, item 9: a load held for local carriers whose pickup closes before the round it opens to everyone at
+  // (board.ts localClosesFirst): `when`, the pickup's close.
+  wallLocalCloses: (when: string) => `Held for local carriers until its pickup closes, ${when}: it won't open to everyone.`,
+  // Page batch P30, item 8: the lender's take at a delivery (equipmentFinance.purchase.seizeAtDelivery; purchaseLoans.ts loanToSeizeAtDelivery).
+  loanTakeDelivery: (truck: number, day: string) =>
+    `The lender takes Truck ${truck} when it next delivers, once the load is paid, or at the weekly check on ${day} if it's idle or parked at a hub then, whichever comes first. A load booked ahead for it goes back on the board with no claim on you.`,
 } as const);
 
 /** Explanations that replace copy.ts EXPLAIN's (ui/Explain.tsx reads these first); fold in with the rest. */

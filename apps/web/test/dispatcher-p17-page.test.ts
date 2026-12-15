@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { bookLoad, companyAccount, dayOf, dispatcherWouldBid, dispatchLogWithNoBids, freeOf, hubMiles, logDispatch, logNoBid, mayTakeWhy, nextRoundT, placeLegMiles, placeOfHub, reachLimit, roundT, Run, type Company, type DispatchLogEntry, type Load, type NoBidEntry, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
-import { boardRows, type BoardRow } from "../src/board.js";
+import { boardRows, localClosesFirst, localOpensWords, type BoardRow } from "../src/board.js";
 import { WALL } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { FLOOR_MAX_PCT, formOf, ordersFrom } from "../src/dispatcherform.js";
@@ -265,7 +265,8 @@ describe("1(e): a load in its locals-first round, for a carrier that is not loca
       l.localUntilRound = g.w.round + 2;
       fresh(g);
       expect(nextThree(g.w, c, truck).some((x) => x.row.l.id === l.id)).toBe(false);
-      expect(rowOf(g, c, truck, l).block).toBe(WALL.localFirst(rowOf(g, c, truck, l).block!.match(/from (\d\d:\d\d)/)![1]!));
+      // Page batch P30, item 9: the hour the hold opens to a visitor, read from the hold; a pickup that closes first says so.
+      expect(rowOf(g, c, truck, l).block).toBe(localClosesFirst(g.w, l) ? PENDING.wallLocalCloses(whenAt(g.w, l.latestPickupT!)) : WALL.localFirst(localOpensWords(g.w, l)));
     });
   });
 });

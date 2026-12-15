@@ -42,8 +42,8 @@ describe("item 1: a loan in default is listed, never 'No loans', and the truck s
     const loan = loanOn(w, c, t.id, 30_000, 0, "defaulted", 2);
     expect(defaultedLoans(w, c)).toEqual([{ kind: "purchase", id: loan.id, truckId: t.id, owedFd: 30_000 }]);
     expect(truckDefault(w, t)?.id).toBe(loan.id);
-    // A purchase loan's truck goes at a weekly check (seize, from weeklyPurchaseLoans), named by its day.
-    expect(loanTakeLine(w, defaultedLoans(w, c)[0]!, n)).toBe(PENDING.loanTakeWeekly(t.id, weekdayDate(nextWeeklyCheckDay(w))));
+    // A purchase loan's truck goes at its next delivery or a weekly check (seize, from weeklyPurchaseLoans), the check named by its day.
+    expect(loanTakeLine(w, defaultedLoans(w, c)[0]!, n)).toBe(PENDING.loanTakeDelivery(t.id, weekdayDate(nextWeeklyCheckDay(w))));
     // An equipment loan's at a day's end (repossessDefaults); a truck on order once it's handed over.
     expect(loanTakeLine(w, { kind: "equipment", id: 1, truckId: t.id, owedFd: 1 }, n)).toBe(PENDING.loanTakeDaily(t.id));
     expect(loanTakeLine(w, { kind: "purchase", id: 1, truckId: 0, owedFd: 1 }, n)).toBe(PENDING.loanTakeOnOrder);

@@ -1,4 +1,6 @@
 import { Window } from "../Window.js";
+import { leaseTakeNeed, leaseTakeTap } from "../../leaseui.js";
+import { TwoTap } from "../SitsUI.js";
 import type { JSX } from "preact";
 import type { Equipment, TractorTier } from "@lanes/config";
 import {
@@ -274,14 +276,30 @@ export function Showroom(): JSX.Element {
         offers.map((o) => {
           const t = w.trucks[o.truckId - 1]!;
           const owner = w.companies[o.lessorId - 1];
+          // Page batch P30, item 4: the weeks' rent taking it needs in hand, beside what the company holds (leaseui.ts).
+          const need = leaseTakeNeed(w, me(), o);
           return (
-            <div class="row" key={o.id}>
-              <span>
-                {TIER_NAME[t.tier]} · {PENDING.conditionSince(pct(condition(w.cfg, t)))} · {Math.round(t.odometer / 1000)}k mi · {PENDING.truckIn(truckPlace(w, t.place))} · <Num>{fd(o.weeklyFd)}</Num> FD a week, {o.minWeeks} weeks minimum · from {owner?.name ?? "?"} (value {fd(truckValue(w, t))})
-              </span>
-              <Btn sm onClick={() => act({ type: "take_lease", offerId: o.id }, "Leased: it joins your fleet where it stands, with your trailer")}>
-                Lease it
-              </Btn>
+            <div class="stack" key={o.id}>
+              <div class="row">
+                <span>
+                  {TIER_NAME[t.tier]} · {PENDING.conditionSince(pct(condition(w.cfg, t)))} · {Math.round(t.odometer / 1000)}k mi · {PENDING.truckIn(truckPlace(w, t.place))} · <Num>{fd(o.weeklyFd)}</Num> FD a week, {o.minWeeks} weeks minimum · from {owner?.name ?? "?"} (value {fd(truckValue(w, t))})
+                </span>
+                {/* Page batch P30: one ask before the lease binds the company for its term (leaseui.ts leaseTakeTap). */}
+                {need?.short === true ? (
+                  <Btn sm disabled>
+                    {PENDING.leaseTakeGo}
+                  </Btn>
+                ) : (
+                  <TwoTap t={{ id: o.truckId }} x={leaseTakeTap(w, me(), o)} go={() => act({ type: "take_lease", offerId: o.id }, "Leased: it joins your fleet where it stands, with your trailer")}>
+                    {(tap) => (
+                      <Btn sm onClick={tap}>
+                        {PENDING.leaseTakeGo}
+                      </Btn>
+                    )}
+                  </TwoTap>
+                )}
+              </div>
+              {need ? <p class={need.short ? "small warn leasetake" : "small muted leasetake"}>{need.line}</p> : null}
             </div>
           );
         })

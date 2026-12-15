@@ -7,7 +7,7 @@ import { marketLine } from "../../hubcard.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidFieldWhy, bidOfField, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
+import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
 import { cls, fdFull, grouped, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
@@ -547,7 +547,11 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const bidProfit = liveBid === null ? 0 : profitOver(w, truck, liveBid, r.be, l.miles, l);
   // The player round of 2026-11-24: a BID the field shuts says why, under the field (the words the press would have said).
   const fieldWhy = bidFieldWhy(l, bidText, bid);
-  const bidWhy = fieldWhy === "bad" ? PENDING.bidNotARate : fieldWhy === "ceiling" ? ANSWER.ceiling(bidCeiling(l).toFixed(2)) : fieldWhy === "empty" ? PENDING.bidEmpty : null;
+  // Page batch P30, item 5: a bid under the engine's floor (half of Book now for a person's company; the lane's floor on a
+  // load a player's brokerage posted) is said under the field in the engine's own words, and BID is shut (board.ts).
+  const floorWhy = liveBid !== null ? bidFloorWhy(w, me(), l, liveBid) : null;
+  const laneFloor = laneFloorLine(w, me(), l);
+  const bidWhy = fieldWhy === "bad" ? PENDING.bidNotARate : fieldWhy === "ceiling" ? ANSWER.ceiling(bidCeiling(l).toFixed(2)) : fieldWhy === "empty" ? PENDING.bidEmpty : floorWhy;
   // The bid's controls: shut with the load's wall, open through a locals-first hold's last round (filed for the opening).
   const bidShut = !!r.block && !r.files;
   // The engine's reach for a bid by hand is market to market (actions.ts place_bid, hubMiles), where Book now's is the
@@ -630,11 +634,13 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     if (why === "ceiling") return setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
     const bid = bidOfField(l, bidText, bidState, hi);
     if (bid === null) return;
+    const under = bidFloorWhy(w, me(), l, bid); // page batch P30, item 5
+    if (under) return setNote({ text: under, bad: true });
     const answer = ANSWER.bid(bid.toFixed(2), w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, nextRoundHour());
     const res = await order({ type: "place_bid", truckId: truck.id, loadId: l.id, rate: bid }, answer);
     if (!res.ok) return setNote({ text: refusal(res.reason), bad: true });
     // Filed for a locals-first load's opening round: the director's line, with its hub and hour.
-    if (r.files) iuliiaSayText(PENDING_RULES.bidFiled(w.net.hubs[l.origin]!.name, nextRoundHour()));
+    if (r.files) iuliiaSayText(PENDING_RULES.bidFiled(w.net.hubs[l.origin]!.name, localOpensWords(w, l))); // page batch P30, item 9
     else iuliiaSay("load:bid");
     S.handBids.set(l.id, { rate: bid, be: r.be, truckId: truck.id, from: w.net.places[l.originPlace]!.name, to: w.net.places[l.destPlace]!.name, ...(r.files ? { filed: true } : {}), ...(windowsOn(w) && l.latestPickupT !== undefined ? { closes: l.latestPickupT } : {}) });
     S.handLoads.add(l.id);
@@ -813,10 +819,11 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       {bidHere ? <p class="small bidinhere">{PENDING.bidInHere(mine!.rate.toFixed(2), nextRoundHour())}</p> : null}
       {betLine && !bidShut ? <p class="small muted betline">{betLine}</p> : null}
       {bidOut && !bidShut ? <p class="small muted">{PENDING.bidReach(Math.floor(handMi))}</p> : null}
-      {bidWhy && !bidShut && !bidOut && note?.text !== bidWhy ? <p class={cls("small", fieldWhy === "empty" ? "muted" : "bad")}>{bidWhy}</p> : null}
+      {laneFloor && !bidShut && !floorWhy ? <p class="small muted lanefloor">{laneFloor}</p> : null}
+      {bidWhy && !bidShut && !bidOut && note?.text !== bidWhy ? <p class={cls("small", fieldWhy === "empty" ? "muted" : "bad", floorWhy && !fieldWhy ? "bidfloor" : false)}>{bidWhy}</p> : null}
       <div class="actions pinned">
         {/* leverage.localHoldHandBids: the hold's last round files a bid for the opening instead of the first-call wall. */}
-        {r.files ? <p class="small">{PENDING_RULES.bidFilesFor(nextRoundHour())}</p> : r.block ? <p class="bad small">{blockLine(r.block)}</p> : null}
+        {r.files ? <p class="small">{PENDING_RULES.bidFilesFor(localOpensWords(w, l))}</p> : r.block ? <p class="bad small">{blockLine(r.block)}</p> : null}
         {/* A refusal or an answer, at the block's top: it grows upward from there, so nothing below it moves. */}
         {note ? <p class={cls("small", note.bad && "bad")}>{note.text}</p> : null}
         {/* Client batch 8a item 46: shut with its reason when the truck has no driver, never refused after the tap. */}
@@ -847,7 +854,10 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
               if (read.kind !== "rate") return;
               // Client batch 8a items 4 and 61: over the ceiling is said and the field keeps the bid it had; under
               // break-even is kept, its loss said under the field.
+              // Page batch P30, item 5: under the engine's floor its words are said here too, as the ceiling's are (board.ts bidFloorWhy).
+              const under = bidFloorWhy(w, me(), l, read.rate);
               if (overCeiling(l, read.rate)) setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
+              else if (under) setNote({ text: under, bad: true });
               else {
                 clearRefusal();
                 setBid(Math.round(Math.min(hi, clampToCeiling(l, read.rate)) * 100) / 100);
@@ -871,7 +881,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             {(tap) => (
               <Btn
                 primary={!bookUp && liveBid !== null}
-                disabled={bidShut || bidOut || liveBid === null}
+                disabled={bidShut || bidOut || liveBid === null || floorWhy !== null}
                 // Batch M1: pressed while the field is being typed in, the field keeps its focus, so a phone's keyboard doesn't
                 // close and drop the pinned row under the finger before the tap ends (rule 4.4); the typed figure is the bid.
                 onPointerDown={(ev) => {

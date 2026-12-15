@@ -105,7 +105,10 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
                     `<b>The truck matters too.</b> One over ${ef.purchase.collateral.freeYears} years old needs ${pct(ef.purchase.collateral.downPerYear)} more down for each year past that, and one past ${n(ef.purchase.collateral.freeMiles)} miles ${pct(ef.purchase.collateral.downPer100kMi)} more for each 100,000 miles, up to ${pct(ef.purchase.collateral.maxDownShare)} down in all; an older truck's rate is a little higher and its loan shorter, paid off by the time it's ${ef.purchase.collateral.payoffYears} years old. Over ${ef.purchase.collateral.declineOverYears} years or ${n(ef.purchase.collateral.declineOverMiles)} miles, it's cash only. A company under ${ef.purchase.collateral.newBusiness.years === 1 ? "a year" : `${ef.purchase.collateral.newBusiness.years} years`} old puts ${pct(ef.purchase.collateral.newBusiness.downAdd)} more down.`,
                   ]
                 : []),
-              `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck the next time it's idle at a hub, at its market value, and your stake covers what that doesn't.`,
+              // Page batch P30, item 8: equipmentFinance.purchase.seizeAtDelivery, the truck taken at its next delivery too.
+              ef.purchase.seizeAtDelivery === true
+                ? `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck when it next delivers, once that load is paid, or at a weekly check that finds it idle at a hub, whichever comes first, at its market value, and your stake covers what that doesn't. A load booked ahead for it goes back on the board with no claim on you.`
+                : `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck the next time it's idle at a hub, at its market value, and your stake covers what that doesn't.`,
             ])
           : "") +
         (equipmentFinanceLends(cfg)
