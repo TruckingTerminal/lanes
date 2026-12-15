@@ -432,6 +432,12 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // A company pays another what it holds, up to the bill, where either is a person's company; the rest is held back for the
   // payee and paid as the payer's cash climbs back above zero (solvency.ts payCompany, releaseOwed).
   "insolvency.paysFromHoldings": true,
+  // A person's company offers a tractor for lease at a weekly rent of at most 3% of its value, takes a lease only while it
+  // holds two weeks' rent, and hands one back inside its minimum term only while it holds the rest of the term
+  // (playerLeases.ts).
+  "assets.playerLeases.cashBacked": true,
+  // A tractor a person's company leases in from another company is not owned by it (playerLeases.ts ownsTruck).
+  "assets.leasedInNotOwned": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

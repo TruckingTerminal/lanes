@@ -774,7 +774,25 @@ export const economyConfig = {
     // Player lessors: an owner leases a tractor to another carrier by the week, for a minimum term it
     // sets. The tractor runs under the lessee (its costs, its trailer, its insurance); the title, the
     // rebuilds and the scrap stay the lessor's. The free path keeps its NPC lease.
-    playerLeases: { weeklyFdRange: [50, 10_000] as const, maxMinWeeks: 52 },
+    // `cashBacked` (the director's ruling 2 of 2026-12-14; playerLeases.ts), for a person's company: an offer's weekly rent
+    // is at most `maxWeeklyShareOfValue` of the tractor's value when it is offered (dealer.ts truckValue, the tractor
+    // alone); a lease is taken only while the lessee holds `takeWeeks` weeks' rent (cash and the Reserve, solvency.ts
+    // holdsFd, the figure payCompany pays from); a hand-back inside the minimum term is refused unless the lessee holds
+    // the rest of the term. Nothing moves at the take. A bot's offers, takes and hand-backs are unchanged. Off (and
+    // absent): as before.
+    playerLeases: {
+      weeklyFdRange: [50, 10_000] as const,
+      maxMinWeeks: 52,
+      takeWeeks: 2,
+      maxWeeklyShareOfValue: 0.03,
+      ...({ cashBacked: false } as { cashBacked?: boolean }),
+    },
+    // `leasedInNotOwned` (the director's ruling 6a of 2026-12-14; playerLeases.ts ownsTruck): a tractor a person's company
+    // leases in from another company is not owned by it: the logbook's owned-truck count (truck1, truck5), the NPC extra
+    // lease's owned truck first (capacity.ts leaseTruck), the first truck's dealer supply and the spare-trailer count
+    // (actions.ts buy_asset, buy_trailer) and the factoring log's owned count at a liquidation (solvency.ts). Off (and
+    // absent): any tractor bought outright counts as owned by the company that runs it.
+    ...({ leasedInNotOwned: false } as { leasedInNotOwned?: boolean }),
   },
 
   // §Circular economy — two ledgers: secondary sales pay the seller 95% and the

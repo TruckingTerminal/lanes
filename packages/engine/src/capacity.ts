@@ -6,6 +6,7 @@ import { companyAccount } from "./ledger.js";
 import { weeklyMinimumRentFd } from "./economics.js";
 import type { Company, Truck } from "./types.js";
 import { leaseValueFd } from "./wear.js";
+import { ownsTruck } from "./playerLeases.js";
 import { createTruck, detachTruck, type World } from "./world.js";
 
 /**
@@ -27,7 +28,7 @@ export function leaseTruck(w: World, c: Company, trailer: Equipment): string | n
   if (c.role !== "carrier") return "only carriers run trucks in Phase 0";
   if (c.liquidatingSince !== null) return "in liquidation";
   const fleet = w.trucksByCompany.get(c.id)!;
-  if (!fleet.some((t) => t.lease === "owned")) return "extra leases need an owned truck first";
+  if (!fleet.some((t) => ownsTruck(w, t))) return "extra leases need an owned truck first"; // assets.leasedInNotOwned
   if (fleet.length + ordersOf(w, c.id).length >= truckCap(w, c)) return "company truck cap";
   if (lessorTrucksOf(w, c.id).length >= rules.maxPerCompany) return "company lease cap";
   if (w.lessor.out >= w.lessor.fleet) return "the lessor has nothing left to lease";

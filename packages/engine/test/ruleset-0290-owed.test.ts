@@ -50,12 +50,16 @@ const net = buildNetwork(hubs, LIVE);
 const DAL = net.hubs.findIndex((h) => h.id === "DAL");
 const HOU = net.hubs.findIndex((h) => h.id === "HOU");
 
-// The live levers (the switch on), no breakdowns, the unlock ladder off.
-const ON: EconomyConfig = {
-  ...LIVE,
-  breakdowns: { ...LIVE.breakdowns, per1000MiNew: 0 },
-  unlockLadder: { ...LIVE.unlockLadder, enabled: false, beta: { ...LIVE.unlockLadder.beta, enabled: false } },
-};
+// The live levers (the switch on), no breakdowns, the unlock ladder off, and a lease's hold checks off
+// (assets.playerLeases.cashBacked, ruleset-0290-leases), so a hand-back short of the term reaches the payment.
+const ON: EconomyConfig = applyLevers(
+  {
+    ...LIVE,
+    breakdowns: { ...LIVE.breakdowns, per1000MiNew: 0 },
+    unlockLadder: { ...LIVE.unlockLadder, enabled: false, beta: { ...LIVE.unlockLadder.beta, enabled: false } },
+  },
+  { "assets.playerLeases.cashBacked": false },
+);
 const OFF = applyLevers(ON, { "insolvency.paysFromHoldings": false });
 
 const world = (cfg: EconomyConfig, seed = 7): World => createWorld({ cfg, net, feeds: neutralFeeds, seed });

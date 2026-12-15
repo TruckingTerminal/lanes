@@ -18,7 +18,7 @@ import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrail
 import { scrapOwnedTractor } from "./assets.js";
 import { dealershipPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, tradeIn } from "./dealerships.js";
 import { cancelPurchaseLoan, collateralOf, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, purchaseTerms } from "./purchaseLoans.js";
-import { endPlayerLease, leasedOut, offerLease, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
+import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
 import { facilitiesOf, facilityEquipment } from "./demand.js";
 import { borrow, deposit, repayLoan, withdraw } from "./finance.js";
@@ -661,7 +661,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         company.firstOwnedTruckDay ??= dayOf(w.t, cfg);
         return { ok: true };
       }
-      const firstTruck = !fleet.some((t) => t.lease === "owned") && ordersOf(w, company.id).length === 0;
+      const firstTruck = !fleet.some((t) => ownsTruck(w, t)) && ordersOf(w, company.id).length === 0; // assets.leasedInNotOwned
       if (availableSupplyFor(w, kind, action.tier, action.trailer, firstTruck) <= 0) return { ok: false, reason: "PoC supply exhausted" };
       // The NPC dealer: list price; while a player dealership is open, the backstop's premium and longer wait.
       // A big fleet buys at fleet pricing (scale.ts).
@@ -756,7 +756,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (inCloseWindow(w)) return LOCKED;
       const owned = ownedTrailers(w, company).length + trailerOrdersOf(w, company.id).length;
       if (owned >= trailerCap(w, company)) return { ok: false, reason: "no room in the yard" };
-      const tractors = w.trucksByCompany.get(company.id)!.filter((t) => t.lease === "owned").length + tractorOrdersOf(w, company.id).length;
+      const tractors = w.trucksByCompany.get(company.id)!.filter((t) => ownsTruck(w, t)).length + tractorOrdersOf(w, company.id).length; // assets.leasedInNotOwned
       if (company.yard === "none" && owned >= tractors) return { ok: false, reason: "a spare trailer needs a yard" };
       if (action.dealershipId) {
         const b = w.businesses[action.dealershipId - 1];

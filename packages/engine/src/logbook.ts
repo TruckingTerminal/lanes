@@ -20,6 +20,7 @@ import { isManager } from "./labor.js";
 import type { Company, Logbook, Role } from "./types.js";
 import type { World } from "./world.js";
 import { failuresSince } from "./reputation.js";
+import { ownsTruck } from "./playerLeases.js";
 
 type Path = "honest" | "criminal";
 
@@ -50,7 +51,8 @@ const tenure = (w: World, lb: Logbook, years: number, loads: number) => day(w) -
 
 /** A company's running operating result (as token.ts counts it). */
 const operating = (w: World, c: Company) => c.operating.revenueFd - c.operating.costFd + facilitiesOf(w, c.id).reduce((s, f) => s + f.netFd, 0);
-const ownedTrucks = (w: World, c: Company) => (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.lease === "owned" && t.status !== "retired").length;
+// assets.leasedInNotOwned: a tractor leased in from another company is not one of a person's company's own.
+const ownedTrucks = (w: World, c: Company) => (w.trucksByCompany.get(c.id) ?? []).filter((t) => ownsTruck(w, t) && t.status !== "retired").length;
 
 export const MILESTONES: Milestone[] = [
   // The honest path.

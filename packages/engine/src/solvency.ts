@@ -9,7 +9,7 @@ import { signPolicy } from "./insurance.js";
 import { releaseAll } from "./labor.js";
 import { listTrailer, listTruck } from "./market.js";
 import { trailersOf } from "./trailers.js";
-import { endPlayerLease, leasedOut } from "./playerLeases.js";
+import { endPlayerLease, leasedOut, ownsTruck } from "./playerLeases.js";
 import { withdrawSalesOf } from "./assetSales.js";
 import type { Company, OwedCount, OwedEntry } from "./types.js";
 import { chargeSettlement } from "./settlement.js";
@@ -80,6 +80,15 @@ export const owedAccount = (companyId: number) => `co:owed:${companyId}`;
 const cents = (fd: number) => Math.round(fd * 100) / 100;
 
 /**
+ * What a company holds to pay another with: its cash and its Reserve (cashReserve.ts reserveHeldFd). The one figure
+ * payCompany pays from, releaseOwed releases against and assets.playerLeases.cashBacked checks a lease's take and
+ * hand-back against (playerLeases.ts).
+ */
+export function holdsFd(w: World, companyId: number): number {
+  return w.ledger.balance(companyAccount(companyId)) + reserveHeldFd(w, companyId);
+}
+
+/**
  * One company pays another `fd` (insolvency.paysFromHoldings, the director's ruling 1 of 2026-12-14), and returns the part
  * paid now. With the switch off, or with neither side a person's company, it posts in full. Otherwise the payer pays what
  * it holds (cash and the Reserve), up to the bill; the rest is charged to it all the same, posted to co:owed:<payer id> and
@@ -93,7 +102,7 @@ export function payCompany(w: World, payer: Company, payeeId: number, fd: number
     w.ledger.post(w.t, from, to, fd, ref);
     return fd;
   }
-  const held = w.ledger.balance(from) + reserveHeldFd(w, payer.id);
+  const held = holdsFd(w, payer.id);
   const now = Math.min(fd, Math.max(0, held));
   const rest = cents(fd - now);
   if (rest < 0.01) {
@@ -149,7 +158,7 @@ export function releaseOwed(w: World, only?: Company): void {
     if (!list || list.length === 0 || c.retiredDay !== undefined) continue;
     const acct = owedAccount(c.id);
     const heldBack = w.ledger.balance(acct);
-    const holds = w.ledger.balance(companyAccount(c.id)) + reserveHeldFd(w, c.id);
+    const holds = holdsFd(w, c.id);
     let pay = cents(Math.min(heldBack, Math.max(0, heldBack + holds)));
     let paidOut = 0;
     while (pay >= 0.01 && paidOut < list.length) {
@@ -214,7 +223,7 @@ export function startLiquidation(w: World, c: Company): void {
   // The factoring log (payment terms): who went under, and with how many owned trucks.
   if (w.cfg.token.payment.enabled) {
     let owned = 0;
-    for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.lease === "owned") owned++;
+    for (const t of w.trucksByCompany.get(c.id) ?? []) if (ownsTruck(w, t)) owned++; // assets.leasedInNotOwned
     factoringLog(w).liquidations.push({ companyId: c.id, day: dayOf(w.t, w.cfg), ownedTrucks: owned });
   }
   c.liquidatingSince = dayOf(w.t, w.cfg);
