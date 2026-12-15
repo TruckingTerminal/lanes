@@ -10,6 +10,7 @@ import type { RoadEdge, RoadNetwork, Route } from "@lanes/data";
 import { clamp, fuelPrice } from "./economics.js";
 import { priceIndex } from "./items.js";
 import { companyAccount } from "./ledger.js";
+import { payCompany } from "./solvency.js";
 import { chargeSalesTax } from "./salesTax.js";
 import { lockCost, stakeDiscount } from "./staking.js";
 import { reeferUnit } from "./equipment.js";
@@ -246,8 +247,8 @@ export function parkForTheNight(w: World, truck: Truck, site: TruckStopSite | nu
     c.operating.costFd += burned;
   }
   if (stop && stop.ownerId !== c.id && stop.parkingFd > 0.005) {
-    w.ledger.post(w.t, companyAccount(c.id), companyAccount(stop.ownerId), stop.parkingFd, `rest:${truck.id}`);
-    stop.netFd += stop.parkingFd;
+    // insolvency.paysFromHoldings: what the truck's company holds, the rest held back; the stop counts what it is paid.
+    stop.netFd += payCompany(w, c, stop.ownerId, stop.parkingFd, `rest:${truck.id}`, { businessId: stop.id });
     c.operating.costFd += stop.parkingFd + chargeSalesTax(w, c.id, stop.parkingFd, `rest:${truck.id}`);
   }
   const p = cfg.businesses.parking;

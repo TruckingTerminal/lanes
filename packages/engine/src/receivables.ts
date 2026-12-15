@@ -21,6 +21,7 @@ import { loadCreditPremium, recordPayment } from "./credit.js";
 import { noteEmissionCommitment, type NpcPayKind } from "./emission.js";
 import { companyAccount } from "./ledger.js";
 import { payClaim, poolAccount, poolLineCash, poolMarkup, poolsOn } from "./pools.js";
+import { payCompany } from "./solvency.js";
 import { stakeAccount } from "./staking.js";
 import type { Company, FactoringLog, Load, Receivable } from "./types.js";
 import { companyById, operatingTrucks, type World } from "./world.js";
@@ -256,7 +257,9 @@ function settleBrokerPaper(w: World, payer: Company, r: Receivable): void {
     return;
   }
   if (npcHolder) log.overdraftFd += rest;
-  w.ledger.post(w.t, companyAccount(payer.id), to, rest, ref);
+  // insolvency.paysFromHoldings: to a company holder, what the payer holds pays and the rest is held back for it.
+  if (r.holder > 0) payCompany(w, payer, r.holder, rest, ref);
+  else w.ledger.post(w.t, companyAccount(payer.id), to, rest, ref);
 }
 
 /**
@@ -282,8 +285,12 @@ export const paperOpen = (w: World, companyId: number) => w.receivables.some((r)
 
 function payNow(w: World, b: Bill, amountFd: number): void {
   if (amountFd <= 0) return;
-  const from = b.payer === 0 ? b.faucet! : companyAccount(b.payer);
-  w.ledger.post(w.t, from, companyAccount(b.payee.id), amountFd, b.ref);
+  // insolvency.paysFromHoldings: a company payer pays what it holds and the rest is held back for the payee.
+  if (b.payer !== 0) {
+    payCompany(w, companyById(w, b.payer), b.payee.id, amountFd, b.ref);
+    return;
+  }
+  w.ledger.post(w.t, b.faucet!, companyAccount(b.payee.id), amountFd, b.ref);
 }
 
 /** The stake a factoring contract takes: two weeks of invoices, sized by the fleet, or a flat sum for a broker or shipper. None under the contract. */
@@ -588,7 +595,9 @@ export function settleReceivable(w: World, r: Receivable): void {
   }
   // Paid with cash in hand, or from an overdraft: the difference is the credit record.
   if (!own) recordPayment(payer, r.amountFd, w.ledger.balance(companyAccount(payer.id)) < r.amountFd);
-  w.ledger.post(w.t, companyAccount(payer.id), toAcct, r.amountFd, `receivable:${r.id}`);
+  // insolvency.paysFromHoldings: to a company holder, what the payer holds pays and the rest is held back for it.
+  if (r.holder > 0) payCompany(w, payer, r.holder, r.amountFd, `receivable:${r.id}`);
+  else w.ledger.post(w.t, companyAccount(payer.id), toAcct, r.amountFd, `receivable:${r.id}`);
 }
 
 /**

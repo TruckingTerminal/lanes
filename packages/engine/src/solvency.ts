@@ -11,7 +11,8 @@ import { listTrailer, listTruck } from "./market.js";
 import { trailersOf } from "./trailers.js";
 import { endPlayerLease, leasedOut } from "./playerLeases.js";
 import { withdrawSalesOf } from "./assetSales.js";
-import type { Company } from "./types.js";
+import type { Company, OwedCount, OwedEntry } from "./types.js";
+import { chargeSettlement } from "./settlement.js";
 import { trailerValue, truckValue } from "./dealer.js";
 import { forfeitAirdrop } from "./token.js";
 import { releaseStake } from "./staking.js";
@@ -20,7 +21,8 @@ import { holdsRestart, retireCompany, windsUpFleet } from "./population.js";
 import { settlePayables, settleReceivablesHeld } from "./receivables.js";
 import { releaseYard } from "./items.js";
 import { releaseBusinesses } from "./businesses.js";
-import { createTruck, freshPaperwork, newSafetyRecord, type World } from "./world.js";
+import { lockFreePathPay, payLeaseShare } from "./trips.js";
+import { companyById, createTruck, freshPaperwork, newSafetyRecord, type World } from "./world.js";
 import { repRefile, repRestart, safetyPart, setThreeParts, threePartsOn } from "./reputation.js";
 
 /**
@@ -70,6 +72,127 @@ export function chargeHoldingCost(w: World): void {
 export function windUpFd(w: World, c: Company): number {
   const cash = w.ledger.balance(companyAccount(c.id));
   return w.cfg.insolvency.countReserve === true && reserveOn(w) ? cash + reserveHeldFd(w, c.id) : cash;
+}
+
+/** insolvency.paysFromHoldings: the payer's own account holding what it could not pay, for its payees (Company.owedTo). */
+export const owedAccount = (companyId: number) => `co:owed:${companyId}`;
+
+const cents = (fd: number) => Math.round(fd * 100) / 100;
+
+/**
+ * One company pays another `fd` (insolvency.paysFromHoldings, the director's ruling 1 of 2026-12-14), and returns the part
+ * paid now. With the switch off, or with neither side a person's company, it posts in full. Otherwise the payer pays what
+ * it holds (cash and the Reserve), up to the bill; the rest is charged to it all the same, posted to co:owed:<payer id> and
+ * listed in payer.owedTo for the payee, with `count`, what the payee's books count when releaseOwed pays it. The caller
+ * counts the part paid now. Both sides are told (GameEvent heldBack).
+ */
+export function payCompany(w: World, payer: Company, payeeId: number, fd: number, ref: string, count?: OwedCount): number {
+  const from = companyAccount(payer.id);
+  const to = companyAccount(payeeId);
+  if (w.cfg.insolvency.paysFromHoldings !== true || !(payer.human || companyById(w, payeeId).human)) {
+    w.ledger.post(w.t, from, to, fd, ref);
+    return fd;
+  }
+  const held = w.ledger.balance(from) + reserveHeldFd(w, payer.id);
+  const now = Math.min(fd, Math.max(0, held));
+  const rest = cents(fd - now);
+  if (rest < 0.01) {
+    w.ledger.post(w.t, from, to, fd, ref);
+    return fd;
+  }
+  w.ledger.post(w.t, from, to, now, ref);
+  w.ledger.post(w.t, from, owedAccount(payer.id), rest, ref);
+  const day = dayOf(w.t, w.cfg);
+  const list = (payer.owedTo ??= []);
+  const last = list[list.length - 1];
+  // The same bill again on the same day to the same payee (a leg's fuel blocks at one station) stands as one entry.
+  if (last && last.to === payeeId && last.ref === ref && last.day === day && sameCount(last.count, count)) last.fd = cents(last.fd + rest);
+  else list.push({ to: payeeId, fd: rest, ref, day, ...(count ? { count: { ...count } } : {}) });
+  const ev = { kind: "heldBack" as const, payerId: payer.id, payeeId, billFd: fd, paidFd: now, heldFd: rest, ref };
+  w.listener?.({ ...ev, companyId: payer.id });
+  w.listener?.({ ...ev, companyId: payeeId });
+  return now;
+}
+
+const sameCount = (a: OwedCount | undefined, b: OwedCount | undefined): boolean =>
+  a?.revenue === b?.revenue && a?.fee === b?.fee && a?.feeBuyer === b?.feeBuyer && a?.businessId === b?.businessId && a?.truckId === b?.truckId;
+
+/** What the payee's side takes of a held-back bill as `fd` of it is paid (payCompany's `count`), in the order its point takes it. */
+function countPaid(w: World, payerId: number, e: OwedEntry, fd: number): void {
+  const k = e.count;
+  if (!k) return;
+  const payee = companyById(w, e.to);
+  let cost = k.fee ? chargeSettlement(w, e.to, k.feeBuyer ?? payerId, fd, e.ref) : 0;
+  const truck = k.truckId !== undefined ? w.trucks[k.truckId - 1] : undefined;
+  const ours = truck !== undefined && truck.id === k.truckId && truck.companyId === e.to;
+  if (ours && truck.lease !== "owned") cost += payLeaseShare(w, truck, companyAccount(e.to), fd, e.ref);
+  if (k.revenue) {
+    payee.operating.revenueFd += fd;
+    payee.operating.costFd += cost;
+  }
+  if (ours) lockFreePathPay(w, payee, truck, fd);
+  if (k.businessId !== undefined) {
+    const b = w.businesses[k.businessId - 1];
+    if (b && b.id === k.businessId && b.ownerId === e.to) b.netFd += fd;
+  }
+}
+
+/**
+ * Weekly, just before the wind-up check (step.ts), and for one company at its restart or retirement (settleOwed): what a
+ * company holds back goes to its creditors, oldest bill first, as far as it has climbed back: the least of what is held
+ * back and what is held back plus what it holds (cash and the Reserve, as payCompany reads them). At zero or above, all of
+ * it. Each payee is told (GameEvent owedPaid) and its books count what is paid.
+ */
+export function releaseOwed(w: World, only?: Company): void {
+  for (const c of only ? [only] : w.companies) {
+    const list = c.owedTo;
+    if (!list || list.length === 0 || c.retiredDay !== undefined) continue;
+    const acct = owedAccount(c.id);
+    const heldBack = w.ledger.balance(acct);
+    const holds = w.ledger.balance(companyAccount(c.id)) + reserveHeldFd(w, c.id);
+    let pay = cents(Math.min(heldBack, Math.max(0, heldBack + holds)));
+    let paidOut = 0;
+    while (pay >= 0.01 && paidOut < list.length) {
+      const e = list[paidOut]!;
+      const x = cents(Math.min(e.fd, pay));
+      w.ledger.post(w.t, acct, companyAccount(e.to), x, e.ref);
+      countPaid(w, c.id, e, x);
+      w.listener?.({ kind: "owedPaid", companyId: e.to, payerId: c.id, paidFd: x, ref: e.ref });
+      pay = cents(pay - x);
+      e.fd = cents(e.fd - x);
+      if (e.fd < 0.01) paidOut++;
+    }
+    if (paidOut > 0) list.splice(0, paidOut);
+    if (list.length === 0) delete c.owedTo;
+  }
+}
+
+/**
+ * At a restart (restart, which refile reaches) and at a retirement (settleRetired), before the write-off: what the company
+ * holds back is paid as far as it can be (releaseOwed); the rest goes to sink:unpaid, the creditors' loss (GameEvent
+ * owedLost each), and its list is cleared; then what every other company still holds back for it goes to sink:unpaid too,
+ * and the company is told each payer's part (GameEvent owedForfeited).
+ */
+export function settleOwed(w: World, c: Company): void {
+  releaseOwed(w, c);
+  const acct = owedAccount(c.id);
+  const left = w.ledger.balance(acct);
+  if (left >= 0.01) w.ledger.post(w.t, acct, "sink:unpaid", left, `unpaid:${c.id}`);
+  const lost = new Map<number, number>();
+  for (const e of c.owedTo ?? []) lost.set(e.to, (lost.get(e.to) ?? 0) + e.fd);
+  for (const [to, fd] of lost) w.listener?.({ kind: "owedLost", companyId: to, payerId: c.id, lostFd: cents(fd) });
+  delete c.owedTo;
+  for (const o of w.companies) {
+    if (o === c || !o.owedTo) continue;
+    let fd = 0;
+    for (const e of o.owedTo) if (e.to === c.id) fd += e.fd;
+    if (fd < 0.005) continue;
+    o.owedTo = o.owedTo.filter((e) => e.to !== c.id);
+    if (o.owedTo.length === 0) delete o.owedTo;
+    const lostFd = Math.min(cents(fd), w.ledger.balance(owedAccount(o.id)));
+    w.ledger.post(w.t, owedAccount(o.id), "sink:unpaid", lostFd, `unpaid:${o.id}`);
+    w.listener?.({ kind: "owedForfeited", companyId: c.id, payerId: o.id, lostFd });
+  }
 }
 
 /** Weekly: a company too far in the red for too long goes into liquidation. */
@@ -155,6 +278,8 @@ export function settleRetired(w: World, c: Company): void {
   forfeitAirdrop(w, c);
   if (reserveOn(w)) emptyReserve(w, c, `retire:${c.id}`);
   c.autoStaff = false;
+  // insolvency.paysFromHoldings: what it held back is paid as far as it can be, and the rest lost, before the write-off.
+  settleOwed(w, c);
   const acct = companyAccount(c.id);
   const owed = -w.ledger.balance(acct);
   if (owed > 0.005) {
@@ -264,6 +389,8 @@ export function restart(w: World, c: Company): void {
   // refile when its revoked authority's bar ran out restarted it with the free path's NPC truck, whose lease, idle fuel,
   // permits and fuel tax it then paid for years (the red team's leak, 2026-11-08, its last form).
   if (c.retiredDay !== undefined) return;
+  // insolvency.paysFromHoldings: what it held back is paid as far as it can be, and the rest lost, before the write-off.
+  settleOwed(w, c);
   const acct = companyAccount(c.id);
   const owed = -w.ledger.balance(acct);
   // The spend-only FD it owes is discharged with the rest (before the write-off, which is free FD and would pay it).

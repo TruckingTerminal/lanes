@@ -26,6 +26,7 @@ import { lockCost, locksOn, peekDiscount, stakeDiscount } from "./staking.js";
 import { salesTaxOn } from "./salesTax.js";
 import { creditMiles, creditDriving, homeArrival, homeTimeDue, homeTimeWaits, ownerBackOut } from "./labor.js";
 import { companyAccount } from "./ledger.js";
+import { payCompany } from "./solvency.js";
 import { closeDutyDay, drivingLimitMin, legalDrivingMin, mphFor, safetyTick } from "./safety.js";
 import type { Company, Load, Receivable, Truck } from "./types.js";
 import { breakdownsPer1000Mi } from "./wear.js";
@@ -54,12 +55,14 @@ function payDetention(w: World, load: Load, carrier: Company): number {
   if (poster && poster.id === carrier.id) return 0;
   const to = companyAccount(carrier.id);
   if (poster && poster.human) {
-    w.ledger.post(w.t, companyAccount(poster.id), to, fd, `detention:${load.id}`);
+    // insolvency.paysFromHoldings: the poster pays what it holds and the rest is held back; the hauler's books count what
+    // it is paid, the rest when it is released (solvency.ts releaseOwed).
+    const paid = payCompany(w, poster, carrier.id, fd, `detention:${load.id}`, { revenue: true });
     poster.operating.costFd += fd;
-  } else {
-    w.ledger.post(w.t, "faucet:npc_shipper", to, fd, `detention:${load.id}`);
-    noteEmissionCommitment(w, fd, npcPayKind(load)); // the emission cap's draw (emission.ts)
+    return paid;
   }
+  w.ledger.post(w.t, "faucet:npc_shipper", to, fd, `detention:${load.id}`);
+  noteEmissionCommitment(w, fd, npcPayKind(load)); // the emission cap's draw (emission.ts)
   return fd;
 }
 
@@ -1031,6 +1034,33 @@ function collectUpstream(w: World, load: Load, payee: Company, gross: number, fa
   return paper;
 }
 
+/**
+ * A leased truck's carrier paid `paid` for freight: the lessor's share of it (sink:npc_lease, counted in the week's shares),
+ * and, while the lease's deposit is short, the hold toward it (refundable, so not a cost). Returns the share. At delivery
+ * (deliver) and when a held-back payment for the load is released (solvency.ts releaseOwed).
+ */
+export function payLeaseShare(w: World, truck: Truck, carrierAcct: string, paid: number, ref: string): number {
+  const lease = paid * w.cfg.costs.npcLeaseShareOfGross;
+  w.ledger.post(w.t, carrierAcct, "sink:npc_lease", lease, ref);
+  truck.leaseShareWeekFd += lease;
+  // A lease priced by value: the lessor holds back part of each settlement until the deposit is whole
+  // (refundable, so not a cost).
+  const owed = truck.depositDueFd - truck.depositFd;
+  if (owed > 0.005 && paid > 0) {
+    const hold = Math.min(owed, paid * w.cfg.freeEntry.leases.byValue.escrowShareOfPay);
+    truck.depositLockedFd = (truck.depositLockedFd ?? 0) + w.ledger.post(w.t, carrierAcct, "sink:lease_deposit", hold, `deposit:${truck.id}`);
+    truck.depositFd += hold;
+  }
+  return lease;
+}
+
+/** The free tier "spendOnly": after launch the free path's earnings on its NPC lease are spend-only until a truck is owned. */
+export function lockFreePathPay(w: World, carrier: Company, truck: Truck, paid: number): void {
+  if (w.cfg.freeEntry.freePath === "spendOnly" && truck.lease === "npc" && paid > 0 && w.token.launchDay !== null) {
+    carrier.freePathLockedFd += w.ledger.lock(companyAccount(carrier.id), paid);
+  }
+}
+
 function deliver(w: World, truck: Truck, now: number): void {
   const { cfg } = w;
   const load = w.loads.get(truck.loadId!)!;
@@ -1094,23 +1124,10 @@ function deliver(w: World, truck: Truck, now: number): void {
       const min = weeklyMinimumRentFd(cfg, truck);
       if (min > 0) rentOwedFd = Math.min(lease, Math.max(0, min - truck.leaseShareWeekFd));
     }
-    w.ledger.post(w.t, carrierAcct, "sink:npc_lease", lease, ref);
-    truck.leaseShareWeekFd += lease;
-    costs += lease;
-    // A lease priced by value: the lessor holds back part of each settlement until the deposit is whole
-    // (refundable, so not a cost).
-    const owed = truck.depositDueFd - truck.depositFd;
-    if (owed > 0.005 && paid > 0) {
-      const hold = Math.min(owed, paid * cfg.freeEntry.leases.byValue.escrowShareOfPay);
-      truck.depositLockedFd = (truck.depositLockedFd ?? 0) + w.ledger.post(w.t, carrierAcct, "sink:lease_deposit", hold, `deposit:${truck.id}`);
-      truck.depositFd += hold;
-    }
+    costs += payLeaseShare(w, truck, carrierAcct, paid, ref);
   }
   carrier.operating.revenueFd += paid;
-  // The free tier "spendOnly": after launch the free path's earnings are spend-only until a truck is owned.
-  if (cfg.freeEntry.freePath === "spendOnly" && truck.lease === "npc" && paid > 0 && w.token.launchDay !== null) {
-    carrier.freePathLockedFd += w.ledger.lock(carrierAcct, paid);
-  }
+  lockFreePathPay(w, carrier, truck, paid);
   carrier.operating.costFd += costs;
 
   // On-time and reputation. docks.lateFromArrival: from the truck's arrival at the receiver, so a wait for its dock

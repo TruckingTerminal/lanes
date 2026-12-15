@@ -43,7 +43,7 @@ import { fleetOverheadPerWeek } from "./overhead.js";
 import { closeSeason } from "./season.js";
 import { dailyReserve, weeklyReserve } from "./cashReserve.js";
 import { lapsedBrokerage, releaseLaunchHolds } from "./brokerage.js";
-import { chargeHoldingCost, checkSolvency, holdingCostApplies, processLiquidations } from "./solvency.js";
+import { chargeHoldingCost, checkSolvency, holdingCostApplies, processLiquidations, releaseOwed } from "./solvency.js";
 import { dailyBridge, dailyBuyback, launchToken, scaleDemand, seasonAirdrop, tokenLive, weeklyToken, weeklyVest } from "./token.js";
 import { moveTrucks } from "./trips.js";
 import { companyById, operatingTrucks, payPermits, type World } from "./world.js";
@@ -167,6 +167,7 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
     if (cfg.buyback.enabled && !cfg.token.enabled) clearBuyback(w);
     if (holdingCostApplies(w)) chargeHoldingCost(w);
     weeklyReserve(w); // the Reserve's week starts again from its balance now (cashReserve.ts)
+    releaseOwed(w); // insolvency.paysFromHoldings: what was held back goes to its creditors as far as each payer has climbed back
     checkSolvency(w);
     if (tokenLive(w)) {
       weeklyCeiling(w); // the dial's step, and whether the airdrop's slices and the vest wait this week

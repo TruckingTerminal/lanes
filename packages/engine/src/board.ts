@@ -9,6 +9,7 @@ import { rebrokerLoad, vettingBlock } from "./fraud.js";
 import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
+import { payCompany } from "./solvency.js";
 import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
 import { bookNowFirstOn, lookAfterRoundOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtNextRound, sitsAtRoundInHand, teamOf, type PayingMoves, type SitsAt } from "./truckSits.js";
@@ -739,10 +740,11 @@ export function giveUp(w: World, load: Load, noShow = false): void {
   if (load.doubleBroker) {
     const db = companyById(w, load.doubleBroker.companyId);
     const charge = fallOffShare * load.doubleBroker.upstreamRate * load.miles;
-    const to = load.brokerId !== null ? companyAccount(load.brokerId) : "sink:broker_falloff";
-    w.ledger.post(w.t, companyAccount(db.id), to, charge, ref);
+    // insolvency.paysFromHoldings: to the poster, what the re-poster holds pays and the rest is held back; the poster's books
+    // count what it is paid, the rest when it is released (solvency.ts releaseOwed).
+    if (load.brokerId !== null) companyById(w, load.brokerId).operating.revenueFd += payCompany(w, db, load.brokerId, charge, ref, { revenue: true });
+    else w.ledger.post(w.t, companyAccount(db.id), "sink:broker_falloff", charge, ref);
     db.operating.costFd += charge;
-    if (load.brokerId !== null) companyById(w, load.brokerId).operating.revenueFd += charge;
     w.listener?.({ kind: "notice", companyId: db.id, topic: "board", text: `Nobody took load #${load.id} off your re-post and the shipper gave up: a ${fmtInt(charge)} FD fall-off charge.`, tone: "bad" });
   }
   if (load.shipperId !== null) {

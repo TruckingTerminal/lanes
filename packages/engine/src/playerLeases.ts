@@ -15,6 +15,7 @@ import { freshPaperwork, staffById, syncTruck, unseatDriver, type World } from "
 import { tractorOrdersOf } from "./dealer.js";
 import { truckCap } from "./staking.js";
 import { chargeSettlement } from "./settlement.js";
+import { payCompany } from "./solvency.js";
 
 export const openLeaseOffers = (w: World): LeaseOffer[] => w.leaseOffers.filter((o) => o.status === "open");
 
@@ -105,7 +106,7 @@ export function endPlayerLease(w: World, truck: Truck, waive = false): string | 
   const today = dayOf(w.t, w.cfg);
   if (!waive && today < truck.leaseMinUntilDay) {
     const owed = (Math.ceil((truck.leaseMinUntilDay - today) / 7) * truck.leaseWeekFd);
-    if (owed > 0.01) w.ledger.post(w.t, companyAccount(lessee.id), companyAccount(lessor.id), owed, `lease:term:${truck.id}`);
+    if (owed > 0.01) payCompany(w, lessee, lessor.id, owed, `lease:term:${truck.id}`); // insolvency.paysFromHoldings: what the lessee holds, the rest held back
   }
   unseatCrew(w, truck);
   unhook(w, truck);
@@ -131,8 +132,10 @@ export function billPlayerLeases(w: World): void {
   if (!w.cfg.assets.enabled) return;
   for (const t of w.trucks) {
     if (!leasedOut(t) || t.status === "retired") continue;
-    w.ledger.post(w.t, companyAccount(t.companyId), companyAccount(t.lessorId), t.leaseWeekFd, `lease:week:${t.id}`);
-    chargeSettlement(w, t.lessorId, t.companyId, t.leaseWeekFd, `lease:week:${t.id}`); // token.settlementFee, from the lessor
+    // insolvency.paysFromHoldings: the lessee pays what it holds and the rest is held back; the lessor's fee is on what it is
+    // paid, the rest's when it is released (solvency.ts releaseOwed).
+    const paid = payCompany(w, w.companies[t.companyId - 1]!, t.lessorId, t.leaseWeekFd, `lease:week:${t.id}`, { fee: true });
+    chargeSettlement(w, t.lessorId, t.companyId, paid, `lease:week:${t.id}`); // token.settlementFee, from the lessor
     w.companies[t.companyId - 1]!.operating.costFd += t.leaseWeekFd;
   }
 }

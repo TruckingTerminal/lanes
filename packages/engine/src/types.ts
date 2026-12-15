@@ -177,6 +177,30 @@ export interface MonthRecord {
   closedDay: number;
 }
 
+/**
+ * What the payee's side takes of a held-back payment when it is paid (solvency.ts releaseOwed), as the payment's own point
+ * takes it of the part paid at once: the payee's operating revenue; the settlement fee from the payee (its other side
+ * `feeBuyer`, else the payer), a cost where the pay is revenue; the takings of the payee's business `businessId`; and, for
+ * freight pay to the payee's truck `truckId`, the NPC lease's share and the deposit hold (trips.ts payLeaseShare, costs)
+ * and the free path's lock (lockFreePathPay).
+ */
+export interface OwedCount {
+  revenue?: true;
+  fee?: true;
+  feeBuyer?: number;
+  businessId?: number;
+  truckId?: number;
+}
+
+/** One bill held back for its payee (Company.owedTo). */
+export interface OwedEntry {
+  to: number;
+  fd: number;
+  ref: string;
+  day: number;
+  count?: OwedCount;
+}
+
 export interface Company {
   id: number;
   name: string;
@@ -264,6 +288,12 @@ export interface Company {
   weeksInDebt: number;
   /** Day liquidation began, or null when solvent. */
   liquidatingSince: number | null;
+  /**
+   * insolvency.paysFromHoldings (solvency.ts payCompany): bills to other companies this company could not pay from what it
+   * held, oldest first, each held back for its payee (`to`) in co:owed:<id> until releaseOwed pays it; `ref` the bill's
+   * ledger ref, `day` the game day it was charged, `count` what the payee's books count when it is paid. Absent when none.
+   */
+  owedTo?: OwedEntry[];
   /** Standing orders set aside while liquidating, restored on restart. */
   suspendedOrders: StandingOrder[];
   bankruptcies: number;
@@ -1688,6 +1718,18 @@ export type GameEvent =
   | { kind: "breakdown"; companyId: number; truckId: number; repairFd: number }
   | { kind: "truckDelivered"; companyId: number; truckId: number }
   | { kind: "liquidated"; companyId: number }
+  /**
+   * insolvency.paysFromHoldings (solvency.ts payCompany): a bill between two companies that the payer could not pay in full
+   * from what it held, raised to the payer and to the payee (`companyId` the one it is for): `billFd` charged, `paidFd`
+   * paid at once, `heldFd` held back for the payee; `ref` the bill's ledger ref.
+   */
+  | { kind: "heldBack"; companyId: number; payerId: number; payeeId: number; billFd: number; paidFd: number; heldFd: number; ref: string }
+  /** solvency.ts releaseOwed: `paidFd` of a bill `payerId` had held back, paid to the payee `companyId`; `ref` the bill's ledger ref. */
+  | { kind: "owedPaid"; companyId: number; payerId: number; paidFd: number; ref: string }
+  /** solvency.ts settleOwed: `payerId` was wound up or retired, and the `lostFd` it still held back for `companyId` went to sink:unpaid. */
+  | { kind: "owedLost"; companyId: number; payerId: number; lostFd: number }
+  /** solvency.ts settleOwed: `companyId` was wound up or retired, and the `lostFd` that `payerId` still held back for it went to sink:unpaid. */
+  | { kind: "owedForfeited"; companyId: number; payerId: number; lostFd: number }
   | { kind: "launched" }
   /** Staff, safety and fraud news for a company's feed. */
   | { kind: "notice"; companyId: number; topic: "staff" | "safety" | "crash" | "fraud" | "authority" | "contracts" | "board" | "fleet" | "airdrop"; text: string; tone: "good" | "bad" | "info"; truckId?: number }

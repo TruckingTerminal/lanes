@@ -16,6 +16,7 @@ import { dayOf } from "./clock.js";
 import { clamp } from "./economics.js";
 import { payAssetUsd, priceIndex } from "./items.js";
 import { companyAccount } from "./ledger.js";
+import { payCompany } from "./solvency.js";
 import { contractAccount } from "./receivables.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { inCloseWindow } from "./season.js";
@@ -215,8 +216,7 @@ export function billService(w: World, c: Company, listFd: number, kind: ServiceK
     w.ledger.post(w.t, acct, "sink:parts", parts, ref);
     const margin = price - parts;
     if (margin > 0.005) {
-      w.ledger.post(w.t, acct, companyAccount(shop.ownerId), margin, ref);
-      shop.netFd += margin;
+      shop.netFd += payCompany(w, c, shop.ownerId, margin, ref, { businessId: shop.id }); // insolvency.paysFromHoldings
     }
   } else {
     w.ledger.post(w.t, acct, `sink:${kind}`, price, ref);
@@ -241,8 +241,7 @@ export function payFuelWith(w: World, c: Company, seller: Business | null, fuelF
   const margin = fuelFd * pct;
   w.ledger.post(w.t, acct, "sink:fuel", fuelFd - margin, ref);
   if (seller.ownerId !== c.id) {
-    w.ledger.post(w.t, acct, companyAccount(seller.ownerId), margin, ref);
-    seller.netFd += margin;
+    seller.netFd += payCompany(w, c, seller.ownerId, margin, ref, { businessId: seller.id }); // insolvency.paysFromHoldings
   }
 }
 
@@ -310,8 +309,7 @@ export function roadService(w: World, truck: Truck, c: Company, listFd: number):
   let paid = billService(w, c, listFd, "repairs", ref, b);
   if (b.ownerId !== c.id) {
     const fee = callOut(distMi);
-    w.ledger.post(w.t, companyAccount(c.id), companyAccount(b.ownerId), fee, ref);
-    b.netFd += fee;
+    b.netFd += payCompany(w, c, b.ownerId, fee, ref, { businessId: b.id }); // insolvency.paysFromHoldings
     paid += fee + chargeSalesTax(w, c.id, fee, ref);
   }
   return { paid, delayMin: Math.round((distMi / r.mph) * 60) };

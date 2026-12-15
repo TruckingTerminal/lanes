@@ -4,6 +4,7 @@ import { convictionForfeit } from "./token.js";
 import { dayOf } from "./clock.js";
 import { fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
+import { payCompany } from "./solvency.js";
 import { criminal, loseLoad, notice, record, restitute, revoke } from "./safety.js";
 import { abandonLeg, legKeyOf } from "./trips.js";
 import type { Company, FraudCase, Load, Truck } from "./types.js";
@@ -116,8 +117,12 @@ export function settleDoubleBroker(w: World, load: Load, hauler: Company | null,
   // A company never pays itself (no ledger entry to itself): unreachable since rebrokerLoad's fix, kept so no path can
   // stop a world on it. Its own haul of a load it re-posted is its own freight: no pay, and no fraud against anyone.
   if (hauler && hauler.id === broker.id) return 0;
+  // insolvency.paysFromHoldings: the re-poster pays what it holds and the rest is held back for the hauler; what the hauler
+  // is paid now is returned, and its books count the rest, and the settlement fee on it, when it is released.
+  let paidNow = 0;
   if (hauler && db.pays) {
-    w.ledger.post(w.t, companyAccount(broker.id), companyAccount(hauler.id), gross, `rebroker:${load.id}`);
+    const count = { revenue: true, fee: true, feeBuyer: load.shipperId ?? 0, ...(load.truckId != null ? { truckId: load.truckId } : {}) } as const;
+    paidNow = payCompany(w, broker, hauler.id, gross, `rebroker:${load.id}`, count);
     broker.operating.costFd += gross;
     paid = gross;
   }
@@ -147,7 +152,7 @@ export function settleDoubleBroker(w: World, load: Load, hauler: Company | null,
       unpaidCarrierId: unpaid ? hauler!.id : 0,
     });
   }
-  return paid;
+  return paidNow;
 }
 
 // --- Theft -------------------------------------------------------------------------------------

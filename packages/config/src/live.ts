@@ -429,6 +429,9 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // one floor, home region, home-time and contracts rule a list, a reposition target in one form (world.ts invalidOrders,
   // knownOrders).
   "board.knownFieldsOnly": true,
+  // A company pays another what it holds, up to the bill, where either is a person's company; the rest is held back for the
+  // payee and paid as the payer's cash climbs back above zero (solvency.ts payCompany, releaseOwed).
+  "insolvency.paysFromHoldings": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

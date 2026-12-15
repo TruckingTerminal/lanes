@@ -1072,6 +1072,13 @@ export const economyConfig = {
     // retirement, as at their due day, and the cash it then holds goes to sink:retired_cash (back to the reserve in
     // circular mode). Off: as before.
     retireSettlesFully: false,
+    // paysFromHoldings (the director's ruling 1 of 2026-12-14): a payment from one company to another, either of them a
+    // person's, pays what the payer holds (cash and the Reserve), up to the bill; the rest is charged to the payer all the
+    // same and held back for the payee in the payer's own account co:owed:<payer id> (Company.owedTo), paid to the
+    // creditors oldest bill first each week before the wind-up check as the payer climbs back above zero (solvency.ts
+    // payCompany, releaseOwed). At a restart or a retirement what is still held back goes to sink:unpaid before the
+    // write-off. Off: every payment posts in full. Optional in the type, so a config written before it reads as off.
+    ...({ paysFromHoldings: false } as { paysFromHoldings?: boolean }),
     fireSaleStartPctOfValue: 0.7,
     fireSaleStepPctOfValue: 0.1,
     fireSaleFloorPctOfValue: 0.25,
