@@ -58,6 +58,27 @@ function moveFleet(w: World, truck: Truck, to: Company): void {
   if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its company's: it goes with the change of fleet
 }
 
+/**
+ * assets.playerLeases.cashBacked: the most a week's rent may be for this tractor offered for lease (offerLease refuses over
+ * it), maxWeeklyShareOfValue of its value as it is offered, without the trailer it pulls (that stays in the lessor's yard);
+ * and that value. The refusal words the cap in whole FD, rounded down.
+ */
+export function maxLeaseRent(w: World, truck: Truck): { capFd: number; valueFd: number } {
+  const valueFd = truckValue(w, { ...truck, trailerId: 0 });
+  return { capFd: w.cfg.assets.playerLeases.maxWeeklyShareOfValue * valueFd, valueFd };
+}
+
+/** assets.playerLeases.cashBacked: the rent taking this offer needs in hand (takeLease), takeWeeks of its weekly rent. */
+export const leaseTakeNeedFd = (w: World, o: LeaseOffer): number => w.cfg.assets.playerLeases.takeWeeks * o.weeklyFd;
+
+/**
+ * What is left of a leased-in tractor's minimum term on `today`, at its weekly rent: the whole weeks to the term's last day,
+ * rounded up (endPlayerLease charges it on a hand-back inside the term); 0 from that day on.
+ */
+export function leaseTermLeftFd(truck: Truck, today: number): number {
+  return today < truck.leaseMinUntilDay ? Math.ceil((truck.leaseMinUntilDay - today) / 7) * truck.leaseWeekFd : 0;
+}
+
 /** Offers an idle owned tractor for lease. It parks off the road; its own trailer waits in the yard. */
 export function offerLease(w: World, c: Company, truck: Truck, weeklyFd: number, minWeeks: number): string | null {
   const k = w.cfg.assets.playerLeases;
@@ -67,9 +88,7 @@ export function offerLease(w: World, c: Company, truck: Truck, weeklyFd: number,
   if (weeklyFd < k.weeklyFdRange[0] || weeklyFd > k.weeklyFdRange[1]) return `a weekly rent between ${k.weeklyFdRange[0]} and ${k.weeklyFdRange[1]} FD`;
   if (!Number.isInteger(minWeeks) || minWeeks < 1 || minWeeks > k.maxMinWeeks) return `a minimum term of 1 to ${k.maxMinWeeks} weeks`;
   if (cashBacked(w, c)) {
-    // The tractor's value as it is offered, without the trailer it pulls (that stays in the lessor's yard).
-    const value = truckValue(w, { ...truck, trailerId: 0 });
-    const cap = k.maxWeeklyShareOfValue * value;
+    const { capFd: cap, valueFd: value } = maxLeaseRent(w, truck);
     if (weeklyFd > cap + 0.005) return `A weekly rent of at most ${fmtInt(Math.floor(cap + 0.005))} FD for this tractor: ${pct(k.maxWeeklyShareOfValue)} of its ${fmtInt(value)} FD value.`;
   }
   if (w.listings.some((l) => l.truckId === truck.id && l.status === "open")) return "it's for sale";
@@ -103,7 +122,7 @@ export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | nu
   if (cashBacked(w, lessee)) {
     // Nothing moves here: the check makes sure the first bills can be paid, and the weekly bill does the rest.
     const k = w.cfg.assets.playerLeases;
-    const need = k.takeWeeks * o.weeklyFd;
+    const need = leaseTakeNeedFd(w, o);
     const holds = holdsFd(w, lessee.id);
     if (holds + 0.005 < need) return `Taking this lease needs ${weeksOfRent(k.takeWeeks)} in hand: ${asked(need)} FD. You hold ${held(holds)} FD.`;
   }
@@ -138,7 +157,7 @@ export function endPlayerLease(w: World, truck: Truck, waive = false): string | 
   const lessor = w.companies[truck.lessorId - 1]!;
   const today = dayOf(w.t, w.cfg);
   if (!waive && today < truck.leaseMinUntilDay) {
-    const owed = (Math.ceil((truck.leaseMinUntilDay - today) / 7) * truck.leaseWeekFd);
+    const owed = leaseTermLeftFd(truck, today);
     // assets.playerLeases.cashBacked: a person's company hands a tractor back inside its term only holding the rest of it.
     const holds = cashBacked(w, lessee) ? holdsFd(w, lessee.id) : Infinity;
     if (owed > 0.01 && holds + 0.005 < owed) {

@@ -1413,6 +1413,19 @@ export interface PurchaseLoan {
    * closes it "repaid" (QA's 0.25.2 replay: the repossession sheet stayed silent in that, the common, case).
    */
   seized?: true;
+  /**
+   * equipmentFinance.purchase.cure, a person's company: what its missed payments left unpaid, by part: each miss adds that
+   * week's interest (its risk premium apart) and the principal part that was due. Absent on a loan that has missed nothing;
+   * cleared by a payment made on time, as `missed` is. Each principal part is no more than what the parts before it leave of
+   * the balance, so a loan restored (cure_loan) stands at the balance every payment made on time would have left.
+   */
+  missedOwed?: { interestFd: number; premiumFd: number; principalFd: number };
+  /**
+   * equipmentFinance.purchase.cure, a person's company: the day of the weekly check after the one that defaulted the loan
+   * (the check runs as that day ends). Until that day has passed the lender takes no truck, and the borrower may restore
+   * the loan (cure_loan).
+   */
+  cureByDay?: number;
 }
 
 /** A truck for sale on the used market. sellerId 0 = Equipment Finance selling a repossession. */
@@ -1502,6 +1515,8 @@ export type Action =
   | { type: "withdraw_finance"; amountFd: number }
   | { type: "borrow"; truckId: number; amountFd: number }
   | { type: "repay_loan"; loanId: number }
+  /** equipmentFinance.purchase.cure: restore a purchase loan in default by paying what it owes and the late fee, from cash. */
+  | { type: "cure_loan"; loanId: number }
   | { type: "buy_facility"; facility: FacilityType; hubId: string; pay?: "usd" }
   | { type: "lease_truck"; trailer: Equipment }
   /** A sealed bid by hand for the next board round (§Load board: sealed bids, plus standing orders). It replaces this truck's standing-order bids that round. */
@@ -1757,6 +1772,13 @@ export type GameEvent =
    * company, settled now; both pay its debts. Paper another company owes it keeps its due day.
    */
   | { kind: "windUpSettled"; companyId: number; depositFd: number; paperFd: number }
+  /**
+   * equipmentFinance.purchase.cure (purchaseLoans.ts weeklyPurchaseLoans): a person's company's purchase loan `loanId`
+   * defaulted at the weekly check. The lender takes `truckId` (0 while the truck is on order) unless `dueFd` is paid by
+   * the end of day `byDay`, the day of the next weekly check (cure_loan): `owedFd`, what the missed payments left unpaid,
+   * and `feeFd`, the late fee.
+   */
+  | { kind: "loanDefaulted"; companyId: number; loanId: number; truckId: number; owedFd: number; feeFd: number; dueFd: number; byDay: number }
   /**
    * insolvency.windUpSettlesFully (solvency.ts restart): a person's company restarts on the free lease; `windUps`, its
    * wind-ups so far (Company.bankruptcies), this one included; `waitedDays`, the days from the wind-up's start;

@@ -14,7 +14,7 @@
  */
 import { dayOf } from "./clock.js";
 import { clamp, fmtInt } from "./economics.js";
-import { creditScore } from "./credit.js";
+import { creditScore, recordPayment } from "./credit.js";
 import { orderPrice, ordersOf, trailerValue, truckValue } from "./dealer.js";
 import { companyAccount } from "./ledger.js";
 import { salesTaxOn } from "./salesTax.js";
@@ -213,7 +213,10 @@ export const riskStats = (w: World) => riskTally.get(w) ?? { premiumFd: 0, payin
  * pay misses (the interest is added to what's owed); after `missedToDefault` misses in a row the loan
  * defaults, and the lender takes the truck the next time it's idle at a hub. With risk pricing on, the
  * interest includes the borrower's premium (a sink of its own, `loan_risk`), and a borrower in breach of
- * the bust covenant defaults on its first miss.
+ * the bust covenant defaults on its first miss. equipmentFinance.purchase.cure, for a person's company: a miss also keeps
+ * what it left unpaid (PurchaseLoan.missedOwed), and the check that defaults the loan takes no truck: the company is told
+ * what restoring it costs and by which day (GameEvent loanDefaulted, cureLoan); from the next check, not restored, the
+ * lender takes the truck as without it.
  */
 export function weeklyPurchaseLoans(w: World): void {
   const k = w.cfg.equipmentFinance.purchase;
@@ -248,24 +251,112 @@ export function weeklyPurchaseLoans(w: World): void {
         w.purchaseLending.interestFd += interest;
         loan.principalFd -= principal;
         loan.missed = 0;
-        if (loan.principalFd <= 0.01) {
-          loan.principalFd = 0;
-          const stake = w.ledger.balance(loanStakeAccount(loan.id));
-          if (stake > 0.005) w.ledger.post(w.t, loanStakeAccount(loan.id), acct, stake, `loan:${loan.id}`);
-          loan.status = "repaid";
-        }
+        if (loan.missedOwed) delete loan.missedOwed; // what it missed stays in the balance, as the missed interest does
+        repaidIfClear(w, loan);
       } else {
         loan.missed++;
+        const cure = cureOn(w, loan.borrowerId);
+        if (cure) {
+          // The principal part due: no more than what the missed parts before it leave of the balance.
+          const due = Math.min(principal, Math.max(0, loan.principalFd - missedOwedFd(loan)));
+          const m = (loan.missedOwed ??= { interestFd: 0, premiumFd: 0, principalFd: 0 });
+          m.interestFd += interest - premium;
+          m.premiumFd += premium;
+          m.principalFd += due;
+        }
         loan.principalFd += interest;
         if (loan.missed >= (risk.breach ? k.risk.covenant.missedToDefault : k.missedToDefault)) {
           loan.status = "defaulted";
           w.purchaseLending.defaults++;
           if (risk.breach && loan.missed < k.missedToDefault) riskTally.get(w)!.covenantDefaults++;
+          if (cure) {
+            // The check runs as a day ends (step.ts endOfDay, the clock already on the next day): the next one closes the
+            // day a week on.
+            loan.cureByDay = dayOf(w.t, w.cfg) - 1 + 7;
+            const c = cureCost(w, loan);
+            w.listener?.({ kind: "loanDefaulted", companyId: loan.borrowerId, loanId: loan.id, truckId: loan.truckId, owedFd: c.owedFd, feeFd: c.feeFd, dueFd: c.dueFd, byDay: loan.cureByDay });
+          }
         }
       }
     }
-    if (loan.status === "defaulted") seize(w, loan);
+    if (loan.status === "defaulted" && !inCureWeek(w, loan)) seize(w, loan);
   }
+}
+
+/** A loan whose balance is paid off is repaid, and its stake goes back to the borrower. */
+function repaidIfClear(w: World, loan: PurchaseLoan): void {
+  if (loan.principalFd > 0.01) return;
+  loan.principalFd = 0;
+  const stake = w.ledger.balance(loanStakeAccount(loan.id));
+  if (stake > 0.005) w.ledger.post(w.t, loanStakeAccount(loan.id), companyAccount(loan.borrowerId), stake, `loan:${loan.id}`);
+  loan.status = "repaid";
+}
+
+/** equipmentFinance.purchase.cure binds the company: the switch on and the company a person's. */
+const cureOn = (w: World, companyId: number): boolean => w.cfg.equipmentFinance.purchase.cure?.enabled === true && companyId > 0 && companyById(w, companyId).human;
+
+/** equipmentFinance.purchase.cure: what a loan's missed payments left unpaid (PurchaseLoan.missedOwed), in all; 0 with none. */
+export function missedOwedFd(loan: PurchaseLoan): number {
+  const m = loan.missedOwed;
+  return m ? m.interestFd + m.premiumFd + m.principalFd : 0;
+}
+
+/**
+ * equipmentFinance.purchase.cure: a loan in default inside its week, the day of the next weekly check not yet passed (it
+ * is paid by the end of PurchaseLoan.cureByDay). The lender takes no truck then, neither at the weekly check nor at a
+ * delivery. False with the switch off and for a bot.
+ */
+export function inCureWeek(w: World, loan: PurchaseLoan): boolean {
+  return loan.status === "defaulted" && loan.cureByDay !== undefined && dayOf(w.t, w.cfg) <= loan.cureByDay && cureOn(w, loan.borrowerId);
+}
+
+/** equipmentFinance.purchase.cure: what restoring a loan costs: what its missed payments left unpaid, the late fee (lateFeeShare of it), and the sum. */
+export function cureCost(w: World, loan: PurchaseLoan): { owedFd: number; feeFd: number; dueFd: number } {
+  const owedFd = missedOwedFd(loan);
+  const feeFd = owedFd * (w.cfg.equipmentFinance.purchase.cure?.lateFeeShare ?? 0);
+  return { owedFd, feeFd, dueFd: owedFd + feeFd };
+}
+
+/** A sum asked for, rounded up to the whole FD, and a sum held, rounded down: the words never show the two equal when the one falls short. */
+const asked = (fd: number) => fmtInt(Math.ceil(fd - 0.005));
+const held = (fd: number) => fmtInt(Math.floor(Math.max(0, fd) + 0.005));
+
+/**
+ * equipmentFinance.purchase.cure (Jeff, 2026-12-01, item 6): the borrower restores its loan in default, inside the week
+ * (inCureWeek), paying from cash what the missed payments left unpaid and the late fee. The interest, the risk premium and
+ * the principal go to the sinks a payment on time puts them in, the fee to the loan interest's; the balance stands where
+ * every payment made on time would have left it. The loan is active again with no misses, its next payment due at the next
+ * weekly check; the credit record takes the payment as late. Null when done, else why not.
+ */
+export function cureLoan(w: World, c: Company, loanId: number): string | null {
+  const loan = w.purchaseLoans.find((l) => l.id === loanId);
+  if (!loan || loan.borrowerId !== c.id) return "no such loan";
+  if (!cureOn(w, c.id)) return "the lender doesn't restore a loan in default";
+  if (loan.status !== "defaulted") return "the loan isn't in default";
+  if (!inCureWeek(w, loan)) return loan.cureByDay !== undefined ? `the day to restore this loan, day ${loan.cureByDay}, has passed` : "the day to restore this loan has passed";
+  const acct = companyAccount(c.id);
+  const { feeFd, dueFd } = cureCost(w, loan);
+  const cash = w.ledger.balance(acct);
+  if (cash + 0.005 < dueFd) return `Restoring this loan costs ${asked(dueFd)} FD, what its missed payments left unpaid and the late fee. You hold ${held(cash)} FD in cash.`;
+  const m = loan.missedOwed ?? { interestFd: 0, premiumFd: 0, principalFd: 0 };
+  if (m.premiumFd > 0.005) {
+    w.ledger.post(w.t, acct, "sink:loan_risk", m.premiumFd, `loan:${loan.id}`);
+    let t = riskTally.get(w);
+    if (!t) riskTally.set(w, (t = { premiumFd: 0, payingWeeks: 0, breachWeeks: 0, covenantDefaults: 0 }));
+    t.premiumFd += m.premiumFd;
+  }
+  if (m.interestFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", m.interestFd, `loan:${loan.id}`);
+  if (m.principalFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", m.principalFd, `loan:${loan.id}`);
+  if (feeFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", feeFd, `loan:${loan.id}`);
+  w.purchaseLending.interestFd += m.interestFd + m.premiumFd + feeFd;
+  loan.principalFd -= m.interestFd + m.premiumFd + m.principalFd;
+  loan.missed = 0;
+  delete loan.missedOwed;
+  delete loan.cureByDay;
+  loan.status = "active";
+  recordPayment(c, dueFd, true);
+  repaidIfClear(w, loan);
+  return null;
 }
 
 /**
@@ -275,7 +366,7 @@ export function weeklyPurchaseLoans(w: World): void {
  */
 export function loanToSeizeAtDelivery(w: World, truck: Truck): PurchaseLoan | undefined {
   if (!seizeAtDeliveryOn(w, truck.companyId)) return undefined;
-  return w.purchaseLoans.find((l) => l.status === "defaulted" && l.truckId === truck.id && l.borrowerId === truck.companyId);
+  return w.purchaseLoans.find((l) => l.status === "defaulted" && l.truckId === truck.id && l.borrowerId === truck.companyId && !inCureWeek(w, l));
 }
 
 /** equipmentFinance.purchase.seizeAtDelivery binds the company: the switch on and the company a person's. */

@@ -915,6 +915,13 @@ export const economyConfig = {
       // it stands idle or parked at the weekly check, and a load booked ahead stays as it is, as before. Optional in the
       // type, so a config written before it reads as off.
       ...({ seizeAtDelivery: false } as { seizeAtDelivery?: boolean }),
+      // cure (Jeff, 2026-12-01, item 6), for a person's company: the weekly check that defaults a loan does not take the
+      // truck; the company is told what the missed payments left unpaid, the late fee (lateFeeShare of it) and the day of
+      // the next weekly check. Paid by that day (cure_loan, from cash), the loan is active again with no misses and the
+      // credit record takes the payment as late; not paid, the lender takes the truck from that check on as before
+      // (purchaseLoans.ts weeklyPurchaseLoans, cureLoan). A bot's loans are unchanged. Off: the truck is taken from the
+      // check that defaults the loan. Optional in the type, so a config written before it reads as off.
+      ...({ cure: { enabled: false, lateFeeShare: 0.05 } } as { cure?: { enabled: boolean; lateFeeShare: number } }),
     },
   },
 

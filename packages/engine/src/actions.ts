@@ -17,7 +17,7 @@ import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, 
 import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrailer, syncTrailer, trailerById, trailerCap, trailerCondition, trailerRefurbishable, unhook } from "./trailers.js";
 import { scrapOwnedTractor } from "./assets.js";
 import { dealershipPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, tradeIn } from "./dealerships.js";
-import { cancelPurchaseLoan, collateralOf, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, purchaseTerms } from "./purchaseLoans.js";
+import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, purchaseTerms } from "./purchaseLoans.js";
 import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
 import { facilitiesOf, facilityEquipment } from "./demand.js";
@@ -158,6 +158,7 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
     case "borrow":
       return isId(a.truckId) && finiteIn(a.amountFd, 0.01, 1e12) ? null : "bad loan";
     case "repay_loan":
+    case "cure_loan":
       return isId(a.loanId) ? null : "bad loan id";
     case "buy_facility":
       return FACILITIES.has(a.facility) && isStr(a.hubId) ? null : "bad facility";
@@ -220,8 +221,8 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
   }
 }
 
-/** What a company being wound up can't do: it isn't buying, bidding or borrowing again until it restarts. */
-const LIQUIDATING_BLOCKED = new Set<Action["type"]>(["place_bid", "book_load", "reposition_truck", "buy_asset", "buy_trailer", "rent_trailer", "buy_facility", "lease_truck", "borrow", "buy_listing", "unpark_truck", "offer_staff", "take_lease", "buy_asset_sale", "list_asset_sale", "expedite_order"]);
+/** What a company being wound up can't do: it isn't buying, bidding or borrowing again, nor restoring a loan in default, until it restarts. */
+const LIQUIDATING_BLOCKED = new Set<Action["type"]>(["place_bid", "book_load", "reposition_truck", "buy_asset", "buy_trailer", "rent_trailer", "buy_facility", "lease_truck", "borrow", "buy_listing", "unpark_truck", "offer_staff", "take_lease", "buy_asset_sale", "list_asset_sale", "expedite_order", "cure_loan"]);
 
 /** What a company whose authority was revoked can still do: wait out the bar, file again, and handle its money. */
 const ALLOWED_REVOKED = new Set<Action["type"]>(["wait", "transfer_capital", "reserve_withdraw", "cash_invoice", "refile_authority", "buy_fd", "bid_auction", "sell_fd", "cancel_withdrawal", "offer_fd", "claim_airdrop_now", "withdraw_finance", "withdraw_listing", "set_compliance", "set_vetting", "set_auto_staff", "standing_seen"]);
@@ -269,12 +270,23 @@ export function handReachMi(w: World, company: Company, truck: Truck): number {
  * and a bot's bid none. The words give the floor rounded up to the cent, the least whole-cent bid taken. Off (0): null.
  */
 export function handBidFloorBlock(w: World, company: Company, load: Load, rate: number): string | null {
+  const floor = handBidFloorFd(w, company, load);
+  if (!(floor > 0)) return null;
   const share = w.cfg.board.handBidFloor ?? 0;
-  if (!(share > 0) || !company.human || !(load.bookNow > 0)) return null;
-  const floor = share * load.bookNow;
   if (rate >= floor - 1e-9) return null;
   const part = share === 0.5 ? "half" : `${Math.round(share * 1000) / 10}%`;
   return `A bid must be at least ${part} of Book now: ${centUp(floor).toFixed(2)}/mi.`;
+}
+
+/**
+ * board.handBidFloor: the least a hand bid may be per mile on `load` for `company` (handBidFloorBlock refuses under it): the
+ * config's share of the load's Book now; 0 with no floor (off, a bot, a load with no Book now price). The least whole-cent
+ * bid taken is this rounded up to the cent.
+ */
+export function handBidFloorFd(w: World, company: Company, load: Load): number {
+  const share = w.cfg.board.handBidFloor ?? 0;
+  if (!(share > 0) || !company.human || !(load.bookNow > 0)) return 0;
+  return share * load.bookNow;
 }
 
 /** A hand reach as the refusals say it: whole miles (a pickup's empty miles are whole, so none at or under this is refused). */
@@ -1000,6 +1012,9 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
 
     case "repay_loan":
       return result(repayLoan(w, company.id, action.loanId));
+
+    case "cure_loan":
+      return result(cureLoan(w, company, action.loanId));
 
     case "place_bid": {
       const truck = truckById(w, action.truckId);

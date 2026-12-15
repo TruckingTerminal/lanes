@@ -470,6 +470,10 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "contracts.acceptAfterBooking": true,
   "safety.maintenance.deferredAnyDay": true,
   "equipmentFinance.purchase.seizeAtDelivery": true,
+  // For a person's company: a loan in default is restored by paying what its missed payments left unpaid and a late fee
+  // by the next weekly check, with a late mark on the credit record; until that check the lender takes no truck
+  // (purchaseLoans.ts weeklyPurchaseLoans, cureLoan).
+  "equipmentFinance.purchase.cure.enabled": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

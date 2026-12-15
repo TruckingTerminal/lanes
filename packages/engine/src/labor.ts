@@ -238,8 +238,11 @@ const held = (fd: number) => fmtInt(Math.floor(Math.max(0, fd) + 0.005));
 /** labor.hiring.bonusHeld (the director's ruling 5 of 2026-12-14): a person's company's poach offers need their bonuses held. */
 const bonusHeldOn = (w: World, c: Company): boolean => w.cfg.labor.hiring.bonusHeld === true && c.human;
 
-/** The sign-on bonuses of a company's open poach offers, but for its offer to `except`. */
-function openBonusesOf(w: World, c: Company, except: Staff): number {
+/**
+ * The sign-on bonuses of a company's open poach offers, but for its offer to `except` (none left out without it): what
+ * labor.hiring.bonusHeld counts beside a new offer's bonus (offerStaff).
+ */
+export function openBonusesOf(w: World, c: Company, except?: Staff): number {
   let fd = 0;
   for (const s of w.staff) if (s !== except && s.status === "employed" && s.offer && s.offer.companyId === c.id) fd += signOnBonus(w, s, s.offer.pay);
   return fd;
@@ -1203,7 +1206,7 @@ export function payDispatchers(w: World): void {
   }
 }
 
-const DISPATCH_RETAINER = 0.25;
+export const DISPATCH_RETAINER = 0.25;
 
 export function operatingCount(w: World, companyId: number): number {
   let n = 0;
