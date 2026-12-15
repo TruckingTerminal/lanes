@@ -1,6 +1,6 @@
 import { Fragment, type JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { askingPay, askOf, crewed, fmtPay, holdsFd, onTheBus, payFloor, dispatchProfile, poolOf, poolRide, seatBlock, severance, signOnBonus, spanOf, weeklyWage, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
+import { askingPay, askOf, crewed, fmtPay, holdsFd, onTheBus, openBonusesOf, payFloor, dispatchProfile, poolOf, poolRide, seatBlock, severance, signOnBonus, spanOf, weeklyWage, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
 import { fd, fdFull, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
 import { atHub, marketPayOf, moraleClass, moraleWord, staffPay, Stars } from "../../logic.js";
@@ -70,8 +70,7 @@ export function payFloorWords(w: World, c: Company, s: StaffT): string | null {
 export function poachBonusOf(w: World, c: Company, s: StaffT, pay: number): { bonusFd: number; othersFd: number; holdsFd: number; short: boolean; line: string } | null {
   if (w.cfg.labor.hiring.bonusHeld !== true || !c.human) return null;
   const bonusFd = signOnBonus(w, s, pay);
-  let othersFd = 0;
-  for (const x of w.staff) if (x !== s && x.status === "employed" && x.offer && x.offer.companyId === c.id) othersFd += signOnBonus(w, x, x.offer.pay);
+  const othersFd = openBonusesOf(w, c, s);
   const h = holdsFd(w, c.id);
   const up = (x: number) => fdFull(Math.ceil(x - 0.005));
   return { bonusFd, othersFd, holdsFd: h, short: h + 0.005 < bonusFd + othersFd, line: PENDING.poachBonus(s.name, up(bonusFd), othersFd >= 0.005 ? up(othersFd) : null, fdFull(Math.floor(Math.max(0, h) + 0.005))) };

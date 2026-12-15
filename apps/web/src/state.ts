@@ -698,6 +698,11 @@ export function describe(a: LiveAction): string {
       return `Borrow against truck ${truckNo(a.truckId)}`;
     case "repay_loan":
       return "Repay a loan";
+    case "cure_loan": {
+      // Page batch P31, item A: restoring a purchase loan in default inside its week.
+      const l = w.purchaseLoans.find((x) => x.id === a.loanId);
+      return l && l.truckId ? `Restore truck ${truckNo(l.truckId)}'s loan` : "Restore a loan in default";
+    }
     case "buy_fd":
       return `Buy FD with ${usd(a.usd)}`;
     case "bid_auction":

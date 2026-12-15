@@ -1,4 +1,4 @@
-import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, handBidFloorBlock, ownLoadBlock, ownFloor, centUp, pickupClosed, roundT, type Company, type Load, type Truck, type World } from "@lanes/engine";
+import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, handBidFloorBlock, handBidFloorFd, ownLoadBlock, ownFloor, centUp, pickupClosed, roundT, type Company, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { trueBreakEven } from "./breakeven.js";
 import { LOAD, WALL } from "./copy.js";
@@ -217,7 +217,7 @@ export function bidRange(w: World, l: Load, be: number, c?: Company): [number, n
  * Each applies only where the engine's own check refuses a bid of nothing; the figure is the one its words give.
  */
 export function bidFloorOf(w: World, c: Company, l: Load): number {
-  const hand = handBidFloorBlock(w, c, l, 0) !== null ? centUp((w.cfg.board.handBidFloor ?? 0) * l.bookNow) : 0;
+  const hand = handBidFloorBlock(w, c, l, 0) !== null ? centUp(handBidFloorFd(w, c, l)) : 0;
   const lane = l.passedBy !== c.id && ownLoadBlock(w, c, l, 0) !== null ? centUp(ownFloor(w, l)) : 0;
   return Math.max(hand, lane);
 }

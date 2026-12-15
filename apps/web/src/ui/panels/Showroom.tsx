@@ -45,7 +45,7 @@ import { Btn, Card, Kv, Num } from "../bits.js";
 import { Rig } from "../Loop.js";
 import { Fig } from "../Explain.js";
 import { confirmAct } from "../Confirm.js";
-import { buyRisks, capRefusal } from "../../ruleslines.js";
+import { buyRisks, capRefusal, cureBinds } from "../../ruleslines.js";
 import { newTruck, trailer as trailerLines, usedTruck, type Lines } from "../../confirmspecs.js";
 import { inFirstMonth, leasedNo, nextWeeklyCheckDay, truckPlace } from "../../figures.js";
 import { PENDING } from "../../copy-pending.js";
@@ -424,7 +424,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
           />
           {/* The director's ruling 22: Julia, under the weekly payment, while the market is young. */}
           {youngRatesLine(w) ? <p class="small">{youngRatesLine(w)}</p> : null}
-          <p class="warn small">{DEALER.missed(ef.missedToDefault)}</p>
+          <p class="warn small">{cureBinds(w, me()) ? PENDING.dealerMissedCure(ef.missedToDefault) : DEALER.missed(ef.missedToDefault)}</p>
           <div class="row">
             <Btn primary disabled={loanWhy !== null} onClick={(ev) => ask({ ...action, finance: true }, ev)}>
               {ordered ? PENDING.orderLoanButton(fd(p.loanNowFd ?? 0)) : DEALER.buyLoan(fd(p.loanNowFd ?? 0))}

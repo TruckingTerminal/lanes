@@ -45,7 +45,7 @@ describe("the young market's two lines (ruling 22)", () => {
     expect(choose.indexOf("{f.young ?")).toBeGreaterThan(choose.indexOf("{f.country ?"));
     const showroom = src("ui", "panels", "Showroom.tsx");
     expect(showroom.indexOf("{youngRatesLine(w) ?")).toBeGreaterThan(showroom.indexOf("[DEALER.weekly,"));
-    expect(showroom.indexOf("{youngRatesLine(w) ?")).toBeLessThan(showroom.indexOf("{DEALER.missed(ef.missedToDefault)}"));
+    expect(showroom.indexOf("{youngRatesLine(w) ?")).toBeLessThan(showroom.indexOf("DEALER.missed(ef.missedToDefault)"));
     expect(showroom).toContain("{offers.length && youngRatesLine(w) ?"); // the lease offers, once
     const finance = src("ui", "panels", "Finance.tsx");
     expect(finance.indexOf("{youngRatesLine(w) ?")).toBeGreaterThan(finance.indexOf("[FINANCE.borrowWeekly,"));

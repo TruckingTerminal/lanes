@@ -8,6 +8,16 @@ const S = "Growing the company";
 export const equipmentFinanceLends = (cfg: EconomyConfig): boolean =>
   !cfg.equipmentFinance.closedWithPools || (cfg.token.pools.enabled && !(cfg.token.payment.enabled && cfg.token.payment.factoring.contract.enabled));
 
+/**
+ * Page batch P31, item A: equipmentFinance.purchase.cure, as the guide says it (purchaseLoans.ts weeklyPurchaseLoans,
+ * cureLoan): the check that defaults the loan takes no truck; until the next weekly check, what the missed payments left
+ * unpaid and the late fee (`lateFeeShare` of it, from the config) restore it from cash, and the credit record counts the
+ * payment as late; unpaid, the lender takes the truck from that check (at it if the truck stands idle or parked at a hub,
+ * else, with `atDelivery`, when it next delivers, or at the first weekly check that finds it so).
+ */
+export const cureSentence = (missed: number, lateFeeShare: number, atDelivery: boolean): string =>
+  `<b>Miss ${missed} payments</b> and the loan defaults, but the lender takes nothing at that check. You have until the next weekly check to pay, from cash, what the missed payments left unpaid and a late fee of ${pct(lateFeeShare)} of it; then the loan goes on as before. Your credit record counts that payment as late. Unpaid by then, the lender takes the truck: at that check if it's idle or parked at a hub, or else ${atDelivery ? "when it next delivers, once that load is paid" : "at the first weekly check that finds it so"}. It takes it at its market value, and your stake covers what that doesn't.${atDelivery ? " A load booked ahead for it goes back on the board with no claim on you." : ""}`;
+
 export function growthPages(cfg: EconomyConfig): GuidePage[] {
   const L = cfg.freeEntry.leases;
   const d = cfg.dealerDelivery;
@@ -105,10 +115,13 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
                     `<b>The truck matters too.</b> One over ${ef.purchase.collateral.freeYears} years old needs ${pct(ef.purchase.collateral.downPerYear)} more down for each year past that, and one past ${n(ef.purchase.collateral.freeMiles)} miles ${pct(ef.purchase.collateral.downPer100kMi)} more for each 100,000 miles, up to ${pct(ef.purchase.collateral.maxDownShare)} down in all; an older truck's rate is a little higher and its loan shorter, paid off by the time it's ${ef.purchase.collateral.payoffYears} years old. Over ${ef.purchase.collateral.declineOverYears} years or ${n(ef.purchase.collateral.declineOverMiles)} miles, it's cash only. A company under ${ef.purchase.collateral.newBusiness.years === 1 ? "a year" : `${ef.purchase.collateral.newBusiness.years} years`} old puts ${pct(ef.purchase.collateral.newBusiness.downAdd)} more down.`,
                   ]
                 : []),
-              // Page batch P30, item 8: equipmentFinance.purchase.seizeAtDelivery, the truck taken at its next delivery too.
-              ef.purchase.seizeAtDelivery === true
-                ? `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck when it next delivers, once that load is paid, or at a weekly check that finds it idle at a hub, whichever comes first, at its market value, and your stake covers what that doesn't. A load booked ahead for it goes back on the board with no claim on you.`
-                : `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck the next time it's idle at a hub, at its market value, and your stake covers what that doesn't.`,
+              // Page batch P31, item A: equipmentFinance.purchase.cure, a week to restore a loan in default (cureSentence).
+              ef.purchase.cure?.enabled === true
+                ? cureSentence(ef.purchase.missedToDefault, ef.purchase.cure.lateFeeShare, ef.purchase.seizeAtDelivery === true)
+                : // Page batch P30, item 8: equipmentFinance.purchase.seizeAtDelivery, the truck taken at its next delivery too.
+                  ef.purchase.seizeAtDelivery === true
+                  ? `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck when it next delivers, once that load is paid, or at a weekly check that finds it idle at a hub, whichever comes first, at its market value, and your stake covers what that doesn't. A load booked ahead for it goes back on the board with no claim on you.`
+                  : `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck the next time it's idle at a hub, at its market value, and your stake covers what that doesn't.`,
             ])
           : "") +
         (equipmentFinanceLends(cfg)

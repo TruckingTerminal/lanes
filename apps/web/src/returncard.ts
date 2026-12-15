@@ -2,6 +2,7 @@ import { companyAccount, dayOf, type Company, type World } from "@lanes/engine";
 import { closedMonths, emptyMilesSoFar, moneyEvents, monthReport, shownReport } from "./books.js";
 import { monthName } from "./format.js";
 import { stepScope } from "./walkthrough.js";
+import { cureLine, loanCures } from "./ruleslines.js";
 
 /**
  * The return card's memory (the director's R21, player5-ux.md section 2): what this browser saw of its company at the
@@ -149,3 +150,9 @@ export function returnFor(w: World, c: Company, live: boolean, nowMs = Date.now(
     e: v.t === undefined ? undefined : awayInterval(w, c, v),
   };
 }
+
+/**
+ * Page batch P31, item A: a purchase loan in default inside its week to restore it, on the return card: the sum, the day
+ * and what happens otherwise (ruleslines.ts cureLine), the soonest first.
+ */
+export const awayCureLines = (w: World, c: Company, truckNo: (id: number) => number): string[] => loanCures(w, c).map((x) => cureLine(w, x, truckNo));

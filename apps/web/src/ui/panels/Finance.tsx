@@ -14,7 +14,9 @@ import { CapsLine } from "../Caps.js";
 import { fleetCaps } from "../../figures.js";
 import { youngRatesLine } from "../../hubcard.js";
 import { PENDING } from "../../copy-pending.js";
-import { defaultedLoans, loanTakeLine, stakeOutcome } from "../../ruleslines.js";
+import { cureBinds, cureWords, defaultedLoans, loanCure, loanTakeLine, stakeOutcome, type LoanCure } from "../../ruleslines.js";
+import { TwoTap } from "../SitsUI.js";
+import type { TapAsk } from "../../sitsui.js";
 
 /** A rate per load, one decimal: "5.9%". */
 const rate1 = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -326,7 +328,7 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
           loans.map((l) => (
             <div key={`${l.kind}-${l.id}`} class="stack">
               <p class="small">{l.truckId === 0 ? FINANCE.loanRowOnOrder(FINANCE.loanPurchase, fdFull(l.owedFd), fdFull(l.weeklyFd), l.weeksLeft) : FINANCE.loanRow(truckNo(l.truckId), l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), fdFull(l.weeklyFd), l.weeksLeft)}</p>
-              {l.missed ? <p class="bad small">{FINANCE.missed(l.missed, l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess)}</p> : null}
+              {l.missed ? <p class="bad small">{l.kind === "purchase" && cureBinds(w, c) ? PENDING.financeMissedCure(l.missed, ef.purchase.missedToDefault) : FINANCE.missed(l.missed, l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess)}</p> : null}
               {/* The engine pays off an equipment loan early (repay_loan); a purchase loan runs its term. */}
               {l.kind === "equipment" ? (
                 <div class="row">
@@ -337,17 +339,23 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
                 </div>
               ) : null}
               {orders.note(`repay-${l.id}`)}
+              {/* Page batch P31, item A: a loan just restored is in this list again: the answer to its button. */}
+              {l.kind === "purchase" ? orders.note(`cure-${l.id}`) : null}
             </div>
           ))
         ) : defaulted.length ? null : (
           <p class="muted small">{FINANCE.noLoans}</p>
         )}
-        {defaulted.map((l) => (
-          <div key={`default-${l.kind}-${l.id}`} class="stack">
-            <p class="bad small">{PENDING.loanDefaulted(l.truckId ? truckNo(l.truckId) : null, l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd))}</p>
-            <p class="small">{loanTakeLine(w, l, truckNo)}</p>
-          </div>
-        ))}
+        {defaulted.map((l, i) => {
+          // Page batch P31, item A: inside the week to restore it, the figures, the cash held and the button that pays it.
+          const cure = l.kind === "purchase" ? loanCure(w, l.id) : null;
+          return (
+            <div key={`default-${l.kind}-${l.id}`} id={i === 0 ? "fin-default" : undefined} class="stack">
+              <p class="bad small">{PENDING.loanDefaulted(l.truckId ? truckNo(l.truckId) : null, l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), cure !== null)}</p>
+              {cure ? <CureRow cure={cure} orders={orders} /> : <p class="small">{loanTakeLine(w, l, truckNo)}</p>}
+            </div>
+          );
+        })}
         {myTrucks()
           .filter((t) => t.lease === "owned" && t.status !== "retired" && activeLoanOn(w, t.id))
           .map((t) => (
@@ -376,6 +384,52 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
       </Card>
     </div>
   );
+}
+
+/**
+ * Page batch P31, item A: a purchase loan in default inside its week (ruleslines.ts loanCure): what the missed payments
+ * left unpaid, the late fee, the sum, the day, the cash held and what happens otherwise; the button pays the sum (cure_loan)
+ * after the second tap the page asks before an order that spends cash (ui/SitsUI.tsx TwoTap, cureTap below). With too
+ * little cash it is shut, and the line says how much more is needed.
+ */
+function CureRow({ cure, orders }: { cure: LoanCure; orders: Orders }): JSX.Element {
+  const w = S.game!.w;
+  const v = cureWords(w, cure, truckNo);
+  const key = `cure-${cure.loanId}`;
+  return (
+    <>
+      <p class="small">
+        {PENDING.cureCard(v.truck, v.owed, v.fee, v.due, v.day, v.cash)}
+        {v.more ? ` ${PENDING.cureShort(v.more)}` : ""}
+      </p>
+      <p class="small">{v.otherwise}</p>
+      <div class="row">
+        <TwoTap t={{ id: cure.truckId }} x={cureTap(cure, v)} go={() => void orders.go(key, { type: "cure_loan", loanId: cure.loanId }, PENDING.cureDone(v.truck), { done: PENDING.cureDone(v.truck) })}>
+          {(tap) => (
+            <Btn primary disabled={v.more !== null} onClick={tap}>
+              {orders.label(key, PENDING.cureButton(v.due, v.truck))}
+            </Btn>
+          )}
+        </TwoTap>
+      </div>
+      {orders.note(key)}
+    </>
+  );
+}
+
+/** The second tap's question before paying (cure_loan): the sum from cash, the loan going on, the late mark. It stands while the sum does and cash covers it. */
+export function cureTap(cure: LoanCure, v: { due: string; truck: string; more: string | null }): TapAsk {
+  return { key: `cure:${cure.loanId}`, sig: [cure.loanId, v.due, v.more ?? "", cure.byDay].join("|"), ask: PENDING.cureAsk(v.due, v.truck), go: PENDING.cureGo(v.due) };
+}
+
+/**
+ * Finance, scrolled to one of its cards ("fin-paid", "fin-loans"): Money's links; or to a loan in default ("fin-default",
+ * its card where none is left): What now?'s, the return card's and Needs you's.
+ */
+export function openFinanceAt(id: string): void {
+  if (isPhone() && S.sheet === "strip") S.sheet = "half";
+  setTab("finance");
+  requestAnimationFrame(() => requestAnimationFrame(() => (document.getElementById(id) ?? document.getElementById("fin-loans"))?.scrollIntoView({ block: "start" })));
 }
 
 /**
@@ -540,11 +594,7 @@ export function FinanceLinks(): JSX.Element | null {
   const weekly = loans.reduce((s, l) => s + l.weeklyFd, 0);
   const onOrder = loans.filter((l) => l.kind === "purchase" && l.truckId === 0).length;
   const defaulted = defaultedLoans(w, c).length;
-  const go = (id: string) => {
-    if (isPhone() && S.sheet === "strip") S.sheet = "half";
-    setTab("finance");
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" })));
-  };
+  const go = openFinanceAt;
   return (
     <nav class="morelist" aria-label={FINANCE.title}>
       {k.enabled ? (

@@ -17,8 +17,6 @@ import {
   rebuildable,
   rebuildCost,
   dispatchProfile,
-  fleetOverheadPerWeek,
-  lessorTrucksOf,
   yardPerTruck,
   driverFatigue,
   hubMiles,
@@ -36,6 +34,7 @@ import {
   reachLimit,
   seasonality,
   stars,
+  truckValue,
   vettingBlock,
   windUpFd,
   type Company,
@@ -59,9 +58,9 @@ import { hasTwo, kindInView, switchCompany, type CompanyKind } from "./companies
 import { act, bumpData, carrierCo, clockMin, dropKeyed, feed, rewriteKeyed, isPhone, markKey, me, myTrucks, onWorldReset, ownerOf, push, pushKeyed, S, setOnboard, setTab, selectTruck, toast, truckNo, visited, type Session } from "./state.js";
 import { iuliiaOnce, iuliiaSay, iuliiaSayText } from "./iuliia.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
-import { heldHireLines } from "./ruleslines.js";
+import { cureNeed, heldHireLines, loanCures } from "./ruleslines.js";
 import { tabOpen, teaserTabs, type Tab } from "./tabs.js";
-import { leaseMinFor } from "./ledger.js";
+import { leaseMinFor, weekBills } from "./ledger.js";
 import { rebuild as rebuildLines } from "./confirmspecs.js";
 import { confirmAct, confirmSpend } from "./ui/Confirm.js";
 import { emptyRun, holdNeeds, holdOf, holdWhy, holdWords, letShoulderPass, shoulderNeedOf } from "./rolling.js";
@@ -69,7 +68,8 @@ import { firstLoadLocked } from "./tutorial.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { walkTop } from "./ui/Walkthrough.js";
 import { myTenders } from "./ui/panels/Contracts.js";
-import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, shortDate, signedPct, TRAILER_NAME, weekday } from "./format.js";
+import { openFinanceAt } from "./ui/panels/Finance.js";
+import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, shortDate, signedPct, TRAILER_NAME, weekday, weekdayDate } from "./format.js";
 import { Btn } from "./ui/bits.js";
 import { economyConfig } from "@lanes/config";
 import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
@@ -379,6 +379,8 @@ export function attentionItems(): Attention[] {
   const trucks = myTrucks();
   // R9: before the first load, Staff is locked (tutorial.ts), so the empty seat waits; the first load is the next step.
   const locked = firstLoadLocked(w, c);
+  // Page batch P31, item A: a truck loan in default inside its week, ahead of the rest: the sum, the day and its button.
+  for (const x of loanCures(w, c)) out.push({ ...cureNeed(w, x, truckNo), tone: "bad", fix: <Btn primary onClick={() => openFinanceAt("fin-default")}>{PENDING.cureNowButton}</Btn> });
   for (const t of trucks) {
     // QA's 0.25.5 replay (item 2): a seat held for a rider on the bus to it needs nobody; the truck's card says who's coming.
     if (crewed(t) || t.status === "listed" || locked || seatHeld(w, t)) continue;
@@ -386,7 +388,8 @@ export function attentionItems(): Attention[] {
   }
   const bal = w.ledger.balance(companyAccount(c.id));
   const running = trucks.filter((t) => t.status !== "parked" && t.status !== "listed");
-  const weeklyFixed = running.length * (c.insurance.annualPerTruck / 52) + fleetOverheadPerWeek(w.cfg, running.length) + lessorTrucksOf(w, c.id).length * 250 + yardPerTruck(w, c) * Math.max(0, trucks.length - 1);
+  // Page batch P31, item C: what the next weekly check will charge, every bill of it (ledger.ts weekBills).
+  const bills = weekBills(w, c);
   const money = <Btn onClick={() => setTab("money")}>Money</Btn>;
   if (windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd) {
     // The figures the engine's weekly check reads (solvency.ts checkSolvency: windUpFd against the line, at the week's
@@ -396,8 +399,8 @@ export function attentionItems(): Attention[] {
     const d = debtCountdown(w, c);
     const together = reserveDebtLine(w, c);
     out.push({ key: `debt:${d.n}`, text: together ? `${together} ${RESERVE.debtMoves}` : DEBT.line(fdFull(-bal), fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, dateLabel(d.nextDay)), tone: "bad", fix: money });
-  } else if (weeklyFixed > 0 && bal < 2 * weeklyFixed) {
-    out.push({ key: "cash", text: `Cash is low: ${fd(bal)} FD against about ${fd(weeklyFixed)} FD a week of insurance, overhead, leases and yard before a wheel turns.`, tone: "warn", fix: money });
+  } else if (bills.fd > 0 && bal < 2 * bills.fd) {
+    out.push({ key: "cash", text: PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day)), tone: "warn", fix: money });
   }
   const prof = dispatchProfile(w, c, running.length);
   if (prof.coverage < 0.8) out.push({ key: "dispatch", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary onClick={goStaff}>Hire a dispatcher</Btn> });
@@ -559,6 +562,15 @@ function needsInView(fleet: boolean): Need[] {
     for (const x of brokerageClosing(w, c)) {
       const l = x.load;
       out.push({ key: `closing:${l.id}`, text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd))), tab: "brokerage", target: ".brokerage", button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
+    }
+  // Page batch P31, item A: a truck loan in default inside its week to restore it, ranked by what waiting puts at stake: the
+  // truck's worth over the days left (for a truck still on order, the sum that keeps it).
+  if (fleet)
+    for (const x of loanCures(w, c)) {
+      const rig = w.trucks[x.truckId - 1];
+      const dueMin = (x.byDay + 1) * w.cfg.time.gameMinutesPerDay;
+      const days = Math.max(1, (dueMin - w.t) / w.cfg.time.gameMinutesPerDay);
+      out.push({ ...cureNeed(w, x, truckNo), tab: "finance", target: "#fin-default", button: PENDING.cureNowButton, run: () => openFinanceAt("fin-default"), icon: "money", first: true, riskFdPerDay: (rig ? truckValue(w, rig) : x.dueFd) / days, dueMin });
     }
   // The money alarms: the debt countdown (the engine's weekly check, figures.ts debtCountdown) and low cash. What now?
   // is their button: it names the one move that helps most (nextstep.ts).
@@ -877,6 +889,8 @@ export function checkAttention(): void {
     if (attentionSeen.has(k)) continue;
     attentionSeen.add(k);
     toast(a.text, a.tone === "bad");
+    // Page batch P31, item A: the feed has the loan's own line, with what happens otherwise (main.tsx, loanDefaulted).
+    if (a.key.startsWith("cure:")) continue;
     pushKeyed(g, `need:${a.key}`, a.text, a.tone === "bad" ? "bad" : "warn");
   }
   // Client batch W (the director's §7): Julia on the first claim paid, the cause in figures.

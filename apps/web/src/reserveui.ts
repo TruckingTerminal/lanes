@@ -5,7 +5,7 @@ import { FIXES } from "./copy-fixes.js";
 import { debtCountdown, cashDipAhead, nextWeeklyCheckDay } from "./figures.js";
 import { loanRows } from "./finance.js";
 import { dateLabel, fdFull, pct, shortDate, weekday, weekdayDate } from "./format.js";
-import { invoices, weekCosts } from "./ledger.js";
+import { invoices, weekBillsFull, weekCosts } from "./ledger.js";
 
 /**
  * The Reserve on Money (UX next-screens §3.8; the director's sprint §15), as figures: every one from the engine's own
@@ -107,10 +107,12 @@ export function reserveCard(w: World, c: Company): ReserveCardFigures | null {
   };
 }
 
-/** A week of the costs Money's card lists: lease minimums, insurance, the yard, per diem for the week and loan payments. */
+/**
+ * A week of the company's costs: the weekly check's bills with the full lease minimum (ledger.ts weekBillsFull), per diem
+ * for the week at today's rate and loan payments.
+ */
 export function weekCostsFd(w: World, c: Company): number {
-  const k = weekCosts(w, c);
-  return k.leaseMinimum + k.insurance + k.yard + 7 * k.perDiemPerDay + loanRows(w, c).reduce((s, l) => s + l.weeklyFd, 0);
+  return weekBillsFull(w, c) + 7 * weekCosts(w, c).perDiemPerDay + loanRows(w, c).reduce((s, l) => s + l.weeklyFd, 0);
 }
 
 export interface Chip {

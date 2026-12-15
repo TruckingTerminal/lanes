@@ -10,7 +10,8 @@ import { Btn } from "./bits.js";
 import { Julia } from "./Walkthrough.js";
 import { AnswerButton, WhatNowChip, whatNowWords } from "./WhatNow.js";
 import { hasMonthReport, openMonthReport } from "./MonthReport.js";
-import { awayIsHere } from "../returncard.js";
+import { awayCureLines, awayIsHere } from "../returncard.js";
+import { openFinanceAt } from "./panels/Finance.js";
 import { FIXES } from "../copy-fixes.js";
 import { STANDING_UX } from "../copy-standing.js";
 import { awayStanding } from "../standingui.js";
@@ -124,6 +125,8 @@ export function ReturnCard(): JSX.Element | null {
       ...(e.finesFd >= 0.5 ? [PENDING.awayFines(fdFull(e.finesFd))] : []),
     ];
     lines.push({ text: wrong.length ? PENDING.awayWrong(wrong.join(", ")) : PENDING.awayNothingWrong });
+    // Page batch P31, item A: a loan in default inside its week, with the button to its card.
+    for (const text of awayCureLines(w, c, truckNo)) lines.push({ text, go: () => openFinanceAt("fin-default"), button: PENDING.cureNowButton });
     lines.push({ text: PENDING.awayMoney(away.delivered, fdFull(away.inFd), fdFull(e.keptFd), fdFull(e.cashThen), fdFull(e.cashNow)), go: seeToday, button: RETURN.seeToday });
     if (away.delivered > 0) lines.push({ text: PENDING.awayOnTime(pct(Math.max(0, away.delivered - away.late) / away.delivered)) });
     // UX §1.3: standing's tier changes while away, a line each with the badge at 24; a hero owed adds "See it" (§1.6).

@@ -6,7 +6,7 @@ import { H } from "../../handlers.js";
 import { act, clockMin, openIntel, S, truckWords, useData } from "../../state.js";
 import { INTEL, POLICY } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
-import { weekCosts } from "../../ledger.js";
+import { insuranceAtCheck } from "../../ledger.js";
 import { netWorthFd } from "../../finance.js";
 import { Fig } from "../Explain.js";
 import { Btn, Card, Kv, Label, Num, Panel } from "../bits.js";
@@ -260,8 +260,9 @@ function HomeAndInsurance({ c }: { c: CompanyT }): JSX.Element {
   const r = homeCrowding(w)[c.homeHub]!;
   const p = c.insurance;
   // One insurance figure everywhere (the director's row 4): the week's bill, as Money shows it, ahead of the policy's price.
-  const wc = weekCosts(w, c);
-  const week = wc.insurance;
+  // Page batch P31, item C: the week's bill and its two parts as the weekly check charges them (ledger.ts insuranceAtCheck).
+  const ins = insuranceAtCheck(w, c);
+  const week = ins.total;
   const lessorCovers = week < 0.5 && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
   return (
     <>
@@ -278,7 +279,7 @@ function HomeAndInsurance({ c }: { c: CompanyT }): JSX.Element {
         <Kv
           rows={[
             // QA item 8: the week's figure is the policy and, on what you own, physical-damage cover; say both, so it adds up.
-            ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{wc.insuranceDamage >= 0.5 ? `${fd(week)} FD a week: ${fd(wc.insuranceLiability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(wc.insuranceDamage)} physical damage on what you own` : `${fd(week)} FD a week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
+            ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{ins.damage >= 0.5 ? `${fd(week)} FD a week: ${fd(ins.liability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(ins.damage)} physical damage on what you own` : `${fd(week)} FD a week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
             ["Priced from", `your record ×${p.risk.toFixed(2)} · ${hub.id} garaging ×${p.garaging.toFixed(2)} · market ×${p.market.toFixed(2)}`],
             ["Insurance market", `index ×${w.insuranceMarket.index.toFixed(2)} · insurers paid out ${pct(lossRatio(w))} of premiums this year`],
           ]}

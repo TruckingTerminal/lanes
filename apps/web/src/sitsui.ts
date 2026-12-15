@@ -58,6 +58,7 @@ import {
   weeklyMinimumRentFd,
   whySits,
   windowsOn,
+  leaseTermLeftFd,
   roundT,
   type DispatcherWouldBid,
   type WhySits,
@@ -1673,7 +1674,7 @@ export function ownerReturnTap(w: World, t: Truck): TapAsk {
     const v = leaseBackWords(back);
     return { key: "lease:owner", sig: [w.round, t.status, t.driverId, t.coDriverId, v.owed, v.holds].join("|"), ask: PENDING.ownerReturnConfirmHeld(truckNumber(w, t), crew, v.owed, v.holds, v.free), go: PENDING.ownerReturnGo };
   }
-  const owedFd = today < t.leaseMinUntilDay ? Math.ceil((t.leaseMinUntilDay - today) / 7) * t.leaseWeekFd : 0;
+  const owedFd = leaseTermLeftFd(t, today);
   const owed = owedFd > 0.5 ? fdFull(owedFd) : null;
   return { key: "lease:owner", sig: [w.round, t.status, t.driverId, t.coDriverId, owed ?? ""].join("|"), ask: PENDING.ownerReturnConfirm(truckNumber(w, t), crew, owed), go: PENDING.ownerReturnGo };
 }

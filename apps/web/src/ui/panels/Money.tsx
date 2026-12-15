@@ -3,9 +3,10 @@ import { useEffect } from "preact/hooks";
 import { InvoiceRows } from "./CashNow.js";
 import { MoveMoneyLink } from "./Brokerage.js";
 import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
-import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural } from "../../format.js";
+import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural, weekdayDate } from "../../format.js";
 import { DEBT, MONEY } from "../../copy.js";
-import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekCosts } from "../../ledger.js";
+import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
+import { cureLine, loanArrearsLine, loanCures } from "../../ruleslines.js";
 import { FinanceLinks } from "./Finance.js";
 import { Fig } from "../Explain.js";
 import { cashDipAhead, cushion, debtCountdown } from "../../figures.js";
@@ -91,6 +92,7 @@ export function Money(): JSX.Element {
   const owed = invoices(w, c);
   const week = weekCosts(w, c);
   const leaseWeek = week.leaseMinimum >= 0.5 ? leaseWeekPaid(w, c) : null;
+  const leaseNote: [string, JSX.Element, boolean] | null = leaseWeek ? ["", <span class="small muted leasemin">{PENDING.moneyLeaseMinNote(pct(w.cfg.costs.npcLeaseShareOfGross), fdFull(leaseWeek.paidFd), fdFull(leaseWeek.minFd), leaseWeek.all, weekClosesAt(w))}</span>, true] : null;
   const idleFuel = idleFuelWeek(w, c);
   // Page batch P14, items 4 and 5: the fuel tax so far this month, and per diem's rule and whether it charges now.
   const tax = fuelTaxSoFar(w, c);
@@ -102,8 +104,13 @@ export function Money(): JSX.Element {
     .filter((l) => l.missed > 0)
     .map((l) => {
       const left = Math.max(1, (l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess) - l.missed);
-      return l.truckId ? FIXES.loanArrears(truckNo(l.truckId), l.missed, left) : FIXES.loanArrearsOnOrder(l.missed, left);
+      // Page batch P31, item A: a purchase loan where the week to restore it binds says so (ruleslines.ts loanArrearsLine).
+      return l.kind === "purchase" ? loanArrearsLine(w, c, l.truckId, l.missed, left, truckNo) : l.truckId ? FIXES.loanArrears(truckNo(l.truckId), l.missed, left) : FIXES.loanArrearsOnOrder(l.missed, left);
     });
+  // Page batch P31, item A: a loan in default inside its week: the sum, the day and what happens otherwise.
+  const cures = loanCures(w, c).map((x) => cureLine(w, x, truckNo));
+  // Page batch P31, item C: the bills the next weekly check will charge, row by row, and their sum (ledger.ts weekBills).
+  const bills = weekBills(w, c);
   const day = Math.floor(w.t / 1440);
   const cashHist = feed().history.map((h) => h.cash);
   // The hold toward the player's own truck (row 2): its total under Cash, with a note on the first visit that shows it.
@@ -277,13 +284,13 @@ export function Money(): JSX.Element {
       <Card title={MONEY.week}>
         <Kv
           rows={[
-            [MONEY.leaseMin, `${fdFull(week.leaseMinimum)} FD`],
-            // Page batch P16, item 5: how it is paid, the truck cards' own figures (sitsui.ts leaseWeekPaid).
-            ...(leaseWeek
-              ? ([["", <span class="small muted leasemin">{PENDING.moneyLeaseMinNote(pct(w.cfg.costs.npcLeaseShareOfGross), fdFull(leaseWeek.paidFd), fdFull(leaseWeek.minFd), leaseWeek.all, weekClosesAt(w))}</span>, true]] as [string, JSX.Element, boolean][])
-              : []),
-            [MONEY.insurance, <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(week.insurance)} FD`}</Fig>],
-            [MONEY.yard, `${fdFull(week.yard)} FD`],
+            ...bills.rows.flatMap((r) => [
+              [PENDING.weekBill[r.kind], r.kind === "insurance" ? <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(r.fd)} FD`}</Fig> : `${fdFull(r.fd)} FD`] as [string, string | JSX.Element],
+              // Page batch P16, item 5: how the lease minimum is paid, the truck cards' own figures (sitsui.ts leaseWeekPaid).
+              ...(r.kind === "leaseMinimum" && leaseNote ? [leaseNote] : []),
+            ]),
+            ...(leaseNote && !bills.rows.some((r) => r.kind === "leaseMinimum") ? [leaseNote] : []),
+            [PENDING.weekBillsAll, PENDING.weekBillsSum(fdFull(bills.fd), weekdayDate(bills.day))],
             // Page batch P14, item 5: the rule's rate and when it applies, with a sleeper's half, and whether it charges now.
             [MONEY.perDiem, PENDING.moneyPerDiem(fdFull(perDiem.perDay), perDiem.sleepers === 0 ? null : perDiem.sleepers === perDiem.trucks ? "all" : fdFull(perDiem.perDay / 2), perDiem.nowFd >= 0.5 ? fdFull(perDiem.nowFd) : null), "stack"],
             // Page batch P13, item 4: the idle fuel this week so far, once any truck has burned some, and when it is charged.
@@ -306,6 +313,11 @@ export function Money(): JSX.Element {
         />
         {arrears.map((x) => (
           <p key={x} class="warn small">
+            {x}
+          </p>
+        ))}
+        {cures.map((x) => (
+          <p key={x} class="bad small">
             {x}
           </p>
         ))}

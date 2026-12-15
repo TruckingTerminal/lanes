@@ -144,6 +144,6 @@ const ANSWER_TAB: Record<string, string> = {
   book: "loads", lost: "loads", idle: "loads", stranded: "loads", tender: "company", handOver: "fleet",
   driver: "staff", parkedCrew: "staff",
   homeDue: "fleet", homeTime: "fleet", atRisk: "fleet", loadRisk: "fleet", waitLong: "fleet", lateNote: "fleet", waitNote: "fleet", nextNote: "fleet", hold: "fleet", sell: "market", lease: "market", ordered: "market",
-  cash: "money", collect: "money", cushion: "money", gap: "money", factoringEnds: "money", loanDefault: "money", danger: "money", liquidating: "money",
+  cash: "money", collect: "money", cushion: "money", gap: "money", factoringEnds: "money", loanDefault: "money", loanCure: "finance", danger: "money", liquidating: "money",
 };
 export const answerTab = (kind: string): string | null => ANSWER_TAB[kind] ?? null;

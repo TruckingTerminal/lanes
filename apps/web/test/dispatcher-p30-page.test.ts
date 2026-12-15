@@ -342,7 +342,7 @@ describe("page batch P30, item 8: the guide and the screens say the rules as the
     expect(html).toContain("any day ends on deferred maintenance");
     expect(html).toContain("drivers, dispatchers or managers");
     expect(html).toContain("the offer lapses");
-    expect(html).toContain("the lender takes the truck when it next delivers");
+    expect(html).toContain("when it next delivers, once that load is paid");
     expect(html).toContain("as what the payer holds climbs back to zero");
     const t = w.trucksByCompany.get(c.id)![0]!;
     const loan: PurchaseLoan = { id: w.purchaseLoans.length + 1, borrowerId: c.id, orderId: 0, truckId: t.id, originalFd: 20_000, principalFd: 20_000, weeklyRate: 0.003, termWeeks: 104, stakeFd: 0, missed: 2, status: "defaulted" };

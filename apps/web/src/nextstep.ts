@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { cashNowRate, companyAccount, crewed, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { cashNowRate, companyAccount, crewed, inCureWeek, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { boardRows, clearsNear, profitOver, type BoardRow } from "./board.js";
 import { bestLoad, cushion, debtCountdown, freeTrucks, gapToTruck, nextEvent, nextWeeklyCheckDay, orderedFirstTruck, owed, type NextEvent } from "./figures.js";
 import { truckDayCostFd } from "./logic.js";
@@ -30,6 +30,8 @@ export type NextAction =
   | { rule: 1; kind: "danger"; debt: ReturnType<typeof debtCountdown>; lever: Lever | null }
   /** A purchase loan with payments missed: the lender takes `truckId` (0 for a truck still on order) on `day` if the next one misses. */
   | { rule: 1; kind: "loanDefault"; loanId: number; truckId: number; day: number; missed: number; of: number; paymentFd: number }
+  /** Page batch P31, item A: a purchase loan in default inside its week to restore it (purchaseLoans.ts inCureWeek): first of all. */
+  | { rule: 1; kind: "loanCure"; loanId: number; truckId: number; byDay: number }
   /**
    * A truck with no driver. `parked`: it stands parked (QA's 0.24.1 replay, fail 3: a listed truck taken off sale);
    * `freeId`: a driver of the company with no truck, standing by it, who can go back in.
@@ -161,6 +163,13 @@ export function nextAction(cfg: EconomyConfig, w: World, c: Company, lost?: Lost
       if (owned) lever = { kind: "sell", truckId: owned.id, valueFd: truckValue(w, owned) };
     }
     cands.push({ a: { rule: 1, kind: "danger", debt, lever }, key: (debt.nextDay + 7 * Math.max(0, debt.of - debt.n - 1)) * perDay });
+  }
+
+  // 1a. Page batch P31, item A: a purchase loan in default inside its week, the soonest day first, ahead of every other item:
+  // paid by the weekly check on its day, the loan goes on; else the lender takes the truck.
+  for (const loan of w.purchaseLoans) {
+    if (loan.borrowerId !== c.id || loan.cureByDay === undefined || !inCureWeek(w, loan)) continue;
+    cands.push({ a: { rule: 1, kind: "loanCure", loanId: loan.id, truckId: loan.truckId, byDay: loan.cureByDay }, key: -1e12 + loan.cureByDay });
   }
 
   // 1b. A purchase loan with payments missed: the nearest clock is named (the director's F: "1 payment missed: the lender

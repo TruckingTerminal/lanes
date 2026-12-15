@@ -3,7 +3,7 @@ import { contractRatingBlock, contractRoom, contractSlots, isLocal, localShare }
 import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, lotPrice, maintenancePerMile, npcDealerMult, opsCap, ordersOf, ownerDrawFd, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { boardRows, type BoardRow } from "./board.js";
 import { buyPlan, cheapestNewRig, MILES_PER_MONTH } from "./finance.js";
-import { invoices, weekCosts } from "./ledger.js";
+import { invoices, weekBillsFull, weekCosts } from "./ledger.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber } from "./trucknos.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
@@ -62,8 +62,9 @@ export function fleetCaps(w: World, c: Company): FleetCaps {
 
 /**
  * What a company spends a day, for the net-30 warning: its own average over the weeks it has (cushion), else, in its
- * first week, its fixed weekly costs and each crewed truck's running costs over a working day (fuel, upkeep and a hired
- * driver's pay at the legal day's miles; an owner's draw stays with the company).
+ * first week, the weekly check's bills (ledger.ts weekBillsFull, the full lease minimum: a week's cost), per diem now and
+ * each crewed truck's running costs over a working day (fuel, upkeep and a hired driver's pay at the legal day's miles;
+ * an owner's draw stays with the company).
  */
 export function dailySpendFd(w: World, c: Company): number {
   const avg = cushion(w, c).avgWeeklyFd;
@@ -76,7 +77,7 @@ export function dailySpendFd(w: World, c: Company): number {
     const r = tripCost(w.cfg, t, fuelPrice(w), mi, mi);
     run += r.fuel + r.maintenance + r.wages - ownerDrawFd(w, t, mi);
   }
-  return (k.leaseMinimum + k.insurance + k.yard) / 7 + k.perDiemPerDay + run;
+  return weekBillsFull(w, c) / 7 + k.perDiemPerDay + run;
 }
 
 /**

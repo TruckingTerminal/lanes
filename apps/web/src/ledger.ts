@@ -1,4 +1,29 @@
-import { dayOf, fuelPrice, hubMiles, insuredValue, leaseValueFd, locksOn, peekDiscount, stakeDiscount, yardPerTruck, type Company, type Truck, type World } from "@lanes/engine";
+import {
+  companyAccount,
+  DISPATCH_RETAINER,
+  dayOf,
+  fleetOverheadPerWeek,
+  fuelPrice,
+  holdingCostApplies,
+  hubMiles,
+  insuredValue,
+  isManager,
+  leasedOut,
+  leaseValueFd,
+  locksOn,
+  operatingCount,
+  operatingTrucks,
+  peekDiscount,
+  spanOf,
+  stakeDiscount,
+  weeklyMinimumRentFd,
+  workingCapital,
+  yardPerTruck,
+  type Company,
+  type Truck,
+  type World,
+} from "@lanes/engine";
+import { nextWeeklyCheckDay } from "./figures.js";
 
 /**
  * Money as a ledger (specs/first-ten-minutes.md, S8): what is owed to the company and when, what this week will cost
@@ -68,25 +93,150 @@ export function minimumWhole(minimumFd: number, paidFd: number): { min: number; 
 }
 
 export function weekCosts(w: World, c: Company): WeekCosts {
-  const rules = w.cfg.freeEntry.leases;
   const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
   let leaseMinimum = 0;
   for (const t of trucks) leaseMinimum += leaseMinFor(w, t);
-  // The lessor's policy covers its own trucks; the company's covers the rest that are on the road.
-  const insured = trucks.filter((t) => t.lease !== "npc" && t.status !== "parked" && t.status !== "listed").length;
-  const pd = insured && w.cfg.assets.enabled ? (w.cfg.assets.physicalDamage.annualShareOfValue * insuredValue(w, c)) / 52 : 0;
-  const disc = insured ? 1 - stakeDiscount(w, c) : 0;
-  const insuranceLiability = ((insured * c.insurance.annualPerTruck) / 52) * disc;
-  const insuranceDamage = pd * disc;
-  const insurance = insuranceLiability + insuranceDamage;
-  const yard = Math.max(0, trucks.length - 1) * yardPerTruck(w, c);
+  const ins = insuranceWeek(w, c);
   const day = w.cfg.time.gameMinutesPerDay;
   let perDiemPerDay = 0;
   for (const t of trucks) {
     if (t.status !== "idle" || t.hub === c.homeHub || w.t - t.idleSinceT < day) continue;
     perDiemPerDay += w.cfg.labor.driver.perDiemFd * (t.mods.sleeper ? 0.5 : 1);
   }
-  return { leaseMinimum, insurance, insuranceLiability, insuranceDamage, yard, perDiemPerDay };
+  return { leaseMinimum, insurance: ins.total, insuranceLiability: ins.liability, insuranceDamage: ins.damage, yard: yardWeek(w, c), perDiemPerDay };
+}
+
+/**
+ * A week of the company's insurance as insurance.ts billInsurance charges it: the policy for each truck on the road that
+ * isn't the NPC lessor's (its policy covers those), physical-damage cover on what the company owns, less the stake's
+ * discount (staking.ts lockCost: a lock's discount where locks are on, else the stake's tier); split into the policy and
+ * the cover in the same proportion. Nothing for a company with no such truck, or one that has left the market.
+ */
+function insuranceWeek(w: World, c: Company): { total: number; liability: number; damage: number } {
+  if (c.retiredDay !== undefined) return { total: 0, liability: 0, damage: 0 };
+  let insured = 0;
+  for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.lease !== "npc" && t.status !== "parked" && t.status !== "listed" && t.status !== "retired") insured++;
+  if (insured === 0) return { total: 0, liability: 0, damage: 0 };
+  const liability = (insured * c.insurance.annualPerTruck) / 52;
+  const damage = w.cfg.assets.enabled ? (w.cfg.assets.physicalDamage.annualShareOfValue * insuredValue(w, c)) / 52 : 0;
+  const gross = liability + damage;
+  const total = locksOn(w) ? gross - peekDiscount(w, c, gross) : gross * (1 - stakeDiscount(w, c));
+  const k = gross > 0 ? total / gross : 0;
+  return { total, liability: liability * k, damage: damage * k };
+}
+
+/**
+ * The week's insurance as the next weekly check charges it, with its two parts: the check runs as its day closes, the clock
+ * on the next day, so what the company owns is valued at that day's age.
+ */
+export function insuranceAtCheck(w: World, c: Company): { total: number; liability: number; damage: number } {
+  return insuranceWeek({ ...w, t: (nextWeeklyCheckDay(w) + 1) * w.cfg.time.gameMinutesPerDay }, c);
+}
+
+/** A week of yard rent as home.ts chargeYards charges it: each truck the company keeps past its first, parked and listed ones too. */
+function yardWeek(w: World, c: Company): number {
+  const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length;
+  return trucks > 1 ? (trucks - 1) * yardPerTruck(w, c) : 0;
+}
+
+/** A bill the weekly check charges a company (step.ts, the week's close, before solvency.ts checkSolvency). */
+export type WeekBillKind = "leaseMinimum" | "trailerRent" | "leaseIn" | "dispatchers" | "managers" | "insurance" | "yard" | "overhead" | "facilities" | "businesses" | "holding";
+
+export interface WeekBill {
+  kind: WeekBillKind;
+  fd: number;
+}
+
+/**
+ * Page batch P31, item C: the bills the next weekly check will charge the company as things stand, row by row, each as
+ * the engine posts it (in the ledger's cents), and their sum; `day`, the day whose close runs the check (figures.ts
+ * nextWeeklyCheckDay); `leaseMinimumFd`, the week's full lease minimum, of which the row is the part the loads' shares
+ * haven't paid. The rows, in the order the check charges them: business upkeep (businesses.ts weeklyBusinesses), facility
+ * upkeep, fleet overhead (overhead.ts, by operating trucks), the lease minimum still unpaid this week (capacity.ts
+ * chargeMinimumRent: the minimum less the week's lessor shares), trailer rentals (trailers.ts billRentals), the rent on
+ * tractors leased in from other companies (playerLeases.ts billPlayerLeases), dispatchers' and managers' pay (labor.ts
+ * payDispatchers: a dispatcher's for the trucks it runs past the owner's own, a quarter of it at least; a manager's whole
+ * week), insurance (billInsurance, on what the company owns valued as of the check), the yard (chargeYards), and the holding
+ * cost on cash over working capital where it applies (solvency.ts chargeHoldingCost: on cash after the bills before it,
+ * against working capital with this week's spending counted, about, since what else this week spends moves it). Loan
+ * payments are not here: each is taken only from cash that covers it (purchaseLoans.ts weeklyPurchaseLoans, finance.ts
+ * serviceLoans). Rows of nothing are left out.
+ */
+export function weekBills(w: World, c: Company): { rows: WeekBill[]; fd: number; day: number; leaseMinimumFd: number } {
+  const cfg = w.cfg;
+  const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
+  const all: WeekBill[] = [];
+  const add = (kind: WeekBillKind, fd: number) => all.push({ kind, fd });
+  let businesses = 0;
+  if (cfg.businesses.enabled) for (const b of w.businesses) if (b.ownerId === c.id) businesses += ledgerFd(cfg.businesses.kinds[b.kind].upkeepPerWeekFd);
+  let facilities = 0;
+  for (const f of w.facilities) if (f.ownerId === c.id) facilities += ledgerFd(cfg.facilities.types[f.type].upkeepPerWeekFd);
+  let leaseMinimum = 0;
+  let leaseMinimumFd = 0;
+  if (cfg.freeEntry.leases.enabled)
+    for (const t of trucks) {
+      const min = weeklyMinimumRentFd(cfg, t);
+      if (!(min > 0)) continue;
+      leaseMinimumFd += ledgerFd(min);
+      if (min - t.leaseShareWeekFd > 0) leaseMinimum += ledgerFd(min - t.leaseShareWeekFd);
+    }
+  let trailerRent = 0;
+  if (cfg.assets.enabled) for (const tr of w.trailersByCompany.get(c.id) ?? []) if (tr.lease === "rental") trailerRent += ledgerFd(cfg.assets.rental.weeklyFd[tr.type]);
+  let leaseIn = 0;
+  if (cfg.assets.enabled) for (const t of trucks) if (leasedOut(t)) leaseIn += ledgerFd(t.leaseWeekFd);
+  // labor.ts payDispatchers: the best dispatcher takes the trucks past the owner's span first; each is billed for the
+  // trucks it runs over its span, a quarter of its pay at least (the retainer).
+  let dispatchers = 0;
+  let managers = 0;
+  const team = (w.staffByCompany.get(c.id) ?? []).filter((s) => s.kind === "dispatcher").sort((a, b) => b.skill - a.skill || a.id - b.id);
+  let left = Math.max(0, operatingCount(w, c.id) - cfg.labor.owner.span);
+  for (const d of team) {
+    const span = spanOf(w, d);
+    const run = Math.min(span, left);
+    left -= run;
+    dispatchers += ledgerFd(d.pay * Math.max(DISPATCH_RETAINER, run / span));
+  }
+  for (const s of w.staffByCompany.get(c.id) ?? []) if (s.status === "employed" && isManager(s.kind)) managers += ledgerFd(s.pay);
+  add("leaseMinimum", leaseMinimum);
+  add("trailerRent", trailerRent);
+  add("leaseIn", leaseIn);
+  add("dispatchers", dispatchers);
+  add("managers", managers);
+  const insurance = ledgerFd(insuranceAtCheck(w, c).total);
+  add("insurance", insurance);
+  add("yard", ledgerFd(yardWeek(w, c)));
+  add("overhead", ledgerFd(fleetOverheadPerWeek(cfg, operatingTrucks(w, c.id))));
+  add("facilities", facilities);
+  add("businesses", businesses);
+  const before = all.reduce((s, r) => s + r.fd, 0);
+  add("holding", holdingAtCheck(w, c, before, before - leaseIn - (c.insurance.writer === "pool" ? insurance : 0)));
+  const rows = all.filter((r) => r.fd >= 0.005);
+  return { rows, fd: rows.reduce((s, r) => s + r.fd, 0), day: nextWeeklyCheckDay(w), leaseMinimumFd };
+}
+
+/**
+ * The holding cost the check would charge on cash (solvency.ts chargeHoldingCost): where it applies, on cash after the bills
+ * before it (`billsFd`) over working capital as the check reads it, this week's spending so far and the bills that are
+ * spending (`spentFd`) counted into it (step.ts pushes the week's spending first). 0 for a company it doesn't charge.
+ */
+function holdingAtCheck(w: World, c: Company, billsFd: number, spentFd: number): number {
+  if (!holdingCostApplies(w) || c.liquidatingSince !== null || c.retiredDay !== undefined || c.role === "holder") return 0;
+  const acct = companyAccount(c.id);
+  const week = (w.ledger.outflowCents(acct) - c.lastOutflowCents) / 100 + spentFd;
+  const spends = [...c.weeklySpend, week].slice(-w.cfg.seasonClose.workingCapitalWeeks);
+  const capital = workingCapital(w, { ...c, weeklySpend: spends });
+  const excess = w.ledger.balance(acct) - billsFd - capital;
+  return excess > 0 ? ledgerFd(excess * w.cfg.holdingCost.weeklyRate) : 0;
+}
+
+/**
+ * Page batch P31, item C: a week of the check's bills with the full lease minimum in place of the part still unpaid, for
+ * a line that speaks of a week's cost rather than of what the next check will charge.
+ */
+export function weekBillsFull(w: World, c: Company): number {
+  const b = weekBills(w, c);
+  const unpaid = b.rows.find((r) => r.kind === "leaseMinimum")?.fd ?? 0;
+  return b.fd - unpaid + b.leaseMinimumFd;
 }
 
 /**

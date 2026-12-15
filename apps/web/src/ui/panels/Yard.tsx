@@ -187,8 +187,10 @@ export function YardCard(): JSX.Element | null {
   const cash = w.ledger.balance(companyAccount(c.id));
   const yardShort = c.yard === "none" && cash < yardFd + cat.items.yardSmall.bondFd;
   const spares = trailersOf(w, c.id).filter((tr) => tr.lease === "owned" && tr.status !== "hooked");
-  const tractors = myTrucks().filter((t) => t.lease === "owned").length;
-  const leased = myTrucks().filter((t) => t.lease !== "owned" && t.status !== "retired").length;
+  // Page batch P31, item C4: a tractor leased in from another company is leased, not owned.
+  const leasedIn = (t: Truck): boolean => t.lessorId !== 0 && t.lessorId !== c.id;
+  const tractors = myTrucks().filter((t) => t.lease === "owned" && t.status !== "retired" && !leasedIn(t)).length;
+  const leased = myTrucks().filter((t) => (t.lease !== "owned" || leasedIn(t)) && t.status !== "retired").length;
   return (
     <Card title="The yard">
       <Kv

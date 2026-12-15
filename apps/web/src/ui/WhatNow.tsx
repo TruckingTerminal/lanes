@@ -4,7 +4,8 @@ import type { JSX } from "preact";
 import { emptyMiles, ownerDrawFd, type Company, type Truck, type World } from "@lanes/engine";
 import { NEEDS, NOW } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
-import { debtStop } from "../ruleslines.js";
+import { cureBinds, cureWords, debtStop, loanCure } from "../ruleslines.js";
+import { openFinanceAt } from "./panels/Finance.js";
 import { loanRows } from "../finance.js";
 import { seatBack, sendHomePriced, waysOut } from "../logic.js";
 import { exitButton, exitLine, takeExit } from "./WaysOut.js";
@@ -240,6 +241,13 @@ function words(a: NextAction): Words {
       const s = w.staff[a.staffId - 1]!;
       return { action: PENDING.parkedCrewAction(truckNo(a.truckId)), reason: PENDING.parkedCrewReason(s.name, w.cfg.labor.morale.unseatedWeeks), button: PENDING.seatBackButton, go: () => act({ type: "unpark_truck", truckId: a.truckId }, PENDING.offSaleBack(truckNo(a.truckId), s.name)) };
     }
+    case "loanCure": {
+      // Page batch P31, item A: the sum, the day and what happens otherwise; the button opens the loan's card on Finance.
+      const cure = loanCure(w, a.loanId);
+      if (!cure) return { action: NOW.stale, reason: "", button: PENDING.cureNowButton, go: () => openFinanceAt("fin-default") };
+      const v = cureWords(w, cure, truckNo);
+      return { red: true, action: PENDING.cureNowAction(v.due, v.day, v.truck), reason: PENDING.cureNowReason(v.owed, v.fee, v.otherwise), button: PENDING.cureNowButton, go: () => openFinanceAt("fin-default") };
+    }
     case "loanDefault": {
       const n = a.truckId ? truckNo(a.truckId) : null;
       // Item 9: with other loans due the same day, the payment in the day's whole; in debt, what the check needs.
@@ -247,7 +255,7 @@ function words(a: NextAction): Words {
       const all = a.paymentFd + others.reduce((s, l) => s + l.weeklyFd, 0);
       const stop = debtStop(w, c);
       const reason = [others.length ? PENDING.loanDefaultAll(fd(a.paymentFd), others.length, fd(all)) : PENDING.loanDefaultReason(fd(a.paymentFd), shortDate(a.day)), ...(stop ? stop.lines.slice(0, 1) : [])].join(" ");
-      return { red: true, action: PENDING.loanDefaultAction(a.missed, n, shortDate(a.day)), reason, button: PENDING.loanDefaultButton, go: () => setTab("money") };
+      return { red: true, action: (cureBinds(w, c) ? PENDING.loanDefaultActionCure : PENDING.loanDefaultAction)(a.missed, n, shortDate(a.day)), reason, button: PENDING.loanDefaultButton, go: () => setTab("money") };
     }
     case "homeDue": {
       const l = a.loadId !== null ? load(a.loadId) : undefined;

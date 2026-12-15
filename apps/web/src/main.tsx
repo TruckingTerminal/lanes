@@ -36,6 +36,7 @@ import { firstTruckLine } from "./figures.js";
 import { PENDING } from "./copy-pending.js";
 import { panelsMoved } from "./panelclock.js";
 import { owedEventLine } from "./owedui.js";
+import { loanDefaultedLine } from "./ruleslines.js";
 import { datedReason } from "./leaseui.js";
 import { idbCuts, LOCAL_CUTS } from "./cuts.js";
 import { assetBodies, Keeper, localBodies, SHARED_CUTS, worldHash, type AssetsLike } from "./keeper.js";
@@ -251,6 +252,9 @@ function onEvent(s: Session, e: GameEvent): void {
     const line = owedEventLine(w, e.companyId, e);
     if (line) push(s, line.text, line.cls);
   }
+  // Page batch P31, item A: a purchase loan defaults with a week to restore it (purchaseLoans.ts weeklyPurchaseLoans): the
+  // sum, the day and what happens otherwise, in red (ruleslines.ts loanDefaultedLine).
+  if (e.kind === "loanDefaulted") push(s, loanDefaultedLine(w, e, truckNo), "bad");
   // Standing (standing.ts): a tier change, a first call, one turned down or lapsed, a decay ahead, the first notice. A
   // milestone reached is the hero's (HeroMoment.tsx watchTiers), its line with it; the rest are Julia's.
   if (e.kind === "standing") {

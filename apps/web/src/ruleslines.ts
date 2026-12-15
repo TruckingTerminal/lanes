@@ -1,4 +1,6 @@
 import {
+  cureCost,
+  inCureWeek,
   loanToSeizeAtDelivery,
   busToTruckOn,
   companyAccount,
@@ -6,7 +8,6 @@ import {
   dispatchersOf,
   dispatchProfile,
   facilityCap,
-  fleetOverheadPerWeek,
   heldFor,
   hubMiles,
   loadFactor,
@@ -32,7 +33,8 @@ import { fdFull, pct, weekdayDate } from "./format.js";
 import { loanRows } from "./finance.js";
 import { fleetCaps, nextWeeklyCheckDay } from "./figures.js";
 import { CAPS } from "./copy.js";
-import { weekCosts } from "./ledger.js";
+import { FIXES } from "./copy-fixes.js";
+import { weekBills } from "./ledger.js";
 import { windUpParts } from "./reserveui.js";
 
 /**
@@ -66,11 +68,122 @@ export function defaultedLoans(w: World, c: Company): DefaultedLoan[] {
  * (market.ts repossessDefaults, from endOfDay); a truck still on order once it's handed over.
  */
 export function loanTakeLine(w: World, l: DefaultedLoan, truckNo: (id: number) => number): string {
+  // Page batch P31, item A: inside the week to restore it, the sum, the day and what happens otherwise.
+  const cure = l.kind === "purchase" ? loanCure(w, l.id) : null;
+  if (cure) return cureLine(w, cure, truckNo);
   if (l.truckId === 0) return PENDING.loanTakeOnOrder;
   // Page batch P30, item 8: where the lender also takes it at its next delivery (purchaseLoans.ts loanToSeizeAtDelivery).
   const t = w.trucks[l.truckId - 1];
   if (l.kind === "purchase" && t && loanToSeizeAtDelivery(w, t)) return PENDING.loanTakeDelivery(truckNo(l.truckId), weekdayDate(nextWeeklyCheckDay(w)));
   return l.kind === "purchase" ? PENDING.loanTakeWeekly(truckNo(l.truckId), weekdayDate(nextWeeklyCheckDay(w))) : PENDING.loanTakeDaily(truckNo(l.truckId));
+}
+
+/**
+ * Page batch P31, item A: equipmentFinance.purchase.cure binds the company (purchaseLoans.ts cureOn): the switch on and the
+ * company a person's.
+ */
+export const cureBinds = (w: World, c: Company): boolean => w.cfg.equipmentFinance.purchase.cure?.enabled === true && c.human;
+
+/** A purchase loan in default inside its week to restore it, with what that costs and what the company holds. */
+export interface LoanCure {
+  loanId: number;
+  /** 0 for a truck still on order. */
+  truckId: number;
+  /** What the missed payments left unpaid, the late fee, and the two together (purchaseLoans.ts cureCost). */
+  owedFd: number;
+  feeFd: number;
+  dueFd: number;
+  /** The day of the weekly check by whose close it must be paid (PurchaseLoan.cureByDay). */
+  byDay: number;
+  cashFd: number;
+  /** How much more cash restoring it needs; 0 when cash covers it (cureLoan refuses under the sum). */
+  shortFd: number;
+}
+
+/**
+ * Page batch P31, item A: the loan inside its week (purchaseLoans.ts inCureWeek): what restoring it costs (cureCost), the
+ * day, the cash held and how much more is needed. Null outside the week, with the rule off, for a bot and in a wind-up.
+ */
+export function loanCure(w: World, loanId: number): LoanCure | null {
+  const loan = w.purchaseLoans.find((l) => l.id === loanId);
+  if (!loan || loan.cureByDay === undefined || !inCureWeek(w, loan)) return null;
+  if (w.companies[loan.borrowerId - 1]!.liquidatingSince !== null) return null; // the engine takes no such order in a wind-up
+  const { owedFd, feeFd, dueFd } = cureCost(w, loan);
+  const cashFd = w.ledger.balance(companyAccount(loan.borrowerId));
+  return { loanId, truckId: loan.truckId, owedFd, feeFd, dueFd, byDay: loan.cureByDay, cashFd, shortFd: cashFd + 0.005 < dueFd ? dueFd - cashFd : 0 };
+}
+
+/** The company's loans inside their week to restore them, the soonest day first. */
+export const loanCures = (w: World, c: Company): LoanCure[] =>
+  defaultedLoans(w, c)
+    .filter((l) => l.kind === "purchase")
+    .map((l) => loanCure(w, l.id))
+    .filter((x): x is LoanCure => x !== null)
+    .sort((a, b) => a.byDay - b.byDay || a.loanId - b.loanId);
+
+/** A sum asked for, rounded up to the whole FD, and a sum held, rounded down, as purchaseLoans.ts cureLoan words them. */
+const askedFd = (fd: number): string => fdFull(Math.ceil(fd - 0.005));
+const heldFd = (fd: number): string => fdFull(Math.floor(Math.max(0, fd) + 0.005));
+
+/** The sum in whole FD, rounded up, the late fee the same way, and what is owed as the rest of the sum, so the two add up to it. */
+function cureSums(x: { feeFd: number; dueFd: number }): { owed: string; fee: string; due: string } {
+  const due = Math.ceil(x.dueFd - 0.005);
+  const fee = Math.min(due, Math.ceil(x.feeFd - 0.005));
+  return { owed: fdFull(due - fee), fee: fdFull(fee), due: fdFull(due) };
+}
+
+/** The truck as these lines name it: "Truck 2", or "the truck on order". */
+const cureTruck = (truckId: number, truckNo: (id: number) => number): string => (truckId === 0 ? PENDING.cureTruckOnOrder : `Truck ${truckNo(truckId)}`);
+
+/**
+ * What happens when the week ends unpaid (purchaseLoans.ts weeklyPurchaseLoans → seize from that check on): at that check
+ * if the truck stands idle or parked at a hub; else, with equipmentFinance.purchase.seizeAtDelivery (it binds a person's
+ * company, as this week does), when it next delivers, or without it at the first weekly check that finds it so; a truck on
+ * order the same way once it's handed over.
+ */
+function cureOtherwise(w: World, truckId: number, truckNo: (id: number) => number): string {
+  const atDelivery = w.cfg.equipmentFinance.purchase.seizeAtDelivery === true;
+  if (truckId === 0) return PENDING.cureElseOnOrder(atDelivery);
+  return atDelivery ? PENDING.cureElseDelivery(truckNo(truckId)) : PENDING.cureElseWeekly(truckNo(truckId));
+}
+
+/** The figures as the lines word them: the sums in whole FD, the day as the page dates the weekly check. */
+export function cureWords(w: World, x: LoanCure, truckNo: (id: number) => number): { owed: string; fee: string; due: string; day: string; truck: string; cash: string; more: string | null; otherwise: string } {
+  return {
+    ...cureSums(x),
+    day: weekdayDate(x.byDay),
+    truck: cureTruck(x.truckId, truckNo),
+    cash: heldFd(x.cashFd),
+    more: x.shortFd > 0 ? askedFd(x.shortFd) : null,
+    otherwise: cureOtherwise(w, x.truckId, truckNo),
+  };
+}
+
+/** Everywhere a default is said, inside the week: the sum, the day and what happens otherwise (Fleet's truck card, Finance, Money, the return card). */
+export function cureLine(w: World, x: LoanCure, truckNo: (id: number) => number): string {
+  const v = cureWords(w, x, truckNo);
+  return PENDING.cureLine(v.due, v.day, v.truck, v.otherwise);
+}
+
+/** What needs the player, for the loan inside its week (logic.tsx attentionItems, needs): the sum, the day and the truck it keeps. */
+export function cureNeed(w: World, x: LoanCure, truckNo: (id: number) => number): { key: string; text: string } {
+  const v = cureWords(w, x, truckNo);
+  return { key: x.truckId ? `cure:${x.truckId}` : `cure:order-${x.loanId}`, text: `${PENDING.cureNowAction(v.due, v.day, v.truck)}.` };
+}
+
+/** The feed's line as the loan defaults (GameEvent loanDefaulted), from the event's own figures. Red. */
+export function loanDefaultedLine(w: World, e: { truckId: number; owedFd: number; feeFd: number; dueFd: number; byDay: number }, truckNo: (id: number) => number): string {
+  const { owed, fee, due } = cureSums(e);
+  return PENDING.cureFeed(cureTruck(e.truckId, truckNo), owed, fee, due, weekdayDate(e.byDay), cureOtherwise(w, e.truckId, truckNo));
+}
+
+/**
+ * The lines before a default (Money's arrears, Finance's missed line, What now?, the Dealer's loan): where the rule binds
+ * the company, the loan defaults and a week follows to pay what is owed and the late fee; otherwise as before.
+ */
+export function loanArrearsLine(w: World, c: Company, truckId: number, missed: number, left: number, truckNo: (id: number) => number): string {
+  if (cureBinds(w, c)) return truckId ? PENDING.loanArrearsCure(truckNo(truckId), missed, left) : PENDING.loanArrearsCureOnOrder(missed, left);
+  return truckId ? FIXES.loanArrears(truckNo(truckId), missed, left) : FIXES.loanArrearsOnOrder(missed, left);
 }
 
 /** The loan in default on this truck, if any (the truck's card). */
@@ -224,20 +337,18 @@ export function stakeOutcome(w: World, c: Company, fd: number): { lines: string[
 
 /**
  * For the debt count to stop (solvency.ts checkSolvency, after the week's bills in step.ts): the figure it reads
- * (windUpFd) must be over the line after the check's bills. The bills are the week's fixed ones (the lease minimums,
- * insurance, the yard, the fleet overhead, facility upkeep); a loan payment is taken only from cash that covers it, so
- * it never takes the figure under a line at or below zero, and is said apart. Null when the count isn't running or due.
+ * (windUpFd) must be over the line after the check's bills: every bill the check charges (ledger.ts weekBills); a loan
+ * payment is taken only from cash that covers it, so it never takes the figure under a line at or below zero, and is said
+ * apart. Null when the count isn't running or due.
  */
 export function debtStop(w: World, c: Company): { lines: string[]; needFd: number } | null {
   const k = w.cfg.insolvency;
   const now = windUpFd(w, c);
   if (c.weeksInDebt === 0 && now >= -k.debtLimitFd) return null;
-  const wk = weekCosts(w, c);
-  let upkeep = 0;
-  for (const f of w.facilities) if (f.ownerId === c.id) upkeep += w.cfg.facilities.types[f.type].upkeepPerWeekFd;
-  const bills = wk.leaseMinimum + wk.insurance + wk.yard + fleetOverheadPerWeek(w.cfg, operatingTrucks(w, c.id)) + upkeep;
+  const bills = weekBills(w, c).fd;
   const line = -k.debtLimitFd;
-  const need = Math.max(0, line - now + bills);
+  // Page batch P31, item C: rounded up to the whole FD, so raising the figure said is enough.
+  const need = Math.max(0, Math.ceil(line - now + bills - 0.005));
   const day = weekdayDate(nextWeeklyCheckDay(w));
   // Page batch P30, item 3: the parts the check counts, the lessor's deposit too where it holds any (reserveui.ts windUpParts).
   const parts = windUpParts(w, c);

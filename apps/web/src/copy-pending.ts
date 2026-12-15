@@ -1011,7 +1011,8 @@ export const PENDING = withGrammar({
   // Engineering's placeholders for the writer (the player round of 2026-11-24, second page batch: screens that hid a rule).
   // Item 1: a loan in default (purchaseLoans.ts, finance.ts serviceLoans: no payment is taken on it again). Finance's row,
   // Money's link to it and the truck's card. `truck` null for a truck still on order.
-  loanDefaulted: (truck: number | null, kind: string, owed: string) => `${truck === null ? "Truck on order" : `Truck ${truck}`} · ${kind} · in default · ${owed} FD owed · no more payments are taken`,
+  // Inside the week to restore it (page batch P31, item A) a payment is still taken, so that tail is left off (`cure`).
+  loanDefaulted: (truck: number | null, kind: string, owed: string, cure = false) => `${truck === null ? "Truck on order" : `Truck ${truck}`} · ${kind} · in default · ${owed} FD owed${cure ? "" : " · no more payments are taken"}`,
   // A purchase loan's truck goes at a weekly check (weeklyPurchaseLoans → seize): `day` the next check's.
   loanTakeWeekly: (truck: number, day: string) => `The lender takes Truck ${truck} at the weekly check on ${day} if it's idle or parked at a hub then, or else at the first weekly check that finds it so.`,
   // An equipment loan's truck goes at a day's end (market.ts repossessDefaults), and is sold on the used lot.
@@ -2776,6 +2777,55 @@ export const PENDING = withGrammar({
   // Page batch P30, item 8: the lender's take at a delivery (equipmentFinance.purchase.seizeAtDelivery; purchaseLoans.ts loanToSeizeAtDelivery).
   loanTakeDelivery: (truck: number, day: string) =>
     `The lender takes Truck ${truck} when it next delivers, once the load is paid, or at the weekly check on ${day} if it's idle or parked at a hub then, whichever comes first. A load booked ahead for it goes back on the board with no claim on you.`,
+  // Page batch P31, item A: a purchase loan in default inside its week (equipmentFinance.purchase.cure; purchaseLoans.ts
+  // cureCost, cureLoan): what the missed payments left unpaid, the late fee, the sum, the day of the weekly check by which
+  // it is paid, and what happens otherwise. `truck` is "Truck 2" or cureTruckOnOrder.
+  cureTruckOnOrder: "the truck on order",
+  cureFeed: (truck: string, owed: string, fee: string, due: string, day: string, otherwise: string) =>
+    `The loan on ${truck} is in default: ${owed} FD of missed payments and a ${fee} FD late fee, ${due} FD in all. Pay it from cash before the weekly check on ${day} and the loan goes on as before. ${otherwise}`,
+  cureLine: (due: string, day: string, truck: string, otherwise: string) => `In default: pay ${due} FD, the missed payments and the late fee, before the weekly check on ${day} to keep ${truck}. ${otherwise}`,
+  cureElseWeekly: (truck: number) => `Otherwise the lender takes Truck ${truck} at that check if it's idle or parked at a hub, or else at the first weekly check that finds it so.`,
+  cureElseDelivery: (truck: number) => `Otherwise the lender takes Truck ${truck} at that check if it's idle or parked at a hub, or else when it next delivers.`,
+  cureElseOnOrder: (atDelivery: boolean) => `Otherwise, once the dealer hands the truck over, the lender takes it at the first weekly check that finds it idle or parked at a hub${atDelivery ? ", or when it next delivers" : ""}.`,
+  // Finance's row for the loan inside its week, its button, the question before it and the answer after.
+  cureCard: (truck: string, owed: string, fee: string, due: string, day: string, cash: string) =>
+    `To keep ${truck}: ${owed} FD of missed payments and a ${fee} FD late fee, ${due} FD in all, paid from cash before the weekly check on ${day}. You hold ${cash} FD.`,
+  cureShort: (more: string) => `You need ${more} FD more.`,
+  cureButton: (due: string, truck: string) => `Pay ${due} FD, keep ${truck}`,
+  cureAsk: (due: string, truck: string) => `Pay ${due} FD from cash to restore the loan on ${truck}? Its weekly payments go on as before, and your credit record counts this payment as late.`,
+  cureGo: (due: string) => `Pay ${due} FD`,
+  cureDone: (truck: string) => `Loan restored: ${truck} stays yours.`,
+  // What now?'s first item while a loan is inside its week: the sum and the day; its reason, what happens otherwise.
+  cureNowAction: (due: string, day: string, truck: string) => `Pay ${due} FD before the weekly check on ${day} to keep ${truck}`,
+  cureNowReason: (owed: string, fee: string, otherwise: string) => `The loan is in default: ${owed} FD of missed payments and a ${fee} FD late fee. ${otherwise}`,
+  cureNowButton: "See the loan",
+  // The lines before a default, where the rule binds the company: the loan defaults, and a week follows.
+  loanArrearsCure: (truck: number, missed: number, left: number) =>
+    `Truck ${truck}'s loan: ${missed} missed ${missed === 1 ? "payment" : "payments"}. ${left <= 1 ? "One more" : `${left} more`} and the loan defaults; you then have a week to pay what is owed and a late fee, or the lender takes the truck.`,
+  loanArrearsCureOnOrder: (missed: number, left: number) =>
+    `A loan on a truck on order: ${missed} missed ${missed === 1 ? "payment" : "payments"}. ${left <= 1 ? "One more" : `${left} more`} and the loan defaults; you then have a week to pay what is owed and a late fee, or the lender takes it.`,
+  loanDefaultActionCure: (missed: number, truck: number | null, date: string) =>
+    `${missed} ${missed === 1 ? "payment" : "payments"} missed: the loan on ${truck === null ? "the truck on order" : `truck ${truck}`} defaults on ${date} if the next one misses, with a week then to pay what is owed and a late fee.`,
+  financeMissedCure: (n: number, all: number) => `${n} payment missed. ${all} in all and the loan defaults, with a week then to pay what is owed and a late fee.`,
+  dealerMissedCure: (n: number) => `Miss ${n} payments and the loan defaults: you then have a week to pay what is owed and a late fee, or the lender takes the truck.`,
+  // Page batch P31, item C: the low-cash line, against what the next weekly check will charge (ledger.ts weekBills).
+  cashLowBills: (cash: string, bills: string, day: string) => `Cash is low: ${cash} FD against about ${bills} FD of bills at the weekly check on ${day}.`,
+  // Money's "This week's costs": a row for each bill the check charges, and their sum with the day.
+  weekBill: {
+    leaseMinimum: "Lease minimum still unpaid",
+    trailerRent: "Trailer rentals",
+    leaseIn: "Tractors leased in",
+    dispatchers: "Dispatchers",
+    managers: "Managers",
+    insurance: "Insurance",
+    yard: "Yard",
+    overhead: "Fleet overhead",
+    facilities: "Facility upkeep",
+    businesses: "Business upkeep",
+    holding: "Holding cost",
+  },
+  weekBillsAll: "At the weekly check",
+  weekBillsSum: (fd: string, day: string) => `${fd} FD on ${day}`,
 } as const);
 
 /** Explanations that replace copy.ts EXPLAIN's (ui/Explain.tsx reads these first); fold in with the rest. */

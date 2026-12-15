@@ -1,4 +1,4 @@
-import { dayOf, holdsFd, truckValue, type Company, type LeaseOffer, type Truck, type World } from "@lanes/engine";
+import { dayOf, holdsFd, leaseTakeNeedFd, leaseTermLeftFd, maxLeaseRent, type Company, type LeaseOffer, type Truck, type World } from "@lanes/engine";
 import { PENDING } from "./copy-pending.js";
 import { fdFull, weekdayDate } from "./format.js";
 import type { TapAsk } from "./sitsui.js";
@@ -6,9 +6,9 @@ import type { TapAsk } from "./sitsui.js";
 /**
  * Page batch P30, item 4: a tractor leased to or from another company, for a person's company (playerLeases.ts,
  * assets.playerLeases.cashBacked): the most the weekly rent may be when it is offered, what taking it needs in hand, and
- * what a hand-back inside the minimum term costs. The figures are the ones playerLeases.ts checks: the tractor's value
- * (dealer.ts truckValue, without the trailer it pulls), what the company holds (solvency.ts holdsFd), the term's weeks
- * left at the weekly rent. Null where the bounds don't bind the company.
+ * what a hand-back inside the minimum term costs. The figures are the engine's own (playerLeases.ts maxLeaseRent,
+ * leaseTakeNeedFd, leaseTermLeftFd) and what the company holds (solvency.ts holdsFd). Null where the bounds don't bind the
+ * company.
  */
 const binds = (w: World, c: Company): boolean => w.cfg.assets.playerLeases.cashBacked === true && c.human;
 
@@ -23,8 +23,8 @@ const weeksOfRent = (n: number): string => (n === 1 ? "a week's rent" : `${WEEKS
 export function leaseRentCap(w: World, c: Company, t: Truck): { capFd: number; valueFd: number; line: string } | null {
   if (!binds(w, c)) return null;
   const k = w.cfg.assets.playerLeases;
-  const valueFd = truckValue(w, { ...t, trailerId: 0 });
-  const capFd = Math.floor(k.maxWeeklyShareOfValue * valueFd + 0.005);
+  const { capFd: cap, valueFd } = maxLeaseRent(w, t);
+  const capFd = Math.floor(cap + 0.005);
   return { capFd, valueFd, line: PENDING.leaseRentCap(fdFull(capFd), shareWords(k.maxWeeklyShareOfValue), fdFull(valueFd)) };
 }
 
@@ -32,7 +32,7 @@ export function leaseRentCap(w: World, c: Company, t: Truck): { capFd: number; v
 export function leaseTakeNeed(w: World, c: Company, o: LeaseOffer): { needFd: number; holdsFd: number; short: boolean; line: string } | null {
   if (!binds(w, c)) return null;
   const k = w.cfg.assets.playerLeases;
-  const needFd = k.takeWeeks * o.weeklyFd;
+  const needFd = leaseTakeNeedFd(w, o);
   const h = holdsFd(w, c.id);
   return { needFd, holdsFd: h, short: h + 0.005 < needFd, line: PENDING.leaseTakeNeeds(weeksOfRent(k.takeWeeks), asked(needFd), held(h)) };
 }
@@ -44,9 +44,7 @@ export function leaseTakeNeed(w: World, c: Company, o: LeaseOffer): { needFd: nu
  */
 export function leaseBackCost(w: World, c: Company, t: Truck): { owedFd: number; holdsFd: number; freeDay: number; short: boolean } | null {
   if (!binds(w, c)) return null;
-  const today = dayOf(w.t, w.cfg);
-  if (today >= t.leaseMinUntilDay) return null;
-  const owedFd = Math.ceil((t.leaseMinUntilDay - today) / 7) * t.leaseWeekFd;
+  const owedFd = leaseTermLeftFd(t, dayOf(w.t, w.cfg));
   if (owedFd <= 0.01) return null;
   const h = holdsFd(w, c.id);
   return { owedFd, holdsFd: h, freeDay: t.leaseMinUntilDay, short: h + 0.005 < owedFd };
@@ -61,8 +59,12 @@ export const leaseBackShortLine = (truck: number, x: { owedFd: number; holdsFd: 
   return PENDING.leaseBackShort(truck, v.free, v.owed, v.holds);
 };
 
-/** A refusal's game day ("before day 41") as the page dates days ("before Mon Feb 10"): the lease hand-back's words. */
-export const datedReason = (reason: string): string => reason.replace(/\b(before|from) day (\d+)\b/g, (_m, w: string, d: string) => `${w} ${weekdayDate(Number(d))}`);
+/**
+ * A refusal's game day ("before day 41") as the page dates days ("before Mon Feb 10"): the lease hand-back's words; and
+ * (page batch P31, item A) a loan's day to restore it that has passed ("day 41, has passed": purchaseLoans.ts cureLoan).
+ */
+export const datedReason = (reason: string): string =>
+  reason.replace(/\b(before|from) day (\d+)\b/g, (_m, w: string, d: string) => `${w} ${weekdayDate(Number(d))}`).replace(/\bday (\d+), has passed\b/g, (_m, d: string) => `${weekdayDate(Number(d))}, has passed`);
 
 /**
  * The ask before "Lease it" (ui/panels/Showroom.tsx): taking a tractor binds the company for the offer's minimum term
