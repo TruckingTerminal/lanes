@@ -693,8 +693,13 @@ export interface Staff {
   releaseDay: number | null;
   /** Weeks without a truck (drivers); they walk after a while. */
   unseatedWeeks: number;
-  /** An offer from another company, waiting on the current employer to match it. */
-  offer: { companyId: number; pay: number; truckId: number; day: number } | null;
+  /**
+   * An offer from another company, waiting on the current employer to match it. `noticeDay` (labor.hiring.bonusHeld, a
+   * person's company on either side): the day of the unhappy notice the offer took the place of (its own `day`, settling
+   * labor.morale.noticeDays later), carried over by a better offer; an offer that lapses for its sign-on bonus gives the
+   * notice back with it.
+   */
+  offer: { companyId: number; pay: number; truckId: number; day: number; noticeDay?: number } | null;
   /** Pay the employer matched to keep them, and when: a cut below it soon after is a broken promise. */
   matchedPay: number;
   matchedDay: number;

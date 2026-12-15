@@ -2,6 +2,7 @@ import { dayOf, weekdayName } from "./clock.js";
 import { managersOf, managerSkill } from "./world.js";
 import { clamp, finiteIn, fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
+import { holdsFd } from "./solvency.js";
 import type { Company, Load, ManagerKind, Staff, Truck, StandingOrder } from "./types.js";
 import { condition } from "./wear.js";
 import { carryNoLoadClock, homeCallOffOn, noIdleFuelOnDaysOffOn, noLoadClockOn, ownerOutEndsDaysOffOn } from "./dispatcherLimits.js";
@@ -28,13 +29,33 @@ const lerp = (range: readonly [number, number], x: number) => range[0] + (range[
 /** The raise it takes to poach someone this happy. */
 export const lerpLoyalty = (w: World, morale: number) => lerp(w.cfg.labor.morale.loyalty, morale);
 
-/** R16 (labor.payFloorShareOfMarket): the least a driver may be paid or offered, a share of their market rate; 0 with no floor. */
-export const payFloor = (w: World, s: Staff): number => (s.kind === "driver" ? w.cfg.labor.payFloorShareOfMarket * marketPay(w, s.kind, s.skill) : 0);
+/** labor.payFloorAllStaff (the director's ruling 5 of 2026-12-14): the floor, the notices and the premium read every kind of staff for a person's company. */
+const allStaffOn = (w: World, c: Company | undefined): boolean => w.cfg.labor.payFloorAllStaff === true && c?.human === true;
+/** The company someone works for, or none. */
+const employerOf = (w: World, s: Staff): Company | undefined => (s.status === "employed" && s.companyId > 0 ? companyById(w, s.companyId) : undefined);
+/** R16's rules for this person: every driver's, and with labor.payFloorAllStaff anyone's at a person's company. */
+const r16Binds = (w: World, s: Staff, c: Company | undefined): boolean => s.kind === "driver" || allStaffOn(w, c);
 
-/** What a driver asks of this company: their ask, more while it is remembered for underpaying (labor.underpayMemory). */
+/**
+ * R16 (labor.payFloorShareOfMarket): the least someone may be paid or offered, a share of their market rate; 0 with no
+ * floor. A driver's at every company; with labor.payFloorAllStaff, every kind's at a person's company: `c`, the company
+ * paying or offering, or with none named, their employer. Someone with neither reads the floor a person's company would.
+ */
+export const payFloor = (w: World, s: Staff, c?: Company): number => {
+  if (s.kind !== "driver") {
+    const co = c ?? employerOf(w, s);
+    if (!(co ? allStaffOn(w, co) : w.cfg.labor.payFloorAllStaff === true)) return 0;
+  }
+  return w.cfg.labor.payFloorShareOfMarket * marketPay(w, s.kind, s.skill);
+};
+
+/**
+ * What someone asks of this company: their ask, more while it is remembered for underpaying (labor.underpayMemory). A
+ * driver's at every company; with labor.payFloorAllStaff, every kind's at a person's company.
+ */
 export function askOf(w: World, c: Company, s: Staff): number {
   const ask = askingPay(w, s);
-  if (s.kind !== "driver" || (c.underpaidUntilDay ?? -1) < dayOf(w.t, w.cfg)) return ask;
+  if (!r16Binds(w, s, c) || (c.underpaidUntilDay ?? -1) < dayOf(w.t, w.cfg)) return ask;
   return ask * (1 + w.cfg.labor.underpayMemory.askPremium);
 }
 
@@ -176,7 +197,7 @@ export function offerStaff(w: World, c: Company, s: Staff, pay: number, truckId:
     if (held) return `that seat is held for ${held.name}, on the bus`;
   }
   const ask = askOf(w, c, s);
-  const floor = payFloor(w, s);
+  const floor = payFloor(w, s, c);
   if (pay < floor - 1e-9) return `below the pay floor: ${fmtPay(s, floor)}`;
   if (pay < ask) return `${s.name} asks at least ${fmtPay(s, ask)}`;
   if (s.status === "pool") {
@@ -188,17 +209,41 @@ export function offerStaff(w: World, c: Company, s: Staff, pay: number, truckId:
   const unhappy = s.unhappyNotice === true && s.offer?.companyId === 0;
   if (s.offer && s.offer.companyId === 0 && !unhappy) return `${s.name} has already given notice`;
   const bonus = signOnBonus(w, s, pay);
-  if (w.ledger.balance(companyAccount(c.id)) < bonus) return `a sign-on bonus of ${fmtInt(bonus)} FD is due up front`;
+  if (bonusHeldOn(w, c)) {
+    // labor.hiring.bonusHeld: this bonus and those of its other open poach offers, against what it holds.
+    const others = openBonusesOf(w, c, s);
+    const holds = holdsFd(w, c.id);
+    if (holds + 0.005 < bonus + others) {
+      const more = others >= 0.005 ? `, and your other open offers need ${asked(others)} FD more` : "";
+      return `A sign-on bonus of ${asked(bonus)} FD is due when ${s.name} moves${more}. You hold ${held(holds)} FD.`;
+    }
+  } else if (w.ledger.balance(companyAccount(c.id)) < bonus) return `a sign-on bonus of ${fmtInt(bonus)} FD is due up front`;
   const needed = unhappy ? ask : s.pay * (1 + lerp(morale.loyalty, s.morale));
   if (pay < needed) return `${s.name} would move for ${fmtPay(s, needed)} or more`;
   if (s.offer && s.offer.companyId !== 0 && s.offer.pay >= pay) return `${s.name} already has a better offer`;
-  s.offer = { companyId: c.id, pay, truckId: truck?.id ?? 0, day: dayOf(w.t, w.cfg) };
+  // labor.hiring.bonusHeld: the unhappy notice this offer takes the place of keeps its day, carried by a better offer.
+  const noticeDay = s.offer?.noticeDay ?? (unhappy && w.cfg.labor.hiring.bonusHeld === true && (c.human || companyById(w, s.companyId).human) ? s.offer!.day : undefined);
+  s.offer = { companyId: c.id, pay, truckId: truck?.id ?? 0, day: dayOf(w.t, w.cfg), ...(noticeDay !== undefined ? { noticeDay } : {}) };
   notice(w, s.companyId, `${label(s)} has an offer from ${c.name} at ${fmtPay(s, pay)}. Match it within ${morale.noticeDays} days or lose them.`, "bad", s.truckId || undefined);
   notice(w, c.id, `${s.name} accepted your offer; their employer has ${morale.noticeDays} days to match it.`, "info");
   return null;
 }
 
-const fmtPay = (s: Staff, x: number) => (s.kind === "driver" ? `${x.toFixed(2)} FD/mi` : `${fmtInt(x)} FD/wk`);
+/** A pay figure in its unit: a driver's by the mile, anyone else's by the week. */
+export const fmtPay = (s: Staff, x: number) => (s.kind === "driver" ? `${x.toFixed(2)} FD/mi` : `${fmtInt(x)} FD/wk`);
+/** A sum asked for, rounded up to the whole FD, and a sum held, rounded down: the words never show the two equal when the one falls short. */
+const asked = (fd: number) => fmtInt(Math.ceil(fd - 0.005));
+const held = (fd: number) => fmtInt(Math.floor(Math.max(0, fd) + 0.005));
+
+/** labor.hiring.bonusHeld (the director's ruling 5 of 2026-12-14): a person's company's poach offers need their bonuses held. */
+const bonusHeldOn = (w: World, c: Company): boolean => w.cfg.labor.hiring.bonusHeld === true && c.human;
+
+/** The sign-on bonuses of a company's open poach offers, but for its offer to `except`. */
+function openBonusesOf(w: World, c: Company, except: Staff): number {
+  let fd = 0;
+  for (const s of w.staff) if (s !== except && s.status === "employed" && s.offer && s.offer.companyId === c.id) fd += signOnBonus(w, s, s.offer.pay);
+  return fd;
+}
 
 /** What it costs to hire someone away: two weeks of their new pay, paid to them on signing (and gone from the economy). */
 export function signOnBonus(w: World, s: Staff, pay: number): number {
@@ -206,11 +251,16 @@ export function signOnBonus(w: World, s: Staff, pay: number): number {
   return s.kind === "driver" ? pay * h.milesPerWeek * h.signOnWeeks : pay * h.signOnWeeks;
 }
 
-/** Letting someone go soon after hiring them costs severance: two weeks of pay. */
+/**
+ * Letting someone go soon after hiring them costs severance: two weeks of pay. With labor.hiring.severanceFromPeak, at a
+ * person's company, two weeks of the most they were paid since being hired (Staff.peakPay) or of their pay, whichever is
+ * more.
+ */
 export function severance(w: World, s: Staff): number {
   const h = w.cfg.labor.hiring;
   if (dayOf(w.t, w.cfg) - s.hiredDay >= h.severanceWithinDays) return 0;
-  return s.kind === "driver" ? s.pay * h.milesPerWeek * h.severanceWeeks : s.pay * h.severanceWeeks;
+  const pay = h.severanceFromPeak === true && employerOf(w, s)?.human === true ? Math.max(s.pay, s.peakPay) : s.pay;
+  return s.kind === "driver" ? pay * h.milesPerWeek * h.severanceWeeks : pay * h.severanceWeeks;
 }
 
 function hire(w: World, c: Company, s: Staff, pay: number, truck: Truck | null, poached = false): void {
@@ -283,7 +333,7 @@ export function setPay(w: World, s: Staff, pay: number): void {
   const change = clamp(pay / ref - 1, -0.5, 0.25);
   s.morale = clamp(s.morale + change * w.cfg.labor.morale.payWeight * 0.5, 0, 1);
   s.peakPay = Math.max(s.peakPay, pay);
-  if (s.unhappyNotice && s.offer?.companyId === 0 && (pay >= askingPay(w, s) - 1e-9 || (s.underFloor === true && pay >= payFloor(w, s) - 1e-9))) {
+  if (s.unhappyNotice && s.offer?.companyId === 0 && (pay >= askingPay(w, s) - 1e-9 || (s.underFloor === true && pay >= payFloor(w, s, companyById(w, s.companyId)) - 1e-9))) {
     // R16: raised in time (to their ask, or to the floor when the notice was the floor's); they stay, no longer unhappy.
     s.offer = null;
     s.unhappyNotice = false;
@@ -347,6 +397,7 @@ const offerDue = (w: World, s: Staff, today: number): boolean =>
 function settleOffer(w: World, s: Staff): void {
   const { companyId, pay, truckId } = s.offer!;
   const from = companyById(w, s.companyId);
+  if (companyId !== 0 && bonusLapses(w, s, from)) return;
   if (s.unhappyNotice) rememberUnderpay(w, from); // leaving unhappy, for a rival or for good
   if (companyId === 0) {
     notice(w, from.id, `${label(s)} quit${s.unhappyNotice ? ", unhappy with pay or how they're treated" : ""}.`, "bad", s.truckId || undefined);
@@ -364,6 +415,30 @@ function settleOffer(w: World, s: Staff): void {
   releaseStaff(w, s);
   hire(w, to, s, pay, truck, true);
   notice(w, to.id, `${label(s)} joined you from ${from.name}.`, "good", truck?.id);
+}
+
+/**
+ * labor.hiring.bonusHeld, for a poacher that is a person's company: due to move, the person stays when the poacher holds
+ * less than the sign-on bonus. The offer lapses, they stay with their employer on their present pay, nothing is charged to
+ * either side, and both are told. An unhappy notice the offer took the place of (Staff.offer.noticeDay) stands again with
+ * its own day and flags: they leave when it settles, at the next settle if that day has passed, unless a raise in time
+ * keeps them. Returns whether it lapsed.
+ */
+function bonusLapses(w: World, s: Staff, from: Company): boolean {
+  const to = companyById(w, s.offer!.companyId);
+  if (!bonusHeldOn(w, to)) return false;
+  const bonus = signOnBonus(w, s, s.offer!.pay);
+  if (holdsFd(w, to.id) + 0.005 >= bonus) return false;
+  const noticeDay = s.offer!.noticeDay;
+  if (noticeDay !== undefined) s.offer = { companyId: 0, pay: 0, truckId: 0, day: noticeDay };
+  else {
+    s.offer = null;
+    if (s.unhappyNotice) s.unhappyNotice = false;
+    if (s.underFloor) s.underFloor = undefined;
+  }
+  notice(w, to.id, `Your offer to ${s.name} lapsed: the ${asked(bonus)} FD sign-on bonus wasn't in hand when they were due to move.`, "bad");
+  notice(w, from.id, `${s.name} is staying: the other company couldn't pay the sign-on bonus.`, "good", s.truckId || undefined);
+  return true;
 }
 
 /**
@@ -388,8 +463,9 @@ export function dailyLabor(w: World): void {
       continue;
     }
     const k = w.cfg.labor;
-    // R16 (labor.unhappyNoticeDays): an unhappy driver gives notice, with the days and the pay that would keep them.
-    if (k.unhappyNoticeDays > 0 && s.status === "employed" && !s.owner && s.kind === "driver" && !s.offer && s.morale < k.morale.unhappyBelow) {
+    // R16 (labor.unhappyNoticeDays): an unhappy driver gives notice, with the days and the pay that would keep them; with
+    // labor.payFloorAllStaff, anyone at a person's company.
+    if (k.unhappyNoticeDays > 0 && s.status === "employed" && !s.owner && !s.offer && s.morale < k.morale.unhappyBelow && r16Binds(w, s, employerOf(w, s))) {
       s.offer = { companyId: 0, pay: 0, truckId: 0, day: today + k.unhappyNoticeDays - k.morale.noticeDays };
       s.unhappyNotice = true;
       notice(w, s.companyId, `${label(s)} has given notice: unhappy with pay or how they're treated. They leave in ${k.unhappyNoticeDays} days unless their pay goes to ${fmtPay(s, askingPay(w, s))}.`, "bad", s.truckId || undefined);
@@ -397,8 +473,8 @@ export function dailyLabor(w: World): void {
     }
     // R16 (labor.payFloorShareOfMarket, with the notice on): pay the market has left under the floor is underpay all
     // the same (red team pass 3). The notice runs and names the floor; a raise to it in time withdraws it, and a
-    // driver who leaves on it leaves unhappy (the memory).
-    if (k.payFloorShareOfMarket > 0 && k.unhappyNoticeDays > 0 && s.status === "employed" && !s.owner && s.kind === "driver" && !s.offer && s.pay < payFloor(w, s) - 1e-9) {
+    // driver who leaves on it leaves unhappy (the memory). With labor.payFloorAllStaff, anyone at a person's company.
+    if (k.payFloorShareOfMarket > 0 && k.unhappyNoticeDays > 0 && s.status === "employed" && !s.owner && !s.offer && r16Binds(w, s, employerOf(w, s)) && s.pay < payFloor(w, s) - 1e-9) {
       s.offer = { companyId: 0, pay: 0, truckId: 0, day: today + k.unhappyNoticeDays - k.morale.noticeDays };
       s.unhappyNotice = true;
       s.underFloor = true;

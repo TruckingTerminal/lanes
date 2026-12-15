@@ -2134,13 +2134,33 @@ export const economyConfig = {
     //   only the weekly quit odds, as today).
     // - underpayMemory: a company a driver left unhappy finds drivers asking askPremium more for `days` (0: none).
     payFloorShareOfMarket: 0,
+    // payFloorAllStaff (the director's ruling 5 of 2026-12-14), for a person's company: payFloorShareOfMarket, the two
+    // notices (unhappyNoticeDays, and the floor's when the market leaves pay under it) and underpayMemory's premium read
+    // every kind of staff, not drivers alone (labor.ts payFloor, dailyLabor, askOf). A driver's floor binds every company,
+    // as before. Off (and absent): the floor, the notices and the premium are a driver's only.
+    ...({ payFloorAllStaff: false } as { payFloorAllStaff?: boolean }),
     unhappyNoticeDays: 0,
     underpayMemory: { days: 0, askPremium: 0 },
     // Hiring away costs a sign-on bonus up front; letting someone go soon after hiring costs severance;
     // a matched offer that's cut back within the hold period sends the person packing.
     // settleAtStop (QA's poach row, economy-player34.md §1b): an offer past its notice settles the hour the driver's
     // truck next stops at a hub. false: only at the day's close, and only if the truck is stopped then, as today.
-    hiring: { signOnWeeks: 2, severanceWeeks: 2, severanceWithinDays: 28, matchedPayHoldDays: 56, milesPerWeek: 1_000, settleAtStop: false },
+    // bonusHeld (the director's ruling 5 of 2026-12-14), for a person's company: a poach offer is taken only while the
+    // poacher holds (cash and the Reserve, solvency.ts holdsFd) its sign-on bonus plus those of its other open poach offers;
+    // when the person is due to move, a poacher that holds less than the bonus loses the offer, the person stays on their
+    // present pay, nothing is charged, and both companies are told (labor.ts offerStaff, settleOffer). Off (and absent): the
+    // bonus is checked against cash alone at the offer, and posted at the move. severanceFromPeak (the same ruling), for a
+    // person's company: severance is severanceWeeks of the most the person was paid since being hired (Staff.peakPay) or
+    // their pay, whichever is more (labor.ts severance). Off (and absent): of their pay.
+    hiring: {
+      signOnWeeks: 2,
+      severanceWeeks: 2,
+      severanceWithinDays: 28,
+      matchedPayHoldDays: 56,
+      milesPerWeek: 1_000,
+      settleAtStop: false,
+      ...({ bonusHeld: false, severanceFromPeak: false } as { bonusHeld?: boolean; severanceFromPeak?: boolean }),
+    },
     // R9's Send home when idle (player2-ux.md section 3): send_home on a moving truck sets its drivers' standing intent
     // (Staff.wantsHome) and leaves the truck on its job; the home-time rules take it home once it's idle. false: send_home
     // waits until the truck is idle, as today.

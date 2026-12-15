@@ -455,6 +455,13 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "board.handBidLearnFloor": 0.85,
   "windows.claimsOnBookNow": true,
   "brokerage.playerCarrierFloor": true,
+  // For a person's company: the pay floor, the unhappy and floor notices and the underpay premium read every kind of staff
+  // (labor.ts payFloor, dailyLabor, askOf); a poach offer needs its sign-on bonus held with those of the poacher's other
+  // open offers, and lapses at the move when the poacher no longer holds it (offerStaff, settleOffer); severance within the
+  // first weeks is of the most the person was paid since being hired (severance).
+  "labor.payFloorAllStaff": true,
+  "labor.hiring.bonusHeld": true,
+  "labor.hiring.severanceFromPeak": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

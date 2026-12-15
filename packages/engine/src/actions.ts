@@ -27,7 +27,7 @@ import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
 import { centUp, declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
 import { finiteIn } from "./economics.js";
-import { callOffHome, offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
+import { callOffHome, fmtPay, offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
 import { buyListing, listingBlock, listTrailer, listTruck, withdrawListing } from "./market.js";
 import { canRefile, notice } from "./safety.js";
 import { canMakeHot, homeBlock } from "./standingOrders.js";
@@ -342,8 +342,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!s || s.companyId !== company.id || s.status !== "employed") return { ok: false, reason: "they don't work for you" };
       if (s.owner) return { ok: false, reason: "the owner's draw is fixed" };
       if (!finiteIn(action.pay, 0.01, s.kind === "driver" ? 20 : 50_000)) return { ok: false, reason: "pay above zero" };
-      const floor = payFloor(w, s); // R16 (labor.payFloorShareOfMarket)
-      if (action.pay < floor - 1e-9) return { ok: false, reason: `below the pay floor: ${floor.toFixed(2)} FD/mi, ${Math.round(cfg.labor.payFloorShareOfMarket * 100)}% of their market rate` };
+      const floor = payFloor(w, s, company); // R16 (labor.payFloorShareOfMarket; labor.payFloorAllStaff)
+      if (action.pay < floor - 1e-9) return { ok: false, reason: `below the pay floor: ${fmtPay(s, floor)}, ${Math.round(cfg.labor.payFloorShareOfMarket * 100)}% of their market rate` };
       setPay(w, s, action.pay);
       return { ok: true };
     }
