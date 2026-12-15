@@ -1,5 +1,5 @@
 import { acceptTender, autoTenders, expireTenders, mayTake, settleTender, type RoundView } from "./contracts.js";
-import { holdsAtEnd, onAssign, onFallOff, ownLoadBlock } from "./brokerage.js";
+import { holdsAtEnd, onAssign, onFallOff, ownLoadBlock, ownLoadBlockOn } from "./brokerage.js";
 import { fmtInt, fuelPrice } from "./economics.js";
 import { econCleared } from "./econMonth.js";
 import { seasonality, EQUIPMENT } from "./demand.js";
@@ -202,7 +202,13 @@ function manualRoundBids(w: World): Bid[] {
   return out;
 }
 
-function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false): void {
+/**
+ * Assigns `load` to `truck` at `bid.rate`. `handBid`: a hand bid cleared in the round (clearRound, from manualRoundBids).
+ * For a person's company's hand bid, with a Book now on the load: board.handBidLearnFloor, "clears near" and the lane and
+ * hub rates learn at least that share of Book now as the clear; windows.claimsOnBookNow, under Book now, the load's claims
+ * are priced on Book now (Load.claimRate). The pay (clearedRate) is the rate won either way.
+ */
+function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false, handBid = false): void {
   const { cfg } = w;
   // dispatcher.limits, rule 5: a truck with a load has no move pending (the owner's booking, or the dispatcher's).
   if (truck.moveNotice !== undefined) withdrawNotice(w, companyById(w, truck.companyId), truck, byHand ? "owner" : "booked");
@@ -221,10 +227,15 @@ function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false): v
   load.truckId = truck.id;
   if (windowsOn(w) || fallOffLineOn(w)) load.booked = true; // the red team's bundle pass, finding 4 (giveUp)
   load.clearedRate = bid.rate;
+  const personsHand = handBid && load.bookNow > 0 && companyById(w, bid.companyId).human;
+  const learnShare = cfg.board.handBidLearnFloor ?? 0;
+  const learned = personsHand && learnShare > 0 ? Math.max(bid.rate, learnShare * load.bookNow) : bid.rate;
+  if (personsHand && cfg.windows?.claimsOnBookNow === true && bid.rate < load.bookNow) load.claimRate = load.bookNow;
+  else if (load.claimRate !== undefined) delete load.claimRate;
   if (load.firstCall) firstCallTaken(w, load, bid.companyId); // standing.ts: a first call booked or won by its carrier
-  noteClear(w, load, bid.rate); // what loads really clear at (freight.ts clearsNear)
+  noteClear(w, load, learned); // what loads really clear at (freight.ts clearsNear)
   econCleared(w, load, bid.rate, bid.companyId); // the monthly report's rate index by trailer (econMonth.ts)
-  if (cfg.brokerage.enabled) onAssign(w, load, bid.companyId, bid.rate); // player brokerages: the rate flag, a passed load covered
+  if (cfg.brokerage.enabled) onAssign(w, load, bid.companyId, learned); // player brokerages: the rate flag, a passed load covered
   // Delivery windows (batch 2): won for a truck still on a job, it's booked ahead: nothing moves on it until the truck takes
   // it (trips.ts takeNextLoad), which sets its due time and slot from then. Rule H (labor.homeTimeHolds; the red team's
   // bundle pass, finding 3): a hired driver home on days off keeps them, so a load booked past them is held the same way,
@@ -1113,7 +1124,7 @@ export function clearRound(
   let clearedRateSum = 0;
   // The AP cap (token.payment.factoring.contract): a broker's load clears only within what its bond covers.
   const books = contractOn(w) ? brokerBooks(w) : undefined;
-  const ownFloorOn = w.cfg.brokerage.ownCarrierFloor === true;
+  const ownFloorOn = ownLoadBlockOn(w); // brokerage.ownCarrierFloor, brokerage.playerCarrierFloor
   const best = w.cfg.dispatcher.limits.enabled && w.cfg.dispatcher.limits.bestWin === true ? rankedBids(bids) : null;
   for (let i = 0; i < bids.length; i++) {
     let bid = bids[i]!;
@@ -1137,7 +1148,7 @@ export function clearRound(
       if (ownFloorOn && ownLoadBlock(w, companyById(w, bid.companyId), load, bid.rate) !== null) continue; // brokerage.ownCarrierFloor: the lane's rate may have moved this round
     }
     truckTaken.add(bid.truckId);
-    assign(w, load, truckById(w, bid.truckId), bid, byHand.has(bid.truckId));
+    assign(w, load, truckById(w, bid.truckId), bid, byHand.has(bid.truckId), byHand.has(bid.truckId));
     companyById(w, bid.companyId).bidStats.wins++;
     if (!byHand.has(bid.truckId)) {
       const company = companyById(w, bid.companyId);

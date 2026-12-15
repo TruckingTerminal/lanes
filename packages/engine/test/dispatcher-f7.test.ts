@@ -252,7 +252,7 @@ describe("bestWin: which bids carry a rank", () => {
     const at = twin.ls.findIndex((l) => l.id === ranked[ranked.length - 1]!.loadId);
     const { w, c, truck, ls } = setup();
     const last = ls[at]!;
-    expect(applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: last.id, rate: 2 })).toEqual({ ok: true });
+    expect(applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: last.id, rate: 15 })).toEqual({ ok: true }); // board.handBidFloor: at least half of the 29 Book now
     const keep = new Set([...w.loads.keys()]);
     runBoardRound(w);
     for (const id of [...w.loads.keys()]) if (!keep.has(id)) w.loads.delete(id);
@@ -321,10 +321,11 @@ describe("an order's empty miles read at most reach.capMi", () => {
       standIn(w, truck, DALLAS);
       const lf = load(w, far, away(w, far));
       const lm = load(w, mid, away(w, mid));
-      const farBid = applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: lf.id, rate: 2 });
+      // At least half of the 29 Book now (board.handBidFloor), so only the reach refuses.
+      const farBid = applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: lf.id, rate: 15 });
       expect(farBid.ok).toBe(false);
       expect((farBid as { reason: string }).reason).toContain(on ? "800" : "300");
-      expect(applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: lm.id, rate: 2 }).ok).toBe(on);
+      expect(applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: lm.id, rate: 15 }).ok).toBe(on);
     }
   });
 

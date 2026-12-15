@@ -24,7 +24,7 @@ import { facilitiesOf, facilityEquipment } from "./demand.js";
 import { borrow, deposit, repayLoan, withdraw } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
-import { declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
+import { centUp, declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
 import { finiteIn } from "./economics.js";
 import { callOffHome, offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
@@ -261,6 +261,20 @@ export { MANUAL_BID_MAX_DEADHEAD_MI };
 export function handReachMi(w: World, company: Company, truck: Truck): number {
   if (!limitsOn(w, company)) return MANUAL_BID_MAX_DEADHEAD_MI;
   return Math.max(MANUAL_BID_MAX_DEADHEAD_MI, reachLimit(w, company, truck)?.currentMi ?? 0);
+}
+
+/**
+ * board.handBidFloor: why a person's company may not bid `rate` per mile by hand on `load`, or null. The floor is the
+ * config's share of the load's Book now as it stands when the bid is placed; a load with no Book now price takes no floor,
+ * and a bot's bid none. The words give the floor rounded up to the cent, the least whole-cent bid taken. Off (0): null.
+ */
+export function handBidFloorBlock(w: World, company: Company, load: Load, rate: number): string | null {
+  const share = w.cfg.board.handBidFloor ?? 0;
+  if (!(share > 0) || !company.human || !(load.bookNow > 0)) return null;
+  const floor = share * load.bookNow;
+  if (rate >= floor - 1e-9) return null;
+  const part = share === 0.5 ? "half" : `${Math.round(share * 1000) / 10}%`;
+  return `A bid must be at least ${part} of Book now: ${centUp(floor).toFixed(2)}/mi.`;
 }
 
 /** A hand reach as the refusals say it: whole miles (a pickup's empty miles are whole, so none at or under this is refused). */
@@ -1016,6 +1030,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
       if (bidReach > handMi) return { ok: false, reason: `more than ${reachWords(handMi)} miles empty to the pickup` };
       if (!(action.rate > 0)) return { ok: false, reason: "bid a rate per mile above zero" };
+      const below = handBidFloorBlock(w, company, load, action.rate); // board.handBidFloor
+      if (below) return { ok: false, reason: below };
       if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `above the ceiling, ${load.ceiling.toFixed(2)}/mi` }; // R17
       const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor
       if (own) return { ok: false, reason: own };

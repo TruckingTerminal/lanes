@@ -257,6 +257,15 @@ export const economyConfig = {
     // Every company's, the AI's too. Off: the list is stored as sent and checked as before. Optional in the type, so a
     // config written before it reads as off.
     ...({ knownFieldsOnly: false } as { knownFieldsOnly?: boolean }),
+    // handBidFloor (the director's ruling 4 of 2026-12-14), for a person's company: a hand bid (actions.ts place_bid) is at
+    // least this share of the load's Book now when it is placed; a load with no Book now price takes no floor. Book now
+    // only rises through the rounds, so a bid placed at or over it stays over it. 0 (and absent): no floor.
+    ...({ handBidFloor: 0 } as { handBidFloor?: number }),
+    // handBidLearnFloor (the director's ruling 4 of 2026-12-14), for a person's company: when its hand bid clears in the
+    // round (board.ts clearRound) under this share of the load's Book now, "clears near" (freight.ts noteClear) and the
+    // brokerages' lane and hub rates (brokerage.ts onAssign) learn this share of Book now as the clear; the load's pay is
+    // the rate won. 0 (and absent): they learn the rate won.
+    ...({ handBidLearnFloor: 0 } as { handBidLearnFloor?: number }),
     // PoC assumption: board fee paid by players who post freight (brokers and player
     // shippers), on what the freight pays them (§Circular economy — sinks)
     posterFeePct: 0.03,
@@ -1320,6 +1329,11 @@ export const economyConfig = {
     // company) is capped, at what the carrier held (cash, the Reserve and what's settling out of it); the rest goes to the
     // sink, which mints nothing. Off: capped at the cash account, as the bundle pass had it.
     claimsInFull: false,
+    // claimsOnBookNow (the director's ruling 4 of 2026-12-14), for a person's company: a load its hand bid wins in the
+    // round under the load's Book now (board.ts clearRound) keeps that Book now as its claim rate (Load.claimRate), and a
+    // release, no-show or late claim on it is priced on it (claimOn); the pay stays the rate won. Off (and absent): every
+    // claim is priced on the rate won.
+    ...({ claimsOnBookNow: false } as { claimsOnBookNow?: boolean }),
     // The red team's sprint pass (ruleset 0.25.2): spoilage after the deadline. On, with windows on, a perishable's spoil
     // clock runs from its "Deliver by" (latestDeliveryT), the guide's "24 h after", read at arrival as the mark is; a
     // spoiled load is never on time. Off: from the appointment, at the end of unloading, as before.
@@ -2554,6 +2568,11 @@ export const economyConfig = {
     // at or over the band's floor × the lane's market rate (brokerage.ts ownFloor, not lowered to the load's ceiling), and
     // never a load it passed to that brokerage. Rule B's tender keeps its own band check.
     ownCarrierFloor: false,
+    // playerCarrierFloor (the director's ruling 4 of 2026-12-14): a person's carrier takes a load another person's
+    // brokerage posted (a person's company that is not the carrier's own, samePerson), by any path (Book now, a sealed bid,
+    // its dispatcher), only at a pay at or over the band's floor × the lane's market rate (brokerage.ts ownFloor), as
+    // ownCarrierFloor holds a carrier to on its own brokerage's loads. Off (and absent): no floor on such a load.
+    ...({ playerCarrierFloor: false } as { playerCarrierFloor?: boolean }),
     // Batch scenario (ruleBots.ts), not a rule: the share of carrier bots that form a brokerage when they can, and
     // where their brokerage prices a tender to its own carrier inside the band (0 the floor, 1 the ceiling; null: its
     // posted book-now, held inside the band).

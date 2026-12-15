@@ -447,6 +447,14 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "insolvency.windUpSettlesFully": true,
   // A person's company being wound up cannot set standing orders; its orders come back at the restart (actions.ts).
   "insolvency.blocksStandingOrders": true,
+  // For a person's company: a hand bid is at least half of the load's Book now when it is placed (actions.ts place_bid);
+  // a hand bid that clears under 85% of Book now teaches "clears near" and the lane and hub rates 85% of Book now (board.ts
+  // assign); a load its hand bid wins under Book now is claimed on Book now (windows.ts claimOn); and a load another
+  // person's brokerage posted pays its carrier at least the lane's floor (brokerage.ts ownLoadBlock).
+  "board.handBidFloor": 0.5,
+  "board.handBidLearnFloor": 0.85,
+  "windows.claimsOnBookNow": true,
+  "brokerage.playerCarrierFloor": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

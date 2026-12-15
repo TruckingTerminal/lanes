@@ -1121,6 +1121,12 @@ export interface Load {
   carrierId: number | null;
   truckId: number | null;
   clearedRate: number;
+  /**
+   * windows.claimsOnBookNow: the rate a release, no-show or late claim on the load is priced on (windows.ts claimOn), when
+   * it is not the rate won: the load's Book now, where a person's hand bid won it under Book now in the round (board.ts
+   * assign). Absent: claims read clearedRate.
+   */
+  claimRate?: number;
   dueT: number;
   /** A hot load's premium over the reference rate (0 if not hot): it pays for a window a solo driver can only make by breaking the rules. */
   hot: number;

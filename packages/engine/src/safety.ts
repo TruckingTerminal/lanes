@@ -508,6 +508,7 @@ export function reopenLoad(w: World, load: Load): void {
   load.carrierId = null;
   load.truckId = null;
   load.clearedRate = 0;
+  if (load.claimRate !== undefined) delete load.claimRate; // windows.claimsOnBookNow: the next carrier's claims are its own
   load.postedRound = w.round;
   load.roundsUnfilled = 0;
 }

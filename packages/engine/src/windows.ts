@@ -712,6 +712,15 @@ export function reachRefusal(w: World, load: Load, r: Reach): string {
 export type ClaimKind = "cancel" | "noshow" | "late";
 
 /**
+ * A claim at `share` of the load's pay, before any cap: `share` × the claim's rate × miles. The claim's rate is the load's
+ * claimRate where it has one (windows.claimsOnBookNow: the Book now a person's hand bid won it under), else the rate won.
+ * claimOn charges it and the release ask quotes it (loadAsk, afterBreakdown), so the figure asked is the figure charged.
+ */
+export function claimFd(load: Load, share: number): number {
+  return share * (load.claimRate ?? load.clearedRate) * load.miles;
+}
+
+/**
  * A claim on a carrier for a load it booked (the economy's sizes): `share` of the load's pay as booked (the rate on the
  * card, fuel and tolls in), from the carrier to whoever it took the load from: the company that re-posted it, else the
  * broker or the player shipper (a player poster's claims follow the same shares). NPC paper's goes to
@@ -725,7 +734,7 @@ export function claimOn(w: World, carrier: Company, load: Load, share: number, k
   // windows.claimsInFull (the sprint pass): the claim in full, as any bill; only a player poster's part is capped, at
   // what the carrier held (below).
   const inFull = w.cfg.windows?.claimsInFull === true;
-  const fd = inFull ? share * load.clearedRate * load.miles : Math.min(share * load.clearedRate * load.miles, Math.max(0, w.ledger.balance(companyAccount(carrier.id))));
+  const fd = inFull ? claimFd(load, share) : Math.min(claimFd(load, share), Math.max(0, w.ledger.balance(companyAccount(carrier.id))));
   if (!(fd > 0.005)) return 0;
   const db = load.doubleBroker && load.doubleBroker.companyId !== carrier.id ? load.doubleBroker.companyId : null;
   const payeeId = kind === "cancel" ? null : db ?? load.brokerId ?? load.shipperId;
@@ -842,7 +851,7 @@ const currentMakes = (w: World, truck: Truck, load: Load): boolean => load.lates
  */
 function loadAsk(w: World, truck: Truck, load: Load, why: string, dispatchers: boolean): boolean {
   const c = companyById(w, truck.companyId);
-  const fd = w.cfg.windows!.cancelClaimShare.early * load.clearedRate * load.miles;
+  const fd = claimFd(load, w.cfg.windows!.cancelClaimShare.early);
   const where = `${w.net.places[load.originPlace]!.name} by ${whenLabel(w, load.latestPickupT ?? w.t)}`;
   if (!c.human || (dispatcherOn(c) && dispatchers)) {
     const id = load.id;
@@ -1019,7 +1028,7 @@ export function afterBreakdown(w: World, truck: Truck): void {
   const r = canMake(w, truck, load);
   if (r.ok) return;
   const c = companyById(w, truck.companyId);
-  const fd = w.cfg.windows!.cancelClaimShare.early * load.clearedRate * load.miles;
+  const fd = claimFd(load, w.cfg.windows!.cancelClaimShare.early);
   const where = `${w.net.places[load.originPlace]!.name} by ${whenLabel(w, load.latestPickupT ?? w.t)}`;
   if (!c.human || (dispatcherOn(c) && !load.aheadByHand)) {
     const id = load.id;

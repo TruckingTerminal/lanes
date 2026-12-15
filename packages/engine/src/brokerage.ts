@@ -281,17 +281,41 @@ export function ownFloor(w: World, load: Load): number {
  * or files a bid on it reads this (actions.ts book_load and place_bid, board.ts bookLoad, manualRoundBids, the round's
  * clearing and autoBook, standingOrders.ts bidsFromStandingOrders). A load the carrier passed to its brokerage never
  * comes back to it, at any price; a load its own brokerage posted pays it at least ownFloor. Rule B's tender
- * (tenderOwn), taken at its own pay, keeps tenderOwn's band check instead. Off: null, always.
+ * (tenderOwn), taken at its own pay, keeps tenderOwn's band check instead. brokerage.playerCarrierFloor: a person's
+ * carrier is held to the same floor on a load another person's brokerage posted (playerLoadBlock). Both off: null, always.
  */
 export function ownLoadBlock(w: World, carrier: Company, load: Load, rate: number): string | null {
-  if (w.cfg.brokerage.ownCarrierFloor !== true) return null;
-  if (load.passedBy === carrier.id) return "you passed that load to your brokerage: it doesn't come back to you";
-  const b = partnerOf(w, carrier);
-  if (!b || load.brokerId !== b.id) return null;
-  // Rule B's tender, open or just accepted (contracts.ts acceptTender clears tenderedTo before the booking), at its pay.
-  if (load.ownTenderRate !== undefined && rate === load.ownTenderRate) return null;
+  if (w.cfg.brokerage.ownCarrierFloor === true) {
+    if (load.passedBy === carrier.id) return "you passed that load to your brokerage: it doesn't come back to you";
+    const b = partnerOf(w, carrier);
+    if (b && load.brokerId === b.id) {
+      // Rule B's tender, open or just accepted (contracts.ts acceptTender clears tenderedTo before the booking), at its pay.
+      if (load.ownTenderRate !== undefined && rate === load.ownTenderRate) return null;
+      const floor = ownFloor(w, load);
+      if (rate < floor - 1e-9) return `your own brokerage's load pays you at least the lane's floor, ${floor.toFixed(2)}/mi`;
+      return null;
+    }
+  }
+  return playerLoadBlock(w, carrier, load, rate);
+}
+
+/** Whether ownLoadBlock can refuse anything: brokerage.ownCarrierFloor or brokerage.playerCarrierFloor is on. */
+export const ownLoadBlockOn = (w: World): boolean => w.cfg.brokerage.ownCarrierFloor === true || w.cfg.brokerage.playerCarrierFloor === true;
+
+/** A figure per mile rounded up to the cent: the least whole-cent rate at or over it. */
+export const centUp = (rate: number): number => Math.ceil(rate * 100 - 1e-6) / 100;
+
+/**
+ * brokerage.playerCarrierFloor: why a person's carrier may not take, at `rate` per mile, a load another person's brokerage
+ * posted (a person's company, not the carrier itself nor its own brokerage, samePerson), or null: such a load pays it at
+ * least the lane's floor (ownFloor). A bot carrier, and a load an AI broker or no broker posted, are not held. Off: null.
+ */
+function playerLoadBlock(w: World, carrier: Company, load: Load, rate: number): string | null {
+  if (w.cfg.brokerage.playerCarrierFloor !== true || !carrier.human || load.brokerId === null || load.brokerId === carrier.id) return null;
+  const broker = w.companies[load.brokerId - 1];
+  if (!broker || !broker.human || samePerson(w, broker.id, carrier.id)) return null;
   const floor = ownFloor(w, load);
-  if (rate < floor - 1e-9) return `your own brokerage's load pays you at least the lane's floor, ${floor.toFixed(2)}/mi`;
+  if (rate < floor - 1e-9) return `A load another player's brokerage posted pays at least the lane's floor: ${centUp(floor).toFixed(2)}/mi.`;
   return null;
 }
 
