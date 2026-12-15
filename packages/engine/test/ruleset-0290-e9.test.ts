@@ -931,8 +931,22 @@ describe("insolvency.capitalCallBack: the restart calls back capital moved to th
     expect(capitalCallBackOf(w, b)).toEqual({ calledFd: 5_000, untilDay: 90 + 84 }); // the brokerage's 5,000 back, on day 20
     expect(capitalCallBackOf(pair(CALL_OFF).w, pair(CALL_OFF).c)).toBeNull();
     const w2 = world(ON);
-    expect(capitalCallBackOf(w2, carrier(w2, "Alone").c)).toBeNull();
+    const alone = carrier(w2, "Alone").c;
+    expect(capitalCallBackOf(w2, alone)).toBeNull();
+    expect(capitalCallBackOf(w2, alone, 60_000)).toEqual({ calledFd: 60_000, untilDay: 84 }); // the capital a brokerage would be formed with
     expect(fee).toBe(0.03);
+  });
+
+  it("the page's reader in a wind-up counts back from the day it began, as the restart's call does", () => {
+    const { w, c, b } = pair(ON); // formed on day 0
+    at(w, 80);
+    setCash(w, c, -(CAPITAL + 1_000));
+    startLiquidation(w, c);
+    at(w, 108); // the formation is out of the window counted from today, and in it from the wind-up's first day
+    expect(capitalCallBackOf(w, c)!.calledFd).toBe(CAPITAL);
+    const before = cash(w, b);
+    restart(w, c);
+    expect(before - cash(w, b)).toBeCloseTo(CAPITAL, 2);
   });
 });
 

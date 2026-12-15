@@ -259,25 +259,26 @@ function sentSince(c: Company, since: number): number {
 
 /**
  * insolvency.capitalCallBack: what a wind-up of `c` beginning on `startDay` may call back from `other`: what `c` moved to it
- * within the callBackDays days before, less what came back the other way from the window's start, never under 0.
+ * within the callBackDays days before, and `addFd` with it, less what came back the other way from the window's start, never
+ * under 0.
  */
-function callableFd(w: World, c: Company, other: Company, startDay: number): number {
+function callableFd(w: World, c: Company, other: Company | null, startDay: number, addFd = 0): number {
   const since = startDay - callBackDays(w);
-  return Math.max(0, sentSince(c, since) - sentSince(other, since));
+  return Math.max(0, sentSince(c, since) + addFd - (other ? sentSince(other, since) : 0));
 }
 
 /**
- * insolvency.capitalCallBack, for the page: how much the owner's other company stands to have called back were `c`'s
- * wind-up to begin today, a transfer out of `fd` today counted with the rest (what `c` moved to it within callBackDays
- * days, less what came back), and `untilDay`, the last day a wind-up beginning reaches a transfer made today. Null where the
- * rule doesn't bind: the switch off, a bot, no other company.
+ * insolvency.capitalCallBack, for the page: how much the owner's other company stands to have called back (callableFd), a
+ * transfer out of `fd` today counted with the rest, were `c`'s wind-up to begin today, or, while `c` is being wound up, from
+ * the day that began; and `untilDay`, the last day a wind-up beginning reaches a transfer made today. With no other company
+ * yet, `fd` is the capital a brokerage would be formed with. Null where the rule doesn't bind: the switch off, a bot, no
+ * other company and no `fd`.
  */
 export function capitalCallBackOf(w: World, c: Company, fd = 0): { calledFd: number; untilDay: number } | null {
   const other = partnerOf(w, c);
-  if (!other || !callBackOn(w, c)) return null;
+  if (!callBackOn(w, c) || (!other && !(fd > 0))) return null;
   const today = dayOf(w.t, w.cfg);
-  const since = today - callBackDays(w);
-  return { calledFd: Math.max(0, sentSince(c, since) + Math.max(0, fd) - sentSince(other, since)), untilDay: today + callBackDays(w) };
+  return { calledFd: callableFd(w, c, other, c.liquidatingSince ?? today, Math.max(0, fd)), untilDay: today + callBackDays(w) };
 }
 
 /**
