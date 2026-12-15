@@ -1,4 +1,4 @@
-import { acceptTender, autoTenders, expireTenders, mayTake, settleTender, type RoundView } from "./contracts.js";
+import { acceptAfterBookingOn, acceptTender, autoTenders, expireTenders, mayTake, settleTender, type RoundView } from "./contracts.js";
 import { holdsAtEnd, onAssign, onFallOff, ownLoadBlock, ownLoadBlockOn } from "./brokerage.js";
 import { fmtInt, fuelPrice } from "./economics.js";
 import { econCleared } from "./econMonth.js";
@@ -305,11 +305,14 @@ export function bookLoad(w: World, company: Company, truck: Truck, load: Load, d
   if (!mayTake(w, company, load)) return load.tenderedTo ? "that load is tendered to another carrier" : "local shippers only for now";
   const own = ownLoadBlock(w, company, load, rate); // brokerage.ownCarrierFloor
   if (own) return own;
-  settleTender(w, company, load);
+  // contracts.acceptAfterBooking: for a person's company a tender held for it settles once every check below has passed.
+  const settleLast = acceptAfterBookingOn(w, company);
+  if (!settleLast) settleTender(w, company, load);
   if (!(rate > 0)) return "that load has no book-now price";
   // The AP cap: a booking that would push the load's broker past its bond is refused.
   const capped = bookingCapBlock(w, load, rate, books);
   if (capped) return capped;
+  if (settleLast) settleTender(w, company, load);
   w.manualBids.delete(truck.id);
   assign(w, load, truck, { loadId: load.id, truckId: truck.id, companyId: company.id, rate, deadheadMi, score: 0, tiebreak: 0 }, manual);
   company.bidStats.truckRounds++;
@@ -338,7 +341,8 @@ const heldAtRound = new WeakMap<World, { t: number; trucks: ReadonlySet<number> 
  * look or won at its clearing holds its load and is not looked for (heldAtRound).
  */
 export function autoBook(w: World): void {
-  // Contract tenders first: honoured at the contract rate.
+  // Contract tenders first: honoured at the contract rate. contracts.acceptAfterBooking: for a person's company the tender
+  // settles in the booking, and a booking refused leaves it open (contracts.ts acceptTender, bookLoad).
   const books = contractOn(w) ? brokerBooks(w) : undefined;
   for (const t of autoTenders(w)) {
     if (acceptTender(w, t.company, t.load, t.truck) === null && bookLoad(w, t.company, t.truck, t.load, t.dh, false, t.rate, books) === null) {

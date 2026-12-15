@@ -462,6 +462,14 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "labor.payFloorAllStaff": true,
   "labor.hiring.bonusHeld": true,
   "labor.hiring.severanceFromPeak": true,
+  // For a person's company: a tender is accepted when its booking is made, and a booking refused leaves it open (actions.ts
+  // accept_tender, board.ts autoBook and bookLoad); a day closed on deferred maintenance puts the week's skipped maintenance
+  // on the records at the weekly check (safety.ts dailySafety, weeklySafety); a defaulted loan's truck is taken when it
+  // delivers, after the delivery is paid, and a load booked ahead for a truck the lender takes goes back on the board with
+  // no claim (purchaseLoans.ts loanToSeizeAtDelivery, seize).
+  "contracts.acceptAfterBooking": true,
+  "safety.maintenance.deferredAnyDay": true,
+  "equipmentFinance.purchase.seizeAtDelivery": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

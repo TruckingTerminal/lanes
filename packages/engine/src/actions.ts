@@ -497,6 +497,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const dh = emptyMiles(w, company, truck.place, load.originPlace); // board.roadMilesHuman: the road's
       const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
       if (dh > handMi) return { ok: false, reason: `the pickup is more than ${reachWords(handMi)} miles away` };
+      // contracts.acceptAfterBooking: for a person's company acceptTender checks only, and the booking settles the tender;
+      // a booking refused gives its own reason and leaves the tender open.
       const why = acceptTender(w, company, load, truck);
       if (why) return { ok: false, reason: why };
       return result(bookLoad(w, company, truck, load, dh, true, rate));

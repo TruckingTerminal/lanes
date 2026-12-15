@@ -448,6 +448,18 @@ export function settleTender(w: World, company: Company, load: Load): void {
   load.tenderUntil = 0;
 }
 
+/**
+ * contracts.acceptAfterBooking (the director's ruling 6b of 2026-12-14): a person's company's tender is accepted when its
+ * booking is made. acceptTender runs the tender's checks and closes nothing; bookLoad settles the tender (settleTender:
+ * the acceptance recorded, the tender closed) only once the booking's own checks pass. False for a bot and with the
+ * switch off.
+ */
+export const acceptAfterBookingOn = (w: World, company: Company): boolean => w.cfg.contracts.acceptAfterBooking === true && company.human;
+
+/**
+ * The tender's checks (open to this company, the truck idle with a driver, the trailer), then, unless
+ * contracts.acceptAfterBooking binds the company, the acceptance recorded and the tender closed. Null when they pass.
+ */
 export function acceptTender(w: World, company: Company, load: Load, truck: Truck): string | null {
   const c = w.contracts.find((k) => k.id === load.contractId);
   const own = load.ownTenderRate !== undefined; // Rule B: the own brokerage's tender, no contract behind it
@@ -455,6 +467,9 @@ export function acceptTender(w: World, company: Company, load: Load, truck: Truc
   if ((!c && !own && !first) || load.tenderedTo !== company.id || load.status !== "open") return "that tender isn't open to you";
   if (truck.companyId !== company.id || truck.status !== "idle" || !crewed(truck)) return "the truck isn't idle with a driver";
   if (truck.trailer !== load.equipment) return "wrong trailer";
+  // contracts.acceptAfterBooking: for a person's company these are the tender's checks only; the booking records the
+  // acceptance and closes the tender once its own checks pass (board.ts bookLoad, settleTender).
+  if (acceptAfterBookingOn(w, company)) return null;
   // Assignment is the board's job (bookLoad with the contract rate); the caller passes it on.
   if (c && !own) record(w, c, true);
   load.tenderedTo = 0;

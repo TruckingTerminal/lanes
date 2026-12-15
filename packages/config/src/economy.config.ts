@@ -350,6 +350,13 @@ export const economyConfig = {
     // renewal, and can't take an offer it holds; a contract already running runs out its term. false: a rating doesn't
     // touch contracts, as today.
     closedToBadRating: false,
+    // acceptAfterBooking (the director's ruling 6b of 2026-12-14), for a person's company: a tender is accepted when its
+    // booking is made. The accept_tender order (actions.ts) and the dispatcher's tenders (board.ts autoBook) run the
+    // tender's checks (contracts.ts acceptTender, closing nothing), then the booking (board.ts bookLoad), which records the
+    // acceptance and closes the tender only once its own checks pass. A booking refused leaves the tender open as it was,
+    // nothing recorded. A bot's tenders are unchanged. Off: the acceptance is recorded and the tender closed before the
+    // booking, as before. Optional in the type, so a config written before it reads as off.
+    ...({ acceptAfterBooking: false } as { acceptAfterBooking?: boolean }),
   },
 
   // Standing with a shipper (the director's ten tiers, studio/reviews/director-standing-10.md and director-standing-final.md;
@@ -901,6 +908,13 @@ export const economyConfig = {
         maxPremium: 0.004,
         covenant: { enabled: true, bustBelow: 0.9, coverWeeks: 8, premium: 0.002, missedToDefault: 1 },
       },
+      // seizeAtDelivery (the director's ruling 6d of 2026-12-14; Jeff, 2026-12-01, item 6), for a person's company: a
+      // defaulted loan's truck is also taken when it delivers (trips.ts deliver, purchaseLoans.ts loanToSeizeAtDelivery),
+      // the delivery paid and settled first, as the weekly check takes an idle one (seize); at either, a load booked ahead
+      // for the truck goes back on the board with no claim. A bot's loans are unchanged. Off: the truck is taken only once
+      // it stands idle or parked at the weekly check, and a load booked ahead stays as it is, as before. Optional in the
+      // type, so a config written before it reads as off.
+      ...({ seizeAtDelivery: false } as { seizeAtDelivery?: boolean }),
     },
   },
 
@@ -2403,6 +2417,12 @@ export const economyConfig = {
       breakdownPerDefect: 0.15,
       crashPerDefect: 0.12,
       knowinglyUnsafeDefects: 3, // running this many known defects counts as willful
+      // deferredAnyDay (the director's ruling 6c of 2026-12-14), for a person's company: a day whose close finds the
+      // policy on deferred maintenance sets Company.deferredThisWeek (safety.ts dailySafety); the weekly check records the
+      // week's skipped maintenance for each truck with defects when the policy is deferred then or the flag is set, once,
+      // and clears the flag (weeklySafety). A bot's records are unchanged. Off: only the policy at the weekly check counts,
+      // as before. Optional in the type, so a config written before it reads as off.
+      ...({ deferredAnyDay: false } as { deferredAnyDay?: boolean }),
     },
     crash: {
       per1MMi: 0.3, // a typical legal truck: with the risk factors, ≈0.4 crashes per million miles overall (US large trucks ≈0.3–0.5)

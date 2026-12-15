@@ -18,8 +18,9 @@ import { creditScore } from "./credit.js";
 import { orderPrice, ordersOf, trailerValue, truckValue } from "./dealer.js";
 import { companyAccount } from "./ledger.js";
 import { salesTaxOn } from "./salesTax.js";
-import type { Company, PurchaseLoan } from "./types.js";
-import { closePurchaseLoan, detachTruck, loanStakeAccount, truckById, type World } from "./world.js";
+import { reopenLoad } from "./safety.js";
+import type { Company, Load, PurchaseLoan, Truck } from "./types.js";
+import { closePurchaseLoan, companyById, detachTruck, loanStakeAccount, truckById, type World } from "./world.js";
 
 const lerp = (a: number, b: number, s: number) => a + (b - a) * s;
 
@@ -268,11 +269,43 @@ export function weeklyPurchaseLoans(w: World): void {
 }
 
 /**
+ * equipmentFinance.purchase.seizeAtDelivery (the director's ruling 6d of 2026-12-14; Jeff, 2026-12-01, item 6): the
+ * defaulted loan whose truck the lender takes at the delivery that truck has just made (trips.ts deliver), for a person's
+ * company; undefined for a bot, a loan not in default, and with the switch off.
+ */
+export function loanToSeizeAtDelivery(w: World, truck: Truck): PurchaseLoan | undefined {
+  if (!seizeAtDeliveryOn(w, truck.companyId)) return undefined;
+  return w.purchaseLoans.find((l) => l.status === "defaulted" && l.truckId === truck.id && l.borrowerId === truck.companyId);
+}
+
+/** equipmentFinance.purchase.seizeAtDelivery binds the company: the switch on and the company a person's. */
+const seizeAtDeliveryOn = (w: World, companyId: number): boolean => w.cfg.equipmentFinance.purchase.seizeAtDelivery === true && companyId > 0 && companyById(w, companyId).human;
+
+/**
+ * equipmentFinance.purchase.seizeAtDelivery: a load booked ahead for a truck the lender takes (seize, at the weekly check
+ * or at a delivery) goes back on the board as any load put back (safety.ts reopenLoad), with no claim on the carrier and
+ * no mark on its record. The load put back, if any.
+ */
+function aheadBackOnBoard(w: World, truck: Truck): Load | undefined {
+  const next = truck.nextLoadId !== undefined ? w.loads.get(truck.nextLoadId) : undefined;
+  delete truck.nextLoadId;
+  if (next === undefined || next.status !== "assigned" || next.truckId !== truck.id) return undefined;
+  delete next.ahead;
+  delete next.aheadByHand;
+  delete next.byHand;
+  delete next.releaseAsk;
+  reopenLoad(w, next);
+  return next;
+}
+
+/**
  * The lender takes a defaulted loan's truck at its market value once it's idle at a hub (a truck still on
  * order, or gone, leaves only the stake). The stake covers what the truck doesn't; the rest is written
- * off, and any value over what's owed goes back to the borrower.
+ * off, and any value over what's owed goes back to the borrower. equipmentFinance.purchase.seizeAtDelivery, for a person's
+ * company: also at the truck's delivery (trips.ts deliver), the truck standing idle there; and, at either, a load booked
+ * ahead for the truck goes back on the board with no claim (aheadBackOnBoard).
  */
-function seize(w: World, loan: PurchaseLoan): void {
+export function seize(w: World, loan: PurchaseLoan): void {
   if (loan.truckId === 0) {
     if (w.orders.some((o) => o.id === loan.orderId)) return; // still at the dealer: wait for it
     closePurchaseLoan(w, loan, true);
@@ -284,6 +317,7 @@ function seize(w: World, loan: PurchaseLoan): void {
     return;
   }
   if (truck.status !== "idle" && truck.status !== "parked") return;
+  const back = seizeAtDeliveryOn(w, loan.borrowerId) ? aheadBackOnBoard(w, truck) : undefined;
   const value = truckValue(w, truck);
   const owed = loan.principalFd;
   const covered = Math.min(value, loan.principalFd);
@@ -298,6 +332,7 @@ function seize(w: World, loan: PurchaseLoan): void {
   // Client batch 8a item 19 (the borrower: two trucks went without a word): the borrower hears it on the day, with the
   // figures as they stood. A listener line only; nothing in the world reads it.
   w.listener?.({ kind: "notice", companyId: loan.borrowerId, topic: "fleet", text: seizedNotice(truck.id, loan.missed, owed, covered, value - covered), tone: "bad", truckId: truck.id });
+  if (back) w.listener?.({ kind: "notice", companyId: loan.borrowerId, topic: "board", text: `Load #${back.id}, booked ahead for Truck ${truck.id}, is back on the board with no claim on you: the lender took the truck.`, tone: "info", truckId: truck.id });
 }
 
 /** The lender's notice (the writer may reword it): the truck, what the loan owed, what the truck's value covered, what came back. */

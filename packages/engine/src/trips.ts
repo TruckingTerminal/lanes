@@ -28,6 +28,7 @@ import { creditMiles, creditDriving, homeArrival, homeTimeDue, homeTimeWaits, ow
 import { companyAccount } from "./ledger.js";
 import { payCompany } from "./solvency.js";
 import { closeDutyDay, drivingLimitMin, legalDrivingMin, mphFor, safetyTick } from "./safety.js";
+import { loanToSeizeAtDelivery, seize } from "./purchaseLoans.js";
 import type { Company, Load, Receivable, Truck } from "./types.js";
 import { breakdownsPer1000Mi } from "./wear.js";
 import { companyById, crewed, crewOf, hubMiles, hubRoute, hubToll, type World, emptyMiles, placeHours, placeLegMiles, placeOfHub, placeRoute, placeToll } from "./world.js";
@@ -316,6 +317,7 @@ export function moveTrucks(w: World): void {
         truck.dwellMin = 0;
         if (truck.status === "loading") truck.status = "loaded";
         else deliver(w, truck, now + d);
+        if ((truck.status as Truck["status"]) === "retired") break; // equipmentFinance.purchase.seizeAtDelivery: taken at the delivery
         continue;
       }
 
@@ -538,7 +540,8 @@ function breakDown(w: World, truck: Truck, at: number = w.t): void {
   if (windowsOn(w) && (truck.nextLoadId !== undefined || (w.cfg.windows?.releaseCurrent === true && truck.status === "toPickup"))) afterBreakdown(w, truck);
 }
 
-function setIdle(w: World, truck: Truck): void {
+/** The truck stands idle where its job ended, its job's figures cleared. */
+function standIdle(w: World, truck: Truck): void {
   truck.status = "idle";
   truck.hub = truck.targetHub;
   truck.place = truck.targetPlace;
@@ -550,6 +553,10 @@ function setIdle(w: World, truck: Truck): void {
   truck.emptyMi = 0;
   truck.loadedMi = 0;
   truck.legKey = -1;
+}
+
+function setIdle(w: World, truck: Truck): void {
+  standIdle(w, truck);
   // assets.swapAtNextIdle: a due truck ordered to replace this lease takes over now, before anything books it (dealer.ts).
   swapAtIdle(w, truck);
   // Delivery windows: the load booked ahead comes first; home time and a queued run home wait for the job after it.
@@ -1175,7 +1182,22 @@ function deliver(w: World, truck: Truck, now: number): void {
   load.status = "delivered";
   w.loads.delete(load.id);
   if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock starts at the delivery
+  if (seizeAtDelivery(w, truck)) return;
   setIdle(w, truck);
+}
+
+/**
+ * equipmentFinance.purchase.seizeAtDelivery: a person's truck on a defaulted loan, its delivery paid and settled, is taken
+ * by the lender where it stands, as the weekly check takes an idle one (purchaseLoans.ts seize: the crew stays with the
+ * company without a truck, the trailer and the loan's books go as there, a load booked ahead goes back on the board with no
+ * claim, and the notices). False, and nothing done, when no such loan binds the truck.
+ */
+function seizeAtDelivery(w: World, truck: Truck): boolean {
+  const loan = loanToSeizeAtDelivery(w, truck);
+  if (!loan) return false;
+  standIdle(w, truck);
+  seize(w, loan);
+  return true;
 }
 
 export function reputationFactor(w: World, c: Company): number {

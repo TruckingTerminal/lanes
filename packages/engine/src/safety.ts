@@ -621,10 +621,21 @@ export function measures(w: World, c: Company, sinceDay: number | null = null): 
   return { hos: sum.hos / inspW, unsafe: sum.unsafe / inspW, maintenance: sum.maintenance / inspW, crash: sum.crash / trucks };
 }
 
-/** Daily: suspensions run out, what's owed on judgments is taken from whatever came in, and a served bar ends in new authority. */
+/**
+ * safety.maintenance.deferredAnyDay (the director's ruling 6c of 2026-12-14): a person's carrier whose policy reads deferred
+ * maintenance at a day's close (dailySafety) has the week's skipped maintenance recorded at the weekly check
+ * (weeklySafety). False for a bot and with the switch off.
+ */
+const deferredAnyDayOn = (w: World, c: Company): boolean => w.cfg.safety.maintenance.deferredAnyDay === true && c.human && c.role === "carrier";
+
+/**
+ * Daily: suspensions run out, what's owed on judgments is taken from whatever came in, and a served bar ends in new
+ * authority. safety.maintenance.deferredAnyDay: a day closed on deferred maintenance is marked for the week.
+ */
 export function dailySafety(w: World): void {
   const day = today(w);
   for (const c of w.companies) {
+    if (c.policy.maintenance === "deferred" && deferredAnyDayOn(w, c)) c.deferredThisWeek = true;
     if (c.authority.status === "revoked" && canRefile(w, c) === null) {
       refile(w, c);
       notice(w, c.id, "authority", "Your bar is over: new authority granted, and you start over on a lease. Brokers can see the old revocation.", "info");
@@ -643,11 +654,14 @@ export function weeklySafety(w: World): void {
   const day = today(w);
   const { review, score } = w.cfg.safety;
   for (const c of w.companies) {
+    // safety.maintenance.deferredAnyDay: a day of the week closed on deferred maintenance; read once, then cleared.
+    const deferredDay = c.deferredThisWeek === true && deferredAnyDayOn(w, c);
+    if (c.deferredThisWeek !== undefined) delete c.deferredThisWeek;
     if (c.role !== "carrier") continue;
     const s = c.safety;
     if (c.authority.status === "revoked") continue;
     // A week on deferred maintenance with defects on the truck is on the maintenance records, for an auditor to find.
-    if (c.policy.maintenance === "deferred") {
+    if (c.policy.maintenance === "deferred" || deferredDay) {
       const mult = w.cfg.safety.enforcement.fineEarnedMult;
       for (const t of w.trucksByCompany.get(c.id)!) {
         if (t.defects <= 0) continue;

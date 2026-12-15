@@ -389,6 +389,11 @@ export interface Company {
   /** The owner dispatching their own trucks (labor.ts): skill grows with loads dispatched. */
   ownerDispatch: { skill: number; potential: number; experience: number; learned: number };
   policy: CompliancePolicy;
+  /**
+   * safety.maintenance.deferredAnyDay (safety.ts dailySafety): a day of this week closed with the policy on deferred
+   * maintenance; read and cleared by the weekly check (weeklySafety). Absent when not set.
+   */
+  deferredThisWeek?: true;
   safety: SafetyRecord;
   authority: Authority;
   /** Vetting this company requires on freight it posts (brokered loads, facility loads). */
