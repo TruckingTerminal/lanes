@@ -280,7 +280,8 @@ describe("items 11 to 14: phone layout, Scrap apart, and the bond's take-back as
     expect(fleet).toContain('<TruckAssetActions t={t} only="scrap" />');
     const yard = src("ui", "panels", "Yard.tsx");
     expect(yard).toContain('if (only === "scrap") return scrap;');
-    expect(yard).toMatch(/const scrap =\n\s+standing && !leasedIn \? \(\n\s+<Btn danger onClick=\{\(ev\) => confirmAct\(\{ verb: "Scrap"[^\n]*destructive: true/);
+    // Page batch P32, item A: shut while a loan is on the truck, the lender's sentence beside it.
+    expect(yard).toMatch(/const scrap =\n\s+standing && !leasedIn \? \(\n\s+<>\n\s+<Btn danger disabled=\{held !== null\} onClick=\{\(ev\) => confirmAct\(\{ verb: "Scrap"[^\n]*destructive: true/);
     // The truck's actions without `only` draw no Scrap of their own.
     expect(yard).not.toMatch(/\{standing && !leasedIn \? \(\n\s+<Btn danger/);
   });

@@ -36,6 +36,8 @@ import { layerDay } from "../../tabs.js";
 import { PENDING } from "../../copy-pending.js";
 import { ownerReturnTap, refurbTap, rentTap } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
+import { loanAnchor, loanHeld, tradeInHeld } from "../../loanholdui.js";
+import { openFinanceAt } from "./Finance.js";
 
 const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
 const name = (e: Equipment) => TRAILER_NAME[e].toLowerCase();
@@ -99,11 +101,26 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const cap = leaseRentCap(w, c, t);
   const leaseFd = Math.round(Math.max(w.cfg.assets.playerLeases.weeklyFdRange[0], Math.min(0.02 * truckValue(w, t), cap ? cap.capFd : Infinity)));
   const back = leasedIn ? leaseBackCost(w, c, t) : null;
+  // Page batch P32, item A: a truck with a loan on it is the lender's (finance.ts loanHoldBlock): Scrap and Offer for lease
+  // are shut, and the engine's sentence stands once, beside Scrap at the card's foot, with a link to the loan on Finance.
+  const held = standing && !leasedIn ? loanHeld(w, t) : null;
+  // And a trade-in that doesn't cover what the loans owe (dealerships.ts tradeInLoanBlock) is shut with its sentence.
+  const tradeHeld = trade ? tradeInHeld(w, t, trade.offer) : null;
   const scrap =
     standing && !leasedIn ? (
-      <Btn danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)}>
-        Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
-      </Btn>
+      <>
+        <Btn danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)}>
+          Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
+        </Btn>
+        {held ? (
+          <>
+            <span class="small muted loanheld">{held}</span>
+            <Btn sm ghost onClick={() => openFinanceAt(loanAnchor(w, t.id))}>
+              {PENDING.loanHeldLink}
+            </Btn>
+          </>
+        ) : null}
+      </>
     ) : null;
   if (only === "scrap") return scrap;
   return (
@@ -131,18 +148,22 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
       ) : null}
       {trade ? (
         // UX next-screens §3.1 (the producer, 2026-11-15): a trade-in can't be undone, so it asks first, as Scrap does.
-        <Btn onClick={(ev) => {
+        <>
+        <Btn disabled={tradeHeld !== null} onClick={(ev) => {
           const dealer = w.companies[trade.b.ownerId - 1]?.name ?? "the dealership";
           const town = w.net.hubs[trade.b.hub]?.name ?? "";
           confirmAct({ verb: FIXES.tradeInVerb, item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...tradeInLines(w, t, truckNo(t.id), dealer, town, trade.offer), go: FIXES.tradeInGo(fdFull(trade.offer)), destructive: true, run: () => act({ type: "trade_in", truckId: t.id, dealershipId: trade.b.id }, FIXES.tradeInDone(truckNo(t.id), fdFull(trade.offer), dealer)) }, ev);
         }}>Trade in · {fd(trade.offer)} FD</Btn>
+        {tradeHeld ? <span class="small muted tradeheld">{tradeHeld}</span> : null}
+        </>
       ) : null}
       {standing && !leasedIn && myTrucks().length > 1 ? (
         <>
           {/* Page batch P30, item 4: the most the weekly rent may be, at the field (leaseui.ts leaseRentCap), and the engine's
               refusal under it as it comes. */}
-          <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} {...(cap ? { max: String(cap.capFd) } : {})} defaultValue={String(leaseFd)} aria-label="Weekly lease price" />
+          <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} {...(cap ? { max: String(cap.capFd) } : {})} defaultValue={String(leaseFd)} aria-label="Weekly lease price" disabled={held !== null} />
           <Btn
+            disabled={held !== null}
             onClick={() =>
               void order({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum").then((r) => {
                 setLeaseNote(r.ok ? null : r.reason);
@@ -152,7 +173,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           >
             Offer for lease /wk
           </Btn>
-          {cap ? <p class="small muted leasecap">{cap.line}</p> : null}
+          {cap && held === null ? <p class="small muted leasecap">{cap.line}</p> : null}
           {leaseNote ? <p class="small bad">{leaseNote}</p> : null}
         </>
       ) : null}

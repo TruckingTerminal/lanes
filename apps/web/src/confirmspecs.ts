@@ -5,6 +5,7 @@ import { FIXES } from "./copy-fixes.js";
 import { MILES_PER_MONTH } from "./finance.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 import { PENDING } from "./copy-pending.js";
+import { pricePath } from "./loanholdui.js";
 
 /**
  * What the confirm card says for each kind of act (the writer's copy-player2.md, R6): "what it does" and "the one risk",
@@ -79,9 +80,14 @@ export function tradeIn(w: World, t: Truck, n: number, dealer: string, town: str
  * The sell sheet (client batch 8b items 8 and 18, the director's order): what it does, then the price's path to its
  * floor, the cost of waiting, the end; the buyer line above the starters' band; and the truck's loans, repaid first.
  */
-export function sell(w: World, t: Truck, n: number, askFd: number, floorShare = 0.6, stepShare = 0.05): Lines {
+export function sell(w: World, t: Truck, n: number, askFd: number, floorShare = 0.6, stepShare = 0.05, loanFloorFd = 0): Lines {
   const floor = fdFull(askFd * floorShare);
   const weeks = Math.round((1 - floorShare) / stepShare);
+  // Page batch P32, item A: where the floor that covers the truck's loans is higher (loanholdui.ts sellPlan), that floor,
+  // the lowest price the weekly cut reaches over it, and its week (market.ts stepListings cuts while the price stays at or
+  // over the floor).
+  const path = pricePath(askFd, loanFloorFd, askFd * stepShare);
+  const low = fdFull(path.lowFd);
   // QA's 0.24.1 replay, fail 3 (the producer: said plainly, before listing): the crew comes off the truck when it's
   // listed (market.ts listTruck), right after what the sale is.
   const crew = [t.driverId, t.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
@@ -99,7 +105,7 @@ export function sell(w: World, t: Truck, n: number, askFd: number, floorShare = 
   // token.settlementFee: folded into the market's fee as one named line (the director: one fee, not a stack); off, unsaid.
   const settle = settlementShare(w.cfg);
   const feeLine = settle > 0 ? [PENDING.sellFees(pct(w.cfg.usedMarket.feePct + settle), fdFull(askFd * (w.cfg.usedMarket.feePct + settle)))] : [];
-  const does = [CONFIRM.sell(n, fdFull(askFd)), ...crewLines, ...feeLine, PENDING.sellPath(pct(stepShare), pct(floorShare), floor, weeks), PENDING.sellEnd(floor)];
+  const does = [CONFIRM.sell(n, fdFull(askFd)), ...crewLines, ...feeLine, ...(loanFloorFd > 0 ? [PENDING.sellPathLoan(pct(stepShare), low, path.weeks, fdFull(loanFloorFd)), PENDING.sellEnd(low)] : [PENDING.sellPath(pct(stepShare), pct(floorShare), floor, weeks), PENDING.sellEnd(floor)])];
   const risk = [PENDING.sellWaiting(fdFull(w.cfg.costs.idleFeePerDay))];
   if (askFd > STARTERS_BAND_FD) risk.push(PENDING.sellFewBuyers);
   const pl = purchaseLoanOn(w, t.id);

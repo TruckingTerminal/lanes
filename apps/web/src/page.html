@@ -880,6 +880,8 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .sheet.strip .window { display: none; }
   html[data-kit] .sheet { image-rendering: pixelated; border-image: var(--frame-sheet) var(--frame-sheet-slice) / var(--frame-sheet-width) / 0 stretch; }
   .topbar { gap: 8px; padding-left: 8px; padding-right: 8px; }
+  /* Page batch P32: with two companies the switch stands in the bar too, and a test world's Paused: closer, so ≡ stays on a 375 px screen. */
+  .topbar.co-carrier, .topbar.co-brokerage { gap: 4px; }
   .coswitch { padding-right: 2px; }
   .coswitch .coname { display: none; }
   .ticker { font-size: 12px; padding: 4px 8px; }

@@ -37,6 +37,7 @@ import { PENDING } from "./copy-pending.js";
 import { panelsMoved } from "./panelclock.js";
 import { owedEventLine } from "./owedui.js";
 import { loanDefaultedLine } from "./ruleslines.js";
+import { payOffRefusal } from "./loanholdui.js";
 import { datedReason } from "./leaseui.js";
 import { idbCuts, LOCAL_CUTS } from "./cuts.js";
 import { assetBodies, Keeper, localBodies, SHARED_CUTS, worldHash, type AssetsLike } from "./keeper.js";
@@ -140,7 +141,15 @@ function onEvent(s: Session, e: GameEvent): void {
   // reverse) is kept in that company's own lines; every other event acts for the company in view only.
   if (!s.player || !("companyId" in e)) return;
   const other = e.companyId !== s.player.id;
-  if (other && !(e.kind === "notice" && (e.companyId === s.carrier?.id || e.companyId === s.brokerage?.id))) return;
+  // Page batch P32, item D: capital called back at a restart is told to both companies, each kept in its own lines.
+  const ours = e.companyId === s.carrier?.id || e.companyId === s.brokerage?.id;
+  if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack") && ours)) return;
+  if (e.kind === "capitalCalledBack") {
+    const line = owedEventLine(w, e.companyId, e);
+    if (line) push(s, line.text, line.cls, e.companyId);
+    if (s === S.game) bumpData();
+    return;
+  }
   // A bid placed by hand from the board: the round's result card says how it did (S5) until OK or the next bid.
   if ((e.kind === "won" || e.kind === "lostBid") && s === S.game) {
     const mine = S.handBids.get(e.loadId);
@@ -367,7 +376,8 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     const ok = S.okText.get(r.s);
     S.okText.delete(r.s);
     if (res.ok) toast(ok ?? "Done");
-    else toast(`${r.a.type.replace(/_/g, " ")} failed: ${datedReason(res.reason)}`, true);
+    // Page batch P32, item A: pay_off_loan's refusals in a player's words (loanholdui.ts payOffRefusal).
+    else toast(`${r.a.type.replace(/_/g, " ")} failed: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
     bumpData();
   };
   // The live rings (S1): read the starter hubs after each round of the replay's last two game days and from then on, so

@@ -13,7 +13,7 @@ import type { PayLine } from "./rolling.js";
 import { tabLocked } from "./tutorial.js";
 import { TUTORIAL } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
-import { truckNumber } from "./trucknos.js";
+import { truckNumber, truckWordsIn } from "./trucknos.js";
 import { datedReason } from "./leaseui.js";
 
 /**
@@ -418,8 +418,13 @@ export function myTrucks(): Truck[] {
   const c = g?.carrier ?? g?.player;
   return g && c ? (g.w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired") : [];
 }
-/** An engine line with each "Truck {id}" named by the player's number, where the truck has one (QA's 0.25.2 replay: the authority record said "Truck 878"). */
-export const truckWords = (text: string): string => text.replace(/\bTruck (\d+)\b/g, (m, id: string) => (truckNo(Number(id)) ? `Truck ${truckNo(Number(id))}` : m));
+/** An engine line with each "Truck {id}" named by the player's number (trucknos.ts truckWordsIn), in the world in play. */
+export const truckWords = (text: string): string => (S.game ? truckWordsIn(S.game.w, text) : text);
+/**
+ * An order's refusal as the page says it: a sentence, each truck by the player's number (page batch P32), a game day as a
+ * date (page batch P30, item 4).
+ */
+export const refusalWords = (reason: string): string => datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
 /** The number the player knows a truck by: given once and never changed (trucknos.ts, client batch 8a items 1 and 19). */
 export function truckNo(id: number): number {
   const g = S.game;
@@ -703,6 +708,11 @@ export function describe(a: LiveAction): string {
       const l = w.purchaseLoans.find((x) => x.id === a.loanId);
       return l && l.truckId ? `Restore truck ${truckNo(l.truckId)}'s loan` : "Restore a loan in default";
     }
+    case "pay_off_loan": {
+      // Page batch P32, item A: a purchase loan paid off before its term ends.
+      const l = w.purchaseLoans.find((x) => x.id === a.loanId);
+      return l && l.truckId ? `Pay off truck ${truckNo(l.truckId)}'s loan` : "Pay off a loan";
+    }
     case "buy_fd":
       return `Buy FD with ${usd(a.usd)}`;
     case "bid_auction":
@@ -800,7 +810,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
     if (r.ok) {
       toast(ok);
       if (said) saidHook(said);
-    } else toast(datedReason(r.reason.charAt(0).toUpperCase() + r.reason.slice(1)), true); // page batch P30, item 4: a game day as a date
+    } else toast(refusalWords(r.reason), true);
     bumpData();
     return;
   }
@@ -831,13 +841,12 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
   const g = S.game!;
   const as = actsFor(a, as0);
   S.lastAct = { tab: S.tab, at: performance.now() };
-  const sentence = (s: string) => datedReason(s.charAt(0).toUpperCase() + s.slice(1)); // page batch P30, item 4: a game day as a date
   if (g.kind === "test") {
     if (S.testWatching || g.broken) return { ok: false, reason: S.testWatching ? PENDING.testWatching : PENDING.testBroken };
     const r = g.act(a, as);
     persistTest(true);
     bumpData();
-    return r.ok ? { ok: true, at: null } : { ok: false, reason: sentence(r.reason) };
+    return r.ok ? { ok: true, at: null } : { ok: false, reason: refusalWords(r.reason) };
   }
   if (!g.writer) return { ok: false, reason: PENDING.liveWatching };
   try {

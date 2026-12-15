@@ -15,6 +15,7 @@ import { CompanyStandingCard } from "../Standing.js";
 import { CapsLine } from "../Caps.js";
 import { WINDOWS } from "../../copy-windows.js";
 import { reputationLine } from "../../reputationui.js";
+import { deferredConfirmLine, deferredWeekLine } from "../../ruleslines.js";
 
 const crowdWord = (r: number): string => (r >= 1.5 ? "crowded" : r >= 1.1 ? "busy" : r >= 0.75 ? "fair share" : "wide open");
 
@@ -187,12 +188,14 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
     const on: { name: string; risk: string }[] = [];
     if (next.hos !== "legal" && next.hos !== p.hos) on.push(next.hos === "always" ? { name: `${overH} h every day`, risk: POLICY.confirm.hosAlways } : { name: `${overH} h on hot loads`, risk: POLICY.confirm.hosHot });
     if (next.speed !== "legal" && next.speed !== p.speed) on.push(next.speed === "always" ? { name: `${fast} mph always`, risk: POLICY.confirm.speedAlways } : { name: `${fast} mph on hot loads`, risk: POLICY.confirm.speedHot });
-    if (next.maintenance === "deferred" && p.maintenance !== "deferred") on.push({ name: "deferred maintenance", risk: POLICY.confirm.maintDeferred });
+    // Page batch P32, item C: and, where safety.maintenance.deferredAnyDay binds, that the switch puts the week on the record.
+    const weekLine = deferredConfirmLine(w, c);
+    if (next.maintenance === "deferred" && p.maintenance !== "deferred") on.push({ name: "deferred maintenance", risk: weekLine ? `${POLICY.confirm.maintDeferred} ${weekLine}` : POLICY.confirm.maintDeferred });
     if (!on.length) return run();
     confirmAct({ verb: "Set", item: "this policy", costFd: null, costLine: "", does: POLICY.does(on.map((o) => o.name)), risk: on.map((o) => o.risk).join(" "), go: "Set policy", destructive: true, run }, ev);
   };
   const lineUnder = (k: "hos" | "speed" | "maintenance") =>
-    k === "hos" ? POLICY.hos[p.hos] : k === "speed" ? (p.speed === "legal" ? POLICY.speed.legal(cfg.hos.avgMph) : p.speed === "hot" ? POLICY.speed.hot : POLICY.speed.always(cfg.hos.avgMph, fast)) : p.maintenance === "deferred" ? POLICY.maintDeferred : null;
+    k === "hos" ? POLICY.hos[p.hos] : k === "speed" ? (p.speed === "legal" ? POLICY.speed.legal(cfg.hos.avgMph) : p.speed === "hot" ? POLICY.speed.hot : POLICY.speed.always(cfg.hos.avgMph, fast)) : p.maintenance === "deferred" ? POLICY.maintDeferred : deferredWeekLine(w, c);
   return (
     <Card title="Safety and authority" need="safety">
       <Kv

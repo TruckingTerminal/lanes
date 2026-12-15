@@ -44,6 +44,17 @@ export function numberTrucks(w: World): void {
   for (const c of w.companies) if (c.human) numbersFor(w, c.id);
 }
 
+/**
+ * An engine line with each "Truck {id}" named by the player's number, where the truck has one (QA's 0.25.2 replay: the
+ * authority record said "Truck 878").
+ */
+export const truckWordsIn = (w: World, text: string): string =>
+  text.replace(/\bTruck (\d+)\b/g, (m, id: string) => {
+    const t = w.trucks[Number(id) - 1];
+    const n = t ? truckNumber(w, t) : 0;
+    return n ? `Truck ${n}` : m;
+  });
+
 /** The truck's number in its company (0 for a truck no company holds). */
 export function truckNumber(w: World, t: Pick<Truck, "id" | "companyId">): number {
   const mine = t.companyId ? numbersFor(w, t.companyId).byTruck.get(t.id) : undefined;

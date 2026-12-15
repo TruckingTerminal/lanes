@@ -155,6 +155,8 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
           `A <b>tender</b> is a load on that lane held for you for ${cfg.contracts.tenderHours} hours at the contract rate. Accept it onto an idle truck within reach, or leave it: it goes to the spot board, where you can still bid for it at spot.`,
           // Page batch P30, item 8: contracts.acceptAfterBooking.
           ...(cfg.contracts.acceptAfterBooking === true ? [`A tender counts as accepted once its booking goes through, yours or your dispatcher's. A booking that's refused leaves the tender open as it was.`] : []),
+          // Page batch P32, item E: contracts.releaseCountsRefused (contracts.ts tenderReleased).
+          ...(cfg.contracts.releaseCountsRefused === true ? [`A tender you accepted and then release before pickup, or don't pick up in time, counts as refused: your acceptance drops as if you'd turned it down, and where the contract holds a performance stake it pays the shipper as for a refusal, less the claim you paid. A release a breakdown forces doesn't count.`] : []),
           `<b>Acceptance</b> is what the shipper watches. Below ${pct(cfg.contracts.cutBelow)} after ${cfg.contracts.afterTenders} tenders they cut a load a week, and local shippers pass you over for ${cfg.leverage.unreliableDays} days. At ${pct(cfg.contracts.renewAbove)} or better the term renews at the then-current rate.`,
           `The dispatcher takes offers and honors tenders unless you tell it to let a tender lapse when spot runs a set share above the contract. That's the produce-season choice: keep your customers, or chase the spike.`,
         ]),

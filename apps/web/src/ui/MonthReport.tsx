@@ -267,6 +267,16 @@ export function openingLine(r: MonthReport): string | null {
   if (grant !== row || cost <= 0 || grant - cost !== Math.round(o.cashFd)) return null;
   return PENDING.monthOpening(fdFull(grant), fdFull(cost), andWords(costs.map(([k]) => kindWords(k))), fdFull(grant - cost));
 }
+/**
+ * Page batch P32, item D: the month's capital calls at a restart (books.ts Open.calls), each in its own words under Moved
+ * between your companies: called back into this company from the other, or out of it to pay the other's debts.
+ */
+export function callLines(r: Pick<MonthReport, "calls">): string[] {
+  const w = S.game?.w;
+  const name = (id: number): string => w?.companies[id - 1]?.name ?? "your other company";
+  return (r.calls ?? []).filter((x) => Math.abs(x.fd) >= 0.5).map((x) => (x.fd > 0 ? PENDING.monthCalledIn(fdFull(Math.round(x.fd)), name(x.withId)) : PENDING.monthCalledOut(fdFull(Math.round(-x.fd)), name(x.withId))));
+}
+
 /** A kind in words: a cost's own, or an income's (an Earned row, or a cost that came back, "paid back"). */
 const kindWords = (k: string): string => PENDING.monthKind[k] ?? MONTH.row[k]?.toLowerCase() ?? k;
 /** A list in words; with semicolons when a kind's own words carry a comma ("office, permits and bonds"). */
@@ -377,6 +387,16 @@ export function MonthCard({ r, title, first }: { r: MonthReport; title?: string;
                   </td>
                 </tr>
               ) : null}
+              {/* Page batch P32, item D: a capital call at a restart, within the money moved between the two companies. */}
+              {x.line === "between"
+                ? callLines(r).map((text, i) => (
+                    <tr key={`call-${i}`} class="callline">
+                      <td colSpan={2} class="small muted">
+                        {text}
+                      </td>
+                    </tr>
+                  ))
+                : null}
             </Fragment>
           ))}
           <Row label={MONTH.cashEnd} value={amount(r.cashEnd)} strong bad={r.cashEnd < 0} />

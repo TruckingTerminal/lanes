@@ -371,3 +371,20 @@ export function capRefusal(w: World, c: Company, reason: string): string {
   const k = fleetCaps(w, c);
   return PENDING.truckCapRefused(CAPS.binding[k.binding.kind](k.binding.n));
 }
+
+// --- Page batch P32, item C: deferred maintenance's week ---------------------------------------------------------------
+
+/** safety.maintenance.deferredAnyDay binds the company (safety.ts deferredAnyDayOn): the switch on, a person's carrier. */
+export const deferredAnyDayBinds = (w: World, c: Company): boolean => w.cfg.safety.maintenance.deferredAnyDay === true && c.human && c.role === "carrier";
+
+/** The confirmation's sentence for switching to deferred maintenance: the switch marks the week (safety.ts deferredSwitched). Null where the rule doesn't bind. */
+export const deferredConfirmLine = (w: World, c: Company): string | null => (deferredAnyDayBinds(w, c) ? PENDING.deferredConfirm(weekdayDate(nextWeeklyCheckDay(w))) : null);
+
+/**
+ * The policy card's line on full maintenance while the week is marked (Company.deferredThisWeek): this week's skipped
+ * maintenance goes on the record at the next weekly check (safety.ts weeklySafety). Null otherwise.
+ */
+export function deferredWeekLine(w: World, c: Company): string | null {
+  if (!deferredAnyDayBinds(w, c) || c.deferredThisWeek !== true || c.policy.maintenance !== "full") return null;
+  return PENDING.deferredThisWeek(weekdayDate(nextWeeklyCheckDay(w)));
+}

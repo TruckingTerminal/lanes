@@ -32,6 +32,7 @@ import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { exitsFor, paysFrom } from "../../exits.js";
 import { confirmAct, confirmSpend } from "../Confirm.js";
 import { rebuild as rebuildLines, sell as sellLines, sellsFor } from "../../confirmspecs.js";
+import { pricePath, sellPlan } from "../../loanholdui.js";
 import { CapsLine } from "../Caps.js";
 import { leaseMinFor } from "../../ledger.js";
 import { OrderOffers } from "../OrderOffers.js";
@@ -807,18 +808,30 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           {mine && t.status === "idle" ? <Btn onClick={() => act({ type: "park_truck", truckId: t.id }, "Truck parked", "truck:park")}>Park</Btn> : null}
           {t.status === "parked" ? <Btn onClick={() => act({ type: "unpark_truck", truckId: t.id }, "Truck back on the road")}>Back on the road</Btn> : null}
           {mine && (t.status === "idle" || t.status === "parked") && myTrucks().length > 1 ? (
-            <Btn
-              onClick={(ev) => {
-                const value = truckValue(w, t);
-                confirmAct({ verb: "Sell", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...sellLines(w, t, truckNo(t.id), value), go: `Sell · ${fdFull(value)} FD`, run: () => {
-                    // The crew it had, for off sale to seat back (QA fail 3).
-                    S.listedCrew.set(t.id, [t.driverId, t.coDriverId].filter((id) => id > 0));
-                    act({ type: "list_truck", truckId: t.id, askFd: value, floorFd: value * 0.6, stepFd: value * 0.05 }, `Listed at ${fd(value)} FD; the price drops 5% a week until it sells`);
-                  } }, ev);
-              }}
-            >
-              Sell
-            </Btn>
+            (() => {
+              // Page batch P32, item A: the floor covers the truck's loans where the engine asks it to (loanholdui.ts sellPlan);
+              // shut, with why, when even the asking price doesn't.
+              const value = truckValue(w, t);
+              const plan = sellPlan(w, t, value, truckNo(t.id));
+              const path = pricePath(value, plan.floorFd, value * 0.05);
+              return (
+                <>
+                  <Btn
+                    disabled={plan.shut !== null}
+                    onClick={(ev) => {
+                      confirmAct({ verb: "Sell", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...sellLines(w, t, truckNo(t.id), value, 0.6, 0.05, plan.loanFloorFd), go: `Sell · ${fdFull(value)} FD`, run: () => {
+                          // The crew it had, for off sale to seat back (QA fail 3).
+                          S.listedCrew.set(t.id, [t.driverId, t.coDriverId].filter((id) => id > 0));
+                          act({ type: "list_truck", truckId: t.id, askFd: value, floorFd: plan.floorFd, stepFd: value * 0.05 }, plan.loanFloorFd > 0 ? PENDING.sellListed(fd(value), path.weeks > 0 ? fd(path.lowFd) : null) : `Listed at ${fd(value)} FD; the price drops 5% a week until it sells`);
+                        } }, ev);
+                    }}
+                  >
+                    Sell
+                  </Btn>
+                  {plan.shut ? <span class="small muted sellshut">{plan.shut}</span> : null}
+                </>
+              );
+            })()
           ) : null}
           {/* Page batch P11, item 1: Return lease can't be undone, so it takes P9's second tap, the row saying what the engine
               does with its figures (sitsui.ts returnLeaseTap). */}

@@ -11,6 +11,7 @@ import {
   collateralOf,
   NEW_TRUCK,
   type Collateral,
+  lenderHoldsOn,
   lotPrice,
   lotSpec,
   npcDealerMult,
@@ -425,6 +426,8 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
           {/* The director's ruling 22: Julia, under the weekly payment, while the market is young. */}
           {youngRatesLine(w) ? <p class="small">{youngRatesLine(w)}</p> : null}
           <p class="warn small">{cureBinds(w, me()) ? PENDING.dealerMissedCure(ef.missedToDefault) : DEALER.missed(ef.missedToDefault)}</p>
+          {/* Page batch P32, item A: the lender holds the truck until the loan is paid off (equipmentFinance.lenderHoldsTruck). */}
+          {lenderHoldsOn(w, c.id) ? <p class="small">{PENDING.loanHoldsTruck}</p> : null}
           <div class="row">
             <Btn primary disabled={loanWhy !== null} onClick={(ev) => ask({ ...action, finance: true }, ev)}>
               {ordered ? PENDING.orderLoanButton(fd(p.loanNowFd ?? 0)) : DEALER.buyLoan(fd(p.loanNowFd ?? 0))}

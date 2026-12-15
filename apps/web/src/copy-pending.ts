@@ -736,6 +736,7 @@ export const PENDING = withGrammar({
   awayOnTime: (pct: string) => `On time: ${pct}.`,
   awayLines: {
     taken: ["A truck gone to the lender is a lesson with a price. Let's not take the course twice."],
+    cure: ["The lender gave us a week and a figure. I suggest we use the first to find the second."],
     missed: ["A missed payment is a clock, not a mood. The next one decides the truck."],
     claims: ["Claims are the shipper's way of saying the clock matters. It does."],
     breakdowns: ["The road keeps its own books. Repairs are in them."],
@@ -2826,6 +2827,53 @@ export const PENDING = withGrammar({
   },
   weekBillsAll: "At the weekly check",
   weekBillsSum: (fd: string, day: string) => `${fd} FD on ${day}`,
+  // Page batch P32, item A: a truck with a loan on it (equipmentFinance.lenderHoldsTruck). The yard's link beside the engine's
+  // sentence (finance.ts loanHoldBlock), to the loan's row on Finance.
+  loanHeldLink: "See the loan",
+  // Sell, where the floor that covers the truck's loans (market.ts loanFloorFd) is over the usual 60%: the lowest price the
+  // weekly cut reaches (`low`), in which week, and the floor; the answer once it's listed (`low` null: no cut fits); and why
+  // Sell is shut when even the value is under it.
+  sellPathLoan: (pct: string, low: string, weeks: number, floor: string) =>
+    weeks > 0
+      ? `The price drops ${pct} a week, to ${low} FD in week ${weeks}. It goes no lower: its floor, ${floor} FD, covers what the truck's loans owe after the market's fee.`
+      : `The price stays at ${low} FD: its floor, ${floor} FD, covers what the truck's loans owe after the market's fee.`,
+  sellListed: (ask: string, low: string | null) => `Listed at ${ask} FD; the price ${low === null ? "doesn't drop" : `drops 5% a week, to ${low} FD at the lowest`}`,
+  sellShutLoan: (truck: number, owed: string, value: string, net: string) => `Truck ${truck} can't be sold yet: its loans owe ${owed} FD, and a sale at its value, ${value} FD, brings ${net} FD after the market's fee.`,
+  // Finance, an active purchase loan on a delivered truck (purchaseLoans.ts payOffCost, payOffLoan): the sum, the stake
+  // back, what it frees; the question before it, the answer after, and its refusals in a player's words.
+  payOffLine: (sum: string, stake: string | null, truck: number, frees = true) =>
+    `Pay it off now for ${sum} FD from cash, its balance and a week's interest${stake ? `; its ${stake} FD stake comes back to you` : ""}.${frees ? ` Truck ${truck} can then be leased out or scrapped.` : ""}`,
+  payOffAsk: (sum: string, truck: number, stake: string | null) => `Pay ${sum} FD from cash to pay off the loan on Truck ${truck}?${stake ? ` Its ${stake} FD stake comes back to you.` : ""}`,
+  payOffDone: (truck: number, frees = true) => (frees ? `Loan paid off: the lender no longer holds Truck ${truck}.` : `Loan paid off. Truck ${truck} still has another loan on it.`),
+  payOffGone: "This loan is already closed.",
+  payOffWeekly: "This loan is paid weekly over its term: it can't be paid off early.",
+  payOffDefaulted: "The loan is in default: restore it first, then pay it off.",
+  payOffOnOrder: "The truck isn't delivered yet: the loan can be paid off once it is.",
+  payOffWinding: "Your company is being wound up, so no loan can be paid off now.",
+  // The buy sheet on a purchase loan.
+  loanHoldsTruck: "The lender holds the truck until the loan is paid off: no leasing it out or scrapping it until then.",
+  // Page batch P32, item B: a load accepted as its contract's tender, released or not picked up (contracts.releaseCountsRefused;
+  // contracts.ts tenderReleaseCost): the release cards' lines, and Contracts' sentence on acceptance.
+  tenderRelease: (acceptance: string, slash: string | null, ends: boolean) =>
+    `This load is a tender you accepted: releasing it counts as refusing it. The contract's acceptance falls to ${acceptance}${slash ? `, and ${slash} FD of the performance stake goes to the shipper` : ""}.${ends ? " The stake is then spent, and the contract ends." : ""}`,
+  tenderNoShow: "Missing its pickup counts as refused too.",
+  tenderReleaseRule: "An accepted tender released before pickup, or not picked up in time, counts as refused. A release a breakdown forces doesn't.",
+  // Page batch P32, item C: deferred maintenance (safety.maintenance.deferredAnyDay; safety.ts deferredSwitched, dailySafety).
+  deferredConfirm: (day: string) => `Switching now puts this week's skipped maintenance on your safety record at the weekly check on ${day}, even if you switch back to full before then. So does ending any day of a week on it.`,
+  deferredThisWeek: (day: string) => `This week's skipped maintenance goes on your safety record at the weekly check on ${day}: the policy was on deferred this week.`,
+  // Page batch P32, item D: capital called back at a restart (insolvency.capitalCallBack; brokerage.ts capitalCallBackOf,
+  // callBackCapital). The Move money sheet's and the brokerage's sheet's line, from the reader's figures.
+  callBackLine: (from: string, day: string, fd: string, to: string) => `If ${from} is wound up by ${day}, up to ${fd} FD you moved can be called back from ${to} to pay what ${from} owes.`,
+  // The feed (GameEvent capitalCalledBack): the company wound up, and the other one.
+  calledBackWoundUp: (fd: string, other: string, written: string | null) =>
+    `At the restart, ${fd} FD you had moved to ${other} was called back from it and paid your company's debts.${written ? ` The rest, ${written} FD, was written off.` : ""}`,
+  calledBackOther: (fd: string, woundUp: string, under: string | null) =>
+    `${fd} FD was called back from this company to pay ${woundUp}'s debts at its restart: capital moved here from it before its wind-up.${under ? ` This company is ${under} FD under zero after it.` : ""}`,
+  // The month's report, under "Moved between your companies".
+  monthCalledIn: (fd: string, other: string) => `Includes ${fd} FD called back from ${other} to pay this company's debts at its restart.`,
+  monthCalledOut: (fd: string, woundUp: string) => `Includes ${fd} FD called back to pay ${woundUp}'s debts at its restart.`,
+  // What now? while the company is being wound up.
+  liquidatingCallBack: (fd: string, other: string) => `At the restart, up to ${fd} FD you moved to ${other} can be called back from it to pay what this company still owes.`,
 } as const);
 
 /** Explanations that replace copy.ts EXPLAIN's (ui/Explain.tsx reads these first); fold in with the rest. */

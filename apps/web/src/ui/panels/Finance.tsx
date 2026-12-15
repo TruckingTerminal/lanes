@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { cashNowOn, InvoiceRows } from "./CashNow.js";
 import { CASHNOW } from "../../copy.js";
 import { useState } from "preact/hooks";
+import { Fragment } from "preact";
 import { activeLoanOn, brokerBooks, companyAccount, creditBand, creditScore, nextTruckTier, operatingTrucks, purchaseTerms, stakeDiscount, truckCap, type Action, type Company, type World } from "@lanes/engine";
 import { ANSWER, FINANCE, STAKE } from "../../copy.js";
 import { borrowable, contractOn, contractSoFar, equipmentWeekly, hasLeasedTrucks, leaseDeposit, loanRows, monthOfCosts, ownsATruck, playerPaperWaiting, rateLadder, rateToday } from "../../finance.js";
@@ -17,6 +18,7 @@ import { PENDING } from "../../copy-pending.js";
 import { cureBinds, cureWords, defaultedLoans, loanCure, loanTakeLine, stakeOutcome, type LoanCure } from "../../ruleslines.js";
 import { TwoTap } from "../SitsUI.js";
 import type { TapAsk } from "../../sitsui.js";
+import { loanRowId, payOffOf, payOffRefusal, payOffWords, type PayOff } from "../../loanholdui.js";
 
 /** A rate per load, one decimal: "5.9%". */
 const rate1 = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -326,7 +328,7 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
         />
         {loans.length ? (
           loans.map((l) => (
-            <div key={`${l.kind}-${l.id}`} class="stack">
+            <div key={`${l.kind}-${l.id}`} id={loanRowId(l.kind, l.id)} class="stack">
               <p class="small">{l.truckId === 0 ? FINANCE.loanRowOnOrder(FINANCE.loanPurchase, fdFull(l.owedFd), fdFull(l.weeklyFd), l.weeksLeft) : FINANCE.loanRow(truckNo(l.truckId), l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), fdFull(l.weeklyFd), l.weeksLeft)}</p>
               {l.missed ? <p class="bad small">{l.kind === "purchase" && cureBinds(w, c) ? PENDING.financeMissedCure(l.missed, ef.purchase.missedToDefault) : FINANCE.missed(l.missed, l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess)}</p> : null}
               {/* The engine pays off an equipment loan early (repay_loan); a purchase loan runs its term. */}
@@ -341,17 +343,23 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
               {orders.note(`repay-${l.id}`)}
               {/* Page batch P31, item A: a loan just restored is in this list again: the answer to its button. */}
               {l.kind === "purchase" ? orders.note(`cure-${l.id}`) : null}
+              {/* Page batch P32, item A: a purchase loan paid off early (equipmentFinance.lenderHoldsTruck). */}
+              {l.kind === "purchase" ? <PayOffRow loanId={l.id} orders={orders} /> : null}
             </div>
           ))
         ) : defaulted.length ? null : (
           <p class="muted small">{FINANCE.noLoans}</p>
         )}
+        {/* Page batch P32, item A: a loan just paid off has left the list: the answer to its button stands here. */}
+        {w.purchaseLoans.filter((l) => l.borrowerId === c.id && l.status === "repaid").map((l) => (
+          <Fragment key={`paidoff-${l.id}`}>{orders.note(`payoff-${l.id}`)}</Fragment>
+        ))}
         {defaulted.map((l, i) => {
           // Page batch P31, item A: inside the week to restore it, the figures, the cash held and the button that pays it.
           const cure = l.kind === "purchase" ? loanCure(w, l.id) : null;
           return (
             <div key={`default-${l.kind}-${l.id}`} id={i === 0 ? "fin-default" : undefined} class="stack">
-              <p class="bad small">{PENDING.loanDefaulted(l.truckId ? truckNo(l.truckId) : null, l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), cure !== null)}</p>
+              <p class="bad small" id={loanRowId(l.kind, l.id)}>{PENDING.loanDefaulted(l.truckId ? truckNo(l.truckId) : null, l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), cure !== null)}</p>
               {cure ? <CureRow cure={cure} orders={orders} /> : <p class="small">{loanTakeLine(w, l, truckNo)}</p>}
             </div>
           );
@@ -415,6 +423,44 @@ function CureRow({ cure, orders }: { cure: LoanCure; orders: Orders }): JSX.Elem
       {orders.note(key)}
     </>
   );
+}
+
+/**
+ * Page batch P32, item A: an active purchase loan on a delivered truck, paid off early (loanholdui.ts payOffOf; the engine's
+ * payOffCost and payOffLoan): the sum, the stake back and what it frees; the button carries the sum and takes the second
+ * tap the page asks before an order that spends cash. With too little cash it is shut, and the line says how much more is
+ * needed. Nothing where the engine takes no such order.
+ */
+function PayOffRow({ loanId, orders }: { loanId: number; orders: Orders }): JSX.Element | null {
+  const w = S.game!.w;
+  const x = payOffOf(w, loanId);
+  if (!x) return null;
+  const v = payOffWords(x);
+  const truck = truckNo(x.truckId);
+  const key = `payoff-${loanId}`;
+  return (
+    <>
+      <p class="small">
+        {PENDING.payOffLine(v.sum, v.stake, truck, x.frees)}
+        {v.more ? ` ${PENDING.cureShort(v.more)}` : ""}
+      </p>
+      <div class="row">
+        <TwoTap t={{ id: x.truckId }} x={payOffTap(x, v, truck)} go={() => void orders.go(key, { type: "pay_off_loan", loanId }, PENDING.payOffDone(truck, x.frees), { done: PENDING.payOffDone(truck, x.frees), refuse: payOffRefusal })}>
+          {(tap) => (
+            <Btn disabled={v.more !== null} onClick={tap}>
+              {orders.label(key, FINANCE.payOff(v.sum))}
+            </Btn>
+          )}
+        </TwoTap>
+      </div>
+      {orders.note(key)}
+    </>
+  );
+}
+
+/** The second tap's question before paying a loan off (pay_off_loan): the sum from cash, the stake back. It stands while the sum does and cash covers it. */
+export function payOffTap(x: PayOff, v: { sum: string; stake: string | null; more: string | null }, truck: number): TapAsk {
+  return { key: `payoff:${x.loanId}`, sig: [x.loanId, v.sum, v.stake ?? "", v.more ?? ""].join("|"), ask: PENDING.payOffAsk(v.sum, truck, v.stake), go: PENDING.cureGo(v.sum) };
 }
 
 /** The second tap's question before paying (cure_loan): the sum from cash, the loan going on, the late mark. It stands while the sum does and cash covers it. */

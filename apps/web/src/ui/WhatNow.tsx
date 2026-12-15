@@ -28,6 +28,7 @@ import { emptyRun } from "../rolling.js";
 import { askFigures, askLines, homeNoDrive, spanLabel, whenAt } from "../windowsui.js";
 import { exitHomeTap, homeDaysOf, homeTap, returnLeaseOpens, returnLeaseTap, runTap, type TapAsk } from "../sitsui.js";
 import { TwoTap } from "./SitsUI.js";
+import { liquidatingCallBackLine } from "../owedui.js";
 
 /**
  * What now? (specs/guidance.md section 1, guidance-ux.md section 1): a chip in Julia's caption, in its own button row, on
@@ -177,8 +178,11 @@ function words(a: NextAction): Words {
   const place = (i: number) => w.net.places[i]!.name;
   const load = (id: number) => w.loads.get(id);
   switch (a.kind) {
-    case "liquidating":
-      return { action: NOW.liquidatingAction, reason: NOW.liquidatingReason(shortDate(a.restartDay)), button: NOW.liquidatingButton, go: () => setTab("guide") };
+    case "liquidating": {
+      // Page batch P32, item D: and, where the reader gives a figure, the capital its restart can call back (insolvency.capitalCallBack).
+      const back = liquidatingCallBackLine(w, c);
+      return { action: NOW.liquidatingAction, reason: `${NOW.liquidatingReason(shortDate(a.restartDay))}${back ? ` ${back}` : ""}`, button: NOW.liquidatingButton, go: () => setTab("guide") };
+    }
     case "danger": {
       // The player round of 2026-11-24 (item 9): what the next check needs for the count to stop, in figures that add up.
       const stop = debtStop(w, c);

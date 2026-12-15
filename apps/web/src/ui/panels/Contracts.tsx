@@ -91,6 +91,8 @@ export function ContractsCard({ c }: { c: Company }): JSX.Element {
           Local shippers at {w.net.hubs[c.homeHub]!.name} give carriers based nearby first call on {pct(share)} of their van loads right now (more when trucks pile up, less when they're scarce), and offer the reliable ones contract lanes: a weekly volume at a fixed rate for {w.cfg.contracts.termDays} days. Your tender acceptance: {pct(c.tenderAcceptance)}
           {c.localBanUntilDay > day ? <span class="bad"> · passed over by local shippers until {dateLabel(c.localBanUntilDay)}</span> : null}.
         </p>
+        {/* Page batch P32, item B: contracts.releaseCountsRefused, for a person's company. */}
+        {w.cfg.contracts.releaseCountsRefused === true && c.human ? <p class="muted small">{PENDING.tenderReleaseRule}</p> : null}
         {offers.length ? (
           <>
             <h3>Offers</h3>

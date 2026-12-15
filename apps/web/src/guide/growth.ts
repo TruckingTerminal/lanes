@@ -18,6 +18,13 @@ export const equipmentFinanceLends = (cfg: EconomyConfig): boolean =>
 export const cureSentence = (missed: number, lateFeeShare: number, atDelivery: boolean): string =>
   `<b>Miss ${missed} payments</b> and the loan defaults, but the lender takes nothing at that check. You have until the next weekly check to pay, from cash, what the missed payments left unpaid and a late fee of ${pct(lateFeeShare)} of it; then the loan goes on as before. Your credit record counts that payment as late. Unpaid by then, the lender takes the truck: at that check if it's idle or parked at a hub, or else ${atDelivery ? "when it next delivers, once that load is paid" : "at the first weekly check that finds it so"}. It takes it at its market value, and your stake covers what that doesn't.${atDelivery ? " A load booked ahead for it goes back on the board with no claim on you." : ""}`;
 
+/**
+ * Page batch P32, item E: equipmentFinance.lenderHoldsTruck, as the guide says it (finance.ts loanHoldBlock; market.ts
+ * loanFloorFd, with the market's fee `feePct` from the config; dealerships.ts tradeInLoanBlock; purchaseLoans.ts payOffLoan).
+ */
+export const lenderHoldsSentence = (feePct: number): string =>
+  `<b>The lender holds a truck with a loan on it</b> until the loan is paid off: it can't be leased out or scrapped, a trade-in has to cover what its loans owe, and so does its lowest price on the used market, after the ${pct(feePct)} fee. What it brings pays its loans first. You can pay a purchase loan off early from cash, its balance and a week's interest, and its stake comes back to you.`;
+
 export function growthPages(cfg: EconomyConfig): GuidePage[] {
   const L = cfg.freeEntry.leases;
   const d = cfg.dealerDelivery;
@@ -122,6 +129,8 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
                   ef.purchase.seizeAtDelivery === true
                   ? `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck when it next delivers, once that load is paid, or at a weekly check that finds it idle at a hub, whichever comes first, at its market value, and your stake covers what that doesn't. A load booked ahead for it goes back on the board with no claim on you.`
                   : `<b>Miss ${ef.purchase.missedToDefault} payments</b> and the loan defaults: the lender takes the truck the next time it's idle at a hub, at its market value, and your stake covers what that doesn't.`,
+              // Page batch P32, item E: equipmentFinance.lenderHoldsTruck.
+              ...(ef.lenderHoldsTruck === true ? [lenderHoldsSentence(cfg.usedMarket.feePct)] : []),
             ])
           : "") +
         (equipmentFinanceLends(cfg)
@@ -129,6 +138,8 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
             ul([
               `<b>Borrow</b> up to ${pct(ef.maxLoanToValue)} of an owned truck's value${ef.netOfPurchaseLoans ? ", less what you still owe on it," : ""} at ${pct(ef.weeklyRate)} a week, repaid over ${ef.termWeeks} weeks.`,
               `<b>Miss ${ef.missedPaymentsToRepossess} payments</b> and the truck is repossessed and sold.`,
+              // Page batch P32, item E: equipmentFinance.lenderHoldsTruck (finance.ts leaseHoldBlock).
+              ...(ef.lenderHoldsTruck === true ? [`A truck offered for lease, leased out or listed for sale can't be borrowed against until it's back.`] : []),
             ])
           : p("Equipment Finance, which lends against a truck you already own, writes no new loans in this world for now.")),
     },

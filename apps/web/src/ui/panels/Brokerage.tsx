@@ -15,6 +15,7 @@ import { Btn, Card, Kv, Panel } from "../bits.js";
 import { InvoiceRows } from "./CashNow.js";
 import { NAME_MAX, NameField, nameOf, Switch } from "../fields.js";
 import { brokerMarketIuliia, brokerMarketLine, brokeragePathLine } from "../../brokersignal.js";
+import { callBackSheetLine } from "../../owedui.js";
 
 /**
  * A player's brokerage (specs/brokerage-rule.md, brokerage-ux.md draft 2, the writer's brokerage-strings.md), on the
@@ -194,6 +195,7 @@ function StartBrokerage(): JSX.Element {
   const short = capital + fee - cash(w, carrier);
   const tooSmall = capital - licence < bond;
   const hub = w.net.hubs[carrier.homeHub]!.name;
+  const formCallBack = callBackSheetLine(w, carrier, { name }, capital);
   const lines = BROKERAGE.vettingLines(k.fraud.vetting.standard.minAuthorityDays, k.fraud.vetting.strict.minAuthorityDays, k.fraud.vetting.strict.minDelivered);
   const earned = (
     <button type="button" class="linkish" onClick={() => openIntel({ brokers: true, sort: "month" })}>
@@ -257,6 +259,8 @@ function StartBrokerage(): JSX.Element {
           <p class="small">{BROKERAGE.cashAfter(carrier.name, fd(cash(w, carrier) - capital - fee))}</p>
           <p class="small">{BROKERAGE.brokerCashAfter(name, fd(capital - licence), fd(bond))}</p>
           <p class="muted small">{BROKERAGE.capitalNote}</p>
+          {/* Page batch P32, item D: the formation's capital is moved capital too (insolvency.capitalCallBack). */}
+          {formCallBack ? <p class="small callback">{formCallBack}</p> : null}
           <p class="muted small">{BROKERAGE.noGrant}</p>
           <p class="muted small">{BROKERAGE.ownCredit}</p>
           {short > 0.5 ? (
@@ -851,6 +855,7 @@ function MoveMoney({ onDone }: { onDone: () => void }): JSX.Element {
   const [amount, setAmount] = useState(Math.min(1_000, all));
   const fee = amount * feePct;
   const why = amount > 0 ? moveRefusal(w, from, amount) : null;
+  const callBack = why === null ? callBackSheetLine(w, from, to, amount) : null;
   const send = async () => {
     const r = await order({ type: "transfer_capital", fd: amount }, BROKERAGE.moveButton(fd(amount)), fromKind);
     if (r.ok) onDone();
@@ -882,6 +887,8 @@ function MoveMoney({ onDone }: { onDone: () => void }): JSX.Element {
       />
       <p class="muted small">{BROKERAGE.moveNote1}</p>
       <p class="muted small">{BROKERAGE.moveNote2}</p>
+      {/* Page batch P32, item D: what a wind-up of the sender could call back (insolvency.capitalCallBack). */}
+      {callBack ? <p class="small callback">{callBack}</p> : null}
       {why ? <p class="bad small">{why}</p> : null}
       <div class="row">
         <Btn sm primary disabled={!(amount > 0) || why !== null} onClick={() => void send()}>

@@ -82,6 +82,21 @@ interface Open {
    * minute's postings were done (`cashFd`, the first figure the top bar gave). Display only; absent otherwise.
    */
   opening?: Opening;
+  /**
+   * Page batch P32, item D: capital called back between the owner's two companies at a restart (insolvency.capitalCallBack;
+   * brokerage.ts callBackCapital, ref capital:call:{other}:{wound up}), filed with the money moved between them: each call,
+   * FD signed (+ into this company, the one wound up; − out of it, the other), and the other company. Absent with none.
+   */
+  calls?: CapitalCall[];
+}
+export interface CapitalCall {
+  fd: number;
+  withId: number;
+}
+/** The two companies of a capital call's ref (brokerage.ts callBackCapital): the one called from, and the one wound up. */
+export function capitalCallOf(ref: string): { otherId: number; woundUpId: number } | null {
+  const m = /^capital:call:(\d+):(\d+)$/.exec(ref);
+  return m ? { otherId: Number(m[1]), woundUpId: Number(m[2]) } : null;
 }
 export interface Opening {
   t: number;
@@ -448,6 +463,9 @@ function note(w: World, acct: string, other: string, fd: number, ref: string, in
   const rent = !inflow && other === "sink:npc_lease" ? /^rent:(\d+)$/.exec(ref) : null;
   if (rent) (b.rentAt ??= {})[Number(rent[1])] = { t: w.t, fd };
   offCardNote(b.open, line, other, ref, inflow ? fd : -fd);
+  // Page batch P32, item D: a capital call at a restart, beside the line it sits in (Moved between your companies).
+  const call = capitalCallOf(ref);
+  if (call && line === "between") (b.open.calls ??= []).push({ fd: inflow ? fd : -fd, withId: inflow ? call.otherId : call.woundUpId });
   // Page batch P15, item 3(c): the minute the books began, for a company seen from its first posting.
   const op = b.open.opening;
   if (op && op.t === w.t) {
@@ -808,6 +826,8 @@ export interface MonthReport {
   idleFuelFd: number;
   /** Page batch P15, item 3(c): the minute the books began, in a company's first month (Open.opening); absent otherwise. */
   opening?: Opening;
+  /** Page batch P32, item D: the month's capital calls (Open.calls), within its Moved between your companies row; absent with none. */
+  calls?: CapitalCall[];
 }
 
 /**
@@ -896,5 +916,6 @@ export function monthReport(m: MonthBooks): MonthReport {
     ...(m.offCard ? { offCard: m.offCard } : {}),
     idleFuelFd: m.offCard && !m.offCard.partial ? m.offCard.idleFuelFd : 0,
     ...(m.opening ? { opening: m.opening } : {}),
+    ...(m.calls?.length ? { calls: m.calls } : {}),
   };
 }

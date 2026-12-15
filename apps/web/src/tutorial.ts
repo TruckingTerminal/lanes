@@ -24,7 +24,9 @@ const hasDriverlessTruck = (w: World, c: Company): boolean =>
 
 export function firstLoadLocked(w: World, c: Company | null): boolean {
   if (!c || c.role !== "carrier" || c.liquidatingSince !== null) return false;
-  if (c.firstHandBidDay !== null || c.delivered > 0) return false;
+  // A company started again after a wind-up isn't a first-timer: its deliveries read from 0 again (solvency.ts restart), but
+  // its Money and the rest stay open (page batch P32).
+  if (c.firstHandBidDay !== null || c.delivered > 0 || c.bankruptcies > 0) return false;
   return !(w.trucksByCompany.get(c.id) ?? []).some((t) => t.loadId !== null);
 }
 

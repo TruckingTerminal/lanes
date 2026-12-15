@@ -208,9 +208,12 @@ function awayLine(a: NonNullable<typeof S.returnCard>): string {
   const hit = lineMemo.get(a);
   if (hit) return hit;
   const e = a.e!;
+  const g = S.game;
+  const inCureWeek = g?.player ? awayCureLines(g.w, g.player, truckNo).length > 0 : false;
   const kinds = [
     ...(e.taken ? ["taken"] : []),
-    ...(e.missed ? ["missed"] : []),
+    // Page batch P32: a loan already in default, inside its week to restore it (returncard.ts awayCureLines).
+    ...(inCureWeek ? ["cure"] : e.missed ? ["missed"] : []),
     ...(e.claims ? ["claims"] : []),
     ...(a.breakdowns ? ["breakdowns"] : []),
     ...(a.late ? ["late"] : []),

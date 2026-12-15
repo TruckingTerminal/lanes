@@ -97,6 +97,10 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
         cfg.insolvency.windUpSettlesFully === true
           ? `Then you start over on the NPC lease with whatever cash is left, no grant. Invoices other companies still owe you, not yet due, go to the factor and pay you nothing. ${cfg.insolvency.paysFromHoldings === true ? "Bills you held back for others are paid as far as your cash goes and the rest is lost to them; what others held back for you is lost. " : ""}The rest of your debts are written off, the lease's deposit starts again from nothing, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`
           : `Then you start over on the NPC lease with whatever is left, no grant. Debts are written off, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`,
+        // Page batch P32, item E: insolvency.capitalCallBack (brokerage.ts callBackCapital), `callBackDays` from the config.
+        ...(cfg.insolvency.capitalCallBack?.enabled === true
+          ? [`With a brokerage and a carrier of your own, money you moved from the company being wound up to the other one in the ${cfg.insolvency.capitalCallBack.callBackDays} days before the wind-up began, less what came back, is called back at the restart to pay what it still owes, before the rest is written off. That can take the other company into the red.`]
+          : []),
         ...(cfg.insolvency.paysFromHoldings === true
           ? [`A bill from one company to another, where either is a player's, is paid from what the payer holds, cash and the Reserve. The rest is held back for the one it's owed to and paid each week, oldest bill first, as what the payer holds climbs back to zero. Money lists what's held back either way.`]
           : []),
