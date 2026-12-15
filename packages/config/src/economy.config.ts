@@ -1097,6 +1097,19 @@ export const economyConfig = {
     // payCompany, releaseOwed). At a restart or a retirement what is still held back goes to sink:unpaid before the
     // write-off. Off: every payment posts in full. Optional in the type, so a config written before it reads as off.
     ...({ paysFromHoldings: false } as { paysFromHoldings?: boolean }),
+    // windUpSettlesFully (the director's ruling 3 of 2026-12-14), for a person's company: the wind-up check counts the
+    // deposit its NPC lease holds beside cash and the Reserve (solvency.ts windUpFd); at the wind-up's start the deposit is
+    // handed back into cash and the paper it holds from the world or from the same person's other company is settled now,
+    // as at its due day, so both pay its debts (startLiquidation); paper another company owes it keeps its due day and is
+    // paid to it then. At the restart: the paper it holds from the world or the same person's other company is settled
+    // now; the paper other companies still owe it goes to the NPC factor with no advance and no fee, paid by the payer at
+    // its due day, the company paid nothing for it; then settleOwed, the write-off, and the NPC lease's deposit starting
+    // again from nothing, held back from pay as for a newcomer (restart). A bot is untouched. Off: as before. Optional in
+    // the type, so a config written before it reads as off.
+    ...({ windUpSettlesFully: false } as { windUpSettlesFully?: boolean }),
+    // blocksStandingOrders (the director's ruling 6e of 2026-12-14): a person's company being wound up cannot set standing
+    // orders (actions.ts); its orders come back at the restart. Off: the action is taken as before. Optional in the type.
+    ...({ blocksStandingOrders: false } as { blocksStandingOrders?: boolean }),
     fireSaleStartPctOfValue: 0.7,
     fireSaleStepPctOfValue: 0.1,
     fireSaleFloorPctOfValue: 0.25,

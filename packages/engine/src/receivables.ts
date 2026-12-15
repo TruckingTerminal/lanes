@@ -214,7 +214,9 @@ function drawBond(w: World, broker: Company, amountFd: number, to: string, ref: 
   return pay;
 }
 
-const holderAccount = (r: Receivable) => (r.holder === HOLDER_POOL ? poolAccount("factoring") : r.holder === HOLDER_NPC_FACTOR ? "sink:npc_factor" : companyAccount(r.holder));
+// The NPC factor's paper is repaid into sink:npc_factor; paper handed to it with no advance (Receivable.noAdvance) pays sink:unpaid.
+const holderAccount = (r: Receivable) =>
+  r.holder === HOLDER_POOL ? poolAccount("factoring") : r.holder === HOLDER_NPC_FACTOR ? (r.noAdvance ? "sink:unpaid" : "sink:npc_factor") : companyAccount(r.holder);
 
 /**
  * A broker's paper falls due under the contract: paid from its cash as far as that goes, then from its bond (the NPC
@@ -628,6 +630,38 @@ export function settleReceivablesHeld(w: World, c: Company): void {
   if (held.length === 0) return;
   for (const r of held) settleReceivable(w, r);
   w.receivables = w.receivables.filter((r) => r.holder !== c.id);
+}
+
+/**
+ * insolvency.windUpSettlesFully (solvency.ts startLiquidation and restart): the open paper a person's company holds whose
+ * payer is the world (an NPC) or the same person's other company, paid to it now, as at its due day. Paper another company
+ * owes it keeps its due day. Returns the FD the company's cash took in.
+ */
+export function settleOwnSidePaperHeld(w: World, c: Company): number {
+  const mine = (r: Receivable) => r.holder === c.id && (r.payer === 0 || samePerson(w, r.payer, c.id));
+  const held = w.receivables.filter(mine);
+  if (held.length === 0) return 0;
+  const before = w.ledger.balance(companyAccount(c.id));
+  for (const r of held) settleReceivable(w, r);
+  w.receivables = w.receivables.filter((r) => !mine(r));
+  return w.ledger.balance(companyAccount(c.id)) - before;
+}
+
+/**
+ * insolvency.windUpSettlesFully (solvency.ts restart): the paper a restarting person's company still holds goes to the NPC
+ * factor, with no advance and no fee: the payer pays it at its due day as any paper the factor holds, and the company is
+ * paid nothing for it. No advance was made on it, so the payment is no repayment of one: it is marked (Receivable.noAdvance)
+ * and goes to sink:unpaid, not sink:npc_factor. Returns its face value.
+ */
+export function handPaperToFactor(w: World, c: Company): number {
+  let fd = 0;
+  for (const r of w.receivables) {
+    if (r.holder !== c.id) continue;
+    r.holder = HOLDER_NPC_FACTOR;
+    r.noAdvance = true;
+    fd += r.amountFd;
+  }
+  return fd;
 }
 
 /** A company's open paper as payer, paid now (a retirement, solvency.ts settleRetired), as it would be at the due day. */

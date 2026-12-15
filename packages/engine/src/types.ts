@@ -614,6 +614,11 @@ export interface Receivable {
    * spend-only part of it, and the amount it was charged on. Refunded on the part written off if the payer defaults.
    */
   fee?: { fd: number; lockedFd: number; onFd: number };
+  /**
+   * insolvency.windUpSettlesFully (receivables.ts handPaperToFactor): paper its payee still held at its restart, handed to
+   * the NPC factor with no advance made on it. The payer's payment is no repayment of an advance: it goes to sink:unpaid.
+   */
+  noAdvance?: true;
 }
 export interface Pool {
   shares: Map<number, number>;
@@ -1730,6 +1735,19 @@ export type GameEvent =
   | { kind: "owedLost"; companyId: number; payerId: number; lostFd: number }
   /** solvency.ts settleOwed: `companyId` was wound up or retired, and the `lostFd` that `payerId` still held back for it went to sink:unpaid. */
   | { kind: "owedForfeited"; companyId: number; payerId: number; lostFd: number }
+  /**
+   * insolvency.windUpSettlesFully (solvency.ts startLiquidation), at a person's company's wind-up start: `depositFd`, its NPC
+   * lease's deposit, handed back into cash, and `paperFd`, the paper it held from the world or from the same person's other
+   * company, settled now; both pay its debts. Paper another company owes it keeps its due day.
+   */
+  | { kind: "windUpSettled"; companyId: number; depositFd: number; paperFd: number }
+  /**
+   * insolvency.windUpSettlesFully (solvency.ts restart): a person's company restarts on the free lease; `windUps`, its
+   * wind-ups so far (Company.bankruptcies), this one included; `waitedDays`, the days from the wind-up's start;
+   * `paperToFactorFd`, the face value of the paper other companies still owed it, handed to the NPC factor, which the
+   * payers pay at its due day and for which the company is paid nothing.
+   */
+  | { kind: "restarted"; companyId: number; windUps: number; waitedDays: number; paperToFactorFd: number }
   | { kind: "launched" }
   /** Staff, safety and fraud news for a company's feed. */
   | { kind: "notice"; companyId: number; topic: "staff" | "safety" | "crash" | "fraud" | "authority" | "contracts" | "board" | "fleet" | "airdrop"; text: string; tone: "good" | "bad" | "info"; truckId?: number }

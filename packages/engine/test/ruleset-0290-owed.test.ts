@@ -300,7 +300,7 @@ describe("a payer wound up", () => {
       { from: owedAccount(a.id), to: "sink:unpaid", fd: 700, ref: `unpaid:${a.id}` },
       { from: "faucet:bankruptcy_writeoff", to: companyAccount(a.id), fd: 700, ref: `writeoff:${a.id}` },
     ]);
-    expect(seen).toEqual([{ kind: "owedLost", companyId: b.id, payerId: a.id, lostFd: 700 }]);
+    expect(seen.filter((e) => e.kind !== "restarted")).toEqual([{ kind: "owedLost", companyId: b.id, payerId: a.id, lostFd: 700 }]); // the restart's own notice: ruleset-0290-windup
     expect(a.owedTo).toBeUndefined();
     expect(heldBack(w, a)).toBe(0);
     expect(cash(w, a)).toBe(0);
@@ -345,7 +345,7 @@ describe("a payer wound up", () => {
     const seen = events(w);
     restart(w, b);
     expect(log).toEqual([{ from: owedAccount(a.id), to: "sink:unpaid", fd: 700, ref: `unpaid:${a.id}` }]);
-    expect(seen).toEqual([{ kind: "owedForfeited", companyId: b.id, payerId: a.id, lostFd: 700 }]);
+    expect(seen.filter((e) => e.kind !== "restarted")).toEqual([{ kind: "owedForfeited", companyId: b.id, payerId: a.id, lostFd: 700 }]); // the restart's own notice: ruleset-0290-windup
     expect(a.owedTo).toBeUndefined();
     expect(cash(w, a)).toBe(-700); // the payer still owes it, now to no one
     earn(w, a, 5_000);

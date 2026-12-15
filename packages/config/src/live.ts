@@ -438,6 +438,15 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "assets.playerLeases.cashBacked": true,
   // A tractor a person's company leases in from another company is not owned by it (playerLeases.ts ownsTruck).
   "assets.leasedInNotOwned": true,
+  // For a person's company: the NPC lease's deposit counts in the wind-up check; at the wind-up's start it is handed back
+  // into cash and the paper it holds from the world or the same person's other company is settled, both paying its debts,
+  // while paper another company owes it keeps its due day; at the restart that same kind of paper is settled, what other
+  // companies still owe it goes to the NPC factor (paid by the payer at its due day, nothing to the company), and after
+  // what it held back is settled and the rest written off, the deposit starts again from nothing (solvency.ts windUpFd,
+  // startLiquidation, restart).
+  "insolvency.windUpSettlesFully": true,
+  // A person's company being wound up cannot set standing orders; its orders come back at the restart (actions.ts).
+  "insolvency.blocksStandingOrders": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

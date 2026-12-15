@@ -18,11 +18,12 @@ import { forfeitAirdrop } from "./token.js";
 import { releaseStake } from "./staking.js";
 import { bondHeld, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
 import { holdsRestart, retireCompany, windsUpFleet } from "./population.js";
-import { settlePayables, settleReceivablesHeld } from "./receivables.js";
+import { handPaperToFactor, settleOwnSidePaperHeld, settlePayables, settleReceivablesHeld } from "./receivables.js";
 import { releaseYard } from "./items.js";
 import { releaseBusinesses } from "./businesses.js";
 import { lockFreePathPay, payLeaseShare } from "./trips.js";
-import { companyById, createTruck, freshPaperwork, newSafetyRecord, type World } from "./world.js";
+import { companyById, createTruck, freshPaperwork, newSafetyRecord, refundLeaseDeposit, type World } from "./world.js";
+import { leaseValueFd } from "./wear.js";
 import { repRefile, repRestart, safetyPart, setThreeParts, threePartsOn } from "./reputation.js";
 
 /**
@@ -67,11 +68,25 @@ export function chargeHoldingCost(w: World): void {
 /**
  * The figure the weekly winding-up check reads. With insolvency.countReserve (the director's sprint §15) it's cash plus
  * the Reserve and what's settling out of it, the claims cap's own figure: what turns into cash within a day, for free,
- * is cash in another drawer. Off, it's cash alone, as before. The page's debt lines read this, never their own.
+ * is cash in another drawer. Off, it's cash alone, as before. With insolvency.windUpSettlesFully, a person's company's
+ * figure also counts the deposit its NPC lease holds (leaseDepositFd), which its wind-up hands back to pay its debts. The
+ * page's debt lines read this, never their own.
  */
 export function windUpFd(w: World, c: Company): number {
   const cash = w.ledger.balance(companyAccount(c.id));
-  return w.cfg.insolvency.countReserve === true && reserveOn(w) ? cash + reserveHeldFd(w, c.id) : cash;
+  const held = w.cfg.insolvency.countReserve === true && reserveOn(w) ? cash + reserveHeldFd(w, c.id) : cash;
+  return settlesFully(w, c) ? held + leaseDepositFd(w, c) : held;
+}
+
+/** insolvency.windUpSettlesFully binds a person's company. */
+export const settlesFully = (w: World, c: Company): boolean => w.cfg.insolvency.windUpSettlesFully === true && c.human;
+
+/** The company's NPC-leased truck, if it has one. */
+const npcLeaseOf = (w: World, c: Company) => (w.trucksByCompany.get(c.id) ?? []).find((t) => t.lease === "npc");
+
+/** The deposit the company's NPC-leased truck holds (Truck.depositFd), or 0 with no NPC lease. */
+export function leaseDepositFd(w: World, c: Company): number {
+  return npcLeaseOf(w, c)?.depositFd ?? 0;
 }
 
 /** insolvency.paysFromHoldings: the payer's own account holding what it could not pay, for its payees (Company.owedTo). */
@@ -230,6 +245,7 @@ export function startLiquidation(w: World, c: Company): void {
   delete c.standing; // standing.ts: a company's standing with shippers goes with it
   delete c.standingOwed; // and a tier-reached moment it hadn't seen (its best tier ever stays)
   if (reserveOn(w)) emptyReserve(w, c, `liquidation:${c.id}`); // the Reserve is the company's: it goes to its creditors with its cash
+  if (settlesFully(w, c)) handInForDebts(w, c);
   c.suspendedOrders = c.orders;
   c.orders = [];
   releaseContractStakes(w, c); // contract stakes go first to the pool holding the company's paper
@@ -253,6 +269,21 @@ export function startLiquidation(w: World, c: Company): void {
   forfeitAirdrop(w, c);
   w.metrics.onBankruptcy();
   w.listener?.({ kind: "liquidated", companyId: c.id });
+}
+
+/**
+ * insolvency.windUpSettlesFully, at a person's company's wind-up start: the NPC lease's deposit is handed back into cash
+ * (world.ts refundLeaseDeposit, which also stops the hold toward it), and the open paper the company holds from the world
+ * or from the same person's other company is paid to it now, as at its due day (receivables.ts settleOwnSidePaperHeld).
+ * Paper another company owes it keeps its due day and is paid to it then; paper sold to a factor stays the factor's. What
+ * comes in pays its debts with its cash. The company is told what each brought in (GameEvent windUpSettled).
+ */
+function handInForDebts(w: World, c: Company): void {
+  const npc = npcLeaseOf(w, c);
+  const depositFd = npc ? cents(npc.depositFd) : 0;
+  if (npc) refundLeaseDeposit(w, npc);
+  const paperFd = cents(settleOwnSidePaperHeld(w, c));
+  w.listener?.({ kind: "windUpSettled", companyId: c.id, depositFd, paperFd });
 }
 
 /**
@@ -398,6 +429,18 @@ export function restart(w: World, c: Company): void {
   // refile when its revoked authority's bar ran out restarted it with the free path's NPC truck, whose lease, idle fuel,
   // permits and fuel tax it then paid for years (the red team's leak, 2026-11-08, its last form).
   if (c.retiredDay !== undefined) return;
+  const fully = settlesFully(w, c);
+  // insolvency.windUpSettlesFully: the paper it holds from the world or from the same person's other company is paid to it
+  // now; the paper another company still owes it goes to the NPC factor, which the payer pays at its due day, and the
+  // company is paid nothing for it; and a deposit its NPC lease still holds pays its debts too. All before what it held
+  // back is settled and the rest written off.
+  let paperToFactorFd = 0;
+  if (fully) {
+    settleOwnSidePaperHeld(w, c);
+    paperToFactorFd = cents(handPaperToFactor(w, c));
+    const held = npcLeaseOf(w, c);
+    if (held && held.depositFd > 0.005) refundLeaseDeposit(w, held);
+  }
   // insolvency.paysFromHoldings: what it held back is paid as far as it can be, and the rest lost, before the write-off.
   settleOwed(w, c);
   const acct = companyAccount(c.id);
@@ -406,6 +449,7 @@ export function restart(w: World, c: Company): void {
   w.ledger.forgiveLockDebt(acct);
   // Unpaid debt is FD that was spent but never earned: writing it off is a faucet, tagged so it shows.
   if (owed > 0) w.ledger.post(w.t, "faucet:bankruptcy_writeoff", acct, owed, `writeoff:${c.id}`);
+  const waitedDays = c.liquidatingSince === null ? 0 : dayOf(w.t, w.cfg) - c.liquidatingSince;
   c.liquidatingSince = null;
   c.weeksInDebt = 0;
   // Judgments are discharged in the bankruptcy, like any other debt.
@@ -425,6 +469,18 @@ export function restart(w: World, c: Company): void {
   repRestart(w, c); // reputation.threeParts: experience starts over; the dated service failures stay (the red team's R2)
   const fleet = w.trucksByCompany.get(c.id)!;
   if (c.role === "carrier" && !fleet.some((t) => t.lease === "npc")) createTruck(w, c, "npc", "workhorse", "van");
+  if (fully) {
+    // insolvency.windUpSettlesFully: the NPC lease's deposit starts again from nothing, held back from pay as for a
+    // newcomer (world.ts formCompany; trips.ts payLeaseShare).
+    const npc = npcLeaseOf(w, c);
+    const byValue = w.cfg.freeEntry.leases.byValue;
+    if (npc) {
+      npc.depositFd = 0;
+      npc.depositLockedFd = 0;
+      npc.depositDueFd = byValue.enabled ? byValue.depositShare * leaseValueFd(w.cfg, npc) : 0;
+    }
+    w.listener?.({ kind: "restarted", companyId: c.id, windUps: c.bankruptcies, waitedDays, paperToFactorFd });
+  }
   c.suretyClaimedFd = 0;
   // A bankrupt broker's licence lapses with its stake (Jeff, 2026-10-29): it takes no loads until it posts the stake again, from what it earns or buys. No grant.
 }

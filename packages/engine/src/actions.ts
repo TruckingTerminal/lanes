@@ -289,6 +289,9 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
   if (bad) return { ok: false, reason: bad };
   if (company.authority.status === "revoked" && !ALLOWED_REVOKED.has(action.type)) return { ok: false, reason: "your authority is revoked" };
   if (company.liquidatingSince !== null && LIQUIDATING_BLOCKED.has(action.type)) return { ok: false, reason: "the company is being wound up" };
+  // insolvency.blocksStandingOrders: a person's company being wound up sets no standing orders; its own come back at the
+  // restart (solvency.ts restart, from Company.suspendedOrders).
+  if (company.liquidatingSince !== null && action.type === "set_standing_orders" && company.human && cfg.insolvency.blocksStandingOrders === true) return { ok: false, reason: "the company is being wound up" };
   // A bot the population dial retired has left the market for good: nothing it could do may post to its account again
   // (the red team's leak, 2026-11-08: retired owner-operators leased a truck back and paid its lease for years).
   if (company.retiredDay !== undefined && action.type !== "wait") return { ok: false, reason: "the company has left the market" };
