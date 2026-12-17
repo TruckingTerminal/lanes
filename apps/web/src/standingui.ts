@@ -571,7 +571,9 @@ export function moversUx(w: World, c: Company, many = 3): Mover[] {
     if (n > 2) continue;
     const perk = milestoneAt(w, card.next.tier);
     const by = weekdayDate(lastDayBefore(w, review));
-    const sub = perk ? perkPlain(w, perk, hub) : card.nextPerk ? STANDING_UX.mover.plainStep(STANDING.perk[card.nextPerk.perk], card.nextPerk.tier) : STANDING_UX.mover.plainTop;
+    const gives = perk ? perkPlain(w, perk, hub) : card.nextPerk ? STANDING_UX.mover.plainStep(STANDING.perk[card.nextPerk.perk], card.nextPerk.tier) : STANDING_UX.mover.plainTop;
+    // Enough loads counted, but none lately: a step up also takes a load since (the full bar beside "one more" says why).
+    const sub = away && score >= card.next.loads ? `${STANDING_UX.mover.awaySub(m, Math.floor((w.t - s.lastLoadT) / week))} ${gives}` : gives;
     out.push({ ...base, kind: "up", loads: n, head: n === 0 ? STANDING_UX.mover.upAtReview(card.next.tier, weekdayDate(Math.floor(review / DAY_MIN(w)))) : STANDING_UX.mover.up(n, by, card.next.tier), sub, bar: [score, card.next.loads], rank: 3 + n + (perk ? 0 : 0.5) - s.tier / 100 });
   }
   return out

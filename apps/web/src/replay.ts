@@ -142,7 +142,8 @@ export interface Film {
   drops: { t: number; xy: XY; payFd: number; onTime: boolean }[];
   breaks: { t: number; xy: XY; truck: number }[];
   cash: { t: number; fd: number }[];
-  best: { from: string; to: string; payFd: number; truck: number; t: number } | null;
+  /** The best paid load delivered, with its truck, its delivery's minute and the minute that truck was free before it (its road starts there). */
+  best: { from: string; to: string; payFd: number; truck: number; t: number; since: number } | null;
   loads: number;
   late: number;
   /** The box the trucks drove in, in map pixels. */
@@ -304,6 +305,8 @@ export function filmOf(w: World, c: Company, spec: FilmSpec): Film {
     })
     .filter((x): x is { t: number; xy: XY; truck: number } => !!x);
   const bestDrop = drops.reduce<Drop | null>((b, d) => (!b || d.payFd > b.payFd ? d : b), null);
+  // Loads run back to back leave no empty road between them: the best one's road starts at the truck's delivery before it.
+  const before = bestDrop ? drops.reduce((t, d) => (d.truck === bestDrop.truck && d.t < bestDrop.t && d.t > t ? d.t : t), t0) : t0;
   const name = (p: number) => w.net.places[p]?.name ?? "";
   const trucks = [...at.entries()].map(([id, xs]) => ({ id, no: truckNumber(w, w.trucks[id - 1] ?? { id, companyId: c.id }), at: xs })).sort((a, b) => a.no - b.no);
   // Nothing moved and nothing was delivered: each truck where it stood at the end, at its own town.
@@ -348,7 +351,7 @@ export function filmOf(w: World, c: Company, spec: FilmSpec): Film {
     drops: drops.map((d) => ({ t: d.t, xy: placeXY(d.to), payFd: d.payFd, onTime: d.onTime })),
     breaks,
     cash: hours.map((h) => ({ t: Math.max(t0, h.t), fd: h.cash })),
-    best: bestDrop ? { from: name(bestDrop.from), to: name(bestDrop.to), payFd: bestDrop.payFd, truck: bestDrop.truck, t: bestDrop.t } : null,
+    best: bestDrop ? { from: name(bestDrop.from), to: name(bestDrop.to), payFd: bestDrop.payFd, truck: bestDrop.truck, t: bestDrop.t, since: before } : null,
     loads: spec.loads ?? drops.length,
     late: spec.late ?? drops.filter((d) => !d.onTime).length,
     box,
@@ -955,7 +958,7 @@ export class FilmPainter {
     const best = this.film.best;
     if (!best) return;
     const run: Stroke[] = [];
-    const mine = this.film.strokes.filter((s) => s.truck === best.truck && s.te <= best.t + 1);
+    const mine = this.film.strokes.filter((s) => s.truck === best.truck && s.te > best.since && s.te <= best.t + 1);
     for (let i = mine.length - 1; i >= 0; i--) {
       const s = mine[i]!;
       if (!s.loaded) {
@@ -1096,7 +1099,9 @@ export async function recordClip(film: Film, address: string, onShare?: (x: numb
   if (!type) return null;
   const cv = document.createElement("canvas");
   const painter = new FilmPainter(cv, film, address, false, 2);
-  painter.frame(0);
+  // It opens on the finished picture, held a moment: a clip's first frame is the picture a chat shows for it.
+  const lead = 900;
+  painter.still();
   const stream = cv.captureStream(30);
   let rec: MediaRecorder;
   try {
@@ -1108,12 +1113,13 @@ export async function recordClip(film: Film, address: string, onShare?: (x: numb
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise<void>((r) => (rec.onstop = () => r()));
   rec.start(500);
-  const total = painter.time.total + 2200;
+  const total = lead + painter.time.total + 2200;
   const start = performance.now();
   await new Promise<void>((r) => {
     const tick = () => {
       const ms = performance.now() - start;
-      painter.frame(Math.min(ms, painter.time.total + 1));
+      if (ms < lead) painter.still();
+      else painter.frame(Math.min(ms - lead, painter.time.total + 1));
       onShare?.(Math.min(1, ms / total));
       if (ms >= total || signal?.stop) return r();
       setTimeout(tick, 1000 / 30);

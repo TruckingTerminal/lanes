@@ -186,6 +186,7 @@ export const STANDING_UX = {
     decaySub: (market: string, weeks: number, perk: string | null) => `No ${market} load in ${weeks} weeks${perk ? `: ${perk.charAt(0).toLowerCase()}${perk.slice(1)} goes with the tier` : ""}.`,
     plainStep: (perk: string, tier: number) => `${perk} at tier ${tier}.`,
     plainTop: "The top tier.",
+    awaySub: (market: string, weeks: number) => `The count is there, but no ${market} load in ${weeks} weeks.`,
     nearest: (perk: string, tier: number, market: string, n: number) => `Nothing a load or two away. Nearest: ${perk.charAt(0).toLowerCase()}${perk.slice(1)} at tier ${tier} in ${market}, ${n} on-time ${n === 1 ? "load" : "loads"} off.`,
     start: (home: string) => `Haul a ${home} shipper's own load on time and ${home} starts a scorecard on you.`,
     loads: (n: number, market: string) => (n === 0 ? `${market}` : `${n} ${n === 1 ? "load" : "loads"} out of ${market}`),
