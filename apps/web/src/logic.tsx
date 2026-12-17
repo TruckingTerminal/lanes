@@ -431,7 +431,7 @@ export function attentionItems(): Attention[] {
 }
 
 export function AttentionCard(): ComponentChildren {
-  const items = attentionItems();
+  const items = worstFirst(attentionItems());
   if (!items.length) return null;
   return (
     <section class="card alert">
@@ -444,6 +444,12 @@ export function AttentionCard(): ComponentChildren {
       ))}
     </section>
   );
+}
+
+/** Needs you's order on the Trucks tab: the company itself first (a loan in default, the debt line), then what has gone wrong, then the warnings; ties keep their order. */
+export function worstFirst(items: Attention[]): Attention[] {
+  const rank = (a: Attention): number => (a.key.startsWith("debt:") || a.key.startsWith("cure") ? 0 : a.tone === "bad" ? 1 : 2);
+  return items.map((a, i) => ({ a, i })).sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i).map((x) => x.a);
 }
 
 /**

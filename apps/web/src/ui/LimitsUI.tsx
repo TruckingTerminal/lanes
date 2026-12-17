@@ -4,8 +4,8 @@ import { useEffect, useState } from "preact/hooks";
 import { bookNowFirstOn, handReachMi, homeMiles, hubMiles, placeOfHub, readyAheadDaysOf, repositionNotice, resting, type Company, type Truck, type World } from "@lanes/engine";
 import { rateShown } from "../board.js";
 import { PENDING } from "../copy-pending.js";
-import { CHIP, ROUND } from "../copy.js";
-import { fdFull, profitSigned } from "../format.js";
+import { BOARD, CHIP, ROUND } from "../copy.js";
+import { cls, fdFull, profitNotRed, profitSigned } from "../format.js";
 import { iuliiaOnce } from "../iuliia.js";
 import { bidsNow, bookFirstShown, nextLookLine, wouldBookOf, CHEAP_OUT_MILES, cheapOutLossFd, defaultEmptyMi, didEarlierLines, didLines, emptyRunShown, freeCountsLine, insteadLine, jobNoCardLine, limitsShown, MARGIN_CHOICES, marginWords, nextMarkLine, nextTakes, nextThree, nextBidLine, noticeLine, ownEmptyMi, placeWithState, regionChoices, regionWords, sheetChoice, slotOpen, slotTakenLine, switchOnOrders, type LimitsChoice, type NextCard } from "../limitsui.js";
 import { nextRoundHour, stuckTrucks, wallTrucks } from "../logic.js";
@@ -353,7 +353,6 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
   const c = ownerOf(t);
   const open = on && slotOpen(w, t);
   const cards = open ? nextThree(w, c, t) : [];
-  const [more, setMore] = useState(false);
   useEffect(() => {
     if (cards.length) iuliiaOnce(NEXT_THREE_ONCE, nextThreeLine());
   }, [cards.length > 0]);
@@ -389,19 +388,17 @@ export function NextLoads({ t }: { t: Truck }): JSX.Element | null {
       </div>
     );
   }
-  const rest = cards.slice(1);
   return (
     <div class="stack nextloads" onClick={stop}>
       <h4 class="label">{PENDING.nextLoadsTitle}</h4>
       {/* Rule 5: a move the dispatcher has posted for this truck, above the loads that would call it off. */}
       <NoticeLine t={t} />
-      <NextLoadCard t={t} x={cards[0]!} />
-      {rest.length && more ? rest.map((x) => <NextLoadCard key={x.row.l.id} t={t} x={x} />) : null}
-      {rest.length && !more ? (
-        <Btn sm class="nextmore" onClick={() => setMore(true)}>
-          {PENDING.nextMore(rest.length)}
-        </Btn>
-      ) : null}
+      {/* The cards as tickets side by side, the engine's first pick first; the next one peeks in at the edge, a flick away. */}
+      <div class={cls("nltickets", cards.length > 1 && "many")}>
+        {cards.map((x) => (
+          <NextLoadCard key={x.row.l.id} t={t} x={x} />
+        ))}
+      </div>
       {/* Page batch P14, item 3: under a first card the round places no bid on, the line says the round is for other loads. */}
       <p class="muted small">{insteadLine(w, c, t, cards[0]!)}</p>
       {/* Page batch P18, item 10: a free time well past the strip's ETA says what it counts. */}
@@ -445,11 +442,18 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
     act({ type: "place_bid", truckId: t.id, loadId: l.id, rate: suggest }, PENDING.nextCardBidIn(suggest.toFixed(2), nextRoundHour()));
   };
   return (
-    <div class="card nextload" data-pick={x.pick}>
-      <p class="small muted">{PENDING.nextPick[x.pick]}</p>
-      <p>
-        <b>{PENDING.nextCardLane(from, to)}</b>
-      </p>
+    <div class={cls("card nextload", x.pick === "best" && "best")} data-pick={x.pick}>
+      {/* The ticket's one big figure: the profit at Book now, as the card's Book now and its Profit line give it. */}
+      <div class="nltop">
+        <span class={cls("lcfig", profitNotRed(x.netFd) ? "good" : "bad")}>
+          <span class="lcbig num">{profitSigned(x.netFd)}</span>
+          <span class="lcunit">{BOARD.profitLabel}</span>
+        </span>
+        <span class="nlroute">
+          <span class="small muted">{PENDING.nextPick[x.pick]}</span>
+          <b>{PENDING.nextCardLane(from, to)}</b>
+        </span>
+      </div>
       <p class="small">{PENDING.nextCardMiles(fdFull(x.row.dh), fdFull(l.miles))}</p>
       {/* Page batch P2, G5: when loading starts later than the arrival, the card says the truck waits for it. */}
       <p class="small">{x.loadT > x.pickupT + 0.5 ? PENDING.nextCardWhenWaits(whenAt(w, x.pickupT), whenAt(w, x.loadT), whenAt(w, x.deliverByT)) : PENDING.nextCardWhen(whenAt(w, x.pickupT), whenAt(w, x.deliverByT))}</p>

@@ -112,7 +112,7 @@ function showGame(s: Session): void {
   S.sheet = "half";
   // Before a company, the first entry starts at Julia's welcome; a returning player opens on their truck, no flight.
   if (!s.player) S.entry = { stage: "welcome", beat: 0, hub: null, rings: null };
-  else if (truck) flyTo(truck.hub, true);
+  else if (truck) flyTo(truck.hub, true, truck.id);
   // R21: a return after RETURN_HOURS away opens on the return card; this visit is then kept for the next one.
   if (s.player) {
     S.returnCard = returnFor(s.w, s.player, s.kind === "live");

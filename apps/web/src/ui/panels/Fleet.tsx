@@ -6,7 +6,7 @@ import { condition, crewed, homeOrderOf, hubMiles, ordersOf, rebuildable, rebuil
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
 import { DISPATCHER, HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
-import { AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallAt, wallFarther, wallLine, wallTrucks, waysOut } from "../../logic.js";
+import { attentionItems, AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallAt, wallFarther, wallLine, wallTrucks, waysOut } from "../../logic.js";
 import { freeDriverFor, isFreeDriver } from "../../nextstep.js";
 import { focusTruck } from "../../mapview.js";
 import { act, describe, isPhone, me, myTrucks, ownerOf, S, selectTruck, truckNo, useData, todaysTicker } from "../../state.js";
@@ -23,6 +23,7 @@ import { cycleMinAt, dayDrivenMin, emptyRun, restingUntil, weekHeldUntil } from 
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
+import { DayPlan } from "./Plan.js";
 import { COCKPIT } from "../../copy-cockpit.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
 import { emptyRunWhyLine, homeRunCardLine, hubWithState, jobNoCardLine, limitsShown, nextThree, noticeLine, placeWithState, slotOpen, wonFarLine } from "../../limitsui.js";
@@ -377,8 +378,11 @@ export function Fleet(): JSX.Element {
       {/* A loaded truck's lane, progress and ETA (the rolling card) are in its cockpit below (Rolling.tsx RouteLines). */}
       {/* Client batch 8b item 63: a further standing order, offered once at its moment. */}
       <OrderOffers />
-      <TodayCard />
+      {/* What needs the player, worst first, each with its button: the one place on the tab that says it. */}
       <AttentionCard />
+      {/* From two trucks on, every truck's next three days at the top; each truck below is a short row that opens. */}
+      {trucks.length > 1 ? <DayPlan trucks={trucks} /> : null}
+      <TodayCard />
       <TendersCard c={me()} />
       <TiredAlerts />
       <IdleAlerts />
@@ -416,8 +420,8 @@ export function Fleet(): JSX.Element {
         );
       })}
       {/* One truck: its cockpit. Several: a compact row each, the selected one open to its cockpit. */}
-      {trucks.map((t, idx) => (
-        <TruckCard key={t.id} t={t} idx={idx} many={trucks.length > 1} />
+      {trucks.map((t) => (
+        <TruckCard key={t.id} t={t} many={trucks.length > 1} />
       ))}
       <DispatcherCard />
       <details class="fold cockfold yardfold">
@@ -437,8 +441,10 @@ function TodayCard(): JSX.Element | null {
   const midnight = Math.floor(w.t / w.cfg.time.gameMinutesPerDay) * w.cfg.time.gameMinutesPerDay;
   const money = <MoneyEventRows sinceT={midnight} />;
   // Client batch 8b item 37: the company in view's lines.
+  // A line Needs you already holds (with its button) is not said again here.
+  const needs = new Set(attentionItems().map((a) => a.text));
   const lines = todaysTicker()
-    .filter((l) => !l.cls.split(" ").includes("money"))
+    .filter((l) => !l.cls.split(" ").includes("money") && !needs.has(l.text))
     .slice(0, 8);
   // Page batch P16, item 5: the day a lease week closes, each truck whose minimum the loads' shares met (sitsui.ts leasePaidLines).
   const paid = leasePaidLines(w, me());
@@ -778,7 +784,7 @@ function TruckStage({ t, c }: { t: Truck; c: Company }): JSX.Element {
   );
 }
 
-function TruckCard({ t, idx, many }: { t: Truck; idx: number; many: boolean }): JSX.Element {
+function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
   const c = ownerOf(t);
@@ -917,6 +923,8 @@ function TruckCard({ t, idx, many }: { t: Truck; idx: number; many: boolean }): 
         <LoadPays t={t} />
         <HoursGauge t={t} />
       </div>
+      {/* One truck: its next three days as a strip in its own card (several: the plan at the top of the tab). */}
+      {many ? null : <DayPlan trucks={[t]} strip />}
       <TonightLine t={t} />
       {/* Page batch P17, item 5: an order to go home, while it stands. */}
       {ordered ? <p class="muted small ordered">{ordered}</p> : null}
@@ -989,9 +997,9 @@ function TruckCard({ t, idx, many }: { t: Truck; idx: number; many: boolean }): 
       </details>
     </>
   );
-  // Several trucks: a compact row (number, what it is doing, a bar while it rolls) that opens to the cockpit; the truck in
-  // focus opens, the first when none is.
-  const opened = t.id === S.selTruck || (S.selTruck === null && idx === 0);
+  // Several trucks: a compact row (number, what it is doing, a bar while it rolls) that opens to the cockpit; only the truck
+  // in focus stands open, so the plan above and the rows read at a glance.
+  const opened = t.id === S.selTruck;
   return (
     <Card
       class={cls("cockpit", many && "cockmany")}

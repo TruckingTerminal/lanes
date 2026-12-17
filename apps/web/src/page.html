@@ -259,6 +259,55 @@ html[data-motion="full"] .cockpit { animation: cock-in 220ms var(--ease-out) bot
 .cockrowfold > :not(summary) + :not(summary) { margin-top: 8px; }
 .cockrowfold[open] > summary .pbar, .cockrowfold[open] > summary .cockrowline { display: none; }
 .todayfold > summary .todaylast { color: var(--text-secondary); }
+/* The plan (ui/panels/Plan.tsx): a row per truck over the next three days, now at the left edge. Blocks for the load under
+   way and the one booked next, the town each ends in; nights off striped over them, days at home green under them; the
+   gap after the last block dashed, gold while a load can fill it. One truck: the same row inside its card. */
+.dplan { display: grid; gap: 4px; }
+.dplan.card { padding-top: 10px; }
+.dplantitle { margin: 0 0 2px; font-size: 15px; }
+.dplanrow { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: stretch; gap: 6px; min-height: 48px; }
+.dplanstrip .dplanrow { grid-template-columns: minmax(0, 1fr); min-height: 40px; }
+.dplanrow.dplandays { min-height: 16px; }
+.dplanno { display: grid; place-items: center; min-width: 30px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-primary); font: 600 14px/1 var(--font-mono); cursor: pointer; }
+.dplandays .dplanno { visibility: hidden; border: 0; }
+.dplanno:hover { border-color: var(--accent); }
+.dplantrack { position: relative; display: block; min-width: 0; border-radius: var(--radius); background: var(--bg-input); overflow: hidden; }
+.dplandays .dplantrack { background: none; overflow: visible; height: 16px; }
+.dplanday { position: absolute; top: 0; padding-left: 3px; font: 600 11px/16px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); white-space: nowrap; border-left: 1px solid var(--border); }
+.dplanday.now { left: 0; color: var(--accent); border-left: 2px solid var(--accent); }
+.dplanmid { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--border); }
+.dplanrow:not(.dplandays) .dplantrack::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); z-index: 3; }
+.dplanblk { position: absolute; top: 2px; bottom: 2px; min-width: 6px; padding: 0 4px; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; border: 1px solid transparent; border-radius: 3px; cursor: pointer; color: var(--text-on-accent); font: 600 11px/1 var(--font-body); transform-origin: left center; }
+.dplanblk.k-load { background: var(--accent); }
+.dplanblk.k-next { background: color-mix(in srgb, var(--accent) 22%, var(--bg-input)); border-color: var(--accent); color: var(--text-primary); }
+.dplanblk.k-empty { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text-dim) 35%, transparent) 0 4px, transparent 4px 8px); border-color: var(--text-dim); color: var(--text-primary); }
+.dplanblk.k-shop, .dplanblk.k-stop { background: color-mix(in srgb, var(--accent-danger) 30%, var(--bg-input)); border-color: var(--accent-danger); color: var(--text-primary); }
+.dplanblk.on { box-shadow: 0 0 0 2px var(--text-primary); }
+.dplanempty { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 4px, transparent 4px 8px); pointer-events: none; }
+.dplanwait { position: absolute; top: 0; bottom: 0; background: radial-gradient(circle, rgba(10, 6, 14, 0.45) 1px, transparent 1.5px) 0 0 / 5px 5px; pointer-events: none; }
+.dplanday.end { transform: translateX(-100%); padding: 0 3px 0 0; border-left: 0; border-right: 1px solid var(--border); }
+.dplanend { position: absolute; z-index: 6; top: 50%; transform: translateY(-50%); margin-right: 5px; padding: 2px 3px; border-radius: 2px; background: var(--accent); color: var(--text-on-accent); font: 600 11px/1.2 var(--font-body); white-space: nowrap; pointer-events: none; }
+.dplanend.k-next { background: color-mix(in srgb, var(--accent) 22%, var(--bg-input)); color: var(--text-primary); }
+.dplanend.k-empty { background: var(--bg-input); color: var(--text-primary); }
+.dplanend.k-shop, .dplanend.k-stop { background: color-mix(in srgb, var(--accent-danger) 30%, var(--bg-input)); color: var(--text-primary); }
+.dplanrest { position: absolute; top: 3px; bottom: 3px; z-index: 5; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(10, 6, 14, 0.55) 0 2px, rgba(10, 6, 14, 0.3) 2px 4px); border-radius: 2px; }
+.dplanhome { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent-success) 28%, transparent); }
+.dplanoffword { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 10px; font-size: 12px; color: var(--text-secondary); }
+.dplanrow.off .dplantrack { background: repeating-linear-gradient(135deg, var(--bg-input) 0 6px, color-mix(in srgb, var(--text-dim) 14%, var(--bg-input)) 6px 12px); }
+.dplangap { position: absolute; right: 2px; top: 2px; bottom: 2px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; border: 1px dashed var(--text-dim); border-radius: 3px; background: none; color: var(--text-secondary); font: 600 11px/1 var(--font-body); white-space: nowrap; cursor: pointer; margin-left: 2px; }
+.dplangap.fill { border-color: var(--sun, var(--accent-warn)); color: var(--sun, var(--accent-warn)); background: color-mix(in srgb, var(--sun, var(--accent-warn)) 10%, transparent); }
+.dplangap.on { box-shadow: 0 0 0 2px var(--text-primary); }
+.dplangap > span { overflow: hidden; text-overflow: ellipsis; }
+.dplandetail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.dplandetail p { margin: 0; flex: 1 1 180px; }
+.dplankey { display: block; font-size: 12px; }
+html[data-motion="full"] .dplanblk { animation: dplan-grow 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms + var(--j, 0) * 60ms); }
+html[data-motion="full"] .dplangap.fill { animation: dplan-open 1.6s ease-in-out 400ms infinite; }
+html[data-motion="calm"] .dplanblk { animation: dplan-fade 160ms var(--ease-out) both; }
+@keyframes dplan-grow { from { transform: scaleX(0); } }
+@keyframes dplan-fade { from { opacity: 0; } }
+@keyframes dplan-open { 50% { background: color-mix(in srgb, var(--sun, var(--accent-warn)) 22%, transparent); } }
+@media (max-width: 899px) { .dplanblk, .dplanend, .dplangap { font-size: 10.5px; } }
 .dispfold > summary .chip { line-height: 16px; vertical-align: 1px; }
 .dispfold > summary .displast { color: var(--text-secondary); }
 /* The dispatcher's desk (ui/panels/Dispatcher.tsx): a face and a name over the switch, a line a truck, three styles, four big controls. */
@@ -1288,8 +1337,18 @@ html[data-motion="calm"] .hubpick { animation: lc-fade 120ms ease-out both; }
 .btn.twoline .btnnote { font-family: var(--font-body); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 /* Page batch P1, C2: Stop empty runs sits under the notice it withdraws. */
 .noticeline + .btn.stopruns { align-self: flex-start; min-height: 40px; white-space: normal; }
-/* The Next load cards' fold (ui/LimitsUI.tsx NextLoads): a button under the first card. */
-.nextloads .btn.nextmore { align-self: flex-start; min-height: 40px; }
+/* A truck's next loads (ui/LimitsUI.tsx NextLoads): tickets side by side, flicked through sideways, the first pick first;
+   on a phone each stands 86% wide so the next one peeks in. The profit big at the top of each, the lane beside it. */
+.nltickets { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 4px; }
+.nltickets.many { grid-auto-columns: 86%; }
+@media (min-width: 900px) { .nltickets.many { grid-auto-columns: 78%; } }
+.nltickets > .card.nextload { scroll-snap-align: start; margin: 0; display: flex; flex-direction: column; gap: 5px; }
+.nltickets > .card.nextload p { margin: 0; }
+.nltickets > .card.nextload.best { box-shadow: inset 0 0 0 1px var(--accent); }
+.nltop { display: flex; align-items: center; gap: 12px; min-width: 0; margin-bottom: 2px; }
+.nlroute { display: grid; gap: 2px; min-width: 0; }
+.nlroute b { overflow-wrap: anywhere; }
+html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220ms var(--ease-out) both; }
 .loadcards { display: grid; gap: 6px; }
 .loadcard { display: grid; gap: 3px; min-height: 88px; width: 100%; padding: 10px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); cursor: pointer; align-content: center; }
 .loadcard:hover { border-color: var(--accent); }

@@ -63,3 +63,28 @@ export const DESK = {
   didTitle: "What it did",
   notSaved: "Not saved",
 };
+
+/** The plan of every truck's next three days, at the top of the Trucks tab (ui/panels/Plan.tsx, dayplan.ts). */
+export const PLAN = {
+  title: "The next three days",
+  now: "Now",
+  truck: (no: number) => `Truck ${no}`,
+  parked: "Parked",
+  listed: "For sale",
+  noDriver: "No driver",
+  open: "Open",
+  home: "Home",
+  /** A block tapped: what it is, where it ends and when. */
+  loadLine: (from: string, to: string, when: string) => `${from} → ${to} · done ${when}`,
+  nextLine: (from: string, to: string, loads: string, when: string) => `Booked next: ${from} → ${to} · loads ${loads} · done ${when}`,
+  emptyLine: (to: string, when: string) => `Running empty to ${to} · there ${when}`,
+  shopLine: (when: string) => `In the shop until ${when}`,
+  stopLine: (when: string) => `Stopped on the road until about ${when}`,
+  gapLine: (place: string, when: string | null) => `Free at ${place} ${when ?? "now"}: book its next load from there`,
+  gapTaken: (place: string, when: string) => `Free at ${place} ${when}, once the booked load is done`,
+  findLoads: (place: string) => `Loads from ${place}`,
+  nowWord: "now",
+  openTruck: "Open the truck",
+  /** The marks inside a block, under the line of the one tapped. */
+  key: "Stripes are rest, dots a wait at a dock, slants empty miles.",
+};

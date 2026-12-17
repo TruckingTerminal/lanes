@@ -81,8 +81,14 @@ const fitK = () => {
 let insetB = 0;
 export function setMapInset(cssPx: number): void {
   insetB = Math.round(cssPx * (window.devicePixelRatio || 1));
-  clampPan();
+  // The sheet measured just after a flight landed (a reload's first view): the flight's point goes to the middle of what
+  // the sheet leaves in view, not the canvas's.
+  if (landed && performance.now() - landed.at < LANDED_MS) centerOn(landed.x, landed.y);
+  else clampPan();
 }
+/** Where the last flight ended and when, until the map is touched. */
+let landed: { x: number; y: number; at: number } | null = null;
+const LANDED_MS = 2000;
 const viewH = (): number => Math.max(1, (cv?.height ?? 1) - insetB);
 /**
  * The laptop's console stands over the map's right side and the news strip over its foot: device pixels covered at the
@@ -266,6 +272,12 @@ function edgeShade(img: HTMLImageElement): string {
   }
   return s;
 }
+/**
+ * On a phone the zoom buttons stand over the canvas's top: the view may pan this many device pixels past the map's top
+ * edge, so a truck or a town in the far north comes to rest below them, not under them.
+ */
+const topRoom = (): number => (side ? 0 : Math.round(TOP_ROOM_CSS * (window.devicePixelRatio || 1)));
+const TOP_ROOM_CSS = 64;
 /** Keeps the map on the canvas: panned within its edges when larger than the window, centred when smaller. */
 function clampPan(): void {
   if (!cv) return;
@@ -275,7 +287,7 @@ function clampPan(): void {
   const vh = viewH();
   const vw = viewW();
   panX = mw <= vw ? -Math.round((vw - mw) / 2) : Math.round(Math.max(0, Math.min(mw - vw, panX)));
-  panY = mh <= vh ? -Math.round((vh - mh) / 2) : Math.round(Math.max(0, Math.min(mh - vh, panY)));
+  panY = mh <= vh ? -Math.round((vh - mh) / 2) : Math.round(Math.max(-topRoom(), Math.min(mh - vh, panY)));
 }
 export function centerOn(wx: number, wy: number): void {
   if (!cv) return;
@@ -290,19 +302,23 @@ export function centerOn(wx: number, wy: number): void {
  * The arrival (specs/first-ten-minutes.md, S1): the view flies from where it is to a hub, at a zoom where the hub, its
  * roads and your truck read, in 1.5 s (at once under reduced motion). Asked for before the map is painted, it waits.
  */
-let fly: { hub: number; t0: number; z0: number; c0: [number, number] } | null = null;
+let fly: { hub: number; t0: number; z0: number; c0: [number, number]; truck: number | null } | null = null;
 let flyPending: number | null = null;
 const FLY_MS = 1500;
 let flyInstant = false;
-export function flyTo(hub: number, instant = false): void {
+let flyTruck: number | null = null;
+/** `truck`: the view ends on that truck where it stands or rolls (a reload's first view), not on its hub. */
+export function flyTo(hub: number, instant = false, truck: number | null = null): void {
   flyPending = hub;
   flyInstant = instant;
+  flyTruck = truck;
 }
 function startFly(now: number): void {
   if (flyPending === null || !cv || !art) return;
   const reduced = !moving();
-  fly = { hub: flyPending, t0: reduced || flyInstant ? now - FLY_MS : now, z0: zf, c0: toWorld(midX(), viewH() / 2) };
+  fly = { hub: flyPending, t0: reduced || flyInstant ? now - FLY_MS : now, z0: zf, c0: toWorld(midX(), viewH() / 2), truck: flyTruck };
   flyPending = null;
+  flyTruck = null;
   anchor = null;
   vel = [0, 0];
 }
@@ -313,7 +329,8 @@ function stepFly(now: number): void {
   const p = Math.min(1, (now - fly.t0) / FLY_MS);
   const e = p * p * (3 - 2 * p);
   const z1 = flyZoom();
-  const [hx, hy] = art.hubXY[fly.hub]!;
+  const ft = fly.truck !== null ? S.game?.w.trucks[fly.truck - 1] : undefined;
+  const [hx, hy] = (ft ? truckPoint(ft) : null) ?? art.hubXY[fly.hub]!;
   zf = zt = Math.exp(Math.log(fly.z0) + (Math.log(z1) - Math.log(fly.z0)) * e);
   const cx = fly.c0[0] + (hx - fly.c0[0]) * e;
   const cy = fly.c0[1] + (hy - fly.c0[1]) * e;
@@ -323,6 +340,7 @@ function stepFly(now: number): void {
   if (p >= 1) {
     zoomIdx = nearestLevel(z1);
     fly = null;
+    landed = { x: hx, y: hy, at: now };
     bumpData();
   }
 }
@@ -1745,6 +1763,7 @@ export function mountMap(canvas: HTMLCanvasElement, wrapEl: HTMLElement, tipEl: 
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     vel = [0, 0];
     // A touch takes the map back from the arrival's flight.
+    landed = null;
     if (fly) {
       zoomIdx = nearestLevel(zf);
       fly = null;

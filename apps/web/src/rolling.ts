@@ -108,7 +108,7 @@ export function weekHeldUntil(w: World, t: Truck, c: Company): number | null {
  * and, page batch P26, item 2, a restart (hos.restartHours) where the week's hours run out first, which gives the day's
  * back too.
  */
-function drive(w: World, t: Truck, c: Company, at: number, today: number, left: number, mph = w.cfg.hos.avgMph, week = Infinity): [number, number, number] {
+function drive(w: World, t: Truck, c: Company, at: number, today: number, left: number, mph = w.cfg.hos.avgMph, week = Infinity, rests?: [number, number][]): [number, number, number] {
   const { hos, fuel } = w.cfg;
   const full = drivingLimitMin(w, t, c);
   const weekFull = hos.cycleHours > 0 ? cycleLimitMin(w, t) : Infinity;
@@ -121,10 +121,12 @@ function drive(w: World, t: Truck, c: Company, at: number, today: number, left: 
     at += d + pauses(d, d);
     left -= d;
     week -= d;
+    const from = at;
     if (week <= 1e-6) {
       at += hos.restartHours * MIN_PER_HOUR;
       week = weekFull;
     } else at += off;
+    rests?.push([from, at]);
     today = full;
     d = Math.min(today, week);
   }
@@ -151,6 +153,50 @@ export function deliveryEtaMin(w: World, t: Truck, c: Company, l: Load): number 
   }
   const s = rollFrom(w, t, c, w.t + (t.status === "loading" ? t.dwellMin : dwell));
   return drive(w, t, c, s.at, s.day, loadedMin, w.cfg.hos.avgMph, s.week)[0];
+}
+
+/**
+ * The truck's time off duty ahead, as [from, to] game minutes, by the arithmetic of etaMin and deliveryEtaMin: a rest it is
+ * on now (restingUntil), then each night off and each restart in the drive of its job in hand and, given `next` (the load
+ * booked after it: the minute the truck is free, the minutes the empty run to its pickup and its loaded miles take at this
+ * driver's pace, and the minute loading starts), in that one too. A stop as long as a night between them gives the day's
+ * hours back. Reads only.
+ */
+export function restsAhead(w: World, t: Truck, c: Company, next?: { freeT: number; emptyMi: number; loadT: number; miles: number }): [number, number][] {
+  const out: [number, number][] = [];
+  const now = restingUntil(w, t, c);
+  if (now !== null) out.push([w.t, now]);
+  const hos = w.cfg.hos;
+  const off = hos.restHours > 0 ? hos.restHours * MIN_PER_HOUR : (24 - hos.drivingHoursPerDay) * MIN_PER_HOUR;
+  const full = drivingLimitMin(w, t, c);
+  const mph = mphFor(w, t, c, hos.avgMph);
+  const [lo, hi] = w.cfg.dwell.loadMinutes;
+  const dwell = (lo + hi) / 2;
+  const cur = t.loadId !== null ? w.loads.get(t.loadId) : undefined;
+  let state: [number, number, number] | null = null;
+  if (t.status === "loaded" || t.status === "repositioning" || (t.status === "toPickup" && cur)) {
+    const lm = legMph(w, t, c);
+    const s = rollFrom(w, t, c, w.t + (t.pauseMin ?? 0) + t.breakdownMin);
+    state = lm > 0 ? drive(w, t, c, s.at, s.day, (t.remainingMi / lm) * MIN_PER_HOUR, t.status === "toPickup" ? hos.avgMph : lm, s.week, out) : [s.at, s.day, s.week];
+    if (t.status === "toPickup" && cur && mph > 0) state = drive(w, t, c, state[0] + dwell, state[1], (cur.miles / mph) * MIN_PER_HOUR, hos.avgMph, state[2], out);
+  } else if (t.status === "loading" && cur && mph > 0) {
+    const s = rollFrom(w, t, c, w.t + t.dwellMin);
+    state = drive(w, t, c, s.at, s.day, (cur.miles / mph) * MIN_PER_HOUR, hos.avgMph, s.week, out);
+  }
+  if (!next || !(mph > 0)) return out;
+  // From the minute it is free: a stop of a night's length since its last drive gives the day back.
+  const s0 = state ?? (() => {
+    const s = rollFrom(w, t, c, next.freeT);
+    return [s.at, s.day, s.week] as [number, number, number];
+  })();
+  let at = Math.max(next.freeT, s0[0]);
+  let day = next.freeT - s0[0] >= off ? full : s0[1];
+  let week = s0[2];
+  if (next.emptyMi > 0) [at, day, week] = drive(w, t, c, at, day, (next.emptyMi / mph) * MIN_PER_HOUR, hos.avgMph, week, out);
+  const start = Math.max(at, next.loadT) + dwell;
+  if (start - at >= off) day = full;
+  drive(w, t, c, start, day, (next.miles / mph) * MIN_PER_HOUR, hos.avgMph, week, out);
+  return out;
 }
 
 /**
