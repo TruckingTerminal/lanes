@@ -413,6 +413,22 @@ export const BOARD = {
   busy: (eta: string) => `Your truck is on the road · loads show when it's free · ETA ${eta}`,
   nothing: (trailer: string, maxDh: number, hub: string, next: string) => `Nothing for a ${trailer} within ${maxDh} mi of ${hub} this round · next round ${next}`,
   widen: "Widen the search",
+  /** The load card: the miles beside the route, the label under the profit, and the strip's two ends. */
+  cardMiles: (miles: string, dh: number, rate: string) => (dh > 0 ? `${miles} mi · ${dh} empty · ${rate}/mi` : `${miles} mi · ${rate}/mi`),
+  profitLabel: "FD profit",
+  stripPickup: (when: string) => `pick up by ${when}`,
+  stripCloses: (when: string) => `closes ${when}`,
+  stripDeliver: (when: string) => `deliver by ${when}`,
+  stripEmpty: (dh: number) => `${dh} mi empty`,
+  stripA11y: (dh: number, pickupBy: string | null, deliverBy: string) => `${dh} mi empty to the pickup, ${pickupBy ? `pick up by ${pickupBy}, ` : ""}deliver by ${deliverBy}`,
+  sortLabel: "Sort",
+  filterOn: (n: number) => `Filter · ${n}`,
+  more: (n: number) => `Show ${n} more`,
+  /** When nothing on the board pays the truck: what it is, and what to do. */
+  nonePaysTitle: (truck: number) => `Nothing here pays Truck ${truck}`,
+  nonePaysBid: (n: number) => `A bid above Book now pays on ${n === 1 ? "1 load" : `${n} loads`}: open it and bid.`,
+  nonePaysWait: (hour: string) => `New loads come at ${hour}.`,
+  nonePaysMove: "Or move the truck to busier freight:",
 };
 
 export const LOAD = {
@@ -604,11 +620,11 @@ export const TUTORIAL = {
   showBoard: "Show me the board",
   /** On Loads: the cards, the chip, Book now and Bid, the sorts, and what a first load looks like. */
   loads: (trailer: string, r1: string, r2: string): string[] => [
-    `The board: every open ${trailer} load within reach of your truck, ${LIVE.windows.enabled ? "the pickups closing soonest first" : "nearest first"}. Each card is one load. The top line is where it loads, where it delivers and the loaded miles; the second is what it pays in all, the rate per mile, and the empty miles to reach it.`,
-    `The chip on the right is the number that matters: your profit at the posted rate, after fuel, tolls, the lessor's share if you have one${LIVE.token.settlementFee?.enabled ? `, the ${pctOf(LIVE.token.settlementFee.share)} settlement fee` : ""}, and those empty miles. Green pays. Red loses money however handsome the rate looks. A grey chip names why you can't take that load yet.`,
+    `The board: every open ${trailer} load within reach of your truck, ${LIVE.windows.enabled ? "the pickups closing soonest first" : "nearest first"}. Each card is one load. The big figure is your profit; beside it, where it loads, where it delivers, the miles and the rate. The bar under it is the trip to scale: dashes for the empty miles, solid for the haul.`,
+    `That big figure is the number that matters: your profit at the posted rate, after fuel, tolls, the lessor's share if you have one${LIVE.token.settlementFee?.enabled ? `, the ${pctOf(LIVE.token.settlementFee.share)} settlement fee` : ""}, and those empty miles. Green pays. Red loses money however handsome the rate looks. A grey label names why you can't take that load yet.`,
     `Two ways to take one. Book now pays the posted rate and the load is yours this minute. Bid asks for more and waits for the round, ${r1} or ${r2}; the shipper takes the best bid under its ceiling, so bid too high and you watch someone else haul it.`,
     `${LIVE.windows.enabled ? "Pickup, Nearest and Best pay sort the cards; Pickup, the first, puts the pickups closing soonest on top." : "Nearest and Best pay sort the cards."} Hot markets puts first the loads bound for cities where loads outnumber trucks, which is where the next load finds you instead of the other way round. Filter narrows by destination, empty miles or commodity.`,
-    `For a first load: a green chip, few empty miles, and a destination that reloads easily, which the load's page tells you. Tap a card, read the money, then Book now or Bid. I'll be right here. The rest of the game waits behind this one load, so take your time, but not all of it.`,
+    `For a first load: a green figure, few empty miles, and a destination that reloads easily, which the load's page tells you. Tap a card, read the money, then Book now or Bid. I'll be right here. The rest of the game waits behind this one load, so take your time, but not all of it.`,
   ],
   gotIt: "Got it",
   /** A locked tab tapped, and its title while locked. */

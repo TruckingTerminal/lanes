@@ -5,10 +5,10 @@ import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
 import { marketLine } from "../../hubcard.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck } from "@lanes/engine";
+import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
-import { DockWarning, ProfitChip } from "../ProfitChip.js";
+import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipFd, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
+import { DockWarning } from "../ProfitChip.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
 import { cls, fdFull, grouped, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { FRAME } from "../../frame.js";
@@ -26,7 +26,6 @@ import { LoadsTable } from "./Loads.js";
 import { scrollBoxesOf } from "../Walkthrough.js";
 import { Fig } from "../Explain.js";
 import { PENDING } from "../../copy-pending.js";
-import { WaysOutCard } from "../WaysOut.js";
 import { FirstCallCards, FirstCallLine, SheetStandingLine } from "../Standing.js";
 import { perkChips, wonLine } from "../../standingui.js";
 import { STANDING_UX } from "../../copy-standing.js";
@@ -34,7 +33,9 @@ import { FIXES } from "../../copy-fixes.js";
 import { selectOnFocus } from "../fields.js";
 import { boardLegend, boardShown, bookedSitOf, bookRedLine, handBidTap, loadGoneLine, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
-import { limitsShown } from "../../limitsui.js";
+import { limitsShown, nextThree, type NextPick } from "../../limitsui.js";
+import { motion } from "../../motion.js";
+import { WaysOutCard, WaysOutRows } from "../WaysOut.js";
 
 /**
  * The board (specs/first-ten-minutes.md, S2–S5): load cards with the profit chip, three sorts and a filter, blocked
@@ -84,6 +85,8 @@ export function Loads(): JSX.Element {
   // past the default (actions.ts handReachMi, the dispatcher's reach with the limits on), so the idle card's load is listed.
   const [maxDhSet, setMaxDh] = useState<number | null>(reachFrom ? Math.max(reachFrom.mi, Math.min(300, MANUAL_BID_MAX_DEADHEAD_MI)) : null);
   const [query, setQuery] = useState("");
+  // The list shows its first few cards; the rest wait behind "Show n more".
+  const [more, setMore] = useState(false);
   // The first visit sorts loads that pay at book-now first; leaving the board ends the first visit.
   const firstVisit = !visited("board");
   useEffect(() => () => markVisited("board"), []);
@@ -129,6 +132,7 @@ export function Loads(): JSX.Element {
         {/* Client batch X2 (QA's batch X re-check, item 3): its next load is booked already; which one. */}
         {t && t.nextLoadId !== undefined && w.loads.get(t.nextLoadId) ? <p class="small">{busyNextLine(w, t, truckNo(t.id))}</p> : null}
         {S.boardPoster ? <PosterLoads poster={S.boardPoster} /> : null}
+        {leaving ? <BookedTicket r={leaving.r} /> : null}
       </div>
     );
   }
@@ -169,8 +173,14 @@ export function Loads(): JSX.Element {
   const shown = boardSeen.get(view)!;
   if (!rows.some((r) => shown.has(r.l.id))) for (const r of rows) shown.add(r.l.id);
   const waiting = rows.filter((r) => !shown.has(r.l.id)).length;
-  const sorted = sortRows(rows, sort, firstVisit).filter((r) => r !== pinned && shown.has(r.l.id) && !(r.l.firstCall?.state === "open" && r.l.firstCall.companyId === me().id));
-  const listed = sorted.slice(0, 60);
+  const sortedAll = sortRows(rows, sort, firstVisit).filter((r) => r !== pinned && shown.has(r.l.id) && !(r.l.firstCall?.state === "open" && r.l.firstCall.companyId === me().id));
+  // The truck's best loads by the Next load cards' own picks (limitsui.ts nextThree): the best a day leads the list, named.
+  const picks = new Map<number, NextPick>();
+  for (const x of nextThree(w, c, truck)) if (x.pick !== "next") picks.set(x.row.l.id, x.pick);
+  const bestId = [...picks].find(([, p]) => p === "best")?.[0];
+  const best = sortedAll.find((r) => r.l.id === bestId);
+  const sorted = best ? [best, ...sortedAll.filter((r) => r !== best)] : sortedAll;
+  const listed = sorted.slice(0, more ? 60 : BOARD_FIRST);
   cardIds.current = listed.map((r) => r.l.id);
   const takeable = rows.filter((r) => !r.block).length;
   const nothingPays = nothingPaysLine(w, rows);
@@ -181,6 +191,17 @@ export function Loads(): JSX.Element {
   }
   if (trucks.some((t) => aheadable(w, t))) queueMicrotask(() => iuliiaOnce("win:busy", WINDOWS.iuliiaFirstBusy(truckNo(trucks.find((t) => aheadable(w, t))!.id))));
   const shownSorts: BoardSort[] = windowsOn(w) ? ["pickup", "nearest", "pay", "hot"] : ["nearest", "pay", "hot"];
+  // Nothing open to the truck pays at Book now: the board says so in a card, with what to do.
+  const nonePays = takeable > 0 && !rows.some((r) => !r.block && r.profitBook >= 0);
+  const filtersOn = [dest, query].filter((x) => x.trim()).length + (minRpm > 0 ? 1 : 0) + (maxMiles > 0 ? 1 : 0) + (maxDhSet !== null && maxDh < dhTop ? 1 : 0);
+  const narrowed = filtersOn > 0;
+  const widen = () => {
+    setDest("");
+    setQuery("");
+    setMinRpm(0);
+    setMaxMiles(0);
+    setMaxDh(dhTop);
+  };
   // The ways-out sheet: the exits head the board while the truck it was opened for stands idle here.
   const out = S.waysOut === truck.id;
   if (S.waysOut !== null && !out) S.waysOut = null;
@@ -215,25 +236,34 @@ export function Loads(): JSX.Element {
       {reachFrom && reachFrom.truckId === truck.id && maxDh === reachFrom.mi && reachFrom.mi > MANUAL_BID_MAX_DEADHEAD_MI ? <p class="small boardreach">{PENDING.boardReachFromCard(truckNo(truck.id), fdFull(reachFrom.mi))}</p> : null}
       {/* R22: when every load in reach fails the same wall, one line says it above the cards. */}
       {wallLineOf(rows)}
-      {/* dispatcher.limits (the director's ruling 4): no load in view shows a profit for the truck, said in one line. */}
-      {nothingPays ? <p class="small warn nothingpays">{nothingPays}</p> : null}
+      {/* When no load open to the truck pays at Book now: said plainly, with what to do (a bid that pays, a wider search, the ways out). */}
+      {nonePays ? (
+        <NonePaysCard truck={truck} rows={rows} nothingPays={nothingPays} narrowed={narrowed} widen={widen} />
+      ) : nothingPays ? (
+        <p class="small warn nothingpays">{nothingPays}</p>
+      ) : null}
       {posterName !== null ? <PosterChip name={posterName} /> : null}
       {posterName !== null && !rows.length ? <p class="muted small">{BOARD.noneFromPoster(posterName)}</p> : null}
-      <div class="row">
-        <div class="seg" role="group" aria-label="Sort">
-          {shownSorts.map((k) => (
-            <Btn key={k} sm on={sort === k} onClick={() => setSort(k)}>
-              {k === "pickup" ? WINDOWS.sortPickup : BOARD.sorts[k as "nearest" | "pay" | "hot"]}
-            </Btn>
-          ))}
-        </div>
+      {/* Sort and filter in one slim row. */}
+      <div class="row boardctl">
+        <label class="sortpick">
+          <span class="small muted">{BOARD.sortLabel}</span>
+          <select value={sort} onChange={(ev) => setSort((ev.currentTarget as HTMLSelectElement).value as BoardSort)}>
+            {shownSorts.map((k) => (
+              <option key={k} value={k}>
+                {k === "pickup" ? WINDOWS.sortPickup : BOARD.sorts[k as "nearest" | "pay" | "hot"]}
+              </option>
+            ))}
+            {sort === "clears" ? <option value="clears">{LOAD.clearsNear}</option> : null}
+          </select>
+        </label>
         <Btn sm on={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
-          {BOARD.filter}
+          {filtersOn ? BOARD.filterOn(filtersOn) : BOARD.filter}
         </Btn>
         {viewToggle}
       </div>
       {filterOpen ? (
-        <Card>
+        <Card class="boardfilter">
           <div class="field">
             <label class="label" for="bdest">
               {BOARD.destination}
@@ -292,27 +322,24 @@ export function Loads(): JSX.Element {
       ) : null}
       {sorted.length ? (
         <div class="loadcards" ref={cardList}>
-          {listed.map((r) => (
-            <LoadCard key={r.l.id} r={r} truck={truck} name={name} />
+          {listed.map((r, i) => (
+            <LoadCard key={r.l.id} r={r} truck={truck} name={name} pick={picks.get(r.l.id) ?? null} i={i} />
           ))}
         </div>
       ) : (
         <div class="stack">
           <p class="muted">{BOARD.nothing(TRAILER_NAME[truck.trailer].toLowerCase(), maxDh, hub, nextRoundHour())}</p>
           <div class="row">
-            <Btn
-              onClick={() => {
-                setDest("");
-                setQuery("");
-                setMinRpm(0);
-                setMaxMiles(0);
-              }}
-            >
-              {BOARD.widen}
-            </Btn>
+            <Btn onClick={widen}>{BOARD.widen}</Btn>
           </div>
         </div>
       )}
+      {sorted.length > listed.length && !more ? (
+        <Btn class="boardmore" onClick={() => setMore(true)}>
+          {BOARD.more(Math.min(60, sorted.length) - listed.length)}
+        </Btn>
+      ) : null}
+      {leaving ? <BookedTicket r={leaving.r} /> : null}
     </div>
   );
 }
@@ -377,47 +404,180 @@ function sheetAtTop(el: HTMLElement | null): void {
 /** The pair at book-now for a board row (the row's own profit and hold); with the limits on, the profit alone (board.ts chipPair). */
 export const bookPair = (r: BoardRow, limits = false): ChipPair => (limits ? { profit: r.profitBook, cash: r.profitBook, held: 0 } : { profit: r.profitBook, cash: r.profitBook - r.heldBook + r.draw, held: r.heldBook, draw: r.draw });
 
-function Chips({ r }: { r: BoardRow; truck: Truck }): JSX.Element {
-  if (r.block) return <span class="chip muted">{r.block}</span>;
-  const up = r.profitBook >= 0;
+/** How many cards the board lists before "Show n more". */
+const BOARD_FIRST = 7;
+const pct100 = (x: number): string => `${Math.max(0, Math.min(100, x)).toFixed(2)}%`;
+
+/**
+ * The load's timing drawn to scale, from when the truck is free: the empty run, the wait at the shipper, the haul and
+ * the wait at the receiver (canMake's plan, BoardRow.reach) on a line to the deliver-by, a tick at its end (the bare line
+ * before it is the slack), and the pickup's close as a tick of its own. With no plan (windows off, or a load the truck can't make), the
+ * empty and loaded miles to scale.
+ */
+function TripStrip({ w, r }: { w: World; r: BoardRow }): JSX.Element {
+  const { l } = r;
+  const win = windowLine(w, l);
+  const x = r.reach;
+  const dh = Math.round(r.dh);
+  const deliverBy = win ? win.deliverBy : `${shortDate(Math.floor(l.appointmentT / 1440))} ${hhmm(l.appointmentT)}`;
+  const parts: { k: string; a: number; b: number }[] = [];
+  let pick: number | null = null;
+  let due: number | null = null;
+  if (x && x.loadT !== undefined && x.deliverT > x.freeT) {
+    const dueT = l.latestDeliveryT ?? l.appointmentT;
+    const endT = Math.max(dueT, x.unloadT ?? x.deliverT, x.deliverT);
+    const at = (t: number) => ((t - x.freeT) / Math.max(1, endT - x.freeT)) * 100;
+    parts.push({ k: "empty", a: 0, b: at(x.pickupT) }, { k: "wait", a: at(x.pickupT), b: at(x.loadT) }, { k: "haul", a: at(x.loadT), b: at(x.deliverT) }, { k: "wait", a: at(x.deliverT), b: at(x.unloadT ?? x.deliverT) });
+    if (l.latestPickupT !== undefined) pick = at(l.latestPickupT);
+    due = at(dueT);
+  } else {
+    const all = Math.max(1, r.dh + l.miles);
+    parts.push({ k: "empty", a: 0, b: (r.dh / all) * 100 }, { k: "haul", a: (r.dh / all) * 100, b: 100 });
+  }
+  const label = BOARD.stripA11y(dh, win ? win.pickupBy : null, deliverBy);
   return (
-    <>
-      <ProfitChip p={bookPair(r, S.game!.w.cfg.dispatcher.limits.enabled)} />
-      {!up && r.suggest !== null && r.profitSuggest !== null && r.profitSuggest > 0 ? <span class="chip muted">{BOARD.chipSuggest(money(r.profitSuggest), r.suggest.toFixed(2))}</span> : null}
-    </>
+    <span class="tripstrip" role="img" aria-label={label} title={label}>
+      <span class="track">
+        {parts.filter((p) => p.b - p.a > 0.2).map((p, i) => (
+          <span key={i} class={`seg-${p.k}`} style={{ left: pct100(p.a), width: pct100(p.b - p.a) }} />
+        ))}
+        {pick !== null ? <span class={cls("pick", win?.closing && "closing")} style={{ left: pct100(pick) }} /> : null}
+        {due !== null ? <span class="due" style={{ left: pct100(due) }} /> : null}
+      </span>
+      <span class="ends">
+        <span class={win?.closing ? "warn" : undefined}>{win ? (win.closing ? BOARD.stripCloses(win.closing) : BOARD.stripPickup(win.pickupBy)) : dh > 0 ? BOARD.stripEmpty(dh) : ""}</span>
+        <span>{BOARD.stripDeliver(deliverBy)}</span>
+      </span>
+    </span>
   );
 }
 
-function LoadCard({ r, truck, name }: { r: BoardRow; truck: Truck; name: (i: number) => string }): JSX.Element {
-  const { l } = r;
-  // Client batch W (the director's §1): the windows under the lane, in the order the player meets them.
-  const win = windowLine(S.game!.w, l);
-  const pay = r.block ? null : rowYourPay(S.game!.w, r);
-  if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!))));
+/** The card's one big figure: the profit at Book now, green or red; with the lease holding, the cash under it (R14's pair). */
+function ProfitFigure({ r }: { r: BoardRow }): JSX.Element {
+  const p = bookPair(r, S.game!.w.cfg.dispatcher.limits.enabled);
+  const up = profitNotRed(p.profit);
+  const held = p.held >= 0.5;
   return (
-    <button type="button" class={cls("loadcard stamped", r.block && "blocked")} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)}`}>
-      <span class="l1">
-        {BOARD.line1(place(l.originPlace), place(l.destPlace), grouped(Math.round(l.miles)))}
+    <span class={cls("lcfig", up ? "good" : "bad")} aria-label={held ? CHIP.a11y(chipCash(p.profit), chipCash(p.cash), chipFd(p.held)) : CHIP.a11yNoHold(chipCash(p.profit))}>
+      <span class="lcbig num">{roundsToZero(p.profit) ? "0" : `${p.profit >= 0 ? "+" : "−"}${money(p.profit)}`}</span>
+      <span class="lcunit">{held ? <span class={p.cash < -0.5 ? "warn" : undefined}>{CHIP.cash(chipCash(p.cash))}</span> : BOARD.profitLabel}</span>
+    </span>
+  );
+}
+
+function LoadCard({ r, truck, name, pick = null, i = 0 }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; i?: number }): JSX.Element {
+  const { l } = r;
+  const w = S.game!.w;
+  // Client batch W (the director's §1): the windows, drawn as the trip's strip under the route.
+  const win = windowLine(w, l);
+  const pay = r.block ? null : rowYourPay(w, r);
+  if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!))));
+  const op = w.net.places[l.originPlace]!;
+  const dp = w.net.places[l.destPlace]!;
+  // A red load that a bid above Book now would make pay: the bid's figure, small (board.ts suggestBid).
+  const bidPays = !r.block && r.profitBook < 0 && r.suggest !== null && r.profitSuggest !== null && r.profitSuggest > 0;
+  return (
+    <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)} · ${place(l.originPlace)} → ${place(l.destPlace)}`}>
+      {pick ? <span class="lcpick">{PENDING.nextPick[pick]}</span> : null}
+      <span class="lctop">
+        {r.block ? <span class="chip muted lcblock">{r.block}</span> : <ProfitFigure r={r} />}
+        <span class="lcroute">
+          <span class="l1">
+            {op.name} <span class="accent">→</span> {dp.name}
+          </span>
+          <span class="small muted">{BOARD.cardMiles(grouped(Math.round(l.miles)), Math.round(r.dh), rateShown(l, l.bookNow))}</span>
+        </span>
       </span>
-      <span class="l2 small">
-        {BOARD.line2(fdFull(r.total), rateShown(l, l.bookNow), allInRate(r.total, l.miles, r.dh), Math.round(r.dh))}
-        {win?.sameDay ? ` · ${WINDOWS.sameDay(win.sameDay)}` : ""}
-      </span>
-      {win ? (
-        <span class="l3 small">
-          {win.today ? <span class="chip">{WINDOWS.readyToday}</span> : null} {WINDOWS.cardLine(win.ready, win.pickupBy, win.deliverBy)}
+      <TripStrip w={w} r={r} />
+      {bidPays || r.heat >= 1.1 || win?.sameDay || pay !== null ? (
+        <span class="chips lcfoot">
+          {bidPays ? <span class="chip muted">{BOARD.chipSuggest(money(r.profitSuggest!), r.suggest!.toFixed(2))}</span> : null}
+          {/* Page batch P11, item 5: the market is small muted text, not a pill, so the one pill on a row is its profit. */}
+          {r.heat >= 1.5 ? <span class="small muted marketnote">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="small muted marketnote">{BOARD.tightTo(name(l.dest))}</span> : null}
+          {win?.sameDay ? <span class="small muted">{WINDOWS.sameDay(win.sameDay)}</span> : null}
+          {/* dispatcher.limits (the director's ruling 1 of 2026-12-08): your pay, small and grey, for a truck the owner
+              drives; never added to the profit. */}
+          {pay !== null ? <span class="small muted yourpay">{PENDING.yourPayChip(fdFull(pay))}</span> : null}
         </span>
       ) : null}
-      {win?.closing ? <span class="l3 small warn">{WINDOWS.closing(win.closing)}</span> : null}
-      <span class="chips">
-        <Chips r={r} truck={truck} />
-        {/* Page batch P11, item 5: the market is small muted text, not a pill, so the one pill on a row is its profit. */}
-        {r.heat >= 1.5 ? <span class="small muted marketnote">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="small muted marketnote">{BOARD.tightTo(name(l.dest))}</span> : null}
-      </span>
-      {/* dispatcher.limits (the director's ruling 1 of 2026-12-08): your pay under the chip, small and grey, for a truck the
-          owner drives; never added to the profit. */}
-      {pay !== null ? <span class="small muted yourpay">{PENDING.yourPayChip(fdFull(pay))}</span> : null}
     </button>
+  );
+}
+
+/** No load open to the truck pays at Book now: said plainly, then what to do about it. */
+function NonePaysCard({ truck, rows, nothingPays, narrowed, widen }: { truck: Truck; rows: BoardRow[]; nothingPays: string | null; narrowed: boolean; widen: () => void }): JSX.Element {
+  const bids = rows.filter((r) => !r.block && r.profitSuggest !== null && r.profitSuggest > 0).length;
+  return (
+    <Card class="nonepays">
+      <h3 class="nonepaystitle">{BOARD.nonePaysTitle(truckNo(truck.id))}</h3>
+      {nothingPays ? <p class="small warn nothingpays">{nothingPays}</p> : null}
+      {bids ? <p class="small">{BOARD.nonePaysBid(bids)}</p> : null}
+      <p class="small">{BOARD.nonePaysWait(nextRoundHour())}</p>
+      {narrowed ? (
+        <div class="row">
+          <Btn sm onClick={widen}>
+            {BOARD.widen}
+          </Btn>
+        </div>
+      ) : null}
+      {/* A narrowed search is widened first; with the whole board in view, the truck's ways out. */}
+      {truck.status === "idle" && !narrowed ? (
+        <>
+          <p class="small muted">{BOARD.nonePaysMove}</p>
+          <WaysOutRows t={truck} place="nonepays" />
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * A load just booked from its sheet: its ticket, stamped BOOKED, then away toward the truck (the menu system §2.3), before
+ * the Truck tab opens. Page memory only; how long it stays follows the Motion setting.
+ */
+let leaving: { r: BoardRow } | null = null;
+const LEAVE_MS = { full: 1220, calm: 420, still: 0 } as const;
+function ticketLeaves(r: BoardRow): Promise<void> {
+  const ms = LEAVE_MS[motion()];
+  if (!ms || typeof window === "undefined") return Promise.resolve();
+  leaving = { r };
+  bumpData();
+  return new Promise((done) =>
+    setTimeout(() => {
+      leaving = null;
+      done();
+    }, ms),
+  );
+}
+function BookedTicket({ r }: { r: BoardRow }): JSX.Element {
+  const w = S.game!.w;
+  const { l } = r;
+  return (
+    <div class="bookedfly" aria-live="polite">
+      <div class="loadcard ticket stamped">
+        <Stamp word={MENUS.stampBooked} id={`booked-ticket:${l.id}`} size={56} />
+        <span class="lctop">
+          <ProfitFigure r={r} />
+          <span class="lcroute">
+            <span class="l1">
+              {w.net.places[l.originPlace]!.name} <span class="accent">→</span> {w.net.places[l.destPlace]!.name}
+            </span>
+            <span class="small muted">{BOARD.cardMiles(grouped(Math.round(l.miles)), Math.round(r.dh), rateShown(l, l.bookNow))}</span>
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** A bid's profit at its rate, the pinned ticket's big figure. */
+function BidFigure({ r, rate, truck }: { r: BoardRow; rate: number; truck: Truck }): JSX.Element {
+  const p = profitOver(S.game!.w, truck, rate, r.be, r.l.miles, r.l);
+  return (
+    <span class={cls("lcfig", profitNotRed(p) ? "good" : "bad")}>
+      <span class="lcbig num">{roundsToZero(p) ? "0" : `${p >= 0 ? "+" : "−"}${money(p)}`}</span>
+      <span class="lcunit">{BOARD.profitLabel}</span>
+    </span>
   );
 }
 
@@ -429,11 +589,21 @@ function PinnedBid({ r, rate, truck }: { r: BoardRow; rate: number; truck: Truck
       <div class="row">
         <span class="ring" style={{ background: `conic-gradient(var(--accent) ${Math.round(p * 360)}deg, var(--border) 0deg)` }} aria-hidden="true" />
         <span class="small">{ROUND.pinned(rate.toFixed(2), nextRoundHour(), nextRoundWait())}</span>
-        {/* The menu system §2.3 (batch M1): BID IN lands here, on the bid's own card, beside its line, never over a word. */}
-        <Stamp word={MENUS.stampBidIn} id={`bid:${truck.id}:${r.l.id}`} size={40} inline />
       </div>
-      <button type="button" class="loadcard" onClick={(ev) => openLoad(r.l.id, ev.currentTarget as Element)}>
-        <span class="l1">{BOARD.line1(place(r.l.originPlace), place(r.l.destPlace), Math.round(r.l.miles).toLocaleString("en-US"))}</span>
+      {/* The bid's own ticket: its profit at the bid rate (profitOver, as the sheet's BID gives it), the route and the strip. */}
+      <button type="button" class="loadcard ticket stamped" onClick={(ev) => openLoad(r.l.id, ev.currentTarget as Element)} title={BOARD.line1(place(r.l.originPlace), place(r.l.destPlace), Math.round(r.l.miles).toLocaleString("en-US"))}>
+        {/* The menu system §2.3 (batch M1): BID IN lands on the bid's own ticket, in its top corner, clear of the figures. */}
+        <Stamp word={MENUS.stampBidIn} id={`bid:${truck.id}:${r.l.id}`} size={44} />
+        <span class="lctop">
+          <BidFigure r={r} rate={rate} truck={truck} />
+          <span class="lcroute">
+            <span class="l1">
+              {S.game!.w.net.places[r.l.originPlace]!.name} <span class="accent">→</span> {S.game!.w.net.places[r.l.destPlace]!.name}
+            </span>
+            <span class="small muted">{BOARD.cardMiles(grouped(Math.round(r.l.miles)), Math.round(r.dh), rate.toFixed(2))}</span>
+          </span>
+        </span>
+        <TripStrip w={S.game!.w} r={r} />
       </button>
       <div class="row">
         <Btn sm onClick={() => void withdraw(truck)}>
@@ -462,14 +632,20 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
     bumpData();
   };
   return (
-    <Card
-      class={cls("resultcard", res.won ? "won" : "lost")}
-      // The menu system §2.3: WON in green, LOST in grey, in the card's head where it covers no word (batch M1).
-      right={<Stamp word={res.won ? MENUS.stampWon : MENUS.stampLost} ink={res.won ? "green" : "grey"} kind="result" id={`result:${res.from}:${res.to}:${res.rate}:${res.won}`} size={40} inline />}
-    >
+    <Card class={cls("resultcard", res.won ? "won" : "lost")}>
       {/* The menu system §3: a load lost at its pickup's close carries its picture. */}
       {!res.won && res.gone ? <Window name="shp-lost-gone" fallback="dock" /> : null}
-      <p>
+      {/* The bid's ticket: its route and the rate bid, WON in green or LOST in grey stamped beside them (the menu system §2.3). */}
+      <div class="resultticket">
+        <span class="lcroute">
+          <span class="l1">
+            {res.from} <span class="accent">→</span> {res.to}
+          </span>
+          <span class="small muted">{res.won ? `${fdFull(res.total)} FD · ${res.rate.toFixed(2)}/mi` : `${res.rate.toFixed(2)}/mi`}</span>
+        </span>
+        <Stamp word={res.won ? MENUS.stampWon : MENUS.stampLost} ink={res.won ? "green" : "grey"} kind="result" id={`result:${res.from}:${res.to}:${res.rate}:${res.won}`} size={56} inline />
+      </div>
+      <p class="small">
         {res.won
           ? ROUND.won(res.from, res.to, res.rate.toFixed(2), fdFull(res.total))
           : res.winning !== null
@@ -618,6 +794,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     sent(res.at);
     toast(res.at === null ? ROUND.toastBooked : ROUND.booked(w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, fdFull(r.total)));
     S.openLoad = null;
+    // The booked ticket is stamped on the board and leaves for the truck, then the Truck tab opens.
+    await ticketLeaves(r);
     S.sheet = "half";
     listAt = [];
     setTab("fleet");
@@ -715,7 +893,19 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       </div>
       <h3>{BOARD.line1(place(l.originPlace), place(l.destPlace), grouped(Math.round(l.miles)))}</h3>
       <FirstCallLine c={me()} l={l} />
-      <Card title={LOAD.route}>
+      {/* The sheet's head: the profit at Book now big, what it pays, and the trip's strip; the route's detail in its fold. */}
+      <div class={cls("loadcard ticket sheethero", r.block && "blocked")}>
+        <span class="lctop">
+          {r.block ? <span class="chip muted lcblock">{r.block}</span> : <ProfitFigure r={r} />}
+          <span class="lcroute">
+            <span class="l1">{`${fdFull(r.total)} FD`}</span>
+            <span class="small muted">{BOARD.cardMiles(grouped(Math.round(l.miles)), Math.round(r.dh), rateShown(l, l.bookNow))}</span>
+          </span>
+        </span>
+        <TripStrip w={w} r={r} />
+      </div>
+      <details class="fold sheetfold">
+        <summary>{LOAD.route}</summary>
         <Kv
           rows={[
             ...routeRows,
@@ -726,7 +916,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             marketLine(w, l),
           ]}
         />
-      </Card>
+      </details>
       {agree ? (
         <Card title={WINDOWS.agreeTitle}>
           <ul class="agree small">
@@ -782,7 +972,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           ]}
         />
       </Card>
-      <Card title={LOAD.shipper}>
+      <details class="fold sheetfold">
+        <summary>{poster ? `${LOAD.shipper} · ${poster.name}` : LOAD.shipper}</summary>
         {poster ? (
           <button type="button" class="linkrow" onClick={() => openIntel({ card: poster.id })}>
             {poster.name} ›
@@ -796,7 +987,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           ]}
         />
         <SheetStandingLine c={me()} l={l} />
-      </Card>
+      </details>
       <details class="fold">
         <summary>{LOAD.more}</summary>
         <Kv

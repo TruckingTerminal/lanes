@@ -703,6 +703,69 @@ html[data-motion="full"] .titlemain.wait .pxmark path:nth-child(3) { animation-d
 /* FRAME.boardOffscreen (latecards.ts): a card still waiting for its layout holds its measured or likely height (its own style, set with the mark), and draws at once if it's in view. */
 .loadcard[data-late] { content-visibility: auto; contain-intrinsic-block-size: auto 150px; }
 .loadcard.blocked { opacity: 0.55; }
+/* The board's tickets (ui/panels/Board.tsx LoadCard): the profit big at the left, the route and miles beside it, the
+   trip's strip to scale under them, small notes at the foot. The best load for the truck carries its pick on a tab. */
+.loadcards { gap: 8px; }
+.loadcard.ticket { gap: 7px; min-height: 0; padding: 10px 12px; align-content: start; }
+.lctop { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lcfig { display: grid; flex: none; min-width: 78px; line-height: 1; }
+.lcbig { font: 600 26px/1 var(--font-mono); letter-spacing: -0.02em; }
+.lcunit { margin-top: 3px; font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.lcblock { flex: none; max-width: 46%; white-space: normal; }
+.lcroute { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.lcroute .l1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcroute .small { overflow-wrap: anywhere; }
+.lcpick { justify-self: start; padding: 3px 7px; border: 1px solid var(--accent); border-radius: 3px; font: 600 10px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.loadcard.ticket.best { box-shadow: 0 0 0 2px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+.loadcard.ticket.best .lcpick { background: var(--accent); color: var(--bg-primary); }
+.lcfoot { gap: 0 10px; align-items: baseline; font-size: 12px; line-height: 1.4; }
+.loadcard.ticket .small, .resultticket .small { margin: 0; }
+.loadcard.sheethero { cursor: default; }
+.loadcard.sheethero:hover { border-color: var(--border); }
+.loadsheet details.sheetfold > summary { padding: 12px 0; min-height: 44px; box-sizing: border-box; }
+.tripstrip { display: grid; gap: 4px; }
+.tripstrip .track { position: relative; height: 10px; }
+.tripstrip .track::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: color-mix(in srgb, var(--text-secondary) 30%, transparent); }
+.tripstrip .track > span { position: absolute; top: 0; bottom: 0; }
+.tripstrip .seg-empty { top: 3px; bottom: 3px; background: repeating-linear-gradient(90deg, var(--text-secondary) 0 4px, transparent 4px 7px); }
+.tripstrip .seg-wait { top: 3px; bottom: 3px; background: color-mix(in srgb, var(--text-secondary) 55%, transparent); }
+.tripstrip .seg-haul { top: 1px; bottom: 1px; border-radius: 4px; background: var(--accent); transform-origin: left center; }
+.tripstrip .pick, .tripstrip .due { top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--text-secondary); }
+.tripstrip .pick.closing { background: var(--accent-warn); }
+.tripstrip .due { background: var(--text-primary); }
+.tripstrip .ends { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-secondary); }
+.tripstrip .ends .warn { color: var(--accent-warn); }
+/* Sort and filter in one slim row; each control a 44 px target. */
+.boardctl { flex-wrap: nowrap; align-items: center; gap: 8px; }
+.sortpick { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.sortpick select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+.boardctl > .btn { flex: none; min-height: 44px; }
+.boardmore { align-self: center; min-height: 44px; }
+.nonepays { border-color: var(--accent-warn); }
+.nonepays .nonepaystitle { margin: 0 0 4px; font-size: 17px; }
+.nonepays p { margin: 0 0 6px; }
+.resultticket { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.resultticket .stamp.inline { margin: -8px 4px -8px 0; }
+.resultcard.lost .resultticket .l1 { color: var(--text-secondary); }
+/* A booked load: its ticket stamped BOOKED in the middle of the screen, then away toward the Truck tab. */
+.bookedfly { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(8, 6, 14, 0.45); pointer-events: none; }
+.bookedfly .loadcard { width: min(340px, 100%); padding-right: 44px; background: var(--bg-panel); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.bookedfly .stamp { top: -16px; left: auto; right: -12px; }
+/* Cards arrive with a short rise, staggered; the haul fills its strip; the best card's glow breathes once. */
+html[data-motion="full"] .loadcards > .loadcard.ticket { animation: lc-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 28ms); }
+html[data-motion="full"] .loadcards > .loadcard.ticket .seg-haul { animation: lc-grow 250ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }
+html[data-motion="full"] .loadcards > .loadcard.ticket.best { animation: lc-in 220ms var(--ease-out) both, lc-best 900ms var(--ease-out) 240ms 1; }
+html[data-motion="calm"] .loadcards > .loadcard.ticket { animation: lc-fade 120ms ease-out both; }
+html[data-motion="full"] .bookedfly { animation: lc-fade 160ms var(--ease-out) both, fly-fade 200ms var(--ease-in) 1000ms forwards; }
+html[data-motion="full"] .bookedfly .loadcard { animation: fly-in 180ms var(--ease-out) both, fly-off 240ms var(--ease-in) 960ms forwards; }
+html[data-motion="calm"] .bookedfly { animation: lc-fade 120ms ease-out both, fly-fade 120ms ease-in 300ms forwards; }
+@keyframes lc-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes lc-fade { from { opacity: 0; } }
+@keyframes lc-grow { from { transform: scaleX(0); } }
+@keyframes lc-best { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent); } }
+@keyframes fly-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes fly-off { to { opacity: 0; transform: translate(-30%, 70vh) scale(0.4); } }
+@keyframes fly-fade { to { opacity: 0; } }
 /* A truck that sits (the page batch C2; the director's ruling 7 of 2026-12-08): the ways out on the sat card and the idle
    card full width, stacked, allowed to wrap at 375 wide, and at least 40 px tall. */
 .satways { gap: 6px; flex: 1 1 100%; }
@@ -817,6 +880,8 @@ button.badge.authpill { cursor: pointer; }
 .bidinput { width: 5.5em; text-align: center; }
 .pinned-bid { border-color: var(--accent); }
 .pinned-bid .loadcard { min-height: 0; }
+.pinned-bid .loadcard.ticket { padding-right: 34px; }
+.pinned-bid .loadcard.ticket .stamp { top: -10px; left: auto; right: -8px; }
 .ring { width: 22px; height: 22px; border-radius: 50%; flex: none; -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
 .resultcard.won { border-color: var(--accent-success); }
 .resultcard.lost { border-color: var(--accent-warn); }
@@ -908,9 +973,14 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
      lowest part of a half-height sheet at every scroll short of the end, where "How you start" stands; the room once padded
      under the form lay below the row (a pinned row is held inside its form), so it never lifted the choices clear of it. */
   .namingform .row.pinned { position: static; }
-  /* P6 (dispatcher preview, the UX pass): at a phone's width the load sheet's Book now / bid block sits at the sheet's end
-     in the flow, not pinned: pinned, its three rows took half a half-height sheet and covered the money lines under it. */
-  .loadsheet .actions.pinned { position: static; }
+  /* P6 (dispatcher preview, the UX pass): at a phone's width the load sheet's Book now / bid block is in the flow, not
+     pinned: pinned, its three rows took half a half-height sheet and covered the money lines under it. It stands right
+     under the ticket, after a dock warning, so the profit and the tap that takes it are on one screen; the lines about the
+     bid come under it, where a change in them can't move the controls, then the agreement, the money and the folds. */
+  .loadsheet .actions.pinned { position: static; border-top: 0; }
+  .loadsheet > .sheethero ~ * { order: 3; }
+  .loadsheet > .sheethero ~ p { order: 2; }
+  .loadsheet > .sheethero ~ p.warn, .loadsheet > .sheethero ~ .actions.pinned { order: 1; }
   html { -webkit-text-size-adjust: 100%; }
   body { font-size: 15px; line-height: 1.5; }
   h2 { font-size: 20px; }
