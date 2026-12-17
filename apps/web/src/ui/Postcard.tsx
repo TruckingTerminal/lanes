@@ -21,6 +21,8 @@ export const PC = {
   save: "Save picture",
   copy: "Copy picture",
   copied: "Copied",
+  saved: "Saved",
+  notSaved: "It didn't save",
   close: "Close",
   holdPhone: "Press and hold the picture to save or send it.",
   holdMouse: "Right-click the picture to save or copy it.",
@@ -45,6 +47,43 @@ export function framed(): boolean {
   }
 }
 
+/**
+ * The saver of the app the page runs in, where a frame cannot download by itself (claude.ai's `downloads`): it shows the
+ * player the file's name and size and saves it on their yes. Asked for once as the page loads; null outside the app, and
+ * where the page isn't given it.
+ */
+interface Saver {
+  save(r: { filename: string; data: Blob }): Promise<unknown>;
+}
+let saver: Saver | null = null;
+const app = (globalThis as { claude?: { use?: (name: string) => Promise<unknown> } }).claude;
+if (typeof app?.use === "function") app.use("downloads").then((d) => void (saver = (d as Saver | null) ?? null), () => undefined);
+
+/** Whether a file can be saved from here: a plain download on a page of its own, the app's saver inside its frame. */
+export const canSave = (): boolean => (framed() ? saver !== null : "download" in HTMLAnchorElement.prototype);
+
+/** Save a file made here: a link that downloads it or, inside the app's frame, a button that hands it to the app's saver. */
+export function SaveFile({ url, file, name, label }: { url: string; file: Blob; name: string; label: string }): JSX.Element {
+  const [said, setSaid] = useState<string | null>(null);
+  if (!framed() || !saver)
+    return (
+      <a class="btn primary" href={url} download={name}>
+        {label}
+      </a>
+    );
+  const save = () =>
+    saver!.save({ filename: name, data: file }).then(
+      () => setSaid(PC.saved),
+      // A no to the app's own question is an answer, not a failure: the button stays as it was.
+      (e) => setSaid((e as { code?: string })?.code === "declined" ? null : PC.notSaved),
+    );
+  return (
+    <button type="button" class="btn primary" onClick={save}>
+      {said ?? label}
+    </button>
+  );
+}
+
 /** The page's address as somebody types it, its folder with it; none inside another page's frame, whose own address opens nothing. */
 export function pageAddress(at: { host: string; pathname: string } = location, inFrame = framed()): string {
   return inFrame ? "" : `${at.host}${at.pathname.replace(/index\.html$/, "").replace(/\/+$/, "")}`;
@@ -67,7 +106,7 @@ export function waysFor(file: File | Blob): Ways {
       share = false;
     }
   }
-  const save = !share && !framed() && "download" in HTMLAnchorElement.prototype;
+  const save = !share && canSave();
   const copy = !share && typeof navigator.clipboard?.write === "function" && typeof ClipboardItem === "function" && allows("clipboard-write");
   return { share, save, copy };
 }
@@ -119,7 +158,7 @@ function PostcardSheet({ make, name, onClose }: { make: () => PostcardSpec | nul
       await navigator.share({ files: [pic.file], title: "LANES" });
     } catch (e) {
       // Closing the share sheet is no failure; a refusal takes the button away.
-      if ((e as Error)?.name !== "AbortError") setWays((x) => ({ ...x, share: false, save: !framed() && "download" in HTMLAnchorElement.prototype }));
+      if ((e as Error)?.name !== "AbortError") setWays((x) => ({ ...x, share: false, save: canSave() }));
     }
   };
   const copy = async () => {
@@ -152,11 +191,7 @@ function PostcardSheet({ make, name, onClose }: { make: () => PostcardSpec | nul
                 {PC.share}
               </button>
             ) : null}
-            {ways.save ? (
-              <a class="btn primary" href={pic.url} download={name}>
-                {PC.save}
-              </a>
-            ) : null}
+            {ways.save ? <SaveFile url={pic.url} file={pic.file} name={name} label={PC.save} /> : null}
             {ways.copy ? (
               <button type="button" class={ways.save ? "btn" : "btn primary"} onClick={copy}>
                 {copied ? PC.copied : PC.copy}

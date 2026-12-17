@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clipType, FilmPainter, recordClip, type Film } from "../replay.js";
 import { motion } from "../motion.js";
 import { isPhone, setTab } from "../state.js";
-import { framed, pageAddress, PC, waysFor, type Ways } from "./Postcard.js";
+import { canSave, pageAddress, PC, SaveFile, waysFor, type Ways } from "./Postcard.js";
 
 /**
  * The replay over the screen (replay.ts paints it): the film plays once, a tap skips to its end, and the end stays as a
@@ -41,7 +41,7 @@ function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClos
   const [stage, setStage] = useState<Stage>({ kind: quiet || still() ? "end" : "play" });
   const [run, setRun] = useState(0);
   const recStop = useRef({ stop: false });
-  const canClip = !quiet && clipType() !== null && (!framed() || (isPhone() && typeof navigator.share === "function"));
+  const canClip = !quiet && clipType() !== null && (canSave() || (isPhone() && typeof navigator.share === "function"));
 
   // The film: drawn each frame while it plays, then left on its end.
   useEffect(() => {
@@ -130,11 +130,7 @@ function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClos
             {PC.share}
           </button>
         ) : null}
-        {s.ways.save ? (
-          <a class="btn primary" href={s.url} download={s.file instanceof File ? s.file.name : name}>
-            {kind === "pic" ? PC.save : "Save clip"}
-          </a>
-        ) : null}
+        {s.ways.save ? <SaveFile url={s.url} file={s.file} name={s.file instanceof File ? s.file.name : name} label={kind === "pic" ? PC.save : "Save clip"} /> : null}
         {s.ways.copy ? (
           <button type="button" class="btn" onClick={() => copy(s.file)}>
             {PC.copy}

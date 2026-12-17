@@ -2360,6 +2360,8 @@ details.smallprint { margin-top: 4px; }
   /* An alert's count in a full bar (two companies, or the narrowest phones) takes the weekday's room (the sheet's lines say the day), so ≡ stays on the screen. */
   :is(.topbar.co-carrier, .topbar.co-brokerage):has(.alertdot) .clockday { display: none; }
   @media (max-width: 359px) { .topbar { gap: 5px; } .topbar:has(.alertdot) .clockday { display: none; } }
+  /* Both at once on the narrowest phones (two companies and a test world's speed): the hour makes room too. */
+  @media (max-width: 359px) { :is(.topbar.co-carrier, .topbar.co-brokerage):has(.btn.phone-only) .clock { display: none; } }
   .ticker { font-size: 12px; padding: 4px 8px; }
   .kv { grid-template-columns: max-content 1fr; gap: 4px 10px; }
   /* Page batch P13, item 8: on the load sheet no value gets less than 140 px (a long label wraps instead), and a row whose
