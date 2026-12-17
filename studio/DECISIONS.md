@@ -1,5 +1,52 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-17 — the producer, on ruleset 0.29.0-phase0.53, what companies owe each other
+  (economy-ruleset-0290-gate-2026-12-15.md and the producer's reviews, in the shared folder): the ruleset ships as
+  gated, on Jeff's word of 2026-12-17, and the empty live world restarted on it the same day (371140b, page v80). It
+  carries the director's six rulings of 2026-12-14 and Jeff's rule of 2026-12-01 on a loan in default. Every rule but
+  one binds a person's company only and sits behind its own switch in the live levers; a world of bots alone is the
+  same with them on and off. The one that binds everyone keeps an order's records to their known fields.
+  1. Paying another company. A bill between companies is paid from what the payer holds, cash and the Reserve. The
+     rest stays owed, and is paid oldest first as the payer climbs back above zero. A restart writes off what is left.
+  2. Player leases. The rent is at most 3% of the tractor's value a week; the lessee holds two weeks' rent to take
+     one, and the rest of the term to hand one back early. A tractor leased in isn't an owned truck.
+  3. Going broke. The lease deposit and the paper the world owes are settled first. Standing orders wait for the
+     restart. Capital moved to the owner's other company in the 84 days before the wind-up began is called back first,
+     up to what is owed; the window is the producer's, and a config number.
+  4. Hand bids. A hand bid is at least half of the load's Book now. A claim on a load won under Book now is priced on
+     Book now. A load another person's brokerage posted pays its carrier at least the lane's floor.
+  5. Staff. The 85% pay floor and the notices cover every kind of staff. A poach offer needs its bonus held until the
+     move. Severance is paid on the most the person was paid since being hired.
+  6. Tenders and maintenance. A tender is accepted when its booking is made. One released before pickup, or not picked
+     up, counts as refused. Any day on deferred maintenance marks its week on the records.
+  7. Truck loans. Two missed payments put a loan in default; until the next weekly check it can be restored for what
+     the missed payments left unpaid and a 5% late fee (the fee is the producer's, and a config number), with a late
+     mark on the credit record. After that the lender takes the truck, at that check if it stands idle at a hub, or
+     else when it next delivers. The lender holds a truck with a loan on it: it isn't leased out or scrapped, and a
+     sale or trade-in covers what its loans owe. A purchase loan can be paid off early: its balance and a week's
+     interest.
+  8. The page. Every rule has its words on the screen where it applies and in the guide. Orders that are refused name
+     a truck by the player's own number. A company started again after a wind-up keeps its Money and Finance open.
+  9. The holding cost stays: 2% a game week on cash over a company's working capital, the larger of 25,000 FD and its
+     last four weeks of spending, with the Reserve's shelter (Jeff, 2026-12-17, after weighing three other ways: to
+     drop it, to have auctions for scarce yard spots in its place, or a higher tax on new trucks). What the gate
+     measured, at 2% and at 0, ten seeds each way: the floors and the band hold at both. Cash doesn't gather into a
+     few hands at either; the ten richest companies hold 5 to 10% of all company cash. The charge is a small part of
+     what refills the freight budget, 1% in a world's first year and 6% in its second; without it the second year's
+     freight pays 1.8% less. A newcomer's month doesn't move. From the same runs, an extra 12% on new trucks and
+     trailers would bring in about 8.5M FD over four years against the charge's 22.9M, and nothing from cash that
+     stands idle. The charge falls each game week, 42 real hours, so four times in a real week.
+  10. The gate (PASS, 10 of 10). The four-year world of bots is the same as 0.28.0's and 0.27.0's, to the byte but for
+     the version's name, so that gate's floors stand: carriers at 80% of the twin at worst, 149.6M FD emitted net
+     against 276M planned. The newcomer's month is the same in all 240 runs: 10,162 FD on 9.1 loads. New this time, a
+     crowd: 10 or 30 newcomers in one world earn about what one alone does (8,763 and 9,413 against 9,674); 100 of
+     them, ten at each starter hub, earn 7,704, and 32% end the month under their starting cash against 14%. What
+     drives it is the loads at Book now going to other newcomers; the freight near the hubs doesn't thin.
+  11. Left for later: what a crowd of newcomers at one hub costs each of them; a hand bid is read again only when it
+     is placed, not when the round clears; the lender's write-offs when bots sell financed trucks under the loan; what
+     the ladder counts, the 28-day limit on an owner-operator's time out, and what a second wind-up costs (Jeff's
+     calls, put to him on 2026-12-14 and 15).
+
 - 2026-12-12 — the producer, on ruleset 0.28.0-phase0.52, Book now first (economy-ruleset-0280-gate-2026-12-12.md and
   the producer's reviews, in the shared folder): the ruleset ships as gated, on Jeff's word of 2026-12-12, and the
   empty live world restarted on it on 2026-12-13 (b59d35f, page v79). It carries the director's five rulings of
