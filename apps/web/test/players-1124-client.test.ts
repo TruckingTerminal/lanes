@@ -58,14 +58,15 @@ describe("a name box: the suggestion is a placeholder, and nothing typed is drop
     expect(seen).toEqual(["B"]);
   });
 
-  it("the new world's box and the brokerage's step 1 use it; the new world refuses a name past the limit, and Next waits on it", () => {
+  it("the new world's box and the brokerage's start use it; the new world refuses a name past the limit, and Start waits on it", () => {
     const choose = src("ui", "ChooseHub.tsx");
     expect(choose).toContain("<NameField");
     expect(choose).not.toContain("maxLength={32}");
     expect(choose).toContain("if (field.over) return;");
     const broker = src("ui", "panels", "Brokerage.tsx");
     expect(broker).toContain('<NameField id="bname" typed={typed} suggestion={suggestion} onTyped={setTyped} />');
-    expect(broker).toContain("(step === 1 && nameOver)");
+    // The start is one sheet now: its Start button waits on the name as on the rest.
+    expect(broker).toContain("const shut = blocked !== null || nameOver ||");
   });
 });
 

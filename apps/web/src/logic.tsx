@@ -576,7 +576,7 @@ function needsInView(fleet: boolean): Need[] {
   if (!fleet)
     for (const x of brokerageClosing(w, c)) {
       const l = x.load;
-      out.push({ key: `closing:${l.id}`, text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd))), tab: "brokerage", target: ".brokerage", button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
+      out.push({ key: `closing:${l.id}`, text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd))), tab: "book", target: `[data-need="closing:${l.id}"]`, button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
     }
   // Page batch P31, item A: a truck loan in default inside its week to restore it, ranked by what waiting puts at stake: the
   // truck's worth over the days left (for a truck still on order, the sum that keeps it).

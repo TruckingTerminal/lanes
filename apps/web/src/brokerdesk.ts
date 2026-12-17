@@ -1,0 +1,176 @@
+import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, type Company, type Load, type World } from "@lanes/engine";
+import { afterHour } from "./books.js";
+import { clearsNear } from "./board.js";
+
+/**
+ * The broker's desk (ui/panels/Brokerage.tsx Book): what a player's brokerage has covered and lost, read from the world
+ * once an hour. Every world on the page is rebuilt by replaying its log, and this hook runs in that replay as in play
+ * (books.ts afterHour), so a reload and another device read the same desk. It only reads: nothing here is written to the
+ * world.
+ *
+ * A load counts as covered the hour a carrier is first seen on it, at the spread the engine booked it at: what the
+ * shipper pays less the carrier's pay and the board's fee on the shipper's pay. A load seen open and then gone from the
+ * board was lost, at the engine's fall-off charge (board.ts giveUp); one seen covered and gone before it was ever loaded
+ * was lost after its carrier failed to show.
+ */
+
+export interface DeskResult {
+  loadId: number;
+  /** The game minute it was seen covered or lost. */
+  t: number;
+  kind: "covered" | "lost";
+  /** The spread booked (covered), or the fall-off charge as a negative (lost). */
+  fd: number;
+  originPlace: number;
+  destPlace: number;
+  carrierId: number | null;
+  /** A covered load whose carrier never showed: lost later (its own "lost" result follows). */
+  undone?: true;
+}
+
+interface Seen {
+  status: Load["status"];
+  fallOffFd: number;
+  originPlace: number;
+  destPlace: number;
+}
+
+interface Memo {
+  seen: Map<number, Seen>;
+  results: DeskResult[];
+  /** Each carrier that has hauled for this brokerage: loads covered, and the last time. */
+  haulers: Map<number, { n: number; lastT: number }>;
+}
+
+const MEMO = new WeakMap<World, Map<number, Memo>>();
+/** The results kept: the last 30 game days, at most this many. */
+const KEEP = 200;
+
+function memoOf(w: World, id: number): Memo {
+  let byCo = MEMO.get(w);
+  if (!byCo) MEMO.set(w, (byCo = new Map()));
+  let m = byCo.get(id);
+  if (!m) byCo.set(id, (m = { seen: new Map(), results: [], haulers: new Map() }));
+  return m;
+}
+
+/** What a covered load leaves the broker: the shipper's pay, less the carrier's and the board's fee (trips.ts collectUpstream). */
+export function spreadOf(w: World, l: Load): { shipFd: number; carrierFd: number; feeFd: number; fd: number } {
+  const shipFd = l.shipperRate * l.miles;
+  const carrierFd = (l.doubleBroker ? l.doubleBroker.upstreamRate : l.clearedRate) * l.miles;
+  const feeFd = w.cfg.board.posterFeePct * shipFd;
+  return { shipFd, carrierFd, feeFd, fd: shipFd - carrierFd - feeFd };
+}
+
+/** The fall-off charge if this open load is lost (board.ts giveUp). */
+export const fallOffOf = (w: World, l: Load): number => w.cfg.brokerRisk.fallOffShare * l.shipperRate * l.miles;
+
+function readDesk(w: World, c: Company): void {
+  const m = memoOf(w, c.id);
+  const now = new Set<number>();
+  for (const l of w.loads.values()) {
+    if (l.brokerId !== c.id) continue;
+    now.add(l.id);
+    const prev = m.seen.get(l.id);
+    const covered = l.status !== "open";
+    if (covered && (!prev || prev.status === "open")) {
+      m.results.push({ loadId: l.id, t: w.t, kind: "covered", fd: spreadOf(w, l).fd, originPlace: l.originPlace, destPlace: l.destPlace, carrierId: l.carrierId });
+      if (l.carrierId) {
+        const h = m.haulers.get(l.carrierId) ?? { n: 0, lastT: 0 };
+        m.haulers.set(l.carrierId, { n: h.n + 1, lastT: w.t });
+      }
+    }
+    m.seen.set(l.id, { status: l.status, fallOffFd: fallOffOf(w, l), originPlace: l.originPlace, destPlace: l.destPlace });
+  }
+  for (const [id, s] of m.seen) {
+    if (now.has(id)) continue;
+    m.seen.delete(id);
+    // Still in the world under another poster: declined, not a result.
+    if (w.loads.has(id)) continue;
+    // Gone while open, or while its carrier was still to load it: lost, with the fall-off charge.
+    if (s.status === "open" || s.status === "assigned") {
+      if (s.status === "assigned") {
+        const r = [...m.results].reverse().find((x) => x.loadId === id && x.kind === "covered");
+        if (r) r.undone = true;
+      }
+      m.results.push({ loadId: id, t: w.t, kind: "lost", fd: -s.fallOffFd, originPlace: s.originPlace, destPlace: s.destPlace, carrierId: null });
+    }
+  }
+  const keep = w.t - 30 * w.cfg.time.gameMinutesPerDay;
+  if (m.results.length && (m.results[0]!.t < keep || m.results.length > KEEP)) m.results = m.results.filter((r) => r.t >= keep).slice(-KEEP);
+}
+
+afterHour((w) => {
+  for (const c of w.companies) if (c.human && c.role === "broker" && c.retiredDay === undefined) readDesk(w, c);
+});
+
+/** The desk's results, newest last (an empty list before the hook has seen the brokerage). */
+export const deskResults = (w: World, c: Company): readonly DeskResult[] => MEMO.get(w)?.get(c.id)?.results ?? [];
+
+/** The carriers that have hauled for the brokerage, most loads first, then the latest. */
+export function deskHaulers(w: World, c: Company): { id: number; n: number; lastT: number }[] {
+  const m = MEMO.get(w)?.get(c.id);
+  const out = new Map<number, { n: number; lastT: number }>(m?.haulers ?? []);
+  // Loads moving now count even before the hook has seen them (a brokerage the page met mid-flight).
+  for (const l of w.loads.values()) if (l.brokerId === c.id && l.carrierId && l.status !== "open" && !out.has(l.carrierId)) out.set(l.carrierId, { n: 1, lastT: w.t });
+  return [...out].map(([id, x]) => ({ id, ...x })).sort((a, b) => b.n - a.n || b.lastT - a.lastT);
+}
+
+/** Today's results: the spreads covered today less the fall-off charges, and how many of each. */
+export function deskToday(w: World, c: Company, days = 1): { fd: number; covered: number; lost: number } {
+  const from = (dayOf(w.t, w.cfg) - days + 1) * w.cfg.time.gameMinutesPerDay;
+  let fd = 0;
+  let covered = 0;
+  let lost = 0;
+  for (const r of deskResults(w, c)) {
+    if (r.t < from) continue;
+    fd += r.undone ? 0 : r.fd;
+    if (r.kind === "covered" && !r.undone) covered++;
+    if (r.kind === "lost") lost++;
+  }
+  return { fd, covered, lost };
+}
+
+/**
+ * The money on the desk: what the brokerage owes carriers (receivables.ts brokerBooks: loads moving at their pay and
+ * invoices delivered and unpaid), what shippers owe it (its invoices, and the shipper's pay on loads still moving), and the
+ * bond's room: what the bond still covers past what is owed and posted (apCapBlock's test).
+ */
+export function deskMoney(w: World, c: Company): { cashFd: number; toCarriersFd: number; fromShippersFd: number; bondFd: number; postedFd: number; roomFd: number } {
+  const book = brokerBooks(w).get(c.id);
+  const ap = book?.apFd ?? 0;
+  const posted = book?.postedFd ?? 0;
+  let fromShippers = 0;
+  for (const r of w.receivables) if (r.payeeId === c.id && r.holder === c.id && r.amountFd > 0.005) fromShippers += r.amountFd;
+  for (const l of w.loads.values()) if (l.brokerId === c.id && (l.status === "assigned" || l.status === "inTransit")) fromShippers += l.shipperRate * l.miles;
+  const bond = postedBondFd(c);
+  return { cashFd: w.ledger.balance(companyAccount(c.id)), toCarriersFd: ap, fromShippersFd: fromShippers, bondFd: bond, postedFd: posted, roomFd: bond - ap - posted };
+}
+
+/** How near the pickup the trucks are counted: about a short morning's run. */
+export const NEAR_MI = 150;
+
+/**
+ * Trucks free now near a load's pickup: idle, crewed, of the load's trailer, within NEAR_MI by the map's quick miles
+ * (world.ts placeMiles). A count only, every company's: nothing of any company's prices or books.
+ */
+export function freeNear(w: World, l: Load): number {
+  let n = 0;
+  for (const t of w.trucks) {
+    if (t.status !== "idle" || t.trailer !== l.equipment || !crewed(t)) continue;
+    if (placeMiles(w, t.place, l.originPlace) <= NEAR_MI) n++;
+  }
+  return n;
+}
+
+/**
+ * A load on the desk as a ticket: the shipper's pay, the rate carriers' loads like it clear near (board.ts clearsNear,
+ * the board's own figure), the posting now (the ceiling, which is the most it can clear at: board.refuseOverCeiling) and
+ * the spread at that posting.
+ */
+export function ticketOf(w: World, l: Load, marginPct?: number): { shipFd: number; shipPerMi: number; askPerMi: number; postPerMi: number; feeFd: number; fd: number } {
+  const shipFd = l.shipperRate * l.miles;
+  const postPerMi = marginPct !== undefined ? l.shipperRate * (1 - marginPct) : l.ceiling;
+  const feeFd = w.cfg.board.posterFeePct * shipFd;
+  return { shipFd, shipPerMi: l.shipperRate, askPerMi: clearsNear(w, l), postPerMi, feeFd, fd: shipFd - postPerMi * l.miles - feeFd };
+}
