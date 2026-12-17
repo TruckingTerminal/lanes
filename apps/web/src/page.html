@@ -51,17 +51,72 @@ p { margin: 0; }
 
 /* Controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: background 0.1s, border-color 0.1s; }
-.btn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg-panel)); }
-.btn.primary, .btn.on { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
-.btn.primary:hover, .btn.on:hover { background: color-mix(in srgb, var(--accent) 85%, white); }
-.btn.danger { border-color: var(--accent-danger); color: var(--accent-danger); }
-.btn.danger:hover { background: color-mix(in srgb, var(--accent-danger) 15%, var(--bg-panel)); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover { border-color: var(--border); }
 .btn.sm { min-height: 24px; padding: 2px 7px; font-size: 10px; }
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
-.btn[disabled]:hover { border-color: var(--border); background: var(--bg-panel); }
-.btn.primary[disabled]:hover { background: var(--accent); }
+/*
+ * The plates (page batch P33): every button but a ghost and a tab is a pixel plate drawn in code, from the first paint.
+ * Each plate is an SVG on a 2 px grid given to border-image as a nine-slice: stepped corners, a dark outline, a light top
+ * edge, a flat enamel face, a darker band and a two-step foot. Small buttons take a lighter plate: the top edge and a
+ * one-step foot. Hover lifts the face a step (only where there is a hover); pressed, the foot goes and the face darkens
+ * a step; disabled, the enamel goes flat and grey. Labels: dark on teal 10.4:1 (hover 12.2, pressed 8.0), cream on plum
+ * 7.9:1 (hover 7.2, pressed 10.2), cream on brick 5.9:1 (hover 5.1, pressed 7.2), disabled 4.3:1 and 5.1:1. The box,
+ * its border and its padding are as before, so nothing moves; the plate paints over the padding (border-image-width).
+ */
+:root {
+  --plate-ink: #0f0a14; --plate-on-lit: #1a1220; --plate-on-dark: #fff5e8; --plate-off-ink: #a68fa8; --plate-offlit-ink: #9fc4be;
+  --plate-primary: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%233fd9c4'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23c2fbf1'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%233fd9c4'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%2334c2ae'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%23238a7d'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%23175c56'/%3E%3C/svg%3E");
+  --plate-primary-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%2366e8d5'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23e2fff9'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%2366e8d5'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%2352d8c4'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%23279487'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%23196660'/%3E%3C/svg%3E");
+  --plate-primary-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%231d7a70'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%232fbfab'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%232fbfab'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%232fbfab'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%232fbfab'/%3E%3C/svg%3E");
+  --plate-sm-primary: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%233fd9c4'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23c2fbf1'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%233fd9c4'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23238a7d'/%3E%3C/svg%3E");
+  --plate-sm-primary-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%2366e8d5'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23e2fff9'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%2366e8d5'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23279487'/%3E%3C/svg%3E");
+  --plate-sm-primary-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%231d7a70'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%232fbfab'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%232fbfab'/%3E%3C/svg%3E");
+  --plate-secondary: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%235f3d82'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23a487c9'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%235f3d82'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23553676'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%233d2757'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%2328183a'/%3E%3C/svg%3E");
+  --plate-secondary-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%2366428a'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23bb9fe0'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%2366428a'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%235c3b7d'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%23432b5f'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%232c1a40'/%3E%3C/svg%3E");
+  --plate-secondary-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%232e1d44'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%234c2f68'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%234c2f68'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%234c2f68'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%234c2f68'/%3E%3C/svg%3E");
+  --plate-sm-secondary: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%235f3d82'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23a487c9'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%235f3d82'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%233d2757'/%3E%3C/svg%3E");
+  --plate-sm-secondary-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%2366428a'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23bb9fe0'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%2366428a'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23432b5f'/%3E%3C/svg%3E");
+  --plate-sm-secondary-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%232e1d44'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%234c2f68'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%234c2f68'/%3E%3C/svg%3E");
+  --plate-danger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%23a33e38'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23f09a80'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%23a33e38'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23933630'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%236c2422'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%23481716'/%3E%3C/svg%3E");
+  --plate-danger-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%23b0463e'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23ffb59b'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%23b0463e'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%239e3c35'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%23752725'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%234e1918'/%3E%3C/svg%3E");
+  --plate-danger-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%23561c1b'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%238f3430'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%238f3430'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%238f3430'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%238f3430'/%3E%3C/svg%3E");
+  --plate-sm-danger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%23a33e38'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23f09a80'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%23a33e38'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%236c2422'/%3E%3C/svg%3E");
+  --plate-sm-danger-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%23b0463e'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23ffb59b'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%23b0463e'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23752725'/%3E%3C/svg%3E");
+  --plate-sm-danger-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%23561c1b'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%238f3430'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%238f3430'/%3E%3C/svg%3E");
+  --plate-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%233a2e44'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%233d3148'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%233a2e44'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23352a3e'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%232a2132'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%23211a28'/%3E%3C/svg%3E");
+  --plate-sm-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%233a2e44'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%233d3148'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%233a2e44'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%232a2132'/%3E%3C/svg%3E");
+  --plate-offlit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v5h-1v1h-3v-1h-1v-5h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%232d4a4c'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23335a5b'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%232d4a4c'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%232a4547'/%3E%3Cpath d='M1 4h3v1h-3z' fill='%23203638'/%3E%3Cpath d='M1 5h3v1h-3z' fill='%231a2a2c'/%3E%3C/svg%3E");
+  --plate-sm-offlit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%232d4a4c'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%23335a5b'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%232d4a4c'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23203638'/%3E%3C/svg%3E");
+  --plate-panel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%231d1424'/%3E%3Cpath d='M2 1h1v1h-1z' fill='%234d3a5c'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%231d1424'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%23160f1c'/%3E%3C/svg%3E");
+  --plate-well: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h3v1h-3z' fill='%230b0710'/%3E%3Cpath d='M1 2h3v1h-3z' fill='%23140e1a'/%3E%3Cpath d='M1 3h3v1h-3z' fill='%233a2c46'/%3E%3C/svg%3E");
+  --plate-title: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20' viewBox='0 0 9 10' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h7v1h-7z' fill='%230f0a14'/%3E%3Cpath d='M0 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h1v1h-1z' fill='%233fd9c4'/%3E%3Cpath d='M2 1h5v1h-5z' fill='%23c2fbf1'/%3E%3Cpath d='M7 1h1v1h-1z' fill='%233fd9c4'/%3E%3Cpath d='M8 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 2h1v1h-1z' fill='%233fd9c4'/%3E%3Cpath d='M2 2h1v1h-1z' fill='%23ffffff'/%3E%3Cpath d='M3 2h5v1h-5z' fill='%233fd9c4'/%3E%3Cpath d='M8 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 3h7v1h-7z' fill='%233fd9c4'/%3E%3Cpath d='M8 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 4h7v1h-7z' fill='%2335c4b0'/%3E%3Cpath d='M8 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 5h7v1h-7z' fill='%2335c4b0'/%3E%3Cpath d='M8 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 6h7v1h-7z' fill='%2335c4b0'/%3E%3Cpath d='M8 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 7h7v1h-7z' fill='%23238a7d'/%3E%3Cpath d='M8 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 8h7v1h-7z' fill='%23175c56'/%3E%3Cpath d='M8 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 9h7v1h-7z' fill='%230f0a14'/%3E%3C/svg%3E");
+  --plate-title-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20' viewBox='0 0 9 10' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h7v1h-7z' fill='%230f0a14'/%3E%3Cpath d='M0 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h1v1h-1z' fill='%2366e8d5'/%3E%3Cpath d='M2 1h5v1h-5z' fill='%23e2fff9'/%3E%3Cpath d='M7 1h1v1h-1z' fill='%2366e8d5'/%3E%3Cpath d='M8 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 2h1v1h-1z' fill='%2366e8d5'/%3E%3Cpath d='M2 2h1v1h-1z' fill='%23ffffff'/%3E%3Cpath d='M3 2h5v1h-5z' fill='%2366e8d5'/%3E%3Cpath d='M8 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 3h7v1h-7z' fill='%2366e8d5'/%3E%3Cpath d='M8 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 4h7v1h-7z' fill='%2355d9c5'/%3E%3Cpath d='M8 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 5h7v1h-7z' fill='%2355d9c5'/%3E%3Cpath d='M8 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 6h7v1h-7z' fill='%2355d9c5'/%3E%3Cpath d='M8 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 7h7v1h-7z' fill='%23279487'/%3E%3Cpath d='M8 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 8h7v1h-7z' fill='%23196660'/%3E%3Cpath d='M8 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 9h7v1h-7z' fill='%230f0a14'/%3E%3C/svg%3E");
+  --plate-title-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20' viewBox='0 0 9 10' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h7v1h-7z' fill='%230f0a14'/%3E%3Cpath d='M0 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h7v1h-7z' fill='%231d7a70'/%3E%3Cpath d='M8 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 2h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 3h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 4h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 5h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 6h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 7h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 8h7v1h-7z' fill='%232fbfab'/%3E%3Cpath d='M8 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 9h7v1h-7z' fill='%230f0a14'/%3E%3C/svg%3E");
+  --plate-title-wait: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20' viewBox='0 0 9 10' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h7v1h-7z' fill='%230f0a14'/%3E%3Cpath d='M0 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 1h1v1h-1z' fill='%235f3d82'/%3E%3Cpath d='M2 1h5v1h-5z' fill='%23a487c9'/%3E%3Cpath d='M7 1h1v1h-1z' fill='%235f3d82'/%3E%3Cpath d='M8 1h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 2h1v1h-1z' fill='%235f3d82'/%3E%3Cpath d='M2 2h1v1h-1z' fill='%23c9b0e6'/%3E%3Cpath d='M3 2h5v1h-5z' fill='%235f3d82'/%3E%3Cpath d='M8 2h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 3h7v1h-7z' fill='%235f3d82'/%3E%3Cpath d='M8 3h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 4h7v1h-7z' fill='%23553676'/%3E%3Cpath d='M8 4h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 5h7v1h-7z' fill='%23553676'/%3E%3Cpath d='M8 5h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 6h7v1h-7z' fill='%23553676'/%3E%3Cpath d='M8 6h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 7h7v1h-7z' fill='%233d2757'/%3E%3Cpath d='M8 7h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M0 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 8h7v1h-7z' fill='%2328183a'/%3E%3Cpath d='M8 8h1v1h-1z' fill='%230f0a14'/%3E%3Cpath d='M1 9h7v1h-7z' fill='%230f0a14'/%3E%3C/svg%3E");
+}
+.btn:where(:not(.ghost, .tabs .btn)) {
+  --pl: var(--plate-secondary); --pl-hover: var(--plate-secondary-hover); --pl-press: var(--plate-secondary-press);
+  --pl-slice: 4 4 8 4; --pl-width: 4px 4px 8px 4px;
+  border-color: transparent; background: transparent; color: var(--plate-on-dark); text-shadow: 0 1px 0 var(--plate-ink);
+  border-image: var(--pl) var(--pl-slice) fill / var(--pl-width) / 0 stretch; image-rendering: pixelated;
+}
+.btn.sm:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-secondary); --pl-hover: var(--plate-sm-secondary-hover); --pl-press: var(--plate-sm-secondary-press); --pl-slice: 4; --pl-width: 4px; }
+.btn:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-primary); --pl-hover: var(--plate-primary-hover); --pl-press: var(--plate-primary-press); color: var(--plate-on-lit); text-shadow: none; }
+.btn.sm:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-primary); --pl-hover: var(--plate-sm-primary-hover); --pl-press: var(--plate-sm-primary-press); }
+.btn.danger:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-danger); --pl-hover: var(--plate-danger-hover); --pl-press: var(--plate-danger-press); color: var(--plate-on-dark); text-shadow: 0 1px 0 var(--plate-ink); }
+.btn.sm.danger:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-danger); --pl-hover: var(--plate-sm-danger-hover); --pl-press: var(--plate-sm-danger-press); }
+@media (hover: hover) {
+  .btn:where(:not(.ghost, .tabs .btn, [disabled])):hover { border-image-source: var(--pl-hover); }
+}
+.btn:where(:not(.ghost, .tabs .btn, [disabled])):active { border-image-source: var(--pl-press); }
+.btn[disabled]:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-off); color: var(--plate-off-ink); text-shadow: none; opacity: 1; filter: none; }
+.btn.sm[disabled]:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-off); }
+.btn[disabled]:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-offlit); color: var(--plate-offlit-ink); }
+.btn.sm[disabled]:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-offlit); }
+/* Keyboard focus: an apricot ring clear of the plate's outline (8.9:1 on the panel); ink on the paper. */
+.btn:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }
+:is(.delivered, .monthcard) .btn:focus-visible { outline-color: var(--ink); }
 .btn img.px { width: 16px; height: 16px; image-rendering: pixelated; }
 /* The painted tab icons (assets/icons, tools/icons.sh): little paintings, so they scale smoothly. */
 .btn img.tabpic { width: 28px; height: 28px; margin: -4px 0; image-rendering: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
@@ -94,6 +149,7 @@ html[data-motion="full"] .badge.live::before { animation: blink 2s steps(2, end)
 .card .card.walk .btn, html[data-kit] .card .card.walk .btn { background: transparent; border: 2px solid var(--accent); border-image: none; color: var(--accent); }
 .card .card.walk .btn:hover, html[data-kit] .card .card.walk .btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .card .card.walk .btn::after { content: none; }
+.card .card.walk .btn { text-shadow: none; }
 .walkbody { display: flex; gap: 10px; align-items: flex-start; }
 .card.walk .welcome { max-width: 100%; justify-self: center; image-rendering: pixelated; }
 .walkbody .walktext { min-width: 0; flex: 1; display: grid; gap: 6px; }
@@ -158,9 +214,10 @@ canvas.portrait { display: block; }
  * Calm and Still don't.
  */
 .btn { position: relative; overflow: hidden; }
-.btn::after { content: ""; position: absolute; top: -40%; bottom: -40%; width: 30%; left: -60%; background: linear-gradient(100deg, transparent, color-mix(in srgb, white 35%, transparent), transparent); transform: skewX(-20deg); pointer-events: none; }
+/* The gleam: two hard pixel bands, laid over the enamel (overlay leaves the dark outline dark). */
+.btn::after { content: ""; position: absolute; top: -40%; bottom: -40%; width: 30%; left: -60%; background: linear-gradient(90deg, transparent 0 20%, rgba(255, 255, 255, 0.55) 20% 55%, transparent 55% 70%, rgba(255, 255, 255, 0.4) 70% 82%, transparent 82%); mix-blend-mode: overlay; transform: skewX(-20deg); pointer-events: none; }
 html[data-motion="full"] .btn.primary::after { animation: btn-gleam 600ms ease-in-out 1; }
-html[data-motion="full"] .btn:hover::after { animation: btn-gleam-hover 600ms ease-in-out 1; }
+@media (hover: hover) { html[data-motion="full"] .btn:hover::after { animation: btn-gleam-hover 600ms ease-in-out 1; } }
 @keyframes btn-gleam { 0% { left: -60%; } 100% { left: 130%; } }
 @keyframes logo-gleam { 0% { left: -40%; } 100% { left: 130%; } }
 @keyframes btn-gleam-hover { 0% { left: -60%; } 100% { left: 130%; } }
@@ -277,6 +334,10 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 /* R6: a truck card's secondary actions under ⋯ on a phone, a 44 px target. */
 .overflow > summary { list-style: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .overflow > summary::-webkit-details-marker { display: none; }
+/* Page batch P33: the ⋯ takes the small plum plate, so it reads as one of the card's buttons (its box as before). */
+.overflow > summary { border-color: transparent; border-image: var(--plate-sm-secondary) 4 fill / 4px / 0 stretch; image-rendering: pixelated; color: var(--plate-on-dark); }
+@media (hover: hover) { .overflow > summary:hover { border-image-source: var(--plate-sm-secondary-hover); } }
+.overflow[open] > summary { border-image-source: var(--plate-sm-secondary-press); }
 .overflow[open] { flex-basis: 100%; }
 /* Page batch P16, item 10(c): the truck card's ⋯ is not drawn when its row holds nothing (home time, a leased truck). */
 .overflow:has(> .row:empty) { display: none; }
@@ -324,9 +385,21 @@ html:not([data-motion="full"]) .flash { animation: none; outline: 2px solid var(
 .menudd > summary { list-style: none; font-size: 16px; min-width: 36px; }
 .menudd > summary::-webkit-details-marker { display: none; }
 .menudd-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: grid; min-width: 220px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
-.menudd-list button { text-align: left; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--border); background: transparent; cursor: pointer; }
-.menudd-list button:last-child { border-bottom: 0; }
-.menudd-list button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* Page batch P33: the menu's rows, 44 px, each with its drawn icon; lit on hover and on keyboard focus (a teal bar at
+   the left, the plum lifted, the icon in teal). */
+.menudd-list .menurow { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text-primary); font-size: 13px; text-align: left; cursor: pointer; }
+.menudd-list .menurow:last-child { border-bottom: 0; }
+.menurow .pxmark, .motionlabel .pxmark { flex: none; color: var(--text-dim); }
+.menurow:focus-visible { outline: 2px solid #f8b878; outline-offset: -4px; }
+.menurow:focus-visible, .menurow:active { background: #3a2a4a; box-shadow: inset 3px 0 0 var(--accent); }
+.menurow:focus-visible .pxmark, .menurow:active .pxmark { color: var(--accent); }
+@media (hover: hover) {
+  .menurow:hover { background: #3a2a4a; box-shadow: inset 3px 0 0 var(--accent); }
+  .menurow:hover .pxmark { color: var(--accent); }
+}
+.menudd > summary .pxmark, .titlemenu .pxmark { display: block; }
+/* On a phone the open menu stands over the panel's sheet (z 12) and the tab bar (z 15); the bar's own layer held it under them. */
+.topbar:has(.menudd[open]) { z-index: 16; }
 /*
  * The painted frames and buttons (the menu system §1.2–1.6, step 3). kitcss.ts cuts each nine-slice piece out of the
  * kit atlas into a custom property and sets html[data-kit] once they're in; until then, and wherever the kit is
@@ -345,19 +418,9 @@ html[data-kit] .confirmsheet { border-image: var(--frame-dialog) var(--frame-dia
 :is(.delivered, .monthcard) { --text-primary: var(--ink); --text-secondary: #4f3e52; --text-dim: #66546a; --accent: #1d6b60; --accent-success: var(--ink-green); --accent-danger: var(--ink-red); --accent-warn: #8a4b06; --border: #c9b79f; --bg-input: #e8d9c2; background: var(--paper); color: var(--ink); }
 html[data-kit] :is(.delivered, .monthcard) { image-rendering: pixelated; border-color: transparent; border-image: var(--frame-paper) var(--frame-paper-slice) / var(--frame-paper-width) / 4px stretch; }
 /* Page batch P13, item 2: whatever sits inside the paper (Julia's step card, a confirm row, a fold, a badge, a button) reads
-   as part of it: the panel and background tokens turn to paper too, and text on the accent turns to paper. The kit's
-   painted buttons keep their dark enamel, so their words take the paper's colour there. */
+   as part of it: the panel and background tokens turn to paper too, and text on the accent turns to paper. The plates
+   keep their own enamel and their own label colours on the paper (page batch P33), so nothing there takes the paper's. */
 :is(.delivered, .monthcard) { --bg-primary: var(--paper); --bg-secondary: #e8d9c2; --bg-panel: var(--paper); --bg-input-alt: #e8d9c2; --text-on-accent: var(--paper); }
-html[data-kit] :is(.delivered, .monthcard) .btn:where(:not(.ghost, .primary, .tabs .btn, .seg .btn, .speeds .btn)), html[data-kit] :is(.delivered, .monthcard) .btn.danger:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { color: var(--paper); }
-/* Buttons (§2.3): the painted enamel, its face stretched (fill); pressed at once, no shrink; disabled desaturated. Tabs,
-   segments and ghost buttons stay code. */
-html[data-kit] .btn:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { image-rendering: pixelated; border-color: transparent; background: transparent; border-image: var(--button-secondary) var(--button-secondary-slice) fill / var(--button-secondary-width) / 0 stretch; }
-html[data-kit] .btn:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)):active { border-image-source: var(--button-secondary-press); }
-html[data-kit] .btn.primary:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { border-image: var(--button-primary) var(--button-primary-slice) fill / var(--button-primary-width) / 0 stretch; }
-html[data-kit] .btn.primary:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)):active { border-image-source: var(--button-primary-press); }
-html[data-kit] .btn.danger:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { color: var(--text-primary); border-image: var(--button-danger) var(--button-danger-slice) fill / var(--button-danger-width) / 0 stretch; }
-html[data-kit] .btn.danger:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)):active { border-image-source: var(--button-danger-press); }
-.btn[disabled] { filter: saturate(0.3); opacity: 0.5; }
 /* The kit's icons (ui/KitIcon.tsx): smooth from 96 px; the active phone tab plays its lit loop once and rests lit. */
 .kicon { display: inline-block; flex: none; background-repeat: no-repeat; image-rendering: auto; vertical-align: middle; }
 html[data-motion="full"] .kicon.lit { animation: kit-lit var(--lit-ms, 625ms) steps(var(--lit-steps, 4), end) 1 forwards; }
@@ -430,9 +493,16 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 @keyframes hero-in { from { opacity: 0; } }
 /* The Motion setting in the ≡ menu (the menu system §2.6): a label, three segments, a line of help. */
 .motionset { display: grid; gap: 6px; padding: 10px 14px 12px; border-bottom: 1px solid var(--border); max-width: 280px; }
-.motionset .seg { display: flex; gap: 4px; }
-.menudd-list .motionset .btn { flex: 1 1 0; padding: 4px 6px; border: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; }
-.menudd-list .motionset .btn.on { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
+.motionlabel { display: flex; align-items: center; gap: 12px; }
+/* Page batch P33: one joined control of three in a sunk well; the chosen one is lit, the teal plate with its dark word. */
+.motionset .seg.motionseg { display: flex; gap: 0; padding: 0; border: 1px solid transparent; border-image: var(--plate-well) 4 fill / 4px / 0 stretch; image-rendering: pixelated; }
+.motionseg .segbtn { flex: 1 1 0; min-height: 32px; padding: 0 6px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.motionseg .segbtn + .segbtn:not(.on) { box-shadow: inset 2px 0 0 var(--plate-ink); }
+.motionseg .segbtn.on + .segbtn { box-shadow: none; }
+.motionseg .segbtn.on { border-image: var(--plate-sm-primary) 4 fill / 4px / 0 stretch; color: var(--plate-on-lit); cursor: default; }
+.motionseg .segbtn:focus-visible { outline: 2px solid #f8b878; outline-offset: 0; }
+@media (max-width: 899px) { .motionseg .segbtn { min-height: 40px; } }
+@media (hover: hover) { .motionseg .segbtn:not(.on):hover { color: var(--text-primary); background: #2a1e34; } }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand img.px { height: 30px; width: auto; }
 .brand .sub { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; }
@@ -441,7 +511,7 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .speeds .btn { min-width: 34px; padding: 3px 5px; }
 /* Client batch 8b item 13 (the exploit hunter: "PAUSED looked greyed out", and twice it seemed paused when it wasn't):
    the speed in force is steady and marked, never breathing like a live tab, and the others read as plain choices. */
-.speeds .btn.on { animation: none; box-shadow: inset 0 0 0 2px var(--text-on-accent); }
+.speeds .btn.on { animation: none; }
 .speeds .btn.on::before { content: "● "; }
 .stats { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-left: auto; }
 .stat { display: inline-flex; gap: 6px; align-items: center; font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
@@ -538,14 +608,55 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 /* The login (S0): the loop, one action under it, a corner "≡". */
 .title { position: fixed; inset: 0; overflow: hidden; background: #090c17; }
 .title > canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0; }
-.titleaction { position: absolute; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 2; display: grid; justify-items: center; gap: 8px; min-height: 56px; }
-.titleaction p { margin: 0; padding: 6px 10px; border-radius: var(--radius); background: color-mix(in srgb, #090c17 70%, transparent); }
-.titleaction .btn { min-height: 44px; }
+.titleaction { position: absolute; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 2; display: grid; justify-items: center; gap: 10px; min-height: 56px; }
 /* Client batch 8b item 26 (the phone's Dealer: "RDER THE RIG (REPLACES YOUR LEASE) · 192.3", clipped at both ends): a buy
    row's buttons wrap their words inside the panel's width instead of running out of it. */
 .buy .btn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.25; }
-/* CONTINUE with a long company name wraps inside the screen (the diaries: it ran off a phone's right edge). */
-.titleaction .btn { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+/*
+ * The title's menu (page batch P33). A soft darkening at the painting's foot seats the plates (the truck, the road and
+ * the logo stay clear). The main action is one large plate, the 2 px grid drawn at 3 px, ringed in apricot: the word in
+ * the heading face, and for Continue the company and the day under it on one line, cut with an ellipsis (the button's
+ * name stays the whole sentence). A state that waits on the world is the calm plum plate with three dots. The second
+ * actions sit under it in the plum plate; the replace question on a dark panel of its own.
+ */
+.title::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; height: min(32vh, 220px); background: linear-gradient(rgba(12, 8, 18, 0), rgba(12, 8, 18, 0.6)); pointer-events: none; }
+.titleaction .titlemain { --pl: var(--plate-title); --pl-hover: var(--plate-title-hover); --pl-press: var(--plate-title-press); display: flex; align-items: center; justify-content: center; gap: 16px; width: min(100%, 420px); max-width: 100%; min-height: 72px; margin: 0; padding: 4px 24px 13px; border: 1px solid transparent; border-image: var(--pl) 6 8 12 8 fill / 9px 12px 18px 12px / 0 stretch; image-rendering: pixelated; color: var(--plate-on-lit); font: 600 26px/1.1 var(--font-display, var(--font-body)); letter-spacing: 0.02em; text-transform: none; text-shadow: none; white-space: nowrap; filter: drop-shadow(3px 0 0 #f8b878) drop-shadow(-3px 0 0 #f8b878) drop-shadow(0 -3px 0 #f8b878) drop-shadow(0 3px 0 #f8b878) drop-shadow(0 6px 0 rgba(8, 5, 12, 0.45)); }
+.titlemain .tmtext { display: grid; min-width: 0; text-align: left; }
+.titlemain .tmhead { overflow: hidden; text-overflow: ellipsis; }
+.titlemain .tmsub { display: flex; min-width: 0; white-space: nowrap; font: 600 13px/1.3 var(--font-body); letter-spacing: 0; }
+.titlemain .tmlead { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.titlemain .tmtail { flex: none; white-space: pre; }
+.titlemain .pxmark { flex: none; }
+.titleaction .titlemain.wait { --pl: var(--plate-title-wait); color: var(--plate-on-dark); text-shadow: 0 2px 0 var(--plate-ink); cursor: default; filter: drop-shadow(0 6px 0 rgba(8, 5, 12, 0.45)); }
+html[data-motion="full"] .titlemain.wait .pxmark path { animation: wait-dot 1.2s steps(1, end) infinite; }
+html[data-motion="full"] .titlemain.wait .pxmark path:nth-child(2) { animation-delay: 0.4s; }
+html[data-motion="full"] .titlemain.wait .pxmark path:nth-child(3) { animation-delay: 0.8s; }
+/* Full lights the dots in turn; Calm and Still show the three at rest. */
+@keyframes wait-dot { 0% { opacity: 1; } 33%, 100% { opacity: 0.35; } }
+.titlesecond { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
+.titlesecond .btn { min-height: 44px; min-width: 160px; padding: 8px 16px; font-size: 12px; filter: drop-shadow(0 4px 0 rgba(8, 5, 12, 0.45)); }
+.titlepanel { width: min(100%, 460px); margin: 0; padding: 10px 16px 12px; border: 1px solid transparent; border-image: var(--plate-panel) 4 fill / 4px / 0 stretch; image-rendering: pixelated; color: var(--text-primary); text-align: center; overflow-wrap: anywhere; }
+.titlenote { font-size: 13px; color: var(--text-secondary); }
+.titleask { display: grid; justify-items: center; gap: 12px; padding: 16px 16px 18px; }
+.titleask p { font-size: 15px; }
+.titlemenu .fsbtn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; }
+@media (max-width: 899px) {
+  .titleaction .titlemain { width: min(100%, 440px); gap: 12px; padding-left: 18px; padding-right: 18px; font-size: min(26px, 6.2vw); }
+  .titlesecond .btn { flex: 1 1 160px; }
+}
+/* The narrowest phones: a smaller arrow and margin, so the longest one-line state ("Starting the world…") stays whole. */
+@media (max-width: 360px) {
+  .titleaction .titlemain { gap: 10px; padding-left: 14px; padding-right: 14px; letter-spacing: 0; }
+  .titleaction .titlemain .pxmark:not(.wait) { width: 18px; height: 18px; }
+}
+/* A phone on its side: the second actions beside the main plate, both low, so the painting's road stays in view. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .titleaction { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .titleaction > .titlepanel { flex: 0 1 460px; }
+  .titleaction > .titlenote { flex-basis: 100%; max-width: 460px; }
+  .titlesecond { flex-direction: column; }
+  .titlesecond .btn { flex: none; }
+}
 .row.center, .stack.center { justify-content: center; justify-items: center; text-align: center; }
 .starting { font-family: var(--font-mono); color: var(--text-secondary); margin: 12px 0; }
 .titlemenu { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 2; }
@@ -581,7 +692,7 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .dispatcherform label.label > input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
 /* Page batch P1, B3: an order-changing way out reads what it changes on a second line, in plain type. */
 .btn.twoline { flex-direction: column; gap: 2px; white-space: normal; }
-.btn.twoline .btnnote { font-family: var(--font-body); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 0.85; }
+.btn.twoline .btnnote { font-family: var(--font-body); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 /* Page batch P1, C2: Stop empty runs sits under the notice it withdraws. */
 .noticeline + .btn.stopruns { align-self: flex-start; min-height: 40px; white-space: normal; }
 /* The Next load cards' fold (ui/LimitsUI.tsx NextLoads): a button under the first card. */

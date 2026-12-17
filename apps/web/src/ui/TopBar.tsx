@@ -1,7 +1,7 @@
 import { costChip, costChipText, onCostChip } from "../moneymotion.js";
 import { KitIcon } from "./KitIcon.js";
 import { MENUS } from "../copy-menus.js";
-import { motion, MOTIONS, setMotion } from "../motion.js";
+import { motion, MOTIONS, setMotion, type Motion } from "../motion.js";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { companyAccount, type Company } from "@lanes/engine";
@@ -16,6 +16,7 @@ import { Badge, Btn } from "./bits.js";
 import { FIXES } from "../copy-fixes.js";
 import { TwoTap } from "./SitsUI.js";
 import { choosing } from "./ChooseHub.js";
+import { PixelMark, type MarkName } from "./PixelMark.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
@@ -259,33 +260,54 @@ function Speeds(): JSX.Element {
   );
 }
 
-/** "≡": the title screen, full screen and the report form (and, for the owner in a test world, the way back to the live one). */
+/** The ≡ menu's rows in order (the Motion setting sits after full screen): each its words, its drawn icon and its action. */
+export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean }): { key: string; label: string; icon: MarkName; run: () => void }[] {
+  const rows: { key: string; label: string; icon: MarkName; run: () => void }[] = [{ key: "title", label: "Title screen", icon: "title", run: H.showMenu }];
+  if (o.fs) rows.push({ key: "fs", label: o.fsOn ? "Exit full screen" : "Full screen", icon: o.fsOn ? "unfull" : "full", run: toggleFullscreen });
+  rows.push({
+    key: "report",
+    label: "Report a bug or an idea",
+    icon: "report",
+    run: () => {
+      S.reportKind = "bug";
+      S.reporting = true;
+      bumpData();
+    },
+  });
+  if (o.backToLive) rows.push({ key: "live", label: "Back to the live world", icon: "back", run: H.backToLive });
+  return rows;
+}
+
+/**
+ * "≡": the title screen, full screen and the report form (and, for the owner in a test world, the way back to the live
+ * one). Page batch P33: rows of 44 px, each with its drawn icon, lit on hover and on keyboard focus.
+ */
 function Menu(): JSX.Element {
   const close = (ev: MouseEvent) => (ev.currentTarget as HTMLElement).closest("details")?.removeAttribute("open");
-  const item = (label: string, run: () => void) => (
+  const rows = menuRows({ fs: fsEnabled(), fsOn: fsActive(), backToLive: S.game?.kind === "test" && Boolean(S.live) });
+  const row = (r: (typeof rows)[number]) => (
     <button
       type="button"
+      class="menurow"
+      key={r.key}
       onClick={(ev) => {
         close(ev);
-        run();
+        r.run();
       }}
     >
-      {label}
+      <PixelMark name={r.icon} />
+      <span>{r.label}</span>
     </button>
   );
   return (
     <details class="menudd">
-      <summary class="btn sm tap40" aria-label="Menu">≡</summary>
+      <summary class="btn sm tap40" aria-label="Menu">
+        <PixelMark name="menu" />
+      </summary>
       <div class="menudd-list">
-        {item("Title screen", H.showMenu)}
-        {fsEnabled() ? item(fsActive() ? "Exit full screen" : "Full screen", toggleFullscreen) : null}
+        {rows.filter((r) => r.key === "title" || r.key === "fs").map(row)}
         <MotionSetting />
-        {item("Report a bug or an idea", () => {
-          S.reportKind = "bug";
-          S.reporting = true;
-          bumpData();
-        })}
-        {S.game?.kind === "test" && S.live ? item("Back to the live world", H.backToLive) : null}
+        {rows.filter((r) => r.key !== "title" && r.key !== "fs").map(row)}
       </div>
     </details>
   );
@@ -314,22 +336,28 @@ function CostChip(): JSX.Element | null {
  */
 function MotionSetting(): JSX.Element {
   useData();
-  const now = motion();
+  return (
+    <MotionChoice
+      now={motion()}
+      pick={(m) => {
+        setMotion(m);
+        bumpData();
+      }}
+    />
+  );
+}
+
+/** The Motion row (page batch P33): its label, one joined control of three with the chosen one lit, a line of help. */
+export function MotionChoice({ now, pick }: { now: Motion; pick: (m: Motion) => void }): JSX.Element {
   return (
     <div class="motionset" role="group" aria-label={MENUS.motionLabel}>
-      <span class="label">{MENUS.motionLabel}</span>
-      <div class="seg">
+      <span class="label motionlabel">
+        <PixelMark name="motion" />
+        {MENUS.motionLabel}
+      </span>
+      <div class="seg motionseg">
         {MOTIONS.map((m) => (
-          <button
-            type="button"
-            key={m}
-            class={cls("btn sm", now === m && "on")}
-            aria-pressed={now === m}
-            onClick={() => {
-              setMotion(m);
-              bumpData();
-            }}
-          >
+          <button type="button" key={m} class={cls("segbtn", now === m && "on")} aria-pressed={now === m} onClick={() => pick(m)}>
             {MENUS.motionChoice[m]}
           </button>
         ))}

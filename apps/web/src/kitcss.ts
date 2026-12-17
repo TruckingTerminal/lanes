@@ -1,12 +1,13 @@
 import { atlasUrl, kitData, sliceOf, type Atlas, type Piece } from "./menuart.js";
 
 /**
- * The painted frames and buttons (studio/specs/menu-system.md §1.2, step 3): CSS `border-image` takes a whole image, never
- * a region of an atlas, so once the kit atlas has decoded each nine-slice piece is cut into its own image and given to
- * CSS as custom properties on <html>: `--frame-card`, `--frame-card-slice`, `--button-primary`, … (page.html's rules
- * read them, with today's 1 px borders until they're set). Once a page; nothing redraws.
+ * The painted frames (studio/specs/menu-system.md §1.2, step 3): CSS `border-image` takes a whole image, never a region
+ * of an atlas, so once the kit atlas has decoded each nine-slice piece is cut into its own image and given to CSS as
+ * custom properties on <html>: `--frame-card`, `--frame-card-slice`, … (page.html's rules read them, with today's 1 px
+ * borders until they're set). Once a page; nothing redraws. The buttons are not cut from the kit: their plates are drawn
+ * in page.html's CSS (page batch P33), there from the first paint.
  */
-export const FRAME_PIECES = ["frame-panel", "frame-card", "frame-dialog", "frame-ticket", "frame-toast", "frame-sheet", "frame-clipboard", "frame-paper", "button-primary", "button-primary-press", "button-secondary", "button-secondary-press", "button-danger", "button-danger-press"] as const;
+export const FRAME_PIECES = ["frame-panel", "frame-card", "frame-dialog", "frame-ticket", "frame-toast", "frame-sheet", "frame-clipboard", "frame-paper"] as const;
 
 /** The custom properties for one piece: its image, and its slice as CSS reads it ("12 12 0 12"). */
 export function pieceVars(name: string, p: Piece, url: string): Record<string, string> {

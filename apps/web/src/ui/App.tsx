@@ -1,6 +1,6 @@
 import { applyKitFrames } from "../kitcss.js";
 import { moving } from "../motion.js";
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { drawLoadingRoad, drawTitleScene, TITLE_H, TITLE_W } from "../art.js";
 import { drawTitleShots, TITLE_FRAME_H, TITLE_FRAME_W, titleFrame } from "../title.js";
@@ -10,11 +10,12 @@ import { drawText } from "../font.js";
 import { loadingStrip, LOOP_FPS } from "../mapart.js";
 import { LOGO_TITLE, LOGO_TITLE_H, LOGO_W } from "../assets.js";
 import { GameScreen } from "./Shell.js";
-import { fsEnabled, S, TEST_BUILD, toggleFullscreen, useData } from "../state.js";
+import { fsActive, fsEnabled, S, TEST_BUILD, toggleFullscreen, useData } from "../state.js";
 import { LOGIN } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { weekdayDate } from "../format.js";
 import { Btn } from "./bits.js";
+import { PixelMark } from "./PixelMark.js";
 
 /** The whole screen: title, loading, or the game. */
 export function App(): JSX.Element {
@@ -101,50 +102,105 @@ function TitleScreen(): JSX.Element {
   );
 }
 
+/**
+ * The title's main plate splits "Continue · company · date" (copy.ts LOGIN) into its word and the line under it: the word
+ * large, the company and the day small on one line. The button's accessible name stays the whole sentence.
+ */
+export function continueParts(full: string): { head: string; sub: string } {
+  const at = full.indexOf(" · ");
+  return at < 0 ? { head: full, sub: "" } : { head: full.slice(0, at), sub: full.slice(at + 3) };
+}
+
+/** The line under Continue in two parts: a long company name gives way (its ellipsis) before the day, kept whole. */
+export function subParts(sub: string): { lead: string; tail: string } {
+  const last = sub.lastIndexOf(" · ");
+  return last < 0 ? { lead: sub, tail: "" } : { lead: sub.slice(0, last), tail: sub.slice(last) };
+}
+
+/**
+ * The title's main action (page batch P33): one large plate, ~72 px. With a line under it (Continue), the accessible name
+ * is the whole sentence. `wait` is a state that waits on the world (Connecting…, Not open yet, Update in progress,
+ * Starting the world…): the calm dusk plate with three dots, never the disabled grey.
+ */
+export function TitleMain({ text, sub, label, onClick, wait, title }: { text: string; sub?: string; label?: string; onClick?: () => void; wait?: boolean; title?: string }): JSX.Element {
+  return (
+    <button type="button" class={wait ? "btn primary titlemain wait" : "btn primary titlemain"} disabled={wait} title={title} aria-label={label} onClick={onClick}>
+      <span class="tmtext">
+        <span class="tmhead">{text}</span>
+        {sub ? (
+          <span class="tmsub">
+            <span class="tmlead">{subParts(sub).lead}</span>
+            <span class="tmtail">{subParts(sub).tail}</span>
+          </span>
+        ) : null}
+      </span>
+      {wait ? <PixelMark name="wait" px={3} class="wait" /> : <PixelMark name="go" px={3} />}
+    </button>
+  );
+}
+
 function TitleAction(): JSX.Element {
   const m = (S.screen as Extract<typeof S.screen, { kind: "title" }>).menu;
   const [confirm, setConfirm] = useState(false);
   const lw = S.live;
   switch (m.kind) {
     case "connecting":
-      return <Btn primary disabled>{LOGIN.connecting}</Btn>;
+      return <TitleMain wait text={LOGIN.connecting} />;
     case "signin":
-      return <Btn primary onClick={H.retry}>{LOGIN.signIn}</Btn>;
-    case "unreachable":
-      return <Btn primary onClick={H.retry}>{LOGIN.unreachable}</Btn>;
+      return <TitleMain text={LOGIN.signIn} onClick={H.retry} />;
+    case "unreachable": {
+      // "Can't reach the world · Retry" as Continue is drawn: the words large, Retry under them (one line ran past a phone).
+      const p = continueParts(LOGIN.unreachable);
+      return <TitleMain text={p.head} sub={p.sub} label={LOGIN.unreachable} onClick={H.retry} />;
+    }
     case "notopen":
-      return <Btn primary disabled>{LOGIN.notOpen}</Btn>;
+      return <TitleMain wait text={LOGIN.notOpen} />;
     case "update":
-      return <Btn primary disabled title={LOGIN.updateHover(m.theirs, RULESET)}>{LOGIN.update}</Btn>;
+      return <TitleMain wait text={LOGIN.update} title={LOGIN.updateHover(m.theirs, RULESET)} />;
     case "openworld":
       return (
-        <div class="row center">
-          <Btn primary onClick={H.openWorld}>{LOGIN.openWorld}</Btn>
-          <TestButton />
-        </div>
+        <>
+          <TitleMain text={LOGIN.openWorld} onClick={H.openWorld} />
+          <TitleSecond>
+            <TestButton />
+          </TitleSecond>
+        </>
       );
     case "starting":
-      return <p class="starting">{LOGIN.starting}</p>;
-    case "ready":
-    case "menu":
-      if (m.kind === "menu" && S.game?.kind === "test") break;
       return (
-        <div class="row center">
-          <Btn primary onClick={H.enterWorld}>{lw?.player ? LOGIN.continueLive(lw.player.name, weekdayDate(Math.floor(lw.w.t / 1440))) : LOGIN.enter}</Btn>
-          <TestButton />
-        </div>
+        <p class="starting titlemain wait" role="status">
+          <span class="tmtext">
+            <span class="tmhead">{LOGIN.starting}</span>
+          </span>
+          <PixelMark name="wait" px={3} class="wait" />
+        </p>
       );
+    case "ready":
+    case "menu": {
+      if (m.kind === "menu" && S.game?.kind === "test") break;
+      const full = lw?.player ? LOGIN.continueLive(lw.player.name, weekdayDate(Math.floor(lw.w.t / 1440))) : null;
+      const parts = full ? continueParts(full) : null;
+      return (
+        <>
+          {parts ? <TitleMain text={parts.head} sub={parts.sub} label={full!} onClick={H.enterWorld} /> : <TitleMain text={LOGIN.enter} onClick={H.enterWorld} />}
+          <TitleSecond>
+            <TestButton />
+          </TitleSecond>
+        </>
+      );
+    }
     default:
       break;
   }
   // The test build (and the owner's test world): Continue, and a new world that asks once before it replaces one.
   const current = S.test?.player ? { name: S.test.player.name, day: Math.floor(S.test.w.t / 1440), go: H.backToTest } : S.savedTest ? { name: S.savedTest.name, day: S.savedTest.day, go: H.continueTest } : null;
   if (confirm && current) {
+    // The question on a panel of its own over the painting: Replace it in brick, Keep it in plum.
     return (
-      <div class="stack center">
+      <div class="titlepanel titleask" role="group" aria-label={LOGIN.replaces(current.name)}>
         <p>{LOGIN.replaces(current.name)}</p>
-        <div class="row center">
-          <Btn primary onClick={H.openTest}>{LOGIN.replace}</Btn>
+        <div class="titlesecond">
+          <Btn danger onClick={H.openTest}>{LOGIN.replace}</Btn>
           <Btn onClick={() => setConfirm(false)}>{LOGIN.keep}</Btn>
         </div>
       </div>
@@ -152,36 +208,49 @@ function TitleAction(): JSX.Element {
   }
   // Why the saved world was set aside, standing on the title until a new world starts (QA client 5).
   const note = S.titleNote === "stale" ? PENDING.titleStale : S.titleNote === "unreadable" ? PENDING.titleUnreadable : null;
+  const full = current ? LOGIN.continueTest(current.name, weekdayDate(current.day)) : null;
+  const parts = full ? continueParts(full) : null;
   return (
     <>
-      {note ? <p class="titlenote">{note}</p> : null}
-    <div class="row center">
-      {current ? (
-        <Btn primary onClick={current.go}>
-          {LOGIN.continueTest(current.name, weekdayDate(current.day))}
-        </Btn>
+      {note ? <p class="titlenote titlepanel">{note}</p> : null}
+      {current && parts ? <TitleMain text={parts.head} sub={parts.sub} label={full!} onClick={current.go} /> : <TitleMain text={LOGIN.newTest} onClick={H.openTest} />}
+      {current || S.live ? (
+        <TitleSecond>
+          {current ? <Btn onClick={() => setConfirm(true)}>{LOGIN.newTest}</Btn> : null}
+          {S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}
+        </TitleSecond>
       ) : null}
-      <Btn primary={!current} onClick={() => (current ? setConfirm(true) : H.openTest())}>
-        {LOGIN.newTest}
-      </Btn>
-      {S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}
-    </div>
     </>
   );
 }
 
-/** The owner's way to a private test world from the live page. */
-function TestButton(): JSX.Element | null {
-  return S.platform.owner && !TEST_BUILD ? <Btn ghost onClick={H.showTestMenu}>{LOGIN.testWorld}</Btn> : null;
+/** The row under the main plate: the second actions, smaller, in the plum plate. */
+function TitleSecond({ children }: { children?: ComponentChildren }): JSX.Element {
+  return <div class="titlesecond">{children}</div>;
 }
 
-/** "≡" in the title's corner: full screen (and, with a world open, the report form's way in from the game). */
+/** The owner's way to a private test world from the live page. */
+function TestButton(): JSX.Element | null {
+  return S.platform.owner && !TEST_BUILD ? <Btn onClick={H.showTestMenu}>{LOGIN.testWorld}</Btn> : null;
+}
+
+/** The title's corner: full screen, a 40 px plate with the drawn corners (inward while the page is full screen). */
 function TitleMenuButton(): JSX.Element | null {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1);
+    document.addEventListener("fullscreenchange", on);
+    document.addEventListener("webkitfullscreenchange", on);
+    return () => {
+      document.removeEventListener("fullscreenchange", on);
+      document.removeEventListener("webkitfullscreenchange", on);
+    };
+  }, []);
   if (!fsEnabled()) return null;
   return (
     <div class="titlemenu">
-      <Btn sm ghost title={LOGIN.fullScreen} onClick={toggleFullscreen}>
-        <span aria-label={LOGIN.fullScreen}>≡</span>
+      <Btn sm class="fsbtn" title={LOGIN.fullScreen} label={LOGIN.fullScreen} onClick={toggleFullscreen}>
+        <PixelMark name={fsActive() ? "unfull" : "full"} />
       </Btn>
     </div>
   );

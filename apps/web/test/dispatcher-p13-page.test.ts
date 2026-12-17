@@ -200,10 +200,12 @@ describe("the producer's review: Julia's board step and every red line say no 'a
 });
 
 describe("2: Julia's step on the paper", () => {
-  it("both paper blocks turn the panel tokens to paper, text on the accent and the dark buttons' words to paper", () => {
+  it("both paper blocks turn the panel tokens to paper and text on the accent to paper; the plates keep their own words", () => {
     const page = src("page.html");
     expect(page).toContain(":is(.delivered, .monthcard) { --bg-primary: var(--paper); --bg-secondary: #e8d9c2; --bg-panel: var(--paper); --bg-input-alt: #e8d9c2; --text-on-accent: var(--paper); }");
-    expect(page).toContain("html[data-kit] :is(.delivered, .monthcard) .btn:where(:not(.ghost, .primary, .tabs .btn, .seg .btn, .speeds .btn)), html[data-kit] :is(.delivered, .monthcard) .btn.danger:where(:not(.ghost, .tabs .btn, .seg .btn, .speeds .btn)) { color: var(--paper); }");
+    // Page batch P33: the plates keep their own enamel and label colours on the paper, so no button takes the paper's colour.
+    expect(page).not.toContain(".btn:where(:not(.ghost, .primary, .tabs .btn, .seg .btn, .speeds .btn)), html[data-kit] :is(.delivered, .monthcard) .btn.danger");
+    expect(page).toContain(".btn:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-primary); --pl-hover: var(--plate-primary-hover); --pl-press: var(--plate-primary-press); color: var(--plate-on-lit);");
     // The card the step sits in takes the panel token (so the paper's, inside it).
     expect(page).toContain(".card { background: var(--bg-panel);");
     expect(src("ui", "panels", "Rolling.tsx")).toContain('<StepMoment only="paid" />');
