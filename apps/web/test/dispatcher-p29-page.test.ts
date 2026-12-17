@@ -29,7 +29,7 @@ async function newcomer(cashFd = 0): Promise<{ w: World; c: Company }> {
 describe("page batch P29: the Company card's net worth", () => {
   it("the card reads netWorthFd", () => {
     const card = src("ui", "panels", "Company.tsx");
-    expect(card).toContain("const worth = (x: CompanyT) => netWorthFd(w, x);");
+    expect(card).toContain("<Num>{fd(netWorthFd(w, c))} FD");
     expect(card).not.toContain("truckValue(");
   });
 

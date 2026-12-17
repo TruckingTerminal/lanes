@@ -1,23 +1,79 @@
 import type { JSX } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
-import { fuelPrice, homeCrowding, homeEdge, lossRatio, operatingTrucks, PERMANENT_BAR, ratingLabel, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy } from "@lanes/engine";
-import { cls, dateLabel, fd, pct, signedPct, TRAILER_NAME } from "../../format.js";
+import { activeContracts, fuelPrice, homeCrowding, homeEdge, lossRatio, offeredContracts, operatingTrucks, PERMANENT_BAR, ratingLabel, resting, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy, type Truck, type World } from "@lanes/engine";
+import { cls, dateLabel, fd, fdFull, monthName, pct, shortDate, signedPct, TRAILER_NAME } from "../../format.js";
 import { H } from "../../handlers.js";
-import { act, clockMin, openIntel, S, truckWords, useData } from "../../state.js";
+import { act, clockMin, openIntel, S, selectTruck, setTab, truckNo, truckWords, useData } from "../../state.js";
 import { INTEL, POLICY } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { insuranceAtCheck } from "../../ledger.js";
 import { netWorthFd } from "../../finance.js";
+import { closedMonths, monthReport, shownReport } from "../../books.js";
+import { companyLog } from "../../records.js";
+import { trophiesOf, withinReach, type Trophy } from "../../trophies.js";
+import { markTrophiesSeen, trophyScope, trophySeen } from "../../trophymoment.js";
 import { Fig } from "../Explain.js";
 import { Btn, Card, Kv, Label, Num, Panel } from "../bits.js";
-import { ContractsCard } from "./Contracts.js";
+import { CountUp } from "../CountUp.js";
+import { bandOf } from "../CityPicture.js";
+import { Rig } from "../Loop.js";
+import { markPath } from "../PixelMark.js";
+import { Window } from "../Window.js";
+import { ContractsCard, myTenders } from "./Contracts.js";
 import { CompanyStandingCard } from "../Standing.js";
-import { CapsLine } from "../Caps.js";
 import { WINDOWS } from "../../copy-windows.js";
 import { reputationLine } from "../../reputationui.js";
 import { deferredConfirmLine, deferredWeekLine } from "../../ruleslines.js";
 
 const crowdWord = (r: number): string => (r >= 1.5 ? "crowded" : r >= 1.1 ? "busy" : r >= 0.75 ? "fair share" : "wide open");
+
+/** The screen's own short words. */
+const HQ = {
+  title: "Company",
+  since: (home: string, days: number) => `${home} · day ${days}`,
+  bays: "Your trucks",
+  more: (n: number) => `and ${n} more`,
+  inYard: "in the yard",
+  open: (n: number, where: string) => `Truck ${n}, ${where}. Open it on the Truck screen.`,
+  loads: "Delivered",
+  onTime: "On time",
+  miles: "Miles",
+  milesRank: (n: number, of: number) => `#${n} of ${of}`,
+  records: "Records",
+  recordsSince: (d: string) => `since ${d}`,
+  recordsNone: "Your records start with your first delivery.",
+  bestLoad: "Best load",
+  longest: "Longest haul",
+  bestDay: "Best day",
+  bestMonth: "Best month",
+  streak: "On time in a row",
+  dearest: "Dearest mile",
+  streakNow: "still going",
+  streakBest: (n: number) => `${n} now`,
+  loadsDay: (n: number) => (n === 1 ? "1 load" : `${n} loads`),
+  kept: "kept",
+  newMark: "New",
+  nextMark: "Next",
+  trophies: "Trophies",
+  trophiesCount: (n: number) => `${n} of 16`,
+  won: (d: string) => `Won ${d}`,
+  wall: "Trophy wall",
+  reputation: "Reputation",
+  safety: "Safety and authority",
+  contracts: "Contracts",
+  contractsShort: (active: number, offers: number) => (offers ? `${offers} offer${offers > 1 ? "s" : ""} waiting` : active ? `${active} running` : "None running"),
+  home: "Home market",
+  insurance: "Insurance",
+  lessorCovers: "On the lessor's policy",
+  worth: "Net worth",
+  market: "The market",
+  marketShort: (word: string, diesel: string) => `${word} · diesel ${diesel}`,
+  trucksRunning: "Trucks running",
+};
+
+/** The miles a company has earned (the seasons closed and this one): the Miles figure every screen shows. */
+const milesOf = (x: CompanyT): number => x.milesHistory.reduce((a, b) => a + b, 0) + x.milesTotal;
 
 export function Company(): JSX.Element {
   useData();
@@ -25,51 +81,389 @@ export function Company(): JSX.Element {
   const w = g.w;
   const c = g.player;
   const day = Math.floor(clockMin() / 1440);
-  const lastDay = w.metrics.days.at(-1);
-  const cyc = w.feeds.cycle(day);
-  const miles = (x: CompanyT) => x.milesHistory.reduce((a, b) => a + b, 0) + x.milesTotal;
-  // Cash, the trucks it owns, the lease deposit, the Reserve and the stake (finance.ts netWorthFd).
-  const worth = (x: CompanyT) => netWorthFd(w, x);
+  if (!c) {
+    return (
+      <Panel title="The live world">
+        <MarketFold day={day} />
+        <TestWorldRow />
+      </Panel>
+    );
+  }
   const carriers = w.companies.filter((x) => x.role === "carrier");
-  // Your own worth is yours to see, on your own card; nobody else's is on any screen (the director's Intel page, row 1).
-  const level = c ? Math.min(w.cfg.reputation.maxLevel, Math.floor(Math.sqrt(c.delivered / w.cfg.reputation.loadsPerLevelSq))) : 0;
-  const rankMiles = c ? [...carriers].sort((a, b) => miles(b) - miles(a)).indexOf(c) + 1 : 0;
+  const rankMiles = [...carriers].sort((a, b) => milesOf(b) - milesOf(a)).indexOf(c) + 1;
+  const level = Math.min(w.cfg.reputation.maxLevel, Math.floor(Math.sqrt(c.delivered / w.cfg.reputation.loadsPerLevelSq)));
+  const ins = insuranceAtCheck(w, c);
+  const crowd = homeCrowding(w)[c.homeHub]!;
+  const offers = offeredContracts(w, c.id).length;
+  const tenders = myTenders(c).length;
+  const a = c.authority;
   return (
-    <Panel title={c ? c.name : "The live world"}>
-      {c ? <CapsLine /> : null}
-      {c ? (
-        <Card>
-          <Kv
-            rows={[
-              ["Home hub", w.net.hubs[c.homeHub]!.name],
-              ["Loads delivered", <Fig k="standing.onTime" label="On time"><Num>{Math.round(c.delivered)} · {c.delivered ? pct(c.onTime / c.delivered) : "–"} on time</Num></Fig>],
-              ["Reputation", <Fig k="standing.reputation" label="Reputation"><Num>{pct(c.reputation)} · level {level}</Num></Fig>],
-              // reputation.threeParts: its three parts in the writer's one-line form.
-              ...(reputationLine(w, c) ? ([["", <span class="muted small">{reputationLine(w, c)}</span>]] as [string, JSX.Element][]) : []),
-              // Client batch X (QA's 0.25.0 replay, fail 6): what counts against it, by kind (Company.failed: a release or a no-show).
-              ...(windowsOn(w) || c.delivered > c.onTime ? ([[WINDOWS.recordLabel, <Num>{WINDOWS.recordMarks(Math.round(c.delivered - c.onTime), c.failed ?? 0)}</Num>]] as [string, JSX.Element][]) : []),
-              ["Miles", <Fig k="standing.miles" label="Miles"><Num>{fd(miles(c))} · #{rankMiles} of {carriers.length} carriers</Num></Fig>],
-              [INTEL.netWorth, <Num>{fd(worth(c))} FD<br /><span class="muted small">{INTEL.privateWorth}</span></Num>],
-              ["Trucks", <Num>{operatingTrucks(w, c.id)} running</Num>],
-            ]}
-          />
-        </Card>
-      ) : null}
-      {c ? <RecordCard c={c} /> : null}
-      {c ? <CompanyStandingCard c={c} /> : null}
-      {c ? <ContractsCard c={c} /> : null}
-      {c ? <HomeAndInsurance c={c} /> : null}
+    <Panel title={HQ.title}>
+      <Trouble c={c} day={day} />
+      {c.role === "carrier" ? <YardStage c={c} day={day} /> : null}
+      <div class="hqfigs">
+        <div class="hqfig">
+          <span class="label">{HQ.loads}</span>
+          <b class="num">
+            <CountUp id={`hq-loads-${c.id}`} value={companyLog(w, c)?.total ?? Math.round(c.delivered)} format={(x) => fd(Math.round(x))} />
+          </b>
+        </div>
+        <div class="hqfig">
+          <span class="label">{HQ.onTime}</span>
+          <b class="num">
+            <Fig k="standing.onTime" label={HQ.onTime}>{c.delivered ? pct(c.onTime / c.delivered) : "–"}</Fig>
+          </b>
+        </div>
+        <div class="hqfig">
+          <span class="label">{HQ.miles}</span>
+          <b class="num">
+            <Fig k="standing.miles" label={HQ.miles}>{fd(milesOf(c))}</Fig>
+          </b>
+          <span class="small muted">{HQ.milesRank(rankMiles, carriers.length)}</span>
+        </div>
+      </div>
+      {c.role === "carrier" ? <RecordsCard c={c} day={day} /> : null}
+      {c.role === "carrier" ? <TrophyWall c={c} day={day} /> : null}
+      <details class="fold mfold">
+        <summary>
+          <b>{HQ.reputation}</b>
+          <span class="muted">
+            {pct(c.reputation)} · level {level}
+          </span>
+        </summary>
+        <Kv
+          rows={[
+            [HQ.reputation, <Fig k="standing.reputation" label={HQ.reputation}><Num>{pct(c.reputation)} · level {level}</Num></Fig>],
+            // reputation.threeParts: its three parts in the writer's one-line form.
+            ...(reputationLine(w, c) ? ([["", <span class="muted small">{reputationLine(w, c)}</span>]] as [string, JSX.Element][]) : []),
+            // Client batch X (QA's 0.25.0 replay, fail 6): what counts against it, by kind (Company.failed: a release or a no-show).
+            ...(windowsOn(w) || c.delivered > c.onTime ? ([[WINDOWS.recordLabel, <Num>{WINDOWS.recordMarks(Math.round(c.delivered - c.onTime), c.failed ?? 0)}</Num>]] as [string, JSX.Element][]) : []),
+          ]}
+        />
+        <CompanyStandingCard c={c} />
+      </details>
+      {/* Open by itself while anything there is wrong: a Needs row points into it. */}
+      <details class="fold mfold" open={a.status !== "active" || c.safety.alerts.length > 0 || c.safety.rating === "conditional" || c.safety.rating === "unsatisfactory"}>
+        <summary>
+          <b>{HQ.safety}</b>
+          <span class={a.status === "active" && !c.safety.alerts.length ? "muted" : "bad"}>
+            {a.status === "active" ? "Active" : a.status === "suspended" ? "Suspended" : "Revoked"} · {ratingLabel(c)}
+          </span>
+        </summary>
+        <RecordCard c={c} />
+      </details>
+      <details class="fold mfold" open={offers + tenders > 0}>
+        <summary>
+          <b>{HQ.contracts}</b>
+          <span class={offers + tenders ? "warn" : "muted"}>{tenders ? `${tenders} tender${tenders > 1 ? "s" : ""} waiting` : HQ.contractsShort(activeContracts(w, c.id).length, offers)}</span>
+        </summary>
+        <ContractsCard c={c} />
+      </details>
+      <details class="fold mfold">
+        <summary>
+          <b>{HQ.insurance}</b>
+          <span class="muted">
+            {ins.total < 0.5 && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc") ? HQ.lessorCovers : `${fd(ins.total)} FD a week · renews ${shortDate(c.insurance.renewDay)}`}
+          </span>
+        </summary>
+        <InsuranceCard c={c} />
+      </details>
+      <details class="fold mfold">
+        <summary>
+          <b>{HQ.home}</b>
+          <span class="muted">
+            {w.net.hubs[c.homeHub]!.name} · {crowdWord(crowd)}
+          </span>
+        </summary>
+        <HomeCard c={c} />
+      </details>
+      <details class="fold mfold">
+        <summary>
+          <b>{INTEL.netWorth}</b>
+          <span class="muted">{fd(netWorthFd(w, c))} FD</span>
+        </summary>
+        {/* Your own worth is yours to see, on your own screen; nobody else's is on any screen (the director's Intel page, row 1). */}
+        <Kv
+          rows={[
+            [INTEL.netWorth, <Num>{fd(netWorthFd(w, c))} FD<br /><span class="muted small">{INTEL.privateWorth}</span></Num>],
+            [HQ.trucksRunning, <Num>{operatingTrucks(w, c.id)}</Num>],
+          ]}
+        />
+      </details>
       {/* Every company lives on Intel now (specs/intel-ux.md): by Miles, in counts and bands, never worth. */}
       <nav class="morelist" aria-label={INTEL.title}>
         <button type="button" class="morerow" onClick={() => openIntel({})}>
           <span>{INTEL.everyCompany}</span>
         </button>
       </nav>
-      <SeasonCard day={day} />
+      <MarketFold day={day} c={c} />
+      <TestWorldRow />
+    </Panel>
+  );
+}
+
+/** What has gone wrong with the company itself, in view at the top: authority, safety alerts, claims, a local ban. */
+function Trouble({ c, day }: { c: CompanyT; day: number }): JSX.Element | null {
+  const w = S.game!.w;
+  const a = c.authority;
+  const lines: string[] = [];
+  if (a.status === "suspended") lines.push(`Authority suspended until ${dateLabel(a.suspendedUntil ?? day)}.`);
+  else if (a.status !== "active") lines.push(a.barredUntil === null || a.barredUntil >= PERMANENT_BAR ? "Authority revoked, barred for good." : `Authority revoked: you can file again ${dateLabel(a.barredUntil)}.`);
+  const names: Record<Basic, string> = { hos: "hours of service", unsafe: "unsafe driving", maintenance: "vehicle maintenance", crash: "crashes" };
+  if (c.safety.alerts.length) lines.push(`Safety alert: ${c.safety.alerts.map((k) => names[k] ?? k).join(", ")}.`);
+  const claims = c.claims.filter((k) => k.until > day).length;
+  const cases = w.cases.filter((k) => k.companyId === c.id && k.resolveDay > day).length;
+  if (claims) lines.push(`${claims} claim${claims > 1 ? "s" : ""} on your record${cases ? `, ${cases} under investigation` : ""}.`);
+  else if (cases) lines.push(`${cases} case${cases > 1 ? "s" : ""} under investigation.`);
+  if (c.localBanUntilDay > day) lines.push(`Passed over by local shippers until ${dateLabel(c.localBanUntilDay)}.`);
+  if (!lines.length) return null;
+  return (
+    <Card alert class="hqtrouble">
+      {lines.map((x) => (
+        <p key={x} class="bad small">
+          {x}
+        </p>
+      ))}
+    </Card>
+  );
+}
+
+/** Where a truck out of the yard is, in a few words: "rolling to Tucson". */
+function whereWords(w: World, c: CompanyT, t: Truck): string {
+  const name = (i: number) => w.net.places[i]?.name ?? "";
+  if ((t.breakdownMin ?? 0) > 0) return `broken down near ${name(t.place)}`;
+  switch (t.status) {
+    case "loaded":
+      return `rolling to ${name(t.targetPlace)}`;
+    case "toPickup":
+      return `to a pickup in ${name(t.targetPlace)}`;
+    case "repositioning":
+      return `running empty to ${name(t.targetPlace)}`;
+    case "loading":
+      return `loading in ${name(t.place)}`;
+    case "unloading":
+      return `unloading in ${name(t.targetPlace)}`;
+    case "repair":
+      return t.hub === c.homeHub ? "in the shop" : `in the shop in ${name(t.place)}`;
+    case "parked":
+      return t.hub === c.homeHub ? "parked" : `parked in ${name(t.place)}`;
+    case "listed":
+      return "for sale";
+    default:
+      return resting(w, t) ? (t.hub === c.homeHub ? "home time" : `home time near ${name(t.place)}`) : t.hub === c.homeHub ? HQ.inYard : `waiting in ${name(t.place)}`;
+  }
+}
+/** The same in a word or two, for the bay's plate: an arrow and the town it runs to, or the town it stands in. */
+function whereShort(w: World, c: CompanyT, t: Truck): string {
+  const name = (i: number) => w.net.places[i]?.name ?? "";
+  if ((t.breakdownMin ?? 0) > 0) return "broken down";
+  if (t.status === "loaded" || t.status === "toPickup" || t.status === "repositioning") return `→ ${name(t.targetPlace)}`;
+  if (t.status === "unloading") return name(t.targetPlace);
+  if (t.status === "listed") return "for sale";
+  if (t.status === "repair") return "in the shop";
+  if (t.status === "parked") return "parked";
+  if (t.hub === c.homeHub) return resting(w, t) ? "home time" : HQ.inYard;
+  return name(t.place);
+}
+/** A truck stands in the yard when it waits at home: idle, parked, resting or in the shop at the home hub. */
+const inYard = (c: CompanyT, t: Truck): boolean => t.hub === c.homeHub && (t.status === "idle" || t.status === "parked" || t.status === "repair") && !((t.breakdownMin ?? 0) > 0);
+
+/** The rig's size for a bay this wide: the largest of the painted sizes that fits. */
+const SCALES = [1, 0.75, 0.5, 0.375, 0.25];
+const fitScale = (bayPx: number): number => SCALES.find((s) => 256 * s <= bayPx - 8) ?? 0.25;
+
+/**
+ * The company's yard: the painted yard by the hour, the name, the home city and how long it has run over it, and a bay for
+ * each truck (six at most in view): a truck at home stands in its own colours with its number; one that is out leaves its
+ * bay empty, its outline, its number and where it is. A tap opens the truck on the Truck screen.
+ */
+function YardStage({ c, day }: { c: CompanyT; day: number }): JSX.Element {
+  const w = S.game!.w;
+  const all = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").sort((a, b) => truckNo(a.id) - truckNo(b.id));
+  const shown = all.slice(0, 6);
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(343);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Three across in a phone's width, up to six in a wider one; one or two trucks take the row between them.
+  const cols = Math.max(1, Math.min(shown.length, width >= 560 ? 6 : 3));
+  const scale = fitScale((width - 16) / cols - 6);
+  const night = bandOf(Math.floor(clockMin() / 60) % 24) === "night";
+  const open = (t: Truck) => {
+    selectTruck(t.id);
+    setTab("fleet");
+  };
+  return (
+    <div ref={box} class={cls("hqyard", night && "night")}>
+      <Window name="yard" fallback="dealer" />
+      <div class="hqname">
+        <h3>{c.name}</h3>
+        <p>{HQ.since(w.net.hubs[c.homeHub]!.name, Math.max(1, day - c.createdDay + 1))}</p>
+      </div>
+      <div class="hqbays" style={{ "--cols": String(cols) } as JSX.CSSProperties} role="group" aria-label={HQ.bays}>
+        {shown.map((t) => {
+          const home = inYard(c, t);
+          const where = whereWords(w, c, t);
+          const n = truckNo(t.id);
+          return (
+            <button type="button" key={t.id} class={cls("hqbay", !home && "out")} aria-label={HQ.open(n, where)} onClick={() => open(t)}>
+              {home ? (
+                <span class="hqrig">
+                  <Rig eq={t.trailer} scale={scale} alt="" />
+                  <i class="hqno">{n}</i>
+                </span>
+              ) : (
+                // Out on the road: the bay stands empty, its number painted on the ground.
+                <span class="hqempty" style={{ width: `${256 * scale}px`, height: `${96 * scale}px` }}>
+                  <b>{n}</b>
+                </span>
+              )}
+              <span class="hqwhere" title={where}>
+                <b>Truck {n}</b>
+                <span>{whereShort(w, c, t)}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {all.length > shown.length ? <p class="hqmore">{HQ.more(all.length - shown.length)}</p> : null}
+    </div>
+  );
+}
+
+const lane = (w: World, r: { from: number; to: number }): string => `${w.net.places[r.from]?.name ?? "?"} → ${w.net.places[r.to]?.name ?? "?"}`;
+
+/**
+ * The company's records, from its own history (records.ts) and its closed months (books.ts): each with its date, the one
+ * set in the last day marked New. Where the page's history of the company began after the company did, the card says
+ * since when.
+ */
+function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
+  const w = S.game!.w;
+  const L = companyLog(w, c);
+  const isNew = (d: number | undefined | null, many: boolean) => many && d !== null && d !== undefined && day - d <= 1;
+  const months = closedMonths(w, c)
+    .filter((m) => m.closedDay > c.createdDay)
+    .map((m) => ({ m, kept: shownReport(monthReport(m)).keptFd }));
+  const bestMonth = months.length ? months.reduce((a, b) => (b.kept > a.kept ? b : a)) : null;
+  const rows: { k: string; v: string; sub: string; day: number | null; fresh: boolean }[] = [];
+  if (L && L.n > 0) {
+    const many = L.n > 1;
+    const p = L.best.pay!;
+    const lg = L.best.long!;
+    const r = L.best.rate!;
+    rows.push({ k: HQ.bestLoad, v: `${fdFull(p.payFd)} FD`, sub: lane(w, p), day: p.day, fresh: isNew(p.day, many) });
+    // One load is every record at once: it stands alone until there is a second.
+    if (many) rows.push({ k: HQ.longest, v: `${fd(lg.mi)} mi`, sub: lane(w, lg), day: lg.day, fresh: isNew(lg.day, many) });
+    if (many && L.bestDay) rows.push({ k: HQ.bestDay, v: `${fdFull(L.bestDay.payFd)} FD`, sub: HQ.loadsDay(L.bestDay.loads), day: L.bestDay.day, fresh: isNew(L.bestDay.day, many) });
+    if (many && L.bestStreak) rows.push({ k: HQ.streak, v: `${L.bestStreak.n}`, sub: L.streak === L.bestStreak.n ? HQ.streakNow : HQ.streakBest(L.streak), day: L.bestStreak.day, fresh: isNew(L.bestStreak.day, many && L.bestStreak.n > 1) });
+    if (many) rows.push({ k: HQ.dearest, v: `${r.rate.toFixed(2)} FD/mi`, sub: lane(w, r), day: r.day, fresh: isNew(r.day, many) });
+  }
+  if (bestMonth && bestMonth.kept > 0) rows.push({ k: HQ.bestMonth, v: `${fdFull(bestMonth.kept)} FD`, sub: `${HQ.kept} · ${monthName(Math.floor((bestMonth.m.fromDay + bestMonth.m.closedDay) / 2))}`, day: bestMonth.m.closedDay, fresh: isNew(bestMonth.m.closedDay, months.length > 1) });
+  const partial = L !== null && L.since > c.createdDay + 1;
+  return (
+    <Card class="hqrecords" title={HQ.records} right={partial ? <span class="small muted">{HQ.recordsSince(shortDate(L!.since))}</span> : undefined}>
+      {rows.length ? (
+        <ul class="hqreclist">
+          {rows.map((x) => (
+            <li key={x.k} class={cls(x.fresh && "fresh")}>
+              <span class="hqreck">
+                {x.k}
+                {x.fresh ? <i class="trtag new">{HQ.newMark}</i> : null}
+              </span>
+              <span class="hqrecv">
+                <b class="num">{x.v}</b>
+                <span class="small muted">
+                  {x.sub}
+                  {x.day !== null ? ` · ${shortDate(x.day)}` : ""}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="muted small">{HQ.recordsNone}</p>
+      )}
+    </Card>
+  );
+}
+
+/** One trophy's plate: its drawn mark, its name, the day it was won or a thin bar of how far along it is. */
+function Plate({ t, fresh, next, on, pick }: { t: Trophy; fresh: boolean; next: boolean; on: boolean; pick: () => void }): JSX.Element {
+  const won = t.day !== null;
+  return (
+    <button type="button" class={cls("trplate", won ? "won" : "dim", on && "on")} aria-pressed={on} aria-label={`${t.name}: ${won ? HQ.won(shortDate(t.day!)) : t.left}`} onClick={pick}>
+      {fresh ? <i class="trtag new">{HQ.newMark}</i> : next ? <i class="trtag next">{HQ.nextMark}</i> : null}
+      <svg class="trmark" width="33" height="33" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+        <path d={markPath(t.mark)} fill="currentColor" />
+      </svg>
+      <span class="trname">{t.name}</span>
+      {won ? (
+        <span class="trdate">{shortDate(t.day!)}</span>
+      ) : (
+        <span class="trbar" aria-hidden="true">
+          <i style={{ width: `${Math.round(t.share * 100)}%` }} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * The trophy wall: sixteen plates, four across, from the first week to the first year (trophies.ts). Won ones are lit with
+ * their date; the rest dim with a bar, the three furthest along marked Next. One just won that this device hasn't seen yet
+ * is marked New (its moment, trophymoment.ts, is then not played: the wall has shown it). A tap shows a plate's line.
+ */
+function TrophyWall({ c, day }: { c: CompanyT; day: number }): JSX.Element {
+  const w = S.game!.w;
+  const list = trophiesOf(w, c);
+  const scope = trophyScope(w, c);
+  // New on this visit: won in the last day, or won and not yet seen on this device; kept for the visit once drawn.
+  const [fresh] = useState(() => new Set(list.filter((t) => t.day !== null && (day - t.day <= 1 || !trophySeen(scope, t.key))).map((t) => t.key)));
+  useEffect(() => markTrophiesSeen(scope, list.filter((t) => t.day !== null).map((t) => t.key)));
+  // One won while the screen is open is new too, for its day.
+  const isFresh = (t: Trophy): boolean => fresh.has(t.key) || (t.day !== null && day - t.day <= 1);
+  const next = new Set(withinReach(list).map((t) => t.key));
+  const [pick, setPick] = useState<string | null>(null);
+  const shown = list.find((t) => t.key === pick) ?? list.find(isFresh) ?? list.find((t) => next.has(t.key)) ?? list[0]!;
+  const won = list.filter((t) => t.day !== null).length;
+  return (
+    <Card class="hqwall" title={HQ.trophies} right={<span class="small muted">{HQ.trophiesCount(won)}</span>}>
+      <div class="trwall" role="group" aria-label={HQ.wall}>
+        {list.map((t) => (
+          <Plate key={t.key} t={t} fresh={isFresh(t)} next={next.has(t.key)} on={t === shown} pick={() => setPick(t.key)} />
+        ))}
+      </div>
+      <p class="trline small" aria-live="polite">
+        <b>{shown.name}</b> · {shown.line} <span class={shown.day !== null ? "good" : "muted"}>{shown.day !== null ? HQ.won(shortDate(shown.day)) : shown.left}</span>
+      </p>
+    </Card>
+  );
+}
+
+/** The seasons and the market report: the market's, not the company's, so one fold at the foot. */
+function MarketFold({ day, c }: { day: number; c?: CompanyT }): JSX.Element {
+  const w = S.game!.w;
+  const lastDay = w.metrics.days.at(-1);
+  const cyc = w.feeds.cycle(day);
+  const word = cyc > 1.1 ? "boom" : cyc < 0.9 ? "slump" : "normal";
+  return (
+    <details class="fold mfold">
+      <summary>
+        <b>{HQ.market}</b>
+        <span class="muted">{HQ.marketShort(`demand ${word}`, fuelPrice(w).toFixed(2))}</span>
+      </summary>
       <Card title="Market report">
         <Kv
           rows={[
-            ["Freight demand, country-wide", <Num class={cyc > 1.1 ? "good" : cyc < 0.9 ? "bad" : ""}>{cyc.toFixed(2)} · {cyc > 1.1 ? "boom" : cyc < 0.9 ? "slump" : "normal"}</Num>],
+            ["Freight demand, country-wide", <Num class={cyc > 1.1 ? "good" : cyc < 0.9 ? "bad" : ""}>{cyc.toFixed(2)} · {word}</Num>],
             ["Average rate yesterday", <Num>{lastDay ? lastDay.avgClearedRate.toFixed(2) : "–"} FD/mi</Num>],
             ["Diesel", <Num>{fuelPrice(w).toFixed(2)} FD/gal</Num>],
             ...(c ? ([["Your hub's load-to-truck", <Num>{w.lastRatio[c.homeHub]!.toFixed(2)}</Num>]] as [string, JSX.Element][]) : []),
@@ -78,21 +472,27 @@ export function Company(): JSX.Element {
           ]}
         />
       </Card>
-      {g.kind === "test" ? (
-        <div class="row">
-          {/* New test world lives on the title screen, not under the record (sprint 3's cheap list). */}
-          {S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}
-        </div>
-      ) : S.platform.owner ? (
-        <>
-          <div class="row">
-            <Btn onClick={H.showTestMenu}>Open a test world</Btn>
-          </div>
-          <p class="muted small">Only you see this. A test world is a private copy you can pause and speed up; the live world keeps running meanwhile.</p>
-        </>
-      ) : null}
-    </Panel>
+      <SeasonCard day={day} />
+    </details>
   );
+}
+
+/** The test world's way back to the live one, and the owner's way into a test world. */
+function TestWorldRow(): JSX.Element | null {
+  const g = S.game!;
+  return g.kind === "test" ? (
+    <div class="row">
+      {/* New test world lives on the title screen, not under the record (sprint 3's cheap list). */}
+      {S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}
+    </div>
+  ) : S.platform.owner ? (
+    <>
+      <div class="row">
+        <Btn onClick={H.showTestMenu}>Open a test world</Btn>
+      </div>
+      <p class="muted small">Only you see this. A test world is a private copy you can pause and speed up; the live world keeps running meanwhile.</p>
+    </>
+  ) : null;
 }
 
 /** Where the season has rates running hottest and coldest right now. */
@@ -257,10 +657,23 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
   );
 }
 
-function HomeAndInsurance({ c }: { c: CompanyT }): JSX.Element {
+function HomeCard({ c }: { c: CompanyT }): JSX.Element {
+  const w = S.game!.w;
+  const r = homeCrowding(w)[c.homeHub]!;
+  return (
+    <Kv
+      rows={[
+        ["Carriers based here", `${r.toFixed(2)}× its fair share by freight · ${crowdWord(r)}`],
+        ["Local edge", <Num>+{(homeEdge(w, c, c.homeHub) * 100).toFixed(1)} bid-score points on loads within {w.cfg.map.nearbyRadiusMi} mi of home</Num>],
+        ["Yard rent", <Num>{fd(yardPerTruck(w, c))} FD a week for each truck past your first</Num>],
+      ]}
+    />
+  );
+}
+
+function InsuranceCard({ c }: { c: CompanyT }): JSX.Element {
   const w = S.game!.w;
   const hub = w.net.hubs[c.homeHub]!;
-  const r = homeCrowding(w)[c.homeHub]!;
   const p = c.insurance;
   // One insurance figure everywhere (the director's row 4): the week's bill, as Money shows it, ahead of the policy's price.
   // Page batch P31, item C: the week's bill and its two parts as the weekly check charges them (ledger.ts insuranceAtCheck).
@@ -269,29 +682,16 @@ function HomeAndInsurance({ c }: { c: CompanyT }): JSX.Element {
   const lessorCovers = week < 0.5 && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
   return (
     <>
-      <Card title={`Home market: ${hub.name}`}>
-        <Kv
-          rows={[
-            ["Carriers based here", `${r.toFixed(2)}× its fair share by freight · ${crowdWord(r)}`],
-            ["Local edge", <Num>+{(homeEdge(w, c, c.homeHub) * 100).toFixed(1)} bid-score points on loads within {w.cfg.map.nearbyRadiusMi} mi of home</Num>],
-            ["Yard rent", <Num>{fd(yardPerTruck(w, c))} FD a week for each truck past your first</Num>],
-          ]}
-        />
-      </Card>
-      <Card title="Insurance">
-        <Kv
-          rows={[
-            // QA item 8: the week's figure is the policy and, on what you own, physical-damage cover; say both, so it adds up.
-            ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{ins.damage >= 0.5 ? `${fd(week)} FD a week: ${fd(ins.liability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(ins.damage)} physical damage on what you own` : `${fd(week)} FD a week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
-            ["Priced from", `your record ×${p.risk.toFixed(2)} · ${hub.id} garaging ×${p.garaging.toFixed(2)} · market ×${p.market.toFixed(2)}`],
-            ["Insurance market", `index ×${w.insuranceMarket.index.toFixed(2)} · insurers paid out ${pct(lossRatio(w))} of premiums this year`],
-          ]}
-        />
-        {lessorCovers ? <p class="muted small">Your leased truck is on the lessor's policy, so you pay none of it until you own a truck.</p> : null}
-        <p class="muted small">The price holds for the year. A serious at-fault crash, or a review that changes your rating, gets the policy re-written on the spot.</p>
-      </Card>
+      <Kv
+        rows={[
+          // QA item 8: the week's figure is the policy and, on what you own, physical-damage cover; say both, so it adds up.
+          ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{ins.damage >= 0.5 ? `${fd(week)} FD a week: ${fd(ins.liability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(ins.damage)} physical damage on what you own` : `${fd(week)} FD a week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
+          ["Priced from", `your record ×${p.risk.toFixed(2)} · ${hub.id} garaging ×${p.garaging.toFixed(2)} · market ×${p.market.toFixed(2)}`],
+          ["Insurance market", `index ×${w.insuranceMarket.index.toFixed(2)} · insurers paid out ${pct(lossRatio(w))} of premiums this year`],
+        ]}
+      />
+      {lessorCovers ? <p class="muted small">Your leased truck is on the lessor's policy, so you pay none of it until you own a truck.</p> : null}
+      <p class="muted small">The price holds for the year. A serious at-fault crash, or a review that changes your rating, gets the policy re-written on the spot.</p>
     </>
   );
 }
-
-void cls;
