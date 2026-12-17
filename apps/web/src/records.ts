@@ -1,5 +1,5 @@
 import { onTimeBy, operatingTrucks, type Company, type World } from "@lanes/engine";
-import { afterHour } from "./books.js";
+import { afterHour, keepNote } from "./books.js";
 
 /**
  * The company's own history, for the Company screen's records and trophies (trophies.ts): read from the world once a game
@@ -108,6 +108,7 @@ for (const s of ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI
 export const regionsIn = (states: Set<string>): Set<string> => new Set([...states].map((s) => REGION_OF[s]).filter((r): r is NonNullable<typeof r> => !!r));
 
 const LOGS = new WeakMap<World, Map<number, CompanyLog>>();
+keepNote("records", LOGS);
 const dayOf = (w: World): number => Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
 const stateOf = (w: World, place: number): string | undefined => w.net.places[place]?.state;
 

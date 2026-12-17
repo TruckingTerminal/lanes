@@ -1,5 +1,5 @@
 import { dayOf, type Company, type World } from "@lanes/engine";
-import { afterHour } from "./books.js";
+import { afterHour, keepNote } from "./books.js";
 import { worldMark } from "./onboard.js";
 import { hearRival, radioPlayer } from "./radio.js";
 import { intelRows } from "./intel.js";
@@ -58,6 +58,7 @@ interface Store {
 /** Closed weeks kept for each company. */
 export const KEEP_WEEKS = 12;
 const STORES = new WeakMap<World, Store>();
+keepNote("rivals", STORES);
 
 export const weekOf = (day: number): number => Math.floor(day / 7);
 const today = (w: World): number => dayOf(w.t, w.cfg);

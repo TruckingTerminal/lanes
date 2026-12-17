@@ -10,8 +10,8 @@ import { firstTruckLine } from "../src/figures.js";
 import { fdFull, hhmm, shortDate, weekday } from "../src/format.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
-import { worldScope } from "../src/onboard.js";
-import { lastSettled, noteSettled, payProfit, type PayLine } from "../src/rolling.js";
+import { lastSettled, noteSettled } from "../src/payday.js";
+import { payProfit, type PayLine } from "../src/rolling.js";
 import { unlockedBy } from "../src/tutorial.js";
 import { freshHold, heldView, nameOf, NameField } from "../src/ui/fields.js";
 import { raiseForField } from "../src/ui/panels/Dispatcher.js";
@@ -173,15 +173,16 @@ describe("items 7, 8 and 9 from a test world", () => {
     const when = shortDate(m + 1);
     const lastMonth = c.lastMonth;
     c.lastMonth = undefined as unknown as typeof c.lastMonth;
-    if (!lastSettled(worldScope(w, c))) expect(costsStepDo(w, c)).toBe(PENDING.costsNoLoad(when));
+    if (!lastSettled(w, c)) expect(costsStepDo(w, c)).toBe(PENDING.costsNoLoad(when));
     const line = { load: 2943, detention: 0, fuel: 497, lessor: 441, upkeep: 106, driver: 0, tolls: 39, settlement: 40, held: 883, yours: 937, draw: 0 } as PayLine;
-    noteSettled(worldScope(w, c), { from: "Gahanna", to: "Bridgeport", day: m, line });
+    noteSettled(w, c, { from: "Gahanna", to: "Bridgeport", day: m, line });
     expect(costsStepDo(w, c)).toBe(PENDING.costsLastLoadAll("Gahanna", "Bridgeport", "2,943", "497", ["the lessor 441", "upkeep 106", "tolls 39", "the settlement fee 40"], "883", "+937", when));
     c.lastMonth = { revenueFd: 0, loads: 0, onTime: 0, spentFd: 0, closedDay: m } as typeof c.lastMonth;
     expect(costsStepDo(w, c)).toBe(PENDING.costsMonth);
     c.lastMonth = lastMonth;
     expect(src("walkthrough.ts")).toContain("doNow: (w, c) => costsStepDo(w, c),");
-    expect(src("main.tsx")).toContain("if (truck && load) noteSettled(worldScope(w, s.player),");
+    // Noted as each delivery settles, in play and in a replay (hear.ts).
+    expect(src("hear.ts")).toContain("noteSettled(w, c, {");
   }, 120_000);
 
   it("item 9: 'Yours.' only for a load booked or won; a bid in waits for its round, and a lost one says neither", async () => {

@@ -1,8 +1,9 @@
 import { MENUS } from "./copy-menus.js";
 import { FIXES } from "./copy-fixes.js";
 import { costChipWord, costLeft, deliveryDeduction, payLanding } from "./moneymotion.js";
-import { noteDelivered, onCost } from "./books.js";
-import { noteLoadProfit } from "./payday.js";
+import { onCost } from "./books.js";
+import { truckBefore } from "./payday.js";
+import { hearRecords } from "./hear.js";
 import { initMotion } from "./motion.js";
 import { hearEvent, setRadioPlayer } from "./radio.js";
 import { render } from "preact";
@@ -15,15 +16,14 @@ import { iuliiaOnChange, iuliiaSay, iuliiaSayText } from "./iuliia.js";
 import { milestoneAt, standingListed, standingWords } from "./standingui.js";
 import { STANDING_UX } from "./copy-standing.js";
 import { RULESET, TestGame, type StartKind } from "./game.js";
+import { startFor, takeCopy, testCopyStore, writeCopy } from "./testcuts.js";
 import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
 import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
 import { payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
-import { notePersonBreakdown, notePersonLoad, notePersonNotice } from "./people.js";
-import { deliveredCash, lessorRowsOf, nightStop, noteSettled, ticketWithPointer, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
-import { worldScope } from "./onboard.js";
+import { deliveredCash, nightStop, ticketWithPointer, paidLine, payLine, payTermsAt } from "./rolling.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
 import { toggleLens } from "./marketlens.js";
@@ -139,30 +139,10 @@ const deductions = new Map<number, number>();
 // The CB radio's ears (radio.ts): every company's events, and the company that is the player's in the world on screen.
 setRadioPlayer((w) => (S.game?.w === w && S.screen.kind === "game" ? (S.game.carrier ?? S.game.player ?? null) : null));
 
-/**
- * Each person's record (people.ts): a delivered load against whoever sits in the truck, by the pay card's Profit where it
- * shows; a breakdown; an offer from another company. The player's company only. A test world's restore hears these too
- * (TestGame.restore), so a reload keeps the record.
- */
-function hearPeople(s: Session, e: GameEvent): void {
-  const w = s.w;
-  if (!s.player || !("companyId" in e) || e.companyId !== s.player.id) return;
-  const c = s.player;
-  if (e.kind === "delivered") {
-    const truck = w.trucks[e.truckId - 1];
-    const load = w.loads.get(e.loadId);
-    if (!truck || !load) return;
-    const profitFd = limitsShown(w) ? payProfit(wholeLine(payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd))) : e.grossFd - e.costFd;
-    const by = bookedBy(w, c, load.id)?.by ?? (S.handLoads.has(load.id) ? "you" : "dispatcher");
-    notePersonLoad(w, c, truck.id, { from: w.net.places[load.originPlace]!.name, to: w.net.places[load.destPlace]!.name, mi: load.miles, profitFd, onTime: e.onTime, by });
-  }
-  if (e.kind === "breakdown") notePersonBreakdown(w, e.truckId);
-  if (e.kind === "notice" && e.topic === "staff") notePersonNotice(w, c, e.text);
-}
-
 function onEvent(s: Session, e: GameEvent): void {
   const w = s.w;
-  hearPeople(s, e);
+  // What the page keeps of it first (hear.ts), for either company in view; a replay is heard for that alone.
+  hearRecords(w, e);
   if (s === S.game) hearEvent(w, s.carrier ?? s.player ?? null, e);
   // The feed names cities, never airport codes (copy-audit.md), and a load by its own places, the ones its card showed
   // (QA, 2026-11-02: the load said Carrollton → El Dorado, the result Dallas → Wichita).
@@ -218,35 +198,18 @@ function onEvent(s: Session, e: GameEvent): void {
     // S7: the pay line, on the Truck tab until OK; Money gets a dot for the invoice.
     const truck = w.trucks[e.truckId - 1];
     const load = w.loads.get(e.loadId);
-    const held = truck && beforeDelivery.has(truck.id) ? Math.max(0, (truck.depositFd ?? 0) - beforeDelivery.get(truck.id)!.depositFd) : 0;
+    const held = truck ? Math.max(0, (truck.depositFd ?? 0) - truckBefore(w, truck).depositFd) : 0;
     // The invoice this delivery raised, if any: the newest receivable, and the player's as payee (under factoring the
     // factor holds it). Labelling "the newest the player holds" put a new lane on an older invoice (diary 2, row 7).
     const fresh = w.receivables.find((r) => r.id === w.nextReceivableId - 1 && r.payeeId === s.player!.id);
     const paid = truck ? paidLine(w, s.player!, truck, fresh) : DELIVERED.paidToday;
     // "Yours" as the pay card reads it (rolling.ts payLine): the detention the poster paid is in it (the diaries: 2,825 here, 3,305 there).
     // dispatcher.limits (page batch P1, D3): what reached cash, the pay card's cash line's figure, with the hold apart.
-    const cashNow = truck && load && limitsShown(w) ? deliveredCash(payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd), payTermsAt(w, s.player!, truck, fresh, e.grossFd).fee) : null;
+    const cashNow = truck && load && limitsShown(w) ? deliveredCash(payLine(w, truck, load, e.grossFd, e.costFd, truckBefore(w, truck), e.rentOwedFd), payTermsAt(w, s.player!, truck, fresh, e.grossFd).fee) : null;
     push(s, cashNow ? PENDING.feedDeliveredCash(...ends(e.loadId, e.origin, e.dest), fdFull(e.grossFd), signedFd(cashNow.cash), cashNow.held >= 0.5 ? fdFull(cashNow.held) : null, paid) : FEED.delivered(...ends(e.loadId, e.origin, e.dest), fdFull(e.grossFd), fdFull(e.grossFd - e.costFd - held + (load?.detention?.fd ?? 0)), paid, held >= 0.5));
-    const fd = feed(s).deliveries;
-    fd.push({ day: Math.floor(w.t / 1440), grossFd: e.grossFd });
-    // The guide's costs step in the first month reads the last settlement (item 8), so it is noted in a replay too.
-    if (truck && load) noteSettled(worldScope(w, s.player), { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], day: Math.floor(w.t / w.cfg.time.gameMinutesPerDay), line: payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }), fee: payTermsAt(w, s.player!, truck, fresh, e.grossFd).fee });
-    // dispatcher.limits (ruling 1, rule 5): the pay card's Profit into the month's split by who booked it, a replay's too.
-    if (truck && load && limitsShown(w)) {
-      const by = bookedBy(w, s.player, load.id)?.by ?? (S.handLoads.has(load.id) ? "you" : "dispatcher");
-      // Page batch P14, item 1: with the card's own minimum part and its pay row, for the month card's line from the cards.
-      const card = wholeLine(payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd));
-      // Page batch P17, item 7: and its lessor row as the card shows it (ui/panels/Rolling.tsx ProfitCard, lessorRowsOf).
-      const lr = card.lessor >= 0.5 ? lessorRowsOf(card, rentCreditOn(w, s.player) && e.rentOwedFd !== undefined) : null;
-      const lessor = lr === null ? 0 : lr.minimum === null ? lr.share : lr.counted >= 0.5 ? lr.counted : 0;
-      noteDelivered(w, s.player.id, by === "you" ? "owner" : "dispatcher", payProfit(card), { rentFd: card.rent ?? 0, drawFd: card.draw, rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });
-      // The month report's best and worst load (ui/MonthReport.tsx MonthHero): each card's Profit by its lane and day.
-      noteLoadProfit(w, s.player.id, { day: Math.floor(w.t / w.cfg.time.gameMinutesPerDay), from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], profitFd: payProfit(card) });
-    }
-    if (fd.length > 60) fd.shift();
     // Not while a replay passes old deliveries (a late order makes the live world replay its history).
     if (s === S.game && !rebuilding && truck && load) {
-      const line = payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd);
+      const line = payLine(w, truck, load, e.grossFd, e.costFd, truckBefore(w, truck), e.rentOwedFd);
       if (fresh) S.invoiceLanes.set(fresh.id, ends(e.loadId, e.origin, e.dest).join(" → "));
       const driver = truck.driverId ? w.staff[truck.driverId - 1] : undefined;
       // The board's estimate at booking, for a load booked or bid on by hand this sitting (state.ts bookedBe), at the rate it cleared.
@@ -259,7 +222,7 @@ function onEvent(s: Session, e: GameEvent): void {
         ? (() => {
             const by = bookedBy(w, s.player!, load.id);
             const sit = S.bookedSit.get(load.id);
-            const said = be !== undefined && sit ? boardSaidAt(w, truck, load, be, sit, e.rentOwedFd) : by?.by === "dispatcher" ? dispatcherSaidAt(w, s.player!, truck, load, by.breakEven, by.dhMi ?? beforeDelivery.get(truck.id)?.emptyMi ?? 0, e.rentOwedFd, by.profitFd, by.creditFd, by.t) : null;
+            const said = be !== undefined && sit ? boardSaidAt(w, truck, load, be, sit, e.rentOwedFd) : by?.by === "dispatcher" ? dispatcherSaidAt(w, s.player!, truck, load, by.breakEven, by.dhMi ?? truckBefore(w, truck).emptyMi, e.rentOwedFd, by.profitFd, by.creditFd, by.t) : null;
             const terms = payTermsAt(w, s.player!, truck, fresh, e.grossFd);
             return { minimum: rentCreditOn(w, s.player!) && e.rentOwedFd !== undefined, said, fee: terms.fee, when: terms.when };
           })()
@@ -436,6 +399,7 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     };
   }
   lw.onEvent((e) => onEvent(lw, e));
+  lw.onReplayed = hearRecords;
   lw.onOwnResult = (r, res) => {
     const ok = S.okText.get(r.s);
     S.okText.delete(r.s);
@@ -480,7 +444,64 @@ async function bootTest(): Promise<void> {
   showTitle({ kind: "test" });
 }
 
-/** Replays the saved test world (the title's Continue button). */
+// --- The test world's copies of itself in this browser (testcuts.ts) ---------------------------------------------------
+
+const testCopies = testCopyStore();
+/** The world as the last copy this sitting took (or the restore started from) had it: its minute and its orders. */
+let copiedAt: { t: number; n: number } | null = null;
+let lastCopyMs = 0;
+/** The world's minute and orders as the loop last saw them, and since when (real ms). */
+let seen: { t: number; n: number; at: number } = { t: -1, n: -1, at: 0 };
+let copyWrites: Promise<void> = Promise.resolve();
+/** Pointers held anywhere on the page (the map's drag included): no copy while one is down. */
+const pointersDown = new Set<number>();
+/**
+ * A copy while the clock runs: at most this often (real ms), or sooner when this many game minutes would be replayed. One
+ * once the clock has been paused a moment, when at least a game day would be: what is less than that replays in an instant.
+ */
+const COPY_EVERY_MS = 4 * 60_000;
+const COPY_SOONER_MS = 60_000;
+const COPY_SOONER_MIN = 14 * 24 * 60;
+const COPY_PAUSED_MS = 1500;
+const COPY_PAUSED_MIN = 24 * 60;
+/** A restore at least this long (real ms) from the first day, or over this many game minutes from a copy, takes a copy at once. */
+const COPY_AFTER_RESTORE_MS = 3000;
+const COPY_AFTER_REPLAY_MIN = 24 * 60;
+/** The loading screen over a restore from a copy stays at least this long, so it never flashes. */
+const LOADING_LEAST_MS = 450;
+
+const copyChanged = (t: TestGame): boolean => !copiedAt || copiedAt.t !== t.w.t || copiedAt.n !== t.log.acts.length;
+/** Nothing the copy's stall would catch: no pointer held, no field being typed in, no moment, film or postcard on screen. */
+const quietMoment = (): boolean => pointersDown.size === 0 && !document.activeElement?.matches("input, textarea, select") && !heroNow() && !document.querySelector(".heroscrim, .pcscrim");
+/**
+ * This tab's test world, copied as it stands (the save first, so the saved log is never behind the copy): the encoding
+ * now, the write in the background. Only the tab that saves the world copies it (persistence §4), and only a world moved
+ * since the last copy.
+ */
+function copyTest(t: TestGame): void {
+  if (S.test !== t || S.testWatching || t.broken || !t.player || !copyChanged(t)) return;
+  persistTest(true);
+  if (S.testWatching) return;
+  const c = takeCopy(t);
+  copiedAt = { t: t.w.t, n: t.log.acts.length };
+  lastCopyMs = performance.now();
+  if (c) copyWrites = copyWrites.then(() => writeCopy(testCopies, c)).catch((e) => console.error(e));
+}
+/**
+ * From the loop: a copy once the clock has been paused and the world left alone a moment, and every few minutes while the
+ * clock runs, at a quiet moment.
+ */
+function copyWhenDue(t: TestGame, now: number): void {
+  const n = t.log.acts.length;
+  if (seen.t !== t.w.t || seen.n !== n) seen = { t: t.w.t, n, at: now };
+  if (S.testWatching || t.broken || t.halfDone || !t.player || !copyChanged(t)) return;
+  const behind = copiedAt ? t.w.t - copiedAt.t : Infinity;
+  const since = now - lastCopyMs;
+  const due = S.speed === 0 ? now - seen.at >= COPY_PAUSED_MS && behind >= COPY_PAUSED_MIN : since >= COPY_EVERY_MS || (since >= COPY_SOONER_MS && behind >= COPY_SOONER_MIN);
+  if (due && quietMoment()) copyTest(t);
+}
+
+/** Replays the saved test world (the title's Continue button): from this browser's newest copy of it that holds, else from the first day. */
 async function continueTest(): Promise<void> {
   const log = readTest();
   if (!log || log === "stale") {
@@ -490,29 +511,51 @@ async function continueTest(): Promise<void> {
     return;
   }
   showLoading(LOADING.title, "");
+  const shownAt = performance.now();
   // Persistence §4: one tab plays this browser's world; a second one opened on it only watches.
   const mine = await claimTestLock();
   let t: TestGame;
+  let from: Awaited<ReturnType<typeof startFor>> = null;
   try {
     if (!log.acts.every((x) => Array.isArray(x) && Number.isFinite(x[0]) && x[1] && typeof x[1] === "object")) throw new Error("bad log");
-    t = await TestGame.restore(
-      log,
-      (share) => {
-        S.loadShare = share;
-      },
-      hearPeople,
-    );
+    // The loading screen is drawn before a copy's reading holds the page (a frame, or a moment where frames wait).
+    await new Promise<void>((r) => {
+      requestAnimationFrame(() => setTimeout(r, 0));
+      setTimeout(r, 100);
+    });
+    // A copy that can't be read, or whose restore throws, opens the world from the first day, as before, without a word.
+    from = await startFor(testCopies, log);
+    let got: TestGame | null = null;
+    if (from) {
+      S.loadShare = 0.6;
+      got = await TestGame.restore(log, (share) => (S.loadShare = 0.6 + 0.4 * share), from, hearRecords).catch((e: unknown) => {
+        console.error(e);
+        return null;
+      });
+    }
+    if (!got) from = null;
+    t = got ?? (await TestGame.restore(log, (share) => (S.loadShare = share), null, hearRecords));
   } catch {
     S.savedTest = null;
     S.titleNote = "unreadable";
     showTitle({ kind: "test" });
     return;
   }
+  S.loadShare = 1;
+  const took = performance.now() - shownAt;
   S.test = t;
   t.onEvent((e) => onEvent(t, e));
   markPersisted(t, log);
   S.testWatching = !mine;
   S.speed = 0;
+  // A long restore takes a copy now, behind the loading screen, so the next Continue is quick; a short one from a copy
+  // counts as copied (what it replayed is replayed again, quickly), and one from the first day is copied at the first pause.
+  copiedAt = null;
+  lastCopyMs = performance.now();
+  if (from ? t.w.t - from.t >= COPY_AFTER_REPLAY_MIN : took >= COPY_AFTER_RESTORE_MS) copyTest(t);
+  else if (from) copiedAt = { t: t.w.t, n: t.log.acts.length };
+  // From a copy the loading screen is there a moment, never a flash.
+  if (from) await new Promise((r) => setTimeout(r, Math.max(0, LOADING_LEAST_MS - (performance.now() - shownAt))));
   showGame(t);
   toast("Welcome back. The clock is paused; press a speed or 1–4 to run it.");
   // Persistence §6: orders the replay refused are kept in the save; the player hears how many.
@@ -544,6 +587,8 @@ async function openTest(): Promise<void> {
   S.testWatching = !mine;
   S.speed = 0;
   acc = 0;
+  copiedAt = null;
+  lastCopyMs = performance.now();
   showGame(t);
   if (!mine) toast(PENDING.testWatching, true);
 }
@@ -655,7 +700,19 @@ function wireKeys(): void {
   document.addEventListener("pointerup", release, true);
   document.addEventListener("pointercancel", release, true);
   addEventListener("pagehide", () => persistTest(true));
-  document.addEventListener("visibilitychange", () => document.hidden && persistTest(true));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    persistTest(true);
+    // The test world's copy once the page is hidden and still alive (a timer never runs in a page being unloaded).
+    const t = S.test;
+    if (t && S.game === t) setTimeout(() => copyTest(t), 0);
+  });
+  // Pointers held anywhere, the map's drag included: a test world's copy waits for them (copyWhenDue).
+  document.addEventListener("pointerdown", (ev) => void pointersDown.add(ev.pointerId), true);
+  const lift = (ev: PointerEvent) => void pointersDown.delete(ev.pointerId);
+  document.addEventListener("pointerup", lift, true);
+  document.addEventListener("pointercancel", lift, true);
+  addEventListener("blur", () => pointersDown.clear());
   document.addEventListener("fullscreenchange", () => S.game && fitMap());
   document.addEventListener("webkitfullscreenchange", () => S.game && fitMap());
   // F toggles full screen, + - 0 zoom the map, T L M O open the four tabs, Esc closes what stands on top; in the test world
@@ -774,12 +831,9 @@ async function resync(): Promise<void> {
 }
 
 /** Daily bookkeeping for the screen: the cash sparkline and the freight-cycle headlines. */
-/** Each of your trucks as the screen last saw it, for the pay line of a delivery that happens between frames (rolling.ts). */
-const beforeDelivery = new Map<number, TruckBefore>();
 /** Each of the player's trucks' status as last seen, for the roll and arrive cues. */
 const lastStatus = new Map<number, string>();
 onWorldReset(() => {
-  beforeDelivery.clear();
   lastStatus.clear();
   firstBidSped = true;
   soundSeen = null;
@@ -808,7 +862,6 @@ function soundWatch(w: World, c: Company): void {
 function observe(s: Session): void {
   const f = feed(s);
   const w = s.w;
-  if (s.player) for (const t of w.trucksByCompany.get(s.player.id) ?? []) beforeDelivery.set(t.id, { emptyMi: t.emptyMi, depositFd: t.depositFd ?? 0 });
   if (s === S.game && s.player) {
     for (const t of w.trucksByCompany.get(s.player.id) ?? []) {
       const home = resting(w, t);
@@ -904,6 +957,7 @@ function loop(now: number): void {
     }
     if (acc > 48) acc = 48;
     persistTest();
+    copyWhenDue(t, now);
     if (S.speed !== lastSpeed) {
       lastSpeed = S.speed;
       bumpData();

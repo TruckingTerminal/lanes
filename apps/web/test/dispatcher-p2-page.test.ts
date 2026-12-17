@@ -133,7 +133,7 @@ describe("G1: the log's bid, book, hand and pass lines give the chip's profit, t
     // Off: no board-said line at all.
     withLimits(g, OFF);
     expect(dispatcherSaidAt(w, c, truck, l, row.be, row.dh, undefined, 187.6)).toBeNull();
-    expect(src("main.tsx")).toContain("by.dhMi ?? beforeDelivery.get(truck.id)?.emptyMi ?? 0, e.rentOwedFd, by.profitFd, by.creditFd, by.t)");
+    expect(src("main.tsx")).toContain("by.dhMi ?? truckBefore(w, truck).emptyMi, e.rentOwedFd, by.profitFd, by.creditFd, by.t)");
   }, 120_000);
 });
 

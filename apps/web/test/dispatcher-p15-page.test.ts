@@ -373,8 +373,8 @@ describe("2: 'kept' means one thing", () => {
     expect(827 - 348 - 207 - 96 - 8 - 248).toBe(-80);
     expect(PENDING.costsLastLoad("A", "B", "1", "2", "3", "4", "5", "+6", "Mon")).not.toMatch(/kept/);
     expect(PENDING.costsLastLoadAll("A", "B", "1", "2", [PENDING.costsQuickPay("9")], "5", "+6", "Mon")).toContain(", quick pay 9, and 5 was held toward your own truck. Cash from this load: +6 FD.");
-    // The fee reaches the step from main.tsx's note of the delivery.
-    expect(src("main.tsx")).toContain("fee: payTermsAt(w, s.player!, truck, fresh, e.grossFd).fee });");
+    // The fee reaches the step from hear.ts's note of the delivery.
+    expect(src("hear.ts")).toContain("fee: payTermsAt(w, c, truck, fresh, e.grossFd).fee });");
     expect(src("walkthrough.ts")).toContain("signedWhole(p.cash)");
     // No string on the page says "you kept" a load's figure; Julia's month line keeps "what you kept".
     for (const f of ["copy.ts", "copy-pending.ts"]) expect(src(f)).not.toMatch(/; you kept \$\{kept\}/);

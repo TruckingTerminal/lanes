@@ -3,6 +3,7 @@ import { askOf, marketPay, payFloor, poolOf, type Company, type GameEvent, type 
 import { describe, expect, it } from "vitest";
 import type { ComponentChildren, VNode } from "preact";
 import { PLAYER_DISPATCHER_ORDERS, TestGame, type TestLog } from "../src/game.js";
+import { hearRecords } from "../src/hear.js";
 import { S } from "../src/state.js";
 import { colourOf, moodTerms, nextStar, notePersonBreakdown, notePersonLoad, notePersonNotice, personLog, roadOf, workBetween } from "../src/people.js";
 import { DriverOfWeek, Hero, JobsCard, LeaveCard, MoodCard, NowCard, RecordCard, WeekCard } from "../src/ui/Person.js";
@@ -48,17 +49,8 @@ export async function threeDrivers(seed: number): Promise<{ g: TestGame; c: Comp
   expect(g.act({ type: "offer_staff", staffId: under.id, pay: Math.max(askOf(g.w, c, under), payFloor(g.w, under)), truckId: t1.id }).ok).toBe(true);
   g.act({ type: "set_staff_pay", staffId: under.id, pay: Math.ceil(payFloor(g.w, under, c) * 100) / 100 });
   g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
-  g.onEvent((e) => hear(g, e));
+  g.onEvent((e) => hearRecords(g.w, e));
   return { g, c };
-}
-
-/** What the page notes from events, as main.tsx's hearer does (without the pay card's Profit). */
-function hear(g: TestGame, e: GameEvent): void {
-  const c = g.player;
-  if (!c || !("companyId" in e) || e.companyId !== c.id) return;
-  if (e.kind === "delivered") notePersonLoad(g.w, c, e.truckId, { from: "A", to: "B", mi: g.w.loads.get(e.loadId)?.miles ?? 0, profitFd: e.grossFd - e.costFd, onTime: e.onTime, by: "dispatcher" });
-  if (e.kind === "breakdown") notePersonBreakdown(g.w, e.truckId);
-  if (e.kind === "notice" && e.topic === "staff") notePersonNotice(g.w, c, e.text);
 }
 
 export function withPage<T>(g: TestGame, f: () => T): T {
@@ -155,7 +147,7 @@ describe("people's own pages (W7d)", () => {
   it("keeps each record through a test world's reload: the replay's events are heard", async () => {
     const { g, c } = await threeDrivers(23);
     for (let h = 0; h < 24 * 14; h++) g.stepHour();
-    const r = await TestGame.restore(JSON.parse(JSON.stringify(g.log)) as TestLog, undefined, hear);
+    const r = await TestGame.restore(JSON.parse(JSON.stringify(g.log)) as TestLog, undefined, null, hearRecords);
     const people = (w: World) => (w.staffByCompany.get(c.id) ?? []).filter((s) => s.kind === "driver").map((s) => [s.id, personLog(w, s)?.loads ?? 0, personLog(w, s)?.breakdowns ?? 0]);
     expect(people(r.w)).toEqual(people(g.w));
     expect(people(g.w).some(([, n]) => n! > 0)).toBe(true);

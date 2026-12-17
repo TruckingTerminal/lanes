@@ -1,6 +1,6 @@
 import type { Equipment } from "@lanes/config";
 import { companyAccount, condition, nextTruckTier, ordersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
-import { afterHour, closedMonths, EARNED, openMonth, SPENT, type BookLine } from "./books.js";
+import { afterHour, closedMonths, EARNED, keepNote, openMonth, SPENT, type BookLine } from "./books.js";
 import { buyPlan } from "./finance.js";
 import { buyingNew, cushion, orderedFirstTruck, shownTrucks, truckPlace, type ShownTruck } from "./figures.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
@@ -46,6 +46,7 @@ function bookPoints(w: World, c: Company): Cum[] {
 
 /** Each human company's totals at the start of each day, the last 40 days (an hour hook, so a reload's replay rebuilds them). */
 const MARKS = new WeakMap<World, { day: number; by: Map<number, Cum[]> }>();
+keepNote("nexttruck", MARKS);
 afterHour((w) => {
   const day = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   let m = MARKS.get(w);

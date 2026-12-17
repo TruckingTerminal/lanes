@@ -407,14 +407,6 @@ export interface LastSettled {
   /** Page batch P15, item 2: the quick-pay or factor fee on the load (payTermsAt), which the pay card's cash takes off. */
   fee?: { kind: "quick" | "factor"; fd: number } | null;
 }
-const LAST = new Map<string, LastSettled>();
-/**
- * Keeps the last delivered load's pay line per world and company (onboard.ts worldScope), for the guide's costs step in the
- * first month (the director's ruling on the player round of 2026-11-24, item 8). The page notes it as each delivery comes,
- * a replay's included, so a reload finds it again.
- */
-export const noteSettled = (scope: string, x: LastSettled): void => void LAST.set(scope, x);
-export const lastSettled = (scope: string): LastSettled | null => LAST.get(scope) ?? null;
 
 /**
  * The load's profit as the board's chip counts it (board.ts chipPair: the first figure, the profit; "cash" is that less the

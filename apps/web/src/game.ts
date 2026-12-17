@@ -192,6 +192,19 @@ async function warmUp(w: World, hours: number, onProgress?: (share: number) => v
 }
 
 /**
+ * Where a test world's restore starts when not from the first day: this browser's own copy (testcuts.ts), the world as it
+ * stood after the log's first `n` orders, the restore's refusals among them, the carrier's id and the warm start the game's
+ * own log names.
+ */
+export interface TestStart {
+  w: World;
+  n: number;
+  refused: number;
+  carrier: number;
+  warm: number;
+}
+
+/**
  * A private test world: same rules, nobody else in it, and the only place the clock
  * can pause or speed up. Actions apply the moment they're taken. Its log lets the
  * test build carry the world across visits by replaying it.
@@ -264,20 +277,36 @@ export class TestGame {
   }
 
   /**
-   * Rebuilds a test world from its log, a slice at a time so the page stays responsive. `hear` gets the replay's events
-   * (the page's records that are kept from events, not read from the world); nothing else hears them.
+   * Rebuilds a test world from its log, a slice at a time so the page stays responsive. From the first day, or from `from`,
+   * this browser's own copy of the world partway (testcuts.ts): the world as it stood after the log's first `n` orders, which
+   * the caller has checked are the saved log's own, with the game's own pointers given back by id; the rest is replayed.
+   * `hear` gets the replay's events (the page's records that are kept from events, not read from the world: hear.ts);
+   * nothing else hears them.
    */
-  static async restore(log: TestLog, onProgress?: (share: number) => void, hear?: (g: TestGame, e: GameEvent) => void): Promise<TestGame> {
-    const w = newWorld(log.seed);
-    if (log.warm) await warmUp(w, log.warm);
-    // A fresh log the replay writes into, as play would; the saved one is only read.
-    const g = new TestGame({ ...log, warm: undefined, t: w.t, acts: [] }, w);
-    g.join(log.name, log.start, log.hub, log.look ?? "m");
-    // A log from before the warm start opened at 06:00 of day one, the company already in.
-    if (!log.warm) for (let h = 0; h < 6; h++) g.stepHour();
-    const listeners = g.listeners;
-    g.listeners = hear ? [(e) => hear(g, e)] : [];
+  static async restore(log: TestLog, onProgress?: (share: number) => void, from?: TestStart | null, hear?: (w: World, e: GameEvent) => void): Promise<TestGame> {
+    let g: TestGame;
     let next = 0;
+    if (from) {
+      const c = from.w.companies[from.carrier - 1];
+      if (!c || c.strategy !== "player:test" || from.n > log.acts.length) throw new Error("not this log's copy");
+      // The log as a replay from the first day leaves it: the saved one's head, the join's fields, the orders so far.
+      g = new TestGame({ ...log, warm: undefined, t: from.w.t, acts: [] }, from.w);
+      g.player = c;
+      Object.assign(g.log, { name: log.name, start: log.start, hub: log.hub, look: log.look ?? "m", warm: from.warm });
+      g.log.acts = log.acts.slice(0, from.n);
+      g.refusedOnRestore = from.refused;
+      next = from.n;
+    } else {
+      const w = newWorld(log.seed);
+      if (log.warm) await warmUp(w, log.warm);
+      // A fresh log the replay writes into, as play would; the saved one is only read.
+      g = new TestGame({ ...log, warm: undefined, t: w.t, acts: [] }, w);
+      g.join(log.name, log.start, log.hub, log.look ?? "m");
+      // A log from before the warm start opened at 06:00 of day one, the company already in.
+      if (!log.warm) for (let h = 0; h < 6; h++) g.stepHour();
+    }
+    const listeners = g.listeners;
+    g.listeners = hear ? [(e) => hear(g.w, e)] : [];
     const applyDue = () => {
       while (next < log.acts.length && log.acts[next]![0] <= g.w.t) {
         const entry = log.acts[next++]!;
@@ -290,13 +319,14 @@ export class TestGame {
         }
       }
     };
+    const t0 = g.w.t;
     while (g.w.t < log.t) {
       const end = performance.now() + 30;
       while (g.w.t < log.t && performance.now() < end) {
         applyDue();
         g.stepHour();
       }
-      onProgress?.(g.w.t / log.t);
+      onProgress?.(from ? (g.w.t - t0) / (log.t - t0) : g.w.t / log.t);
       await new Promise((r) => setTimeout(r, 0));
     }
     applyDue();
@@ -315,7 +345,13 @@ export class TestGame {
   act(action: Action, as: "brokerage" | "carrier" | undefined = this.inView === "brokerage" && this.brokerage ? "brokerage" : "carrier"): ActionResult {
     const who = as === "brokerage" ? this.brokerage : this.carrier;
     if (!who) return { ok: false, reason: as === "brokerage" ? "you have no brokerage" : "choose your home hub first" };
-    const r = applyAction(this.w, who.id, action);
+    let r: ActionResult;
+    try {
+      r = applyAction(this.w, who.id, action);
+    } catch (e) {
+      this.halfDone = true;
+      throw e;
+    }
     // Page batch P23, item 2: the readings kept for the game minute read afresh after it (actsapplied.ts).
     noteActApplied();
     if (r.ok) this.log.acts.push(as === "brokerage" ? [this.w.t, JSON.parse(JSON.stringify(action)) as Action, as] : [this.w.t, JSON.parse(JSON.stringify(action)) as Action]);
@@ -324,6 +360,11 @@ export class TestGame {
 
   /** Orders a restore's replay refused (kept in the log, persistence §6). */
   refusedOnRestore = 0;
+  /**
+   * An order threw partway: it isn't in the log, so a replay of the log leaves it out, and no copy of this world is kept
+   * from here on (testcuts.ts). An order the engine refuses changes nothing but its own count of refusals, if that.
+   */
+  halfDone = false;
   /** Persistence §6: the engine threw in an hour; the clock stops here, as the live page's does. */
   broken: { at: number; reason: string } | null = null;
 

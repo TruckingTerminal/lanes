@@ -1,5 +1,5 @@
 import type { Company, Load, Truck, World } from "@lanes/engine";
-import { afterHour } from "./books.js";
+import { afterHour, keepNote } from "./books.js";
 import { bidCeiling, bidFloorOf, bidRange, clearsNear, type BoardRow } from "./board.js";
 
 /**
@@ -29,6 +29,7 @@ interface Store {
   tallies: Map<string, RoundTally[]>;
 }
 const STORES = new WeakMap<World, Store>();
+keepNote("bidrail", STORES);
 /** How many rounds back are read: a week of them. */
 export const ROUNDS_KEPT = 14;
 /** Fewer loads than this in the window, and the rail says it can't say. */

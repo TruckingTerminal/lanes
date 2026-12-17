@@ -1,6 +1,7 @@
 import { dayOf, EQUIPMENT, marketMood, garagingOf, homeCrowding, hubTheftRisk, localShare, planIndex, reloadOdds, type World } from "@lanes/engine";
 import { hubs as HUBS } from "@lanes/data";
 import { starterBreakEven } from "./breakeven.js";
+import { keepNote } from "./books.js";
 import { FIRST_HUBS } from "./game.js";
 import { HUB_CARD, SEASON, STARTERS, SECURITY } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
@@ -71,6 +72,7 @@ function measure(w: World, hub: number): number {
  */
 const ROUNDS_KEPT = 4;
 const history = new WeakMap<World, Map<number, { round: number; value: number }[]>>();
+keepNote("hubcard", history);
 export function seasonReading(w: World, hub: number): number {
   let byHub = history.get(w);
   if (!byHub) history.set(w, (byHub = new Map()));

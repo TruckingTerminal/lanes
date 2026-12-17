@@ -424,7 +424,7 @@ describe("7: the month's lessor row ties to the pay cards' rows", () => {
     expect(PENDING.monthLessorNote("6,309", "1,272", "25%", { share: "1,000", cash: "272" })).toBe(
       "Your pay cards' lessor rows came to 6,309. The other 1,272 is the weekly lease minimum: 1,000 of it out of the same 25%, 272 from cash at a week's close.",
     );
-    expect(src("main.tsx")).toContain("rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });");
+    expect(src("hear.ts")).toContain("rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });");
   });
 });
 

@@ -1,5 +1,5 @@
 import { companyAccount, hubMiles, hubRoute, type Company, type World } from "@lanes/engine";
-import { afterHour, moneyEvents, owedTo } from "./books.js";
+import { afterHour, keepNote, moneyEvents, owedTo } from "./books.js";
 import { onDelivered } from "./records.js";
 import { fitProjection, type Projection } from "./map.js";
 import { MAP_H, MAP_W, mapLevel, mapSurround, seasonOf } from "./mapart.js";
@@ -48,6 +48,7 @@ interface Track {
   drops: Drop[];
 }
 const TRACKS = new WeakMap<World, Map<number, Track>>();
+keepNote("replay", TRACKS);
 
 function trackOf(w: World, id: number): Track {
   let per = TRACKS.get(w);

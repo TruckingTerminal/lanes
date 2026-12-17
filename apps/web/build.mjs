@@ -6,7 +6,7 @@ import { build } from "esbuild";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { replayBuild } from "./replay-build.mjs";
+import { notesBuild, replayBuild } from "./replay-build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = process.argv.includes("--site");
@@ -15,6 +15,8 @@ const buildId = site ? (process.env.LANES_BUILD ?? process.env.GITHUB_SHA?.slice
 const entry = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "main";
 // The replay build (apps/web/src/cuts.ts REPLAY_BUILD): replay-build.mjs, shared with the node replay.
 const replay = replayBuild();
+// The notes build (apps/web/src/cuts.ts NOTES_BUILD): what a browser's own copy of a world holds the work of, beyond the replay's.
+const notes = await notesBuild();
 const result = await build({
   entryPoints: [join(here, "src", existsSync(join(here, "src", `${entry}.tsx`)) ? `${entry}.tsx` : `${entry}.ts`)],
   jsx: "automatic",
@@ -28,7 +30,7 @@ const result = await build({
   target: "es2020",
   write: false,
   legalComments: "none",
-  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay) },
+  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes) },
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 // A replacer function, so `$&`, `$'` and `$$` in the bundle are kept as written.

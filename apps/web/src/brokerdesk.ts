@@ -1,5 +1,5 @@
 import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, type Company, type Load, type World } from "@lanes/engine";
-import { afterHour } from "./books.js";
+import { afterHour, keepNote } from "./books.js";
 import { clearsNearSource } from "./board.js";
 
 /**
@@ -43,6 +43,7 @@ interface Memo {
 }
 
 const MEMO = new WeakMap<World, Map<number, Memo>>();
+keepNote("brokerdesk", MEMO);
 /** The results kept: the last 30 game days, at most this many. */
 const KEEP = 200;
 

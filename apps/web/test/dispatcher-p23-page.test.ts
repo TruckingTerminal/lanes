@@ -239,7 +239,8 @@ describe("P23 item 1: the look's answer is read for the fleet", () => {
 
 describe("P23 item 2: the readings kept for the game minute read afresh after an action", () => {
   it("every place an action is applied counts it, and every kept reading is dropped when the count moves", () => {
-    expect(src("game.ts")).toContain("const r = applyAction(this.w, who.id, action);\n    // Page batch P23, item 2: the readings kept for the game minute read afresh after it (actsapplied.ts).\n    noteActApplied();");
+    // (An order that throws partway goes up from the catch between the two: no reading is kept of a world it broke.)
+    expect(src("game.ts")).toMatch(/r = applyAction\(this\.w, who\.id, action\);\n    \} catch \(e\) \{[^}]*throw e;\n    \}\n    \/\/ Page batch P23, item 2: the readings kept for the game minute read afresh after it \(actsapplied\.ts\)\.\n    noteActApplied\(\);/);
     const live = src("live.ts");
     expect(live.match(/noteActApplied\(\)/g)?.length).toBe(2);
     expect(src("state.ts")).toContain("const r = g.act(a, as);");

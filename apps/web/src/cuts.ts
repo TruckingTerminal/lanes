@@ -1,13 +1,14 @@
 /**
  * The world checkpoint, step 2a: each page's own local cuts (engineering-checkpoint-design-2026-11-16.md; the red team's
  * checkpoint review, "the writer: owner only, with a local cache for liveness"). A cut is this browser's own computation of
- * the live world at a day boundary (engine checkpoint.ts encodeWorld, with cutExtras and the credit cache), kept with
+ * the live world at a day boundary (engine checkpoint.ts encodeWorld, with localExtras and the credit cache), kept with
  * a digest of exactly the records it had applied. A page starts from the newest cut whose digest still matches the records
  * the store holds before it; anything else (a late, rewritten or erased record, another replay build, another world) makes
  * it fall back to an older cut or the seed. So a cut never drops an order and needs no trust: it only saves replaying
  * what this browser already computed.
  *
- * Off unless the page passes a store (LiveOptions.cuts; main.tsx with LOCAL_CUTS).
+ * Off unless the page passes a store (LiveOptions.cuts; main.tsx with LOCAL_CUTS). A test world keeps copies of its own
+ * in the same form (testcuts.ts).
  *
  * Step 3, the shared, trusted checkpoint, is the second half of this file: what a cut is as one text every page can hash
  * (cutText), the running hash of the records a world has applied (rollHash), the store's documents that carry a cut (the
@@ -18,11 +19,11 @@
 
 import { botState, restoreBotState, type BotState } from "@lanes/agents";
 import type { World } from "@lanes/engine";
-import { booksState, watchBooks, type BooksState } from "./books.js";
+import { booksState, notesState, restoreNotes, watchBooks, type BooksState, type NotesState } from "./books.js";
 import { restoreTruckNos, truckNosState, type TruckNosState } from "./trucknos.js";
 
-/** Whether the live page keeps local cuts (a page switch; off until the producer turns it on). */
-export const LOCAL_CUTS = false;
+/** Whether the live page keeps local cuts (a page switch), with the page's own notes (books.ts keepNote). */
+export const LOCAL_CUTS = true;
 
 declare const __LANES_REPLAY__: string | undefined;
 /**
@@ -31,6 +32,15 @@ declare const __LANES_REPLAY__: string | undefined;
  * differs never starts from a cut another build wrote, even after a page-only republish. "dev" outside a build.
  */
 export const REPLAY_BUILD: string = typeof __LANES_REPLAY__ !== "undefined" ? __LANES_REPLAY__ : "dev";
+
+declare const __LANES_NOTES__: string | undefined;
+/**
+ * The notes build: a content hash of the page code that writes the page's notes (books.ts keepNote): the files that keep a
+ * note or add an hour hook, the code their hooks reach, and the copies' own code (replay-build.mjs notesBuild), set by
+ * build.mjs. A browser's own copy names it, and a page of another notes build never starts from it, as with REPLAY_BUILD.
+ * "dev" outside a build.
+ */
+export const NOTES_BUILD: string = typeof __LANES_NOTES__ !== "undefined" ? __LANES_NOTES__ : "dev";
 
 /** A cut's head: what's needed to choose it without reading its body. */
 export interface CutHead {
@@ -50,6 +60,26 @@ export interface CutHead {
   rh?: string;
   since?: { t: number; hash: string };
   under?: { t: number; rh: string };
+  /**
+   * A copy with the page's own notes (localExtras): the notes build it was written by, and on the live page the viewer
+   * whose page wrote it (the page's own listener notes that viewer's company only). A cut without them is never started from.
+   */
+  notes?: string;
+  uid?: string | null;
+  /** A test world's copy (testcuts.ts): its log's identity, the orders it had applied, and the game's own pointers. */
+  game?: TestCopyHead;
+}
+/** What a test world's copy holds beside its world (testcuts.ts). */
+export interface TestCopyHead {
+  /** The log's identity (testcuts.ts logIdentity): seed, ruleset, warm start, the company's name, start, hub and look. */
+  id: string;
+  /** How many of the log's orders it had applied, refused ones included, and the SHA-256 of them as text. */
+  n: number;
+  /** The orders a restore had refused among them. */
+  refused: number;
+  /** The carrier's company id, and the warm start the game's own log names. */
+  carrier: number;
+  warm: number;
 }
 export interface Cut extends CutHead {
   /** The world's encoding (engine encodeWorld, with cutExtras). */
@@ -76,11 +106,21 @@ export interface CutExtras {
   trucks: TruckNosState;
 }
 export const cutExtras = (w: World): CutExtras => ({ bots: botState(w), books: booksState(w), trucks: truckNosState(w) });
-/** Puts them back on a restored world: the bots' state, the books (and their reader on the ledger), the truck numbers. */
-export function restoreCutExtras(w: World, x: CutExtras): void {
+/**
+ * What this browser's own copy carries beside the world: cutExtras, and the page's own notes (books.ts keepNote), in the
+ * same text, so a note that holds an object the world holds still holds that same object. Only a browser's own copy
+ * carries the notes: the text pages hash for the shared checkpoint (cutText) is cutExtras' alone.
+ */
+export interface LocalExtras extends CutExtras {
+  notes: NotesState;
+}
+export const localExtras = (w: World): LocalExtras => ({ ...cutExtras(w), notes: notesState(w) });
+/** Puts them back on a restored world: the bots' state, the books (and their reader on the ledger), the truck numbers, the notes. */
+export function restoreCutExtras(w: World, x: CutExtras | LocalExtras): void {
   restoreBotState(w, x.bots);
   watchBooks(w, x.books);
   restoreTruckNos(w, x.trucks);
+  if ("notes" in x) restoreNotes(w, x.notes);
 }
 
 /** How many cuts a page keeps per world: the newest few day boundaries. */

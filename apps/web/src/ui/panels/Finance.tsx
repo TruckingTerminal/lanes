@@ -13,7 +13,8 @@ import { reserveCard } from "../../reserveui.js";
 import { openReserveSheet, ReserveSheet } from "../ReserveCard.js";
 import { ProgressBar } from "./Rolling.js";
 import { invoices, leaseMinFor } from "../../ledger.js";
-import { feed, isPhone, markKey, me, myTrucks, order, S, setTab, truckNo, useData } from "../../state.js";
+import { isPhone, markKey, me, myTrucks, order, S, setTab, truckNo, useData } from "../../state.js";
+import { lastLoads, loadsBetween } from "../../payday.js";
 import { Bar, Btn, Card, Kv, Panel } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { CapsLine } from "../Caps.js";
@@ -61,15 +62,14 @@ function useOrders() {
 }
 
 /**
- * The average load (the mean gross of the last ten deliveries this page saw; before any, the company's own record in the
- * world: its freight revenue over its loads delivered) and deliveries in the last 28 days.
+ * The average load (the mean gross of the last ten deliveries the page has kept, payday.ts; before any, the company's own
+ * record in the world: its freight revenue over its loads delivered) and deliveries in the last 28 days.
  */
 function loadsSeen(w: World): { avg: number | null; perMonth: number } {
-  const d = feed().deliveries;
-  const last = d.slice(-10);
   const c = me();
+  const last = lastLoads(w, c.id, 10);
   const avg = last.length ? last.reduce((s, x) => s + x.grossFd, 0) / last.length : c.delivered > 0 ? c.operating.revenueFd / c.delivered : null;
-  return { avg, perMonth: d.filter((x) => x.day > today(w) - 28).length };
+  return { avg, perMonth: loadsBetween(w, c.id, today(w) - 27, today(w) + 1).length };
 }
 
 /**

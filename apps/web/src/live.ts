@@ -3,8 +3,8 @@ import { applyAction, decodeWorld, encodeWorld, stepHour, type Action, type Acti
 import { joinCompany, newWorld, RULESET } from "./game.js";
 import { booksAfterHour } from "./books.js";
 import { noteActApplied } from "./actsapplied.js";
-import { adoptable, cutExtras, cutText, CUTS_KEPT, keptCuts, noAlarm, parseAlarm, parsePointer, parseTrust, readArc, readCut, recLine, REPLAY_BUILD, restoreCutExtras, RH0, rollHash, sha256, trustChain, unpackBody } from "./cuts.js";
-import type { Alarm, BodyRef, BodyStore, CutExtras, CutHead, CutStore, KeptCut, Pointer, TrustDoc } from "./cuts.js";
+import { adoptable, cutExtras, cutText, CUTS_KEPT, keptCuts, localExtras, noAlarm, NOTES_BUILD, parseAlarm, parsePointer, parseTrust, readArc, readCut, recLine, REPLAY_BUILD, restoreCutExtras, RH0, rollHash, sha256, trustChain, unpackBody } from "./cuts.js";
+import type { Alarm, BodyRef, BodyStore, CutExtras, CutHead, CutStore, KeptCut, LocalExtras, Pointer, TrustDoc } from "./cuts.js";
 import { PENDING } from "./copy-pending.js";
 
 /**
@@ -252,7 +252,7 @@ interface Base {
   rh: string;
   since: { t: number; hash: string } | null;
   hash: string | null;
-  /** A local cut's encoding (to make the cut's text again). */
+  /** A local cut's world as every page encodes it (cutExtras alone), to make the cut's text again; null unless the owner's page keeps texts. */
   text: string | null;
 }
 
@@ -330,6 +330,8 @@ export class LiveWorld {
 
   onOwnResult: ((r: ActRecord, res: ActionResult) => void) | null = null;
   onJoin: ((uid: string, c: Company) => void) | null = null;
+  /** A replay's events, for the page's own records alone (hear.ts): nothing is shown or said of them. */
+  onReplayed: ((w: World, e: GameEvent) => void) | null = null;
   /** Sees the world after every hour it steps, the replay's included. It must only read: every page has to compute the same world. */
   onHour: ((w: World) => void) | null = null;
   private events: ((e: GameEvent) => void)[] = [];
@@ -557,9 +559,14 @@ export class LiveWorld {
       booksAfterHour(this.w);
       // Step 3: at every day boundary the running hash of the records moves on by the day's.
       if (this.shared && this.w.t % (24 * 60) === 0) this.closeDay();
-      // Step 2a: a recent day boundary, before any order stamped at its minute applies, becomes a local cut (cuts.ts).
-      // Step 3: the same boundary, hashed as every page hashes it (the owner's recompute and the node replay take older ones too).
-      if ((this.cuts || this.shared) && this.w.t % (24 * 60) === 0 && !this.needRebuild && (this.w.t >= now - CUT_WINDOW_MIN || this.w.t >= this.recapFrom || this.shared?.everyDay === true)) this.captureCut();
+      // Step 2a: the last day boundary before the clock, before any order stamped at its minute applies, becomes a local
+      // cut (cuts.ts): one in a replay, the one it ends nearest, and each one passed while the page keeps up.
+      // Step 3: a recent boundary, hashed as every page hashes it (the owner's recompute and the node replay take older ones too).
+      if ((this.cuts || this.shared) && this.w.t % (24 * 60) === 0 && !this.needRebuild) {
+        const local = this.cuts !== null && this.w.t >= Math.floor(now / (24 * 60)) * (24 * 60);
+        const shared = this.shared !== null && (this.w.t >= now - CUT_WINDOW_MIN || this.w.t >= this.recapFrom || this.shared.everyDay === true);
+        if (local || shared) this.captureCut(local, shared);
+      }
       try {
         this.onHour?.(this.w);
       } catch (e) {
@@ -739,11 +746,14 @@ export class LiveWorld {
    * The world now, at a day boundary: saved as a local cut with the digest of what it applied, the oldest pruned (step 2a);
    * and hashed as every page hashes it, with the running hash of the records applied, for this page to report (step 3).
    */
-  private captureCut(): void {
+  private captureCut(local: boolean, shared: boolean): void {
     const t = this.w.t;
-    let text: string;
+    // The shared hash's text is cutExtras' alone; this browser's own copy carries the page's notes too (cuts.ts localExtras).
+    let text: string | null = null;
+    let ownText: string | null = null;
     try {
-      text = encodeWorld(this.w, cutExtras(this.w));
+      if (shared) text = encodeWorld(this.w, cutExtras(this.w));
+      if (local) ownText = encodeWorld(this.w, localExtras(this.w));
     } catch (e) {
       console.error(e);
       return;
@@ -752,7 +762,7 @@ export class LiveWorld {
     const world = this.worldKey();
     const rh = this.rh;
     let hashed: Promise<string | null> = Promise.resolve(null);
-    if (this.shared) {
+    if (this.shared && text !== null) {
       const full = cutText({ world, build: REPLAY_BUILD, t, rh, companies }, text);
       const own: OwnCut = { day: t / (24 * 60), t, hash: null, rh, from: this.from, text: this.shared.keepText ? full : null };
       this.noteOwn(own);
@@ -771,21 +781,22 @@ export class LiveWorld {
         },
       );
     }
-    if (!this.cuts) return;
+    if (!this.cuts || ownText === null) return;
     const since = this.since;
     const top = this.trust[this.trust.length - 1];
     const list = this.recordsBefore(t, top ? top.t : -Infinity);
-    const shared = this.shared !== null;
+    const sharedOn = this.shared !== null;
     const cuts = this.cuts;
+    const uid = this.uid;
     void (async () => {
       const digest = await sha256(list);
       const hash = await hashed;
-      const head: CutHead = { key: `${world}|${REPLAY_BUILD}|${t}`, world, build: REPLAY_BUILD, t, digest };
-      if (shared) head.rh = rh;
+      const head: CutHead = { key: `${world}|${REPLAY_BUILD}|${t}`, world, build: REPLAY_BUILD, t, digest, notes: NOTES_BUILD, uid };
+      if (sharedOn) head.rh = rh;
       if (hash) head.hash = hash;
       if (since) head.since = since;
       if (top) head.under = { t: top.t, rh: top.rh };
-      await cuts.put({ ...head, text, companies });
+      await cuts.put({ ...head, text: ownText, companies });
       const mine = (await cuts.list(world)).sort((a, b) => b.t - a.t);
       for (const old of mine.slice(CUTS_KEPT)) await cuts.delete(old.key);
     })().catch((e) => console.error(e));
@@ -805,7 +816,8 @@ export class LiveWorld {
     // own cut, which the computation in question made.)
     if (this.cuts && startBefore === Infinity) {
       try {
-        for (const h of await this.cuts.list(world)) if (h.build === REPLAY_BUILD && h.t <= target && h.t < startBefore) cands.push({ t: h.t, local: h });
+        // Only a cut with the page's own notes, of this notes build, that this viewer's page wrote (cuts.ts localExtras).
+        for (const h of await this.cuts.list(world)) if (h.build === REPLAY_BUILD && h.notes === NOTES_BUILD && (h.uid ?? null) === this.uid && h.t <= target && h.t < startBefore) cands.push({ t: h.t, local: h });
       } catch {
         /* no storage: no local cuts */
       }
@@ -866,9 +878,13 @@ export class LiveWorld {
     try {
       const fresh = newWorld(this.meta.seed);
       const { w, extras } = decodeWorld(cut.text, { cfg: fresh.cfg, net: fresh.net, feeds: fresh.feeds });
-      restoreCutExtras(w, extras as CutExtras);
+      const x = extras as LocalExtras | null;
+      if (w.t !== h.t || !x || !Array.isArray(x.notes)) return null;
+      restoreCutExtras(w, x);
       const rh = h.rh ?? RH0;
-      return { kind: "local", t: h.t, w: this.attach(w), companies: cut.companies, rh, since, hash: h.hash ?? null, text: cut.text };
+      // Step 3: the text every page hashes is the world with cutExtras alone, made again for the owner's upload.
+      const text = this.shared?.keepText ? encodeWorld(w, cutExtras(w)) : null;
+      return { kind: "local", t: h.t, w: this.attach(w), companies: cut.companies, rh, since, hash: h.hash ?? null, text };
     } catch (e) {
       console.error(e);
       return null;
@@ -1311,7 +1327,14 @@ export class LiveWorld {
   /** The page's listener on a world, a fresh one or one restored from a cut. */
   private attach(w: World): World {
     w.listener = (e) => {
-      if (this.replaying) return;
+      if (this.replaying) {
+        try {
+          this.onReplayed?.(w, e);
+        } catch (err) {
+          console.error(err);
+        }
+        return;
+      }
       // A screen's handler that throws must not abort the engine's hour (the red team, persistence §6): it would mark the
       // world broken in advance's try. The page's error is logged; the world goes on.
       for (const l of this.events) {

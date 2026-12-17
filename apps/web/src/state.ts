@@ -331,16 +331,14 @@ export interface Feed {
    */
   ticker: { text: string; cls: string; key?: string; co?: number; t?: number }[];
   history: { day: number; cash: number }[];
-  /** The company's deliveries as this page saw them (gross, game day), newest last: Finance's "average load" (specs/finance.md). */
-  deliveries: { day: number; grossFd: number }[];
   band: string;
   lastT: number;
 }
 const feeds = new Map<Session, Feed>();
 export function feed(s: Session | null = S.game): Feed {
-  if (!s) return { ticker: [], history: [], deliveries: [], band: "", lastT: 0 };
+  if (!s) return { ticker: [], history: [], band: "", lastT: 0 };
   let f = feeds.get(s);
-  if (!f) feeds.set(s, (f = { ticker: [], history: [], deliveries: [], band: "", lastT: s.w.t }));
+  if (!f) feeds.set(s, (f = { ticker: [], history: [], band: "", lastT: s.w.t }));
   return f;
 }
 export function push(s: Session, text: string, cls = "", co?: number): void {

@@ -1,5 +1,5 @@
 import { dayOf, type Truck, type World } from "@lanes/engine";
-import { afterHour } from "./books.js";
+import { afterHour, keepNote } from "./books.js";
 
 /**
  * A truck's miles a week, off its odometer: read once a game day for the trucks of the companies people run. Every world
@@ -16,6 +16,7 @@ const KEEP_DAYS = 28;
 /** Days a truck must have run with the company before its own miles are used. */
 const LEAST_DAYS = 14;
 const READ = new WeakMap<World, { day: number; by: Map<number, Reading> }>();
+keepNote("truckmiles", READ);
 
 export function readTruckMiles(w: World): void {
   const day = dayOf(w.t, w.cfg);

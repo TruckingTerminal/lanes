@@ -306,8 +306,8 @@ describe("the month report sets the dispatcher's deliveries beside the owner's (
     for (let h = 0; h < 3; h++) g.stepHour();
     expect(openMonth(g.w, c)?.delivered).toBeUndefined();
     // The page notes deliveries only with the limits on.
-    const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "main.tsx"), "utf8");
-    expect(main.slice(main.indexOf("limitsShown(w)) {"), main.indexOf("limitsShown(w)) {") + 1200)).toContain("noteDelivered(");
+    const hear = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "hear.ts"), "utf8");
+    expect(hear.slice(hear.indexOf("limitsShown(w)) {"), hear.indexOf("limitsShown(w)) {") + 1200)).toContain("noteDelivered(");
   });
 });
 

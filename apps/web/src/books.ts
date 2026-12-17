@@ -66,7 +66,7 @@ interface Open {
   owedIdsStart?: number[];
   /**
    * dispatcher.limits (the director's ruling 1 of 2026-12-08, rule 5): the loads delivered this month, the dispatcher's and
-   * the owner's own, each with the sum of its pay cards' Profit rows in whole FD (main.tsx, at each delivery: noteDelivered).
+   * the owner's own, each with the sum of its pay cards' Profit rows in whole FD (hear.ts, at each delivery: noteDelivered).
    * Absent while the switch is off.
    */
   delivered?: DeliveredSplit;
@@ -202,6 +202,37 @@ const BOOKS = new WeakMap<World, WorldBooks>();
 /** The books as the replay built them, hour by hour: what a local cut carries beside the world (cuts.ts cutExtras). */
 export type BooksState = WorldBooks;
 export const booksState = (w: World): BooksState | null => BOOKS.get(w) ?? null;
+
+// --- The page's notes, kept with this browser's own copy of a world ---------------------------------------------------
+
+/**
+ * Every WeakMap<World> the page fills with notes of hours gone by (an afterHour hook, the ledger's reader, the page's own
+ * event listener) is named here, in one line beside it: `keepNote("name", MAP)`. A browser's own copy of a world (cuts.ts
+ * localExtras: the live page's local cuts, a test world's copies) carries them in the same text as the world, and a page
+ * that starts from the copy takes them back, so it shows what a page that replayed from the first day shows. A map left
+ * out starts empty on such a page; a cache that comes back by itself (an hour's table, a scan of the world's own records)
+ * stays out. notes.test.ts lists every WeakMap<World> as one or the other. A note holds plain objects, arrays, Maps, Sets,
+ * numbers and strings only (engine checkpoint.ts encodeWorld). The month books and the truck numbers ride in cutExtras.
+ * A page whose note-writing code differs from the one that wrote a copy never starts from it (replay-build.mjs notesBuild).
+ */
+const NOTES = new Map<string, WeakMap<World, unknown>>();
+export function keepNote<T>(name: string, map: WeakMap<World, T>): void {
+  const had = NOTES.get(name);
+  if (had && had !== map) throw new Error(`two page notes are named ${name}`);
+  NOTES.set(name, map as WeakMap<World, unknown>);
+}
+/** A world's notes by name, in the order of their names (so one world always writes one text). */
+export type NotesState = [string, unknown][];
+export const notesState = (w: World): NotesState =>
+  [...NOTES.keys()].sort().flatMap((k): NotesState => {
+    const v = NOTES.get(k)!.get(w);
+    return v === undefined ? [] : [[k, v]];
+  });
+/** The notes back on a restored world. A name this page doesn't keep throws: that copy was written by other code. */
+export function restoreNotes(w: World, s: NotesState): void {
+  for (const [k] of s) if (!NOTES.has(k)) throw new Error(`a copy's note ${k} isn't one this page keeps`);
+  for (const [k, v] of s) NOTES.get(k)!.set(w, v);
+}
 
 /** Invoices the company holds, not yet paid: what it is owed. */
 /** The ids of the invoices owed to the company and held by it (item 15's split). */
@@ -555,6 +586,7 @@ export interface Seizure {
   cashTakenFd: number;
 }
 const SEIZED = new WeakMap<World, Map<number, Seizure>>();
+keepNote("books.seized", SEIZED);
 export const seizureOf = (w: World, loanId: number): Seizure | null => SEIZED.get(w)?.get(loanId) ?? null;
 
 function noteSeizure(w: World, from: string, to: string, fd: number, ref: string): void {
@@ -702,7 +734,7 @@ function takenOf(w: World, c: Company, b: CompanyBooks): void {
 
 /**
  * dispatcher.limits (ruling 1, rule 5): a delivered load's pay-card Profit, in whole FD, into the open month's split by who
- * booked it. The page calls it at each delivery (main.tsx), a replay's included, so the month line is the sum of the
+ * booked it. The page calls it at each delivery (hear.ts), a replay's included, so the month line is the sum of the
  * month's pay cards. Nothing for a company the books don't watch.
  */
 export function noteDelivered(w: World, companyId: number, by: "dispatcher" | "owner", profitFd: number, card: { rentFd: number; drawFd: number; rows?: { fuel: number; upkeep: number; tolls: number; driver: number; lessor?: number } } | null = null): void {

@@ -1,11 +1,11 @@
 import { condition, DISPATCH_RETAINER, dispatchersOf, lerpLoyalty, marketPay, operatingCount, opsPushedMult, pushesRules, spanOf, stars, type Company, type Staff, type World } from "@lanes/engine";
-import { afterHour } from "./books.js";
+import { afterHour, keepNote } from "./books.js";
 import { filmOf, type Stroke } from "./replay.js";
 
 /**
  * The people who work for a company, each as a person: a CB handle, a hometown and a line about them made from their id
  * (colour only: nothing in them reads skill, age or family), and their record with the company, noted as it happens. The
- * world keeps no person's loads, so the page notes each delivery with whoever sat in the truck (main.tsx calls
+ * world keeps no person's loads, so the page notes each delivery with whoever sat in the truck (hear.ts calls
  * notePersonLoad at the engine's delivered event, a replay's included), each breakdown, each offer another company made
  * them, and once a game hour (books.ts afterHour) which truck each driver sat in, for their road on the replay's tracks.
  * Page state only: nothing here is written to the world.
@@ -99,6 +99,7 @@ interface CompanyPeople {
   booked: Map<number, { disp: DayWork; you: DayWork }>;
 }
 const LOGS = new WeakMap<World, Map<number, CompanyPeople>>();
+keepNote("people", LOGS);
 const KEEP_DAYS = 70;
 const dayOf = (w: World, t = w.t): number => Math.floor(t / w.cfg.time.gameMinutesPerDay);
 const blankDay = (): DayWork => ({ loads: 0, late: 0, mi: 0, profitFd: 0 });
@@ -138,7 +139,7 @@ const crewOf = (w: World, truckId: number): Staff[] => {
 };
 
 /**
- * A load delivered (main.tsx, at the engine's delivered event): credited to whoever sits in the truck, a team's profit
+ * A load delivered (hear.ts, at the engine's delivered event): credited to whoever sits in the truck, a team's profit
  * shared, and to the day's bookings by who booked it.
  */
 export function notePersonLoad(w: World, c: Company, truckId: number, x: { from: string; to: string; mi: number; profitFd: number; onTime: boolean; by: "you" | "dispatcher" }): void {
@@ -171,12 +172,12 @@ export function notePersonLoad(w: World, c: Company, truckId: number, x: { from:
   trim(cp.booked, day);
 }
 
-/** A breakdown (main.tsx): against whoever was driving. */
+/** A breakdown (hear.ts): against whoever was driving. */
 export function notePersonBreakdown(w: World, truckId: number): void {
   for (const s of crewOf(w, truckId)) logFor(w, s).breakdowns++;
 }
 
-/** A staff notice to the company (main.tsx): an offer from another company for one of its people is noted against them. */
+/** A staff notice to the company (hear.ts): an offer from another company for one of its people is noted against them. */
 export function notePersonNotice(w: World, c: Company, text: string): void {
   const m = / has an offer from (.+) at (.+?)\. Match it/.exec(text);
   if (!m) return;

@@ -8,7 +8,8 @@ import type { EconomyConfig } from "@lanes/config";
 import { condition, crewed, dayOf, homeMiles, ordersWaitForHand, placeOfHub, settlementShare, type Company, type World } from "@lanes/engine";
 import { firstTruckLine } from "./figures.js";
 import { closedMonths } from "./books.js";
-import { deliveredCash, lastSettled, wholeLine, type PayLine } from "./rolling.js";
+import { deliveredCash, wholeLine, type PayLine } from "./rolling.js";
+import { lastSettled } from "./payday.js";
 import type { Tab } from "./tabs.js";
 import { STEP9 } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
@@ -459,7 +460,7 @@ export function costsStepDo(w: World, c: Company): string {
   let m = dayOf(w.t, w.cfg);
   while ((m + 1) % w.cfg.time.daysPerMonth !== 0) m++;
   const when = shortDate(m + 1);
-  const last = lastSettled(worldScope(w, c));
+  const last = lastSettled(w, c);
   if (!last) return PENDING.costsNoLoad(when);
   const p = costsFigures(last.line, last.fee ?? null);
   const r = fdFull;
