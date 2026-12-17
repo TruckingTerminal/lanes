@@ -1,12 +1,17 @@
 import type { JSX } from "preact";
-import { cashNowOn, InvoiceRows } from "./CashNow.js";
+import { cashNowOn, CashSeveral, InvoiceRows } from "./CashNow.js";
 import { CASHNOW } from "../../copy.js";
 import { useState } from "preact/hooks";
 import { Fragment } from "preact";
-import { activeLoanOn, brokerBooks, companyAccount, creditBand, creditScore, nextTruckTier, operatingTrucks, purchaseTerms, stakeDiscount, truckCap, type Action, type Company, type World } from "@lanes/engine";
+import { activeLoanOn, brokerBooks, cashNowRate, companyAccount, creditBand, creditScore, nextTruckTier, operatingTrucks, purchaseTerms, reserveHeldFd, stakeDiscount, truckCap, type Action, type Company, type World } from "@lanes/engine";
 import { ANSWER, FINANCE, STAKE } from "../../copy.js";
 import { borrowable, contractOn, contractSoFar, equipmentWeekly, hasLeasedTrucks, leaseDeposit, loanRows, monthOfCosts, ownsATruck, playerPaperWaiting, rateLadder, rateToday } from "../../finance.js";
-import { cls, fdFull, hhmm, pct, shortDate } from "../../format.js";
+import { cls, dateLabel, fdFull, hhmm, pct, shortDate, weekday, weekdayDate } from "../../format.js";
+import { cashDipAhead, cashPath, nextWeeklyCheckDay, type CashFlow } from "../../figures.js";
+import { cashPlan } from "../../cashout.js";
+import { reserveCard } from "../../reserveui.js";
+import { openReserveSheet, ReserveSheet } from "../ReserveCard.js";
+import { ProgressBar } from "./Rolling.js";
 import { invoices, leaseMinFor } from "../../ledger.js";
 import { feed, isPhone, markKey, me, myTrucks, order, S, setTab, truckNo, useData } from "../../state.js";
 import { Bar, Btn, Card, Kv, Panel } from "../bits.js";
@@ -15,7 +20,7 @@ import { CapsLine } from "../Caps.js";
 import { fleetCaps } from "../../figures.js";
 import { youngRatesLine } from "../../hubcard.js";
 import { PENDING } from "../../copy-pending.js";
-import { cureBinds, cureWords, defaultedLoans, loanCure, loanTakeLine, stakeOutcome, type LoanCure } from "../../ruleslines.js";
+import { cureBinds, cureWords, defaultedLoans, loanCure, loanCures, loanTakeLine, stakeOutcome, type LoanCure } from "../../ruleslines.js";
 import { TwoTap } from "../SitsUI.js";
 import type { TapAsk } from "../../sitsui.js";
 import { loanRowId, payOffOf, payOffRefusal, payOffWords, type PayOff } from "../../loanholdui.js";
@@ -55,11 +60,15 @@ function useOrders() {
   return { go, label, note };
 }
 
-/** The average load (the mean gross of the last ten deliveries this page saw) and deliveries in the last 28 days. */
+/**
+ * The average load (the mean gross of the last ten deliveries this page saw; before any, the company's own record in the
+ * world: its freight revenue over its loads delivered) and deliveries in the last 28 days.
+ */
 function loadsSeen(w: World): { avg: number | null; perMonth: number } {
   const d = feed().deliveries;
   const last = d.slice(-10);
-  const avg = last.length ? last.reduce((s, x) => s + x.grossFd, 0) / last.length : null;
+  const c = me();
+  const avg = last.length ? last.reduce((s, x) => s + x.grossFd, 0) / last.length : c.delivered > 0 ? c.operating.revenueFd / c.delivered : null;
   return { avg, perMonth: d.filter((x) => x.day > today(w) - 28).length };
 }
 
@@ -85,9 +94,14 @@ export function Finance(): JSX.Element {
   return (
     <Panel title={FINANCE.title}>
       {stateA ? <BeforeFirstTruck /> : null}
+      {/* On the lessor's truck the lessor pays on delivery: nothing waits, and the first card does the month's sum. */}
+      {stateA ? null : <CashAhead />}
+      <CashMoves stateA={stateA} open={setSheet} />
       <GettingPaid stateA={stateA} open={setSheet} orders={orders} />
-      <Credit stateA={stateA} open={setSheet} orders={orders} />
+      <Credit />
+      <Loans stateA={stateA} open={setSheet} orders={orders} />
       <Staking open={setSheet} orders={orders} />
+      <ReserveSheet />
     </Panel>
   );
 }
@@ -158,7 +172,7 @@ function BeforeFirstTruck(): JSX.Element {
 
 type Orders = ReturnType<typeof useOrders>;
 
-/** Card 2: how the company is paid, its three options with what each costs on its own loads, or the contract running. */
+/** Card 2: how the company is paid, as cards to choose between with what each brings on its own loads, or the contract running. */
 function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => void; orders: Orders }): JSX.Element | null {
   const w = S.game!.w;
   const c = me();
@@ -169,7 +183,8 @@ function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Shee
   const fk = k.factoring.contract;
   const r = rateToday(w, c);
   const { avg, perMonth } = loadsSeen(w);
-  const next = invoices(w, c)[0];
+  const owed = invoices(w, c);
+  const next = owed[0];
   const broker = c.role === "broker";
   const header = stateA
     ? FINANCE.headLeased
@@ -181,27 +196,36 @@ function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Shee
           ? FINANCE.headQuick(pct(k.quickPayPct))
           : FINANCE.headNet(k.termsDays);
   const pick = (terms: "net" | "quick") => void orders.go(`terms-${terms}`, { type: "set_pay_terms", terms }, terms === "net" ? FINANCE.stateNet(k.termsDays) : FINANCE.stateQuick);
-  const row = (id: "net" | "quick" | "factor", lines: (string | null)[], onClick: () => void) => (
-    <button type="button" key={id} class={cls("optrow", !stateA && c.payTerms === id && "on")} aria-pressed={!stateA && c.payTerms === id} disabled={stateA} onClick={onClick}>
-      <b>{lines[0]}</b>
-      {lines.slice(1).map((l, i) => (l ? <span key={i} class={i === 2 ? "small" : "muted small"}>{l}</span> : null))}
+  // One card per way of being paid: its name, what the company's average load brings that way (a share of a load before
+  // there is one), when, and the fee; the one in force is lit and says so.
+  const figs = avg !== null && !stateA;
+  const row = (id: "net" | "quick" | "factor", name: string, fee: number, when: string, terms: string, onClick: () => void, on = !stateA && c.payTerms === id) => (
+    <button type="button" key={id} class={cls("paycard", id === "factor" && "wide", on && "on")} aria-pressed={!stateA && c.payTerms === id} disabled={stateA} onClick={onClick}>
+      <span class="paycardhead">
+        <b>{name}</b>
+        {on ? <span class="chip good">{FINANCE.inForce}</span> : stateA ? null : <span class="chip paychoose" aria-hidden="true">{FINANCE.payChoose}</span>}
+      </span>
+      <span class="paycardfig num">{figs ? `+${fdFull(avg * (1 - fee))} FD` : FINANCE.payShare(pct(1 - fee))}</span>
+      <span class="muted small">{figs ? FINANCE.payPerLoad : when}</span>
+      <span class="small">{figs ? `${when} · ${fee > 0 ? FINANCE.payFee(fdFull(avg * fee)) : FINANCE.payAll}` : fee > 0 ? terms : FINANCE.payAll}</span>
+      {figs && fee > 0 ? <span class="muted small">{terms}</span> : null}
     </button>
   );
   const book = broker ? brokerBooks(w).get(c.id) : undefined;
   return (
     <div id="fin-paid">
       <Card title={FINANCE.paidTitle}>
-        <p class="bighead">{header}</p>
         {f && contract ? (
-          <UnderContract />
+          <>
+            <div class="paycards">{row("factor", FINANCE.payFactor, f.rate ?? r, FINANCE.rowQuick2, FINANCE.rowFactor3(rate1(f.rate ?? r), fk.months), () => undefined, true)}</div>
+            <UnderContract />
+          </>
         ) : (
           <>
-            <div class={cls("optrows", stateA && "dim")}>
-              {row("net", [FINANCE.rowNet(k.termsDays), FINANCE.rowNet2(k.termsDays), FINANCE.rowNet3, !stateA && next ? FINANCE.rowNet4(fdFull(next.amountFd), shortDate(next.dueDay)) : null], () => pick("net"))}
-              {broker ? null : row("quick", [FINANCE.rowQuick, FINANCE.rowQuick2, FINANCE.rowQuick3(pct(k.quickPayPct)), !stateA && avg !== null ? FINANCE.rowAvg(fdFull(avg * k.quickPayPct)) : null], () => pick("quick"))}
-              {contract
-                ? row("factor", [FINANCE.rowFactor, FINANCE.rowFactor2, FINANCE.rowFactor3(rate1(r), fk.months), !stateA && avg !== null ? FINANCE.rowFactor4(fdFull(avg * r), fdFull(avg * r * perMonth)) : null], () => open({ kind: "factor" }))
-                : null}
+            <div class={cls("paycards", stateA && "dim")}>
+              {row("net", FINANCE.payWait(k.termsDays), 0, FINANCE.rowNet2(k.termsDays), FINANCE.rowNet3, () => pick("net"))}
+              {broker ? null : row("quick", FINANCE.payQuick, k.quickPayPct, FINANCE.rowQuick2, FINANCE.rowQuick3(pct(k.quickPayPct)), () => pick("quick"))}
+              {contract ? row("factor", FINANCE.payFactor, r, FINANCE.rowQuick2, FINANCE.rowFactor3(rate1(r), fk.months), () => open({ kind: "factor" })) : null}
             </div>
             {stateA ? <p class="muted small">{FINANCE.leasedNote}</p> : null}
             {orders.note("terms-net")}
@@ -215,19 +239,25 @@ function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Shee
             <p class="muted small">{FINANCE.brokerNote}</p>
           </>
         ) : null}
-        <p class="muted small">
-          <Fig k="finance.quickPayFee" label={FINANCE.rowQuick}>{FINANCE.whatQuick(pct(k.quickPayPct))}</Fig>
-        </p>
-        {contract ? <p class="muted small">{FINANCE.whatFactor(fk.months)}</p> : null}
-        <p class="small">{FINANCE.risk}</p>
-        {/* "Open invoices", under the options (finance.md draft 2): the same rows as Money's, each with Cash it now. */}
-        {!stateA && cashNowOn(w) && invoices(w, c).length ? (
-          <>
-            <p class="label">{CASHNOW.openHeader(invoices(w, c).length, fdFull(invoices(w, c).reduce((s, r) => s + r.amountFd, 0)))}</p>
+        {/* "Open invoices", under the options (finance.md draft 2): the same rows as Money's, each with Cash it now; open when What now? chose some. */}
+        {!stateA && cashNowOn(w) && owed.length ? (
+          <details class="fold cockfold" id="fin-invoices" open={S.cashPlan.length > 0}>
+            <summary>{CASHNOW.openHeader(owed.length, fdFull(owed.reduce((s, x) => s + x.amountFd, 0)))}</summary>
+            {next ? <p class="small">{FINANCE.rowNet4(fdFull(next.amountFd), shortDate(next.dueDay))}</p> : null}
             <InvoiceRows c={c} />
-          </>
+          </details>
         ) : null}
-        {contract && !broker ? <RateFold c={c} /> : null}
+        <details class="fold cockfold">
+          <summary>{FINANCE.termsFold}</summary>
+          <p class="small">{header}</p>
+          <p class="muted small">
+            <Fig k="finance.quickPayFee" label={FINANCE.rowQuick}>{FINANCE.whatQuick(pct(k.quickPayPct))}</Fig>
+          </p>
+          {contract ? <p class="muted small">{FINANCE.whatFactor(fk.months)}</p> : null}
+          {contract && figs && !f && perMonth > 0 ? <p class="muted small">{FINANCE.rowFactor4(fdFull(avg * r), fdFull(avg * r * perMonth))}</p> : null}
+          <p class="small">{FINANCE.risk}</p>
+          {contract && !broker ? <RateFold c={c} /> : null}
+        </details>
       </Card>
     </div>
   );
@@ -254,7 +284,7 @@ function UnderContract(): JSX.Element {
   );
   return (
     <>
-      <Bar share={(today(w) - start) / Math.max(1, f.until - start)} />
+      <ProgressBar share={(today(w) - start) / Math.max(1, f.until - start)} label={FINANCE.daysLeft(left)} />
       <p class="small">{FINANCE.daysLeft(left)}</p>
       {so ? <p class="small">{FINANCE.soFar(fdFull(so.feesFd), fdFull(so.invoicesFd))}</p> : null}
       <p class="label">{FINANCE.whenEnds}</p>
@@ -291,74 +321,152 @@ function RateFold({ c }: { c: Company }): JSX.Element {
   );
 }
 
-/** Card 3: the score and what it gets, what moves it, the loans, borrowing against a truck, and the leases. */
-function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => void; orders: Orders }): JSX.Element {
+/** The credit bands, worst to best, with the score each starts at (engine credit.ts creditBand). */
+const BANDS: [string, number][] = [["E", 0], ["D", 35], ["C", 50], ["B", 65], ["A", 80]];
+
+/**
+ * The one thing that would lift the score soonest, by the engine's own points (credit.ts creditScore): a claim coming off,
+ * the coverage of what the company owes, the record of paying on time, else time itself.
+ */
+function creditNextLine(w: World, c: Company): string {
+  const k = w.cfg.token.credit;
+  const d = today(w);
+  const claim = c.claims.filter((x) => x.until > d).sort((a, b) => a.until - b.until)[0];
+  const owed = w.receivables.filter((r) => r.payer === c.id).reduce((s, r) => s + r.amountFd, 0);
+  const cash = w.ledger.balance(companyAccount(c.id));
+  const reserve = w.cfg.cashReserve.enabled ? reserveHeldFd(w, c.id) : 0;
+  const capital = k.coverageNetsReserve === true ? Math.max(0, cash + reserve) : Math.max(0, cash) + reserve;
+  const coverShort = owed > 0 && (c.stakedFd + capital) / owed < k.coverageMin ? k.coverageMin * owed - c.stakedFd - capital : 0;
+  const paid = c.credit.onTimeFd + c.credit.lateFd;
+  const recordPts = paid > 0 ? Math.floor(k.recordPoints * (1 - c.credit.onTimeFd / paid)) : 0;
+  const options: [number, string][] = [];
+  if (claim) options.push([k.claimPoints, FINANCE.nextClaim(k.claimPoints, shortDate(claim.until))]);
+  if (coverShort > 0) options.push([k.coveragePoints, FINANCE.nextCover(k.coveragePoints, fdFull(Math.ceil(coverShort)))]);
+  if (recordPts >= 1) options.push([recordPts, FINANCE.nextRecord(recordPts)]);
+  const best = options.sort((a, b) => b[0] - a[0])[0];
+  return best ? best[1] : FINANCE.nextAge((k.agePoints / k.ageYears).toFixed(1).replace(/\.0$/, ""));
+}
+
+/** Card 3: the score as a gauge from E to A, where the company stands, what it opens and the one thing that moves it up next. */
+function Credit(): JSX.Element {
   const w = S.game!.w;
   const c = me();
   const score = Math.round(creditScore(w, c));
+  const band = creditBand(score);
   const terms = purchaseTerms(w, c);
+  const up = BANDS.find(([, at]) => at > score);
+  const paid = c.credit.onTimeFd + c.credit.lateFd;
+  const age = today(w) - c.authority.since;
+  const claims = c.claims.filter((x) => x.until > today(w)).length;
+  return (
+    <div id="fin-credit">
+      <Card title={FINANCE.creditTitle}>
+        <div class="credhead">
+          <p class="bigcash">{FINANCE.creditBig(score, band)}</p>
+          <p class="muted small">{up ? FINANCE.creditToNext(up[1] - score, up[0]) : FINANCE.creditTop}</p>
+        </div>
+        <div class="credgauge" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-label={FINANCE.creditScore(score, band)}>
+          {BANDS.map(([b, at], i) => (
+            <i key={b} class={cls(`cg${b}`, b === band && "on")} style={{ flexGrow: (BANDS[i + 1]?.[1] ?? 100) - at }}>
+              {b}
+            </i>
+          ))}
+          <b class="credpin" style={{ left: `${Math.max(0, Math.min(100, score))}%` }} />
+        </div>
+        <Kv
+          rows={[
+            [FINANCE.creditOpens, FINANCE.creditGets(pct(terms.downShare), `${(terms.weeklyRate * 100).toFixed(2)}%`, terms.maxLoans)],
+            [FINANCE.creditNext, creditNextLine(w, c)],
+          ]}
+        />
+        <details class="fold cockfold">
+          <summary>{FINANCE.creditMoves}</summary>
+          <p class="small">{FINANCE.creditScore(score, band)}</p>
+          <Kv
+            rows={[
+              [FINANCE.creditOnTime, paid > 0 ? pct(c.credit.onTimeFd / paid) : "—"],
+              [FINANCE.creditAge, FINANCE.creditAgeValue(age, w.cfg.token.credit.ageYears)],
+              [FINANCE.creditClaims, String(claims)],
+            ]}
+          />
+        </details>
+      </Card>
+    </div>
+  );
+}
+
+/** A loan's first size, for its bar: the engine's own record of it. */
+function loanOriginal(w: World, kind: "purchase" | "equipment", id: number): number | null {
+  const l = kind === "purchase" ? w.purchaseLoans.find((x) => x.id === id) : w.finance.loans.find((x) => x.id === id);
+  return l ? l.originalFd : null;
+}
+
+/**
+ * Card 4: each loan as a card (how much is paid off, the next payment and its day, what a miss does, paying it off), the
+ * loans in default, borrowing against a truck, and the leases in a fold.
+ */
+function Loans({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => void; orders: Orders }): JSX.Element {
+  const w = S.game!.w;
+  const c = me();
   const ef = w.cfg.equipmentFinance;
   const cash = w.ledger.balance(companyAccount(c.id));
-  const gets = <p class="small">{FINANCE.creditGets(pct(terms.downShare), `${(terms.weeklyRate * 100).toFixed(2)}%`, terms.maxLoans)}</p>;
-  const head = (
-    <>
-      <p class="bighead">{FINANCE.creditScore(score, creditBand(score))}</p>
-      {gets}
-    </>
-  );
   // On the lessor's truck, the short card, unless a loan is already running (a first truck bought on a loan, on order).
   if (stateA && !loanRows(w, c).length && !defaultedLoans(w, c).length) {
     return (
       <div id="fin-loans">
-        <Card title={FINANCE.creditTitle}>
-          {head}
+        <Card title={FINANCE.loansTitle}>
           <p class="small">{FINANCE.stateADeposit(fdFull(leaseDeposit(w, c)))}</p>
         </Card>
       </div>
     );
   }
-  const paid = c.credit.onTimeFd + c.credit.lateFd;
-  const age = today(w) - c.authority.since;
-  const claims = c.claims.filter((x) => x.until > today(w)).length;
   const loans = loanRows(w, c);
   // The player round of 2026-11-24 (item 1): a loan in default stays listed, with when the lender takes its truck.
   const defaulted = defaultedLoans(w, c);
   const room = borrowable(w, myTrucks());
   const leases = myTrucks().filter((t) => t.lease !== "owned" && t.status !== "retired");
-  const leaseMin = w.cfg.freeEntry.leases.minWeeklyFd;
+  const payDay = weekdayDate(nextWeeklyCheckDay(w));
   return (
     <div id="fin-loans">
-      <Card title={FINANCE.creditTitle}>
-        {head}
-        <p class="label">{FINANCE.creditMoves}</p>
-        <Kv
-          rows={[
-            [FINANCE.creditOnTime, paid > 0 ? pct(c.credit.onTimeFd / paid) : "—"],
-            [FINANCE.creditAge, FINANCE.creditAgeValue(age, w.cfg.token.credit.ageYears)],
-            [FINANCE.creditClaims, String(claims)],
-          ]}
-        />
+      <Card title={FINANCE.loansTitle}>
         {loans.length ? (
-          loans.map((l) => (
-            <div key={`${l.kind}-${l.id}`} id={loanRowId(l.kind, l.id)} class="stack">
-              <p class="small">{l.truckId === 0 ? FINANCE.loanRowOnOrder(FINANCE.loanPurchase, fdFull(l.owedFd), fdFull(l.weeklyFd), l.weeksLeft) : FINANCE.loanRow(truckNo(l.truckId), l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), fdFull(l.weeklyFd), l.weeksLeft)}</p>
-              {l.missed ? <p class="bad small">{l.kind === "purchase" && cureBinds(w, c) ? PENDING.financeMissedCure(l.missed, ef.purchase.missedToDefault) : FINANCE.missed(l.missed, l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess)}</p> : null}
-              {/* The engine pays off an equipment loan early (repay_loan); a purchase loan runs its term. */}
-              {l.kind === "equipment" ? (
-                <div class="row">
-                  <Btn disabled={cash < l.owedFd} onClick={() => void orders.go(`repay-${l.id}`, { type: "repay_loan", loanId: l.id }, FINANCE.payOff(fdFull(l.owedFd)))}>
-                    {orders.label(`repay-${l.id}`, FINANCE.payOff(fdFull(l.owedFd)))}
-                  </Btn>
-                  {cash < l.owedFd ? <span class="muted small">{FINANCE.youHave(fdFull(cash))}</span> : null}
+          loans.map((l) => {
+            const of = loanOriginal(w, l.kind, l.id) ?? l.owedFd;
+            const kind = l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment;
+            const paidLine = FINANCE.loanPaid(fdFull(of - l.owedFd), fdFull(of), l.weeksLeft);
+            return (
+              <div key={`${l.kind}-${l.id}`} id={loanRowId(l.kind, l.id)} class="stack">
+                <div class={cls("loancard", l.missed > 0 && "missed")}>
+                  <p class="loanhead">
+                    <b>{FINANCE.loanHead(l.truckId === 0 ? null : truckNo(l.truckId), kind)}</b>
+                    <span class="num">{FINANCE.loanOwed(fdFull(l.owedFd))}</span>
+                  </p>
+                  <ProgressBar share={of > 0 ? (of - l.owedFd) / of : 0} label={paidLine} />
+                  <p class="muted small">{paidLine}</p>
+                  <p class="small">{FINANCE.loanNext(fdFull(l.weeklyFd), payDay)}</p>
+                  {l.missed ? (
+                    <p class="bad small">{l.kind === "purchase" && cureBinds(w, c) ? PENDING.financeMissedCure(l.missed, ef.purchase.missedToDefault) : FINANCE.missed(l.missed, l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess)}</p>
+                  ) : (
+                    <p class="muted small">{`${FINANCE.borrowRepo(l.kind === "purchase" ? ef.purchase.missedToDefault : ef.missedPaymentsToRepossess)}.`}</p>
+                  )}
+                  {/* The engine pays off an equipment loan early (repay_loan); a purchase loan runs its term. */}
+                  {l.kind === "equipment" ? (
+                    <div class="row">
+                      <Btn disabled={cash < l.owedFd} onClick={() => void orders.go(`repay-${l.id}`, { type: "repay_loan", loanId: l.id }, FINANCE.payOff(fdFull(l.owedFd)))}>
+                        {orders.label(`repay-${l.id}`, FINANCE.payOff(fdFull(l.owedFd)))}
+                      </Btn>
+                      {cash < l.owedFd ? <span class="muted small">{FINANCE.youHave(fdFull(cash))}</span> : null}
+                    </div>
+                  ) : null}
+                  {orders.note(`repay-${l.id}`)}
+                  {/* Page batch P31, item A: a loan just restored is in this list again: the answer to its button. */}
+                  {l.kind === "purchase" ? orders.note(`cure-${l.id}`) : null}
+                  {/* Page batch P32, item A: a purchase loan paid off early (equipmentFinance.lenderHoldsTruck). */}
+                  {l.kind === "purchase" ? <PayOffRow loanId={l.id} orders={orders} /> : null}
                 </div>
-              ) : null}
-              {orders.note(`repay-${l.id}`)}
-              {/* Page batch P31, item A: a loan just restored is in this list again: the answer to its button. */}
-              {l.kind === "purchase" ? orders.note(`cure-${l.id}`) : null}
-              {/* Page batch P32, item A: a purchase loan paid off early (equipmentFinance.lenderHoldsTruck). */}
-              {l.kind === "purchase" ? <PayOffRow loanId={l.id} orders={orders} /> : null}
-            </div>
-          ))
+              </div>
+            );
+          })
         ) : defaulted.length ? null : (
           <p class="muted small">{FINANCE.noLoans}</p>
         )}
@@ -370,7 +478,7 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
           // Page batch P31, item A: inside the week to restore it, the figures, the cash held and the button that pays it.
           const cure = l.kind === "purchase" ? loanCure(w, l.id) : null;
           return (
-            <div key={`default-${l.kind}-${l.id}`} id={i === 0 ? "fin-default" : undefined} class="stack">
+            <div key={`default-${l.kind}-${l.id}`} id={i === 0 ? "fin-default" : undefined} class="stack loancard missed">
               <p class="bad small" id={loanRowId(l.kind, l.id)}>{PENDING.loanDefaulted(l.truckId ? truckNo(l.truckId) : null, l.kind === "purchase" ? FINANCE.loanPurchase : FINANCE.loanEquipment, fdFull(l.owedFd), cure !== null)}</p>
               {cure ? <CureRow cure={cure} orders={orders} /> : <p class="small">{loanTakeLine(w, l, truckNo)}</p>}
             </div>
@@ -391,17 +499,236 @@ function Credit({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) =>
             </Btn>
           </div>
         ))}
-        {leases.length ? (
-          leases.map((t) => (
-            <p key={t.id} class="small">
-              {FINANCE.leaseRow(truckNo(t.id), pct(w.cfg.costs.npcLeaseShareOfGross), fdFull(leaseMinFor(w, t)), fdFull(t.depositFd ?? 0))}
-            </p>
-          ))
-        ) : (
-          <p class="muted small">{FINANCE.noLeases}</p>
-        )}
-        <p class="muted small">{FINANCE.leasesAt}</p>
+        <details class="fold cockfold">
+          <summary>{FINANCE.leasesFold(leases.length)}</summary>
+          {leases.length ? (
+            leases.map((t) => (
+              <p key={t.id} class="small">
+                {FINANCE.leaseRow(truckNo(t.id), pct(w.cfg.costs.npcLeaseShareOfGross), fdFull(leaseMinFor(w, t)), fdFull(t.depositFd ?? 0))}
+              </p>
+            ))
+          ) : (
+            <p class="muted small">{FINANCE.noLeases}</p>
+          )}
+          <p class="muted small">{FINANCE.leasesAt}</p>
+        </details>
       </Card>
+    </div>
+  );
+}
+
+/** The cash chart's drawing box: the picture scales to the card's width. */
+const AHEAD_W = 340;
+const AHEAD_H = 140;
+const AHEAD_PAD = 7;
+
+/**
+ * Cash ahead: the next 30 days as one picture, drawn from the net-30 warning's own walk (figures.ts cashPath), so the
+ * picture and Money's sentence never disagree. Today at the left, the line of cash, each invoice a step up (green), each
+ * dated bill a step down (amber), the road's daily costs the slope between; zero as its own line, under it red; the lowest
+ * point ringed, with its day and sum above. A tap or a drag on the chart picks a day and says what lands and goes out.
+ */
+function CashAhead(): JSX.Element {
+  const w = S.game!.w;
+  const c = me();
+  const [pick, setPick] = useState<number | null>(null);
+  const path = cashPath(w, c);
+  const dip = cashDipAhead(w, c);
+  const t0 = today(w);
+  const n = path.days.length;
+  const ends = [path.startFd, ...path.days.map((d) => d.endFd)];
+  let lowI = 0;
+  ends.forEach((v, i) => {
+    if (v < ends[lowI]!) lowI = i;
+  });
+  const lowFd = ends[lowI]!;
+  // The scale holds every point the line reaches: each day's ins land before its outs go.
+  let peak = Math.max(0, path.startFd);
+  let prev = path.startFd;
+  for (const d of path.days) {
+    const ins = d.flows.filter((f) => f.fd > 0).reduce((s, f) => s + f.fd, 0);
+    const run = d.flows.filter((f) => f.kind === "running").reduce((s, f) => s + f.fd, 0);
+    peak = Math.max(peak, prev + run + ins);
+    prev = d.endFd;
+  }
+  const floor = Math.min(0, lowFd);
+  const pad = Math.max(1, peak - floor) * 0.08;
+  const hi = peak + pad;
+  const lo = floor - (floor < 0 ? pad : 0);
+  const top = 6;
+  const x = (i: number) => AHEAD_PAD + (i / Math.max(1, n)) * (AHEAD_W - 2 * AHEAD_PAD);
+  const y = (v: number) => top + ((hi - v) / Math.max(1, hi - lo)) * (AHEAD_H - top - 4);
+  const y0 = y(0);
+  const f1 = (v: number) => v.toFixed(1);
+  // The line: the road's cost as a slope through each day, then the day's ins as a step up and its outs as a step down.
+  let line = `M${AHEAD_PAD},${f1(y(path.startFd))}`;
+  const ups: string[] = [];
+  const downs: string[] = [];
+  prev = path.startFd;
+  path.days.forEach((d, k) => {
+    const i = k + 1;
+    const run = d.flows.filter((f) => f.kind === "running").reduce((s, f) => s + f.fd, 0);
+    const ins = d.flows.filter((f) => f.fd > 0).reduce((s, f) => s + f.fd, 0);
+    const a = prev + run;
+    const b = a + ins;
+    line += ` L${f1(x(i))},${f1(y(a))} V${f1(y(b))} V${f1(y(d.endFd))}`;
+    if (ins > 0.5) ups.push(`M${f1(x(i))},${f1(y(a))} V${f1(y(b))}`);
+    if (b - d.endFd > 0.5) downs.push(`M${f1(x(i))},${f1(y(b))} V${f1(y(d.endFd))}`);
+    prev = d.endFd;
+  });
+  const area = `${line} V${f1(y0)} H${AHEAD_PAD} Z`;
+  const sel = pick ?? lowI;
+  const selDay = sel === 0 ? null : path.days[sel - 1]!;
+  const pickAt = (ev: PointerEvent) => {
+    const r = (ev.currentTarget as SVGElement).getBoundingClientRect();
+    const at = ((ev.clientX - r.left) / Math.max(1, r.width)) * AHEAD_W;
+    setPick(Math.max(0, Math.min(n, Math.round(((at - AHEAD_PAD) / (AHEAD_W - 2 * AHEAD_PAD)) * n))));
+  };
+  const key = (ev: KeyboardEvent) => {
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    ev.preventDefault();
+    setPick(Math.max(0, Math.min(n, sel + (ev.key === "ArrowRight" ? 1 : -1))));
+  };
+  // The picked day's flows, the largest first.
+  const rows = (selDay?.flows ?? []).slice().sort((a, b) => Math.abs(b.fd) - Math.abs(a.fd));
+  const label = (f: CashFlow) => {
+    const lane = f.kind === "invoice" && f.id !== undefined ? S.invoiceLanes.get(f.id) : undefined;
+    return lane ? `${FINANCE.flow.invoice} · ${lane}` : FINANCE.flow[f.kind]!;
+  };
+  const assume = path.broker ? FINANCE.aheadAssumeBroker : path.runningFd >= 0.5 ? FINANCE.aheadAssume(fdFull(path.runningFd)) : FINANCE.aheadAssumeBills;
+  const checks = path.days.filter((d) => d.flows.some((f) => f.kind === "check" || f.kind === "loans")).map((d) => d.day - t0);
+  const when = (i: number) => (i === 0 ? FINANCE.aheadToday : weekdayDate(t0 + i));
+  return (
+    <div id="fin-ahead">
+      <Card class="aheadcard">
+        <header class="aheadhead">
+          <div>
+            <p class="label">{FINANCE.aheadLow(n)}</p>
+            <p class={cls("bigcash", lowFd < 0 && "bad")}>{fdFull(lowFd)} FD</p>
+          </div>
+          <div class="aheadwhen">
+            <p class="small">{when(lowI)}</p>
+            <p class="muted small">{FINANCE.aheadNow(fdFull(path.startFd))}</p>
+          </div>
+        </header>
+        <svg
+          class="aheadchart"
+          viewBox={`0 0 ${AHEAD_W} ${AHEAD_H}`}
+          role="img"
+          tabIndex={0}
+          aria-label={FINANCE.aheadChart(fdFull(lowFd), when(lowI))}
+          onPointerDown={(ev) => {
+            (ev.currentTarget as SVGElement).setPointerCapture?.(ev.pointerId);
+            pickAt(ev);
+          }}
+          onPointerMove={(ev) => (ev.buttons ? pickAt(ev) : undefined)}
+          onKeyDown={key}
+        >
+          <defs>
+            <clipPath id="ahead-over">
+              <rect x="0" y="0" width={AHEAD_W} height={Math.max(0, y0)} />
+            </clipPath>
+            <clipPath id="ahead-under">
+              <rect x="0" y={y0} width={AHEAD_W} height={Math.max(0, AHEAD_H - y0)} />
+            </clipPath>
+          </defs>
+          {checks.map((i) => (
+            <line key={i} class="aheadweek" x1={x(i)} x2={x(i)} y1={top} y2={AHEAD_H} />
+          ))}
+          <path class="aheadfill" d={area} clip-path="url(#ahead-over)" />
+          <path class="aheadfill under" d={area} clip-path="url(#ahead-under)" />
+          <line class="aheadzero" x1="0" x2={AHEAD_W} y1={y0} y2={y0} />
+          <text class="aheadzerolabel" x={AHEAD_W - 4} y={y0 - 3} text-anchor="end">
+            0
+          </text>
+          <line class="aheadsel" x1={x(sel)} x2={x(sel)} y1={top} y2={AHEAD_H} />
+          <path class="aheadline" d={line} pathLength={1} />
+          <path class="aheadline under" d={line} clip-path="url(#ahead-under)" />
+          {ups.length ? <path class="aheadup" d={ups.join(" ")} /> : null}
+          {downs.length ? <path class="aheaddown" d={downs.join(" ")} /> : null}
+          <circle class={cls("aheadlow", lowFd < 0 && "under")} cx={x(lowI)} cy={y(lowFd)} r="5" />
+          <circle class="aheaddot" cx={x(sel)} cy={y(ends[sel]!)} r="3" />
+        </svg>
+        <p class="aheadaxis muted small">
+          <span>{FINANCE.aheadToday}</span>
+          <span>{shortDate(t0 + Math.round(n / 2))}</span>
+          <span>{shortDate(t0 + n)}</span>
+        </p>
+        <div class="aheadday" aria-live="polite">
+          <p class="row">
+            <b>{when(sel)}</b>
+            <span class="grow" />
+            <span class={cls("num", ends[sel]! < 0 && "bad")}>{FINANCE.aheadEnds(fdFull(ends[sel]!))}</span>
+          </p>
+          {selDay && rows.some((f) => f.kind !== "running") ? (
+            <ul class="aheadflows">
+              {rows.map((f, i) => (
+                <li key={i} class={f.fd > 0 ? "good" : f.kind === "running" ? "muted" : "warn"}>
+                  <span class="num">{`${f.fd > 0 ? "+" : ""}${fdFull(f.fd)}`}</span> {label(f)}
+                </li>
+              ))}
+            </ul>
+          ) : selDay ? (
+            <p class="muted small">{FINANCE.aheadQuiet}</p>
+          ) : null}
+        </div>
+        {dip ? <p class="small warn net30">{PENDING.net30Warn(dateLabel(dip.day), fdFull(dip.lowFd), dateLabel(dip.landsDay))}</p> : null}
+        <p class="muted small">{assume}</p>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * What can be done about it, as buttons with today's figures: cash invoices now (the way out's own choice under the
+ * wind-up line, cashout.ts cashPlan, cashed at once; else every open invoice, opened in its fold to cash one by one), the
+ * bank's loan on the truck that carries the most, and a withdrawal from the Reserve.
+ */
+function CashMoves({ stateA, open }: { stateA: boolean; open: (s: Sheet) => void }): JSX.Element | null {
+  const w = S.game!.w;
+  const c = me();
+  const ef = w.cfg.equipmentFinance;
+  const plan = cashPlan(w, c);
+  const inv = !stateA && cashNowOn(w) ? invoices(w, c) : [];
+  let lands = 0;
+  let fee = 0;
+  let can = 0;
+  for (const i of inv) {
+    const r = w.receivables.find((x) => x.id === i.id);
+    const rate = r ? cashNowRate(w, c, r) : null;
+    if (typeof rate !== "number") continue;
+    can++;
+    lands += i.amountFd * (1 - rate);
+    fee += i.amountFd * rate;
+  }
+  const best = borrowable(w, myTrucks()).sort((a, b) => b.cap - a.cap)[0];
+  const rv = reserveCard(w, c);
+  const move = (key: string, head: string, sub: string, go: () => void) => (
+    <button type="button" key={key} class={cls("finmove", key === "cure" && "danger")} onClick={go}>
+      <b>{head}</b>
+      <span class="muted small">{sub}</span>
+    </button>
+  );
+  // A truck loan in default inside its week comes first: the sum that keeps the truck, by when; the button opens its row.
+  const cure = loanCures(w, c)[0];
+  const cv = cure ? cureWords(w, cure, truckNo) : null;
+  const items = [
+    cure && cv ? move("cure", PENDING.cureButton(cv.due, cv.truck), FINANCE.moveCureSub(cv.day), () => openFinanceAt("fin-default")) : null,
+    plan ? (
+      <div class="finmove plan" key="plan">
+        <CashSeveral c={c} ids={plan.invoiceIds} />
+        <span class="muted small">{FINANCE.moveCashFees(fdFull(plan.feeFd))}</span>
+      </div>
+    ) : can ? (
+      move("cash", FINANCE.moveCash(can, fdFull(lands)), FINANCE.moveCashSub(fdFull(fee)), () => openFinanceAt("fin-invoices"))
+    ) : null,
+    best ? move("borrow", FINANCE.moveBorrow(fdFull(best.cap), truckNo(best.t.id)), FINANCE.moveBorrowSub(fdFull(equipmentWeekly(w, best.cap)), ef.termWeeks), () => open({ kind: "borrow", truckId: best.t.id, fd: best.cap })) : null,
+    rv && rv.balance >= 0.5 ? move("reserve", FINANCE.moveReserve(fdFull(rv.balance)), FINANCE.moveReserveSub(weekday(today(w) + w.cfg.cashReserve.settleDays)), () => openReserveSheet("withdraw")) : null,
+  ].filter(Boolean);
+  if (stateA && !items.length) return null;
+  return (
+    <div id="fin-act">
+      <Card title={FINANCE.movesTitle}>{items.length ? <div class="finmoves">{items}</div> : <p class="muted small">{FINANCE.moveNone}</p>}</Card>
     </div>
   );
 }
@@ -450,12 +777,9 @@ function PayOffRow({ loanId, orders }: { loanId: number; orders: Orders }): JSX.
   const v = payOffWords(x);
   const truck = truckNo(x.truckId);
   const key = `payoff-${loanId}`;
+  // The button and how much more it needs stand on the loan's card; what paying off does, in a fold under it.
   return (
     <>
-      <p class="small">
-        {PENDING.payOffLine(v.sum, v.stake, truck, x.frees)}
-        {v.more ? ` ${PENDING.cureShort(v.more)}` : ""}
-      </p>
       <div class="row">
         <TwoTap t={{ id: x.truckId }} x={payOffTap(x, v, truck)} go={() => void orders.go(key, { type: "pay_off_loan", loanId }, PENDING.payOffDone(truck, x.frees), { done: PENDING.payOffDone(truck, x.frees), refuse: payOffRefusal })}>
           {(tap) => (
@@ -464,8 +788,13 @@ function PayOffRow({ loanId, orders }: { loanId: number; orders: Orders }): JSX.
             </Btn>
           )}
         </TwoTap>
+        {v.more ? <span class="muted small">{PENDING.cureShort(v.more)}</span> : null}
       </div>
       {orders.note(key)}
+      <details class="fold cockfold">
+        <summary>{FINANCE.payOffFold}</summary>
+        <p class="small">{PENDING.payOffLine(v.sum, v.stake, truck, x.frees)}</p>
+      </details>
     </>
   );
 }
@@ -481,13 +810,21 @@ export function cureTap(cure: LoanCure, v: { due: string; truck: string; more: s
 }
 
 /**
- * Finance, scrolled to one of its cards ("fin-paid", "fin-loans"): Money's links; or to a loan in default ("fin-default",
- * its card where none is left): What now?'s, the return card's and Needs you's.
+ * Finance, scrolled to one of its cards ("fin-ahead", "fin-act", "fin-paid", "fin-invoices", "fin-credit", "fin-loans",
+ * "fin-stake"): Money's links; to a loan's own row (loanholdui.ts loanAnchor): the Yard's; or to a loan in default
+ * ("fin-default", its card where none is left): What now?'s, the return card's and Needs you's.
  */
 export function openFinanceAt(id: string): void {
   if (isPhone() && S.sheet === "strip") S.sheet = "half";
   setTab("finance");
-  requestAnimationFrame(() => requestAnimationFrame(() => (document.getElementById(id) ?? document.getElementById("fin-loans"))?.scrollIntoView({ block: "start" })));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id) ?? document.getElementById("fin-loans");
+      // A target inside a closed fold opens it, and every fold round it, before it is brought into view.
+      for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+      el?.scrollIntoView({ block: "start" });
+    }),
+  );
 }
 
 /**
@@ -508,44 +845,61 @@ function Staking({ open, orders }: { open: (s: Sheet) => void; orders: Orders })
   const cash = w.ledger.balance(companyAccount(c.id));
   const field = () => Number((document.getElementById("stake-fd") as HTMLInputElement | null)?.value) || 0;
   const quiet = running < cap - 1 && c.stakedFd < 1;
+  // Far from the cap with nothing staked, the card is one fold: its line and the Later line inside.
+  if (quiet)
+    return (
+      <div id="fin-stake">
+        <Card>
+          <details class="fold cockfold">
+            <summary>{FINANCE.stakeQuiet(cap, running)}</summary>
+            <p class="small">{next ? (yard < next.trucks ? FINANCE.stakeBelowYard(cap, fdFull(next.stake), yard) : FINANCE.stakeBelow(cap, fdFull(next.stake), next.trucks)) : FINANCE.stakeMay(cap, running)}</p>
+            <p class="small">
+              <span class="chip muted">{FINANCE.later}</span> {FINANCE.laterLine}
+            </p>
+          </details>
+        </Card>
+      </div>
+    );
   return (
-    <Card title={FINANCE.stakeTitle}>
-      {quiet ? (
-        <p class="small">{next ? (yard < next.trucks ? FINANCE.stakeBelowYard(cap, fdFull(next.stake), yard) : FINANCE.stakeBelow(cap, fdFull(next.stake), next.trucks)) : FINANCE.stakeMay(cap, running)}</p>
-      ) : (
-        <>
-          {/* R19: what's staked, its discount, its term, and what it allows (the caps line), so it moves when money does. */}
-          <Kv
-            rows={[
-              ["", STAKE.total(fdFull(c.stakedFd))],
-              ["", STAKE.discount(pct(stakeDiscount(w, c)))],
-              ["", STAKE.termFree(k.exitDays)],
-              ...(next ? ([["", FINANCE.stakeTo(next.trucks, fdFull(next.stake))]] as [string, string][]) : []),
-            ]}
-          />
-          <CapsLine />
-          <div class="row">
-            <input type="number" id="stake-fd" min="1" step="100" defaultValue="1000" aria-label={FINANCE.stakeField} />
-            {/* The player round of 2026-11-24 (item 8): a stake asks first, with what it opens and how it comes back. */}
-            <Btn primary disabled={cash < 1} onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
-              {orders.label("stake", FINANCE.stake)}
-            </Btn>
-            <Btn disabled={c.stakedFd < 1} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
-              {orders.label("unstake", FINANCE.unstake(k.exitDays))}
-            </Btn>
-            <Btn danger disabled={c.stakedFd < 1} onClick={() => open({ kind: "unstake", fd: Math.min(c.stakedFd, field()) })}>
-              {FINANCE.unstakeNow(pct(1 - k.instantHaircut))}
-            </Btn>
-          </div>
-          {orders.note("stake")}
-          {orders.note("unstake")}
-          {orders.note("unstake-now")}
-        </>
-      )}
-      <p class="small">
-        <span class="chip muted">{FINANCE.later}</span> {FINANCE.laterLine}
-      </p>
-    </Card>
+    <div id="fin-stake">
+      <Card title={FINANCE.stakeTitle}>
+        {quiet ? (
+          <p class="small">{next ? (yard < next.trucks ? FINANCE.stakeBelowYard(cap, fdFull(next.stake), yard) : FINANCE.stakeBelow(cap, fdFull(next.stake), next.trucks)) : FINANCE.stakeMay(cap, running)}</p>
+        ) : (
+          <>
+            {/* R19: what's staked, its discount, its term, and what it allows (the caps line), so it moves when money does. */}
+            <Kv
+              rows={[
+                ["", STAKE.total(fdFull(c.stakedFd))],
+                ["", STAKE.discount(pct(stakeDiscount(w, c)))],
+                ["", STAKE.termFree(k.exitDays)],
+                ...(next ? ([["", FINANCE.stakeTo(next.trucks, fdFull(next.stake))]] as [string, string][]) : []),
+              ]}
+            />
+            <CapsLine />
+            <div class="row">
+              <input type="number" id="stake-fd" min="1" step="100" defaultValue="1000" aria-label={FINANCE.stakeField} />
+              {/* The player round of 2026-11-24 (item 8): a stake asks first, with what it opens and how it comes back. */}
+              <Btn primary disabled={cash < 1} onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
+                {orders.label("stake", FINANCE.stake)}
+              </Btn>
+              <Btn disabled={c.stakedFd < 1} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
+                {orders.label("unstake", FINANCE.unstake(k.exitDays))}
+              </Btn>
+              <Btn danger disabled={c.stakedFd < 1} onClick={() => open({ kind: "unstake", fd: Math.min(c.stakedFd, field()) })}>
+                {FINANCE.unstakeNow(pct(1 - k.instantHaircut))}
+              </Btn>
+            </div>
+            {orders.note("stake")}
+            {orders.note("unstake")}
+            {orders.note("unstake-now")}
+          </>
+        )}
+        <p class="small">
+          <span class="chip muted">{FINANCE.later}</span> {FINANCE.laterLine}
+        </p>
+      </Card>
+    </div>
   );
 }
 

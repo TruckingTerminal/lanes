@@ -686,6 +686,10 @@ html[data-motion="calm"] .stamp.landing { animation: stamp-fade 120ms ease-out b
 .costchip { position: absolute; top: calc(100% + 6px); left: 0; z-index: 25; white-space: nowrap; padding: 3px 8px; border-radius: var(--radius); background: var(--bg-input); border: 1px solid var(--border); font: 600 12px/1.3 var(--font-mono); color: var(--accent-danger); cursor: pointer; animation: chip-out 300ms ease-in 1600ms 1 forwards; }
 @keyframes chip-out { to { opacity: 0; } }
 .invoicerow.fresh { animation: row-fresh 1.2s ease-out 1; }
+/* Each invoice a ruled row: what it is and what lands on the left, its button on the right, on a phone too. */
+.invoicerow { padding: 8px 0; border-top: 1px solid var(--border); }
+.invoicerow > .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.invoicerow > .row > .grow { display: none; }
 @keyframes row-fresh { from { background: color-mix(in srgb, var(--sun) 20%, transparent); } to { background: transparent; } }
 .newpill { align-self: center; padding: 4px 12px; border-radius: 14px; border: 1px solid var(--sun); background: var(--bg-input); color: var(--text-primary); font-size: 12px; cursor: pointer; }
 /* Hero moments (the menu system §1.3, §2.2): a 16:9 painting over a 60% dimmed screen, fading in; tap or OK to close. */
@@ -1338,6 +1342,74 @@ html[data-motion="calm"] :is(.goalfill, .goalcar, .wktrack) { animation: reserve
 html[data-motion="calm"] details.mfold > summary::after { transition: none; }
 .firstmonthbar { margin: 8px 0 0; }
 .firstmonth .wklegend { flex-wrap: wrap; gap: 0 12px; }
+/* Finance: a card a link lands on clears the sticky strip over the sheet. */
+[id^="fin-"] { scroll-margin-top: 56px; }
+/* Finance: cash ahead, the chart of the next 30 days (figures.ts cashPath). Green steps are invoices landing, amber steps
+   are bills; under zero the line and its fill turn red. */
+.aheadhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.aheadhead .bigcash { margin: 0; }
+.aheadwhen { text-align: right; }
+.aheadwhen p { margin: 0; }
+.aheadchart { display: block; width: 100%; height: auto; margin: 10px 0 2px; touch-action: pan-y; cursor: crosshair; border-radius: var(--radius); background: var(--bg-input); }
+.aheadchart:focus-visible { outline: 2px solid var(--accent); }
+.aheadweek { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 3; }
+.aheadfill { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: none; }
+.aheadfill.under { fill: color-mix(in srgb, var(--accent-danger) 28%, transparent); }
+.aheadzero { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 4 3; }
+.aheadzerolabel { fill: var(--text-secondary); font: 10px var(--font-mono); }
+.aheadsel { stroke: var(--text-dim); stroke-width: 1; }
+.aheadline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.aheadline.under { stroke: var(--accent-danger); }
+.aheadup, .aheaddown { fill: none; stroke-width: 3; stroke-linecap: round; }
+.aheadup { stroke: var(--accent-success); }
+.aheaddown { stroke: var(--accent-warn); }
+.aheadlow { fill: none; stroke: var(--text-primary); stroke-width: 2; }
+.aheadlow.under { stroke: var(--accent-danger); }
+.aheaddot { fill: var(--text-primary); transition: cx 120ms var(--ease-out), cy 120ms var(--ease-out); }
+html[data-motion="full"] .aheadline:not(.under) { stroke-dasharray: 1; animation: ahead-draw 250ms var(--ease-out) both; }
+html[data-motion="full"] .aheadup, html[data-motion="full"] .aheaddown, html[data-motion="full"] .aheadlow { animation: stamp-fade 200ms ease-out 200ms both; }
+@keyframes ahead-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.aheadaxis { display: flex; justify-content: space-between; margin: 0 0 8px; }
+.aheadday { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; }
+.aheadday > p { margin: 0; }
+.aheadflows { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.aheadflows .num { display: inline-block; min-width: 7ch; text-align: right; margin-right: 6px; }
+/* Finance: what can be done, each a large button with today's figures. */
+.finmoves { display: grid; gap: 8px; }
+.finmove { display: grid; gap: 2px; min-height: 44px; padding: 8px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-primary); font: inherit; cursor: pointer; }
+.finmove:hover { border-color: var(--accent); }
+.finmove.danger { border-color: var(--accent-danger); }
+.finmove.danger > b { color: var(--accent-danger); }
+.finmove.plan { cursor: default; background: none; border-color: var(--accent-warn); }
+html[data-motion="full"] .finmove { animation: cock-in 220ms var(--ease-out) both; }
+/* Finance: getting paid, the ways as cards side by side; the one in force lit. */
+.paycards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.paycards.dim .paycard { opacity: .55; cursor: default; }
+.paycard { display: grid; gap: 2px; align-content: start; min-height: 44px; padding: 10px; text-align: left; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text-primary); font: inherit; cursor: pointer; transition: border-color 150ms, box-shadow 150ms; }
+.paycard.wide { grid-column: 1 / -1; }
+.paycard.on { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.paycardhead { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.paychoose { border-color: var(--accent); color: var(--accent); }
+.paycardfig { font-size: 20px; font-weight: 600; line-height: 1.2; margin-top: 4px; }
+/* Finance: credit as a gauge from E to A, a pin at the score. */
+.credhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.credhead .bigcash { margin: 0; }
+.credgauge { position: relative; display: flex; height: 22px; margin: 10px 0 12px; border-radius: 4px; overflow: visible; }
+.credgauge > i { display: grid; place-items: center; font: 600 11px var(--font-mono); font-style: normal; color: var(--text-on-accent); opacity: .45; }
+.credgauge > i:first-child { border-radius: 4px 0 0 4px; }
+.credgauge > i:nth-last-child(2) { border-radius: 0 4px 4px 0; }
+.credgauge > i.on { opacity: 1; }
+.credgauge .cgE { background: var(--accent-danger); }
+.credgauge .cgD { background: color-mix(in srgb, var(--accent-danger) 50%, var(--accent-warn)); }
+.credgauge .cgC { background: var(--accent-warn); }
+.credgauge .cgB { background: color-mix(in srgb, var(--accent-warn) 40%, var(--accent-success)); }
+.credgauge .cgA { background: var(--accent-success); }
+.credpin { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text-primary); box-shadow: 0 0 0 2px var(--bg-panel); transition: left 250ms var(--ease-out); }
+/* Finance: each loan as a card, its bar how much is paid off. */
+.loancard { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.loancard.missed { border-color: var(--accent-danger); }
+.loancard p { margin: 0; }
+.loanhead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .wklegend > span { white-space: nowrap; }
 .wktrack > .wkrest { background: none; }
 /* The Reserve's bar: sheltered, then this week's deposit waiting for its first full week (hatched grey), then over the cap (amber). */

@@ -463,7 +463,7 @@ export function costsStepDo(w: World, c: Company): string {
   if (!last) return PENDING.costsNoLoad(when);
   const p = costsFigures(last.line, last.fee ?? null);
   const r = fdFull;
-  const rest = [PENDING.costsLessor, PENDING.costsUpkeep, PENDING.costsDriver, PENDING.costsTolls, PENDING.costsFee].flatMap((say, i) => (i === 0 || p.rest[i]! > 0 ? [say(r(p.rest[i]!))] : []));
+  const rest = [PENDING.costsLessor, PENDING.costsUpkeep, PENDING.costsDriver, PENDING.costsTolls, PENDING.costsFee].flatMap((say, i) => (p.rest[i]! >= 0.5 ? [say(r(p.rest[i]!))] : []));
   // Page batch P15, item 2: a quick-pay or factor fee is a cost before the cash, as the pay card's cash line takes it off.
   if (p.fee !== null && p.fee.fd > 0) rest.push((p.fee.kind === "quick" ? PENDING.costsQuickPay : PENDING.costsFactor)(r(p.fee.fd)));
   return PENDING.costsLastLoadAll(last.from, last.to, r(p.paid), r(p.fuel), rest, r(p.held), signedWhole(p.cash), when);

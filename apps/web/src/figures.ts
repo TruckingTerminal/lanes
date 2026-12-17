@@ -3,8 +3,8 @@ import { contractRatingBlock, contractRoom, contractSlots, isLocal, localShare }
 import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, lotPrice, maintenancePerMile, npcDealerMult, opsCap, ordersOf, ownerDrawFd, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { boardRows, type BoardRow } from "./board.js";
 import { newPartsOf, type NewParts } from "@lanes/engine";
-import { buyPlan, cheapestNewRig, MILES_PER_MONTH } from "./finance.js";
-import { invoices, weekBillsFull, weekCosts } from "./ledger.js";
+import { buyPlan, cheapestNewRig, loanRows, MILES_PER_MONTH } from "./finance.js";
+import { fuelTaxSoFar, invoices, weekBillsFull, weekCosts } from "./ledger.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber } from "./trucknos.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
@@ -93,42 +93,109 @@ export function cashDipAhead(w: World, c: Company, horizonDays = 30, startFd?: n
   const inv = invoices(w, c);
   const start = startFd ?? cash(w, c);
   if (!inv.length || start < 0) return null;
-  // The player's long runs, item 5 (a brokerage told it would go to −44k with its books nearly square): a brokerage's
-  // spending is mostly carrier pay that is already owed and dated, and the shipper pay the same loads bring is owed to it,
-  // dated too; an average of past spending against only today's invoices counted the one and not the other. Its forecast
-  // walks what it owes and what it's owed, by due day.
-  if (c.role === "broker") {
-    const flows = [...inv.map((i) => ({ day: i.dueDay, fd: i.amountFd })), ...w.receivables.filter((r) => r.payer === c.id && r.amountFd > 0.005).map((r) => ({ day: r.dueDay, fd: -r.amountFd }))].sort((a, b) => a.day - b.day);
-    const today = day(w);
-    let bal = start;
-    let under = -1;
-    let low = 0;
-    for (const f of flows) {
-      if (f.day > today + horizonDays) break;
-      bal += f.fd;
-      if (bal < 0 && under < 0) under = Math.max(today + 1, f.day);
-      if (under >= 0) low = Math.min(low, bal);
-    }
-    if (under < 0) return null;
-    const lands = inv.find((i) => i.dueDay > under);
-    return lands ? { day: under, lowFd: -low, landsDay: lands.dueDay } : null;
-  }
-  const perDay = dailySpendFd(w, c);
-  if (!(perDay > 0)) return null;
-  const today = day(w);
-  let bal = start;
-  let k = 0;
+  const path = cashPath(w, c, horizonDays, start);
+  if (!path.spends) return null;
   let under = -1;
   let low = 0;
-  for (let d = today + 1; d <= today + horizonDays; d++) {
-    bal -= perDay;
-    while (k < inv.length && inv[k]!.dueDay <= d) bal += inv[k++]!.amountFd;
-    if (bal < 0 && under < 0) under = d;
-    if (under >= 0) low = Math.min(low, bal);
+  for (const d of path.days) {
+    if (d.endFd < 0 && under < 0) under = d.day;
+    if (under >= 0) low = Math.min(low, d.endFd);
   }
   if (under < 0) return null;
   const lands = inv.find((i) => i.dueDay > under);
   return lands ? { day: under, lowFd: -low, landsDay: lands.dueDay } : null;
+}
+
+/** What lands or goes out on a day of the cash path. */
+export type CashFlowKind = "invoice" | "reserve" | "running" | "check" | "loans" | "fuelTax" | "carriers";
+export interface CashFlow {
+  kind: CashFlowKind;
+  /** Signed: in is over zero, out under. */
+  fd: number;
+  /** An invoice's receivable id. */
+  id?: number;
+}
+export interface CashDay {
+  day: number;
+  endFd: number;
+  flows: CashFlow[];
+}
+export interface CashPath {
+  startFd: number;
+  days: CashDay[];
+  /** What goes out each day on the road (fuel, upkeep, drivers, per diem), outside the dated bills. */
+  runningFd: number;
+  /** The weekly check's bills and the loans' payments on its day, as things stand. */
+  checkFd: number;
+  loansFd: number;
+  /** Whether anything goes out at all (a company with no spending has no warning). */
+  spends: boolean;
+  broker: boolean;
+}
+
+/**
+ * The cash path ahead (the net-30 warning's own walk, which Finance draws): cash today, then day by day over `horizonDays`
+ * each invoice on its due day and each Reserve withdrawal on the day it settles, in; out, the dated bills on their days
+ * (the weekly check's bills and the loans' payments on each check day, each loan only for the weeks it has left; the
+ * month's fuel tax, at its pace so far, at the month's close) and the rest of what the company spends a day (dailySpendFd less the
+ * dated bills' share, or in its first week the running costs alone) every day. A brokerage walks its dated books instead:
+ * what it is owed and what it owes carriers, by due day (the player's long runs, item 5). New loads aren't counted.
+ */
+export function cashPath(w: World, c: Company, horizonDays = 30, startFd?: number): CashPath {
+  const today = day(w);
+  const start = startFd ?? cash(w, c);
+  const inv = invoices(w, c);
+  const broker = c.role === "broker";
+  const byDay = new Map<number, CashFlow[]>();
+  const add = (d: number, f: CashFlow) => {
+    const k = Math.max(today + 1, d);
+    if (k > today + horizonDays) return;
+    (byDay.get(k) ?? byDay.set(k, []).get(k)!).push(f);
+  };
+  for (const i of inv) add(i.dueDay, { kind: "invoice", fd: i.amountFd, id: i.id });
+  for (const r of c.reserveOut ?? []) add(r.day, { kind: "reserve", fd: r.fd });
+  let running = 0;
+  let check = 0;
+  let loansFd = 0;
+  if (broker) {
+    for (const r of w.receivables) if (r.payer === c.id && r.amountFd > 0.005) add(r.dueDay, { kind: "carriers", fd: -r.amountFd });
+  } else {
+    const loans = loanRows(w, c);
+    check = weekBillsFull(w, c);
+    loansFd = loans.reduce((s, l) => s + l.weeklyFd, 0);
+    const tax = fuelTaxSoFar(w, c);
+    const avg = cushion(w, c).avgWeeklyFd;
+    // The fuel tax a day, over the month so far: the close charges the whole month's.
+    const taxDay = tax ? tax.fd / ((today % w.cfg.time.daysPerMonth) + 1) : 0;
+    if (avg > 0.5) {
+      // The average already holds the dated bills, a loan's payments only for the weeks it has been paid: what is left of
+      // it goes out a day.
+      const weeks = Math.max(1, Math.min(w.cfg.guide.cushionAvgWeeks, c.weeklySpend.length));
+      const loansInAvg = loans.reduce((s, l) => s + l.weeklyFd * Math.min(1, l.weeksPaid / weeks), 0);
+      running = Math.max(0, (avg - check - loansInAvg) / 7 - taxDay);
+    } else running = Math.max(0, dailySpendFd(w, c) - check / 7);
+    const first = nextWeeklyCheckDay(w);
+    for (let d = first, n = 0; d <= today + horizonDays; d += 7, n++) {
+      if (check >= 0.005) add(d, { kind: "check", fd: -check });
+      const pay = loans.filter((l) => n < l.weeksLeft).reduce((s, l) => s + l.weeklyFd, 0);
+      if (pay >= 0.005) add(d, { kind: "loans", fd: -pay });
+    }
+    if (tax && tax.fd >= 0.005) add(Math.floor(tax.closesT / w.cfg.time.gameMinutesPerDay) - 1, { kind: "fuelTax", fd: -taxDay * w.cfg.time.daysPerMonth });
+  }
+  const days: CashDay[] = [];
+  let bal = start;
+  let spends = running > 0;
+  for (let d = today + 1; d <= today + horizonDays; d++) {
+    const flows = [...(running > 0 ? [{ kind: "running" as const, fd: -running }] : []), ...(byDay.get(d) ?? [])];
+    // In first, then out: a day's lowest is where it ends (the brokerage's books, ins before outs).
+    flows.sort((a, b) => b.fd - a.fd);
+    for (const f of flows) {
+      bal += f.fd;
+      if (f.fd < 0) spends = true;
+    }
+    days.push({ day: d, endFd: bal, flows });
+  }
+  return { startFd: start, days, runningFd: running, checkFd: check, loansFd, spends, broker };
 }
 
 /** guide.cushion: weeks of the company's own spending its cash covers, from its average over guide.cushionAvgWeeks. */

@@ -130,6 +130,8 @@ export interface LoanRow {
   owedFd: number;
   weeklyFd: number;
   weeksLeft: number;
+  /** Weeks of the term already paid. */
+  weeksPaid: number;
   missed: number;
 }
 export function loanRows(w: World, c: Company): LoanRow[] {
@@ -138,7 +140,8 @@ export function loanRows(w: World, c: Company): LoanRow[] {
   const pu = openPurchaseLoans(w, c.id).filter((l: PurchaseLoan) => l.status === "active");
   const row = (kind: LoanRow["kind"], id: number, truckId: number, owed: number, original: number, termWeeks: number, rate: number, missed: number): LoanRow => {
     const step = original / termWeeks;
-    return { kind, id, truckId, owedFd: owed, weeklyFd: Math.min(owed, step) + owed * rate, weeksLeft: Math.ceil(owed / Math.max(1e-9, step)), missed };
+    const weeksLeft = Math.ceil(owed / Math.max(1e-9, step) - 1e-9);
+    return { kind, id, truckId, owedFd: owed, weeklyFd: Math.min(owed, step) + owed * rate, weeksLeft, weeksPaid: Math.max(0, termWeeks - weeksLeft), missed };
   };
   return [
     ...pu.map((l) => row("purchase", l.id, l.truckId, l.principalFd, l.originalFd, l.termWeeks, l.weeklyRate, l.missed)),

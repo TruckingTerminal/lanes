@@ -5,10 +5,10 @@ import { cashPlan, owedInAll } from "../../cashout.js";
 import { MoveMoneyLink } from "./Brokerage.js";
 import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural, weekdayDate } from "../../format.js";
-import { CASHNOW, DEBT, MONEY, MONTH } from "../../copy.js";
+import { CASHNOW, DEBT, FINANCE, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
 import { cureLine, loanArrearsLine, loanCures } from "../../ruleslines.js";
-import { FinanceLinks } from "./Finance.js";
+import { FinanceLinks, openFinanceAt } from "./Finance.js";
 import { Fig } from "../Explain.js";
 import { cashDipAhead, cushion, debtCountdown } from "../../figures.js";
 import { PENDING } from "../../copy-pending.js";
@@ -53,7 +53,10 @@ function Net30Line(): JSX.Element | null {
   if (!dip) return null;
   return (
     <p class="small warn net30">
-      {PENDING.net30Warn(dateLabel(dip.day), fdFull(dip.lowFd), dateLabel(dip.landsDay))} <span class="muted">{PENDING.net30Explain}</span>
+      {PENDING.net30Warn(dateLabel(dip.day), fdFull(dip.lowFd), dateLabel(dip.landsDay))} <span class="muted">{PENDING.net30Explain}</span>{" "}
+      <Btn sm ghost onClick={() => openFinanceAt("fin-ahead")}>
+        {FINANCE.aheadSee}
+      </Btn>
     </p>
   );
 }
@@ -164,6 +167,7 @@ function openReserveFold(): void {
 /** Where a goal is bought: the Dealer's row for a truck, Business for a yard, Finance's staking for the stake. */
 function openGoal(g: Goal): void {
   if (g.kind === "truck" && g.open) return openTruckRow(g.open, false);
+  if (g.kind === "stake") return openFinanceAt("fin-stake");
   setTab(g.tab);
 }
 

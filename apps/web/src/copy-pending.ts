@@ -1145,7 +1145,7 @@ export const PENDING = withGrammar({
   // deliveredCash: what reached cash, signed, whole FD, any quick-pay or factor fee among the costs before it), so paid less
   // the costs and the hold is it on the screen. "You kept" went: Kept is the month card's earned less spent.
   costsLastLoadAll: (from: string, to: string, paid: string, fuel: string, rest: string[], held: string, cash: string, date: string) =>
-    `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}${rest.map((x) => `, ${x}`).join("")}, and ${held} was held toward your own truck. Cash from this load: ${cash} FD. The month report comes to Money on ${date}, with the whole picture.`,
+    `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}${rest.map((x) => `, ${x}`).join("")}${held === "0" ? "" : `, and ${held} was held toward your own truck`}. Cash from this load: ${cash} FD. The month report comes to Money on ${date}, with the whole picture.`,
   // Page batch P15, item 2: a quick-pay or factor fee on the load, among the costs in costsLastLoadAll (rolling.ts payTermsAt).
   costsQuickPay: (fd: string) => `quick pay ${fd}`,
   costsFactor: (fd: string) => `the factor ${fd}`,

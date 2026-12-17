@@ -5,6 +5,7 @@ import { companyAccount, type World } from "@lanes/engine";
 import { MENUS } from "../copy-menus.js";
 import { brokerageStage, brokerageWindow } from "../screenwindows.js";
 import { bumpData, order, push, S, setTab, toast, toastRich, truckNo, useData } from "../state.js";
+import { openFinanceAt } from "./panels/Finance.js";
 import { FIXES } from "../copy-fixes.js";
 import { fdFull } from "../format.js";
 import { Btn } from "./bits.js";
@@ -284,14 +285,14 @@ function watchLoans(): void {
     // Seized: the lender took its truck (purchaseLoans.ts seize marks it), whether the truck covered the loan ("repaid")
     // or not ("closed"; QA's 0.25.2 replay: the common case was silent).
     if (l.borrowerId === c.id && was !== undefined && was !== "seized" && l.seized === true && t) {
-      showHero({ name: "mkt-repo", title: FIXES.repoTitle(truckNo(t.id)), line: repoLine(w, c.id, truckNo(t.id), l.missed, seizureOf(w, l.id)), serious: true, action: { label: FIXES.repoSeeLoans, run: () => setTab("finance") } });
+      showHero({ name: "mkt-repo", title: FIXES.repoTitle(truckNo(t.id)), line: repoLine(w, c.id, truckNo(t.id), l.missed, seizureOf(w, l.id)), serious: true, action: { label: FIXES.repoSeeLoans, run: () => openFinanceAt("fin-loans") } });
       return;
     }
   }
   for (const l of w.finance.loans) {
     const was = seen.get(`e${l.id}`);
     if (l.borrowerId === c.id && was !== undefined && was !== "repossessed" && l.status === "repossessed") {
-      showHero({ name: "mkt-repo", title: FIXES.repoTitle(truckNo(l.truckId)), line: FIXES.repoListed(truckNo(l.truckId), l.missed), serious: true, action: { label: FIXES.repoSeeLoans, run: () => setTab("finance") } });
+      showHero({ name: "mkt-repo", title: FIXES.repoTitle(truckNo(l.truckId)), line: FIXES.repoListed(truckNo(l.truckId), l.missed), serious: true, action: { label: FIXES.repoSeeLoans, run: () => openFinanceAt("fin-loans") } });
       return;
     }
   }

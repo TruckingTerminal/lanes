@@ -339,7 +339,7 @@ function words(a: NextAction): Words {
       return { action: `${NOW.stepPrefix(a.index + 1, a.total)}${stepDo(step, w, c)}`, reason: stepText(step, w, c).why, button: NOW.stepButton(TAB_NAME[step.tab]), go: () => setTab(step.tab) };
     }
     case "factoringEnds":
-      return { action: NOW.factoringEndsAction(shortDate(a.untilDay)), reason: NOW.factoringEndsReason(a.days), button: NOW.factoringEndsButton, go: () => setTab("finance") };
+      return { action: NOW.factoringEndsAction(shortDate(a.untilDay)), reason: NOW.factoringEndsReason(a.days), button: NOW.factoringEndsButton, go: () => openFinanceAt("fin-paid") };
     case "cushion":
       return { action: NOW.cushionAction, reason: NOW.cushionReason(a.weeks.toFixed(1)), button: NOW.cushionButton, go: () => setTab("money") };
     case "brokerOpening":
