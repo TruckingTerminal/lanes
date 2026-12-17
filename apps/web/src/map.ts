@@ -1,6 +1,6 @@
 import type { Equipment } from "@lanes/config";
 import type { Hub, RoadNetwork } from "@lanes/data";
-import { BAYER, PAL, Px, mix, type Color } from "./art.js";
+import { BAYER, PAL, Px, type Color } from "./art.js";
 import { BC_COAST, CANADA_BORDER, CANADA_EAST, GULF_ATLANTIC, LAKES, MEXICO, MEX_BORDER, PACIFIC, RANGES, RIVERS, STATE_LINES, type LL } from "./geo.js";
 
 /**
@@ -509,18 +509,92 @@ export function buildMap(hubs: Hub[], roads: RoadNetwork | undefined, W: number,
 
 // --- Day and night -----------------------------------------------------------------
 
-/** Darkness by in-game hour: 0 at midday, up to `max` deep at night. */
-export function nightShade(hour: number, max = 0.55): number {
-  if (hour >= 7 && hour <= 17) return 0;
-  if (hour > 17 && hour < 20) return ((hour - 17) / 3) * max;
-  if (hour > 4 && hour < 7) return ((7 - hour) / 3) * max;
-  return max;
+/**
+ * Sunrise and sunset, in local solar hours, on a day of the year (day 0 = Jan 1): about 07:00 and 17:15 at midwinter,
+ * 05:00 and 19:45 at midsummer.
+ */
+export function sunTimes(dayOfYear: number): [number, number] {
+  const winter = Math.cos((2 * Math.PI * (dayOfYear - 355)) / 365);
+  return [6 + winter, 18.5 - 1.25 * winter];
 }
 
-/** The tint laid over the map: sodium amber at dusk and dawn, deep blue at night. */
-export function nightColor(hour: number): Color {
-  const dusk = hour > 16.5 && hour < 20.5 ? 1 - Math.abs(hour - 18.5) / 2 : hour > 4.5 && hour < 8 ? 1 - Math.abs(hour - 6.25) / 1.75 : 0;
-  return mix(PAL.ink0, PAL.amberD, Math.max(0, dusk) * 0.6);
+/** The local solar hour at a longitude when the clock (kept at 90° W, the country's middle) reads `hour`. */
+export const localHour = (hour: number, lon: number): number => (((hour + (lon + 90) / 15) % 24) + 24) % 24;
+
+const smooth = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+/**
+ * The sky at a local hour: `dark` from 0 (day) to 1 (night), falling over the hour and a half after sunset and lifting
+ * over the hour and a half before sunrise; `glow` 0 to 1, the warm light either side of sunset and sunrise.
+ */
+export function skyAt(h: number, rise: number, set: number): { dark: number; glow: number } {
+  const dark = h < 12 ? 1 - smooth((h - (rise - 1.1)) / 1.6) : smooth((h - (set - 0.4)) / 1.5);
+  const g = h < 12 ? h - (rise - 0.1) : h - (set + 0.1);
+  const glow = smooth(1 - Math.abs(g) / 1.5);
+  return { dark, glow };
+}
+
+/**
+ * The map's own lights after dark, painted once at the map's level-0 size: a faint thread along every road and a
+ * glow at each town by its size, brightest at the hub cities. Drawn additively over the night, so the land stays
+ * legible and the country lights up the way it does from the air.
+ */
+export function buildLights(
+  W: number,
+  H: number,
+  project: (lon: number, lat: number) => [number, number],
+  hubXY: [number, number][],
+  cityClass: number[],
+  roads: RoadNetwork | undefined,
+  places: readonly { lat: number; lon: number; pop: number }[],
+): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext("2d")!;
+  g.globalCompositeOperation = "lighter";
+  if (roads) {
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    for (const pass of [1, 0] as const) {
+      g.strokeStyle = pass === 0 ? "rgba(255,196,120,0.16)" : "rgba(255,186,110,0.07)";
+      g.lineWidth = pass === 0 ? 1.1 : 0.8;
+      g.beginPath();
+      for (const e of roads.edges) {
+        if (e.cls !== pass) continue;
+        for (let k = e.g0; k < e.g0 + e.gn; k++) {
+          const [x, y] = project(roads.lon[k]!, roads.lat[k]!);
+          if (k === e.g0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+      }
+      g.stroke();
+    }
+  }
+  // One soft dot, scaled for every light.
+  const dot = document.createElement("canvas");
+  dot.width = dot.height = 32;
+  const d = dot.getContext("2d")!;
+  const grad = d.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, "rgba(255,236,180,1)");
+  grad.addColorStop(0.25, "rgba(255,196,110,0.55)");
+  grad.addColorStop(0.6, "rgba(255,150,70,0.16)");
+  grad.addColorStop(1, "rgba(255,140,60,0)");
+  d.fillStyle = grad;
+  d.fillRect(0, 0, 32, 32);
+  for (const p of places) {
+    const r = Math.min(7, 1.1 + Math.sqrt(p.pop) / 170);
+    const [x, y] = project(p.lon, p.lat);
+    g.globalAlpha = Math.min(1, 0.35 + p.pop / 400_000);
+    g.drawImage(dot, x - r, y - r, 2 * r, 2 * r);
+  }
+  g.globalAlpha = 1;
+  hubXY.forEach(([x, y], i) => {
+    const r = [7, 9, 12, 15][cityClass[i]!] ?? 9;
+    g.drawImage(dot, x - r, y - r, 2 * r, 2 * r);
+    g.drawImage(dot, x - r / 2.5, y - r / 2.5, (2 * r) / 2.5, (2 * r) / 2.5);
+  });
+  return cv;
 }
 
 // --- Map markers: trucks seen from above --------------------------------------------------

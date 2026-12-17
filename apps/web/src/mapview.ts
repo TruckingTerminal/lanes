@@ -4,11 +4,11 @@ import { hubMiles, hubRoute, type Truck } from "@lanes/engine";
 import { icon, PAL } from "./art.js";
 import { drawText, textWidth } from "./font.js";
 import { isHuman } from "./game.js";
-import { buildMap, hash, headingDir, nightColor, nightShade, truckMarkers, type MapArt, type MarkerKind } from "./map.js";
+import { buildLights, buildMap, hash, headingDir, localHour, skyAt, sunTimes, truckMarkers, type MapArt } from "./map.js";
 import { TRUCK_SCALE, truckFrame } from "./assets.js";
 import { CITY_SCALE, citySprite, drawRain, drawSnow, hasPaintedMap, MAP_H, MAP_W, mapLevel, mapSurround, seasonOf, spriteFrame, TOWN_SCALE, townKindAt, townSprite, vfxSprite, type Season } from "./mapart.js";
 import { weatherAt, weatherLabel, type Weather } from "./weather.js";
-import { bumpData, clockMin, myTrucks, S, selectTruck, setTab } from "./state.js";
+import { bumpData, clockMin, isPhone, myTrucks, S, selectTruck, setTab, SPEEDS } from "./state.js";
 import { hasTwo, kindInView, switchCompany } from "./companies.js";
 import { rankStarters } from "./hubcard.js";
 import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
@@ -90,6 +90,25 @@ const nearestLevel = (z: number): number => {
   return best;
 };
 
+/**
+ * The minute the map draws: the clock, and in a test world, where the clock moves an hour at a time, the part of the next
+ * hour already run at the chosen speed, so the trucks roll and the sun moves smoothly between the hours.
+ */
+let seenT = -1;
+let seenAt = 0;
+function mapMin(): number {
+  const g = S.game;
+  const base = clockMin();
+  if (!g || g.kind === "live") return base;
+  const now = performance.now();
+  if (g.w.t !== seenT) {
+    seenT = g.w.t;
+    seenAt = now;
+  }
+  const rate = SPEEDS[S.speed]?.hoursPerSec ?? 0;
+  return base + Math.min(59, ((now - seenAt) / 1000) * rate * 60);
+}
+
 /** Last heading per truck, so a parked truck keeps facing the way it arrived. */
 const headings = new Map<number, number>();
 const DIR_VEC: [number, number][] = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
@@ -119,6 +138,8 @@ function reeferDiamond(r: number, edge: number, player: boolean): HTMLCanvasElem
 
 export function resetArt(): void {
   art = null;
+  lightsCv = null;
+  routeSites = null;
   headings.clear();
 }
 
@@ -129,6 +150,8 @@ function buildArt(W: number, H: number, devW: number, devH: number): void {
   const center = old ? toWorld(cv.width / 2, cv.height / 2) : null;
   const t0 = performance.now();
   art = buildMap(g.w.net.hubs, g.w.net.roads, W, H, g.w.net.places);
+  lightsCv = null;
+  routeSites = null;
   headings.clear();
   console.info(`map ${W}×${H} painted in ${Math.round(performance.now() - t0)} ms`);
   cv.width = devW;
@@ -377,7 +400,7 @@ function truckXY(t: Truck): [number, number] | null {
   const owner = w.companies[t.companyId - 1];
   const rolling = t.dwellMin <= 0 && t.breakdownMin <= 0 && (t.pauseMin ?? 0) <= 0 && (owner ? drivingLeftMin(w, t, owner) > 0 : t.shiftDrivenMin < hos.drivingHoursPerDay * 60);
   const pace = route && route.hours > 0 ? route.miles / route.hours : hos.avgMph;
-  const ahead = rolling ? (Math.min(60, clockMin() - w.t) / 60) * pace : 0;
+  const ahead = rolling ? (Math.min(60, mapMin() - w.t) / 60) * pace : 0;
   const left = Math.max(0, t.remainingMi - ahead);
   if (route) {
     const from = w.net.hubs[t.hub]!;
@@ -428,7 +451,8 @@ function routePoints(a: number, b: number): [number, number][] | null {
   return pts;
 }
 
-function routeAhead(t: Truck): [number, number][] | null {
+/** The leg of a truck on the road as map points: the part driven (from its origin to the truck) and the part to go. */
+function routeSplit(t: Truck): { done: [number, number][]; ahead: [number, number][] } | null {
   const w = S.game!.w;
   const route = hubRoute(w, t.hub, t.targetHub);
   const p = truckXY(t);
@@ -436,10 +460,11 @@ function routeAhead(t: Truck): [number, number][] | null {
   const roads = w.net.roads;
   const total = t.legMiles > 0 ? t.legMiles : route.miles;
   const done = Math.max(0, Math.min(total, total - t.remainingMi));
-  const pts: [number, number][] = [p];
+  const behind: [number, number][] = [art!.hubXY[t.hub]!];
+  const ahead: [number, number][] = [p];
   let lo = 0;
   while (lo + 1 < route.edges.length && route.cum[lo + 1]! <= done) lo++;
-  for (let i = lo; i < route.edges.length; i++) {
+  for (let i = 0; i < route.edges.length; i++) {
     const signed = route.edges[i]!;
     const ei = signed >= 0 ? signed : -signed - 1;
     const fwd = signed >= 0;
@@ -447,17 +472,199 @@ function routeAhead(t: Truck): [number, number][] | null {
     const within = fwd ? done - route.cum[i]! : e.miles - (done - route.cum[i]!);
     for (let n = 0; n < e.gn; n++) {
       const k = fwd ? e.g0 + n : e.g0 + e.gn - 1 - n;
-      if (i === lo) {
-        const along = roads.along[k]!;
-        if (fwd ? along < within : along > within) continue;
-      }
-      pts.push(art!.project(roads.lon[k]!, roads.lat[k]!));
+      const xy = art!.project(roads.lon[k]!, roads.lat[k]!);
+      const along = roads.along[k]!;
+      const passed = i < lo || (i === lo && (fwd ? along < within : along > within));
+      (passed ? behind : ahead).push(xy);
     }
   }
-  pts.push(art!.hubXY[t.targetHub]!);
-  return pts;
+  behind.push(p);
+  ahead.push(art!.hubXY[t.targetHub]!);
+  return { done: behind, ahead };
 }
 
+/** The truck whose road the map lights: the selected one if it's on the road, else your first one on the road. */
+const routeTruck = (): Truck | undefined => followed();
+
+/** Where a place (a town under a market) sits on the map. */
+function placeXY(i: number): [number, number] | null {
+  const p = S.game!.w.net.places[i];
+  return p ? art!.project(p.lon, p.lat) : null;
+}
+
+/** Distance from (x, y) to the segment a–b, in map pixels. */
+function segDist(x: number, y: number, a: [number, number], b: [number, number]): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+}
+
+/** The rest areas and truck stops along the leg your truck is driving, worked out once per leg. */
+let routeSites: { key: string; ids: Set<number> } | null = null;
+const NO_SITES = new Set<number>();
+function sitesOnRoute(t: Truck | undefined): Set<number> {
+  if (!t || !isMoving(t)) return NO_SITES;
+  const key = `${t.id}|${t.hub}|${t.targetHub}`;
+  if (routeSites?.key === key) return routeSites.ids;
+  const pts = routePoints(t.hub, t.targetHub) ?? [];
+  const ids = new Set<number>();
+  for (const s of S.game!.w.sites) {
+    const [x, y] = art!.project(s.lon, s.lat);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      if (segDist(x, y, pts[i]!, pts[i + 1]!) < 3) {
+        ids.add(s.id);
+        break;
+      }
+    }
+  }
+  routeSites = { key, ids };
+  return ids;
+}
+/** Rest areas and other carriers' truck stops show from this many device pixels per level-0 art pixel, or along your
+ * road. */
+const SITE_K = 6;
+/** Whether a truck-stop site is drawn (and so can be tapped): from 2×, yours always, the rest along your road or from
+ * SITE_K. */
+function siteShown(s: { id: number; open: boolean; businessId?: number | null }, k: number, onRoute: Set<number>): boolean {
+  const w = S.game!.w;
+  if (zoom() < 2 || !w.cfg.businesses.enabled) return false;
+  if (s.id === S.selSite) return true;
+  const b = s.businessId ? w.businesses[s.businessId - 1] : undefined;
+  const built = b !== undefined && b.ownerId > 0;
+  if (!built && !s.open) return false;
+  if (built && b.ownerId === (S.game!.carrier?.id ?? S.game!.player?.id)) return true;
+  return k >= SITE_K || onRoute.has(s.id);
+}
+
+// --- Day and night over the map -----------------------------------------------------
+
+/** The sky across the window: darkness and dusk glow at SKY_N columns from the left edge to the right. */
+interface Sky {
+  dark: Float32Array;
+  glow: Float32Array;
+  maxDark: number;
+  any: boolean;
+  W: number;
+}
+const SKY_N = 24;
+function skyNow(W: number): Sky {
+  const minute = mapMin();
+  const hour = (minute / 60) % 24;
+  const [rise, set] = sunTimes(Math.floor(minute / 1440) % 365);
+  const k = kScale();
+  const wy = (viewH() / 2 + panY) / k;
+  const dark = new Float32Array(SKY_N);
+  const glow = new Float32Array(SKY_N);
+  let maxDark = 0;
+  let any = false;
+  for (let i = 0; i < SKY_N; i++) {
+    const X = (i / (SKY_N - 1)) * W;
+    const lon = Math.max(-128, Math.min(-62, art!.unproject((X + panX) / k, wy)[0]));
+    const s = skyAt(localHour(hour, lon), rise, set);
+    dark[i] = s.dark;
+    glow[i] = s.glow;
+    maxDark = Math.max(maxDark, s.dark);
+    if (s.dark > 0.005 || s.glow > 0.005) any = true;
+  }
+  return { dark, glow, maxDark, any, W };
+}
+/** Darkness at canvas column X. */
+function darkAt(sky: Sky, X: number): number {
+  const f = Math.max(0, Math.min(SKY_N - 1, (X / sky.W) * (SKY_N - 1)));
+  const i = Math.min(SKY_N - 2, Math.floor(f));
+  return sky.dark[i]! + (sky.dark[i + 1]! - sky.dark[i]!) * (f - i);
+}
+/** Night: the land multiplied toward deep blue (it keeps its shapes) with a little blue lifted into the shadows. */
+const NIGHT = [54, 84, 166];
+const LIFT = [16, 26, 60];
+/** Dusk and dawn: a warm rose over the land where the sun is low, brightest at the line between day and night. */
+const DUSK = [255, 150, 110];
+const DUSK_ADD = [120, 46, 26];
+function drawSky(ctx: CanvasRenderingContext2D, sky: Sky, W: number, H: number): void {
+  if (!sky.any) return;
+  const mul = ctx.createLinearGradient(0, 0, W, 0);
+  const add = ctx.createLinearGradient(0, 0, W, 0);
+  for (let i = 0; i < SKY_N; i++) {
+    const d = sky.dark[i]!;
+    const g = sky.glow[i]! * (1 - 0.45 * d);
+    const m = [0, 1, 2].map((c) => Math.round((255 + (NIGHT[c]! - 255) * d) * (1 + (DUSK[c]! / 255 - 1) * g * 0.8)));
+    const a = [0, 1, 2].map((c) => Math.round(LIFT[c]! * d + DUSK_ADD[c]! * g));
+    mul.addColorStop(i / (SKY_N - 1), `rgb(${m[0]},${m[1]},${m[2]})`);
+    add.addColorStop(i / (SKY_N - 1), `rgb(${a[0]},${a[1]},${a[2]})`);
+  }
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = mul;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = add;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "source-over";
+}
+/** The country's lights (map.ts buildLights), made the first evening it's needed and kept with the map. */
+let lightsCv: HTMLCanvasElement | null = null;
+const LIGHT_STRIPS = 16;
+function drawLights(ctx: CanvasRenderingContext2D, sky: Sky, W: number, H: number, k: number): void {
+  if (!art || !S.game || sky.maxDark < 0.03) return;
+  if (!lightsCv) {
+    const t0 = performance.now();
+    lightsCv = buildLights(art.W, art.H, art.project, art.hubXY, art.cityClass, S.game.w.net.roads, S.game.w.net.places);
+    console.info(`map lights painted in ${Math.round(performance.now() - t0)} ms`);
+  }
+  // Close in, the soft glow spreads over the painted streets: it thins as the zoom comes in.
+  const fade = k >= 6 ? 0.55 : k >= 4 ? 0.75 : 1;
+  const wy0 = Math.max(0, panY / k);
+  const wy1 = Math.min(art.H, (H + panY) / k);
+  if (wy1 <= wy0) return;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.imageSmoothingEnabled = true;
+  const sw = W / LIGHT_STRIPS;
+  for (let s = 0; s < LIGHT_STRIPS; s++) {
+    const a = darkAt(sky, (s + 0.5) * sw);
+    if (a < 0.03) continue;
+    const wx0 = Math.max(0, (s * sw + panX) / k);
+    const wx1 = Math.min(art.W, ((s + 1) * sw + panX) / k);
+    if (wx1 <= wx0) continue;
+    ctx.globalAlpha = Math.min(1, a * 1.1) * fade;
+    ctx.drawImage(lightsCv, wx0, wy0, wx1 - wx0, wy1 - wy0, wx0 * k - panX, wy0 * k - panY, (wx1 - wx0) * k, (wy1 - wy0) * k);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.imageSmoothingEnabled = false;
+}
+/** A truck's headlights after dark: a warm cone from its nose along its heading. */
+function headlights(ctx: CanvasRenderingContext2D, X: number, Y: number, dir: number, nose: number, reach: number, a: number): void {
+  const [dx, dy] = DIR_VEC[dir]!;
+  const fx = X + dx * nose;
+  const fy = Y + dy * nose;
+  const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, reach);
+  g.addColorStop(0, `rgba(255,240,190,${(0.75 * a).toFixed(3)})`);
+  g.addColorStop(0.45, `rgba(255,214,140,${(0.3 * a).toFixed(3)})`);
+  g.addColorStop(1, "rgba(255,200,120,0)");
+  const spread = 0.42;
+  const ang = Math.atan2(dy, dx);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy);
+  ctx.arc(fx, fy, reach, ang - spread, ang + spread);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+}
+
+type Box = [number, number, number, number];
+const hits = (a: Box, list: Box[]): boolean => list.some((b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]);
+/** A label's backing: a dark plate with its corners cut a pixel, so a name reads over any land. */
+function plate(ctx: CanvasRenderingContext2D, b: Box, fill: string, p: number): void {
+  ctx.fillStyle = fill;
+  ctx.fillRect(b[0] + p, b[1], b[2] - b[0] - 2 * p, b[3] - b[1]);
+  ctx.fillRect(b[0], b[1] + p, b[2] - b[0], b[3] - b[1] - 2 * p);
+}
+const PLATE = "rgba(16,14,28,0.74)";
+
+let drawnOnce = false;
 export function drawMap(now: number): void {
   // A world just shown (showGame resets the art) paints at once, not at the next resize: continuing a saved world with the
   // clock paused left the map on "Finding…" until the ticker's first reflow (QA, client batch 5). One build; fitMap is a
@@ -466,6 +673,9 @@ export function drawMap(now: number): void {
   // A canvas briefly zero-sized (a layout change mid-resize) can't be drawn on or drawn from (QA's console, 2026-11-02).
   if (!cv || !art || !S.game || !cv.width || !cv.height) return;
   if (S.layout === "panel") return;
+  // A phone's full sheet covers the map: no frames are drawn under it, once there is one (menu-system.md §5.4).
+  if (drawnOnce && S.sheet === "full" && isPhone()) return;
+  drawnOnce = true;
   startFly(now);
   if (fly) stepFly(now);
   else {
@@ -481,6 +691,12 @@ export function drawMap(now: number): void {
   const k = zf;
   const u = Math.max(1, Math.round(f * Math.min(zoom(), 4)));
   const visible = (X: number, Y: number) => X > -40 * u && Y > -40 * u && X < W + 40 * u && Y < H + 40 * u;
+  // The Motion setting: under Full the decorative clock runs (sprite loops, weather, the route's march, the pulses);
+  // under Calm and Still it stands at its first frame. The trucks move with the world either way.
+  const live = moving();
+  const anim = live ? now : 0;
+  const dpr = window.devicePixelRatio || 1;
+  const edge = Math.max(1, Math.round(dpr));
   ctx.imageSmoothingEnabled = false;
   // The painted level for this zoom, pixel for pixel at a whole-number scale and smoothed while the
   // zoom is moving or at the fit; the code-drawn base until it has decoded. Around it, where the
@@ -547,7 +763,7 @@ export function drawMap(now: number): void {
         const cw = sp.fw * cs;
         const ch = sp.fh * cs;
         if (X + cw / 2 < 0 || Y + ch / 2 < 0 || X - cw / 2 > W || Y - ch / 2 > H) return;
-        const [sx, sy] = spriteFrame(sp, now, i * 3);
+        const [sx, sy] = spriteFrame(sp, anim, i * 3);
         ctx.drawImage(sp.img, sx, sy, sp.fw, sp.fh, Math.round(X - cw / 2), Math.round(Y - ch * 0.6), Math.round(cw), Math.round(ch));
       });
       ctx.imageSmoothingEnabled = false;
@@ -565,31 +781,25 @@ export function drawMap(now: number): void {
   ctx.fillStyle = PAL.foam;
   // The code-drawn base's glints and window lights belong to its own skylines; the painting has its own.
   for (let i = 0; i < (lvl ? 0 : art.glints.length); i++) {
-    if ((Math.floor(now / 450) + i * 7) % 11 === 0) {
+    if ((Math.floor(anim / 450) + i * 7) % 11 === 0) {
       const [X, Y] = toScreen(...art.glints[i]!);
       if (visible(X, Y)) ctx.fillRect(X, Y, 2 * u, u);
     }
   }
-  const hour = (clockMin() / 60) % 24;
-  const shade = nightShade(hour, 0.42);
   // The player's own: the carrier's trucks and sites, whichever company is in view (brokerage-ux.md section 1).
   const mine = S.game.carrier?.id ?? S.game.player?.id ?? -1;
   const humans = new Set(w.companies.filter(isHuman).map((c) => c.id));
-  if (S.selHub !== null) {
-    const [X, Y] = toScreen(...art.hubXY[S.selHub]!);
-    const pin = icon("pin", u);
-    const bob = (Math.floor(now / 400) % 2) * u;
-    ctx.drawImage(pin, X - 6 * u, Math.round(Y - CITY_TOP[art.cityClass[S.selHub]!]! * k - 12 * u - bob));
-  }
-  // Truck-stop sites on the interstates (0.18.0) from 2×: an open rest area is a blue-grey cross, a
-  // truck stop the fuel pump (yours underlined in lime); the selected site is ringed. Sites not yet for
-  // sale aren't drawn.
+  const rt = routeTruck();
+  // Truck-stop sites on the interstates (0.18.0): yours from 2×; the rest along your truck's road from 2×, and everywhere
+  // only from SITE_K, where they're big enough to matter. An open rest area is a blue-grey cross, a truck stop the fuel
+  // pump (yours underlined in lime); the selected site is ringed. Sites not yet for sale aren't drawn.
   if (zoom() >= 2 && w.cfg.businesses.enabled) {
+    const onRoute = sitesOnRoute(rt);
     const pump = icon("fuel", u);
     for (const s of w.sites) {
+      if (!siteShown(s, k, onRoute)) continue;
       const b = s.businessId ? w.businesses[s.businessId - 1] : undefined;
       const built = b !== undefined && b.ownerId > 0;
-      if (!built && !s.open && s.id !== S.selSite) continue;
       const [X, Y] = toScreen(...art.project(s.lon, s.lat));
       if (!visible(X, Y)) continue;
       if (built) {
@@ -616,90 +826,103 @@ export function drawMap(now: number): void {
       }
     }
   }
-  // The weather under every truck: a hint over the roads, never a blanket over what moves on them.
-  drawWeather(ctx, now, k, u);
-  const myMarks: [number, number][] = [];
-  // Other carriers are dots: colour says the equipment, a lime ring says a player. Zoomed out, a dot is
-  // never under about 3.5 screen pixels with a one-pixel dark outline, so a busy interstate reads as a
-  // string of trucks (Jeff, 2026-11-02).
-  const dpr = window.devicePixelRatio || 1;
-  const edge = Math.max(1, Math.round(dpr));
-  const minDot = Math.max(4 * u, Math.round(3.5 * dpr) + 2 * edge);
+  // The weather: a hint over the roads, never a blanket over what moves on them.
+  drawWeather(ctx, anim, k, u, live);
+  // Day and night: the line between them sweeps the country east to west, rose at dusk and dawn; after dark the land is
+  // deep blue and the roads and towns light up. Everything from here on (trucks, roads, names) is drawn over it.
+  const sky = skyNow(W);
+  drawSky(ctx, sky, W, H);
+  drawLights(ctx, sky, W, H, k);
+  ctx.fillStyle = PAL.gold;
+  for (let i = 0; i < (lvl || sky.maxDark < 0.3 ? 0 : art.lights.length); i++) {
+    if ((i * 13 + Math.floor(anim / 900)) % 17 === 0) continue;
+    const [X, Y] = toScreen(...art.lights[i]!);
+    if (visible(X, Y)) ctx.fillRect(X, Y, u, u);
+  }
+  if (S.selHub !== null) {
+    const [X, Y] = toScreen(...art.hubXY[S.selHub]!);
+    const pin = icon("pin", u);
+    const bob = live ? (Math.floor(now / 400) % 2) * u : 0;
+    ctx.drawImage(pin, X - 6 * u, Math.round(Y - CITY_TOP[art.cityClass[S.selHub]!]! * k - 12 * u - bob));
+  }
+  // Other carriers: small and moving. Zoomed out a dot whose shape says the trailer (a van a square, a reefer a diamond,
+  // a flatbed a low bar: the director's gate, colour alone at 3–4 px) and a lime ring a player; once you have a company,
+  // parked ones are left out until 3×, then faint. From 4× each is a painted semi seen from above, half the size of
+  // yours. After dark the moving ones carry a headlight.
+  const minDot = Math.max(3 * u, Math.round(2 * dpr) + 2 * edge);
+  const semis = k >= 4;
+  const otherM = k / (2 * TRUCK_SCALE);
+  const lamps: [number, number, number][] = [];
   const dot = (t: Truck, player: boolean) => {
     const p = truckPoint(t);
     if (!p) return;
+    const go = isMoving(t);
+    if (!player && !go && k < 3 && S.game!.player) return;
     const [X, Y] = toScreen(p[0], p[1]);
     if (!visible(X, Y)) return;
-    // The trailer reads by shape as well as colour (the director's gate: colour alone at 3–4 px): a van a solid square,
-    // a reefer a diamond, a flatbed a low wide bar. (A hollow square for the reefer read as a dark dot: QA, 2026-11-03.)
-    const outer = player ? minDot + 2 * edge : minDot;
-    if (t.trailer === "reefer") {
-      const r = Math.round(outer * 0.62);
-      ctx.drawImage(reeferDiamond(r, edge, player), Math.round(X) - r, Math.round(Y) - r);
-      return;
-    }
-    const ow = t.trailer === "flatbed" ? Math.round(outer * 1.6) : outer;
-    const oh = t.trailer === "flatbed" ? Math.max(3 * edge, Math.round(outer * 0.6)) : outer;
-    const x0 = X - Math.floor(ow / 2);
-    const y0 = Y - Math.floor(oh / 2);
-    ctx.fillStyle = PAL.ink0;
-    ctx.fillRect(x0, y0, ow, oh);
-    let e = edge;
-    if (player) {
-      ctx.fillStyle = PAL.lime;
-      ctx.fillRect(x0 + edge, y0 + edge, ow - 2 * edge, oh - 2 * edge);
-      e = 2 * edge;
-    }
-    ctx.fillStyle = EQUIP_DOT[t.trailer];
-    ctx.fillRect(x0 + e, y0 + e, ow - 2 * e, oh - 2 * e);
-  };
-  // The AI at 80 % once you have a company (Jeff, 2026-11-02, over draft 4's 35 %): the interstates look busy and your
-  // own truck, at full strength and drawn last, is still what the eye finds. Before that, the whole market at full.
-  ctx.globalAlpha = S.game.player ? 0.8 : 1;
-  for (const t of w.trucks) if (t.companyId !== mine && !humans.has(t.companyId)) dot(t, false);
-  ctx.globalAlpha = 1;
-  for (const t of w.trucks) if (t.companyId !== mine && humans.has(t.companyId)) dot(t, true);
-  if (shade > 0) {
-    ctx.globalAlpha = shade;
-    ctx.fillStyle = nightColor(hour);
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = PAL.gold;
-    for (let i = 0; i < (lvl ? 0 : art.lights.length); i++) {
-      if ((i * 13 + Math.floor(now / 900)) % 17 === 0) continue;
-      const [X, Y] = toScreen(...art.lights[i]!);
-      if (visible(X, Y)) ctx.fillRect(X, Y, u, u);
-    }
-  }
-  // The road ahead of the selected truck, as marching gold dots, above every other truck.
-  const sel = myTrucks().find((t) => t.id === S.selTruck);
-  if (sel && isMoving(sel)) {
-    const pts = routeAhead(sel);
-    if (pts) {
-      ctx.fillStyle = PAL.gold;
-      const gap = 5 * u;
-      let carry = (now / 50) % gap;
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const [x0, y0] = toScreen(...pts[i]!);
-        const [x1, y1] = toScreen(...pts[i + 1]!);
-        const len = Math.hypot(x1 - x0, y1 - y0);
-        let d = carry;
-        for (; d < len; d += gap) {
-          const X = Math.round(x0 + ((x1 - x0) * d) / len);
-          const Y = Math.round(y0 + ((y1 - y0) * d) / len);
-          if (visible(X, Y)) ctx.fillRect(X, Y, u, u);
+    const dk = sky.any ? darkAt(sky, X) : 0;
+    // Before a company the whole market at full; after it, the AI below your own (Jeff, 2026-11-02), quieter zoomed out.
+    const base = player || !S.game!.player ? 1 : go ? (k < 2 ? 0.55 : 0.75) : 0.45;
+    ctx.globalAlpha = base * (1 - 0.35 * dk);
+    const dir = headings.get(t.id) ?? 0;
+    const painted = semis ? truckFrame(dir, 1, player ? "other" : "ai", t.trailer) : null;
+    let reach = minDot * 0.8;
+    if (painted) {
+      const dw = painted.width * otherM;
+      const dh = painted.height * otherM;
+      ctx.imageSmoothingEnabled = !Number.isInteger(otherM);
+      ctx.drawImage(painted, Math.round(X - dw / 2), Math.round(Y - dh / 2), Math.round(dw), Math.round(dh));
+      ctx.imageSmoothingEnabled = false;
+      reach = dw * 0.4;
+    } else {
+      // A hollow square for the reefer read as a dark dot (QA, 2026-11-03): it's a filled diamond.
+      const outer = player ? minDot + 2 * edge : minDot;
+      if (t.trailer === "reefer") {
+        const r = Math.round(outer * 0.62);
+        ctx.drawImage(reeferDiamond(r, edge, player), Math.round(X) - r, Math.round(Y) - r);
+      } else {
+        const ow = t.trailer === "flatbed" ? Math.round(outer * 1.6) : outer;
+        const oh = t.trailer === "flatbed" ? Math.max(3 * edge, Math.round(outer * 0.6)) : outer;
+        const x0 = X - Math.floor(ow / 2);
+        const y0 = Y - Math.floor(oh / 2);
+        ctx.fillStyle = PAL.ink0;
+        ctx.fillRect(x0, y0, ow, oh);
+        let e = edge;
+        if (player) {
+          ctx.fillStyle = PAL.lime;
+          ctx.fillRect(x0 + edge, y0 + edge, ow - 2 * edge, oh - 2 * edge);
+          e = 2 * edge;
         }
-        carry = d - len;
+        ctx.fillStyle = EQUIP_DOT[t.trailer];
+        ctx.fillRect(x0 + e, y0 + e, ow - 2 * e, oh - 2 * e);
       }
     }
+    if (go && dk > 0.2) {
+      const [dx, dy] = DIR_VEC[dir]!;
+      lamps.push([Math.round(X + dx * reach), Math.round(Y + dy * reach), dk]);
+    }
+  };
+  for (const t of w.trucks) if (t.companyId !== mine && !humans.has(t.companyId)) dot(t, false);
+  for (const t of w.trucks) if (t.companyId !== mine && humans.has(t.companyId)) dot(t, true);
+  ctx.globalAlpha = 1;
+  if (lamps.length) {
+    ctx.globalCompositeOperation = "lighter";
+    const s = Math.max(2, edge * (semis ? 2 : 1));
+    for (const [X, Y, a] of lamps) {
+      ctx.fillStyle = `rgba(255,224,150,${a.toFixed(2)})`;
+      ctx.fillRect(X - s / 2, Y - s / 2, s, s);
+    }
+    ctx.globalCompositeOperation = "source-over";
   }
   // The board's lanes (S3–S4): the open load's empty leg dotted and its lane solid; a bid in, its lane dashed.
-  const stroke = (pts: [number, number][] | null, dash: number[], color: string, alpha = 1) => {
+  const stroke = (pts: [number, number][] | null, dash: number[], color: string, alpha = 1, width = 2 * u) => {
     if (!pts) return;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2 * u;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.setLineDash(dash.map((d) => d * u));
     ctx.beginPath();
     pts.forEach((p, i) => {
@@ -739,27 +962,131 @@ export function drawMap(now: number): void {
     const l = t.loadId !== null ? w.loads.get(t.loadId) : undefined;
     if (l && l.brokerId === brokerage.id) stroke(routePoints(l.origin, l.dest), [6, 4], PAL.amber);
   }
-  const draw = (t: Truck, kind: MarkerKind): [number, number, number] | null => {
+  // Your trucks: the painted semi at least about 50 CSS pixels across whatever the zoom, so it's the first thing the eye
+  // finds; the name labels keep clear of it.
+  const placed: Box[] = [...overlayBoxes()];
+  const mineM = Math.max(k / TRUCK_SCALE, Math.max(0.5, Math.round(((50 * dpr) / 68) * 4) / 4));
+  const mySpots: { t: Truck; X: number; Y: number; dir: number }[] = [];
+  for (const t of myTrucks()) {
     const p = truckPoint(t);
-    if (!p) return null;
+    if (!p) continue;
     const [X, Y] = toScreen(p[0], p[1]);
-    if (!visible(X, Y)) return null;
-    const dir = headings.get(t.id) ?? 0;
-    // The painted rig (68-px cells, its own pixels at 4×) scaled to the zoom, smoothed between whole scales.
-    const painted = truckFrame(dir, 1, kind, t.trailer);
-    if (painted) {
-      const m = k / TRUCK_SCALE;
-      const dw = painted.width * m;
-      const dh = painted.height * m;
-      ctx.imageSmoothingEnabled = !Number.isInteger(m);
-      ctx.drawImage(painted, Math.round(X - dw / 2), Math.round(Y - dh / 2), Math.round(dw), Math.round(dh));
-      ctx.imageSmoothingEnabled = false;
-    } else {
-      const sprite = truckMarkers(kind, t.trailer, u)[dir]!;
-      ctx.drawImage(sprite, X - Math.floor(sprite.width / 2), Y - Math.floor(sprite.height / 2));
+    if (!visible(X, Y)) continue;
+    mySpots.push({ t, X, Y, dir: headings.get(t.id) ?? 0 });
+    const r = 26 * mineM;
+    placed.push([X - r, Y - r, X + r, Y + r + 12 * edge]);
+  }
+  // The road your truck is on, lit: the part driven faint, the part to go a gold line (its light marching on under Full
+  // Motion) to the place it's going, marked and named; on the way to a pickup, the loaded run after it, dashed.
+  const L = Math.max(2, Math.round(1.4 * dpr)) + (k >= 8 ? 1 : 0);
+  const lw = Math.max(2, Math.round(1.5 * dpr));
+  const marker = (P: [number, number], big: boolean) => {
+    const [X, Y] = toScreen(P[0], P[1]);
+    const r = (big ? 6 : 4) * edge;
+    if (live && big) {
+      const ph = (now % 1800) / 1800;
+      ctx.strokeStyle = `rgba(255,210,110,${(0.8 * (1 - ph)).toFixed(3)})`;
+      ctx.lineWidth = edge;
+      ctx.beginPath();
+      ctx.arc(X, Y, r * (1 + 1.8 * ph), 0, Math.PI * 2);
+      ctx.stroke();
     }
-    return [X, Y, dir];
+    ctx.fillStyle = PAL.ink0;
+    ctx.beginPath();
+    ctx.arc(X, Y, r + edge, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PAL.gold;
+    ctx.beginPath();
+    ctx.arc(X, Y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PAL.ink0;
+    ctx.beginPath();
+    ctx.arc(X, Y, r * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    return [X, Y, r] as const;
   };
+  // A destination's name on its plate: above the mark, else below, right or left of it, wherever nothing is yet.
+  const footY = viewH();
+  const tag = (name: string, X: number, Y: number, r: number, color: string) => {
+    // A destination off the window is named at the edge nearest it, with an arrow its way.
+    const off = X < 0 || X > W || Y < 0 || Y > footY;
+    const text = off ? (X < W / 2 ? `← ${name}` : `${name} →`) : name;
+    const tw = textWidth(text) * L;
+    const gap = r + 4 * edge;
+    if (off) {
+      const x = Math.round(Math.max(4 * L, Math.min(W - tw - 4 * L, X - tw / 2)));
+      const y = Math.round(Math.max(4 * L, Math.min(footY - 30 * L, Y)));
+      const box: Box = [x - 3 * L, y - 2 * L, x + tw + 3 * L, y + 9 * L];
+      plate(ctx, box, PLATE, edge);
+      drawText(ctx, text, x, y, L, color);
+      placed.push(box);
+      return;
+    }
+    // Near the mark first, then further out (a truck about to arrive stands on it).
+    const spots: [number, number][] = [];
+    for (const g of [gap, gap + 24 * edge, gap + 48 * edge]) {
+      spots.push([X - tw / 2, Y - g - 7 * L], [X - tw / 2, Y + g], [X + g + 3 * L, Y - 3.5 * L], [X - g - 3 * L - tw, Y - 3.5 * L]);
+    }
+    const boxes = spots.map(([sx, sy]): Box => {
+      const x = Math.round(Math.max(4 * L, Math.min(W - tw - 4 * L, sx)));
+      const y = Math.round(sy);
+      return [x - 3 * L, y - 2 * L, x + tw + 3 * L, y + 9 * L];
+    });
+    const box = boxes.find((b) => !hits(b, placed)) ?? boxes[0]!;
+    plate(ctx, box, PLATE, edge);
+    drawText(ctx, text, box[0] + 3 * L, box[1] + 2 * L, L, color);
+    placed.push(box);
+  };
+  const tags: (() => void)[] = [];
+  if (rt) {
+    const split = routeSplit(rt);
+    if (split) {
+      const dest = placeXY(rt.targetPlace);
+      const ahead = dest ? [...split.ahead, dest] : split.ahead;
+      const ld = rt.loadId !== null ? w.loads.get(rt.loadId) : undefined;
+      if (rt.status === "toPickup" && ld) {
+        const o = placeXY(ld.originPlace);
+        const d = placeXY(ld.destPlace);
+        const lane = routePoints(ld.origin, ld.dest);
+        if (lane && o && d) {
+          stroke([o, ...lane, d], [2, 3], PAL.gold, 0.6, lw);
+          const [X, Y, r] = marker(d, false);
+          tags.push(() => tag(`DELIVER · ${w.net.places[ld.destPlace]!.name.toUpperCase()}`, X, Y, r, PAL.gold));
+        }
+      }
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const line = (pts: [number, number][], width: number, color: string) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const [X, Y] = toScreen(p[0], p[1]);
+          if (i) ctx.lineTo(X, Y);
+          else ctx.moveTo(X, Y);
+        });
+        ctx.stroke();
+      };
+      line(split.done, lw, "rgba(150,205,235,0.55)");
+      line(ahead, lw * 4, "rgba(255,196,90,0.28)");
+      line(ahead, Math.round(lw * 1.5), PAL.gold);
+      if (live) {
+        ctx.setLineDash([lw * 1.5, lw * 7]);
+        ctx.lineDashOffset = -(now / 25) % (lw * 8.5);
+        line(ahead, lw, "rgba(255,250,225,0.95)");
+        ctx.setLineDash([]);
+        ctx.lineDashOffset = 0;
+      }
+      if (dest) {
+        const [X, Y, r] = marker(dest, true);
+        const verb = rt.status === "toPickup" ? "PICK UP · " : rt.status === "loaded" ? "DELIVER · " : "→ ";
+        tags.unshift(() => tag(verb + w.net.places[rt.targetPlace]!.name.toUpperCase(), X, Y, r, PAL.gold));
+      }
+    }
+  }
+  // Your other trucks on the road (a handful at most): the road to go, faint.
+  const others = myTrucks().filter((t) => t !== rt && isMoving(t));
+  if (others.length <= 6) for (const t of others) stroke(routeSplit(t)?.ahead ?? null, [], PAL.gold, 0.4, lw);
   if (brokerage) {
     for (const l of w.loads.values()) {
       if (l.status !== "open" || l.brokerId !== brokerage.id) continue;
@@ -776,20 +1103,53 @@ export function drawMap(now: number): void {
       ctx.fillRect(x - 2 * u, y - 12 * u, 2 * u, 2 * u);
     }
   }
-  for (const t of myTrucks()) {
-    const r = draw(t, "mine");
-    if (!r) continue;
-    const [X, Y, dir] = r;
-    if (shade > 0.2 && isMoving(t)) {
-      const [dx, dy] = DIR_VEC[dir]!;
-      ctx.fillStyle = PAL.gold;
-      ctx.fillRect(Math.round(X + dx * 9 * u), Math.round(Y + dy * 9 * u), u, u);
-      ctx.fillStyle = PAL.red;
-      ctx.fillRect(Math.round(X - dx * 9 * u), Math.round(Y - dy * 9 * u), u, u);
+  for (const t of tags) t();
+  drawHubLabels(ctx, k, u, visible, placed, L, edge);
+  // Your trucks over everything: a soft cyan halo (a slow ping under Full Motion), headlights after dark, the rig, and
+  // "YOU" under it.
+  const YL = Math.max(1, Math.round(f * 2));
+  for (const { t, X, Y, dir } of mySpots) {
+    const painted = truckFrame(dir, 1, "mine", t.trailer);
+    const dw = painted ? painted.width * mineM : 34 * mineM;
+    const dh = painted ? painted.height * mineM : 34 * mineM;
+    // A dark disc with a cyan rim under the rig reads on snow, sand and the night alike; a soft glow around it.
+    const R = Math.round(dw * 0.4);
+    const halo = ctx.createRadialGradient(X, Y, R * 0.8, X, Y, R * 1.7);
+    halo.addColorStop(0, "rgba(110,225,255,0.35)");
+    halo.addColorStop(1, "rgba(110,225,255,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(X - R * 1.7, Y - R * 1.7, R * 3.4, R * 3.4);
+    ctx.fillStyle = "rgba(10,20,42,0.55)";
+    ctx.beginPath();
+    ctx.arc(X, Y, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = PAL.cyan;
+    ctx.lineWidth = Math.max(2, 1.5 * edge);
+    ctx.stroke();
+    if (live && t === rt) {
+      const ph = (now % 2400) / 2400;
+      ctx.strokeStyle = `rgba(120,230,255,${(0.75 * (1 - ph)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(X, Y, R * (1 + 0.9 * ph), 0, Math.PI * 2);
+      ctx.stroke();
     }
-    if (t.id === S.selTruck && Math.floor(now / 350) % 2 === 0) {
+    const dk = sky.any ? darkAt(sky, X) : 0;
+    if (dk > 0.05 && isMoving(t)) headlights(ctx, X, Y, dir, dw * 0.36, dw * 0.9, dk);
+    if (painted) {
+      ctx.imageSmoothingEnabled = !Number.isInteger(mineM);
+      ctx.shadowColor = "rgba(0,0,0,0.7)";
+      ctx.shadowBlur = 3 * edge;
+      ctx.drawImage(painted, Math.round(X - dw / 2), Math.round(Y - dh / 2), Math.round(dw), Math.round(dh));
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.imageSmoothingEnabled = false;
+    } else {
+      const sprite = truckMarkers("mine", t.trailer, Math.max(u, Math.round(2 * mineM)))[dir]!;
+      ctx.drawImage(sprite, X - Math.floor(sprite.width / 2), Y - Math.floor(sprite.height / 2));
+    }
+    if (t.id === S.selTruck && myTrucks().length > 1) {
       ctx.fillStyle = PAL.white;
-      const r0 = 9 * u;
+      const r0 = Math.round(dw * 0.46);
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
         const cx = X + sx * r0;
         const cy = Y + sy * r0;
@@ -797,22 +1157,11 @@ export function drawMap(now: number): void {
         ctx.fillRect(cx, sy < 0 ? cy : cy - 3 * u + u, u, 3 * u);
       }
     }
-    if (t.status === "repair" || t.breakdownMin > 0) ctx.drawImage(icon("wrench", u), X - 6 * u, Y - 16 * u);
-    myMarks.push([X, Y]);
-  }
-  drawHubLabels(ctx, f, k, u, visible);
-  // Your trucks over everything (Jeff, 2026-11-02): a cyan ring and "You" at every zoom, after the labels.
-  const L = Math.max(1, Math.round(f * 2));
-  const ring = Math.max(10 * u, Math.round(8 * dpr));
-  ctx.strokeStyle = PAL.cyan;
-  ctx.lineWidth = Math.max(2 * u, Math.round(1.5 * dpr));
-  for (const [X, Y] of myMarks) {
-    ctx.beginPath();
-    ctx.arc(X, Y, ring, 0, Math.PI * 2);
-    ctx.stroke();
-    drawText(ctx, "YOU", X - Math.round((textWidth("YOU") * L) / 2), Y + ring + 2 * u, L, PAL.cyan, PAL.ink0);
+    if (t.status === "repair" || t.breakdownMin > 0) ctx.drawImage(icon("wrench", u), X - 6 * u, Math.round(Y - dh * 0.4 - 12 * u));
+    drawText(ctx, "YOU", X - Math.round((textWidth("YOU") * YL) / 2), Math.round(Y + R + 2 * edge), YL, PAL.cyan, PAL.ink0);
   }
 }
+
 
 let spriteCanvas: HTMLCanvasElement | null = null;
 /** The transparent layer the sprites draw on, cleared, the size of the map canvas. */
@@ -859,7 +1208,7 @@ function washSeason(ctx: CanvasRenderingContext2D, season: Season, W: number, H:
  * rain streaks, drifting snow, fog banks, cloud shade and lightning, all deterministic from the
  * world seed and the in-game day so every player sees the same storm.
  */
-function drawWeather(ctx: CanvasRenderingContext2D, now: number, k: number, u: number): void {
+function drawWeather(ctx: CanvasRenderingContext2D, now: number, k: number, u: number, live: boolean): void {
   if (!cv || !art || !S.game) return;
   const w = S.game.w;
   const minute = clockMin();
@@ -940,7 +1289,7 @@ function drawWeather(ctx: CanvasRenderingContext2D, now: number, k: number, u: n
             ctx.fillRect(Math.round(X + ox - fall * 0.25), Math.round(Y + fall), u, 4 * u);
           }
         }
-        if (wx.kind === "storm" && (Math.floor(now / 90) + cs) % 97 === 0) lights.push([X, Y, wx]);
+        if (live && wx.kind === "storm" && (Math.floor(now / 90) + cs) % 97 === 0) lights.push([X, Y, wx]);
       } else if (wx.kind === "snow") {
         if (snowFx) drawSnow(ctx, snowFx, now, X, Y, cell, cell, fxScale, 0.35 + 0.25 * wx.intensity);
         else {
@@ -995,43 +1344,109 @@ function drawWeather(ctx: CanvasRenderingContext2D, now: number, k: number, u: n
   ctx.globalAlpha = 1;
 }
 
-function drawHubLabels(ctx: CanvasRenderingContext2D, f: number, k: number, u: number, visible: (X: number, Y: number) => boolean): void {
+/**
+ * The cities' names, each on a dark plate, the count of open loads to pick up there on a gold badge after it, and a key
+ * at the window's foot saying what the badge is. Zoomed out it's the map, not text (Jeff, 2026-11-02): none at the fit,
+ * the ten biggest cities from 2×, two dozen from 3×, all from 4×; the biggest first, and a name that would touch one
+ * already placed, your truck or its destination waits for the next zoom in, so no two ever overlap.
+ */
+function drawHubLabels(ctx: CanvasRenderingContext2D, k: number, u: number, visible: (X: number, Y: number) => boolean, placed: Box[], L: number, p: number): void {
   const w = S.game!.w;
   const dprL = window.devicePixelRatio || 1;
-  // Zoomed out it's the map, not text (Jeff, 2026-11-02): no city names until 4×, where the sprite layer starts (the
-  // towns; the hub cities' own sprites come at 8×, the last level, too deep to wait for). Then about 9–14 screen pixels.
-  if (k < LABEL_K) {
+  const budget = k >= LABEL_K ? Infinity : k >= 3 ? 24 : k >= 2 ? 10 : 0;
+  if (budget === 0) {
     // The one exception, before a company: the three ringed starters, small under the ring, since one must be picked.
     if (!S.game!.player) starterRings(ctx, u, visible, Math.max(1, Math.round(dprL)));
     return;
   }
-  const L = Math.max(2, Math.round(1.4 * dprL)) + (k >= 8 ? 1 : 0);
   const open = new Map<number, number>();
   for (const l of w.loads.values()) if (l.status === "open") open.set(l.origin, (open.get(l.origin) ?? 0) + 1);
-  // Every city by its full name, the biggest first; a name that would overlap one already placed
-  // waits for the next zoom in, so the crowded corridors stay readable at every level.
   const order = w.net.hubs.map((_, i) => i).sort((a, b) => (a === S.selHub ? -1 : b === S.selHub ? 1 : w.net.hubs[b]!.weight - w.net.hubs[a]!.weight));
-  const placed: [number, number, number, number][] = [];
+  const badgeW = (count: string) => (textWidth(count) + 2) * L;
+  const W = cv!.width;
+  const footY = viewH() - 6 * p;
+  // Where each city's name would go, the biggest first; only cities on screen are named (a name pushed in from the edge
+  // would point at nothing).
+  type Lab = { i: number; text: string; count: string; x: number; y: number; tw: number; box: Box };
+  const labs: Lab[] = [];
   for (const i of order) {
     const h = w.net.hubs[i]!;
-    const cls = art!.cityClass[i]!;
     const [X, Y] = toScreen(...art!.hubXY[i]!);
-    if (!visible(X, Y)) continue;
+    if (X < 0 || X > W || Y < 0 || Y > footY) continue;
     const text = h.name.toUpperCase();
-    const count = String(open.get(i) ?? 0);
+    const n = open.get(i) ?? 0;
+    const count = n > 0 ? String(n) : "";
     const tw = textWidth(text) * L;
-    const x = X - Math.round(tw / 2);
-    const top = k >= CITY_SCALE && citySprite(h.id) ? ((128 * k) / CITY_SCALE) * 1.2 : CITY_TOP[cls]! * k;
-    const y = Math.round(Y - top - 7 * L - 2 * u);
-    const box: [number, number, number, number] = [x - 3 * L, y - 2 * L, x + tw + (count ? (3 + textWidth(count)) * L : 0) + 3 * L, y + 9 * L];
-    if (placed.some((b) => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3])) continue;
-    placed.push(box);
-    drawText(ctx, text, x, y, L, i === S.selHub ? PAL.gold : PAL.white, PAL.ink0);
-    if (count) drawText(ctx, count, x + tw + 3 * L, y, L, PAL.gold, PAL.ink0);
+    const full = tw + (count ? 2 * L + badgeW(count) : 0);
+    const x = Math.max(4 * L, Math.min(W - full - 4 * L, X - Math.round(full / 2)));
+    const top = k >= CITY_SCALE && citySprite(h.id) ? ((128 * k) / CITY_SCALE) * 1.2 : CITY_TOP[art!.cityClass[i]!]! * k;
+    const y = Math.max(2 * L, Math.round(Y - top - 7 * L - 2 * u));
+    labs.push({ i, text, count, x, y, tw, box: [x - 3 * L, y - 2 * L, x + full + 3 * L, y + 9 * L] });
+  }
+  const pick = (taken: Box[]): Lab[] => {
+    const out: Lab[] = [];
+    const boxes = [...taken];
+    for (const l of labs) {
+      if (out.length >= budget) break;
+      if (hits(l.box, boxes)) continue;
+      boxes.push(l.box);
+      out.push(l);
+    }
+    return out;
+  };
+  // The key, by example: the first named city with a badge, its count and name, at the window's foot; the names are then
+  // placed again around it.
+  let shown = pick(placed);
+  let key: { box: Box; count: string; name: string } | null = null;
+  const ex = shown.find((l) => l.count);
+  if (ex) {
+    const name = `OPEN LOADS AT ${w.net.hubs[ex.i]!.name.toUpperCase()}`;
+    const kw = badgeW(ex.count) + 3 * L + textWidth(name) * L;
+    if (kw + 12 * L < W) {
+      const x = 6 * p + 3 * L;
+      const y = footY - 9 * L;
+      key = { box: [x - 3 * L, y - 2 * L, x + kw + 3 * L, y + 9 * L], count: ex.count, name };
+      shown = pick([...placed, key.box]);
+    }
+  }
+  for (const l of shown) {
+    placed.push(l.box);
+    plate(ctx, l.box, PLATE, p);
+    drawText(ctx, l.text, l.x, l.y, L, l.i === S.selHub ? PAL.gold : PAL.white);
+    if (l.count) badge(ctx, l.count, l.x + l.tw + 2 * L, l.y, L, p);
+  }
+  if (key && shown.length > 0) {
+    plate(ctx, key.box, PLATE, p);
+    const x = key.box[0] + 3 * L;
+    const y = key.box[1] + 2 * L;
+    badge(ctx, key.count, x, y, L, p);
+    drawText(ctx, key.name, x + badgeW(key.count) + 3 * L, y, L, PAL.white);
   }
   if (!S.game!.player) starterRings(ctx, u, visible, 0);
 }
-/** City names show from this many device pixels per level-0 art pixel (the 4× level). */
+/** The map's own buttons over the canvas (zoom, Follow), in canvas pixels, read at most twice a second: names keep
+ * clear of them. */
+let overlayCache: { at: number; boxes: Box[] } = { at: -1e9, boxes: [] };
+function overlayBoxes(): Box[] {
+  const now = performance.now();
+  if (now - overlayCache.at < 500 || !cv || !wrap) return overlayCache.boxes;
+  const c = cv.getBoundingClientRect();
+  const sx = c.width ? cv.width / c.width : 1;
+  const sy = c.height ? cv.height / c.height : 1;
+  const boxes: Box[] = [];
+  for (const el of wrap.querySelectorAll(".mapzoom, .mapfollow")) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) boxes.push([(r.left - c.left - 4) * sx, (r.top - c.top - 4) * sy, (r.right - c.left + 4) * sx, (r.bottom - c.top + 4) * sy]);
+  }
+  overlayCache = { at: now, boxes };
+  return boxes;
+}
+/** A count on a gold badge, its text's top-left at (x, y). */
+function badge(ctx: CanvasRenderingContext2D, count: string, x: number, y: number, L: number, p: number): void {
+  plate(ctx, [x, y - L, x + (textWidth(count) + 2) * L, y + 8 * L], PAL.gold, p);
+  drawText(ctx, count, x + L, y, L, PAL.ink0);
+}
+/** All the city names show from this many device pixels per level-0 art pixel (the 4× level). */
 const LABEL_K = 4;
 
 /** Before a company (S1): the three starter hubs carry a cyan ring, so the first look finds a home; `L` > 0 names them under it. */
@@ -1084,13 +1499,15 @@ function nearestHub(x: number, y: number, max = Math.max(14 / zoom(), 12, (22 * 
   });
   return best;
 }
-/** The truck-stop site under the pointer (drawn from 2×), if any. */
+/** The truck-stop site under the pointer, if any: only one the map draws (siteShown). */
 function nearestSite(x: number, y: number): number | null {
   const w = S.game!.w;
   if (zoom() < 2 || !w.cfg.businesses.enabled) return null;
+  const onRoute = sitesOnRoute(routeTruck());
   let best: number | null = null;
   let bd = Math.max(8 / zoom(), 3);
   for (const s of w.sites) {
+    if (!siteShown(s, zf, onRoute)) continue;
     const [px, py] = art!.project(s.lon, s.lat);
     const d = Math.hypot(px - x, py - y);
     if (d < bd) {
@@ -1127,7 +1544,8 @@ function pinAt(ev: { clientX: number; clientY: number }): number | null {
 function selectOnMap(ev: { clientX: number; clientY: number }): void {
   const [x, y] = toWorld(...canvasPoint(ev));
   let best: Truck | null = null;
-  let bd = 9 / zoom();
+  // Your truck is drawn at least about 34 CSS pixels across: anywhere on it selects it.
+  let bd = Math.max(9 / zoom(), (17 * (window.devicePixelRatio || 1)) / zf);
   for (const t of myTrucks()) {
     const p = truckPoint(t);
     if (!p) continue;
