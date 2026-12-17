@@ -186,7 +186,7 @@ export const S = {
   selSite: null as number | null,
   /** The market view's trailer type. */
   ratesEq: "van" as Equipment,
-  guidePage: "start",
+  guidePage: "home",
   /** The test build: the world saved in this browser, for the title's Continue button (name and the day it reached). */
   savedTest: null as { name: string; day: number } | null,
   /** The test build: why the saved world was set aside (QA client 5: a toast never shows on the title), said on the title until a new world starts. */

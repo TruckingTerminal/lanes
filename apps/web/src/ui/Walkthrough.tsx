@@ -16,8 +16,9 @@ import { limitsShown } from "../limitsui.js";
 import { ARRIVAL, CAPTION, DISPATCHER, FIRST_ENTRY, INTEL, NOW, TUTORIAL } from "../copy.js";
 import { firstLoadLocked, unlockedBy } from "../tutorial.js";
 import { PENDING } from "../copy-pending.js";
-import { pct, TRAILER_NAME } from "../format.js";
+import { cls, pct, TRAILER_NAME } from "../format.js";
 import { TAB_NAME, type Tab, tabOpen } from "../tabs.js";
+import { doorOf } from "../helptopics.js";
 import { Btn, Card } from "./bits.js";
 import { financeLine } from "./panels/Finance.js";
 import { letDispatcherBid, needs, nextRoundHour, openNeed } from "../logic.js";
@@ -70,7 +71,62 @@ export function Julia({ mood, size = 128 }: { mood: Mood | PortraitMood; size?: 
   return <canvas ref={ref} class={size === 64 ? "portrait md" : size === 96 ? "portrait lg" : "portrait xl"} role="img" aria-label="Julia" />;
 }
 
-/** The walkthrough card (walkthrough.ts), on the Julia tab: her current step in full, read from the world; the player can read ahead. */
+/** The most of Julia's lesson said before its fold, in words (the handbook): her first paragraph, cut at a sentence. */
+export const LINE_WORDS = 60;
+/** Her line for a lesson: her first paragraph's whole sentences up to LINE_WORDS words; the rest goes under the fold. */
+export function herLine(say: readonly string[]): { line: string; rest: string[] } {
+  const first = say[0] ?? "";
+  const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+  if (words(first) <= LINE_WORDS) return { line: first, rest: say.slice(1) };
+  const sentences = first.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  let n = 0;
+  let k = 0;
+  while (k < sentences.length && (k === 0 || n + words(sentences[k]!) <= LINE_WORDS)) n += words(sentences[k++]!);
+  const left = sentences.slice(k).join(" ");
+  return { line: sentences.slice(0, k).join(" "), rest: [...(left ? [left] : []), ...say.slice(1)] };
+}
+
+/** The thirteen as a row of beads to walk along: done, skipped, the one she's on, the one in view. */
+function Beads({ steps, view, current, total, browse }: { steps: readonly WalkStep[]; view: number; current: number; total: number; browse: (i: number) => void }): JSX.Element {
+  const g = S.game!;
+  const c = g.player!;
+  const skipped = skippedSteps(S.onboard.seen, g.w, c);
+  return (
+    <div class="beads">
+      <button type="button" class="beadstep" aria-label="The lesson before" disabled={view <= 0} onClick={() => browse(view - 1)}>
+        ‹
+      </button>
+      <div class="beadrow" role="group" aria-label="Julia's lessons">
+        {steps.map((s, i) => {
+          const done = s.done(g.w, c);
+          const skip = !done && skipped.includes(s.id);
+          return (
+            <button
+              type="button"
+              key={s.id}
+              class={cls("bead", done && "done", skip && "skip", i === current && "now", i === view && "view")}
+              aria-label={`${i + 1}. ${s.title}${done ? ", done" : skip ? `, ${CAPTION.skipped}` : ""}`}
+              aria-current={i === view ? "step" : undefined}
+              onClick={() => browse(i)}
+            >
+              <i />
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" class="beadstep" aria-label="The next lesson" disabled={view >= total} onClick={() => browse(view + 1)}>
+        ›
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The walkthrough card (walkthrough.ts), on the Julia tab: one lesson at a time in the handbook's shape. Her line, at
+ * most LINE_WORDS words, then what to do with the button that goes there, a tick when it's done, the rest of what she
+ * says folded, and the thirteen as beads to walk along. Read from the world; the steps, their order and what finishes
+ * them are walkthrough.ts's.
+ */
 export function Walkthrough(): JSX.Element | null {
   useData();
   const g = S.game;
@@ -87,17 +143,19 @@ export function Walkthrough(): JSX.Element | null {
     S.walkView = i === current ? null : Math.max(0, Math.min(total, i));
     bumpData();
   };
+  const beads = <Beads steps={steps} view={view} current={current} total={total} browse={browse} />;
+  const size = isPhone() ? 64 : 96;
   if (view >= total) {
     return (
-      <Card class="walk" title="You're running a fleet">
+      <Card class="walk lesson">
+        {beads}
+        <header class="lessonhead">
+          <span class="label">{done} of {total} done</span>
+          <h3>You're running a fleet</h3>
+        </header>
         <div class="walkbody">
-          <Julia mood="laugh" />
-          <div>
-            <p class="small">Every step on my clipboard is ticked, in ink. Standing orders run the trucks while you sleep, the Guide has every system and every number, and the locked tabs are what comes next. I'll still be here when something breaks. Something always breaks; that isn't pessimism, that's maintenance.</p>
-            <div class="row">
-              <Btn sm ghost onClick={() => browse(total - 1)}>Back</Btn>
-            </div>
-          </div>
+          <Julia mood="laugh" size={size} />
+          <p class="said">Every step on my clipboard is ticked, in ink. Standing orders run the trucks while you sleep, the Guide has every system and every number, and the locked tabs are what comes next. I'll still be here when something breaks. Something always breaks; that isn't pessimism, that's maintenance.</p>
         </div>
       </Card>
     );
@@ -105,38 +163,62 @@ export function Walkthrough(): JSX.Element | null {
   const step = steps[view]!;
   const isDone = step.done(g.w, c);
   const isSkipped = !isDone && skipped.includes(step.id);
+  const text = stepText(step, g.w, c);
+  const { line, rest } = herLine(text.say);
+  const door = doorOf(g.w, c, step.tab);
   // The welcome strip (scenes/welcome, from the Graphics session): her office, on the first step, when it's drawn.
   const strip = step.id === "welcome" && hasAsset("scenes/welcome.png");
   return (
-    <Card class="walk" title={`${view + 1} of ${total}: ${step.title}${isDone ? " ✓" : isSkipped ? ` · ${CAPTION.skipped}` : ""}`}>
+    <Card class="walk lesson">
+      {beads}
+      <header class="lessonhead" key={`h${step.id}`}>
+        <span class="label">
+          Lesson {view + 1} of {total}
+          {isSkipped ? ` · ${CAPTION.skipped}` : ""}
+        </span>
+        <h3>
+          {step.title}
+          {isDone ? (
+            <span class="lessontick" role="img" aria-label="done">
+              ✓
+            </span>
+          ) : null}
+        </h3>
+      </header>
       {strip ? <Loop name="scenes/welcome" still={`${ASSETS}scenes/welcome.png`} w={256} h={128} scale={Math.max(1, Math.min(2, Math.floor(((window.innerWidth - 64) / 256) * 10) / 10))} class="welcome" alt="Julia's office" /> : null}
-      <div class="walkbody">
-        <Julia mood={step.mood} />
-        <div class="walktext">
-          {stepText(step, g.w, c).say.map((line, i) => (
-            <p class="small" key={i}>
-              {line}
-            </p>
-          ))}
-          <p class="small">
-            <b>Do:</b> {stepDo(step, g.w, c)}
+      <div class="walkbody" key={`b${step.id}`}>
+        <Julia mood={step.mood} size={size} />
+        <p class="said">{line}</p>
+      </div>
+      <div class="lessondo">
+        <p class="small">
+          <b>{isDone ? "Done:" : "Do:"}</b> {stepDo(step, g.w, c)}
+        </p>
+        {S.tab !== step.tab ? (
+          door.open ? (
+            <Btn sm primary={!isDone} onClick={() => setTab(step.tab)}>
+              Go to {TAB_NAME[step.tab]}
+            </Btn>
+          ) : (
+            <span class="helpshut">{door.label}</span>
+          )
+        ) : null}
+      </div>
+      <details class="lessonmore" key={`m${step.id}`}>
+        <summary>More from Julia</summary>
+        {rest.map((p, i) => (
+          <p class="small" key={i}>
+            {p}
           </p>
-          <p class="muted small">
-            <b>Why:</b> {stepText(step, g.w, c).why}
-          </p>
-          <div class="row">
-            {S.tab !== step.tab ? (
-              <Btn sm primary onClick={() => setTab(step.tab)}>
-                Go to {TAB_NAME[step.tab]}
-              </Btn>
-            ) : null}
-            {view > 0 ? <Btn sm ghost onClick={() => browse(view - 1)}>Back</Btn> : null}
-            <Btn sm ghost onClick={() => browse(view + 1)}>{view + 1 < total ? "Read ahead" : "The end"}</Btn>
-            {S.walkView !== null ? <Btn sm ghost onClick={() => browse(current)}>Now</Btn> : null}
-            {!isDone && !isSkipped ? <Btn sm ghost onClick={() => skipStep(step.id)}>{CAPTION.skip}</Btn> : null}
-            <span class="muted small">{done} of {total} done</span>
-          </div>
-        </div>
+        ))}
+        <p class="muted small">
+          <b>Why:</b> {text.why}
+        </p>
+      </details>
+      <div class="row lessonnav">
+        {S.walkView !== null ? <Btn sm ghost onClick={() => browse(current)}>Back to now</Btn> : null}
+        {!isDone && !isSkipped ? <Btn sm ghost onClick={() => skipStep(step.id)}>{CAPTION.skip}</Btn> : null}
+        <span class="muted small">{done} of {total} done</span>
       </div>
     </Card>
   );

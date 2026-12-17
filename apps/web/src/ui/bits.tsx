@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { iconUrl } from "../art.js";
 import { cls } from "../format.js";
 import { play } from "../sound.js";
+import { HelpQ } from "./HelpDoor.js";
 
 /** The small building blocks every panel is made of, styled after Trucking Terminal. */
 
@@ -127,13 +128,16 @@ export function Bar({ share, tone }: { share: number; tone?: string }): JSX.Elem
   );
 }
 
-/** A screen's panel. `win`: its window (ui/Window.tsx, the menu system §1.3), above the title. */
+/** A screen's panel. `win`: its window (ui/Window.tsx, the menu system §1.3), above the title; beside the title, its "?" (HelpDoor.tsx). */
 export function Panel({ title, right, win, children }: { title: ComponentChildren; right?: ComponentChildren; win?: ComponentChildren; children?: ComponentChildren }): JSX.Element {
   return (
     <div class="stack">
       {win ?? null}
       <header class="panel-head">
-        <h2>{title}</h2>
+        <div class="ptitle">
+          <h2>{title}</h2>
+          <HelpQ />
+        </div>
         {right ? <div class="row">{right}</div> : null}
       </header>
       {children}

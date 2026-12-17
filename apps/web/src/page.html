@@ -497,6 +497,88 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .guide p { margin: 0; }
 .guidenav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .guidenav .label { width: 100%; }
+/* Help, the handbook (ui/panels/Guide.tsx, helptopics.ts): search, eight picture cards, a topic a phone screen long. */
+.helpbar { display: flex; gap: 6px; align-items: center; }
+input.helpsearch { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; font: 16px/1.2 var(--font-body); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-primary); }
+input.helpsearch::placeholder { color: var(--text-dim); }
+input.helpsearch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.helpback { flex: none; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: 600 11px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.helpcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.helpcard { display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: inherit; cursor: pointer; transition: border-color 0.12s, transform 0.12s; }
+.helpcard .window.helpart { width: 100%; height: 64px; }
+.helpcard .window.helpart::after { display: none; }
+@media (min-width: 900px) { .helpcard .window.helpart { height: 80px; } }
+.helpname { display: flex; align-items: center; min-height: 40px; padding: 6px 10px; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.helpcard:hover, .helpcard:focus-visible { border-color: var(--accent); }
+.helpcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.helpcard:active { transform: translateY(1px); }
+html[data-motion="full"] .helpcard { animation: cock-in 200ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms); }
+html[data-motion="calm"] .helpcard { animation: stamp-fade 120ms ease-out both; }
+details.helpall, details.helprule, details.lessonmore { display: block; }
+details.helpall > summary, details.helprule > summary, details.lessonmore > summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font: 600 11px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+details.helpall > .guidenav + .guidenav, details.helpall > .guidenav { margin-bottom: 10px; }
+details.helprule > .guide + .guide { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+details.helprule > .guide { display: grid; gap: 6px; font-size: 13px; }
+html[data-motion="full"] details[open].helpall > :not(summary), html[data-motion="full"] details[open].helprule > :not(summary), html[data-motion="full"] details[open].lessonmore > :not(summary) { animation: fold-in 180ms var(--ease-out) both; }
+.helptopic { gap: 8px; }
+.helptopic .window.helphero { width: 100%; height: 64px; border-radius: var(--radius); }
+.helptopic .window.helphero::after { display: none; }
+@media (min-width: 900px) { .helptopic .window.helphero { height: 96px; } }
+.helptopic h3 { margin: 0; }
+.helpline { margin: 0; font-size: 14px; }
+ol.helpsteps { list-style: none; margin: 0; padding: 0; display: grid; }
+ol.helpsteps > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 0; border-top: 1px solid var(--border); }
+html[data-motion="full"] ol.helpsteps > li { animation: cock-in 200ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+html[data-motion="calm"] ol.helpsteps > li { animation: stamp-fade 120ms ease-out both; }
+.helpno { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); font: 600 12px/1 var(--font-mono); }
+.helpsay { display: grid; gap: 6px; min-width: 0; }
+.helpsay > p { margin: 0; font-size: 14px; line-height: 1.4; }
+.helpdo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.helpfig { flex: 0 1 auto; min-width: 0; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--sun) 45%, var(--border)); border-radius: 999px; background: color-mix(in srgb, var(--sun) 10%, var(--bg-input)); color: var(--text-primary); font: 600 12px/1.3 var(--font-body); font-variant-numeric: tabular-nums; }
+.helpdo .btn.helpgo { flex: none; margin-left: auto; }
+.helpshut { flex: 0 1 auto; margin-left: auto; color: var(--text-secondary); font-size: 12px; text-align: right; }
+@media (max-width: 899px) { .helpdo .btn.helpgo, .lessondo .btn { min-height: 44px; padding: 4px 12px; } }
+ul.helphits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.helphit { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: inherit; cursor: pointer; }
+.helphit:hover, .helphit:focus-visible { border-color: var(--accent); }
+.helphit > b { font-size: 14px; }
+.helphit > span { color: var(--text-secondary); font-size: 13px; }
+.helphit mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--sun) 35%, transparent); color: var(--text-primary); }
+html[data-motion="full"] ul.helphits > li { animation: fold-in 140ms var(--ease-out) both; }
+.helpnone { margin: 0; }
+/* The "?" beside a screen's title (ui/HelpDoor.tsx): 24 px to see, 44 to tap. */
+.ptitle { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ptitle > h2 { min-width: 0; }
+.helpq { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bg-primary) 55%, transparent); color: var(--accent); font: 700 13px/1 var(--font-mono); cursor: pointer; }
+.helpq::before { content: ""; position: absolute; inset: -10px; }
+.helpq:hover, .helpq:focus-visible { background: color-mix(in srgb, var(--accent) 20%, var(--bg-primary)); }
+/* Julia's lessons in the handbook's shape (ui/Walkthrough.tsx Walkthrough): beads, her line, what to do, the rest folded. */
+.beads { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin: -4px -6px 0; }
+.beadstep { height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 22px/1 var(--font-mono); cursor: pointer; }
+.beadstep:disabled { opacity: 0.3; cursor: default; }
+.beadrow { display: flex; min-width: 0; }
+.bead { flex: 1 1 0; min-width: 0; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.bead > i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--text-dim); box-sizing: border-box; transition: transform 160ms var(--ease-out), background-color 160ms, border-color 160ms; }
+.bead.done > i { background: var(--accent-success); border-color: var(--accent-success); }
+.bead.skip > i { border-style: dashed; }
+.bead.now:not(.done) > i { border-color: var(--sun); background: color-mix(in srgb, var(--sun) 35%, transparent); }
+.bead.view > i { transform: scale(1.5); box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 3px var(--accent); }
+html[data-motion="still"] .bead > i { transition: none; }
+.bead:focus-visible { outline: 2px solid var(--accent); outline-offset: -6px; }
+.lessonhead { display: grid; gap: 2px; }
+.lessonhead h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.lessontick { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--accent-success); color: var(--bg-primary); font: 700 13px/1 var(--font-body); }
+html[data-motion="full"] .lessontick { animation: shp-pop 240ms var(--ease-out) both; }
+html[data-motion="calm"] .lessontick { animation: stamp-fade 120ms ease-out both; }
+.card.walk.lesson .walkbody { flex-direction: row; align-items: flex-start; }
+.card.walk.lesson .walkbody .portrait.md { width: 56px; height: 56px; }
+.card.walk.lesson .said { margin: 0; font-size: 14px; line-height: 1.45; }
+html[data-motion="full"] .card.walk.lesson .walkbody, html[data-motion="full"] .card.walk.lesson .lessonhead { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="calm"] .card.walk.lesson .walkbody { animation: stamp-fade 120ms ease-out both; }
+.lessondo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.lessondo > p { flex: 1 1 180px; margin: 0; }
+.lessondo .helpshut { margin-left: 0; }
+.lessonnav { align-items: center; gap: 8px; }
 
 /* Shell */
 #app { min-height: 100%; display: flex; flex-direction: column; }

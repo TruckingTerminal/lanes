@@ -1,4 +1,5 @@
 import { DockClock } from "../DockClock.js";
+import { HelpQ } from "../HelpDoor.js";
 import { Window } from "../Window.js";
 import { markStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
@@ -361,7 +362,7 @@ function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]
       </div>
       <div class="row boardctl">
         <span class="boardfrom">
-          <b>{BIDRAIL.from(hub)}</b>
+          <span class="ptitle"><b>{BIDRAIL.from(hub)}</b><HelpQ /></span>
           <span class="small muted">{BIDRAIL.count(n)}</span>
         </span>
         {/* The round's clock, here while no bid is out (the bids out strip above carries it then). */}
