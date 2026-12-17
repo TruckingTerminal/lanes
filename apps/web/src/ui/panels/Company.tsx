@@ -20,6 +20,8 @@ import { bandOf } from "../CityPicture.js";
 import { Rig } from "../Loop.js";
 import { markPath } from "../PixelMark.js";
 import { Window } from "../Window.js";
+import { PostcardButton } from "../Postcard.js";
+import { recordSpec, trophySpec, type Lane } from "../../postcard.js";
 import { ContractsCard, myTenders } from "./Contracts.js";
 import { CompanyStandingCard } from "../Standing.js";
 import { WINDOWS } from "../../copy-windows.js";
@@ -353,18 +355,18 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
     .filter((m) => m.closedDay > c.createdDay)
     .map((m) => ({ m, kept: shownReport(monthReport(m)).keptFd }));
   const bestMonth = months.length ? months.reduce((a, b) => (b.kept > a.kept ? b : a)) : null;
-  const rows: { k: string; v: string; sub: string; day: number | null; fresh: boolean }[] = [];
+  const rows: { k: string; v: string; sub: string; day: number | null; fresh: boolean; lane?: Lane }[] = [];
   if (L && L.n > 0) {
     const many = L.n > 1;
     const p = L.best.pay!;
     const lg = L.best.long!;
     const r = L.best.rate!;
-    rows.push({ k: HQ.bestLoad, v: `${fdFull(p.payFd)} FD`, sub: lane(w, p), day: p.day, fresh: isNew(p.day, many) });
+    rows.push({ k: HQ.bestLoad, v: `${fdFull(p.payFd)} FD`, sub: lane(w, p), day: p.day, fresh: isNew(p.day, many), lane: p });
     // One load is every record at once: it stands alone until there is a second.
-    if (many) rows.push({ k: HQ.longest, v: `${fd(lg.mi)} mi`, sub: lane(w, lg), day: lg.day, fresh: isNew(lg.day, many) });
+    if (many) rows.push({ k: HQ.longest, v: `${fd(lg.mi)} mi`, sub: lane(w, lg), day: lg.day, fresh: isNew(lg.day, many), lane: lg });
     if (many && L.bestDay) rows.push({ k: HQ.bestDay, v: `${fdFull(L.bestDay.payFd)} FD`, sub: HQ.loadsDay(L.bestDay.loads), day: L.bestDay.day, fresh: isNew(L.bestDay.day, many) });
     if (many && L.bestStreak) rows.push({ k: HQ.streak, v: `${L.bestStreak.n}`, sub: L.streak === L.bestStreak.n ? HQ.streakNow : HQ.streakBest(L.streak), day: L.bestStreak.day, fresh: isNew(L.bestStreak.day, many && L.bestStreak.n > 1) });
-    if (many) rows.push({ k: HQ.dearest, v: `${r.rate.toFixed(2)} FD/mi`, sub: lane(w, r), day: r.day, fresh: isNew(r.day, many) });
+    if (many) rows.push({ k: HQ.dearest, v: `${r.rate.toFixed(2)} FD/mi`, sub: lane(w, r), day: r.day, fresh: isNew(r.day, many), lane: r });
   }
   if (bestMonth && bestMonth.kept > 0) rows.push({ k: HQ.bestMonth, v: `${fdFull(bestMonth.kept)} FD`, sub: `${HQ.kept} · ${monthName(Math.floor((bestMonth.m.fromDay + bestMonth.m.closedDay) / 2))}`, day: bestMonth.m.closedDay, fresh: isNew(bestMonth.m.closedDay, months.length > 1) });
   const partial = L !== null && L.since > c.createdDay + 1;
@@ -385,6 +387,7 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
                   {x.day !== null ? ` · ${shortDate(x.day)}` : ""}
                 </span>
               </span>
+              <PostcardButton make={() => recordSpec(w, c, { name: x.k, value: x.v, sub: x.sub, day: x.day, lane: x.lane })} name={`lanes-record-${x.k.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`} class="hqrecpc" />
             </li>
           ))}
         </ul>
@@ -444,6 +447,7 @@ function TrophyWall({ c, day }: { c: CompanyT; day: number }): JSX.Element {
       <p class="trline small" aria-live="polite">
         <b>{shown.name}</b> · {shown.line} <span class={shown.day !== null ? "good" : "muted"}>{shown.day !== null ? HQ.won(shortDate(shown.day)) : shown.left}</span>
       </p>
+      {shown.day !== null ? <PostcardButton make={() => trophySpec(w, c, { ...shown, day: shown.day! })} name={`lanes-trophy-${shown.key}.png`} class="trpc" /> : null}
     </Card>
   );
 }

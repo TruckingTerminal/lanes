@@ -1014,6 +1014,26 @@ html[data-motion="calm"] .candrow > .cand { animation: lc-fade 120ms ease-out bo
 .payunit { color: var(--text-secondary); font: 600 12px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .payrow .stamp.inline { flex: none; margin: 0 6px 0 0; }
 .payrow .stamp.inline .stampword { font-size: 11px; }
+/* Postcards (ui/Postcard.tsx, postcard.ts): a small Postcard button where something worth showing happened (the pay card's head, a
+   record's row, a won trophy, the month); pressed, the picture stands large over the screen with the ways this browser
+   has to keep it, or one line on how. */
+.btn.sm.pcbtn { min-height: 44px; gap: 6px; }
+.payhead .pcbtn { margin-left: auto; }
+.hqreclist li .pcbtn.hqrecpc { flex: none; align-self: center; min-width: 44px; padding: 0 8px; }
+.hqrecpc > span:not(.kicon) { display: none; }
+.pcbtn.trpc, .pcbtn.monthpc { justify-self: start; margin-top: 6px; }
+.pcscrim { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; background: rgba(10, 6, 14, 0.86); overflow: auto; }
+.pcsheet { position: relative; display: grid; justify-items: center; gap: 12px; margin: 0; max-width: min(100%, 560px); }
+.pcpic { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 150px); aspect-ratio: 1080 / 1350; border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.pcwait { display: grid; place-items: center; width: min(88vw, 440px); padding: 16px; background: var(--bg-panel); color: var(--text-secondary); text-align: center; }
+.pcfoot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pcfoot .btn { min-height: 44px; padding: 6px 18px; text-decoration: none; }
+.pchold { margin: 0; color: var(--text-primary); text-align: center; }
+.pcclose { position: absolute; top: -10px; right: -10px; z-index: 1; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-panel); color: var(--text-primary); font-size: 18px; cursor: pointer; }
+.pcclose:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }
+html[data-motion="full"] .pcpic { animation: pc-in 220ms var(--ease-out) both; }
+html[data-motion="calm"] .pcpic { animation: stamp-fade 120ms ease-out both; }
+@keyframes pc-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
 .paylane { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
 .paycashline { margin: 2px 0 0; }
 .paycashline b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

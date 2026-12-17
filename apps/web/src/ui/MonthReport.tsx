@@ -16,6 +16,8 @@ import { Fig } from "./Explain.js";
 import { STANDING } from "../copy-standing.js";
 import { FIXES } from "../copy-fixes.js";
 import { standingMoves } from "../standingui.js";
+import { PostcardButton } from "./Postcard.js";
+import { monthSpec } from "../postcard.js";
 
 /** The report's month (client batch 8b item 14): the calendar month of its middle day, where most of its 30 days fall. */
 const midDay = (r: { fromDay: number; closedDay: number }): number => Math.floor((r.fromDay + r.closedDay - 1) / 2);
@@ -486,6 +488,7 @@ function MonthHero({ r, prev }: { r: MonthReport; prev?: MonthReport }): JSX.Ele
       ) : null}
       {r.taken > 0 ? <p class="small bad">{PENDING.monthTaken(r.taken, fdFull(r.takenLoansFd))}</p> : null}
       {change ? <p class="small monthchange">{change}</p> : null}
+      {g?.player ? <PostcardButton make={() => monthSpec(g.w, me(), { month: monthName(midDay(r)), profitFd: p.fd, kept: p.kept, loads: r.loads, onTimePct: r.onTimePct, miles: r.loadedMi, closedDay: r.closedDay, lanes: loads })} name={`lanes-${monthName(midDay(r)).toLowerCase()}.png`} class="monthpc" /> : null}
     </div>
   );
 }

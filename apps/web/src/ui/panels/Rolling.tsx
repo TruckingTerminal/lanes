@@ -20,6 +20,7 @@ import { play, paySize } from "../../sound.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { StepMoment, stepIntoView } from "../Walkthrough.js";
+import { PayPostcard } from "../Postcard.js";
 import { onTimeBy, settlementShare } from "@lanes/engine";
 
 
@@ -238,6 +239,7 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
       <p class="payhead">
         <span class="label">{PAYDAY.delivered}</span>
         <span class={cls("chip", d.lateH > 0 ? "bad" : "good")}>{d.lateH > 0 ? ROLLING.late(d.lateH) : ROLLING.onTime}</span>
+        <PayPostcard d={d} profit={profit} />
       </p>
       <div class="payrow">
         <p class={cls("payfig", loss && "bad")}>
