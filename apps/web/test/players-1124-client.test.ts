@@ -242,8 +242,8 @@ describe("phone width (item 6)", () => {
   it("the Rates tables break inside a word before running past the card; a town's card wraps; a hero's city picture fits", () => {
     const page = src("page.html");
     expect(page).toContain("table.mini th, table.mini td { overflow-wrap: anywhere; }");
-    expect(page).toContain(".townhead { flex-wrap: wrap; }");
-    expect(page).toContain(".townhead .towntitle { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }");
+    expect(page).toContain(".cityname h2 { margin: 0; font: 600 30px/1.05 var(--font-display); letter-spacing: 0.02em; text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.7); overflow-wrap: anywhere; }");
+    expect(page).toContain(".townhero .townpic { width: 160px; height: 160px; }");
     expect(page).toContain(".herocard > canvas.pic { width: 100%; height: auto; display: block; image-rendering: pixelated; }");
     expect(page).toContain("grid-template-columns: minmax(0, 1fr); gap: 10px;");
   });

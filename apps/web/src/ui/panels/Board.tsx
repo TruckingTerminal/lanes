@@ -465,7 +465,7 @@ function ProfitFigure({ r }: { r: BoardRow }): JSX.Element {
   );
 }
 
-function LoadCard({ r, truck, name, pick = null, i = 0 }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; i?: number }): JSX.Element {
+export function LoadCard({ r, truck, name, pick = null, i = 0 }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; i?: number }): JSX.Element {
   const { l } = r;
   const w = S.game!.w;
   // Client batch W (the director's §1): the windows, drawn as the trip's strip under the route.

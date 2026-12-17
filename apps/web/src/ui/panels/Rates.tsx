@@ -66,7 +66,7 @@ export function showMarket(hub: number): void {
 }
 
 /** Send to …, as the Truck card's: the run priced, R6's card over guard.confirmShareOfCash of cash, then reposition_truck. */
-function sendPress(t: Truck, hub: number, ev?: MouseEvent): void {
+export function sendPress(t: Truck, hub: number, ev?: MouseEvent): void {
   const w = S.game!.w;
   const r = emptyRun(w, t, t.hub, hub);
   const name = hubWithState(w, hub);

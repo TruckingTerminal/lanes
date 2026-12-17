@@ -357,46 +357,86 @@ html[data-motion="full"] .btn.primary::after { animation: btn-gleam 600ms ease-i
 .logowrap { position: relative; display: inline-block; overflow: hidden; }
 html[data-motion="full"] .logowrap::after { animation: logo-gleam 1.4s ease-in-out 600ms 1 both; }
 .logowrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 24%; left: -40%; background: linear-gradient(100deg, transparent, color-mix(in srgb, white 55%, transparent), transparent); transform: skewX(-20deg);  pointer-events: none; mix-blend-mode: screen; }
-/* The city pane: a hub's big painting over the map with the live sky on it and a slow drift so it never sits still, then its market in tabs. */
+/* The city pane: the hub's painting as the head, alive, with the city's name, the hour and the market's band over it; under it
+   what can be done here, the company's stamp, who is here and the year as one picture; the market's figures in folds. */
 .cityview { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(4, 10, 20, 0.62); animation: city-fade 0.2s ease-out; }
-.citybox { width: min(100%, 1120px); max-height: 100%; display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
-.citybox.town { width: min(100%, 980px); }
+.citybox { width: min(100%, 820px); max-height: 100%; display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); transition: transform 200ms var(--ease-out); }
+.cityhero { position: relative; flex: none; overflow: hidden; }
 .citypic { position: relative; width: 100%; aspect-ratio: 688 / 384; max-height: 46vh; overflow: hidden; background: #1a1430; flex: none; }
 .citypic img, .citypic canvas.pic, .citypic .citypending { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; object-fit: cover; transform-origin: 50% 60%; animation: city-drift 36s ease-in-out infinite alternate; }
 .citypic .citypending { display: grid; place-items: center; font: 700 28px/1 var(--font-mono); color: var(--text-secondary); animation: none; }
 .citypic canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
-.citycap { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px; font-size: 18px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 12px rgba(0, 0, 0, 0.8); background: linear-gradient(transparent, rgba(0, 0, 0, 0.55)); pointer-events: none; }
-.citycap .muted { color: rgba(255, 255, 255, 0.8); }
 .season-winter .citypic img { filter: saturate(0.62) brightness(1.08) contrast(0.95); }
 .season-autumn .citypic img { filter: sepia(0.2) saturate(1.2); }
 .season-spring .citypic img { filter: saturate(1.08) hue-rotate(-6deg); }
-.citytabs { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); flex: none; }
-.citytabs .grow { flex: 1; }
-.citybody { padding: 10px 12px; overflow: auto; min-height: 0; }
-.citygrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
-.citygrid .card { margin: 0; }
-.small { font-size: 12px; margin-bottom: 6px; }
-.sectorrow { display: grid; grid-template-columns: 1fr 110px auto; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
-.sectorrow .num { font-family: var(--font-mono); white-space: nowrap; }
-table.mini { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.mini th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 2px 6px 2px 0; }
-table.mini td { padding: 2px 6px 2px 0; font-family: var(--font-mono); }
-table.mini td:first-child { font-family: inherit; }
-.seasons .seasonrow { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: center; margin: 10px 0; }
-.seasonbars { display: flex; gap: 4px; }
-.sbar { flex: 1; text-align: center; font-size: 11px; color: var(--text-secondary); }
-.sbar .sbarbox { position: relative; height: 64px; border-radius: 3px; }
-.sbar .sbarbox::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border); }
-.sbar i { position: absolute; left: 15%; width: 70%; background: var(--accent-success); border-radius: 2px 2px 0 0; min-height: 2px; }
-.sbar i.up { bottom: 50%; }
-.sbar i.down { top: 50%; background: var(--accent-danger); border-radius: 0 0 2px 2px; }
-.sbar.now span { color: var(--accent); font-weight: 700; }
-.sbar.now .sbarbox { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.townhead { display: flex; gap: 16px; align-items: center; padding: 12px 14px 4px; }
-.townhead .townpic { image-rendering: pixelated; flex: none; }
-.townhead h2 { margin: 0 0 4px; font-size: 20px; }
-.townhead .towntitle > div { margin-bottom: 6px; }
-.townhead .towntitle { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.cityhandle { display: none; }
+.citytime { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 5px 8px; border-radius: 4px; font: 600 12px/1.2 var(--font-mono); color: #fff; background: rgba(8, 8, 22, 0.74); }
+.cityhero .cityx { position: absolute; top: 8px; right: 8px; z-index: 2; }
+.cityname { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: grid; gap: 4px; padding: 36px 14px 10px; color: #fff; background: linear-gradient(rgba(6, 6, 20, 0), rgba(6, 6, 20, 0.86) 58%); pointer-events: none; }
+.cityname h2 { margin: 0; font: 600 30px/1.05 var(--font-display); letter-spacing: 0.02em; text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.7); overflow-wrap: anywhere; }
+.citymkt, .citymeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; text-shadow: 0 1px 2px #000; }
+.citybandword { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 5px; border-radius: 4px; font: 700 12px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; background: rgba(8, 8, 22, 0.8); text-shadow: none; }
+.citymkt.hot .citybandword { color: #ff9a6e; }
+.citymkt.fair .citybandword { color: #ffd96a; }
+.citymkt.slow .citybandword { color: #8ccaff; }
+.townhero { display: grid; place-items: center; min-height: 220px; padding-bottom: 56px; background: linear-gradient(#2b3d72, #8a6a8f 72%, #c98f6c); }
+.townhero .townpic { width: 192px; height: 192px; image-rendering: pixelated; }
+.citybody { display: grid; gap: 12px; padding: 12px; overflow: auto; min-height: 0; }
+.citytrades { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.citytrades .small { margin: 0; }
+.citycols, .citycol { display: grid; gap: 12px; align-content: start; min-width: 0; }
+@media (min-width: 1180px) { .citycols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.citycol > section { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-primary); }
+.citycol h3 { margin: 0; font-size: 15px; }
+.citysechead { display: flex; align-items: center; gap: 8px; }
+.citysechead .small, .cityrun.small, .cityrun .small { margin: 0; }
+.citysechead .grow { flex: 1; }
+.citytickets { display: grid; gap: 8px; margin: 8px 0; }
+.cityrun { margin-top: 8px; }
+.cityrunsend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cityrunsend > p { flex: 1 1 220px; }
+/* The stamp: a passport page in paper and ink, the kit's ring stamped with the city's name; a city never worked an empty dashed ring. */
+.citycol > section.citystamp { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; background: var(--paper); color: var(--ink); border-color: #cdb894; }
+.citystampmark { position: relative; width: 96px; height: 96px; display: grid; place-items: center; }
+.citystampmark .stamp { position: relative; top: auto; left: auto; }
+.citystampmark .stamp .stampword { max-width: 66px; font-size: var(--sw, 12px); line-height: 1.05; text-align: center; overflow-wrap: anywhere; }
+.cityring { width: 80px; height: 80px; display: grid; place-items: center; border: 3px dashed #a8987a; border-radius: 50%; font: 600 13px/1 var(--font-display); color: #6b5d48; transform: rotate(-12deg); }
+.citystamptext { display: grid; gap: 3px; min-width: 0; }
+.citystamptext b { font-size: 16px; }
+.citystamptext .small { margin: 0; color: #4a3d36; }
+.citystamptext .small.muted { color: #5f5047; }
+.citystampcount { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px !important; font-weight: 600; }
+.citystampbar { width: 84px; height: 7px; border-radius: 4px; background: rgba(42, 29, 46, 0.16); overflow: hidden; }
+.citystampbar i { display: block; height: 100%; background: var(--ink-red); }
+.cityhere .cityrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 8px; }
+.cityhere .cityrow > * { margin: 0; }
+.citychips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.citychip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--border); border-radius: 16px; font: inherit; font-size: 13px; color: var(--text-primary); background: var(--bg-panel); text-align: left; cursor: pointer; }
+.citychip:hover { border-color: var(--accent); }
+.citychip.me { border-color: var(--accent); }
+.citychip .num { font-family: var(--font-mono); }
+.citytrucks { margin: 8px 0 0; }
+.yeargrid { display: grid; grid-template-columns: 50px repeat(12, minmax(0, 1fr)); gap: 3px; align-items: center; margin-top: 8px; }
+.yearmo { font: 600 10px/1.4 var(--font-mono); text-align: center; color: var(--text-secondary); white-space: nowrap; }
+.yearmo.now { color: var(--accent); }
+.yeareq { font-size: 12px; color: var(--text-secondary); }
+.yearcell { display: block; height: 20px; border-radius: 2px; background: rgb(255 123 69 / calc(0.1 + var(--a, 0) * 0.9)); }
+.yearcell.lo { background: rgb(98 182 255 / calc(0.1 + var(--a, 0) * 0.9)); }
+.yearcell.now { outline: 2px solid var(--accent); outline-offset: 1px; }
+.yearkey { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
+.yearkey .yearcell { width: 14px; height: 10px; animation: none !important; }
+.yearkey .yearcell.lo { margin-left: 8px; }
+.cityships { margin: 4px 0 0; }
+.cityfolds { display: grid; }
+html[data-motion="full"] .citybox { animation: city-rise 240ms var(--ease-out) backwards; }
+html[data-motion="full"] .cityname > * { animation: lc-in 250ms var(--ease-out) 80ms backwards; }
+html[data-motion="full"] .citycol > section, html[data-motion="full"] .cityticket { animation: lc-in 220ms var(--ease-out) backwards; animation-delay: calc(120ms + var(--i, 0) * 40ms); }
+html[data-motion="full"] .yearcell { animation: year-in 200ms var(--ease-out) backwards; animation-delay: calc(200ms + var(--d, 0) * 5ms); transform-origin: 50% 100%; }
+html[data-motion="full"] .citystampbar i { animation: city-fill 600ms var(--ease-out) 260ms backwards; }
+html[data-motion="calm"] .citybox { animation: city-fade 120ms ease-out backwards; }
+@keyframes city-rise { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+@keyframes year-in { from { opacity: 0; transform: scaleY(0.2); } }
+@keyframes city-fill { from { width: 0; } }
 @keyframes city-drift { from { transform: scale(1); } to { transform: scale(1.06) translate(-1.2%, -1%); } }
 @keyframes city-fade { from { opacity: 0; } }
 /* Calm and Still: loops show their first frame, no drift, no gleam (the menu system §2.6). */
@@ -1744,8 +1784,18 @@ html[data-motion="calm"] .trplate .trtag.new { animation: reserve-in 120ms ease-
   table.ratesmarkets td { padding: 0; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
   table.ratesmarkets td:first-child { flex: 1 0 100%; white-space: normal; font-weight: 600; }
   table.ratesmarkets td[data-label]::before { content: attr(data-label) " "; color: var(--text-secondary); font-family: var(--font-body); }
-  .townhead { flex-wrap: wrap; }
-  .townhead .townpic { max-width: 100%; height: auto; }
+  /* The city pane as a sheet from the foot of the map: a pull down on its head closes it. */
+  .cityview { padding: 0; align-items: end; justify-items: stretch; }
+  .phonemap .cityview { bottom: 88px; }
+  .citybox { width: 100%; border-radius: 12px 12px 0 0; }
+  .cityhero { touch-action: none; }
+  .cityhandle { display: block; position: absolute; top: 6px; left: 50%; z-index: 3; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+  .citytime { top: 16px; }
+  .cityhero .cityx { top: 14px; }
+  .cityname h2 { font-size: 26px; }
+  .citychip { min-height: 44px; }
+  .townhero { min-height: 200px; }
+  .townhero .townpic { width: 160px; height: 160px; }
   /* Page batch P28, item 5: at a phone's width Naming's Back / Start row sits in the flow after the last field, not pinned.
      Pinned to the foot of the sheet's scroll box, the row (two buttons of 42 px and more, with its own padding) covered the
      lowest part of a half-height sheet at every scroll short of the end, where "How you start" stands; the room once padded

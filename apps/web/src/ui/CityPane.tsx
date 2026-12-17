@@ -1,32 +1,96 @@
 import type { JSX } from "preact";
 import { CityStandingLine } from "./Standing.js";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
 import type { Sector } from "@lanes/data";
-import { EQUIPMENT, planIndex, seasonality } from "@lanes/engine";
+import { EQUIPMENT, handReachMi, planIndex, seasonality, type Truck } from "@lanes/engine";
 import { ASSETS, hasAsset, LOOP_FPS, townKindAt, type TownKind } from "../mapart.js";
-import { bumpData, clockMin, S, setTab, useData } from "../state.js";
-import { cls, hhmm, pct, signedPct, TRAILER_NAME } from "../format.js";
+import { bumpData, carrierCo, clockMin, isPhone, myTrucks, openIntel, ownerOf, S, setTab, truckNo, useData } from "../state.js";
+import { cls, fdFull, hhmm, pct, shortDate, signedPct, TRAILER_NAME } from "../format.js";
 import { isHuman } from "../game.js";
 import { openLoadsAt, reloadLabel } from "../logic.js";
 import { weatherAt, weatherLabel } from "../weather.js";
+import { boardRows, pickupFromPlace, type BoardRow } from "../board.js";
+import { aheadable, boardable } from "../windowsui.js";
+import { BAND_WORD, freeHub, marketEq, sendWhy, truckInView, viewMarkets } from "../marketlens.js";
+import { emptyRun } from "../rolling.js";
+import { paysFrom } from "../exits.js";
+import { runTap } from "../sitsui.js";
+import { cityRec, companyLog } from "../records.js";
+import { intelRows } from "../intel.js";
+import { PENDING } from "../copy-pending.js";
+import { MOVE } from "../copy.js";
 import { Bar, Btn, Card } from "./bits.js";
 import { seasonNow, Sky } from "./Loop.js";
 import { BAND_LABEL, bandOf, CityPicture } from "./CityPicture.js";
 import { HubLoadsTable } from "./panels/Loads.js";
+import { LoadCard } from "./panels/Board.js";
+import { sendPress } from "./panels/Rates.js";
+import { TwoTap } from "./SitsUI.js";
+import { BandMark } from "./LensKey.js";
+import { Stamp } from "./Stamp.js";
 
 /**
- * The pane that opens when a city or town is clicked on the map: the hub's big painted view
- * (688 × 384, tools/paint-cityviews.py, its real landmarks under the summer golden hour the whole
- * set shares) with the hub's own weather drawn live over it and a tint for the season until the
- * painted seasons come, then everything about that market in three tabs: what it ships and how
- * its freight balances, the trucks in and out and the market right now; the year's seasonal highs
- * and lulls per trailer; and the loads on its board. A town opens on the market it trades on.
+ * The pane that opens when a city or town is tapped on the map. The hub's painting fills its head (688 × 384,
+ * tools/paint-cityviews.py, lit for the hour with the live weather over it) with the city's name, the local hour and
+ * weather, and the market's band for the trailer in view (marketlens.ts) with what a day's work out of it pays. Under it:
+ * the best three loads out of it for the truck the board books for, as the board's own tickets (a tap opens its sheet), and
+ * for a truck elsewhere the run there with its price (Rates' Send to); the company's stamp for the city (records.ts) and how
+ * many of the cities are stamped; who is here; the year as one picture. The market's figures, every load posted and the
+ * months in figures are folds at the foot. A town opens on the market it trades on, its own sprite at the head. On a phone
+ * the pane is a sheet: a pull down on its head closes it.
  */
 
 const SECTOR_NAME: Record<Sector, string> = { retail: "Retail goods", food: "Food and produce", industrial: "Industrial", energy: "Energy", auto: "Automotive", import: "Imports (port)" };
+const SECTOR_SHORT: Record<Sector, string> = { retail: "retail", food: "food", industrial: "industrial", energy: "energy", auto: "auto parts", import: "imports" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-type Tab = "market" | "seasons" | "loads";
+const TRAILER_SHORT: Record<Equipment, string> = { van: "Van", reefer: "Reefer", flatbed: "Flatbed" };
+
+export const CITY = {
+  close: "Close",
+  pays: (fd: string, trailer: string) => `about ${fd} FD a day · ${trailer}`,
+  noLoads: (trailer: string) => `no ${trailer} loads posted`,
+  paysNone: (trailer: string) => `no ${trailer} load pays here today`,
+  held: (n: number) => `${n} more here it can't take now.`,
+  outOf: "Loads out of here",
+  forTruck: (no: number, trailer: string) => `Truck ${no} · ${trailer}`,
+  noneInReach: (trailer: string, mi: number, from: string, later: boolean) => `No ${trailer} load here within ${mi} mi of ${from}${later ? ", where it's free next" : ""}.`,
+  noTruck: "No truck of yours can book a load now.",
+  board: "Board",
+  isHere: (no: number) => `Truck ${no} is here.`,
+  onWay: (no: number) => `Truck ${no} is on its way here.`,
+  freeHere: (no: number) => `Truck ${no} is free here next.`,
+  at: (no: number, where: string) => `Truck ${no} at ${where}`,
+  bound: (no: number, where: string) => `Truck ${no} running empty to ${where}`,
+  busy: (no: number) => `Truck ${no} is on a job: send it here once it's free.`,
+  why: { noDriver: "it needs a driver first", resting: "its driver is resting" } as Record<"noDriver" | "resting", string>,
+  stampHead: "Your stamp",
+  stamped: (n: number, of: number) => `${n} of ${of} cities stamped`,
+  first: (d: string) => `First load ${d}`,
+  outIn: (o: number, i: number) => `${o} out · ${i} in`,
+  best: (fd: string, from: string, to: string) => `Best ${fd} FD, ${from} → ${to}`,
+  never: "No load in or out yet.",
+  notYet: "Not yet",
+  here: "Who's here",
+  yours: "Yours",
+  truck: (no: number, here: boolean) => (here ? `Truck ${no}` : `Truck ${no} · coming`),
+  home: "Home",
+  homeNone: "No company calls it home.",
+  more: (n: number) => `+${n} more`,
+  trucksLine: (here: number, inb: number, out: number) => `${here} ${here === 1 ? "truck" : "trucks"} here · ${inb} coming · ${out} leaving`,
+  you: "you",
+  year: "The year",
+  high: "high",
+  low: "low",
+  yearA11y: (eq: string, hi: string, lo: string) => `${eq}: rates highest in ${hi}, lowest in ${lo}`,
+  ships: (list: string) => `Ships ${list}`,
+  now: "Now",
+  figures: "The market in figures",
+  every: (n: number) => `Every load here (${n})`,
+  trades: (hub: string) => `Its freight trades on the ${hub} board.`,
+  open: (hub: string) => `Open ${hub}`,
+  pop: (n: string) => `Population ${n}`,
+};
 
 export function closeCity(): void {
   S.cityView = null;
@@ -34,11 +98,15 @@ export function closeCity(): void {
   bumpData();
 }
 
+/** How far a pull on the sheet's head closes it, in CSS pixels. */
+const PULL_CLOSE = 90;
+
 export function CityPane(): JSX.Element | null {
   useData();
   const g = S.game;
   const i = S.cityView;
-  const [tab, setPaneTab] = useState<Tab>("market");
+  const box = useRef<HTMLDivElement>(null);
+  const pull = useRef<{ y: number; id: number; dy: number } | null>(null);
   if (!g || i === null) return null;
   const w = g.w;
   const hub = w.net.hubs[i]!;
@@ -48,81 +116,407 @@ export function CityPane(): JSX.Element | null {
   const day = Math.floor(minute / 1440);
   const wx = weatherAt(hub.lon, hub.lat, day, (minute / 60) % 24, w.seed);
   const painted = hasAsset(`cityviews/${hub.id}.png`);
+  const eq = marketEq();
+  const m = viewMarkets(w, eq).find((x) => x.i === i);
+  const trailer = TRAILER_NAME[eq].toLowerCase();
+  // The market's band for the trailer in view and what a day's work out of it pays (the lens's own figure).
+  const band = m ? (
+    <span class={cls("citymkt", m.band)}>
+      <b class="citybandword">
+        <BandMark band={m.band} />
+        {BAND_WORD[m.band]}
+      </b>
+      <span>{m.day === null ? CITY.noLoads(trailer) : Math.round(m.day) > 0 ? CITY.pays(fdFull(m.day), trailer) : CITY.paysNone(trailer)}</span>
+    </span>
+  ) : null;
+  // The phone's sheet: a pull down on the head moves the sheet with the finger; past PULL_CLOSE it closes, short of it it settles back.
+  const down = (ev: PointerEvent) => {
+    if (!isPhone() || (ev.target as Element).closest("button")) return;
+    pull.current = { y: ev.clientY, id: ev.pointerId, dy: 0 };
+    (ev.currentTarget as Element).setPointerCapture?.(ev.pointerId);
+  };
+  const move = (ev: PointerEvent) => {
+    const p = pull.current;
+    if (!p || p.id !== ev.pointerId || !box.current) return;
+    p.dy = Math.max(0, ev.clientY - p.y);
+    box.current.style.transform = `translateY(${p.dy}px)`;
+    box.current.style.transition = "none";
+  };
+  const up = (ev: PointerEvent) => {
+    const p = pull.current;
+    if (!p || p.id !== ev.pointerId || !box.current) return;
+    pull.current = null;
+    box.current.style.transition = "";
+    box.current.style.transform = "";
+    if (p.dy > PULL_CLOSE) closeCity();
+  };
+  const headMoves = { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up };
   return (
     // A fresh press on the backdrop closes the pane (the press that opened it ends as a click on the
     // backdrop, since the pane renders between its pointerup and its click, so clicks don't count).
     <div class="cityview" onPointerDown={closeCity}>
-      <div class={cls("citybox", `season-${season}`, town ? "town" : "")} role="dialog" aria-label={town ? town.name : hub.name} onPointerDown={(ev) => ev.stopPropagation()}>
+      <div ref={box} key={`${i}:${S.townView ?? ""}`} class={cls("citybox", `season-${season}`, town ? "town" : "")} role="dialog" aria-label={town ? town.name : hub.name} onPointerDown={(ev) => ev.stopPropagation()}>
         {town ? (
-          <div class="townhead">
+          <div class="cityhero townhero" {...headMoves}>
+            <span class="cityhandle" aria-hidden="true" />
             <TownLoop kind={townKindAt(town.lon, town.lat, false)} scale={2} />
-            <div class="towntitle">
+            <Btn sm class="cityx tap40" title="Close (Esc)" onClick={closeCity}>
+              {CITY.close}
+            </Btn>
+            <div class="cityname">
               <h2>
                 {town.name}, {town.state}
               </h2>
-              <div class="muted">
-                Population {town.pop.toLocaleString()} · {weatherLabel(wx)}
-              </div>
-              <div>
-                Its freight trades on the <b>{hub.name}</b> board: everything below is that market.
-              </div>
+              <span class="citymeta">
+                {CITY.pop(town.pop.toLocaleString("en-US"))} · {weatherLabel(wx)}
+              </span>
+              {band}
+            </div>
+          </div>
+        ) : (
+          <div class="cityhero citypic" {...headMoves}>
+            {painted ? <CityPicture hub={i} /> : <div class="citypending">{hub.name}</div>}
+            <Sky hub={i} w={688} h={384} />
+            <span class="cityhandle" aria-hidden="true" />
+            <span class="citytime">
+              {hhmm(minute)} · {BAND_LABEL[bandOf((minute / 60) % 24)]} · {weatherLabel(wx)}
+            </span>
+            <Btn sm class="cityx tap40" title="Close (Esc)" onClick={closeCity}>
+              {CITY.close}
+            </Btn>
+            <div class="cityname">
+              <h2>{hub.name}</h2>
+              {band}
+            </div>
+          </div>
+        )}
+        <div class="citybody">
+          {town ? (
+            <div class="citytrades">
+              <span class="small">{CITY.trades(hub.name)}</span>
               <Btn
                 sm
+                class="tap40"
                 onClick={() => {
                   S.townView = null;
                   bumpData();
                 }}
               >
-                Open {hub.name}
+                {CITY.open(hub.name)}
               </Btn>
             </div>
-          </div>
-        ) : (
-          <div class="citypic">
-            {painted ? <CityPicture hub={i} /> : <div class="citypending">{hub.name}</div>}
-            <Sky hub={i} w={688} h={384} />
-            <div class="citycap">
-              <b>{hub.name}</b>
-              <span class="muted">
-                {" "}
-                · {hhmm(minute)}, {BAND_LABEL[bandOf((minute / 60) % 24)]} · {weatherLabel(wx)}
-              </span>
+          ) : null}
+          <div class="citycols">
+            {/* The year stands last on a phone, and under the loads on a laptop, where that column is often the short one. */}
+            <div class="citycol">
+              <LoadsHere hub={i} />
+              {isPhone() ? null : <YearPicture hub={i} />}
+            </div>
+            <div class="citycol">
+              <CityStampCard hub={i} />
+              <CityStandingLine hub={i} />
+              <WhoIsHere hub={i} />
+              {isPhone() ? <YearPicture hub={i} /> : null}
             </div>
           </div>
-        )}
-        <div class="citytabs" role="tablist">
-          {(["market", "seasons", "loads"] as Tab[]).map((t) => (
-            <Btn sm on={tab === t} onClick={() => setPaneTab(t)}>
-              {t === "market" ? "Market" : t === "seasons" ? "Seasons" : `Loads (${openLoadsAt(i).length})`}
-            </Btn>
-          ))}
-          <span class="grow" />
-          <Btn
-            sm
-            primary
-            onClick={() => {
-              setTab("loads");
-              closeCity();
-            }}
-          >
-            Book here
-          </Btn>
-          <Btn sm title="Close (Esc)" onClick={closeCity}>
-            Close
-          </Btn>
-        </div>
-        <div class="citybody">
-          {/* UX next-screens §1.3: the player's standing with this market, when it keeps a scorecard on them. */}
-          {tab === "market" ? <CityStandingLine hub={i} /> : null}
-          {tab === "market" ? <MarketTab hub={i} /> : tab === "seasons" ? <SeasonsTab hub={i} /> : <HubLoadsTable hub={i} />}
+          <div class="cityfolds">
+            <details class="fold cockfold">
+              <summary>{CITY.figures}</summary>
+              <MarketFigures hub={i} />
+              <SeasonFigures hub={i} />
+            </details>
+            <details class="fold cockfold">
+              <summary>{CITY.every(openLoadsAt(i).length)}</summary>
+              <HubLoadsTable hub={i} />
+            </details>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/** What the market ships, how its freight balances, the trucks in and out of it and the board right now. */
-function MarketTab({ hub: i }: { hub: number }): JSX.Element {
+/** The truck the board books for, by the board's own rule (Board.tsx Loads): the one picked if it can book, else the first idle one that can, else one booking ahead. */
+function boardTruck(): Truck | undefined {
+  const w = S.game!.w;
+  const trucks = myTrucks();
+  const idle = trucks.filter((t) => t.status === "idle");
+  return trucks.find((t) => t.id === S.selTruck && boardable(w, t)) ?? idle.find((t) => boardable(w, t)) ?? trucks.find((t) => aheadable(w, t)) ?? idle[0];
+}
+
+/**
+ * What the player can do here: the best three loads out of the city for the board's truck, as the board lists and prices
+ * them (board.ts boardRows, within the truck's hand reach), the ones it can take first and then by profit at Book now; a tap
+ * opens the load's sheet on the board. Then the truck in view's run here, with its price and Send to, when it is elsewhere.
+ */
+export function LoadsHere({ hub }: { hub: number }): JSX.Element {
+  const w = S.game!.w;
+  const c = carrierCo();
+  const truck = boardTruck();
+  const reach = truck ? Math.ceil(handReachMi(w, c, truck)) : 0;
+  const rows: BoardRow[] = truck ? boardRows(w, c, truck, { dest: "", maxDh: reach, query: "" }).filter((r) => r.l.origin === hub) : [];
+  rows.sort((a, b) => Number(!!a.block) - Number(!!b.block) || b.profitBook - a.profitBook || a.l.id - b.l.id);
+  // The ones it can take that pay, up to three; with none that pays, the one that loses least; with none it can take, the
+  // first it can't, its chip saying why.
+  const open = rows.filter((r) => !r.block);
+  const paying = open.filter((r) => Math.round(r.profitBook) > 0).slice(0, 3);
+  const best = paying.length ? paying : (open.length ? open : rows).slice(0, 1);
+  const held = open.length ? 0 : rows.length - best.length;
+  const name = (h: number) => w.net.hubs[h]!.name;
+  return (
+    <section class="cityact" aria-label={CITY.outOf}>
+      <div class="citysechead">
+        <div class="grow">
+          <h3>{CITY.outOf}</h3>
+          {truck ? <p class="small muted">{CITY.forTruck(truckNo(truck.id), TRAILER_NAME[truck.trailer].toLowerCase())}</p> : null}
+        </div>
+        <Btn
+          sm
+          class="tap40"
+          onClick={() => {
+            setTab("loads");
+            closeCity();
+          }}
+        >
+          {CITY.board}
+        </Btn>
+      </div>
+      {!truck ? (
+        <p class="small muted">{CITY.noTruck}</p>
+      ) : best.length ? (
+        <div class="loadcards citytickets">
+          {best.map((r, n) => (
+            // The ticket's own tap opens its sheet (Board.tsx openLoad); the board's tab and truck are set first, the pane closes after.
+            <div
+              key={r.l.id}
+              class="cityticket"
+              style={{ "--i": n + 1 } as JSX.CSSProperties}
+              onClickCapture={() => {
+                S.selTruck = truck.id;
+                setTab("loads");
+              }}
+              onClick={closeCity}
+            >
+              <LoadCard r={r} truck={truck} name={name} i={n} />
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {held > 0 ? <p class="small muted cityheld">{CITY.held(held)}</p> : null}
+      {truck && !best.length ? (
+        <p class="small muted">{CITY.noneInReach(TRAILER_NAME[truck.trailer].toLowerCase(), reach, w.net.places[pickupFromPlace(w, truck)]?.name ?? "", pickupFromPlace(w, truck) !== truck.place)}</p>
+      ) : null}
+      <RunHere hub={hub} />
+    </section>
+  );
+}
+
+/** The truck in view and this city: here, on its way, or elsewhere with the run here priced and Send to (Rates' own press). */
+export function RunHere({ hub }: { hub: number }): JSX.Element | null {
+  const w = S.game!.w;
+  const t = truckInView();
+  if (!t) return null;
+  const no = truckNo(t.id);
+  if (t.status === "repositioning" && t.targetHub === hub) return <p class="small cityrun">{CITY.onWay(no)}</p>;
+  if (t.hub === hub && t.status === "idle") return <p class="small cityrun">{CITY.isHere(no)}</p>;
+  if (freeHub(w, t) === hub) return <p class="small cityrun">{CITY.freeHere(no)}</p>;
+  const why = sendWhy(w, t);
+  const at = w.net.places[t.place]?.name ?? w.net.hubs[t.hub]!.name;
+  // A truck running empty is turned from where it is on the leg (the engine prices that run); it is named by where it is bound.
+  const who = t.status === "repositioning" ? CITY.bound(no, w.net.hubs[t.targetHub]!.name) : CITY.at(no, at);
+  if (why === "busy") return <p class="small muted cityrun">{CITY.busy(no)}</p>;
+  if (why !== null) {
+    return (
+      <p class="small muted cityrun">
+        {who}: {CITY.why[why]}.
+      </p>
+    );
+  }
+  const run = emptyRun(w, t, t.hub, hub);
+  const name = w.net.hubs[hub]!.name;
+  return (
+    <div class="cityrun cityrunsend">
+      <p class="small">
+        <b>{who}</b>
+        <span class="muted"> · {PENDING.movePrice(run.mi, run.fd, run.time, run.cash)}</span>
+      </p>
+      <TwoTap t={t} x={{ ...runTap(w, { hub, mi: run.mi, fd: run.fd, cash: run.cash, pays: paysFrom(w, ownerOf(t), t, hub) }), key: `city:${hub}` }} go={(ev) => sendPress(t, hub, ev)}>
+        {(tap) => (
+          <Btn sm primary class="tap40" onClick={tap}>
+            {MOVE.sendTo(name)}
+          </Btn>
+        )}
+      </TwoTap>
+    </div>
+  );
+}
+
+/**
+ * The company's stamp for the city (records.ts cityRec): the ink ring with the city's name, the day of the first load in or
+ * out, the loads each way and the best; an empty dashed ring for a city never worked. Beside it how many cities are stamped.
+ */
+export function CityStampCard({ hub }: { hub: number }): JSX.Element {
+  const w = S.game!.w;
+  const c = carrierCo();
+  const rec = cityRec(w, c, hub);
+  const all = w.net.hubs.length;
+  const n = companyLog(w, c)?.cities.size ?? 0;
+  const name = w.net.hubs[hub]!.name;
+  const where = (p: number) => w.net.places[p]?.name ?? "";
+  return (
+    <section class={cls("citystamp", rec ? "on" : "off")} aria-label={CITY.stampHead} style={{ "--i": 1, "--sw": `${name.length <= 7 ? 14 : name.length <= 10 ? 11 : 9}px` } as JSX.CSSProperties}>
+      <div class="citystampmark">
+        {rec ? (
+          <Stamp word={name.toUpperCase()} id={`city:${hub}`} size={88} />
+        ) : (
+          <span class="cityring" role="img" aria-label={CITY.notYet}>
+            {CITY.notYet}
+          </span>
+        )}
+      </div>
+      <div class="citystamptext">
+        {rec ? (
+          <>
+            <b>{CITY.first(shortDate(rec.first))}</b>
+            <span class="small">{CITY.outIn(rec.out, rec.in)}</span>
+            {rec.best ? <span class="small muted">{CITY.best(fdFull(rec.best.payFd), where(rec.best.from), where(rec.best.to))}</span> : null}
+          </>
+        ) : (
+          <span class="small muted">{CITY.never}</span>
+        )}
+        <span class="citystampcount small">
+          <span class="citystampbar" aria-hidden="true">
+            <i style={{ width: `${Math.round((n / Math.max(1, all)) * 100)}%` }} />
+          </span>
+          {CITY.stamped(n, all)}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/** Who is here: the player's trucks here or on their way, the companies at home here (what Intel shows: names and truck counts), and the trucks in and out as one line. */
+export function WhoIsHere({ hub: i }: { hub: number }): JSX.Element {
+  const w = S.game!.w;
+  const mine = carrierCo().id;
+  const count = { here: 0, in: 0, out: 0 };
+  for (const t of w.trucks) {
+    if (t.status === "retired") continue;
+    const k = t.status === "idle" ? (t.hub === i ? "here" : null) : t.targetHub === i && t.hub !== i ? "in" : t.hub === i ? "out" : null;
+    if (k) count[k]++;
+  }
+  const own = myTrucks().filter((t) => (t.status === "idle" && t.hub === i) || (t.status !== "idle" && t.targetHub === i));
+  const homes = intelRows(w)
+    .filter((r) => r.c.homeHub === i && !r.broker && (r.trucks > 0 || r.c.id === mine))
+    .sort((a, b) => Number(b.c.id === mine) - Number(a.c.id === mine) || b.trucks - a.trucks || a.c.id - b.c.id);
+  const shown = homes.slice(0, 3);
+  return (
+    <section class="cityhere" aria-label={CITY.here} style={{ "--i": 2 } as JSX.CSSProperties}>
+      <h3>{CITY.here}</h3>
+      {own.length ? (
+        <div class="cityrow">
+          <span class="label">{CITY.yours}</span>
+          <span class="citychips">
+            {own.map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                class="citychip me"
+                onClick={() => {
+                  S.selTruck = t.id;
+                  setTab("fleet");
+                  closeCity();
+                }}
+              >
+                {CITY.truck(truckNo(t.id), t.hub === i && t.status === "idle")}
+              </button>
+            ))}
+          </span>
+        </div>
+      ) : null}
+      <div class="cityrow">
+        <span class="label">{CITY.home}</span>
+        {shown.length ? (
+          <span class="citychips">
+            {shown.map((r) => (
+              <button type="button" key={r.c.id} class={cls("citychip", r.c.id === mine && "me")} onClick={() => openIntel({ card: r.c.id })}>
+                <span class="citychipname">{r.c.name}</span>
+                <span class="muted num"> {r.c.id === mine ? CITY.you : r.trucks}</span>
+              </button>
+            ))}
+            {homes.length > shown.length ? <span class="small muted">{CITY.more(homes.length - shown.length)}</span> : null}
+          </span>
+        ) : (
+          <span class="small muted">{CITY.homeNone}</span>
+        )}
+      </div>
+      <p class="small muted citytrucks">{CITY.trucksLine(count.here, count.in, count.out)}</p>
+    </section>
+  );
+}
+
+/** Each trailer's rate swing for each month of the year (engine seasonality), from the year's first day. */
+function yearSwings(hub: number): { eq: Equipment; swings: number[] }[] {
+  const w = S.game!.w;
+  const D = w.cfg.time.daysPerSeason;
+  const day = Math.floor(clockMin() / 1440);
+  const year0 = day - (day % D);
+  return EQUIPMENT.map((eq) => ({ eq, swings: MONTHS.map((_, m) => seasonality(w, hub, eq, Math.round(year0 + (m + 0.5) * (D / 12))).rate - 1) }));
+}
+function monthNowOf(): number {
+  const D = S.game!.w.cfg.time.daysPerSeason;
+  return Math.min(11, Math.floor((Math.floor(clockMin() / 1440) % D) / (D / 12)));
+}
+
+/** The year as one picture: a row of twelve months for each trailer, warm where its rates run high and cool where low, this month ringed; what the city ships under it. */
+export function YearPicture({ hub }: { hub: number }): JSX.Element {
+  const w = S.game!.w;
+  const rows = yearSwings(hub);
+  const now = monthNowOf();
+  const peak = Math.max(0.01, ...rows.flatMap((r) => r.swings.map(Math.abs)));
+  const sectors = (Object.entries(w.net.hubs[hub]!.sectorWeights) as [Sector, number][]).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+  return (
+    <section class="cityyear" aria-label={CITY.year} style={{ "--i": 3 } as JSX.CSSProperties}>
+      <h3>{CITY.year}</h3>
+      <div class="yeargrid">
+        <span />
+        {/* The quarters' first months named, and this month as Now. */}
+        {MONTHS.map((mo, m) => (
+          <span key={mo} class={cls("yearmo", m === now && "now")}>
+            {m === now ? CITY.now : m % 3 === 0 && Math.abs(m - now) > 1 ? mo : ""}
+          </span>
+        ))}
+        {rows.flatMap(({ eq, swings }, r) => {
+          const hi = swings.indexOf(Math.max(...swings));
+          const lo = swings.indexOf(Math.min(...swings));
+          return [
+            <span key={eq} class="yeareq" role="img" aria-label={CITY.yearA11y(TRAILER_NAME[eq], MONTHS[hi]!, MONTHS[lo]!)} title={`${TRAILER_NAME[eq]}: high ${MONTHS[hi]} ${signedPct(swings[hi]!)}, low ${MONTHS[lo]} ${signedPct(swings[lo]!)}`}>
+              {TRAILER_SHORT[eq]}
+            </span>,
+            ...swings.map((s, m) => (
+              <i
+                key={`${eq}${m}`}
+                class={cls("yearcell", s >= 0 ? "hi" : "lo", m === now && "now")}
+                style={{ "--a": Math.min(1, Math.abs(s) / peak).toFixed(2), "--d": r * 12 + m } as JSX.CSSProperties}
+                title={`${TRAILER_NAME[eq]}, ${MONTHS[m]}: ${Math.abs(s) < 0.01 ? "normal" : signedPct(s)}`}
+              />
+            )),
+          ];
+        })}
+      </div>
+      <p class="small muted yearkey">
+        <i class="yearcell hi" style={{ "--a": "1" } as JSX.CSSProperties} />
+        {CITY.high}
+        <i class="yearcell lo" style={{ "--a": "1" } as JSX.CSSProperties} />
+        {CITY.low}
+      </p>
+      <p class="small cityships">{CITY.ships(sectors.slice(0, 3).map(([s, v]) => `${SECTOR_SHORT[s]} ${pct(v)}`).join(" · "))}</p>
+    </section>
+  );
+}
+
+/** The market's figures: what it ships, how its freight balances, the trucks in and out, the board right now. */
+function MarketFigures({ hub: i }: { hub: number }): JSX.Element {
   const w = S.game!.w;
   const hub = w.net.hubs[i]!;
   const day = Math.floor(clockMin() / 1440);
@@ -235,18 +629,13 @@ function MarketTab({ hub: i }: { hub: number }): JSX.Element {
   );
 }
 
-/** The market's year: each trailer's rate swing month by month, its strongest stretch and its lull. */
-function SeasonsTab({ hub: i }: { hub: number }): JSX.Element {
-  const w = S.game!.w;
-  const D = w.cfg.time.daysPerSeason;
-  const day = Math.floor(clockMin() / 1440);
-  const year0 = day - (day % D);
-  const monthNow = Math.min(11, Math.floor((day % D) / (D / 12)));
+/** The year in figures: each trailer's rate swing month by month, its strongest stretch and its lull. */
+function SeasonFigures({ hub }: { hub: number }): JSX.Element {
+  const now = monthNowOf();
   return (
     <div class="seasons">
       <div class="muted small">Posted rates against the market's yearly average, month by month. Volume moves with them: a strong month also has more loads on the board.</div>
-      {EQUIPMENT.map((eq) => {
-        const swings = MONTHS.map((_, m) => seasonality(w, i, eq, Math.round(year0 + (m + 0.5) * (D / 12))).rate - 1);
+      {yearSwings(hub).map(({ eq, swings }) => {
         const hi = swings.indexOf(Math.max(...swings));
         const lo = swings.indexOf(Math.min(...swings));
         const peak = Math.max(0.01, ...swings.map(Math.abs));
@@ -260,7 +649,7 @@ function SeasonsTab({ hub: i }: { hub: number }): JSX.Element {
             </div>
             <div class="seasonbars">
               {swings.map((s, m) => (
-                <div class={cls("sbar", m === monthNow ? "now" : "")} title={`${MONTHS[m]}: ${signedPct(s)}`}>
+                <div class={cls("sbar", m === now ? "now" : "")} title={`${MONTHS[m]}: ${signedPct(s)}`}>
                   <div class="sbarbox">
                     <i class={s >= 0 ? "up" : "down"} style={{ height: `${Math.round((Math.abs(s) / peak) * 48)}%` }} />
                   </div>

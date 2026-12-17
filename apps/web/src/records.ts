@@ -37,6 +37,14 @@ export interface LoadRec {
   rate: number;
 }
 
+/** A city's history with the company: loads delivered out of its market and into it, the first day one was, the best by pay. */
+export interface CityRec {
+  out: number;
+  in: number;
+  first: number;
+  best: LoadRec | null;
+}
+
 export interface CompanyLog {
   /** The game day the store first read this company (its records cover from here). */
   since: number;
@@ -65,7 +73,12 @@ export interface CompanyLog {
   firstAt: { loads: Map<number, number>; towns: Map<number, number>; trucks: Map<number, number>; regions: Map<number, number>; streak: Map<number, number> };
   /** The first day of each one-off: a load over a length, over a rate, both coasts worked, a truck owned, a new truck, a hire. */
   firstDay: Partial<Record<"haul" | "rate" | "coast" | "owned" | "factory" | "hire" | "miles", number>>;
+  /** By hub: each market a delivered load left from or went to (a town's load counts for the market it trades on). */
+  cities: Map<number, CityRec>;
 }
+
+/** A company's history with a city (hub), or null before any load went out of it or into it. */
+export const cityRec = (w: World, c: Company, hub: number): CityRec | null => companyLog(w, c)?.cities.get(hub) ?? null;
 
 /** The marks a count is noted at (the trophies' and the records' thresholds). */
 export const LOAD_MARKS = [1, 10, 25, 50, 100, 250, 500, 1000] as const;
@@ -115,6 +128,7 @@ function fresh(w: World, c: Company): CompanyLog {
     states: new Set(),
     firstAt: { loads: new Map(), towns: new Map(), trucks: new Map(), regions: new Map(), streak: new Map() },
     firstDay: {},
+    cities: new Map(),
   };
 }
 
@@ -149,6 +163,15 @@ function deliveredOne(w: World, L: CompanyLog, s: Seen, onTime: boolean, day: nu
   if (a) L.states.add(a);
   if (b) L.states.add(b);
   mark(L.firstAt.regions, [1, 2, 3, 4], regionsIn(L.states).size, day);
+  const hubOut = w.net.places[s.from]?.market;
+  const hubIn = w.net.places[s.to]?.market;
+  for (const [hub, way] of [[hubOut, "out"], [hubIn, "in"]] as const) {
+    if (hub === undefined) continue;
+    let r = L.cities.get(hub);
+    if (!r) L.cities.set(hub, (r = { out: 0, in: 0, first: day, best: null }));
+    r[way]++;
+    if (!r.best || rec.payFd > r.best.payFd) r.best = rec;
+  }
   if (s.mi > HAUL_MI) L.firstDay.haul ??= day;
   if (s.rate >= DEAR_RATE) L.firstDay.rate ??= day;
   if (coastsIn(L.states) === 2) L.firstDay.coast ??= day;
