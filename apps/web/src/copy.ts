@@ -1062,7 +1062,7 @@ export const INTEL = {
   privateWorth: "Private: only you see this.",
   lostTo: (name: string, rate: string) => `Lost to ${name} at ${rate}/mi ›`,
   /** Julia's one line on the first visit to Intel (iuliia-lines.md), in the caption strip. */
-  iuliia: "Every company in the world, by size and record. Nobody's cash is here, yours included.",
+  iuliia: "Three outfits your size to beat this week. Swap any of them. Nobody's cash is here, yours included.",
 };
 
 /** The Dealer's buy controls (QA's Finance replay): a disabled button always says why; a loan shows its numbers first (the writer's strings). */

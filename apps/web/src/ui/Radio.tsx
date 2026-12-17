@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { screenAt } from "../mapview.js";
 import { radioOn, sayNext, unsay, type Anchor, type Heard, type Said } from "../radio.js";
 import { readMemory } from "../ranks.js";
+import { readKept } from "../rivals.js";
+import { worldMark } from "../onboard.js";
 import { clockMin, isPhone, markKey, openIntel, S, setSheet, setTab, SPEEDS, bumpData, useTick } from "../state.js";
 
 /**
@@ -181,11 +183,13 @@ export function Radio({ wrap }: { wrap: { current: HTMLElement | null } }): JSX.
         const windowMin = Math.max(120, rate * 60 * 40);
         const me = g.carrier ?? g.player;
         const rival = me ? (readMemory(markKey("ranks")).kept.miles?.id ?? null) : null;
+        const rivals = me ? (readKept(worldMark(g.w, me, "rivals")) ?? []) : [];
         const said = sayNext(g.w, {
           now: clockMin(),
           windowMin,
           lastTopic: lastTopic.current,
           rival,
+          rivals,
           inView: (h: Heard) => inFree(pointOf(h.at), free),
         });
         if (said) {

@@ -163,7 +163,7 @@ export const S = {
   whatNow: null as null | { a: import("./nextstep.js").NextAction; tab: Tab },
   /** Julia's tab-and-card line waiting for, or in, the caption strip (iuliia.ts). */
   iuliiaLine: null as null | { text: string; shownAt: number | null; key?: string },
-  intel: { card: null as number | null, back: null as Tab | null, q: "", myHub: false, hub: null as string | null, players: false, brokers: false, sort: "miles" as "miles" | "trucks" | "month", shown: 50 },
+  intel: { card: null as number | null, back: null as Tab | null, q: "", myHub: false, hub: null as string | null, players: false, brokers: false, sort: "miles" as "miles" | "trucks" | "month", shown: 50, list: false, jump: false },
   homeNow: new Set<number>(),
   /** The last delivery, shown on the Truck tab until OK (S7); Money keeps a dot until it's opened. */
   /**
@@ -516,10 +516,14 @@ export function loadOnboard(): void {
   }
 }
 
-/** Opens Intel at a company's card, or at the list filtered (a hub, the brokers); its back arrow returns to where it came from. */
+/**
+ * Opens Intel at a company's card, or at the list filtered (a hub, the brokers, a sort), with the list unfolded and in
+ * view; with nothing, at the rivals. Its back arrow returns to where it came from.
+ */
 export function openIntel(at: { card?: number; hub?: string; brokers?: boolean; sort?: "miles" | "trucks" | "month" }): void {
   const back = S.tab === "intel" ? S.intel.back : S.tab;
-  S.intel = { ...S.intel, card: at.card ?? null, back: at.card !== undefined ? back : null, hub: at.hub ?? (at.card !== undefined ? S.intel.hub : null), brokers: at.brokers ?? (at.card !== undefined ? S.intel.brokers : false), sort: at.sort ?? S.intel.sort, shown: 50 };
+  const listed = at.hub !== undefined || at.brokers !== undefined || at.sort !== undefined;
+  S.intel = { ...S.intel, card: at.card ?? null, back: at.card !== undefined ? back : null, hub: at.hub ?? (at.card !== undefined ? S.intel.hub : null), brokers: at.brokers ?? (at.card !== undefined ? S.intel.brokers : false), sort: at.sort ?? S.intel.sort, shown: 50, list: listed || (at.card !== undefined && S.intel.list), jump: listed };
   if (isPhone()) S.sheet = at.card !== undefined ? "full" : "half";
   setTab("intel");
 }

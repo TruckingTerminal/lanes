@@ -194,7 +194,7 @@ export function Company(): JSX.Element {
       </details>
       {/* Every company lives on Intel now (specs/intel-ux.md): by Miles, in counts and bands, never worth. */}
       <nav class="morelist" aria-label={INTEL.title}>
-        <button type="button" class="morerow" onClick={() => openIntel({})}>
+        <button type="button" class="morerow" onClick={() => openIntel({ sort: "miles" })}>
           <span>{INTEL.everyCompany}</span>
         </button>
       </nav>

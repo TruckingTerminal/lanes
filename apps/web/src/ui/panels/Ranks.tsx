@@ -94,7 +94,7 @@ function SmallTruck({ w, c, mine }: { w: World; c: Company; mine: Company }): JS
 }
 
 /** A face for a company: one of the painted drivers, in its first driver's look, chosen by the company's id. */
-function faceOf(w: World, c: Company): string {
+export function faceOf(w: World, c: Company): string {
   const d = (w.staffByCompany.get(c.id) ?? []).find((s) => s.kind === "driver" && s.status === "employed");
   return `driver-${d?.look ?? (c.id % 2 ? "m" : "f")}${1 + (c.id % DRIVER_FACES)}`;
 }

@@ -15,7 +15,7 @@ import { weatherAt } from "./weather.js";
  * from its random numbers. Never a load's pay, a bid, a company's cash or loans: what the map and Intel already show.
  */
 
-export type Topic = "haul" | "loaded" | "breakdown" | "mybreak" | "hot" | "cold" | "storm" | "snow" | "fog" | "rain" | "heat" | "dieselUp" | "dieselDown" | "gone" | "opened" | "back" | "newtruck" | "passed" | "rollin" | "rollout";
+export type Topic = "haul" | "loaded" | "breakdown" | "mybreak" | "hot" | "cold" | "storm" | "snow" | "fog" | "rain" | "heat" | "dieselUp" | "dieselDown" | "gone" | "opened" | "back" | "newtruck" | "passed" | "rollin" | "rollout" | "rivalahead" | "rivalshrank";
 
 /** Where a line stands on the map: at a city, or at a truck (and moves with it). */
 export type Anchor = { hub: number } | { truck: number };
@@ -196,6 +196,16 @@ export const WORDS: Record<Topic, Words[]> = {
     (v) => `${v.tn}'s in ${v.h}. Safe and sound.`,
     (v) => `Hey there, ${v.tn}. ${v.h} says hello.`,
   ],
+  // A rival on Intel (rivals.ts): ahead of the player in this week's race, or down a truck.
+  rivalahead: [
+    (v) => `Got past you this week, ${v.me}. Catch me.`,
+    (v) => `${v.me}, I'm ahead of you this week. Just saying.`,
+    (v) => `Passed you in the week's race, ${v.me}.`,
+  ],
+  rivalshrank: [
+    (v) => (v.n === "1" ? "Down to one truck. Rough week." : `Down to ${v.n} trucks. Rough week.`),
+    (v) => "One truck fewer in the yard. It happens.",
+  ],
   rollout: [
     (v) => `${v.tn} just pulled out of ${v.h}. Safe miles.`,
     (v) => `Watched ${v.tn} leave ${v.h}, ${v.b} bound.`,
@@ -259,12 +269,16 @@ export const THEIR_WORDS: Partial<Record<Topic, Words[]>> = {
     (v) => `${v.name} just went by you. You're #${v.rank}.`,
     (v) => `That was ${v.name} passing. #${v.rank} for you.`,
   ],
+  rivalahead: [(v) => `${v.name} is ahead of you this week.`, (v) => `${v.name} got past you in the week's race.`],
+  rivalshrank: [(v) => (v.n === "1" ? `${v.name} is down to one truck.` : `${v.name} is down to ${v.n} trucks.`), (v) => `${v.name} has one truck fewer this week.`],
 };
 
 /** How much each kind of line is worth saying, before where it is and whom it touches. */
 const BASE: Record<Topic, number> = {
   passed: 12,
+  rivalahead: 11,
   mybreak: 11,
+  rivalshrank: 7,
   rollin: 8,
   rollout: 8,
   dieselUp: 7,
@@ -650,13 +664,15 @@ export interface ChooseOpts {
   lastTopic?: Topic | null;
   /** The player's rival on Ranks, if one is kept. */
   rival?: number | null;
+  /** The player's rivals on Intel (rivals.ts). */
+  rivals?: readonly number[];
 }
 
 /** How much a line is worth saying now; `recent`, the kinds of the last few lines said, each of which waits its turn. */
 export function scoreOf(h: Heard, o: ChooseOpts, recent: readonly Topic[] = []): number {
   const age = Math.max(0, o.now - h.t) / Math.max(1, o.windowMin);
   const again = recent.filter((t) => t === h.topic).length;
-  return BASE[h.topic] + (o.inView(h) ? 6 : 0) + (h.mine ? 5 : 0) + (o.rival != null && h.co === o.rival ? 5 : 0) - (o.lastTopic === h.topic ? 4 : 0) - 5 * again - 3 * age - 4 * (h.tries ?? 0);
+  return BASE[h.topic] + (o.inView(h) ? 6 : 0) + (h.mine ? 5 : 0) + (h.co !== null && (h.co === o.rival || !!o.rivals?.includes(h.co)) ? 5 : 0) - (o.lastTopic === h.topic ? 4 : 0) - 5 * again - 3 * age - 4 * (h.tries ?? 0);
 }
 
 /** The next line to say, if anything heard is still news: the best by its worth, its words chosen and kept in the log. */
@@ -735,6 +751,17 @@ export const RADIO_WORDS = {
 
 /** Which company is the player's in a world on screen: main.tsx gives it (the company in view's carrier, null while a world loads). */
 let playerOf: (w: World) => Company | null = () => null;
+export const radioPlayer = (w: World): Company | null => playerOf(w);
+
+/** A rival's news (rivals.ts), told by its own truck or, for a company another person runs, by one that saw it; false when nobody could. */
+export function hearRival(w: World, me: Company, c: Company, topic: "rivalahead" | "rivalshrank", n: number, key: string): boolean {
+  const t = (w.trucksByCompany.get(c.id) ?? []).find((x) => onRoad(x.status));
+  const hub = t ? t.hub : c.homeHub;
+  const who = teller(w, c, t ? t.id : null, hub, hashOf(`r${c.id}:${w.t}`));
+  if (!who) return false;
+  hear(w, { key, topic, at: t ? { truck: t.id } : { hub }, hub, co: c.id, voice: who.voice, open: { kind: "company", id: c.id }, mine: true, v: { me: onAir(me.name), name: onAir(c.name), n: String(n), ...who.they } });
+  return true;
+}
 export function setRadioPlayer(f: (w: World) => Company | null): void {
   playerOf = f;
 }

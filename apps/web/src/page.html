@@ -528,6 +528,95 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .intelrow.you { background: var(--bg-secondary); }
 .intelrow .chip { margin-left: 6px; }
 .intelfind { width: 100%; }
+/* Intel's rivals (ui/panels/Intel.tsx, rivals.ts): a card per rival with the week's score large, the three figures as
+   tug bars (the player teal from the left, the rival orange from the right), the gap in loads, the past weeks as pills;
+   a company's page with its face, its trucks in a row, the two records side by side and its weeks as columns. */
+.duels { display: grid; gap: 10px; }
+.duelshead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; }
+.duelshead h3 { margin: 0; font-family: var(--font-display); font-size: 22px; line-height: 1.1; }
+.duelshead > p { margin: 0; }
+.duelshead > .muted { grid-column: 1 / -1; grid-row: 2; }
+.duelkey { grid-column: 2; grid-row: 1; align-self: center; display: inline-flex; align-items: center; gap: 4px 6px; color: var(--text-secondary); }
+.duelkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
+.duelkey i.them { margin-left: 6px; background: var(--accent-warn); }
+.duel { display: grid; gap: 8px; padding: 10px 12px 8px; border: 1px solid var(--border); border-left: 4px solid var(--text-dim); border-radius: var(--radius); background: var(--bg-panel); }
+.duel.lead { border-left-color: var(--accent-success); }
+.duel.behind { border-left-color: var(--accent-warn); }
+.duel.shut { opacity: .8; }
+.duel p { margin: 0; }
+html[data-motion="full"] .duels > .duel { animation: cock-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+html[data-motion="calm"] .duels > .duel { animation: stamp-fade 120ms ease-out both; }
+.duelhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.duelwho, .duelpick { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.duelface { width: 48px; height: 48px; flex: none; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-input); object-fit: cover; }
+.duelface.sm { width: 40px; height: 40px; }
+.duelface.lg { width: 72px; height: 72px; }
+.duelname { display: grid; min-width: 0; line-height: 1.25; }
+.duelname b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duelname small { color: var(--text-secondary); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duelname small .chip { margin-left: 6px; }
+@media (hover: hover) { .duelwho:hover b, .duelpick:hover b { text-decoration: underline; } }
+.duelscore { display: grid; justify-items: end; line-height: 1; }
+.duelscore b { font-family: var(--font-mono); font-size: 30px; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.duelscore small { margin-top: 4px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
+.duel.lead .duelscore b, .duel.lead .duelscore small { color: var(--accent-success); }
+.duel.behind .duelscore b, .duel.behind .duelscore small { color: var(--accent-warn); }
+.duelline { color: var(--text-secondary); font-style: italic; }
+.duellast { display: flex; align-items: center; gap: 10px; }
+.duelrows { display: grid; gap: 6px; }
+.duelrow { display: grid; grid-template-columns: 64px 52px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+.duellabel { font-size: 13px; color: var(--text-secondary); }
+.duelv { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
+.duelv.me { text-align: right; }
+.duelv.up { color: var(--text-primary); font-weight: 700; }
+.duelbar { display: flex; height: 12px; gap: 2px; overflow: hidden; border-radius: 3px; background: var(--bg-input); }
+.duelbar i { display: block; height: 100%; }
+.duelbar i.me { background: var(--accent); border-radius: 3px 0 0 3px; }
+.duelbar i.them { background: var(--accent-warn); border-radius: 0 3px 3px 0; }
+.duelbar.none i { opacity: .25; }
+html[data-motion="full"] .duelbar i { transition: width 250ms var(--ease-out); }
+html[data-motion="calm"] .duelbar i { transition: width 120ms ease-out; }
+.duelgap { padding: 6px 10px; border-left: 3px solid var(--accent-warn); background: color-mix(in srgb, var(--accent-warn) 8%, transparent); line-height: 1.35; }
+.duel:not(.lead):not(.behind) .duelgap { border-left-color: var(--text-dim); background: color-mix(in srgb, var(--text-dim) 8%, transparent); }
+.duel.lead .duelgap { border-left-color: var(--accent-success); background: color-mix(in srgb, var(--accent-success) 8%, transparent); }
+.duelfoot { display: flex; align-items: center; gap: 8px; }
+.duelfoot .duelgap { flex: 1 1 auto; min-width: 0; }
+.duelpills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.duelpills .label { margin: 0 4px 0 0; }
+.duelpills i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 3px; font-family: var(--font-mono); font-size: 11px; font-style: normal; font-weight: 700; background: var(--bg-input); color: var(--text-dim); }
+.duelpills i.won { background: color-mix(in srgb, var(--accent-success) 22%, transparent); color: var(--accent-success); }
+.duelpills i.lost { background: color-mix(in srgb, var(--accent-warn) 18%, transparent); color: var(--accent-warn); }
+.duel.picking { border-left-color: var(--accent); }
+.duelpicks { display: grid; }
+.duelpick { width: 100%; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.duels > .linkish { justify-self: start; }
+.intellist > summary { font-weight: 600; }
+.cohero { gap: 10px; }
+.cohead { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.coname { font-family: var(--font-display); font-size: 22px !important; white-space: normal !important; line-height: 1.15; }
+.cofleet { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 2px; padding: 0 8px; border-radius: 4px; background: linear-gradient(180deg, transparent 0 28px, #3a3440 28px 30px, #2a2430 30px 38px) 0 0 / 100% 38px repeat-y; }
+.cofleet img { width: 68px; height: 32px; object-fit: cover; object-position: 50% 58%; margin-bottom: 6px; image-rendering: pixelated; }
+.cofleet span { line-height: 32px; margin-bottom: 6px; }
+html[data-motion="full"] .cofleet img { animation: cock-in 200ms var(--ease-out) both; }
+.corival { justify-self: start; }
+.coslots { display: grid; gap: 4px; }
+.coslots .label { margin: 0; }
+.cotable { display: table; width: 100%; border-collapse: collapse; font-size: 14px; }
+.cotable th, .cotable td { padding: 5px 4px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); text-align: right; }
+.cotable thead th { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.cotable thead th:nth-child(2) { color: var(--accent); }
+.cotable thead th:nth-child(3) { color: var(--accent-warn); }
+.cotable tbody th { text-align: left; font-family: inherit; font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; white-space: normal; color: var(--text-secondary); }
+.cotable td { width: 26%; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
+.cotable td.best { color: var(--text-primary); font-weight: 700; }
+.cotable tr:last-child > * { border-bottom: 0; }
+.cobars { display: flex; align-items: flex-end; gap: 6px; padding-top: 4px; }
+.cobars span { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 92px; min-width: 0; }
+.cobars b { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.cobars i { display: block; width: 100%; max-width: 40px; border-radius: 3px 3px 0 0; background: var(--accent-warn); transform-origin: bottom; }
+.cogrown.own .cobars i { background: var(--accent); }
+html[data-motion="full"] .cobars i { animation: duel-grow 250ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes duel-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 /* Ranks (ui/panels/Ranks.tsx): the place large with its change, the race as one joined control, the road of companies
    around the player with its truck lit, the rival's two bars, the top ten in a fold. */
 .rankhero { display: grid; justify-items: center; gap: 6px; text-align: center; }
