@@ -3,6 +3,7 @@ import { KitIcon } from "./KitIcon.js";
 import { MENUS } from "../copy-menus.js";
 import { motion, MOTIONS, setMotion, type Motion } from "../motion.js";
 import { setSoundLevel, soundLevel, SOUND_LEVELS, type SoundLevel } from "../sound.js";
+import { RADIO_WORDS, radioOn, setRadioOn } from "../radio.js";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { companyAccount, type Company } from "@lanes/engine";
@@ -329,6 +330,7 @@ function Menu(): JSX.Element {
         {rows.filter((r) => r.key === "title" || r.key === "fs").map(row)}
         <MotionSetting />
         <SoundSetting />
+        <RadioSetting />
         {rows.filter((r) => r.key !== "title" && r.key !== "fs").map(row)}
       </div>
     </details>
@@ -419,6 +421,37 @@ export function SoundChoice({ now, pick }: { now: SoundLevel; pick: (l: SoundLev
         ))}
       </div>
       <span class="muted small">{MENUS.soundHelp}</span>
+    </div>
+  );
+}
+
+/** The CB radio over the map (ui/Radio.tsx): Off · On, kept on this device, as the Sound row is built. */
+function RadioSetting(): JSX.Element {
+  useData();
+  const on = radioOn();
+  return (
+    <div class="motionset soundset radioset" role="group" aria-label={RADIO_WORDS.label}>
+      <span class="label motionlabel">
+        <PixelMark name="radio" />
+        {RADIO_WORDS.label}
+      </span>
+      <div class="seg motionseg">
+        {([false, true] as const).map((v) => (
+          <button
+            type="button"
+            key={String(v)}
+            class={cls("segbtn", on === v && "on")}
+            aria-pressed={on === v}
+            onClick={() => {
+              setRadioOn(v);
+              bumpData();
+            }}
+          >
+            {RADIO_WORDS.choice[v ? "on" : "off"]}
+          </button>
+        ))}
+      </div>
+      <span class="muted small">{RADIO_WORDS.help}</span>
     </div>
   );
 }

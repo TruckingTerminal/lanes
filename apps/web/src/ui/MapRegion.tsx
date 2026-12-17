@@ -6,6 +6,7 @@ import { ASSETS, hasAsset } from "../mapart.js";
 import { bumpData, S, useData } from "../state.js";
 import { Btn } from "./bits.js";
 import { CityPane } from "./CityPane.js";
+import { Radio } from "./Radio.js";
 import { LensKey } from "./LensKey.js";
 import { lensOn, toggleLens } from "../marketlens.js";
 
@@ -21,6 +22,7 @@ export function MapView(): JSX.Element {
       <canvas id="map" ref={canvas} width={960} height={600} aria-label="Map of hubs and trucks" />
       <div id="tip" ref={tip} hidden />
       <Finding />
+      <Radio wrap={wrap} />
       <CityPane />
       {!S.following && S.game?.player && followed() ? (
         <div class="mapfollow">

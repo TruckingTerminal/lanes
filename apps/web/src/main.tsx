@@ -4,6 +4,7 @@ import { costChipWord, costLeft, deliveryDeduction, payLanding } from "./moneymo
 import { noteDelivered, onCost } from "./books.js";
 import { noteLoadProfit } from "./payday.js";
 import { initMotion } from "./motion.js";
+import { hearEvent, setRadioPlayer } from "./radio.js";
 import { render } from "preact";
 import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, resting, staffById, type Company, type GameEvent, type World } from "@lanes/engine";
 import { installTheme } from "./art.js";
@@ -133,8 +134,12 @@ function showGame(s: Session): void {
 /** A delivery's own deductions (load:N, fee:load:N), held until its event says whether its pay was invoiced (QA's M4.4). */
 const deductions = new Map<number, number>();
 
+// The CB radio's ears (radio.ts): every company's events, and the company that is the player's in the world on screen.
+setRadioPlayer((w) => (S.game?.w === w && S.screen.kind === "game" ? (S.game.carrier ?? S.game.player ?? null) : null));
+
 function onEvent(s: Session, e: GameEvent): void {
   const w = s.w;
+  if (s === S.game) hearEvent(w, s.carrier ?? s.player ?? null, e);
   // The feed names cities, never airport codes (copy-audit.md), and a load by its own places, the ones its card showed
   // (QA, 2026-11-02: the load said Carrollton → El Dorado, the result Dallas → Wichita).
   const hubName = (i: number) => w.net.hubs[i]!.name;

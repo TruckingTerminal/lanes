@@ -1,9 +1,13 @@
 import { AtlasCell } from "../Window.js";
 import type { JSX } from "preact";
-import { bridgeDelayDays, ceilingFd, EXCHANGE_ACCOUNT, fdPriceUsd, outstandingFd, queuedAirdropFd, tokenLive, valuation, vestAccount, type DayMetrics } from "@lanes/engine";
-import { fd, pct, usd } from "../../format.js";
+import { bridgeDelayDays, ceilingFd, dayOf, EXCHANGE_ACCOUNT, fdPriceUsd, outstandingFd, queuedAirdropFd, tokenLive, valuation, vestAccount, type DayMetrics } from "@lanes/engine";
+import { dateLabel, fd, hhmm, pct, usd, weekday } from "../../format.js";
 import { S, useData } from "../../state.js";
-import { Bar, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
+import type { ComponentChildren } from "preact";
+import { Bar, Kv, Num, Panel, Sparkline } from "../bits.js";
+import { frontPage, type Story } from "../../news.js";
+import { RADIO_WORDS, radioOn, saidLines } from "../../radio.js";
+import { openSaid } from "../Radio.js";
 import { ECONOMY } from "../../copy.js";
 
 const TAG_NAME: Record<string, string> = {
@@ -79,8 +83,10 @@ export function Economy(): JSX.Element {
     <Panel title="Economy">
       {/* The menu system §3: the public report is a trade paper, under its masthead. */}
       <AtlasCell family="screens" id="masthead" class="masthead" />
-      <p class="muted small">{ECONOMY.lead(30)}</p>
-      <Card title="Money in and out, last 30 days">
+      <FrontPage />
+      <h4 class="label newsfigs">The day's figures</h4>
+      <Fold title="Money in and out, last 30 days">
+        <p class="muted small">{ECONOMY.lead(30)}</p>
         <Kv
           rows={[
             ["Paid out by the game", <Num>{fd(faucets)} FD</Num>],
@@ -104,8 +110,8 @@ export function Economy(): JSX.Element {
             <Bar share={sinks > 0 ? v / sinks : 0} />
           </div>
         ))}
-      </Card>
-      <Card title="Supply">
+      </Fold>
+      <Fold title="Supply">
         <Kv
           rows={[
             ["In circulation", <Num>{fd(valuation(w).circulatingFd)} FD (what players hold and trade, the exchange pool included)</Num>],
@@ -121,9 +127,9 @@ export function Economy(): JSX.Element {
             ...(live ? ([["Profit tax", <Num>{pct(w.token.profitTaxRate)}</Num>]] as [string, JSX.Element][]) : []),
           ]}
         />
-      </Card>
+      </Fold>
       {live ? (
-        <Card title="FD on the exchange">
+        <Fold title="FD on the exchange">
           <Sparkline values={w.token.priceHistory.slice(-90)} color="var(--accent-warn)" />
           <Kv
             rows={[
@@ -134,11 +140,11 @@ export function Economy(): JSX.Element {
               ["Sold into it since launch, net of buys", <Num>{fd(w.token.exchange.soldFd - w.token.exchange.boughtFd)} FD</Num>],
             ]}
           />
-        </Card>
+        </Fold>
       ) : null}
       {live ? (
-        <Card title="Supply control">
-          <p class="muted small">Every faucet, sink and schedule, in the open (Jeff: "complete supply control"). The path never looks at the price.</p>
+        <Fold title="Supply control">
+          <p class="muted small">Every faucet, sink and schedule, in the open. The path never looks at the price.</p>
           <Kv
             rows={[
               ...(w.token.ceiling.baseFd !== null
@@ -159,9 +165,9 @@ export function Economy(): JSX.Element {
               ["Minted, last 30 days", <Num>{tally(days, (d) => d.mintByTag).map(([t, v]) => `${name(t)} ${fd(v)}`).join(" · ") || "none"}</Num>],
             ]}
           />
-        </Card>
+        </Fold>
       ) : null}
-      <Card title="The market">
+      <Fold title="The market">
         <Kv
           rows={[
             ["Loads delivered", <Num>{fd(sum((d) => d.delivered))} · {last ? `${last.avgClearedRate.toFixed(2)} FD/mi cleared yesterday` : ""}</Num>],
@@ -173,7 +179,117 @@ export function Economy(): JSX.Element {
             // R3: the crime counters leave the player's page for the studio's dashboard until the Back Lot opens.
           ]}
         />
-      </Card>
+      </Fold>
+      <RadioLog />
     </Panel>
+  );
+}
+
+/** One of the day's figures, behind its one-line title. */
+function Fold({ title, children }: { title: string; children?: ComponentChildren }): JSX.Element {
+  return (
+    <details class="fold cockfold newsfold">
+      <summary>{title}</summary>
+      {children}
+    </details>
+  );
+}
+
+/**
+ * The front page (news.ts): the date, the headline from the biggest change of the last whole day, and three stories with
+ * their last 30 days drawn small. Every sentence is one of the world's own figures.
+ */
+function FrontPage(): JSX.Element {
+  const w = S.game!.w;
+  const fp = frontPage(w);
+  const today = dayOf(w.t, w.cfg);
+  return (
+    <section class="newsfront" aria-label="Front page">
+      <p class="newsdate">
+        <span>{dateLabel(today)}</span>
+        <span>{fp ? `${weekday(fp.day)}'s figures` : "No whole day yet"}</span>
+      </p>
+      {fp ? (
+        <>
+          <h3 class="newshead">{fp.headline}</h3>
+          <p class="newsdeck">{fp.deck}</p>
+          <div class="newsstories">
+            {fp.stories.map((st, i) => (
+              <StoryCard key={st.beat} st={st} i={i} lead={fp.lead === st.beat} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <p class="newsdeck">The first figures are printed at midnight, when the day closes.</p>
+      )}
+    </section>
+  );
+}
+
+/** A story: its kicker, its figure, its chart and a line or two. The lead story's figure and first line are the headline's. */
+function StoryCard({ st, i, lead }: { st: Story; i: number; lead: boolean }): JSX.Element {
+  return (
+    <article class={lead ? "newsstory lead" : "newsstory"} style={{ "--i": i }}>
+      <span class="label">{st.kicker}</span>
+      {lead ? null : <h4 class="newstitle">{st.title}</h4>}
+      <NewsChart values={st.values} unit={st.unit} />
+      {(lead ? st.lines.slice(1) : st.lines).map((l) => (
+        <p class="small" key={l}>
+          {l}
+        </p>
+      ))}
+    </article>
+  );
+}
+
+/** A story's last days as a small line over its own range, the last day marked; under it how many days it spans. The picture is 46 px tall (page.html .newschart svg), so the mark's height is the line's own. */
+function NewsChart({ values, unit }: { values: number[]; unit: string }): JSX.Element | null {
+  if (values.length < 2) return null;
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const xy = values.map((v, i) => [(i / (values.length - 1)) * 200, 40 - ((v - lo) / span) * 34] as const);
+  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const [lx, ly] = xy.at(-1)!;
+  return (
+    <figure class="newschart">
+      <svg viewBox="0 0 200 46" preserveAspectRatio="none" role="img" aria-label={`The last ${values.length} days, in ${unit}`}>
+        <polygon class="area" points={`0,46 ${line} 200,46`} />
+        <polyline class="line" points={line} />
+      </svg>
+      <span class="dot" style={{ left: `${(lx / 200) * 100}%`, top: `${ly.toFixed(1)}px` }} aria-hidden="true" />
+      <figcaption class="label">
+        <span>{values.length} days ago</span>
+        <span>Yesterday</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The CB radio's last lines (radio.ts), newest first; a tap opens what a line is about. */
+function RadioLog(): JSX.Element {
+  // The order they happened in, newest first.
+  const lines = [...saidLines(S.game!.w)].sort((a, b) => b.t - a.t);
+  return (
+    <details class="fold cockfold newsfold cblog">
+      <summary>{RADIO_WORDS.foldTitle(lines.length)}</summary>
+      {radioOn() ? null : <p class="muted small">{RADIO_WORDS.off}</p>}
+      {lines.length ? (
+        <ul class="cblist">
+          {lines.map((l) => (
+            <li key={l.key}>
+              <button type="button" class="linkrow" onClick={() => openSaid(l)}>
+                <span class="cblisttext">{l.text}</span>
+                <span class="cblistsign">
+                  {l.sign} · {l.city} · {weekday(Math.floor(l.t / 1440))} {hhmm(l.t)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="muted small">{RADIO_WORDS.foldEmpty}</p>
+      )}
+    </details>
   );
 }

@@ -1857,3 +1857,19 @@ export function mountMap(canvas: HTMLCanvasElement, wrapEl: HTMLElement, tipEl: 
 
 void selectTruck;
 void setTab;
+
+/**
+ * Where a hub or a truck stands on the screen as the map last drew it: CSS pixels from the canvas's top-left corner, and
+ * whether that point is on the canvas. Null before the map has its art, or for a truck the map doesn't draw.
+ */
+export function screenAt(at: { hub: number } | { truck: number }): { x: number; y: number; on: boolean } | null {
+  if (!cv || !art || !S.game || !cv.width || !cv.height) return null;
+  const t = "truck" in at ? S.game.w.trucks[at.truck - 1] : undefined;
+  const p = "hub" in at ? (art.hubXY[at.hub] ?? null) : t ? truckPoint(t) : null;
+  if (!p) return null;
+  const [X, Y] = toScreen(p[0], p[1]);
+  const r = cv.getBoundingClientRect();
+  const x = (X * r.width) / cv.width;
+  const y = (Y * r.height) / cv.height;
+  return { x, y, on: x >= 0 && y >= 0 && x <= r.width && y <= r.height };
+}
