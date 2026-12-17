@@ -65,7 +65,7 @@ export const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
 
 function sourceLabel(src: Source): string {
   const w = S.game!.w;
-  if (!src.dealershipId) return `the NPC dealer${npcBackstop(w) ? " (backstop: dearer and slower)" : ""}`;
+  if (!src.dealershipId) return `the dealer${npcBackstop(w) ? " (dearer and slower)" : ""}`;
   const b = w.businesses[src.dealershipId - 1]!;
   const owner = w.companies[b.ownerId - 1];
   return `${owner?.name ?? "a player"}'s dealership in ${w.net.hubs[b.hub]?.name ?? "?"}`;

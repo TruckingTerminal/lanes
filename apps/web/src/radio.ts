@@ -194,7 +194,7 @@ export const WORDS: Record<Topic, Words[]> = {
     (v) => `Saw ${v.tn} roll into ${v.h}. Looking good.`,
     (v) => `${v.tn} just pulled into ${v.h}. Welcome.`,
     (v) => `${v.tn}'s in ${v.h}. Safe and sound.`,
-    (v) => `Evening, ${v.tn}. ${v.h} says hello.`,
+    (v) => `Hey there, ${v.tn}. ${v.h} says hello.`,
   ],
   rollout: [
     (v) => `${v.tn} just pulled out of ${v.h}. Safe miles.`,

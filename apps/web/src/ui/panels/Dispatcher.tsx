@@ -385,7 +385,7 @@ export function DispatcherCard(): JSX.Element {
             );
           })
         ) : (
-          <li class="muted">{COCKPIT.offLine}</li>
+          <li class="muted">{COCKPIT.offRow}</li>
         )}
         {on && trucks.length > shownTrucks.length ? <li class="muted">{DESK.more(trucks.length - shownTrucks.length)}</li> : null}
       </ul>

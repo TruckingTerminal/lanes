@@ -15,6 +15,7 @@ export const COCKPIT = {
   on: "On",
   off: "Off",
   offLine: "the trucks wait for you",
+  offRow: "Your trucks wait for you.",
   nextRound: (hour: string) => `next round ${hour}`,
   nothingYet: "nothing done yet",
 };

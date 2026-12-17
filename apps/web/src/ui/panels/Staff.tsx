@@ -304,7 +304,12 @@ export function Staff(): JSX.Element {
     if (s.kind === "driver") return { text: STAFF.cleanRecord, tone: "" };
     return { text: s.kind === "dispatcher" ? "" : s.kind === "opsManager" ? STAFF.runsUpTo(w.cfg.labor.managers.ops.span) : STAFF.runsShop, tone: "" };
   };
-  const askHere = (s: StaffT) => Math.max(askOf(w, c, s), payFloor(w, s, c)); // page batch P30, item 7: the floor this company would pay
+  // Page batch P30, item 7: the floor this company would pay. A driver's is to the cent above, the pay the hire is made
+  // at, so the card, its week and the Confirm say one figure.
+  const askHere = (s: StaffT) => {
+    const x = Math.max(askOf(w, c, s), payFloor(w, s, c));
+    return s.kind === "driver" ? Math.ceil(x * 100 - 1e-6) / 100 : x;
+  };
 
   // Client batch 8a item 11 (the exploit hunter: the hire list redrew about every second, even paused, so taps missed
   // and the laptop table wrapped names): these cards are called as functions, not declared as components inside the

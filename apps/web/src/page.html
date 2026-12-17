@@ -443,7 +443,7 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
    around the player with its truck lit, the rival's two bars, the top ten in a fold. */
 .rankhero { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .rankplace { display: flex; flex-direction: column; align-items: center; margin: 0; }
-.rankbig { font-family: var(--font-display); font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.rankbig { font-family: var(--font-mono); font-weight: 700; font-size: 60px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
 .rankof { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
 .rankmoveline { margin: 0; min-height: 20px; }
 .rankmove { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
@@ -804,6 +804,8 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .lenskey { position: absolute; right: 8px; top: 62px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; max-width: calc(100% - 16px); box-sizing: border-box; padding: 5px 9px; font: 600 11px/16px var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-primary); background: color-mix(in srgb, var(--bg-secondary) 90%, transparent); border: 1px solid var(--border); border-radius: var(--radius); pointer-events: none; }
 .deck .lenskey { right: calc(var(--deck-side) + 4px); top: 66px; max-width: calc(100% - var(--deck-side) - 16px); }
 .lenskeyeq { color: var(--text-secondary); }
+/* On a phone the key keeps to one line over the map: the trailer, the bands and the picks. */
+@media (max-width: 899px) { .lenskey { column-gap: 6px; } .lenskey .lenskeymore { display: none; } }
 .lenskeyband { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .lenskeymove i { font-style: normal; font-size: 10px; }
 .bandmark { flex: none; display: inline-block; }
@@ -894,6 +896,8 @@ html[data-motion="full"] .capstrip.open .caption > :not(.portrait) { animation: 
 .books td.num { text-align: right; white-space: nowrap; padding-left: 12px; }
 .books tr.head td { padding-top: 10px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
 .books tr.strong td { font-weight: 700; border-top: 1px solid var(--border); }
+/* A button that reads as a link, wherever no card gives it its own look. */
+:where(.linkish) { background: none; border: 0; padding: 6px 0; min-height: 44px; color: var(--accent); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
 .returncard .linkish { background: none; border: 0; padding: 0 2px; min-height: 32px; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
 .returncard .stripline { display: none; }
 .sheet.strip .returncard .stripline { display: inline-flex; align-items: center; }
@@ -1764,6 +1768,8 @@ html[data-motion="calm"] .trplate .trtag.new { animation: reserve-in 120ms ease-
   .cashwrap { position: static; }
   .costchip { left: 8px; max-width: calc(100% - 16px); white-space: normal; text-align: left; }
   .alertdot { height: 40px; min-width: 40px; border-radius: 20px; }
+  /* The disc is drawn smaller than the part that takes a tap. */
+  .alertdot { background: radial-gradient(circle, var(--accent-danger) 0 13.5px, transparent 14.5px); }
   .returncard .linkish { min-height: 40px; min-width: 40px; }
   .coswitch { min-height: 40px; min-width: 40px; }
   .movebtn .price { white-space: normal; overflow-wrap: anywhere; }
@@ -1828,6 +1834,9 @@ html[data-motion="calm"] .trplate .trtag.new { animation: reserve-in 120ms ease-
   .topbar.co-carrier, .topbar.co-brokerage { gap: 4px; }
   .coswitch { padding-right: 2px; }
   .coswitch .coname { display: none; }
+  /* An alert's count in a full bar (two companies, or the narrowest phones) takes the weekday's room (the sheet's lines say the day), so ≡ stays on the screen. */
+  :is(.topbar.co-carrier, .topbar.co-brokerage):has(.alertdot) .clockday { display: none; }
+  @media (max-width: 359px) { .topbar { gap: 5px; } .topbar:has(.alertdot) .clockday { display: none; } }
   .ticker { font-size: 12px; padding: 4px 8px; }
   .kv { grid-template-columns: max-content 1fr; gap: 4px 10px; }
   /* Page batch P13, item 8: on the load sheet no value gets less than 140 px (a long label wraps instead), and a row whose

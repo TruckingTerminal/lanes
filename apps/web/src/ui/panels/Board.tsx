@@ -891,7 +891,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           ‹ {LOAD.back}
         </Btn>
       </div>
-      <h3>{BOARD.line1(place(l.originPlace), place(l.destPlace), grouped(Math.round(l.miles)))}</h3>
+      {/* The lane alone: its miles stand on the card right under it, in a face whose figures read. */}
+      <h3>{`${place(l.originPlace)} → ${place(l.destPlace)}`}</h3>
       <FirstCallLine c={me()} l={l} />
       {/* The sheet's head: the profit at Book now big, what it pays, and the trip's strip; the route's detail in its fold. */}
       <div class={cls("loadcard ticket sheethero", r.block && "blocked")}>

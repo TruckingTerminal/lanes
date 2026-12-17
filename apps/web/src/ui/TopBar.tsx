@@ -63,7 +63,7 @@ export function TopBar(): JSX.Element {
       {c ? (
         <span class="cashwrap">
           {/* The figure has a fixed box (rule 4.1) and swaps in place; the glow happens behind it, the chip under it. */}
-          <span class={cls("cash num", bal < 0 && "bad")} style={{ minWidth: "9ch" }}>{fdFull(bal)} FD</span>
+          <span class={cls("cash num", bal < 0 && "bad")} style={{ minWidth: "9ch" }}>{fdFull(bal)}<span class={cls(Math.abs(bal) >= 1e6 && "laptop-only")}> FD</span></span>
           <CostChip />
         </span>
       ) : choosing() ? null : <Badge>Watching</Badge>}
@@ -250,7 +250,7 @@ function Clock({ long = false }: { long?: boolean }): JSX.Element {
         `${weekday(day)} ${shortDate(day)} · ${hhmm(minute)}`
       ) : (
         <>
-          {weekday(day)} <span class="laptop-only clockdate">{shortDate(day)} · </span>
+          <span class="clockday">{weekday(day)} </span><span class="laptop-only clockdate">{shortDate(day)} · </span>
           {hhmm(minute)}
         </>
       )}

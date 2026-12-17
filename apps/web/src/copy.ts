@@ -1577,7 +1577,7 @@ export const BROKERAGE = {
   kindBrokerage: "Brokerage",
   row: (name: string, kind: string, fd: string) => `${name} · ${kind} · ${fd} FD`,
   inView: "In view",
-  stateLine: (name: string, n: number) => `${name} · ${n} loads posted`,
+  stateLine: (name: string, n: number) => `${name} · ${n} ${n === 1 ? "load" : "loads"} posted`,
   bookHeader: (name: string, n: number, fd: string) => `${name} · ${n} loads · ${fd} FD margin this month`,
   groups: ["On the board", "Moving", "Waiting for pay"] as const,
   // Offered to you: the held tenders (the writer's card and actions; the deadline, the default line, the chip and the
@@ -1746,7 +1746,8 @@ export const CASHNOW = {
   /** A company under the wind-up line that is owed enough to come back over it (cashout.ts cashPlan). */
   wayOut: (owed: string, n: number, lands: string, fee: string) => `You're owed ${owed} FD. Cash ${n === 1 ? "one invoice" : `${n} invoices`} now and ${lands} FD lands today, after ${fee} FD in fees: you're back over the line.`,
   sheetTitle: "Cash this invoice now",
-  invoiceRow: (o: string, d: string, fd: string, date: string) => `Invoice · ${o} to ${d} · ${fd} FD, due ${date}`,
+  /** An invoice whose load the page no longer knows has its number for `o` and no `d`. */
+  invoiceRow: (o: string, d: string, fd: string, date: string) => `Invoice${d ? ` · ${o} to ${d}` : ` ${o}`} · ${fd} FD, due ${date}`,
   /** When an invoice falls due, after "due": the weekday and the days to go, not the date (the game's months are 30 days,
    * so "Feb 30" exists and reads as a bug; the diaries, 2026-11-09). */
   dueWhen: (weekday: string, days: number) => (days <= 0 ? "today" : days === 1 ? `${weekday}, tomorrow` : `${weekday}, in ${days} days`),

@@ -36,9 +36,9 @@ export function PickNo({ n }: { n: number }): JSX.Element {
 }
 
 export const LENS_KEY = {
-  title: (trailer: string) => `${trailer}: a day's pay`,
+  pays: ": a day's pay",
   hot: (q: number) => `Hot: best ${q}`,
-  picks: "Your picks",
+  picks: "Picks",
 };
 
 /**
@@ -51,7 +51,10 @@ export function LensKey(): JSX.Element {
   const picks = viewPicks(w, eq).length > 0;
   return (
     <div class="lenskey" role="note" aria-label={`Market lens for ${TRAILER_NAME[eq].toLowerCase()}s`}>
-      <span class="lenskeyeq">{LENS_KEY.title(TRAILER_NAME[eq])}</span>
+      <span class="lenskeyeq">
+        {TRAILER_NAME[eq]}
+        <span class="lenskeymore">{LENS_KEY.pays}</span>
+      </span>
       {(["hot", "fair", "slow"] as Band[]).map((b) => (
         <span class="lenskeyband" key={b}>
           <BandMark band={b} />
@@ -64,7 +67,7 @@ export function LensKey(): JSX.Element {
           {LENS_KEY.picks}
         </span>
       ) : null}
-      <span class="lenskeyband lenskeymove">
+      <span class="lenskeyband lenskeymove lenskeymore">
         <i class="up" aria-hidden="true">▲</i>
         <i class="down" aria-hidden="true">▼</i>
         moving
