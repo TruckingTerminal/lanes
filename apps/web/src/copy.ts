@@ -164,7 +164,6 @@ export const DOOR = {
   yardTrailer: (n: number, m: number) => `Your yard holds ${n} trailers: this makes ${m}.`,
   yard: (date: string) => `Yards open ${date}. Until then, make room: park a truck, sell one, or lease one out.`,
   yardButtons: ["Park", "Sell", "Offer for lease"] as const,
-  yardShort: (fd: string, bond: string, have: string) => `A small yard costs ${fd} FD plus a bond of ${bond} FD: you have ${have}.`,
 };
 
 /** Every move shows its price before the tap (the writer's copy-player5.md, R24): fuel, the driver's pay and tolls over the empty miles. */

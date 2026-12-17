@@ -2,9 +2,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
 import {
-  companyAccount,
   dealershipsOpen,
-  itemPriceFd,
   layerOpen,
   hookedTrailer,
   ownedTrailers,
@@ -38,6 +36,7 @@ import { ownerReturnTap, refurbTap, rentTap } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
 import { loanAnchor, loanHeld, tradeInHeld } from "../../loanholdui.js";
 import { openFinanceAt } from "./Finance.js";
+import { PlaceStage } from "../PlaceStage.js";
 
 const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
 const name = (e: Equipment) => TRAILER_NAME[e].toLowerCase();
@@ -203,10 +202,6 @@ export function YardCard(): JSX.Element | null {
   if (!a.enabled) return null;
   // R7: More yard space says what opens it, and offers what can be done now (park, sell, lease out on the Truck tab).
   const yardsOpen = !w.cfg.unlockLadder.enabled || layerOpen(w, "businesses");
-  const cat = w.cfg.token.catalogue;
-  const yardFd = itemPriceFd(w, "yardSmall");
-  const cash = w.ledger.balance(companyAccount(c.id));
-  const yardShort = c.yard === "none" && cash < yardFd + cat.items.yardSmall.bondFd;
   const spares = trailersOf(w, c.id).filter((tr) => tr.lease === "owned" && tr.status !== "hooked");
   // Page batch P31, item C4: a tractor leased in from another company is leased, not owned.
   const leasedIn = (t: Truck): boolean => t.lessorId !== 0 && t.lessorId !== c.id;
@@ -214,6 +209,8 @@ export function YardCard(): JSX.Element | null {
   const leased = myTrucks().filter((t) => (t.lease !== "owned" || leasedIn(t)) && t.status !== "retired").length;
   return (
     <Card title="The yard">
+      {/* The company's place as a picture (ui/PlaceStage.tsx): the trucks at home in their places, the spare trailers in their row. */}
+      <PlaceStage c={c} compact />
       <Kv
         rows={[
           ["Holds", <Num>{yardTrucks(w, c)} tractors · {trailerCap(w, c)} trailers</Num>],
@@ -271,7 +268,8 @@ export function YardCard(): JSX.Element | null {
       <div class="row">
         {/* Lands on the Dealer's trailers, not its used trucks at the top (QA's R6 replay). */}
         <Btn onClick={() => (setTab("market"), setTimeout(() => document.getElementById("dealer-trailers")?.scrollIntoView({ block: "start" }), 50))}>Buy a trailer</Btn>
-        <Btn ghost onClick={() => (yardsOpen && !yardShort ? setTab("business") : setDoor(!door))}>
+        {/* Yards open: the Business screen, whose next step says what the yard brings and how far the cash is from it. */}
+        <Btn ghost onClick={() => (yardsOpen ? setTab("business") : setDoor(!door))}>
           More yard space
         </Btn>
       </div>
@@ -286,8 +284,6 @@ export function YardCard(): JSX.Element | null {
             ))}
           </div>
         </div>
-      ) : door && yardShort ? (
-        <p class="small">{DOOR.yardShort(fdFull(yardFd), fdFull(cat.items.yardSmall.bondFd), fdFull(cash))}</p>
       ) : null}
     </Card>
   );

@@ -1,10 +1,11 @@
 import type { Equipment } from "@lanes/config";
-import { companyAccount, condition, itemPriceFd, nextTruckTier, ordersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
+import { companyAccount, condition, nextTruckTier, ordersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
 import { afterHour, closedMonths, EARNED, openMonth, SPENT, type BookLine } from "./books.js";
 import { buyPlan } from "./finance.js";
 import { buyingNew, cushion, orderedFirstTruck, shownTrucks, truckPlace, type ShownTruck } from "./figures.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 import { MONTH } from "./copy.js";
+import { yardOption } from "./yardstep.js";
 
 /**
  * Money's goal (the next truck, then a yard or the stake for more trucks): what it takes, what the company has toward it,
@@ -204,14 +205,15 @@ export function truckChoices(w: World, c: Company): { all: Goal[]; pick: Goal | 
 }
 
 /** Past the trucks the yard holds: the next yard, or the stake the next tier of trucks needs, where the page knows its price. */
-function afterTrucks(w: World, c: Company): Goal | null {
+export function afterTrucks(w: World, c: Company): Goal | null {
   const cash = Math.max(0, cashOf(w, c));
   const cat = w.cfg.token.catalogue;
   if (cat.enabled && c.yard !== "large" && yardTrucks(w, c) <= truckCap(w, c)) {
     const item = c.yard === "none" ? "yardSmall" : "yardLarge";
-    const price = itemPriceFd(w, item);
-    const bond = cat.items[item].bondFd;
-    return { key: item, kind: "yard", name: item === "yardSmall" ? "A small yard" : "A large yard", sub: `Room for ${cat.items[item].trucks} trucks`, eq: null, used: false, priceFd: price, ofFd: price + bond, haveFd: cash, parts: [["Price", price], ["Bond", bond]], open: null, tab: "business" };
+    // The Business screen's own figure (yardstep.ts): the price, its sales tax and the bond still due, as the engine charges.
+    const y = yardOption(w, c, item)!;
+    const parts: [string, number][] = [["Price", y.priceFd], ...(y.taxFd > 0.5 ? ([["Sales tax", y.taxFd]] as [string, number][]) : []), ["Bond", y.bondFd]];
+    return { key: item, kind: "yard", name: item === "yardSmall" ? "A small yard" : "A large yard", sub: `Room for ${cat.items[item].trucks} trucks`, eq: null, used: false, priceFd: y.priceFd, ofFd: y.totalFd, haveFd: cash, parts, open: null, tab: "business" };
   }
   const tier = nextTruckTier(w, c);
   if (tier) {

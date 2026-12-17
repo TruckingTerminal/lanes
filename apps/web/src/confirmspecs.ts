@@ -4,6 +4,7 @@ import type { Equipment, TractorTier } from "@lanes/config";
 import { CONFIRM } from "./copy.js";
 import { FIXES } from "./copy-fixes.js";
 import { MILES_PER_MONTH } from "./finance.js";
+import { milesAWeek } from "./truckmiles.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 import { PENDING } from "./copy-pending.js";
 import { pricePath } from "./loanholdui.js";
@@ -158,13 +159,13 @@ export function weeklyKept(w: World, c: Company): number {
  * A fitted item's weekly saving, from the engine's own effects (economics.ts tripCost, step.ts, labor.ts): an aero kit
  * 5% of the fuel per mile, premium tires 20% of the maintenance per mile, an APU half the idle fuel
  * (costs.idleFuelGalPerDay) and a sleeper half the per diem (labor.driver.perDiemFd) on each night the truck sits. Miles
- * a week are this truck's own once it has run two weeks, else a typical month's (MILES_PER_MONTH); the nights it sits
+ * a week are this truck's own once it has run two weeks (truckmiles.ts), else a typical month's (MILES_PER_MONTH); the nights it sits
  * are the week's days its miles leave undriven at hos.avgMph for hos.drivingHoursPerDay.
  */
 export function itemSaving(w: World, c: Company, m: "apu" | "aero" | "tires" | "sleeper", t: Truck): { perWeekFd: number; perWeekMi: number; ownRecord: boolean } {
-  const weeks = Math.max(0, (dayOf(w.t, w.cfg) - Math.max(c.createdDay, t.builtDay ?? c.createdDay)) / 7);
-  const ownRecord = weeks >= 2 && t.loadedMi + t.emptyMi > 0;
-  const perWeekMi = ownRecord ? (t.loadedMi + t.emptyMi) / weeks : (MILES_PER_MONTH * 7) / w.cfg.time.daysPerMonth;
+  const own = milesAWeek(w, t);
+  const ownRecord = own !== null;
+  const perWeekMi = own ?? (MILES_PER_MONTH * 7) / w.cfg.time.daysPerMonth;
   const nights = Math.max(0, 7 - perWeekMi / (w.cfg.hos.avgMph * w.cfg.hos.drivingHoursPerDay));
   const perWeekFd =
     m === "aero"
