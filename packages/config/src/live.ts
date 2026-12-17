@@ -488,6 +488,12 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // For a person's company: at the restart after a wind-up, capital moved to the owner's other company in the 84 days
   // before the wind-up began is called back first, up to what the company owes (brokerage.ts callBackCapital).
   "insolvency.capitalCallBack.enabled": true,
+  // The tax on new trucks and trailers (Jeff, 2026-12-17), for every company, with its two ways not to owe it: a company's
+  // first new truck, and a credit for a truck or trailer held 84 days and scrapped (newEquipmentTax.ts).
+  "costs.newEquipmentTax.enabled": true,
+  "costs.newEquipmentTax.financed": true,
+  "costs.newEquipmentTax.firstNewFree": true,
+  "costs.newEquipmentTax.scrapCredit.enabled": true,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

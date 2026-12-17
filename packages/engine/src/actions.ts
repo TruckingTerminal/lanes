@@ -6,6 +6,7 @@ import { scaleDiscount } from "./scale.js";
 import { acceptOffer, acceptTender, declineOffer, filesForOpening, mayTake, rejectTender } from "./contracts.js";
 import { addParking, buyBusiness, buyTruckStop, serviceBill, setParkingPrice, setShopMarkup } from "./businesses.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
+import { chargeNewEquipmentTax, newEquipmentTaxFd, newEquipmentTaxLive, newPartsOf } from "./newEquipmentTax.js";
 import { expediteOn, expediteOrder, quoteFor } from "./expedite.js";
 import { bookLoad } from "./board.js";
 import { offerFd } from "./buyback.js";
@@ -16,7 +17,7 @@ import { dayOf } from "./clock.js";
 import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, tractorPrice, trailerOrdersOf, trailerPrice } from "./dealer.js";
 import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrailer, syncTrailer, trailerById, trailerCap, trailerCondition, trailerRefurbishable, unhook } from "./trailers.js";
 import { scrapOwnedTractor } from "./assets.js";
-import { dealershipPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, tradeIn } from "./dealerships.js";
+import { dealershipPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, stockParts, tradeIn } from "./dealerships.js";
 import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, payOffLoan, purchaseTerms } from "./purchaseLoans.js";
 import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
@@ -644,7 +645,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (!b) return { ok: false, reason: "no such dealership" };
         if (action.expedite) return { ok: false, reason: "a dealership's order comes in its own week: no early delivery" }; // assets.expedite
         // On a purchase loan: the lender's share lands first, so the dealership is paid in full.
-        const loan = action.finance ? financePurchase(w, company, dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), NEW_TRUCK) : null;
+        const loan = action.finance ? financePurchase(w, company, dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), NEW_TRUCK, stockParts(w, b, company.id, kind, action.tier, action.trailer)) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
         const why = sellFromStock(w, company, b, kind, action.tier, action.trailer);
         const lockedPaid = b.lastSaleLockedFd ?? 0;
@@ -719,14 +720,18 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         company.firstOwnedTruckDay ??= dayOf(w.t, cfg);
         return { ok: true };
       }
+      // costs.newEquipmentTax: the tax on the new tractor and trailer, each part its share of the price by list.
+      const parts = newPartsOf(w, kind, action.tier, action.trailer, price);
+      const newTax = newEquipmentTaxFd(w, company, parts);
       if (action.finance) {
-        const why = financeBlock(w, company, price, replacing ? depositCredit(w, company) : 0, NEW_TRUCK);
+        const why = financeBlock(w, company, price, replacing ? depositCredit(w, company) : 0, NEW_TRUCK, parts);
         if (why) return { ok: false, reason: why };
       }
-      if (replacing) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, price, NEW_TRUCK) : price + salesTaxOn(w, price));
-      const loan = action.finance ? financePurchase(w, company, price, NEW_TRUCK) : null;
+      if (replacing) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, price, NEW_TRUCK, parts) : price + salesTaxOn(w, price) + newTax);
+      const loan = action.finance ? financePurchase(w, company, price, NEW_TRUCK, parts) : null;
       if (typeof loan === "string") return { ok: false, reason: loan };
-      if (w.ledger.balance(acct) < price + (early ? salesTaxOn(w, price) + earlyFd : 0)) {
+      // With the new-equipment tax on, the cash covers the price and both taxes (and an early delivery's fee) or nothing moves.
+      if (w.ledger.balance(acct) < (newEquipmentTaxLive(w) ? price + salesTaxOn(w, price) + newTax + earlyFd : price + (early ? salesTaxOn(w, price) + earlyFd : 0))) {
         if (loan) cancelPurchaseLoan(w, loan);
         return { ok: false, reason: early ? "not enough FD for the truck and its early delivery" : "insufficient FD" };
       }
@@ -735,6 +740,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const lockedPaid = w.ledger.post(w.t, acct, "sink:equipment_dealer", price, ref);
       noteDiscount(w, company, dealerSave);
       chargeSalesTax(w, company.id, price, ref);
+      chargeNewEquipmentTax(w, company, parts.tractorFd, parts.trailerFd, ref);
       takeSupplyFor(w, kind, action.tier, action.trailer, firstTruck);
       const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, npcDealerDays(w));
       order.lockedPaidFd = lockedPaid;
@@ -820,10 +826,13 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (early) expediteOrder(w, company, order.id);
         return { ok: true };
       }
-      if (w.ledger.balance(acct) < price + (early ? salesTaxOn(w, price) + earlyFd : 0)) return { ok: false, reason: early ? "not enough FD for the trailer and its early delivery" : "insufficient FD" };
+      // costs.newEquipmentTax: on the new trailer; with it on, the cash covers the price and both taxes or nothing moves.
+      const newTax = newEquipmentTaxFd(w, company, { tractorFd: 0, trailerFd: price });
+      if (w.ledger.balance(acct) < (newEquipmentTaxLive(w) ? price + salesTaxOn(w, price) + newTax + earlyFd : price + (early ? salesTaxOn(w, price) + earlyFd : 0))) return { ok: false, reason: early ? "not enough FD for the trailer and its early delivery" : "insufficient FD" };
       const ref = `buy:${company.id}:trailer:${action.trailer}`;
       const lockedPaid = w.ledger.post(w.t, acct, "sink:equipment_dealer", price, ref);
       chargeSalesTax(w, company.id, price, ref);
+      chargeNewEquipmentTax(w, company, 0, price, ref);
       takeSupplyFor(w, "trailer", "workhorse", action.trailer, false);
       const order = placeOrder(w, company, "workhorse", action.trailer, false, "trailer", npcDealerDays(w));
       order.lockedPaidFd = lockedPaid;
@@ -907,7 +916,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const tr = trailerById(w, action.trailerId);
       if (!tr || tr.companyId !== company.id || tr.lease !== "owned") return { ok: false, reason: "not your trailer" };
       if (tr.status !== "dropped") return { ok: false, reason: "the trailer must be in the yard" };
-      scrapTrailer(w, tr);
+      scrapTrailer(w, tr, true);
       return { ok: true };
     }
 

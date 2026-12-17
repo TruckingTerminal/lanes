@@ -931,6 +931,8 @@ export interface Truck {
   leaseMinUntilDay: number;
   /** In-game day the truck was built (negative for trucks older than the world). Drives the "year" in its used value. */
   builtDay: number;
+  /** costs.newEquipmentTax.scrapCredit: the day its owner of title got it (newEquipmentTax.ts); absent with the switch off. */
+  heldFromDay?: number;
   idleRounds: number;
   idleSinceDay: number;
   /** Game minute the truck last went idle (for the client's idle clock; nothing decides on it). */
@@ -1056,6 +1058,8 @@ export interface Trailer {
   milesSinceRefurb: number;
   refurbs: number;
   builtDay: number;
+  /** costs.newEquipmentTax.scrapCredit: the day its owner got it (newEquipmentTax.ts); absent with the switch off. */
+  heldFromDay?: number;
   /** Rentals: the day the rental began, and the rent paid so far (the minimum term is owed on return). */
   rentedDay: number;
   rentPaidFd: number;

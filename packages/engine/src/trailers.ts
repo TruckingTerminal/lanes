@@ -20,6 +20,7 @@ import { securityTheftMult } from "./labor.js";
 import { hubTheftRisk } from "./risk.js";
 import type { Company, Trailer, Truck } from "./types.js";
 import type { World } from "./world.js";
+import { earnScrapCredit, noteHeldFrom } from "./newEquipmentTax.js";
 
 export const assetsOn = (w: World): boolean => w.cfg.assets.enabled;
 
@@ -101,6 +102,7 @@ export function newTrailer(w: World, c: Company, type: Equipment, lease: Trailer
   };
   w.trailers.push(tr);
   w.trailersByCompany.get(c.id)!.push(tr);
+  if (lease === "owned") noteHeldFrom(w, tr); // costs.newEquipmentTax.scrapCredit
   return tr;
 }
 
@@ -172,6 +174,7 @@ export function transferTrailer(w: World, tr: Trailer, buyer: Company): void {
   }
   tr.companyId = buyer.id;
   w.trailersByCompany.get(buyer.id)!.push(tr);
+  noteHeldFrom(w, tr); // costs.newEquipmentTax.scrapCredit: a new owner's holding starts today
   drop(w, tr);
 }
 
@@ -246,9 +249,11 @@ export function trailerScrapFd(w: World, tr: Trailer): number {
 }
 
 /** Scraps an owned trailer: the scrapyard pays its scrap value, and the trailer is gone for good. */
-export function scrapTrailer(w: World, tr: Trailer): void {
+/** `credit`: scrapped by hand or at the end of its life, so its owner may earn a credit (newEquipmentTax.ts). */
+export function scrapTrailer(w: World, tr: Trailer, credit = false): void {
   if (tr.lease !== "owned" || tr.status === "gone") return;
   const owner = tr.companyId;
+  if (credit) earnScrapCredit(w, owner, "trailer", tr);
   const scrap = trailerScrapFd(w, tr);
   econDestroyed(w, trailerValue(w, tr), false); // the monthly report's value destroyed (econMonth.ts)
   if (tr.truckId) {

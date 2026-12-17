@@ -1,3 +1,4 @@
+import { scrapCreditFromDay, scrapCreditLastDay, type Trailer } from "@lanes/engine";
 import { activeLoanOn, hookedTrailer, condition, dayOf, settlementShare, leaseValueFd, purchaseLoanOn, effectiveMpg, fuelPrice, hubMiles, maintenancePerMile, rebuildable, rebuildCost, tractorLifeUsed, tractorScrapFd, truckValue, type Company, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import type { Equipment, TractorTier } from "@lanes/config";
 import { CONFIRM } from "./copy.js";
@@ -57,7 +58,22 @@ export const trailer = (type: Equipment): Lines => ({ does: CONFIRM.trailer(TRAI
 
 export const rebuild = (w: World, t: Truck): Lines => ({ does: CONFIRM.rebuild, risk: CONFIRM.rebuildRisk(Math.max(0, w.cfg.assets.tractor.maxRebuilds - t.rebuilds - 1), w.cfg.assets.tractor.maxRebuilds) });
 
-export const scrap = (w: World, t: Truck, n: number): Lines => ({ does: CONFIRM.scrap(n, fdFull(tractorScrapFd(w, t))), risk: CONFIRM.scrapRisk(fdFull(truckValue(w, t))) });
+export const scrap = (w: World, t: Truck, n: number): Lines => ({ does: withCredit(CONFIRM.scrap(n, fdFull(tractorScrapFd(w, t))), scrapCreditLine(w, t, "tractor")), risk: CONFIRM.scrapRisk(fdFull(truckValue(w, t))) });
+
+const withCredit = (does: string, line: string | null): string => (line ? `${does} ${line}` : does);
+
+/**
+ * costs.newEquipmentTax.scrapCredit (Jeff, 2026-12-17): what scrapping this tractor or trailer earns, or, held too short,
+ * from which day it would. Null with the switch off.
+ */
+export function scrapCreditLine(w: World, item: Truck | Trailer, kind: "tractor" | "trailer"): string | null {
+  const k = w.cfg.costs.newEquipmentTax;
+  if (!k.enabled || !k.scrapCredit.enabled) return null;
+  const tax = `the ${Math.round(k.pct * 100)}% tax`;
+  const last = scrapCreditLastDay(w, item);
+  if (last !== null) return `Your next new ${kind} skips ${tax} if you buy it by ${shortDate(last)}.`;
+  return `Scrapped on ${shortDate(scrapCreditFromDay(w, item))} or later, it would let your next new ${kind} skip ${tax}.`;
+}
 
 /**
  * The trade-in (UX next-screens §3.1; the producer, 2026-11-15: it acted on one tap): the dealership, its town and the

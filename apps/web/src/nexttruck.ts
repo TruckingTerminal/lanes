@@ -2,7 +2,7 @@ import type { Equipment } from "@lanes/config";
 import { companyAccount, condition, itemPriceFd, nextTruckTier, ordersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
 import { afterHour, closedMonths, EARNED, openMonth, SPENT, type BookLine } from "./books.js";
 import { buyPlan } from "./finance.js";
-import { cushion, orderedFirstTruck, shownTrucks, truckPlace, type ShownTruck } from "./figures.js";
+import { buyingNew, cushion, orderedFirstTruck, shownTrucks, truckPlace, type ShownTruck } from "./figures.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 import { MONTH } from "./copy.js";
 
@@ -143,18 +143,26 @@ const cashOf = (w: World, c: Company): number => w.ledger.balance(companyAccount
 const keyOf = (x: ShownTruck): string => x.open;
 
 export function truckGoal(w: World, c: Company, x: ShownTruck, replacing: boolean): Goal {
-  const plan = buyPlan(w, c, x.price, replacing, x.col);
+  const plan = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
   const loan = plan.loan && !plan.cashOnly ? plan.loan : null;
+  // costs.newEquipmentTax: its own row, or why this truck owes none; written into the loan it isn't cash now, and its row
+  // is the down payment's.
+  const q = plan.newTax;
+  const inLoan = loan !== null && loan.taxInFd > 0.5;
+  const free = q.tractorWaived === "first" ? "none on your first" : q.tractorWaived === "scrap" ? "less what your scrap covers" : null;
+  const newTax: [string, number][] = inLoan ? [] : q.totalFd > 0.5 || free ? [[free ? `New equipment tax, ${free}` : "New equipment tax", q.totalFd]] : [];
   const hold = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
   const parts: [string, number][] = loan
     ? [
-        [`Down payment (${pct(loan.down / Math.max(1, x.price))})`, loan.down],
+        [`Down payment (${pct(loan.down / Math.max(1, x.price + loan.taxInFd))}${inLoan ? " of the price and the new equipment tax" : ""})`, loan.down],
         ["The lender's stake", loan.stake],
         ["Sales tax", plan.tax],
+        ...newTax,
       ]
     : [
         ["Price, in cash", x.price],
         ["Sales tax", plan.tax],
+        ...newTax,
       ];
   if (hold >= 0.5) parts.push([`${w.cfg.guide.gapCushionWeeks} weeks of your costs, kept back`, hold]);
   const ofFd = parts.reduce((s, p) => s + p[1], 0);

@@ -89,6 +89,11 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
         h("Delivery and supply") +
         ul([
           ...(cfg.costs.salesTax.enabled ? [`<b>Sales tax</b> of ${pct(cfg.costs.salesTax.pct)} is added to every truck, trailer and facility you buy, new or used.`] : []),
+          ...(cfg.costs.newEquipmentTax.enabled
+            ? [
+                `<b>New equipment tax</b> of ${pct(cfg.costs.newEquipmentTax.pct)} is added to every new tractor and new trailer, on top of the sales tax. Used ones don't pay it.${cfg.costs.newEquipmentTax.financed ? " On a purchase loan it goes into the loan with the price; the sales tax is still cash." : ""}${cfg.costs.newEquipmentTax.firstNewFree ? " Your first new truck, with its trailer, is free of it." : ""}${cfg.costs.newEquipmentTax.scrapCredit.enabled ? ` Scrap a tractor or trailer you've had ${cfg.costs.newEquipmentTax.scrapCredit.heldDays} days or more, and the next new one you buy within ${cfg.costs.newEquipmentTax.scrapCredit.goodForDays} days is free of it too.` : ""}`,
+              ]
+            : []),
           `You pay when you order. The truck arrives ${d.baseDays} days later, plus a day for every ${n(1 / d.daysPerPendingOrder)} trucks already on order nationally (up to ${d.maxDays}). Orders placed in a boom often land as it turns.`,
           `Supply is capped: ${n(cfg.tractors.workhorse.pocCap)} Workhorses, ${n(cfg.tractors.highwayPro.pocCap)} Highway Pros and ${n(cfg.tractors.flagship.pocCap)} Flagships in the whole world. ${pct(cfg.starterReserveShare)} of Workhorses and dry vans are held for companies buying their first truck.`,
           ...(cfg.assets.expedite.enabled

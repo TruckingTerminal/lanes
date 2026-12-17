@@ -27,6 +27,7 @@ const TAG_NAME: Record<string, string> = {
   equipment_dealer: "New trucks",
   business_upkeep: "Business upkeep",
   sales_tax: "Sales tax",
+  new_equipment_tax: "New equipment tax",
   fines: "Fines and tickets",
   management: "Managers' pay",
   repairs: "Repairs",

@@ -18,6 +18,7 @@ import { creditScore, recordPayment } from "./credit.js";
 import { orderPrice, ordersOf, trailerValue, truckValue } from "./dealer.js";
 import { companyAccount } from "./ledger.js";
 import { salesTaxOn } from "./salesTax.js";
+import { newEquipmentTaxFd, type NewParts } from "./newEquipmentTax.js";
 import { reopenLoad } from "./safety.js";
 import type { Company, Load, PurchaseLoan, Truck } from "./types.js";
 import { closePurchaseLoan, companyById, detachTruck, lenderHoldsOn, loanStakeAccount, truckById, type World } from "./world.js";
@@ -86,11 +87,23 @@ export function openPurchaseLoans(w: World, companyId: number): PurchaseLoan[] {
   return w.purchaseLoans.filter((l) => l.borrowerId === companyId && (l.status === "active" || l.status === "defaulted"));
 }
 
-/** The cash a financed purchase at this price needs: the down payment, the stake and the sales tax (on this truck, collateral on). */
-export function financedCashNeed(w: World, c: Company, priceFd: number, truck?: Collateral): number {
+/**
+ * The cash a financed purchase at this price needs: the down payment, the stake and the sales tax (on this truck, collateral
+ * on), and the tax on new trucks and trailers on what is `buying` new (newEquipmentTax.ts; none for a used truck).
+ */
+export function financedCashNeed(w: World, c: Company, priceFd: number, truck?: Collateral, buying?: NewParts): number {
   const { downShare } = purchaseTerms(w, c, truck);
-  return priceFd * downShare + priceFd * (1 - downShare) * w.cfg.equipmentFinance.purchase.stakeShare + salesTaxOn(w, priceFd);
+  const base = financedBase(w, c, priceFd, buying);
+  const taxNow = priceFd + newEquipmentTaxFd(w, c, buying) - base; // the new-equipment tax left out of the loan
+  return base * downShare + base * (1 - downShare) * w.cfg.equipmentFinance.purchase.stakeShare + salesTaxOn(w, priceFd) + taxNow;
 }
+
+/**
+ * What a purchase loan is written on: the price, and with costs.newEquipmentTax.financed the tax on what is `buying` new
+ * with it, as a dealer rolls the excise tax into the truck's note. The sales tax is always cash at signing.
+ */
+export const financedBase = (w: World, c: Company, priceFd: number, buying?: NewParts): number =>
+  priceFd + (w.cfg.costs.newEquipmentTax?.financed === true ? newEquipmentTaxFd(w, c, buying) : 0);
 
 /**
  * Opens a loan for a purchase at this price, before the purchase itself: the lender's share lands in the
@@ -101,23 +114,23 @@ export function financedCashNeed(w: World, c: Company, priceFd: number, truck?: 
  * Why a purchase loan at this price would be refused, without opening one: the same checks financePurchase makes, with
  * `extraFd` counted as cash (a lease deposit about to be released toward the truck). Null when it would go through.
  */
-export function financeBlock(w: World, c: Company, priceFd: number, extraFd = 0, truck?: Collateral): string | null {
+export function financeBlock(w: World, c: Company, priceFd: number, extraFd = 0, truck?: Collateral, buying?: NewParts): string | null {
   const k = w.cfg.equipmentFinance.purchase;
   if (!k.enabled) return "no purchase loans";
   if (priceFd <= 0.01) return "nothing to finance";
   const terms = purchaseTerms(w, c, truck);
   if (terms.declined) return terms.declined;
   if (openPurchaseLoans(w, c.id).length >= terms.maxLoans) return `the lender carries at most ${terms.maxLoans} loans at your credit`;
-  if (w.ledger.balance(companyAccount(c.id)) + extraFd < financedCashNeed(w, c, priceFd, truck)) return "not enough FD for the down payment and the loan's stake";
+  if (w.ledger.balance(companyAccount(c.id)) + extraFd < financedCashNeed(w, c, priceFd, truck, buying)) return "not enough FD for the down payment and the loan's stake";
   return null;
 }
 
-export function financePurchase(w: World, c: Company, priceFd: number, truck?: Collateral): PurchaseLoan | string {
-  const why = financeBlock(w, c, priceFd, 0, truck);
+export function financePurchase(w: World, c: Company, priceFd: number, truck?: Collateral, buying?: NewParts): PurchaseLoan | string {
+  const why = financeBlock(w, c, priceFd, 0, truck, buying);
   if (why) return why;
   const k = w.cfg.equipmentFinance.purchase;
   const terms = purchaseTerms(w, c, truck);
-  const loanFd = priceFd * (1 - terms.downShare);
+  const loanFd = financedBase(w, c, priceFd, buying) * (1 - terms.downShare);
   const loan: PurchaseLoan = {
     id: w.purchaseLoans.length + 1,
     borrowerId: c.id,

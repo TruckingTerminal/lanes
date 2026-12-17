@@ -16,6 +16,7 @@ import { activeLoanOn, loansOwedOn, settleLoanFromSale } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import { listTruck } from "./market.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
+import { chargeNewEquipmentTax, newEquipmentTaxFd, newPartsOf, type NewParts } from "./newEquipmentTax.js";
 import type { Business, Company, Truck, TruckOrder } from "./types.js";
 import { detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
@@ -63,6 +64,21 @@ export function dealershipPrice(w: World, b: Business, buyerId: number, kind: Tr
   return b.ownerId === buyerId ? 0 : listPrice(w, kind, tier, type) * b.markup;
 }
 
+/**
+ * costs.newEquipmentTax: what the new-equipment tax reads on a unit from a dealership's stock, each part at the dealership's
+ * price, or for its owner taking its own stock, at the wholesale price (newEquipmentTax.ts).
+ */
+export function stockParts(w: World, b: Business, buyerId: number, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): NewParts {
+  const mult = b.ownerId === buyerId ? w.cfg.businesses.kinds.dealership.wholesaleShare : b.markup;
+  return { tractorFd: kind === "trailer" ? 0 : tractorPrice(w, tier) * mult, trailerFd: kind === "tractor" ? 0 : trailerPrice(w, type) * mult };
+}
+
+/** costs.newEquipmentTax: the parts the tax reads on a purchase from this source (a dealership's stock, or the NPC dealer's price split by list). */
+export function sourceParts(w: World, buyerId: number, src: Source, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): NewParts {
+  const b = src.dealershipId ? w.businesses[src.dealershipId - 1] : undefined;
+  return b ? stockParts(w, b, buyerId, kind, tier, type) : newPartsOf(w, kind, tier, type, src.price);
+}
+
 export interface Source {
   dealershipId: number;
   price: number;
@@ -87,9 +103,12 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
   if (!hasStock(b, kind, tier, type)) return "out of stock";
   const price = dealershipPrice(w, b, buyer.id, kind, tier, type);
   const acct = companyAccount(buyer.id);
+  // costs.newEquipmentTax: on each new part, at the dealership's price or, from the owner's own stock, the wholesale price.
+  const parts = stockParts(w, b, buyer.id, kind, tier, type);
+  const newTax = newEquipmentTaxFd(w, buyer, parts);
+  const ref = `dealership:${b.id}:${buyer.id}`;
   if (price > 0) {
-    if (w.ledger.balance(acct) < price + salesTaxOn(w, price)) return "insufficient FD";
-    const ref = `dealership:${b.id}:${buyer.id}`;
+    if (w.ledger.balance(acct) < price + salesTaxOn(w, price) + newTax) return "insufficient FD";
     b.lastSaleLockedFd = w.ledger.post(w.t, acct, companyAccount(b.ownerId), price, ref);
     chargeSalesTax(w, buyer.id, price, ref);
     chargeSettlement(w, b.ownerId, buyer.id, price, ref); // token.settlementFee, from the dealership
@@ -101,7 +120,11 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
       w.ledger.lock(companyAccount(b.ownerId), Math.max(0, Math.min(price, basis) - (b.lastSaleLockedFd ?? 0)));
       b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
     }
-  } else b.lastSaleLockedFd = 0;
+  } else {
+    if (newTax > 0 && w.ledger.balance(acct) < newTax) return "insufficient FD";
+    b.lastSaleLockedFd = 0;
+  }
+  chargeNewEquipmentTax(w, buyer, parts.tractorFd, parts.trailerFd, ref);
   if (kind !== "trailer") b.stock.tractor[tier]--;
   if (kind !== "tractor") b.stock.trailer[type]--;
   b.soldMonth++;

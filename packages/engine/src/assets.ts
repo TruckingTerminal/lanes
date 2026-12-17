@@ -16,6 +16,7 @@ import { fitTrailer, handBack, hookedTrailer, scrapTrailer, trailerGone, trailer
 import type { Company, Trailer, Truck } from "./types.js";
 import { tractorWornOut } from "./wear.js";
 import { detachTruck, lenderHoldsOn, purchaseLoanOn, type World } from "./world.js";
+import { earnScrapCredit } from "./newEquipmentTax.js";
 
 const TRAILER_NAME = { van: "dry van", reefer: "reefer", flatbed: "flatbed" } as const;
 
@@ -68,6 +69,7 @@ export function scrapOwnedTractor(w: World, c: Company, truck: Truck): void {
   // person's scrap is paid in before its loans close and pays them, and its Equipment Finance loan is paid from its cash too
   // before any of it is written off.
   const holds = lenderHoldsOn(w, owner);
+  earnScrapCredit(w, owner, "tractor", truck); // costs.newEquipmentTax.scrapCredit: by hand or at the end of its life
   const first = holds ? (purchaseLoanOn(w, truck.id)?.principalFd ?? 0) : 0; // the purchase loan's part of the scrap
   const scrap = scrapTractor(w, truck, acct, false, holds);
   if (loan) settleLoanFromSale(w, loan, acct, holds ? Math.max(0, scrap - first, w.ledger.balance(acct)) : tractorScrapFd(w, truck));
@@ -109,13 +111,13 @@ export function endOfLife(w: World, c: Company, truck: Truck): void {
   if (tractorWornOut(w.cfg, truck)) {
     scrapOwnedTractor(w, c, truck);
     notice(w, c.id, "fleet", `Truck ${truck.id} reached the end of its life (${Math.round(truck.odometer / 1000)}k miles, ${truck.rebuilds} rebuilds) and went for scrap.`, "info", truck.id);
-    for (const tr of [...trailersOf(w, c.id)]) if (tr.status === "dropped" && trailerWornOut(w, tr)) scrapTrailer(w, tr);
+    for (const tr of [...trailersOf(w, c.id)]) if (tr.status === "dropped" && trailerWornOut(w, tr)) scrapTrailer(w, tr, true);
     return;
   }
   const tr = hookedTrailer(w, truck);
   if (tr && trailerWornOut(w, tr)) {
     const type = tr.type;
-    scrapTrailer(w, tr);
+    scrapTrailer(w, tr, true);
     const next = fitTrailer(w, truck, type);
     notice(w, c.id, "fleet", `Truck ${truck.id}'s ${TRAILER_NAME[type]} trailer reached the end of its life and went for scrap; it now pulls ${next.lease === "rental" ? "a rental" : "a spare from the yard"}.`, "info", truck.id);
   }
@@ -138,7 +140,7 @@ export function dailyAssets(w: World): void {
   for (const c of w.companies) {
     const fleet = w.trucksByCompany.get(c.id);
     if (fleet) for (const t of [...fleet]) endOfLife(w, c, t);
-    for (const tr of [...trailersOf(w, c.id)]) if (tr.status === "dropped" && trailerWornOut(w, tr)) scrapTrailer(w, tr);
+    for (const tr of [...trailersOf(w, c.id)]) if (tr.status === "dropped" && trailerWornOut(w, tr)) scrapTrailer(w, tr, true);
   }
   yardTheftTonight(w, (c, tr) => stolenFromYard(w, c, tr));
 }

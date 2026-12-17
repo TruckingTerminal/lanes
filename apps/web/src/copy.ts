@@ -1236,6 +1236,7 @@ export const MONTH = {
     idle: "Idle fees",
     carrierPay: "Carrier pay",
     taxes: "Taxes",
+    newTax: "New equipment tax",
     otherOut: "Other costs",
     bought: "Trucks and items bought",
     sold: "Trucks and items sold",

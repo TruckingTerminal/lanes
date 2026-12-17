@@ -13,7 +13,7 @@ import { BuyItem, buyRoom, DealerNotes, floorItems, OfferAct, payWay, TIERS, Tra
 import { confirmAct } from "../Confirm.js";
 import { leaseDepositNow, leaseTruck, leaseWeeklyMin } from "../../confirmspecs.js";
 import { ANSWER, CONFIRM, DEALER } from "../../copy.js";
-import { firstTruckLine, fleetCaps, inFirstMonth } from "../../figures.js";
+import { buyingNew, firstTruckLine, fleetCaps, inFirstMonth } from "../../figures.js";
 import { PENDING } from "../../copy-pending.js";
 import { CapsLine } from "../Caps.js";
 import { youngRatesLine } from "../../hubcard.js";
@@ -181,7 +181,7 @@ export function Dealer(): JSX.Element {
   const caps = fleetCaps(w, c);
   const { onLease } = buyRoom(w, c);
   // The figures and the way to pay for the truck in view, by its money alone (a block is said under its button).
-  const way = it && (it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled)) ? payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, null, mode) : null;
+  const way = it && (it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled)) ? payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, null, mode, it.shown ? buyingNew(w, it.shown.route, it.shown.spec, it.price) : undefined) : null;
   // A lit dot on a floor that holds a truck the company can buy, order or lease right now.
   const readyOn = (f: Floor): boolean => {
     if (f === "lease") return TYPES.some((tr) => leaseWhy(tr) === null);

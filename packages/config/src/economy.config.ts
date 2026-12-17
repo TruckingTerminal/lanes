@@ -547,6 +547,18 @@ export const economyConfig = {
     // trailers, used trucks, facilities, businesses, catalogue items, repairs, rebuilds, maintenance,
     // a night at a truck stop. Not on fuel (the fuel tax), freight, wages, premiums or stakes. A sink.
     salesTax: { enabled: false, pct: 0.05 },
+    // A tax on new trucks and trailers (Jeff, 2026-12-17: "Keep it at 7% sales + 5% new equipment tax", 12% in all), as the
+    // federal excise tax on new heavy trucks and trailers is charged at the first retail sale: `pct` of the price before
+    // tax, on a new tractor and on a new trailer, each part of a rig on its own, from the NPC dealer or a player
+    // dealership's stock (its owner's own stock on the wholesale price), on top of the sales tax. Every company pays it.
+    // Nothing used, leased, rented or traded owes it, nor a purchase in dollars. A sink.
+    // `financed`: on a purchase loan the tax is written into the loan with the price, as dealers do, so a buyer pays its down
+    // payment and stake on both and the rest by the week; off, it is all cash at signing (purchaseLoans.ts financedBase).
+    // Two ways not to owe it (newEquipmentTax.ts): `firstNewFree`, a company's first new tractor, with the trailer bought
+    // in the same order (once per person, kept through a wind-up and shared by a person's two companies; once per
+    // company for an AI); and `scrapCredit`, a tractor (or trailer) its owner held `heldDays` or more and scrapped, by
+    // hand or at the end of its life, gives one credit for the next new tractor (or trailer), good for `goodForDays`.
+    newEquipmentTax: { enabled: false, pct: 0.05, financed: false, firstNewFree: false, scrapCredit: { enabled: false, heldDays: 84, goodForDays: 84 } },
   },
 
   // The unlock ladder (Jeff, 2026-10-31; ladder.ts): after launch the game opens in layers, each on the first day

@@ -2,6 +2,7 @@ import { economyConfig, type Equipment } from "@lanes/config";
 import { contractRatingBlock, contractRoom, contractSlots, isLocal, localShare } from "@lanes/engine";
 import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, lotPrice, maintenancePerMile, npcDealerMult, opsCap, ordersOf, ownerDrawFd, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { boardRows, type BoardRow } from "./board.js";
+import { newPartsOf, type NewParts } from "@lanes/engine";
 import { buyPlan, cheapestNewRig, MILES_PER_MONTH } from "./finance.js";
 import { invoices, weekBillsFull, weekCosts } from "./ledger.js";
 import { PENDING } from "./copy-pending.js";
@@ -157,6 +158,10 @@ export function debtCountdown(w: World, c: Company): { n: number; of: number; ne
  * (firstTruckLine), and the Dealer opens on it (tabs.ts firstTruckAffordable), so the number and the opening never
  * disagree. holdFd, guide.gapCushionWeeks of the company's spending, is Julia's advice under it, never in it.
  */
+/** costs.newEquipmentTax: what a truck the page prices would buy new, for its tax (a new rig's parts by list; a used one, none). */
+export const buyingNew = (w: World, route: "lot" | "listing" | "new", spec: Pick<TruckSpec, "tier" | "trailer">, priceFd: number): NewParts | undefined =>
+  route === "new" ? newPartsOf(w, "rig", spec.tier, spec.trailer, priceFd) : undefined;
+
 /** The truck a first-truck figure prices (client batch 4): what the Dealer's card names, and its wear for Julia's catch. */
 export type PricedTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay?: number };
 
@@ -178,7 +183,7 @@ export function gapToTruck(w: World, c: Company): { gapFd: number; route: "lot" 
   const priced: { truck: PricedTruck; needFd: number; price: number }[] = [];
   for (const r of routes) {
     // equipmentFinance.purchase.collateral: the loan on this truck (a declined one is cash only: its cash figure counts).
-    const p = buyPlan(w, c, r.price, replacing, r.col);
+    const p = buyPlan(w, c, r.price, replacing, r.col, buyingNew(w, r.route, r.truck.spec, r.price));
     const need = p.loanNowFd ?? p.cashNowFd;
     priced.push({ truck: r.truck, needFd: need, price: r.price });
     // The least cash today; on a tie (the hold covering several trucks, all at 0), the cheapest of them (QA, client
@@ -361,7 +366,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   const sorted = shown.filter(isSound).sort((a, b) => a.price - b.price || a.arrivesDay - b.arrivesDay);
   const holdNow = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
   const buyable = (x: ShownTruck) => {
-    const p = buyPlan(w, c, x.price, replacing, x.col);
+    const p = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
     return (p.loanNowFd ?? p.cashNowFd) + holdNow - cash(w, c) <= 0.5;
   };
   const stable = sorted.find((x) => x.route !== "listing");
@@ -372,7 +377,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   const lotLine = lot ? lotFact(w, c, lot, replacing, today) : null;
   if (!pick) return { figure: PENDING.soundTitle, verdict: PENDING.soundNone(trailer), why: lotLine ? [lotLine] : [], open: null, met: false, needFd: Infinity, gapFd: Infinity, ordered: false, progress: null, progressOf: null, watch: null, pick: null };
   // 2. The cash on the day: the least cash it takes today (a purchase loan where the lender gives one), against cash.
-  const plan = buyPlan(w, c, pick.price, replacing, pick.col);
+  const plan = buyPlan(w, c, pick.price, replacing, pick.col, buyingNew(w, pick.route, pick.spec, pick.price));
   const need = plan.loanNowFd ?? plan.cashNowFd;
   const have = cash(w, c);
   // 3. The cushion afterwards: what's left against guide.gapCushionWeeks of the company's own spending.
@@ -500,7 +505,7 @@ export function contractStanding(w: World, c: Company): { fit: number; rank: num
  * wear figures (repairsPer).
  */
 function lotFact(w: World, c: Company, x: ShownTruck, replacing: boolean, today: number): string {
-  const plan = buyPlan(w, c, x.price, replacing, x.col);
+  const plan = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
   const cash = plan.loanNowFd ?? plan.cashNowFd;
   const days = x.arrivesDay - today;
   const ready = days <= 0 ? "ready today" : days === 7 ? "ready in a week" : `ready in ${days} ${days === 1 ? "day" : "days"}`;

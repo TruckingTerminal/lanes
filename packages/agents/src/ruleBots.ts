@@ -99,6 +99,7 @@ import { brokerEntryOn, dueEntrants, openEntrant } from "@lanes/engine";
 import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, ownLoadBlock, partnerOf } from "@lanes/engine";
 import { reserveCapFd, reserveFd, reserveOn } from "@lanes/engine";
 import { collateralOf, financedCashNeed, NEW_TRUCK, openPurchaseLoans, purchaseTerms, salesTaxOn, type Collateral } from "@lanes/engine";
+import { financedBase, newEquipmentTaxFd, newPartsOf, sourceParts, type NewParts, type Source } from "@lanes/engine";
 import { crewFeeFd, crewOn, crewStakeFd, fenceShareOf, fittingsCut, hubTheftRisk, securityTheftMult } from "@lanes/engine";
 import { depositCredit, lotPrice, lotSpec, npcDealerMult } from "@lanes/engine";
 import { MANUAL_BID_MAX_DEADHEAD_MI, boardKey, canMakeHot, companyById, creditScore, dispatchProfile, estimateBreakEven, floorRate, fuelPrice, hardCap, hubMiles, indexOpenLoads, loadCreditPremium, mayTake, ordersWaitForHand, placeMiles, resting, vettingBlock, type BoardIndex, type Load } from "@lanes/engine";
@@ -1011,9 +1012,9 @@ const BUST_WEEKS = 13;
  * A prudent owner borrows only what a bust can carry: after the down payment, the loan's stake and the tax on a truck
  * priced `priceFd`, the cash left over its cushion (`keep`) must cover a quarter of every loan payment, the new one too.
  */
-function canCarry(w: World, c: Company, priceFd: number, keep: number, weeks = BUST_WEEKS, truck?: Collateral): boolean {
-  const loan = priceFd * (1 - purchaseTerms(w, c, truck).downShare);
-  const after = w.ledger.balance(companyAccount(c.id)) - financedCashNeed(w, c, priceFd, truck);
+function canCarry(w: World, c: Company, priceFd: number, keep: number, weeks = BUST_WEEKS, truck?: Collateral, buying?: NewParts): boolean {
+  const loan = financedBase(w, c, priceFd, buying) * (1 - purchaseTerms(w, c, truck).downShare);
+  const after = w.ledger.balance(companyAccount(c.id)) - financedCashNeed(w, c, priceFd, truck, buying);
   return after - keep >= weeks * debtService(w, c, loan, truck);
 }
 
@@ -1021,11 +1022,11 @@ function canCarry(w: World, c: Company, priceFd: number, keep: number, weeks = B
 const collateralOn = (w: World): boolean => w.cfg.equipmentFinance.purchase.collateral?.enabled === true;
 
 /** Collateral on: whether a loan on this truck is open to the company and its cash at signing fits `cashFd`. */
-function loanFits(w: World, c: Company, priceFd: number, cashFd: number, truck: Collateral): boolean {
+function loanFits(w: World, c: Company, priceFd: number, cashFd: number, truck: Collateral, buying?: NewParts): boolean {
   if (!w.cfg.equipmentFinance.purchase.enabled || cashFd <= 0) return false;
   const t = purchaseTerms(w, c, truck);
   if (t.declined || openPurchaseLoans(w, c.id).length >= t.maxLoans) return false;
-  return financedCashNeed(w, c, priceFd, truck) <= cashFd;
+  return financedCashNeed(w, c, priceFd, truck, buying) <= cashFd;
 }
 const listingCollateral = (w: World, l: Listing): Collateral => collateralOf(w, w.trucks[l.truckId - 1]!);
 /** The dearest listing a loan fits: by the budget off; collateral on, each listing judged on its own truck. */
@@ -1034,7 +1035,13 @@ function listingOnLoan(w: World, c: Company, cashFd: number, runOut = false): Li
   return bestListing(w, Infinity, c.id, runOut, (l) => loanFits(w, c, l.askFd, cashFd, listingCollateral(w, l)));
 }
 /** Whether a loan on a truck at this price fits the cash: by the budget off; collateral on, on that truck's own terms. */
-const loanCovers = (w: World, c: Company, priceFd: number, cashFd: number, truck: Collateral): boolean => (collateralOn(w) ? loanFits(w, c, priceFd, cashFd, truck) : financedBudget(w, c, cashFd) >= priceFd);
+const loanCovers = (w: World, c: Company, priceFd: number, cashFd: number, truck: Collateral, buying?: NewParts): boolean =>
+  collateralOn(w) ? loanFits(w, c, priceFd, cashFd, truck, buying) : financedBudget(w, c, cashFd - newEquipmentTaxFd(w, c, buying)) >= priceFd;
+/** costs.newEquipmentTax: what a new purchase for cash owes past its price and the sales tax its buffer carries; 0 with the switch off. */
+const newTaxes = (w: World, c: Company, buying: NewParts): number => newEquipmentTaxFd(w, c, buying);
+/** The parts the new-equipment tax reads on this purchase: from its source, or the NPC dealer's price split by list. */
+const partsFrom = (w: World, c: Company, src: Source | null, kind: "rig" | "tractor" | "trailer", tier: TractorTier, type: Equipment, priceFd: number): NewParts =>
+  src ? sourceParts(w, c.id, src, kind, tier, type) : newPartsOf(w, kind, tier, type, priceFd);
 
 /**
  * Another truck is worth it only if a typical truck in this fleet earns well
@@ -1184,7 +1191,7 @@ function manageTrailers(w: World, c: Company, p: BotProfile, rng: Rng, today: nu
   const coming = trailerOrdersOf(w, c.id).filter((o) => o.kind === "trailer").length;
   const buyTrailer = (type: Equipment, cushion: number) => {
     const src = bestSource(w, c.id, "trailer", "workhorse", type);
-    if (spare() >= cushion * src.price) applyAction(w, c.id, { type: "buy_trailer", trailer: type, dealershipId: src.dealershipId || undefined });
+    if (spare() >= cushion * src.price + newTaxes(w, c, partsFrom(w, c, src, "trailer", "workhorse", type, src.price))) applyAction(w, c.id, { type: "buy_trailer", trailer: type, dealershipId: src.dealershipId || undefined });
   };
   if (rentals.length > coming) buyTrailer(rentals[coming]!.type, 1);
   // Refurbish worn trailers in the yard or behind an idle truck.
@@ -1258,7 +1265,8 @@ function buyIn(w: World, c: Company, p: BotProfile): void {
   if (!src?.dealershipId && availableSupply(w, "workhorse", "van", true) <= 0) return;
   const price = src ? src.price : dealerPrice(w, { tier: "workhorse", trailer: "van" });
   const onLoan = w.cfg.equipmentFinance.purchase.enabled && openPurchaseLoans(w, c.id).length < purchaseTerms(w, c).maxLoans;
-  const need = (onLoan ? financedCashNeed(w, c, price, NEW_TRUCK) : price + salesTaxOn(w, price)) + p.firstTruckBuffer;
+  const parts = partsFrom(w, c, src, "rig", "workhorse", "van", price);
+  const need = (onLoan ? financedCashNeed(w, c, price, NEW_TRUCK, parts) : price + salesTaxOn(w, price) + newEquipmentTaxFd(w, c, parts)) + p.firstTruckBuffer;
   const cash = w.ledger.balance(companyAccount(c.id));
   if (cash < need && !buyFdFor(w, c, need - cash)) return;
   applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false, dealershipId: src?.dealershipId || undefined, finance: onLoan || undefined });
@@ -1809,7 +1817,7 @@ export const ruleBotHook: DailyAgentHook = (w) => {
           const used = npcTruck.status === "idle" ? bestListing(w, cash - p.firstTruckBuffer, c.id, true) : null;
           // Purchase loans: a used truck on credit, if the down payment and the loan's stake fit when the price doesn't.
           // The prudent owner's first loan must leave two months of its payments in hand past its buffer.
-          const carries = (price: number, truck: Collateral) => !p.prudent || canCarry(w, c, price, p.firstTruckBuffer, 8, truck);
+          const carries = (price: number, truck: Collateral, buying?: NewParts) => !p.prudent || canCarry(w, c, price, p.firstTruckBuffer, 8, truck, buying);
           const usedOnLoanPick = used || npcTruck.status !== "idle" ? null : listingOnLoan(w, c, cash - p.firstTruckBuffer, true);
           const usedOnLoan = usedOnLoanPick && carries(usedOnLoanPick.askFd, listingCollateral(w, usedOnLoanPick)) ? usedOnLoanPick : null;
           // Assets: the cheapest new Workhorse and van, a dealership's in stock or the NPC dealer's.
@@ -1824,10 +1832,11 @@ export const ruleBotHook: DailyAgentHook = (w) => {
           else if (lotCash || lotLoan) applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: true, used: true, finance: lotLoan || undefined });
           else if (src?.dealershipId || availableSupply(w, "workhorse", "van", true) > 0) {
             const price = src ? src.price : dealerPrice(w, { tier: "workhorse", trailer: "van" });
-            const need = price + p.firstTruckBuffer;
+            const parts = partsFrom(w, c, src, "rig", "workhorse", "van", price);
+            const need = price + newTaxes(w, c, parts) + p.firstTruckBuffer;
             // Token mode: a paying player can buy the FD it's short instead of saving it up.
             const funded = cash >= need || (live && p.payToWin && buyFdFor(w, c, need - cash));
-            const onLoan = !funded && loanCovers(w, c, price, cash - p.firstTruckBuffer, NEW_TRUCK) && carries(price, NEW_TRUCK);
+            const onLoan = !funded && loanCovers(w, c, price, cash - p.firstTruckBuffer, NEW_TRUCK, parts) && carries(price, NEW_TRUCK, parts);
             if (funded || onLoan) applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: true, dealershipId: src?.dealershipId || undefined, finance: onLoan || undefined });
           }
           continue; // no other investment until the first truck is owned
@@ -1911,9 +1920,10 @@ export const ruleBotHook: DailyAgentHook = (w) => {
                 const kind = spare ? "tractor" : "rig";
                 const src = cfg.assets.enabled ? bestSource(w, c.id, kind, pick.tier, spare?.type ?? pick.trailer) : null;
                 const price = src ? src.price : dealerPrice(w, pick);
-                const short = price + need - cash;
+                const parts = partsFrom(w, c, src, kind, pick.tier, spare?.type ?? pick.trailer, price);
+                const short = price + newTaxes(w, c, parts) + need - cash;
                 // Purchase loans first when cash is short: the truck secures its own loan.
-                const onLoan = short > 0 && loanCovers(w, c, price, cash - need, NEW_TRUCK) && (!p.prudent || canCarry(w, c, price, need, BUST_WEEKS, NEW_TRUCK));
+                const onLoan = short > 0 && loanCovers(w, c, price, cash - need, NEW_TRUCK, parts) && (!p.prudent || canCarry(w, c, price, need, BUST_WEEKS, NEW_TRUCK, parts));
                 // The farming season's dollar window (catalogue.usdWindow.assets): a paying bot short of FD buys the rig for dollars.
                 const uw = cfg.token.catalogue.usdWindow;
                 if (short > 0 && !onLoan && !live && cfg.token.enabled && p.payToWin && uw.enabled && uw.assets.enabled && !src?.dealershipId && c.usd.wallet >= assetPriceUsd(w, price) && (uw.assets.capUsdPerMc === null || c.usdSpentBetaAssets + assetPriceUsd(w, price) <= uw.assets.capUsdPerMc)) {

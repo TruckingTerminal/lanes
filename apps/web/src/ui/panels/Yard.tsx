@@ -28,7 +28,7 @@ import { act, me, myTrucks, order, ownerOf, S, setTab, toast, truckNo, useData }
 import { leaseBackCost, leaseBackShortLine, leaseRentCap } from "../../leaseui.js";
 import { Btn, Card, Kv, Num } from "../bits.js";
 import { confirmAct } from "../Confirm.js";
-import { scrap as scrapLines, tradeIn as tradeInLines } from "../../confirmspecs.js";
+import { scrap as scrapLines, scrapCreditLine, tradeIn as tradeInLines } from "../../confirmspecs.js";
 import { FIXES } from "../../copy-fixes.js";
 import { CONFIRM } from "../../copy.js";
 import { DOOR } from "../../copy.js";
@@ -261,7 +261,7 @@ export function YardCard(): JSX.Element | null {
               ) : null;
             })()}
             {tr.status === "dropped" ? (
-              <Btn sm danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `this ${name(tr.type)}`, costFd: null, costLine: "", does: CONFIRM.scrapTrailer(name(tr.type), fd(trailerScrapFd(w, tr))), risk: CONFIRM.scrapRisk(fd(trailerValue(w, tr))), go: `Scrap · ${fdFull(trailerScrapFd(w, tr))} FD`, destructive: true, run: () => act({ type: "scrap_trailer", trailerId: tr.id }, "Trailer scrapped") }, ev)}>
+              <Btn sm danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `this ${name(tr.type)}`, costFd: null, costLine: "", does: [CONFIRM.scrapTrailer(name(tr.type), fd(trailerScrapFd(w, tr))), scrapCreditLine(w, tr, "trailer")].filter(Boolean).join(" "), risk: CONFIRM.scrapRisk(fd(trailerValue(w, tr))), go: `Scrap · ${fdFull(trailerScrapFd(w, tr))} FD`, destructive: true, run: () => act({ type: "scrap_trailer", trailerId: tr.id }, "Trailer scrapped") }, ev)}>
                 Scrap · {fd(trailerScrapFd(w, tr))}
               </Btn>
             ) : null}

@@ -38,12 +38,12 @@ import { FIXES } from "./copy-fixes.js";
 import { moneyEvents, type MoneyEvent } from "./books.js";
 import { emptyRun } from "./rolling.js";
 import { cushion, debtCountdown, gapToTruck } from "./figures.js";
-import { buyPlan } from "./finance.js";
+import { buyPlan, taxLines } from "./finance.js";
 import { fdFull, TRAILER_NAME, weekdayDate } from "./format.js";
 import { claimsAt, clearsTiming, readyAt, urgentFrom, whenAt } from "./windowsui.js";
 import { WINDOWS } from "./copy-windows.js";
 import { reputationRows } from "./reputationui.js";
-import { threePartsOn } from "@lanes/engine";
+import { threePartsOn, type NewParts } from "@lanes/engine";
 import { limitsShown, rentWeekSaid } from "./limitsui.js";
 
 /**
@@ -66,6 +66,8 @@ export interface FigureCtx {
   replacing?: boolean;
   /** The truck a loan figure reads (equipmentFinance.purchase.collateral). */
   truck?: Collateral;
+  /** costs.newEquipmentTax: what the purchase buys new, for its tax (finance.ts newPartsFor). */
+  buying?: NewParts;
   /** The open invoice a cash-now figure is for. */
   invoiceId?: number;
   /** Lines on what moved the figure since the player last looked (the gap's reasons, row 4). */
@@ -492,16 +494,20 @@ const BREAKDOWNS: Record<string, Fn> = {
   },
   "loan.cashNow": (w, c, ctx) => {
     if (ctx.fd === undefined) return null;
-    const p = buyPlan(w, c, ctx.fd, ctx.replacing ?? false, ctx.truck);
+    const p = buyPlan(w, c, ctx.fd, ctx.replacing ?? false, ctx.truck, ctx.buying);
     if (!p.loan) return null;
+    // costs.newEquipmentTax.financed: the tax is in the loan, so it isn't cash now; the note says where it is.
+    const inLoan = p.loan.taxInFd > 0.5;
+    const taxes = inLoan ? null : taxLines(w, p, "Sales tax");
     return {
       rows: [
-        { label: "Down payment", value: fd(p.loan.down), key: "loan.downPayment" },
+        { label: inLoan ? "Down payment, on the price and the new equipment tax" : "Down payment", value: fd(p.loan.down), key: "loan.downPayment" },
         { label: "Loan stake", value: fd(p.loan.stake) },
-        { label: "Sales tax", value: fd(p.tax) },
+        ...(taxes ?? [["Sales tax", `${fd(p.tax)} FD`]]).map(([label, value]) => ({ label, value: value.replace(/ FD(?=:|$)/, "") })),
         ...(p.deposit > 0.5 ? [{ label: "Less your lease deposit", value: fd(-p.deposit), key: "truck.leaseDeposit" }] : []),
       ],
       total: { label: "Cash needed now", value: fd(p.loanNowFd ?? 0) },
+      ...(inLoan ? { notes: [`The new equipment tax, ${fd(p.loan.taxInFd)} FD, is in the loan: you pay it off by the week with the price.`] } : {}),
     };
   },
   "pay.lessorShare": (w, _c, ctx) => {

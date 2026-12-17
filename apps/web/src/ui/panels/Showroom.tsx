@@ -44,9 +44,9 @@ import { FIXES } from "../../copy-fixes.js";
 import { iuliiaSay } from "../../iuliia.js";
 import { DEALER } from "../../copy.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
-import { buyPlan } from "../../finance.js";
+import { buyPlan, newPartsFor, taxLines, trailerBuy } from "../../finance.js";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { hubMiles, placeMiles, placeOfHub, type Action, type Company, type World } from "@lanes/engine";
+import { hubMiles, placeMiles, placeOfHub, type Action, type Company, type NewParts, type World } from "@lanes/engine";
 import { Btn, Kv, Num } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { confirmAct } from "../Confirm.js";
@@ -423,8 +423,10 @@ export function TrailerShop(): JSX.Element {
         {TYPES.map((tr) => {
           const src = bestSource(w, c.id, "trailer", "workhorse", tr);
           const left = src.dealershipId ? true : w.supply.trailer[tr] > 0;
+          const buy = trailerBuy(w, c, src, tr, DEALER.tax); // costs.newEquipmentTax: the cash with both taxes, and its lines
+          const lines = trailerLines(tr);
           return (
-            <Btn key={tr} disabled={!(cash >= src.price && left && trailerRoom > 0)} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TRAILER_NAME[tr].toLowerCase()} trailer`, costFd: src.price, ...trailerLines(tr), run: () => act({ type: "buy_trailer", trailer: tr, dealershipId: src.dealershipId || undefined }, PENDING.trailerOrderedReady(src.days)) }, ev)}>
+            <Btn key={tr} disabled={!(cash >= buy.needFd && left && trailerRoom > 0)} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TRAILER_NAME[tr].toLowerCase()} trailer`, costFd: buy.needFd, ...lines, ...(buy.lines ? { does: `${lines.does} ${buy.lines.map(([k, v]) => `${k} ${v}.`).join(" ")}` } : {}), run: () => act({ type: "buy_trailer", trailer: tr, dealershipId: src.dealershipId || undefined }, PENDING.trailerOrderedReady(src.days)) }, ev)}>
               {TRAILER_NAME[tr]} · {fd(src.price)} · {src.days} d
             </Btn>
           );
@@ -493,12 +495,14 @@ export type PayMode = "cash" | "loan";
 
 /**
  * The way a purchase is shown and its reasons: the player's pick; else cash where cash covers it, else the loan where the
- * lender gives one (Money's "Your next truck" counts the loan's cash where there is one). The reasons use the sheet's net figures (QA's Dealer re-check): what's needed after the lease
- * deposit, against cash alone.
+ * lender gives one (Money's "Your next truck" counts the loan's cash where there is one). The reasons use the sheet's net
+ * figures (QA's Dealer re-check): what's needed after the lease deposit, against cash alone. `buying`: what is bought new,
+ * which costs.newEquipmentTax reads.
  */
-export function payWay(w: World, c: Company, price: number, replacing: boolean, truck: Collateral | undefined, block: string | null, picked: PayMode | null) {
+export function payWay(w: World, c: Company, price: number, replacing: boolean, truck: Collateral | undefined, block: string | null, picked: PayMode | null, buying?: NewParts) {
   // equipmentFinance.purchase.collateral: the lender reads this truck (age and miles); past its caps, cash only.
-  const p = buyPlan(w, c, price, replacing, truck);
+  const p = buyPlan(w, c, price, replacing, truck, buying);
+  // The reasons use the sheet's net figures (QA's Dealer re-check): what's needed after the lease deposit, against cash alone.
   const cash = p.have - p.deposit;
   // Client batch 8b item 5: with the lease's hold counted, the figure is the cash after it, said so.
   const cashWhy = block ?? (p.cashOk ? null : p.deposit > 0.5 ? PENDING.whyCashAfterHold(fd(cash), fd(p.cashNowFd), fd(p.deposit)) : DEALER.whyCash(fd(cash), fd(p.cashNowFd)));
@@ -515,7 +519,8 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
   const c = me();
   const [own, setOwn] = useState<PayMode | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
-  const { p, cashWhy, loanWhy, loanOn, mode } = payWay(w, c, price, replacing, truck, block, onMode ? picked : own);
+  const buying = newPartsFor(w, c, action, price);
+  const { p, cashWhy, loanWhy, loanOn, mode } = payWay(w, c, price, replacing, truck, block, onMode ? picked : own, buying);
   const pick = (m: PayMode) => (onMode ? onMode(m) : setOwn(m));
   // The loan's terms open below the row: on a phone that's below the fold, so bring them into view (QA's R6 replay).
   const sheet = useRef<HTMLDetailsElement>(null);
@@ -544,6 +549,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
     if (said) iuliiaSay(said);
   };
   const onLoan = mode === "loan" && p.loan;
+  const taxes = taxLines(w, p, DEALER.tax, !!onLoan); // costs.newEquipmentTax: the sales tax and the new equipment tax, each its own line
   return (
     <div class="stack buy">
       <div class="row buyrow">
@@ -569,6 +575,8 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
         ) : null}
       </div>
       {when ? <p class="small">{when}</p> : null}
+      {/* costs.newEquipmentTax: both taxes in view on a new truck, and whether the loan carries the second. */}
+      {taxes ? <p class="small">{taxes.map(([k, v]) => `${k} ${v}`).join(" · ")}</p> : null}
       {!onLoan && cashWhy ? <p class="muted small">{cashWhy}</p> : null}
       {onLoan && loanWhy ? <p class="muted small">{loanWhy}</p> : null}
       {p.cashOnly && !block ? <p class="muted small">{PENDING_RULES.cashOnly(p.cashOnly, fd(p.cashNowFd))}</p> : null}
@@ -580,7 +588,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
             <Kv
               rows={[
                 [DEALER.price, <Fig k="dealer.price" label={DEALER.price}>{`${fd(price)} FD`}</Fig>],
-                [DEALER.tax, `${fd(p.tax)} FD`],
+                ...(taxes ?? [[DEALER.tax, `${fd(p.tax)} FD`] as [string, string]]),
                 [DEALER.down, <Fig k="loan.downPayment" label={DEALER.down}>{`${fd(p.loan.down)} FD`}</Fig>],
                 [DEALER.loan, `${fd(p.loan.loanFd)} FD`],
                 [DEALER.stake, DEALER.stakeValue(fd(p.loan.stake))],
@@ -588,7 +596,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
                 // Client batch 8a item 22: the first payment's day, and that payments run while an ordered truck waits.
                 [PENDING.loanFirstLabel, PENDING.loanFirstValue(shortDate(nextWeeklyCheckDay(w)), ordered)],
                 ...(p.deposit > 0.5 ? ([[DEALER.deposit, DEALER.depositValue(fd(p.deposit))]] as [string, string][]) : []),
-                [DEALER.now, <Fig k="loan.cashNow" label={DEALER.now} ctx={{ fd: price, replacing, truck }}>{`${fd(p.loanNowFd ?? 0)} FD`}</Fig>],
+                [DEALER.now, <Fig k="loan.cashNow" label={DEALER.now} ctx={{ fd: price, replacing, truck, buying }}>{`${fd(p.loanNowFd ?? 0)} FD`}</Fig>],
               ]}
             />
             {/* The director's ruling 22: Julia, under the weekly payment, while the market is young. */}

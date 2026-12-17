@@ -17,6 +17,7 @@ import { seedPool } from "./labor.js";
 import { limitsOn } from "./dispatcherLimits.js";
 import { MetricsRecorder } from "./metrics.js";
 import { leaseValueFd } from "./wear.js";
+import { noteHeldFrom } from "./newEquipmentTax.js";
 
 export interface WorldOptions {
   cfg: EconomyConfig;
@@ -86,6 +87,8 @@ export interface World {
   ladder: Record<Layer, number | null>;
   /** The NPC used lot (usedMarket.npcLot): rigs on the lot, and rigs sold. */
   usedLot: { stock: number; sold: number; due?: number };
+  /** costs.newEquipmentTax (newEquipmentTax.ts): the first-truck marks used and the scrap credits open, made on first use. */
+  newEquipmentTax?: import("./newEquipmentTax.js").NewEquipmentTaxState;
   purchaseLending: { madeFd: number; interestFd: number; defaults: number; seized: number; writtenOffFd: number; stakeSlashedFd: number };
   /** Published stabilizers (§Circular economy — targets and stabilizers), and the emission cap's two levers (emission.ts): the NPC rate and the NPC posted volume. */
   stab: { volumeMult: number; rackSpread: number; rateMult: number; emissionMult: number; emissionVolMult: number };
@@ -1085,6 +1088,7 @@ export function createTruck(
   };
   w.trucks.push(truck);
   fleet.push(truck);
+  if (lease === "owned") noteHeldFrom(w, truck); // costs.newEquipmentTax.scrapCredit
   if (w.cfg.assets.enabled) {
     if (lease !== "owned") hook(w, truck, newTrailer(w, company, trailer, "npc"));
     else if (fit === "fit") fitTrailer(w, truck, trailer);
@@ -1185,11 +1189,13 @@ export function attachTruck(w: World, truck: Truck, companyId: number): void {
   truck.targetPlace = truck.place;
   freshPaperwork(truck);
   w.trucksByCompany.get(companyId)!.push(truck);
+  noteHeldFrom(w, truck); // costs.newEquipmentTax.scrapCredit: a new owner's holding starts today
   if (w.cfg.assets.enabled) {
     const tr = hookedTrailer(w, truck);
     if (tr) {
       tr.companyId = companyId;
       w.trailersByCompany.get(companyId)!.push(tr);
+      if (tr.lease === "owned") noteHeldFrom(w, tr);
     } else fitTrailer(w, truck, truck.trailer);
   }
   seatOwnerIfFree(w, truck);

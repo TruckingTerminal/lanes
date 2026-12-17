@@ -104,6 +104,7 @@ rows.push(
   ["Holding cost paid (sink)", (rs) => range(rs.map((r) => r.sinksByTag.holding_cost ?? 0), fd)],
   ["Fuel tax paid, IFTA-style (sink)", (rs) => range(rs.map((r) => r.sinksByTag.fuel_tax ?? 0), fd)],
   ["Sales tax paid (sink)", (rs) => range(rs.map((r) => r.sinksByTag.sales_tax ?? 0), fd)],
+  ["New equipment tax paid (sink)", (rs) => range(rs.map((r) => r.sinksByTag.new_equipment_tax ?? 0), fd)],
   ["Managers' pay (sink)", (rs) => range(rs.map((r) => r.sinksByTag.management ?? 0), fd)],
   ["Businesses: upkeep / parts (sinks)", (rs) => `${fd(mean(rs.map((r) => r.sinksByTag.business_upkeep ?? 0)))} / ${fd(mean(rs.map((r) => r.sinksByTag.parts ?? 0)))}`],
   ["Businesses open at end: shops / truck stops / fuel stations (owners' FD per business-year, purchase included)", (rs) => {
