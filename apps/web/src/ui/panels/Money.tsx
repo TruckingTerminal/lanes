@@ -1,10 +1,11 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import { InvoiceRows } from "./CashNow.js";
+import { CashSeveral, InvoiceRows } from "./CashNow.js";
+import { cashPlan, owedInAll } from "../../cashout.js";
 import { MoveMoneyLink } from "./Brokerage.js";
 import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural, weekdayDate } from "../../format.js";
-import { DEBT, MONEY, MONTH } from "../../copy.js";
+import { CASHNOW, DEBT, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
 import { cureLine, loanArrearsLine, loanCures } from "../../ruleslines.js";
 import { FinanceLinks } from "./Finance.js";
@@ -416,6 +417,7 @@ export function Money(): JSX.Element {
   const wk = weekSoFar(w, c);
   const owedFd = owed.reduce((s, r) => s + r.amountFd, 0);
   const cush = cushion(w, c).weeks;
+  const wayOut = cashPlan(w, c);
   const newest = closedMonths(w, c)[0];
   const lastMonth = newest && day - newest.closedDay <= MONTH_TOP_DAYS ? newest : null;
   return (
@@ -439,6 +441,15 @@ export function Money(): JSX.Element {
           <p class="bad">
             {MONEY.red(w.cfg.insolvency.weeksInDebt, fdFull(w.cfg.insolvency.debtLimitFd))} {DEBT.count(debtCountdown(w, c).n, w.cfg.insolvency.weeksInDebt, dateLabel(debtCountdown(w, c).nextDay))}
           </p>
+        ) : null}
+        {/* The way out when the company is owed enough (cashout.ts): what lands today, and the button, where the warning is. */}
+        {wayOut ? (
+          <>
+            <p>{CASHNOW.wayOut(fdFull(owedInAll(w, c)), wayOut.invoiceIds.length, fdFull(wayOut.landsFd), fdFull(wayOut.feeFd))}</p>
+            <div class="row">
+              <CashSeveral c={c} ids={wayOut.invoiceIds} />
+            </div>
+          </>
         ) : null}
         {rvNeed ? (
           <div class="row">

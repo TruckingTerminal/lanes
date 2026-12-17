@@ -1,10 +1,11 @@
 import type { EconomyConfig } from "@lanes/config";
-import { cashNowRate, companyAccount, crewed, inCureWeek, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { companyAccount, crewed, inCureWeek, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { boardRows, clearsNear, profitOver, type BoardRow } from "./board.js";
 import { bestLoad, cushion, debtCountdown, freeTrucks, gapToTruck, nextEvent, nextWeeklyCheckDay, orderedFirstTruck, owed, type NextEvent } from "./figures.js";
 import { truckDayCostFd } from "./logic.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { invoices } from "./ledger.js";
+import { cashPlan, type CashPlan } from "./cashout.js";
 import { walkProgress } from "./walkthrough.js";
 import type { Tab } from "./tabs.js";
 import { windowStates } from "./windowsui.js";
@@ -82,7 +83,7 @@ export const HOME_WARN_DAYS = 5;
  */
 export type Lever =
   | { kind: "book"; truckId: number; loadId: number; profitFd: number }
-  | { kind: "cash"; invoiceIds: number[]; landsFd: number; feeFd: number; byDay: number; contract: boolean }
+  | CashPlan
   | { kind: "collect"; owedFd: number; byDay: number; quickPayOpen: boolean }
   | { kind: "hold"; day: number }
   | { kind: "lease"; truckId: number }
@@ -109,36 +110,17 @@ export function nextAction(cfg: EconomyConfig, w: World, c: Company, lost?: Lost
   // 1. Danger: in debt at a weekly check, or the next check would make it so. The best single lever that's possible now.
   const debt = debtCountdown(w, c);
   if (debt.n > 0 || debt.under) {
-    let lever: Lever | null = null;
-    for (const t of freeTrucks(w, c)) {
-      const r = bestLoad(w, c, t);
-      if (r && (!lever || (lever.kind === "book" && r.profitBook > lever.profitFd))) lever = { kind: "book", truckId: t.id, loadId: r.l.id, profitFd: r.profitBook };
-    }
+    // Money it is already owed comes first: cashed, it lands today (cashout.ts), where a load booked now pays in a month.
+    let lever: Lever | null = cashPlan(w, c);
+    if (!lever)
+      for (const t of freeTrucks(w, c)) {
+        const r = bestLoad(w, c, t);
+        if (r && (!lever || (lever.kind === "book" && r.profitBook > lever.profitFd))) lever = { kind: "book", truckId: t.id, loadId: r.l.id, profitFd: r.profitBook };
+      }
     const fleet = w.trucksByCompany.get(c.id) ?? [];
     // Invoices already dated: what lands before the check that would wind the company up (QA's guidance replay: it
     // advised selling a 153k truck over a 14k dip with 25k due within two weeks). Quick pay and factoring don't advance
     // invoices already open, so the lever is to wait for them, keeping the trucks loaded; quick pay speeds the next ones.
-    // With cash now on (the director's rule 1), collect offers cashing first: under a factoring contract the freshest
-    // invoices that clear the line (the aging surcharge makes them the cheapest), at the spot rate the fewest.
-    if (!lever && w.cfg.token.payment.enabled && w.cfg.token.payment.cashNow.enabled) {
-      const line = -w.cfg.insolvency.debtLimitFd;
-      let cash = w.ledger.balance(companyAccount(c.id));
-      const open = invoices(w, c)
-        .map((i) => ({ i, rate: cashNowRate(w, c, w.receivables.find((r) => r.id === i.id)!) }))
-        .filter((x): x is { i: (typeof x)["i"]; rate: number } => typeof x.rate === "number");
-      open.sort((a, b) => (c.factoring ? b.i.dueDay - a.i.dueDay : b.i.amountFd - a.i.amountFd) || a.i.id - b.i.id);
-      const picked: typeof open = [];
-      for (const x of open) {
-        if (cash >= line) break;
-        picked.push(x);
-        cash += x.i.amountFd * (1 - x.rate);
-      }
-      if (picked.length && cash >= line) {
-        const fee = picked.reduce((s, x) => s + x.i.amountFd * x.rate, 0);
-        const face = picked.reduce((s, x) => s + x.i.amountFd, 0);
-        lever = { kind: "cash", invoiceIds: picked.map((x) => x.i.id), landsFd: face - fee, feeFd: fee, byDay: Math.max(...picked.map((x) => x.i.dueDay)), contract: !!c.factoring };
-      }
-    }
     if (!lever) {
       const deciding = debt.nextDay + 7 * Math.max(0, debt.of - debt.n - 1);
       const line = -w.cfg.insolvency.debtLimitFd;

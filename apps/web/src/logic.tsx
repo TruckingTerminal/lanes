@@ -49,7 +49,7 @@ import { trueBreakEven } from "./breakeven.js";
 import { boardRows, profitOver, vetWall } from "./board.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
-import { ARRIVAL, BROKERAGE, DEBT, DISPATCHER, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
+import { ARRIVAL, BROKERAGE, CASHNOW, DEBT, DISPATCHER, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
 import { cashDipAhead, debtCountdown } from "./figures.js";
 import { RESERVE } from "./copy-reserve.js";
 import { reserveCloseNeed, reserveDebtLine, reserveNeed } from "./reserveui.js";
@@ -61,6 +61,8 @@ import { PENDING_RULES } from "./copy-pending-rules.js";
 import { cureNeed, heldHireLines, loanCures } from "./ruleslines.js";
 import { tabOpen, teaserTabs, type Tab } from "./tabs.js";
 import { leaseMinFor, weekBills } from "./ledger.js";
+import { cashPlan, owedInAll } from "./cashout.js";
+import { CashSeveral } from "./ui/panels/CashNow.js";
 import { rebuild as rebuildLines } from "./confirmspecs.js";
 import { confirmAct, confirmSpend } from "./ui/Confirm.js";
 import { emptyRun, holdNeeds, holdOf, holdWhy, holdWords, letShoulderPass, shoulderNeedOf } from "./rolling.js";
@@ -399,10 +401,13 @@ export function attentionItems(): Attention[] {
     // rather than keeping the first line's figure.
     const d = debtCountdown(w, c);
     const together = reserveDebtLine(w, c);
+    // Owed enough to come back over the line today: the invoices to cash, and the button that cashes them (cashout.ts).
+    const plan = cashPlan(w, c);
     // A brokerage has no truck to sell or park: its own moves.
     const broker = c.role === "broker";
     const moves = together ? (broker ? PENDING.debtMovesBrokerReserve : RESERVE.debtMoves) : undefined;
-    out.push({ key: `debt:${d.n}`, text: together ? `${together} ${moves}` : DEBT.line(fdFull(-bal), fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, dateLabel(d.nextDay), ...(broker ? [PENDING.debtMovesBroker] : [])), tone: "bad", fix: money });
+    if (plan) out.push({ key: `debt:${d.n}`, text: `${together ?? DEBT.badge(fdFull(-bal), d.n, d.of, dateLabel(d.nextDay))} ${CASHNOW.wayOut(fdFull(owedInAll(w, c)), plan.invoiceIds.length, fdFull(plan.landsFd), fdFull(plan.feeFd))}`, tone: "bad", fix: <CashSeveral c={c} ids={plan.invoiceIds} /> });
+    else out.push({ key: `debt:${d.n}`, text: together ? `${together} ${moves}` : DEBT.line(fdFull(-bal), fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, dateLabel(d.nextDay), ...(broker ? [PENDING.debtMovesBroker] : [])), tone: "bad", fix: money });
   } else if (bills.fd > 0 && bal < 2 * bills.fd) {
     out.push({ key: "cash", text: PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day)), tone: "warn", fix: money });
   }

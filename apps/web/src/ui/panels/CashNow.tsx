@@ -134,8 +134,8 @@ export function InvoiceRows({ c }: { c: Company }): JSX.Element | null {
   );
 }
 
-/** Several invoices What now? chose, cashed together: the writer's "Cash {n} invoices · {fd} FD today". */
-function CashSeveral({ c, ids }: { c: Company; ids: number[] }): JSX.Element {
+/** Several invoices What now? or the debt warning chose, cashed together: the writer's "Cash {n} invoices · {fd} FD today". */
+export function CashSeveral({ c, ids }: { c: Company; ids: number[] }): JSX.Element {
   const w = S.game!.w;
   const today = dayOf(w.t, w.cfg);
   const rows = ids.map((id) => w.receivables.find((r) => r.id === id)!).filter(Boolean);

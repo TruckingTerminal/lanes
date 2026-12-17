@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { borrowingCapacity, borrowLender, companyAccount, lendNowFd, askOf, payFloor, poolCash, poolOf } from "@lanes/engine";
+import { borrowingCapacity, borrowLender, companyAccount, lendNowFd, askOf, payFloor, poolCash, poolOf, windUpFd } from "@lanes/engine";
 import { blockReason, boardRows } from "../src/board.js";
 import { ANSWER, CAPS, CONFIRM, DELIVERED, MOVE, NEEDS, SAFETY_NEWS, SECURITY } from "../src/copy.js";
 import { needs, safetyNeeds } from "../src/logic.js";
@@ -16,7 +16,8 @@ import { cushion, debtCountdown, fleetCaps, gapToTruck, nextEvent, nextWeeklyChe
 import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { nextAction } from "../src/nextstep.js";
 import { RETURN_HOURS, returnFor, saveVisit } from "../src/returncard.js";
-import { leaseMinFor, weekCosts } from "../src/ledger.js";
+import { leaseMinFor, weekBills, weekCosts } from "../src/ledger.js";
+import { cashPlan } from "../src/cashout.js";
 import { borrowable } from "../src/finance.js";
 import { skippedSteps, stepKey, walkProgress, walkSteps } from "../src/walkthrough.js";
 import { off027 } from "./off027.js";
@@ -112,7 +113,7 @@ describe("What now? (nextAction), rule by rule", () => {
     expect(late.kind === "danger" && late.lever?.kind).toBe("sell");
   }, 60_000);
 
-  it("rule 1 with cash now on: the freshest invoices under a contract, the fewest at spot, enough to clear the line", async () => {
+  it("rule 1 with cash now on: the freshest invoices under a contract, the fewest at spot, enough for the line and the next check's bills, before any load", async () => {
     const pay = GAME_CONFIG.token.payment as { enabled: boolean; cashNow: { enabled: boolean } };
     const was = [pay.enabled, pay.cashNow.enabled];
     pay.enabled = true;
@@ -133,12 +134,29 @@ describe("What now? (nextAction), rule by rule", () => {
       if (spot.kind !== "danger" || spot.lever?.kind !== "cash") throw new Error(spot.kind);
       expect(spot.lever.invoiceIds).toEqual([999_202]);
       expect(spot.lever.contract).toBe(false);
-      // Under a contract: the freshest first, the 4,000 clears it.
+      // The one that clears the line also covers the next check's bills.
+      expect(windUpFd(g.w, c) + spot.lever.landsFd).toBeGreaterThanOrEqual(weekBills(g.w, c).fd);
+      // Under a contract: the freshest first. The 4,000 clears the line but not the check's bills, so the next one goes with it.
       c.factoring = { until: today + 90, stakeFd: 0, rate: 0.059, trucks: 2, renew: false, log: 0 };
       const contract = nextAction(GAME_CONFIG, g.w, c);
       if (contract.kind !== "danger" || contract.lever?.kind !== "cash") throw new Error(contract.kind);
-      expect(contract.lever.invoiceIds).toEqual([999_203]);
-      expect(contract.lever.landsFd + contract.lever.feeFd).toBeCloseTo(4_000, 6);
+      expect(contract.lever.invoiceIds).toEqual([999_203, 999_202]);
+      expect(contract.lever.landsFd + contract.lever.feeFd).toBeCloseTo(10_000, 6);
+      c.factoring = null;
+      // A truck free with a load that pays: what is owed already still comes first, as it lands today. Owed nothing, the load.
+      g.w.manualBids.clear();
+      const free = nextAction(GAME_CONFIG, g.w, c);
+      expect(free.kind === "danger" && free.lever?.kind).toBe("cash");
+      const held = g.w.receivables.splice(0);
+      const none = nextAction(GAME_CONFIG, g.w, c);
+      expect(cashPlan(g.w, c)).toBeNull();
+      expect(none.kind === "danger" && none.lever?.kind).toBe("book");
+      g.w.receivables.push(...held);
+      for (const t of g.w.trucksByCompany.get(c.id)!) g.w.manualBids.set(t.id, { loadId: 0, rate: 0 });
+      // Over the line there is nothing to come back from.
+      g.w.ledger.post(g.w.t, "faucet:test", acct, 3_000, "test");
+      expect(cashPlan(g.w, c)).toBeNull();
+      g.w.ledger.post(g.w.t, acct, "sink:test", 3_000, "test");
       // Switch off: back to waiting for the dated invoices.
       pay.cashNow.enabled = false;
       const off = nextAction(GAME_CONFIG, g.w, c);

@@ -1688,7 +1688,9 @@ export const CASHNOW = {
   /** The two figures' names on their explain sheets. */
   landsLabel: "You get today",
   feeLabel: "Fee",
-  several: (n: number, fd: string) => `Cash ${n} invoices · ${fd} FD today`,
+  several: (n: number, fd: string) => `Cash ${n === 1 ? "one invoice" : `${n} invoices`} · ${fd} FD today`,
+  /** A company under the wind-up line that is owed enough to come back over it (cashout.ts cashPlan). */
+  wayOut: (owed: string, n: number, lands: string, fee: string) => `You're owed ${owed} FD. Cash ${n === 1 ? "one invoice" : `${n} invoices`} now and ${lands} FD lands today, after ${fee} FD in fees: you're back over the line.`,
   sheetTitle: "Cash this invoice now",
   invoiceRow: (o: string, d: string, fd: string, date: string) => `Invoice · ${o} to ${d} · ${fd} FD, due ${date}`,
   /** When an invoice falls due, after "due": the weekday and the days to go, not the date (the game's months are 30 days,
