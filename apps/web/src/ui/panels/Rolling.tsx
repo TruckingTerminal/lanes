@@ -42,7 +42,6 @@ function RollingCard({ t }: { t: Truck }): JSX.Element | null {
   // windows.oneDeadline (the director's ruling 1): late by the "Deliver by" the engine marks it on (onTimeBy).
   const lateH = Math.ceil((eta - onTimeBy(w, l)) / 60);
   const done = t.legMiles > 0 ? 1 - t.remainingMi / t.legMiles : 0;
-  const stop = nightStop(w, t, c);
   return (
     <Card class="rolling" title={`Truck ${truckNo(t.id)}`}>
       <p>{ROLLING.lane(place(l.originPlace), place(l.destPlace), Math.round(l.miles).toLocaleString("en-US"))}</p>
@@ -53,10 +52,60 @@ function RollingCard({ t }: { t: Truck }): JSX.Element | null {
         <Fig k="truck.eta" label={ROLLING.eta("")} ctx={{ truckId: t.id, loadId: l.id }}>{ROLLING.eta(whenAt(w, eta))}</Fig>
         <span class={cls("chip", lateH > 0 ? "bad" : "good")}>{lateH > 0 ? ROLLING.late(lateH) : ROLLING.onTime}</span>
       </div>
+      <TonightLine t={t} />
+    </Card>
+  );
+}
+
+/**
+ * The truck's cockpit route (Fleet.tsx): a loaded truck's lane with its miles, a progress bar that fills as it goes, and the
+ * ETA with its on-time chip, as the rolling card gives them.
+ */
+export function RouteLines({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  const l = t.loadId !== null ? w.loads.get(t.loadId) : undefined;
+  if (t.status !== "loaded" || !l) return null;
+  const place = (i: number) => w.net.places[i]!.name;
+  const eta = etaMin(w, t, c);
+  const lateH = Math.ceil((eta - onTimeBy(w, l)) / 60);
+  const done = t.legMiles > 0 ? 1 - t.remainingMi / t.legMiles : 0;
+  return (
+    <div class="cockroute">
+      <p class="cocklane">{ROLLING.lane(place(l.originPlace), place(l.destPlace), Math.round(l.miles).toLocaleString("en-US"))}</p>
+      <ProgressBar share={done} />
+      <div class="row cocketa">
+        <span class="small muted">{Math.round(t.remainingMi).toLocaleString("en-US")} mi to go</span>
+        <span class="grow" />
+        <Fig k="truck.eta" label={ROLLING.eta("")} ctx={{ truckId: t.id, loadId: l.id }}>{ROLLING.eta(whenAt(w, eta))}</Fig>
+        <span class={cls("chip", lateH > 0 ? "bad" : "good")}>{lateH > 0 ? ROLLING.late(lateH) : ROLLING.onTime}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A bar that fills by a transform (page.html .pbar): it grows from empty as it arrives, and moves when its share does. */
+export function ProgressBar({ share, tone, label }: { share: number; tone?: string; label?: string }): JSX.Element {
+  const s = Math.max(0, Math.min(1, share));
+  return (
+    <span class="pbar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s * 100)}>
+      <i style={{ transform: `scaleX(${s.toFixed(4)})`, background: tone }} />
+    </span>
+  );
+}
+
+/** Tonight's planned stop for a truck on the road, the rolling card's last line. */
+export function TonightLine({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  const place = (i: number) => w.net.places[i]!.name;
+  const stop = nightStop(w, t, c);
+  return (
+    <>
       {/* The shoulder names its ticket ahead (the diaries: a 250 FD ticket nobody was told of); the choice of a stop is the engine's (the batch's report). */}
       {/* Page batch P20, item 7: with the night's stop from the engine's plan (rolling.ts nightFirstShown), its own words. */}
       {stop && nightFirstShown(w) ? <p class="muted small tonight">{tonightLine(w, t, c, stop)}</p> : stop ? <p class="muted small">{stop.kind === "site" ? ROLLING.tonightSite(w.sites[stop.siteId - 1]!.businessId !== 0, nearestPlace(w, stop.lat, stop.lon)) : stop.kind === "town" ? PENDING.tonightTown(place(stop.place)) : stop.kind === "townNear" ? PENDING.tonightTownNear(stop.maxMi) : `${PENDING.shoulderAhead(fdFull(w.cfg.businesses.parking.shoulderFineFd))}${shoulderPointerShown(w, t, c) ? ` ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}` : ""}`}</p> : null}
-    </Card>
+    </>
   );
 }
 

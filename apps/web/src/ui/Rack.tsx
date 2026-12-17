@@ -14,7 +14,8 @@ import { Book, BrokerageTab, BrokerMoney, Carriers } from "./panels/Brokerage.js
 import { Btn, Card } from "./bits.js";
 import { ChooseHub, choosing } from "./ChooseHub.js";
 import { isNew, More, TabIcon, TeaserCard, TeaserRow } from "./More.js";
-import { Caption, IuliiaPanel, ReportCard, StepMoment, tabTop } from "./Walkthrough.js";
+import { IuliiaPanel, ReportCard, StepMoment, tabTop } from "./Walkthrough.js";
+import { CaptionStrip } from "./CaptionStrip.js";
 import { Business } from "./panels/Business.js";
 import { Company } from "./panels/Company.js";
 import { Dealer } from "./panels/Dealer.js";
@@ -157,7 +158,7 @@ export function RackBody(): JSX.Element {
   return (
     <>
       <TeaserRow />
-      <Caption />
+      <CaptionStrip />
       <ExplainSheet />
       <ConfirmSheet />
       <LimitsSheet />

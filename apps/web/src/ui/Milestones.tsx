@@ -147,7 +147,12 @@ function words(w: World, c: Company, m: Milestone, phase: "before" | "at"): { li
         button: MILESTONE.dispatcher.button,
         go: () => {
           setTab("fleet");
-          requestAnimationFrame(() => document.querySelector(".dispatcher")?.scrollIntoView({ block: "start" }));
+          requestAnimationFrame(() => {
+            // The dispatcher card folds under one line: open it, then bring it up.
+            const fold = document.querySelector<HTMLDetailsElement>(".dispatcher details.dispfold");
+            if (fold) fold.open = true;
+            document.querySelector(".dispatcher")?.scrollIntoView({ block: "start" });
+          });
         },
       };
     case "monthClose":

@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import { ordersWaitForHand, type StandingOrder } from "@lanes/engine";
+import { ordersWaitForHand, type Company, type StandingOrder, type World } from "@lanes/engine";
 import { DISPATCHER } from "../../copy.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "../../game.js";
 import { act, isPhone, me, onWorldReset, S, setSheet, useData } from "../../state.js";
@@ -13,11 +13,13 @@ import { iuliiaFirst } from "../../iuliia.js";
 import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, FLOOR_MAX_PCT, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
 import { worldScope } from "../../onboard.js";
 import { selectOnFocus, Switch } from "../fields.js";
-import { bookFirstShown, cashShareWords, defaultEmptyMi, defaultsOrders, defaultsTap, emptyRunShown, firstOrders, homeAfterLine, limitsShown, roundHoursWords, runCounted } from "../../limitsui.js";
+import { bookFirstShown, cashShareWords, didLines, defaultEmptyMi, defaultsOrders, defaultsTap, emptyRunShown, firstOrders, homeAfterLine, limitsShown, roundHoursWords, runCounted } from "../../limitsui.js";
 import { DispatcherDid, LimitsFields, openLimitsSheet, regionField } from "../LimitsUI.js";
 import { reachSheetLine, reachShown } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
-import { fdFull } from "../../format.js";
+import { cls, fdFull } from "../../format.js";
+import { COCKPIT } from "../../copy-cockpit.js";
+import { nextRoundHour } from "../../logic.js";
 import { oddsWords } from "../../rolling.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
@@ -301,8 +303,16 @@ export function DispatcherCard(): JSX.Element {
     </>
   );
   return (
-    <Card class="dispatcher" title={DISPATCHER.title} key={`${c.orders.length}:${on}:${saves}`}>
+    <Card class="dispatcher" key={`${c.orders.length}:${on}:${saves}`}>
+      {/* One line, on or off, what it did last and when it next bids, over the switch, its form and its log. */}
+      <details class="fold cockfold dispfold" open={draftDiffers(draft, base) || undefined}>
+      <summary class="tap40 displine">
+        <span class="label">{COCKPIT.dispatcher}</span> <span class={cls("chip", on ? "good" : "muted")}>{on ? COCKPIT.on : COCKPIT.off}</span>{" "}
+        <span class="small displast">{on ? `${COCKPIT.nextRound(nextRoundHour())} · ${lastDid(w, c) ?? COCKPIT.nothingYet}` : COCKPIT.offLine}</span>
+      </summary>
       {switchRow}
+      {/* dispatcher.limits, rule 6: the last five lines of its log, newest first; under the switch, above its rules. */}
+      {limits ? <DispatcherDid c={c} /> : null}
       {/* Each change lands in the draft as it's typed, so leaving the tab or flipping the switch keeps it. */}
       <div class="stack dispatcherform" onInput={record} onChange={record} onFocusIn={(e) => void raiseForField(e.target)}>
       <div class="row">
@@ -416,10 +426,16 @@ export function DispatcherCard(): JSX.Element {
           {(tap) => <Btn onClick={tap}>Defaults</Btn>}
         </TwoTap>
       </div>
-      {/* dispatcher.limits, rule 6: the last five lines of its log, newest first. */}
-      {limits ? <DispatcherDid c={c} /> : null}
+      </details>
     </Card>
   );
+}
+
+/** The dispatcher's newest log line, its reasons in brackets left out, for its one line (limitsui.ts didLines). */
+function lastDid(w: World, c: Company): string | null {
+  if (!limitsShown(w)) return null;
+  const line = didLines(w, c)[0];
+  return line ? line.replace(/\s*\([^)]*\)/g, "") : null;
 }
 
 /** dispatcher.limits: the floor eases to break-even and no further, unless the cheap way out is ticked (rules 1 and 2). */

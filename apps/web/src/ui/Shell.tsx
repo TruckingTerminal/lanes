@@ -178,7 +178,7 @@ function Sheet(): JSX.Element {
     setSheet(STOPS.reduce((best, s) => (Math.abs(stopPx(s, r) - h) < Math.abs(stopPx(best, r) - h) ? s : best), "half" as SheetStop));
   };
   return (
-    <section ref={el} class={cls("sheet", S.sheet, live !== null && "dragging")} style={live !== null ? { height: `${live}px` } : undefined} aria-label="Panel">
+    <section ref={el} class={cls("sheet", S.sheet, `ontab-${S.tab}`, live !== null && "dragging")} style={live !== null ? { height: `${live}px` } : undefined} aria-label="Panel">
       <div class="sheethandle" role="button" aria-label="Drag to resize; tap to open or close" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <span class="grip" aria-hidden="true" />
         <span class="sheetline">{sheetLine()}</span>

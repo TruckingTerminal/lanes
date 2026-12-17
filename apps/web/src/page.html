@@ -188,6 +188,56 @@ tbody tr.open td { background: color-mix(in srgb, var(--accent) 10%, transparent
 .rigstage .rig { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0 auto; max-width: 100%; }
 .rigstage.parked .rig.loop { animation-play-state: paused; }
 .rig { image-rendering: pixelated; }
+/* The Truck tab's cockpit (ui/panels/Fleet.tsx): the stage across the card with the truck's name laid on its top, the route
+   and its bar, two figures, then folds of one line each. A company with several trucks shows a row each, opening to it. */
+.cockpit { display: flex; flex-direction: column; gap: 8px; }
+.cockpit p { margin: 0; }
+.cockstage { position: relative; border-radius: var(--radius); overflow: hidden; }
+.cockstage .rigstage { width: 100%; }
+.cockstage .rigstage .window { aspect-ratio: 5 / 2; }
+.cockover { position: absolute; left: 0; right: 0; top: 0; display: grid; gap: 4px; padding: 8px 10px 28px; color: #fff; background: linear-gradient(to bottom, rgba(10, 6, 14, 0.85) 0, rgba(10, 6, 14, 0.72) 70%, transparent 100%); text-shadow: 0 1px 2px #000; }
+/* The BOOKED stamp lands on the picture's right corner, clear of the truck's name and route. */
+.cockpit .stamp:not(.inline) { left: auto; right: -4px; }
+.cockname { margin: 0; font-size: 12px; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cockroute { display: grid; gap: 5px; }
+.cockroute .cocklane { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.cockover .pbar { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.35); }
+.cocketa { align-items: center; gap: 6px; flex-wrap: nowrap; }
+.cocketa > * { white-space: nowrap; }
+.cocketa > .small.muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cocketa .small.muted { color: #fff; }
+.cocketa .fig { margin: -12px 0; color: #fff; }
+.cocketa .chip { background: rgba(10, 6, 14, 0.6); }
+.cocknow { font-size: 15px; line-height: 1.3; }
+.cockover .cocknow .bad, .cockover .cocknow .warn { text-shadow: none; padding: 0 4px; border-radius: 3px; background: rgba(10, 6, 14, 0.8); }
+.pbar { display: block; width: 100%; height: 8px; border-radius: 4px; background: var(--bg-input); border: 1px solid var(--border); overflow: hidden; }
+.pbar > i { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left center; transition: transform 250ms var(--ease-out); }
+html[data-motion="full"] .pbar > i { animation: pbar-in 250ms var(--ease-out) both; }
+@keyframes pbar-in { from { transform: scaleX(0); } }
+.cockfigs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 14px; }
+.cockfigs:empty { display: none; }
+.cockpay, .cockhours { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.cockpay .label, .cockhours .label { font-size: 11px; line-height: 14px; }
+.cockfig .num { font-family: var(--font-mono); font-size: 22px; line-height: 1.1; }
+.cockacts:empty { display: none; }
+details.cockfold { border-top: 1px solid var(--border); }
+details.cockfold > summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.cockfold[open] > summary { white-space: normal; }
+details.cockfold > :not(summary) + :not(summary) { margin-top: 6px; }
+html[data-motion="full"] details.cockfold[open] > :not(summary), html[data-motion="full"] .cockrowfold[open] > :not(summary) { animation: fold-in 200ms var(--ease-out) both; }
+@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
+html[data-motion="full"] .cockpit { animation: cock-in 220ms var(--ease-out) both; }
+@keyframes cock-in { from { opacity: 0; transform: translateY(8px); } }
+.cockrowfold > summary.cockrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; min-height: 44px; cursor: pointer; list-style: none; }
+.cockrowfold > summary.cockrow::-webkit-details-marker { display: none; }
+.cockrow .cockrowline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cockrow .pbar { grid-column: 1 / -1; height: 4px; }
+.cockrowfold[open] > summary.cockrow { margin-bottom: 8px; }
+.cockrowfold > :not(summary) + :not(summary) { margin-top: 8px; }
+.cockrowfold[open] > summary .pbar, .cockrowfold[open] > summary .cockrowline { display: none; }
+.todayfold > summary .todaylast { color: var(--text-secondary); }
+.dispfold > summary .chip { line-height: 16px; vertical-align: 1px; }
+.dispfold > summary .displast { color: var(--text-secondary); }
 /* A rig's cab repainted by hue: the cyan paint turns red, lime or grey; the white trailer keeps its colour. */
 .paint-red { filter: hue-rotate(165deg) saturate(1.1); }
 .paint-lime { filter: hue-rotate(-85deg); }
@@ -544,6 +594,22 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 /* QA item 8: a held line's stack is a column, so the row rule's flex-basis made each line 200 px tall (584 px on a phone). */
 .caption > .stack { flex: 1 1 200px; min-width: 0; gap: 4px; }
 .caption > .stack > .small { flex: none; }
+/* Julia's caption as one slim line (ui/CaptionStrip.tsx): her face at 32, the start of her line, What now? and a chevron; a
+   tap opens the rest. A caption that waits on an answer stands open, with no chevron. */
+.capstrip { display: flex; align-items: flex-start; gap: 2px; }
+.capstrip > .caption { flex: 1 1 auto; min-width: 0; }
+.capmore { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
+.capstrip:has(.btn.primary, .caption.whatnow, .returncard) .capmore { display: none; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption { flex-wrap: nowrap; align-items: center; min-height: 44px; padding-right: 0; cursor: pointer; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .portrait { width: 32px; height: 32px; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .small { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack { flex: 1 1 0; min-width: 0; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack > :not(:first-child), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .btn:not(.whatnowchip), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption > .grow, .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .capx { display: none; }
+.capstrip.shut .caption .whatnowchip { flex: none; }
+html[data-motion="full"] .capstrip.open .caption > :not(.portrait) { animation: fold-in 200ms var(--ease-out) both; }
+/* The screen's painting and its heading: the heading lies on the painting's foot, so the two take the painting's height. */
+.panelbox > .window + .stack > .panel-head:first-child { position: relative; z-index: 1; margin-top: -40px; min-height: 40px; padding: 4px 10px; border-bottom: 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-primary) 80%, transparent)); }
+.panelbox > .window + .stack > .panel-head:first-child h2 { text-shadow: 0 1px 2px #000, 0 0 8px #000; }
 .books { width: 100%; border-collapse: collapse; font-size: 13px; }
 .books td { padding: 3px 0; vertical-align: top; }
 .books td.num { text-align: right; white-space: nowrap; padding-left: 12px; }
@@ -1058,6 +1124,9 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   /* §1.6: a phone toast drops from under the top bar, never over the tab bar or a pinned action row. */
   .toast { top: calc(48px + env(safe-area-inset-top)); bottom: auto; left: 8px; right: 8px; max-width: none; }
   .window { height: 72px; }
+  .panelbox > .window:has(+ .stack > .panel-head:first-child) { height: 48px; }
+  /* On the Truck tab, above the strip's height, the sheet's line says what the cockpit under it says: the grip alone. */
+  .sheet.ontab-fleet:not(.strip) .sheetline { display: none; }
   .sheet.strip .window { display: none; }
   html[data-kit] .sheet { image-rendering: pixelated; border-image: var(--frame-sheet) var(--frame-sheet-slice) / var(--frame-sheet-width) / 0 stretch; }
   .topbar { gap: 8px; padding-left: 8px; padding-right: 8px; }

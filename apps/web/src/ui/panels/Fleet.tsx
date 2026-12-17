@@ -18,13 +18,15 @@ import { Fig } from "../Explain.js";
 import { TendersCard } from "./Contracts.js";
 import { MoneyEventRows } from "../MonthReport.js";
 import { DispatcherCard } from "./Dispatcher.js";
-import { DeliveredCard, RollingCards } from "./Rolling.js";
+import { DeliveredCard, ProgressBar, RouteLines, TonightLine } from "./Rolling.js";
 import { cycleMinAt, dayDrivenMin, emptyRun, restingUntil, weekHeldUntil } from "../../rolling.js";
 import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
+import { COCKPIT } from "../../copy-cockpit.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
-import { emptyRunWhyLine, homeRunCardLine, hubWithState, limitsShown, wonFarLine } from "../../limitsui.js";
+import { emptyRunWhyLine, homeRunCardLine, hubWithState, jobNoCardLine, limitsShown, nextThree, noticeLine, placeWithState, slotOpen, wonFarLine } from "../../limitsui.js";
+import { profitSigned } from "../../format.js";
 import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, leasePaidLines, SIT_FIGURE_HOURS, sitCostLine, sitFigure, sitWays } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
@@ -372,7 +374,7 @@ export function Fleet(): JSX.Element {
       {/* dispatcher.limits (the director's ruling 3): a truck that has sat two days, its one card first. */}
       <SatCards />
       <DeliveredCard />
-      <RollingCards />
+      {/* A loaded truck's lane, progress and ETA (the rolling card) are in its cockpit below (Rolling.tsx RouteLines). */}
       {/* Client batch 8b item 63: a further standing order, offered once at its moment. */}
       <OrderOffers />
       <TodayCard />
@@ -413,12 +415,16 @@ export function Fleet(): JSX.Element {
           </div>
         );
       })}
+      {/* One truck: its cockpit. Several: a compact row each, the selected one open to its cockpit. */}
       {trucks.map((t, idx) => (
-        <TruckCard key={t.id} t={t} idx={idx} />
+        <TruckCard key={t.id} t={t} idx={idx} many={trucks.length > 1} />
       ))}
-      <CapsLine />
-      <YardCard />
       <DispatcherCard />
+      <details class="fold cockfold yardfold">
+        <summary class="tap40">{COCKPIT.yard}</summary>
+        <CapsLine />
+        <YardCard />
+      </details>
     </Panel>
   );
 }
@@ -437,19 +443,28 @@ function TodayCard(): JSX.Element | null {
   // Page batch P16, item 5: the day a lease week closes, each truck whose minimum the loads' shares met (sitsui.ts leasePaidLines).
   const paid = leasePaidLines(w, me());
   if (!lines.length && !paid.length && !MoneyEventRows({ sinceT: midnight })) return null;
+  // The money rows stay in view; the day's other lines fold under one line that shows the newest.
+  const told = [...paid, ...lines.map((l) => l.text)];
   return (
-    <Card class="todaycard" title={TRUCK.today}>
+    <Card class="todaycard" title={told.length ? undefined : TRUCK.today}>
       {money}
-      {paid.map((x) => (
-        <p key={x} class="small leasepaid">
-          {x}
-        </p>
-      ))}
-      {lines.map((l, i) => (
-        <p key={i} class={cls("small", l.cls)}>
-          {l.text}
-        </p>
-      ))}
+      {told.length ? (
+        <details class="fold cockfold todayfold">
+          <summary class="tap40">
+            <span class="label">{TRUCK.today}</span> <span class="small todaylast">{told[0]}</span>
+          </summary>
+          {paid.map((x) => (
+            <p key={x} class="small leasepaid">
+              {x}
+            </p>
+          ))}
+          {lines.map((l, i) => (
+            <p key={i} class={cls("small", l.cls)}>
+              {l.text}
+            </p>
+          ))}
+        </details>
+      ) : null}
     </Card>
   );
 }
@@ -763,7 +778,7 @@ function TruckStage({ t, c }: { t: Truck; c: Company }): JSX.Element {
   );
 }
 
-function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
+function TruckCard({ t, idx, many }: { t: Truck; idx: number; many: boolean }): JSX.Element {
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
   const c = ownerOf(t);
@@ -868,36 +883,44 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           ) : null}
   </>
   );
-  return (
-    <Card
-      sel={t.id === S.selTruck}
-      need={`truck:${t.id}`}
-      onClick={() => {
-        selectTruck(t.id);
-        focusTruck(t);
-      }}
-    >
-      <div class="truckhead">
+  // The send-home buttons as drawn (no hooks of its own): on a truck at work they fold under "Home time"; idle, they stay out.
+  const home = tiredTrucks().includes(t) ? null : SendHomeActions({ t, card: true });
+  const homeFolded = home !== null && t.status !== "idle";
+  // A truck in default keeps its lease line in view: it has gone wrong. Otherwise the terms fold.
+  const termsShut = !inDefault;
+  const cockpit = (
+    <>
+      <div class="cockstage">
         {/* The menu system §3: the truck alive where it is, its window by what it's doing (screenwindows.ts truckWindow);
             the rig lies over the road and the yard, and rolls only while the truck rolls. */}
         <TruckStage t={t} c={c} />
-        <div>
-          <h3>
+        {/* Laid on the painting's top: the truck's name, then a loaded truck's lane, a bar that fills as it goes and the
+            ETA, or what any other truck is doing now. */}
+        <div class="cockover">
+          <h3 class="cockname">
             {/* QA's sprint pass (M4.3) and the player's long runs: the truck's own number (trucknos.ts), as the heroes, What
                 now?, Staff and the log say it, never its place in the list. */}
             Truck {truckNo(t.id)} · {TIER_NAME[t.tier]} · {TRAILER_NAME[t.trailer]}
           </h3>
-          <p class="muted">{kind}</p>
-          {/* Page batch P17, item 5: an order to go home, while it stands. */}
-          {ordered ? <p class="muted small ordered">{ordered}</p> : null}
-          {/* Page batch P20, item 8: days off ordered can be called off until they start (labor.homeRun.callOff). */}
-          <CallOffHome t={t} />
+          <RouteLines t={t} />
+          {t.status !== "loaded" || t.breakdownMin > 0 ? (
+            <p class="cocknow">
+              <StatusLine t={t} />
+              {t.breakdownMin > 0 && t.status !== "loaded" ? <span class="bad"> · stopped</span> : null}
+            </p>
+          ) : null}
         </div>
       </div>
-      <p>
-        <StatusLine t={t} />
-        {t.breakdownMin > 0 && t.status !== "loaded" ? <span class="bad"> · stopped</span> : null}
-      </p>
+      {termsShut ? null : <p class="muted">{kind}</p>}
+      <div class="cockfigs">
+        <LoadPays t={t} />
+        <HoursGauge t={t} />
+      </div>
+      <TonightLine t={t} />
+      {/* Page batch P17, item 5: an order to go home, while it stands. */}
+      {ordered ? <p class="muted small ordered">{ordered}</p> : null}
+      {/* Page batch P20, item 8: days off ordered can be called off until they start (labor.homeRun.callOff). */}
+      <CallOffHome t={t} />
       {/* Page batch P16, item 9: on the driver's days off the truck stands idle with its driver on it, so the day's-end fuel
           is charged; the idle card's line says what sitting costs a day. */}
       {limitsShown(w) && t.status === "idle" && resting(w, t) && sitCostLine(w, t) ? <p class="small sitcost">{sitCostLine(w, t)}</p> : null}
@@ -907,22 +930,11 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
       <ReachLine t={t} />
       <CurrentLines t={t} />
       <WindowsLines t={t} />
-      {/* dispatcher.limits (Q1's rule 8): the three next loads with the slot open; who holds it when taken. */}
-      <NextLoads t={t} />
-      <HoursLines t={t} />
-      <p>
-        <CrewLine t={t} />
-      </p>
-      <div class="row">
-        <span class="label">Condition</span>
-        <Bar share={cond} tone={cond > 0.6 ? "var(--accent-success)" : cond > 0.35 ? "var(--accent-warn)" : "var(--accent-danger)"} />
-        <Num>{pct(cond)}</Num>
-        <span class="label">Odometer</span>
-        <Num>{Math.round(t.odometer).toLocaleString("en-US")} mi</Num>
-      </div>
-      <TrailerLines t={t} />
+      {/* dispatcher.limits (Q1's rule 8): the three next loads with the slot open; who holds it when taken. On a truck at
+          work they fold under one line naming the first. */}
+      <NextFold t={t} />
       {/* R6: on a phone the row keeps at most its two main actions; the rest, scrap last, go under ⋯ (player2-ux.md section 1). */}
-      <div class="row" onClick={stop}>
+      <div class="row cockacts" onClick={stop}>
         {t.status === "idle" ? <Btn onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn> : null}
         {!crewed(t) ? (
           <>
@@ -934,7 +946,7 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           </>
         ) : null}
         {/* Send home on any truck, whenever the player asks (the director, 2026-11-09); the tired card has its own. */}
-        {tiredTrucks().includes(t) ? null : <SendHomeActions t={t} card />}
+        {homeFolded ? null : home}
         {/* Page batch P16, item 10(c): ⋯ is not drawn when its row holds nothing (page.html: .overflow with an empty row). */}
         {isPhone() ? (t.status === "idle" || t.status === "parked" || t.defects > 0 || (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty) ? (
           <details class="overflow">
@@ -945,13 +957,124 @@ function TruckCard({ t, idx }: { t: Truck; idx: number }): JSX.Element {
           more
         )}
       </div>
+      {homeFolded ? (
+        <details class="fold cockfold homefold" onClick={stop}>
+          <summary class="tap40">{COCKPIT.home}</summary>
+          <div class="row">{home}</div>
+        </details>
+      ) : null}
       {/* Page batch P16, item 10(c): on a phone, Return lease's opening day on the card itself, inside the lease's term. */}
       {isPhone() && t.lease === "lessor" && returnLeaseOpens(w, t) !== null ? <p class="muted small returnopens">{returnLeaseOpens(w, t)}</p> : null}
-      {/* Item 13: Scrap in a row of its own at the card's foot, apart from Sell and the rest; it asks first. */}
-      <div class="row scraprow" onClick={stop}>
-        <TruckAssetActions t={t} only="scrap" />
-      </div>
+      {/* The lease, the hours in full, the crew, wear and the trailer, under one line with the lease, condition and odometer. */}
+      <details class="fold cockfold termsfold" onClick={stop}>
+        <summary class="tap40">{COCKPIT.terms(mine ? COCKPIT.owned : COCKPIT.leased, pct(cond), Math.round(t.odometer).toLocaleString("en-US"))}</summary>
+        {termsShut ? <p class="muted">{kind}</p> : null}
+        <HoursLines t={t} />
+        <p>
+          <CrewLine t={t} />
+        </p>
+        <div class="row">
+          <span class="label">Condition</span>
+          <Bar share={cond} tone={cond > 0.6 ? "var(--accent-success)" : cond > 0.35 ? "var(--accent-warn)" : "var(--accent-danger)"} />
+          <Num>{pct(cond)}</Num>
+          <span class="label">Odometer</span>
+          <Num>{Math.round(t.odometer).toLocaleString("en-US")} mi</Num>
+        </div>
+        <TrailerLines t={t} />
+        {/* Item 13: Scrap in a row of its own at the card's foot, apart from Sell and the rest; it asks first. */}
+        <div class="row scraprow" onClick={stop}>
+          <TruckAssetActions t={t} only="scrap" />
+        </div>
+      </details>
+    </>
+  );
+  // Several trucks: a compact row (number, what it is doing, a bar while it rolls) that opens to the cockpit; the truck in
+  // focus opens, the first when none is.
+  const opened = t.id === S.selTruck || (S.selTruck === null && idx === 0);
+  return (
+    <Card
+      class={cls("cockpit", many && "cockmany")}
+      sel={t.id === S.selTruck}
+      need={`truck:${t.id}`}
+      onClick={() => {
+        selectTruck(t.id);
+        focusTruck(t);
+      }}
+    >
+      {many ? (
+        <details class="cockrowfold" open={opened}>
+          <summary class="cockrow">
+            <b class="cockrowno">Truck {truckNo(t.id)}</b>
+            <span class="cockrowline small">
+              <StatusLine t={t} />
+            </span>
+            {t.legMiles > 0 && (t.status === "loaded" || t.status === "toPickup" || t.status === "repositioning") ? <ProgressBar share={1 - t.remainingMi / t.legMiles} /> : null}
+          </summary>
+          {cockpit}
+        </details>
+      ) : (
+        cockpit
+      )}
     </Card>
+  );
+}
+
+/** What the load on the truck pays, booked: its rate times its miles, the figure the feed's Booked line gives. */
+function LoadPays({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const l = t.loadId !== null ? w.loads.get(t.loadId) : undefined;
+  if (!l || !(l.clearedRate > 0)) return null;
+  return (
+    <div class="cockpay">
+      <span class="label">{COCKPIT.pays}</span>
+      <span class="cockfig">
+        <b class="num">{fdFull(l.clearedRate * l.miles)}</b> <span class="small muted">FD · {l.clearedRate.toFixed(2)}/mi</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The driver's hours left today as a bar (HoursLines' day and week, the lesser of the two), or, off duty, when they come
+ * back. The full lines stay under the truck's terms.
+ */
+function HoursGauge({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const k = w.cfg.hos;
+  if (t.status === "idle" || t.status === "parked" || t.status === "listed" || t.status === "retired" || !crewed(t) || !(k.drivingHoursPerDay > 0)) return null;
+  const c = ownerOf(t);
+  const reset = restingUntil(w, t, c);
+  const weekHeld = weekHeldUntil(w, t, c);
+  const dayMin = k.drivingHoursPerDay * 60;
+  const weekLeft = k.cycleHours > 0 && t.cycleMin !== undefined ? k.cycleHours * 60 - cycleMinAt(w, t) : Infinity;
+  const left = reset !== null ? 0 : Math.max(0, Math.min(dayMin - dayDrivenMin(w, t), weekLeft));
+  const h = (min: number) => (Math.round((min / 60) * 10) / 10).toFixed(1);
+  const words = weekHeld !== null ? PENDING.weekRests(whenAt(w, weekHeld)) : reset !== null ? HOURS.resting(hhmm(reset)) : COCKPIT.hoursLeft(h(left), k.drivingHoursPerDay);
+  return (
+    <div class="cockhours">
+      <span class="label">{COCKPIT.hoursLabel}</span>
+      <ProgressBar share={left / dayMin} tone={left < 120 ? "var(--accent-warn)" : undefined} label={COCKPIT.hoursLabel} />
+      <span class="small">{words}</span>
+    </div>
+  );
+}
+
+/**
+ * The truck's next loads (LimitsUI.tsx NextLoads). Idle, or with a posted empty move to answer, they stand open; on a
+ * truck at work with the slot open they fold under one line, the first card's lane and profit.
+ */
+function NextFold({ t }: { t: Truck }): JSX.Element | null {
+  const w = S.game!.w;
+  const c = ownerOf(t);
+  if (!limitsShown(w) || t.status === "idle" || !slotOpen(w, t) || noticeLine(w, c, t)) return <NextLoads t={t} />;
+  const cards = nextThree(w, c, t);
+  if (!cards.length && jobNoCardLine(w, c, t, cards) === null) return <NextLoads t={t} />;
+  const first = cards[0];
+  return (
+    <details class="fold cockfold nextfold" onClick={(ev) => ev.stopPropagation()}>
+      <summary class="tap40">{first ? COCKPIT.nextLane(PENDING.nextCardLane(placeWithState(w, first.row.l.originPlace), placeWithState(w, first.row.l.destPlace)), profitSigned(first.netFd)) : COCKPIT.nextPlan}</summary>
+      <NextLoads t={t} />
+    </details>
   );
 }
 

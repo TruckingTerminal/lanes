@@ -80,7 +80,12 @@ function stripLine(w: World, c: Company, t: Truck | undefined): string {
 
 /** Opens the Truck tab's Today list, from the card's "while you were away" row. */
 function seeToday(): void {
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(".todaycard")?.scrollIntoView({ block: "start" }));
+  requestAnimationFrame(() => {
+    // Today's lines fold under one line: open them, then bring the card up.
+    const fold = document.querySelector<HTMLDetailsElement>(".todaycard details.todayfold");
+    if (fold) fold.open = true;
+    document.querySelector<HTMLElement>(".todaycard")?.scrollIntoView({ block: "start" });
+  });
 }
 
 export function ReturnCard(): JSX.Element | null {

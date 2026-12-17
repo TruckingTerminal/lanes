@@ -1,0 +1,20 @@
+/** The Truck tab's cockpit and its folds (ui/panels/Fleet.tsx, ui/panels/Dispatcher.tsx, ui/CaptionStrip.tsx). */
+export const COCKPIT = {
+  pays: "This load pays",
+  hoursLabel: "Hours left",
+  hoursLeft: (h: string, of: number) => `${h} of ${of} h today`,
+  nextLane: (lane: string, profit: string) => `Next: ${lane} · ${profit}`,
+  nextPlan: "Next: what your dispatcher does",
+  home: "Home time",
+  terms: (lease: string, condition: string, odometer: string) => `${lease} · condition ${condition} · ${odometer} mi`,
+  owned: "Owned",
+  leased: "Leased",
+  today: (n: number) => `Today · ${n} ${n === 1 ? "line" : "lines"}`,
+  yard: "The yard and your truck limits",
+  dispatcher: "Dispatcher",
+  on: "On",
+  off: "Off",
+  offLine: "the trucks wait for you",
+  nextRound: (hour: string) => `next round ${hour}`,
+  nothingYet: "nothing done yet",
+};
