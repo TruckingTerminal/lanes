@@ -747,6 +747,62 @@ html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
 /* Client batch 8b item 26 (the phone's Dealer: "RDER THE RIG (REPLACES YOUR LEASE) · 192.3", clipped at both ends): a buy
    row's buttons wrap their words inside the panel's width instead of running out of it. */
 .buy .btn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.25; }
+/* The Dealer's showroom (ui/panels/Dealer.tsx): the floors with their counts, one truck large on the painted floor under a
+   spotlight, swiped or stepped through, a film strip of the others, its price large, three figures, the one line (ready,
+   or the road toward what it takes) and the one button with cash or the loan beside it. Text never sits on the picture. */
+.dfloors { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.dfloorbtn { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-secondary); font: 600 13px/1 var(--font-body); cursor: pointer; white-space: nowrap; }
+.dfloorbtn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg-input)); color: var(--text-primary); }
+.dfloorbtn:focus-visible, .dthumb:focus-visible, .dnav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dcount { margin-left: 4px; font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); }
+.dfloorbtn.on .dcount { color: var(--accent); }
+@media (max-width: 359px) { .dfloors { gap: 4px; } .dfloorbtn { padding: 0 5px; font-size: 12px; } .dcount { margin-left: 2px; font-size: 11px; } }
+.dstage { width: 100%; border-radius: var(--radius); overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dstage .window { aspect-ratio: 2 / 1; }
+@media (max-width: 899px) { .dstage .window { aspect-ratio: 5 / 2; } }
+.dspot { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 48% 26% at 50% 86%, rgba(255, 236, 196, 0.34), transparent 72%), linear-gradient(to bottom, rgba(255, 240, 210, 0.16), transparent 55%); mix-blend-mode: screen; }
+.drig { position: absolute; left: 0; right: 0; bottom: 7%; display: flex; justify-content: center; pointer-events: none; }
+.drig::after { content: ""; position: absolute; left: calc(50% - 44%); right: calc(50% - 44%); bottom: -3px; height: 10px; background: radial-gradient(ellipse at center, rgba(8, 5, 12, 0.55), transparent 70%); z-index: -1; }
+.dstage .drig .rig { position: static; margin: 0; max-width: none; }
+.dempty { position: absolute; left: 12px; right: 12px; top: 50%; margin: 0; transform: translateY(-50%); padding: 8px 12px; border-radius: var(--radius); background: rgba(10, 6, 14, 0.82); color: #fff; text-align: center; }
+.dnav { position: absolute; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; background: rgba(10, 6, 14, 0.72); color: #fff; font: 600 26px/1 var(--font-body); cursor: pointer; }
+.dnav.prev { left: 6px; } .dnav.next { right: 6px; }
+@media (hover: hover) { .dnav:hover { background: rgba(10, 6, 14, 0.9); border-color: var(--accent); } }
+.dstrip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; padding-bottom: 2px; }
+.dthumb { flex: none; display: grid; justify-items: center; gap: 1px; width: 84px; min-height: 44px; padding: 5px 4px 3px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-secondary); font: 11px/1.2 var(--font-body); cursor: pointer; scroll-snap-align: center; }
+.dthumb .rig { width: 64px; height: 24px; }
+.dthumb.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-input)); color: var(--text-primary); }
+.dthumbname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dthumbprice { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.dhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 12px; }
+.dname { flex: 1 1 180px; min-width: 0; }
+.dname h3 { margin: 0; font-size: 18px; line-height: 1.2; }
+.dname p { margin: 2px 0 0; }
+.dprice { display: grid; justify-items: end; text-align: right; }
+.dprice .num { font: 600 30px/1.05 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.dprice .fig { padding: 0; }
+.dprice > .small { margin-top: 3px; }
+.dpick { gap: 6px; }
+.dpick .seg { flex-wrap: wrap; }
+.dpick .btn.sm { min-height: 44px; }
+.dfigs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.dfig { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.dfig .num { font: 600 16px/1.15 var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dready { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent-success) 16%, transparent); color: var(--text-primary); font-weight: 600; }
+.dready::before { content: ""; display: inline-block; width: 6px; height: 11px; margin: 0 10px 2px 2px; border: solid var(--accent-success); border-width: 0 3px 3px 0; transform: rotate(45deg); vertical-align: middle; }
+.dline .goalroad { margin: 0; }
+.buyrow { align-items: center; gap: 8px; }
+.buyrow > .btn.primary { flex: 1 1 200px; min-height: 48px; }
+.payseg .btn.sm { min-height: 44px; min-width: 64px; }
+html[data-motion="full"] .drig.from-l { animation: drig-l 240ms var(--ease-out) both; }
+html[data-motion="full"] .drig.from-r { animation: drig-r 240ms var(--ease-out) both; }
+html[data-motion="full"] .dview { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="full"] .dprice .num { animation: dprice-land 220ms var(--ease-snap) both; }
+html[data-motion="full"] .dready { animation: reserve-in 220ms var(--ease-out) both; }
+html[data-motion="calm"] :is(.drig.from-l, .drig.from-r, .dview) { animation: reserve-in 120ms ease-out both; }
+@keyframes drig-l { from { opacity: 0; transform: translateX(-45%); } }
+@keyframes drig-r { from { opacity: 0; transform: translateX(45%); } }
+@keyframes dprice-land { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
 /*
  * The title's menu (page batch P33). A soft darkening at the painting's foot seats the plates (the truck, the road and
  * the logo stay clear). The main action is one large plate, the 2 px grid drawn at 3 px, ringed in apricot: the word in

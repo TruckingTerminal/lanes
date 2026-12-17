@@ -142,7 +142,7 @@ export interface Goal {
 const cashOf = (w: World, c: Company): number => w.ledger.balance(companyAccount(c.id));
 const keyOf = (x: ShownTruck): string => x.open;
 
-function truckGoal(w: World, c: Company, x: ShownTruck, replacing: boolean): Goal {
+export function truckGoal(w: World, c: Company, x: ShownTruck, replacing: boolean): Goal {
   const plan = buyPlan(w, c, x.price, replacing, x.col);
   const loan = plan.loan && !plan.cashOnly ? plan.loan : null;
   const hold = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
