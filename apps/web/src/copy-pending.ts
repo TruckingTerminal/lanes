@@ -196,6 +196,9 @@ const idleWords = (hours: number): string => (hours === 24 ? "a day" : `${hours}
 /** reach.perDay of a figure with no number in the line: "this far again", "half this far again", "2 times this far again". */
 const stepAgain = (perDay: number, what: string): string => (perDay === 1 ? `${what} again` : perDay === 0.5 ? `half ${what} again` : `${perDay} times ${what} again`);
 
+/** dispatcher.limits.fairTurn (dispatcherLimits.ts lookLine): the trucks take their turns at a look, the longest wait first. */
+const FAIR_TURN_WORDS = "When several trucks want the same load in the same minute, the one that has waited longest for a load picks first.";
+
 /** whenIdle's words, shared with readyWhenIdle (client batch 7b), so the two can't drift apart. */
 const PENDING_WHEN_IDLE = (truck: number): string => `once truck ${truck} is idle`;
 
@@ -360,13 +363,17 @@ export const PENDING = withGrammar({
       : `Every ${every} hours, and at ${rounds} before the bids, your dispatcher books the load in reach paying the truck most whose Book now is at least its floor then plus this margin. The floor eases while it has no load, fully by ${idleH} hours. It never bids under Book now`,
   // `every`, bookNow.autoEveryHours with Book now first (else null); `hours`, windows.planAheadHoursHuman with
   // windows.planFromUsual (else null); `ahead`, dispatcher.limits.readyAheadDays.
-  guideRounds: (rounds: string, every: number | null, hours: number | null, ahead: number, after = false): string[] => [
-    `<b>When it works.</b> The bids clear at ${rounds}.${every !== null ? ` With the order to book at Book now, your dispatcher also looks every ${every} hours, and at each round before the bids${after ? " and once its new loads post" : ""}.` : ""}`,
+  // `fair`, dispatcher.limits.fairTurn with the limits on: the trucks' turns at a look (dispatcherLimits.ts lookLine), in
+  // fairTurnWords.
+  guideRounds: (rounds: string, every: number | null, hours: number | null, ahead: number, after = false, fair = false): string[] => [
+    `<b>When it works.</b> The bids clear at ${rounds}.${every !== null ? ` With the order to book at Book now, your dispatcher also looks every ${every} hours, and at each round before the bids${after ? " and once its new loads post" : ""}.` : ""}${fair ? ` ${FAIR_TURN_WORDS}` : ""}`,
     // Page batch P23, item 5: the late free time is the one the plan counts with each dock's time at its longest, not a
     // time the truck cannot pass (windows.ts freeOf).
     ...(hours !== null ? [`A truck on a job is planned once its usual free time is within ${hours} hours. That time counts each dock at the middle of its range. The truck takes only loads it could make from a late time, each dock at its longest, though it can run later.`] : []),
     ...(ahead > 0 ? [`An idle truck also reads the loads ready by the end of ${ahead === 1 ? "the next day" : `the next ${ahead} days`}, and the wait at the pickup counts against them.`] : []),
   ],
+  // dispatcher.limits.fairTurn (dispatcherLimits.ts lookLine), the guide's sentence: FAIR_TURN_WORDS.
+  fairTurnWords: FAIR_TURN_WORDS,
   guideNightTown: (fd: string, odds: string) => ` A new company starts with it ticked. Off, a truck with no legal stop in reach sleeps on the shoulder: a ${fd} FD ticket if a patrol comes by, ${odds}`,
   // Page batch P24, item 3: `noFuel`, labor.homeRun.noIdleFuelOnDaysOff: no idle fuel for a whole day off, one that begins
   // with the driver already off (labor.ts offAtHomeTrucks), so not the day days off are ordered.
@@ -2809,6 +2816,13 @@ export const PENDING = withGrammar({
     `${missed} ${missed === 1 ? "payment" : "payments"} missed: the loan on ${truck === null ? "the truck on order" : `truck ${truck}`} defaults on ${date} if the next one misses, with a week then to pay what is owed and a late fee.`,
   financeMissedCure: (n: number, all: number) => `${n} payment missed. ${all} in all and the loan defaults, with a week then to pay what is owed and a late fee.`,
   dealerMissedCure: (n: number) => `Miss ${n} payments and the loan defaults: you then have a week to pay what is owed and a late fee, or the lender takes the truck.`,
+  // A brokerage in debt (Company.role "broker") has no truck to sell or park: its moves on the debt line (copy.ts DEBT.line,
+  // and with the Reserve counted in place of RESERVE.debtMoves; logic.tsx attentionItems) and on its Needs you row; that
+  // row's button, and the low-cash row's, open Money, where Move money is, in place of What now?, which answers for the
+  // carrier only (ui/WhatNow.tsx).
+  debtMovesBroker: "Post the loads shippers offer you, collect what you're owed, or move money over from your carrier.",
+  debtMovesBrokerReserve: "Post the loads shippers offer you, collect what you're owed, or move money over from your carrier. Moving FD between cash and the Reserve doesn't change the sum.",
+  debtBrokerButton: "Money",
   // Page batch P31, item C: the low-cash line, against what the next weekly check will charge (ledger.ts weekBills).
   cashLowBills: (cash: string, bills: string, day: string) => `Cash is low: ${cash} FD against about ${bills} FD of bills at the weekly check on ${day}.`,
   // Money's "This week's costs": a row for each bill the check charges, and their sum with the day.

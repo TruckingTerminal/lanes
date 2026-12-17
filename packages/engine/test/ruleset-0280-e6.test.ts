@@ -359,6 +359,7 @@ describe("item 5: fleetWouldBook", () => {
     const w = world();
     const { c, trucks } = carrier(w, [HOME, FLOOR, BOOK], 2);
     const [a, b] = trucks as [Truck, Truck];
+    a.idleSinceT -= HOUR; // the longer wait: first in the look's line (dispatcher.limits.fairTurn)
     const L = load(w, { bookNow: 6 });
     const M = load(w, { bookNow: 4.5 });
     // Each alone: the same load for both.
@@ -381,6 +382,7 @@ describe("item 5: fleetWouldBook", () => {
     const w = world();
     const { c, trucks } = carrier(w, [HOME, FLOOR, BOOK], 2);
     const [a, b] = trucks as [Truck, Truck];
+    a.idleSinceT -= HOUR; // the longer wait: first in the look's line (dispatcher.limits.fairTurn)
     const L = load(w, { bookNow: 6 });
     const ans = fleetWouldBook(w, c);
     expect(ans.get(a.id)?.loadId).toBe(L.id);
@@ -395,6 +397,7 @@ describe("item 5: fleetWouldBook", () => {
     const w = world();
     const { c, trucks } = carrier(w, [HOME, FLOOR, BOOK], 2);
     const [a, b] = trucks as [Truck, Truck];
+    a.idleSinceT -= HOUR; // the longer wait: first in the look's line (dispatcher.limits.fairTurn)
     const L = load(w, { bookNow: 6 });
     const M = load(w);
     const ts = lookTimesToRound(w, c);

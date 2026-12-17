@@ -99,6 +99,92 @@ export const readyWaitFloorOn = (w: World, c: Company): boolean => limitsOn(w, c
  */
 export const lookAfterRoundOn = (w: World, c: Company): boolean => bookNowFirstOn(w, c) && w.cfg.dispatcher.limits.lookAfterRound?.enabled === true;
 
+/** dispatcher.limits.fairTurn: the switch on, with the limits on (lookLine). */
+export const fairTurnOn = (w: World): boolean => w.cfg.dispatcher.limits.fairTurn?.enabled === true && w.cfg.dispatcher.limits.enabled;
+
+/** murmur3's finish: every bit of the input moves every bit of the output. */
+function fmix32(h: number): number {
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * dispatcher.limits.fairTurn's order between trucks with equal waits at the look at minute `t`: a hash of the world's seed,
+ * the minute and the truck's id, a whole number from 0 to 2^32 - 1. Takes no number from the world's random streams.
+ */
+export function turnDraw(w: World, t: number, truckId: number): number {
+  let h = fmix32((w.seed >>> 0) ^ 0x9e3779b9);
+  h = fmix32(h ^ (Math.floor(w.seed / 0x1_0000_0000) >>> 0));
+  h = fmix32(h ^ (t >>> 0));
+  h = fmix32(h ^ (Math.floor(t / 0x1_0000_0000) >>> 0));
+  return fmix32(h ^ Math.imul(truckId, 0x165667b1));
+}
+
+/**
+ * The minute from which the truck has waited for a load as the look at minute `t` reads it: noLoadFor's sinceT, or null for
+ * a truck the clock does not run for, one holding a load or booked ahead, and one whose clock starts after `t`.
+ */
+export function waitSinceAt(w: World, truck: Truck, t: number): number | null {
+  const no = noLoadFor(w, truck);
+  return no !== null && no.sinceT <= t ? no.sinceT : null;
+}
+
+/**
+ * dispatcher.limits.fairTurn: the trucks given, in the order the look at minute `t` takes them: those waiting for a load
+ * (waitSinceAt) first, the longest wait first, equal waits by turnDraw, then by id; after them every other truck in the
+ * order given. Read by the look (lookLine) and by board.ts fleetWouldBook, so the two take a company's trucks alike.
+ */
+export function waitLine(w: World, trucks: readonly Truck[], t: number): Truck[] {
+  const waiting: { truck: Truck; since: number; draw: number }[] = [];
+  const rest: Truck[] = [];
+  for (const truck of trucks) {
+    const since = waitSinceAt(w, truck, t);
+    if (since === null) rest.push(truck);
+    else waiting.push({ truck, since, draw: turnDraw(w, t, truck.id) });
+  }
+  waiting.sort((a, b) => a.since - b.since || a.draw - b.draw || a.truck.id - b.truck.id);
+  return [...waiting.map((x) => x.truck), ...rest];
+}
+
+/** One turn of a look for Book now: a company and one of its trucks. */
+export interface LookTurn {
+  c: Company;
+  truck: Truck;
+}
+
+/**
+ * The turns of a look for Book now (board.ts autoBook, lookBeforeRound) with dispatcher.limits.fairTurn on: every company in
+ * the order it was formed, each with its trucks in their own order; then the human companies' turns, as many as their
+ * trucks, are dealt out again in their places, the human companies' trucks in one line (waitLine at now). Every AI
+ * company's turns keep their places. Null with the switch off or fewer than two human companies' trucks: the look then
+ * takes the companies in turn, each its trucks in their own order, as the turns would.
+ */
+export function lookLine(w: World): LookTurn[] | null {
+  if (!fairTurnOn(w)) return null;
+  let people = 0;
+  for (const c of w.companies) if (c.human) people += w.trucksByCompany.get(c.id)?.length ?? 0;
+  if (people < 2) return null;
+  const turns: LookTurn[] = [];
+  const slots: number[] = [];
+  const theirs: Truck[] = [];
+  for (const c of w.companies) {
+    for (const truck of w.trucksByCompany.get(c.id) ?? []) {
+      if (c.human) {
+        slots.push(turns.length);
+        theirs.push(truck);
+      }
+      turns.push({ c, truck });
+    }
+  }
+  const line = waitLine(w, theirs, w.t);
+  slots.forEach((s, i) => {
+    const truck = line[i]!;
+    turns[s] = { c: w.companies[truck.companyId - 1]!, truck };
+  });
+  return turns;
+}
+
 /** Rule 3's radius for a company: its region order's, or the default; null is anywhere. */
 export function regionRadiusMi(w: World, c: Company): number | null {
   const o = c.orders.find((x): x is Extract<StandingOrder, { kind: "region" }> => x.kind === "region");

@@ -568,7 +568,8 @@ export const MONEY = {
 
 /** The debt line on the badge and Money (engineering's, for the writer): the engine's own figures (figures.ts debtCountdown). */
 export const DEBT = {
-  line: (cash: string, limit: string, n: number, of: number, day: string) => `You're ${cash} FD in the red, past the ${limit} FD line. ${n} of ${of} weekly checks in debt; the next is ${day}. Get loads moving, sell or park a truck, or put money in.`,
+  /** `moves`: what the company can do; a brokerage's are PENDING.debtMovesBroker. */
+  line: (cash: string, limit: string, n: number, of: number, day: string, moves = "Get loads moving, sell or park a truck, or put money in.") => `You're ${cash} FD in the red, past the ${limit} FD line. ${n} of ${of} weekly checks in debt; the next is ${day}. ${moves}`,
   count: (n: number, of: number, day: string) => `${n} of ${of} weekly checks in debt; the next is ${day}.`,
   /** R9's badge row (engineering's, for the writer): the figure and the count; its What now? button gives the move. */
   badge: (cash: string, n: number, of: number, day: string) => `You're ${cash} FD in the red: ${n} of ${of} weekly checks in debt; the next is ${day}.`,

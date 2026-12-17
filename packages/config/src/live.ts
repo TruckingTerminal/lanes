@@ -418,6 +418,9 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "dispatcher.limits.readyWaitFloor.enabled": true,
   // At a round's hour the look for Book now also runs after the round's new freight is posted (board.ts autoBook).
   "dispatcher.limits.lookAfterRound.enabled": true,
+  // In each look for Book now the human companies' trucks take their turns in one line, the longest wait for a load first;
+  // the AI companies keep their places (dispatcherLimits.ts lookLine).
+  "dispatcher.limits.fairTurn.enabled": true,
   // canMake's clock knows a resting truck's duty reset, so its free times stand still through the rest (windows.ts Run.start).
   "windows.restUntilReset": true,
   // A night in a town is taken once for a stay: a truck that has not driven since stays in that town, its leg's miles

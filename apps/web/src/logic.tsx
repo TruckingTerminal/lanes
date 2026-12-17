@@ -398,7 +398,10 @@ export function attentionItems(): Attention[] {
     // rather than keeping the first line's figure.
     const d = debtCountdown(w, c);
     const together = reserveDebtLine(w, c);
-    out.push({ key: `debt:${d.n}`, text: together ? `${together} ${RESERVE.debtMoves}` : DEBT.line(fdFull(-bal), fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, dateLabel(d.nextDay)), tone: "bad", fix: money });
+    // A brokerage has no truck to sell or park: its own moves.
+    const broker = c.role === "broker";
+    const moves = together ? (broker ? PENDING.debtMovesBrokerReserve : RESERVE.debtMoves) : undefined;
+    out.push({ key: `debt:${d.n}`, text: together ? `${together} ${moves}` : DEBT.line(fdFull(-bal), fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, dateLabel(d.nextDay), ...(broker ? [PENDING.debtMovesBroker] : [])), tone: "bad", fix: money });
   } else if (bills.fd > 0 && bal < 2 * bills.fd) {
     out.push({ key: "cash", text: PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day)), tone: "warn", fix: money });
   }
@@ -576,7 +579,11 @@ function needsInView(fleet: boolean): Need[] {
   // is their button: it names the one move that helps most (nextstep.ts).
   if (windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd) {
     const d = debtCountdown(w, c);
-    out.push({ key: `debt:${d.n}`, text: reserveDebtLine(w, c) ?? DEBT.badge(fdFull(-bal), d.n, d.of, dateLabel(d.nextDay)), tab: "money", target: ".cashcard", button: NEEDS.whatNow, run: askWhatNow, icon: "money", first: true, dueMin: d.nextDay * w.cfg.time.gameMinutesPerDay });
+    const together = reserveDebtLine(w, c);
+    const text = together ?? DEBT.badge(fdFull(-bal), d.n, d.of, dateLabel(d.nextDay));
+    // A brokerage: its own moves, and its button opens Money (What now? answers for the carrier only).
+    if (c.role === "broker") out.push({ key: `debt:${d.n}`, text: `${text} ${together ? PENDING.debtMovesBrokerReserve : PENDING.debtMovesBroker}`, tab: "money", target: ".cashcard", button: PENDING.debtBrokerButton, icon: "money", first: true, dueMin: d.nextDay * w.cfg.time.gameMinutesPerDay });
+    else out.push({ key: `debt:${d.n}`, text, tab: "money", target: ".cashcard", button: NEEDS.whatNow, run: askWhatNow, icon: "money", first: true, dueMin: d.nextDay * w.cfg.time.gameMinutesPerDay });
   }
   // The Reserve (UX next-screens §3.8): cash under zero while it holds FD, its button withdrawing what cash is short (with
   // the count running, ranked with it; the Reserve covering it, the director's §15 tier-2 line); and the close window.
@@ -600,7 +607,7 @@ function needsInView(fleet: boolean): Need[] {
   const dip = bal >= 0 ? cashDipAhead(w, c) : null;
   if (dip) out.push({ key: `net30:${dip.day}`, text: PENDING.net30Warn(dateLabel(dip.day), fdFull(dip.lowFd), dateLabel(dip.landsDay)), tab: "money", target: ".net30", button: PENDING.net30WarnButton, run: () => setTab("money"), icon: "money", dueMin: dip.day * w.cfg.time.gameMinutesPerDay });
   for (const a of attentionItems()) {
-    if (a.key === "cash") out.push({ key: a.key, text: a.text, tab: "money", target: ".cashcard", button: NEEDS.whatNow, run: askWhatNow, icon: "money" });
+    if (a.key === "cash") out.push(c.role === "broker" ? { key: a.key, text: a.text, tab: "money", target: ".cashcard", button: PENDING.debtBrokerButton, icon: "money" } : { key: a.key, text: a.text, tab: "money", target: ".cashcard", button: NEEDS.whatNow, run: askWhatNow, icon: "money" });
     if (!fleet) continue;
     if (a.key === "dispatch") out.push({ key: a.key, text: a.text, tab: "fleet", target: `[data-need="${a.key}"]`, button: NEEDS.hireDispatcher, run: goStaff, icon: "staff" });
   }

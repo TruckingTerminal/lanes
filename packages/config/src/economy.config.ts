@@ -2407,6 +2407,15 @@ export const economyConfig = {
       // looked for. Off: such a company's next look after the round is the next one on the bookNow.autoEveryHours grid.
       // Optional in the type, so a config written before it reads as off.
       ...({ lookAfterRound: { enabled: false } } as { lookAfterRound?: { enabled: boolean } }),
+      // fairTurn (human companies; with the limits on): in each look for Book now, between rounds and at a round (board.ts
+      // autoBook, lookBeforeRound), the human companies' trucks take their turns in one line: those waiting for a load the
+      // longest wait first (dispatcherLimits.ts noLoadFor's start), equal waits by a hash of the world's seed, the minute and
+      // the truck, then every other such truck as it comes; each truck takes its own best load as its company's look gives
+      // it. The line is dealt into the places the human companies' trucks hold in the order companies were formed; every AI
+      // company keeps its places (dispatcherLimits.ts lookLine). Off, or fewer than two human companies' trucks: each company
+      // in the order it was formed, its trucks in their own order. Optional in the type, so a config written before it reads
+      // as off.
+      ...({ fairTurn: { enabled: false } } as { fairTurn?: { enabled: boolean } }),
       // readyAheadDays (ruling 1 rule 5; human companies the limits bind): an idle truck's dispatcher also reads the loads
       // ready by the end of this many game days past the round's (or the look's) day, for bids and for bookings, and the
       // hours the truck would wait at the pickup for the ready time count against the load in its ranking at the dock
