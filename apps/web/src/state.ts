@@ -15,6 +15,7 @@ import { TUTORIAL } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber, truckWordsIn } from "./trucknos.js";
 import { datedReason } from "./leaseui.js";
+import { actionCue, play } from "./sound.js";
 
 /**
  * The screen's shared state: which world is on screen, what is selected, and the
@@ -807,6 +808,12 @@ function actsFor(a: Action, as: "brokerage" | "carrier" | undefined): "brokerage
   return g.w.trucks[id - 1]?.companyId === g.carrier.id ? "carrier" : undefined;
 }
 
+/** An order that went through: its sound, if it has one (sound.ts actionCue: a booking, a truck bought, a hire). */
+function cueFor(a: Action): void {
+  const cue = actionCue(a.type);
+  if (cue) play(cue);
+}
+
 export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "carrier"): void {
   const g = S.game!;
   const as = actsFor(a, as0);
@@ -817,6 +824,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
     persistTest(true);
     if (r.ok) {
       toast(ok);
+      cueFor(a);
       if (said) saidHook(said);
     } else toast(refusalWords(r.reason), true);
     bumpData();
@@ -829,6 +837,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
   g.submit(a, as).then(
     (r) => {
       S.okText.set(r.s, ok);
+      cueFor(a);
       toast(`Sent: ${describe(a)}. In effect at ${hhmm(r.at)} (${realUntil(g.msUntil(r.at))}).`);
       if (said) saidHook(said);
       bumpData();
@@ -853,6 +862,7 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
     if (S.testWatching || g.broken) return { ok: false, reason: S.testWatching ? PENDING.testWatching : PENDING.testBroken };
     const r = g.act(a, as);
     persistTest(true);
+    if (r.ok) cueFor(a);
     bumpData();
     return r.ok ? { ok: true, at: null } : { ok: false, reason: refusalWords(r.reason) };
   }
@@ -860,6 +870,7 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
   try {
     const r = await g.submit(a, as);
     S.okText.set(r.s, ok);
+    cueFor(a);
     bumpData();
     return { ok: true, at: r.at };
   } catch (e) {

@@ -17,6 +17,8 @@ import { RULESET, TestGame, type StartKind } from "./game.js";
 import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
+import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
+import { payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
 import { deliveredCash, lessorRowsOf, nightStop, noteSettled, ticketWithPointer, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
 import { worldScope } from "./onboard.js";
@@ -112,6 +114,8 @@ function showGame(s: Session): void {
     saveVisit(s.w, s.player);
   }
   S.screen = { kind: "game" };
+  // What a world says as it opens (its waiting items, a replay's events) is silent; the return card's figure is not.
+  hushSound(2500);
   bumpData();
   if (!looping) {
     looping = true;
@@ -159,6 +163,8 @@ function onEvent(s: Session, e: GameEvent): void {
       const load = w.loads.get(e.loadId);
       const winning = e.kind === "won" ? e.rate : e.winningRate;
       iuliiaSay(e.kind === "won" ? "result:won" : e.winningRate === null ? "result:nobody" : "result:lost");
+      const cue = rebuilding ? null : eventCue(e.kind, true);
+      if (cue) play(cue);
       S.result = { won: e.kind === "won", loadId: e.loadId, from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], rate: e.kind === "won" ? e.rate : mine.rate, winning, be: mine.be, total: e.kind === "won" && load ? e.rate * load.miles : 0, seen: false, winnerId: e.kind === "lostBid" && load && load.carrierId ? load.carrierId : undefined, lost: e.kind === "lostBid" && winning !== null && load ? { loadId: e.loadId, truckId: e.truckId, profitAtWinningFd: profitOver(w, w.trucks[e.truckId - 1], winning, mine.be, load.miles, load), round: w.round } : undefined, why: e.kind === "lostBid" && load ? lostWhy(w, load, { truckId: e.truckId, rate: mine.rate }) : null };
     }
   }
@@ -242,6 +248,11 @@ function onEvent(s: Session, e: GameEvent): void {
       // The pay card says it large where it opens in view (the Truck tab, the sheet up): no toast over it, and the spark
       // to the cash flies from its figure. Elsewhere, or behind another card, the toast as before.
       const inView = S.delivered === card && S.tab === "fleet" && !(isPhone() && S.sheet === "strip");
+      // The pay cue runs with the card's figure (ui/panels/Rolling.tsx PayHero); out of view, with the toast. Once a card.
+      if (!inView) {
+        const profit = payFigures(card).profit;
+        play(profit < -0.5 ? "loss" : "pay", { size: paySize(profit), key: `pay:${card.key}` });
+      }
       if (!inView)
         toast(
           cashCard
@@ -259,6 +270,10 @@ function onEvent(s: Session, e: GameEvent): void {
   if (e.kind === "leaseMinimum") push(s, leaseMinimumLine(w, e), "warn");
   if (e.kind === "lostBid") push(s, FEED.lost(...ends(e.loadId, e.origin, e.dest), e.rate.toFixed(2), e.winningRate !== null ? e.winningRate.toFixed(2) : null), "warn");
   // R9: one at or over guard.newsFd is a money event (books.ts), in the money style on Today; the ticker keeps its line.
+  if (e.kind === "breakdown" && s === S.game && !rebuilding) {
+    const cue = eventCue(e.kind, false);
+    if (cue) play(cue);
+  }
   if (e.kind === "breakdown") push(s, `Breakdown on truck ${truckNo(e.truckId)}${e.repairFd ? `: ${fd(e.repairFd)} FD repair bill` : " (lessor pays)"}`, e.repairFd >= s.w.cfg.guard.newsFd ? "bad money" : "bad");
   if (e.kind === "truckDelivered") {
     const t = w.trucks[e.truckId - 1];
@@ -305,6 +320,8 @@ function onEvent(s: Session, e: GameEvent): void {
 async function boot(): Promise<void> {
   installTheme();
   loadTheme();
+  initSound(); // the sounds (sound.ts): a context on the first tap or key, silent off the game screen and while hidden
+  soundScene(() => ({ inGame: S.screen.kind === "game" && Boolean(S.game?.player), fast: S.game?.kind === "test" && S.speed >= SPEEDS.length - 2, returning: Boolean(S.returnCard) }));
   initMotion(); // the Motion setting (the menu system §2.6): <html data-motion>, from the system until the player chooses
   // The menu system §2.4: a cost leaving the player's cash, as it happens, shows in the chip under the cash.
   // Batch M2 (QA: "−1,953 FD · 8 costs" beside the toast's "1,533 FD yours" read as a second loss): a delivery's own
@@ -691,8 +708,11 @@ async function resync(): Promise<void> {
 /** Daily bookkeeping for the screen: the cash sparkline and the freight-cycle headlines. */
 /** Each of your trucks as the screen last saw it, for the pay line of a delivery that happens between frames (rolling.ts). */
 const beforeDelivery = new Map<number, TruckBefore>();
+/** Each of the player's trucks' status as last seen, for the roll and arrive cues. */
+const lastStatus = new Map<number, string>();
 onWorldReset(() => {
   beforeDelivery.clear();
+  lastStatus.clear();
   firstBidSped = true;
   soundSeen = null;
 });
@@ -740,6 +760,9 @@ function observe(s: Session): void {
       // Who last drove each truck, while this page watched: What now? names a driver who has gone only when one did.
       const d = t.driverId ? staffById(w, t.driverId) : null;
       if (d && !d.owner) S.lastDriver.set(t.id, d.name);
+      const cue = statusCue(lastStatus.get(t.id), t.status);
+      lastStatus.set(t.id, t.status);
+      if (cue && !rebuilding) play(cue);
       iuliiaOnChange(`truck:${t.id}`, t.status, t.status === "loaded" ? "truck:rolling" : t.status === "idle" && c.firstHandBidDay === null ? "truck:waiting" : null);
       const worn = t.lease === "owned" && condition(w.cfg, t) < w.cfg.wear.rebuildMaxCondition;
       iuliiaOnChange(`worn:${t.id}`, worn, worn ? "truck:worn" : null);

@@ -2,6 +2,7 @@ import { costChip, costChipText, onCostChip } from "../moneymotion.js";
 import { KitIcon } from "./KitIcon.js";
 import { MENUS } from "../copy-menus.js";
 import { motion, MOTIONS, setMotion, type Motion } from "../motion.js";
+import { setSoundLevel, soundLevel, SOUND_LEVELS, type SoundLevel } from "../sound.js";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { companyAccount, type Company } from "@lanes/engine";
@@ -307,6 +308,7 @@ function Menu(): JSX.Element {
       <div class="menudd-list">
         {rows.filter((r) => r.key === "title" || r.key === "fs").map(row)}
         <MotionSetting />
+        <SoundSetting />
         {rows.filter((r) => r.key !== "title" && r.key !== "fs").map(row)}
       </div>
     </details>
@@ -363,6 +365,40 @@ export function MotionChoice({ now, pick }: { now: Motion; pick: (m: Motion) => 
         ))}
       </div>
       <span class="muted small">{MENUS.motionHelp}</span>
+    </div>
+  );
+}
+
+/** The Sound setting: Off · Low · On, kept on this device; choosing Low or On plays the pay sound at that level. */
+function SoundSetting(): JSX.Element {
+  useData();
+  return (
+    <SoundChoice
+      now={soundLevel()}
+      pick={(l) => {
+        setSoundLevel(l);
+        bumpData();
+      }}
+    />
+  );
+}
+
+/** The Sound row, built as the Motion row is: its label, one joined control of three, a line of help. */
+export function SoundChoice({ now, pick }: { now: SoundLevel; pick: (l: SoundLevel) => void }): JSX.Element {
+  return (
+    <div class="motionset soundset" role="group" aria-label={MENUS.soundLabel}>
+      <span class="label motionlabel">
+        <PixelMark name="sound" />
+        {MENUS.soundLabel}
+      </span>
+      <div class="seg motionseg">
+        {SOUND_LEVELS.map((l) => (
+          <button type="button" key={l} class={cls("segbtn", now === l && "on")} aria-pressed={now === l} onClick={() => pick(l)}>
+            {MENUS.soundChoice[l]}
+          </button>
+        ))}
+      </div>
+      <span class="muted small">{MENUS.soundHelp}</span>
     </div>
   );
 }

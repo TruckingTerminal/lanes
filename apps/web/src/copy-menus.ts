@@ -7,6 +7,10 @@ export const MENUS = {
   motionLabel: "Motion",
   motionChoice: { full: "Full", calm: "Calm", still: "Still" } as const,
   motionHelp: "Full plays every scene and flourish. Calm keeps only quick fades. Still moves nothing. It starts at your device's own setting.",
+  // The Sound setting, under Motion: its label, its three choices, and the help under them.
+  soundLabel: "Sound",
+  soundChoice: { off: "Off", low: "Low", on: "On" } as const,
+  soundHelp: "Short sounds for a booking, the road and the pay. A phone buzzes too.",
   // §2.3 The stamps' words, drawn over the ink ring (short, capitals, Pixelify Sans).
   stampBidIn: "BID IN",
   stampBooked: "BOOKED",

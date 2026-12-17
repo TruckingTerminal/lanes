@@ -16,6 +16,7 @@ import { COCKPIT } from "../../copy-cockpit.js";
 import { PAYDAY } from "../../copy-payday.js";
 import { moving } from "../../motion.js";
 import { CountUp } from "../CountUp.js";
+import { play, paySize } from "../../sound.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { StepMoment, stepIntoView } from "../Walkthrough.js";
@@ -228,6 +229,10 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
   const when = d.limits?.when ?? null;
   const held = d.limits ? wholeLine(d.line).held : 0;
   const cause = loss ? biggestCost(d) : null;
+  // The drawer with the figure's count-up, once a card (main.tsx plays it with the toast when the card opens out of view).
+  useEffect(() => {
+    play(loss ? "loss" : "pay", { size: paySize(profit), key: `pay:${d.key ?? stamp}` });
+  }, [stamp]);
   return (
     <div class="payhero">
       <p class="payhead">

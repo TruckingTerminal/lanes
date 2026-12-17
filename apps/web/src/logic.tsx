@@ -75,6 +75,7 @@ import { economyConfig } from "@lanes/config";
 import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
+import { play } from "./sound.js";
 import { firstOrders, limitsShown, nextLookHH, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf, wouldBookOf } from "./limitsui.js";
 import { askStopRuns, canStopRuns, openLimitsSheet, stopRunsTap } from "./ui/LimitsUI.js";
 import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
@@ -896,6 +897,7 @@ export function checkAttention(): void {
     if (attentionSeen.has(k)) continue;
     attentionSeen.add(k);
     toast(a.text, a.tone === "bad");
+    if (a.tone === "bad") play("alert");
     // Page batch P31, item A: the feed has the loan's own line, with what happens otherwise (main.tsx, loanDefaulted).
     if (a.key.startsWith("cure:")) continue;
     pushKeyed(g, `need:${a.key}`, a.text, a.tone === "bad" ? "bad" : "warn");

@@ -3,6 +3,11 @@ import { useEffect, useState } from "preact/hooks";
 import { atlasUrl, kitData } from "../menuart.js";
 import { motion } from "../motion.js";
 import { stage, type AccentKind } from "../stage.js";
+import { play } from "../sound.js";
+import { MENUS } from "../copy-menus.js";
+
+/** The stamps that land with the stamp's sound: a load booked, a load hauled. */
+const THUD = new Set<string>([MENUS.stampBooked, MENUS.stampPaid]);
 
 /**
  * The stamps (studio/specs/menu-system.md §2.3): one empty ink ring from the kit, the word drawn over it in Pixelify Sans,
@@ -26,6 +31,7 @@ export function Stamp({ word, id, ink = "red", kind = "own", size = 64, inline =
       play: (done) => {
         if (!live) return done();
         setLanded("landing");
+        if (THUD.has(word)) play("stamp");
         setTimeout(() => {
           if (live) setLanded("landed");
           done();

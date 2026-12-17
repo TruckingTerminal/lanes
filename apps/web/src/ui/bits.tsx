@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { iconUrl } from "../art.js";
 import { cls } from "../format.js";
+import { play } from "../sound.js";
 
 /** The small building blocks every panel is made of, styled after Trucking Terminal. */
 
@@ -37,7 +38,7 @@ export function Btn({
   class?: string;
 }): JSX.Element {
   return (
-    <button type={type ?? "button"} class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)} disabled={disabled} title={title} aria-label={label} aria-pressed={on} onClick={onClick} onPointerDown={onPointerDown}>
+    <button type={type ?? "button"} class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)} disabled={disabled} title={title} aria-label={label} aria-pressed={on} onClick={primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick} onPointerDown={onPointerDown}>
       {icon ? <img class="px" src={iconUrl(icon, 2)} alt="" /> : null}
       {children}
     </button>

@@ -5,6 +5,7 @@ import { RETURN } from "../copy.js";
 import { cls, fdFull, hhmm, pct, shortDate, weekdayDate } from "../format.js";
 import { PAYDAY } from "../copy-payday.js";
 import { CountUp } from "./CountUp.js";
+import { play, paySize } from "../sound.js";
 import { PENDING } from "../copy-pending.js";
 import { drivingLeftMin, etaMin, weekHeldUntil } from "../rolling.js";
 import { bumpData, S, setTab, truckNo } from "../state.js";
@@ -179,6 +180,8 @@ export function ReturnCard(): JSX.Element | null {
   const shownNeeds = needsYou.slice(0, room);
   // The figure: what the trucks made while away (the interval's kept), else the money in less the money out.
   const made = e ? e.keptFd : away.live && (away.delivered > 0 || away.inFd > 0.5 || away.outFd > 0.5) ? away.inFd - away.outFd : null;
+  // The one sound of a return: its figure's, once (sound.ts holds every other cue while this card is up).
+  if (made !== null) play(made < -0.5 ? "loss" : "pay", { size: paySize(made), key: `away:${away.backT}`, returning: true });
   const line = (l: Line, i: number) => (
     <span class="small" key={i}>
       {l.badge ? <TierBadge tier={l.badge.tier} band={l.badge.band} size={24} /> : null}
