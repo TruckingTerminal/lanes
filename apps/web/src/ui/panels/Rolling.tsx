@@ -10,7 +10,12 @@ import { whenAt } from "../../windowsui.js";
 import { GAME_CONFIG } from "../../game.js";
 import { etaMin, lessorRowsOf, nearestPlace, nightFirstShown, nightStop, oddsWords, payProfit, shoulderPointerShown, wholeLine, type NightStop, type PayLine } from "../../rolling.js";
 import { boardSaidLine, cashTerms } from "../../sitsui.js";
-import { bumpData, isPhone, me, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
+import { bumpData, isPhone, me, myTrucks, ownerOf, S, selectTruck, setSheet, truckNo, useData } from "../../state.js";
+import { limitsShown, nextThree, placeWithState, slotOpen, slotTakenLine } from "../../limitsui.js";
+import { COCKPIT } from "../../copy-cockpit.js";
+import { PAYDAY } from "../../copy-payday.js";
+import { moving } from "../../motion.js";
+import { CountUp } from "../CountUp.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { StepMoment, stepIntoView } from "../Walkthrough.js";
@@ -158,62 +163,176 @@ export function DeliveredCard(): JSX.Element | null {
   ];
   // What the board's chip said at booking, as its own line: an estimate, beside what the load made (state.ts bookedBe).
   const est = d.estimate ?? null;
+  const k = `paid:${d.from}:${d.to}:${Math.round(d.line.yours)}:${d.key ?? ""}`;
   return (
-    <Card
-      class="delivered"
-      title={DELIVERED.title(d.from, d.to)}
-      right={
-        <>
-          {/* The menu system §2.4: PAID, in the head beside the chip, where it covers no word (batch M1). */}
-          <Stamp word={MENUS.stampPaid} id={`paid:${d.from}:${d.to}:${Math.round(d.line.yours)}`} size={40} inline />
-          <span class={cls("chip", d.lateH > 0 ? "bad" : "good")}>{d.lateH > 0 ? ROLLING.late(d.lateH) : ROLLING.onTime}</span>
-        </>
-      }
-    >
-      <PayLead profit={profit} cash={d.line.yours} />
-      <LandInView k={`paid:${d.from}:${d.to}:${Math.round(d.line.yours)}`} />
-      <Kv rows={rows} />
-      <p class="payyours">
-        <b>
-          {DELIVERED.yours} {fdFull(d.line.yours)} FD
-        </b>
-      </p>
-      {est ? <p class="muted small boardsaid">{PENDING.payBoardSaid(`${est.fd >= 0 ? "+" : "−"}${fdFull(Math.abs(est.fd))}`, est.repairs)}</p> : null}
-      <p class="muted small">{d.paid}</p>
+    <Card class={cls("delivered payday", !profitNotRed(profit) && "loss")}>
+      <PayHero d={shown} profit={profit} cash={d.line.yours} stamp={k} />
+      <LandInView k={k} />
+      <PayActions d={shown} />
+      {/* The bill, line by line, behind one tap. */}
+      <details class="fold cockfold payfold">
+        <summary class="tap40">{PAYDAY.howItAdds}</summary>
+        <Kv rows={rows} />
+        <p class="payyours">
+          <b>
+            {DELIVERED.yours} {fdFull(d.line.yours)} FD
+          </b>
+        </p>
+        {est ? <p class="muted small boardsaid">{PENDING.payBoardSaid(`${est.fd >= 0 ? "+" : "−"}${fdFull(Math.abs(est.fd))}`, est.repairs)}</p> : null}
+        <p class="muted small">{d.paid}</p>
+      </details>
       {/* R5: "Getting paid" plays on the first settlement card. */}
       <StepMoment only="paid" />
-      <div class="row">
-        <Btn
-          primary
-          onClick={() => {
-            S.delivered = null;
-            bumpData();
-            // Page batch P16, item 3: Julia's step on this tab, out of view behind the pay card, comes under the bar.
-            stepIntoView();
-          }}
-        >
-          {DELIVERED.ok}
-        </Btn>
-      </div>
     </Card>
   );
 }
 
 type Shown = NonNullable<typeof S.delivered>;
 
+/** A pay card's two answers as the card counts them (whole FD, rolling.ts wholeLine): its Profit, and the cash it brought. */
+export function payFigures(shown: Shown): { profit: number; cash: number; held: number } {
+  const l = wholeLine(shown.line);
+  if (!shown.limits) return { profit: payProfit({ ...l, rent: undefined }), cash: l.yours, held: 0 };
+  const rent = shown.limits.minimum ? l.rent ?? 0 : 0;
+  const profit = profitOfCard(l, shown.limits.minimum);
+  const fee = shown.limits.fee ? Math.round(shown.limits.fee.fd) : 0;
+  return { profit, cash: profit + l.draw - l.held - rent - fee, held: l.held };
+}
+
+/** The card's largest cost row, as the card names and counts it: what a loss says first. */
+export function biggestCost(shown: Shown): { what: string; fd: number } | null {
+  const l = wholeLine(shown.line);
+  const lessorRows = shown.limits ? lessorRowsOf(l, shown.limits.minimum) : null;
+  const lessor = lessorRows ? (lessorRows.minimum === null ? lessorRows.share : lessorRows.counted) : l.lessor;
+  const rows: [string, number][] = [
+    [DELIVERED.fuel, l.fuel],
+    [DELIVERED.tolls, l.tolls],
+    [shown.hiredDriver ? DELIVERED.driverHired(shown.hiredDriver) : DELIVERED.driverOwner, l.driver],
+    [DELIVERED.upkeep, l.upkeep],
+    [DELIVERED.lessor(pct(GAME_CONFIG.costs.npcLeaseShareOfGross)), lessor],
+    [DELIVERED.settlement(pct(settlementShare(GAME_CONFIG))), l.settlement],
+    ...(shown.limits ? ([[PENDING.payYourPay, l.draw]] as [string, number][]) : []),
+  ];
+  const top = rows.filter(([, fd]) => fd >= 0.5).sort((a, b) => b[1] - a[1])[0];
+  return top ? { what: top[0].charAt(0).toLowerCase() + top[0].slice(1), fd: top[1] } : null;
+}
+
 /**
- * Page batch P12, item 8: the pay card's lead line under its title, on both cards: the card's Profit (format.ts
- * profitSigned: "0" with no sign at a rounded 0) drawn red under 0 and plain otherwise, and the cash from the load (the
- * ProfitCard's cash line's figure; the old card's Yours), so the answer comes before the rows. The rows, the bold Profit
- * and the cash line below are as they were.
+ * The pay card's head: Delivered and the on-time chip; the Profit large, counting up from 0 (ui/CountUp.tsx), red under 0,
+ * with the PAID stamp landing beside it, clear of the figure; the lane under it; the cash that reached the account (or the
+ * day it lands) and what the lease held toward the player's own truck; on a loss, its largest cost in one line.
  */
-export function PayLead({ profit, cash }: { profit: number; cash: number }): JSX.Element {
+export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; cash: number; stamp: string }): JSX.Element {
+  const loss = !profitNotRed(profit);
   const signed = `${cash < -0.5 ? "−" : "+"}${fdFull(Math.abs(cash))}`;
+  const when = d.limits?.when ?? null;
+  const held = d.limits ? wholeLine(d.line).held : 0;
+  const cause = loss ? biggestCost(d) : null;
   return (
-    <p class="paylead">
-      <span class={profitNotRed(profit) ? undefined : "bad"}>{PENDING.payLeadProfit(profitSigned(profit))}</span>
-      {PENDING.payLeadCash(signed)}
-    </p>
+    <div class="payhero">
+      <p class="payhead">
+        <span class="label">{PAYDAY.delivered}</span>
+        <span class={cls("chip", d.lateH > 0 ? "bad" : "good")}>{d.lateH > 0 ? ROLLING.late(d.lateH) : ROLLING.onTime}</span>
+      </p>
+      <div class="payrow">
+        <p class={cls("payfig", loss && "bad")}>
+          <CountUp value={profit} id={`fig:${stamp}`} format={profitSigned} />
+          <span class="payunit">{loss ? PAYDAY.loss : PAYDAY.profit}</span>
+        </p>
+        {/* The menu system §2.4: PAID lands beside the figure, where it covers no word. */}
+        <Stamp word={MENUS.stampPaid} id={stamp} ink={loss ? "grey" : "red"} size={64} inline />
+      </div>
+      <h3 class="paylane">{PAYDAY.lane(d.from, d.to)}</h3>
+      <p class="small paycashline">
+        <b class={cash < -0.5 ? "bad" : "good"}>{when !== null ? PAYDAY.cashLands(signed, when) : cash < -0.5 ? PAYDAY.cashOut(signed) : PAYDAY.cashIn(signed)}</b>
+        {held >= 0.5 ? <span class="muted"> · {PAYDAY.held(fdFull(held))}</span> : null}
+      </p>
+      {cause ? <p class="small bad paycause">{PAYDAY.lossCause(cause.what, fdFull(cause.fd))}</p> : null}
+    </div>
+  );
+}
+
+/** Closes the pay card on view; the next waiting card, if any, takes its place. `all` closes every waiting card too. */
+export function closePayCard(all = false): void {
+  S.delivered = all ? null : (S.paidQueue.shift() ?? null);
+  if (all) S.paidQueue = [];
+  bumpData();
+  // Page batch P16, item 3: Julia's step on this tab, out of view behind the pay card, comes under the bar.
+  if (!S.delivered) stepIntoView();
+}
+
+/** The truck's Next load on the Truck tab: its cockpit opened, the Next fold opened and its first card brought into view. */
+function openNextLoad(t: Truck): void {
+  S.delivered = null;
+  S.paidQueue = [];
+  // On a phone the sheet rises to full, so the load's card and its Book now stand in view together.
+  if (isPhone()) setSheet("full");
+  selectTruck(t.id);
+  if (typeof requestAnimationFrame === "undefined") return;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`[data-need="truck:${t.id}"]`);
+      if (!card) return;
+      for (const d of card.querySelectorAll<HTMLDetailsElement>("details.cockrowfold, details.nextfold")) d.open = true;
+      const to = card.querySelector<HTMLElement>(".nextload") ?? card;
+      to.scrollIntoView({ block: "start", behavior: moving() ? "smooth" : "auto" });
+    }),
+  );
+}
+
+/**
+ * The card's way on: with more cards waiting, the count and the total of all of them, Next card and Close all; on the last,
+ * the truck's next load as the Truck tab's Next line names it (limitsui.ts nextThree, the engine's own first pick), one tap to
+ * its card, or the line that says the truck's next load is already taken; then OK. Escape closes the card too.
+ */
+function PayActions({ d }: { d: Shown }): JSX.Element {
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      const at = ev.target as HTMLElement | null;
+      if (ev.key !== "Escape" || (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+      closePayCard();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  const w = S.game!.w;
+  const waiting = S.paidQueue.length;
+  if (waiting) {
+    const total = [d, ...S.paidQueue].reduce((a, x) => a + payFigures(x).profit, 0);
+    return (
+      <div class="payacts">
+        <p class="small payqueue">{PAYDAY.queue(waiting + 1, profitSigned(total))}</p>
+        <div class="row">
+          <Btn primary onClick={() => closePayCard()}>
+            {PAYDAY.queueNext(waiting)}
+          </Btn>
+          <Btn sm ghost onClick={() => closePayCard(true)}>
+            {PAYDAY.closeAll}
+          </Btn>
+        </div>
+      </div>
+    );
+  }
+  const t = d.truckId !== undefined ? w.trucks[d.truckId - 1] : undefined;
+  const live = t && t.id === d.truckId && t.status !== "retired" && limitsShown(w) ? t : null;
+  const c = live ? ownerOf(live) : null;
+  const first = live && c && slotOpen(w, live) ? nextThree(w, c, live)[0] : undefined;
+  const taken = live && c && !slotOpen(w, live) ? slotTakenLine(w, c, live) : null;
+  return (
+    <div class="payacts">
+      {taken ? <p class="small muted">{taken}</p> : null}
+      {first ? <p class="small paynextline">{COCKPIT.nextLane(PENDING.nextCardLane(placeWithState(w, first.row.l.originPlace), placeWithState(w, first.row.l.destPlace)), profitSigned(first.netFd))}</p> : null}
+      <div class="row">
+        {first && live ? (
+          <Btn primary class="paynext" onClick={() => openNextLoad(live)}>
+            {PAYDAY.nextLoad}
+          </Btn>
+        ) : null}
+        <Btn primary={!first} ghost={!!first} onClick={() => closePayCard()}>
+          {DELIVERED.ok}
+        </Btn>
+      </div>
+    </div>
   );
 }
 
@@ -228,12 +347,18 @@ export function PayLead({ profit, cash }: { profit: number; cash: number }): JSX
 function LandInView({ k }: { k: string }): null {
   useEffect(() => {
     if (!isPhone() || typeof requestAnimationFrame === "undefined") return;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(".delivered");
-        if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
-      }),
-    );
+    const land = () => {
+      const el = document.querySelector<HTMLElement>(".delivered");
+      if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(land));
+    // Once more when what stands above it has settled (Julia's strip folding, the banner drawn), if that pushed the card's top out of view.
+    const again = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(".delivered");
+      const box = el?.closest<HTMLElement>(".sheetbody");
+      if (el && box && el.getBoundingClientRect().top < box.getBoundingClientRect().top - 1) land();
+    }, 400);
+    return () => clearTimeout(again);
   }, [k]);
   return null;
 }
@@ -290,41 +415,25 @@ export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limi
   const fee = d.limits.fee ? { ...d.limits.fee, fd: Math.round(d.limits.fee.fd) } : null;
   const cash = profit + l.draw - l.held - rent - (fee?.fd ?? 0);
   const said = d.limits.said;
+  const k = `paid:${d.from}:${d.to}:${Math.round(l.yours)}:${d.key ?? ""}`;
   return (
-    <Card
-      class="delivered profitcard"
-      title={DELIVERED.title(d.from, d.to)}
-      right={
-        <>
-          <Stamp word={MENUS.stampPaid} id={`paid:${d.from}:${d.to}:${Math.round(l.yours)}`} size={40} inline />
-          <span class={cls("chip", d.lateH > 0 ? "bad" : "good")}>{d.lateH > 0 ? ROLLING.late(d.lateH) : ROLLING.onTime}</span>
-        </>
-      }
-    >
-      <PayLead profit={profit} cash={cash} />
-      <LandInView k={`paid:${d.from}:${d.to}:${Math.round(l.yours)}`} />
-      <Kv rows={rows} />
-      <p class="payyours">
-        <b>
-          {PENDING.payProfit} {signed(profit)} FD
-        </b>
-      </p>
-      <p class="small paycash">{PENDING.payCash(signed(cash), d.limits.when, cashTerms(l.draw, l.held, rent, fee, null, false, { share, allFd: l.lessor }))}</p>
-      {said ? <p class="muted small boardsaid">{boardSaidLine(said, { profit, detention: l.detention, load: l.load })}</p> : null}
+    <Card class={cls("delivered profitcard payday", !profitNotRed(profit) && "loss")}>
+      <PayHero d={d} profit={profit} cash={cash} stamp={k} />
+      <LandInView k={k} />
+      <PayActions d={d} />
+      {/* The bill, line by line, behind one tap: the rows down to Profit, the cash line and what the board said. */}
+      <details class="fold cockfold payfold">
+        <summary class="tap40">{PAYDAY.howItAdds}</summary>
+        <Kv rows={rows} />
+        <p class="payyours">
+          <b>
+            {PENDING.payProfit} {signed(profit)} FD
+          </b>
+        </p>
+        <p class="small paycash">{PENDING.payCash(signed(cash), d.limits.when, cashTerms(l.draw, l.held, rent, fee, null, false, { share, allFd: l.lessor }))}</p>
+        {said ? <p class="muted small boardsaid">{boardSaidLine(said, { profit, detention: l.detention, load: l.load })}</p> : null}
+      </details>
       <StepMoment only="paid" />
-      <div class="row">
-        <Btn
-          primary
-          onClick={() => {
-            S.delivered = null;
-            bumpData();
-            // Page batch P16, item 3: Julia's step on this tab, out of view behind the pay card, comes under the bar.
-            stepIntoView();
-          }}
-        >
-          {DELIVERED.ok}
-        </Btn>
-      </div>
     </Card>
   );
 }

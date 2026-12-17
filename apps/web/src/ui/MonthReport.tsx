@@ -5,7 +5,10 @@ import { PENDING } from "../copy-pending.js";
 import { closedMonths, monthReport, moneyEvents, openMonth, shownReport, type MoneyEvent, type MonthReport } from "../books.js";
 import { DELIVERED, MONTH, NEWS } from "../copy.js";
 import { settlementShare } from "@lanes/engine";
-import { cls, fdFull, monthName, pct, shortDate } from "../format.js";
+import { cls, fdFull, monthName, pct, profitNotRed, profitSigned, shortDate } from "../format.js";
+import { PAYDAY } from "../copy-payday.js";
+import { loadsBetween } from "../payday.js";
+import { CountUp } from "./CountUp.js";
 import { isPhone, me, S, setTab, truckNo } from "../state.js";
 import { Card } from "./bits.js";
 import { GAME_CONFIG } from "../game.js";
@@ -286,127 +289,204 @@ const andWords = (xs: string[]): string => {
 };
 
 /** One month's books: earned, spent, kept, why cash moved differently, and the month's three lines. */
-export function MonthCard({ r, title, first }: { r: MonthReport; title?: string; first: boolean }): JSX.Element {
+export function MonthCard({ r, title, first, prev }: { r: MonthReport; title?: string; first: boolean; prev?: MonthReport }): JSX.Element {
   const owedLabel = r.owedChange >= 0 ? MONTH.owedUp : MONTH.owedDown;
   const payLabel = r.payChange >= 0 ? MONTH.payUp : MONTH.payDown;
   const b = monthBridge(r);
   const opening = first ? openingLine(r) : null;
   return (
-    <Card class="monthcard" title={title ?? b.heading}>
-      {/* The menu system §3: the cover, your own ledger on the desk under the lamp; then the report on paper. */}
-      <Window name="ledger-desk" fallback="office" />
-      {title ? <p class="small"><b>{b.heading}</b></p> : null}
+    <Card class="monthcard" title={title ?? monthName(midDay(r))}>
+      <MonthHero r={r} prev={prev} />
+      {/* The books in full, behind one tap. */}
+      <details class="fold cockfold monthfold">
+        <summary class="tap40">{PAYDAY.monthBooks}</summary>
+        {/* The menu system §3: the cover, your own ledger on the desk under the lamp; then the report on paper. */}
+        <Window name="ledger-desk" fallback="office" />
+        <p class="small"><b>{b.heading}</b></p>
+        <table class="books" data-month={r.closedDay}>
+          <tbody>
+            <tr class="head">
+              <td colSpan={2}>{MONTH.earned}</td>
+            </tr>
+            {r.earned.map((x) => (
+              <Row key={x.line} label={rowName(x.line)} value={amount(x.fd)} k={LINE_KEY[x.line]} bad={x.fd < 0} />
+            ))}
+            <tr class="head">
+              <td colSpan={2}>{MONTH.spent}</td>
+            </tr>
+            {r.spent.map((x) => (
+              <Fragment key={x.line}>
+                <Row label={spentName(r, x.line, x.fd)} value={amount(x.fd)} k={LINE_KEY[x.line]} />
+                {/* Page batch P14, item 1: of the Fuel row, the diesel burned idle or resting (a figure beside the books, no row). */}
+                {x.line === "fuel" && b.fuelIdle ? (
+                  <tr class="fuelidle">
+                    <td colSpan={2} class="small muted">
+                      {b.fuelIdle}
+                    </td>
+                  </tr>
+                ) : null}
+                {/* Page batch P15, item 3(b): how the pay cards' cost rows tie to the books, and the Taxes row by part. */}
+                {/* Page batch P17, item 7: how the lessor's row ties to the pay cards' lessor rows. */}
+                {x.line === "lessor" && b.lessorNote ? (
+                  <tr class="lessornote">
+                    <td colSpan={2} class="small muted">
+                      {b.lessorNote}
+                    </td>
+                  </tr>
+                ) : null}
+                {x.line === "maintenance" && b.upkeepNote ? (
+                  <tr class="upkeepnote">
+                    <td colSpan={2} class="small muted">
+                      {b.upkeepNote}
+                    </td>
+                  </tr>
+                ) : null}
+                {x.line === "taxes" && b.taxNote ? (
+                  <tr class="taxnote">
+                    <td colSpan={2} class="small muted">
+                      {b.taxNote}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            ))}
+            <Row label={MONTH.kept} value={amount(r.keptFd)} strong bad={r.keptFd < 0} />
+            {/* Page batch P14, item 1: the owner's pay as the driver, then Kept less it, the profit on the pay cards' footing; then
+                the sentence from the pay cards to that profit (monthBridge), in place of the draw line and the delivered line. */}
+            {b.pay !== null && b.profit !== null ? (
+              <>
+                <Row label={PENDING.monthPayRow} value={`−${amount(b.pay)}`} />
+                <Row label={PENDING.monthProfitRow} value={signed(b.profit)} strong bad={b.profit < 0} />
+              </>
+            ) : null}
+            {b.line ? (
+              <tr class="monthbridge">
+                <td colSpan={2} class="small muted">
+                  {b.line}
+                </td>
+              </tr>
+            ) : null}
+            <tr class="head">
+              <td colSpan={2}>{MONTH.why}</td>
+            </tr>
+            <Row label={first ? MONTH.cashStartFirst : MONTH.cashStart} value={amount(r.cashStart)} />
+            <Row label={MONTH.kept} value={signed(r.keptFd)} />
+            {/* Client batch 8b item 15: the two parts of what's owed, each on its own row, where the month kept them. */}
+            {r.owedNew !== undefined && r.owedEarlierPaid !== undefined ? (
+              <>
+                {Math.abs(r.owedNew) >= 0.5 ? <Row label={MONTH.owedUp} value={signed(-r.owedNew)} /> : null}
+                {Math.abs(r.owedEarlierPaid) >= 0.5 ? <Row label={MONTH.owedDown} value={signed(r.owedEarlierPaid)} /> : null}
+              </>
+            ) : Math.abs(r.owedChange) >= 0.5 ? (
+              <Row label={owedLabel} value={signed(-r.owedChange)} />
+            ) : null}
+            {Math.abs(r.payChange) >= 0.5 ? <Row label={payLabel} value={signed(r.payChange)} /> : null}
+            {r.moved.map((x) => (
+              <Fragment key={x.line}>
+                <Row label={(x.fd > 0 ? MONTH.rowBack[x.line] : undefined) ?? rowName(x.line)} value={signed(x.fd)} />
+                {/* Page batch P15, item 3(c): in the first month, what went out the day the company began. */}
+                {x.line === "capital" && first && opening ? (
+                  <tr class="openingline">
+                    <td colSpan={2} class="small muted">
+                      {opening}
+                    </td>
+                  </tr>
+                ) : null}
+                {/* Page batch P32, item D: a capital call at a restart, within the money moved between the two companies. */}
+                {x.line === "between"
+                  ? callLines(r).map((text, i) => (
+                      <tr key={`call-${i}`} class="callline">
+                        <td colSpan={2} class="small muted">
+                          {text}
+                        </td>
+                      </tr>
+                    ))
+                  : null}
+              </Fragment>
+            ))}
+            <Row label={MONTH.cashEnd} value={amount(r.cashEnd)} strong bad={r.cashEnd < 0} />
+          </tbody>
+        </table>
+        <p class="small muted">{r.loads > 0 ? MONTH.lines(r.loads, pct(r.onTimePct ?? 0), Math.round(r.loadedMi).toLocaleString("en-US"), Math.round(r.allMi).toLocaleString("en-US"), pct(r.allMi > 0 ? r.loadedMi / r.allMi : 0)) : MONTH.noLoads}</p>
+        <StandingMoves r={r} />
+        <MonthClaims r={r} />
+      </details>
+    </Card>
+  );
+}
+
+/** A month's profit on the pay cards' footing (monthBridge), or what it kept where the owner drew no pay. */
+const monthProfitOf = (r: MonthReport): { fd: number; kept: boolean } => {
+  const p = monthBridge(r).profit;
+  return p === null ? { fd: r.keptFd, kept: true } : { fd: p, kept: false };
+};
+
+/**
+ * The one line on what to change, from the month's own figures, the first that applies: miles run empty past a quarter;
+ * on time under 90%; diesel burned idle or resting past a sixth of the fuel; then the largest cost, against what came in.
+ */
+export function monthChange(r: MonthReport): string | null {
+  if (r.loads > 0 && r.allMi > 0 && 1 - r.loadedMi / r.allMi >= 0.25) return PAYDAY.changeEmpty(pct(1 - r.loadedMi / r.allMi));
+  if (r.loads > 0 && r.onTimePct !== null && r.onTimePct < 0.9) return PAYDAY.changeLate(pct(r.onTimePct));
+  const fuel = r.spent.find((x) => x.line === "fuel")?.fd ?? 0;
+  if (r.idleFuelFd >= 50 && r.idleFuelFd >= fuel / 6) return PAYDAY.changeIdle(fdFull(Math.round(r.idleFuelFd)));
+  const top = [...r.spent].sort((a, b) => b.fd - a.fd)[0];
+  if (!top || top.fd < 0.5) return null;
+  const name = spentName(r, top.line, top.fd);
+  if (r.keptFd < 0 || r.earnedFd < 0.5) return PAYDAY.changeLoss(name, fdFull(top.fd));
+  return PAYDAY.changeBiggest(name, fdFull(top.fd), pct(top.fd / r.earnedFd));
+}
+
+/**
+ * The month at a glance, above its books: the profit large (counting up under Full), up or down on the month before, what
+ * came in against what went out as one bar, the best and the worst load (only when this page saw every delivery of the
+ * month: payday.ts), and one line on what to change.
+ */
+function MonthHero({ r, prev }: { r: MonthReport; prev?: MonthReport }): JSX.Element {
+  const g = S.game;
+  const p = monthProfitOf(r);
+  const before = prev ? monthProfitOf(prev) : null;
+  const diff = before ? Math.round(p.fd) - Math.round(before.fd) : 0;
+  const prevName = prev ? monthName(midDay(prev)) : "";
+  // The company the card is for (me(): the brokerage's own months when it is in view).
+  const loads = g?.player ? loadsBetween(g.w, me().id, r.fromDay, r.closedDay) : [];
+  const ranked = loads.length >= 2 && loads.length === r.loads ? [...loads].sort((x, y) => y.profitFd - x.profitFd) : [];
+  const change = monthChange(r);
+  const all = r.earnedFd + r.spentFd;
+  return (
+    <div class="monthhero">
       {/* Page batch P15, item 9(b): the days the card covers, from its own start to the day before its close. */}
       <p class="small muted monthspan">{monthSpan(r)}</p>
-      <table class="books" data-month={r.closedDay}>
-        <tbody>
-          <tr class="head">
-            <td colSpan={2}>{MONTH.earned}</td>
-          </tr>
-          {r.earned.map((x) => (
-            <Row key={x.line} label={rowName(x.line)} value={amount(x.fd)} k={LINE_KEY[x.line]} bad={x.fd < 0} />
-          ))}
-          <tr class="head">
-            <td colSpan={2}>{MONTH.spent}</td>
-          </tr>
-          {r.spent.map((x) => (
-            <Fragment key={x.line}>
-              <Row label={spentName(r, x.line, x.fd)} value={amount(x.fd)} k={LINE_KEY[x.line]} />
-              {/* Page batch P14, item 1: of the Fuel row, the diesel burned idle or resting (a figure beside the books, no row). */}
-              {x.line === "fuel" && b.fuelIdle ? (
-                <tr class="fuelidle">
-                  <td colSpan={2} class="small muted">
-                    {b.fuelIdle}
-                  </td>
-                </tr>
-              ) : null}
-              {/* Page batch P15, item 3(b): how the pay cards' cost rows tie to the books, and the Taxes row by part. */}
-              {/* Page batch P17, item 7: how the lessor's row ties to the pay cards' lessor rows. */}
-              {x.line === "lessor" && b.lessorNote ? (
-                <tr class="lessornote">
-                  <td colSpan={2} class="small muted">
-                    {b.lessorNote}
-                  </td>
-                </tr>
-              ) : null}
-              {x.line === "maintenance" && b.upkeepNote ? (
-                <tr class="upkeepnote">
-                  <td colSpan={2} class="small muted">
-                    {b.upkeepNote}
-                  </td>
-                </tr>
-              ) : null}
-              {x.line === "taxes" && b.taxNote ? (
-                <tr class="taxnote">
-                  <td colSpan={2} class="small muted">
-                    {b.taxNote}
-                  </td>
-                </tr>
-              ) : null}
-            </Fragment>
-          ))}
-          <Row label={MONTH.kept} value={amount(r.keptFd)} strong bad={r.keptFd < 0} />
-          {/* Page batch P14, item 1: the owner's pay as the driver, then Kept less it, the profit on the pay cards' footing; then
-              the sentence from the pay cards to that profit (monthBridge), in place of the draw line and the delivered line. */}
-          {b.pay !== null && b.profit !== null ? (
-            <>
-              <Row label={PENDING.monthPayRow} value={`−${amount(b.pay)}`} />
-              <Row label={PENDING.monthProfitRow} value={signed(b.profit)} strong bad={b.profit < 0} />
-            </>
-          ) : null}
-          {b.line ? (
-            <tr class="monthbridge">
-              <td colSpan={2} class="small muted">
-                {b.line}
-              </td>
-            </tr>
-          ) : null}
-          <tr class="head">
-            <td colSpan={2}>{MONTH.why}</td>
-          </tr>
-          <Row label={first ? MONTH.cashStartFirst : MONTH.cashStart} value={amount(r.cashStart)} />
-          <Row label={MONTH.kept} value={signed(r.keptFd)} />
-          {/* Client batch 8b item 15: the two parts of what's owed, each on its own row, where the month kept them. */}
-          {r.owedNew !== undefined && r.owedEarlierPaid !== undefined ? (
-            <>
-              {Math.abs(r.owedNew) >= 0.5 ? <Row label={MONTH.owedUp} value={signed(-r.owedNew)} /> : null}
-              {Math.abs(r.owedEarlierPaid) >= 0.5 ? <Row label={MONTH.owedDown} value={signed(r.owedEarlierPaid)} /> : null}
-            </>
-          ) : Math.abs(r.owedChange) >= 0.5 ? (
-            <Row label={owedLabel} value={signed(-r.owedChange)} />
-          ) : null}
-          {Math.abs(r.payChange) >= 0.5 ? <Row label={payLabel} value={signed(r.payChange)} /> : null}
-          {r.moved.map((x) => (
-            <Fragment key={x.line}>
-              <Row label={(x.fd > 0 ? MONTH.rowBack[x.line] : undefined) ?? rowName(x.line)} value={signed(x.fd)} />
-              {/* Page batch P15, item 3(c): in the first month, what went out the day the company began. */}
-              {x.line === "capital" && first && opening ? (
-                <tr class="openingline">
-                  <td colSpan={2} class="small muted">
-                    {opening}
-                  </td>
-                </tr>
-              ) : null}
-              {/* Page batch P32, item D: a capital call at a restart, within the money moved between the two companies. */}
-              {x.line === "between"
-                ? callLines(r).map((text, i) => (
-                    <tr key={`call-${i}`} class="callline">
-                      <td colSpan={2} class="small muted">
-                        {text}
-                      </td>
-                    </tr>
-                  ))
-                : null}
-            </Fragment>
-          ))}
-          <Row label={MONTH.cashEnd} value={amount(r.cashEnd)} strong bad={r.cashEnd < 0} />
-        </tbody>
-      </table>
+      <p class={cls("payfig", p.fd < -0.5 && "bad")}>
+        <CountUp value={p.fd} id={`month:${r.closedDay}`} format={signedFd} />
+        <span class="payunit">{p.kept ? PAYDAY.monthKept : PAYDAY.monthProfit}</span>
+      </p>
+      <p class={cls("small monthvs", before && (diff > 0 ? "good" : diff < 0 ? "bad" : "muted"), !before && "muted")}>
+        {!before ? PAYDAY.monthFirst : diff > 0 ? PAYDAY.monthUp(fdFull(diff), prevName) : diff < 0 ? PAYDAY.monthDown(fdFull(-diff), prevName) : PAYDAY.monthSame(prevName)}
+      </p>
+      {all >= 0.5 ? (
+        <div class="wkbar monthbar">
+          <div class="wktrack" role="img" aria-label={`${PAYDAY.monthIn(fdFull(r.earnedFd))}, ${PAYDAY.monthOut(fdFull(r.spentFd))}`}>
+            <i class="wkin" style={{ flexGrow: Math.max(0, r.earnedFd) }} />
+            <i class="wkout" style={{ flexGrow: Math.max(0, r.spentFd) }} />
+          </div>
+          <p class="small wklegend">
+            <span class="good">{PAYDAY.monthIn(fdFull(r.earnedFd))}</span>
+            <span class="warn">{PAYDAY.monthOut(fdFull(r.spentFd))}</span>
+          </p>
+        </div>
+      ) : null}
+      {ranked.length ? (
+        <dl class="monthloads small">
+          <dt>{PAYDAY.monthBest}</dt>
+          <dd>{PAYDAY.monthLoad(`${ranked[0]!.from} → ${ranked[0]!.to}`, profitSigned(ranked[0]!.profitFd))}</dd>
+          <dt>{PAYDAY.monthWorst}</dt>
+          <dd class={cls(!profitNotRed(ranked[ranked.length - 1]!.profitFd) && "bad")}>{PAYDAY.monthLoad(`${ranked[ranked.length - 1]!.from} → ${ranked[ranked.length - 1]!.to}`, profitSigned(ranked[ranked.length - 1]!.profitFd))}</dd>
+        </dl>
+      ) : null}
       {r.taken > 0 ? <p class="small bad">{PENDING.monthTaken(r.taken, fdFull(r.takenLoansFd))}</p> : null}
-      <p class="small muted">{r.loads > 0 ? MONTH.lines(r.loads, pct(r.onTimePct ?? 0), Math.round(r.loadedMi).toLocaleString("en-US"), Math.round(r.allMi).toLocaleString("en-US"), pct(r.allMi > 0 ? r.loadedMi / r.allMi : 0)) : MONTH.noLoads}</p>
-      <StandingMoves r={r} />
-      <MonthClaims r={r} />
-    </Card>
+      {change ? <p class="small monthchange">{change}</p> : null}
+    </div>
   );
 }
 
@@ -488,12 +568,13 @@ export function MonthReports({ part }: { part: "top" | "past" }): JSX.Element | 
   const top = today - newest.closedDay <= MONTH_TOP_DAYS;
   const past = top ? months.slice(1) : months;
   const first = (r: MonthReport) => r.fromDay === c.createdDay;
-  if (part === "top") return top ? <MonthCard r={newest} title={MONTH.lastMonth} first={first(newest)} /> : null;
+  // Money's fold around it already says "Last month": the card is headed by the month's own name.
+  if (part === "top") return top ? <MonthCard r={newest} first={first(newest)} prev={months[1]} /> : null;
   return past.length ? (
     <details class="fold monthsfold">
       <summary>{MONTH.pastMonths}</summary>
       {past.map((r) => (
-        <MonthCard key={r.closedDay} r={r} first={first(r)} />
+        <MonthCard key={r.closedDay} r={r} first={first(r)} prev={months[months.indexOf(r) + 1]} />
       ))}
     </details>
   ) : null;

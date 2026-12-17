@@ -371,7 +371,8 @@ describe("3: Julia's steps come into view, and a tab opens at its top", () => {
     expect(STEP_CARD).toBe(".panelbox > .walk.moment");
     // Only the tab bar's own tap opens a tab at its top; the pay card's OK brings her step into view.
     expect(src("ui", "Rack.tsx")).toMatch(/setTab\([^)]*\);\s*\n?\s*tabTop\(\);/);
-    expect(src("ui", "panels", "Rolling.tsx").match(/stepIntoView\(\)/g)!.length).toBeGreaterThanOrEqual(2);
+    // Pay day: both cards close through closePayCard, which brings her step into view once the last card goes.
+    expect(src("ui", "panels", "Rolling.tsx")).toContain("if (!S.delivered) stepIntoView();");
   });
 });
 

@@ -2,7 +2,9 @@ import type { JSX } from "preact";
 import { dockHoursAt, dutyResetAt, hubMiles, nextOpen, type Company, type Truck, type World } from "@lanes/engine";
 import { needs, wallAt } from "../logic.js";
 import { RETURN } from "../copy.js";
-import { fdFull, hhmm, pct, shortDate, weekdayDate } from "../format.js";
+import { cls, fdFull, hhmm, pct, shortDate, weekdayDate } from "../format.js";
+import { PAYDAY } from "../copy-payday.js";
+import { CountUp } from "./CountUp.js";
 import { PENDING } from "../copy-pending.js";
 import { drivingLeftMin, etaMin, weekHeldUntil } from "../rolling.js";
 import { bumpData, S, setTab, truckNo } from "../state.js";
@@ -114,7 +116,11 @@ export function ReturnCard(): JSX.Element | null {
   const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
   const ranked = rankedTrucks(trucks);
   const day = Math.floor(away.backT / w.cfg.time.gameMinutesPerDay);
-  const lines: { text: string; go?: () => void; button?: string; badge?: { tier: number; band: "approved" | "preferred" | "core" } }[] = [{ text: RETURN.helloAt(`${weekdayDate(day)}, ${hhmm(away.backT)}`) }];
+  // What needs the player, each with its button (at most three in view, What now?'s first), and the rest for the fold.
+  type Line = { text: string; go?: () => void; button?: string; badge?: { tier: number; band: "approved" | "preferred" | "core" } };
+  const needsYou: Line[] = [];
+  const lines: Line[] = [];
+  let wrongLine: string | null = null;
   // Client batch 8b item 60 (the director's E): the time away, then what went wrong, the money, on time; the next step is
   // What now?'s, below. Julia's line from the worst item, else the best, never the same twice running.
   const e = away.e;
@@ -129,13 +135,14 @@ export function ReturnCard(): JSX.Element | null {
       ...(away.breakdowns ? [PENDING.awayBreakdowns(away.breakdowns)] : []),
       ...(e.finesFd >= 0.5 ? [PENDING.awayFines(fdFull(e.finesFd))] : []),
     ];
-    lines.push({ text: wrong.length ? PENDING.awayWrong(wrong.join(", ")) : PENDING.awayNothingWrong });
+    // What went wrong stays in view, under the figure; nothing wrong is said in the fold.
+    if (wrong.length) wrongLine = PENDING.awayWrong(wrong.join(", "));
+    else lines.push({ text: PENDING.awayNothingWrong });
     // Page batch P31, item A: a loan in default inside its week, with the button to its card.
-    for (const text of awayCureLines(w, c, truckNo)) lines.push({ text, go: () => openFinanceAt("fin-default"), button: PENDING.cureNowButton });
+    for (const text of awayCureLines(w, c, truckNo)) needsYou.push({ text, go: () => openFinanceAt("fin-default"), button: PENDING.cureNowButton });
     lines.push({ text: PENDING.awayMoney(away.delivered, fdFull(away.inFd), fdFull(e.keptFd), fdFull(e.cashThen), fdFull(e.cashNow)), go: seeToday, button: RETURN.seeToday });
-    if (away.delivered > 0) lines.push({ text: PENDING.awayOnTime(pct(Math.max(0, away.delivered - away.late) / away.delivered)) });
     // UX §1.3: standing's tier changes while away, a line each with the badge at 24; a hero owed adds "See it" (§1.6).
-    for (const x of awayStanding(w, c, away.backT - e.awayMin, away.backT)) lines.push({ text: x.text, badge: x.badge, ...(x.seeIt ? { go: () => setTab("standing"), button: STANDING_UX.returnSeeIt } : {}) });
+    for (const x of awayStanding(w, c, away.backT - e.awayMin, away.backT)) (x.seeIt ? needsYou : lines).push({ text: x.text, badge: x.badge, ...(x.seeIt ? { go: () => setTab("standing"), button: STANDING_UX.returnSeeIt } : {}) });
     // labor.busHome (the director's §9): a driver who took the bus home while the player was away.
     for (const s of w.staffByCompany.get(c.id) ?? []) {
       const b = s.bus;
@@ -158,39 +165,75 @@ export function ReturnCard(): JSX.Element | null {
   else if (away.delivered > 0 || away.inFd > 0.5 || away.outFd > 0.5) {
     lines.push({ text: RETURN.awayLive(away.delivered, fdFull(away.inFd), fdFull(away.outFd)), go: seeToday, button: RETURN.seeToday });
     const trouble = [...(away.breakdowns ? [RETURN.breakdown(away.breakdowns)] : []), ...(away.late ? [RETURN.late(away.late)] : []), ...(away.tickets ? [RETURN.ticket(away.tickets)] : [])];
-    if (trouble.length) lines.push({ text: RETURN.awayTrouble(trouble.join(" and ")) });
+    if (trouble.length) wrongLine = RETURN.awayTrouble(trouble.join(" and "));
   } else lines.push({ text: RETURN.awayQuiet });
-  if (away.month) lines.push({ text: RETURN.month(away.month.name, fdFull(away.month.keptFd)), ...(hasMonthReport() ? { go: () => (close(), openMonthReport()), button: RETURN.readMonth } : {}) });
+  if (away.month) (hasMonthReport() ? needsYou : lines).push({ text: RETURN.month(away.month.name, fdFull(away.month.keptFd)), ...(hasMonthReport() ? { go: () => (close(), openMonthReport()), button: RETURN.readMonth } : {}) });
   const next = whatNowWords();
+  // At most three things in view: What now?'s answer first, then the rest in order; the others go to the fold.
+  const room = 3 - (next ? 1 : 0);
+  lines.unshift(...needsYou.slice(room));
+  const shownNeeds = needsYou.slice(0, room);
+  // The figure: what the trucks made while away (the interval's kept), else the money in less the money out.
+  const made = e ? e.keptFd : away.live && (away.delivered > 0 || away.inFd > 0.5 || away.outFd > 0.5) ? away.inFd - away.outFd : null;
+  const line = (l: Line, i: number) => (
+    <span class="small" key={i}>
+      {l.badge ? <TierBadge tier={l.badge.tier} band={l.badge.band} size={24} /> : null}
+      {l.text}
+      {l.go ? (
+        <>
+          {" "}
+          <button type="button" class="linkish" onClick={l.go}>
+            {l.button} ›
+          </button>
+        </>
+      ) : null}
+    </span>
+  );
   return (
     <div class="caption iuliia returncard">
       <span class="small stripline">{stripLine(w, c, ranked[0])}</span>
-      <Julia mood="wave" size={96} />
+      <Julia mood="wave" size={64} />
       <div class="stack full">
+        <span class="small muted">{RETURN.helloAt(`${weekdayDate(day)}, ${hhmm(away.backT)}`)}</span>
         {e ? <i class="small">{awayLine(away)}</i> : null}
-        {lines.map((l, i) => (
-          <span class="small" key={i}>
-            {l.badge ? <TierBadge tier={l.badge.tier} band={l.badge.band} size={24} /> : null}
-            {l.text}
-            {l.go ? (
-              <>
-                {" "}
-                <button type="button" class="linkish" onClick={l.go}>
-                  {l.button} ›
-                </button>
-              </>
-            ) : null}
-          </span>
-        ))}
-        {next ? (
-          <>
-            <b class={next.red ? "bad" : ""}>{next.action}</b>
-            <span class="small">{next.reason}</span>
-          </>
+        {made !== null ? (
+          <p class={cls("payfig awayfig", made < -0.5 && "bad")}>
+            <CountUp value={made} id={`away:${away.backT}`} format={(x) => `${x < -0.5 ? "−" : "+"}${fdFull(Math.abs(Math.round(x)))}`} />
+            <span class="payunit">{made < -0.5 ? PAYDAY.awayLost : PAYDAY.awayMade}</span>
+          </p>
         ) : null}
+        {away.delivered > 0 ? <span class="small">{PAYDAY.awayLoads(away.delivered)}{e ? ` · ${PENDING.awayOnTime(pct(Math.max(0, away.delivered - away.late) / away.delivered)).replace(/\.$/, "")}` : ""}</span> : null}
+        {wrongLine ? <span class="small bad">{wrongLine}</span> : null}
+        {next || shownNeeds.length ? (
+          <div class="awayneeds">
+            <span class="label">{PAYDAY.awayNeeds}</span>
+            {next ? (
+              <div class="awayneed">
+                <span class="small">
+                  <b class={next.red ? "bad" : ""}>{next.action}</b> {next.reason}
+                </span>
+                {/* Page batch P10, item 1: What now?'s button, with its second tap where the answer sends a truck home empty. */}
+                <AnswerButton view={next} done={close} />
+              </div>
+            ) : null}
+            {shownNeeds.map((l, i) => (
+              <div class="awayneed" key={i}>
+                <span class="small">
+                  {l.badge ? <TierBadge tier={l.badge.tier} band={l.badge.band} size={24} /> : null}
+                  {l.text}
+                </span>
+                <Btn sm onClick={l.go}>
+                  {l.button}
+                </Btn>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <details class="fold cockfold awayfold">
+          <summary class="tap40">{PAYDAY.awayRest}</summary>
+          {lines.map(line)}
+        </details>
         <div class="row">
-          {/* Page batch P10, item 1: What now?'s button, with its second tap where the answer sends a truck home empty. */}
-          {next ? <AnswerButton view={next} done={close} /> : null}
           <Btn sm ghost onClick={close}>
             {RETURN.ok}
           </Btn>

@@ -511,6 +511,16 @@ html[data-motion="full"] .kicon.lit { animation: kit-lit var(--lit-ms, 625ms) st
 html[data-motion="full"] .window .winloop { animation-name: win-loop; animation-iteration-count: infinite; }
 @keyframes win-loop { from { background-position-x: var(--x0); } to { background-position-x: calc(var(--x0) - var(--sheetw)); } }
 .monthcard .window::after { background: linear-gradient(transparent, var(--paper)); }
+/* The month's report (ui/MonthReport.tsx MonthHero): the profit large as on the pay card, up or down on the month before, in
+   against out as one bar (Money's), the best and the worst load, one line on what to change; the books in one fold. */
+.monthhero { display: grid; gap: 4px; }
+.monthhero .monthspan, .monthhero .monthvs { margin: 0; }
+.monthhero .wkbar { margin: 4px 0 2px; }
+.monthloads { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 4px 0 0; }
+.monthloads dt { color: var(--text-secondary); }
+.monthloads dd { margin: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+.monthchange { margin: 6px 0 0; padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--bg-input); }
+details.monthfold { margin-top: 8px; }
 .dockclock { flex: none; image-rendering: auto; }
 .window::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: linear-gradient(transparent, var(--bg-panel)); pointer-events: none; }
 :root { --t-quick: 120ms; --t-enter: 220ms; --t-sheet: 280ms; --t-morph: 300ms; --t-flight: 520ms; --ease-out: cubic-bezier(.2,.8,.2,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-in-out: cubic-bezier(.45,0,.25,1); --ease-snap: cubic-bezier(.3,1.25,.5,1); }
@@ -662,6 +672,14 @@ html[data-motion="full"] .capstrip.open .caption > :not(.portrait) { animation: 
 /* R21: the return card's rows take the width beside her portrait, not a word-wide column. */
 .returncard > .stack { flex: 1 1 200px; min-width: 0; gap: 4px; }
 .returncard > .stack > .small { flex: none; }
+/* The return card (ui/ReturnCard.tsx): what the trucks made while away, large (counting up under Full, as the pay card's
+   figure), what went wrong under it, at most three things that need the player with a button each, the rest in a fold. */
+.returncard .awayfig { margin: 2px 0 0; font-size: 34px; }
+.awayneeds { display: grid; gap: 6px; margin: 6px 0 2px; padding-top: 6px; border-top: 1px solid var(--border); }
+.awayneed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.awayneed > .small { flex: 1 1 180px; min-width: 0; }
+.awayneed > .btn, .awayneed > .twotap { flex: none; }
+details.awayfold > :not(summary) { display: block; margin-top: 4px; }
 .poachrow { gap: 4px; padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; }
 /* Staff's hire tables at every width (the gamer's diary at 375; the player round of 2026-11-24 at 1024, where the table ran
    wider than its panel): each person a wrapping row, so Hire and its pay stay inside the panel. */
@@ -683,6 +701,32 @@ html[data-motion="full"] .capstrip.open .caption > :not(.portrait) { animation: 
    first row in view, a little under the sheet's top. */
 .marketnote { white-space: nowrap; }
 .delivered { scroll-margin-top: 8px; }
+/* Pay day (ui/panels/Rolling.tsx PayHero): Delivered and its chip; the Profit large in tabular digits, counting up under Full
+   (ui/CountUp.tsx), with PAID landing beside it; the lane, the cash line and a loss's cause; the way on; the bill in one fold.
+   A loss is red with a red rule down the card's edge and a grey stamp. */
+.payhero { display: grid; gap: 2px; }
+.payhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.payrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 72px; }
+.payfig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; margin: 0; color: var(--accent-success); font: 600 44px/1.05 var(--font-mono); font-variant-numeric: tabular-nums; }
+.payfig.bad { color: var(--accent-danger); }
+.countup { display: inline-block; white-space: nowrap; }
+.payunit { color: var(--text-secondary); font: 600 12px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.payrow .stamp.inline { flex: none; margin: 0 6px 0 0; }
+.payrow .stamp.inline .stampword { font-size: 11px; }
+.paylane { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
+.paycashline { margin: 2px 0 0; }
+.paycashline b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.paycause { margin: 4px 0 0; font-weight: 600; }
+.payday.loss { box-shadow: inset 4px 0 0 var(--accent-danger); }
+.payacts { display: grid; gap: 6px; margin: 12px 0 2px; }
+.payacts .row { flex-wrap: wrap; gap: 8px; }
+.payacts .paynext { flex: 1 1 180px; }
+.paynextline { margin: 0; font-weight: 600; }
+.payqueue { margin: 0; color: var(--text-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+details.payfold { margin-top: 8px; }
+html[data-motion="full"] .payday { animation: pay-in 220ms var(--ease-out) both; }
+html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
+@keyframes pay-in { from { opacity: 0; transform: translateY(8px); } }
 .morelist { display: grid; border: 1px solid var(--border); border-radius: var(--radius); }
 .morerow { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-panel); text-align: left; cursor: pointer; }
 .morerow:last-child { border-bottom: 0; }

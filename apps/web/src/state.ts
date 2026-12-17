@@ -49,6 +49,12 @@ export type TitleMenu =
   | { kind: "menu" };
 export type Screen = { kind: "title"; menu: TitleMenu } | { kind: "loading"; title: string; note: string } | { kind: "game" };
 
+/**
+ * A delivery's pay card (ui/panels/Rolling.tsx): the lane, the hours late, the pay line and how it was paid; `truckId`, the
+ * truck that delivered it, for its next load; `key`, the card's own id, for its stamp and count-up.
+ */
+export type PaidCard = { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null; limits?: { minimum: boolean; said: import("./sitsui.js").BoardSaid | null; fee: { kind: "quick" | "factor"; fd: number } | null; when: string | null }; truckId?: number; key?: string };
+
 export const S = {
   platform: { db: null, uid: null, owner: false, local: false } as Platform,
   live: null as LiveWorld | null,
@@ -166,7 +172,9 @@ export const S = {
    * cash line and the board-said line: whether the lessor's row is past the week's minimum, what the board said and set
    * aside (sitsui.ts BoardSaid), and the fee and the day the pay lands (rolling.ts payTermsAt).
    */
-  delivered: null as null | { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null; limits?: { minimum: boolean; said: import("./sitsui.js").BoardSaid | null; fee: { kind: "quick" | "factor"; fd: number } | null; when: string | null } },
+  delivered: null as null | PaidCard,
+  /** Pay cards that landed while one was open, oldest first: each opens in turn as the one before it is closed. */
+  paidQueue: [] as PaidCard[],
   /** Money's dot: what's new there since the last visit, a delivery's invoice or pay that landed (QA item 8: a lease has no invoices). */
   moneyDot: false as false | "invoice" | "paid",
   /** The lane each invoice was for, by receivable id, as this page saw the deliveries (Money's "Load" column). */
@@ -225,7 +233,7 @@ export const PER_WORLD = [
   "entry", "selTruck", "selHub", "cityView", "townView", "openLoad", "handBids", "bookedLoads", "idleFrom", "handLoads", "bookedBe",
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "homeNow",
-  "delivered", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
+  "delivered", "paidQueue", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
   "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [

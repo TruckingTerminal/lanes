@@ -463,7 +463,7 @@ describe("page batch P32, item D: capital called back at a restart", () => {
     } finally {
       S.game = null;
     }
-    expect(src("ui", "MonthReport.tsx")).toContain('{x.line === "between"\n                ? callLines(r).map((text, i) => (');
+    expect(src("ui", "MonthReport.tsx")).toContain('{x.line === "between"\n                  ? callLines(r).map((text, i) => (');
   });
 
   it("a company started again after a wind-up keeps every tab open, its first deliveries ahead of it", () => {

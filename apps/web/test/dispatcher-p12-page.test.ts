@@ -487,12 +487,13 @@ describe("8: the pay card's lead line", () => {
     expect(PENDING.payLead(profitSigned(-120), "−20")).toBe("Profit −120 FD · cash −20");
     expect(PENDING.payLead(profitSigned(0.3), "+5")).toBe("Profit 0 FD · cash +5");
     expect(`${PENDING.payLeadProfit("+437")}${PENDING.payLeadCash("+91")}`).toBe(PENDING.payLead("+437", "+91"));
+    // Pay day: the profit leads both cards as their large figure (PayHero), red under 0, with the cash under it, before the
+    // folded rows.
     const rolling = src("ui", "panels", "Rolling.tsx");
-    expect(rolling).toContain("<PayLead profit={profit} cash={cash} />");
-    expect(rolling).toContain("<PayLead profit={profit} cash={d.line.yours} />");
-    expect(rolling).toContain('<span class={profitNotRed(profit) ? undefined : "bad"}>{PENDING.payLeadProfit(profitSigned(profit))}</span>');
-    // The lead comes before the rows on each card.
-    for (const i of [rolling.indexOf("<PayLead profit={profit} cash={cash} />"), rolling.indexOf("<PayLead profit={profit} cash={d.line.yours} />")]) expect(rolling.indexOf("<Kv rows={rows} />", i) - i).toBeLessThan(200);
+    expect(rolling).toContain("<PayHero d={d} profit={profit} cash={cash} stamp={k} />");
+    expect(rolling).toContain("<PayHero d={shown} profit={profit} cash={d.line.yours} stamp={k} />");
+    expect(rolling).toContain('<p class={cls("payfig", loss && "bad")}>');
+    for (const i of [rolling.indexOf("<PayHero d={d} profit={profit} cash={cash} stamp={k} />"), rolling.indexOf("<PayHero d={shown} profit={profit} cash={d.line.yours} stamp={k} />")]) expect(rolling.indexOf("<Kv rows={rows} />", i)).toBeGreaterThan(i);
   });
 });
 

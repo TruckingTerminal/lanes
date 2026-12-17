@@ -2,6 +2,7 @@ import { MENUS } from "./copy-menus.js";
 import { FIXES } from "./copy-fixes.js";
 import { costChipWord, costLeft, deliveryDeduction, payLanding } from "./moneymotion.js";
 import { noteDelivered, onCost } from "./books.js";
+import { noteLoadProfit } from "./payday.js";
 import { initMotion } from "./motion.js";
 import { render } from "preact";
 import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, resting, staffById, type Company, type GameEvent, type World } from "@lanes/engine";
@@ -22,7 +23,7 @@ import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
 import { MemoryDb } from "./memdb.js";
-import { bumpData, bumpTick, feed, holdStill, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setLayout, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type Session, type TitleMenu } from "./state.js";
+import { bumpData, bumpTick, feed, holdStill, isPhone, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setLayout, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type PaidCard, type Session, type TitleMenu } from "./state.js";
 import { App } from "./ui/App.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { keyOwnedByField } from "./ui/fields.js";
@@ -198,6 +199,8 @@ function onEvent(s: Session, e: GameEvent): void {
       const lr = card.lessor >= 0.5 ? lessorRowsOf(card, rentCreditOn(w, s.player) && e.rentOwedFd !== undefined) : null;
       const lessor = lr === null ? 0 : lr.minimum === null ? lr.share : lr.counted >= 0.5 ? lr.counted : 0;
       noteDelivered(w, s.player.id, by === "you" ? "owner" : "dispatcher", payProfit(card), { rentFd: card.rent ?? 0, drawFd: card.draw, rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });
+      // The month report's best and worst load (ui/MonthReport.tsx MonthHero): each card's Profit by its lane and day.
+      noteLoadProfit(w, s.player.id, { day: Math.floor(w.t / w.cfg.time.gameMinutesPerDay), from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], profitFd: payProfit(card) });
     }
     if (fd.length > 60) fd.shift();
     // Not while a replay passes old deliveries (a late order makes the live world replay its history).
@@ -221,7 +224,12 @@ function onEvent(s: Session, e: GameEvent): void {
           })()
         : undefined;
       S.bookedSit.delete(load.id);
-      S.delivered = { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], lateH: e.onTime ? 0 : Math.max(0, Math.ceil(((w.cfg.docks.lateFromArrival && load.arrivedT !== undefined ? load.arrivedT : w.t) - onTimeBy(w, load)) / 60)), line, paid, hiredDriver: driver && !driver.owner ? driver.name : null, estimate, ...(limits ? { limits } : {}) };
+      const card: PaidCard = { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], lateH: e.onTime ? 0 : Math.max(0, Math.ceil(((w.cfg.docks.lateFromArrival && load.arrivedT !== undefined ? load.arrivedT : w.t) - onTimeBy(w, load)) / 60)), line, paid, hiredDriver: driver && !driver.owner ? driver.name : null, estimate, ...(limits ? { limits } : {}), truckId: truck.id, key: `${e.loadId}@${w.t}` };
+      // A card that lands while another is open waits behind it (ui/panels/Rolling.tsx PayQueue), so none is lost.
+      if (S.delivered) {
+        S.paidQueue.push(card);
+        if (S.paidQueue.length > 20) S.paidQueue.shift();
+      } else S.delivered = card;
       S.moneyDot = fresh ? "invoice" : "paid";
       // The menu system §2.4: the pay landing: the toast with what reached you, then the spark to the cash. QA's M4.4: on
       // terms that leave the pay waiting (the invoice the player holds), the toast says when it's due, and the costs that
@@ -231,15 +239,19 @@ function onEvent(s: Session, e: GameEvent): void {
       deductions.delete(e.loadId);
       // dispatcher.limits (page batch P1, D3): "cash +N", the pay card's cash line's figure, with the hold apart.
       const cashCard = limits ? deliveredCash(line, limits.fee) : null;
-      toast(
-        cashCard
-          ? PENDING.paidToastCash(S.delivered.from, S.delivered.to, signedFd(cashCard.cash), cashCard.held >= 0.5 ? fdFull(cashCard.held) : null, owed ? shortDate(owed.dueDay) : null)
-          : owed
-            ? FIXES.paidToastDue(S.delivered.from, S.delivered.to, fdFull(line.yours), shortDate(owed.dueDay))
-            : MENUS.paidToast(S.delivered.from, S.delivered.to, fdFull(line.yours)),
-      );
+      // The pay card says it large where it opens in view (the Truck tab, the sheet up): no toast over it, and the spark
+      // to the cash flies from its figure. Elsewhere, or behind another card, the toast as before.
+      const inView = S.delivered === card && S.tab === "fleet" && !(isPhone() && S.sheet === "strip");
+      if (!inView)
+        toast(
+          cashCard
+            ? PENDING.paidToastCash(card.from, card.to, signedFd(cashCard.cash), cashCard.held >= 0.5 ? fdFull(cashCard.held) : null, owed ? shortDate(owed.dueDay) : null)
+            : owed
+              ? FIXES.paidToastDue(card.from, card.to, fdFull(line.yours), shortDate(owed.dueDay))
+              : MENUS.paidToast(card.from, card.to, fdFull(line.yours)),
+        );
       if (owed && ded > 0.5) costLeft(ded, FIXES.deliveryCosts);
-      if (!owed) payLanding(() => document.querySelector(".toast"));
+      if (!owed) payLanding(() => (inView ? document.querySelector(".delivered .payfig") : null) ?? document.querySelector(".toast"));
       iuliiaSay(e.onTime ? "delivered:onTime" : "delivered:late");
     }
   }
