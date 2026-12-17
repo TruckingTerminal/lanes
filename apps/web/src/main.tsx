@@ -24,6 +24,7 @@ import { deliveredCash, lessorRowsOf, nightStop, noteSettled, ticketWithPointer,
 import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
+import { toggleLens } from "./marketlens.js";
 import { MemoryDb } from "./memdb.js";
 import { bumpData, bumpTick, feed, holdStill, isPhone, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type PaidCard, type Session, type TitleMenu } from "./state.js";
 import { App } from "./ui/App.js";
@@ -635,6 +636,8 @@ function wireKeys(): void {
     if (ev.key === "+" || ev.key === "=") setZoom(zoomIndex() + 1);
     if (ev.key === "-" || ev.key === "_") setZoom(zoomIndex() - 1);
     if (ev.key === "0") setZoom(0);
+    // K shows or hides the market lens on the map (marketlens.ts).
+    if ((ev.key === "k" || ev.key === "K") && g.player && !ev.metaKey && !ev.ctrlKey && !ev.altKey) toggleLens();
     // "?" asks What now? from anywhere outside a text field (guidance-ux.md, laptop).
     if (ev.key === "?") askWhatNow();
     if (ev.key === "Escape" && S.cityView !== null) {

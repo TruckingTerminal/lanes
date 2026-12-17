@@ -6,6 +6,8 @@ import { ASSETS, hasAsset } from "../mapart.js";
 import { bumpData, S, useData } from "../state.js";
 import { Btn } from "./bits.js";
 import { CityPane } from "./CityPane.js";
+import { LensKey } from "./LensKey.js";
+import { lensOn, toggleLens } from "../marketlens.js";
 
 /** The map region: the canvas mapview.ts draws on every frame, its zoom controls and the city pane over it. */
 export function MapView(): JSX.Element {
@@ -49,7 +51,14 @@ export function MapView(): JSX.Element {
             Fit
           </Btn>
         )}
+        {/* The market lens (marketlens.ts): every city coloured by its market for the truck in view's trailer. */}
+        {S.game?.player ? (
+          <Btn sm on={lensOn()} class="tap40 lensbtn" title="Markets on the map (K)" onClick={toggleLens}>
+            Markets
+          </Btn>
+        ) : null}
       </div>
+      {S.game?.player && lensOn() ? <LensKey /> : null}
     </div>
   );
 }

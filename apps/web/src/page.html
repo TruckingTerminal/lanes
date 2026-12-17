@@ -797,6 +797,62 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .mapzoom .label { min-width: 2.6em; text-align: center; }
 #tip { position: absolute; z-index: 3; pointer-events: none; background: var(--bg-secondary); border: 1px solid var(--accent); border-radius: var(--radius); padding: 3px 7px; font-size: 12px; white-space: nowrap; }
 .maplegend { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; gap: 12px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; color: var(--text-secondary); background: color-mix(in srgb, var(--bg-secondary) 85%, transparent); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 8px; }
+/*
+ * The market lens (marketlens.ts, ui/LensKey.tsx): its key stands under the zoom buttons, so it keeps clear of the laptop's
+ * console and news strip and of a phone's sheet; the map's names keep clear of it (mapview.ts overlayBoxes).
+ */
+.lenskey { position: absolute; right: 8px; top: 62px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; max-width: calc(100% - 16px); box-sizing: border-box; padding: 5px 9px; font: 600 11px/16px var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-primary); background: color-mix(in srgb, var(--bg-secondary) 90%, transparent); border: 1px solid var(--border); border-radius: var(--radius); pointer-events: none; }
+.deck .lenskey { right: calc(var(--deck-side) + 4px); top: 66px; max-width: calc(100% - var(--deck-side) - 16px); }
+.lenskeyeq { color: var(--text-secondary); }
+.lenskeyband { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lenskeymove i { font-style: normal; font-size: 10px; }
+.bandmark { flex: none; display: inline-block; }
+html:not([data-motion="still"]) .lenskey { animation: mkt-fade 220ms var(--ease-out) both; }
+@keyframes mkt-fade { from { opacity: 0; } }
+@keyframes mkt-in { from { opacity: 0; transform: translateY(8px); } }
+/* Rates: the three markets for the truck in view, each a card edged in its band's colour, the first with its city's
+   painting; the markets on the move in two columns; the whole table in a fold. */
+.mktpick.hot, .mktheat.hot { --band: #ff7b45; }
+.mktpick.fair, .mktheat.fair { --band: #ffd96a; }
+.mktpick.slow, .mktheat.slow { --band: #62b6ff; }
+.lenskeymove .up, .mktarrow.up, .mktmovehead.up { color: #ff7b45; }
+.lenskeymove .down, .mktarrow.down, .mktmovehead.down { color: #62b6ff; }
+.mktbest, .mktmoves { display: grid; gap: 8px; }
+.mktseg { width: 100%; }
+.mkthead { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 1.15; }
+.mktfor { margin: -4px 0 0; }
+.mktpicks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mktpick { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-left: 4px solid var(--band); border-radius: 6px; background: color-mix(in srgb, var(--band) 7%, var(--bg-secondary)); overflow: hidden; }
+.mktpickhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* The first pick's city painting under its name: the name and the heat on a dark plate at its foot, so they read over snow and noon. */
+.mktpickhead.onpic { position: relative; align-items: flex-end; min-height: 96px; margin: -8px -10px 0; padding: 8px 10px; }
+.mktpic { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; image-rendering: pixelated; }
+.mktpickhead.onpic > :not(img) { position: relative; padding: 3px 8px; border-radius: 4px; background: rgba(16, 14, 28, 0.84); }
+.mktcity { min-width: 0; font-family: var(--font-display); font-size: 22px; line-height: 1.1; }
+.mktpick:not(.first) .mktcity { font-size: 17px; }
+.mktheat { display: inline-flex; align-items: center; gap: 5px; flex: none; font: 600 12px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--band); }
+.mktarrow { font-style: normal; font-size: 11px; line-height: 1; }
+.mktbig { margin: 2px 0 0; font: 700 22px/1.15 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--band); }
+.mktpick:not(.first) .mktbig { font-size: 18px; }
+.mktpay { margin: 2px 0 0; font-family: var(--font-mono); }
+.pickno { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-right: 6px; padding: 0 3px; box-sizing: border-box; font: 700 13px/1 var(--font-mono); color: #090c17; border: 1px solid #090c17; border-radius: 2px; vertical-align: 2px; }
+.lenskey .pickno { min-width: 16px; height: 16px; margin-right: 0; font-size: 11px; vertical-align: 0; }
+.mkthotis { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.mktrun { margin: 0; }
+.mktbtns { gap: 6px; flex-wrap: wrap; align-items: center; }
+.mktbtns .sitway { flex: 1 1 auto; }
+html[data-motion="full"] .mktpick { animation: mkt-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+html[data-motion="calm"] .mktpick { animation: mkt-fade 120ms var(--ease-out) both; }
+.mktmovecols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.mktmovehead { margin: 0 0 2px; font: 600 12px/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.mktmovers { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.mktmover { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; width: 100%; min-height: 44px; padding: 3px 6px; border: 0; border-radius: 4px; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.mktmover .mktarrow { grid-row: 1 / span 2; }
+.mktmovername { font-weight: 600; line-height: 1.2; }
+.mktmovefig { grid-column: 2; font: 12px/1.3 var(--font-mono); color: var(--text-secondary); white-space: nowrap; }
+.mktmovefig b { color: var(--text-primary); }
+.mktmover:focus-visible { outline: 2px solid #f8b878; outline-offset: 0; }
+@media (hover: hover) { .mktmover:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); } }
 .dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: middle; border: 2px solid #090c17; }
 .side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rackbar { display: flex; gap: 6px; align-items: center; }

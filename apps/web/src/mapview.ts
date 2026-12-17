@@ -15,6 +15,7 @@ import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
 import { drivingLeftMin } from "./rolling.js";
 import { signedPct, TRAILER_NAME } from "./format.js";
 import { SECURITY } from "./copy.js";
+import { BAND_WORD, drawLens, lensOn, marketEq, viewMarkets } from "./marketlens.js";
 
 /**
  * The map window: the pixel base layer sized to the window, zoom and pan in device
@@ -885,6 +886,8 @@ function paintMap(now: number): void {
     const [X, Y] = toScreen(...art.lights[i]!);
     if (visible(X, Y)) ctx.fillRect(X, Y, u, u);
   }
+  // The market lens (marketlens.ts): over the day and the night, under the trucks, the names and the pin.
+  drawLens(ctx, w, (i) => toScreen(...art!.hubXY[i]!), visible, now, zoom());
   if (S.selHub !== null) {
     const [X, Y] = toScreen(...art.hubXY[S.selHub]!);
     const pin = icon("pin", u);
@@ -1155,6 +1158,8 @@ function paintMap(now: number): void {
   // Your trucks over everything: a soft cyan halo (a slow ping under Full Motion), headlights after dark, the rig, and
   // "YOU" under it.
   const YL = Math.max(1, Math.round(f * 2));
+  truckBoxes = [];
+  const youTags: Box[] = [];
   for (const { t, X, Y, dir } of mySpots) {
     const painted = truckFrame(dir, 1, "mine", t.trailer);
     const dw = painted ? painted.width * mineM : 34 * mineM;
@@ -1205,9 +1210,22 @@ function paintMap(now: number): void {
       }
     }
     if (t.status === "repair" || t.breakdownMin > 0) ctx.drawImage(icon("wrench", u), X - 6 * u, Math.round(Y - dh * 0.4 - 12 * u));
-    drawText(ctx, "YOU", X - Math.round((textWidth("YOU") * YL) / 2), Math.round(Y + R + 2 * edge), YL, PAL.cyan, PAL.ink0);
+    const yw = Math.round((textWidth("YOU") * YL) / 2) + 2 * edge;
+    const tag: Box = [X - yw, Y + R + 2 * edge, X + yw, Y + R + 2 * edge + 9 * YL];
+    // Two of your trucks in one place share a tag: one printed over the other reads as neither.
+    if (!youTags.some((b) => tag[0] < b[2] && b[0] < tag[2] && tag[1] < b[3] && b[1] < tag[3])) {
+      drawText(ctx, "YOU", X - Math.round((textWidth("YOU") * YL) / 2), Math.round(Y + R + 2 * edge), YL, PAL.cyan, PAL.ink0);
+      youTags.push(tag);
+    }
+    // The rig, its disc and its YOU tag take a tap first (selectOnMap).
+    truckBoxes.push({ t, box: [X - Math.max(R, yw), Y - R, X + Math.max(R, yw), Y + R + 2 * edge + 9 * YL] });
   }
 }
+/** Your trucks as last drawn, each with the box (canvas pixels) its rig and YOU tag cover. */
+let truckBoxes: { t: Truck; box: Box }[] = [];
+/** The cities' name plates as last drawn: a tap on one opens the city as a tap on its mark does. */
+let plateBoxes: { i: number; box: Box }[] = [];
+const inBox = (b: Box, x: number, y: number): boolean => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 
 let spriteCanvas: HTMLCanvasElement | null = null;
@@ -1401,6 +1419,7 @@ function drawHubLabels(ctx: CanvasRenderingContext2D, k: number, u: number, visi
   const w = S.game!.w;
   const dprL = window.devicePixelRatio || 1;
   const budget = k >= LABEL_K ? Infinity : k >= 3 ? 24 : k >= 2 ? 10 : 0;
+  plateBoxes = [];
   if (budget === 0) {
     // The one exception, before a company: the three ringed starters, small under the ring, since one must be picked.
     if (!S.game!.player) starterRings(ctx, u, visible, Math.max(1, Math.round(dprL)));
@@ -1458,6 +1477,7 @@ function drawHubLabels(ctx: CanvasRenderingContext2D, k: number, u: number, visi
   }
   for (const l of shown) {
     placed.push(l.box);
+    plateBoxes.push({ i: l.i, box: l.box });
     plate(ctx, l.box, PLATE, p);
     drawText(ctx, l.text, l.x, l.y, L, l.i === S.selHub ? PAL.gold : PAL.white);
     if (l.count) badge(ctx, l.count, l.x + l.tw + 2 * L, l.y, L, p);
@@ -1481,7 +1501,7 @@ function overlayBoxes(): Box[] {
   const sx = c.width ? cv.width / c.width : 1;
   const sy = c.height ? cv.height / c.height : 1;
   const boxes: Box[] = [];
-  for (const el of wrap.querySelectorAll(".mapzoom, .mapfollow")) {
+  for (const el of wrap.querySelectorAll(".mapzoom, .mapfollow, .lenskey")) {
     const r = el.getBoundingClientRect();
     if (r.width && r.height) boxes.push([(r.left - c.left - 4) * sx, (r.top - c.top - 4) * sy, (r.right - c.left + 4) * sx, (r.bottom - c.top + 4) * sy]);
   }
@@ -1589,7 +1609,8 @@ function pinAt(ev: { clientX: number; clientY: number }): number | null {
 
 /** Selects your truck under the pointer, else a brokerage pin, else a truck-stop site, else the nearest hub. */
 function selectOnMap(ev: { clientX: number; clientY: number }): void {
-  const [x, y] = toWorld(...canvasPoint(ev));
+  const cp = canvasPoint(ev);
+  const [x, y] = toWorld(...cp);
   let best: Truck | null = null;
   // Your truck is drawn at least about 34 CSS pixels across: anywhere on it selects it.
   let bd = Math.max(9 / zoom(), (17 * (window.devicePixelRatio || 1)) / zf);
@@ -1602,8 +1623,11 @@ function selectOnMap(ev: { clientX: number; clientY: number }): void {
       best = t;
     }
   }
-  const pin = best ? null : pinAt(ev);
-  const site = best || pin !== null ? null : nearestSite(x, y);
+  // Then the rig or its YOU tag as drawn; then a city's name plate, drawn over the pins and the sites.
+  best ??= truckBoxes.find((b) => inBox(b.box, cp[0], cp[1]))?.t ?? null;
+  const plate = best ? null : (plateBoxes.find((b) => inBox(b.box, cp[0], cp[1]))?.i ?? null);
+  const pin = best || plate !== null ? null : pinAt(ev);
+  const site = best || pin !== null || plate !== null ? null : nearestSite(x, y);
   if (best) {
     // A truck is the carrier's: with the brokerage in view, the tap switches back first (brokerage-ux.md section 1).
     if (S.game && kindInView(S.game) === "brokerage") switchCompany("carrier");
@@ -1620,7 +1644,7 @@ function selectOnMap(ev: { clientX: number; clientY: number }): void {
   } else {
     // A hub or a town opens the board, which is the carrier's: with the brokerage in view, switch back first.
     const toCarrier = () => S.game && kindInView(S.game) === "brokerage" && switchCompany("carrier");
-    const h = nearestHub(x, y);
+    const h = plate ?? nearestHub(x, y);
     S.selHub = h;
     if (h !== null) {
       toCarrier();
@@ -1693,7 +1717,9 @@ function showHubTip(ev: { clientX: number; clientY: number }): void {
   const eq: Equipment = myTrucks().find((t) => t.id === S.selTruck)?.trailer ?? "van";
   const minute = clockMin();
   const sky = weatherLabel(weatherAt(hub.lon, hub.lat, Math.floor(minute / 1440), (minute / 60) % 24, S.game!.w.seed));
-  tip.textContent = `${hub.name} (${hub.id}) · ${sky} · ${openLoadsAt(h).length} open loads · ${TRAILER_NAME[eq].toLowerCase()} reload ${reloadLabel(h, eq)} · season: ${season}`;
+  const lens = lensOn() ? viewMarkets(S.game!.w, marketEq())[h] : undefined;
+  const heat = lens ? `${TRAILER_NAME[marketEq()].toLowerCase()} market ${BAND_WORD[lens.band].toLowerCase()}${lens.trend > 0 ? " ▲" : lens.trend < 0 ? " ▼" : ""} · ` : "";
+  tip.textContent = `${hub.name} (${hub.id}) · ${heat}${sky} · ${openLoadsAt(h).length} open loads · ${TRAILER_NAME[eq].toLowerCase()} reload ${reloadLabel(h, eq)} · season: ${season}`;
   tip.hidden = false;
   const r = wrap.getBoundingClientRect();
   tip.style.left = `${Math.min(r.width - 260, Math.max(4, ev.clientX - r.left + 12))}px`;
