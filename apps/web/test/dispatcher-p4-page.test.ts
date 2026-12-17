@@ -267,12 +267,15 @@ describe("U3: the loads the idle card says pay the truck match what the player t
     const board = src("ui", "panels", "Board.tsx");
     expect(board).toContain("return once !== null && once.loadId === l.id && r.profitBook < 0 && once.rate <= hi + 1e-9 && !bidHere ? once.rate : null;");
     expect(board).toContain("const start = bidHere ? mine!.rate : (bidFirst ?? r.suggest);");
-    const first = board.indexOf("{bidFirst === null ? bookButton : null}");
+    // The bid rail: the sheet opened with the bid first opens its handle at that rate, so the main button is the bid and
+    // Book now stands beside it, smaller; at Book now's mark the main button is Book now.
+    expect(board).toContain("const rail = railOf(w, w.companies[truck.companyId - 1]!, r, firstLoadLocked(w, me()) && !bidHere ? l.bookNow : start);");
+    expect(board).toContain("const mainBook = atBook || bidGone || liveBid === null;");
+    const first = board.indexOf("{mainBook ? bookButton : null}");
     const stepper = board.indexOf("<div class=\"row stepper\">");
-    const second = board.indexOf("{bidFirst !== null ? bookButton : null}");
-    expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(stepper);
-    expect(second).toBeGreaterThan(stepper);
+    const second = board.indexOf("{mainBook ? null : bookButton}");
+    expect(first).toBeGreaterThan(stepper);
+    expect(second).toBeGreaterThan(first);
     expect(src("ui", "SitsUI.tsx")).toContain("S.bidFirstOnce = rate !== null ? { loadId, rate } : null;");
   });
 

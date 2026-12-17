@@ -82,6 +82,7 @@ import { firstOrders, limitsShown, nextLookHH, nextThree, noticeFate, placeWithS
 import { askStopRuns, canStopRuns, openLimitsSheet, stopRunsTap } from "./ui/LimitsUI.js";
 import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
 import { SitWays, TwoTap } from "./ui/SitsUI.js";
+import { pushResult } from "./bidresults.js";
 
 /** Game reasoning the panels share: idle diagnoses, status lines, crew lines, reload and season reads. */
 
@@ -845,7 +846,7 @@ export function settleHandBids(s: Session): void {
     // expires at once (nothing reposts it).
     // The engine deletes a load given up (board.ts giveUp), so the bid keeps its pickup's close (handBids.closes).
     const gone = !load && hb.closes !== undefined && w.t >= hb.closes ? WINDOWS.lostBid(hb.from ?? "", hb.to ?? "", hhmm(hb.closes)) : load && load.status === "expired" && load.carrierId === null ? lostBidLine(w, load) : null;
-    S.result = { won: false, from: hb.from ?? "", to: hb.to ?? "", rate: hb.rate, winning: load ? load.clearedRate : null, be: hb.be, total: 0, seen: false, winnerId: load?.carrierId ?? undefined, why: load && load.carrierId !== null ? (hb.filed ? "local" : "outright") : null, ...(gone ? { gone } : {}), lost: !gone && load && hb.truckId !== undefined ? { loadId, truckId: hb.truckId, profitAtWinningFd: profitOver(S.game!.w, S.game!.w.trucks[hb.truckId - 1], load.clearedRate, hb.be, load.miles, load), round: S.game!.w.round } : undefined };
+    pushResult({ at: S.game!.w.round, truckId: hb.truckId, won: false, from: hb.from ?? "", to: hb.to ?? "", rate: hb.rate, winning: load ? load.clearedRate : null, be: hb.be, total: 0, seen: false, winnerId: load?.carrierId ?? undefined, why: load && load.carrierId !== null ? (hb.filed ? "local" : "outright") : null, ...(gone ? { gone } : {}), lost: !gone && load && hb.truckId !== undefined ? { loadId, truckId: hb.truckId, profitAtWinningFd: profitOver(S.game!.w, S.game!.w.trucks[hb.truckId - 1], load.clearedRate, hb.be, load.miles, load), round: S.game!.w.round } : undefined });
     bumpData();
   }
 }

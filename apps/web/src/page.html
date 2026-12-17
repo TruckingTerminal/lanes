@@ -1512,7 +1512,7 @@ html[data-motion="calm"] .hubpick { animation: lc-fade 120ms ease-out both; }
 .scraprow:empty { display: none; }
 .row.pinned { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg-primary); z-index: 1; }
 /* The board (S2–S5): cards with the profit chip, the pinned bid, the result, the load sheet. */
-.boardhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
+.boardhead { display: grid; gap: 8px; min-width: 0; }
 .seg { display: inline-flex; gap: 2px; }
 /* The switch-on sheet (ui/LimitsUI.tsx): its choices are a .seg group, so a picked one is drawn as the board's picked sort
    chip (the accent plate), never the kit's dark plate; every button on the sheet is at least 40 px tall. */
@@ -1590,6 +1590,23 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .sortpick select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
 .boardctl > .btn { flex: none; min-height: 44px; }
 .boardmore { align-self: center; min-height: 44px; }
+/* The board's head (Board.tsx BoardHead): the trucks as chips, then the place, the count, the round's ring, sort and filter. */
+.truckchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.truckchips::-webkit-scrollbar { display: none; }
+.truckchips > .boardview { margin-left: auto; flex: none; align-self: center; }
+.truckchip { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 2px 10px 2px 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.truckchip.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.truckchip:disabled { opacity: 0.6; cursor: default; }
+.truckchip img { height: 30px; width: auto; image-rendering: pixelated; }
+.tcwords { display: grid; line-height: 1.2; }
+.tcwords b { font-size: 13px; }
+.tcwords .small { font-size: 12px; white-space: nowrap; }
+.boardfrom { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.boardfrom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boardctl .sortpick { flex: 0 1 auto; }
+.boardctl .sortpick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.boardctl .sortpick select { width: 7.2em; }
+.boardctl .roundring .ringhour { font-size: 9px; }
 .nonepays { border-color: var(--accent-warn); }
 .nonepays .nonepaystitle { margin: 0 0 4px; font-size: 17px; }
 .nonepays p { margin: 0 0 6px; }
@@ -1956,10 +1973,74 @@ button.badge.authpill { cursor: pointer; }
 .pinned-bid .loadcard { min-height: 0; }
 .pinned-bid .loadcard.ticket { padding-right: 34px; }
 .pinned-bid .loadcard.ticket .stamp { top: -10px; left: auto; right: -8px; }
+.bidsout { display: grid; gap: 8px; }
+.bidsouthead { flex-wrap: nowrap; align-items: center; gap: 10px; }
+.bidsoutrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.bidsoutrow > .btn { min-height: 44px; }
+.bidsout .loadcard.ticket { border: 0; border-image: none; background: none; box-shadow: none; padding: 4px 30px 4px 0; }
+.bidsout .loadcard.ticket::before, .bidsout .loadcard.ticket::after { content: none; }
+.bidsout .loadcard.ticket .stamp { top: -4px; right: -4px; }
+.bidsoutrow + .bidsoutrow { border-top: 1px solid var(--border); padding-top: 8px; }
+.bidsout .lcroute .l1 { white-space: normal; overflow-wrap: anywhere; }
 .ring { width: 22px; height: 22px; border-radius: 50%; flex: none; -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
+/* The bid rail (ui/BidRail.tsx; Board.tsx LoadSheet): the profit at the handle's rate big, the round's ring beside it; the
+   rail, red under the break-even, its marks labelled under it in one or two rows; − the rate +; how often the rate would have won;
+   then one main button and the other choice beside it, smaller. */
+.bidinst { display: grid; gap: 6px; padding: 10px 12px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); }
+.bidinst.gone .bidrail { opacity: 0.45; }
+.bidhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bidfig { display: grid; min-width: 0; line-height: 1; }
+.bidfig.muted .bidbig { color: var(--text-secondary); }
+.bidbig { font: 600 34px/1 var(--font-mono); letter-spacing: -0.02em; }
+.bidunit { margin-top: 4px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.bidrail { display: grid; gap: 0; }
+.railbox { position: relative; height: 40px; touch-action: pan-y; cursor: pointer; outline: none; }
+.bidrail.off .railbox { cursor: default; }
+.railbox:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; border-radius: 6px; }
+.railtrack { position: absolute; left: 0; right: 0; top: 16px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text-secondary) 25%, transparent); }
+.railred { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px 0 0 4px; background: color-mix(in srgb, var(--accent-danger) 30%, transparent); }
+.railfill { position: absolute; inset: 0; border-radius: 4px; background: var(--accent-success); transform-origin: left center; }
+.railfill.under { background: var(--accent-danger); }
+.railtick { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--text-primary); }
+.railtick.tick-be { background: var(--accent-danger); }
+.railtick.tick-book { background: var(--accent); }
+.railknobrow { position: absolute; inset: 0; pointer-events: none; }
+.railknob { position: absolute; left: 0; top: 8px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--text-primary); border: 4px solid var(--accent-success); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.railknob.under { border-color: var(--accent-danger); }
+.bidrail.dragging .railknob { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-success) 25%, transparent), 0 2px 6px rgba(0, 0, 0, 0.5); }
+.railmarks { position: relative; height: 16px; font-size: 11px; line-height: 16px; color: var(--text-secondary); }
+.railmarks.two { height: 32px; }
+.railmark { position: absolute; top: 0; white-space: nowrap; cursor: pointer; }
+.railmark.tier1 { top: 16px; }
+.railmark b { font-weight: 600; color: var(--text-primary); }
+.railmark.mark-be b { color: var(--accent-danger); }
+.railmark.mark-book b { color: var(--accent); }
+html[data-motion="full"] .bidrail:not(.dragging) :is(.railknobrow, .railfill) { transition: transform 160ms var(--ease-out); }
+html[data-motion="calm"] .bidrail:not(.dragging) :is(.railknobrow, .railfill) { transition: transform 120ms ease-out; }
+.bidinst .stepper { flex-wrap: nowrap; }
+.bidodds { margin: 0; color: var(--text-secondary); }
+.bidodds.warn { color: var(--accent-warn); }
+.roundring { display: grid; justify-items: center; gap: 2px; flex: none; }
+.roundring svg { display: block; }
+.roundring .ringbg { fill: none; stroke: color-mix(in srgb, var(--text-secondary) 30%, transparent); stroke-width: 4; }
+.roundring .ringfg { fill: none; stroke: var(--sun); stroke-width: 4; stroke-linecap: round; }
+.roundring .ringleft { fill: var(--text-primary); font: 600 11px var(--font-mono); }
+.roundring .ringhour { font-size: 10px; line-height: 1; color: var(--text-secondary); }
+.bidgo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
+.bidgo > .sitway > .sitconfirm, .bidgo > .btn.ghost { grid-column: 1 / -1; }
+.bidgo.alone, .bidgo:has(> .sitway > .sitconfirm) { grid-template-columns: minmax(0, 1fr); }
+.bidgo .bidmain { min-height: 48px; font-size: 13px; }
+.bidgo .bidother { min-height: 48px; }
 .resultcard.won { border-color: var(--accent-success); }
 .resultcard.lost { border-color: var(--accent-warn); }
 .resultcard p { margin: 0; }
+/* The round's result turns over as it arrives (Board.tsx ResultCard): the ticket flips up into place, then its stamp lands. */
+.resultcard .resultvs { font-weight: 600; }
+.resultgo { flex-wrap: wrap; gap: 6px; }
+.resultgo > .btn.primary { flex: 1 1 auto; min-height: 44px; }
+html[data-motion="full"] .resultcard.fresh { animation: result-turn 250ms var(--ease-out) both; transform-origin: 50% 0; }
+html[data-motion="calm"] .resultcard.fresh { animation: lc-fade 120ms ease-out both; }
+@keyframes result-turn { from { opacity: 0.2; transform: perspective(700px) rotateX(-80deg); } }
 .loadsheet .actions { display: grid; gap: 6px; }
 .actions.pinned { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg-primary); z-index: 1; border-top: 1px solid var(--border); }
 .stepper .bidval { min-width: 4ch; text-align: center; font-size: 16px; }
@@ -2262,6 +2343,8 @@ details.smallprint { margin-top: 4px; }
   .loadsheet > .sheethero ~ * { order: 3; }
   .loadsheet > .sheethero ~ p { order: 2; }
   .loadsheet > .sheethero ~ p.warn, .loadsheet > .sheethero ~ .actions.pinned { order: 1; }
+  /* The bid rail stands right under the ticket; a dock's wait is said under it. */
+  .loadsheet > .sheethero ~ p.warn { order: 2; }
   html { -webkit-text-size-adjust: 100%; }
   body { font-size: 15px; line-height: 1.5; }
   h2 { font-size: 20px; }

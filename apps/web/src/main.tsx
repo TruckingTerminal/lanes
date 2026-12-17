@@ -38,6 +38,7 @@ import { poachResult } from "./ui/panels/Staff.js";
 import { returnFor, saveVisit } from "./returncard.js";
 import { checkVersion } from "./version.js";
 import { boardEstimate, lostWhy, profitOver } from "./board.js";
+import { pushResult } from "./bidresults.js";
 import { boardSaidAt, bookedBy, dispatcherSaidAt, leaseMinimumLine, signedFd } from "./sitsui.js";
 import { limitsShown, placeWithState } from "./limitsui.js";
 import { firstTruckLine } from "./figures.js";
@@ -174,7 +175,9 @@ function onEvent(s: Session, e: GameEvent): void {
       iuliiaSay(e.kind === "won" ? "result:won" : e.winningRate === null ? "result:nobody" : "result:lost");
       const cue = rebuilding ? null : eventCue(e.kind, true);
       if (cue) play(cue);
-      S.result = { won: e.kind === "won", loadId: e.loadId, from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], rate: e.kind === "won" ? e.rate : mine.rate, winning, be: mine.be, total: e.kind === "won" && load ? e.rate * load.miles : 0, seen: false, winnerId: e.kind === "lostBid" && load && load.carrierId ? load.carrierId : undefined, lost: e.kind === "lostBid" && winning !== null && load ? { loadId: e.loadId, truckId: e.truckId, profitAtWinningFd: profitOver(w, w.trucks[e.truckId - 1], winning, mine.be, load.miles, load), round: w.round } : undefined, why: e.kind === "lostBid" && load ? lostWhy(w, load, { truckId: e.truckId, rate: mine.rate }) : null };
+      // The bid's result card: a second result before the first was seen waits behind it (bidresults.ts). Won: what the
+      // load leaves at the rate won over what it would have at the Book now it had then (profitOver, the sheet's figures).
+      pushResult({ at: w.round, truckId: e.truckId, vsBook: e.kind === "won" && load ? profitOver(w, w.trucks[e.truckId - 1], e.rate, mine.be, load.miles, load) - profitOver(w, w.trucks[e.truckId - 1], load.bookNow, mine.be, load.miles, load) : undefined, won: e.kind === "won", loadId: e.loadId, from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], rate: e.kind === "won" ? e.rate : mine.rate, winning, be: mine.be, total: e.kind === "won" && load ? e.rate * load.miles : 0, seen: false, winnerId: e.kind === "lostBid" && load && load.carrierId ? load.carrierId : undefined, lost: e.kind === "lostBid" && winning !== null && load ? { loadId: e.loadId, truckId: e.truckId, profitAtWinningFd: profitOver(w, w.trucks[e.truckId - 1], winning, mine.be, load.miles, load), round: w.round } : undefined, why: e.kind === "lostBid" && load ? lostWhy(w, load, { truckId: e.truckId, rate: mine.rate }) : null });
     }
   }
   if (e.kind === "won") {

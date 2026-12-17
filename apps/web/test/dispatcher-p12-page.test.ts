@@ -194,7 +194,8 @@ describe("1: the load sheet's Book now asks once", () => {
     const board = src("ui", "panels", "Board.tsx");
     // Page batch P28, item 1: the row's action is the booking itself; the row says what it does to days off (one confirm).
     expect(board).toContain('<TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>');
-    expect(board).toContain("<Btn primary={bookUp} disabled={!!r.block || !crewed(truck)} onClick={tap}>");
+    // The bid rail: Book now is the main button at its mark (or with no bid to make), the smaller one beside the bid otherwise.
+    expect(board).toContain('<Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap}>');
     // Page batch P20, item 10: the bid asks first too, in its own row, the one tap's action its go.
     expect(count(board, "<TwoTap")).toBe(2);
     expect(board).toContain('x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={() => void placeBid()}');

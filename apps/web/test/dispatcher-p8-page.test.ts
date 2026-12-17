@@ -348,15 +348,11 @@ describe("5: the board's legend under its header line", () => {
     expect(boardLegend(g.w)).toBe(PENDING.boardChipLegend);
     setOff027(g);
     expect(boardLegend(g.w)).toBeNull();
+    // The board's head (the bid's wave): every card says its figure is the profit ("FD profit"), so the board says it once,
+    // there, and the head is the trucks, the place, the count, the round, sort and filter.
     const board = src("ui", "panels", "Board.tsx");
-    const head = board.indexOf("{BOARD.header(hub, takeable, nextRoundLabel())}");
-    const legend = board.indexOf('{boardLegend(w) ? <p class="small muted boardlegend">{boardLegend(w)}</p> : null}');
-    const allRed = board.indexOf('{nothingPays ? <p class="small warn nothingpays">{nothingPays}</p> : null}');
-    expect(head).toBeGreaterThan(0);
-    expect(legend).toBeGreaterThan(head);
-    expect(allRed).toBeGreaterThan(legend);
-    // Drawn once: the board draws its header in one place.
-    expect(board.split("BOARD.header(").length - 1).toBe(1);
-    expect(board.split("boardLegend(w) ?").length - 1).toBe(1);
+    expect(board).not.toContain("boardLegend(w) ?");
+    expect(board).toContain("<span class=\"lcunit\">{held ? <span class={p.cash < -0.5 ? \"warn\" : undefined}>{CHIP.cash(chipCash(p.cash))}</span> : BOARD.profitLabel}</span>");
+    expect(board.split("<BoardHead ").length - 1).toBe(1);
   }, 120_000);
 });

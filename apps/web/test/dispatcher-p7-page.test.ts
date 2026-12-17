@@ -251,7 +251,7 @@ describe("8: the bid box's loss is the button's", () => {
     });
     const sheet = src("ui", "panels", "Board.tsx");
     expect(sheet).toContain("PENDING.bidUnderBreakEven(money(bidProfit))");
-    expect(sheet).toContain("CHIP.bid(signed(bidProfit))");
+    expect(sheet).toContain("BIDRAIL.bid(liveBid.toFixed(2), signed(bidProfit))");
     expect(sheet).not.toContain("(r.be - liveBid) * l.miles");
     expect(src("ui", "panels", "Loads.tsx")).toContain("PENDING.bidUnderBreakEven(fdFull(bidLossFd(w, truck, rate, r.be, l)))");
   }, 120_000);
