@@ -71,6 +71,9 @@ import { movesFor, orderMissAt, otherMarket, paysFrom } from "./exits.js";
 import { deliveryEtaMin, emptyRun } from "./rolling.js";
 import { afterHour } from "./books.js";
 import { truckNumber } from "./trucknos.js";
+import { riderLine } from "./busui.js";
+import { DESK as COCKPIT_DESK } from "./copy-cockpit.js";
+import { formOf as formOfOrders } from "./dispatcherform.js";
 import { boardable, claimsAt, daysOffClockWords, releaseCostFd, truckPlan, urgentFrom, whenAt } from "./windowsui.js";
 
 /**
@@ -1903,3 +1906,95 @@ export function noticeFate(w: World, c: Company, t: Truck): { cause: "paysHere" 
 
 /** Page batch P16, item 2: whether an idle truck's standing notice runs at its round as things stand (noticeFate). */
 export const noticeGoes = (w: World, c: Company, t: Truck): boolean => noticeFate(w, c, t)?.cause === null;
+
+/** A place's own name, without its state, for the desk's short lines: "El Monte → Avondale". */
+const shortLane = (w: World, l: Load): string => `${w.net.places[l.originPlace]!.name} → ${w.net.places[l.destPlace]!.name}`;
+
+/**
+ * The dispatcher's desk (ui/panels/Dispatcher.tsx): one truck's next move in a few words, from the engine's own answers: the
+ * look for Book now that books it a load (wouldBookOf), else the round's first bid (wouldBidOf: its rate, lane, hour and
+ * profit) or that nothing in reach pays (with the next look's hour, nextLookHH, or the round's), else why the round reads no
+ * load for it (its skip). `on`: the dispatcher bids for the company; off, the truck waits for the owner.
+ */
+export function deskNowLine(w: World, c: Company, t: Truck, on: boolean): string {
+  if (!on) return COCKPIT_DESK.waits;
+  const roundAt = roundHH(w, nextRoundT(w));
+  if (!limitsShown(w)) return COCKPIT_DESK.roundAt(roundAt);
+  const b = wouldBookOf(w, c, t);
+  const bl = b ? w.loads.get(b.loadId) : undefined;
+  if (b && bl) return COCKPIT_DESK.books(shortLane(w, bl), roundHH(w, b.lookT), profitSigned(b.profitFd));
+  const ans = wouldBidOf(w, c, t);
+  if (!ans) return COCKPIT_DESK.roundAt(roundAt);
+  if (ans.skip === null || ans.skip === "coverage") {
+    const first = ans.bids[0];
+    const l = first ? w.loads.get(first.loadId) : undefined;
+    if (first && l) return COCKPIT_DESK.bids(rateShown(l, first.rate), shortLane(w, l), roundHH(w, ans.roundT), profitSigned(first.profitFd), ans.bids.length - 1);
+    return COCKPIT_DESK.nothingPays(nextLookHH(w, c, ans) ?? roundHH(w, ans.roundT));
+  }
+  const skip: Record<Exclude<DispatcherWouldBid["skip"], null | "coverage">, string> = {
+    noBidOrder: COCKPIT_DESK.waits,
+    authority: COCKPIT_DESK.authority,
+    firstByHand: COCKPIT_DESK.firstByHand,
+    handBid: COCKPIT_DESK.handBid,
+    notFree: COCKPIT_DESK.onJob,
+    // Its driver may be on the bus to it (busui.ts riderLine).
+    noDriver: riderLine(w, t) ?? COCKPIT_DESK.noDriver,
+    daysOff: COCKPIT_DESK.daysOff,
+    homeNone: COCKPIT_DESK.homeNone,
+    handOver: COCKPIT_DESK.handOver,
+  };
+  return skip[ans.skip];
+}
+
+/** A ready-made set of the desk's three orders: the floor over break-even and Book now's margin in whole percent, the empty miles. */
+export interface DeskStyle {
+  id: "rolling" | "balanced" | "picky";
+  floor: number;
+  dh: number;
+  bn: boolean;
+  bnPct: number;
+}
+
+/**
+ * The desk's three styles, each inside the form's own bounds. Balanced is what the form's Defaults writes (defaultsOrders,
+ * read through formOf as the form reads it). Keep rolling: the floor at break-even (the switch-on sheet's least margin,
+ * MARGIN_CHOICES), half again the default empty miles (to the form's cap) and Book now on at the floor. Picky: the sheet's
+ * largest margin, about 60% of the default empty miles, and Book now as Balanced has it.
+ */
+export function deskStyles(w: World, c: Company, cap: number): DeskStyle[] {
+  const bookFirst = bookFirstShown(w);
+  const base = formOfOrders(defaultsOrders(w, c), limitsShown(w) ? defaultEmptyMi(w) : 150, bookFirst ? 0 : 0.2);
+  const def = Math.min(cap, base.dh);
+  const tens = (x: number): number => Math.max(0, Math.min(cap, Math.round(x / 10) * 10));
+  return [
+    { id: "rolling", floor: Math.round(MARGIN_CHOICES[0]! * 100), dh: tens(def * 1.5), bn: true, bnPct: 0 },
+    { id: "balanced", floor: base.floor, dh: def, bn: base.bn, bnPct: base.bnPct },
+    { id: "picky", floor: Math.round(MARGIN_CHOICES[MARGIN_CHOICES.length - 1]! * 100), dh: tens(def * 0.6), bn: base.bn, bnPct: base.bnPct },
+  ];
+}
+
+let reachMemo: { w: World | null; key: string; rows: BoardRow[] } = { w: null, key: "", rows: [] };
+/**
+ * What the desk's floor and empty miles reach on the board now for a truck (the board's own rows, boardRows, from where the
+ * truck picks up next): the loads it may take within `dhMi` empty miles, and of those, the ones whose Book now pays the
+ * floor `floorPct` over the row's break-even (the empty miles to the pickup counted in it, as the floor counts them), and that
+ * floor a mile for the middle load in reach (`floorRate`, the median break-even times the floor; null with none in reach).
+ * Kept for the hour and the truck's place and status.
+ */
+export function deskReach(w: World, c: Company, t: Truck, dhMi: number, floorPct: number, capMi: number): { inReach: number; pays: number; floorRate: number | null } {
+  const key = `${c.id}:${t.id}:${t.place}:${t.status}:${t.nextLoadId ?? ""}:${w.round}:${Math.floor(w.t / 60)}:${capMi}:${actsApplied()}`;
+  if (reachMemo.w !== w || reachMemo.key !== key) reachMemo = { w, key, rows: boardRows(w, c, t, { dest: "any", maxDh: capMi, query: "" }).filter((r) => r.block === null) };
+  let inReach = 0;
+  let pays = 0;
+  const share = 1 + Math.max(0, floorPct) / 100;
+  const bes: number[] = [];
+  for (const r of reachMemo.rows) {
+    if (!(r.dh <= dhMi + 1e-9)) continue;
+    inReach++;
+    bes.push(r.be);
+    if (r.l.bookNow >= r.be * share - 1e-9) pays++;
+  }
+  bes.sort((a, b) => a - b);
+  const mid = bes.length ? (bes.length % 2 ? bes[(bes.length - 1) / 2]! : (bes[bes.length / 2 - 1]! + bes[bes.length / 2]!) / 2) : null;
+  return { inReach, pays, floorRate: mid === null ? null : mid * share };
+}

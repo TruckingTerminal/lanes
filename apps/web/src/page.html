@@ -261,6 +261,64 @@ html[data-motion="full"] .cockpit { animation: cock-in 220ms var(--ease-out) bot
 .todayfold > summary .todaylast { color: var(--text-secondary); }
 .dispfold > summary .chip { line-height: 16px; vertical-align: 1px; }
 .dispfold > summary .displast { color: var(--text-secondary); }
+/* The dispatcher's desk (ui/panels/Dispatcher.tsx): a face and a name over the switch, a line a truck, three styles, four big controls. */
+details.dispfold > summary.displine.tap40 { display: flex; align-items: center; gap: 10px; white-space: normal; list-style: none; }
+.dispfold > summary.displine::-webkit-details-marker { display: none; }
+.dispfold > summary .deskwho { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dispfold > summary .deskwho .displast { display: block; }
+.dispfold[open] > summary .deskface, .dispfold[open] > summary .displast { display: none; }
+details.dispfold[open] > summary.displine.tap40 { min-height: 32px; }
+.face.deskface { flex: none; border-radius: 50%; overflow: hidden; }
+.deskhead { display: flex; align-items: center; gap: 12px; }
+.deskhead .deskid { gap: 2px; min-width: 0; }
+.deskbig { font-family: var(--font-display); font-size: 22px; line-height: 1.15; }
+.deskswitch .switchrow { min-height: 52px; padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); font-weight: 600; }
+.deskswitch .switchrow input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; width: 56px; height: 32px; margin: 0; border-radius: 16px; background: var(--border); cursor: pointer; transition: background-color 160ms var(--ease-out); }
+.deskswitch .switchrow input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--text-primary); transition: transform 160ms var(--ease-out); }
+.deskswitch .switchrow input[type="checkbox"]:checked { background: var(--accent); }
+.deskswitch .switchrow input[type="checkbox"]:checked::after { transform: translateX(24px); background: var(--text-on-accent); }
+.deskswitch .switchrow input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.desknow { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.desknow > li { font-size: 13px; line-height: 1.35; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--bg-input) 70%, transparent); border-radius: 0 var(--radius) var(--radius) 0; }
+.desknow > li.muted { border-left-color: var(--border); }
+.desklast { margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.deskctls { gap: 10px; }
+.seg.deskstyles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.deskstyles .btn { min-height: 52px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px; white-space: normal; line-height: 1.2; }
+.deskstyles .deskstylename { font-size: 11px; }
+.deskstyles .deskstylefig { font-size: 10px; font-family: var(--font-body); text-transform: none; letter-spacing: 0; opacity: 0.85; }
+.deskctl { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--bg-input) 55%, transparent); }
+.deskctlhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.deskname { font-weight: 600; font-size: 15px; }
+.deskfig { display: inline-flex; align-items: center; gap: 2px; flex: none; font-family: var(--font-mono); font-weight: 700; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.deskfig input[type="number"] { width: 3.2ch; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-bottom: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: right; -moz-appearance: textfield; appearance: textfield; }
+.deskfig input[type="number"]::-webkit-inner-spin-button, .deskfig input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.deskfig input[type="number"]:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-bottom-style: solid; }
+.deskfig.desksmallfig { font-size: 18px; }
+.deskfig.desksmallfig input[type="number"] { width: 2.4ch; }
+.deskfx { margin: 0; color: var(--text-primary); }
+input[type="range"].deskslide { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; --p: 0%; }
+input[type="range"].deskslide::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p), var(--border) var(--p)); }
+input[type="range"].deskslide::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p), var(--border) var(--p)); }
+input[type="range"].deskslide::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--text-primary); border: 3px solid var(--accent); }
+input[type="range"].deskslide::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--text-primary); border: 3px solid var(--accent); }
+input[type="range"].deskslide:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.deskspot label.label { display: flex; align-items: center; gap: 12px; min-height: 44px; flex: 1 1 auto; min-width: 0; text-transform: none; letter-spacing: 0; color: var(--text-primary); font-family: var(--font-body); }
+.deskspot input#o-bn { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: var(--border); cursor: pointer; transition: background-color 160ms var(--ease-out); }
+.deskspot input#o-bn::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--text-primary); transition: transform 160ms var(--ease-out); }
+.deskspot input#o-bn:checked { background: var(--accent); }
+.deskspot input#o-bn:checked::after { transform: translateX(20px); background: var(--text-on-accent); }
+.deskspot input#o-bn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.deskstep { gap: 6px; flex-wrap: nowrap; }
+.deskstep .btn { min-width: 44px; min-height: 44px; font-size: 20px; padding: 0; }
+.deskstep input[type="number"] { width: 64px; min-height: 44px; text-align: center; font-family: var(--font-mono); font-weight: 700; font-size: 20px; color: var(--accent); }
+.desksave.dirty { position: sticky; bottom: 0; z-index: 2; flex-direction: row; align-items: center; gap: 10px; padding: 6px 0; background: var(--bg-panel); border-top: 1px solid var(--accent-warn); }
+.desksave.dirty > .dispatcherunsaved { flex: 1 1 0; min-width: 0; margin: 0; }
+.desksave.dirty > .row { flex: none; flex-wrap: nowrap; }
+html[data-motion="full"] .deskfx, html[data-motion="full"] .desknowline { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="calm"] .deskfx, html[data-motion="calm"] .desknowline { animation: stamp-fade 120ms ease-out both; }
+html[data-motion="full"] .desksave.dirty { animation: cock-in 220ms var(--ease-out) both; }
+html[data-motion="still"] .deskswitch .switchrow input[type="checkbox"], html[data-motion="still"] .deskswitch .switchrow input[type="checkbox"]::after, html[data-motion="still"] .deskspot input#o-bn, html[data-motion="still"] .deskspot input#o-bn::after { transition: none; }
 /* A rig's cab repainted by hue: the cyan paint turns red, lime or grey; the white trailer keeps its colour. */
 .paint-red { filter: hue-rotate(165deg) saturate(1.1); }
 .paint-lime { filter: hue-rotate(-85deg); }

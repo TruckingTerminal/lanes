@@ -41,6 +41,15 @@ describe("item 1: rules saved with the switch off survive a reload, per world an
     expect(store.raw.has(ASIDE_KEY)).toBe(true);
   });
 
+  it("with the world's dispatcher limits on, a reload keeps the empty miles past 150, the cheap way out and the empty run's miles", () => {
+    const store = memStore();
+    const wide = ordersFrom({ ...formOf(PLAYER_DISPATCHER_ORDERS), dh: 270, cheapOut: true, repo: true, repoMi: 700, bn: true, bnPct: 0 }, true, PLAYER_DISPATCHER_ORDERS, true, true);
+    keepAside("7:3:0", wide, store);
+    expect(readAside("7:3:0", store, true)).toEqual(bidding(wide));
+    expect(formOf(readAside("7:3:0", store, true)!)).toMatchObject({ dh: 270, cheapOut: true, repoMi: 700 });
+    expect(formOf(readAside("7:3:0", store)!).dh).toBe(150); // limits off: the form's own top
+  });
+
   it("another world or company in the same browser, or another browser, has none", () => {
     const store = memStore();
     keepAside("7:3:0", typed, store);
@@ -65,7 +74,7 @@ describe("item 1: rules saved with the switch off survive a reload, per world an
   it("the panel sets rules aside through the browser's record and reads them back from it", () => {
     const d = src("ui", "panels", "Dispatcher.tsx");
     expect(d).toContain("keepAside(scopeOf(c), list);");
-    expect(d).toContain("const kept = readAside(scopeOf(c));");
+    expect(d).toContain("const kept = readAside(scopeOf(c), undefined, limitsShown(S.game!.w));");
     expect(d).toContain("[...(asideOf(c) ?? firstOrders(w)),");
     expect(d).not.toContain("setAside.set(c.id, rules");
   });

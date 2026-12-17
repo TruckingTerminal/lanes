@@ -172,7 +172,7 @@ const MODES = new Set(["ceilingPct", "breakEvenPlus", "clearsNear"]);
  * Stored rules made whole again through the form (formOf, then ordersFrom), so whatever the record holds, the switch only
  * ever sends rules the form could have written; undefined when there is no list of bidding rules to read.
  */
-export function cleanAside(raw: unknown): StandingOrder[] | undefined {
+export function cleanAside(raw: unknown, limits = false): StandingOrder[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const list = raw.filter((o): o is StandingOrder => !!o && typeof o === "object" && DISPATCHER_ORDERS.has((o as StandingOrder).kind));
   if (!list.some((o) => o.kind === "bid")) return undefined;
@@ -188,11 +188,12 @@ export function cleanAside(raw: unknown): StandingOrder[] | undefined {
   const prior: StandingOrder[] = [{ kind: "bid", maxDeadheadMi: form.dh, price: { mode, pct: 0 } as Of<"bid">["price"] }];
   const ct = list.find((o): o is Of<"contracts"> => o.kind === "contracts");
   if (ct) prior.push({ kind: "contracts", acceptOffers: false, spotAbovePct: null, maxDeadheadMi: form.dh });
-  return ordersFrom(form, true, prior).filter((o) => DISPATCHER_ORDERS.has(o.kind));
+  // `limits` (the world's dispatcher.limits): the empty miles past 150, the cheap way out and the empty run's miles are kept as saved.
+  return ordersFrom(form, true, prior, limits, limits).filter((o) => DISPATCHER_ORDERS.has(o.kind));
 }
 
 /** The rules set aside for this world and company in this browser, or undefined. */
-export const readAside = (scope: string, store: Store | null = browserStore()): StandingOrder[] | undefined => cleanAside(readAll(store)[scope]);
+export const readAside = (scope: string, store: Store | null = browserStore(), limits = false): StandingOrder[] | undefined => cleanAside(readAll(store)[scope], limits);
 
 /** Keeps the rules set aside for this world and company in this browser (a private window keeps them for the sitting only). */
 export function keepAside(scope: string, orders: readonly StandingOrder[], store: Store | null = browserStore()): void {

@@ -304,10 +304,11 @@ describe("L4 to L7", () => {
     const form = src("ui", "panels", "Dispatcher.tsx");
     expect(form).toContain("<Label for=\"o-dh\">{PENDING.emptyUpToPickup}</Label>");
     const more = form.indexOf("{DISPATCHER.moreRules}");
-    expect(form.indexOf("{limits ? floorRows : null}")).toBeGreaterThan(0);
-    expect(form.indexOf("{limits ? floorRows : null}")).toBeLessThan(more);
-    expect(form.indexOf("<LimitsFields only=\"region\"")).toBeLessThan(more);
-    expect(form.indexOf("{limits ? null : floorRows}")).toBeGreaterThan(more);
+    // The dispatcher's desk (wave 4): the floor is the first of the desk's controls, with the limits on or off; the region
+    // and the cheap way out moved under More rules.
+    expect(form.indexOf('<div class="deskctl">{floorRows}</div>')).toBeGreaterThan(0);
+    expect(form.indexOf('<div class="deskctl">{floorRows}</div>')).toBeLessThan(more);
+    expect(form.indexOf("<LimitsFields only=\"region\"")).toBeGreaterThan(more);
     expect(form.indexOf("<LimitsFields only=\"cheapOut\"")).toBeGreaterThan(more);
   });
 

@@ -18,3 +18,47 @@ export const COCKPIT = {
   nextRound: (hour: string) => `next round ${hour}`,
   nothingYet: "nothing done yet",
 };
+
+/** The dispatcher's desk on the Truck tab (ui/panels/Dispatcher.tsx): who dispatches, what each truck gets next, the big controls. */
+export const DESK = {
+  you: "You",
+  youRole: (span: number) => `You dispatch, up to ${span} trucks`,
+  hiredRole: (others: number) => (others > 0 ? `Your dispatcher, with ${others} more` : "Your dispatcher"),
+  last: (line: string) => `Last: ${line}`,
+  more: (n: number) => `and ${n} more ${n === 1 ? "truck" : "trucks"}`,
+  /** One truck's next move, from the engine's answer (limitsui.ts deskNowLine). */
+  bids: (rate: string, lane: string, hh: string, profit: string, others: number) => `bids ${rate}/mi on ${lane} at ${hh} · ${profit}${others > 0 ? ` (+${others} more)` : ""}`,
+  books: (lane: string, hh: string, profit: string) => `books ${lane} at ${hh} · ${profit}`,
+  nothingPays: (hh: string) => `nothing in reach pays yet · looks again ${hh}`,
+  roundAt: (hh: string) => `bids at the next round, ${hh}`,
+  onJob: "on a load · bids once it is nearly free",
+  daysOff: "driver on days off · no bids till they end",
+  homeNone: "driver due home · days off start here",
+  noDriver: "no driver · nothing to bid for",
+  handBid: "your own bid stands",
+  handOver: "its replacement waits at another hub",
+  authority: "no authority yet",
+  firstByHand: "your first load is your call",
+  waits: "waits for you",
+  /** The three styles: one tap fills the floor, the empty miles and the order to book on the spot. */
+  styleTitle: "Style",
+  style: { rolling: "Keep rolling", balanced: "Balanced", picky: "Picky" } as Record<"rolling" | "balanced" | "picky", string>,
+  styleFigs: (floor: string, mi: string) => `${floor} · ${mi} mi`,
+  /** The big controls' names. */
+  picky: "How picky",
+  empty: "How far empty",
+  spot: "Book on the spot",
+  home: "Home time",
+  less: (name: string) => `Less: ${name}`,
+  moreOf: (name: string) => `More: ${name}`,
+  /** What a control does, as it is set (the board's loads now for the truck shown, the config's hours). */
+  inReach: (n: number, mi: string, truck: string | null) => `${truck ? `${truck}: ` : ""}${n} ${n === 1 ? "load" : "loads"} on the board within ${mi} mi now`,
+  paysIt: (n: number, of: number, rate: string | null) => (of === 0 || rate === null ? "No load in reach now to judge it by" : `About ${rate}/mi here · ${n} of ${of} loads pay it at Book now`),
+  spotFirst: (every: number, plus: number) => `On: every ${every} h it books a load paying your floor${plus > 0 ? ` +${plus}%` : ""}`,
+  spotPlain: (every: number, plus: number) => `On: every ${every} h it books a load paying break-even +${plus}%`,
+  spotOff: (rounds: string) => `Off: it only bids at the rounds, ${rounds}`,
+  homeFx: (days: number, rest: number) => `Heads home after ${days} ${days === 1 ? "day" : "days"} out, then ${rest} days off`,
+  howTheseWork: "How these work",
+  didTitle: "What it did",
+  notSaved: "Not saved",
+};

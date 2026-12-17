@@ -80,7 +80,7 @@ const homeGuide = (cfg: EconomyConfig): string =>
 
 /**
  * Page batch P10, item 5: with the dispatcher's limits on (the live rules), one row for each field the dispatcher's form
- * draws (ui/panels/Dispatcher.tsx: its first rows, then More rules, then the night switch), in the form's order, each named
+ * draws (ui/panels/Dispatcher.tsx: the desk's four controls, then More rules, then the night switch), in the form's order, each named
  * by the very string the form draws for it, with "…" where its figure is typed. The bid field's label follows the saved
  * bid order's way of pricing: the row is named as a player's switch-on draws it and says what it reads after Defaults. No
  * page path saves a share of the ceiling, so that row goes. The empty-run field is the run order with
@@ -90,15 +90,16 @@ const homeGuide = (cfg: EconomyConfig): string =>
 export function formRows(cfg: EconomyConfig): [string, string][] {
   const lim = limitsRows(cfg);
   const night = cfg.businesses.parking;
+  // The desk's four big controls first (the floor, the empty miles, Book now between rounds, home time), then More rules.
   const rows: [string, string][] = [
-    [`${DISPATCHER.bidAtClears} … %`, PENDING.guideBidClears(defaultsBidPct)],
-    [`${PENDING.emptyUpToPickup} … mi`, lim.emptyMi],
-    ...(lim.region ? [lim.region] : []),
     [`${PENDING.floorLabel} … %`, PENDING.floorGuide],
-    [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
-    [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
+    [`${PENDING.emptyUpToPickup} … mi`, lim.emptyMi],
     // Page batch P20, items 2 and 11: with Book now first, the form's own label and what the order then does.
     bookFirstCfg(cfg) ? [`${PENDING.bookFirstLabel} … %`, PENDING.guideBookFirst(cfg.bookNow.autoEveryHours, roundHoursWords({ cfg }), cfg.bookNow.desperation.idleHours, lookAfterCfg(cfg))] : [`${DISPATCHER.bookNow} … %`, bookNowGuide],
+    [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
+    [`${DISPATCHER.bidAtClears} … %`, PENDING.guideBidClears(defaultsBidPct)],
+    ...(lim.region ? [lim.region] : []),
+    [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
     lim.run ?? [`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, moveIdleGuide],
     [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
   ];

@@ -243,7 +243,8 @@ describe("P23 item 2: the readings kept for the game minute read afresh after an
     const live = src("live.ts");
     expect(live.match(/noteActApplied\(\)/g)?.length).toBe(2);
     expect(src("state.ts")).toContain("const r = g.act(a, as);");
-    for (const [file, n] of [["exits.ts", 1], ["sitsui.ts", 1], ["limitsui.ts", 3], ["logic.tsx", 1]] as const) expect(src(file).match(/actsApplied\(\)/g)?.length).toBe(n);
+    // limitsui.ts: wouldBidOf, wouldBookOf, nextThree, and the desk's reach on the board (deskReach, wave 4).
+    for (const [file, n] of [["exits.ts", 1], ["sitsui.ts", 1], ["limitsui.ts", 4], ["logic.tsx", 1]] as const) expect(src(file).match(/actsApplied\(\)/g)?.length).toBe(n);
   });
 
   it("a changed order saved inside the minute: the empty-run reason reads afresh", async () => {
