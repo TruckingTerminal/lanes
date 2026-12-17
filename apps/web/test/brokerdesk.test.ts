@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { brokerBooks, companyAccount, postedBondFd } from "@lanes/engine";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, spreadOf, ticketOf } from "../src/brokerdesk.js";
-import { clearsNear } from "../src/board.js";
+import { clearsNearSource } from "../src/board.js";
 import { DESK } from "../src/copy-broker.js";
 
 /** Flips `brokerage.enabled` for one test (the config is read-only to the game; tests may vary it). */
@@ -61,7 +61,7 @@ describe("the broker's desk (brokerdesk.ts)", () => {
       const open = [...g.w.loads.values()].find((l) => l.brokerId === b.id && l.status === "open");
       if (open) {
         const t = ticketOf(g.w, open);
-        expect(t.askPerMi).toBe(clearsNear(g.w, open));
+        expect(t.askPerMi).toBe(clearsNearSource(g.w, open).rate);
         expect(t.postPerMi).toBe(open.ceiling);
         expect(t.fd).toBeCloseTo(open.shipperRate * open.miles * (1 - g.w.cfg.board.posterFeePct) - open.ceiling * open.miles, 6);
         expect(fallOffOf(g.w, open)).toBeCloseTo(g.w.cfg.brokerRisk.fallOffShare * open.shipperRate * open.miles, 6);

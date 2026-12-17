@@ -13,7 +13,7 @@ import { clearsNear } from "../../board.js";
 import { bumpData, isPhone, me, openIntel, order, S, setTab, toast, useData } from "../../state.js";
 import { layerDay } from "../../tabs.js";
 import type { ComponentChildren } from "preact";
-import { Btn, Card, Kv, Panel } from "../bits.js";
+import { Btn, Card, Kv, Num, Panel } from "../bits.js";
 import { confirmAct } from "../Confirm.js";
 import { InvoiceRows } from "./CashNow.js";
 import { ProgressBar } from "./Rolling.js";
@@ -21,7 +21,7 @@ import { NAME_MAX, NameField, nameOf, Switch } from "../fields.js";
 import { brokerMarketIuliia, brokerMarketLine, brokeragePathLine } from "../../brokersignal.js";
 import { callBackSheetLine } from "../../owedui.js";
 import { brokerageClosing, spanLabel } from "../../windowsui.js";
-import { deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, freeNear, ticketOf } from "../../brokerdesk.js";
+import { START_MARGIN, deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, freeNear, ticketOf } from "../../brokerdesk.js";
 
 /**
  * A player's brokerage (specs/brokerage-rule.md, brokerage-ux.md draft 2, the writer's brokerage-strings.md), on the
@@ -177,7 +177,7 @@ function StartBrokerage(): JSX.Element {
   // Client batch 8a item 30 (the middleman): the field holds what's typed; the amount takes it only when it's one the
   // carrier can move, and otherwise the field says the range in words.
   const [capText, setCapText] = useState<string | null>(null);
-  const [margin, setMargin] = useState<number>(k.brokerage.defaultMarginPct);
+  const [margin, setMargin] = useState<number>(START_MARGIN);
   const [open, setOpen] = useState<number>(k.brokerage.defaultOpenLoads);
   const [vet, setVet] = useState<0 | 1 | 2>(k.brokerage.defaultVetting as 0 | 1 | 2);
   const [note, setNote] = useState<string | null>(null);
@@ -462,7 +462,9 @@ export function Book(): JSX.Element {
         </section>
       ) : null}
       <section class="bsection">
-        <h3 class="bhead">{DESK.boardHead(onBoard.length + tendered.length)}</h3>
+        <h3 class="bhead">
+          {DESK.boardHead} <Num>{onBoard.length + tendered.length}</Num>
+        </h3>
         <div class="bcards">
           {/* S3: a load tendered to the own carrier is tendered, not posted, until the carrier takes it or lets it lapse. */}
           {partner

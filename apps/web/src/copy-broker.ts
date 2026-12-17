@@ -29,7 +29,7 @@ export const DESK = withGrammar({
   warnClosingGo: "See it",
   // Tickets.
   offerHead: "To decide",
-  boardHead: (n: number) => `On the board · ${n}`,
+  boardHead: "On the board",
   ifCovered: "if covered at this pay",
   ofShipper: (fd: string) => `Shipper pays ${fd} FD`,
   ask: (rate: string) => `Trucks ask ~${rate}`,
@@ -74,7 +74,7 @@ export const DESK = withGrammar({
   takes: "Takes",
   takesLine: (bond: string, licence: string) => `${bond} FD bond, held · ${licence} FD licence`,
   earns: "Earns",
-  earnsLine: (perLoad: string, pct: string) => `about ${perLoad} FD a load at ${pct}, after the board's fee`,
+  earnsLine: (perLoad: string, pct: string) => `about ${perLoad} FD on a load that finds a truck, at ${pct}, after the board's fee`,
   earnsNone: (pct: string, fee: string) => `your ${pct} of each load, less the board's ${fee}`,
   moving: "Moving money",
   movingLine: (pct: string, fd: string) => `${pct} each way · ${fd} FD on this`,

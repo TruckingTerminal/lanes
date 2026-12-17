@@ -1,6 +1,6 @@
 import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, type Company, type Load, type World } from "@lanes/engine";
 import { afterHour } from "./books.js";
-import { clearsNear } from "./board.js";
+import { clearsNearSource } from "./board.js";
 
 /**
  * The broker's desk (ui/panels/Brokerage.tsx Book): what a player's brokerage has covered and lost, read from the world
@@ -164,13 +164,20 @@ export function freeNear(w: World, l: Load): number {
 }
 
 /**
- * A load on the desk as a ticket: the shipper's pay, the rate carriers' loads like it clear near (board.ts clearsNear,
- * the board's own figure), the posting now (the ceiling, which is the most it can clear at: board.refuseOverCeiling) and
+ * The margin a new brokerage's sheet starts on. Of 3 to 30% on the standing order alone (six worlds, the first twelve weeks),
+ * 15% kept the most: under 8% the board's fee and the lost loads take it all, over 20% too few loads come. A tender is never
+ * posted above the margin it was drawn at (brokerage.ts postHeld), so it is also the top of the desk's slider.
+ */
+export const START_MARGIN = 0.15;
+
+/**
+ * A load on the desk as a ticket: the shipper's pay, the rate loads like it clear near (the board's own figure, not held to
+ * this load's posting as a carrier's board holds it: a broker has to see when trucks ask more than it pays), the posting now (the ceiling, which is the most it can clear at: board.refuseOverCeiling) and
  * the spread at that posting.
  */
 export function ticketOf(w: World, l: Load, marginPct?: number): { shipFd: number; shipPerMi: number; askPerMi: number; postPerMi: number; feeFd: number; fd: number } {
   const shipFd = l.shipperRate * l.miles;
   const postPerMi = marginPct !== undefined ? l.shipperRate * (1 - marginPct) : l.ceiling;
   const feeFd = w.cfg.board.posterFeePct * shipFd;
-  return { shipFd, shipPerMi: l.shipperRate, askPerMi: clearsNear(w, l), postPerMi, feeFd, fd: shipFd - postPerMi * l.miles - feeFd };
+  return { shipFd, shipPerMi: l.shipperRate, askPerMi: clearsNearSource(w, l).rate, postPerMi, feeFd, fd: shipFd - postPerMi * l.miles - feeFd };
 }
