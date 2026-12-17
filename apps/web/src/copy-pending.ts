@@ -883,7 +883,7 @@ export const PENDING = withGrammar({
   soundHeldListing: "It's a used listing: gone if someone else buys it first.",
   soundListingGone: "The used truck behind \"Buy it now\" is no longer for sale; the plan is back on the trucks that stay for sale.",
   clearsNearMarket: "Loads like it in this market clear near",
-  speedFirstLoad: "The clock is at a day a minute now, so you can watch your first load roll. Set the pace in the top bar.",
+  speedFirstLoad: "A day a minute now, so you can watch it roll. The pace is in the top bar.",
   dispatcherTurnOn: "Turn your dispatcher on (its card is on the Truck tab), or keep booking by hand, then watch a round clear.",
   // token.settlementFee on a sale: the market's fee and the settlement fee as one named line (the director's rule).
   sellFees: (pctShown: string, fd: string) => `The market's fee and the settlement fee, ${pctShown}: about ${fd} FD of the price.`,
@@ -1111,8 +1111,8 @@ export const PENDING = withGrammar({
     `Your last load, ${from} → ${to}, paid ${paid} FD. Fuel took ${fuel}, the lessor ${lessor}, upkeep ${upkeep}, and ${held} was held toward your own truck. Cash from this load: ${cash} FD. The month report comes to Money on ${date}, with the whole picture.`,
   // Item 9: the first load's lock lifted by a bid still waiting for its round (tutorial.ts unlockedBy); TUTORIAL.unlocked's
   // "Yours." only once a load is booked or won.
-  unlockedBid: (hour: string) => `Your bid is in. The round clears at ${hour}; I'll tell you if it's yours. Meanwhile Money and More are open: Money is what you earn and what it costs, and More has me, the Help and your Company.`,
-  unlockedOpen: "Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company.",
+  unlockedBid: (hour: string) => `Your bid is in; the round clears at ${hour}, and I'll tell you. Money and More are open meanwhile.`,
+  unlockedOpen: "Money and More are open now.",
   // Item 10c: the bar's share with its figures: cash and the hold toward the truck, of what the truck takes in all.
   soundProgressOf: (pct: string, have: string, of: string) => `${pct} of the way: ${have} of ${of} FD, counting what's held toward your truck`,
   // Engineering's placeholders for the writer (the player round of 2026-11-24, third page batch: what QA saw).

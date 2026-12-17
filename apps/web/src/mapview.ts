@@ -1606,14 +1606,17 @@ function selectOnMap(ev: { clientX: number; clientY: number }): void {
     }
   }
   // On a phone a tap on the map drops the sheet to its strip, so the map is what you see (specs/first-ten-minutes.md);
-  // before there is a company a hub tap opens that hub's card in the sheet instead, never the city pane.
+  // before there is a company a hub tap opens that hub's card in the sheet instead, never the city pane; one of the three
+  // ringed cities lands there and asks for the company's name, the sheet at half so the city stays in view.
   // A pin opens its load, so the sheet rises to show it.
   if (S.game?.player) S.sheet = pin !== null ? "half" : "strip";
   else if (S.selHub !== null) {
     S.cityView = null;
     S.townView = null;
-    S.entry = { ...S.entry, stage: "card", hub: S.selHub };
-    S.sheet = "full";
+    const ringed = S.entry.rings?.includes(S.selHub) ?? false;
+    if (ringed) flyTo(S.selHub);
+    S.entry = { ...S.entry, stage: ringed ? "name" : "card", hub: S.selHub };
+    S.sheet = ringed ? "half" : "full";
   }
   bumpData();
 }

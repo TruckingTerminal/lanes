@@ -154,6 +154,29 @@ html[data-motion="full"] .badge.live::before { animation: blink 2s steps(2, end)
 .card.walk .welcome { max-width: 100%; justify-self: center; image-rendering: pixelated; }
 .walkbody .walktext { min-width: 0; flex: 1; display: grid; gap: 6px; }
 .walkbody .portrait { flex: none; }
+/* Julia's one line and her chevron (Walkthrough.tsx SaidLine): the line large enough to read at a glance, the rest of what
+   she has to say folded under it; her beat and step cards are one slim row, face beside the line at every width. */
+.saidline { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.saidrow { display: flex; align-items: flex-start; gap: 2px; }
+.saidrow .said { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.35; color: var(--text); }
+.saidrow .capmore { margin: -10px -10px -10px 0; }
+.saidmore { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.saidmore p { margin: 0; color: var(--text-secondary); }
+html[data-motion="full"] .saidmore { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="calm"] .saidmore { animation: stamp-fade 120ms ease-out both; }
+.card.walk.slim { padding: 8px 10px; gap: 6px; }
+.card.walk.slim .walkbody { flex-direction: row; align-items: flex-start; gap: 10px; }
+.card.walk.slim .walktext { gap: 6px; }
+.card.walk.slim .portrait.md { width: 56px; height: 56px; }
+html[data-motion="full"] .card.walk.slim { animation: cock-in 220ms var(--ease-out) both; }
+html[data-motion="calm"] .card.walk.slim { animation: stamp-fade 120ms ease-out both; }
+/* The first load's pointer (Walkthrough.tsx tutPointer): the control to tap next carries a ring in --sun, breathing under
+   Full, steady under Calm and Still. An outline, so the tickets' framed edge (border-image-outset) doesn't cover it. */
+@keyframes tut-ring { 50% { outline-color: color-mix(in srgb, var(--sun) 25%, transparent); } }
+html[data-tut="loads-tab"] .tabs > .btn:nth-child(2), html[data-tut="ticket"] .loadcards > .ticket:nth-child(1 of :not(.blocked)), html[data-tut="book"] .loadsheet .btn.primary:not(:disabled) { outline: 3px solid var(--sun); outline-offset: 2px; }
+html[data-tut="loads-tab"] .tabs > .btn:nth-child(2) { outline-offset: -4px; }
+html[data-motion="full"][data-tut="loads-tab"] .tabs > .btn:nth-child(2), html[data-motion="full"][data-tut="book"] .loadsheet .btn.primary:not(:disabled) { animation: tut-ring 1.6s ease-in-out infinite; }
+html[data-motion="full"][data-tut="ticket"] .loadcards > .ticket:nth-child(1 of :not(.blocked)) { animation: lc-in 220ms var(--ease-out) both, tut-ring 1.6s ease-in-out 220ms infinite; }
 .portrait.placeholder { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--bg-secondary); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 24px; color: var(--text-secondary); }
 .card.report textarea { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; background: var(--bg-secondary); color: inherit; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; resize: vertical; }
 .tabs .btn.locked { opacity: 0.75; }
@@ -196,8 +219,8 @@ tbody tr.open td { background: color-mix(in srgb, var(--accent) 10%, transparent
 .cockstage .rigstage { width: 100%; }
 .cockstage .rigstage .window { aspect-ratio: 5 / 2; }
 .cockover { position: absolute; left: 0; right: 0; top: 0; display: grid; gap: 4px; padding: 8px 10px 28px; color: #fff; background: linear-gradient(to bottom, rgba(10, 6, 14, 0.85) 0, rgba(10, 6, 14, 0.72) 70%, transparent 100%); text-shadow: 0 1px 2px #000; }
-/* The BOOKED stamp lands on the picture's right corner, clear of the truck's name and route. */
-.cockpit .stamp:not(.inline) { left: auto; right: -4px; }
+/* The BOOKED stamp lands on the trailer's side, clear of the truck's name, route and miles. */
+.cockpit .stamp:not(.inline) { left: 24%; top: 38%; }
 .cockname { margin: 0; font-size: 12px; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cockroute { display: grid; gap: 5px; }
 .cockroute .cocklane { font-size: 17px; font-weight: 600; line-height: 1.25; }
@@ -606,6 +629,8 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack { flex: 1 1 0; min-width: 0; }
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack > :not(:first-child), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .btn:not(.whatnowchip), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption > .grow, .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .capx { display: none; }
 .capstrip.shut .caption .whatnowchip { flex: none; }
+/* Her face in the strip is the slim lines' size even when a line waits on an answer and stands open. */
+.capstrip .caption.iuliia .portrait.lg { width: 56px; height: 56px; }
 html[data-motion="full"] .capstrip.open .caption > :not(.portrait) { animation: fold-in 200ms var(--ease-out) both; }
 /* The screen's painting and its heading: the heading lies on the painting's foot, so the two take the painting's height. */
 .panelbox > .window + .stack > .panel-head:first-child { position: relative; z-index: 1; margin-top: -40px; min-height: 40px; padding: 4px 10px; border-bottom: 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-primary) 80%, transparent)); }
@@ -733,6 +758,37 @@ html[data-motion="full"] .titlemain.wait .pxmark path:nth-child(3) { animation-d
 .hubrows { display: grid; gap: 6px; }
 .hubrow { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); cursor: pointer; }
 .hubrow:hover { border-color: var(--accent); }
+/* The first screen (ChooseHub.tsx): her one line, the three cities as big plates with a line each, then the name. */
+.iuliiasay.slim { align-items: flex-start; gap: 10px; }
+.iuliiasay.slim .portrait.md { width: 56px; height: 56px; }
+.hubpicks { display: grid; gap: 8px; }
+.hubpick { position: relative; display: grid; gap: 2px; text-align: left; padding: 9px 44px 9px 14px; min-height: 60px; border: 2px solid color-mix(in srgb, var(--accent) 70%, var(--border)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 7%, var(--bg-input)); color: var(--text); cursor: pointer; }
+.hubpick b { font: 600 18px/1.2 var(--font-display, inherit); letter-spacing: 0.02em; }
+.hubpick .small { color: var(--text-secondary); }
+.hubpick .hubgo { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; color: var(--accent); }
+.hubpick:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-input)); }
+.hubpick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-motion="full"] .hubpick { animation: lc-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
+html[data-motion="calm"] .hubpick { animation: lc-fade 120ms ease-out both; }
+.namingform { gap: 10px; }
+.namefield > .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.namerow { display: flex; gap: 8px; align-items: flex-start; }
+.namebox { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.namebox input { width: 100%; min-height: 44px; }
+.namebox input::placeholder { color: var(--text); opacity: 0.75; }
+.namerow .lookpick { flex: none; gap: 6px; flex-wrap: nowrap; }
+.namerow .lookbtn { padding: 2px; }
+.namerow .lookbtn .portrait { width: 38px; height: 38px; }
+@media (max-width: 360px) { .namerow .lookbtn .portrait { width: 32px; height: 32px; } }
+.namebox:has(input:placeholder-shown) .namecount { display: none; }
+.namingform .row.pinned > .btn.primary { flex: 1; }
+.startchoices { display: grid; gap: 6px; }
+.startchoices .choice { align-items: center; gap: 10px; padding: 6px 10px; min-height: 44px; }
+.namingform .nameback { justify-content: space-between; }
+.startchoices .choice > span { display: grid; gap: 2px; }
+.startchoices .choice .small { color: var(--text-secondary); }
+@media (max-width: 899px) { .panelbox > .window:has(~ .entrysay, ~ .namingform) { height: 40px; } }
+@media (max-width: 899px) and (max-height: 700px) { .panelbox > .window:has(~ .entrysay, ~ .namingform) { display: none; } }
 .loadcard.ro { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); }
 /* Item 13: a truck's Scrap stands apart from its other actions, under a rule, at the card's right. */
 .scraprow { justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
@@ -1134,6 +1190,10 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .sheet.strip { height: 88px; }
   .sheet.half { height: calc(var(--room) / 2); }
   .sheet.full { height: var(--room); border-radius: 0; }
+  /* Before there is a company there are no tabs: the sheet runs down to the foot of the screen. */
+  .phone:not(:has(> nav)) .sheet { bottom: 0; }
+  .phone:not(:has(> nav)) .sheet.half { height: calc(var(--room) / 2 + 56px + env(safe-area-inset-bottom)); }
+  .phone:not(:has(> nav)) .sheet.full { height: calc(var(--room) + 56px + env(safe-area-inset-bottom)); }
   .sheet.dragging { transition: none; }
   .sheethandle { flex: none; display: grid; justify-items: center; gap: 4px; padding: 6px 12px 4px; touch-action: none; cursor: grab; }
   .sheethandle .grip { width: 40px; height: 4px; border-radius: 2px; background: var(--border); }
@@ -1171,6 +1231,8 @@ ul.timeline .linkish { background: none; border: 0; padding: 6px 0; min-height: 
   .sheet.strip .window { display: none; }
   html[data-kit] .sheet { image-rendering: pixelated; border-image: var(--frame-sheet) var(--frame-sheet-slice) / var(--frame-sheet-width) / 0 stretch; }
   .topbar { gap: 8px; padding-left: 8px; padding-right: 8px; }
+  /* The test world's speed takes two lines where the bar is full (the cash, an alert's count and the menu beside it). */
+  .topbar .btn.phone-only { white-space: normal; line-height: 1.15; flex: 0 1 auto; min-width: 64px; padding-left: 8px; padding-right: 8px; text-wrap: balance; }
   /* Page batch P32: with two companies the switch stands in the bar too, and a test world's Paused: closer, so ≡ stays on a 375 px screen. */
   .topbar.co-carrier, .topbar.co-brokerage { gap: 4px; }
   .coswitch { padding-right: 2px; }

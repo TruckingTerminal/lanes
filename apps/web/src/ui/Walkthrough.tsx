@@ -13,7 +13,7 @@ import { ASSETS, hasAsset } from "../mapart.js";
 import { drawPortrait, type PortraitMood } from "../portrait.js";
 import { bumpData, isPhone, myTrucks, S, setOnboard, setSheet, setTab, toast, useData } from "../state.js";
 import { limitsShown } from "../limitsui.js";
-import { ARRIVAL, CAPTION, DISPATCHER, INTEL, NOW, TUTORIAL } from "../copy.js";
+import { ARRIVAL, CAPTION, DISPATCHER, FIRST_ENTRY, INTEL, NOW, TUTORIAL } from "../copy.js";
 import { firstLoadLocked, unlockedBy } from "../tutorial.js";
 import { PENDING } from "../copy-pending.js";
 import { pct, TRAILER_NAME } from "../format.js";
@@ -145,7 +145,7 @@ export function Walkthrough(): JSX.Element | null {
  * The first load's tutorial beat on this screen now (tutorial.ts, Jeff 2026-11-04): on Truck, then on Loads, while the
  * lock holds and a beat there is unseen. Marked per beat in this company's onboard scope, like the steps' lines.
  */
-function tutorialBeat(): { screen: "truck" | "loads"; beats: string[]; i: number; fleet: boolean } | null {
+function tutorialBeat(): { screen: "truck" | "loads"; beats: string[]; more: string[]; i: number; fleet: boolean } | null {
   const g = S.game;
   const c = g?.player;
   if (!g || !c || !firstLoadLocked(g.w, c)) return null;
@@ -157,9 +157,14 @@ function tutorialBeat(): { screen: "truck" | "loads"; beats: string[]; i: number
   const fleet = !(g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
   const [r1, r2] = g.w.cfg.time.boardRoundHours.map((h) => `${String(h).padStart(2, "0")}:00`);
   const hub = g.w.net.hubs[c.homeHub]!.name;
-  const beats = screen === "truck" ? TUTORIAL.truck(hub, pct(GAME_CONFIG.costs.npcLeaseShareOfGross), fleet, !!S.game && limitsShown(S.game.w)) : loadBeats(TUTORIAL.loads(TRAILER_NAME[myTrucks()[0]?.trailer ?? "van"].toLowerCase(), r1!, r2!));
+  const share = pct(GAME_CONFIG.costs.npcLeaseShareOfGross);
+  const trailer = TRAILER_NAME[myTrucks()[0]?.trailer ?? "van"].toLowerCase();
+  // Her one line a screen; what she says in depth stays behind her chevron (`more`).
+  const more = screen === "truck" ? TUTORIAL.truckMore(hub, share, fleet, !!S.game && limitsShown(S.game.w)) : loadBeats(TUTORIAL.loadsMore(trailer, r1!, r2!));
+  const red = screen === "loads" && !!boardBeats(g.w, myTrucks()[0], boardShown.allRed)?.first;
+  const beats = screen === "truck" ? TUTORIAL.truck(hub, share, fleet) : red ? [TUTORIAL.loadsRed] : TUTORIAL.loads(trailer, r1!, r2!);
   const i = beats.findIndex((_, j) => !S.onboard.seen.includes(stepKey(g.w, c, `tut:${screen}:${j}`)));
-  return i < 0 ? null : { screen, beats, i, fleet };
+  return i < 0 ? null : { screen, beats, more, i, fleet };
 }
 
 /**
@@ -340,6 +345,7 @@ function BeatArrive({ id }: { id: string }): null {
 /** Her beats over the Truck and Loads screens until the first load (TUTORIAL): one card, Next, the last one's way on. */
 export function FirstLoad(): JSX.Element | null {
   useData();
+  useTutPointer();
   const b = tutorialBeat();
   const ready = useSettled(b ? `tut:${b.screen}:${b.i}` : null);
   if (!b || !ready) return null;
@@ -357,12 +363,12 @@ export function FirstLoad(): JSX.Element | null {
   };
   const moods: Mood[] = b.screen === "truck" ? ["wave", "point", "idle"] : ["point", "point", "idle", "point", "wave"];
   return (
-    <Card class="walk moment" title={b.screen === "truck" ? TUTORIAL.truckTitle : TUTORIAL.loadsTitle}>
+    <Card class="walk moment slim">
       <BeatArrive id={`${b.screen}:${b.i}`} />
       <div class="walkbody">
-        <Julia mood={moods[b.i] ?? "point"} size={96} />
+        <Julia mood={moods[b.i] ?? "point"} size={64} />
         <div class="walktext">
-          <p class="small">{b.beats[b.i]}</p>
+          <SaidLine line={b.beats[b.i]!} more={b.more} title={b.screen === "truck" ? TUTORIAL.truckTitle : TUTORIAL.loadsTitle} />
           <div class="row">
             {!last ? (
               <Btn sm primary onClick={(ev: MouseEvent) => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
@@ -382,14 +388,70 @@ export function FirstLoad(): JSX.Element | null {
                 {DISPATCHER.letBid}
               </Btn>
             ) : null}
-            <span class="muted small">
-              {b.i + 1} of {b.beats.length}
-            </span>
+            {b.beats.length > 1 ? (
+              <span class="muted small">
+                {b.i + 1} of {b.beats.length}
+              </span>
+            ) : null}
           </div>
         </div>
       </div>
     </Card>
   );
+}
+
+/**
+ * Her line and her chevron: the one line she says now, and a chevron that opens the rest of what she has to say on it
+ * (`more`, under a small heading `title`), shut again with a new line. The chevron is a 44 px target.
+ */
+export function SaidLine({ line, more, title }: { line: string; more: readonly string[]; title?: string }): JSX.Element {
+  const [open, setOpen] = useState<string | null>(null);
+  const shown = open === line;
+  return (
+    <div class="saidline">
+      <div class="saidrow">
+        <p class="small said">{line}</p>
+        {more.length ? (
+          <button type="button" class="capmore" aria-expanded={shown} aria-label={shown ? FIRST_ENTRY.moreShut : FIRST_ENTRY.moreOpen} onClick={() => setOpen(shown ? null : line)}>
+            <span aria-hidden="true">{shown ? "▴" : "▾"}</span>
+          </button>
+        ) : null}
+      </div>
+      {shown ? (
+        <div class="saidmore">
+          {title ? <span class="label">{title}</span> : null}
+          {more.map((p, i) => (
+            <p class="small" key={i}>
+              {p}
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The first load's pointer: while the lock holds, the real control the player needs next is lit (page.html, html[data-tut]):
+ * on Truck the Loads tab, on the board its first load that can be taken, on a load's sheet Book now. Nothing once a load is
+ * the company's.
+ */
+export function tutPointer(locked: boolean, tab: string, openLoad: number | null): "loads-tab" | "ticket" | "book" | null {
+  if (!locked) return null;
+  if (tab === "fleet") return "loads-tab";
+  if (tab === "loads") return openLoad === null ? "ticket" : "book";
+  return null;
+}
+function useTutPointer(): void {
+  const g = S.game;
+  const c = g?.player;
+  const at = g && c && kindInView(g) !== "brokerage" ? tutPointer(firstLoadLocked(g.w, c), S.tab, S.openLoad) : null;
+  useEffect(() => {
+    const html = document.documentElement;
+    if (at) html.dataset.tut = at;
+    else delete html.dataset.tut;
+    return () => void delete html.dataset.tut;
+  }, [at]);
 }
 
 /** Skips a step (R2): it stays in the list as skipped, not done, and What now? passes over it. */
@@ -449,6 +511,8 @@ export function stepArrives(last: string | null, id: string, phone: boolean, pay
   if (!phone || id === last) return "none";
   return payOpen ? "wait" : "raise";
 }
+/** The step the map tells (the first load rolling): her line is short and the sheet stays where booking put it, so the truck is in view above it. */
+export const mapTells = (id: string): boolean => id === "haul";
 let lastArrived: string | null = null;
 /** Inside her step card: runs once as a step mounts, by stepArrives. */
 function StepArrive({ id }: { id: string }): null {
@@ -456,7 +520,7 @@ function StepArrive({ id }: { id: string }): null {
     const what = stepArrives(lastArrived, id, isPhone(), S.delivered !== null);
     if (what === "none") return;
     lastArrived = id;
-    if (what === "wait") return;
+    if (what === "wait" || mapTells(id)) return;
     setSheet("full");
     walkTop(document.querySelector(STEP_CARD));
   }, [id]);
@@ -473,7 +537,7 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
   // placed, so it never sits behind the half sheet while the settle runs; stepIntoView then brings it under the bar.
   const due = pending && g && c && !(only ? pending.id !== only : pending.id === "paid") && momentHere(pending) ? pending.id : null;
   useEffect(() => {
-    if (due !== null && isPhone() && S.sheet !== "full") setSheet("full");
+    if (due !== null && !mapTells(due) && isPhone() && S.sheet !== "full") setSheet("full");
   }, [due]);
   if (!ready) return null;
   if (!g || !c || kindInView(g) === "brokerage" || c.liquidatingSince !== null) return null;
@@ -488,17 +552,14 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
     bumpData();
   };
   const t = stepText(step, g.w, c);
+  // Her one line is the step's brief; the paragraphs she used to say here stay behind her chevron, and on her tab.
   return (
-    <Card class="walk moment" title={step.title}>
+    <Card class="walk moment slim">
       {only ? null : <StepArrive id={step.id} />}
       <div class="walkbody">
-        <Julia mood={step.mood} size={96} />
+        <Julia mood={step.mood} size={64} />
         <div class="walktext">
-          {t.say.map((line, i) => (
-            <p class="small" key={i}>
-              {line}
-            </p>
-          ))}
+          <SaidLine line={step.doNow?.(g.w, c) ?? t.brief} more={t.say} title={step.title} />
           <div class="row">
             {/* Page batch P14, item 8: a next step's moment in the same card is read from its top. */}
             {/* Page batch P20, item 10 (the player's change 7): inside another card (the pay card's "Getting paid", `only`) her

@@ -164,7 +164,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "The truck rolls",
       tab: "fleet",
       mood: "idle",
-      brief: `It's yours. Now the slow part, which is most of trucking: ${hours} driving hours a day, fuel every 400 miles, docks with their own hours.`,
+      brief: `It's yours. Now the slow part: ${hours} driving hours a day, fuel every 400 miles, docks that keep hours.`,
       // Page batch P17, item 10(b): nine lines at a phone's width in place of fourteen, every fact the step asks the player to
       // act on kept (the hours and the rest, fuel, where it stops at night and the shoulder's ticket, the docks' hours and the
       // wait, the ETA on the truck's card counting it). Round 2: one line of her own back at the end, eleven lines in all.

@@ -312,8 +312,9 @@ describe("L4 to L7", () => {
   });
 
   it("L6: Julia's truck step ends at \"Don't let it sit.\" with the limits on", () => {
-    expect(TUTORIAL.truck("Dallas", "25%", false, true)[1]).toMatch(/costs money anyway\. Don't let it sit\.$/);
-    expect(TUTORIAL.truck("Dallas", "25%", false)[1]).toMatch(/costs money anyway, so it won't wait long\.$/);
+    // Her words on the truck card stand behind her chevron now (TUTORIAL.truckMore).
+    expect(TUTORIAL.truckMore("Dallas", "25%", false, true)[1]).toMatch(/costs money anyway\. Don't let it sit\.$/);
+    expect(TUTORIAL.truckMore("Dallas", "25%", false)[1]).toMatch(/costs money anyway, so it won't wait long\.$/);
     expect(src("ui", "Walkthrough.tsx")).toContain("fleet, !!S.game && limitsShown(S.game.w))");
   });
 

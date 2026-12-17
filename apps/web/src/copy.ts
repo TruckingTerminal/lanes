@@ -285,6 +285,11 @@ export const FIRST_ENTRY = {
     "You start the way most do: one leased truck, a little money, and you driving. Small, but so was every fleet once. First, a home city.",
   ],
   next: "Next",
+  /** Her one line over the three ringed cities: the intro and the rings' rule stay behind her chevron (`intro`, `home`). */
+  pick: "I'm Julia. Pick a home. These three have freight right now; I checked.",
+  /** Her chevron's label, open and shut. */
+  moreOpen: "Show all she says",
+  moreShut: "Show less",
   home: "The rings mark where a new carrier finds freight right now. You may start at any starter city; any city shows its freight.",
   allHubs: "All hubs",
   allHubsHeader: "All hubs · busiest first",
@@ -327,29 +332,33 @@ export const MARKET = {
   card: { booming: "Freight is booming across the country. Rates are climbing; book what pays.", slumping: "Freight is slumping across the country. Expect thin boards and lower rates for a while." },
 };
 
-/** The starter hubs' character lines and default company names; any other hub: no line and no default name. */
-export const STARTERS: Record<string, { character: string; name: string }> = {
-  DAL: { character: "The middle of the country. Freight leaves in every direction, and so will you.", name: "Trinity River Freight" },
-  LAX: { character: "The ports, day and night. Plenty of van freight out, crowded, and dear to insure.", name: "Harbor Gate Transport" },
-  PHX: { character: "More trucks come in than freight goes out, but locals get first call and living here is cheap.", name: "Saguaro Line Freight" },
-  CHI: { character: "Where the rails and the interstates meet. Freight to anywhere, most of the year.", name: "Lakefront Hauling" },
-  HOU: { character: "The port and the refineries. Flatbed freight goes out heavy, and the vans keep pace.", name: "Ship Channel Freight" },
-  ATL: { character: "The Southeast's crossroads. Most of the region's freight passes through on its way somewhere.", name: "Peachtree Line Freight" },
-  EWR: { character: "The ports of New York, next door. Plenty to haul, tight roads, and insurance that knows it.", name: "Meadowlands Transport" },
-  MEM: { character: "The river, the rails and the air freight meet here. Vans leave full, and living here is cheap.", name: "Bluff City Freight" },
-  CMH: { character: "A day's drive from half the country. Vans leave full, and the insurance is the gentlest on the list.", name: "Scioto Freight Lines" },
-  MIA: { character: "The end of the road. Freight arrives by the boatload and leaves thin, so locals keep what there is.", name: "Biscayne Freight" },
+/** The starter hubs' character lines, their one-line pick (`short`, on the first screen) and default company names; any other hub: no line and no default name. */
+export const STARTERS: Record<string, { character: string; short: string; name: string }> = {
+  DAL: { character: "The middle of the country. Freight leaves in every direction, and so will you.", short: "The middle. Freight goes every way.", name: "Trinity River Freight" },
+  LAX: { character: "The ports, day and night. Plenty of van freight out, crowded, and dear to insure.", short: "Ports, plenty of vans, dear insurance.", name: "Harbor Gate Transport" },
+  PHX: { character: "More trucks come in than freight goes out, but locals get first call and living here is cheap.", short: "Cheap to live; locals get first call.", name: "Saguaro Line Freight" },
+  CHI: { character: "Where the rails and the interstates meet. Freight to anywhere, most of the year.", short: "Where the rails meet the interstates.", name: "Lakefront Hauling" },
+  HOU: { character: "The port and the refineries. Flatbed freight goes out heavy, and the vans keep pace.", short: "Port and refineries. Heavy flatbeds.", name: "Ship Channel Freight" },
+  ATL: { character: "The Southeast's crossroads. Most of the region's freight passes through on its way somewhere.", short: "The Southeast's crossroads.", name: "Peachtree Line Freight" },
+  EWR: { character: "The ports of New York, next door. Plenty to haul, tight roads, and insurance that knows it.", short: "New York's ports. Tight roads.", name: "Meadowlands Transport" },
+  MEM: { character: "The river, the rails and the air freight meet here. Vans leave full, and living here is cheap.", short: "River, rails, air. Cheap to live.", name: "Bluff City Freight" },
+  CMH: { character: "A day's drive from half the country. Vans leave full, and the insurance is the gentlest on the list.", short: "A day from half the country.", name: "Scioto Freight Lines" },
+  MIA: { character: "The end of the road. Freight arrives by the boatload and leaves thin, so locals keep what there is.", short: "End of the road. Freight leaves thin.", name: "Biscayne Freight" },
 };
 export const defaultName = (id: string): string => STARTERS[id]?.name ?? "";
 
 export const NAMING = {
-  line: (hub: string) => `${hub}. Good. Home is where this company stays. What do we call it?`,
+  line: (hub: string) => `${hub} it is. Name the company, or keep my name for it.`,
+  /** Behind her chevron on the naming screen: what the old line said. */
+  lineMore: "Home is where this company stays.",
   field: "Company name",
   howYouStart: "How you start",
-  ownerOperator: "Owner-operator.",
-  ownerOperatorNote: "The live world's start.",
-  smallFleet: "Small fleet.",
-  smallFleetNote: (fd: string) => `Two used trucks and ${fd} FD, to test the fleet game.`,
+  ownerOperator: "Owner-operator",
+  ownerOperatorNote: "One leased truck, you driving: the live world's start.",
+  smallFleet: "Small fleet",
+  smallFleetNote: (fd: string) => `Two used trucks and ${fd} FD: the fleet game, to test.`,
+  /** The link from the naming screen to the city's full card. */
+  about: (hub: string) => `About ${hub}`,
   start: (hub: string) => `Start at ${hub}`,
   /** The owner's look, two portraits to tap (QA row 9; the writer may reword). */
   you: "You",
@@ -599,16 +608,20 @@ export const DISPATCHER = {
 
 /** Julia's caption (specs/first-ten-minutes.md, Layout): her line, then the step's Do. */
 /**
- * The first load's tutorial (Jeff, 2026-11-04: a real tutorial, no other menu until the first load is booked, and her
- * instructions in depth). Her beats on Truck, then on Loads, one Next each, in cards over the screen they describe; the
- * line when a locked tab is tapped; her line once the lock lifts. Her register, on a card: at most 60 words a beat.
+ * The first load's tutorial (Jeff, 2026-11-04: a real tutorial, no other menu until the first load is booked). Her beat on
+ * Truck, then on Loads: one short line each over the screen it describes, with the real control lit (page.html, data-tut);
+ * what she used to say in depth stays behind her chevron (`truckMore`, `loadsMore`). Her register: at most 20 words a line.
  */
 export const TUTORIAL = {
   truckTitle: "Your truck",
   loadsTitle: "The board",
-  /** On Truck: the home, the truck card, the dispatcher. `fleet`: a small fleet's two owned trucks (test build). */
+  /** On Truck, one line. `fleet`: a small fleet's two owned trucks (test build). */
+  truck: (hub: string, share: string, fleet: boolean, _limits = false): string[] => [
+    fleet ? `Home is ${hub}: two used trucks of your own, no lessor. A fleet, technically.` : `Home is ${hub}: one leased truck, you driving, the lessor keeps ${share}. Lean. I approve.`,
+  ],
+  /** Behind her chevron on Truck: the home, the truck card, the dispatcher. */
   // Page batch P4, L6: `limits` (dispatcher.limits shown): no line says the truck moves on its own, so it ends at "Don't let it sit."
-  truck: (hub: string, share: string, fleet: boolean, limits = false): string[] => [
+  truckMore: (hub: string, share: string, fleet: boolean, limits = false): string[] => [
     fleet
       ? `This is ${hub}, and this is home. Two used trucks of your own, a van and a reefer, and no lessor taking a share. Twice the earning, twice the fuel, twice the things that can break. A fleet, technically. I've seen smaller.`
       : `This is ${hub}, and this is home. The clipboard says one leased Workhorse with a dry van, and you driving it. The lessor holds the paper, does the maintenance and keeps ${share} of every load; the rest is yours. A company of one. Lean. I approve.`,
@@ -618,8 +631,11 @@ export const TUTORIAL = {
       : `Under it sits your dispatcher: the rules the company bids by when you're away. Off, for now. Your first load is your call, so you learn what a good one looks like before a rule does it for you. The board is under Loads. Let's go.`,
   ],
   showBoard: "Show me the board",
-  /** On Loads: the cards, the chip, Book now and Bid, the sorts, and what a first load looks like. */
-  loads: (trailer: string, r1: string, r2: string): string[] => [
+  /** On Loads, one line; `loadsRed` when nothing on the board is green (sitsui.ts boardBeats). */
+  loads: (_trailer: string, _r1: string, _r2: string): string[] => ["The big figure is your profit. Tap a green one, then Book now."],
+  loadsRed: "Nothing green today. Tap the one nearest green, then Book now. A parked truck pays nobody.",
+  /** Behind her chevron on Loads: the cards, the chip, Book now and Bid, the sorts, and what a first load looks like. */
+  loadsMore: (trailer: string, r1: string, r2: string): string[] => [
     `The board: every open ${trailer} load within reach of your truck, ${LIVE.windows.enabled ? "the pickups closing soonest first" : "nearest first"}. Each card is one load. The big figure is your profit; beside it, where it loads, where it delivers, the miles and the rate. The bar under it is the trip to scale: dashes for the empty miles, solid for the haul.`,
     `That big figure is the number that matters: your profit at the posted rate, after fuel, tolls, the lessor's share if you have one${LIVE.token.settlementFee?.enabled ? `, the ${pctOf(LIVE.token.settlementFee.share)} settlement fee` : ""}, and those empty miles. Green pays. Red loses money however handsome the rate looks. A grey label names why you can't take that load yet.`,
     `Two ways to take one. Book now pays the posted rate and the load is yours this minute. Bid asks for more and waits for the round, ${r1} or ${r2}; the shipper takes the best bid under its ceiling, so bid too high and you watch someone else haul it.`,
@@ -631,7 +647,7 @@ export const TUTORIAL = {
   locked: "First, a load. Money, More and the rest open the moment one is yours.",
   lockedTitle: "Opens with your first load",
   /** Once the first load is booked or bid: the caption, once. */
-  unlocked: "Yours. Money and More are open now: Money is what you earn and what it costs, and More has me, the Help and your Company. Watch the truck on the map; I'll say when it's paid.",
+  unlocked: "Yours. Money and More are open now. Watch it on the map; I'll say when it's paid.",
 };
 
 export const CAPTION = {
