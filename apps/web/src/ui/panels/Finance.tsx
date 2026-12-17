@@ -124,17 +124,29 @@ function BeforeFirstTruck(): JSX.Element {
   const cash = w.ledger.balance(companyAccount(c.id));
   const short = month - cash;
   return (
-    <Card title={FINANCE.firstTitle}>
+    <Card title={FINANCE.firstTitle} class="firstmonth">
       <p class="small">{FINANCE.firstLead}</p>
-      <Kv
-        rows={[
-          [FINANCE.firstMonth, FINANCE.firstMonthValue(fdFull(Math.round(month / 100) * 100))],
-          [FINANCE.firstPays, FINANCE.firstPaysValue(w.cfg.token.payment.termsDays)],
-          [FINANCE.firstDeposit, <Fig k="truck.leaseDeposit" label={FINANCE.firstDeposit}>{FINANCE.firstDepositValue(fdFull(leaseDeposit(w, c)))}</Fig>],
-          [FINANCE.firstCash, `${fdFull(cash)} FD`],
-        ]}
-      />
+      {/* The one big thing: cash against a month of one truck's costs, as a bar that fills. */}
+      <div class="wktrack firstmonthbar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(Math.max(0, Math.min(1, cash / Math.max(1, month))) * 100)} aria-label={FINANCE.firstCash}>
+        <i class="wkin" style={{ flexGrow: Math.max(0, Math.min(cash, month)) }} />
+        <i class="wkrest" style={{ flexGrow: Math.max(0, month - cash) }} />
+      </div>
+      <p class="small wklegend">
+        <span>{`${FINANCE.firstCash} ${fdFull(cash)} FD`}</span>
+        <span class="muted">{`A month: ${FINANCE.firstMonthValue(fdFull(Math.round(month / 100) * 100))}`}</span>
+      </p>
       <p class={short <= 0 ? "good" : "warn"}>{short <= 0 ? FINANCE.firstEnough : FINANCE.firstShort(fdFull(short))}</p>
+      <details class="fold">
+        <summary>{FINANCE.firstMonth}</summary>
+        <Kv
+          rows={[
+            [FINANCE.firstMonth, FINANCE.firstMonthValue(fdFull(Math.round(month / 100) * 100))],
+            [FINANCE.firstPays, FINANCE.firstPaysValue(w.cfg.token.payment.termsDays)],
+            [FINANCE.firstDeposit, <Fig k="truck.leaseDeposit" label={FINANCE.firstDeposit}>{FINANCE.firstDepositValue(fdFull(leaseDeposit(w, c)))}</Fig>],
+            [FINANCE.firstCash, `${fdFull(cash)} FD`],
+          ]}
+        />
+      </details>
       <div class="row">
         <Btn primary onClick={() => setTab("market")}>
           {FINANCE.firstDealer}

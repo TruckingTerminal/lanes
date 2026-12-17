@@ -896,6 +896,47 @@ select { max-width: 100%; }
 /* UX next-screens §3.8 (ui/ReserveCard.tsx): the Reserve's sheets and chips; a settling row fades in once (Full only). */
 /* The big figure, cash's and the Reserve's alike: tabular digits that never animate; .bigcash.bad keeps .bad's colour. */
 .bigcash { font: 600 28px/1.15 var(--font-mono); font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
+/* Money (ui/panels/Money.tsx): the cash card's next bill and this week as one bar (in green against out amber); the goal card's
+   picture, price and road, whose fill and truck arrive from the start (transform only, Full; Calm fades; Still stands). */
+.moneyhero .bigcash { font-size: 34px; margin: 0; }
+.moneyhero > .label { margin: 0; }
+.moneyhero .duenext { margin: 0 0 8px; color: var(--text-secondary); }
+.wkbar .label { margin: 0 0 4px; }
+.wktrack { display: flex; height: 12px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg-input); }
+.wktrack > i { display: block; min-width: 3px; transform-origin: left center; }
+.wktrack > .wkin { background: var(--accent-success); }
+.wktrack > .wkout { background: var(--accent-warn); transform-origin: right center; }
+.wklegend { display: flex; justify-content: space-between; margin: 4px 0 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.goalhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.goalhead .rig { flex: none; }
+.goalname { display: flex; flex: 1 1 170px; flex-direction: column; gap: 2px; min-width: 0; }
+.goalprice { font: 600 18px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+.goalroad { --p: 0; position: relative; height: 40px; margin: 8px 0 4px; border-radius: 4px; overflow: hidden; background: #2b2730 linear-gradient(90deg, transparent 0 60%, #d8c58a 60% 100%) 0 50% / 18px 2px repeat-x; box-shadow: inset 0 -3px 0 #4a4150, inset 0 3px 0 #4a4150; }
+.goalroad.tap { cursor: pointer; }
+.goalfill { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent-success) 30%, transparent); transform: scaleX(var(--p)); transform-origin: left center; }
+.goalflag { position: absolute; right: 4px; top: 6px; bottom: 6px; width: 8px; background: repeating-linear-gradient(0deg, #f2efe8 0 4px, #1a1620 4px 8px); opacity: 0.85; }
+.goalcar { position: absolute; left: 0; bottom: 6px; width: 100%; transform: translateX(max(0px, calc(var(--p) * 100% - 64px))); pointer-events: none; }
+.goalof { margin: 2px 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.goalpick .morerow.on { box-shadow: inset 3px 0 0 var(--accent); }
+details.mfold { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); padding: 0 12px; }
+details.mfold > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; color: var(--text-primary); list-style: none; }
+details.mfold > summary::-webkit-details-marker { display: none; }
+details.mfold > summary::after { content: "›"; margin-left: 4px; color: var(--text-secondary); transition: transform var(--t-quick) var(--ease-out); }
+details.mfold[open] > summary::after { transform: rotate(90deg); }
+details.mfold > summary > .muted { margin-left: auto; text-align: right; font-size: 13px; }
+details.mfold[open] { padding-bottom: 8px; }
+html[data-motion="full"] .goalfill { animation: goal-fill 250ms var(--ease-out) both; transition: transform 250ms var(--ease-out); }
+html[data-motion="full"] .goalcar { animation: goal-drive 250ms var(--ease-out) both; transition: transform 250ms var(--ease-out); }
+html[data-motion="full"] .wktrack > i { animation: goal-fill-x 220ms var(--ease-out) both; }
+html[data-motion="calm"] :is(.goalfill, .goalcar, .wktrack) { animation: reserve-in 120ms ease-out 1 both; }
+@keyframes goal-fill { from { transform: scaleX(0); } }
+@keyframes goal-fill-x { from { transform: scaleX(0); } }
+@keyframes goal-drive { from { transform: translateX(0); } }
+html[data-motion="calm"] details.mfold > summary::after { transition: none; }
+.firstmonthbar { margin: 8px 0 0; }
+.firstmonth .wklegend { flex-wrap: wrap; gap: 0 12px; }
+.wklegend > span { white-space: nowrap; }
+.wktrack > .wkrest { background: none; }
 /* The Reserve's bar: sheltered, then this week's deposit waiting for its first full week (hatched grey), then over the cap (amber). */
 .bar.reservebar { display: flex; width: 100%; max-width: 240px; }
 .bar.reservebar > i { flex: none; }

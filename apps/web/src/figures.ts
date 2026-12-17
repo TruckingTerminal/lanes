@@ -291,10 +291,10 @@ export function dealerUsed(w: World, c: Company): { l: Listing; t: Truck }[] {
 }
 
 /** A truck the Dealer shows, for the first-truck verdict: its row's id on the page (`open`), to bring it into view. */
-type ShownTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay: number; price: number; col: Collateral; open: string };
+export type ShownTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay: number; price: number; col: Collateral; open: string };
 
 /** The trucks the Dealer shows: the used lot's rigs, its used list, and the cheapest new rig in the company's freight. */
-function shownTrucks(w: World, c: Company, own: Equipment, replacing: boolean): ShownTruck[] {
+export function shownTrucks(w: World, c: Company, own: Equipment, replacing: boolean): ShownTruck[] {
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const out: ShownTruck[] = [];
   if (w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0)

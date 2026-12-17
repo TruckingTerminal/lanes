@@ -163,7 +163,7 @@ describe("the director's §15 on the page (insolvency.countReserve)", () => {
     expect(card).not.toContain("confirmAct(");
     expect(card).toContain('act({ type: "reserve_deposit", fd }');
     const money = readFileSync(join(__dirname, "..", "src", "ui", "panels", "Money.tsx"), "utf8");
-    expect(money).toContain("{rv?.open ? <ReserveCardView c={c} /> : null}");
-    expect(money).toContain("<summary>{RESERVE.fold}</summary>");
+    expect(money).toContain("<ReserveCardView c={c} titled={false} />");
+    expect(money).toContain("<b>{RESERVE.fold}</b>");
   });
 });

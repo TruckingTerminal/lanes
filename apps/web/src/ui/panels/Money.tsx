@@ -1,10 +1,10 @@
 import type { JSX } from "preact";
-import { useEffect } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { InvoiceRows } from "./CashNow.js";
 import { MoveMoneyLink } from "./Brokerage.js";
 import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural, weekdayDate } from "../../format.js";
-import { DEBT, MONEY } from "../../copy.js";
+import { DEBT, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
 import { cureLine, loanArrearsLine, loanCures } from "../../ruleslines.js";
 import { FinanceLinks } from "./Finance.js";
@@ -14,12 +14,12 @@ import { PENDING } from "../../copy-pending.js";
 import { GUIDE_LABEL } from "../../copy.js";
 import { iuliiaFirst } from "../../iuliia.js";
 import { GAME_CONFIG } from "../../game.js";
-import { act, feed, markKey, me, S, setOnboard, truckNo, useData } from "../../state.js";
+import { act, bumpData, feed, markKey, me, S, setTab, truckNo, useData } from "../../state.js";
 import { loanRows } from "../../finance.js";
 import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
-import { MonthReports, ThisWeekCard } from "../MonthReport.js";
-import { idleFuelWeek } from "../../books.js";
+import { MONTH_TOP_DAYS, monthBridge, MonthReports, ThisWeekCard } from "../MonthReport.js";
+import { closedMonths, idleFuelWeek, monthReport, shownReport } from "../../books.js";
 import { depositWhole } from "../../board.js";
 import { RESERVE } from "../../copy-reserve.js";
 import { reserveCard, reserveDebtLine, reserveNeed } from "../../reserveui.js";
@@ -27,6 +27,9 @@ import { ReserveCardView, ReserveSheet, withdrawShort } from "../ReserveCard.js"
 import { whenAt } from "../../windowsui.js";
 import { leaseWeekPaid, weekClosesAt } from "../../sitsui.js";
 import { heldBackFor, heldRowLine, type HeldRow } from "../../owedui.js";
+import { biggestCost, nextGoal, pace, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
+import { Rig } from "../Loop.js";
+import { openTruckRow } from "../FirstTruckCard.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -83,6 +86,197 @@ export function HeldBackCard({ c }: { c: Company }): JSX.Element | null {
   );
 }
 
+/** Money's own short lines: the cash card, the goal card and the folds' one-line answers. */
+export const MONEY_NOW = {
+  weekly: "weekly check",
+  fuelTax: "fuel tax",
+  due: (fd: string, what: string, day: string) => `Due next: ${fd} FD · ${what}, ${day}`,
+  nothingDue: (day: string) => `Nothing due at the weekly check, ${day}`,
+  week: "This week so far",
+  weekIn: (fd: string) => `+${fd} in`,
+  weekOut: (fd: string) => `−${fd} out`,
+  weekNone: "Nothing in or out yet this week",
+  cashFold: "Cash in detail",
+  cushionShort: (weeks: number) => `${weeks.toFixed(1)} weeks' cushion`,
+  cashDaysShort: (n: number) => `last ${n} days`,
+  owedShort: (n: number, fd: string) => `${n === 1 ? "1 invoice" : `${n} invoices`} · ${fd} FD`,
+  owedLease: "the lessor pays on delivery",
+  owedNone: "nothing yet",
+  weekShort: (fd: string, day: string) => `${fd} FD on ${day}`,
+  milesShort: (n: string) => `${n} Miles`,
+  goalTitle: "Your next truck",
+  goalYard: "Room to grow",
+  goalOf: (have: string, of: string) => `${have} of ${of} FD`,
+  goalReady: "You have what it takes. Buy it now.",
+  goalWeeks: (n: number, fd: string, weeks: number) => `About ${n === 1 ? "a week" : `${n} weeks`} at +${fd} FD a week (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
+  goalStuck: (fd: string, weeks: number) => `Not getting closer: ${fd} FD a week over the last ${weeks === 1 ? "week" : `${weeks} weeks`}.`,
+  goalBiggest: (name: string, fd: string) => `Biggest cost: ${name}, ${fd} FD a week.`,
+  goalYoung: "The pace shows after your first week.",
+  goalSee: "See it",
+  goalOpenYard: "Buy it on Business",
+  goalOpenStake: "Stake on Finance",
+  goalTakes: "What it takes",
+  goalAll: "In all",
+  goalCash: "Your cash",
+  goalCounts: "Held toward your truck",
+  goalPick: "Aim for another truck",
+  goalAiming: "aiming",
+  goalDefault: "Back to the cheapest that fits",
+  goalOrdered: (day: string) => `Your truck is on order: ready ${day}.`,
+  goalOrderedDue: "Your truck is ready: it takes over when the leased truck is next idle.",
+  goalNone: "No truck for sale today.",
+};
+
+/** This week so far as one bar: what came in against what went out, with both figures under it. */
+function WeekBar({ inFd, outFd }: { inFd: number; outFd: number }): JSX.Element {
+  const all = inFd + outFd;
+  return (
+    <div class="wkbar">
+      <p class="label">{MONEY_NOW.week}</p>
+      {all >= 0.5 ? (
+        <>
+          <div class="wktrack" role="img" aria-label={`${MONEY_NOW.weekIn(fdFull(inFd))}, ${MONEY_NOW.weekOut(fdFull(outFd))}`}>
+            <i class="wkin" style={{ flexGrow: inFd }} />
+            <i class="wkout" style={{ flexGrow: outFd }} />
+          </div>
+          <p class="small wklegend">
+            <span class="good">{MONEY_NOW.weekIn(fdFull(inFd))}</span>
+            <span class="warn">{MONEY_NOW.weekOut(fdFull(outFd))}</span>
+          </p>
+        </>
+      ) : (
+        <p class="small muted">{MONEY_NOW.weekNone}</p>
+      )}
+    </div>
+  );
+}
+
+/** Opens the Reserve's fold and brings it into view. */
+function openReserveFold(): void {
+  const d = document.querySelector<HTMLDetailsElement>("details.reservefold");
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+/** Where a goal is bought: the Dealer's row for a truck, Business for a yard, Finance's staking for the stake. */
+function openGoal(g: Goal): void {
+  if (g.kind === "truck" && g.open) return openTruckRow(g.open, false);
+  setTab(g.tab);
+}
+
+/**
+ * The goal card: the truck to aim for (the player's pick, kept on this device, or the cheapest sound one the company could
+ * buy and run), its picture and price, what the company has toward it as a road with a truck on it, and the weeks left at
+ * the last four weeks' pace; once the yard is full, the yard or the stake that comes next.
+ */
+export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Element | null {
+  useData();
+  const [, redraw] = useState(0);
+  const w = S.game!.w;
+  const c = me();
+  const scope = markKey("nexttruck");
+  const n = nextGoal(w, c, storedChoice(scope));
+  if (n.ordered) {
+    return (
+      <Card class="goalcard" title={MONEY_NOW.goalTitle}>
+        <Road share={1} eq={(w.trucksByCompany.get(c.id) ?? [])[0]?.trailer ?? "van"} used={false} />
+        <p class="small">{n.ordered.due ? MONEY_NOW.goalOrderedDue : MONEY_NOW.goalOrdered(shortDate(n.ordered.dueDay))}</p>
+      </Card>
+    );
+  }
+  const g = n.goal;
+  if (!g) return n.choices.length || compact ? null : <Card class="goalcard" title={MONEY_NOW.goalTitle}><p class="small muted">{MONEY_NOW.goalNone}</p></Card>;
+  const share = g.ofFd > 0 ? Math.min(1, g.haveFd / g.ofFd) : 1;
+  const left = Math.max(0, g.ofFd - g.haveFd);
+  const p = pace(w, c);
+  const big = p && p.perWeekFd <= 0.5 ? biggestCost(w, c) : null;
+  const choose = (key: string | null, ev: Event) => {
+    (ev.currentTarget as HTMLElement).closest("details")?.removeAttribute("open");
+    storeChoice(scope, key);
+    redraw((x) => x + 1);
+    bumpData();
+  };
+  const deposit = g.kind === "truck" ? g.haveFd - Math.max(0, w.ledger.balance(companyAccount(c.id))) : 0;
+  return (
+    <Card class="goalcard" title={g.kind === "truck" ? MONEY_NOW.goalTitle : MONEY_NOW.goalYard}>
+      <button type="button" class="goalhead" onClick={() => openGoal(g)} aria-label={`${g.name}, ${fdFull(g.priceFd)} FD`}>
+        {g.eq ? <Rig eq={g.eq} paint={g.used ? "grey" : undefined} scale={0.5} alt="" /> : null}
+        <span class="goalname">
+          <b>{g.name}</b>
+          <span class="muted small">{g.sub}</span>
+          <span class="goalprice">{fdFull(g.priceFd)} FD</span>
+        </span>
+      </button>
+      <Road share={share} eq={g.eq ?? "van"} used={g.used} onClick={() => openGoal(g)} />
+      <p class="goalof">
+        <b>{MONEY_NOW.goalOf(fdFull(Math.min(g.haveFd, g.ofFd)), fdFull(g.ofFd))}</b>
+      </p>
+      <p class="small">
+        {left <= 0.5
+          ? MONEY_NOW.goalReady
+          : !p
+            ? MONEY_NOW.goalYoung
+            : p.perWeekFd > 0.5
+              ? MONEY_NOW.goalWeeks(Math.max(1, Math.ceil(left / p.perWeekFd)), fdFull(p.perWeekFd), p.weeks)
+              : MONEY_NOW.goalStuck(fdFull(p.perWeekFd), p.weeks)}
+        {big ? ` ${MONEY_NOW.goalBiggest(big.name, fdFull(big.perWeekFd))}` : ""}
+      </p>
+      <details class="fold">
+        <summary>{MONEY_NOW.goalTakes}</summary>
+        <Kv
+          rows={[
+            ...g.parts.map(([k, v]) => [k, `${fdFull(v)} FD`] as [string, string]),
+            [<b>{MONEY_NOW.goalAll}</b>, <b>{`${fdFull(g.ofFd)} FD`}</b>],
+            [MONEY_NOW.goalCash, `${fdFull(g.haveFd - deposit)} FD`],
+            ...(deposit >= 0.5 ? ([[MONEY_NOW.goalCounts, `${fdFull(deposit)} FD`]] as [string, string][]) : []),
+          ]}
+        />
+      </details>
+      {n.choices.length > 1 && !compact ? (
+        <details class="fold goalpick">
+          <summary>{MONEY_NOW.goalPick}</summary>
+          <div class="morelist">
+            {n.choices.map((x) => (
+              <button type="button" key={x.key} class={cls("morerow", x.key === g.key && "on")} aria-pressed={x.key === g.key} onClick={(ev) => choose(x.key, ev)}>
+                <span>
+                  {x.name} · {fdFull(x.priceFd)} FD
+                  <span class="muted small"> {x.sub}</span>
+                </span>
+                {x.key === g.key ? <span class="muted small">{MONEY_NOW.goalAiming}</span> : null}
+              </button>
+            ))}
+            {n.chosen ? (
+              <button type="button" class="morerow" onClick={(ev) => choose(null, ev)}>
+                <span>{MONEY_NOW.goalDefault}</span>
+              </button>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
+      <div class="row">
+        <Btn sm onClick={() => openGoal(g)}>
+          {g.kind === "truck" ? MONEY_NOW.goalSee : g.kind === "yard" ? MONEY_NOW.goalOpenYard : MONEY_NOW.goalOpenStake}
+        </Btn>
+      </div>
+    </Card>
+  );
+}
+
+/** The road to the goal: it fills to the share held, with the truck driving to the end of the fill. */
+function Road({ share, eq, used, onClick }: { share: number; eq: Goal["eq"] & string; used: boolean; onClick?: () => void }): JSX.Element {
+  const s = Math.max(0, Math.min(1, share));
+  return (
+    <div class={cls("goalroad", onClick && "tap")} style={{ "--p": String(s) }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(s * 100)} onClick={onClick}>
+      <i class="goalfill" />
+      <i class="goalflag" />
+      <span class="goalcar">
+        <Rig eq={eq} paint={used ? "grey" : undefined} scale={0.25} alt="" />
+      </span>
+    </div>
+  );
+}
+
 export function Money(): JSX.Element {
   useData();
   const w = S.game!.w;
@@ -120,11 +314,6 @@ export function Money(): JSX.Element {
   const rv = reserveCard(w, c);
   const rvNeed = reserveNeed(w, c);
   const together = reserveDebtLine(w, c);
-  const heldKey = markKey("money:held");
-  const heldNote = held >= 0.5 && !S.onboard.seen.includes(heldKey);
-  useEffect(() => () => {
-    if (heldNote && !S.onboard.seen.includes(heldKey)) setOnboard({ seen: [...S.onboard.seen, heldKey] });
-  }, [heldNote, heldKey]);
   let token: JSX.Element;
   if (!live) {
     const daysLeft = GAME_CONFIG.token.betaYears * 365 - day;
@@ -219,38 +408,24 @@ export function Money(): JSX.Element {
       </Card>
     );
   }
+  // The next bill: the weekly check's bills and the loans' payments on its day, or the month's fuel tax where it comes first.
+  const dueWeekFd = bills.fd + loanWeek;
+  const taxDay = tax ? Math.floor(tax.closesT / w.cfg.time.gameMinutesPerDay) : null;
+  const due = tax && taxDay !== null && tax.fd >= 0.5 && (dueWeekFd < 0.5 || taxDay < bills.day) ? { fd: tax.fd, day: taxDay, what: MONEY_NOW.fuelTax } : { fd: dueWeekFd, day: bills.day, what: MONEY_NOW.weekly };
+  const wk = weekSoFar(w, c);
+  const owedFd = owed.reduce((s, r) => s + r.amountFd, 0);
+  const cush = cushion(w, c).weeks;
+  const newest = closedMonths(w, c)[0];
+  const lastMonth = newest && day - newest.closedDay <= MONTH_TOP_DAYS ? newest : null;
   return (
     <Panel title={MONEY.title}>
-      {/* R10: the last month's report, on top for a week after its close. */}
-      <MonthReports part="top" />
-      <Card class="cashcard" title={MONEY.cash}>
+      <Card class="cashcard moneyhero">
+        <p class="label">{MONEY.cash}</p>
         <p class={cls("bigcash", bal < 0 && "bad")}>
           <Fig k="money.cash" label={MONEY.cash}>{fdFull(bal)} FD</Fig>
         </p>
-        {/* From day one (S22): the days so far and now; one day alone is a flat line, not nothing. */}
-        {cashHist.length ? <span class="label">{MONEY.cashDays(cashHist.length + 1)}</span> : null}
-        <Fig k="money.trend" label={MONEY.cash}>
-          <Sparkline values={cashHist.length ? [...cashHist, bal] : [bal, bal]} color="var(--accent)" />
-        </Fig>
-        {held >= 0.5 ? (
-          <p class="small">
-            <Fig k="truck.leaseDeposit" label={MONEY.held}>{MONEY.heldValue(fdFull(held))}</Fig>
-          </p>
-        ) : null}
-        {/* Client batch 8b item 40: a whole deposit is said to be full, and what happens to it. */}
-        {held >= 0.5 && (w.trucksByCompany.get(c.id) ?? []).some(depositWhole) ? <p class="muted small">{PENDING.heldFull(fdFull(held))}</p> : null}
-        {heldNote ? <p class="muted small">{MONEY.heldNote(`${Math.round(w.cfg.freeEntry.leases.byValue.escrowShareOfPay * 100)}%`)}</p> : null}
-        {rv && rv.balance >= 0.5 ? (
-          <p class="small">
-            <button type="button" class="linkish" onClick={() => document.querySelector(".reservecard")?.scrollIntoView({ block: "center" })}>
-              {RESERVE.cashLine(fdFull(rv.balance))}
-            </button>
-          </p>
-        ) : null}
-        {/* Julia's figures (figures.ts): the cushion, and the countdown once cash is under the line. */}
-        <p class="small">
-          <Fig k="guide.cushion" label={GUIDE_LABEL.cushion}>{GUIDE_LABEL.cushionValue(cushion(w, c).weeks)}</Fig>
-        </p>
+        <p class="small duenext">{due.fd >= 0.5 ? MONEY_NOW.due(fdFull(due.fd), due.what, weekdayDate(due.day)) : MONEY_NOW.nothingDue(weekdayDate(bills.day))}</p>
+        {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} /> : null}
         {debtCountdown(w, c).under || c.weeksInDebt > 0 ? (
           <p class="small bad">
             <Fig k="guide.debtCountdown" label={GUIDE_LABEL.debt}>{GUIDE_LABEL.debtValue(c.weeksInDebt, w.cfg.insolvency.weeksInDebt)}</Fig>
@@ -271,46 +446,6 @@ export function Money(): JSX.Element {
           </div>
         ) : null}
         <Net30Line />
-      </Card>
-      <Card title={<Fig k="money.owed" label={MONEY.owed}>{MONEY.owed}</Fig>}>
-        {/* One row per invoice: line 2 is Cash it now while its switch is on (finance.md draft 2). */}
-        {owed.length || S.cashed.some((x) => x.companyId === c.id) ? <InvoiceRows c={c} /> : <p class="muted">{myTruckLeased(w, c) ? MONEY.nothingOwedLease : MONEY.nothingOwed}</p>}
-        {/* How the company is paid and its loans live on Finance (specs/finance.md); Money links there. */}
-        <FinanceLinks />
-        <MoveMoneyLink />
-      </Card>
-      <HeldBackCard c={c} />
-      {rv?.open ? <ReserveCardView c={c} /> : null}
-      <Card title={MONEY.week}>
-        <Kv
-          rows={[
-            ...bills.rows.flatMap((r) => [
-              [PENDING.weekBill[r.kind], r.kind === "insurance" ? <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(r.fd)} FD`}</Fig> : `${fdFull(r.fd)} FD`] as [string, string | JSX.Element],
-              // Page batch P16, item 5: how the lease minimum is paid, the truck cards' own figures (sitsui.ts leaseWeekPaid).
-              ...(r.kind === "leaseMinimum" && leaseNote ? [leaseNote] : []),
-            ]),
-            ...(leaseNote && !bills.rows.some((r) => r.kind === "leaseMinimum") ? [leaseNote] : []),
-            [PENDING.weekBillsAll, PENDING.weekBillsSum(fdFull(bills.fd), weekdayDate(bills.day))],
-            // Page batch P14, item 5: the rule's rate and when it applies, with a sleeper's half, and whether it charges now.
-            [MONEY.perDiem, PENDING.moneyPerDiem(fdFull(perDiem.perDay), perDiem.sleepers === 0 ? null : perDiem.sleepers === perDiem.trucks ? "all" : fdFull(perDiem.perDay / 2), perDiem.nowFd >= 0.5 ? fdFull(perDiem.nowFd) : null), "stack"],
-            // Page batch P13, item 4: the idle fuel this week so far, once any truck has burned some, and when it is charged.
-            ...(idleFuel >= 0.5
-              ? ([
-                  [PENDING.moneyIdleFuel, PENDING.moneyIdleFuelValue(fdFull(idleFuel))],
-                  ["", <span class="small muted">{PENDING.moneyIdleFuelNote}</span>, true],
-                ] as ([string, string] | [string, JSX.Element, boolean])[])
-              : []),
-            // Page batch P14, item 4: the fuel tax the month's gallons so far bear, charged at the month's close (not this week's).
-            ...(tax
-              ? ([
-                  [PENDING.moneyFuelTax, `${fdFull(tax.fd)} FD`],
-                  ["", <span class="small muted">{PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true), w.cfg.time.daysPerMonth)}</span>, true],
-                ] as ([string, string] | [string, JSX.Element, boolean])[])
-              : []),
-            // The player's long runs, item 1: the loans' payments are a week's cost too, and missed ones say what follows.
-            ...(loanWeek > 0.5 ? ([[FIXES.loanPayments, `${fdFull(loanWeek)} FD`]] as [string, string][]) : []),
-          ]}
-        />
         {arrears.map((x) => (
           <p key={x} class="warn small">
             {x}
@@ -322,20 +457,121 @@ export function Money(): JSX.Element {
           </p>
         ))}
       </Card>
+      <NextTruck />
+      {/* R10: the last month's report, for a week after its close: a fold whose line is the month's own heading. */}
+      {lastMonth ? (
+        <details class="fold mfold monthtop">
+          <summary>
+            <b>{MONTH.lastMonth}</b>
+            <span class="muted">{monthBridge(shownReport(monthReport(lastMonth))).heading.replace(/^[^·]*· /, "")}</span>
+          </summary>
+          <MonthReports part="top" />
+        </details>
+      ) : null}
+      <HeldBackCard c={c} />
       {/* R9: the week's breakdowns, fines and claims over guard.newsFd, in the money style. */}
       <ThisWeekCard />
-      <Card title={MONEY.standing}>
-        <p>{MONEY.miles(fdFull(milesOf(c)))}</p>
-      </Card>
-      <MonthReports part="past" />
-      {rv && !rv.open ? (
-        <details class="fold">
-          <summary>{RESERVE.fold}</summary>
+      <details class="fold mfold">
+        <summary>
+          <b>{MONEY_NOW.cashFold}</b>
+          <span class="muted">{cush !== null ? MONEY_NOW.cushionShort(cush) : MONEY_NOW.cashDaysShort(cashHist.length + 1)}</span>
+        </summary>
+        {/* From day one (S22): the days so far and now; one day alone is a flat line, not nothing. */}
+        {cashHist.length ? <span class="label">{MONEY.cashDays(cashHist.length + 1)}</span> : null}
+        <Fig k="money.trend" label={MONEY.cash}>
+          <Sparkline values={cashHist.length ? [...cashHist, bal] : [bal, bal]} color="var(--accent)" />
+        </Fig>
+        {held >= 0.5 ? (
+          <p class="small">
+            <Fig k="truck.leaseDeposit" label={MONEY.held}>{MONEY.heldValue(fdFull(held))}</Fig>
+          </p>
+        ) : null}
+        {/* Client batch 8b item 40: a whole deposit is said to be full, and what happens to it. */}
+        {held >= 0.5 && (w.trucksByCompany.get(c.id) ?? []).some(depositWhole) ? <p class="muted small">{PENDING.heldFull(fdFull(held))}</p> : null}
+        {held >= 0.5 ? <p class="muted small">{MONEY.heldNote(`${Math.round(w.cfg.freeEntry.leases.byValue.escrowShareOfPay * 100)}%`)}</p> : null}
+        {rv && rv.balance >= 0.5 ? (
+          <p class="small">
+            <button type="button" class="linkish" onClick={openReserveFold}>
+              {RESERVE.cashLine(fdFull(rv.balance))}
+            </button>
+          </p>
+        ) : null}
+        {/* Julia's figures (figures.ts): the cushion. */}
+        <p class="small">
+          <Fig k="guide.cushion" label={GUIDE_LABEL.cushion}>{GUIDE_LABEL.cushionValue(cushion(w, c).weeks)}</Fig>
+        </p>
+      </details>
+      <details class="fold mfold">
+        <summary>
+          <b>{MONEY.owed}</b>
+          <span class="muted">{owed.length ? MONEY_NOW.owedShort(owed.length, fdFull(owedFd)) : myTruckLeased(w, c) ? MONEY_NOW.owedLease : MONEY_NOW.owedNone}</span>
+        </summary>
+        <Card title={<Fig k="money.owed" label={MONEY.owed}>{MONEY.owed}</Fig>}>
+          {/* One row per invoice: line 2 is Cash it now while its switch is on (finance.md draft 2). */}
+          {owed.length || S.cashed.some((x) => x.companyId === c.id) ? <InvoiceRows c={c} /> : <p class="muted">{myTruckLeased(w, c) ? MONEY.nothingOwedLease : MONEY.nothingOwed}</p>}
+          {/* How the company is paid and its loans live on Finance (specs/finance.md); Money links there. */}
+          <FinanceLinks />
+          <MoveMoneyLink />
+        </Card>
+      </details>
+      <details class="fold mfold">
+        <summary>
+          <b>{MONEY.week}</b>
+          <span class="muted">{MONEY_NOW.weekShort(fdFull(bills.fd + loanWeek), shortDate(bills.day))}</span>
+        </summary>
+        <Card>
+          <Kv
+            rows={[
+              ...bills.rows.flatMap((r) => [
+                [PENDING.weekBill[r.kind], r.kind === "insurance" ? <Fig k="pay.insurance" label={MONEY.insurance}>{`${fdFull(r.fd)} FD`}</Fig> : `${fdFull(r.fd)} FD`] as [string, string | JSX.Element],
+                // Page batch P16, item 5: how the lease minimum is paid, the truck cards' own figures (sitsui.ts leaseWeekPaid).
+                ...(r.kind === "leaseMinimum" && leaseNote ? [leaseNote] : []),
+              ]),
+              ...(leaseNote && !bills.rows.some((r) => r.kind === "leaseMinimum") ? [leaseNote] : []),
+              [PENDING.weekBillsAll, PENDING.weekBillsSum(fdFull(bills.fd), weekdayDate(bills.day))],
+              // Page batch P14, item 5: the rule's rate and when it applies, with a sleeper's half, and whether it charges now.
+              [MONEY.perDiem, PENDING.moneyPerDiem(fdFull(perDiem.perDay), perDiem.sleepers === 0 ? null : perDiem.sleepers === perDiem.trucks ? "all" : fdFull(perDiem.perDay / 2), perDiem.nowFd >= 0.5 ? fdFull(perDiem.nowFd) : null), "stack"],
+              // Page batch P13, item 4: the idle fuel this week so far, once any truck has burned some, and when it is charged.
+              ...(idleFuel >= 0.5
+                ? ([
+                    [PENDING.moneyIdleFuel, PENDING.moneyIdleFuelValue(fdFull(idleFuel))],
+                    ["", <span class="small muted">{PENDING.moneyIdleFuelNote}</span>, true],
+                  ] as ([string, string] | [string, JSX.Element, boolean])[])
+                : []),
+              // Page batch P14, item 4: the fuel tax the month's gallons so far bear, charged at the month's close (not this week's).
+              ...(tax
+                ? ([
+                    [PENDING.moneyFuelTax, `${fdFull(tax.fd)} FD`],
+                    ["", <span class="small muted">{PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true), w.cfg.time.daysPerMonth)}</span>, true],
+                  ] as ([string, string] | [string, JSX.Element, boolean])[])
+                : []),
+              // The player's long runs, item 1: the loans' payments are a week's cost too, and missed ones say what follows.
+              ...(loanWeek > 0.5 ? ([[FIXES.loanPayments, `${fdFull(loanWeek)} FD`]] as [string, string][]) : []),
+            ]}
+          />
+        </Card>
+      </details>
+      {rv ? (
+        <details class="fold mfold reservefold">
+          <summary>
+            <b>{RESERVE.fold}</b>
+            <span class="muted">{`${fdFull(rv.balance)} FD`}</span>
+          </summary>
           <ReserveCardView c={c} titled={false} />
         </details>
       ) : null}
-      <details class="fold">
-        <summary onClick={() => iuliiaFirst("money:token")}>{MONEY.token}</summary>
+      <details class="fold mfold">
+        <summary>
+          <b>{MONEY.standing}</b>
+          <span class="muted">{MONEY_NOW.milesShort(fdFull(milesOf(c)))}</span>
+        </summary>
+        <p>{MONEY.miles(fdFull(milesOf(c)))}</p>
+      </details>
+      <MonthReports part="past" />
+      <details class="fold mfold">
+        <summary onClick={() => iuliiaFirst("money:token")}>
+          <b>{MONEY.token}</b>
+        </summary>
         {token}
       </details>
       <ReserveSheet />
