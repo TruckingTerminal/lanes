@@ -926,6 +926,24 @@ html[data-motion="full"] .bchips > .bchip:first-child { animation: lc-in 220ms v
 html[data-motion="calm"] :is(.bcards > .bticket, .bchips > .bchip:first-child) { animation: lc-fade 120ms ease-out both; }
 .needslist { position: fixed; top: 50px; left: 16px; z-index: 40; display: flex; flex-direction: column; width: min(360px, calc(100vw - 32px)); background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45); overflow: hidden; }
 .needslist { max-height: 70vh; overflow-y: auto; }
+/* The company switch's two rows: a picture, the name with what it's doing now, its cash; the one in view lit in its colour. */
+.colist { gap: 6px; padding: 6px; border-radius: var(--radius); background: var(--bg-panel); }
+.corow { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 64px; padding: 0 12px 0 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform var(--t-press, 90ms) ease-out, border-color 120ms ease-out; }
+.corow::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 4px; background: var(--co); opacity: 0.5; }
+.corow.on { border-color: var(--co); background: color-mix(in srgb, var(--co) 12%, var(--bg-secondary)); }
+.corow.on::before { opacity: 1; }
+.corow:active { transform: scale(0.98); }
+.corow:focus-visible { outline: 2px solid var(--co); outline-offset: 2px; }
+@media (hover: hover) { .corow:hover { border-color: var(--co); } }
+.copic { align-self: stretch; display: block; background: var(--bg-primary); }
+.corow .window { width: 72px; height: 100%; min-height: 64px; border-radius: 0; }
+.cowords { display: grid; gap: 2px; min-width: 0; padding: 8px 0; line-height: 1.25; }
+.cowords > b { font-size: 14px; }
+.cowords > .small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cofigs { display: grid; justify-items: end; gap: 4px; }
+.cohere { color: var(--co); }
+.cowaits { min-width: 22px; padding: 2px 6px; border-radius: 11px; background: var(--accent-danger); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+html[data-motion="full"] .corow { animation: otile-in var(--t-enter) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
 .needrow { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--border); }
 .needrow:last-child { border-bottom: 0; }
 .needrow .needline { flex: 1; min-width: 0; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }

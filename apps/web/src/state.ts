@@ -10,6 +10,7 @@ import { VETTING_NAMES } from "@lanes/engine";
 import type { Tab } from "./tabs.js";
 import { freshOnboard, ONBOARD_KEY, parseOnboard, worldMark, type Onboard } from "./onboard.js";
 import type { PayLine } from "./rolling.js";
+import { TAB_OWNER } from "./tabowner.js";
 import { tabLocked } from "./tutorial.js";
 import { TUTORIAL } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
@@ -517,6 +518,21 @@ export function loadOnboard(): void {
 }
 
 /**
+ * Brings one of the player's two companies into view (companies.ts switchCompany; setTab, for a screen that is one company's
+ * alone); false with one company, or when it's in view already. Asked answers and open sheets belong to the other.
+ */
+export function takeView(kind: "carrier" | "brokerage"): boolean {
+  const g = S.game;
+  if (!g?.carrier || !g.brokerage || g.inView === kind) return false;
+  g.inView = kind;
+  S.whatNow = null;
+  S.explain = null;
+  S.milestone = null;
+  S.openLoad = null;
+  return true;
+}
+
+/**
  * Opens Intel at a company's card, or at the list filtered (a hub, the brokers, a sort), with the list unfolded and in
  * view; with nothing, at the rivals. Its back arrow returns to where it came from.
  */
@@ -540,6 +556,10 @@ export function setTab(tab: Tab): void {
   // The first load's lock (tutorial.ts; Jeff, 2026-11-04): until it, only Truck and Loads open; a locked tab says so and stays put.
   const g = S.game;
   if (g?.player && tabLocked(g.w, g.player, tab)) return toast(TUTORIAL.locked);
+  // A screen that is one company's alone brings that company into view; a load opened for its board or its book stays open.
+  const own = TAB_OWNER[tab];
+  const openLoad = S.openLoad;
+  if (own && takeView(own) && (tab === "loads" || tab === "book")) S.openLoad = openLoad;
   S.tab = tab;
   // A person's page is opened by openPerson; any other way to a tab starts at its top.
   if (S.person.id !== null) S.person = { id: null, back: null };

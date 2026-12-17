@@ -12,13 +12,17 @@ import { BROKERAGE, FIRST_ENTRY, NEEDS } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { hasTwo, kindInView, switchCompany, type CompanyKind } from "../companies.js";
 import { H } from "../handlers.js";
-import { needs as waiting, nextRoundHour, openNeed } from "../logic.js";
+import { carrierNow, needs as waiting, nextRoundHour, openNeed } from "../logic.js";
 import { bumpData, clockMin, fsActive, fsEnabled, S, setTab, SPEEDS, toggleFullscreen, truckWords, useData, useTick } from "../state.js";
 import { Badge, Btn } from "./bits.js";
 import { FIXES } from "../copy-fixes.js";
 import { TwoTap } from "./SitsUI.js";
 import { choosing } from "./ChooseHub.js";
 import { PixelMark, type MarkName } from "./PixelMark.js";
+import { Window } from "./Window.js";
+import { bookStates } from "./panels/Brokerage.js";
+import { DESK } from "../copy-broker.js";
+import { TILE_WINDOW } from "../office.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
@@ -86,6 +90,15 @@ export function TopBar(): JSX.Element {
   );
 }
 
+/** Each company's picture in the switch: the carrier's yard, the brokerage's desk (the tiles' own, office.ts). */
+const COMPANY_WINDOW: Record<CompanyKind, { name: string; fallback?: string }> = { carrier: TILE_WINDOW.business!, brokerage: TILE_WINDOW.brokerage! };
+/** What a company is doing now, whichever is in view: the carrier's state line, or the loads on the brokerage's desk. */
+function companyLine(k: CompanyKind): string {
+  if (k === "carrier") return carrierNow();
+  const now = bookStates(S.game!.w, S.game!.brokerage!);
+  return DESK.deskNow(now.held.length, now.onBoard.length + now.tendered.length, now.moving.length);
+}
+
 /**
  * The company switch (brokerage-ux.md section 1): a chip at the left of the strip, only once the player has two
  * companies. Its ring is the company's colour; on a laptop it names the company. A tap opens both, one row each; the
@@ -121,22 +134,38 @@ function CompanySwitch(): JSX.Element | null {
         <span class="coname">{BROKERAGE.chipLaptop(c.name)}</span>
       </button>
       {open ? (
-        <div class="needslist" role="menu" aria-label={BROKERAGE.sheetTitle}>
-          {rows.map(([k, co]) => (
-            <button
-              type="button"
-              role="menuitem"
-              key={k}
-              class={`co-${k}`}
-              onClick={() => {
-                setOpen(false);
-                switchCompany(k);
-              }}
-            >
-              <span>{BROKERAGE.row(co.name, k === "carrier" ? BROKERAGE.kindCarrier : BROKERAGE.kindBrokerage, fdFull(g.w.ledger.balance(companyAccount(co.id))))}</span>
-              {k === kind ? <span class="chev">{BROKERAGE.inView}</span> : null}
-            </button>
-          ))}
+        <div class="needslist colist" role="menu" aria-label={BROKERAGE.sheetTitle}>
+          {rows.map(([k, co], i) => {
+            const bal = g.w.ledger.balance(companyAccount(co.id));
+            const waits = waiting().filter((n) => n.company === k).length;
+            return (
+              <button
+                type="button"
+                role="menuitem"
+                key={k}
+                class={cls("corow", `co-${k}`, k === kind && "on")}
+                style={{ "--i": i } as JSX.CSSProperties}
+                aria-current={k === kind ? "true" : undefined}
+                onClick={() => {
+                  setOpen(false);
+                  switchCompany(k);
+                }}
+              >
+                <span class="copic" aria-hidden="true">
+                  <Window name={COMPANY_WINDOW[k].name} fallback={COMPANY_WINDOW[k].fallback} still />
+                </span>
+                <span class="cowords">
+                  <b>{co.name}</b>
+                  <span class="small muted">{companyLine(k)}</span>
+                </span>
+                <span class="cofigs">
+                  <b class={cls("num", bal < 0 && "bad")}>{fdFull(bal)}</b>
+                  {/* A company with something waiting says how many; the one in view is marked. */}
+                  {k === kind ? <span class="label cohere">{BROKERAGE.inView}</span> : waits ? <span class="cowaits num" aria-label={BROKERAGE.waits(waits)}>{waits}</span> : <span class="label">{k === "carrier" ? BROKERAGE.kindCarrier : BROKERAGE.kindBrokerage}</span>}
+                </span>
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </span>

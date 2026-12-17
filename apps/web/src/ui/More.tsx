@@ -18,6 +18,8 @@ import { needs } from "../logic.js";
 import { truckInView } from "../marketlens.js";
 import { OFFICE_SMALL, OFFICE_TABS, officeLines, TILE_WINDOW } from "../office.js";
 import { OFFICE } from "../copy-office.js";
+import { kindInView } from "../companies.js";
+import { TAB_OWNER } from "../tabowner.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -41,33 +43,51 @@ export function More(): JSX.Element {
   useData();
   const g = S.game!;
   const c = g.carrier ?? g.player;
+  const view = kindInView(g);
+  // With the brokerage in view, the carrier's screens stand under its name and open with the carrier in view (tabowner.ts);
+  // its own entry goes, since its desk is in the bar. Each tile is read for the company whose screen it is.
+  const desk = view === "brokerage";
+  const of = (id: Tab) => (desk && TAB_OWNER[id] === "carrier" ? g.carrier : g.player);
   const hidden = new Set(TABS.filter((t) => t.teaser?.hidden?.()).map((t) => t.id));
   // Standing (UX §1.0): no tile, and no teaser, before the first on-time direct delivery.
-  const tiles = OFFICE_TABS.filter((id) => !hidden.has(id) && (id !== "standing" || standingShown(g.w, g.player)));
+  const tiles = OFFICE_TABS.filter((id) => !hidden.has(id) && (id !== "standing" || standingShown(g.w, of(id))) && !(desk && id === "brokerage"));
   const small = OFFICE_SMALL.filter((id) => !hidden.has(id) && !tabOpen(id, g.w, g.player));
   // The small teasers once open take their place at the end of the tiles.
   const all = [...tiles, ...OFFICE_SMALL.filter((id) => !hidden.has(id) && tabOpen(id, g.w, g.player))];
   // The first load's lock (tutorial.ts): a tile it shuts is dim and says when it opens; a tap still says why (setTab).
-  const shut = (id: Tab) => !!g.player && tabLocked(g.w, g.player, id);
-  const live = all.filter((id) => tabOpen(id, g.w, g.player) && !shut(id));
-  const lines = c ? officeLines(g.w, { carrier: c, brokerage: g.brokerage, truck: truckInView(), eq: S.ratesEq }, live) : new Map<Tab, string | null>();
+  const shut = (id: Tab) => !!g.player && tabLocked(g.w, of(id) ?? g.player, id);
+  const live = all.filter((id) => tabOpen(id, g.w, of(id)) && !shut(id));
+  const lines = c ? officeLines(g.w, { carrier: c, brokerage: g.brokerage, truck: truckInView(), eq: S.ratesEq, view }, live) : new Map<Tab, string | null>();
   // What waits on the player, by screen: the first of Needs you there (ranked) lights its tile and is said in place of the
   // figure, except the very first, which Julia's strip above already says.
   const ranked = needs();
-  const waiting = new Set(ranked.map((n) => n.tab));
+  // With two companies, a need on a screen each has of its own (Finance) lights it only for the company in view.
+  const here = ranked.filter((n) => !n.company || (TAB_OWNER[n.tab] ?? view) === n.company);
+  const waiting = new Set(here.map((n) => n.tab));
   const said = new Map<Tab, string>();
-  for (const n of ranked.slice(1)) if (!said.has(n.tab) && n.tab !== ranked[0]!.tab) said.set(n.tab, n.text);
+  for (const n of here) if (n !== ranked[0] && !said.has(n.tab) && n.tab !== ranked[0]!.tab) said.set(n.tab, n.text);
+  const tile = (id: Tab, i: number) => {
+    const open = tabOpen(id, g.w, of(id));
+    const t = tabDef(id).teaser;
+    const fresh = open && !!t && isNew(id);
+    const line = shut(id) ? MENUS.afterFirstLoad : !open && t ? OFFICE.opens(t.opens(g.w)) : (said.get(id) ?? lines.get(id) ?? null);
+    return <Tile key={id} id={id} i={i} line={line} lit={!shut(id) && (waiting.has(id) || fresh)} fresh={fresh && !shut(id)} dim={shut(id) || !open} />;
+  };
+  const theirs = desk ? all.filter((id) => TAB_OWNER[id] === "carrier") : [];
+  const mine = all.filter((id) => !theirs.includes(id));
   return (
     <Panel title="More">
       <nav class="office" aria-label="More" onKeyDown={tileKeys}>
-        {all.map((id, i) => {
-          const open = tabOpen(id, g.w, g.player);
-          const t = tabDef(id).teaser;
-          const fresh = open && !!t && isNew(id);
-          const line = shut(id) ? MENUS.afterFirstLoad : !open && t ? OFFICE.opens(t.opens(g.w)) : (said.get(id) ?? lines.get(id) ?? null);
-          return <Tile key={id} id={id} i={i} line={line} lit={!shut(id) && (waiting.has(id) || fresh)} fresh={fresh && !shut(id)} dim={shut(id) || !open} />;
-        })}
+        {mine.map(tile)}
       </nav>
+      {theirs.length ? (
+        <>
+          <h3 class="label">{OFFICE.atCarrier(g.carrier!.name)}</h3>
+          <nav class="office" aria-label={OFFICE.atCarrier(g.carrier!.name)} onKeyDown={tileKeys}>
+            {theirs.map((id, i) => tile(id, mine.length + i))}
+          </nav>
+        </>
+      ) : null}
       {small.length ? (
         <>
           <h3 class="label">{OFFICE.comingSoon}</h3>

@@ -18,6 +18,12 @@ export const DESK = withGrammar({
   fromShippers: "Due from shippers",
   bondRoom: "Bond room",
   cash: "Cash",
+  // The loads on the desk now (the carrier's card for the brokerage, and the company switch).
+  deskNow: (decide: number, board: number, moving: number) => (decide + board + moving ? `${decide} to decide, ${board} on the board, ${moving} moving` : "No loads on the desk"),
+  // From the carrier's More: the brokerage's week, its loads now, and the way to the desk.
+  frontWeek: "Margin, 7 days",
+  frontCovered: "Covered",
+  frontGo: "Open the desk",
   // The one warning, with its button.
   warnBond: (room: string) => `Bond almost full: ${room} FD of room. New loads pass you by when it's gone.`,
   warnBondGo: "Post more bond",

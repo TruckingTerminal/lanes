@@ -1,15 +1,16 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
-import { activeContracts, fuelPrice, homeCrowding, homeEdge, lossRatio, offeredContracts, operatingTrucks, PERMANENT_BAR, ratingLabel, resting, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy, type Truck, type World } from "@lanes/engine";
+import { activeContracts, creditBand, creditScore, fuelPrice, homeCrowding, homeEdge, lossRatio, offeredContracts, operatingTrucks, PERMANENT_BAR, ratingLabel, resting, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, monthName, pct, shortDate, signedPct, TRAILER_NAME } from "../../format.js";
 import { H } from "../../handlers.js";
 import { act, clockMin, openIntel, S, selectTruck, setTab, truckNo, truckWords, useData } from "../../state.js";
-import { INTEL, POLICY } from "../../copy.js";
+import { BROKERAGE, INTEL, POLICY } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { insuranceAtCheck } from "../../ledger.js";
 import { netWorthFd } from "../../finance.js";
-import { closedMonths, monthReport, shownReport } from "../../books.js";
+import { brokeredLoads, closedMonths, monthReport, shownReport } from "../../books.js";
+import { deskToday } from "../../brokerdesk.js";
 import { companyLog } from "../../records.js";
 import { trophiesOf, withinReach, type Trophy } from "../../trophies.js";
 import { markTrophiesSeen, trophyScope, trophySeen } from "../../trophymoment.js";
@@ -74,6 +75,16 @@ const HQ = {
   market: "The market",
   marketShort: (word: string, diesel: string) => `${word} · diesel ${diesel}`,
   trucksRunning: "Trucks running",
+  // The brokerage's own.
+  brokered: "Brokered",
+  covered: "Covered",
+  margin: "Margin, FD",
+  thirtyDays: "The last 30 days",
+  credit: "Credit",
+  authority: "Authority",
+  homeHub: "Home hub",
+  creditWhy: "Shippers weigh your credit and your margin when they pick a broker.",
+  creditGo: "What moves your credit",
   week: (days: number) => (days >= 7 ? "Your last 7 days" : days === 1 ? "Your first day" : `Your first ${days} days`),
 };
 
@@ -103,6 +114,7 @@ export function Company(): JSX.Element {
       </Panel>
     );
   }
+  if (c.role === "broker") return <BrokerCompany c={c} day={day} />;
   const carriers = w.companies.filter((x) => x.role === "carrier");
   const rankMiles = [...carriers].sort((a, b) => milesOf(b) - milesOf(a)).indexOf(c) + 1;
   const level = Math.min(w.cfg.reputation.maxLevel, Math.floor(Math.sqrt(c.delivered / w.cfg.reputation.loadsPerLevelSq)));
@@ -210,6 +222,58 @@ export function Company(): JSX.Element {
       <nav class="morelist" aria-label={INTEL.title}>
         <button type="button" class="morerow" onClick={() => openIntel({ sort: "miles" })}>
           <span>{INTEL.everyCompany}</span>
+        </button>
+      </nav>
+      <MarketFold day={day} c={c} />
+      <TestWorldRow />
+    </Panel>
+  );
+}
+
+/**
+ * The brokerage's own Company: what it brokered, how much of it found a truck and what it kept over thirty days, its
+ * credit (shippers weigh it when they pick a broker), its authority, home and worth. A carrier's record isn't its own.
+ */
+function BrokerCompany({ c, day }: { c: CompanyT; day: number }): JSX.Element {
+  const w = S.game!.w;
+  const month = deskToday(w, c, 30);
+  const asked = month.covered + month.lost;
+  const score = Math.round(creditScore(w, c));
+  return (
+    <Panel title={HQ.title}>
+      <Trouble c={c} day={day} />
+      <div class="hqfigs">
+        <div class="hqfig">
+          <span class="label">{HQ.brokered}</span>
+          <b class="num">
+            <CountUp id={`hq-loads-${c.id}`} value={brokeredLoads(w, c)} format={(x) => fd(Math.round(x))} />
+          </b>
+        </div>
+        <div class="hqfig">
+          <span class="label">{HQ.covered}</span>
+          <b class="num">{asked ? pct(month.covered / asked) : "–"}</b>
+        </div>
+        <div class="hqfig">
+          <span class="label">{HQ.margin}</span>
+          <b class={cls("num", month.fd < -0.5 && "bad")}>{`${month.fd < -0.5 ? "−" : ""}${fd(Math.abs(Math.round(month.fd)))}`}</b>
+        </div>
+      </div>
+      <p class="muted small">{HQ.thirtyDays}</p>
+      <Card>
+        <Kv
+          rows={[
+            [HQ.credit, <Num>{creditBand(score)} · {score}</Num>],
+            [HQ.authority, c.authority.status === "active" ? <><span class="good">Active</span> since {dateLabel(c.authority.since)}</> : <span class="bad">{c.authority.status === "suspended" ? "Suspended" : "Revoked"}</span>],
+            [HQ.homeHub, w.net.hubs[c.homeHub]!.name],
+            [INTEL.netWorth, <Num>{fd(netWorthFd(w, c))} FD</Num>],
+          ]}
+        />
+        <p class="muted small">{HQ.creditWhy}</p>
+        <Btn sm onClick={() => setTab("finance")}>{HQ.creditGo}</Btn>
+      </Card>
+      <nav class="morelist" aria-label={INTEL.title}>
+        <button type="button" class="morerow" onClick={() => openIntel({ brokers: true, sort: "month" })}>
+          <span>{BROKERAGE.earnedLink}</span>
         </button>
       </nav>
       <MarketFold day={day} c={c} />

@@ -1,6 +1,6 @@
 import type { Company } from "@lanes/engine";
 import { GAME_CONFIG } from "./game.js";
-import { bumpData, S, setTab, type Session } from "./state.js";
+import { bumpData, S, setTab, takeView, type Session } from "./state.js";
 import { BROKER_NAV, NAV, type Tab } from "./tabs.js";
 
 /**
@@ -34,11 +34,7 @@ export function switchWhenFormed(): void {
 export function switchCompany(kind: CompanyKind): void {
   const g = S.game;
   if (!g || (kind === "brokerage" && !hasTwo(g)) || kindInView(g) === kind) return;
-  g.inView = kind;
-  S.whatNow = null;
-  S.explain = null;
-  S.milestone = null;
-  S.openLoad = null;
+  takeView(kind);
   setTab(kind === "brokerage" ? "book" : "fleet");
   bumpData();
 }

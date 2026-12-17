@@ -1179,6 +1179,18 @@ function carrierLine(g: NonNullable<typeof S.game>, c: Company): string {
   return `${name} · ${statusText(t)}`;
 }
 
+/** The carrier's state line whichever company is in view (the company switch's row): read in its view, as needs() reads each. */
+export function carrierNow(): string {
+  const g = S.game!;
+  const was = g.inView;
+  g.inView = "carrier";
+  try {
+    return carrierLine(g, g.carrier!);
+  } finally {
+    g.inView = was;
+  }
+}
+
 /** How easily a truck of this type reloads after delivering at a hub, against the national average. */
 export function reloadLabel(hub: number, eq: Equipment): string {
   const r = reloadOdds(S.game!.w, hub, eq);

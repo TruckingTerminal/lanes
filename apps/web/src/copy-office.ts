@@ -34,7 +34,10 @@ export const OFFICE = {
   placeInReach: (what: string) => `${what} is in reach`,
   // Rates: the best market for the truck in view.
   bestDay: (city: string, fd: string) => `${city}, ${fd} FD a day`,
-  // Brokerage.
+  // Brokerage; and, with it in view, its Company and Finance and the heading over the carrier's screens.
+  margin: (fd: string) => `${fd} FD margin in 7 days`,
+  shippersOwe: (fd: string) => `Shippers owe you ${fd} FD`,
+  atCarrier: (name: string) => `At ${name}`,
   brokered: (n: number) => `${n} ${n === 1 ? "load" : "loads"} brokered in 30 days`,
   brokerReady: "You can start one now",
   // Julia.

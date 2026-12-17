@@ -18,6 +18,7 @@ import { trophiesOf } from "./trophies.js";
 import { walkProgress } from "./walkthrough.js";
 import { yardStep } from "./yardstep.js";
 import { brokeredLoads } from "./books.js";
+import { deskMoney, deskToday } from "./brokerdesk.js";
 import type { Tab } from "./tabs.js";
 import { startRefusal } from "./ui/panels/Brokerage.js";
 
@@ -58,6 +59,8 @@ export interface OfficeCtx {
   /** Rates' truck in view (marketlens.ts truckInView) and the trailer its screen reads. */
   truck: Truck | undefined;
   eq: Equipment;
+  /** With two companies, the one in view: Company and Finance are each company's own. */
+  view?: "carrier" | "brokerage";
 }
 
 const cashOf = (w: World, c: Company): number => w.ledger.balance(companyAccount(c.id));
@@ -66,6 +69,17 @@ const cashOf = (w: World, c: Company): number => w.ledger.balance(companyAccount
 export function tileLine(w: World, x: OfficeCtx, id: Tab): string | null {
   const c = x.carrier;
   const day = dayOf(w.t, w.cfg);
+  const desk = x.view === "brokerage" ? x.brokerage : null;
+  if (desk && id === "company") {
+    const m = deskToday(w, desk, 7);
+    return m.covered + m.lost ? OFFICE.margin(`${m.fd < -0.5 ? "−" : "+"}${fdFull(Math.abs(m.fd))}`) : null;
+  }
+  if (desk && id === "finance") {
+    const dip = cashDipAhead(w, desk);
+    if (dip) return OFFICE.dipOn(weekdayDate(dip.day));
+    const due = deskMoney(w, desk).fromShippersFd;
+    return due >= 1 ? OFFICE.shippersOwe(fdFull(due)) : null;
+  }
   switch (id) {
     case "company": {
       const won = trophiesOf(w, c).filter((t) => t.day !== null && day - t.day <= 1).sort((a, b) => b.day! - a.day!)[0];
@@ -171,7 +185,7 @@ export function tileLine(w: World, x: OfficeCtx, id: Tab): string | null {
 /** The tiles' lines, kept for the game hour (and the company, its brokerage and Rates' truck in view): working them out is never felt. */
 const KEPT = new WeakMap<World, { key: string; lines: Map<Tab, string | null> }>();
 export function officeLines(w: World, x: OfficeCtx, tabs: readonly Tab[]): Map<Tab, string | null> {
-  const key = `${Math.floor(w.t / 60)}|${x.carrier.id}|${x.brokerage?.id ?? 0}|${x.truck?.id ?? 0}|${x.eq}|${x.carrier.delivered}`;
+  const key = `${Math.floor(w.t / 60)}|${x.carrier.id}|${x.brokerage?.id ?? 0}|${x.truck?.id ?? 0}|${x.eq}|${x.carrier.delivered}|${x.view ?? ""}`;
   const kept = KEPT.get(w);
   if (kept && kept.key === key && tabs.every((t) => kept.lines.has(t))) return kept.lines;
   const lines = kept && kept.key === key ? kept.lines : new Map<Tab, string | null>();

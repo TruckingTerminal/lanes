@@ -85,12 +85,38 @@ export function BrokerageTab(): JSX.Element {
     return (
       // Client batch 8b item 35: with a brokerage, the panel is the player's own, never "Start a brokerage".
       <Panel title={PENDING.brokerageOwnedTitle}>
-        <button type="button" class="morerow" onClick={() => switchCompany("brokerage")}>
-          <span>{BROKERAGE.moreRow(g.brokerage!.name)}</span>
-        </button>
+        <OwnedBrokerage b={g.brokerage!} />
       </Panel>
     );
   return <StartBrokerage />;
+}
+
+/** The player's brokerage seen from the carrier: its week, its cash, its loads now, and the way to its desk. */
+function OwnedBrokerage({ b }: { b: Company }): JSX.Element {
+  const w = S.game!.w;
+  const week = deskToday(w, b, 7);
+  const now = bookStates(w, b);
+  const cells: [string, string, string?][] = [
+    [DESK.frontWeek, profitSigned(week.fd), week.fd < -0.5 ? "bad" : "good"],
+    [DESK.frontCovered, week.covered + week.lost ? `${week.covered} of ${week.covered + week.lost}` : "0"],
+    [DESK.cash, fd(cash(w, b))],
+  ];
+  return (
+    <Card class="ownbrk" title={b.name}>
+      <div class="pgrid">
+        {cells.map(([k, v, tone]) => (
+          <span class="pcell" key={k}>
+            <b class={cls("num", tone)}>{v}</b>
+            <span class="label">{k}</span>
+          </span>
+        ))}
+      </div>
+      <p class="small muted">{DESK.deskNow(now.held.length, now.onBoard.length + now.tendered.length, now.moving.length)}</p>
+      <Btn primary onClick={() => switchCompany("brokerage")}>
+        {DESK.frontGo}
+      </Btn>
+    </Card>
+  );
 }
 
 /** The engine's reason, in the writer's words (brokerage-strings.md, "Refusals"). */
