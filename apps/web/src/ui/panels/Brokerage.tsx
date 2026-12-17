@@ -94,7 +94,7 @@ export function BrokerageTab(): JSX.Element {
 }
 
 /** The engine's reason, in the writer's words (brokerage-strings.md, "Refusals"). */
-function startRefusal(w: World, why: string): string {
+export function startRefusal(w: World, why: string): string {
   if (why.startsWith("one carrier and one")) return BROKERAGE.refuseHasOne;
   if (why === "the carrier's authority isn't active") return BROKERAGE.refuseActive;
   if (why === "the carrier is being wound up") return BROKERAGE.refuseWinding;

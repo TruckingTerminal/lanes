@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { dockHoursAt, dutyResetAt, hubMiles, nextOpen, type Company, type Truck, type World } from "@lanes/engine";
-import { needs, wallAt } from "../logic.js";
+import { attentionItems, needs, wallAt } from "../logic.js";
 import { RETURN } from "../copy.js";
 import { cls, fdFull, hhmm, pct, shortDate, weekdayDate } from "../format.js";
 import { PAYDAY } from "../copy-payday.js";
@@ -14,7 +14,6 @@ import { Julia } from "./Walkthrough.js";
 import { AnswerButton, WhatNowChip, whatNowWords } from "./WhatNow.js";
 import { hasMonthReport, openMonthReport } from "./MonthReport.js";
 import { awayCureLines, awayIsHere } from "../returncard.js";
-import { openFinanceAt } from "./panels/Finance.js";
 import { FIXES } from "../copy-fixes.js";
 import { STANDING_UX } from "../copy-standing.js";
 import { awayStanding } from "../standingui.js";
@@ -146,8 +145,8 @@ export function ReturnCard(): JSX.Element | null {
     // What went wrong stays in view, under the figure; nothing wrong is said in the fold.
     if (wrong.length) wrongLine = PENDING.awayWrong(wrong.join(", "));
     else lines.push({ text: PENDING.awayNothingWrong });
-    // Page batch P31, item A: a loan in default inside its week, with the button to its card.
-    for (const text of awayCureLines(w, c, truckNo)) needsYou.push({ text, go: () => openFinanceAt("fin-default"), button: PENDING.cureNowButton });
+    // A loan in default inside its week is Needs you's first row on this tab (logic.tsx attentionItems, loanCures): said
+    // once, there, with its button; the card no longer repeats it.
     lines.push({ text: PENDING.awayMoney(away.delivered, fdFull(away.inFd), fdFull(e.keptFd), fdFull(e.cashThen), fdFull(e.cashNow)), go: seeToday, button: RETURN.seeToday });
     // UX §1.3: standing's tier changes while away, a line each with the badge at 24; a hero owed adds "See it" (§1.6).
     for (const x of awayStanding(w, c, away.backT - e.awayMin, away.backT)) (x.seeIt ? needsYou : lines).push({ text: x.text, badge: x.badge, ...(x.seeIt ? { go: () => setTab("standing"), button: STANDING_UX.returnSeeIt } : {}) });
@@ -176,7 +175,9 @@ export function ReturnCard(): JSX.Element | null {
     if (trouble.length) wrongLine = RETURN.awayTrouble(trouble.join(" and "));
   } else lines.push({ text: RETURN.awayQuiet });
   if (away.month) (hasMonthReport() ? needsYou : lines).push({ text: RETURN.month(away.month.name, fdFull(away.month.keptFd)), ...(hasMonthReport() ? { go: () => (close(), openMonthReport()), button: RETURN.readMonth } : {}) });
-  const next = whatNowWords();
+  // What now?'s answer, unless Needs you's card under this one already holds what needs the player: once is enough (the
+  // chip in the strip still answers).
+  const next = attentionItems().length ? null : whatNowWords();
   // At most three things in view: What now?'s answer first, then the rest in order; the others go to the fold.
   const room = 3 - (next ? 1 : 0);
   lines.unshift(...needsYou.slice(room));

@@ -340,7 +340,9 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     // The card's first line inside the week leaves off that no more payments are taken.
     expect(PENDING.loanDefaulted(2, "purchase loan", "52,208", true)).toBe("Truck 2 · purchase loan · in default · 52,208 FD owed");
     expect(PENDING.loanDefaulted(2, "purchase loan", "52,208")).toBe("Truck 2 · purchase loan · in default · 52,208 FD owed · no more payments are taken");
-    expect(src("ui", "ReturnCard.tsx")).toContain("awayCureLines(w, c, truckNo)");
+    // The return card leaves the loan's row to Needs you under it (said once) and keeps the week for Julia's line.
+    expect(src("ui", "ReturnCard.tsx")).not.toContain("for (const text of awayCureLines(w, c, truckNo))");
+    expect(src("ui", "ReturnCard.tsx")).toContain("awayCureLines(g.w, g.player, truckNo)");
     // The second tap, then paid: the loan goes on.
     setCash(w, c, cost.dueFd + 100);
     const x = cureTap(loanCure(w, loan.id)!, cureWords(w, loanCure(w, loan.id)!, n));

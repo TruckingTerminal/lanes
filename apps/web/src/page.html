@@ -1146,6 +1146,8 @@ html[data-motion="calm"] .mktpick { animation: mkt-fade 120ms var(--ease-out) bo
    tap opens the rest. A caption that waits on an answer stands open, with no chevron. */
 .capstrip { display: flex; align-items: flex-start; gap: 2px; }
 .capstrip > .caption { flex: 1 1 auto; min-width: 0; }
+/* One Julia at a time: while her card stands in the screen, the strip keeps only What now?. */
+.capstrip.yield .caption > .portrait { display: none; }
 .capmore { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
 .capstrip:has(.btn.primary, .caption.whatnow, .returncard) .capmore { display: none; }
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption { flex-wrap: nowrap; align-items: center; min-height: 44px; padding-right: 0; cursor: pointer; }
@@ -1344,6 +1346,32 @@ html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
 .morerow.shut > .kicon, .morerow.shut > .tabpic, .morerow.shut > .kicon + span, .morerow.shut > .tabpic + span { opacity: 0.55; }
 .newdot { padding: 1px 6px; border-radius: 8px; background: var(--accent-warn); color: #000; font-size: 10px; font-weight: 700; }
 .teaserrow { display: grid; gap: 8px; }
+/* More as the office (ui/More.tsx, office.ts): each screen a tile, its painting, its name and one live line; two across on a
+   phone, as many as fit on a laptop. Lit: something there waits on the player (the need dots' rules). */
+.office { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.otile { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; min-height: 44px; padding: 0 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
+html[data-motion="full"] .otile { animation: otile-in var(--t-enter) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
+@keyframes otile-in { from { opacity: 0; transform: translateY(8px); } }
+.otile:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.otile:active { transform: scale(0.98); }
+.otile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.otpic { display: block; height: 52px; background: var(--bg-secondary); }
+.otile .window { height: 52px; border-radius: 0; }
+.otname { display: flex; align-items: center; gap: 6px; padding: 4px 10px 0; font-weight: 600; }
+.otname > .tabpic { flex: none; margin-top: -16px; border-radius: 6px; background: var(--bg-panel); box-shadow: 0 0 0 2px var(--bg-panel); }
+.otname > span:not(.newdot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otname > .newdot { margin-left: auto; }
+.otdot { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--accent-warn); }
+html[data-motion="full"] .otdot { animation: blink 1.6s ease-in-out 2; }
+.otline { padding: 0 10px; color: var(--text-secondary); line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.otile.lit { border-color: var(--accent-warn); }
+.otile.lit .otline { color: var(--text-primary); }
+.otile.dim .otname, .otile.dim .otpic { opacity: 0.55; }
+.otile.dim .otpic { filter: grayscale(0.7); }
+.officesoon { display: flex; flex-wrap: wrap; gap: 8px; }
+.osoon { flex: 1 1 150px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px dashed var(--border); border-radius: var(--radius); background: transparent; color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer; }
+.osoon:hover { border-color: var(--accent); }
+@media (min-width: 900px) { .otpic, .otile .window { height: 64px; } }
 .teaserhead { display: flex; gap: 10px; align-items: center; }
 .teaserhead h3 { margin: 0; }
 .teaserhead p { margin: 0; }
@@ -2119,6 +2147,7 @@ html[data-motion="full"] .tickrun.roll { animation: tick-roll var(--tick-s, 40s)
 .ticker .good { color: var(--accent-success); } .ticker .bad { color: var(--accent-danger); } .ticker .warn { color: var(--accent-warn); }
 .toast { position: fixed; right: 16px; bottom: 44px; z-index: 20; max-width: min(400px, calc(100vw - 32px)); padding: 10px 12px; background: var(--bg-panel); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
 .toast.err { border-color: var(--accent-danger); }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-12px); } }
 /* Standing's stamps and toasts (UX next-screens §1.6): the badge at 32, the tier and the perk, Julia in her 32 px strip. */
 .toast.rich { display: flex; gap: 10px; align-items: flex-start; text-align: left; font: inherit; color: inherit; cursor: default; }
 button.toast.rich { cursor: pointer; }
@@ -2427,6 +2456,17 @@ details.smallprint { margin-top: 4px; }
   .teaserrow .card { scroll-snap-align: start; }
   /* §1.6: a phone toast drops from under the top bar, never over the tab bar or a pinned action row. */
   .toast { top: calc(48px + env(safe-area-inset-top)); bottom: auto; left: 8px; right: 8px; max-width: none; }
+  /* With the sheet at full height there is no map to drop over: the toast takes the top bar's place for its seconds (the
+     clock and the cash), in two lines at most, and covers none of the screen just opened; a tap puts it away. */
+  .phone:has(.sheet.full) .toast { top: 0; left: 0; right: 0; box-sizing: border-box; height: calc(45px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; display: flex; align-items: center; gap: 8px; border-radius: 0; border-width: 0 0 1px; border-left-width: 4px; box-shadow: none; font-size: 13px; line-height: 1.3; cursor: pointer; }
+  html[data-kit] .phone:has(.sheet.full) .toast { border-image: none; border-color: var(--accent); }
+  .phone:has(.sheet.full) .toast.err { border-color: var(--accent-danger); }
+  .phone:has(.sheet.full) .toast:not(.rich), .phone:has(.sheet.full) .toast.rich .stack > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .phone:has(.sheet.full) .toast.rich .stack > span:first-child { -webkit-line-clamp: 1; }
+  .phone:has(.sheet.full) .toast.rich .stack { gap: 0; min-width: 0; }
+  .phone:has(.sheet.full) .toast.rich .stack > .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phone:has(.sheet.full) .toast .toastsay { display: none; }
+  html[data-motion="full"] .phone .toast { animation: toast-drop var(--t-enter) var(--ease-out) both; }
   .window { height: 72px; }
   .panelbox > .window:has(+ .stack > .panel-head:first-child) { height: 48px; }
   /* On the Truck tab, above the strip's height, the sheet's line says what the cockpit under it says: the grip alone. */

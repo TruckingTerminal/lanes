@@ -21,7 +21,11 @@ export function CaptionStrip(): JSX.Element {
   const [open, setOpen] = useState(false);
   const said = useRef<string | null>(null);
   const [has, setHas] = useState(false);
-  const quiet = debtSaidByNeeds();
+  // One Julia at a time: while a card of hers stands in the screen under the strip (a step's moment, an offer, the
+  // dispatcher's waiting line, her own tab), the strip says nothing and shows no face, only What now?; unless the strip's
+  // line waits on an answer.
+  const [yieldTo, setYield] = useState(false);
+  const quiet = debtSaidByNeeds() || yieldTo;
   // A new line shuts the strip again; an empty caption draws no strip.
   useLayoutEffect(() => {
     const text = box.current?.querySelector(".caption")?.textContent ?? "";
@@ -29,6 +33,9 @@ export function CaptionStrip(): JSX.Element {
     said.current = text;
     const here = !quiet && box.current?.querySelector(".caption .small") !== null && box.current?.querySelector(".caption .small") !== undefined;
     if (here !== has) setHas(here);
+    // A line that waits on her answer (a primary button) never stands back: it is the one Julia then.
+    const hers = herCardBelow(box.current) && !box.current?.querySelector(".caption .btn.primary");
+    if (hers !== yieldTo) setYield(hers);
   });
   const toggle = (ev: MouseEvent) => {
     const t = ev.target as HTMLElement;
@@ -38,7 +45,7 @@ export function CaptionStrip(): JSX.Element {
     setOpen(!open);
   };
   return (
-    <div ref={box} class={cls("capstrip", open ? "open" : "shut", has && "said", quiet && "quiet")} onClick={toggle}>
+    <div ref={box} class={cls("capstrip", open ? "open" : "shut", has && "said", quiet && "quiet", yieldTo && "yield")} onClick={toggle}>
       {quiet ? (
         <>
           <div class="capquiet" hidden>
@@ -66,4 +73,11 @@ export function CaptionStrip(): JSX.Element {
 function debtSaidByNeeds(): boolean {
   if (S.tab !== "fleet" || S.milestone?.key !== "debt" || S.whatNow) return false;
   return attentionItems().some((a) => a.key.startsWith("debt:"));
+}
+
+/** Whether a card of Julia's (her portrait) stands in the screen under the strip, outside a closed fold. */
+function herCardBelow(strip: HTMLElement | null): boolean {
+  const panel = strip?.parentElement?.querySelector(":scope > .panelbox");
+  if (!panel) return false;
+  return [...panel.querySelectorAll("canvas.portrait")].some((el) => !el.closest("details:not([open])"));
 }

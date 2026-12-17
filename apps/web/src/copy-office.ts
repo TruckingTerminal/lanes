@@ -1,0 +1,42 @@
+/**
+ * More as the office (ui/More.tsx): each screen a small window with one live line under its name. The figures come from
+ * the screens' own functions (office.ts); these are the frames around them.
+ */
+export const OFFICE = {
+  comingSoon: "Coming soon",
+  opens: (when: string) => `Opens ${when}`,
+  // Company: a trophy won in the last two days, else what the last days kept (the week's film, replay.ts weekSpec).
+  trophy: (name: string) => `New trophy: ${name}`,
+  week: (fd: string, days: number) => `${fd} FD in ${days} ${days === 1 ? "day" : "days"}`,
+  // Ranks: the place in Miles and its move since yesterday.
+  place: (rank: string, move: number | null) => (move ? `#${rank}, ${move > 0 ? "up" : "down"} ${Math.abs(move)}` : `#${rank}`),
+  // Intel: the week's race against the three rivals.
+  race: (ahead: number, behind: number, of: number) => (ahead === of ? `Ahead of all ${of} this week` : ahead > 0 ? `Ahead of ${ahead} of ${of} this week` : behind > 0 ? `Behind ${behind} of ${of} this week` : `Level with all ${of} this week`),
+  raceNone: "The week's race starts with a load",
+  // Standing: who is about to move.
+  onNotice: (n: number) => (n === 1 ? "1 city on notice" : `${n} cities on notice`),
+  upAtReview: (n: number, day: string) => (n === 1 ? `1 city up a tier ${day}` : `${n} cities up a tier ${day}`),
+  nearTier: (n: number) => (n === 1 ? "1 city a load or two from a tier" : `${n} cities a load or two from a tier`),
+  // Staff.
+  seatEmpty: "A seat is empty",
+  team: (drivers: number, dispatchers: number) => [drivers ? `${drivers} ${drivers === 1 ? "driver" : "drivers"}` : null, dispatchers ? `${dispatchers} ${dispatchers === 1 ? "dispatcher" : "dispatchers"}` : null].filter(Boolean).join(", ") || "Just you",
+  // Dealer: how far the cash is toward the truck the first-truck card prices.
+  toTruck: (pct: string, first: boolean) => `${pct} to your ${first ? "first" : "next"} truck`,
+  truckInReach: "A sound truck is in reach",
+  // Finance.
+  loanDefault: "A loan is in default",
+  loansWeek: (fd: string) => `${fd} FD a week on loans`,
+  monthShort: (fd: string) => `${fd} FD short of a month`,
+  monthHeld: "A month of costs in cash",
+  dipOn: (day: string) => `Cash runs short ${day}`,
+  // Business: the yard's next step.
+  toPlace: (pct: string, what: string) => `${pct} to ${what}`,
+  placeInReach: (what: string) => `${what} is in reach`,
+  // Rates: the best market for the truck in view.
+  bestDay: (city: string, fd: string) => `${city}, ${fd} FD a day`,
+  // Brokerage.
+  brokered: (n: number) => `${n} ${n === 1 ? "load" : "loads"} brokered in 30 days`,
+  brokerReady: "You can start one now",
+  // Julia.
+  lessons: (done: number, of: number) => `${done} of ${of} lessons done`,
+};

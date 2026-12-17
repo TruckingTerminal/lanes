@@ -280,7 +280,12 @@ function Toast(): JSX.Element | null {
   useData();
   const t = S.toast;
   if (!t) return null;
-  if (!t.badge && !t.sub && !t.say && !t.go) return <div class={cls("toast", t.err && "err")}>{t.text}</div>;
+  // A tap puts a toast away (on a phone with the sheet full it stands over the top bar).
+  const away = () => {
+    S.toast = null;
+    bumpData();
+  };
+  if (!t.badge && !t.sub && !t.say && !t.go) return <div class={cls("toast", t.err && "err")} onClick={away}>{t.text}</div>;
   // UX §1.6: a stamp or a standing toast, the badge at 32 and Julia in her 32 px strip; one that taps goes.
   const body = (
     <>
@@ -297,7 +302,7 @@ function Toast(): JSX.Element | null {
       </span>
     </>
   );
-  if (!t.go) return <div class="toast rich">{body}</div>;
+  if (!t.go) return <div class="toast rich" onClick={away}>{body}</div>;
   const go = t.go;
   return (
     <button

@@ -20,7 +20,8 @@ import { pct, TRAILER_NAME } from "../format.js";
 import { TAB_NAME, type Tab, tabOpen } from "../tabs.js";
 import { Btn, Card } from "./bits.js";
 import { financeLine } from "./panels/Finance.js";
-import { letDispatcherBid, nextRoundHour } from "../logic.js";
+import { letDispatcherBid, needs, nextRoundHour, openNeed } from "../logic.js";
+import { lessonNow, stripNeed } from "../stripnow.js";
 import { Loop } from "./Loop.js";
 import { CompanySoFar, milestoneHeld, MilestoneLine, milestoneScope } from "./Milestones.js";
 import { Switch } from "./fields.js";
@@ -823,6 +824,11 @@ export function Caption(): JSX.Element | null {
       </Btn>,
     ));
   }
+  // The strip is about now: what needs the player first (Needs you's first, with the way to its card), and on the screen
+  // where that card stands, nothing (the card says it); else a lesson the company can act on today; else her face alone.
+  const top = firstLoadLocked(g.w, c) ? null : stripNeed(needs(), S.tab);
+  if (top?.here) return MilestoneLine() ?? bare();
+  if (top) return standing(`need:${top.need.key}`, say(top.need.text, <Btn sm onClick={() => openNeed(top.need)}>{NOW.stepButton(TAB_NAME[top.need.tab])}</Btn>));
   // Her tab-and-card line (iuliia.ts) takes the Do line's place for a few seconds, only where the walkthrough's own line
   // isn't speaking; called only when it would show, so its seconds start when it does.
   const her = (mood: Mood = "point") => {
@@ -848,6 +854,8 @@ export function Caption(): JSX.Element | null {
   if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? bare(step!.mood);
   // The line on show: the next step in the queue, else the current one; its seconds start when it shows.
   const st = (queued ?? step)!;
+  // A lesson the company can't act on today (stripnow.ts) stays on her tab and its own screen; the strip folds.
+  if (!lessonNow(st, g.w, c)) return her(st.mood) ?? bare(st.mood);
   if (stepShown?.id !== st.id || stale) {
     stepShown = { id: st.id, at: now, scope, wt: g.w.t };
     setTimeout(bumpData, showMs + 50);

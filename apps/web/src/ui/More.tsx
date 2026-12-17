@@ -3,7 +3,7 @@ import { firstLoadLocked, tabLocked } from "../tutorial.js";
 import { iconUrl } from "../art.js";
 import { iconPiece, KitIcon } from "./KitIcon.js";
 import { bumpData, openIntel, S, setTab, useData, visited } from "../state.js";
-import { MORE, tabDef, tabOpen, teaserTabs, type Tab } from "../tabs.js";
+import { TABS, tabDef, tabOpen, teaserTabs, type Tab } from "../tabs.js";
 import { standingShown } from "../standingui.js";
 import { Btn, Panel } from "./bits.js";
 import { BROKERAGE } from "../copy.js";
@@ -13,7 +13,11 @@ import { FirstTruckVerdictBlock } from "./FirstTruckCard.js";
 import { cls, fdFull } from "../format.js";
 import { MENUS } from "../copy-menus.js";
 import { Julia } from "./Walkthrough.js";
-import { MorePlace } from "./panels/Ranks.js";
+import { Window } from "./Window.js";
+import { needs } from "../logic.js";
+import { truckInView } from "../marketlens.js";
+import { OFFICE_SMALL, OFFICE_TABS, officeLines, TILE_WINDOW } from "../office.js";
+import { OFFICE } from "../copy-office.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -27,44 +31,94 @@ export function TabIcon({ id, size, lit = false }: { id: Tab; size: 24 | 48; lit
 /** An opened teaser this browser hasn't visited yet: "New" under More. */
 export const isNew = (id: Tab): boolean => !visited(id);
 
-/** More (copy-first-ten-minutes.md, Chrome): Julia, Help and Company, the teasers that have opened, then the ones coming. */
+/**
+ * More as the office: each screen a tile with its painting, its name and one live line from its own figures (office.ts),
+ * two across on a phone. What waits on the player is lit by the need dots' rules (a need on that screen, or a screen just
+ * opened); the rest is calm. The order is office.ts's and never changes by itself; a screen not yet open is a dim tile
+ * that says when it opens, and the Logbook and the Back Lot stay small under Coming soon. Arrow keys move between tiles.
+ */
 export function More(): JSX.Element {
   useData();
   const g = S.game!;
-  const opened = teaserTabs().filter((t) => tabOpen(t.id, g.w, g.player));
-  const coming = teaserTabs().filter((t) => !tabOpen(t.id, g.w, g.player));
-  const row = (id: Tab, fresh = false) => {
-    // The first load's lock (tutorial.ts): a row it shuts is dim and says when it opens; a tap still says why (setTab).
-    const shut = !!g.player && tabLocked(g.w, g.player, id);
-    return (
-      <button key={id} type="button" class={cls("morerow", shut && "shut")} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh && !shut ? `opened:${id}` : undefined}>
-        <TabIcon id={id} size={24} />
-        <span>{tabDef(id).label}</span>
-        {shut ? <span class="small muted">{MENUS.afterFirstLoad}</span> : fresh ? <span class="newdot">New</span> : null}
-        {id === "ranks" ? <MorePlace /> : null}
-        {shut ? null : <span class="chev" aria-hidden="true">›</span>}
-      </button>
-    );
-  };
+  const c = g.carrier ?? g.player;
+  const hidden = new Set(TABS.filter((t) => t.teaser?.hidden?.()).map((t) => t.id));
+  // Standing (UX §1.0): no tile, and no teaser, before the first on-time direct delivery.
+  const tiles = OFFICE_TABS.filter((id) => !hidden.has(id) && (id !== "standing" || standingShown(g.w, g.player)));
+  const small = OFFICE_SMALL.filter((id) => !hidden.has(id) && !tabOpen(id, g.w, g.player));
+  // The small teasers once open take their place at the end of the tiles.
+  const all = [...tiles, ...OFFICE_SMALL.filter((id) => !hidden.has(id) && tabOpen(id, g.w, g.player))];
+  // The first load's lock (tutorial.ts): a tile it shuts is dim and says when it opens; a tap still says why (setTab).
+  const shut = (id: Tab) => !!g.player && tabLocked(g.w, g.player, id);
+  const live = all.filter((id) => tabOpen(id, g.w, g.player) && !shut(id));
+  const lines = c ? officeLines(g.w, { carrier: c, brokerage: g.brokerage, truck: truckInView(), eq: S.ratesEq }, live) : new Map<Tab, string | null>();
+  // What waits on the player, by screen: the first of Needs you there (ranked) lights its tile and is said in place of the
+  // figure, except the very first, which Julia's strip above already says.
+  const ranked = needs();
+  const waiting = new Set(ranked.map((n) => n.tab));
+  const said = new Map<Tab, string>();
+  for (const n of ranked.slice(1)) if (!said.has(n.tab) && n.tab !== ranked[0]!.tab) said.set(n.tab, n.text);
   return (
     <Panel title="More">
-      <nav class="morelist" aria-label="More">
-        {/* Standing (UX §1.0): no row, and no teaser, before the first on-time direct delivery. */}
-        {MORE.filter((id) => id !== "standing" || standingShown(g.w, g.player)).map((id) => row(id))}
-        {opened.map((t) => row(t.id, isNew(t.id)))}
+      <nav class="office" aria-label="More" onKeyDown={tileKeys}>
+        {all.map((id, i) => {
+          const open = tabOpen(id, g.w, g.player);
+          const t = tabDef(id).teaser;
+          const fresh = open && !!t && isNew(id);
+          const line = shut(id) ? MENUS.afterFirstLoad : !open && t ? OFFICE.opens(t.opens(g.w)) : (said.get(id) ?? lines.get(id) ?? null);
+          return <Tile key={id} id={id} i={i} line={line} lit={!shut(id) && (waiting.has(id) || fresh)} fresh={fresh && !shut(id)} dim={shut(id) || !open} />;
+        })}
       </nav>
-      {coming.length ? (
+      {small.length ? (
         <>
-          <h3 class="label">Coming soon</h3>
-          <div class="teaserrow">
-            {coming.map((t) => (
-              <TeaserCard key={t.id} id={t.id} />
+          <h3 class="label">{OFFICE.comingSoon}</h3>
+          <div class="officesoon">
+            {small.map((id) => (
+              <button key={id} type="button" class="osoon" onClick={() => setTab(id)}>
+                <TabIcon id={id} size={24} />
+                <span class="stack">
+                  <span>{tabDef(id).label}</span>
+                  <span class="small muted">{OFFICE.opens(tabDef(id).teaser!.opens(g.w))}</span>
+                </span>
+              </button>
             ))}
           </div>
         </>
       ) : null}
     </Panel>
   );
+}
+
+/** One screen's tile: its painting with its icon, its name, and the line worth knowing before it opens. */
+function Tile({ id, i, line, lit, fresh, dim }: { id: Tab; i: number; line: string | null; lit: boolean; fresh: boolean; dim: boolean }): JSX.Element {
+  const win = TILE_WINDOW[id];
+  return (
+    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh ? `opened:${id}` : undefined}>
+      <span class="otpic" aria-hidden="true">
+        {win ? <Window name={win.name} fallback={win.fallback} still class="otwin" /> : null}
+      </span>
+      <span class="otname">
+        <TabIcon id={id} size={24} />
+        <span>{tabDef(id).label}</span>
+        {fresh ? <span class="newdot">New</span> : lit ? <i class="otdot" aria-label="waiting for you" /> : null}
+      </span>
+      {line ? <span class="otline small">{line}</span> : null}
+    </button>
+  );
+}
+
+/** Arrow keys move between the tiles: left and right one, up and down a row (as many as stand in the first row). */
+function tileKeys(ev: KeyboardEvent): void {
+  const keys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
+  if (!(ev.key in keys)) return;
+  const list = [...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".otile")];
+  const at = list.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  const cols = Math.max(1, list.filter((el) => el.offsetTop === list[0]!.offsetTop).length);
+  const step = Math.abs(keys[ev.key]!) === 2 ? Math.sign(keys[ev.key]!) * cols : keys[ev.key]!;
+  const to = list[Math.max(0, Math.min(list.length - 1, at + step))];
+  if (!to) return;
+  ev.preventDefault();
+  to.focus();
 }
 
 /**
