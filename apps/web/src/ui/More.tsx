@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { firstLoadLocked } from "../tutorial.js";
+import { firstLoadLocked, tabLocked } from "../tutorial.js";
 import { iconUrl } from "../art.js";
 import { iconPiece, KitIcon } from "./KitIcon.js";
 import { bumpData, openIntel, S, setTab, useData, visited } from "../state.js";
@@ -10,7 +10,8 @@ import { BROKERAGE } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { firstTruckLine } from "../figures.js";
 import { FirstTruckVerdictBlock } from "./FirstTruckCard.js";
-import { fdFull } from "../format.js";
+import { cls, fdFull } from "../format.js";
+import { MENUS } from "../copy-menus.js";
 import { Julia } from "./Walkthrough.js";
 import { MorePlace } from "./panels/Ranks.js";
 
@@ -32,15 +33,19 @@ export function More(): JSX.Element {
   const g = S.game!;
   const opened = teaserTabs().filter((t) => tabOpen(t.id, g.w, g.player));
   const coming = teaserTabs().filter((t) => !tabOpen(t.id, g.w, g.player));
-  const row = (id: Tab, fresh = false) => (
-    <button key={id} type="button" class="morerow" onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh ? `opened:${id}` : undefined}>
-      <TabIcon id={id} size={24} />
-      <span>{tabDef(id).label}</span>
-      {fresh ? <span class="newdot">New</span> : null}
-      {id === "ranks" ? <MorePlace /> : null}
-      <span class="chev" aria-hidden="true">›</span>
-    </button>
-  );
+  const row = (id: Tab, fresh = false) => {
+    // The first load's lock (tutorial.ts): a row it shuts is dim and says when it opens; a tap still says why (setTab).
+    const shut = !!g.player && tabLocked(g.w, g.player, id);
+    return (
+      <button key={id} type="button" class={cls("morerow", shut && "shut")} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh && !shut ? `opened:${id}` : undefined}>
+        <TabIcon id={id} size={24} />
+        <span>{tabDef(id).label}</span>
+        {shut ? <span class="small muted">{MENUS.afterFirstLoad}</span> : fresh ? <span class="newdot">New</span> : null}
+        {id === "ranks" ? <MorePlace /> : null}
+        {shut ? null : <span class="chev" aria-hidden="true">›</span>}
+      </button>
+    );
+  };
   return (
     <Panel title="More">
       <nav class="morelist" aria-label="More">

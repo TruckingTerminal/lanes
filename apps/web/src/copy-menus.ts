@@ -10,6 +10,8 @@ export const MENUS = {
   // The Sound setting, under Motion: its label, its three choices, and the help under them.
   soundLabel: "Sound",
   soundChoice: { off: "Off", low: "Low", on: "On" } as const,
+  /** A row under More that the first load's lock still shuts. */
+  afterFirstLoad: "after your first load",
   soundHelp: "Short sounds for a booking, the road and the pay. A phone buzzes too.",
   // §2.3 The stamps' words, drawn over the ink ring (short, capitals, Pixelify Sans).
   stampBidIn: "BID IN",

@@ -899,8 +899,9 @@ function TruckCard({ t, idx, many }: { t: Truck; idx: number; many: boolean }): 
         <div class="cockover">
           <h3 class="cockname">
             {/* QA's sprint pass (M4.3) and the player's long runs: the truck's own number (trucknos.ts), as the heroes, What
-                now?, Staff and the log say it, never its place in the list. */}
-            Truck {truckNo(t.id)} · {TIER_NAME[t.tier]} · {TRAILER_NAME[t.trailer]}
+                now?, Staff and the log say it, never its place in the list. With several, the row it opens from says it. */}
+            {many ? null : `Truck ${truckNo(t.id)} · `}
+            {TIER_NAME[t.tier]} · {TRAILER_NAME[t.trailer]}
           </h3>
           <RouteLines t={t} />
           {t.status !== "loaded" || t.breakdownMin > 0 ? (
