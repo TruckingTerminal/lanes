@@ -4,7 +4,9 @@ import { askingPay, askOf, condition, crewed, fmtPay, holdsFd, marketPay, onTheB
 import { cls, dateLabel, fd, fdFull, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
 import { atHub, marketPayOf, moraleClass, moraleWord, staffPay, Stars, statusText } from "../../logic.js";
-import { act, me, myTrucks, order, S, toast, truckNo, useData } from "../../state.js";
+import { act, me, myTrucks, openPerson, order, S, toast, truckNo, useData } from "../../state.js";
+import { DriverOfWeek, PersonPage } from "../Person.js";
+import { PEOPLE } from "../../copy-people.js";
 import { Btn, Card, Kv, Panel } from "../bits.js";
 import { staffFace } from "../../assets.js";
 import { ASSETS } from "../../mapart.js";
@@ -163,7 +165,13 @@ type Role = "driver" | "dispatcher" | "manager" | "poach";
 /** The hall shows this many cards of a role before its "more" card. */
 const HALL_FIRST = 5;
 
+/** Staff: a person's own page when one is open (ui/Person.tsx), else the roster and the hall. */
 export function Staff(): JSX.Element {
+  useData();
+  return S.person.id !== null ? <PersonPage id={S.person.id} /> : <Roster />;
+}
+
+function Roster(): JSX.Element {
   useData();
   const w = S.game!.w;
   const c = me();
@@ -314,6 +322,9 @@ export function Staff(): JSX.Element {
   // Client batch 8a item 11 (the exploit hunter: the hire list redrew about every second, even paused, so taps missed
   // and the laptop table wrapped names): these cards are called as functions, not declared as components inside the
   // panel, so a redraw changes nothing in the page unless the card's data did.
+  // On days off as the engine reads it (standingOrders.ts resting): until the day the days off end. The day is kept after
+  // they end until a day off at home clears it, so a driver back at work read "on home time".
+  const offNow = (s: StaffT): boolean => s.homeUntilDay !== null && s.homeUntilDay > Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const PersonCard = ({ s }: { s: StaffT }) => {
     const t = s.truckId ? w.trucks[s.truckId - 1] : undefined;
     const doing =
@@ -324,7 +335,7 @@ export function Staff(): JSX.Element {
       ) : s.kind !== "driver" ? (
         s.kind === "maintManager" ? STAFF.runsShop : kindLabel(s.kind)
       ) : t ? (
-        `Truck ${truckNo(t.id)}${t.coDriverId === s.id ? " (co-driver)" : ""} · ${s.homeUntilDay !== null ? STAFF.homeTime : statusText(t)}`
+        `Truck ${truckNo(t.id)}${t.coDriverId === s.id ? " (co-driver)" : ""} · ${offNow(s) ? STAFF.homeTime : statusText(t)}`
       ) : onTheBus(s) ? (
         <span class="warn">{busRowLine(w, s)}</span>
       ) : (
@@ -347,7 +358,7 @@ export function Staff(): JSX.Element {
     const waits = !!s.unhappyNotice || (s.kind === "driver" && !s.truckId && (canSeat || sendable.length > 0));
     const facts = [
       kindLabel(s.kind),
-      s.kind === "driver" ? (s.homeUntilDay !== null ? STAFF.homeTime : s.awayDays ? STAFF.daysOut(s.awayDays) : ridingToSeat(s) ? FIXES.busChip : STAFF.atHome) : null,
+      s.kind === "driver" ? (offNow(s) ? STAFF.homeTime : s.awayDays ? STAFF.daysOut(s.awayDays) : ridingToSeat(s) ? FIXES.busChip : STAFF.atHome) : null,
       s.kind === "driver" && s.fatigue >= 0.005 ? STAFF.fatigue(pct(s.fatigue)) : null,
       `paid ${staffPay(s, s.pay)}`,
       `market ${staffPay(s, marketPayOf(s))}`,
@@ -355,7 +366,8 @@ export function Staff(): JSX.Element {
     ].filter(Boolean);
     return (
       <section key={s.id} class="card crewcard" data-need={s.unhappyNotice ? `notice:${s.id}` : undefined} ref={(el: HTMLElement | null) => el && landHere(el, s.id)}>
-        <div class="crewtop">
+        {/* A tap on the person opens their own page (ui/Person.tsx). */}
+        <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openPage(s.name)} onClick={() => openPerson(s.id)}>
           <Face file={staffFace(s)} />
           <div class="crewwho">
             <span class="crewname">
@@ -368,7 +380,8 @@ export function Staff(): JSX.Element {
               <SkillBar label={STAFF.mood} share={s.morale} tone={TONE_FILL[moraleClass(s.morale)]} />
             </span>
           </div>
-        </div>
+          <span class="crewgo" aria-hidden="true">›</span>
+        </button>
         <div class="crewsign small">
           <span class={cls("chip", m.tone)}>{m.word}</span>
           <span class={m.tone === "good" ? "muted" : m.tone}>{m.why}</span>
@@ -446,7 +459,7 @@ export function Staff(): JSX.Element {
   const ownerTruck = owner?.truckId ? w.trucks[owner.truckId - 1] : undefined;
   const youCard = (
     <section class="card crewcard you">
-      <div class="crewtop">
+      <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openPage(PEOPLE.you)} onClick={() => owner && openPerson(owner.id)} disabled={!owner}>
         {/* The owner's own face, the look picked at first entry (QA's Dealer replay: it was always the man's). */}
         <Face file={owner ? staffFace(owner) : "driver-m1"} />
         <div class="crewwho">
@@ -459,7 +472,8 @@ export function Staff(): JSX.Element {
             <SkillBar label={STAFF.dispatching} share={c.ownerDispatch.skill} />
           </span>
         </div>
-      </div>
+        <span class="crewgo" aria-hidden="true">›</span>
+      </button>
       {/* Client batch 8b item 27: the owner off the road, said so. */}
       {owner && !owner.truckId && trucks.length ? <p class="bad small">{PENDING.ownerOffRoad}</p> : null}
       <details class="fold cockfold crewfold">
@@ -680,6 +694,8 @@ export function Staff(): JSX.Element {
           <p class="small">{held.way}</p>
         </Card>
       ) : null}
+      {/* The best driver by profit a day this week, a tap from their page (ui/Person.tsx). */}
+      <DriverOfWeek c={c} />
       {/* Those hired from this page first, where the seat stood; then the empty seats, you, and the rest of your people. */}
       {hired
         .filter((s) => landed.includes(s.id))

@@ -21,6 +21,7 @@ import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.
 import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
 import { payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
+import { notePersonBreakdown, notePersonLoad, notePersonNotice } from "./people.js";
 import { deliveredCash, lessorRowsOf, nightStop, noteSettled, ticketWithPointer, paidLine, payLine, payProfit, payTermsAt, wholeLine, type TruckBefore } from "./rolling.js";
 import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
@@ -138,8 +139,30 @@ const deductions = new Map<number, number>();
 // The CB radio's ears (radio.ts): every company's events, and the company that is the player's in the world on screen.
 setRadioPlayer((w) => (S.game?.w === w && S.screen.kind === "game" ? (S.game.carrier ?? S.game.player ?? null) : null));
 
+/**
+ * Each person's record (people.ts): a delivered load against whoever sits in the truck, by the pay card's Profit where it
+ * shows; a breakdown; an offer from another company. The player's company only. A test world's restore hears these too
+ * (TestGame.restore), so a reload keeps the record.
+ */
+function hearPeople(s: Session, e: GameEvent): void {
+  const w = s.w;
+  if (!s.player || !("companyId" in e) || e.companyId !== s.player.id) return;
+  const c = s.player;
+  if (e.kind === "delivered") {
+    const truck = w.trucks[e.truckId - 1];
+    const load = w.loads.get(e.loadId);
+    if (!truck || !load) return;
+    const profitFd = limitsShown(w) ? payProfit(wholeLine(payLine(w, truck, load, e.grossFd, e.costFd, beforeDelivery.get(truck.id) ?? { emptyMi: 0, depositFd: truck.depositFd ?? 0 }, e.rentOwedFd))) : e.grossFd - e.costFd;
+    const by = bookedBy(w, c, load.id)?.by ?? (S.handLoads.has(load.id) ? "you" : "dispatcher");
+    notePersonLoad(w, c, truck.id, { from: w.net.places[load.originPlace]!.name, to: w.net.places[load.destPlace]!.name, mi: load.miles, profitFd, onTime: e.onTime, by });
+  }
+  if (e.kind === "breakdown") notePersonBreakdown(w, e.truckId);
+  if (e.kind === "notice" && e.topic === "staff") notePersonNotice(w, c, e.text);
+}
+
 function onEvent(s: Session, e: GameEvent): void {
   const w = s.w;
+  hearPeople(s, e);
   if (s === S.game) hearEvent(w, s.carrier ?? s.player ?? null, e);
   // The feed names cities, never airport codes (copy-audit.md), and a load by its own places, the ones its card showed
   // (QA, 2026-11-02: the load said Carrollton → El Dorado, the result Dallas → Wichita).
@@ -472,9 +495,13 @@ async function continueTest(): Promise<void> {
   let t: TestGame;
   try {
     if (!log.acts.every((x) => Array.isArray(x) && Number.isFinite(x[0]) && x[1] && typeof x[1] === "object")) throw new Error("bad log");
-    t = await TestGame.restore(log, (share) => {
-      S.loadShare = share;
-    });
+    t = await TestGame.restore(
+      log,
+      (share) => {
+        S.loadShare = share;
+      },
+      hearPeople,
+    );
   } catch {
     S.savedTest = null;
     S.titleNote = "unreadable";

@@ -263,8 +263,11 @@ export class TestGame {
     return c;
   }
 
-  /** Rebuilds a test world from its log, a slice at a time so the page stays responsive. */
-  static async restore(log: TestLog, onProgress?: (share: number) => void): Promise<TestGame> {
+  /**
+   * Rebuilds a test world from its log, a slice at a time so the page stays responsive. `hear` gets the replay's events
+   * (the page's records that are kept from events, not read from the world); nothing else hears them.
+   */
+  static async restore(log: TestLog, onProgress?: (share: number) => void, hear?: (g: TestGame, e: GameEvent) => void): Promise<TestGame> {
     const w = newWorld(log.seed);
     if (log.warm) await warmUp(w, log.warm);
     // A fresh log the replay writes into, as play would; the saved one is only read.
@@ -273,7 +276,7 @@ export class TestGame {
     // A log from before the warm start opened at 06:00 of day one, the company already in.
     if (!log.warm) for (let h = 0; h < 6; h++) g.stepHour();
     const listeners = g.listeners;
-    g.listeners = [];
+    g.listeners = hear ? [(e) => hear(g, e)] : [];
     let next = 0;
     const applyDue = () => {
       while (next < log.acts.length && log.acts[next]![0] <= g.w.t) {

@@ -1,3 +1,4 @@
+import { CrewChips } from "../Person.js";
 import { recentStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
@@ -175,7 +176,7 @@ function CallOffHome({ t }: { t: Truck }): JSX.Element | null {
   );
 }
 
-function SendHomeActions({ t, primary, card }: { t: Truck; primary?: boolean; card?: boolean }): JSX.Element | null {
+export function SendHomeActions({ t, primary, card }: { t: Truck; primary?: boolean; card?: boolean }): JSX.Element | null {
   const w = S.game!.w;
   // Client batch 8a item 29: the truck's own company, whichever company is in view.
   const c = ownerOf(t);
@@ -919,6 +920,8 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
         </div>
       </div>
       {termsShut ? null : <p class="muted">{kind}</p>}
+      {/* Who drives it, each a tap from their own page (ui/Person.tsx). */}
+      <CrewChips t={t} />
       <div class="cockfigs">
         <LoadPays t={t} />
         <HoursGauge t={t} />
@@ -1047,7 +1050,7 @@ function LoadPays({ t }: { t: Truck }): JSX.Element | null {
  * The driver's hours left today as a bar (HoursLines' day and week, the lesser of the two), or, off duty, when they come
  * back. The full lines stay under the truck's terms.
  */
-function HoursGauge({ t }: { t: Truck }): JSX.Element | null {
+export function HoursGauge({ t }: { t: Truck }): JSX.Element | null {
   const w = S.game!.w;
   const k = w.cfg.hos;
   if (t.status === "idle" || t.status === "parked" || t.status === "listed" || t.status === "retired" || !crewed(t) || !(k.drivingHoursPerDay > 0)) return null;

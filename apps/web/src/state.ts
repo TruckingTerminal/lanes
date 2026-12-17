@@ -164,6 +164,8 @@ export const S = {
   /** Julia's tab-and-card line waiting for, or in, the caption strip (iuliia.ts). */
   iuliiaLine: null as null | { text: string; shownAt: number | null; key?: string },
   intel: { card: null as number | null, back: null as Tab | null, q: "", myHub: false, hub: null as string | null, players: false, brokers: false, sort: "miles" as "miles" | "trucks" | "month", shown: 50, list: false, jump: false },
+  /** A person's own page on Staff (ui/Person.tsx): whose, and the tab it was opened from, for its back arrow. */
+  person: { id: null as number | null, back: null as Tab | null },
   homeNow: new Set<number>(),
   /** The last delivery, shown on the Truck tab until OK (S7); Money keeps a dot until it's opened. */
   /**
@@ -231,7 +233,7 @@ export const S = {
 export const PER_WORLD = [
   "entry", "selTruck", "selHub", "cityView", "townView", "openLoad", "handBids", "bookedLoads", "idleFrom", "handLoads", "bookedBe",
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
-  "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "homeNow",
+  "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "person", "homeNow",
   "delivered", "paidQueue", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
   "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm",
 ] as const satisfies readonly (keyof typeof S)[];
@@ -527,11 +529,22 @@ export function openIntel(at: { card?: number; hub?: string; brokers?: boolean; 
   if (isPhone()) S.sheet = at.card !== undefined ? "full" : "half";
   setTab("intel");
 }
+/** Opens a person's own page on Staff; its back arrow returns to where it came from. */
+export function openPerson(id: number): void {
+  const back = S.tab === "staff" && S.person.id !== null ? S.person.back : S.tab;
+  if (S.tab !== "staff") setTab("staff");
+  if (S.tab !== "staff") return;
+  S.person = { id, back };
+  if (isPhone()) S.sheet = "full";
+  bumpData();
+}
 export function setTab(tab: Tab): void {
   // The first load's lock (tutorial.ts; Jeff, 2026-11-04): until it, only Truck and Loads open; a locked tab says so and stays put.
   const g = S.game;
   if (g?.player && tabLocked(g.w, g.player, tab)) return toast(TUTORIAL.locked);
   S.tab = tab;
+  // A person's page is opened by openPerson; any other way to a tab starts at its top.
+  if (S.person.id !== null) S.person = { id: null, back: null };
   if (tab === "money") S.moneyDot = false;
   // The first visit clears an opened teaser's "New" under More.
   markVisited(tab);
