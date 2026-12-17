@@ -1707,6 +1707,122 @@ html[data-motion="full"] .reservesettle { animation: reserve-in 160ms ease-out 1
 .ladderrow.you { box-shadow: inset 0 0 0 1px var(--accent); background: var(--bg-input); }
 .ladderrow.next { outline: 1px dashed var(--border); outline-offset: -1px; }
 .firstcallcard { gap: 6px; border-color: var(--accent-success); }
+/* The shippers screen (ui/Standing.tsx): who is about to move, the wall of shields, the ladder in plain words, the step-up
+   card; the contracts as cards (ui/panels/Contracts.tsx). */
+.shpscreen { display: grid; gap: 14px; }
+.shpscreen > section { display: grid; gap: 8px; min-width: 0; }
+.shpscreen > section > .label { margin: 0; }
+.shpnone { margin: 0; padding: 10px 12px; border: 1px dashed var(--border); border-radius: var(--radius); }
+.shpshield { position: relative; display: inline-flex; flex: none; width: var(--s); height: var(--s); vertical-align: middle; }
+.shpshield .tierbadge { width: var(--s); height: var(--s); }
+.shpshield .tierbadge.pill { min-width: 0; width: var(--s); height: var(--s); padding: 0; font-size: 11px; }
+.shpshield.none .tierbadge { filter: grayscale(1) brightness(0.7); opacity: 0.3; }
+.shptier { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); min-width: 16px; padding: 1px 3px; border-radius: 3px; background: #120c18; border: 1px solid rgba(255, 255, 255, 0.22); font: 700 10px/1 var(--font-mono); color: #fff5e8; text-align: center; }
+.shpshield[style*="52px"] .shptier, .shpshield[style*="64px"] .shptier, .shpstepbadge .shptier { font-size: 13px; padding: 2px 5px; bottom: -4px; }
+.shptrend { position: absolute; right: -3px; top: -2px; font-size: 9px; line-height: 1; padding: 1px 2px; border-radius: 3px; background: #120c18; }
+.shptrend.up { color: var(--accent-success); }
+.shptrend.down { color: var(--accent-warn); }
+.shptrend.inline { position: static; display: inline-block; vertical-align: middle; }
+.shpmover { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent-success); border-radius: var(--radius); background: var(--bg-panel); }
+.shpmover.risk { border-left-color: var(--accent-warn); background: color-mix(in srgb, var(--accent-warn) 7%, var(--bg-panel)); }
+.shpmovertop { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shpmovertop .stack { gap: 2px; min-width: 0; }
+.shpmarket { font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.shphead { font-size: 15px; line-height: 1.3; }
+.shpsub { color: var(--text-secondary); }
+.shpbar { display: flex; align-items: center; gap: 8px; }
+.shpbar .pbar { flex: 1 1 auto; }
+.shpbar .num { flex: none; min-width: 3.5em; text-align: right; }
+.shploads { gap: 8px; align-items: center; flex-wrap: wrap; }
+.shpreview { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent-success); border-radius: var(--radius); background: color-mix(in srgb, var(--accent-success) 6%, var(--bg-panel)); }
+.shpreviewlist { flex-wrap: wrap; gap: 4px 12px; }
+.shpsoon { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 4px 0 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.shpsoon .shptier { font-size: 9px; }
+.shpwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px 2px; }
+.shpcell { display: grid; justify-items: center; gap: 4px; min-height: 52px; padding: 2px 0 0; background: none; border: 0; border-radius: var(--radius); color: inherit; font: inherit; cursor: pointer; }
+.shpcell:hover { background: var(--bg-input); }
+.shpcode { font: 600 9px/1 var(--font-mono); letter-spacing: 0.04em; color: var(--text-secondary); }
+.shpcell[data-state="none"] .shpcode { color: var(--text-dim); }
+.shpcell[data-state="near"] .shpshield::before, .shpcell[data-state="risk"] .shpshield::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent-success); opacity: 0.7; }
+.shpcell[data-state="risk"] .shpshield::before { border-color: var(--accent-warn); }
+html[data-motion="full"] .shpcell[data-state="near"] .shpshield::before, html[data-motion="full"] .shpcell[data-state="risk"] .shpshield::before { animation: shp-ring 1.8s ease-in-out infinite; }
+@keyframes shp-ring { 50% { opacity: 0.15; transform: scale(1.08); } }
+html[data-motion="full"] .shpcell { animation: lc-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 12ms); }
+html[data-motion="full"] .shpmover { animation: lc-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+html[data-motion="calm"] .shpcell, html[data-motion="calm"] .shpmover { animation: lc-fade 120ms ease-out both; }
+.shpkey { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; }
+.shpkey .shpshield .shptier { display: none; }
+.shphow { margin: 0; }
+/* The ladder sheet: the market's shield and where the player stands, then the ten steps. */
+.shpladhead { position: sticky; top: -12px; z-index: 1; margin: -12px -12px 0; padding: 12px; align-items: center; gap: 12px; flex-wrap: nowrap; background: var(--bg-panel); border-bottom: 1px solid var(--border); }
+.ladderrow.above .shpshield, .ladderrow.next .shpshield { opacity: 0.45; filter: grayscale(0.6); }
+.shpladhead .stack { gap: 2px; min-width: 0; }
+.shpladname { font-size: 16px; }
+.shpladrows { display: grid; gap: 2px; }
+.shpladrows .label { margin: 8px 0 2px; }
+.laddersheet .ladderrow { gap: 10px; padding: 6px 8px; }
+.laddersheet .ladderrow .stack { gap: 1px; min-width: 0; }
+.ladderrow .shpperk { color: var(--text-primary); }
+.ladderrow.above .shpperk, .ladderrow.next .shpperk { color: var(--text-secondary); }
+.shpyou { flex: none; padding: 3px 7px; border-radius: 3px; background: var(--accent); color: var(--bg-primary); font: 700 10px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+/* The step-up card: at the top of the screen for a few seconds; a tap opens the ladder. */
+.shpstep { position: fixed; z-index: 66; top: 64px; left: 50%; transform: translateX(-50%); width: min(380px, calc(100vw - 24px)); display: flex; align-items: center; gap: 14px; padding: 12px 14px; text-align: left; color: var(--text-primary); font: inherit; background: var(--bg-panel); border: 1px solid var(--accent-success); border-radius: var(--radius); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); cursor: pointer; }
+.shpstep[data-band="core"] { border-color: var(--sun, #e0a83a); }
+.shpstep .stack { gap: 4px; min-width: 0; }
+.shpstepbadge { position: relative; flex: none; width: 72px; height: 72px; }
+.shpstepbadge .heroglint { left: 30px; top: -18px; }
+.shpsteptitle { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.shpstepsay { font-style: italic; }
+.shppips { display: flex; gap: 3px; }
+.shppips i { flex: 1 1 0; height: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); }
+.shppips i.lit.approved { background: #c3ccd8; border-color: #c3ccd8; }
+.shppips i.new { box-shadow: 0 0 6px var(--accent-success); }
+.shppips i.lit.preferred { background: #c9d4ff; border-color: #c9d4ff; }
+.shppips i.lit.core { background: var(--sun, #e0a83a); border-color: var(--sun, #e0a83a); }
+html[data-motion="full"] .shpstep { animation: shp-drop 260ms var(--ease-out) both; }
+html[data-motion="full"] .shpstepbadge > .tierbadge { animation: shp-pop 420ms var(--ease-out) 120ms both; }
+html[data-motion="full"] .shppips i.new { animation: shp-pip 600ms var(--ease-out) 300ms both; }
+html[data-motion="calm"] .shpstep { animation: lc-fade 120ms ease-out both; }
+@keyframes shp-drop { from { opacity: 0; transform: translate(-50%, -16px); } }
+@keyframes shp-pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes shp-pip { from { background: var(--bg-input); box-shadow: none; } 50% { box-shadow: 0 0 8px var(--accent-success); } }
+/* Contracts as cards: the lane drawn on the country, a week's pay large, what it asks, the trust it runs on. */
+.kcards { display: grid; gap: 10px; }
+.loadcard.ticket.kcard { cursor: default; gap: 8px; }
+.loadcard.ticket.kcard:hover { border-color: var(--border); }
+.kcardtop { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.kcardtop .stack { gap: 1px; min-width: 0; }
+.kcardtop .l1 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.klane { flex: none; width: 96px; height: 52px; border-radius: 3px; background: #120c18; }
+.klane .kdot { fill: rgba(255, 255, 255, 0.22); }
+.klane .karc { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 3 2; }
+.klane .kend.from { fill: var(--accent); }
+.klane .kend.to { fill: var(--sun, #e0a83a); }
+html[data-motion="full"] .klane .karc { animation: k-draw 600ms var(--ease-out) both; stroke-dashoffset: 0; }
+@keyframes k-draw { from { stroke-dasharray: 0 200; } to { stroke-dasharray: 3 2; } }
+.kfig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.kfig .lcunit { margin: 0; }
+.kfig .kvs { flex-basis: 100%; margin: 0; }
+.kasks { display: grid; gap: 3px; margin: 0; padding: 0 0 0 16px; }
+.kasks li::marker { color: var(--text-dim); }
+.kcardtier { gap: 6px; align-items: center; }
+.kcardgo { gap: 8px; align-items: center; justify-content: flex-end; }
+.kgauge { display: flex; align-items: center; gap: 8px; }
+.kgauge .label { flex: none; }
+.ktrack { position: relative; flex: 1 1 auto; height: 10px; border-radius: 5px; background: var(--bg-input); border: 1px solid var(--border); overflow: visible; }
+.ktrack > i { position: absolute; inset: 0; border-radius: 5px; transform-origin: left center; background: var(--accent-success); transition: transform 250ms var(--ease-out); }
+.ktrack > i.warn { background: var(--accent-warn); }
+.ktrack > i.bad { background: var(--accent-danger, #e05a4f); }
+.ktrack > b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-primary); }
+.ktrack > b.renew { background: var(--accent-success); }
+html[data-motion="full"] .ktrack > i { animation: pbar-in 250ms var(--ease-out) both; }
+.kgauge .num { flex: none; min-width: 3em; text-align: right; font-weight: 700; }
+.kline { margin: 0; }
+.khow { margin: 0; }
+html[data-motion="full"] .kcards > .kcard { animation: lc-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+@media (min-width: 900px) {
+  .shpwall { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+}
 .herobadge { display: flex; justify-content: center; margin-top: -72px; position: relative; }
 /* §1.6: the fx glint once at the badge's corner (Full only), and the paper's lines under the title. */
 .heroglint { position: absolute; left: calc(50% + 24px); top: -6px; width: 64px; height: 64px; background-repeat: no-repeat; background-position: var(--glint-x) var(--glint-y); image-rendering: pixelated; pointer-events: none; animation: hero-glint 750ms steps(9) 450ms 1 both; }

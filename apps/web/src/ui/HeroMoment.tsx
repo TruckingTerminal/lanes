@@ -10,11 +10,14 @@ import { FIXES } from "../copy-fixes.js";
 import { fdFull } from "../format.js";
 import { Btn } from "./bits.js";
 import { Window } from "./Window.js";
-import { standingMarkets, standingOwed } from "@lanes/engine";
+import { standingCard, standingMarkets, standingOwed } from "@lanes/engine";
 import { STANDING, STANDING_UX } from "../copy-standing.js";
 import { atlasUrl, kitData } from "../menuart.js";
 import { motion } from "../motion.js";
-import { bandAt, milestoneAt, momentPerk, stampLine, standingShown, stepShown, troubleOpen } from "../standingui.js";
+import { bandAt, loadsToFloors, milestoneAt, momentPerk, perkPlain, stampLine, standingShown, stepShown, troubleOpen } from "../standingui.js";
+import { play } from "../sound.js";
+import { iuliiaMuted } from "../iuliia.js";
+import { cls } from "../format.js";
 import { TierBadge } from "./Standing.js";
 import { CityPicture } from "./CityPicture.js";
 import { Julia } from "./Walkthrough.js";
@@ -132,6 +135,7 @@ const heroFree = (g: Game): boolean => hero === null && S.openLoad === null && S
 
 function standingHero(g: Game, hub: number, tier: number): void {
   const w = g.w;
+  play("won");
   const market = w.net.hubs[hub]!.name;
   const band = bandAt(tier);
   const perk = momentPerk(w, g.player!, hub, tier);
@@ -161,16 +165,66 @@ function playOwed(g: Game, o: { tier: number; hub: number }): void {
   void order({ type: "standing_seen", tier: o.tier }, "");
 }
 
-/** A milestone reached again: the stamp (§1.6), a toast with the badge, the perk with its figure and Julia's line. */
-function stampToast(g: Game, hub: number, tier: number): void {
+/**
+ * A step up with a market's shippers (between milestones, or a milestone reached again): a card at the top of the screen
+ * for a few seconds, never over a sheet's buttons: the shield landing, the ten steps with the new one lit, the perk it
+ * opens (a milestone reached again keeps its stamp line and Julia's words) or what comes next. A tap opens the ladder. Its
+ * sound is the won cue (which a fast test clock keeps quiet).
+ */
+let step: { hub: number; from: number; to: number; at: number } | null = null;
+const STEP_MS = 6500;
+function showStep(hub: number, from: number, to: number): void {
+  const at = performance.now();
+  step = { hub, from, to, at };
+  play("won");
+  setTimeout(() => {
+    if (step?.at === at) {
+      step = null;
+      bumpData();
+    }
+  }, STEP_MS);
+  bumpData();
+}
+/** The step card up now (for the tests). */
+export const stepNow = (): { hub: number; from: number; to: number } | null => step;
+
+function StepCard(): JSX.Element | null {
+  const g = S.game;
+  const c = g?.player;
+  if (!step || !g || !c) return null;
+  const { hub, to } = step;
   const w = g.w;
   const market = w.net.hubs[hub]!.name;
-  toastRich({
-    text: stampLine(w, g.player!, hub, tier),
-    badge: { tier, band: bandAt(tier) },
-    sub: momentPerk(w, g.player!, hub, tier) ?? undefined,
-    say: STANDING.iuliiaMilestone(market, tier) ?? undefined,
-  });
+  const band = bandAt(to);
+  const perk = milestoneAt(w, to);
+  const card = standingCard(w, c, hub);
+  const n = card?.nextPerk ? loadsToFloors(w, c, hub, card.nextPerk.tier) : 0;
+  const line = perk ? perkPlain(w, perk, hub) : card?.nextPerk ? STANDING_UX.stepNext(STANDING.perk[card.nextPerk.perk], card.nextPerk.tier, n) : null;
+  const say = perk ? STANDING.iuliiaMilestone(market, to) : null;
+  const open = () => {
+    step = null;
+    S.ladder = hub;
+    setTab("standing");
+  };
+  return (
+    <button type="button" class="shpstep" data-band={band} aria-label={STANDING_UX.stepA11y(market, to)} onClick={open}>
+      <span class="shpstepbadge">
+        <TierBadge tier={to} band={band} size={72} />
+        <span class="shptier num">{to}</span>
+        <Glint />
+      </span>
+      <span class="stack grow">
+        <span class="shpsteptitle">{perk ? stampLine(w, c, hub, to) : STANDING_UX.stepUp(market, to)}</span>
+        <span class="shppips" aria-hidden="true">
+          {Array.from({ length: w.cfg.standing.loadFloors.length }, (_, i) => (
+            <i key={i} class={cls(i < to && "lit", i === to - 1 && "new", bandAt(i + 1))} />
+          ))}
+        </span>
+        {line ? <span class="small">{line}</span> : null}
+        {say && !iuliiaMuted() ? <span class="small muted shpstepsay">{say}</span> : null}
+      </span>
+    </button>
+  );
 }
 
 /** The moments between two readings of the tiers: a hero the engine owes for one of them is watchOwed's; the rest, one toast. */
@@ -193,8 +247,8 @@ function tierMoments(g: Game, before: Map<number, number>, now: Map<number, numb
   const market = w.net.hubs[x.hub]!.name;
   const badge = { tier: x.tier, band: bandAt(x.tier) };
   if (x.tier > (before.get(x.hub) ?? 1)) {
-    if (milestoneAt(w, x.tier) !== null) stampToast(g, x.hub, x.tier);
-    else toastRich({ text: STANDING_UX.stepUp(market, x.tier), badge });
+    // A step up is its own card: the shield, the ten steps with the new one lit, what it opens or what comes next.
+    showStep(x.hub, before.get(x.hub) ?? 1, x.tier);
     return;
   }
   const cause = g.player!.standing?.[x.hub]?.log.at(-1)?.cause ?? "aged";
@@ -337,7 +391,7 @@ export function HeroMoment(): JSX.Element | null {
   watchReserveLanding(); // UX next-screens §3.8: a withdrawal landing in cash is a toast, once
   // A trophy just won (trophies.ts): its moment once, when the screen is free.
   watchTrophies(hero === null && !S.delivered && S.confirm === null);
-  if (!hero) return null;
+  if (!hero) return <StepCard />;
   const h = hero;
   return (
     <div class={h.serious ? "heroscrim serious" : "heroscrim"} role="dialog" aria-label={h.title} onClick={dismiss}>

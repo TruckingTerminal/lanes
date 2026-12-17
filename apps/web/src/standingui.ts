@@ -1,4 +1,4 @@
-import { companyAccount, dayOf, hasPerk, perkTier, standingCard, standingLoad, standingMarkets, standingOn, standingOwed, standingPaid, tallyOf, tierAt, type Company, type GameEvent, type Load, type Scorecard, type StandingPerk, type World } from "@lanes/engine";
+import { companyAccount, dayOf, hubMiles, hasPerk, perkTier, standingCard, standingLoad, standingMarkets, standingOn, standingOwed, standingPaid, tallyOf, tierAt, type Company, type GameEvent, type Load, type Scorecard, type StandingPerk, type World } from "@lanes/engine";
 import { STANDING, STANDING_UX } from "./copy-standing.js";
 import { FIXES } from "./copy-fixes.js";
 import { fdFull, hhmm, pct, shortDate, TRAILER_NAME, weekdayDate } from "./format.js";
@@ -465,4 +465,207 @@ export function awayStanding(w: World, c: Company, from: number, to: number): { 
     out.push({ hub: o.hub, text: STANDING_UX.returnOwed(market(w, o.hub), STANDING.band[bandOfTier(o.tier)], o.tier), badge: { tier: o.tier, band: bandOfTier(o.tier) }, seeIt: can });
   }
   return out.map(({ hub: _h, ...x }) => x);
+}
+
+// --- The shippers screen: who is about to move, the wall, the ladder in plain words ------------------------------------
+
+const DAY_MIN = (w: World): number => w.cfg.time.gameMinutesPerDay;
+/** The next weekly review's game minute (the one that will run next, never one already run). */
+export const nextReviewT = (w: World): number => reviewAtOrAfter(w, w.t + 1);
+/** The last day a load can be delivered and still count at a review: the day before it (the review runs at 00:00). */
+const lastDayBefore = (w: World, reviewT: number): number => Math.floor(reviewT / DAY_MIN(w)) - 1;
+
+/**
+ * On-time loads of full count (fullLoadMi or more, direct) a scorecard needs to meet a tier's floors: the loads floor, and
+ * the on-time share floor, each on-time load raising both. 0 when the floors are met already.
+ */
+export function loadsToFloors(w: World, c: Company, hub: number, tier: number): number {
+  const k = w.cfg.standing;
+  const s = c.standing?.[hub];
+  const t = s ? tallyOf(w, s) : null;
+  const score = Math.max(0, t?.score ?? 0);
+  const needL = Math.max(0, Math.ceil(k.loadFloors[tier - 1]! - score - 1e-9));
+  const floor = k.onTimeFloors[tier - 1]!;
+  if (floor <= 0) return needL;
+  const del = t?.loads ?? 0;
+  const on = Math.round((t?.onTimeShare ?? 0) * del);
+  const needT = del === 0 ? 1 : on / del + 1e-9 >= floor ? 0 : Math.ceil((floor * del - on) / (1 - floor) - 1e-9);
+  return Math.max(needL, needT);
+}
+
+/** A perk in plain words, for one market's shippers: what it does for the player. */
+export function perkPlain(w: World, perk: StandingPerk, hub: number): string {
+  const p = w.cfg.standing.perks;
+  const m = market(w, hub);
+  if (perk === "dock") return STANDING_UX.plain.dock(m, p.dockMinutes);
+  if (perk === "net") return STANDING_UX.plain.net(m, p.netDays, w.cfg.token.payment.termsDays ?? 30);
+  if (perk === "firstCall") return STANDING_UX.plain.firstCall(m);
+  if (perk === "contracts") return STANDING_UX.plain.contracts(m);
+  return STANDING_UX.plain.dedicated(p.dedicated.loadsPerWeek, Math.round(p.dedicated.termDays / 7));
+}
+
+/** Direct loads posted out of a market now that would count, for the trailers the player runs (none tendered to another carrier). */
+export function countingLoads(w: World, c: Company, hub: number): number {
+  const eqs = new Set((w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired" && t.status !== "listed").map((t) => t.trailer));
+  let n = 0;
+  for (const l of w.loads.values()) if (l.status === "open" && l.origin === hub && standingLoad(l) && eqs.has(l.equipment) && (l.tenderedTo === 0 || l.tenderedTo === c.id)) n++;
+  return n;
+}
+
+export interface Mover {
+  hub: number;
+  market: string;
+  tier: number;
+  band: "approved" | "preferred" | "core";
+  /** keep: on notice, the next review below the floors steps it down; decay: weeks without a load; up: the next tier. */
+  kind: "keep" | "decay" | "up";
+  /** On-time loads that do it (0: the review steps it up as it stands). */
+  loads: number;
+  /** The big line: what it takes and by when. */
+  head: string;
+  /** What it opens or keeps, in plain words. */
+  sub: string;
+  /** For the bar: the count against its floor; for a decay, the weeks without a load against the weeks allowed. */
+  bar: [number, number];
+  posted: number;
+}
+
+/**
+ * Who is about to move (the shippers screen's first block): a step about to be lost first (on notice where it would lose a
+ * perk, then a decay ahead, the ones that lose a perk and the soonest first, then on notice), then the markets one or two on-time loads from their next tier, a perk's
+ * tier before a plain one. At most `many`.
+ */
+export function moversUx(w: World, c: Company, many = 3): Mover[] {
+  if (!standingShown(w, c) || !c.standing) return [];
+  const k = w.cfg.standing;
+  const week = 7 * DAY_MIN(w);
+  const out: (Mover & { rank: number; at?: number })[] = [];
+  const review = nextReviewT(w);
+  for (const hub of standingMarkets(w, c)) {
+    const s = c.standing[hub]!;
+    const card = standingCard(w, c, hub);
+    if (!card) continue;
+    const m = market(w, hub);
+    const band = bandOfTier(s.tier);
+    const score = Math.max(0, card.score);
+    const base = { hub, market: m, tier: s.tier, band, posted: countingLoads(w, c, hub) };
+    if (card.notice) {
+      const n = Math.max(1, loadsToFloors(w, c, hub, s.tier));
+      const lost = milestoneLost(w, s.tier, s.tier - 1);
+      const by = weekdayDate(lastDayBefore(w, review));
+      out.push({ ...base, kind: "keep", loads: n, head: STANDING_UX.mover.keep(n, by, s.tier), sub: lost ? STANDING_UX.mover.keepLoses(STANDING.perk[lost]) : STANDING_UX.mover.keepDrop(s.tier - 1), bar: [score, k.loadFloors[s.tier - 1]!], rank: lost ? 0 : 2 });
+      continue;
+    }
+    if (s.tier > 1 && s.lastLoadT >= 0) {
+      const since = Math.max(s.lastLoadT, s.decayedT ?? -1);
+      if (w.t - since >= k.decayWarnWeeks * week) {
+        const at = reviewAtOrAfter(w, since + k.decayWeeks * week);
+        const lost = milestoneLost(w, s.tier, s.tier - 1);
+        out.push({ ...base, kind: "decay", loads: 1, head: STANDING_UX.mover.decay(weekdayDate(lastDayBefore(w, at)), s.tier), sub: STANDING_UX.mover.decaySub(m, Math.floor((w.t - s.lastLoadT) / week), lost ? STANDING.perk[lost] : null), bar: [Math.min(k.decayWeeks, Math.floor((w.t - since) / week)), k.decayWeeks], rank: lost ? 1 : 1.5, at });
+        continue;
+      }
+    }
+    if (!card.next) continue;
+    const away = s.lastLoadT < 0 || w.t - s.lastLoadT >= k.decayWeeks * week;
+    const n = Math.max(away ? 1 : 0, loadsToFloors(w, c, hub, card.next.tier));
+    if (n > 2) continue;
+    const perk = milestoneAt(w, card.next.tier);
+    const by = weekdayDate(lastDayBefore(w, review));
+    const sub = perk ? perkPlain(w, perk, hub) : card.nextPerk ? STANDING_UX.mover.plainStep(STANDING.perk[card.nextPerk.perk], card.nextPerk.tier) : STANDING_UX.mover.plainTop;
+    out.push({ ...base, kind: "up", loads: n, head: n === 0 ? STANDING_UX.mover.upAtReview(card.next.tier, weekdayDate(Math.floor(review / DAY_MIN(w)))) : STANDING_UX.mover.up(n, by, card.next.tier), sub, bar: [score, card.next.loads], rank: 3 + n + (perk ? 0 : 0.5) - s.tier / 100 });
+  }
+  return out
+    .sort((a, b) => a.rank - b.rank || (a.at ?? 0) - (b.at ?? 0) || a.hub - b.hub)
+    .slice(0, many)
+    .map(({ rank: _r, at: _a, ...x }) => x);
+}
+
+/** Where no step is near: the nearest perk anywhere, what it takes and where, in one line; or how a scorecard starts. */
+export function nearestLine(w: World, c: Company): string {
+  let best: { n: number; hub: number; perk: StandingPerk; tier: number } | null = null;
+  for (const hub of standingMarkets(w, c)) {
+    const card = standingCard(w, c, hub);
+    if (!card?.nextPerk) continue;
+    const n = loadsToFloors(w, c, hub, card.nextPerk.tier);
+    if (!best || n < best.n || (n === best.n && card.nextPerk.tier < best.tier)) best = { n, hub, perk: card.nextPerk.perk, tier: card.nextPerk.tier };
+  }
+  if (!best) return STANDING_UX.mover.start(market(w, c.homeHub));
+  return STANDING_UX.mover.nearest(STANDING.perk[best.perk], best.tier, market(w, best.hub), best.n);
+}
+
+export interface WallCell {
+  hub: number;
+  code: string;
+  market: string;
+  /** null: never worked. */
+  tier: number | null;
+  band: "approved" | "preferred" | "core";
+  trend: "rising" | "steady" | "slipping";
+  /** risk: a step about to be lost; near: about to step up; held: a scorecard; none: never worked. */
+  state: "risk" | "near" | "held" | "none";
+  label: string;
+}
+
+/**
+ * The screen's two groups: the steps the next review takes as things stand (`soon`), and up to three cards of what a load
+ * or two would change, a step about to be lost first (`cards`).
+ */
+export function moveGroups(w: World, c: Company): { soon: Mover[]; cards: Mover[] } {
+  const all = moversUx(w, c, 99);
+  const soon = all.filter((x) => x.kind === "up" && x.loads === 0);
+  return { soon, cards: all.filter((x) => !soon.includes(x)).slice(0, 3) };
+}
+
+/**
+ * The wall: every market, as a shield. Who is about to move first (as moversUx orders them), then the other scorecards
+ * by tier and latest load, then the markets never worked, nearest home first.
+ */
+export function wallUx(w: World, c: Company): { cells: WallCell[]; worked: number } {
+  const g = moveGroups(w, c);
+  const movers = [...g.cards, ...g.soon];
+  const order = new Map(movers.map((x, i) => [x.hub, i]));
+  const held = standingMarkets(w, c);
+  const cells: WallCell[] = [];
+  const seen = new Set<number>();
+  const push = (hub: number) => {
+    if (seen.has(hub)) return;
+    seen.add(hub);
+    const h = w.net.hubs[hub]!;
+    const s = c.standing?.[hub];
+    if (!s) {
+      cells.push({ hub, code: h.id, market: h.name, tier: null, band: "approved", trend: "steady", state: "none", label: STANDING_UX.wallNone(h.name) });
+      return;
+    }
+    const card = standingCard(w, c, hub)!;
+    const mv = movers.find((x) => x.hub === hub);
+    const state = mv ? (mv.kind === "up" ? "near" : "risk") : "held";
+    cells.push({ hub, code: h.id, market: h.name, tier: s.tier, band: bandOfTier(s.tier), trend: card.trend, state, label: STANDING_UX.wallCell(h.name, STANDING.band[bandOfTier(s.tier)], s.tier, STANDING.trend[card.trend]) });
+  };
+  [...movers].sort((a, b) => order.get(a.hub)! - order.get(b.hub)!).forEach((x) => push(x.hub));
+  held.forEach(push);
+  w.net.hubs
+    .map((_, i) => i)
+    .filter((i) => !seen.has(i))
+    .sort((a, b) => hubMilesOf(w, c.homeHub, a) - hubMilesOf(w, c.homeHub, b) || a - b)
+    .forEach(push);
+  return { cells, worked: held.length };
+}
+const hubMilesOf = (w: World, a: number, b: number): number => (a === b ? 0 : hubMiles(w, a, b));
+
+/** What a player has had from a perk held with a market (the ladder's rows), from the scorecard's own window; null with no figure. */
+export function perkHad(w: World, c: Company, hub: number, perk: StandingPerk): string | null {
+  const card = standingCard(w, c, hub);
+  if (!card || !card.perks.includes(perk)) return null;
+  const days = w.cfg.standing.windowDays;
+  if (perk === "net") {
+    const paid = w.cfg.token.payment.enabled ? standingPaid(w, c, hub, 30) : 0;
+    return paid >= 0.5 ? STANDING_UX.had.net(fdFull(paid), w.cfg.standing.perks.netDays) : null;
+  }
+  if (perk === "firstCall") return card.callsTaken + card.declined > 0 ? STANDING_UX.had.firstCall(card.callsTaken, card.callsTaken + card.declined, days) : null;
+  if (perk === "contracts") return card.contractLoads > 0 ? STANDING_UX.had.contracts(card.contractLoads, days) : null;
+  if (perk === "dedicated") {
+    const k = w.contracts.find((x) => x.carrierId === c.id && x.dedicated === true && x.origin === hub && x.status === "active");
+    return k ? STANDING_UX.had.dedicated(market(w, k.dest)) : null;
+  }
+  return null;
 }

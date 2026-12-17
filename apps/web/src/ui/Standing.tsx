@@ -1,15 +1,16 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { crewed, hubMiles, tierAt, type Company, type Load } from "@lanes/engine";
-import { STANDING, STANDING_UX } from "../copy-standing.js";
-import { fdFull, hhmm, pct } from "../format.js";
+import { crewed, hubMiles, standingCard, tierAt, type Company, type Load } from "@lanes/engine";
+import { CONTRACT_UX, STANDING, STANDING_UX } from "../copy-standing.js";
+import { cls, fdFull, hhmm, weekdayDate } from "../format.js";
 import { kitData } from "../menuart.js";
-import { cardsUx, cardUx, firstCallFor, firstCallsFor, ladderFoot, ladderRows, sheetLine, standingScreen, standingShown, type CardUx } from "../standingui.js";
+import { bandAt, cardUx, countingLoads, firstCallFor, firstCallsFor, ladderFoot, ladderRows, milestoneAt, moveGroups, nearestLine, nextReviewT, perkHad, perkPlain, sheetLine, standingShown, wallUx, type Mover, type WallCell } from "../standingui.js";
 import { whenAt } from "../windowsui.js";
 import { bumpData, me, order, S, setTab, toast, useData } from "../state.js";
 import { openLoadOf } from "./WhatNow.js";
-import { Fig } from "./Explain.js";
-import { Bar, Btn, Card, Muted, Panel } from "./bits.js";
+import { Btn, Muted, Panel } from "./bits.js";
+import { ProgressBar } from "./panels/Rolling.js";
+import { ContractsCard } from "./panels/Contracts.js";
 import { cellStyle } from "./KitIcon.js";
 import { Window } from "./Window.js";
 import { checkMissedMoments } from "./HeroMoment.js";
@@ -19,8 +20,6 @@ import { checkMissedMoments } from "./HeroMoment.js";
  * the Standing screen under More (§1.3), the card (§1.1), the ladder sheet (§1.2), the load sheet's line (§1.4) and the
  * first-call cards (§1.5). Nothing shows before the first on-time direct delivery (§1.0).
  */
-
-const BAND_TONE = { approved: "var(--text-secondary)", preferred: "var(--accent)", core: "var(--sun, #e0a83a)" } as const;
 
 /**
  * The tier's badge (§1.7): the kit's `tier-N` piece (the art role's ten, no digit painted on them); before it lands, the
@@ -59,44 +58,25 @@ export function TierBadge({ tier, band, size = 48 }: { tier: number; band: "appr
   );
 }
 
-/** §1.1: one market's card; a tap opens its ladder. */
-export function StandingCardView({ x, size = 64 }: { x: CardUx; size?: number }): JSX.Element {
-  const open = () => openLadder(x.hub);
+/**
+ * A market's shield: the tier's painted badge, its number on its own dark ground at the foot, a small mark when it is rising
+ * or slipping; pale, with no number, for a market never worked.
+ */
+export function Shield({ tier, band, size, trend, none }: { tier: number; band: "approved" | "preferred" | "core"; size: number; trend?: "rising" | "steady" | "slipping"; none?: boolean }): JSX.Element {
   return (
-    <Card class="standingcard" onClick={open}>
-      <div class="standing row" data-tier={x.tier}>
-        <TierBadge tier={x.tier} band={x.band} size={size} />
-        <div class="stack grow">
-          <strong>{x.title}</strong>
-          <span>
-            <span style={{ color: BAND_TONE[x.band] }}>{x.bandWord}</span> · {x.line2}
-          </span>
-        </div>
-      </div>
-      <div class="standingnext stack">
-        {x.next ? <span class="small">{x.next}</span> : <span class="small">{x.top}</span>}
-        <span class="small">{x.have}</span>
-        <span class="row small">
-          <Fig k="shipper.standing" ctx={{ hub: x.hub }} label={x.title}>
-            <span class="num">{`${Math.round(x.bars.loads[0] * 10) / 10}/${x.bars.loads[1]}`}</span>
-          </Fig>
-          <Bar share={x.bars.loads[1] > 0 ? x.bars.loads[0] / x.bars.loads[1] : 1} />
-          {x.bars.onTime ? (
-            <>
-              <Fig k="shipper.standing" ctx={{ hub: x.hub }} label={x.title}>
-                <span class="num">{`${pct(x.bars.onTime[0])}/${pct(x.bars.onTime[1])}`}</span>
-              </Fig>
-              <Bar share={x.bars.onTime[1] > 0 ? x.bars.onTime[0] / x.bars.onTime[1] : 1} />
-            </>
-          ) : null}
+    <span class={cls("shpshield", none && "none")} style={{ "--s": `${size}px` } as JSX.CSSProperties}>
+      <TierBadge tier={none ? 1 : tier} band={band} size={size} />
+      {none ? null : <span class="shptier num">{tier}</span>}
+      {!none && trend === "rising" ? (
+        <span class="shptrend up" aria-hidden="true">
+          ▲
         </span>
-        {x.unlocks ? <span class="small">{x.unlocks}</span> : null}
-      </div>
-      <p class="muted small standingrecord">{x.record}</p>
-      {x.calls ? <p class="muted small">{x.calls}</p> : null}
-      {x.notice ? <span class="chip warn">{x.notice}</span> : null}
-      {x.decay ? <span class="chip warn">{x.decay}</span> : null}
-    </Card>
+      ) : !none && trend === "slipping" ? (
+        <span class="shptrend down" aria-hidden="true">
+          ▼
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -106,49 +86,145 @@ export function openLadder(hub: number): void {
   bumpData();
 }
 
+/** Opens a market's city page, where its loads out wait for the truck in view. */
+function openCityOf(hub: number): void {
+  S.ladder = null;
+  S.cityView = hub;
+  S.townView = null;
+  bumpData();
+}
+
+/** The button to a market's loads out: how many that would count are posted now, or the city alone with none. */
+function LoadsOutButton({ hub, posted, primary }: { hub: number; posted: number; primary?: boolean }): JSX.Element {
+  const m = S.game!.w.net.hubs[hub]!.name;
+  return (
+    <span class="row shploads">
+      <Btn sm primary={primary} class="tap40" onClick={() => openCityOf(hub)}>
+        {posted > 0 ? STANDING_UX.mover.loads(posted, m) : STANDING_UX.ladderLoads(m)} ›
+      </Btn>
+      {posted > 0 ? null : <span class="small muted">{STANDING_UX.mover.loadsNone}</span>}
+    </span>
+  );
+}
+
+/** Who is about to move: one market, what it takes and by when, what it opens or keeps, its count against the floor. */
+function MoverCard({ x, i }: { x: Mover; i: number }): JSX.Element {
+  const have = Math.round(x.bar[0] * 10) / 10;
+  return (
+    <div class={cls("standingcard shpmover", x.kind !== "up" && "risk")} data-hub={x.hub} style={{ "--i": i } as JSX.CSSProperties}>
+      <button type="button" class="shpmovertop" onClick={() => openLadder(x.hub)}>
+        <Shield tier={x.tier} band={x.band} size={52} />
+        <span class="stack grow">
+          <span class="shpmarket">{x.market}</span>
+          <strong class="shphead">{x.head}</strong>
+          <span class="small shpsub">{x.sub}</span>
+        </span>
+      </button>
+      <div class="shpbar">
+        <ProgressBar share={x.bar[1] > 0 ? x.bar[0] / x.bar[1] : 1} tone={x.kind === "up" ? undefined : "var(--accent-warn)"} label={x.kind === "decay" ? STANDING_UX.mover.decayBar(have, x.bar[1]) : STANDING_UX.ladderHave(String(have), x.bar[1], x.kind === "up" ? x.tier + 1 : x.tier)} />
+        <span class="small muted num">
+          {x.kind === "decay" ? STANDING_UX.mover.decayBar(have, x.bar[1]) : `${have}/${x.bar[1]}`}
+        </span>
+      </div>
+      <LoadsOutButton hub={x.hub} posted={x.posted} primary={i === 0} />
+    </div>
+  );
+}
+
+/** The steps the next review takes as things stand: one line, each market's shield, a tap opens its ladder. */
+function ReviewLine({ soon }: { soon: Mover[] }): JSX.Element {
+  const w = S.game!.w;
+  return (
+    <div class="shpreview">
+      <span class="small">{STANDING_UX.atReview(weekdayDate(Math.floor(nextReviewT(w) / w.cfg.time.gameMinutesPerDay)))}</span>
+      <span class="row shpreviewlist">
+        {soon.map((x) => (
+          <button type="button" key={x.hub} class="shpsoon" onClick={() => openLadder(x.hub)} title={x.sub}>
+            <Shield tier={x.tier + 1} band={bandAt(x.tier + 1)} size={26} />
+            <span class="small">{x.market}</span>
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** The wall's key, in one line: the three shields and their tiers, the rising mark, the pale shield. */
+function WallKey(): JSX.Element {
+  const k = STANDING_UX.wallKey;
+  return (
+    <p class="shpkey small muted">
+      <Shield tier={2} band="approved" size={18} /> {k.approved} <Shield tier={6} band="preferred" size={18} /> {k.preferred} <Shield tier={10} band="core" size={18} /> {k.core} <span class="shptrend up inline">▲</span> {k.rising} <Shield tier={1} band="approved" size={18} none /> {k.none}
+    </p>
+  );
+}
+
+/** The wall: every market as a shield, who is about to move first; a tap opens its ladder. */
+function ShieldWall({ cells }: { cells: WallCell[] }): JSX.Element {
+  return (
+    <div class="shpwall">
+      {cells.map((x, i) => (
+        <button type="button" key={x.hub} class="shpcell" data-state={x.state} data-hub={x.hub} aria-label={x.label} title={x.label} onClick={() => openLadder(x.hub)} style={{ "--i": Math.min(i, 30) } as JSX.CSSProperties}>
+          <Shield tier={x.tier ?? 1} band={x.band} size={34} trend={x.trend} none={x.tier === null} />
+          <span class="shpcode">{x.code}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
- * §1.3: More → Standing, under the shipper's office: the markets that matter as cards, highest first, and the rest in the
- * "Other markets" fold (§1.3a), closed every visit, as compact rows that open the market's ladder. The header counts both.
+ * More → Standing, the shippers screen: who is about to move (a step about to be lost first), every market as a shield on
+ * the wall, then contracts, what is offered and what is held. The rules' foot in a fold.
  */
 export function StandingScreen(): JSX.Element {
   useData();
   const g = S.game!;
   const c = me();
+  const w = g.w;
   // §1.6: a moment missed while away plays once, here, at the first free moment while the screen is open.
   useEffect(() => checkMissedMoments());
-  const { cards, fold, markets } = standingScreen(g.w, c);
-  const weeks = g.w.cfg.standing.decayWeeks;
+  // Steps the next review takes as things stand are one line; the cards are for what a load or two would change.
+  const { soon, cards: movers } = moveGroups(w, c);
+  const wall = wallUx(w, c);
   return (
-    <Panel title={STANDING_UX.tab} win={<Window name="shp-office" fallback="office" />}>
-      <p class="small">{STANDING_UX.header(markets)}</p>
-      {cards.length ? cards.map((x) => <StandingCardView key={x.hub} x={x} />) : <Muted small>{STANDING_UX.listEmpty(weeks)}</Muted>}
-      {fold.length ? (
-        <details class="fold standingfold">
-          <summary>{STANDING_UX.foldHead(fold.length)}</summary>
-          <p class="muted small">{STANDING_UX.foldLine(weeks)}</p>
-          {fold.map((r) => (
-            <button type="button" key={r.hub} class="foldrow small" onClick={() => openLadder(r.hub)}>
-              <TierBadge tier={r.tier} band={r.band} size={24} />
-              <span>{r.text}</span>
-            </button>
-          ))}
+    <Panel title={STANDING_UX.tab} right={<span class="small muted num">{STANDING_UX.worked(wall.worked, w.net.hubs.length)}</span>} win={<Window name="shp-office" fallback="office" />}>
+      <div class="shpscreen">
+        <section class="shpmoves" aria-label={STANDING_UX.movesHead}>
+          <h3 class="label">{STANDING_UX.movesHead}</h3>
+          {soon.length ? <ReviewLine soon={soon} /> : null}
+          {movers.length ? movers.map((x, i) => <MoverCard key={x.hub} x={x} i={i} />) : <p class="small shpnone">{nearestLine(w, c)}</p>}
+        </section>
+        <section class="shpwallsec" aria-label={STANDING_UX.wallHead}>
+          <h3 class="label">{STANDING_UX.wallHead}</h3>
+          <ShieldWall cells={wall.cells} />
+          <WallKey />
+        </section>
+        <section class="shpcontracts" aria-label={CONTRACT_UX.head}>
+          <h3 class="label">{CONTRACT_UX.head}</h3>
+          <ContractsCard c={c} />
+        </section>
+        <details class="fold cockfold shphow">
+          <summary>{STANDING_UX.howFold}</summary>
+          <p class="small muted">{ladderFoot(w)}</p>
         </details>
-      ) : null}
+      </div>
     </Panel>
   );
 }
 
-/** §1.3, Company: the highest-tier card alone, with All markets. */
+/** §1.3, Company: the shields of the markets worked, the most pressing first, with All markets. */
 export function CompanyStandingCard({ c }: { c: Company }): JSX.Element | null {
   useData();
   const w = S.game!.w;
-  const top = cardsUx(w, c)[0];
   // §1.6: or here, on the Company card.
   useEffect(() => checkMissedMoments());
-  if (!top) return null;
+  if (!standingShown(w, c)) return null;
+  const cells = wallUx(w, c).cells.filter((x) => x.tier !== null).slice(0, 8);
+  if (!cells.length) return null;
   return (
     <>
-      <StandingCardView x={top} />
+      <ShieldWall cells={cells} />
       <button type="button" class="linkish small standinglink" onClick={() => setTab("standing")}>
         {STANDING_UX.allMarkets} ›
       </button>
@@ -156,7 +232,10 @@ export function CompanyStandingCard({ c }: { c: Company }): JSX.Element | null {
   );
 }
 
-/** §1.2: the ladder sheet, 10 at the top, scrolled so the player's row sits mid-sheet. No motion. */
+/**
+ * §1.2: the ladder sheet: the market's shield and where the player stands, then the ten steps, 10 at the top, each with its
+ * floors, what it opens in plain words and what the player has had from it; the loads out of the market under them.
+ */
 export function LadderSheet(): JSX.Element | null {
   useData();
   const g = S.game;
@@ -168,38 +247,54 @@ export function LadderSheet(): JSX.Element | null {
   const w = g.w;
   const rows = ladderRows(w, c, hub);
   const tier = tierAt(w, c, hub);
+  const card = standingCard(w, c, hub);
+  const m = w.net.hubs[hub]!.name;
+  const worked = !!c.standing?.[hub];
   const close = () => {
     S.ladder = null;
     bumpData();
   };
+  const have = card ? Math.round(Math.max(0, card.score) * 10) / 10 : 0;
   return (
-    <div class="heroscrim ladderscrim" role="dialog" aria-label={STANDING.title(w.net.hubs[hub]!.name)} onClick={close}>
+    <div class="heroscrim ladderscrim" role="dialog" aria-label={STANDING.title(m)} onClick={close}>
       <div class="herocard laddersheet" onClick={(ev) => ev.stopPropagation()}>
-        <div class="row">
-          <strong class="grow">{STANDING.title(w.net.hubs[hub]!.name)}</strong>
+        <div class="row shpladhead">
+          <Shield tier={tier} band={bandAt(tier)} size={64} trend={card?.trend} none={!worked} />
+          <div class="stack grow">
+            <strong class="shpladname">{STANDING.title(m)}</strong>
+            <span class="small">{worked && card ? `${STANDING.band[card.band]} · ${STANDING_UX.line2(card.tier, STANDING.trend[card.trend])}` : STANDING_UX.wallNone(m)}</span>
+            {card?.next ? <span class="small muted">{STANDING_UX.ladderHave(String(have), card.next.loads, card.next.tier)}</span> : null}
+          </div>
           <Btn sm ghost label={STANDING_UX.ladderClose} onClick={close}>
             ×
           </Btn>
         </div>
-        <Window name="shp-office" fallback="office" class="ladderwin" />
-        {rows.map((r) => (
-          <div key={r.tier}>
-            {r.heading ? <p class="label">{r.heading}</p> : null}
-            <div ref={r.state === "you" ? you : undefined} class={`ladderrow ${r.state}`} data-band={r.band}>
-              <span class="num tiernum">{r.tier}</span>
-              <span class="grow small">{r.floors}</span>
-              {r.perk ? <span class="small">{r.perk}</span> : null}
-              {r.state === "next" ? <span class="small muted">{STANDING_UX.ladderNext}</span> : null}
-              {r.state === "you" ? (
-                <>
-                  <TierBadge tier={tier} band={r.band} size={48} />
-                  <span class="sr">{STANDING_UX.ladderYou}</span>
-                </>
-              ) : null}
-            </div>
-          </div>
-        ))}
-        <p class="small muted">{ladderFoot(w)}</p>
+        <div class="shpladrows">
+          {rows.map((r) => {
+            const perk = milestoneAt(w, r.tier);
+            const had = perk && (r.state === "you" || r.state === "reached") ? perkHad(w, c, hub, perk) : null;
+            return (
+              <div key={r.tier}>
+                {r.heading ? <p class="label">{r.heading}</p> : null}
+                <div ref={r.state === "you" ? you : undefined} class={`ladderrow ${r.state}`} data-band={r.band}>
+                  <Shield tier={r.tier} band={r.band} size={30} />
+                  <span class="stack grow">
+                    <span class="small num">{r.floors}</span>
+                    {perk ? <span class="small shpperk">{perkPlain(w, perk, hub)}</span> : null}
+                    {had ? <span class="small good">{had}</span> : null}
+                  </span>
+                  {r.state === "next" ? <span class="small muted">{STANDING_UX.ladderNext}</span> : null}
+                  {r.state === "you" ? <span class="shpyou">{STANDING_UX.ladderYou}</span> : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <LoadsOutButton hub={hub} posted={countingLoads(w, c, hub)} primary />
+        <details class="fold cockfold shphow">
+          <summary>{STANDING_UX.howFold}</summary>
+          <p class="small muted">{ladderFoot(w)}</p>
+        </details>
       </div>
     </div>
   );

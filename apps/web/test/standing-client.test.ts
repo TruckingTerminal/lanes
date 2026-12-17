@@ -204,8 +204,8 @@ describe("standing to UX's spec (ux-next-screens part 1)", () => {
     expect(rows.find((r) => r.state === "you")!.tier).toBe(4);
     expect(rows.find((r) => r.state === "next")!.tier).toBe(5);
     expect(rows.find((r) => r.tier === 7)!.perk).toBe(STANDING.perk.firstCall);
-    expect(rows.find((r) => r.tier === 7)!.floors).toBe("10 loads · 80%");
-    expect(rows.find((r) => r.tier === 1)!.floors).toBe("—");
+    expect(rows.find((r) => r.tier === 7)!.floors).toBe("10 loads · 80% on time");
+    expect(rows.find((r) => r.tier === 1)!.floors).toBe("Where everyone starts");
   }, 120_000);
 
   it("§1.4: the claim lines' standing cost, the perks in force, and WON's count toward the next tier", async () => {
