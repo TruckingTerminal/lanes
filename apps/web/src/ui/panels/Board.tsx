@@ -1,5 +1,6 @@
 import { DockClock } from "../DockClock.js";
 import { HelpQ } from "../HelpDoor.js";
+import { NoTrucks } from "../NoTrucks.js";
 import { Window } from "../Window.js";
 import { markStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
@@ -136,7 +137,8 @@ export function Loads(): JSX.Element {
       <div class="stack">
         <ResultCard />
         <BidsOut />
-        <p class="muted">{BOARD.busy(eta ?? "—")}</p>
+        {/* No truck at all: why, and the way on (ui/NoTrucks.tsx); else the truck's on the road. */}
+        {t ? <p class="muted">{BOARD.busy(eta ?? "—")}</p> : <NoTrucks />}
         {/* Client batch X2 (QA's batch X re-check, item 3): its next load is booked already; which one. */}
         {t && t.nextLoadId !== undefined && w.loads.get(t.nextLoadId) ? <p class="small">{busyNextLine(w, t, truckNo(t.id))}</p> : null}
         {S.boardPoster ? <PosterLoads poster={S.boardPoster} /> : null}
@@ -190,6 +192,7 @@ export function Loads(): JSX.Element {
   const sorted = best ? [best, ...sortedAll.filter((r) => r !== best)] : sortedAll;
   const listed = sorted.slice(0, more ? 60 : BOARD_FIRST);
   cardIds.current = listed.map((r) => r.l.id);
+  const wall = wallLineOf(rows);
   const takeable = rows.filter((r) => !r.block).length;
   const nothingPays = nothingPaysLine(w, rows);
   // Julia's board beats read whether nothing here is green (sitsui.ts boardBeats); told again only when it changes.
@@ -288,7 +291,7 @@ export function Loads(): JSX.Element {
       {/* Page batch P1, B1: listed to the truck's empty miles now, from an idle or sat card's "Bid by hand". */}
       {reachFrom && reachFrom.truckId === truck.id && maxDh === reachFrom.mi && reachFrom.mi > MANUAL_BID_MAX_DEADHEAD_MI ? <p class="small boardreach">{PENDING.boardReachFromCard(truckNo(truck.id), fdFull(reachFrom.mi))}</p> : null}
       {/* R22: when every load in reach fails the same wall, one line says it above the cards. */}
-      {wallLineOf(rows)}
+      {wall}
       {/* When no load open to the truck pays at Book now: said plainly, with what to do (a bid that pays, a wider search, the ways out). */}
       {nonePays ? (
         <NonePaysCard truck={truck} rows={rows} nothingPays={nothingPays} narrowed={narrowed} widen={widen} />
@@ -313,7 +316,7 @@ export function Loads(): JSX.Element {
       {sorted.length ? (
         <div class="loadcards" ref={cardList}>
           {listed.map((r, i) => (
-            <LoadCard key={r.l.id} r={r} truck={truck} name={name} pick={picks.get(r.l.id) ?? null} i={i} />
+            <LoadCard key={r.l.id} r={r} truck={truck} name={name} pick={picks.get(r.l.id) ?? null} i={i} said={wall !== null} />
           ))}
         </div>
       ) : (
@@ -362,8 +365,11 @@ function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]
       </div>
       <div class="row boardctl">
         <span class="boardfrom">
-          <span class="ptitle"><b>{BIDRAIL.from(hub)}</b><HelpQ /></span>
-          <span class="small muted">{BIDRAIL.count(n)}</span>
+          <b>{BIDRAIL.from(hub)}</b>
+          <span class="ptitle">
+            <span class="small muted">{BIDRAIL.count(n)}</span>
+            <HelpQ />
+          </span>
         </span>
         {/* The round's clock, here while no bid is out (the bids out strip above carries it then). */}
         {myTrucks().some((x) => w.manualBids.has(x.id)) ? null : <RoundRing p={roundProgress()} left={nextRoundWait()} hour={nextRoundHour()} size={38} />}
@@ -496,7 +502,7 @@ function ProfitFigure({ r }: { r: BoardRow }): JSX.Element {
   );
 }
 
-export function LoadCard({ r, truck, name, pick = null, i = 0 }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; i?: number }): JSX.Element {
+export function LoadCard({ r, truck, name, pick = null, i = 0, said = false }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; i?: number; said?: boolean }): JSX.Element {
   const { l } = r;
   const w = S.game!.w;
   // Client batch W (the director's §1): the windows, drawn as the trip's strip under the route.
@@ -511,7 +517,7 @@ export function LoadCard({ r, truck, name, pick = null, i = 0 }: { r: BoardRow; 
     <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)} · ${place(l.originPlace)} → ${place(l.destPlace)}`}>
       {pick ? <span class="lcpick">{PENDING.nextPick[pick]}</span> : null}
       <span class="lctop">
-        {r.block ? <span class="chip muted lcblock">{r.block}</span> : <ProfitFigure r={r} />}
+        {r.block ? <span class="lcfig lcunit">{BIDRAIL.cantTake}</span> : <ProfitFigure r={r} />}
         <span class="lcroute">
           <span class="l1">
             {op.name} <span class="accent">→</span> {dp.name}
@@ -520,6 +526,8 @@ export function LoadCard({ r, truck, name, pick = null, i = 0 }: { r: BoardRow; 
         </span>
       </span>
       <TripStrip w={w} r={r} />
+      {/* A load this truck can't take: why, under its strip, unless the line over the list said it for every load. */}
+      {r.block && !said ? <span class="small lcwhy">{r.block}</span> : null}
       {bidPays || r.heat >= 1.1 || win?.sameDay || pay !== null ? (
         <span class="chips lcfoot">
           {bidPays ? <span class="chip muted">{BOARD.chipSuggest(money(r.profitSuggest!), r.suggest!.toFixed(2))}</span> : null}
@@ -712,25 +720,27 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
         </span>
         <Stamp word={res.won ? MENUS.stampWon : MENUS.stampLost} ink={res.won ? "green" : "grey"} kind="result" id={key} size={56} inline />
       </div>
-      <p class="small">
-        {res.won
-          ? ROUND.won(res.from, res.to, res.rate.toFixed(2), fdFull(res.total))
-          : res.winning !== null
-            ? ROUND.lost(res.winning.toFixed(2), res.rate.toFixed(2), res.be.toFixed(2))
-            : res.gone ?? ROUND.nobody(res.rate.toFixed(2))}
-      </p>
-      {/* Won: over or under what Book now would have left then. Lost to a lower rate: by how much. */}
+      {/* Lost to a carrier: who got it and at what, then the bid beside it. */}
+      {!res.won && res.winning !== null ? (
+        <>
+          {res.winnerId ? (
+            <button type="button" class="linkrow" onClick={() => openIntel({ card: res.winnerId })}>
+              {INTEL.lostTo(w.companies[res.winnerId - 1]?.name ?? "", res.winning.toFixed(2))}
+            </button>
+          ) : (
+            <p class="small">{BIDRAIL.went(res.winning.toFixed(2))}</p>
+          )}
+          <p class="small">{BIDRAIL.yours(res.rate, res.winning, res.be)}</p>
+        </>
+      ) : (
+        <p class="small">{res.won ? ROUND.won(res.from, res.to, res.rate.toFixed(2), fdFull(res.total)) : res.gone ?? ROUND.nobody(res.rate.toFixed(2))}</p>
+      )}
+      {/* Won: over or under what Book now would have left then. */}
       {res.won && res.vsBook !== undefined ? <p class={cls("small", "resultvs", res.vsBook >= 0.5 ? "good" : res.vsBook <= -0.5 ? "warn" : false)}>{Math.abs(res.vsBook) < 0.5 ? BIDRAIL.wonAtBook : BIDRAIL.wonVsBook(fdFull(Math.abs(res.vsBook)), res.vsBook > 0)}</p> : null}
-      {!res.won && res.winning !== null && res.winning < res.rate - 0.005 ? <p class="small resultvs">{BIDRAIL.lostBy(res.winning.toFixed(2), (res.rate - res.winning).toFixed(2))}</p> : null}
       {/* UX next-screens §1.4: a WON direct load says what it counts toward, once delivered on time. */}
       {res.won && res.loadId !== undefined && w.loads.get(res.loadId) && wonLine(w, me(), w.loads.get(res.loadId)!) ? <p class="small">{wonLine(w, me(), w.loads.get(res.loadId)!)}</p> : null}
       {/* Client batch 8c item 69: what beat it, when a higher bid won or the load went before the round. */}
       {!res.won && res.why ? <p class="small">{PENDING.lostWhy(res.why)}</p> : null}
-      {!res.won && res.winnerId ? (
-        <button type="button" class="linkrow" onClick={() => openIntel({ card: res.winnerId })}>
-          {INTEL.lostTo(w.companies[res.winnerId - 1]?.name ?? "", (res.winning ?? 0).toFixed(2))}
-        </button>
-      ) : null}
       <div class="row resultgo">
         {res.won ? (
           <Btn primary onClick={close}>
@@ -1008,8 +1018,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       {/* The sheet's head: the profit at Book now big, what it pays, and the trip's strip; the route's detail in its fold. */}
       <div class={cls("loadcard ticket sheethero", r.block && "blocked")}>
         <span class="lctop">
-          {/* The profit is the bid rail's big figure under the ticket (at Book now when it opens there); the ticket keeps a block's chip. */}
-          {r.block ? <span class="chip muted lcblock">{r.block}</span> : null}
+          {/* The profit is the bid rail's big figure under the ticket (at Book now when it opens there); a block's reason is in the bid box. */}
           <span class="lcroute">
             <span class="l1">{`${fdFull(r.total)} FD`}</span>
             <span class="small muted">{BOARD.cardMiles(grouped(Math.round(l.miles)), Math.round(r.dh), rateShown(l, l.bookNow))}</span>

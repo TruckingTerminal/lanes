@@ -181,7 +181,7 @@ function words(a: NextAction): Words {
     case "liquidating": {
       // Page batch P32, item D: and, where the reader gives a figure, the capital its restart can call back (insolvency.capitalCallBack).
       const back = liquidatingCallBackLine(w, c);
-      return { action: NOW.liquidatingAction, reason: `${NOW.liquidatingReason(shortDate(a.restartDay))}${back ? ` ${back}` : ""}`, button: NOW.liquidatingButton, go: () => setTab("guide") };
+      return { action: NOW.liquidatingAction, reason: `${NOW.liquidatingReason(shortDate(a.restartDay))}${back ? ` ${back}` : ""}`, button: NOW.liquidatingButton, go: () => ((S.guidePage = "broke"), setTab("guide")) };
     }
     case "danger": {
       // The player round of 2026-11-24 (item 9): what the next check needs for the count to stop, in figures that add up.

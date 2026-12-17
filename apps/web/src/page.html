@@ -1230,6 +1230,8 @@ html[data-motion="calm"] .mktpick { animation: mkt-fade 120ms var(--ease-out) bo
 .capstrip > .caption { flex: 1 1 auto; min-width: 0; }
 /* One Julia at a time: while her card stands in the screen, the strip keeps only What now?. */
 .capstrip.yield .caption > .portrait { display: none; }
+/* With her card below and no What now? yet (before a company stands), the strip has nothing to hold. */
+.capstrip.yield:not(:has(button)) { display: none; }
 .capmore { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
 .capstrip:has(.btn.primary, .caption.whatnow, .returncard) .capmore { display: none; }
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption { flex-wrap: nowrap; align-items: center; min-height: 44px; padding-right: 0; cursor: pointer; }
@@ -1363,6 +1365,8 @@ html[data-motion="still"] .pmoodaim { transition: none; }
 .plane { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .plane.loaded { stroke: var(--sun); stroke-width: 5; }
 .plane.empty { stroke: rgba(255, 255, 255, 0.5); stroke-width: 3; stroke-dasharray: 6 9; }
+.proadkey > i { display: inline-block; width: 16px; height: 0; margin: 0 2px 3px 0; border-top: 3px solid var(--sun); vertical-align: middle; }
+.proadkey > i.empty { margin-left: 8px; border-top: 2px dashed rgba(255, 255, 255, 0.6); }
 html[data-motion="full"] .plane { animation: lc-in 240ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 18ms); }
 html[data-motion="full"] .ppage > .card { animation: cock-in 220ms var(--ease-out) both; }
 html[data-motion="full"] .ppage > .card:nth-child(3) { animation-delay: 40ms; }
@@ -1498,6 +1502,8 @@ html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
 .otile { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; min-height: 44px; padding: 0 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
 html[data-motion="full"] .otile { animation: otile-in var(--t-enter) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
 @keyframes otile-in { from { opacity: 0; transform: translateY(8px); } }
+/* An odd last tile takes the whole row. */
+.otile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .otile:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
 .otile:active { transform: scale(0.98); }
 .otile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1734,7 +1740,7 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .lcfig { display: grid; flex: none; min-width: 78px; line-height: 1; }
 .lcbig { font: 600 26px/1 var(--font-mono); letter-spacing: -0.02em; }
 .lcunit { margin-top: 3px; font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
-.lcblock { flex: none; max-width: 46%; white-space: normal; }
+.lcwhy { display: block; }
 .lcroute { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .lcroute .l1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lcroute .small { overflow-wrap: anywhere; }
@@ -1777,9 +1783,12 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .tcwords .small { font-size: 12px; white-space: nowrap; }
 .boardfrom { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
 .boardfrom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boardfrom .helpq { width: 20px; height: 20px; font-size: 11px; }
 .boardctl .sortpick { flex: 0 1 auto; }
 .boardctl .sortpick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .boardctl .sortpick select { width: 7.2em; }
+/* The narrowest phones: the sort gives the city its room. */
+@media (max-width: 340px) { .boardctl .sortpick select { width: 5.4em; } }
 .boardctl .roundring .ringhour { font-size: 9px; }
 .nonepays { border-color: var(--accent-warn); }
 .nonepays .nonepaystitle { margin: 0 0 4px; font-size: 17px; }

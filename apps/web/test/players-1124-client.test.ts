@@ -224,7 +224,8 @@ describe("the bid box (item 5)", () => {
     expect(bidFieldWhy(l, "abc", 2.4)).toBe("bad"); // the box's text decides, never the figure behind it (QA's players-a pass)
     const board = src("ui", "panels", "Board.tsx");
     expect(board).toContain("const fieldWhy = bidFieldWhy(l, bidText, bid);");
-    expect(board).toContain("{bidWhy && !bidShut && !bidOut && note?.text !== bidWhy ?");
+    // Nor where the pickup closes before the round: no bid is offered there at all.
+    expect(board).toContain("{bidWhy && !bidShut && !shutsFirst && !bidOut && note?.text !== bidWhy ?");
   });
 
   it("focused, the box selects its figure so typing replaces it; the focusing press's mouseup is held once", () => {

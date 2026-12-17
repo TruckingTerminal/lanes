@@ -592,7 +592,7 @@ export function nearestLine(w: World, c: Company): string {
     if (!best || n < best.n || (n === best.n && card.nextPerk.tier < best.tier)) best = { n, hub, perk: card.nextPerk.perk, tier: card.nextPerk.tier };
   }
   if (!best) return STANDING_UX.mover.start(market(w, c.homeHub));
-  return STANDING_UX.mover.nearest(STANDING.perk[best.perk], best.tier, market(w, best.hub), best.n);
+  return STANDING_UX.mover[best.n <= 2 ? "near" : "nearest"](STANDING.perk[best.perk], best.tier, market(w, best.hub), best.n);
 }
 
 export interface WallCell {

@@ -72,7 +72,9 @@ export const PEOPLE = {
   weeksWord: (n: number) => (n <= 1 ? "about a week" : `about ${n} weeks`),
   // Road
   roadTitle: "Their road",
-  roadKey: "Loaded · empty · these five weeks",
+  roadLoaded: "Loaded",
+  roadEmpty: "Empty",
+  roadSince: "These five weeks",
   roadNone: "No miles for you yet.",
   // Leaving
   leaveTitle: "If they left",

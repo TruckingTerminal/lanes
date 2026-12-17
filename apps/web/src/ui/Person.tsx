@@ -296,7 +296,13 @@ function RoadCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
           <polyline key={i} class={k.loaded ? "plane loaded" : "plane empty"} points={pts(k)} style={{ "--i": String(Math.min(i, 40)) }} />
         ))}
       </svg>
-      <p class="small muted">{strokes.length ? PEOPLE.roadKey : PEOPLE.roadNone}</p>
+      {strokes.length ? (
+        <p class="small muted proadkey">
+          <i class="loaded" aria-hidden="true" /> {PEOPLE.roadLoaded} <i class="empty" aria-hidden="true" /> {PEOPLE.roadEmpty} · {PEOPLE.roadSince}
+        </p>
+      ) : (
+        <p class="small muted">{PEOPLE.roadNone}</p>
+      )}
     </Card>
   );
 }

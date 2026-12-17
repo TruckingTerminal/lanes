@@ -479,7 +479,6 @@ export const ROUND = {
   pinned: (rate: string, clears: string, wait: string) => `Your bid · ${rate}/mi · clears ${clears} · in ${wait}`,
   booked: (from: string, to: string, total: string) => `Booked · ${from} → ${to} · ${total} FD`,
   won: (from: string, to: string, rate: string, total: string) => `Won ${from} → ${to} at ${rate}/mi · ${total} FD`,
-  lost: (winning: string, rate: string, be: string) => `Lost to ${winning}/mi · your bid ${rate} · your break-even ${be}`,
   nobody: (rate: string) => `Nobody took it this round · your bid ${rate}`,
   ok: "OK",
   bidAgain: "Bid again",
@@ -1059,7 +1058,7 @@ export const INTEL = {
   whoHere: "See who's here ›",
   netWorth: "Net worth",
   privateWorth: "Private: only you see this.",
-  lostTo: (name: string, rate: string) => `Lost to ${name} at ${rate}/mi ›`,
+  lostTo: (name: string, rate: string) => `${name} got it at ${rate}/mi ›`,
   /** Julia's one line on the first visit to Intel (iuliia-lines.md), in the caption strip. */
   iuliia: "Three outfits your size to beat this week. Swap any of them. Nobody's cash is here, yours included.",
 };

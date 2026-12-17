@@ -1,4 +1,5 @@
 import { CrewChips } from "../Person.js";
+import { NoTrucks } from "../NoTrucks.js";
 import { recentStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
@@ -373,6 +374,8 @@ export function Fleet(): JSX.Element {
   const pending = ordersOf(w, me().id);
   return (
     <Panel title="Your fleet">
+      {/* No truck to run: why, and the way on (ui/NoTrucks.tsx). */}
+      <NoTrucks />
       {/* dispatcher.limits (the director's ruling 3): a truck that has sat two days, its one card first. */}
       <SatCards />
       <DeliveredCard />

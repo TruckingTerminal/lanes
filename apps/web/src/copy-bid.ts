@@ -12,7 +12,7 @@ export const BIDRAIL = {
   },
   /** A bid under a Book now that pays: what booking gives over it. */
   bookPaysMore: (fd: string) => `Book now pays ${fd} FD more, and takes it now.`,
-  oddsFew: "Too few loads here to say.",
+  oddsFew: "Too few loads here yet to say how often this rate wins.",
   /** The main button and the other choice beside it. */
   bid: (rate: string, profit: string) => `Bid ${rate} · ${profit}`,
   bidCash: (rate: string, profit: string, cash: string) => `Bid ${rate} · ${profit}, cash ${cash}`,
@@ -37,7 +37,10 @@ export const BIDRAIL = {
   /** The round's result. */
   wonVsBook: (fd: string, more: boolean) => (more ? `${fd} FD more than Book now was.` : `${fd} FD less than Book now was.`),
   wonAtBook: "The same as Book now was.",
-  lostBy: (winning: string, by: string) => `It went for ${winning}/mi, ${by} under your bid.`,
+  went: (winning: string) => `It went for ${winning}/mi.`,
+  yours: (rate: number, winning: number, be: number) => `Your bid ${rate.toFixed(2)}${rate > winning + 0.005 ? `, ${(rate - winning).toFixed(2)} over that` : ""} · your break-even ${be.toFixed(2)}`,
+  /** A load on the board this truck can't take (the reason is a line of its own). */
+  cantTake: "Can't take it",
   nextBest: (lane: string, profit: string) => `Next best · ${lane} · ${profit}`,
   more: (n: number) => (n === 1 ? "1 more result" : `${n} more results`),
   skip: "Next result",
