@@ -18,6 +18,7 @@ import { act, bumpData, feed, markKey, me, S, setTab, truckNo, useData } from ".
 import { loanRows } from "../../finance.js";
 import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
+import { RankLine } from "./Ranks.js";
 import { MONTH_TOP_DAYS, monthBridge, MonthReports, ThisWeekCard } from "../MonthReport.js";
 import { closedMonths, idleFuelWeek, monthReport, shownReport } from "../../books.js";
 import { depositWhole } from "../../board.js";
@@ -426,6 +427,7 @@ export function Money(): JSX.Element {
         </p>
         <p class="small duenext">{due.fd >= 0.5 ? MONEY_NOW.due(fdFull(due.fd), due.what, weekdayDate(due.day)) : MONEY_NOW.nothingDue(weekdayDate(bills.day))}</p>
         {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} /> : null}
+        <RankLine />
         {debtCountdown(w, c).under || c.weeksInDebt > 0 ? (
           <p class="small bad">
             <Fig k="guide.debtCountdown" label={GUIDE_LABEL.debt}>{GUIDE_LABEL.debtValue(c.weeksInDebt, w.cfg.insolvency.weeksInDebt)}</Fig>

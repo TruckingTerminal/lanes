@@ -15,7 +15,7 @@ import { skippedSteps, stepScope, walkSteps } from "./walkthrough.js";
  * Money · More. More lists Julia, Help and Company, then the teasers: each a tab that opens on its trigger and
  * until then shows a card saying what it is and when it opens.
  */
-export const TAB_IDS = ["fleet", "loads", "money", "more", "iuliia", "guide", "company", "intel", "standing", "staff", "market", "rates", "logbook", "finance", "economy", "business", "backlot", "brokerage", "book", "carriers"] as const;
+export const TAB_IDS = ["fleet", "loads", "money", "more", "iuliia", "guide", "company", "ranks", "intel", "standing", "staff", "market", "rates", "logbook", "finance", "economy", "business", "backlot", "brokerage", "book", "carriers"] as const;
 export type Tab = (typeof TAB_IDS)[number];
 
 export interface Teaser {
@@ -96,6 +96,8 @@ export const TABS: readonly TabDef[] = [
   { id: "iuliia", label: "Julia", icon: "people" },
   { id: "guide", label: "Help", icon: "book" },
   { id: "company", label: "Company", icon: "building" },
+  // Ranks (ui/panels/Ranks.tsx): the player's place among the carriers, the companies around it and a rival.
+  { id: "ranks", label: "Ranks", icon: "standing" },
   { id: "intel", label: "Intel", icon: "people" },
   // Standing with shippers (UX next-screens §1.3): under More, shown from the first on-time direct delivery (§1.0).
   { id: "standing", label: "Standing", icon: "standing" },
@@ -219,7 +221,7 @@ export const NAV: readonly Tab[] = ["fleet", "loads", "money", "more"];
 /** The brokerage's four (specs/brokerage-ux.md section 2): the same places as the carrier's, so the thumb learns one bar. */
 export const BROKER_NAV: readonly Tab[] = ["book", "carriers", "money", "more"];
 /** Under More, before the teasers. */
-export const MORE: readonly Tab[] = ["iuliia", "guide", "company", "intel", "standing"];
+export const MORE: readonly Tab[] = ["iuliia", "guide", "company", "ranks", "intel", "standing"];
 
 /** A tab's label for this company: "Truck" reads "Trucks" from the second truck. */
 export function tabLabel(id: Tab, w: World | null, c: Company | null): string {

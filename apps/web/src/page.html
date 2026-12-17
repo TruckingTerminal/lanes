@@ -381,6 +381,76 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .intelrow.you { background: var(--bg-secondary); }
 .intelrow .chip { margin-left: 6px; }
 .intelfind { width: 100%; }
+/* Ranks (ui/panels/Ranks.tsx): the place large with its change, the race as one joined control, the road of companies
+   around the player with its truck lit, the rival's two bars, the top ten in a fold. */
+.rankhero { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.rankplace { display: flex; flex-direction: column; align-items: center; margin: 0; }
+.rankbig { font-family: var(--font-display); font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.rankof { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.rankmoveline { margin: 0; min-height: 20px; }
+.rankmove { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+.rankmove.up { color: var(--accent-success); }
+.rankmove.down { color: var(--accent-warn); }
+.rankmove.level { color: var(--text-dim); font-weight: 400; }
+.rankarrow { font-style: normal; display: inline-block; font-size: 11px; line-height: 1; }
+html[data-motion="full"] .rankhero .rankmove.up .rankarrow { animation: rank-up 700ms var(--ease-out) 2 both; }
+html[data-motion="full"] .rankhero .rankmove.down .rankarrow { animation: rank-down 700ms var(--ease-out) 2 both; }
+@keyframes rank-up { 0% { transform: translateY(6px); opacity: 0; } 60% { transform: translateY(-3px); opacity: 1; } 100% { transform: none; } }
+@keyframes rank-down { 0% { transform: translateY(-6px); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } 100% { transform: none; } }
+.rankseg { display: flex; width: min(100%, 360px); gap: 0; padding: 0; border: 1px solid transparent; border-image: var(--plate-well) 4 fill / 4px / 0 stretch; image-rendering: pixelated; }
+.rankseg .segbtn { flex: 1 1 0; min-height: 44px; padding: 0 6px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.rankseg .segbtn + .segbtn:not(.on) { box-shadow: inset 2px 0 0 var(--plate-ink); }
+.rankseg .segbtn.on + .segbtn { box-shadow: none; }
+.rankseg .segbtn.on { border-image: var(--plate-sm-primary) 4 fill / 4px / 0 stretch; color: var(--plate-on-lit); cursor: default; }
+.rankseg .segbtn:focus-visible { outline: 2px solid #f8b878; outline-offset: 0; }
+@media (hover: hover) { .rankseg .segbtn:not(.on):hover { color: var(--text-primary); background: #2a1e34; } }
+.rankhelp { margin: 0; }
+.rankpass { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; justify-items: start; align-items: center; border-color: var(--accent-success); }
+.rankpass > :not(.stamp) { grid-column: 1; }
+.rankpass > .stamp { grid-column: 2; grid-row: 1 / span 3; }
+.rankpasshead { margin: 0; font-family: var(--font-display); font-size: 22px; line-height: 1.15; color: var(--accent-success); }
+html[data-motion="full"] .rankpass { animation: cock-in 220ms var(--ease-out) both; }
+html[data-motion="calm"] .rankpass { animation: stamp-fade 120ms ease-out both; }
+/* The road: each company's truck climbs its own piece of a lit lane, up and to the right as the sprite points. */
+.ranklist { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
+.rankrow > button { position: relative; z-index: 1; display: grid; grid-template-columns: 56px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 2px 6px 2px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.rankrow:last-child > button { border-bottom: 0; }
+@media (hover: hover) { .rankrow > button:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.rankrow.you > button { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 4px; }
+.rankrow.you .rankno, .rankrow.you .rankfig { color: var(--accent); }
+html[data-motion="full"] .rankroad .rankrow { animation: cock-in 200ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.ranktruck { display: grid; place-items: center; width: 56px; height: 44px; }
+.ranktruck { border-radius: 4px; background: linear-gradient(144deg, transparent 0 26%, #6d6474 26% 29%, #3a3440 29% 71%, #6d6474 71% 74%, transparent 74%); }
+.rankrow.you .ranktruck { background: linear-gradient(144deg, transparent 0 26%, var(--accent) 26% 29%, #3a3440 29% 71%, var(--accent) 71% 74%, transparent 74%); }
+.ranktruck img { width: 48px; height: auto; image-rendering: pixelated; }
+.ranktruck i { width: 12px; height: 18px; border-radius: 3px; background: var(--text-dim); }
+.rankrow.you .ranktruck img { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 80%, transparent)); }
+.rankno { font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.rankname { display: grid; min-width: 0; line-height: 1.2; }
+.rankname b, .rankname small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rankname small { color: var(--text-dim); font-size: 12px; }
+.rankfig { font-family: var(--font-mono); font-size: 13px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ranktop .ranklist { margin-top: 6px; }
+.ranktop .ranktruck { width: 40px; }
+.ranktop .rankrow > button { grid-template-columns: 40px auto minmax(0, 1fr) auto; }
+.rankgap { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--accent-warn); background: color-mix(in srgb, var(--accent-warn) 8%, transparent); font-size: 15px; line-height: 1.35; }
+.rankrival { display: grid; gap: 8px; }
+.rivalhead { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.rivalface { width: 64px; height: 64px; flex: none; border-radius: 4px; border: 1px solid var(--border); image-rendering: auto; background: var(--bg-input); }
+.rivalwho { display: grid; min-width: 0; line-height: 1.25; }
+.rivalwho .label { margin: 0; }
+.rivalwho b { font-family: var(--font-display); font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rivalwho small { color: var(--text-dim); font-size: 12px; }
+.rivalbars { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.rivalbars .pbar { height: 12px; border-radius: 6px; }
+.rivalbarl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-secondary); }
+.rivalbarv { font-family: var(--font-mono); font-size: 13px; text-align: right; white-space: nowrap; }
+.rankline { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.rankline > span:first-child { flex: 1; }
+.rankline .chev { color: var(--text-dim); }
+.morerow > .moreplace { margin-left: auto; }
+.rivalgap { margin: 0; color: var(--accent-warn); }
+.moreplace { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); color: var(--text-secondary); }
 .chips { flex-wrap: wrap; }
 .amberdot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent-warn); vertical-align: middle; }
 .caption.whatnow .stack { gap: 4px; }

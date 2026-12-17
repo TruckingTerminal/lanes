@@ -86,7 +86,7 @@ export function truckFrame(dir: number, scale: number, owner: "mine" | "other" |
   return frame(truckSheet(eq), HEADINGS[dir] ?? "east", scale, undefined, `${owner}|${eq}`, CAB_HUE[owner]);
 }
 
-/** The south-facing map truck as an <img> source, for legends and cards. */
-export function truckFrameUrl(scale: number, owner: "mine" | "other" | "ai", eq: Equipment): string | null {
-  return frameUrl(truckSheet(eq), "south-east", scale, undefined, `${owner}|${eq}`, CAB_HUE[owner]);
+/** The map truck as an <img> source, for legends and cards: facing south-east, or another heading (Ranks' road: north). */
+export function truckFrameUrl(scale: number, owner: "mine" | "other" | "ai", eq: Equipment, heading = "south-east"): string | null {
+  return frameUrl(truckSheet(eq), heading, scale, undefined, `${owner}|${eq}`, CAB_HUE[owner]);
 }

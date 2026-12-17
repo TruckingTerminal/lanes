@@ -24,6 +24,7 @@ import { Finance } from "./panels/Finance.js";
 import { Fleet } from "./panels/Fleet.js";
 import { Guide } from "./panels/Guide.js";
 import { Intel } from "./panels/Intel.js";
+import { Ranks } from "./panels/Ranks.js";
 import { Loads } from "./panels/Board.js";
 import { Logbook } from "./panels/Logbook.js";
 import { Money } from "./panels/Money.js";
@@ -45,6 +46,7 @@ const PANELS: Record<Tab, () => JSX.Element> = {
   iuliia: () => <IuliiaPanel />,
   guide: () => <Guide />,
   company: () => <Company />,
+  ranks: () => <Ranks />,
   intel: () => <Intel />,
   standing: () => <StandingScreen />,
   staff: () => <Staff />,

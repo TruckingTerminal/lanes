@@ -9,8 +9,8 @@ import { atlasUrl, kitData, type Atlas, type Piece } from "../menuart.js";
  * Null when the atlas or the piece isn't in yet: the caller keeps its own fallback.
  */
 const KIT_TABS = new Set(["fleet", "loads", "money", "more"]);
-/** The names the page uses for an icon, mapped to the atlas pieces (the Needs-you rows say "truck" for the fleet). */
-const ALIAS: Record<string, string> = { truck: "fleet", switch16: "switch-32" };
+/** The names the page uses for an icon, mapped to the atlas pieces (the Needs-you rows say "truck" for the fleet; Ranks wears the trucks racing a rising line). */
+const ALIAS: Record<string, string> = { truck: "fleet", switch16: "switch-32", ranks: "spot-rates" };
 
 export function iconPiece(name: string, lit = false): { atlas: Atlas; piece: Piece; lit: Piece | null } | null {
   const k = kitData();

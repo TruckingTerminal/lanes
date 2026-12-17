@@ -12,6 +12,7 @@ import { firstTruckLine } from "../figures.js";
 import { FirstTruckVerdictBlock } from "./FirstTruckCard.js";
 import { fdFull } from "../format.js";
 import { Julia } from "./Walkthrough.js";
+import { MorePlace } from "./panels/Ranks.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -36,6 +37,7 @@ export function More(): JSX.Element {
       <TabIcon id={id} size={24} />
       <span>{tabDef(id).label}</span>
       {fresh ? <span class="newdot">New</span> : null}
+      {id === "ranks" ? <MorePlace /> : null}
       <span class="chev" aria-hidden="true">›</span>
     </button>
   );
