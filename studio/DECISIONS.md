@@ -1,5 +1,48 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-17 — the producer, on ruleset 0.30.0-phase0.54, the fair turn and the new equipment tax, and on the new
+  screens of the same night: live the same night, the empty world restarted on it (d326d3e, page v84), opening at
+  day 45.
+  1. The fair turn. In each look for Book now, the trucks of players' companies take their turns in one line, the truck
+     that has waited longest for a load first. Before, they went in the order their companies were formed, so in a crowd
+     the first ones in always chose first. Measured with 100 newcomers in one world, ten at each starter hub: the first
+     company at a hub earned 8,843 FD in its month and the last 7,323; with the line all ten stand between 7,382 and
+     7,890, and the mean moves by less than its error (7,704 to 7,616). AI companies keep their places.
+  2. The new equipment tax (Jeff, 2026-12-17: "12% new equipment tax on top of 7% sales tax is too much. Keep it at 7%
+     sales + 5% new equipment tax"). Every new truck and every new trailer pays 5% on top of the 7% sales tax, 12% in
+     all; everything else stays at 7%. The United States charges a tax like it on the first sale of a heavy truck or
+     trailer, at 12%. Every company pays it, AI companies too. On a purchase loan it goes into the loan with the price,
+     as dealers do, so what is due at signing rises by 2,876 FD on the cheapest new rig (182,000 FD), not by 9,100.
+  3. Two ways not to owe it, from the same talk with Jeff and each behind its own switch: a company's first new truck,
+     with the trailer bought beside it; and a credit for a truck or trailer owned 84 days and scrapped, good for the
+     next new one for 84 days.
+  4. What it costs the world, ten seeds over four years set up as the live world is, against the same seeds without it:
+     new trucks sold 406 to 397, new trailers 341 to 339, 1.84M FD of tax, the supply at the fourth year's end 85.9M to
+     85.0M, bankruptcies 129 to 131, a newcomer's days to a first truck 43.0 to 42.7; only the tax itself and the 5%
+     fewer FD spent on new equipment stand clear of the noise. In the balance runs' own world, where seasons reset, nine
+     seeds say the same: 367 to 364 new trucks, the supply 75.5M to 75.2M, bankruptcies 155 to 154. Without the two
+     breaks it takes 3.3M and sells 8% fewer new trucks (six seeds). At 12% on top, all in cash, it sold 29% fewer.
+     With its switch off, the world is the one of 0.29.0 in every figure.
+  5. The 2% holding cost stays (2026-12-17, the entry below, point 9).
+  6. The screens. Each was built by itself, played on a phone and a laptop by the producer, and put live the same day:
+     the buttons (P33), Loads (P34), Truck (P35), Money (P36), the map (P37), the first ten minutes (P38), pay day
+     (P39), the Dealer (P40), Staff (P41), sound (P42), Ranks (P43); then, as page-only updates of the restarted
+     world, two small repairs (P45), the laptop layout (P46: the map fills the window, the screens stand in a console
+     over its right side) and the company's headquarters (P47: the yard, the records, sixteen trophies). The trophies'
+     limits come from the freight itself: one load in 60 runs over 1,500 miles and one in 50 pays 10 FD a mile, while
+     almost none runs over 2,000, so "coast to coast" is worked out over a company's loads, not one load.
+  7. The way out of debt (P44). Found while playing: a company 22,185 FD in debt, two weekly checks from being wound up
+     and owed 95,377 FD by its customers, was told to sell a truck. Now the warning says how many invoices to cash, what
+     lands today after the fees, and has the button; What now? names it before a load, whose pay lands a month later.
+  8. How the work runs now (Jeff, 2026-12-17: "I want to be much more aggressive in the development here"): four builders
+     at a time, one screen and one worktree each, with a short brief and nobody waiting on anybody; the producer plays
+     and corrects what they hand back, and it goes live. Rules and money are still measured before they ship. The test
+     run is split over sixteen machines and a commit is tested once, on its own branch, so a batch takes about ten
+     minutes from hand-back to the test page.
+  9. Left for later: what the ladder counts, the 28-day limit on an owner-operator's time out and what a second
+     wind-up costs (Jeff's calls, put to him on 2026-12-14 and 15); whether the two breaks on the new equipment tax
+     are worth what they take from it (they about halve it).
+
 - 2026-12-17 — the producer, on ruleset 0.29.0-phase0.53, what companies owe each other
   (economy-ruleset-0290-gate-2026-12-15.md and the producer's reviews, in the shared folder): the ruleset ships as
   gated, on Jeff's word of 2026-12-17, and the empty live world restarted on it the same day (371140b, page v80). It
