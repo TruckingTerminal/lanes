@@ -200,16 +200,14 @@ describe("the hire tables (item 4)", () => {
 
   it("both lists hold under the pointer and the focus", () => {
     const staff = src("ui", "panels", "Staff.tsx");
-    expect(staff).toContain('<table class="pooltable" {...driversHeld.on}>');
-    expect(staff).toContain('<div class="stack poachrows" {...poachHeld.on}>');
+    expect(staff).toContain('<div class={cls("candrow", all && "all")} {...driversHeld.on}>');
+    expect(staff).toContain('<div class={cls("candrow poachrows", all && "all")} {...poachHeld.on}>');
   });
 
-  it("each person is a wrapping row at every width, not only on a phone", () => {
+  it("each person is a card in a row that scrolls sideways, inside the panel at every width", () => {
     const page = src("page.html");
-    expect(page).toMatch(/\n\.pooltable tr \{ display: flex; flex-wrap: wrap;/);
-    expect(page).toMatch(/\n\.pooltable, \.pooltable tbody \{ display: block; width: 100%; \}/);
-    expect(page).not.toMatch(/\n {2}\.pooltable tr \{/); // no longer inside the phone query
-    expect(page).toContain(".pooltable select, .poachrow select { max-width: 100%; min-width: 0; }");
+    expect(page).toMatch(/\n\.candrow \{ display: grid; grid-auto-flow: column; grid-auto-columns: min\(78%, 280px\);[^}]*overflow-x: auto;/);
+    expect(page).toContain(".candterms select { max-width: 100%; min-width: 0;");
   });
 });
 

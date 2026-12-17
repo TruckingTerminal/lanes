@@ -23,6 +23,7 @@ import { nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "..
 const SHOW = {
   floors: { lot: "Used", listing: "Listed", new: "New", lease: "Lease" } satisfies Record<Floor, string>,
   floorsLabel: "Trucks for sale",
+  floorReady: "One here you can get now",
   empty: { lot: "The used lot is off.", listing: "Nothing listed right now.", new: "No new trucks.", lease: "No trucks to lease." } satisfies Record<Floor, string>,
   prev: "Previous truck",
   next: "Next truck",
@@ -181,6 +182,15 @@ export function Dealer(): JSX.Element {
   const { onLease } = buyRoom(w, c);
   // The figures and the way to pay for the truck in view, by its money alone (a block is said under its button).
   const way = it && (it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled)) ? payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, null, mode) : null;
+  // A lit dot on a floor that holds a truck the company can buy, order or lease right now.
+  const readyOn = (f: Floor): boolean => {
+    if (f === "lease") return TYPES.some((tr) => leaseWhy(tr) === null);
+    return items[f].some((x) => {
+      if (!x.shown || x.block) return false;
+      const g = truckGoal(w, c, x.shown, onLease);
+      return g.ofFd - g.haveFd <= 0.5;
+    });
+  };
   const priceNote = !it ? "" : it.kind === "lessor" ? SHOW.priceDeposit : it.kind === "offer" ? SHOW.priceWeek : SHOW.priceFd;
   const price = it ? (it.kind === "lessor" ? leaseDepositNow(w, it.eq) : it.price) : 0;
   return (
@@ -189,6 +199,7 @@ export function Dealer(): JSX.Element {
         {floors.map((f) => (
           <button type="button" key={f} class={cls("dfloorbtn", f === floor && "on")} aria-pressed={f === floor} onClick={() => pickFloor(f)}>
             {SHOW.floors[f]} <span class="dcount">{count(f)}</span>
+            {readyOn(f) ? <i class="dcan" role="img" aria-label={SHOW.floorReady} title={SHOW.floorReady} /> : null}
           </button>
         ))}
       </div>

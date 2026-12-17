@@ -90,6 +90,9 @@ function seeToday(): void {
   });
 }
 
+/** Empty miles a delivered load may run before the card counts them as something that went wrong. */
+const EMPTY_MI_A_LOAD = 150;
+
 export function ReturnCard(): JSX.Element | null {
   const g = S.game;
   const c = g?.player;
@@ -131,7 +134,8 @@ export function ReturnCard(): JSX.Element | null {
       ...(e.missed ? [PENDING.awayMissed(e.missed)] : []),
       ...(e.claims ? [PENDING.awayClaims(e.claims, fdFull(e.claimsFd))] : []),
       ...(away.late ? [PENDING.awayLate(away.late)] : []),
-      ...(e.emptyMi >= 1 ? [PENDING.awayEmpty(Math.round(e.emptyMi).toLocaleString("en-US"))] : []),
+      // A short hop to the next pickup is the trade; it goes wrong past EMPTY_MI_A_LOAD for each load delivered.
+      ...(e.emptyMi > EMPTY_MI_A_LOAD * Math.max(1, away.delivered) ? [PENDING.awayEmpty(Math.round(e.emptyMi).toLocaleString("en-US"))] : []),
       ...(away.breakdowns ? [PENDING.awayBreakdowns(away.breakdowns)] : []),
       ...(e.finesFd >= 0.5 ? [PENDING.awayFines(fdFull(e.finesFd))] : []),
     ];
