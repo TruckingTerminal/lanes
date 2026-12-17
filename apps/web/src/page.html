@@ -1302,6 +1302,23 @@ html[data-motion="calm"] .candrow > .cand { animation: lc-fade 120ms ease-out bo
 .pcclose:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }
 html[data-motion="full"] .pcpic { animation: pc-in 220ms var(--ease-out) both; }
 html[data-motion="calm"] .pcpic { animation: stamp-fade 120ms ease-out both; }
+/* The replay (ui/Replay.tsx): the film upright over the screen, its buttons under it, and the week's card on Company. */
+.rpsheet { max-width: min(100%, 520px); }
+.rpfilm { display: block; width: auto; height: min(calc(100dvh - 140px), 900px); max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 12px; background: #120c18; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); cursor: pointer; -webkit-touch-callout: default; }
+.rpfilm.rphide { display: none; }
+.rpfoot { min-height: 44px; align-items: center; }
+.rpskip { min-height: 44px; padding: 6px 12px; color: var(--text-secondary); }
+.rpbtn { gap: 8px; min-height: 44px; }
+.rpplay { display: inline-block; width: 0; height: 0; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent currentColor; }
+.rpplay.big { position: absolute; left: 50%; top: 50%; border-width: 14px 0 14px 22px; margin: -14px 0 0 -9px; color: #f3e6d2; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7)); }
+.awayreplay { justify-self: start; align-self: flex-start; }
+.rptile { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; padding: 10px; }
+.rpthumb { position: relative; display: block; width: 132px; height: 116px; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #120c18; cursor: pointer; }
+.rpthumb canvas { display: block; width: 100%; height: 100%; }
+.rptext { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.rptext .num { font-size: 24px; line-height: 1.15; }
+.rptext .rpbtn { margin-top: 6px; }
+html[data-motion="full"] .rpfilm { animation: pc-in 220ms var(--ease-out) both; }
 @keyframes pc-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
 .paylane { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
 .paycashline { margin: 2px 0 0; }

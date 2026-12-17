@@ -37,7 +37,7 @@ function allows(feature: string): boolean {
   }
 }
 /** Whether the page runs inside another page's frame, where a download may be refused without a word. */
-function framed(): boolean {
+export function framed(): boolean {
   try {
     return window.self !== window.top;
   } catch {
@@ -50,13 +50,13 @@ export function pageAddress(at: { host: string; pathname: string } = location, i
   return inFrame ? "" : `${at.host}${at.pathname.replace(/index\.html$/, "").replace(/\/+$/, "")}`;
 }
 
-interface Ways {
+export interface Ways {
   share: boolean;
   save: boolean;
   copy: boolean;
 }
 /** The ways this browser offers to keep a file: the share sheet on a phone, else a download and the clipboard. */
-function waysFor(file: File | Blob): Ways {
+export function waysFor(file: File | Blob): Ways {
   const phone = isPhone() || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
   let share = false;

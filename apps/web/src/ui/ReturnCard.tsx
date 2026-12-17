@@ -19,6 +19,9 @@ import { FIXES } from "../copy-fixes.js";
 import { STANDING_UX } from "../copy-standing.js";
 import { awayStanding } from "../standingui.js";
 import { TierBadge } from "./Standing.js";
+import { ReplayButton } from "./Replay.js";
+import { awaySpec, filmOf } from "../replay.js";
+import { owedTo } from "../books.js";
 
 /**
  * The return card (the director's R21, player5-ux.md section 2; the writer's copy-player5.md): after a long absence,
@@ -211,6 +214,8 @@ export function ReturnCard(): JSX.Element | null {
         ) : null}
         {away.delivered > 0 ? <span class="small">{PAYDAY.awayLoads(away.delivered)}{e ? ` · ${PENDING.awayOnTime(pct(Math.max(0, away.delivered - away.late) / away.delivered)).replace(/\.$/, "")}` : ""}</span> : null}
         {wrongLine ? <span class="small bad">{wrongLine}</span> : null}
+        {/* The time away as a film (replay.ts): it plays once by itself as the card opens, and again from here. */}
+        {e ? <ReplayButton make={() => { const sp = awaySpec(away, w.t - away.backT < 60 ? owedTo(w, c) : undefined); return sp ? filmOf(w, c, sp) : null; }} name={`lanes-away-${day}`} autoplay={`away:${away.scope}:${away.backT}`} class="awayreplay" /> : null}
         {next || shownNeeds.length ? (
           <div class="awayneeds">
             <span class="label">{PAYDAY.awayNeeds}</span>

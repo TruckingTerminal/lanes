@@ -21,6 +21,8 @@ import { Rig } from "../Loop.js";
 import { markPath } from "../PixelMark.js";
 import { Window } from "../Window.js";
 import { PostcardButton } from "../Postcard.js";
+import { ReplayTile } from "../Replay.js";
+import { filmOf, weekSpec } from "../../replay.js";
 import { recordSpec, trophySpec, type Lane } from "../../postcard.js";
 import { ContractsCard, myTenders } from "./Contracts.js";
 import { CompanyStandingCard } from "../Standing.js";
@@ -72,7 +74,17 @@ const HQ = {
   market: "The market",
   marketShort: (word: string, diesel: string) => `${word} · diesel ${diesel}`,
   trucksRunning: "Trucks running",
+  week: (days: number) => (days >= 7 ? "Your last 7 days" : days === 1 ? "Your first day" : `Your first ${days} days`),
 };
+
+/** The week's film: its last picture small, what the seven days kept, and the button. */
+function WeekFilm({ c }: { c: CompanyT }): JSX.Element | null {
+  const w = S.game!.w;
+  const hour = Math.floor(w.t / 60);
+  const spec = weekSpec(w, c);
+  if (spec.toT - spec.fromT < 360) return null;
+  return <ReplayTile key={hour} make={() => filmOf(w, c, weekSpec(w, c))} name={`lanes-week-${Math.floor(w.t / 1440)}`} head={HQ.week(Math.max(1, Math.round((spec.toT - spec.fromT) / 1440)))} figure={`${spec.totalFd < -0.5 ? "−" : "+"}${fdFull(Math.abs(spec.totalFd))} FD`} bad={spec.totalFd < -0.5} />;
+}
 
 /** The miles a company has earned (the seasons closed and this one): the Miles figure every screen shows. */
 const milesOf = (x: CompanyT): number => x.milesHistory.reduce((a, b) => a + b, 0) + x.milesTotal;
@@ -124,6 +136,8 @@ export function Company(): JSX.Element {
           <span class="small muted">{HQ.milesRank(rankMiles, carriers.length)}</span>
         </div>
       </div>
+      {/* The last seven days as a film (replay.ts), with what they kept by the return card's arithmetic. */}
+      {c.role === "carrier" ? <WeekFilm c={c} /> : null}
       {c.role === "carrier" ? <RecordsCard c={c} day={day} /> : null}
       {c.role === "carrier" ? <TrophyWall c={c} day={day} /> : null}
       <details class="fold mfold">

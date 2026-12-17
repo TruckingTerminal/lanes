@@ -18,6 +18,8 @@ import { FIXES } from "../copy-fixes.js";
 import { standingMoves } from "../standingui.js";
 import { PostcardButton } from "./Postcard.js";
 import { monthSpec } from "../postcard.js";
+import { ReplayButton } from "./Replay.js";
+import { filmOf, monthFilmSpec, notedFrom } from "../replay.js";
 
 /** The report's month (client batch 8b item 14): the calendar month of its middle day, where most of its 30 days fall. */
 const midDay = (r: { fromDay: number; closedDay: number }): number => Math.floor((r.fromDay + r.closedDay - 1) / 2);
@@ -56,6 +58,8 @@ const NEWS_KEY: Record<MoneyEvent["kind"], string> = { breakdown: "news.breakdow
 
 /** The UX spec: the last month's card sits at the top of Money for this many game days after its close, then folds. */
 export const MONTH_TOP_DAYS = 7;
+/** The month's film button (ui/Replay.tsx). */
+const MONTH_FILM = "Watch the month";
 
 const amount = (x: number) => `${fdFull(x)} FD`;
 const signed = (x: number) => `${x < 0 ? "−" : "+"}${fdFull(Math.abs(x))} FD`;
@@ -489,6 +493,8 @@ function MonthHero({ r, prev }: { r: MonthReport; prev?: MonthReport }): JSX.Ele
       {r.taken > 0 ? <p class="small bad">{PENDING.monthTaken(r.taken, fdFull(r.takenLoansFd))}</p> : null}
       {change ? <p class="small monthchange">{change}</p> : null}
       {g?.player ? <PostcardButton make={() => monthSpec(g.w, me(), { month: monthName(midDay(r)), profitFd: p.fd, kept: p.kept, loads: r.loads, onTimePct: r.onTimePct, miles: r.loadedMi, closedDay: r.closedDay, lanes: loads })} name={`lanes-${monthName(midDay(r)).toLowerCase()}.png`} class="monthpc" /> : null}
+      {/* The month as a film, while the page's notes of the trucks still reach into it (replay.ts keeps five weeks). */}
+      {g?.player && (notedFrom(g.w, me()) ?? Infinity) < r.closedDay * 1440 ? <ReplayButton make={() => filmOf(g.w, me(), monthFilmSpec(r, monthName(midDay(r)), p))} name={`lanes-${monthName(midDay(r)).toLowerCase()}-film`} label={MONTH_FILM} class="monthpc" /> : null}
     </div>
   );
 }

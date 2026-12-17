@@ -25,6 +25,8 @@ interface Seen {
   due: number;
   /** How far along it was: 0 booked, 1 loading, 2 rolling loaded, 3 unloading. */
   stage: number;
+  /** The truck it was on. */
+  truck: number;
 }
 
 /** A load delivered, as a record holds it. */
@@ -140,9 +142,17 @@ function mark(m: Map<number, number>, marks: readonly number[], n: number, day: 
   for (const k of marks) if (n >= k && !m.has(k)) m.set(k, day);
 }
 
+/** Told of each load the records count delivered, with the truck it was on and whether it was on time (replay.ts). */
+type DeliveredHook = (w: World, c: Company, rec: LoadRec, truck: number, onTime: boolean) => void;
+const DELIVERED: DeliveredHook[] = [];
+export const onDelivered = (f: DeliveredHook): void => {
+  if (!DELIVERED.includes(f)) DELIVERED.push(f);
+};
+
 /** A load delivered, into the records. */
-function deliveredOne(w: World, L: CompanyLog, s: Seen, onTime: boolean, day: number): void {
+function deliveredOne(w: World, c: Company, L: CompanyLog, s: Seen, onTime: boolean, day: number): void {
   const rec: LoadRec = { day, from: s.from, to: s.to, mi: s.mi, payFd: s.payFd, rate: s.rate };
+  for (const f of DELIVERED) f(w, c, rec, s.truck, onTime);
   L.n++;
   L.loadedMi += s.mi;
   if (!L.best.pay || rec.payFd > L.best.pay.payFd) L.best.pay = rec;
@@ -211,7 +221,7 @@ export function readCompany(w: World, c: Company): void {
   const done = gone.slice(0, dDel).sort((a, b) => a.due - b.due);
   const lateCount = done.length - Math.min(dOn, done.length);
   const late = new Set([...done.filter((s) => w.t > s.due), ...done.filter((s) => w.t <= s.due).reverse()].slice(0, lateCount).map((s) => s.id));
-  for (const s of done) deliveredOne(w, L, s, !late.has(s.id), day);
+  for (const s of done) deliveredOne(w, c, L, s, !late.has(s.id), day);
   L.total += dDel;
   mark(L.firstAt.loads, LOAD_MARKS, L.total, day);
   // The loads on the trucks, as they stand.
@@ -219,7 +229,7 @@ export function readCompany(w: World, c: Company): void {
     if (t.loadId === null) continue;
     const l = w.loads.get(t.loadId);
     if (!l) continue;
-    L.seen.set(l.id, { id: l.id, mi: l.miles, payFd: (l.clearedRate || 0) * l.miles, rate: l.clearedRate || 0, from: l.originPlace, to: l.destPlace, due: onTimeBy(w, l), stage: STAGE[t.status] ?? 0 });
+    L.seen.set(l.id, { id: l.id, mi: l.miles, payFd: (l.clearedRate || 0) * l.miles, rate: l.clearedRate || 0, from: l.originPlace, to: l.destPlace, due: onTimeBy(w, l), stage: STAGE[t.status] ?? 0, truck: t.id });
   }
   // The fleet and the people.
   mark(L.firstAt.trucks, [1, 2, 3, 5, 10], operatingTrucks(w, c.id), day);
