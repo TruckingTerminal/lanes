@@ -80,6 +80,10 @@ export function confirmSpend(spec: ConfirmSpec, ev?: MouseEvent): void {
   else spec.run();
 }
 
+/** Closes the card as Cancel does (also Escape, main.tsx). */
+export function closeConfirm(): void {
+  close();
+}
 function close(): void {
   S.confirm = null;
   for (const b of document.querySelectorAll<HTMLElement>(".panelbox")) b.style.paddingBottom = "";

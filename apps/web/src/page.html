@@ -667,14 +667,69 @@ html[data-kit] .herocard { image-rendering: pixelated; border-color: transparent
    the speed in force is steady and marked, never breathing like a live tab, and the others read as plain choices. */
 .speeds .btn.on { animation: none; }
 .speeds .btn.on::before { content: "● "; }
+/* The test world's speeds as one joined control (TopBar.tsx Speeds), the speed in force lit, each with its key. */
+.speeds.speedseg { gap: 0; padding: 0; border: 1px solid transparent; border-image: var(--plate-well) 4 fill / 4px / 0 stretch; image-rendering: pixelated; }
+.speedseg .segbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.speedseg .segbtn + .segbtn:not(.on) { box-shadow: inset 2px 0 0 var(--plate-ink); }
+.speedseg .segbtn.on + .segbtn { box-shadow: none; }
+.speedseg .segbtn.on { border-image: var(--plate-sm-primary) 4 fill / 4px / 0 stretch; color: var(--plate-on-lit); cursor: default; }
+.speedseg .segbtn:focus-visible { outline: 2px solid #f8b878; outline-offset: 0; }
+.speedseg .segkey { font-size: 9px; font-weight: 600; opacity: 0.6; }
+.speedseg .spshort { display: none; }
+@media (max-width: 1439px) { .speedseg .spname { display: none; } .speedseg .spshort { display: inline; } .speedseg .segbtn { padding: 0 8px; } }
+@media (hover: hover) { .speedseg .segbtn:not(.on):hover { color: var(--text-primary); background: #2a1e34; } }
 .stats { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-left: auto; }
 .stat { display: inline-flex; gap: 6px; align-items: center; font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
 .stat img.px { width: 20px; height: 20px; }
-.board { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 10px; padding: 10px 12px; align-items: start; flex: 1; }
-.board.panel { grid-template-columns: minmax(0, 1fr); }
-.board.map { grid-template-columns: minmax(0, 1fr); }
 .mapwrap { position: relative; height: clamp(360px, calc(100vh - 140px), 1100px); border: 1px solid var(--border); border-radius: var(--radius); background: #112640; overflow: hidden; }
-.board.map .mapwrap { height: calc(100vh - 110px); }
+/*
+ * The laptop's deck (ui/Shell.tsx SplitLayout): the map fills the window under the top bar, edge to edge; the console (the
+ * nav over the panel) stands over its right side, framed, with its own scroll; the news strip runs along the map's foot,
+ * left of the console. --deck-side is the width the console takes from the map with its margin: the zoom buttons, the
+ * city view, the strip and the toasts keep left of it (the map's own centre and names: mapview.ts setMapSide).
+ */
+@media (min-width: 900px) {
+  :root { --console-w: clamp(440px, 32vw, 480px); --console-gap: 12px; --deck-side: calc(var(--console-w) + 2 * var(--console-gap)); --strip-h: 30px; }
+  .deck { position: fixed; top: calc(53px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; overflow: hidden; }
+  .deck > .mapwrap { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; }
+  .deck .mapzoom { right: calc(var(--deck-side) + 4px); top: 12px; }
+  .deck .mapfollow { left: 12px; top: 12px; }
+  .deck .cityview { right: var(--deck-side); bottom: var(--strip-h); }
+  .deck .finding { right: var(--deck-side); }
+  .deck > .console { position: absolute; top: var(--console-gap); right: var(--console-gap); bottom: var(--console-gap); width: var(--console-w); box-sizing: border-box; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; font-size: 14px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.4); }
+  html[data-kit] .deck > .console { border-color: transparent; border-image: var(--frame-panel) var(--frame-panel-slice) / var(--frame-panel-width) / 4px stretch; image-rendering: pixelated; }
+  .deck > .console > .rackbar { position: static; flex: none; padding-top: 8px; }
+  /* The console's type a step up from the phone's; a screen's own sizes (more specific) stand. */
+  :where(.deck > .console) .small { font-size: 13px; }
+  :where(.deck > .console) h2 { font-size: 17px; }
+  :where(.deck > .console) h3 { font-size: 14px; }
+  :where(.deck > .console) .label { font-size: 11px; }
+  :where(.deck > .console) .btn.sm { font-size: 11px; }
+  .deck > .console > .panelbox { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .deck > .console > :not(.rackbar, .panelbox) { flex: none; }
+  .deck > .ticker { position: absolute; left: 0; right: var(--deck-side); bottom: 0; z-index: 4; height: var(--strip-h); min-height: 0; box-sizing: border-box; padding: 0; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--bg-secondary) 88%, transparent); }
+  /* The tabs on the console's top: the four pictures large, the label under each, its key small in the corner. */
+  .deck .tabs .btn { min-height: 76px; padding: 6px 4px 4px; gap: 4px; position: relative; }
+  .deck .tabs .btn > span:not(.navdot, .kicon) { font-size: 12px; letter-spacing: 0.06em; }
+  .deck .tabs .btn img.px { width: 48px; height: 48px; }
+  .deck .tabs .navdot { top: 8px; right: calc(50% - 30px); width: 10px; height: 10px; }
+  .tabkey { position: absolute; top: 5px; left: 6px; min-width: 14px; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; font: 600 10px/14px var(--font-mono); color: var(--text-dim); text-align: center; }
+  .tabs .btn.on .tabkey { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+  /* The top bar for a laptop: one row of 52 px, the company first, the cash large. */
+  .topbar { height: 52px; gap: 16px; padding: 0 16px; }
+  .topbar .clock { font-size: 16px; }
+  .topbar .cash { font-size: 20px; padding: 3px 10px; }
+  .coname-bar { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 280px; padding: 0 10px 0 4px; border: 0; border-radius: 6px; background: transparent; color: var(--text-primary); font: 600 15px/1.2 var(--font-body); cursor: pointer; }
+  .coname-bar .coname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coname-bar:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }
+  .needslist { top: 60px; }
+  @media (max-width: 1199px) { .topbar { gap: 10px; padding: 0 10px; } .topbar .clockdate { display: none !important; } .coname-bar { max-width: 220px; } }
+  /* Toasts over the map, at its top, centred in the part the console leaves. */
+  .deck ~ .toast { top: calc(53px + 14px + env(safe-area-inset-top)); bottom: auto; left: 16px; right: calc(var(--deck-side) + 180px); width: max-content; max-width: min(440px, calc(100vw - var(--deck-side) - 196px)); margin: 0 auto; }
+  /* The explain card stands beside the console, over the map's edge, whichever side its figure was on. */
+  .explainsheet:not(.confirmsheet), .explainsheet.left:not(.confirmsheet) { left: auto; right: calc(var(--deck-side) + 4px); bottom: calc(var(--strip-h) + 12px); }
+}
+@media (min-width: 900px) and (hover: hover) { .coname-bar:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); } }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .mapzoom { position: absolute; right: 8px; top: 8px; z-index: 2; display: flex; gap: 3px; align-items: center; background: color-mix(in srgb, var(--bg-secondary) 85%, transparent); border: 1px solid var(--border); border-radius: var(--radius); padding: 3px; }
 .mapzoom .label { min-width: 2.6em; text-align: center; }
@@ -998,6 +1053,10 @@ html[data-motion="full"] .titlemain.wait .pxmark path:nth-child(3) { animation-d
 .hubpick .hubgo { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; color: var(--accent); }
 .hubpick:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-input)); }
 .hubpick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* On a laptop's console the pick carries its city's painting across its top (ChooseHub.tsx HubPick). */
+.hubpick.withpic { padding-top: 0; overflow: hidden; }
+.hubpick .hubpickpic { display: block; width: calc(100% + 58px); max-width: none; margin: 0 -44px 6px -14px; aspect-ratio: 688 / 210; object-fit: cover; object-position: 50% 72%; image-rendering: pixelated; }
+.hubpick.withpic .hubgo { top: auto; bottom: 14px; transform: none; }
 html[data-motion="full"] .hubpick { animation: lc-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
 html[data-motion="calm"] .hubpick { animation: lc-fade 120ms ease-out both; }
 .namingform { gap: 10px; }
@@ -1299,11 +1358,17 @@ details.fold > summary { cursor: pointer; padding: 6px 0; color: var(--text-seco
 .tabs .btn img.px { width: 24px; height: 24px; }
 /* --boxtop: the box's own top on the page, measured (ui/Rack.tsx panelTop; client batch 6), so its bottom and what's pinned to it stay in the window. */
 .panelbox { max-height: clamp(240px, calc(100vh - var(--boxtop, 200px) - 8px), 1100px); overflow: auto; padding-right: 2px; scrollbar-color: var(--border) transparent; }
-.board.panel .panelbox { max-height: max(240px, calc(100vh - var(--boxtop, 170px) - 8px)); }
 .panelbox::-webkit-scrollbar { width: 10px; }
 .panelbox::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
 .ticker { display: flex; gap: 28px; overflow: hidden; white-space: nowrap; align-items: center; min-height: 30px; padding: 4px 12px; background: var(--bg-secondary); border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
 .ticker span { flex: none; }
+/* The strip's line (ui/Shell.tsx Ticker): one run of the day's lines; past the strip's width it rolls left under Full. */
+.tickrun { display: flex; flex: none; width: max-content; }
+.tickset { display: inline-flex; gap: 28px; padding-right: 56px; }
+html[data-motion="full"] .tickrun.roll { animation: tick-roll var(--tick-s, 40s) linear infinite; }
+.ticker:hover .tickrun { animation-play-state: paused; }
+@keyframes tick-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (min-width: 900px) { .deck > .ticker > .tickrun { padding-left: 12px; } .deck > .ticker > .tickrun.roll { padding-left: 0; } }
 .ticker .good { color: var(--accent-success); } .ticker .bad { color: var(--accent-danger); } .ticker .warn { color: var(--accent-warn); }
 .toast { position: fixed; right: 16px; bottom: 44px; z-index: 20; max-width: min(400px, calc(100vw - 32px)); padding: 10px 12px; background: var(--bg-panel); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
 .toast.err { border-color: var(--accent-danger); }

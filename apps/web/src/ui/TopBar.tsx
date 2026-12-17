@@ -51,6 +51,13 @@ export function TopBar(): JSX.Element {
     <>
     <header class={cls("topbar", hasTwo(g) && `co-${kindInView(g)}`)}>
       <CompanySwitch />
+      {/* On a laptop, the company's mark and name lead the bar (a tap opens Company); with two, the switch names it. */}
+      {c && !hasTwo(g) ? (
+        <button type="button" class="coname-bar laptop-only" title={c.name} onClick={() => setTab("company")}>
+          <KitIcon name="company" size={32} />
+          <span class="coname">{c.name}</span>
+        </button>
+      ) : null}
       <Clock />
       {c ? (
         <span class="cashwrap">
@@ -238,20 +245,33 @@ function Clock({ long = false }: { long?: boolean }): JSX.Element {
   const day = Math.floor(minute / 1440);
   return (
     <span class="clock">
-      {long ? `${weekday(day)} ${shortDate(day)} · ${hhmm(minute)}` : `${weekday(day)} ${hhmm(minute)}`}
+      {long ? (
+        `${weekday(day)} ${shortDate(day)} · ${hhmm(minute)}`
+      ) : (
+        <>
+          {weekday(day)} <span class="laptop-only clockdate">{shortDate(day)} · </span>
+          {hhmm(minute)}
+        </>
+      )}
     </span>
   );
 }
+
+/** The speeds' short names, for a bar narrower than 1440 px (page.html). */
+const SPEED_SHORT = ["Pause", "Live", "Day/min", "Day/6 s", "Day/2 s"];
 
 function Speeds(): JSX.Element {
   const next = () => setSpeed((S.speed + 1) % SPEEDS.length);
   return (
     <>
-      <div class="speeds laptop-only" role="group" aria-label="Test world speed">
+      {/* One joined control, the speed in play lit; each with its key (space pauses, 1 to 4 set the speed: main.tsx). */}
+      <div class="speeds speedseg laptop-only" role="group" aria-label="Test world speed">
         {SPEEDS.map((sp, i) => (
-          <Btn key={sp.icon} sm on={S.speed === i} title={S.speed === i ? `${sp.title} (now)` : sp.title} onClick={() => setSpeed(i)}>
-            {sp.label}
-          </Btn>
+          <button type="button" key={sp.icon} class={cls("segbtn", S.speed === i && "on")} aria-pressed={S.speed === i} title={`${S.speed === i ? `${sp.title} (now)` : sp.title} (${i === 0 ? "space" : i})`} onClick={() => setSpeed(i)}>
+            <span class="spname">{sp.label}</span>
+            <span class="spshort" aria-hidden="true">{SPEED_SHORT[i]}</span>
+            <kbd class="segkey" aria-hidden="true">{i === 0 ? "␣" : i}</kbd>
+          </button>
         ))}
       </div>
       <Btn sm class="phone-only tap40" title={`${SPEEDS[S.speed]!.title}: tap for the next speed`} onClick={next}>

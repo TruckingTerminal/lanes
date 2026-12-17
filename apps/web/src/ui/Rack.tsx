@@ -13,7 +13,7 @@ import { kindInView, navFor, switchWhenFormed } from "../companies.js";
 import { Book, BrokerageTab, BrokerMoney, Carriers } from "./panels/Brokerage.js";
 import { Btn, Card } from "./bits.js";
 import { ChooseHub, choosing } from "./ChooseHub.js";
-import { isNew, More, TabIcon, TeaserCard, TeaserRow } from "./More.js";
+import { isNew, More, TabIcon, TeaserCard } from "./More.js";
 import { IuliiaPanel, ReportCard, StepMoment, tabTop } from "./Walkthrough.js";
 import { CaptionStrip } from "./CaptionStrip.js";
 import { Business } from "./panels/Business.js";
@@ -84,19 +84,14 @@ export function Nav(): JSX.Element | null {
   // Page batch P16, item 3: a tab the player opens here opens at its top, or with Julia's step for it under the bar
   // (Walkthrough.tsx tabTop). Navigation with a target of its own (a need's card, Julia's "See your dispatcher", the
   // board's Back) calls setTab itself and keeps its target.
-  const go = (id: Tab) => {
-    // The producer's amendment (page batch P16): a tab tap raises the sheet and never lowers it; a sheet dragged to full
-    // height dropped to half at each tab tap, and the tab opened on a third of the screen.
-    if (isPhone()) S.sheet = id === "loads" || S.sheet === "full" ? "full" : "half";
-    setTab(id);
-    tabTop();
-  };
+  const phone = isPhone();
   return (
     <nav class="tabs" aria-label="Tabs">
-      {navFor(g).map((id) => (
-        <Btn key={id} on={id === on} class={locked(id) ? "locked" : undefined} title={locked(id) ? TUTORIAL.lockedTitle : tabLabel(id, g.w, g.player)} onClick={() => go(id)}>
-          <TabIcon id={id} size={24} lit={id === on} />
+      {navFor(g).map((id, i) => (
+        <Btn key={id} on={id === on} class={locked(id) ? "locked" : undefined} title={locked(id) ? TUTORIAL.lockedTitle : `${tabLabel(id, g.w, g.player)} (${NAV_KEYS[i]})`} onClick={() => goTab(id)}>
+          <TabIcon id={id} size={phone ? 24 : 48} lit={id === on} />
           <span>{tabLabel(id, g.w, g.player)}</span>
+          {phone ? null : <kbd class="tabkey" aria-hidden="true">{NAV_KEYS[i]}</kbd>}
           {id === "more" && moreNew ? <span class="navdot" aria-label="something new" /> : null}
           {id === "loads" && S.result && !S.result.seen ? <span class="navdot" aria-label="a bid result" /> : null}
           {id === "money" && S.moneyDot ? <span class="navdot" aria-label={S.moneyDot === "invoice" ? "a new invoice" : "pay landed"} /> : null}
@@ -106,10 +101,30 @@ export function Nav(): JSX.Element | null {
   );
 }
 
-/** The laptop's rack: the nav over the panel. */
+/** The keys that open the nav's four tabs on a laptop, in its order (main.tsx): Truck, Loads, Money, More. */
+export const NAV_KEYS = ["T", "L", "M", "O"] as const;
+
+/** A nav tab opened by a tap or its key. */
+export function goTab(id: Tab): void {
+  // The producer's amendment (page batch P16): a tab tap raises the sheet and never lowers it; a sheet dragged to full
+  // height dropped to half at each tab tap, and the tab opened on a third of the screen.
+  if (isPhone()) S.sheet = id === "loads" || S.sheet === "full" ? "full" : "half";
+  setTab(id);
+  tabTop();
+}
+
+/** The nav tab a key opens (T, L, M or O by NAV_KEYS), or null: none before a company, or for any other key. */
+export function navKeyTab(key: string): Tab | null {
+  const g = S.game;
+  if (!g?.player || choosing()) return null;
+  const i = NAV_KEYS.indexOf(key.toUpperCase() as (typeof NAV_KEYS)[number]);
+  return i < 0 ? null : navFor(g)[i] ?? null;
+}
+
+/** The laptop's console: the nav over the panel, framed, standing over the map's right side. */
 export function SideRack(): JSX.Element {
   return (
-    <aside class="side">
+    <aside class="side console" aria-label="Console">
       <div class="rackbar">
         <Nav />
       </div>
@@ -133,7 +148,7 @@ function panelTop(el: HTMLDivElement | null): void {
   if (el.style.getPropertyValue("--boxtop") !== v) el.style.setProperty("--boxtop", v);
 }
 
-/** What the nav opens: the teaser row (laptop), Julia's caption, and the tab's panel or its teaser card. On a phone the sheet holds this. */
+/** What the nav opens: Julia's caption, and the tab's panel or its teaser card. On a phone the sheet holds this. */
 export function RackBody(): JSX.Element {
   useData();
   switchWhenFormed();
@@ -159,7 +174,6 @@ export function RackBody(): JSX.Element {
   }, [tab, open, watching]);
   return (
     <>
-      <TeaserRow />
       <CaptionStrip />
       <ExplainSheet />
       <ConfirmSheet />

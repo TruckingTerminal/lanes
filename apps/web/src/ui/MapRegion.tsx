@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { fitMap, followed, mapPainted, maxZoom, mountMap, setZoom, zoomIndex, zoomLabel } from "../mapview.js";
+import { followed, mapPainted, maxZoom, mountMap, setZoom, zoomIndex, zoomLabel } from "../mapview.js";
 import { ROLLING } from "../copy.js";
 import { ASSETS, hasAsset } from "../mapart.js";
 import { bumpData, S, useData } from "../state.js";
@@ -14,9 +14,6 @@ export function MapView(): JSX.Element {
   const wrap = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   useEffect(() => mountMap(canvas.current!, wrap.current!, tip.current!), []);
-  useEffect(() => {
-    fitMap();
-  }, [S.layout]);
   return (
     <div class="mapwrap" ref={wrap}>
       <canvas id="map" ref={canvas} width={960} height={600} aria-label="Map of hubs and trucks" />

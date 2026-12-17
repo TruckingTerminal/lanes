@@ -30,7 +30,6 @@ export const TEST_BUILD = typeof __LANES_TEST__ !== "undefined" && __LANES_TEST_
 
 export type Session = LiveWorld | TestGame;
 export type { Tab } from "./tabs.js";
-export type Layout = "split" | "panel" | "map";
 /** The phone's sheet over the map (specs/first-ten-minutes.md, Layout): a strip with the state line, half, or full. */
 export type SheetStop = "strip" | "half" | "full";
 /** The first entry, before a company (specs/first-ten-minutes.md, S1): where the hub-choosing sheet stands; `beat` is how far through Julia's intro the welcome stage is. */
@@ -64,7 +63,6 @@ export const S = {
   screen: { kind: "title", menu: { kind: "connecting" } } as Screen,
   loadShare: 0,
   tab: "fleet" as Tab,
-  layout: "split" as Layout,
   sheet: "half" as SheetStop,
   /** The first entry's sheet, and the three ringed hubs, ranked once when it opens so they never shuffle under a thumb. */
   entry: { stage: "welcome" as EntryStage, beat: 0, hub: null as number | null, rings: null as number[] | null },
@@ -238,7 +236,7 @@ export const PER_WORLD = [
   "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [
-  "platform", "live", "test", "game", "screen", "loadShare", "tab", "layout", "sheet", "ratesEq", "guidePage", "savedTest",
+  "platform", "live", "test", "game", "screen", "loadShare", "tab", "sheet", "ratesEq", "guidePage", "savedTest",
   "titleNote", "testWatching", "onboard", "reporting", "reportKind", "speed", "toast", "theme",
 ] as const satisfies readonly (keyof typeof S)[];
 const blank = (v: unknown): unknown => (v instanceof Map ? new Map() : v instanceof Set ? new Set() : Array.isArray(v) ? [] : v !== null && typeof v === "object" ? structuredClone(v) : v);
@@ -541,10 +539,6 @@ export const isPhone = (): boolean => window.matchMedia(PHONE_QUERY).matches;
 export function setSheet(stop: SheetStop): void {
   if (S.sheet === stop) return;
   S.sheet = stop;
-  bumpData();
-}
-export function setLayout(l: Layout): void {
-  S.layout = l;
   bumpData();
 }
 export function selectTruck(id: number | null): void {

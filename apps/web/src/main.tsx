@@ -25,10 +25,13 @@ import { worldScope } from "./onboard.js";
 import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
 import { MemoryDb } from "./memdb.js";
-import { bumpData, bumpTick, feed, holdStill, isPhone, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setLayout, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type PaidCard, type Session, type TitleMenu } from "./state.js";
+import { bumpData, bumpTick, feed, holdStill, isPhone, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type PaidCard, type Session, type TitleMenu } from "./state.js";
 import { App } from "./ui/App.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { keyOwnedByField } from "./ui/fields.js";
+import { goTab, navKeyTab } from "./ui/Rack.js";
+import { closeConfirm } from "./ui/Confirm.js";
+import { closeHero, heroNow } from "./ui/HeroMoment.js";
 import { poachResult } from "./ui/panels/Staff.js";
 import { returnFor, saveVisit } from "./returncard.js";
 import { checkVersion } from "./version.js";
@@ -619,7 +622,8 @@ function wireKeys(): void {
   document.addEventListener("visibilitychange", () => document.hidden && persistTest(true));
   document.addEventListener("fullscreenchange", () => S.game && fitMap());
   document.addEventListener("webkitfullscreenchange", () => S.game && fitMap());
-  // F toggles full screen, + - 0 zoom the map, Esc restores the split layout; in the test world only, space pauses and 1–4 set the speed.
+  // F toggles full screen, + - 0 zoom the map, T L M O open the four tabs, Esc closes what stands on top; in the test world
+  // only, space pauses and 1–4 set the speed.
   document.addEventListener("keydown", (ev) => {
     // Never while a field holds focus (a text or number box, a select). Space or Enter on a button is the button's own
     // before a company has joined, and in the game only when Tab moved focus there (fields.tsx).
@@ -639,7 +643,12 @@ function wireKeys(): void {
       bumpData();
       return;
     }
-    if (ev.key === "Escape" && S.layout !== "split") setLayout("split");
+    if (ev.key === "Escape" && !ev.defaultPrevented && escapeTop()) return;
+    const navTab = ev.metaKey || ev.ctrlKey || ev.altKey ? null : navKeyTab(ev.key);
+    if (navTab) {
+      goTab(navTab);
+      return;
+    }
     if (g.kind !== "test") return;
     if (ev.key === " ") {
       S.speed = S.speed === 0 ? 2 : 0;
@@ -651,6 +660,27 @@ function wireKeys(): void {
       bumpData();
     }
   });
+}
+
+/**
+ * Escape closes the one thing standing on top, the nearest first: the menu under the three bars, the confirm card, the
+ * dispatcher's limits sheet, the standing ladder, the hero moment. The explain card and the pay card close on their own
+ * Escape (Explain.tsx, Rolling.tsx), so with either open this leaves the rest. True when it closed something.
+ */
+function escapeTop(): boolean {
+  const menu = document.querySelector("details.menudd[open]");
+  if (menu) {
+    menu.removeAttribute("open");
+    return true;
+  }
+  if (S.explain || document.querySelector(".delivered")) return false;
+  if (S.confirm) closeConfirm();
+  else if (S.limitsSheet !== null) S.limitsSheet = null;
+  else if (S.ladder !== null) S.ladder = null;
+  else if (heroNow()) closeHero();
+  else return false;
+  bumpData();
+  return true;
 }
 
 // --- The loop --------------------------------------------------------------------------------

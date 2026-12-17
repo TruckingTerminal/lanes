@@ -69,7 +69,8 @@ export const maxZoom = (): boolean => zoomIdx === levels().length - 1;
  */
 const fitK = () => {
   if (!cv || !art) return 1;
-  const contain = Math.min(cv.width / art.W, cv.height / art.H);
+  // On a laptop the fit is the part of the window the console and the news strip leave uncovered.
+  const contain = side ? Math.min(viewW() / art.W, viewH() / art.H) : Math.min(cv.width / art.W, cv.height / art.H);
   // Before a company (S1) the whole country fits, so every ringed city is in view (QA: cut at Kansas City on a phone).
   // On a phone, a margin, so a coast city's label isn't cut at the screen's edge (Seattle, Los Angeles).
   if (cv.height > cv.width) return S.game?.player ? Math.max(contain, (0.5 * cv.height) / art.H) : 0.9 * contain;
@@ -82,6 +83,34 @@ export function setMapInset(cssPx: number): void {
   clampPan();
 }
 const viewH = (): number => Math.max(1, (cv?.height ?? 1) - insetB);
+/**
+ * The laptop's console stands over the map's right side and the news strip over its foot: device pixels covered at the
+ * right (`insetR`) and the foot (`insetB`). The fit, the centre and the names keep to what is left; `side` marks that
+ * they apply (a phone's sheet sets only the foot, and its fit stays the whole canvas).
+ */
+let insetR = 0;
+let side = false;
+const viewW = (): number => Math.max(1, (cv?.width ?? 1) - insetR);
+/** The point the view centres on: the middle of the uncovered part on a laptop; on a phone the middle across, above the sheet. */
+const midX = (): number => viewW() / 2;
+export function setMapSide(rightCss: number, footCss: number, console: DOMRect | null = null, canvasLeft = 0, canvasTop = 0): void {
+  const dpr = window.devicePixelRatio || 1;
+  cover = console ? [Math.ceil((console.left - canvasLeft) * dpr), Math.ceil((console.top - canvasTop) * dpr), Math.floor(console.width * dpr), Math.floor(console.height * dpr)] : null;
+  const r = Math.round(rightCss * dpr);
+  const b = Math.round(footCss * dpr);
+  const on = rightCss > 0 || footCss > 0;
+  if (r === insetR && b === insetB && on === side) return;
+  const center = cv && art ? toWorld(midX(), viewH() / 2) : null;
+  insetR = r;
+  insetB = b;
+  side = on;
+  if (!cv || !art) return;
+  if (zoomIdx === 0) {
+    zf = zt = fitK();
+    anchor = null;
+  }
+  if (center) centerOn(center[0], center[1]);
+}
 const kScale = () => zf;
 const nearestLevel = (z: number): number => {
   const L = levels();
@@ -147,7 +176,7 @@ function buildArt(W: number, H: number, devW: number, devH: number): void {
   const g = S.game;
   if (!g || !cv) return;
   const old = art;
-  const center = old ? toWorld(cv.width / 2, cv.height / 2) : null;
+  const center = old ? toWorld(midX(), side ? viewH() / 2 : cv.height / 2) : null;
   const t0 = performance.now();
   art = buildMap(g.w.net.hubs, g.w.net.roads, W, H, g.w.net.places);
   lightsCv = null;
@@ -188,7 +217,7 @@ export function fitMap(): void {
     clearTimeout(buildTimer);
     buildTimer = window.setTimeout(() => buildArt(W, H, devW, devH), 200);
   } else if (cv.width !== devW || cv.height !== devH) {
-    const center = toWorld(cv.width / 2, cv.height / 2);
+    const center = toWorld(midX(), side ? viewH() / 2 : cv.height / 2);
     cv.width = devW;
     cv.height = devH;
     if (zoomIdx === 0) {
@@ -243,14 +272,15 @@ function clampPan(): void {
   const mw = (art?.W ?? 0) * k;
   const mh = (art?.H ?? 0) * k;
   const vh = viewH();
-  panX = mw <= cv.width ? -Math.round((cv.width - mw) / 2) : Math.round(Math.max(0, Math.min(mw - cv.width, panX)));
+  const vw = viewW();
+  panX = mw <= vw ? -Math.round((vw - mw) / 2) : Math.round(Math.max(0, Math.min(mw - vw, panX)));
   panY = mh <= vh ? -Math.round((vh - mh) / 2) : Math.round(Math.max(0, Math.min(mh - vh, panY)));
 }
 export function centerOn(wx: number, wy: number): void {
   if (!cv) return;
   anchor = null;
   vel = [0, 0];
-  panX = wx * kScale() - cv.width / 2;
+  panX = wx * kScale() - midX();
   panY = wy * kScale() - viewH() / 2;
   clampPan();
 }
@@ -270,7 +300,7 @@ export function flyTo(hub: number, instant = false): void {
 function startFly(now: number): void {
   if (flyPending === null || !cv || !art) return;
   const reduced = !moving();
-  fly = { hub: flyPending, t0: reduced || flyInstant ? now - FLY_MS : now, z0: zf, c0: toWorld(cv.width / 2, viewH() / 2) };
+  fly = { hub: flyPending, t0: reduced || flyInstant ? now - FLY_MS : now, z0: zf, c0: toWorld(midX(), viewH() / 2) };
   flyPending = null;
   anchor = null;
   vel = [0, 0];
@@ -286,7 +316,7 @@ function stepFly(now: number): void {
   zf = zt = Math.exp(Math.log(fly.z0) + (Math.log(z1) - Math.log(fly.z0)) * e);
   const cx = fly.c0[0] + (hx - fly.c0[0]) * e;
   const cy = fly.c0[1] + (hy - fly.c0[1]) * e;
-  panX = cx * zf - cv.width / 2;
+  panX = cx * zf - midX();
   panY = cy * zf - viewH() / 2;
   clampPan();
   if (p >= 1) {
@@ -307,7 +337,7 @@ function followTruck(): void {
   const p = t ? truckPoint(t) : null;
   if (!p) return;
   const k = kScale();
-  const tx = p[0] * k - cv.width / 2;
+  const tx = p[0] * k - midX();
   const ty = p[1] * k - viewH() / 2;
   panX += (tx - panX) * 0.15;
   panY += (ty - panY) * 0.15;
@@ -330,8 +360,8 @@ function zoomTo(target: number, ax?: number, ay?: number): void {
   const L = levels();
   zt = Math.max(L[0]!, Math.min(L[L.length - 1]!, target));
   zoomIdx = nearestLevel(zt);
-  const x = ax ?? cv.width / 2;
-  const y = ay ?? cv.height / 2;
+  const x = ax ?? midX();
+  const y = ay ?? (side ? viewH() / 2 : cv.height / 2);
   const [wx, wy] = toWorld(x, y);
   anchor = [wx, wy, x, y];
   vel = [0, 0];
@@ -665,14 +695,30 @@ function plate(ctx: CanvasRenderingContext2D, b: Box, fill: string, p: number): 
 const PLATE = "rgba(16,14,28,0.74)";
 
 let drawnOnce = false;
+/** The laptop's console on the canvas, in device pixels (x, y, w, h): nothing is painted under it. */
+let cover: [number, number, number, number] | null = null;
 export function drawMap(now: number): void {
+  const c = cover && cv ? cv.getContext("2d") : null;
+  if (c && cover) {
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, cv!.width, cv!.height);
+    c.rect(...cover);
+    c.clip("evenodd");
+  }
+  try {
+    paintMap(now);
+  } finally {
+    c?.restore();
+  }
+}
+function paintMap(now: number): void {
   // A world just shown (showGame resets the art) paints at once, not at the next resize: continuing a saved world with the
   // clock paused left the map on "Finding…" until the ticker's first reflow (QA, client batch 5). One build; fitMap is a
   // no-op while the window has no size yet.
   if (!art && cv && S.game) fitMap();
   // A canvas briefly zero-sized (a layout change mid-resize) can't be drawn on or drawn from (QA's console, 2026-11-02).
   if (!cv || !art || !S.game || !cv.width || !cv.height) return;
-  if (S.layout === "panel") return;
   // A phone's full sheet covers the map: no frames are drawn under it, once there is one (menu-system.md §5.4).
   if (drawnOnce && S.sheet === "full" && isPhone()) return;
   drawnOnce = true;
@@ -1007,14 +1053,15 @@ export function drawMap(now: number): void {
   };
   // A destination's name on its plate: above the mark, else below, right or left of it, wherever nothing is yet.
   const footY = viewH();
+  const VW = viewW();
   const tag = (name: string, X: number, Y: number, r: number, color: string) => {
     // A destination off the window is named at the edge nearest it, with an arrow its way.
-    const off = X < 0 || X > W || Y < 0 || Y > footY;
-    const text = off ? (X < W / 2 ? `← ${name}` : `${name} →`) : name;
+    const off = X < 0 || X > VW || Y < 0 || Y > footY;
+    const text = off ? (X < VW / 2 ? `← ${name}` : `${name} →`) : name;
     const tw = textWidth(text) * L;
     const gap = r + 4 * edge;
     if (off) {
-      const x = Math.round(Math.max(4 * L, Math.min(W - tw - 4 * L, X - tw / 2)));
+      const x = Math.round(Math.max(4 * L, Math.min(VW - tw - 4 * L, X - tw / 2)));
       const y = Math.round(Math.max(4 * L, Math.min(footY - 30 * L, Y)));
       const box: Box = [x - 3 * L, y - 2 * L, x + tw + 3 * L, y + 9 * L];
       plate(ctx, box, PLATE, edge);
@@ -1028,7 +1075,7 @@ export function drawMap(now: number): void {
       spots.push([X - tw / 2, Y - g - 7 * L], [X - tw / 2, Y + g], [X + g + 3 * L, Y - 3.5 * L], [X - g - 3 * L - tw, Y - 3.5 * L]);
     }
     const boxes = spots.map(([sx, sy]): Box => {
-      const x = Math.round(Math.max(4 * L, Math.min(W - tw - 4 * L, sx)));
+      const x = Math.round(Math.max(4 * L, Math.min(VW - tw - 4 * L, sx)));
       const y = Math.round(sy);
       return [x - 3 * L, y - 2 * L, x + tw + 3 * L, y + 9 * L];
     });
@@ -1363,7 +1410,7 @@ function drawHubLabels(ctx: CanvasRenderingContext2D, k: number, u: number, visi
   for (const l of w.loads.values()) if (l.status === "open") open.set(l.origin, (open.get(l.origin) ?? 0) + 1);
   const order = w.net.hubs.map((_, i) => i).sort((a, b) => (a === S.selHub ? -1 : b === S.selHub ? 1 : w.net.hubs[b]!.weight - w.net.hubs[a]!.weight));
   const badgeW = (count: string) => (textWidth(count) + 2) * L;
-  const W = cv!.width;
+  const W = viewW();
   const footY = viewH() - 6 * p;
   // Where each city's name would go, the biggest first; only cities on screen are named (a name pushed in from the edge
   // would point at nothing).

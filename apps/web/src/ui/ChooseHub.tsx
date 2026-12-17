@@ -9,10 +9,11 @@ import { H } from "../handlers.js";
 import { clearsNear, rateShown } from "../board.js";
 import { hubFacts, moodLine, youngMarketLine, rankStarters, seasonReading } from "../hubcard.js";
 import { iuliiaFirst } from "../iuliia.js";
-import { bumpData, S, TEST_BUILD, useData, type EntryStage } from "../state.js";
+import { bumpData, clockMin, isPhone, S, TEST_BUILD, useData, type EntryStage } from "../state.js";
 import { Btn, Card } from "./bits.js";
 import { Julia, IuliiaLine, SaidLine } from "./Walkthrough.js";
 import { flyTo } from "../mapview.js";
+import { ASSETS, hasAsset } from "../mapart.js";
 import { Portrait } from "./Loop.js";
 import { NameField, nameOf } from "./fields.js";
 import type { PortraitMood } from "../portrait.js";
@@ -116,8 +117,12 @@ function HubRow({ hub }: { hub: number }): JSX.Element {
 function HubPick({ hub, i }: { hub: number; i: number }): JSX.Element {
   const h = S.game!.w.net.hubs[hub]!;
   const line = STARTERS[h.id]?.short ?? hubFacts(S.game!.w, hub).character;
+  // On a laptop's console each of the three carries its city's painting, by day or by night as the clock stands.
+  const hour = (clockMin() / 60) % 24;
+  const pic = isPhone() ? null : [`cityviews/${h.id}-${hour >= 6 && hour < 19 ? "day" : "night"}.png`, `cityviews/${h.id}.png`].find(hasAsset);
   return (
-    <button type="button" class="hubpick" style={{ "--i": i } as JSX.CSSProperties} onClick={() => pickHome(hub)}>
+    <button type="button" class={cls("hubpick", pic && "withpic")} style={{ "--i": i } as JSX.CSSProperties} onClick={() => pickHome(hub)}>
+      {pic ? <img class="px hubpickpic" src={`${ASSETS}${pic}`} alt="" /> : null}
       <b>{h.name}</b>
       {line ? <span class="small">{line}</span> : null}
       <span class="hubgo" aria-hidden="true">›</span>

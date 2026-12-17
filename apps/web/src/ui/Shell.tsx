@@ -5,7 +5,7 @@ import { ordersWaitForHand } from "@lanes/engine";
 import { FEED } from "../copy.js";
 import { cls } from "../format.js";
 import { sheetLine } from "../logic.js";
-import { setMapInset } from "../mapview.js";
+import { setMapInset, setMapSide } from "../mapview.js";
 import { bumpData, PHONE_QUERY, S, setSheet, useData, type SheetStop, todaysTicker } from "../state.js";
 import { TierBadge } from "./Standing.js";
 import { Julia } from "./Walkthrough.js";
@@ -15,7 +15,7 @@ import { TopBar } from "./TopBar.js";
 
 /**
  * The game screen, as regions (the top bar, the map, the rack, the ticker, the toast) that a layout places.
- * The laptop's is the split board (S.layout narrows it to the map or the panel); the phone's is the map full
+ * The laptop's is the map full window with the console over its right side; the phone's is the map full
  * screen with the panel in a sheet over it and the nav at the bottom. No panel is forked to move between them.
  */
 export function GameScreen(): JSX.Element {
@@ -44,21 +44,45 @@ interface Regions {
   toast: JSX.Element;
 }
 
+/**
+ * The laptop: the map fills the window under the top bar, edge to edge; the console (the nav over the panel) stands over
+ * its right side, and the news strip runs along the map's foot left of it. The map's fit and centre keep to the part the
+ * two leave uncovered (mapview.ts setMapSide), measured whenever either changes size.
+ */
 function SplitLayout({ top, map, rack, ticker, toast }: Regions): JSX.Element {
-  const layout = S.layout;
+  const deck = useRef<HTMLElement>(null);
+  const strip = Boolean(S.game?.player);
+  useLayoutEffect(() => {
+    const el = deck.current;
+    if (!el) return;
+    const measure = () => {
+      // The deck starts under the bar (and the watching line, when there is one), whatever their height.
+      const bar = Math.max(0, ...[...document.querySelectorAll(".topbar, .watchbar")].map((b) => b.getBoundingClientRect().bottom));
+      if (bar && el.style.top !== `${bar}px`) el.style.top = `${bar}px`;
+      const d = el.getBoundingClientRect();
+      const con = el.querySelector(".console")?.getBoundingClientRect();
+      const foot = el.querySelector(".ticker")?.getBoundingClientRect();
+      // The console's own box, a few pixels in from its frame and shadow, is left unpainted under it.
+      const inner = con ? new DOMRect(con.left + 8, con.top + 8, Math.max(0, con.width - 16), Math.max(0, con.height - 16)) : null;
+      setMapSide(con ? Math.max(0, d.right - con.left) : 0, foot ? Math.max(0, d.bottom - foot.top) : 0, inner, d.left, d.top);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const n of el.querySelectorAll(".console, .ticker")) ro.observe(n);
+    for (const n of document.querySelectorAll(".topbar, .watchbar")) ro.observe(n);
+    return () => ro.disconnect();
+  }, [strip, S.testWatching]);
+  useEffect(() => () => setMapSide(0, 0), []);
   return (
     <>
       {top}
-      <main class={cls("board", layout)}>
-        <div hidden={layout === "panel"} style={{ minWidth: 0 }}>
-          {map}
-        </div>
-        <div hidden={layout === "map"} style={{ minWidth: 0 }}>
-          {rack}
-        </div>
+      <main class="deck" ref={deck}>
+        {map}
+        {rack}
+        {/* Before a company exists there is nothing to tick (S10). */}
+        {strip ? ticker : null}
       </main>
-      {/* Before a company exists there is nothing to tick (S10). */}
-      {S.game?.player ? ticker : null}
       {toast}
     </>
   );
@@ -218,12 +242,39 @@ function Ticker(): JSX.Element {
   useData();
   // Client batch 8b item 37: the company in view's lines. Client batch X2: today's, from midnight, as Today's are.
   const items = todaysTicker().slice(0, 8);
+  const strip = useRef<HTMLElement>(null);
+  const set = useRef<HTMLSpanElement>(null);
+  // One line; when it runs longer than the strip, it rolls slowly (Full only: page.html), a second copy following the first.
+  const [roll, setRoll] = useState(0);
+  useEffect(() => {
+    const el = strip.current;
+    const one = set.current;
+    if (!el || !one) return;
+    const f = () => setRoll(one.scrollWidth > el.clientWidth ? Math.round(one.scrollWidth) : 0);
+    f();
+    const ro = new ResizeObserver(f);
+    ro.observe(el);
+    ro.observe(one);
+    return () => ro.disconnect();
+  }, []);
+  const line = items.length ? items.map((t, i) => <span class={t.cls} key={i}>{t.text}</span>) : <span class="muted">{quiet()}</span>;
   return (
-    <footer class="ticker" aria-live="polite">
-      {items.length ? items.map((t, i) => <span class={t.cls} key={i}>{t.text}</span>) : <span class="muted">{quiet()}</span>}
+    <footer class="ticker" aria-live="polite" ref={strip}>
+      <div class={cls("tickrun", roll > 0 && "roll")} style={roll > 0 ? { "--tick-s": `${Math.max(12, roll / TICK_PX_S)}s` } : undefined}>
+        <span class="tickset" ref={set}>
+          {line}
+        </span>
+        {roll > 0 ? (
+          <span class="tickset" aria-hidden="true">
+            {line}
+          </span>
+        ) : null}
+      </div>
     </footer>
   );
 }
+/** The strip's roll, in CSS px a second: slow enough to read a line as it passes. */
+const TICK_PX_S = 36;
 
 function Toast(): JSX.Element | null {
   useData();
