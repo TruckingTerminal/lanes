@@ -10,7 +10,7 @@ import { LiveWorld, MS_PER_GAME_HOUR, type ActRecord, type DbLike, type WorldMet
 import { MemoryDb } from "../src/memdb.js";
 
 /**
- * The stage the shared checkpoint's tests play on (live-shared.test.ts, live-frozen.test.ts): one store, one clock, and
+ * The stage the shared checkpoint's tests play on (live-shared-1 and -2, live-frozen): one store, one clock, and
  * the pages open on them, each with its keeper.
  */
 export const MIN = MS_PER_GAME_HOUR / 60;
