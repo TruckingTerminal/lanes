@@ -372,6 +372,7 @@ export function Fleet(): JSX.Element {
   const w = S.game!.w;
   const trucks = myTrucks();
   const pending = ordersOf(w, me().id);
+  const phone = isPhone();
   return (
     <Panel title="Your fleet">
       {/* No truck to run: why, and the way on (ui/NoTrucks.tsx). */}
@@ -423,11 +424,14 @@ export function Fleet(): JSX.Element {
           </div>
         );
       })}
+      {/* Wave 8: on a phone the dispatcher's card stands above the trucks, on the tab's first screen; its one line says what
+          it does next. On a laptop the console has the room, and it stays under them. */}
+      {phone ? <DispatcherCard /> : null}
       {/* One truck: its cockpit. Several: a compact row each, the selected one open to its cockpit. */}
       {trucks.map((t) => (
         <TruckCard key={t.id} t={t} many={trucks.length > 1} />
       ))}
-      <DispatcherCard />
+      {phone ? null : <DispatcherCard />}
       <details class="fold cockfold yardfold">
         <summary class="tap40">{COCKPIT.yard}</summary>
         <CapsLine />
@@ -778,10 +782,8 @@ function TruckStage({ t, c }: { t: Truck; c: Company }): JSX.Element {
   const w = S.game!.w;
   const win = truckWindow(w, c, t);
   const rolling = (t.status === "loaded" || t.status === "toPickup" || t.status === "repositioning") && win.name === "road-golden";
-  const booked = recentStamp(`booked:${t.id}`);
   return (
-    <div class={cls("rigstage stamped", !rolling && "parked")}>
-      {booked ? <Stamp word={MENUS.stampBooked} id={booked} size={56} /> : null}
+    <div class={cls("rigstage", !rolling && "parked")}>
       <Window name={win.name} fallback="yard" />
       {win.rig ? <Rig eq={t.trailer} alt={`${TIER_NAME[t.tier]} with ${TRAILER_NAME[t.trailer]}`} /> : null}
     </div>
@@ -898,6 +900,8 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
   const homeFolded = home !== null && t.status !== "idle";
   // A truck in default keeps its lease line in view: it has gone wrong. Otherwise the terms fold.
   const termsShut = !inDefault;
+  const booked = recentStamp(`booked:${t.id}`);
+  const hasCrew = t.driverId > 0 || t.coDriverId > 0;
   const cockpit = (
     <>
       <div class="cockstage">
@@ -923,8 +927,14 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
         </div>
       </div>
       {termsShut ? null : <p class="muted">{kind}</p>}
-      {/* Who drives it, each a tap from their own page (ui/Person.tsx). */}
-      <CrewChips t={t} />
+      {/* Who drives it, and BOOKED landing beside them after Book now: the picture above carries the lane, the miles and the
+          ETA, so the stamp lands here, where it covers no word. */}
+      {hasCrew || booked ? (
+        <div class="row crewrow">
+          <CrewChips t={t} />
+          {booked ? <Stamp word={MENUS.stampBooked} id={booked} size={56} inline /> : null}
+        </div>
+      ) : null}
       <div class="cockfigs">
         <LoadPays t={t} />
         <HoursGauge t={t} />

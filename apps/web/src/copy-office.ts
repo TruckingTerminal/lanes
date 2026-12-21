@@ -4,6 +4,16 @@
  */
 export const OFFICE = {
   comingSoon: "Coming soon",
+  // The doors to what a stranger looks for (ui/More.tsx FindDoors): the CB radio, the news, a city's page.
+  find: "Find",
+  radio: "Radio",
+  news: "News",
+  cities: "Cities",
+  newsNone: "The first figures print at midnight",
+  cityFilter: "Find a city",
+  cityLoads: (n: number) => (n === 1 ? "1 load out" : `${n} loads out`),
+  cityHome: "home",
+  cityNone: "No city by that name.",
   opens: (when: string) => `Opens ${when}`,
   // Company: a trophy won in the last two days, else what the last days kept (the week's film, replay.ts weekSpec).
   trophy: (name: string) => `New trophy: ${name}`,

@@ -3,6 +3,8 @@ export const PEOPLE = {
   back: "Staff",
   backTo: (where: string) => where,
   openPage: (name: string) => `Open ${name}'s page`,
+  /** The page of the player's own driver: "Open your page", never "Open You's page". */
+  openYourPage: "Open your page",
   handleFrom: (handle: string, town: string) => (town ? `“${handle}” · from ${town}` : `“${handle}”`),
   you: "You",
   youRole: "Owner · driver and dispatcher",

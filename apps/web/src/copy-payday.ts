@@ -16,6 +16,11 @@ export const PAYDAY = {
   queue: (n: number, fd: string) => `${n} loads paid · ${fd} FD profit in all`,
   queueNext: (n: number) => `Next card (${n} more)`,
   closeAll: "Close all",
+  sumLoads: (n: number) => `${n} loads delivered`,
+  sumBest: (lane: string, fd: string) => `Best: ${lane}, ${fd}`,
+  sumList: (n: number) => `Each load (${n})`,
+  sumEach: "See each",
+  sumClear: "Clear all",
 
   monthProfit: "FD profit",
   monthKept: "FD kept",

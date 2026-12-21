@@ -526,7 +526,8 @@ describe("6: the pay card on a phone", () => {
     expect(page).toContain(".explainbody { padding-right: 6px; }");
     expect(page).toContain(".delivered { scroll-margin-top: 8px; }");
     const rolling = src("ui", "panels", "Rolling.tsx");
-    expect(count(rolling, "<LandInView k=")).toBe(2);
+    // The pay card, the profit card, and (wave 8) the summary that stands for a pile of them.
+    expect(count(rolling, "<LandInView k=")).toBe(3);
     expect(rolling).toContain('document.querySelector<HTMLElement>(".delivered")');
     expect(rolling).toContain("if (!isPhone() ||");
   });
@@ -564,8 +565,9 @@ describe("7: Julia shows a step while its subject is in front of the player", ()
     truck.loadId = null;
     const ui = src("ui", "Walkthrough.tsx");
     expect(ui).toContain('if (step.id === "haul") return haulSubject(g.w, c) ? "fleet" : null;');
-    expect(ui).toContain('if (!queued && step!.id === "haul" && !haulSubject(g.w, c)) return her() ?? bare(step!.mood);');
-    expect(ui).toContain('if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? bare(step!.mood);');
+    // Wave 8: with no subject in front, her next step shows (stepNext) before the bare What now?.
+    expect(ui).toContain('if (!queued && step!.id === "haul" && !haulSubject(g.w, c)) return her() ?? stepNext(step!.id) ?? bare(step!.mood);');
+    expect(ui).toContain('if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? stepNext(step!.id) ?? bare(step!.mood);');
     expect(ui).toContain("!skips.includes(x.id) && subjectHere(x)");
     expect(ui).toContain("if (step.id === \"haul\") return haulSubject(g.w, c);");
     expect(walkSteps(GAME_CONFIG).map((s) => s.id).slice(0, 4)).toEqual(["welcome", "board", "orders", "haul"]);

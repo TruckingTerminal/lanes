@@ -129,11 +129,105 @@ export function tonightLine(w: World, t: Truck, c: Company, stop: NonNullable<Ni
   return shoulderPointerShown(w, t, c) ? `${line} ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}` : line;
 }
 
-/** The last delivery's pay line (S7), on the Truck tab until OK. */
+/** From this many pay cards waiting (the open one with them), one summary stands in their place (PaySummary). */
+export const PAY_SUMMARY_FROM = 4;
+/** The most pay cards kept waiting; past it the oldest goes (main.tsx). */
+export const PAY_QUEUE_MAX = 60;
+
+/** The open pay card and those waiting behind it, oldest first. */
+const payCards = (): Shown[] => (S.delivered ? [S.delivered, ...S.paidQueue] : []);
+
+/** Whether the summary stands in the cards' place: past PAY_SUMMARY_FROM cards, until the player asks to see each. */
+export const summaryShown = (n: number, each: boolean): boolean => n >= PAY_SUMMARY_FROM && !each;
+
+/**
+ * The summary's figures: how many loads, their profit in all as the cards count it (payFigures), and the best one by its
+ * profit, the first of equals.
+ */
+export function paySummary(cards: readonly Shown[]): { n: number; profit: number; best: { i: number; from: string; to: string; profit: number } | null } {
+  let profit = 0;
+  let best: { i: number; from: string; to: string; profit: number } | null = null;
+  cards.forEach((d, i) => {
+    const p = payFigures(d).profit;
+    profit += p;
+    if (!best || p > best.profit) best = { i, from: d.from, to: d.to, profit: p };
+  });
+  return { n: cards.length, profit, best };
+}
+
+/** Opens one card from the summary: it shows first, the others wait behind it in their order, and the cards go one by one. */
+export function openPayCard(i: number): void {
+  const all = payCards();
+  const d = all[i];
+  if (!d) return;
+  S.delivered = d;
+  S.paidQueue = all.filter((_, j) => j !== i);
+  S.payEach = true;
+  bumpData();
+}
+
+/**
+ * Many loads paid at once (the clock run fast, or the player away for days): one card in the pay cards' place, with how
+ * many, the profit in all, the best one named, each load a row that opens its own card (and its Postcard), See each and
+ * Clear all.
+ */
+function PaySummary(): JSX.Element {
+  const cards = payCards();
+  const s = paySummary(cards);
+  const loss = !profitNotRed(s.profit);
+  return (
+    <Card class={cls("delivered payday paysum", loss && "loss")}>
+      <LandInView k="paysum" />
+      <div class="payhero">
+        <p class="payhead">
+          <span class="label">{PAYDAY.delivered}</span>
+        </p>
+        <div class="payrow">
+          <p class={cls("payfig", loss && "bad")}>
+            <span class="countup">{profitSigned(s.profit)}</span>
+            <span class="payunit">{loss ? PAYDAY.loss : PAYDAY.profit}</span>
+          </p>
+        </div>
+        {/* A count in Inter, never the display face (its 5 reads as an S). */}
+        <p class="paysumloads">{PAYDAY.sumLoads(s.n)}</p>
+        {s.best ? <p class="small paysumbest">{PAYDAY.sumBest(PAYDAY.lane(s.best.from, s.best.to), profitSigned(s.best.profit))}</p> : null}
+      </div>
+      <div class="payacts">
+        <div class="row">
+          <Btn primary class="paynext" onClick={() => openPayCard(0)}>
+            {PAYDAY.sumEach}
+          </Btn>
+          <Btn ghost onClick={() => closePayCard(true)}>
+            {PAYDAY.sumClear}
+          </Btn>
+        </div>
+      </div>
+      <details class="fold cockfold payfold">
+        <summary class="tap40">{PAYDAY.sumList(s.n)}</summary>
+        <div class="paysumlist">
+          {cards.map((d, i) => {
+            const p = payFigures(d).profit;
+            return (
+              <button type="button" class="paysumrow" key={d.key ?? i} onClick={() => openPayCard(i)}>
+                <span class="paysumlane">{PAYDAY.lane(d.from, d.to)}</span>
+                <b class={profitNotRed(p) ? "good" : "bad"}>{profitSigned(p)}</b>
+                <span aria-hidden="true">›</span>
+              </button>
+            );
+          })}
+        </div>
+      </details>
+      <StepMoment only="paid" />
+    </Card>
+  );
+}
+
+/** The last delivery's pay line (S7), on the Truck tab until OK; past PAY_SUMMARY_FROM cards, their summary. */
 export function DeliveredCard(): JSX.Element | null {
   useData();
   const shown = S.delivered;
   if (!shown) return null;
+  if (summaryShown(1 + S.paidQueue.length, S.payEach)) return <PaySummary />;
   // The card's figures in whole FD that add line by line to Yours (rolling.ts wholeLine); the guide's costs step reads the same.
   const d = { ...shown, line: wholeLine(shown.line) };
   const minus = (x: number) => `−${fdFull(x)}`;
@@ -263,6 +357,8 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
 export function closePayCard(all = false): void {
   S.delivered = all ? null : (S.paidQueue.shift() ?? null);
   if (all) S.paidQueue = [];
+  // The last card gone, the next pile starts as a summary again.
+  if (!S.delivered) S.payEach = false;
   bumpData();
   // Page batch P16, item 3: Julia's step on this tab, out of view behind the pay card, comes under the bar.
   if (!S.delivered) stepIntoView();
@@ -272,6 +368,7 @@ export function closePayCard(all = false): void {
 function openNextLoad(t: Truck): void {
   S.delivered = null;
   S.paidQueue = [];
+  S.payEach = false;
   // On a phone the sheet rises to full, so the load's card and its Book now stand in view together.
   if (isPhone()) setSheet("full");
   selectTruck(t.id);

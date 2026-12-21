@@ -8,7 +8,7 @@ import { buildLights, buildMap, hash, headingDir, localHour, skyAt, sunTimes, tr
 import { TRUCK_SCALE, truckFrame } from "./assets.js";
 import { CITY_SCALE, citySprite, drawRain, drawSnow, hasPaintedMap, MAP_H, MAP_W, mapLevel, mapSurround, seasonOf, spriteFrame, TOWN_SCALE, townKindAt, townSprite, vfxSprite, type Season } from "./mapart.js";
 import { weatherAt, weatherLabel, type Weather } from "./weather.js";
-import { bumpData, clockMin, isPhone, myTrucks, S, selectTruck, setTab, SPEEDS } from "./state.js";
+import { bumpData, clockMin, isPhone, mapStripShown, myTrucks, S, selectTruck, setTab, SPEEDS } from "./state.js";
 import { hasTwo, kindInView, switchCompany } from "./companies.js";
 import { rankStarters } from "./hubcard.js";
 import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
@@ -739,7 +739,7 @@ function paintMap(now: number): void {
   // A canvas briefly zero-sized (a layout change mid-resize) can't be drawn on or drawn from (QA's console, 2026-11-02).
   if (!cv || !art || !S.game || !cv.width || !cv.height) return;
   // A phone's full sheet covers the map: no frames are drawn under it, once there is one (menu-system.md §5.4).
-  if (drawnOnce && S.sheet === "full" && isPhone()) return;
+  if (drawnOnce && S.sheet === "full" && isPhone() && !mapStripShown()) return;
   drawnOnce = true;
   startFly(now);
   if (fly) stepFly(now);

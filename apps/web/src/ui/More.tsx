@@ -1,8 +1,9 @@
 import type { JSX } from "preact";
+import { useState } from "preact/hooks";
 import { firstLoadLocked, tabLocked } from "../tutorial.js";
 import { iconUrl } from "../art.js";
 import { iconPiece, KitIcon } from "./KitIcon.js";
-import { bumpData, openIntel, S, setTab, useData, visited } from "../state.js";
+import { bumpData, isPhone, openIntel, S, setSheet, setTab, useData, visited } from "../state.js";
 import { TABS, tabDef, tabOpen, teaserTabs, type Tab } from "../tabs.js";
 import { standingShown } from "../standingui.js";
 import { Btn, Panel } from "./bits.js";
@@ -20,6 +21,11 @@ import { OFFICE_SMALL, OFFICE_TABS, officeLines, TILE_WINDOW } from "../office.j
 import { OFFICE } from "../copy-office.js";
 import { kindInView } from "../companies.js";
 import { TAB_OWNER } from "../tabowner.js";
+import { frontPage } from "../news.js";
+import { hubWithState } from "../limitsui.js";
+import { openLoadsAt } from "../logic.js";
+import { RadioLog } from "./panels/Economy.js";
+import { tabTop } from "./Walkthrough.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -77,6 +83,7 @@ export function More(): JSX.Element {
   const mine = all.filter((id) => !theirs.includes(id));
   return (
     <Panel title="More">
+      <FindDoors />
       <nav class="office" aria-label="More" onKeyDown={tileKeys}>
         {mine.map(tile)}
       </nav>
@@ -105,6 +112,87 @@ export function More(): JSX.Element {
         </>
       ) : null}
     </Panel>
+  );
+}
+
+/**
+ * What a stranger looks for, one tap from More: the CB radio's last lines, the news (Economy's front page, or its teaser with
+ * the day it opens) and every city, each opening its page over the map. Doors only: the radio, the news and the cities stay
+ * where they are (the map's bubbles, Economy, a tap on the map).
+ */
+function FindDoors(): JSX.Element {
+  const g = S.game!;
+  const [open, setOpen] = useState<"radio" | "cities" | null>(null);
+  const flip = (k: "radio" | "cities") => setOpen(open === k ? null : k);
+  const econ = tabOpen("economy", g.w, g.carrier ?? g.player);
+  const fp = econ ? frontPage(g.w) : null;
+  const news = econ ? (fp?.headline ?? OFFICE.newsNone) : OFFICE.opens(tabDef("economy").teaser!.opens(g.w));
+  return (
+    <section class="finddoors" aria-label={OFFICE.find}>
+      <div class="findrow" role="group" aria-label={OFFICE.find}>
+        <button type="button" class={cls("finddoor", open === "radio" && "on")} aria-expanded={open === "radio"} onClick={() => flip("radio")}>
+          {OFFICE.radio}
+        </button>
+        <button
+          type="button"
+          class="finddoor"
+          title={news}
+          onClick={() => {
+            setTab("economy");
+            tabTop();
+          }}
+        >
+          {OFFICE.news}
+        </button>
+        <button type="button" class={cls("finddoor", open === "cities" && "on")} aria-expanded={open === "cities"} onClick={() => flip("cities")}>
+          {OFFICE.cities}
+        </button>
+      </div>
+      {open === "radio" ? <RadioLog open /> : open === "cities" ? <CityList /> : <p class="small muted findnews">{OFFICE.news}: {news}</p>}
+    </section>
+  );
+}
+
+/** Opens a city's page over the map; on a phone the sheet drops to its strip so the page stands in view (as a tap on the map does). */
+export function openCityPage(hub: number): void {
+  S.cityView = hub;
+  S.townView = null;
+  if (isPhone()) setSheet("strip");
+  bumpData();
+}
+
+/** Every city, home first, then by name, with its loads out now; a filter for a name. A tap opens its page. */
+function CityList(): JSX.Element {
+  const g = S.game!;
+  const w = g.w;
+  const home = (g.carrier ?? g.player)?.homeHub ?? null;
+  const [q, setQ] = useState("");
+  const all = w.net.hubs.map((_, i) => ({ i, name: hubWithState(w, i) }));
+  const want = q.trim().toLowerCase();
+  const rows = all
+    .filter((x) => !want || x.name.toLowerCase().includes(want))
+    .sort((a, b) => (a.i === home ? -1 : b.i === home ? 1 : a.name.localeCompare(b.name)));
+  return (
+    <div class="citylist">
+      <input type="search" class="cityfind" placeholder={OFFICE.cityFilter} aria-label={OFFICE.cityFilter} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      {rows.length ? (
+        <ul class="cblist">
+          {rows.map((x) => (
+            <li key={x.i}>
+              <button type="button" class="linkrow cityrow" onClick={() => openCityPage(x.i)}>
+                <span>
+                  {x.name}
+                  {x.i === home ? <span class="muted"> · {OFFICE.cityHome}</span> : null}
+                </span>
+                <span class="cblistsign">{OFFICE.cityLoads(openLoadsAt(x.i).length)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="muted small">{OFFICE.cityNone}</p>
+      )}
+    </div>
   );
 }
 

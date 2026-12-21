@@ -6,7 +6,7 @@ import { FEED } from "../copy.js";
 import { cls } from "../format.js";
 import { sheetLine } from "../logic.js";
 import { setMapInset, setMapSide } from "../mapview.js";
-import { bumpData, PHONE_QUERY, S, setSheet, useData, type SheetStop, todaysTicker } from "../state.js";
+import { bumpData, MAP_STRIP_PX, mapStripShown, PHONE_QUERY, S, setSheet, useData, type SheetStop, todaysTicker } from "../state.js";
 import { TierBadge } from "./Standing.js";
 import { Julia } from "./Walkthrough.js";
 import { MapView } from "./MapRegion.js";
@@ -107,9 +107,25 @@ function PhoneLayout(): JSX.Element {
 }
 
 const STOPS: SheetStop[] = ["strip", "half", "full"];
-/** The sheet's height in px at a stop, given the room between the top strip and the nav. */
+/** The sheet's height in px at a stop, given the room between the top strip and the nav; full leaves the map strip where it shows. */
 function stopPx(stop: SheetStop, room: number): number {
-  return stop === "strip" ? Math.min(88, room) : stop === "half" ? Math.round(room / 2) : room;
+  return stop === "strip" ? Math.min(88, room) : stop === "half" ? Math.round(room / 2) : mapStripShown() ? Math.max(Math.round(room / 2), room - MAP_STRIP_PX) : room;
+}
+
+/** How long after the sheet folds or unfolds by a scroll before another scroll may move it (a flick sends many events). */
+const FOLD_GAP_MS = 450;
+/** A pull at the top unfolds only once the panel has stood at its top this long (a scroll up that reaches it keeps going). */
+const TOP_REST_MS = 350;
+/** A finger's travel, in CSS px, that reads as a scroll of the panel rather than a tap. */
+const TOUCH_TRAVEL = 14;
+
+/**
+ * Page batch: the panel gets the room. Which way a scroll of the panel moves the sheet: down the panel at half folds the
+ * map (full); a pull down at the top of a full panel, once it has rested there, unfolds it (half); otherwise none.
+ */
+export function foldFor(stop: SheetStop, down: boolean, atTopFor: number | null): SheetStop | null {
+  if (down) return stop === "half" ? "full" : null;
+  return stop === "full" && atTopFor !== null && atTopFor >= TOP_REST_MS ? "half" : null;
 }
 
 /**
@@ -124,11 +140,30 @@ function Sheet(): JSX.Element {
   const [live, setLive] = useState<number | null>(null);
   const room = () => (el.current?.parentElement ? roomPx(el.current.parentElement) : window.innerHeight - 100);
   // The map keeps what it centres on above the sheet once the sheet settles (and nothing hidden when it goes).
+  const strip = mapStripShown();
   useEffect(() => {
     setMapInset(stopPx(S.sheet, room()));
     // At strip height the sheet shows its top, Julia's caption, wherever the panel was scrolled to.
     if (S.sheet === "strip") el.current?.querySelector(".sheetbody")?.scrollTo({ top: 0 });
-  }, [S.sheet]);
+  }, [S.sheet, strip]);
+  // The map folds to its strip as the panel is scrolled, and comes back with a pull down at the panel's top: a wheel or a
+  // finger on the panel (foldFor). Never during a drag of the handle, and once a gesture.
+  const folded = useRef(0);
+  const topSince = useRef<number | null>(0);
+  const touch = useRef<{ y: number; fired: boolean } | null>(null);
+  const fold = (down: boolean) => {
+    const now = performance.now();
+    if (live !== null || drag.current || now - folded.current < FOLD_GAP_MS) return;
+    const to = foldFor(S.sheet, down, topSince.current === null ? null : now - topSince.current);
+    if (!to) return;
+    folded.current = now;
+    setSheet(to);
+  };
+  const scrolled = (ev: Event) => {
+    const top = (ev.currentTarget as HTMLElement).scrollTop <= 0;
+    if (!top) topSince.current = null;
+    else topSince.current ??= performance.now();
+  };
   useEffect(() => () => setMapInset(0), []);
   // Batch M2 (QA: the sheet animated its height; the menu system §2.1 and §5.4: motion is transform and opacity only).
   // A snap changes the sheet's height once, and the move is a translate: growing, it takes its new height at once and
@@ -185,7 +220,7 @@ function Sheet(): JSX.Element {
     if (!d) return;
     const dy = d.y - ev.clientY;
     if (d.now === null && Math.abs(dy) <= 4) return;
-    d.now = Math.max(stopPx("strip", room()), Math.min(room(), d.h + dy));
+    d.now = Math.max(stopPx("strip", room()), Math.min(stopPx("full", room()), d.h + dy));
     setLive(d.now);
   };
   const up = () => {
@@ -202,13 +237,28 @@ function Sheet(): JSX.Element {
     setSheet(STOPS.reduce((best, s) => (Math.abs(stopPx(s, r) - h) < Math.abs(stopPx(best, r) - h) ? s : best), "half" as SheetStop));
   };
   return (
-    <section ref={el} class={cls("sheet", S.sheet, `ontab-${S.tab}`, live !== null && "dragging")} style={live !== null ? { height: `${live}px` } : undefined} aria-label="Panel">
+    <section ref={el} class={cls("sheet", S.sheet, `ontab-${S.tab}`, strip && "mapstrip", live !== null && "dragging")} style={live !== null ? { height: `${live}px` } : undefined} aria-label="Panel">
       <div class="sheethandle" role="button" aria-label="Drag to resize; tap to open or close" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <span class="grip" aria-hidden="true" />
         <span class="sheetline">{sheetLine()}</span>
       </div>
       <div
         class="sheetbody"
+        onScroll={scrolled}
+        onWheel={(ev) => {
+          if (Math.abs(ev.deltaY) > 2) fold(ev.deltaY > 0);
+        }}
+        onTouchStart={(ev) => {
+          touch.current = ev.touches.length === 1 ? { y: ev.touches[0]!.clientY, fired: false } : null;
+        }}
+        onTouchMove={(ev) => {
+          const t = touch.current;
+          if (!t || t.fired || ev.touches.length !== 1) return;
+          const dy = t.y - ev.touches[0]!.clientY;
+          if (Math.abs(dy) < TOUCH_TRAVEL) return;
+          t.fired = true;
+          fold(dy > 0);
+        }}
         onClick={(ev) => {
           // At strip height her caption is face · text · What now? (guidance-ux.md section 1): a tap on the face or
           // the text raises the sheet to half, where her own button is.

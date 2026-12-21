@@ -26,7 +26,7 @@ import { lessonNow, stripNeed } from "../stripnow.js";
 import { Loop } from "./Loop.js";
 import { CompanySoFar, milestoneHeld, MilestoneLine, milestoneScope } from "./Milestones.js";
 import { Switch } from "./fields.js";
-import { WhatNowAnswer, WhatNowChip } from "./WhatNow.js";
+import { stepAnswer, WhatNowAnswer, WhatNowChip } from "./WhatNow.js";
 import { ReturnCard } from "./ReturnCard.js";
 import { kindInView } from "../companies.js";
 import { boardBeats, boardShown } from "../sitsui.js";
@@ -688,13 +688,20 @@ function momentHere(step: WalkStep): boolean {
   if (S.onboard.seen.includes(stepKey(g.w, c, `say:${step.id}`)) || currentStep()?.id !== step.id) return false;
   // The law (guidance-ux.md section 1's table): at the company's first inspection, on Truck, or on the first visit to
   // Company, whichever comes first; never on Truck merely because the step is current.
-  if (step.id === "law") return S.tab === "company" || (S.tab === "fleet" && c.safety.inspections.length > 0);
+  // Wave 8 (a weigh-station lesson stood on Truck ten days): on Truck only while the inspection is fresh (lawFresh); after
+  // that its moment has passed there, and it waits on Company and on her tab.
+  if (step.id === "law") return S.tab === "company" || (S.tab === "fleet" && lawFresh(c.safety.inspections, dayOf(g.w.t, g.w.cfg)));
   if (S.tab !== ((step.at ?? step.tab) as Tab)) return false;
   if (step.id === "board" || step.id === "welcome") return false; // the arrival line and the board's own first visit say these
   if (step.id === "haul") return haulSubject(g.w, c);
   if (step.id === "paid") return S.delivered !== null;
   return true;
 }
+
+/** How many game days after an inspection "The law" may play on the Truck tab, the inspection still in mind. */
+export const LAW_MOMENT_DAYS = 1;
+/** Whether the company's last inspection (its day, safety.inspections) is fresh enough for "The law" to play on Truck. */
+export const lawFresh = (inspections: readonly number[], today: number): boolean => inspections.length > 0 && today - inspections[inspections.length - 1]! <= LAW_MOMENT_DAYS;
 
 /** When each unasked line first showed in this sitting, by key. */
 const lineSince = new Map<string, number>();
@@ -926,18 +933,36 @@ export function Caption(): JSX.Element | null {
       </div>
     ) : null;
   };
-  if (!step && !queued) return her() ?? bare();
+  // Wave 8 (the first-timer: after "Yours... Next" she shrank to What now?, and only a tap on it said there was a step 3):
+  // with nothing else to say, her next step as What now? would give it, with its way there; never a step she is already on
+  // or one the player hid.
+  const stepNext = (not: string | null, mood: Mood = "point"): JSX.Element | null => {
+    if (firstLoadLocked(g.w, c)) return null;
+    const a = stepAnswer();
+    if (!a || a.id === not || seen(`hide:${a.id}`) || skips.includes(a.id)) return null;
+    return (
+      <div class="caption iuliia">
+        <Julia mood={mood} size={96} />
+        <span class="small">{a.action}</span>
+        <Btn sm class="stepgo" onClick={a.go}>
+          {a.button}
+        </Btn>
+        <WhatNowChip />
+      </div>
+    );
+  };
+  if (!step && !queued) return her() ?? stepNext(null) ?? bare();
   // "You won one" waits for the win: the board step ticks on the bid itself, twelve hours before the round clears.
   // (A bid alone retires the arrival line, but this line needs the load itself.)
   // Page batch P11, item 7: a truck on a job (haulSubject), not a delivery alone. "Getting paid" unsaid waits for a pay card
   // open (its moment plays in the card, StepMoment); with the card closed it says nothing in the caption, and its Do line
   // comes once it has been said.
-  if (!queued && step!.id === "haul" && !haulSubject(g.w, c)) return her() ?? bare(step!.mood);
-  if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? bare(step!.mood);
+  if (!queued && step!.id === "haul" && !haulSubject(g.w, c)) return her() ?? stepNext(step!.id) ?? bare(step!.mood);
+  if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? stepNext(step!.id) ?? bare(step!.mood);
   // The line on show: the next step in the queue, else the current one; its seconds start when it shows.
   const st = (queued ?? step)!;
   // A lesson the company can't act on today (stripnow.ts) stays on her tab and its own screen; the strip folds.
-  if (!lessonNow(st, g.w, c)) return her(st.mood) ?? bare(st.mood);
+  if (!lessonNow(st, g.w, c)) return her(st.mood) ?? stepNext(st.id) ?? bare(st.mood);
   if (stepShown?.id !== st.id || stale) {
     stepShown = { id: st.id, at: now, scope, wt: g.w.t };
     setTimeout(bumpData, showMs + 50);

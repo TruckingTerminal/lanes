@@ -108,7 +108,8 @@ export const NAV_KEYS = ["T", "L", "M", "O"] as const;
 export function goTab(id: Tab): void {
   // The producer's amendment (page batch P16): a tab tap raises the sheet and never lowers it; a sheet dragged to full
   // height dropped to half at each tab tap, and the tab opened on a third of the screen.
-  if (isPhone()) S.sheet = id === "loads" || S.sheet === "full" ? "full" : "half";
+  // Wave 8: on a phone the panel gets the room: Truck opens with the map folded to its strip, the truck in view there.
+  if (isPhone()) S.sheet = id === "loads" || id === "fleet" || S.sheet === "full" ? "full" : "half";
   setTab(id);
   tabTop();
 }

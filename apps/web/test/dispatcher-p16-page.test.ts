@@ -721,7 +721,8 @@ describe("the producer's amendments", () => {
 
   it("a tab tap raises the phone's sheet and never lowers it, and a tab opened at Julia's step opens it full", () => {
     const rack = readFileSync(new URL("../src/ui/Rack.tsx", import.meta.url), "utf8");
-    expect(rack).toContain('if (isPhone()) S.sheet = id === "loads" || S.sheet === "full" ? "full" : "half";');
+    // Wave 8: Truck opens full too (the map folded to its strip), as Loads does.
+    expect(rack).toContain('if (isPhone()) S.sheet = id === "loads" || id === "fleet" || S.sheet === "full" ? "full" : "half";');
     const walk = readFileSync(new URL("../src/ui/Walkthrough.tsx", import.meta.url), "utf8");
     expect(walk).toContain('if (step && isPhone()) setSheet("full");');
   });

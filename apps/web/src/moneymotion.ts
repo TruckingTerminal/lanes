@@ -70,18 +70,32 @@ function spark(from: DOMRect, to: DOMRect, done: () => void): void {
     ],
     { duration: SPARK_MS, easing: "cubic-bezier(.45,0,.25,1)", fill: "forwards" },
   );
-  anim.onfinish = () => {
+  // The coin goes when its flight ends, and by the clock too: where frames don't run (a hidden tab, a busy page) the
+  // animation's end never comes, and the coin sat on the cash figure.
+  let gone = false;
+  const end = () => {
+    if (gone) return;
+    gone = true;
+    anim.cancel();
     el.remove();
     done();
   };
+  anim.onfinish = end;
+  setTimeout(end, SPARK_MS + 120);
 }
+
+/** Pay landings queued and not yet played: one waiting is enough, the glow says the cash moved (no coins in a row at speed). */
+let payWaiting = 0;
 
 /** A pay landing on the stage: the spark from `fromEl` (the toast's figure) to the cash, then the glow. */
 export function payLanding(fromEl: () => Element | null): void {
+  if (payWaiting > 0) return;
+  payWaiting++;
   stage.add({
     kind: "pay",
     maxMs: 1600,
     play: (done) => {
+      payWaiting = Math.max(0, payWaiting - 1);
       if (motion() !== "full") return glow(done);
       setTimeout(() => {
         const from = fromEl()?.getBoundingClientRect();

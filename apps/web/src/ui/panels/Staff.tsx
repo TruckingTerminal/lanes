@@ -459,7 +459,7 @@ function Roster(): JSX.Element {
   const ownerTruck = owner?.truckId ? w.trucks[owner.truckId - 1] : undefined;
   const youCard = (
     <section class="card crewcard you">
-      <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openPage(PEOPLE.you)} onClick={() => owner && openPerson(owner.id)} disabled={!owner}>
+      <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openYourPage} onClick={() => owner && openPerson(owner.id)} disabled={!owner}>
         {/* The owner's own face, the look picked at first entry (QA's Dealer replay: it was always the man's). */}
         <Face file={owner ? staffFace(owner) : "driver-m1"} />
         <div class="crewwho">

@@ -177,6 +177,8 @@ export const S = {
   delivered: null as null | PaidCard,
   /** Pay cards that landed while one was open, oldest first: each opens in turn as the one before it is closed. */
   paidQueue: [] as PaidCard[],
+  /** Past PAY_SUMMARY_FROM cards one summary stands in their place (ui/panels/Rolling.tsx PaySummary); true once the player asks to see each. */
+  payEach: false,
   /** Money's dot: what's new there since the last visit, a delivery's invoice or pay that landed (QA item 8: a lease has no invoices). */
   moneyDot: false as false | "invoice" | "paid",
   /** The lane each invoice was for, by receivable id, as this page saw the deliveries (Money's "Load" column). */
@@ -235,7 +237,7 @@ export const PER_WORLD = [
   "entry", "selTruck", "selHub", "cityView", "townView", "openLoad", "handBids", "bookedLoads", "idleFrom", "handLoads", "bookedBe",
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "person", "homeNow",
-  "delivered", "paidQueue", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
+  "delivered", "paidQueue", "payEach", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
   "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [
@@ -571,6 +573,13 @@ export function setTab(tab: Tab): void {
 /** The phone layout's breakpoint: under 900 px the map fills the screen and the panel rides in a sheet. */
 export const PHONE_QUERY = "(max-width: 899px)";
 export const isPhone = (): boolean => window.matchMedia(PHONE_QUERY).matches;
+/**
+ * The phone's map strip: on the Truck tab the full sheet stops this many CSS px under the top bar, so the map folds to a
+ * strip that keeps the truck in view (the map follows it there) rather than going away.
+ */
+export const MAP_STRIP_PX = 112;
+/** Whether the full sheet keeps the map strip now: the Truck tab of a company (before one, the sheet is the hub choice). */
+export const mapStripShown = (): boolean => S.tab === "fleet" && !!S.game?.player;
 export function setSheet(stop: SheetStop): void {
   if (S.sheet === stop) return;
   S.sheet = stop;

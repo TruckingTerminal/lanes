@@ -288,12 +288,12 @@ function NewsChart({ values, unit }: { values: number[]; unit: string }): JSX.El
   );
 }
 
-/** The CB radio's last lines (radio.ts), newest first; a tap opens what a line is about. */
-function RadioLog(): JSX.Element {
+/** The CB radio's last lines (radio.ts), newest first; a tap opens what a line is about. Here, and as More's Radio door. */
+export function RadioLog({ open = false }: { open?: boolean }): JSX.Element {
   // The order they happened in, newest first.
   const lines = [...saidLines(S.game!.w)].sort((a, b) => b.t - a.t);
   return (
-    <details class="fold cockfold newsfold cblog">
+    <details class="fold cockfold newsfold cblog" open={open}>
       <summary>{RADIO_WORDS.foldTitle(lines.length)}</summary>
       {radioOn() ? null : <p class="muted small">{RADIO_WORDS.off}</p>}
       {lines.length ? (

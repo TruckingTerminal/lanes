@@ -219,8 +219,11 @@ tbody tr.open td { background: color-mix(in srgb, var(--accent) 10%, transparent
 .cockstage .rigstage { width: 100%; }
 .cockstage .rigstage .window { aspect-ratio: 5 / 2; }
 .cockover { position: absolute; left: 0; right: 0; top: 0; display: grid; gap: 4px; padding: 8px 10px 28px; color: #fff; background: linear-gradient(to bottom, rgba(10, 6, 14, 0.85) 0, rgba(10, 6, 14, 0.72) 70%, transparent 100%); text-shadow: 0 1px 2px #000; }
-/* The BOOKED stamp lands on the trailer's side, clear of the truck's name, route and miles. */
-.cockpit .stamp:not(.inline) { left: 24%; top: 38%; }
+/* The BOOKED stamp lands in the crew's row under the picture, right of the driver: the picture's words (the lane, the miles,
+   the ETA) fill it to its foot on a phone, so there it covered "mi to go". */
+.crewrow { flex-wrap: nowrap; align-items: center; justify-content: space-between; min-height: 44px; }
+.crewrow .stamp.inline { margin: -6px 10px -6px auto; }
+.crewrow .stamp.inline .stampword { font-size: 11px; }
 .cockname { margin: 0; font-size: 12px; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cockroute { display: grid; gap: 5px; }
 .cockroute .cocklane { font-size: 17px; font-weight: 600; line-height: 1.25; }
@@ -1250,14 +1253,22 @@ html[data-motion="calm"] .mktpick { animation: mkt-fade 120ms var(--ease-out) bo
 .capstrip.yield .caption > .portrait { display: none; }
 /* With her card below and no What now? yet (before a company stands), the strip has nothing to hold. */
 .capstrip.yield:not(:has(button)) { display: none; }
+/* One Julia at a time: while her strip's line waits on its answer (a primary button), her step's card under it waits too. */
+.capstrip:has(.caption .btn.primary) ~ .panelbox > .walk.moment { display: none; }
 .capmore { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
 .capstrip:has(.btn.primary, .caption.whatnow, .returncard) .capmore { display: none; }
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption { flex-wrap: nowrap; align-items: center; min-height: 44px; padding-right: 0; cursor: pointer; }
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .portrait { width: 32px; height: 32px; }
-.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .small { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .small { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: normal; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack { flex: 1 1 0; min-width: 0; }
-.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack > :not(:first-child), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .btn:not(.whatnowchip), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption > .grow, .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .capx { display: none; }
+/* In a stacked line (a milestone's) the text runs down the stack, not across it: no basis of 0 that folds it to nothing. */
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack > .small { flex: none; }
+.capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .stack > :not(:first-child), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .btn:not(.whatnowchip, .stepgo), .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption > .grow, .capstrip.shut:not(:has(.btn.primary, .caption.whatnow, .returncard)) .caption .capx { display: none; }
 .capstrip.shut .caption .whatnowchip { flex: none; }
+/* Wave 8: her next step keeps its way there in the shut strip, in What now?'s place (the answer would be the same step). */
+.capstrip.shut .caption .stepgo { flex: none; }
+.capstrip.shut .caption:has(.stepgo) .whatnowchip { display: none; }
+.capmore.capword { min-width: 0; padding: 0 6px; font: 600 11px/1 var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
 /* Her face in the strip is the slim lines' size even when a line waits on an answer and stands open. */
 .capstrip .caption.iuliia .portrait.lg { width: 56px; height: 56px; }
 html[data-motion="full"] .capstrip.open .caption > :not(.portrait) { animation: fold-in 200ms var(--ease-out) both; }
@@ -1500,6 +1511,15 @@ html[data-motion="full"] .rpfilm { animation: pc-in 220ms var(--ease-out) both; 
 .payacts .paynext { flex: 1 1 180px; }
 .paynextline { margin: 0; font-weight: 600; }
 .payqueue { margin: 0; color: var(--text-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* Many loads paid at once (Rolling.tsx PaySummary): the profit in all large, the count, the best one; each load a row that opens its own card. */
+.paysumloads { margin: 2px 0 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
+.paysumbest { margin: 2px 0 0; color: var(--text-secondary); }
+.paysumlist { display: grid; margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius); }
+.paysumrow { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.paysumrow:last-child { border-bottom: 0; }
+.paysumrow:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.paysumlane { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paysumrow b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 details.payfold { margin-top: 8px; }
 html[data-motion="full"] .payday { animation: pay-in 220ms var(--ease-out) both; }
 html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
@@ -1517,6 +1537,17 @@ html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
 /* More as the office (ui/More.tsx, office.ts): each screen a tile, its painting, its name and one live line; two across on a
    phone, as many as fit on a laptop. Lit: something there waits on the player (the need dots' rules). */
 .office { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+/* More's doors to what a stranger looks for (ui/More.tsx FindDoors): three in a row, the list a door opens under them. */
+.finddoors { display: grid; gap: 6px; margin-bottom: 10px; }
+.findrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.finddoor { min-height: 44px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: 600 12px/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.finddoor:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.finddoor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-panel)); }
+.finddoor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.findnews { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.citylist { display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
+.cityfind { width: 100%; box-sizing: border-box; }
+.cityrow { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
 .otile { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; min-height: 44px; padding: 0 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
 html[data-motion="full"] .otile { animation: otile-in var(--t-enter) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
 @keyframes otile-in { from { opacity: 0; transform: translateY(8px); } }
@@ -2595,6 +2626,10 @@ details.smallprint { margin-top: 4px; }
   .sheet.strip { height: 88px; }
   .sheet.half { height: calc(var(--room) / 2); }
   .sheet.full { height: var(--room); border-radius: 0; }
+  /* The Truck tab's full sheet leaves the map as a strip over it (state.ts MAP_STRIP_PX), the truck in view there. */
+  .sheet.full.mapstrip { height: max(calc(var(--room) / 2), calc(var(--room) - 112px)); border-radius: 12px 12px 0 0; }
+  /* The strip is the truck and where it goes: the map's controls stand back until it unfolds. */
+  .phone:has(.sheet.full.mapstrip) :is(.mapzoom, .mapfollow, .lenskey) { display: none; }
   /* Before there is a company there are no tabs: the sheet runs down to the foot of the screen. */
   .phone:not(:has(> nav)) .sheet { bottom: 0; }
   .phone:not(:has(> nav)) .sheet.half { height: calc(var(--room) / 2 + 56px + env(safe-area-inset-bottom)); }

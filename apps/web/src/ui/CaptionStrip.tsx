@@ -21,6 +21,8 @@ export function CaptionStrip(): JSX.Element {
   const [open, setOpen] = useState(false);
   const said = useRef<string | null>(null);
   const [has, setHas] = useState(false);
+  // Shut, whether the strip holds back anything: her line past its two lines, or a button of hers it folds away.
+  const [cut, setCut] = useState(false);
   // One Julia at a time: while a card of hers stands in the screen under the strip (a step's moment, an offer, the
   // dispatcher's waiting line, her own tab), the strip says nothing and shows no face, only What now?; unless the strip's
   // line waits on an answer.
@@ -33,6 +35,9 @@ export function CaptionStrip(): JSX.Element {
     said.current = text;
     const here = !quiet && box.current?.querySelector(".caption .small") !== null && box.current?.querySelector(".caption .small") !== undefined;
     if (here !== has) setHas(here);
+    const line = box.current?.querySelector<HTMLElement>(".caption .small");
+    const held = !!line && (line.scrollHeight > line.clientHeight + 1 || [...(box.current?.querySelectorAll<HTMLElement>(".caption .btn, .caption .stack > *") ?? [])].some((b) => b.offsetParent === null && !b.closest(".capquiet")));
+    if (held !== cut) setCut(held);
     // A line that waits on her answer (a primary button) never stands back: it is the one Julia then.
     const hers = herCardBelow(box.current) && !box.current?.querySelector(".caption .btn.primary");
     if (hers !== yieldTo) setYield(hers);
@@ -60,9 +65,10 @@ export function CaptionStrip(): JSX.Element {
       ) : (
         <Caption />
       )}
-      {has ? (
-        <button type="button" class="capmore" aria-expanded={open} aria-label={open ? "Show less" : "Show all she says"}>
-          <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      {/* Wave 8: shut, her line takes two lines; past them (or with a button folded away) the strip says "more". */}
+      {has && (open || cut) ? (
+        <button type="button" class={cls("capmore", !open && "capword")} aria-expanded={open} aria-label={open ? "Show less" : "Show all she says"}>
+          {open ? <span aria-hidden="true">▴</span> : <span aria-hidden="true">more ▾</span>}
         </button>
       ) : null}
     </div>

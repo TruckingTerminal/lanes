@@ -13,7 +13,8 @@ import { fdFull, hhmm, pct, shortDate, plural } from "../format.js";
 import { GAME_CONFIG } from "../game.js";
 import { freeDriverFor, nextAction, type NextAction } from "../nextstep.js";
 import { act, bumpData, isPhone, me, S, selectTruck, setTab, truckNo } from "../state.js";
-import { TAB_NAME, tabOpen } from "../tabs.js";
+import { TAB_NAME, tabOpen, type Tab } from "../tabs.js";
+import { moving } from "../motion.js";
 import { skippedSteps, stepDo, stepText, walkSteps } from "../walkthrough.js";
 import { Btn } from "./bits.js";
 import { chipPair } from "../board.js";
@@ -336,7 +337,7 @@ function words(a: NextAction): Words {
     }
     case "step": {
       const step = walkSteps(GAME_CONFIG, w.net.hubs[c.homeHub]?.name)[a.index]!;
-      return { action: `${NOW.stepPrefix(a.index + 1, a.total)}${stepDo(step, w, c)}`, reason: stepText(step, w, c).why, button: NOW.stepButton(TAB_NAME[step.tab]), go: () => setTab(step.tab) };
+      return { action: `${NOW.stepPrefix(a.index + 1, a.total)}${stepDo(step, w, c)}`, reason: stepText(step, w, c).why, button: NOW.stepButton(TAB_NAME[step.tab]), go: () => goStep(step.tab, step.id) };
     }
     case "factoringEnds":
       return { action: NOW.factoringEndsAction(shortDate(a.untilDay)), reason: NOW.factoringEndsReason(a.days), button: NOW.factoringEndsButton, go: () => openFinanceAt("fin-paid") };
@@ -371,6 +372,58 @@ function words(a: NextAction): Words {
     default:
       return { action: NOW.noneAction, reason: NOW.noneReason, button: NOW.noneButton, go: () => setTab("guide") };
   }
+}
+
+/**
+ * Julia's next step while nothing else is said (What now?'s answer when it is a walkthrough step): its id, its words and its
+ * button, so the strip says the step rather than shrinking to What now?. Null for any other answer.
+ */
+export function stepAnswer(): (Words & { id: string; tab: Tab }) | null {
+  const g = S.game;
+  const c = g?.player;
+  if (!g || !c || kindInView(g) === "brokerage") return null;
+  const a = currentAction(g.w, c);
+  if (a.kind !== "step") return null;
+  const step = walkSteps(GAME_CONFIG, g.w.net.hubs[c.homeHub]?.name)[a.index];
+  return step ? { ...words(a), id: step.id, tab: step.tab } : null;
+}
+
+/** What each step's "Go to" means on its own tab: the card it is about, scrolled to and marked when the player is already there. */
+export const STEP_TARGET: Partial<Record<string, string>> = {
+  orders: ".card.dispatcher",
+  haul: ".card.cockpit, [data-need^='truck:']",
+  reload: ".card.cockpit, [data-need^='truck:']",
+  maintenance: ".card.cockpit, [data-need^='truck:']",
+  paid: ".delivered",
+};
+/** How long the card a step points at stays marked, in ms (page.html .stepmark). */
+export const MARK_MS = 1600;
+
+/**
+ * A step's "Go to {tab}": opens its tab; already there (or once there), the card the step means comes into view, the sheet up
+ * on a phone, and is marked for a moment. A step with no card of its own opens its tab at the top, as before.
+ */
+export function goStep(tab: Tab, id: string): void {
+  const here = S.tab === tab;
+  if (!here) setTab(tab);
+  const sel = STEP_TARGET[id];
+  if (!sel || typeof requestAnimationFrame === "undefined") return;
+  if (isPhone()) S.sheet = "full";
+  bumpData();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(sel);
+      if (!card) return;
+      // The dispatcher's card folds its rules under one line: the step is about them, so the fold opens.
+      const fold = card.querySelector<HTMLDetailsElement>("details.dispfold");
+      if (fold && id === "orders") fold.open = true;
+      card.scrollIntoView({ block: "start", behavior: moving() ? "smooth" : "auto" });
+      card.classList.remove("stepmark");
+      void card.offsetWidth;
+      card.classList.add("stepmark");
+      setTimeout(() => card.classList.remove("stepmark"), MARK_MS);
+    }),
+  );
 }
 
 /** Rule 3's reason (R14): the chip's pair whenever the lease holds part of the load, else the plain line; the owner's draw in its cash, as the chip's. */

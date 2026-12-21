@@ -457,7 +457,7 @@ export function CrewChips({ t }: { t: Truck }): JSX.Element | null {
           type="button"
           class="crewchip"
           key={d.id}
-          aria-label={PEOPLE.openPage(d.owner ? PEOPLE.you : d.name)}
+          aria-label={d.owner ? PEOPLE.openYourPage : PEOPLE.openPage(d.name)}
           onClick={(ev) => {
             ev.stopPropagation();
             openPersonPage(d.id);

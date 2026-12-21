@@ -21,7 +21,7 @@ import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
 import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
-import { payFigures } from "./ui/panels/Rolling.js";
+import { PAY_QUEUE_MAX, payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
 import { deliveredCash, nightStop, ticketWithPointer, paidLine, payLine, payTermsAt } from "./rolling.js";
 import { sampleStarters } from "./hubcard.js";
@@ -111,7 +111,9 @@ function showGame(s: Session): void {
   const truck = s.player ? s.w.trucksByCompany.get(s.player.id)?.find((t) => t.status !== "retired") : undefined;
   S.selTruck = truck?.id ?? null;
   setTab("fleet");
-  S.sheet = "half";
+  // A returning player opens on the Truck tab with the panel up and the map folded to its strip (the truck in it); before a
+  // company, the sheet at half over the map for the hub choice.
+  S.sheet = s.player ? "full" : "half";
   // Before a company, the first entry starts at Julia's welcome; a returning player opens on their truck, no flight.
   if (!s.player) S.entry = { stage: "welcome", beat: 0, hub: null, rings: null };
   else if (truck) flyTo(truck.hub, true, truck.id);
@@ -232,7 +234,7 @@ function onEvent(s: Session, e: GameEvent): void {
       // A card that lands while another is open waits behind it (ui/panels/Rolling.tsx PayQueue), so none is lost.
       if (S.delivered) {
         S.paidQueue.push(card);
-        if (S.paidQueue.length > 20) S.paidQueue.shift();
+        if (S.paidQueue.length > PAY_QUEUE_MAX) S.paidQueue.shift();
       } else S.delivered = card;
       S.moneyDot = fresh ? "invoice" : "paid";
       // The menu system §2.4: the pay landing: the toast with what reached you, then the spark to the cash. QA's M4.4: on
