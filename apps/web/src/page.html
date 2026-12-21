@@ -2402,6 +2402,8 @@ button.toast.rich { cursor: pointer; }
   .boardtable .loads-table th { white-space: nowrap; }
   .boardtable .loads-table .nobreak { display: inline-block; }
   .boardtable .loads-table .detail { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  /* Beside the table the map's strip has no room for a message next to the zoom buttons: messages go under them, at the strip's width. */
+  :root:has(.deck .boardtable) .deck ~ .toasts { top: calc(53px + 58px + env(safe-area-inset-top)); right: calc(var(--deck-side) + 8px); max-width: calc(100vw - var(--deck-side) - 24px); }
 }
 @media (min-width: 900px) and (max-width: 1439px) { .boardtable .loads-table :is(.c-eq, .c-score, .c-co) { display: none; } }
 @media (min-width: 900px) and (max-width: 1199px) { .boardtable .loads-table :is(.c-age, .c-load, .c-ready) { display: none; } }

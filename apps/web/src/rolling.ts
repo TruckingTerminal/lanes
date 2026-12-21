@@ -530,7 +530,8 @@ export function emptyRun(w: World, t: Truck, fromHub: number, toHub: number): Em
   const arriveT = cash && fromHub === t.hub && t.status === "idle" ? emptyRunArrival(w, t, toHub) : null;
   // Beside the arrival the driving hours are rounded, not rounded up, so "7 h driving" never sits over a 6 h 22 m run.
   const hours = arriveT === null ? Math.ceil(r.hours) : Math.round(r.hours);
-  const driving = MOVE.time(days < 1 ? 0 : Math.ceil(days), Math.max(1, hours));
+  // Under two driving days the hours are said: "2 days driving" over a 13 h run read as two whole days.
+  const driving = MOVE.time(days < 2 ? 0 : Math.ceil(days), Math.max(1, hours));
   return {
     runFd,
     cash,
