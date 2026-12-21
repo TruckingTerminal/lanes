@@ -6,7 +6,7 @@ import { FEED } from "../copy.js";
 import { cls } from "../format.js";
 import { sheetLine } from "../logic.js";
 import { setMapInset, setMapSide } from "../mapview.js";
-import { bumpData, MAP_STRIP_PX, mapStripShown, PHONE_QUERY, S, setSheet, useData, type SheetStop, todaysTicker } from "../state.js";
+import { bumpData, MAP_STRIP_PX, mapStripShown, PHONE_QUERY, S, setSheet, toastGone, toastsShown, useData, type SheetStop, todaysTicker } from "../state.js";
 import { TierBadge } from "./Standing.js";
 import { Julia } from "./Walkthrough.js";
 import { MapView } from "./MapRegion.js";
@@ -326,16 +326,25 @@ function Ticker(): JSX.Element {
 /** The strip's roll, in CSS px a second: slow enough to read a line as it passes. */
 const TICK_PX_S = 36;
 
+/**
+ * The toasts (state.ts toastsShown): two at most, the newest on top, under the top bar on every width, and a line
+ * counting the ones that came and went meanwhile. Only a toast's own button takes a tap; the rest let it through to
+ * what is under them (wave 8: a toast over the speed button took the taps meant for it).
+ */
 function Toast(): JSX.Element | null {
   useData();
-  const t = S.toast;
-  if (!t) return null;
-  // A tap puts a toast away (on a phone with the sheet full it stands over the top bar).
-  const away = () => {
-    S.toast = null;
-    bumpData();
-  };
-  if (!t.badge && !t.sub && !t.say && !t.go) return <div class={cls("toast", t.err && "err")} onClick={away}>{t.text}</div>;
+  const { list, more } = toastsShown();
+  if (!list.length) return null;
+  return (
+    <div class="toasts" role="status" aria-live="polite">
+      {list.map((t) => <OneToast t={t} key={`${t.at} ${t.text}`} />)}
+      {more > 0 ? <div class="toastmore">{FEED.toastsMore(more)}</div> : null}
+    </div>
+  );
+}
+
+function OneToast({ t }: { t: NonNullable<typeof S.toast> }): JSX.Element {
+  if (!t.badge && !t.sub && !t.say && !t.go) return <div class={cls("toast", t.err && "err")}>{t.text}</div>;
   // UX §1.6: a stamp or a standing toast, the badge at 32 and Julia in her 32 px strip; one that taps goes.
   const body = (
     <>
@@ -352,14 +361,14 @@ function Toast(): JSX.Element | null {
       </span>
     </>
   );
-  if (!t.go) return <div class="toast rich" onClick={away}>{body}</div>;
+  if (!t.go) return <div class="toast rich">{body}</div>;
   const go = t.go;
   return (
     <button
       type="button"
       class="toast rich"
       onClick={() => {
-        S.toast = null;
+        toastGone(t);
         go();
         bumpData();
       }}

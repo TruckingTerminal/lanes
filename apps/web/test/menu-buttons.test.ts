@@ -212,7 +212,7 @@ describe("the ≡ menu", () => {
     expect(page).toContain(".menudd-list .menurow { display: flex; align-items: center; gap: 12px; min-height: 44px;");
     expect(page).toContain(".menurow:focus-visible { outline: 2px solid #f8b878; outline-offset: -4px; }");
     // The open menu stands over a phone's sheet and tab bar.
-    expect(page).toContain(".topbar:has(.menudd[open]) { z-index: 16; }");
+    expect(page).toContain(".topbar:has(.menudd[open], .speedlist, .needslist) { z-index: 16; }");
   });
 
   it("Motion is one joined control of three, the chosen one lit and pressed; a pick passes its choice", () => {

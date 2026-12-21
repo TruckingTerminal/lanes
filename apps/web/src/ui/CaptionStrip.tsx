@@ -42,6 +42,22 @@ export function CaptionStrip(): JSX.Element {
     const hers = herCardBelow(box.current) && !box.current?.querySelector(".caption .btn.primary");
     if (hers !== yieldTo) setYield(hers);
   });
+  // A line that arrives, opens or goes while the pointer is over the screen under the strip moves nothing under it (wave 8,
+  // the grower: "a Julia hint shifted the list under my click"): the screen scrolls by what the strip grew or shrank, before
+  // the frame is drawn. A tap on the strip itself, which the pointer is then over, moves the screen as it always did.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let h = el.offsetHeight;
+    const ro = new ResizeObserver(() => {
+      const now = el.offsetHeight;
+      const grew = now - h;
+      h = now;
+      if (grew) holdUnderPointer(el, grew);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const toggle = (ev: MouseEvent) => {
     const t = ev.target as HTMLElement;
     // Her own buttons act; the face, the text and the chevron toggle.
@@ -73,6 +89,12 @@ export function CaptionStrip(): JSX.Element {
       ) : null}
     </div>
   );
+}
+
+/** The screen under the strip, scrolled by `grew` px when the pointer is over it, so the row under the pointer stays put. */
+export function holdUnderPointer(strip: HTMLElement, grew: number): void {
+  const panel = strip.parentElement?.querySelector<HTMLElement>(":scope > .panelbox");
+  if (panel && panel.matches(":hover")) panel.scrollTop += grew;
 }
 
 /** On the Trucks tab, her current line is the debt check's and Needs you holds the debt row. */

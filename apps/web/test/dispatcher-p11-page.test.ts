@@ -316,8 +316,9 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
     expect(logic).toContain('<TwoTap t={t} x={{ ...fixTap(w, t), key: "attn:fix" }}');
     const top = src("ui", "TopBar.tsx");
     expect(top).toContain("<TwoTap");
-    // A row's Escape (ConfirmRow calls preventDefault) closes the row, not the Needs you list.
-    expect(count(top, 'e.key === "Escape" && !e.defaultPrevented && setOpen(false)')).toBe(2);
+    // A row's Escape (ConfirmRow calls preventDefault) closes the row, not the Needs you list (nor the company list or the
+    // speed picker, which close on Escape the same way).
+    expect(count(top, 'e.key === "Escape" && !e.defaultPrevented && setOpen(false)')).toBe(3);
     // Page batch P12, items 1 and 5: with the truck, so the row says its wait for a load ready later.
     expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>");
     const yard = src("ui", "panels", "Yard.tsx");

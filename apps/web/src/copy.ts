@@ -697,6 +697,10 @@ export const FEED = {
   firstLoad: (r1: string, r2: string) => `The first load is your call. Bids clear at ${r1} and ${r2}.`,
   watching: (r1: string, r2: string) => `Your dispatcher is watching the board. Bids clear at ${r1} and ${r2}.`,
   off: (r1: string, r2: string) => `Your dispatcher is off. Bids clear at ${r1} and ${r2}.`,
+  /** Under the two toasts on screen: how many more came and went while they showed. */
+  toastsMore: (n: number) => `+${n} more`,
+  /** The test clock stopped for a truck that sits with nothing planned (logic.tsx pauseForIdle): the truck's own idle line. */
+  pausedIdle: (line: string) => `Paused. ${line}.`,
 };
 
 /**

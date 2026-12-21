@@ -19,7 +19,7 @@ import { RULESET, TestGame, type StartKind } from "./game.js";
 import { startFor, takeCopy, testCopyStore, writeCopy } from "./testcuts.js";
 import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
-import { checkAttention, checkIdleAlerts, needs, settleHandBids } from "./logic.js";
+import { checkAttention, checkIdleAlerts, needs, pauseForIdle, settleHandBids } from "./logic.js";
 import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
 import { PAY_QUEUE_MAX, payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
@@ -980,6 +980,7 @@ function loop(now: number): void {
         panelsDue = false;
         lastPanelAt = now;
         checkIdleAlerts();
+        pauseForIdle();
         checkAttention();
         redrawPanels();
       }

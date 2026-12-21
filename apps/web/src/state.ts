@@ -442,55 +442,84 @@ export function truckNo(id: number): number {
   return g && t ? truckNumber(g.w, t) : 0;
 }
 
+/**
+ * The toasts on screen (wave 8: at a day in six seconds they came one over another and lay over the top bar): two at
+ * most, the newest in S.toast and the one before it here, each until its own time is up. A third pushes the older of
+ * the two out (a held one stays and the other goes), and each one pushed out is counted in one line under them until
+ * none shows. Nothing waits: the toast a tap raised always shows at once.
+ */
+type ToastNow = NonNullable<(typeof S)["toast"]>;
+const TOAST_MS = 4200;
 let toastTimer = 0;
-/** A toast raised while a held one shows: it waits and shows after it (the latest only). */
-let deferred: (() => void) | null = null;
-const heldNow = (): boolean => S.toast?.held === true && Date.now() - S.toast.at < 4200;
+let older: { t: ToastNow; until: number } | null = null;
+let newestUntil = 0;
+let toastsOver = 0;
+/** The toasts showing now, the newest first, and how many more came and went in the meantime. */
+export function toastsShown(now = Date.now()): { list: ToastNow[]; more: number } {
+  if (!S.toast) return { list: [], more: 0 };
+  const list = [S.toast];
+  if (older && older.until > now && older.t !== S.toast) list.push(older.t);
+  return { list, more: toastsOver };
+}
+/** One toast put away by a tap on its own button, or every one (`all`): a reset, a replaced world. */
+export function toastGone(t: ToastNow | null = null): void {
+  if (t === null || t === S.toast) {
+    const keep = t !== null && older && older.until > Date.now() ? older : null;
+    S.toast = keep ? keep.t : null;
+    newestUntil = keep ? keep.until : 0;
+  }
+  older = null;
+  if (!S.toast) toastsOver = 0;
+  bumpData();
+}
+function toastTick(): void {
+  clearTimeout(toastTimer);
+  const now = Date.now();
+  if (older && older.until <= now) older = null;
+  if (S.toast && newestUntil <= now) {
+    S.toast = older ? older.t : null;
+    newestUntil = older ? older.until : 0;
+    older = null;
+  }
+  if (!S.toast) toastsOver = 0;
+  const next = Math.min(older ? older.until : Infinity, S.toast ? newestUntil : Infinity);
+  if (next < Infinity) toastTimer = window.setTimeout(toastTick, Math.max(0, next - now));
+}
+function raiseToast(t: ToastNow, ms: number): void {
+  const now = Date.now();
+  // A toast cleared from outside (S.toast = null) takes what stood with it.
+  if (!S.toast) {
+    older = null;
+    toastsOver = 0;
+  }
+  if (S.toast && newestUntil > now) {
+    const olderLive = older && older.until > now ? older : null;
+    if (olderLive && olderLive.t.held && !S.toast.held) {
+      // The held one stays where it is; the newest so far goes.
+      toastsOver++;
+    } else {
+      if (olderLive) toastsOver++;
+      older = { t: S.toast, until: newestUntil };
+    }
+  } else if (older && older.until <= now) older = null;
+  S.toast = t;
+  newestUntil = now + ms;
+  toastTick();
+  bumpData();
+}
 /**
  * A toast a later one doesn't push out while it shows (UX next-screens §1.5: a first call's arrival is said once in the toast
- * lane; QA's 0.25.3 replay: on a fast clock a delivery's toast in the same frame took its place before it was ever seen). A
- * toast raised meanwhile waits and shows after it, the latest only; an error shows at once.
+ * lane; QA's 0.25.3 replay: on a fast clock a delivery's toast in the same frame took its place before it was ever seen).
  */
 export function toastHeld(text: string, go?: () => void): void {
-  S.toast = { text, err: false, at: Date.now(), held: true, ...(go ? { go } : {}) };
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    S.toast = null;
-    const next = deferred;
-    deferred = null;
-    if (next) next();
-    else bumpData();
-  }, 4200);
-  bumpData();
+  raiseToast({ text, err: false, at: Date.now(), held: true, ...(go ? { go } : {}) }, TOAST_MS);
 }
 /** A toast with a badge, a second line, Julia's line or a tap (UX §1.6's stamps and toasts); a little longer with more to read. */
 export function toastRich(t: { text: string; badge?: { tier: number; band: "approved" | "preferred" | "core" }; sub?: string; say?: string; go?: () => void }): void {
-  if (heldNow()) {
-    deferred = () => toastRich(t);
-    return;
-  }
-  deferred = null;
-  S.toast = { ...t, err: false, at: Date.now() };
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    S.toast = null;
-    bumpData();
-  }, t.sub || t.say ? 6500 : 4200);
-  bumpData();
+  raiseToast({ ...t, err: false, at: Date.now() }, t.sub || t.say ? 6500 : TOAST_MS);
 }
 export function toast(text: string, err = false): void {
-  if (!err && heldNow()) {
-    deferred = () => toast(text, err);
-    return;
-  }
-  deferred = null; // the slot moves on: a toast that was waiting for a held one is moot
-  S.toast = { text, err, at: Date.now() };
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    S.toast = null;
-    bumpData();
-  }, 4200);
-  bumpData();
+  raiseToast({ text, err, at: Date.now() }, TOAST_MS);
 }
 
 /** Updates this browser's onboarding record (onboard.ts) and keeps it. */

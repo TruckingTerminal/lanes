@@ -10,7 +10,7 @@ import { STANDING_UX } from "../src/copy-standing.js";
 import { fdFull } from "../src/format.js";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { freeDriverFor } from "../src/nextstep.js";
-import { S, toast, toastHeld } from "../src/state.js";
+import { S, toast, toastGone, toastHeld, toastsShown } from "../src/state.js";
 import { cardUx, wonLine } from "../src/standingui.js";
 import { myTenders } from "../src/ui/panels/Contracts.js";
 
@@ -58,21 +58,34 @@ describe("QA's 0.25.3 replay on the page", () => {
     }
   }, 120_000);
 
-  it("3: a first call's toast isn't pushed out by a toast in the same frame; that one shows after", () => {
+  it("3: a first call's toast isn't pushed out by toasts in the same frame; two show at once, the rest counted", () => {
     vi.useFakeTimers();
     const g = globalThis as { window?: unknown };
     const had = g.window;
     g.window = globalThis;
+    const texts = () => toastsShown().list.map((t) => t.text);
     try {
       toastHeld(STANDING_UX.callToast("Chicago"));
       toast("Delivered Chicago to Columbia");
-      expect(S.toast?.text).toBe("First call from Chicago shippers");
-      toast("Truck 2 was refused", true); // an error shows at once
-      expect(S.toast?.text).toBe("Truck 2 was refused");
-      toastHeld(STANDING_UX.callToast("Chicago"));
-      toast("Delivered Chicago to Columbia");
+      expect(texts()).toEqual(["Delivered Chicago to Columbia", "First call from Chicago shippers"]);
+      toast("Truck 2 was refused", true); // a third: the held one stays, the other goes and is counted
+      expect(texts()).toEqual(["Truck 2 was refused", "First call from Chicago shippers"]);
+      expect(toastsShown().more).toBe(1);
+      toast("Delivered Gary to Peoria");
+      toast("Delivered Joliet to Rockford");
+      expect(texts()).toEqual(["Delivered Joliet to Rockford", "First call from Chicago shippers"]);
+      expect(toastsShown().more).toBe(3);
+      // Each goes at its own time; the count goes with the last.
       vi.advanceTimersByTime(4300);
-      expect(S.toast?.text).toBe("Delivered Chicago to Columbia");
+      expect(texts()).toEqual([]);
+      expect(toastsShown().more).toBe(0);
+      toast("Delivered Chicago to Columbia");
+      vi.advanceTimersByTime(2000);
+      toast("Delivered Gary to Peoria");
+      vi.advanceTimersByTime(2500);
+      expect(texts()).toEqual(["Delivered Gary to Peoria"]);
+      toastGone();
+      expect(texts()).toEqual([]);
     } finally {
       vi.useRealTimers();
       g.window = had;

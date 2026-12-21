@@ -49,7 +49,7 @@ import { trueBreakEven } from "./breakeven.js";
 import { boardRows, profitOver, vetWall } from "./board.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
-import { ARRIVAL, BROKERAGE, CASHNOW, DEBT, DISPATCHER, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
+import { ARRIVAL, BROKERAGE, CASHNOW, DEBT, DISPATCHER, FEED, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
 import { cashDipAhead, debtCountdown } from "./figures.js";
 import { RESERVE } from "./copy-reserve.js";
 import { reserveCloseNeed, reserveDebtLine, reserveNeed } from "./reserveui.js";
@@ -360,6 +360,34 @@ export function checkIdleAlerts(): void {
     pushKeyed(g, `idle:${t.id}`, text, "bad", t.companyId);
     bumpData();
   }
+}
+
+/**
+ * The test clock at a day in six seconds or faster drops to Paused, once, when a truck comes to sit with nothing planned
+ * and needs the player (wave 8: days went by before the player saw it): stuck (stuckTrucks), or nothing in reach pays for a
+ * whole round (wallTrucks). A truck already sitting when the clock was sped up, or sitting while it ran slower, pauses
+ * nothing; one that moves and comes to sit again can pause it again. True when it paused.
+ */
+const pausedFor = new WeakMap<World, Set<number>>();
+const pausedHour = new WeakMap<World, number>();
+export function pauseForIdle(): boolean {
+  const g = S.game;
+  if (!g?.player || g.kind !== "test") return false;
+  // Once a game hour: the walls read the board.
+  const hour = Math.floor(g.w.t / 60);
+  if (pausedHour.get(g.w) === hour) return false;
+  pausedHour.set(g.w, hour);
+  const rh = roundHours();
+  const needy = [...wallTrucks().filter((t) => idleHours(t) >= rh), ...stuckTrucks()];
+  const was = pausedFor.get(g.w);
+  pausedFor.set(g.w, new Set(needy.map((t) => t.id)));
+  const fresh = needy.find((t) => !was?.has(t.id));
+  // The first look sets what already sits.
+  if (!was || !fresh || S.speed < 3) return false;
+  S.speed = 0;
+  toast(FEED.pausedIdle(idleTitle(fresh)));
+  bumpData();
+  return true;
 }
 
 /**

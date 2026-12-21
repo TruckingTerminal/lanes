@@ -278,7 +278,7 @@ describe("3: every control at least 40 px tall at a phone's width", () => {
     // The map's three zoom buttons; the top bar's speed and menu; What now?; Release on the truck card.
     expect(count(src("ui", "MapRegion.tsx"), '<Btn sm class="tap40"')).toBe(3);
     const top = src("ui", "TopBar.tsx");
-    expect(top).toContain('<Btn sm class="phone-only tap40"');
+    expect(top).toContain('class="btn sm tap40 speedpick phone-only"');
     expect(top).toContain('<summary class="btn sm tap40" aria-label="Menu">');
     expect(src("ui", "WhatNow.tsx")).toContain('<Btn sm class="whatnowchip tap40" onClick={askWhatNow}');
     const fleet = src("ui", "panels", "Fleet.tsx");

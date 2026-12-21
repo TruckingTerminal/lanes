@@ -26,7 +26,7 @@ import { TILE_WINDOW } from "../office.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
- * build adds its speeds: four buttons on a laptop, one that cycles on a phone. One row, 44 px, on both.
+ * build adds its speeds: one joined control on a laptop, a picker on a phone. One row, 44 px, on both.
  */
 /** The authority record's last line, its trucks by the player's numbers (truckWords). */
 const authorityLast = (c: Company): string | null => {
@@ -290,26 +290,83 @@ function Clock({ long = false }: { long?: boolean }): JSX.Element {
 /** The speeds' short names, for a bar narrower than 1440 px (page.html). */
 const SPEED_SHORT = ["Pause", "Live", "Day/min", "Day/6 s", "Day/2 s"];
 
+/**
+ * Pause lands on the press, not on the release that makes a click (wave 8: at a day in six seconds the clock ran on for as
+ * long as a press was held). The click after it sets the same speed again.
+ */
+const pauseOnPress = (ev: PointerEvent): void => {
+  if (ev.button === 0) setSpeed(0);
+};
+
 function Speeds(): JSX.Element {
-  const next = () => setSpeed((S.speed + 1) % SPEEDS.length);
   return (
     <>
       {/* One joined control, the speed in play lit; each with its key (space pauses, 1 to 4 set the speed: main.tsx). */}
       <div class="speeds speedseg laptop-only" role="group" aria-label="Test world speed">
         {SPEEDS.map((sp, i) => (
-          <button type="button" key={sp.icon} class={cls("segbtn", S.speed === i && "on")} aria-pressed={S.speed === i} title={`${S.speed === i ? `${sp.title} (now)` : sp.title} (${i === 0 ? "space" : i})`} onClick={() => setSpeed(i)}>
+          <button type="button" key={sp.icon} class={cls("segbtn", S.speed === i && "on")} aria-pressed={S.speed === i} title={`${S.speed === i ? `${sp.title} (now)` : sp.title} (${i === 0 ? "space" : i})`} onPointerDown={i === 0 ? pauseOnPress : undefined} onClick={() => setSpeed(i)}>
             <span class="spname">{sp.label}</span>
             <span class="spshort" aria-hidden="true">{SPEED_SHORT[i]}</span>
             <kbd class="segkey" aria-hidden="true">{i === 0 ? "␣" : i}</kbd>
           </button>
         ))}
       </div>
-      <Btn sm class="phone-only tap40" title={`${SPEEDS[S.speed]!.title}: tap for the next speed`} onClick={next}>
-        {SPEEDS[S.speed]!.label}
-      </Btn>
+      <SpeedPicker />
     </>
   );
 }
+
+/**
+ * The phone's speed (wave 8, the first-timer: "taps on the speed button often do nothing or skip a step … I lost ten game
+ * days"): a tap opens every speed by name, Pause first and largest, the one in play marked; a tap on one sets it and
+ * closes the list. A missed or doubled tap can only open or close it, never pass the speed wanted.
+ */
+export function SpeedPicker(): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const now = SPEEDS[S.speed]!;
+  return (
+    <span class="speedwrap" ref={wrap}>
+      <button type="button" class="btn sm tap40 speedpick phone-only" title={now.title} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {now.label}
+      </button>
+      {open ? (
+        <div class="speedlist" role="menu" aria-label={SPEED_WORDS.list}>
+          {SPEEDS.map((sp, i) => (
+            <button
+              type="button"
+              role="menuitemradio"
+              key={sp.icon}
+              aria-checked={S.speed === i}
+              class={cls("speedrow", i === 0 && "pause", S.speed === i && "on")}
+              onPointerDown={i === 0 ? pauseOnPress : undefined}
+              onClick={() => {
+                setSpeed(i);
+                setOpen(false);
+              }}
+            >
+              <span>{i === 0 ? SPEED_WORDS.pause : sp.label}</span>
+              {S.speed === i ? <span class="label">{SPEED_WORDS.now}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </span>
+  );
+}
+/** The picker's words. */
+const SPEED_WORDS = { list: "Test world speed", pause: "Pause", now: "Now" };
 
 /** The ≡ menu's rows in order (the Motion setting sits after full screen): each its words, its drawn icon and its action. */
 export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean }): { key: string; label: string; icon: MarkName; run: () => void }[] {
