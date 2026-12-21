@@ -72,7 +72,7 @@ import { deliveryEtaMin, emptyRun } from "./rolling.js";
 import { afterHour } from "./books.js";
 import { truckNumber } from "./trucknos.js";
 import { riderLine } from "./busui.js";
-import { DESK as COCKPIT_DESK } from "./copy-cockpit.js";
+import { COCKPIT as COCKPIT_WORDS, DESK as COCKPIT_DESK } from "./copy-cockpit.js";
 import { formOf as formOfOrders } from "./dispatcherform.js";
 import { boardable, claimsAt, daysOffClockWords, releaseCostFd, truckPlan, urgentFrom, whenAt } from "./windowsui.js";
 
@@ -322,6 +322,11 @@ export interface NextCard {
   pickupT: number;
   loadT: number;
   deliverByT: number;
+  /**
+   * The writer's pass of 2026-12-21: when unloading starts at the receiver (canMake's unloadT: after the arrival, the wait for
+   * its hours and the slot), where it is an hour or more after the arrival that `days` ends at; else absent.
+   */
+  unloadT?: number;
   /**
    * Page batch P2, G5: for an idle truck, the load's ready time when the bid loop does not read it yet (readyLater: ready
    * after today and the days dispatcher.limits.readyAheadDays adds), so the dispatcher bids on it only from then. Else null.
@@ -716,7 +721,9 @@ export function nextThree(w: World, c: Company, truck: Truck): NextCard[] {
     // 07:00 to load" for a load its sheet loads Fri 18:00. The days and the pick stay on the engine's plan.
     const run = truckPlan(w, truck, row.l, reach) ?? reach;
     const readyT = truck.status === "idle" && readyLater(w, c, truck, row.l) ? row.l.readyT! : null;
-    cards.push({ row, pick: "best", netFd: row.profitBook, days, perDayFd: row.profitBook / days, payFd: owner && row.draw >= 0.5 ? row.draw : null, pickupT: run.pickupT, loadT: run.loadT ?? run.pickupT, deliverByT: row.l.latestDeliveryT ?? row.l.appointmentT, readyT, outRatio: marketHeat(w, row.l.dest, row.l.equipment), mark: nextMark(w, c, truck, row, fromHub, free.place), bid: nextBidOf(w, c, truck, row) });
+    const card: NextCard = { row, pick: "best", netFd: row.profitBook, days, perDayFd: row.profitBook / days, payFd: owner && row.draw >= 0.5 ? row.draw : null, pickupT: run.pickupT, loadT: run.loadT ?? run.pickupT, deliverByT: row.l.latestDeliveryT ?? row.l.appointmentT, readyT, outRatio: marketHeat(w, row.l.dest, row.l.equipment), mark: nextMark(w, c, truck, row, fromHub, free.place), bid: nextBidOf(w, c, truck, row) };
+    if (reach.unloadT !== undefined && reach.unloadT - reach.deliverT >= 60) card.unloadT = reach.unloadT;
+    cards.push(card);
   }
   const byDay = [...cards].sort((a, b) => b.perDayFd - a.perDayFd || a.row.l.id - b.row.l.id);
   // Page batch P2, G5: the first card is a load ready today when there is one.
@@ -780,6 +787,32 @@ export function boardPicks(w: World, c: Company, truck: Truck, rows: readonly Bo
  * (perDayFd, the "Most profit a day" rank) is worked out over, to the nearest hour, so the rank and the line can't disagree.
  */
 export const nextTakes = (x: NextCard): string => hoursLabel(Math.max(1, Math.round(x.days * 24)));
+
+/**
+ * The writer's pass of 2026-12-21: the one line for the truck's next load while
+ * nothing is booked for it, never "Next:". The load the next look for Book now books (wouldBookOf), if it's still there then;
+ * else the first card (nextThree) and what it hangs on: the round's bid (NextCard.bid), or a limit that stops the dispatcher
+ * (its mark), which leaves it the owner's to book; else the best in reach, and nothing promised.
+ */
+export function eyeingLine(w: World, c: Company, t: Truck, x: NextCard): string {
+  const laneOfIds = (from: number, to: number): string => PENDING.nextCardLane(placeWithState(w, from), placeWithState(w, to));
+  const look = wouldBookOf(w, c, t);
+  const ll = look ? w.loads.get(look.loadId) : undefined;
+  if (look && ll) return COCKPIT_WORDS.eyeingLook(laneOfIds(ll.originPlace, ll.destPlace), profitSigned(look.loadId === x.row.l.id ? x.netFd : look.profitFd), whenAt(w, look.lookT));
+  const lane = laneOfIds(x.row.l.originPlace, x.row.l.destPlace);
+  if (x.bid) return COCKPIT_WORDS.eyeingBid(lane, profitSigned(x.bid.profitFd), whenAt(w, x.bid.roundT));
+  return x.mark ? COCKPIT_WORDS.bestYours(lane, profitSigned(x.netFd)) : COCKPIT_WORDS.best(lane, profitSigned(x.netFd));
+}
+
+/**
+ * The writer's pass of 2026-12-21: the pay card's line where the truck already has its next load in hand (booked as the
+ * card's load was delivered, or booked ahead): that load, never a look ahead past it. Null with none.
+ */
+export function bookedNextLine(w: World, t: Truck): string | null {
+  const id = t.status !== "idle" && t.loadId !== null ? t.loadId : t.nextLoadId;
+  const l = id !== undefined && id !== null ? w.loads.get(id) : undefined;
+  return l ? COCKPIT_WORDS.nextBooked(PENDING.nextCardLane(placeWithState(w, l.originPlace), placeWithState(w, l.destPlace))) : null;
+}
 
 /** Whether the truck's next slot is open for the list: crewed, and free to book (windowsui.ts boardable). */
 export const slotOpen = (w: World, t: Truck): boolean => crewed(t) && boardable(w, t);
@@ -1426,7 +1459,7 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // Page batch P19, item 3: the home rule's run home for days off (via "home", labor.homeRun.noticeRounds), its own line,
     // never the empty-run order's.
     if (e.via === "home") {
-      if (e.step === "withdraw") return PENDING.didHomeRunOff(when, no, hub, PENDING.noticeCause(e.cause ?? "held", null));
+      if (e.step === "withdraw") return PENDING.didHomeRunOff(when, no, hub, e.cause === "booked" ? PENDING.homeRunBooked : PENDING.noticeCause(e.cause ?? "held", null));
       const fd = e.cashFd ?? e.costFd;
       if (e.dueT !== undefined && e.emptyMi !== undefined && fd !== undefined) return PENDING.didHomeRunPost(when, no, hub, whenAt(w, e.dueT), fdFull(Math.round(e.emptyMi)), fdFull(Math.round(fd)));
     }

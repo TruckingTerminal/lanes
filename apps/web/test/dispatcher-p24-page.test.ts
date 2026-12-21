@@ -143,11 +143,11 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
     expect(waitShown(0)).toBeNull();
     expect(waitShown(0.004)).toBe("0.01");
     expect(waitShown(0.354)).toBe("0.35");
-    expect(PENDING.nextWontBook("2.20", "2.10", "0.35")).toBe("Your dispatcher won't book it at 2.20 a mile, under your floor of 2.10 for it, plus 0.35 for the wait at the pickup.");
+    expect(PENDING.nextWontBook("2.20", "2.10", "0.35")).toBe("Your dispatcher won't book it at 2.20 a mile; it needs 2.45: your floor of 2.10 and 0.35 for the wait at the pickup.");
     expect(PENDING.nextWontBook("2.20", "2.10")).toBe("Your dispatcher won't book it at 2.20 a mile, under your floor of 2.10 for it.");
-    expect(PENDING.wontFloorMost("2.30", "2.10", null, "0.35")).toBe("it pays at most 2.30 a mile, under your floor of 2.10 for it, plus 0.35 for the wait at the pickup");
-    expect(PENDING.didNoBidFloorAt("A → B", "2.30", "2.10", true)).toBe("Closest to your floor: A → B, paying at most 2.30/mi against 2.10/mi plus the wait at the pickup");
-    expect(PENDING.didNoBidFloorAt("A → B", "2.00", "2.10")).toBe("Closest to your floor: A → B, paying at most 2.00/mi against 2.10/mi");
+    expect(PENDING.wontFloorMost("2.30", "2.10", null, "0.35")).toBe("it pays at most 2.30 a mile; it needs 2.45: your floor of 2.10 and 0.35 for the wait at the pickup");
+    expect(PENDING.didNoBidFloorAt("A → B", "2.30", "2.10", true)).toBe("Closest to your floor: A → B pays at most 2.30/mi, over your floor of 2.10/mi but short of it with the wait at the pickup added");
+    expect(PENDING.didNoBidFloorAt("A → B", "2.00", "2.10")).toBe("Closest to your floor: A → B pays at most 2.00/mi, under your floor of 2.10/mi");
   });
 
   it("the look books a load ready on a later day: its line, the card's line and the log's entry give the floor and the wait; switch off, no wait", async () => {
@@ -161,7 +161,7 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
       expect(b.bookNow).toBeGreaterThanOrEqual(b.floorRate + b.readyWaitPerMile!);
       const wait = waitShown(b.readyWaitPerMile)!;
       const line = lookLine(w, c, truck)!;
-      expect(line).toContain(`${rateShown(L, b.floorRate)} floor, plus ${wait} for the wait`);
+      expect(line).toContain(`(your ${rateShown(L, b.floorRate)} floor and ${wait} for the wait`);
       expect(fitsSix(line)).toBe(true);
       expect(sitFigure(w, truck)).toBe(lookLine(w, c, truck, false));
       // The Leave-it line is the look's.
@@ -173,7 +173,7 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
       expect(truck.loadId === L.id || truck.nextLoadId === L.id).toBe(true);
       const e = dispatchLogOf(w, c.id).find((y) => y.kind === "book" && y.loadId === L.id)!;
       expect(e.kind === "book" && e.readyWaitPerMile! > 0).toBe(true);
-      if (e.kind === "book") expect(didLine(w, c, e)).toContain(`clearing your floor of ${e.floorRate!.toFixed(2)}, plus ${waitShown(e.readyWaitPerMile)} for the wait at the pickup`);
+      if (e.kind === "book") expect(didLine(w, c, e)).toContain(`(your floor of ${e.floorRate!.toFixed(2)} and ${waitShown(e.readyWaitPerMile)} for the wait at the pickup)`);
     });
     // The switch off: the same load, no wait in the answer or the line.
     const off = await sitting(24_101);
@@ -205,15 +205,16 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
       if (why.kind !== "floor") return;
       expect(why.mostRate).toBeGreaterThan(why.floorRate);
       expect(why.readyWaitPerMile!).toBeGreaterThan(0);
-      const plus = `, plus ${waitShown(why.readyWaitPerMile)} for the wait at the pickup`;
+      const plus = ` and ${waitShown(why.readyWaitPerMile)} for the wait at the pickup`;
       expect(wontWords(w, why)).toBe(PENDING.wontFloorMost(ceilingShown(why.mostRate), why.floorRate.toFixed(2), null, waitShown(why.readyWaitPerMile)));
       expect(wontWords(w, why)).toContain(plus);
       // The Next load card's mark.
       const x = cardOf(w, c, truck, L)!;
       expect(x.mark?.kind).toBe("floor");
       const mark = nextMarkLine(w, c, x.mark!, truck, x);
-      expect(mark).toContain(`under your floor of ${why.floorRate.toFixed(2)} for it`);
+      expect(mark).toContain(`: your floor of ${why.floorRate.toFixed(2)}`);
       expect(mark).toContain(plus);
+      expect(mark).not.toContain("under your floor");
       // No look books it: Book now is under the floor plus the wait.
       expect(wouldBookOf(w, c, truck)).toBeNull();
       // The idle card: the floor cleared, the wait not.
@@ -251,7 +252,7 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
       const x = cardOf(w, c, truck, L)!;
       expect(x.bid?.wait).toBeCloseTo(bid.readyWaitPerMile!, 9);
       const line = nextBidLine(w, x)!;
-      expect(line).toContain(`Book now pays ${L.bookNow.toFixed(2)} a mile, under your floor of ${rateShown(L, bid.floor)} for it, plus ${waitShown(bid.readyWaitPerMile)} for the wait at the pickup, so your dispatcher won't book it.`);
+      expect(line).toContain(`Book now pays ${L.bookNow.toFixed(2)} a mile; it needs ${(Math.round((Number(rateShown(L, bid.floor)) + Number(waitShown(bid.readyWaitPerMile))) * 100) / 100).toFixed(2)}: your floor of ${rateShown(L, bid.floor)} and ${waitShown(bid.readyWaitPerMile)} for the wait at the pickup. Your dispatcher won't book it.`);
       // Book now over the floor plus the wait: the look books it, and the card says so.
       L.bookNow = F + W * 1.5;
       const b = afresh(() => wouldBookOf(w, c, truck))!;
@@ -267,18 +268,18 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
       const lane = { fromPlace: truck.place, toPlace: truck.place };
       const base = { t: w.t, round: w.round, truckId: truck.id, loadId: 1, netFd: 300, profitFd: 300, ...lane };
       const bid = { ...base, kind: "bid", order: 0, atFloor: false, result: "pending", rate: 2.6, bookNow: 2.3, floorRate: 2.1, readyWaitPerMile: 0.35 } as unknown as DispatchLogEntry;
-      expect(didLine(w, c, bid)).toContain("(its Book now 2.30 was under your floor of 2.10, plus 0.35 for the wait at the pickup)");
+      expect(didLine(w, c, bid)).toContain("(its Book now 2.30 was under the 2.45 it needed: your floor of 2.10 and 0.35 for the wait at the pickup)");
       // Without the wait, 2.30 is over the floor: nothing said of it.
       const plain = { ...base, kind: "bid", order: 0, atFloor: false, result: "pending", rate: 2.6, bookNow: 2.3, floorRate: 2.1 } as unknown as DispatchLogEntry;
       expect(didLine(w, c, plain)).not.toContain("under your floor");
       const book = { ...base, kind: "book", via: "bookNow", rate: 2.5, bookNow: 2.5, floorRate: 2.1, readyWaitPerMile: 0.35 } as unknown as DispatchLogEntry;
-      expect(didLine(w, c, book)).toContain("clearing your floor of 2.10, plus 0.35 for the wait at the pickup");
+      expect(didLine(w, c, book)).toContain("clearing the 2.45 it needs (your floor of 2.10 and 0.35 for the wait at the pickup)");
       const passed = { ...base, kind: "passed", limit: "floor", rate: 2.2, floorRate: 2.1 } as unknown as DispatchLogEntry;
       expect(didLine(w, c, passed)).toContain("it would have bid 2.20 a mile, under your floor of 2.10 plus the wait at the pickup");
       const under = { ...base, kind: "passed", limit: "floor", rate: 2.0, floorRate: 2.1 } as unknown as DispatchLogEntry;
       expect(didLine(w, c, under)).toMatch(/under your floor of 2\.10$/);
       const noBid = { ...base, kind: "noBid", cause: "floor", loads: 1, n: 1, mostRate: 2.3, floorRate: 2.1 } as unknown as NoBidEntry;
-      expect(noBidLine(w, c, noBid)).toContain("paying at most 2.30/mi against 2.10/mi plus the wait at the pickup");
+      expect(noBidLine(w, c, noBid)).toContain("pays at most 2.30/mi, over your floor of 2.10/mi but short of it with the wait at the pickup added");
       const noBidUnder = { ...base, kind: "noBid", cause: "floor", loads: 1, n: 1, mostRate: 2.0, floorRate: 2.1 } as unknown as NoBidEntry;
       expect(noBidLine(w, c, noBidUnder)).not.toContain("wait");
     });

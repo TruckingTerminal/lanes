@@ -487,7 +487,7 @@ describe("P18 item 3: days off ordered, the lines say what the home rule does", 
     expect(truck.moveNotice?.via).toBe("home");
     const no = truckNumber(g.w, truck);
     expect(didLines(g.w, c)).toContain(
-      `${whenAt(g.w, posted.roundT)} · Truck ${no}: plans to run home empty to ${placeWithState(g.w, placeOfHub(c.homeHub))} at ${whenAt(g.w, truck.moveNotice!.dueT!)} for days off, unless a load toward home turns up or you act: ${run.mi} mi, about ${run.fd} FD.`,
+      `${whenAt(g.w, posted.roundT)} · Truck ${no} heads home to ${placeWithState(g.w, placeOfHub(c.homeHub))} for days off. Till ${whenAt(g.w, truck.moveNotice!.dueT!)} your dispatcher still takes a load that ends nearer home; with none by then it runs home empty: ${run.mi} mi, about ${run.fd} FD.`,
     );
     const played = playToRound(g, c, truck, new Set());
     expect(played.bids).toEqual([]);

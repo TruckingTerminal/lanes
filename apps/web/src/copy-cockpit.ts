@@ -1,9 +1,23 @@
 /** The Truck tab's cockpit and its folds (ui/panels/Fleet.tsx, ui/panels/Dispatcher.tsx, ui/CaptionStrip.tsx). */
 export const COCKPIT = {
   pays: "This load pays",
+  /** The writer's pass of 2026-12-21: the rate's miles said, the loaded ones, as every rate a mile on the Truck tab is. */
+  perLoadedMi: (rate: string) => `${rate}/mi loaded`,
   hoursLabel: "Hours left",
   hoursLeft: (h: string, of: number) => `${h} of ${of} h today`,
+  /** The writer's pass of 2026-12-21: standing at a dock until `at`, then `h` of the day's hours to drive. */
+  hoursAtDock: (at: string, h: string, of: number) => `At the dock until ${at}, then ${h} of ${of} h`,
+  /** A load booked for the truck: the one line that says "Next" (the pay card's line once the dispatcher has booked on). */
   nextLane: (lane: string, profit: string) => `Next: ${lane} · ${profit}`,
+  nextBooked: (lane: string) => `Next: ${lane} · booked`,
+  /**
+   * The writer's pass of 2026-12-21: a load the dispatcher is only looking at (limitsui.ts eyeingLine), with what it hangs
+   * on: the look for Book now that books it at `hh`, the round's bid at `hh`, or nothing the dispatcher does about it.
+   */
+  eyeingLook: (lane: string, profit: string, hh: string) => `Eyeing: ${lane} · ${profit}, if it's still there at ${hh}`,
+  eyeingBid: (lane: string, profit: string, hh: string) => `Eyeing: ${lane} · ${profit}, if its bid wins at ${hh}`,
+  bestYours: (lane: string, profit: string) => `Best in reach: ${lane} · ${profit}, yours to book`,
+  best: (lane: string, profit: string) => `Best in reach: ${lane} · ${profit}`,
   nextPlan: "Next: what your dispatcher does",
   home: "Home time",
   terms: (lease: string, condition: string, odometer: string) => `${lease} · condition ${condition} · ${odometer} mi`,

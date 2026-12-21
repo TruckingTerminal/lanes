@@ -318,7 +318,7 @@ describe("3: the log, one line for one decision", () => {
       expect(lines.filter((x) => x.includes(lane))).toHaveLength(1);
       expect(lines[0]).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidFloorAt(lane, "2.70", "2.81")));
       // (c) The ceiling the sheet's way: 2.7099 reads 2.70, as "Ceiling 2.70/mi" would, never 2.71.
-      expect(lines[0]).toContain("paying at most 2.70/mi against 2.81/mi");
+      expect(lines[0]).toContain("pays at most 2.70/mi, under your floor of 2.81/mi");
       expect(ceilingShown(4.0899)).toBe("4.08");
       expect(ceilingShown(4.08)).toBe("4.08");
       expect(bidCeiling({ ceiling: 4.0899 } as Load).toFixed(2)).toBe(ceilingShown(4.0899));

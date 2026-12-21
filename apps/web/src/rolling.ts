@@ -2,7 +2,7 @@ import { cycleLimitMin, drivingLimitMin, dutyResetAt, legalDrivingMin, ordersWai
 import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
-import { calendarDate, shortDate } from "./format.js";
+import { calendarDate, hoursLabel, shortDate } from "./format.js";
 import { ledgerFd } from "./ledger.js";
 
 /**
@@ -541,8 +541,20 @@ export function emptyRun(w: World, t: Truck, fromHub: number, toHub: number): Em
     arriveT,
     mi: Math.round(r.mi).toLocaleString("en-US"),
     fd: Math.round(runFd).toLocaleString("en-US"),
-    time: arriveT === null ? driving : PENDING.runArrives(driving, whenAt(w, arriveT)),
+    time: arriveT === null ? driving : PENDING.runArrives(driving, whenAt(w, arriveT), restOnRun(w, t, arriveT, r.hours)),
   };
+}
+
+/**
+ * The writer's pass of 2026-12-21: the time off duty inside an empty run's arrival (emptyRunArrival's plan less the driving
+ * hours), where it is two hours or more, so the line says why "2 h driving" arrives 12 h on; `first`, the driver's hours are
+ * spent now (restingUntil), so the rest comes before the drive. Null where the run is the drive and its short stops.
+ */
+function restOnRun(w: World, t: Truck, arriveT: number, drivingH: number): { h: string; first: boolean } | null {
+  const off = arriveT - w.t - drivingH * 60;
+  if (off < 120) return null;
+  const c = w.companies[t.companyId - 1];
+  return { h: hoursLabel(Math.round(off / 60)), first: c !== undefined && restingUntil(w, t, c) !== null };
 }
 
 /**

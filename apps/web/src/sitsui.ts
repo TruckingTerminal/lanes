@@ -1466,11 +1466,11 @@ export interface TapAsk {
  * (another carrier booked it, or it closed): copy-pending.ts loadGone with its lane. Null while it is open or once
  * `companyId` holds it.
  */
-export function loadGoneLine(w: World, id: number, lane: string | null, companyId: number): string | null {
+export function loadGoneLine(w: World, id: number, lane: string | null, companyId: number, asked = true): string | null {
   const l = w.loads.get(id);
   // Open still, or booked by this company (the row's own booking, or the dispatcher's): not gone.
   if (l && (l.status === "open" || l.carrierId === companyId)) return null;
-  return PENDING.loadGone(lane ?? (l ? `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` : null));
+  return PENDING.loadGone(lane ?? (l ? `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` : null), asked);
 }
 
 /**

@@ -335,7 +335,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     const mi = fdFull(Math.round(n.emptyMi!));
     const days = (c.orders.find((o) => o.kind === "homeTime") as { restDays?: number } | undefined)?.restDays ?? g.w.cfg.fatigue.resetDays;
     const line = noticeLine(g.w, c, truck)!;
-    expect(line).toBe(`Runs home empty to ${hub} at ${whenAt(g.w, n.dueT!)} for ${days} days off, unless a load toward home turns up or you act: ${mi} mi, about ${fd} FD.`);
+    expect(line).toBe(`Heads home to ${hub} for ${days} days off. Till ${whenAt(g.w, n.dueT!)} your dispatcher still takes a load that ends nearer home; with none by then it runs home empty: ${mi} mi, about ${fd} FD.`);
     expect(lines44(line)).toBeLessThanOrEqual(6);
     // Not the empty-run order's: no fate of the order's, no reason of the order's, no row in Needs you, no Stop empty runs.
     expect(noticeFate(g.w, c, truck)).toBeNull();
@@ -346,7 +346,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     });
     expect(src("ui", "LimitsUI.tsx")).toContain('canStopRuns(w, c) && repositionNotice(w, t)?.via !== "home"');
     const no = truckNumber(g.w, truck);
-    const post = `${whenAt(g.w, posted)} · Truck ${no}: plans to run home empty to ${hub} at ${whenAt(g.w, n.dueT!)} for days off, unless a load toward home turns up or you act: ${mi} mi, about ${fd} FD.`;
+    const post = `${whenAt(g.w, posted)} · Truck ${no} heads home to ${hub} for days off. Till ${whenAt(g.w, n.dueT!)} your dispatcher still takes a load that ends nearer home; with none by then it runs home empty: ${mi} mi, about ${fd} FD.`;
     expect(didLines(g.w, c)).toContain(post);
     expect(lines44(post)).toBeLessThanOrEqual(6);
     // The plan the Leave-it line reads is the notice's.

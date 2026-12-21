@@ -173,7 +173,7 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
       expect(loadGoneLine(w, b.id, null, c.id)).toBe("That load is gone from the board: another carrier took it, or it closed. Nothing was booked.");
     });
     // Where it is said: the load sheet that loses its load, a row that closes or whose button goes, a way's Book now row.
-    expect(src("ui", "panels", "Board.tsx")).toContain("const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id) : null;");
+    expect(src("ui", "panels", "Board.tsx")).toContain("const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id, false) : null;");
     const sits = src("ui", "SitsUI.tsx");
     // A load the dispatcher booked for this truck while the row stood open is said in place of "gone" (sitsui bookedUnderLine).
     expect(sits).toContain("if (same(open) && !live) {\n      if (!sayBookedUnder(open!, x.load, true)) sayGoneTap(x, ownerIdOf(t.id));");

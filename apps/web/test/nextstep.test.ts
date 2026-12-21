@@ -263,7 +263,7 @@ describe("sprint 3's cheap list", () => {
     const other = w.net.hubs.findIndex((_, i) => i !== truck.hub);
     const run = emptyRun(w, truck, truck.hub, other);
     // With dispatcher.limits on (live since 0.27.0) an idle truck's run from its hub says when it arrives (rolling.ts emptyRun).
-    expect(MOVE.home(run.mi, run.fd, run.time)).toMatch(/^Home · [\d,]+ mi empty · about [\d,]+ FD · (\d+ h|1 day|\d+ days) driving, arrives [A-Z][a-z]{2} \d\d:\d\d$/);
+    expect(MOVE.home(run.mi, run.fd, run.time)).toMatch(/^Home · [\d,]+ mi empty · about [\d,]+ FD · (\d+ h|1 day|\d+ days) driving(, arrives| and [\d dh]+ of rest on the way: arrives| after [\d dh]+ of rest: arrives) [A-Z][a-z]{2}( [A-Z][a-z]{2} \d+)? \d\d:\d\d$/);
     // With the limits off (the page as it was), the time alone.
     w.cfg = off027(w.cfg);
     const old = emptyRun(w, truck, truck.hub, other);

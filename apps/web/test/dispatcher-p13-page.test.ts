@@ -364,7 +364,7 @@ describe("5: the Next load card's Book now gives the profit", () => {
     const card = src("ui", "LimitsUI.tsx");
     expect(card).toContain("{CHIP.book(rateShown(l, l.bookNow), profitSigned(x.netFd))}");
     // The card's own Profit line takes the same figure.
-    expect(card).toContain("PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x))");
+    expect(card).toContain("PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x),");
     expect(card).not.toContain("PENDING.nextCardBook(");
     // The longest it can read fits a phone's card on one line (28 characters at the button's 11 px).
     expect(CHIP.book(rateShown({ bookNow: 12.34, ceiling: 30 } as Load, 12.34), profitSigned(-12_345)).length).toBeLessThanOrEqual(30);

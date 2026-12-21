@@ -539,7 +539,7 @@ describe("B2: the no-bid line reads the engine's entry", () => {
       expect(noBidLine(w, c, named)).toBe(PENDING.didNoBid(whenAt(w, w.t), no, PENDING.didNoBidNotYours([PENDING.didNoBidWhich("local", 1)], null) + PENDING.didNoBidOpens(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`, whenAt(w, opensT))));
       const floor = { cause: "floor" as const, loads: 2, n: 2, loadId: l.id, mostRate: 3.1, floorRate: 3.4, fromPlace: l.originPlace, toPlace: l.destPlace };
       const e = { kind: "noBid" as const, t: w.t, round: w.round, truckId: truck.id };
-      expect(noBidLine(w, c, { ...e, ...floor })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, `Closest to your floor: ${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}, paying at most 3.10/mi against 3.40/mi`));
+      expect(noBidLine(w, c, { ...e, ...floor })).toBe(PENDING.didNoBid(whenAt(w, w.t), no, `Closest to your floor: ${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)} pays at most 3.10/mi, under your floor of 3.40/mi`));
       expect(noBidLine(w, c, { ...e, cause: "home", loads: 0, n: 0, none: true })).toContain(PENDING.didNoBidHomeNone);
       expect(noBidLine(w, c, { ...e, cause: "home", loads: 3, n: 3 })).toContain(PENDING.didNoBidHomeward);
       expect(noBidLine(w, c, { ...e, cause: "skipped", loads: 0 })).toContain(PENDING.didNoBidSkipped);

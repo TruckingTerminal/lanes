@@ -4,7 +4,7 @@ import { recentStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import { condition, crewed, homeOrderOf, hubMiles, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Load, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { condition, crewed, dutyResetAt, homeOrderOf, hubMiles, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Load, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
 import { DISPATCHER, HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
@@ -28,8 +28,7 @@ import { NextLoads, NoticeLine } from "../LimitsUI.js";
 import { DayPlan } from "./Plan.js";
 import { COCKPIT } from "../../copy-cockpit.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
-import { emptyRunWhyLine, homeRunCardLine, hubWithState, jobNoCardLine, limitsShown, nextThree, noticeLine, placeWithState, slotOpen, wonFarLine } from "../../limitsui.js";
-import { profitSigned } from "../../format.js";
+import { emptyRunWhyLine, eyeingLine, homeRunCardLine, hubWithState, jobNoCardLine, limitsShown, nextThree, noticeLine, placeWithState, slotOpen, wonFarLine } from "../../limitsui.js";
 import { afterHomeTap, fixTap, homeDaysOf, homeTap, queuedJob, returnLeaseOpens, returnLeaseTap, riderTap, runTap, leasePaidLines, SIT_FIGURE_HOURS, sitCostLine, sitFigure, sitWays } from "../../sitsui.js";
 import { leaseLine } from "../../sitsui.js";
 import { PENDING } from "../../copy-pending.js";
@@ -1053,7 +1052,7 @@ function LoadPays({ t }: { t: Truck }): JSX.Element | null {
     <div class="cockpay">
       <span class="label">{COCKPIT.pays}</span>
       <span class="cockfig">
-        <b class="num">{fdFull(l.clearedRate * l.miles)}</b> <span class="small muted">FD · {l.clearedRate.toFixed(2)}/mi</span>
+        <b class="num">{fdFull(l.clearedRate * l.miles)}</b> <span class="small muted">FD · {COCKPIT.perLoadedMi(l.clearedRate.toFixed(2))}</span>
       </span>
     </div>
   );
@@ -1063,6 +1062,8 @@ function LoadPays({ t }: { t: Truck }): JSX.Element | null {
  * The driver's hours left today as a bar (HoursLines' day and week, the lesser of the two), or, off duty, when they come
  * back. The full lines stay under the truck's terms.
  */
+/** A dwell at a dock long enough for the hours line to say the truck stands there (HoursGauge), in game minutes. */
+const DOCK_SAID_MIN = 120;
 export function HoursGauge({ t }: { t: Truck }): JSX.Element | null {
   const w = S.game!.w;
   const k = w.cfg.hos;
@@ -1074,7 +1075,20 @@ export function HoursGauge({ t }: { t: Truck }): JSX.Element | null {
   const weekLeft = k.cycleHours > 0 && t.cycleMin !== undefined ? k.cycleHours * 60 - cycleMinAt(w, t) : Infinity;
   const left = reset !== null ? 0 : Math.max(0, Math.min(dayMin - dayDrivenMin(w, t), weekLeft));
   const h = (min: number) => (Math.round((min / 60) * 10) / 10).toFixed(1);
-  const words = weekHeld !== null ? PENDING.weekRests(whenAt(w, weekHeld)) : reset !== null ? HOURS.resting(hhmm(reset)) : COCKPIT.hoursLeft(h(left), k.drivingHoursPerDay);
+  // The writer's pass of 2026-12-21: a truck standing at a dock for hours (waiting for the load or the dock's hours, then the
+  // dwell: Truck.dwellMin) says so, with the hours it has when it rolls (a full day where the duty reset falls first), in
+  // place of "6.3 of 11 h today" standing still all night.
+  const dockEnd = (t.status === "loading" || t.status === "unloading") && t.dwellMin >= DOCK_SAID_MIN ? w.t + t.dwellMin : null;
+  const resetAt = dutyResetAt(w, t);
+  const after = dockEnd !== null && resetAt !== null && resetAt <= dockEnd ? Math.min(dayMin, weekLeft) : left;
+  const words =
+    weekHeld !== null
+      ? PENDING.weekRests(whenAt(w, weekHeld))
+      : reset !== null
+        ? HOURS.resting(hhmm(reset))
+        : dockEnd !== null
+          ? COCKPIT.hoursAtDock(whenAt(w, dockEnd), h(after), k.drivingHoursPerDay)
+          : COCKPIT.hoursLeft(h(left), k.drivingHoursPerDay);
   return (
     <div class="cockhours">
       <span class="label">{COCKPIT.hoursLabel}</span>
@@ -1097,7 +1111,7 @@ function NextFold({ t }: { t: Truck }): JSX.Element | null {
   const first = cards[0];
   return (
     <details class="fold cockfold nextfold" onClick={(ev) => ev.stopPropagation()}>
-      <summary class="tap40">{first ? COCKPIT.nextLane(PENDING.nextCardLane(placeWithState(w, first.row.l.originPlace), placeWithState(w, first.row.l.destPlace)), profitSigned(first.netFd)) : COCKPIT.nextPlan}</summary>
+      <summary class="tap40">{first ? eyeingLine(w, c, t, first) : COCKPIT.nextPlan}</summary>
       <NextLoads t={t} />
     </details>
   );

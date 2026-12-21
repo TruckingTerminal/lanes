@@ -245,10 +245,14 @@ html[data-motion="full"] .pbar > i { animation: pbar-in 250ms var(--ease-out) bo
 .cockpay, .cockhours { display: grid; gap: 2px; align-content: start; min-width: 0; }
 .cockpay .label, .cockhours .label { font-size: 11px; line-height: 14px; }
 .cockfig .num { font-family: var(--font-mono); font-size: 22px; line-height: 1.1; }
+/* "FD · 3.06/mi loaded" moves under the figure whole, never leaving "loaded" alone on a line. */
+.cockfig > .small { white-space: nowrap; }
 .cockacts:empty { display: none; }
 details.cockfold { border-top: 1px solid var(--border); }
 details.cockfold > summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 details.cockfold[open] > summary { white-space: normal; }
+/* The next load's line says what it hangs on at its end ("if it's still there at 18:00"): it wraps, never cut. */
+details.nextfold > summary { white-space: normal; }
 details.cockfold > :not(summary) + :not(summary) { margin-top: 6px; }
 html[data-motion="full"] details.cockfold[open] > :not(summary), html[data-motion="full"] .cockrowfold[open] > :not(summary) { animation: fold-in 200ms var(--ease-out) both; }
 @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }

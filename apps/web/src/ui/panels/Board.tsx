@@ -58,6 +58,12 @@ function wallLineOf(rows: BoardRow[]): JSX.Element | null {
   return rows.every((r) => r.block === reason) ? <p class="small warn wallline">{WALL.everyLoad(reason)}</p> : null;
 }
 
+/**
+ * The writer's pass of 2026-12-21: a load sheet open (S.openLoad) but not on screen, as the board last closed (Loads' effect)
+ * or last drew without it; null while the sheet stands on screen. A load that goes while its sheet is off screen goes quietly.
+ */
+let sheetLeftOpen: number | null = null;
+
 export function Loads(): JSX.Element {
   useData();
   // FRAME.boardOffscreen (latecards.ts): many new cards at once get their layout in slices, the first of them here.
@@ -98,6 +104,14 @@ export function Loads(): JSX.Element {
   // The first visit sorts loads that pay at book-now first; leaving the board ends the first visit.
   const firstVisit = !visited("board");
   useEffect(() => () => markVisited("board"), []);
+  // A load sheet left open as the player went to another screen: noted as the board closes, so coming back to it says
+  // nothing of a load that went meanwhile (sheetLeftOpen).
+  useEffect(
+    () => () => {
+      sheetLeftOpen = S.openLoad;
+    },
+    [],
+  );
   // Page batch P1, A3: the board's Cards / Table toggle is a .seg group, as the sorts are, so the pressed one reads in the
   // accent plate and the other in the panel's (outside one, the pixel kit's secondary plate drew the pressed button's dark
   // text on a transparent ground). The laptop only: a phone has no table.
@@ -157,14 +171,22 @@ export function Loads(): JSX.Element {
   // Page batch P1, B1: a load opened by its id (What now?, an idle card's "Bid by hand") opens whatever the filter: a load
   // the list doesn't hold is read alone (board.ts BoardFilter.id).
   const open = S.openLoad !== null ? (rows.find((r) => r.l.id === S.openLoad) ?? (limitsShown(w) ? boardRows(w, c, truck, { dest: "any", maxDh: Infinity, query: "", id: S.openLoad })[0] : undefined)) : undefined;
-  if (open) return <LoadSheet r={open} truck={truck} />;
+  if (open) {
+    sheetLeftOpen = null;
+    return <LoadSheet r={open} truck={truck} />;
+  }
   // Page batch P28, item 1: a load sheet whose load left the board while it stood open (another carrier took it, or it
   // closed) says so, in place of turning back into the list without a word.
-  const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id) : null;
+  // The writer's pass of 2026-12-21: only a sheet that stood on screen as its load went says so, in words that speak of no
+  // booking (the player pressed nothing); one left open behind another screen closes without a word.
+  const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id, false) : null;
   if (gone !== null) {
+    const said = S.openLoad !== sheetLeftOpen;
     S.openLoad = null;
-    queueMicrotask(() => toast(gone, true));
+    if (said) queueMicrotask(() => toast(gone, true));
   }
+  // A load still open whose sheet this view doesn't show (another truck chosen meanwhile): the sheet is not on screen.
+  sheetLeftOpen = S.openLoad;
   const pending = w.manualBids.get(truck.id);
   const pinned = pending ? rows.find((r) => r.l.id === pending.loadId) : undefined;
   // The menu system §3 and rule 4.4: loads that arrive while the board is open wait behind a pill, so the list never

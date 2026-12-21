@@ -461,7 +461,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {x.readyT !== null ? <p class="small warn nextready">{PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)), bookNowFirstOn(w, ownerOf(t)))}</p> : null}
       {/* Page batch P9, item 4: the time the job takes, the span its rank a day is worked out over (nextTakes), in place of
           the rate; item 7: a profit that rounds to 0 reads "0" (profitSigned). */}
-      <p class="small">{PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x))}</p>
+      <p class="small">{PENDING.nextCardNet(profitSigned(x.netFd), nextTakes(x), x.unloadT !== undefined ? whenAt(w, x.unloadT) : null)}</p>
       {x.payFd !== null ? <p class="small muted">{PENDING.nextCardYourPay(fdFull(x.payFd))}</p> : null}
       {/* Page batch P9, item 3: what the lease holds of it toward the owner's own truck, the load sheet's figure. */}
       {held ? <p class="small muted nextheld">{held}</p> : null}

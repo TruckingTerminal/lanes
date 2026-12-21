@@ -11,8 +11,7 @@ import { GAME_CONFIG } from "../../game.js";
 import { etaMin, lessorRowsOf, nearestPlace, nightFirstShown, nightStop, oddsWords, payProfit, shoulderPointerShown, wholeLine, type NightStop, type PayLine } from "../../rolling.js";
 import { boardSaidLine, cashTerms } from "../../sitsui.js";
 import { bumpData, isPhone, me, myTrucks, ownerOf, S, selectTruck, setSheet, truckNo, useData } from "../../state.js";
-import { limitsShown, nextThree, placeWithState, slotOpen, slotTakenLine } from "../../limitsui.js";
-import { COCKPIT } from "../../copy-cockpit.js";
+import { bookedNextLine, eyeingLine, limitsShown, nextThree, slotOpen, slotTakenLine } from "../../limitsui.js";
 import { PAYDAY } from "../../copy-payday.js";
 import { moving } from "../../motion.js";
 import { CountUp } from "../CountUp.js";
@@ -420,12 +419,15 @@ function PayActions({ d }: { d: Shown }): JSX.Element {
   const t = d.truckId !== undefined ? w.trucks[d.truckId - 1] : undefined;
   const live = t && t.id === d.truckId && t.status !== "retired" && limitsShown(w) ? t : null;
   const c = live ? ownerOf(live) : null;
-  const first = live && c && slotOpen(w, live) ? nextThree(w, c, live)[0] : undefined;
+  // The writer's pass of 2026-12-21: with its next load in hand (booked at this delivery, or ahead), the card names that load,
+  // never a look past it (limitsui.ts bookedNextLine); else what the dispatcher is eyeing, in the truck card's words.
+  const booked = live ? bookedNextLine(w, live) : null;
+  const first = live && c && !booked && slotOpen(w, live) ? nextThree(w, c, live)[0] : undefined;
   const taken = live && c && !slotOpen(w, live) ? slotTakenLine(w, c, live) : null;
   return (
     <div class="payacts">
-      {taken ? <p class="small muted">{taken}</p> : null}
-      {first ? <p class="small paynextline">{COCKPIT.nextLane(PENDING.nextCardLane(placeWithState(w, first.row.l.originPlace), placeWithState(w, first.row.l.destPlace)), profitSigned(first.netFd))}</p> : null}
+      {taken ? <p class="small muted">{taken}</p> : booked ? <p class="small paynextline">{booked}</p> : null}
+      {first && c && live ? <p class="small paynextline">{eyeingLine(w, c, live, first)}</p> : null}
       <div class="row">
         {first && live ? (
           <Btn primary class="paynext" onClick={() => openNextLoad(live)}>
