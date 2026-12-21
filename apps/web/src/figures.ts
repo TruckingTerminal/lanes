@@ -1,6 +1,6 @@
 import { economyConfig, type Equipment } from "@lanes/config";
-import { contractRatingBlock, contractRoom, contractSlots, isLocal, localShare } from "@lanes/engine";
-import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, lotPrice, maintenancePerMile, npcDealerMult, opsCap, ordersOf, ownerDrawFd, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
+import { contractOn, contractRatingBlock, contractRoom, contractSlots, isLocal, localShare } from "@lanes/engine";
+import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, lotPrice, maintenancePerMile, npcDealerMult, opsCap, ordersOf, ownerDrawFd, purchaseTerms, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { boardRows, type BoardRow } from "./board.js";
 import { newPartsOf, type NewParts } from "@lanes/engine";
 import { buyPlan, cheapestNewRig, loanRows, MILES_PER_MONTH } from "./finance.js";
@@ -107,7 +107,7 @@ export function cashDipAhead(w: World, c: Company, horizonDays = 30, startFd?: n
 }
 
 /** What lands or goes out on a day of the cash path. */
-export type CashFlowKind = "invoice" | "reserve" | "running" | "check" | "loans" | "fuelTax" | "carriers";
+export type CashFlowKind = "invoice" | "reserve" | "running" | "delivered" | "check" | "loans" | "fuelTax" | "carriers";
 export interface CashFlow {
   kind: CashFlowKind;
   /** Signed: in is over zero, out under. */
@@ -131,6 +131,44 @@ export interface CashPath {
   /** Whether anything goes out at all (a company with no spending has no warning). */
   spends: boolean;
   broker: boolean;
+  /** Pay that lands on delivery (paidOnDelivery), a day at the recent pace, and why: null when every load waits for its invoice. */
+  deliveredFd: number;
+  onDelivery: OnDelivery | null;
+}
+
+/**
+ * The share of a carrier's loads paid on delivery and why (the test players of 2026-12-21: with factoring signed, Money and
+ * Finance still warned of cash below zero "before your next invoice lands" and said an owned truck bills on net 30): a truck
+ * on the lessor's lease (token.payment.lessorPaysOnDelivery), an owned truck under the factoring contract that covers it
+ * (receivables.ts issue: the factor buys the paper on delivery, less its rate), or quick pay. `fee`: the factor's or quick
+ * pay's share. Null when nothing is paid on delivery or the company is a brokerage.
+ */
+export interface OnDelivery {
+  share: number;
+  why: "factoring" | "quick" | "lease";
+  fee: number;
+}
+export function paidOnDelivery(w: World, c: Company): OnDelivery | null {
+  const k = w.cfg.token.payment;
+  if (!k.enabled || c.role === "broker") return null;
+  const fleet = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired" && t.status !== "listed" && t.status !== "parked");
+  if (!fleet.length) return null;
+  const f = c.factoring;
+  const contract = contractOn(w) && f && f.rate !== undefined ? f : null;
+  let paid = 0;
+  let owned = 0;
+  for (const t of fleet) {
+    if (t.lease === "npc") {
+      if (k.lessorPaysOnDelivery) paid++;
+      continue;
+    }
+    owned++;
+    if (contract ? !contract.truckIds || contract.truckIds.includes(t.id) : c.payTerms === "quick" || !!f) paid++;
+  }
+  if (!paid) return null;
+  const why = owned > 0 && contract ? "factoring" : owned > 0 && (c.payTerms === "quick" || f) ? (c.payTerms === "quick" ? "quick" : "factoring") : "lease";
+  const fee = why === "factoring" ? (contract?.rate ?? k.factoring.discountNpc) : why === "quick" ? k.quickPayPct : 0;
+  return { share: paid / fleet.length, why, fee };
 }
 
 /**
@@ -157,6 +195,8 @@ export function cashPath(w: World, c: Company, horizonDays = 30, startFd?: numbe
   let running = 0;
   let check = 0;
   let loansFd = 0;
+  let delivered = 0;
+  const pod = broker ? null : paidOnDelivery(w, c);
   if (broker) {
     for (const r of w.receivables) if (r.payer === c.id && r.amountFd > 0.005) add(r.dueDay, { kind: "carriers", fd: -r.amountFd });
   } else {
@@ -181,12 +221,16 @@ export function cashPath(w: World, c: Company, horizonDays = 30, startFd?: numbe
       if (pay >= 0.005) add(d, { kind: "loans", fd: -pay });
     }
     if (tax && tax.fd >= 0.005) add(Math.floor(tax.closesT / w.cfg.time.gameMinutesPerDay) - 1, { kind: "fuelTax", fd: -taxDay * w.cfg.time.daysPerMonth });
+    // Loads paid on delivery (factoring, quick pay, the lessor's lease): their pay lands as the trucks deliver, a day at the
+    // company's recent gross (weeklyGross) for that share of the fleet. The fee is in the spending already (each week's
+    // outflow counts it). Under net 30, a new load's invoice lands after the horizon, so none is counted.
+    if (pod) delivered = (weeklyGross(w, c).fd / 7) * pod.share;
   }
   const days: CashDay[] = [];
   let bal = start;
   let spends = running > 0;
   for (let d = today + 1; d <= today + horizonDays; d++) {
-    const flows = [...(running > 0 ? [{ kind: "running" as const, fd: -running }] : []), ...(byDay.get(d) ?? [])];
+    const flows = [...(running > 0 ? [{ kind: "running" as const, fd: -running }] : []), ...(delivered >= 0.005 ? [{ kind: "delivered" as const, fd: delivered }] : []), ...(byDay.get(d) ?? [])];
     // In first, then out: a day's lowest is where it ends (the brokerage's books, ins before outs).
     flows.sort((a, b) => b.fd - a.fd);
     for (const f of flows) {
@@ -195,7 +239,7 @@ export function cashPath(w: World, c: Company, horizonDays = 30, startFd?: numbe
     }
     days.push({ day: d, endFd: bal, flows });
   }
-  return { startFd: start, days, runningFd: running, checkFd: check, loansFd, spends, broker };
+  return { startFd: start, days, runningFd: running, checkFd: check, loansFd, spends, broker, deliveredFd: delivered, onDelivery: pod };
 }
 
 /** guide.cushion: weeks of the company's own spending its cash covers, from its average over guide.cushionAvgWeeks. */
@@ -228,6 +272,88 @@ export function debtCountdown(w: World, c: Company): { n: number; of: number; ne
 /** costs.newEquipmentTax: what a truck the page prices would buy new, for its tax (a new rig's parts by list; a used one, none). */
 export const buyingNew = (w: World, route: "lot" | "listing" | "new", spec: Pick<TruckSpec, "tier" | "trailer">, priceFd: number): NewParts | undefined =>
   route === "new" ? newPartsOf(w, "rig", spec.tier, spec.trailer, priceFd) : undefined;
+
+/**
+ * What a truck needs in cash at signing, to the FD, with its parts: the one figure the Dealer, its Why, Money, Help, What
+ * now? and the buy sheet show (the two test players of 2026-12-21 saw six). From the engine's own arithmetic (buyPlan:
+ * purchaseLoans.ts financedCashNeed, salesTax.ts, newEquipmentTax.ts): on a loan, the down payment with its share and that
+ * share's parts (purchaseLoans.ts purchaseTerms), the lender's stake and the taxes; for cash, the price and the taxes. What
+ * is held toward the truck (the lease deposit, replacing the lessor's truck) counts on the side of what the player has, as
+ * the engine releases it into cash first. The cushion of costs is advice beside it (holdFd), never in it.
+ */
+export interface TruckNeed {
+  priceFd: number;
+  /** The cash it takes at signing, the sum of `parts`. */
+  grossFd: number;
+  parts: [string, number][];
+  /** Held toward it (the lease deposit), and the cash still to find after it. */
+  depositFd: number;
+  needFd: number;
+  /** On a loan: the down payment's share and its parts (credit, the truck's age and miles, a new business); null for cash. */
+  downShare: number | null;
+  downParts: { credit: number; age: number; miles: number; newBusiness: number } | null;
+  /** The down payment's share in words with its parts ("24% down: 14% for your credit, 10% as a new business."), where it has more than the credit's. */
+  downLine: string | null;
+  /** What the loan is written on (the price, and the new equipment tax where the loan carries it), and the stake's share of the loan. */
+  baseFd: number;
+  stakeShare: number;
+  salesTaxFd: number;
+  /** The new equipment tax paid in cash at signing, and why none where it is waived. */
+  newTaxFd: number;
+  newTaxWaived: "first" | "scrap" | null;
+  cashOnly: string | null;
+  plan: ReturnType<typeof buyPlan>;
+}
+export function truckNeed(w: World, c: Company, x: { price: number; col: Collateral; route: "lot" | "listing" | "new"; spec: Pick<TruckSpec, "tier" | "trailer"> }, replacing: boolean): TruckNeed {
+  const plan = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
+  const loan = plan.loan && !plan.cashOnly ? plan.loan : null;
+  // costs.newEquipmentTax: its own row, or why this truck owes none; written into the loan it isn't cash now, and its row
+  // is the down payment's.
+  const q = plan.newTax;
+  const inLoan = loan !== null && loan.taxInFd > 0.5;
+  const waived = q.tractorWaived;
+  const free = waived === "first" ? "none on your first" : waived === "scrap" ? "less what your scrap covers" : null;
+  const newTaxFd = inLoan ? 0 : q.totalFd;
+  const newTax: [string, number][] = inLoan ? [] : q.totalFd > 0.5 || free ? [[free ? `New equipment tax, ${free}` : "New equipment tax", q.totalFd]] : [];
+  const terms = loan ? purchaseTerms(w, c, x.col) : null;
+  const base = loan ? x.price + loan.taxInFd : x.price;
+  const share = loan ? loan.down / Math.max(1, base) : null;
+  const parts: [string, number][] = loan
+    ? [[`Down payment (${pct(share!)}${inLoan ? " of the price and the new equipment tax" : ""})`, loan.down], ["The lender's stake", loan.stake], ["Sales tax", plan.tax], ...newTax]
+    : [["Price, in cash", x.price], ["Sales tax", plan.tax], ...newTax];
+  const grossFd = parts.reduce((s, p) => s + p[1], 0);
+  const words = share !== null ? downWords(share, terms?.parts ?? null) : null;
+  return {
+    downLine: words && words !== pct(share!) ? `${words.replace(/^(\d+%):/, "$1 down:")}.` : null,
+    priceFd: x.price,
+    grossFd,
+    parts,
+    depositFd: plan.deposit,
+    needFd: Math.max(0, grossFd - plan.deposit),
+    downShare: share,
+    downParts: terms?.parts ?? null,
+    baseFd: base,
+    stakeShare: w.cfg.equipmentFinance.purchase.stakeShare,
+    salesTaxFd: plan.tax,
+    newTaxFd,
+    newTaxWaived: inLoan ? null : waived,
+    cashOnly: plan.cashOnly,
+    plan,
+  };
+}
+
+/** A down payment's share in words, with its parts where there is more than the credit's: "24%: 14% for your credit, 10% as a new business". */
+export function downWords(share: number, p: { credit: number; age: number; miles: number; newBusiness: number } | null): string {
+  if (!p) return pct(share);
+  const bits: string[] = [];
+  if (p.age >= 0.005) bits.push(`${pct(p.age)} for its age`);
+  if (p.miles >= 0.005) bits.push(`${pct(p.miles)} for its miles`);
+  if (p.newBusiness >= 0.005) bits.push(`${pct(p.newBusiness)} as a new business`);
+  if (!bits.length) return pct(share);
+  // A share held at the lender's most (collateral.maxDownShare) says so, so the parts never seem to miss their sum.
+  const sum = p.credit + p.age + p.miles + p.newBusiness;
+  return `${pct(share)}: ${pct(p.credit)} for your credit, ${bits.join(", ")}${sum > share + 0.005 ? ", at the lender's most" : ""}`;
+}
 
 /** The truck a first-truck figure prices (client batch 4): what the Dealer's card names, and its wear for Julia's catch. */
 export type PricedTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay?: number };
@@ -381,6 +507,21 @@ export function shownTrucks(w: World, c: Company, own: Equipment, replacing: boo
 }
 
 /**
+ * The truck the goal prices by default, for the first-truck card and Money's goal alike (nexttruck.ts truckChoices): the
+ * cheapest sound truck in the company's own freight that the Dealer shows. Client batch 8e item 75 (QA: "63 loads", then
+ * "Buy it now", then "41 loads" in five days as listings came and went): a used listing carries it only while the company
+ * can buy it today; otherwise the cheapest sound truck that stays for sale (the lot's or a new rig), so the counts don't
+ * jump as listings come and go. Null with no sound truck shown.
+ */
+export function soundPick(w: World, c: Company, shown: ShownTruck[], own: Equipment, replacing: boolean): ShownTruck | null {
+  const sound = w.cfg.guide.soundCondition;
+  const sorted = shown.filter((x) => x.spec.trailer === own && condition(w.cfg, x.spec) >= sound - 1e-9).sort((a, b) => a.price - b.price || a.arrivesDay - b.arrivesDay);
+  const buyable = (x: ShownTruck) => truckNeed(w, c, x, replacing).needFd - cash(w, c) <= 0.5;
+  const stable = sorted.find((x) => x.route !== "listing");
+  return (sorted[0] && sorted[0].route === "listing" && !buyable(sorted[0]) && stable ? stable : sorted[0]) ?? null;
+}
+
+/**
  * The first-truck card (the director's ruling A, 2026-11-10; client batch 8a item 57, which replaces items 23 and 39 and
  * the three-advice card): one verdict for the cheapest sound truck in the company's own freight that the Dealer shows.
  * Sound: guide.soundCondition (a placeholder until the economy gives it). The tests, in her order: the truck exists and
@@ -430,28 +571,24 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   // Client batch 8e item 75 (QA: "63 loads", then "Buy it now", then "41 loads" in five days as listings came and went):
   // a used listing carries the card only while the company can buy it today; otherwise the plan is priced on the cheapest
   // sound truck that stays for sale (the lot's or a new rig), so the counts don't jump as listings come and go.
-  const sorted = shown.filter(isSound).sort((a, b) => a.price - b.price || a.arrivesDay - b.arrivesDay);
-  const holdNow = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
-  const buyable = (x: ShownTruck) => {
-    const p = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
-    return (p.loanNowFd ?? p.cashNowFd) + holdNow - cash(w, c) <= 0.5;
-  };
-  const stable = sorted.find((x) => x.route !== "listing");
-  const pick = sorted[0] && sorted[0].route === "listing" && !buyable(sorted[0]) && stable ? stable : sorted[0];
+  const pick = soundPick(w, c, shown, own, replacing);
   const trailer = TRAILER_NAME[own].toLowerCase();
   // The director's sound-lot ruling: the lot's rig in the company's freight, as a fact with its figures, first under Why.
   const lot = shown.find((x) => x.route === "lot" && x.spec.trailer === own && x !== pick);
   const lotLine = lot ? lotFact(w, c, lot, replacing, today) : null;
   if (!pick) return { figure: PENDING.soundTitle, verdict: PENDING.soundNone(trailer), why: lotLine ? [lotLine] : [], open: null, met: false, needFd: Infinity, gapFd: Infinity, ordered: false, progress: null, progressOf: null, watch: null, pick: null };
-  // 2. The cash on the day: the least cash it takes today (a purchase loan where the lender gives one), against cash.
-  const plan = buyPlan(w, c, pick.price, replacing, pick.col, buyingNew(w, pick.route, pick.spec, pick.price));
-  const need = plan.loanNowFd ?? plan.cashNowFd;
+  // 2. The cash on the day (truckNeed, the one figure): what it takes at signing, a purchase loan where the lender gives
+  // one, less what's held toward it, against cash.
+  const tn = truckNeed(w, c, pick, replacing);
+  const plan = tn.plan;
+  const need = tn.needFd;
   const have = cash(w, c);
-  // 3. The cushion afterwards: what's left against guide.gapCushionWeeks of the company's own spending.
+  // 3. The cushion afterwards: what's left against guide.gapCushionWeeks of the company's own spending. Advice beside the
+  // figure, never in it (the test players of 2026-12-21: the goal ran away as a month's costs grew inside it).
   const hold = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
-  const at = need + hold;
-  const gap = Math.max(0, at - have);
+  const gap = Math.max(0, need - have);
   const met = gap <= 0.5;
+  const thin = met && hold >= 0.5 && have - need < hold - 0.5;
   const later = pick.arrivesDay > today;
   // About how many loads from here, at what a load has kept the company so far; none said before a load is delivered.
   const perLoad = c.delivered > 0 ? (c.operating.revenueFd - c.operating.costFd) / c.delivered : 0;
@@ -467,24 +604,27 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   // the truck on both sides (the price's cash takes it off `need`), so it is what's in hand of what the truck takes in all.
   // The figure beside it is what's still to find, said as such.
   const haveAll = have + plan.deposit;
-  const atAll = at + plan.deposit;
+  const atAll = tn.grossFd;
   const progress = met ? 1 : Math.max(0, Math.min(1, haveAll / Math.max(1, atAll)));
   const shown100 = (x: number) => `${Math.floor(x * 100)}%`;
   const verdict = !met
     ? loads !== null
       ? PENDING.soundNotYetPlan(loads, weeksOff !== null ? spanOfWeeks(weeksOff) : null, fdFull(Math.round(perLoad / 10) * 10), shown100(progress))
       : // QA's players-bc pass: "buy once you have 69,000 FD in cash" beside a bar's 70,249 was one goal said two ways (the
-        // cash, and the cash with the FD held toward the truck); with FD held, the verdict says the bar's own figure.
+        // cash, and the cash with the FD held toward the truck); with FD held, the verdict says the bar's own figure. Whole
+        // FD, as the bar says it (the test players of 2026-12-21: 70,300 beside 70,252).
         plan.deposit >= 0.5
         ? PENDING.soundNotYetHeld(fdFull(Math.round(atAll)))
-        : PENDING.soundNotYet(fdFull(Math.round(at / 100) * 100), loads, weeksOff)
-    : later
-      ? PENDING.soundOrder(shortDate(pick.arrivesDay))
-      : PENDING.soundBuy;
+        : PENDING.soundNotYet(fdFull(Math.round(need)), loads, weeksOff)
+    : thin
+      ? PENDING.soundBuyThin(fdFull(have - need), fdFull(hold), w.cfg.guide.gapCushionWeeks, later ? shortDate(pick.arrivesDay) : null)
+      : later
+        ? PENDING.soundOrder(shortDate(pick.arrivesDay))
+        : PENDING.soundBuy;
   const desc = (x: ShownTruck) =>
     x.route === "new" ? PENDING.truckNew(TIER_NAME[x.spec.tier], TRAILER_NAME[x.spec.trailer].toLowerCase()) : PENDING.truckUsed(TIER_NAME[x.spec.tier], TRAILER_NAME[x.spec.trailer].toLowerCase(), `${Math.round(x.spec.odometer / 1000)}k`, pct(condition(w.cfg, x.spec)), x.place !== null ? truckPlace(w, x.place) : null);
-  const why: string[] = [...(lotLine ? [lotLine] : []), PENDING.whyTruck(desc(pick)), PENDING.whyPrice(fdFull(pick.price), fdFull(Math.max(0, need)))];
-  if (hold >= 0.5) why.push(PENDING.whyCushion(fdFull(have - need), fdFull(Math.round(hold / 100) * 100)));
+  const why: string[] = [...(lotLine ? [lotLine] : []), PENDING.whyTruck(desc(pick)), PENDING.whyPrice(fdFull(pick.price), fdFull(tn.grossFd), plan.deposit >= 0.5 ? fdFull(plan.deposit) : null)];
+  if (hold >= 0.5) why.push(met ? PENDING.whyCushion(fdFull(have - need), fdFull(hold)) : PENDING.whyHold(fdFull(hold), w.cfg.guide.gapCushionWeeks));
   // A listing changes hands while the leased truck is idle (client batch 7).
   const run = pick.route === "listing" ? leaseOnRun(w, c) : null;
   if (run) why.push(PENDING.firstTruckWhenIdle(run.no, run.to));

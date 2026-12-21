@@ -2,7 +2,8 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { staffById, type Company, type World } from "@lanes/engine";
 import { FIGURE_ACT, GUIDE_LABEL, MILESTONE, RETURN } from "../copy.js";
-import { cushion, firstTruckLine, gapToTruck, leasedNo, orderedFirstTruck } from "../figures.js";
+import { cushion, firstTruckLine, leasedNo, orderedFirstTruck } from "../figures.js";
+import { goalGap } from "../nexttruck.js";
 import { PENDING } from "../copy-pending.js";
 import { cls, fdFull, shortDate, weekdayDate } from "../format.js";
 import { closedMonths, monthReport, shownReport } from "../books.js";
@@ -175,7 +176,7 @@ function words(w: World, c: Company, m: Milestone, phase: "before" | "at"): { li
       const first = owns ? null : firstTruckLine(w, c);
       return {
         line: phase === "before" ? MILESTONE.day28.before(shortDate(m.day!)) : owns ? MILESTONE.day28.at : PENDING.day28AtFirst,
-        reason: owns ? MILESTONE.day28.reason(fdFull(gapToTruck(w, c).gapFd)) : PENDING.day28ReasonFirst(first?.figure ?? null),
+        reason: owns ? MILESTONE.day28.reason(fdFull(goalGap(w, c)?.gapFd ?? 0)) : PENDING.day28ReasonFirst(first?.figure ?? null),
         // Never a button to a locked tab (the director): the Dealer opens on day 28 (tabs.ts firstTruckOpen), so the line
         // before it points there only if the walkthrough has opened it already.
         ...(tabOpen("market", w, c) ? { button: phase === "before" ? MILESTONE.day28.beforeButton : MILESTONE.day28.button, go: go("market") } : {}),
@@ -265,8 +266,10 @@ export function gapNotes(w: World, c: Company, route: string): string[] {
 
 /** The one figure that matters most now: the gap to the next truck, else the next layer to open, else the month's close. */
 function nextOnRoad(w: World, c: Company): JSX.Element | string {
-  const gap = gapToTruck(w, c);
-  const notes = gapNotes(w, c, gap.route);
+  // The one figure (nexttruck.ts goalGap): the goal's own, as Money and the Dealer say it.
+  const gg = goalGap(w, c);
+  const gap = { gapFd: gg ? gg.gapFd : Infinity, needNowFd: gg ? gg.goal.ofFd : Infinity };
+  const notes = gapNotes(w, c, gg?.goal.key ?? "");
   // The first truck: the one figure (figures.ts firstTruckLine), as on the Dealer's teaser and card, Julia's cushion
   // advice under it. "You can buy today" comes with the Dealer, which opens on the same figure.
   const first = (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? null : firstTruckLine(w, c);

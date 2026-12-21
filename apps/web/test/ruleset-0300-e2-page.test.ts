@@ -66,7 +66,7 @@ describe("the buy sheet", () => {
     expect(p.loan!.cashNeed).toBeCloseTo(73_127.6, 6);
     expect(p.loan!.taxInFd).toBeCloseTo(9_100, 6);
     expect(taxLines(w, p, "Sales tax")).toEqual([
-      ["Sales tax", "12.7k FD"],
+      ["Sales tax", "12,740 FD"],
       ["New equipment tax", "9,100 FD"],
     ]);
     // On the loan the tax is in it, and the lines say so; with `financed` off it is cash at signing.

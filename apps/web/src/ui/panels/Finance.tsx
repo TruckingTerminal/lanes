@@ -147,14 +147,14 @@ function BeforeFirstTruck(): JSX.Element {
       </div>
       <p class="small wklegend">
         <span>{`${FINANCE.firstCash} ${fdFull(cash)} FD`}</span>
-        <span class="muted">{`A month: ${FINANCE.firstMonthValue(fdFull(Math.round(month / 100) * 100))}`}</span>
+        <span class="muted">{`A month: ${FINANCE.firstMonthValue(fdFull(month))}`}</span>
       </p>
       <p class={short <= 0 ? "good" : "warn"}>{short <= 0 ? FINANCE.firstEnough : FINANCE.firstShort(fdFull(short))}</p>
       <details class="fold">
         <summary>{FINANCE.firstMonth}</summary>
         <Kv
           rows={[
-            [FINANCE.firstMonth, FINANCE.firstMonthValue(fdFull(Math.round(month / 100) * 100))],
+            [FINANCE.firstMonth, FINANCE.firstMonthValue(fdFull(month))],
             [FINANCE.firstPays, FINANCE.firstPaysValue(w.cfg.token.payment.termsDays)],
             [FINANCE.firstDeposit, <Fig k="truck.leaseDeposit" label={FINANCE.firstDeposit}>{FINANCE.firstDepositValue(fdFull(leaseDeposit(w, c)))}</Fig>],
             [FINANCE.firstCash, `${fdFull(cash)} FD`],
@@ -328,7 +328,7 @@ const BANDS: [string, number][] = [["E", 0], ["D", 35], ["C", 50], ["B", 65], ["
  * The one thing that would lift the score soonest, by the engine's own points (credit.ts creditScore): a claim coming off,
  * the coverage of what the company owes, the record of paying on time, else time itself.
  */
-function creditNextLine(w: World, c: Company): string {
+export function creditNextLine(w: World, c: Company): string {
   const k = w.cfg.token.credit;
   const d = today(w);
   const claim = c.claims.filter((x) => x.until > d).sort((a, b) => a.until - b.until)[0];
@@ -546,9 +546,9 @@ function CashAhead(): JSX.Element {
   let peak = Math.max(0, path.startFd);
   let prev = path.startFd;
   for (const d of path.days) {
-    const ins = d.flows.filter((f) => f.fd > 0).reduce((s, f) => s + f.fd, 0);
-    const run = d.flows.filter((f) => f.kind === "running").reduce((s, f) => s + f.fd, 0);
-    peak = Math.max(peak, prev + run + ins);
+    const ins = d.flows.filter((f) => f.fd > 0 && f.kind !== "delivered").reduce((s, f) => s + f.fd, 0);
+    const run = d.flows.filter((f) => f.kind === "running" || f.kind === "delivered").reduce((s, f) => s + f.fd, 0);
+    peak = Math.max(peak, prev, prev + run, prev + run + ins);
     prev = d.endFd;
   }
   const floor = Math.min(0, lowFd);
@@ -567,8 +567,9 @@ function CashAhead(): JSX.Element {
   prev = path.startFd;
   path.days.forEach((d, k) => {
     const i = k + 1;
-    const run = d.flows.filter((f) => f.kind === "running").reduce((s, f) => s + f.fd, 0);
-    const ins = d.flows.filter((f) => f.fd > 0).reduce((s, f) => s + f.fd, 0);
+    // The road's costs and the pay that lands on delivery are the slope; the dated ins and outs its steps.
+    const run = d.flows.filter((f) => f.kind === "running" || f.kind === "delivered").reduce((s, f) => s + f.fd, 0);
+    const ins = d.flows.filter((f) => f.fd > 0 && f.kind !== "delivered").reduce((s, f) => s + f.fd, 0);
     const a = prev + run;
     const b = a + ins;
     line += ` L${f1(x(i))},${f1(y(a))} V${f1(y(b))} V${f1(y(d.endFd))}`;
@@ -595,7 +596,7 @@ function CashAhead(): JSX.Element {
     const lane = f.kind === "invoice" && f.id !== undefined ? S.invoiceLanes.get(f.id) : undefined;
     return lane ? `${FINANCE.flow.invoice} · ${lane}` : FINANCE.flow[f.kind]!;
   };
-  const assume = path.broker ? FINANCE.aheadAssumeBroker : path.runningFd >= 0.5 ? FINANCE.aheadAssume(fdFull(path.runningFd)) : FINANCE.aheadAssumeBills;
+  const assume = path.broker ? FINANCE.aheadAssumeBroker : path.deliveredFd >= 0.5 ? FINANCE.aheadAssumePaid(fdFull(path.runningFd), fdFull(path.deliveredFd)) : path.runningFd >= 0.5 ? FINANCE.aheadAssume(fdFull(path.runningFd)) : FINANCE.aheadAssumeBills;
   const checks = path.days.filter((d) => d.flows.some((f) => f.kind === "check" || f.kind === "loans")).map((d) => d.day - t0);
   const when = (i: number) => (i === 0 ? FINANCE.aheadToday : weekdayDate(t0 + i));
   return (
@@ -660,10 +661,10 @@ function CashAhead(): JSX.Element {
             <span class="grow" />
             <span class={cls("num", ends[sel]! < 0 && "bad")}>{FINANCE.aheadEnds(fdFull(ends[sel]!))}</span>
           </p>
-          {selDay && rows.some((f) => f.kind !== "running") ? (
+          {selDay && rows.some((f) => f.kind !== "running" && f.kind !== "delivered") ? (
             <ul class="aheadflows">
               {rows.map((f, i) => (
-                <li key={i} class={f.fd > 0 ? "good" : f.kind === "running" ? "muted" : "warn"}>
+                <li key={i} class={f.kind === "running" || f.kind === "delivered" ? "muted" : f.fd > 0 ? "good" : "warn"}>
                   <span class="num">{`${f.fd > 0 ? "+" : ""}${fdFull(f.fd)}`}</span> {label(f)}
                 </li>
               ))}

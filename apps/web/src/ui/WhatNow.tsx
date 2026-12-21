@@ -355,7 +355,7 @@ function words(a: NextAction): Words {
         },
       };
     case "gap":
-      return { action: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? PENDING.gapActionNext : NOW.gapAction, reason: PENDING.gapReason(fd(a.gapFd)), button: NOW.gapButton, go: () => setTab("market") };
+      return { action: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? PENDING.gapActionNext : NOW.gapAction, reason: PENDING.gapReason(fdFull(a.gapFd)), button: NOW.gapButton, go: () => setTab("market") };
     case "ordered":
     {
       // Client batch 8b item 17: past its day, "ready since", with the leased truck's number and how the hand-over comes.

@@ -17,7 +17,7 @@ import { buyingNew, firstTruckLine, fleetCaps, inFirstMonth } from "../../figure
 import { PENDING } from "../../copy-pending.js";
 import { CapsLine } from "../Caps.js";
 import { youngRatesLine } from "../../hubcard.js";
-import { nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
+import { goalMove, goalMoveLine, nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
 
 /** The showroom's own short words. */
 const SHOW = {
@@ -32,7 +32,7 @@ const SHOW = {
   trailer: "Trailer",
   week: "A week",
   weekCash: "paid in cash",
-  weekLoan: (weeks: number) => `${weeks} weeks`,
+  weekLoan: (weeks: number) => `first of ${weeks}, then less`,
   weekLease: "at least",
   term: "Term",
   termWeeks: (n: number) => `${n} weeks`,
@@ -428,7 +428,16 @@ function TruckLine({ it, replacing }: { it: FloorItem; replacing: boolean }): JS
   const g = truckGoal(w, c, it.shown!, replacing);
   const left = Math.max(0, g.ofFd - g.haveFd);
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
-  if (left <= 0.5) return <p class="dready">{it.shown!.arrivesDay > today ? SHOW.canOrder : SHOW.canBuy}</p>;
+  // What moved this truck's figure since about a month ago, from the engine's parts (nexttruck.ts goalMove).
+  const moved = goalMove(w, c, g);
+  const movedLine = moved ? <p class="small muted goalmove">{goalMoveLine(moved)}</p> : null;
+  if (left <= 0.5)
+    return (
+      <>
+        <p class="dready">{it.shown!.arrivesDay > today ? SHOW.canOrder : SHOW.canBuy}</p>
+        {movedLine}
+      </>
+    );
   const share = g.ofFd > 0 ? Math.min(1, g.haveFd / g.ofFd) : 1;
   return (
     <div class="stack dline">
@@ -442,6 +451,7 @@ function TruckLine({ it, replacing }: { it: FloorItem; replacing: boolean }): JS
       <p class="goalof">
         <b>{SHOW.ofTakes(fdFull(Math.min(g.haveFd, g.ofFd)), fdFull(g.ofFd))}</b> · {SHOW.toGo(fdFull(left))}
       </p>
+      {movedLine}
     </div>
   );
 }
@@ -471,6 +481,7 @@ function TakesFold({ it, goalKey, replacing }: { it: FloorItem; goalKey: string 
           ...(deposit >= 0.5 ? ([[SHOW.held, `${fdFull(deposit)} FD`]] as [string, string][]) : []),
         ]}
       />
+      {g.need?.downLine ? <p class="muted small">{g.need.downLine}</p> : null}
       {mine ? <p class="small">{mine.verdict}</p> : null}
       {mine?.watch ? <p class="muted small">{mine.watch}</p> : null}
       {mine

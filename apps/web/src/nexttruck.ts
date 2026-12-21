@@ -1,8 +1,7 @@
 import type { Equipment } from "@lanes/config";
 import { companyAccount, condition, nextTruckTier, ordersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
 import { afterHour, closedMonths, EARNED, keepNote, openMonth, SPENT, type BookLine } from "./books.js";
-import { buyPlan } from "./finance.js";
-import { buyingNew, cushion, orderedFirstTruck, shownTrucks, truckPlace, type ShownTruck } from "./figures.js";
+import { orderedFirstTruck, shownTrucks, soundPick, truckNeed, truckPlace, type ShownTruck, type TruckNeed } from "./figures.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 import { MONTH } from "./copy.js";
 import { yardOption } from "./yardstep.js";
@@ -44,8 +43,21 @@ function bookPoints(w: World, c: Company): Cum[] {
   return pts;
 }
 
-/** Each human company's totals at the start of each day, the last 40 days (an hour hook, so a reload's replay rebuilds them). */
-const MARKS = new WeakMap<World, { day: number; by: Map<number, Cum[]> }>();
+/**
+ * A truck's figure as it stood on a day, by its engine parts (figures.ts truckNeed), so a later look can say what moved it:
+ * `g` what it took at signing, `p` the price, `s` the down payment's share (null for cash) and its parts (`cr` credit, `ag`
+ * age, `mi` miles, `nb` a new business), `b` what the loan is written on, `k` the stake's share, `nt` the new equipment tax
+ * in cash and `nw` 1 where the first truck's break waived it.
+ */
+type Snap = { g: number; p: number; s: number | null; cr: number; ag: number; mi: number; nb: number; b: number; k: number; nt: number; nw: number };
+const snapOf = (n: TruckNeed): Snap => ({ g: n.grossFd, p: n.priceFd, s: n.downShare, cr: n.downParts?.credit ?? 0, ag: n.downParts?.age ?? 0, mi: n.downParts?.miles ?? 0, nb: n.downParts?.newBusiness ?? 0, b: n.baseFd, k: n.stakeShare, nt: n.newTaxFd, nw: n.newTaxWaived === "first" ? 1 : 0 });
+
+/**
+ * Each human company's totals at the start of each day, the last 40 days, and each truck the Dealer showed it that day by
+ * its parts (`goals`, by the goal's key), so what moved the goal is read from the world and a reload or another device says
+ * the same (an hour hook, so a reload's replay rebuilds them).
+ */
+const MARKS = new WeakMap<World, { day: number; by: Map<number, Cum[]>; goals?: Map<number, { day: number; trucks: Record<string, Snap> }[]> }>();
 keepNote("nexttruck", MARKS);
 afterHour((w) => {
   const day = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
@@ -63,8 +75,95 @@ afterHour((w) => {
     if (!list) m.by.set(c.id, (list = []));
     list.push({ ...now, day });
     if (list.length > 40) list.shift();
+    if (c.role !== "carrier") continue;
+    const trucks: Record<string, Snap> = {};
+    for (const g of truckChoices(w, c).all) if (g.need) trucks[g.key] = snapOf(g.need);
+    const goals = (m.goals ??= new Map());
+    let gl = goals.get(c.id);
+    if (!gl) goals.set(c.id, (gl = []));
+    gl.push({ day, trucks });
+    if (gl.length > 40) gl.shift();
   }
 });
+
+/** A goal's figure as marked `back` days ago or the nearest mark after it, and its day; null with no mark of it old enough (`min` days). */
+function goalThen(w: World, c: Company, key: string, back: number, min = 7): { day: number; snap: Snap } | null {
+  const list = MARKS.get(w)?.goals?.get(c.id) ?? [];
+  const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
+  for (const e of list) {
+    if (e.day < today - back) continue;
+    if (e.day > today - min) return null;
+    const snap = e.trucks[key];
+    if (snap) return { day: e.day, snap };
+  }
+  return null;
+}
+
+/** One cause of a goal's move, its FD and its words. */
+export interface GoalCause {
+  fd: number;
+  text: string;
+}
+/**
+ * What moved a truck goal since about a month ago (the marks above, at least a week back): the change and its causes,
+ * largest first, each read from the engine's parts: the price (a dealer's monthly price moves with its orders and stock),
+ * the down payment's share (and which of its parts moved), the new equipment tax (the first truck's break used), the lender
+ * turning to cash only or back. Null under a hundredth of the figure, or with no mark to compare.
+ */
+export function goalMove(w: World, c: Company, g: Goal): { sinceDay: number; deltaFd: number; causes: GoalCause[] } | null {
+  if (!g.need) return null;
+  const then = goalThen(w, c, g.key, w.cfg.time.daysPerMonth);
+  if (!then) return null;
+  const a = then.snap;
+  const b = snapOf(g.need);
+  const delta = b.g - a.g;
+  if (Math.abs(delta) <= 0.01 * Math.max(1, a.g)) return null;
+  const causes: GoalCause[] = [];
+  if ((a.s === null) !== (b.s === null)) {
+    causes.push({ fd: delta, text: b.s === null ? "the lender no longer finances this truck, so it's cash only" : "the lender now finances this truck" });
+  } else {
+    const shareFd = a.s !== null && b.s !== null ? b.b * (1 - b.k) * (b.s - a.s) : 0;
+    const taxFd = b.nt - a.nt;
+    const priceFd = delta - shareFd - taxFd;
+    if (Math.abs(b.p - a.p) >= 0.005 * a.p) {
+      const up = b.p > a.p;
+      const by = pct(Math.abs(b.p / a.p - 1));
+      const who = g.key.startsWith("new-") ? `the dealer's price ${up ? "rose" : "fell"} ${by} (it moves monthly with its orders and stock)` : g.key.startsWith("lot-") ? `the used lot's price ${up ? "rose" : "fell"} ${by}` : `its asking price ${up ? "rose" : "fell"} ${by}`;
+      causes.push({ fd: priceFd, text: who });
+    }
+    if (a.s !== null && b.s !== null && Math.abs(b.s - a.s) >= 0.005) {
+      const why: string[] = [];
+      if (Math.abs(b.cr - a.cr) >= 0.005) why.push(b.cr > a.cr ? "your credit slipped" : "your credit improved");
+      if (a.nb >= 0.005 && b.nb < 0.005) why.push("your new-business part ended");
+      if (a.nb < 0.005 && b.nb >= 0.005) why.push("a new-business part was added");
+      if (Math.abs(b.ag + b.mi - (a.ag + a.mi)) >= 0.005) why.push("the truck aged");
+      causes.push({ fd: shareFd, text: `your down payment went from ${pct(a.s)} to ${pct(b.s)}${why.length ? ` as ${why.join(" and ")}` : ""}` });
+    }
+    if (Math.abs(taxFd) >= 0.5) causes.push({ fd: taxFd, text: a.nw && !b.nw ? "your first truck's break on the new equipment tax is used" : "the new equipment tax changed" });
+    if (!causes.length) causes.push({ fd: delta, text: "its taxes and the lender's stake moved with it" });
+  }
+  causes.sort((x, y) => Math.abs(y.fd) - Math.abs(x.fd));
+  return { sinceDay: then.day, deltaFd: delta, causes: causes.filter((x) => Math.abs(x.fd) >= 0.5) };
+}
+
+/** The move in one line: "Up 21,660 FD since Jan 13: the dealer's price rose 8% … (+15,100); …". */
+export function goalMoveLine(m: { sinceDay: number; deltaFd: number; causes: GoalCause[] }): string {
+  const sign = (x: number) => `${x >= 0 ? "+" : "−"}${fdFull(Math.abs(x))}`;
+  const parts = m.causes.map((x) => (m.causes.length > 1 ? `${x.text} (${sign(x.fd)})` : x.text));
+  return `${m.deltaFd > 0 ? "Up" : "Down"} ${fdFull(Math.abs(m.deltaFd))} FD since ${shortDate(m.sinceDay)}: ${parts.join("; ")}.`;
+}
+
+/**
+ * How fast a truck goal moved over the last `days` (the pace's own window), FD a week: positive when it moved away. Null
+ * without a mark that far back.
+ */
+export function goalDrift(w: World, c: Company, g: Goal, days: number): number | null {
+  if (!g.need || days < 7) return null;
+  const then = goalThen(w, c, g.key, days);
+  if (!then) return null;
+  const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
+  return ((g.need.grossFd - then.snap.g) / Math.max(1, today - then.day)) * 7;
+}
 
 /** The totals at a day's start: exact at a mark, else between the two nearest points. */
 function cumAt(pts: Cum[], day: number): Cum {
@@ -139,35 +238,18 @@ export interface Goal {
   /** The Dealer's row id for a truck; the tab for the rest. */
   open: string | null;
   tab: "market" | "business" | "finance";
+  /** A truck's figure with its engine parts (figures.ts truckNeed), for what moved it; null for a yard or the stake. */
+  need?: TruckNeed;
+  /** A truck at or over guide.soundCondition. */
+  sound?: boolean;
 }
 
 const cashOf = (w: World, c: Company): number => w.ledger.balance(companyAccount(c.id));
 const keyOf = (x: ShownTruck): string => x.open;
 
 export function truckGoal(w: World, c: Company, x: ShownTruck, replacing: boolean): Goal {
-  const plan = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
-  const loan = plan.loan && !plan.cashOnly ? plan.loan : null;
-  // costs.newEquipmentTax: its own row, or why this truck owes none; written into the loan it isn't cash now, and its row
-  // is the down payment's.
-  const q = plan.newTax;
-  const inLoan = loan !== null && loan.taxInFd > 0.5;
-  const free = q.tractorWaived === "first" ? "none on your first" : q.tractorWaived === "scrap" ? "less what your scrap covers" : null;
-  const newTax: [string, number][] = inLoan ? [] : q.totalFd > 0.5 || free ? [[free ? `New equipment tax, ${free}` : "New equipment tax", q.totalFd]] : [];
-  const hold = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
-  const parts: [string, number][] = loan
-    ? [
-        [`Down payment (${pct(loan.down / Math.max(1, x.price + loan.taxInFd))}${inLoan ? " of the price and the new equipment tax" : ""})`, loan.down],
-        ["The lender's stake", loan.stake],
-        ["Sales tax", plan.tax],
-        ...newTax,
-      ]
-    : [
-        ["Price, in cash", x.price],
-        ["Sales tax", plan.tax],
-        ...newTax,
-      ];
-  if (hold >= 0.5) parts.push([`${w.cfg.guide.gapCushionWeeks} weeks of your costs, kept back`, hold]);
-  const ofFd = parts.reduce((s, p) => s + p[1], 0);
+  // The one figure (figures.ts truckNeed): what the truck takes at signing, by its parts; the cushion is advice beside it.
+  const tn = truckNeed(w, c, x, replacing);
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const tier = TIER_NAME[x.spec.tier];
   const trailer = TRAILER_NAME[x.spec.trailer].toLowerCase();
@@ -180,13 +262,12 @@ export function truckGoal(w: World, c: Company, x: ShownTruck, replacing: boolea
       : x.route === "lot"
         ? `Used lot · ${miles} · ${pct(condition(w.cfg, x.spec))}`
         : `${x.place !== null ? truckPlace(w, x.place) : "Used"} · ${miles} · ${pct(condition(w.cfg, x.spec))}`;
-  return { key: keyOf(x), kind: "truck", name: `${x.route === "new" ? "New" : "Used"} ${tier} · ${trailer}`, sub, eq: x.spec.trailer, used: x.route !== "new", priceFd: x.price, ofFd, haveFd: Math.max(0, cashOf(w, c)) + plan.deposit, parts, open: x.open, tab: "market" };
+  return { key: keyOf(x), kind: "truck", name: `${x.route === "new" ? "New" : "Used"} ${tier} · ${trailer}`, sub, eq: x.spec.trailer, used: x.route !== "new", priceFd: x.price, ofFd: tn.grossFd, haveFd: Math.max(0, cashOf(w, c)) + tn.depositFd, parts: tn.parts, open: x.open, tab: "market", need: tn, sound: condition(w.cfg, x.spec) >= w.cfg.guide.soundCondition - 1e-9 };
 }
 
 /**
- * The trucks the player may aim for (every truck the Dealer shows, cheapest first) and the default: the cheapest sound
- * truck for the company's own freight that stays for sale (a listing only while the company could buy it today), as
- * the Dealer's first-truck card picks.
+ * The trucks the player may aim for (every truck the Dealer shows, cheapest first) and the default: the first-truck card's
+ * own pick (figures.ts soundPick), so the card and Money price one truck.
  */
 export function truckChoices(w: World, c: Company): { all: Goal[]; pick: Goal | null } {
   const fleet = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
@@ -194,14 +275,7 @@ export function truckChoices(w: World, c: Company): { all: Goal[]; pick: Goal | 
   const replacing = fleet.some((t) => t.lease === "npc");
   const shown = shownTrucks(w, c, own, replacing).sort((a, b) => a.price - b.price || a.arrivesDay - b.arrivesDay);
   const all = shown.map((x) => truckGoal(w, c, x, replacing));
-  const sound = w.cfg.guide.soundCondition;
-  const ok = shown.filter((x) => x.spec.trailer === own && condition(w.cfg, x.spec) >= sound - 1e-9);
-  const ready = (x: ShownTruck) => {
-    const g = all[shown.indexOf(x)]!;
-    return g.haveFd >= g.ofFd - 0.5;
-  };
-  const stable = ok.find((x) => x.route !== "listing");
-  const best = ok[0] && ok[0].route === "listing" && !ready(ok[0]) && stable ? stable : ok[0];
+  const best = soundPick(w, c, shown, own, replacing);
   return { all, pick: best ? all[shown.indexOf(best)]! : (all[0] ?? null) };
 }
 
@@ -255,4 +329,29 @@ export function nextGoal(w: World, c: Company, chosen: string | null): { goal: G
   const { all, pick } = truckChoices(w, c);
   const mine = chosen ? all.find((g) => g.key === chosen) : undefined;
   return { goal: mine ?? pick, choices: all, chosen: Boolean(mine), ordered: null };
+}
+
+/**
+ * The nearest thing that would bring a truck goal closer, where the page can know one: a sound truck for the same freight
+ * that takes less to find (a used one, mostly), with what it takes and what's still to find. Null with none.
+ */
+export function nearerGoal(w: World, c: Company, g: Goal): Goal | null {
+  if (g.kind !== "truck") return null;
+  const left = g.ofFd - g.haveFd;
+  let best: Goal | null = null;
+  for (const x of truckChoices(w, c).all) {
+    if (x.key === g.key || !x.sound || x.eq !== g.eq) continue;
+    const l = x.ofFd - x.haveFd;
+    if (l < left * 0.9 - 0.5 && (!best || l < best.ofFd - best.haveFd)) best = x;
+  }
+  return best;
+}
+
+/**
+ * The gap to the next truck, as every screen says it: what the default goal (the first-truck card's own pick, Money's
+ * unless the player aims elsewhere) still needs, and the goal. Null with no truck for sale.
+ */
+export function goalGap(w: World, c: Company): { gapFd: number; goal: Goal } | null {
+  const g = truckChoices(w, c).pick;
+  return g ? { gapFd: Math.max(0, g.ofFd - g.haveFd), goal: g } : null;
 }

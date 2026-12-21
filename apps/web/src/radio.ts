@@ -186,9 +186,9 @@ export const WORDS: Record<Topic, Words[]> = {
   ],
   passed: [
     (v) => `Passed you on Ranks, ${v.me}. Check your mirror.`,
-    (v) => `See you in my mirror, ${v.me}. You're #${v.rank}.`,
+    (v) => `See you in my mirror, ${v.me}.`,
     (v) => `Moved up past ${v.me} on Ranks. Nothing personal.`,
-    (v) => `${v.me}, you're behind me now. #${v.rank} for you.`,
+    (v) => `${v.me}, you're behind me now on Ranks.`,
   ],
   rollin: [
     (v) => `Saw ${v.tn} roll into ${v.h}. Looking good.`,
@@ -266,8 +266,8 @@ export const THEIR_WORDS: Partial<Record<Topic, Words[]>> = {
     (v) => `Look who's back in ${v.h}: ${v.name}.`,
   ],
   passed: [
-    (v) => `${v.name} just went by you. You're #${v.rank}.`,
-    (v) => `That was ${v.name} passing. #${v.rank} for you.`,
+    (v) => `${v.name} just went by you on Ranks.`,
+    (v) => `That was ${v.name} passing you on Ranks.`,
   ],
   rivalahead: [(v) => `${v.name} is ahead of you this week.`, (v) => `${v.name} got past you in the week's race.`],
   rivalshrank: [(v) => (v.n === "1" ? `${v.name} is down to one truck.` : `${v.name} is down to ${v.n} trucks.`), (v) => `${v.name} has one truck fewer this week.`],

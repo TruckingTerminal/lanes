@@ -1,8 +1,8 @@
 import type { EconomyConfig } from "@lanes/config";
-import { condition, crewed, fuelPrice, layerBlock, ordersWaitForHand, type Company, type Truck, type World } from "@lanes/engine";
+import { condition, crewed, fuelPrice, layerBlock, NEW_TRUCK, ordersWaitForHand, purchaseTerms, type Company, type Truck, type World } from "@lanes/engine";
 import type { BoardRow } from "./board.js";
 import { BIDRAIL } from "./copy-bid.js";
-import { bestLoad, cushion, firstTruckLine, freeTrucks, owed } from "./figures.js";
+import { bestLoad, cushion, downWords, firstTruckLine, freeTrucks, owed } from "./figures.js";
 import { leaseDeposit, monthOfCosts, ownsATruck } from "./finance.js";
 import { limitsShown, nextThree, slotOpen } from "./limitsui.js";
 import { fdFull, shortDate, weekdayDate } from "./format.js";
@@ -67,7 +67,6 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
   const rig = cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van;
   const L = cfg.freeEntry.leases;
   const buy = cfg.equipmentFinance.purchase;
-  const [d0, d1] = buy.downShare;
   const q = cfg.standing.perks;
   const topics: HelpTopic[] = [
     {
@@ -212,13 +211,23 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
           go: "market",
         },
         ...(buy.enabled
-          ? [{ text: `A loan pays the rest: ${d0 === d1 ? pct(d0) : `${pct(d0)} to ${pct(d1)}`} down, repaid weekly over ${buy.termWeeks} weeks.`, go: "finance" as Tab }]
+          ? [
+              {
+                // The test players of 2026-12-21: the range read as the player's own terms; the figure is theirs today.
+                text: `A loan pays the rest, repaid weekly over ${buy.termWeeks} weeks. Your credit sets the down payment.`,
+                fig: (w: World, c: Company) => {
+                  const t = purchaseTerms(w, c, NEW_TRUCK);
+                  return `Your down payment on a new truck today is ${downWords(t.downShare, t.parts ?? null)}.`;
+                },
+                go: "finance" as Tab,
+              },
+            ]
           : []),
         ...(pay.enabled
           ? [
               {
                 text: `On your own truck, pay comes ${pay.termsDays} days after delivery. Keep a month of costs in cash.`,
-                fig: (w: World, c: Company) => `A month of costs: about ${fdFull(Math.round(monthOfCosts(w, c) / 100) * 100)} FD`,
+                fig: (w: World, c: Company) => `A month of costs: ${fdFull(monthOfCosts(w, c))} FD`,
               },
             ]
           : []),

@@ -332,6 +332,10 @@ export const PENDING = withGrammar({
   net30Warn: (date: string, lowFd: string, landsDate: string) => `At this rate your cash goes below zero around ${date}, as low as −${lowFd} FD, before your next invoice lands on ${landsDate}.`,
   net30WarnButton: "See the invoices",
   net30Explain: "An owned truck bills on net 30: a load's pay lands 30 days after delivery, while fuel, pay and insurance go out as you run.",
+  // The test players of 2026-12-21: with factoring signed (or quick pay), the warning reads it (figures.ts paidOnDelivery,
+  // cashPath's "delivered" flow); `fd` the pay counted a day, `all` when every truck is paid on delivery.
+  net30ExplainPaid: (why: "factoring" | "quick" | "lease", fd: string, all: boolean) =>
+    `${why === "factoring" ? "Factoring pays" : why === "quick" ? "Quick pay pays" : "The lessor pays"} ${all ? "your loads" : "some of your loads"} on delivery${why === "lease" ? "" : ", less its fee"}: this counts about ${fd} FD a day of it at your recent pace. ${all ? "Invoices from before still land on their days." : "The rest bill on net 30."}`,
 
   // The ticket at the shoulder, said ahead (Rolling.tsx, a hand-booked load): parking.shoulderFineFd at patrolOdds.
   // Page batch P18, item 4 (ui/panels/Rolling.tsx): a dispatcher's load with no legal stop in reach gets shoulderAhead too, in
@@ -475,7 +479,7 @@ export const PENDING = withGrammar({
   // Client batch 8b item 10 (the exploit hunter: the bid field took −5 and "abc" in silence): under the bid field (the
   // sheet) or as the table's toast, when what's typed isn't a rate a mile; nothing is placed.
   bidNotARate: "That isn't a rate: type the FD a mile you'd haul it for, like 2.45.",
-  gapReason: (gap: string) => `You're ${gap} FD short of the cash the cheapest truck takes when you sign, counting what's held toward it.`,
+  gapReason: (gap: string) => `You're ${gap} FD short of the cash your next truck takes when you sign, counting what's held toward it.`,
 
   // --- Client batch 4 (engineering's placeholders, 2026-11-09, for the writer) ---
   // What now? rule 3 when the load sheet has no suggested bid (board.ts suggestBid null): the sheet's own call.
@@ -862,8 +866,14 @@ export const PENDING = withGrammar({
   // Writer 8a: "buy at N FD" read as a price; N is the cash to hold (the price's cash plus the cushion), so "once you have".
   // The director's sound-lot ruling (2026-11-12): how far off, in loads and weeks at the recent average. Since client batch
   // 8c it says this only before the first delivery (no average yet); after, soundNotYetPlan.
+  // The test players of 2026-12-21: the figure is what the truck takes at signing (figures.ts truckNeed); the cushion of
+  // costs is its own line under Why, never inside the figure.
   soundNotYet: (fd: string, loads: number | null, weeks: number | null = null) =>
-    loads === null ? `Not yet: buy once you have ${fd} FD in cash, for signing and a cushion of costs.` : `Not yet: buy once you have ${fd} FD in cash, for signing and a cushion of costs, about ${loads} ${loads === 1 ? "load" : "loads"}${weeks !== null ? ` and ${weeks} ${weeks === 1 ? "week" : "weeks"}` : ""} from here.`,
+    loads === null ? `Not yet: buy once you have ${fd} FD in cash, what it takes at signing.` : `Not yet: buy once you have ${fd} FD in cash, what it takes at signing, about ${loads} ${loads === 1 ? "load" : "loads"}${weeks !== null ? ` and ${weeks} ${weeks === 1 ? "week" : "weeks"}` : ""} from here.`,
+  // Signing is in reach, but it would leave less than the cushion of costs: said, with both figures, so "Buy it now" never
+  // hides a thin month. `ready`: the truck's day when it comes later.
+  soundBuyThin: (after: string, hold: string, weeks: number, ready: string | null) =>
+    `${ready ? `You can order it now (ready ${ready})` : "You can buy it now"}, but it leaves ${after} FD, under the ${hold} FD of ${weeks} weeks' costs I'd keep for running.`,
   // "For sale", not "on the lot": the card reads the lot's rigs, the used listings and the new rig, and "the lot" names
   // only the first (lotReadyNote, lotButton).
   soundNone: (trailer: string) => `No sound ${trailer} truck for sale today; I'll tell you when one lists.`,
@@ -937,8 +947,10 @@ export const PENDING = withGrammar({
             : "Another carrier took it outright before the round.",
   whyLabel: "Why",
   whyTruck: (truck: string) => `The truck: ${truck}.`,
-  whyPrice: (price: string, need: string) => `Price ${price} FD; it takes ${need} FD in cash today.`,
+  whyPrice: (price: string, gross: string, held: string | null) => `Price ${price} FD; it takes ${gross} FD at signing${held ? `, ${held} of it already held toward your truck` : ""}.`,
   whyCushion: (after: string, hold: string) => `${after} FD left after it, against the ${hold} FD I'd keep in hand for running costs.`,
+  // Short of the truck itself, no "left after it" below zero: the cushion is said as what to keep beyond it.
+  whyHold: (hold: string, weeks: number) => `Beyond it, the ${hold} FD I'd keep in hand for running costs: ${weeks} weeks of yours.`,
   // The writer's flag 2c: which it is, worn, for other freight, or both.
   whyWorn: (truck: string, price: string, kind: "worn" | "freight" | "both" = "worn") => `Cheaper, but ${kind === "worn" ? "worn" : kind === "freight" ? "for other freight" : "worn and for other freight"}: ${truck} at ${price} FD.`,
   // The director's sound-lot ruling (2026-11-12): the lot's rig is the first line under "Why" whenever the lot has one in
@@ -1157,7 +1169,7 @@ export const PENDING = withGrammar({
   payBoardSaid: (fd: string, repairs: boolean) =>
     `At booking the board said ${fd}: an estimate that also set aside insurance${repairs ? ", repairs" : ""} and the empty miles to your next load, at that day's fuel price.`,
   // Item 5: "Not yet" says the goal the bar counts toward, held FD included (figures.ts firstTruckLine atAll).
-  soundNotYetHeld: (fd: string) => `Not yet: buy once you have ${fd} FD, counting what's held toward your truck, for signing and a cushion of costs.`,
+  soundNotYetHeld: (fd: string) => `Not yet: buy once you have ${fd} FD, counting what's held toward your truck, what it takes at signing.`,
   // Item 6: the guide's costs step names every cost, so its figures add up to what was kept.
   // `rest`: the other costs after fuel, each with its figure (costsLessor and the rest below).
   // Page batch P15, item 2 (walkthrough.ts costsStepDo): the last figure is the load's pay card's cash (rolling.ts

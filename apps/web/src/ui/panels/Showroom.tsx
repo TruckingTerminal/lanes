@@ -505,8 +505,8 @@ export function payWay(w: World, c: Company, price: number, replacing: boolean, 
   // The reasons use the sheet's net figures (QA's Dealer re-check): what's needed after the lease deposit, against cash alone.
   const cash = p.have - p.deposit;
   // Client batch 8b item 5: with the lease's hold counted, the figure is the cash after it, said so.
-  const cashWhy = block ?? (p.cashOk ? null : p.deposit > 0.5 ? PENDING.whyCashAfterHold(fd(cash), fd(p.cashNowFd), fd(p.deposit)) : DEALER.whyCash(fd(cash), fd(p.cashNowFd)));
-  const loanWhy = !p.loan ? null : block ?? (p.loan.why === "full" ? DEALER.whyLoans(purchaseTerms(w, c, truck).maxLoans) : p.loan.why === "short" ? DEALER.whyLoan(fd(p.loanNowFd ?? 0), fd(cash)) : null);
+  const cashWhy = block ?? (p.cashOk ? null : p.deposit > 0.5 ? PENDING.whyCashAfterHold(fdFull(cash), fdFull(p.cashNowFd), fdFull(p.deposit)) : DEALER.whyCash(fdFull(cash), fdFull(p.cashNowFd)));
+  const loanWhy = !p.loan ? null : block ?? (p.loan.why === "full" ? DEALER.whyLoans(purchaseTerms(w, c, truck).maxLoans) : p.loan.why === "short" ? DEALER.whyLoan(fdFull(p.loanNowFd ?? 0), fdFull(cash)) : null);
   const loanOn = !!p.loan && !block;
   // Short of cash, the loan is shown: it's the way Money's "Your next truck" counts what the truck takes.
   const mode: PayMode = !loanOn || picked === "cash" ? "cash" : picked === "loan" ? "loan" : cashWhy === null ? "cash" : "loan";
@@ -556,11 +556,11 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
         {/* One button acts on what is shown; cash or the loan is the choice beside it. */}
         {onLoan ? (
           <Btn primary disabled={loanWhy !== null} onClick={(ev) => ask({ ...action, finance: true }, ev)}>
-            {ordered ? PENDING.orderLoanButton(fd(p.loanNowFd ?? 0)) : DEALER.buyLoan(fd(p.loanNowFd ?? 0))}
+            {ordered ? PENDING.orderLoanButton(fdFull(p.loanNowFd ?? 0)) : DEALER.buyLoan(fdFull(p.loanNowFd ?? 0))}
           </Btn>
         ) : (
           <Btn primary disabled={cashWhy !== null} onClick={(ev) => ask(action, ev)}>
-            {label ?? what} · {fd(price)}
+            {label ?? what} · {fdFull(price)}
           </Btn>
         )}
         {loanOn ? (
@@ -579,7 +579,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
       {taxes ? <p class="small">{taxes.map(([k, v]) => `${k} ${v}`).join(" · ")}</p> : null}
       {!onLoan && cashWhy ? <p class="muted small">{cashWhy}</p> : null}
       {onLoan && loanWhy ? <p class="muted small">{loanWhy}</p> : null}
-      {p.cashOnly && !block ? <p class="muted small">{PENDING_RULES.cashOnly(p.cashOnly, fd(p.cashNowFd))}</p> : null}
+      {p.cashOnly && !block ? <p class="muted small">{PENDING_RULES.cashOnly(p.cashOnly, fdFull(p.cashNowFd))}</p> : null}
       {refused ? <p class="bad small">{refused}</p> : null}
       {onLoan && p.loan ? (
         <>
@@ -587,16 +587,16 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
             <summary>{ordered ? PENDING.orderLoanTitle(what) : DEALER.loanTitle(what)}</summary>
             <Kv
               rows={[
-                [DEALER.price, <Fig k="dealer.price" label={DEALER.price}>{`${fd(price)} FD`}</Fig>],
-                ...(taxes ?? [[DEALER.tax, `${fd(p.tax)} FD`] as [string, string]]),
-                [DEALER.down, <Fig k="loan.downPayment" label={DEALER.down}>{`${fd(p.loan.down)} FD`}</Fig>],
-                [DEALER.loan, `${fd(p.loan.loanFd)} FD`],
-                [DEALER.stake, DEALER.stakeValue(fd(p.loan.stake))],
-                [DEALER.weekly, <Fig k="loan.rate" label={DEALER.weekly}>{DEALER.weeklyValue(fd(p.loan.weekly), p.loan.termWeeks, `${(p.loan.weeklyRate * 100).toFixed(2)}%`)}</Fig>],
+                [DEALER.price, <Fig k="dealer.price" label={DEALER.price}>{`${fdFull(price)} FD`}</Fig>],
+                ...(taxes ?? [[DEALER.tax, `${fdFull(p.tax)} FD`] as [string, string]]),
+                [DEALER.down, <Fig k="loan.downPayment" label={DEALER.down}>{`${fdFull(p.loan.down)} FD`}</Fig>],
+                [DEALER.loan, `${fdFull(p.loan.loanFd)} FD`],
+                [DEALER.stake, DEALER.stakeValue(fdFull(p.loan.stake))],
+                [DEALER.weekly, <Fig k="loan.rate" label={DEALER.weekly}>{DEALER.weeklyValue(fdFull(p.loan.weekly), p.loan.termWeeks, `${(p.loan.weeklyRate * 100).toFixed(2)}%`)}</Fig>],
                 // Client batch 8a item 22: the first payment's day, and that payments run while an ordered truck waits.
                 [PENDING.loanFirstLabel, PENDING.loanFirstValue(shortDate(nextWeeklyCheckDay(w)), ordered)],
-                ...(p.deposit > 0.5 ? ([[DEALER.deposit, DEALER.depositValue(fd(p.deposit))]] as [string, string][]) : []),
-                [DEALER.now, <Fig k="loan.cashNow" label={DEALER.now} ctx={{ fd: price, replacing, truck, buying }}>{`${fd(p.loanNowFd ?? 0)} FD`}</Fig>],
+                ...(p.deposit > 0.5 ? ([[DEALER.deposit, DEALER.depositValue(fdFull(p.deposit))]] as [string, string][]) : []),
+                [DEALER.now, <Fig k="loan.cashNow" label={DEALER.now} ctx={{ fd: price, replacing, truck, buying }}>{`${fdFull(p.loanNowFd ?? 0)} FD`}</Fig>],
               ]}
             />
             {/* The director's ruling 22: Julia, under the weekly payment, while the market is young. */}

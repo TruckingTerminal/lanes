@@ -37,7 +37,8 @@ import { EXPLAIN, NEWS } from "./copy.js";
 import { FIXES } from "./copy-fixes.js";
 import { moneyEvents, type MoneyEvent } from "./books.js";
 import { emptyRun } from "./rolling.js";
-import { cushion, debtCountdown, gapToTruck } from "./figures.js";
+import { cushion, debtCountdown } from "./figures.js";
+import { goalGap } from "./nexttruck.js";
 import { buyPlan, taxLines } from "./finance.js";
 import { fdFull, TRAILER_NAME, weekdayDate } from "./format.js";
 import { claimsAt, clearsTiming, readyAt, urgentFrom, whenAt } from "./windowsui.js";
@@ -480,16 +481,22 @@ const BREAKDOWNS: Record<string, Fn> = {
     };
   },
   "guide.gapToTruck": (w, c, ctx) => {
-    const g = gapToTruck(w, c);
+    // The one figure (nexttruck.ts goalGap, figures.ts truckNeed): the goal truck's parts at signing, less what's held toward
+    // it and the cash, as Money's "What it takes" and the Dealer's say it.
+    const gg = goalGap(w, c);
+    if (!gg) return null;
+    const g = gg.goal;
+    const held = g.need?.depositFd ?? 0;
     return {
       rows: [
-        { label: `Cash needed now, the cheapest route (${g.route === "lot" ? "the used lot" : g.route === "listing" ? "a listing" : "new, on a loan"})`, value: fd(g.grossNeedFd), key: "loan.cashNow" },
+        ...g.parts.map(([label, v]) => ({ label, value: fd(v) })),
+        { label: "What it takes at signing", value: fd(g.ofFd), key: "loan.cashNow" },
         // The hold toward the truck counts in full when you buy (QA's rows 2/4 replay: the row was missing).
-        ...(g.depositFd > 0.5 ? [{ label: "Less what's held toward your truck", value: fd(-g.depositFd), key: "truck.leaseDeposit" }] : []),
-        { label: "Less your cash", value: fd(-g.spareFd) },
+        ...(held > 0.5 ? [{ label: "Less what's held toward your truck", value: fd(-held), key: "truck.leaseDeposit" }] : []),
+        { label: "Less your cash", value: fd(-(g.haveFd - held)) },
       ],
-      total: { label: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? "Gap to the next truck" : PENDING.firstTruckName, value: fd(g.gapFd) },
-      notes: ctx.notes,
+      total: { label: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? "Gap to the next truck" : PENDING.firstTruckName, value: fd(gg.gapFd) },
+      notes: [`The truck: ${g.name}, ${g.sub}, at ${fd(g.priceFd)}.`, ...(g.need?.downLine ? [g.need.downLine] : []), ...(ctx.notes ?? [])],
     };
   },
   "loan.cashNow": (w, c, ctx) => {

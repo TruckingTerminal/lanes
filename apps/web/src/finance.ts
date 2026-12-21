@@ -22,7 +22,6 @@ import {
   factoringRate,
   factoringRateFor,
   fuelPrice,
-  newPrice,
   openPurchaseLoans,
   purchaseTerms,
   reserveHeldFd,
@@ -38,7 +37,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { newEquipmentTaxLive, newEquipmentTaxOn, newPartsOf, sourceParts, stockParts, type Action, type NewEquipmentTax, type NewParts, type Source } from "@lanes/engine";
-import { fd, shortDate } from "./format.js";
+import { fd, fdFull, shortDate } from "./format.js";
 
 /**
  * Finance's figures (specs/finance.md), read from the rules without touching the world. The month of running one truck
@@ -55,7 +54,9 @@ export const ownsATruck = (w: World, c: Company): boolean => (w.trucksByCompany.
 
 /**
  * About a month of running one owned Workhorse with a dry van: fuel, the driver's pay, maintenance, insurance and the
- * expected repairs over MILES_PER_MONTH, plus a month of a purchase loan's payments on a new one at this company's terms.
+ * expected repairs over MILES_PER_MONTH, plus a month of a purchase loan's first payments on a new one, at the Dealer's
+ * price today and this company's terms: the loan the Dealer's sheet shows (buyPlan), so the two figures are one. Help,
+ * Finance and More all read it, in whole FD.
  */
 export function monthOfCosts(w: World, c: Company): number {
   const truck: TruckSpec = { tier: "workhorse", trailer: "van", lease: "owned", odometer: 0, milesSinceRebuild: 0 };
@@ -63,11 +64,10 @@ export function monthOfCosts(w: World, c: Company): number {
   const run = tripCost(w.cfg, truck, fuelPrice(w), MILES_PER_MONTH, loaded);
   const running = run.fuel + run.wages + run.maintenance + run.insurance;
   const k = w.cfg.equipmentFinance.purchase;
-  const terms = purchaseTerms(w, c);
-  const borrowed = newPrice(w.cfg, { tier: "workhorse", trailer: "van" }) * (1 - terms.downShare);
+  const price = bestSource(w, c.id, "rig", "workhorse", "van").price;
+  const plan = k.enabled ? buyPlan(w, c, price, false, NEW_TRUCK, newPartsOf(w, "rig", "workhorse", "van", price)) : null;
   const weeks = w.cfg.time.daysPerMonth / 7;
-  const loan = k.enabled ? (borrowed / k.termWeeks + borrowed * terms.weeklyRate) * weeks : 0;
-  return running + loan;
+  return running + (plan?.loan ? plan.loan.weekly * weeks : 0);
 }
 
 /** The lease deposit that counts toward the first truck. */
@@ -284,9 +284,10 @@ export function taxLines(w: World, p: BuyPlan, sales: string, onLoan = false): [
     if (t) reasons.push(tractor && trailer && !both ? NEW_TAX.noneOn("tractor", t) : t);
     if (r) reasons.push(tractor && trailer && !both ? NEW_TAX.noneOn("trailer", r) : r);
   }
-  const value = `${fd(q.totalFd)} FD${onLoan && (p.loan?.taxInFd ?? 0) > 0.5 ? NEW_TAX.inLoan : ""}${reasons.length ? `: ${reasons.join("; ")}` : ""}`;
+  // Whole FD, as the sheet's sums beside them (the test players of 2026-12-21: "k" figures that should add up).
+  const value = `${fdFull(q.totalFd)} FD${onLoan && (p.loan?.taxInFd ?? 0) > 0.5 ? NEW_TAX.inLoan : ""}${reasons.length ? `: ${reasons.join("; ")}` : ""}`;
   return [
-    [sales, `${fd(p.tax)} FD`],
+    [sales, `${fdFull(p.tax)} FD`],
     [NEW_TAX.name, value],
   ];
 }

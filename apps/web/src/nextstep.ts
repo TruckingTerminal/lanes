@@ -1,8 +1,9 @@
 import type { EconomyConfig } from "@lanes/config";
 import { companyAccount, crewed, inCureWeek, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { boardRows, clearsNear, profitOver, type BoardRow } from "./board.js";
-import { bestLoad, cushion, debtCountdown, freeTrucks, gapToTruck, nextEvent, nextWeeklyCheckDay, orderedFirstTruck, owed, type NextEvent } from "./figures.js";
+import { bestLoad, cushion, debtCountdown, freeTrucks, nextEvent, nextWeeklyCheckDay, orderedFirstTruck, owed, type NextEvent } from "./figures.js";
 import { truckDayCostFd } from "./logic.js";
+import { goalGap } from "./nexttruck.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { invoices } from "./ledger.js";
 import { cashPlan, type CashPlan } from "./cashout.js";
@@ -278,8 +279,9 @@ export function nextAction(cfg: EconomyConfig, w: World, c: Company, lost?: Lost
   const ordered = orderedFirstTruck(w, c);
   if (ordered) cands.push({ a: { rule: 7, kind: "ordered", days: ordered.days }, key: ordered.dueDay * perDay });
   else {
-    const gap = gapToTruck(w, c);
-    if (gap.gapFd > 0 && Number.isFinite(gap.gapFd)) cands.push({ a: { rule: 7, kind: "gap", gapFd: gap.gapFd }, key: Infinity });
+    // The one figure (nexttruck.ts goalGap): the goal's own, as Money, the Dealer and Julia say it.
+    const gap = goalGap(w, c);
+    if (gap && gap.gapFd > 0.5) cands.push({ a: { rule: 7, kind: "gap", gapFd: gap.gapFd }, key: Infinity });
   }
   // The director's players-first §2 (brokerRisk.entry.playersFirst.hint): the brokers' market calls for a brokerage and
   // this carrier can open one and keep its working cash; the lowest tier, after everything else in it, until seen.

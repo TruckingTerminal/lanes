@@ -21,8 +21,10 @@ export const RANKS = {
     trucks: "Trucks each company has, parked ones too.",
     month: "What each kept in its last closed month.",
   } as Record<Race, string>,
-  up: (n: number) => `${grouped(n)} up since yesterday`,
-  down: (n: number) => `${grouped(n)} down since yesterday`,
+  // The test players of 2026-12-21: a place moves through the day as others haul, so the move names yesterday's place it is
+  // counted from (the close), and a climb is always up.
+  up: (n: number, from: number | null = null) => (from !== null ? `${grouped(n)} up from #${grouped(from)} yesterday` : `${grouped(n)} up since yesterday`),
+  down: (n: number, from: number | null = null) => (from !== null ? `${grouped(n)} down from #${grouped(from)} yesterday` : `${grouped(n)} down since yesterday`),
   level: "Same place as yesterday",
   season: (day: string) => `A new season began ${day}: every company's Miles start again at 0.`,
   noMonth: "You haven't closed a month yet: you stand at 0 FD until your first one closes.",
@@ -44,14 +46,14 @@ export const RANKS = {
 let raceNow: Race = "miles";
 
 /** A place's change since yesterday: an arrow and the count, or the same place; nothing where it can't be known. */
-export function PlaceMove({ n, short }: { n: number | null; short?: boolean }): JSX.Element | null {
+export function PlaceMove({ n, short, rank }: { n: number | null; short?: boolean; rank?: number }): JSX.Element | null {
   if (n === null) return null;
   if (n === 0) return short ? null : <span class="rankmove level">{RANKS.level}</span>;
   const up = n > 0;
   return (
     <span class={cls("rankmove", up ? "up" : "down")}>
       <i class="rankarrow" aria-hidden="true">{up ? "▲" : "▼"}</i>
-      {short ? grouped(Math.abs(n)) : up ? RANKS.up(n) : RANKS.down(-n)}
+      {short ? grouped(Math.abs(n)) : up ? RANKS.up(n, rank === undefined ? null : rank + n) : RANKS.down(-n, rank === undefined ? null : rank + n)}
     </span>
   );
 }
@@ -201,7 +203,7 @@ export function Ranks(): JSX.Element {
           <span class="rankof">{RANKS.of(t.spots.length)}</span>
         </p>
         <p class="rankmoveline">
-          <PlaceMove n={move} />
+          <PlaceMove n={move} rank={mine.rank} />
         </p>
         {seg}
         <p class="small muted rankhelp">{noMonth ? RANKS.noMonth : season ? RANKS.season(shortDate(season.day)) : RANKS.help[race]}</p>
