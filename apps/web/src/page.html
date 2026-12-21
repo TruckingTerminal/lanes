@@ -1894,6 +1894,11 @@ html[data-motion="calm"] .bookedfly { animation: lc-fade 120ms ease-out both, fl
 .sitconfirm { min-width: 0; max-width: 100%; }
 .sitconfirm > p { overflow-wrap: anywhere; margin: 0; }
 .loadsheet .actions > .sitway > .sitconfirm { width: 100%; }
+/* A row that closed because its truck was booked meanwhile, said in its place over the button (ui/SitsUI.tsx TapNote). */
+.tapnote { margin: 0 0 6px; color: var(--accent-warn); overflow-wrap: anywhere; }
+.tapnote .btn { margin-left: 4px; vertical-align: baseline; }
+.bidgo > .sitway > .tapnote { grid-column: 1 / -1; }
+.row > .sitway > .tapnote { flex: 1 1 100%; }
 /* Page batch P12, item 2: no select is wider than the box it sits in (a select's own width is its longest option's; the
    truck card's "Send to" stood 897 px wide at 375). A select is a compressible control, so the percentage also keeps it
    from widening the boxes around it. On a phone the "Send to" list takes its own line, the card's whole width. */
@@ -2263,6 +2268,7 @@ html[data-motion="calm"] .bidrail:not(.dragging) :is(.railknobrow, .railfill) { 
 .bidinst .stepper { flex-wrap: nowrap; }
 .bidodds { margin: 0; color: var(--text-secondary); }
 .bidodds.warn { color: var(--accent-warn); }
+.bidtrade { margin: 0; }
 .roundring { display: grid; justify-items: center; gap: 2px; flex: none; }
 .roundring svg { display: block; }
 .roundring .ringbg { fill: none; stroke: color-mix(in srgb, var(--text-secondary) 30%, transparent); stroke-width: 4; }
@@ -2380,6 +2386,22 @@ button.toast.rich { cursor: pointer; }
 .rate-big { font-family: var(--font-mono); font-size: 14px; font-weight: 700; }
 .detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 6px 2px 2px; }
 .side .detail { grid-template-columns: 1fr; }
+/*
+ * The board's Table on a laptop (ui/panels/Loads.tsx, opened by Board.tsx's toggle): the console widens to give the table
+ * the room it needs and leaves the map a strip; the deck's other pieces keep left of it by --deck-side, as always. A lane
+ * never wraps or cuts; the rate's two figures wrap between them. Columns the opened row says again (trailer, score, company,
+ * then age, the load, ready, then the trip) go as the window narrows, so the table never runs past the console.
+ */
+@media (min-width: 900px) {
+  :root:has(.deck .boardtable) { --console-w: clamp(440px, calc(80vw - 2 * var(--console-gap)), 1080px); --deck-side: calc(var(--console-w) + 2 * var(--console-gap)); }
+  .boardtable .loads-table .lane { white-space: nowrap; }
+  .boardtable .loads-table th { white-space: nowrap; }
+  .boardtable .loads-table .nobreak { display: inline-block; }
+  .boardtable .loads-table .detail { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+}
+@media (min-width: 900px) and (max-width: 1439px) { .boardtable .loads-table :is(.c-eq, .c-score, .c-co) { display: none; } }
+@media (min-width: 900px) and (max-width: 1199px) { .boardtable .loads-table :is(.c-age, .c-load, .c-ready) { display: none; } }
+@media (min-width: 900px) and (max-width: 999px) { .boardtable .loads-table .c-trip { display: none; } }
 .detail h4 { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 6px; }
 .timeline { display: grid; gap: 2px; padding-left: 14px; border-left: 2px dotted var(--border); margin-left: 4px; }
 ul.timeline { list-style: none; margin-top: 4px; margin-bottom: 0; }

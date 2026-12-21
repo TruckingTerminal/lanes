@@ -137,6 +137,8 @@ export const S = {
    * card's ways out, the truck card's home buttons or What now?'s: its truck, its button's key and the figures it showed.
    */
   tapConfirm: null as null | import("./sitsui.js").SitConfirm,
+  /** A Book now or bid row that closed because the truck was booked meanwhile, said in its place (sitsui.ts bookedUnderLine). */
+  tapNote: null as null | { truckId: number; key: string; text: string },
   /** The player's last order: on which tab, at which real time (R2: a caption line retires when the player acts on another screen). */
   lastAct: null as null | { tab: string; at: number },
   /** R21: what changed while the player was away, shown as the return card until answered (returncard.ts). */
@@ -238,7 +240,7 @@ export const PER_WORLD = [
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "person", "homeNow",
   "delivered", "paidQueue", "payEach", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
-  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm",
+  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm", "tapNote",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [
   "platform", "live", "test", "game", "screen", "loadShare", "tab", "sheet", "ratesEq", "guidePage", "savedTest",

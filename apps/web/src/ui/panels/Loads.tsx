@@ -70,8 +70,8 @@ export function LoadsTable(): JSX.Element {
       setDesc(k === "rate" || k === "permi");
     }
   };
-  const th = (k: SortKey, label: string) => (
-    <th class={cls("sortable", sort === k && "sorted")} aria-sort={sort === k ? (desc ? "descending" : "ascending") : "none"} onClick={() => sortBy(k)}>
+  const th = (k: SortKey, label: string, col?: string) => (
+    <th class={cls("sortable", sort === k && "sorted", col)} aria-sort={sort === k ? (desc ? "descending" : "ascending") : "none"} onClick={() => sortBy(k)}>
       {label}
       {sort === k ? (desc ? " ↓" : " ↑") : ""}
     </th>
@@ -183,20 +183,20 @@ export function LoadsTable(): JSX.Element {
         <table class="loads-table">
           <thead>
             <tr>
-              {th("age", "Age")}
+              {th("age", "Age", "c-age")}
               {th("rate", "Rate")}
-              {th("trip", "Trip")}
+              {th("trip", "Trip", "c-trip")}
               <th>Lane</th>
               {th("dh", "Empty")}
               {/* Client batch W: Ready, Pick up by and Deliver by once windows are on. */}
-              {windowsOn(w) ? <th>{WINDOWS.colReady}</th> : null}
+              {windowsOn(w) ? <th class="c-ready">{WINDOWS.colReady}</th> : null}
               {th("pickup", windowsOn(w) ? WINDOWS.colPickupBy : "Deliver by")}
               {windowsOn(w) ? <th>{WINDOWS.colDeliverBy}</th> : null}
-              <th>Eq</th>
-              <th>Load</th>
+              <th class="c-eq">Eq</th>
+              <th class="c-load">Load</th>
               <th>Profit</th>
-              <th>Company</th>
-              <th>Score</th>
+              <th class="c-co">Company</th>
+              <th class="c-score">Score</th>
             </tr>
           </thead>
           <tbody>
@@ -238,7 +238,7 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
   return (
     <>
       <tr class={cls("clickable", open && "open", mine && "you")} onClick={toggle}>
-        <td class="num">{r.ageH === 0 ? "new" : `${r.ageH}h`}</td>
+        <td class="num c-age">{r.ageH === 0 ? "new" : `${r.ageH}h`}</td>
         <td>
           <div class="rate-big">{fdFull(r.total)} FD</div>
           {/* Client batch 7: each rate holds together, so the cell wraps at most once, between them. */}
@@ -253,7 +253,7 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
               ))}
           </div>
         </td>
-        <td class="num">{l.miles}</td>
+        <td class="num c-trip">{l.miles}</td>
         <td>
           <div class="lane">
             ● {op.name}, {op.state}
@@ -267,7 +267,7 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
           const win = windowLine(w, l);
           return win ? (
             <>
-              <td class="num">{win.ready}</td>
+              <td class="num c-ready">{win.ready}</td>
               <td class="num">{win.pickupBy}</td>
               <td class="num">{win.deliverBy}</td>
             </>
@@ -277,15 +277,15 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
             </td>
           );
         })()}
-        <td class="num">{TRAILER_CODE[l.equipment]}</td>
-        <td>
+        <td class="num c-eq">{TRAILER_CODE[l.equipment]}</td>
+        <td class="c-load">
           <div>{k.name}</div>
           <div class="muted small">{fd(l.cargoValue)} FD cargo{l.hot > 0 ? " · hot" : ""}</div>
           {localOnly(w, l) ? <div class={cls("small", isLocal(w, me(), l.origin) ? "good" : "warn")}>local shippers first this round</div> : null}
           {l.tenderedTo === me().id ? <div class="small good">your contract tender · {(w.contracts.find((x) => x.id === l.contractId)?.ratePerMile ?? 0).toFixed(2)}/mi · accept by {hhmm(l.tenderUntil)}</div> : null}
         </td>
         <td>{r.block ? <span class="chip muted">{r.block}</span> : <ProfitChip p={chipPair(w, truck, r.profitBook, r.total, ownerDrawFd(w, truck, r.l.miles + r.dh))} />}</td>
-        <td>
+        <td class="c-co">
           <div class="row" style={{ flexWrap: "nowrap" }}>
             <Portrait who={l.brokerId !== null ? "broker" : "dockworker"} sm />
             <div>
@@ -296,7 +296,7 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
             </div>
           </div>
         </td>
-        <td>
+        <td class="c-score">
           <div class="num">{p.rep !== null ? pct(p.rep) : "—"}</div>
           <div class="muted small">{p.onTime} on time</div>
         </td>
@@ -419,7 +419,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             rows={[
               ["Equipment", TRAILER_NAME[l.equipment]],
               ["Commodity", <>{k.name}{k.spoilHours !== null ? <span class="warn"> · {windowsOn(w) && w.cfg.windows.spoilAfterDeadline ? WINDOWS.spoilsAfterDeadline(k.spoilHours) : `spoils ${k.spoilHours} h after`}</span> : null}</>],
-              ["Cargo value", <Num>{fd(l.cargoValue)} FD</Num>],
+              ["Cargo value", <><Num>{fd(l.cargoValue)} FD</Num>{l.hot > 0 ? " · hot" : ""}</>],
               ["Driving", <>{r.hours.toFixed(1)} h{r.highway >= 0.05 ? <span class="warn"> · {pct(r.highway)} two-lane</span> : " · interstate"}</>],
               ["Tolls", r.tolls > 0 ? <span class="warn">{fd(r.tolls)} FD</span> : "none"],
               // Client batch 8b item 5: the sheet's name for the place (it read "Reload at ABE" here, Allentown there).
@@ -499,7 +499,7 @@ export function HubLoadsTable({ hub }: { hub: number }): JSX.Element {
             <tr key={l.id}>
               <td>{w.net.hubs[l.dest]!.id}</td>
               <td>{TRAILER_NAME[l.equipment]}</td>
-              <td class="num">{l.miles}</td>
+              <td class="num c-trip">{l.miles}</td>
               <td class="num">{rateShown(l, l.bookNow)}</td>
               <td class="num">{bidCeiling(l).toFixed(2)}</td>
             </tr>

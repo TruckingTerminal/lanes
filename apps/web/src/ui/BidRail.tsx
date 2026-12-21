@@ -81,10 +81,12 @@ export function BidRail({ rail, value, onChange, disabled = false }: { rail: Rai
           <span class={cls("railknob", under && "under")} />
         </span>
       </div>
-      <div class={cls("railmarks", marks.some((m) => m.tier === 1) && "two")} aria-hidden="true">
-        {marks.map((m) => (
-          <MarkLabel key={m.key} m={m} onPick={() => !disabled && set(m.rate)} />
-        ))}
+      <div class={cls("railmarks", marks.some((m) => m.label && m.tier === 1) && "two")} aria-hidden="true">
+        {marks
+          .filter((m) => m.label)
+          .map((m) => (
+            <MarkLabel key={m.key} m={m} onPick={() => !disabled && set(m.rate)} />
+          ))}
       </div>
     </div>
   );

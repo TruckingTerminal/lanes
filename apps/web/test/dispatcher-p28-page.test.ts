@@ -150,7 +150,7 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
     const all = allSrc().join("\n");
     expect(all).not.toContain("withDaysOffWarning");
     expect(all).not.toContain("cutDaysOffItem");
-    expect(src("ui", "panels", "Board.tsx")).toContain('<TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>');
+    expect(src("ui", "panels", "Board.tsx")).toContain('<TwoTap key="book" t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>');
     expect(src("ui", "panels", "Loads.tsx")).toContain('go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way")}>');
     expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>");
     expect(src("sitsui.ts")).toContain("if (x.kind === \"book\") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: bookGo(w, t) };");
@@ -175,9 +175,10 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
     // Where it is said: the load sheet that loses its load, a row that closes or whose button goes, a way's Book now row.
     expect(src("ui", "panels", "Board.tsx")).toContain("const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id) : null;");
     const sits = src("ui", "SitsUI.tsx");
-    expect(sits).toContain("if (same(open) && !live) {\n      sayGoneTap(x, ownerIdOf(t.id));");
-    expect(sits).toContain("if (same(S.tapConfirm)) sayGoneTap(x, ownerIdOf(t.id));");
-    expect(sits).toContain("if (mine(S.tapConfirm)) sayGoneWay(S.tapConfirm, c.id);");
+    // A load the dispatcher booked for this truck while the row stood open is said in place of "gone" (sitsui bookedUnderLine).
+    expect(sits).toContain("if (same(open) && !live) {\n      if (!sayBookedUnder(open!, x.load, true)) sayGoneTap(x, ownerIdOf(t.id));");
+    expect(sits).toContain("if (same(S.tapConfirm) && !sayBookedUnder(S.tapConfirm!, x.load, false)) sayGoneTap(x, ownerIdOf(t.id));");
+    expect(sits).toContain("if (mine(S.tapConfirm) && !sayBookedUnder(S.tapConfirm!, wayLoad(S.tapConfirm!), false)) sayGoneWay(S.tapConfirm, c.id);");
   }, 120_000);
 });
 

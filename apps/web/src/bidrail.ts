@@ -10,22 +10,28 @@ import { bidCeiling, bidFloorOf, bidRange, clearsNear, type BoardRow } from "./b
  */
 
 /**
- * What one board round did with the loads of a market and trailer that were up for bids as its wait began: how many nobody
- * took, what the ones it cleared went for (each its rate a mile over the load's own reference, the engine's ratio rule),
- * and, for the ones booked before it cleared, how far into the wait (game minutes).
+ * What one board round did with the loads of a market and trailer that were up for bids as its wait began, one entry a load:
+ * its reference a mile when the wait began (`base`), and what became of it: nothing (nobody took it), `went` (what it
+ * cleared for in the round, its rate a mile over that reference, the engine's ratio rule), or `gone` (booked before the
+ * round, how far into the wait, in game minutes).
  */
+interface Seen {
+  base: number;
+  /** What sorts it into its third: its reference over the whole trip. */
+  pay: number;
+  went?: number;
+  gone?: number;
+}
 interface RoundTally {
   round: number;
-  none: number;
-  went: number[];
-  gone: number[];
+  seen: Seen[];
 }
 interface Store {
   round: number;
   /** When the wait for the next round began. */
   since: number;
   /** The loads up for bids since the last round: their market and trailer, and their reference. */
-  up: Map<number, { key: string; base: number }>;
+  up: Map<number, { key: string; base: number; pay: number }>;
   tallies: Map<string, RoundTally[]>;
 }
 const STORES = new WeakMap<World, Store>();
@@ -34,9 +40,13 @@ keepNote("bidrail", STORES);
 export const ROUNDS_KEPT = 14;
 /** Fewer loads than this in the window, and the rail says it can't say. */
 export const LOADS_MIN = 4;
+/** Fewer loads than this in the load's own third of its market, and the odds are of the whole market. */
+export const THIRD_MIN = 8;
 
 /** What a load's rate is measured against: its own reference with its hot premium (freight.ts clearsBase). */
 const baseOf = (l: Load): number => Math.max(0.01, l.refRate * (l.hot || 1));
+/** What a load pays over its whole trip, at its reference: what sorts it among its market's loads. */
+const payOf = (l: Load): number => baseOf(l) * (l.miles || 1);
 const marketKey = (l: Load): string => `${l.origin}:${l.equipment}`;
 /** A load anyone may bid on at the next round: open, no contract's, held for nobody, its pickup open past the round. */
 const upForBids = (w: World, l: Load): boolean => l.status === "open" && l.contractId === 0 && !l.hold && l.firstCall?.state !== "open" && l.localUntilRound === 0 && !shutsBeforeRound(w, l);
@@ -48,7 +58,7 @@ export function readRounds(w: World): void {
     const list = s!.tallies.get(key) ?? [];
     let t = list[list.length - 1];
     if (t?.round !== s!.round) {
-      t = { round: s!.round, none: 0, went: [], gone: [] };
+      t = { round: s!.round, seen: [] };
       list.push(t);
       s!.tallies.set(key, list);
     }
@@ -60,11 +70,9 @@ export function readRounds(w: World): void {
       const l = w.loads.get(id);
       const taken = l !== undefined && l.status !== "open" && l.carrierId !== null;
       if (taken || (cleared && l?.status === "open")) {
-        const t = tally(u.key);
         // Still open after the round: nobody took it. Cleared in it: what it went for. Before it: booked while bids waited.
-        if (!taken) t.none++;
-        else if (cleared) t.went.push(l.clearedRate / u.base);
-        else t.gone.push(w.t - s.since);
+        const at = { base: u.base, pay: u.pay };
+        tally(u.key).seen.push(!taken ? at : cleared ? { ...at, went: l.clearedRate / u.base } : { ...at, gone: w.t - s.since });
       }
       if (l?.status !== "open") s.up.delete(id);
     }
@@ -75,7 +83,7 @@ export function readRounds(w: World): void {
   s.round = w.round;
   s.since = w.t;
   s.up = new Map();
-  for (const l of w.loads.values()) if (upForBids(w, l)) s.up.set(l.id, { key: marketKey(l), base: baseOf(l) });
+  for (const l of w.loads.values()) if (upForBids(w, l)) s.up.set(l.id, { key: marketKey(l), base: baseOf(l), pay: payOf(l) });
   for (const [key, list] of s.tallies) {
     const kept = list.filter((t) => t.round > w.round - ROUNDS_KEPT);
     if (kept.length) s.tallies.set(key, kept);
@@ -84,23 +92,59 @@ export function readRounds(w: World): void {
 }
 afterHour(readRounds);
 
+/** A load's pay over its trip against its market's this week, in thirds: 0 the lowest-paying, 2 the best-paying. */
+export type Third = 0 | 1 | 2;
+export interface Odds {
+  won: number;
+  n: number;
+  /** The third of its market the loads counted are in, or null when they are the whole market's. */
+  third: Third | null;
+}
+/** The odds of one moment: how often a bid at a rate would have won, read from what was kept when it was taken. */
+export interface OddsBook {
+  at(rate: number): Odds | null;
+}
+
 /**
- * How often a bid placed now at this rate would have won out of the load's market, for its trailer, over the last week's
- * rounds. Of the loads still up at this point of a wait: won are the ones nobody took and the ones that went for more than
- * the rate; lost, the ones that went for it or less and the ones booked before their round. Null while there are too few.
+ * How often a bid placed now would have won out of the load's market, for its trailer, over the last week's rounds, taken
+ * once: the clock running on, or a round clearing, never moves it, so for a higher rate it never reads higher (the load
+ * sheet keeps one for as long as it is open). Of the loads still up at this point of a wait: won are the ones nobody took
+ * and the ones that went for more than the rate; lost, the ones that went for it or less and the ones booked before their
+ * round. Loads like this one are counted: those in the same third of the market's pay (what the trip pays at its
+ * reference, cut at the week's own thirds), when there are THIRD_MIN of them; else the whole market. Null at any rate while there are too few.
  */
-export function oddsAt(w: World, l: Load, rate: number): { won: number; n: number } | null {
+export function oddsBook(w: World, l: Load): OddsBook {
   const s = STORES.get(w);
-  const base = baseOf(l);
-  let n = 0;
-  let won = 0;
+  const elapsed = s ? w.t - s.since : 0;
+  const seen: Seen[] = [];
   for (const t of s?.tallies.get(marketKey(l)) ?? []) {
     if (t.round <= w.round - ROUNDS_KEPT) continue;
-    n += t.none + t.went.length + t.gone.filter((m) => m > w.t - s!.since).length;
-    won += t.none + t.went.filter((x) => x * base > rate + 0.005).length;
+    for (const x of t.seen) if (x.gone === undefined || x.gone > elapsed) seen.push(x);
   }
-  return n < LOADS_MIN ? null : { won, n };
+  const base = baseOf(l);
+  const pay = payOf(l);
+  let pick = seen;
+  let third: Third | null = null;
+  const sorted = seen.map((x) => x.pay).sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length / 3)];
+  const hi = sorted[Math.floor((2 * sorted.length) / 3)];
+  if (lo !== undefined && hi !== undefined && hi - lo > 1e-6) {
+    const of = (b: number): Third => (b >= hi ? 2 : b >= lo ? 1 : 0);
+    const mine = of(pay);
+    const like = seen.filter((x) => of(x.pay) === mine);
+    if (like.length >= THIRD_MIN) {
+      pick = like;
+      third = mine;
+    }
+  }
+  const n = pick.length;
+  return {
+    at: (rate) => (n < LOADS_MIN ? null : { won: pick.filter((x) => x.gone === undefined && (x.went === undefined || x.went * base > rate + 0.005)).length, n, third }),
+  };
 }
+
+/** The odds at one rate, now (oddsBook): for a sheet that stays open, keep the book. */
+export const oddsAt = (w: World, l: Load, rate: number): Odds | null => oddsBook(w, l).at(rate);
 
 /** The next board round's game minute (the engine's round hours, 06:00 and 18:00). */
 export function nextRoundT(w: World): number {
@@ -158,29 +202,35 @@ export interface RailMark {
   pct: number;
   /** 0: the first row of labels under the rail; 1: the second, where a label would run into the one before it. */
   tier: 0 | 1;
+  /** False when its label has room on neither row: the tick stays, its figure is said elsewhere on the sheet. */
+  label: boolean;
 }
 
 /**
- * The marks on the rail, left to right, that fall on it; a label is about `labelPct` of the rail wide, so one that would
- * run into the label before it on its row drops to the second row.
+ * The marks on the rail, left to right, that fall on it; a label is about `labelPct` of the rail wide. Labels are placed
+ * Book now first, then the break-even, then what clears: each on the first row where it runs into no label placed, else
+ * the second; with room on neither (three marks close together), its label is left off and its tick stays.
  */
 export function railMarks(rail: Rail, labelPct = 30): RailMark[] {
   const raw: { key: RailMark["key"]; rate: number }[] = [
+    { key: "book", rate: rail.book },
     { key: "be", rate: rail.be },
     { key: "clears", rate: rail.clears },
-    { key: "book", rate: rail.book },
   ];
-  const on = raw.filter((m) => m.rate >= rail.lo - 0.005 && m.rate <= rail.hi + 0.005).sort((a, b) => a.rate - b.rate);
-  const ends = [-Infinity, -Infinity];
+  const on = raw.filter((m) => m.rate >= rail.lo - 0.005 && m.rate <= rail.hi + 0.005);
+  const rows: [number, number][][] = [[], []];
   const out: RailMark[] = [];
   for (const m of on) {
     const p = railPct(rail, m.rate);
     // A label is centred on its mark, held inside the rail at its ends.
     const left = Math.max(0, Math.min(100 - labelPct, p - labelPct / 2));
-    const tier: 0 | 1 = left >= ends[0]! ? 0 : 1;
-    ends[tier] = left + labelPct;
-    out.push({ key: m.key, rate: m.rate, pct: p, tier });
+    const span: [number, number] = [left, left + labelPct];
+    const free = (row: [number, number][]) => row.every(([a, b]) => span[1] <= a + 1e-9 || span[0] >= b - 1e-9);
+    const tier: 0 | 1 = free(rows[0]!) ? 0 : 1;
+    const label = free(rows[tier]!);
+    if (label) rows[tier]!.push(span);
+    out.push({ key: m.key, rate: m.rate, pct: p, tier, label });
   }
-  return out;
+  return out.sort((a, b) => a.rate - b.rate);
 }
 

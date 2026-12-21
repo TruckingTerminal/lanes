@@ -76,6 +76,7 @@ import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
+import { BIDRAIL } from "./copy-bid.js";
 import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf } from "./limitsui.js";
 import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
@@ -1364,6 +1365,38 @@ export interface SitConfirm {
   truckId: number;
   key: string;
   sig: string;
+  /** The truck's loads and the world's round when the row opened (jobOf): what bookedUnderLine reads it closed against. */
+  job?: string;
+  round?: number;
+}
+
+/** A truck's load and next load, as one string: a change while a row is open means it was booked meanwhile. */
+export function jobOf(w: World, truckId: number): { job: string; round: number } | Record<string, never> {
+  const t = truckId > 0 ? w.trucks[truckId - 1] : undefined;
+  return t ? { job: `${t.loadId ?? ""}:${t.nextLoadId ?? ""}`, round: w.round } : {};
+}
+
+/**
+ * A Book now's or a bid's row (key "…book:<id>" or "bid:…:<id>") that closed while it stood open, said in place of it: the
+ * truck booked on another load meanwhile, not by the player's hand (`byHand`: the page's own record of the player's
+ * bookings), or, for a bid, a round that cleared before it was placed. Null when the row closed for any other reason.
+ * The engine has no action that holds the dispatcher off one truck, so it can book under an open row.
+ */
+export function bookedUnderLine(w: World, open: SitConfirm, load: TapAsk["load"], byHand: (loadId: number) => boolean): string | null {
+  if (open.job === undefined || open.round === undefined || !load) return null;
+  const t = w.trucks[open.truckId - 1];
+  if (!t) return null;
+  const bid = /^bid:/.test(open.key);
+  // A load on the truck now that was on it neither as its load nor as its next when the row opened.
+  const had = new Set(open.job.split(":"));
+  const now = [t.nextLoadId, t.loadId].find((id): id is number => id !== undefined && id !== null && !had.has(String(id))) ?? null;
+  const at = w.round !== open.round ? roundHH(w, roundT(w, w.round)) : null;
+  if (now !== null) {
+    const l = w.loads.get(now);
+    if (now === load.id || byHand(now) || !l) return null;
+    return BIDRAIL.bookedUnder(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`, at, load.lane, bid);
+  }
+  return bid && at !== null && w.loads.get(load.id)?.status === "open" ? BIDRAIL.roundUnder(at, load.lane) : null;
 }
 
 /** Whether a way out books a load or runs the truck empty (to another town or home): these take a second tap. */
@@ -1386,7 +1419,7 @@ export function waySig(w: World, x: SitWay): string {
  * else; any other way (Bid by hand, an order change) closes an open confirm and goes at once (`go`).
  */
 export function tapWay(w: World, t: Truck, x: SitWay): { open: SitConfirm | null; go: boolean } {
-  return wayCommits(x) ? { open: { truckId: t.id, key: wayKey(x), sig: waySig(w, x) }, go: false } : { open: null, go: true };
+  return wayCommits(x) ? { open: { truckId: t.id, key: wayKey(x), sig: waySig(w, x), ...jobOf(w, t.id) }, go: false } : { open: null, go: true };
 }
 
 /** The confirm row's words for a way that commits: the question with the button's own figures, and its action's name. */
@@ -1497,7 +1530,7 @@ export function nextBookTap(w: World, row: BookRow, t: Truck | null = null, wher
   const ask = bookAsk(w, row, t);
   return {
     key: `${where}:book:${l.id}`,
-    sig: [w.round, l.id, l.bookNow.toFixed(2), profitSigned(row.profitBook), fdFull(row.dh), ask].join("|"),
+    sig: [w.round, l.id, l.bookNow.toFixed(2), profitSigned(row.profitBook), fdFull(row.dh), ask, t ? (jobOf(w, t.id).job ?? "") : ""].join("|"),
     ask,
     go: bookGo(w, t),
     load: { id: l.id, lane: `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` },
@@ -1574,7 +1607,9 @@ export function handBidTap(w: World, l: Load, t: Truck, rate: number, where: "ca
   const ask = PENDING.handBidAsk(rate.toFixed(2), placeWithState(w, l.originPlace), placeWithState(w, l.destPlace), hh);
   return {
     key: `bid:${where}:${l.id}`,
-    sig: [w.round, rate.toFixed(2), t.status, w.manualBids.get(t.id)?.loadId ?? "", cut ?? ""].join("|"),
+    // The truck's loads, not its status (loading, then loaded, closed the row with no word): a load booked for it meanwhile
+    // closes the row, which says so in its place (bookedUnderLine).
+    sig: [w.round, rate.toFixed(2), jobOf(w, t.id).job ?? "", w.manualBids.get(t.id)?.loadId ?? "", cut ?? ""].join("|"),
     ask: cut ? `${ask} ${cut}` : ask,
     go: cut ? PENDING.cutDaysOffBidGo : PENDING.handBidGo,
     load: { id: l.id, lane: `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` },

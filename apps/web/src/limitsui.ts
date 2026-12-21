@@ -751,6 +751,29 @@ export function nextThree(w: World, c: Company, truck: Truck): NextCard[] {
   return ordered;
 }
 
+/** A best mark's load must make at least this share of the board's biggest profit: a few FD made fast is not the best. */
+export const BEST_SHARE_MIN = 0.2;
+
+/**
+ * The board's marks for a truck (ui/panels/Board.tsx): the Next load cards' own picks (nextThree) but "next", and the best's
+ * profit a day for its mark. A best whose whole profit is under BEST_SHARE_MIN of the biggest profit on `rows` (unblocked,
+ * at Book now) is pocket change: it gets no mark, and leads nothing.
+ */
+export function boardPicks(w: World, c: Company, truck: Truck, rows: readonly BoardRow[]): { picks: Map<number, NextPick>; bestDayFd: number | null } {
+  const top = Math.max(0, ...rows.filter((r) => !r.block).map((r) => r.profitBook));
+  const picks = new Map<number, NextPick>();
+  let bestDayFd: number | null = null;
+  for (const x of nextThree(w, c, truck)) {
+    if (x.pick === "next") continue;
+    if (x.pick === "best") {
+      if (x.netFd < top * BEST_SHARE_MIN) continue;
+      bestDayFd = x.perDayFd;
+    }
+    picks.set(x.row.l.id, x.pick);
+  }
+  return { picks, bestDayFd };
+}
+
 /**
  * Page batch P9, item 4: the time a Next load card's job takes, as its line gives it ("7 h", "3 d 3 h"): the card's own span
  * (NextCard.days, from when the truck is free to its arrival at the receiver, at least an hour), the span its profit a day

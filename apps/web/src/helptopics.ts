@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { condition, crewed, fuelPrice, layerBlock, ordersWaitForHand, type Company, type Truck, type World } from "@lanes/engine";
 import type { BoardRow } from "./board.js";
+import { BIDRAIL } from "./copy-bid.js";
 import { bestLoad, cushion, firstTruckLine, freeTrucks, owed } from "./figures.js";
 import { leaseDeposit, monthOfCosts, ownsATruck } from "./finance.js";
 import { limitsShown, nextThree, slotOpen } from "./limitsui.js";
@@ -83,10 +84,9 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
           },
           go: "loads",
         },
-        { text: "Book now takes the load at once, at the price on it." },
-        {
-          text: `Or bid higher and wait: bids clear at ${hh(r1)} and ${hh(r2)}.`,
-        },
+        // The trade in the load sheet's own words (copy-bid.ts BIDRAIL.tradeBook, tradeBid).
+        { text: BIDRAIL.tradeBook(null) },
+        { text: BIDRAIL.tradeBid(`the round at ${hh(r1)} or ${hh(r2)}`) },
         { text: `A bid's score is ${pct(sw.price)} price, ${pct(sw.reputation)} your record and ${pct(sw.deadhead)} the empty miles to the pickup.` },
         {
           text: "Break-even is the rate a mile that just covers the trip. Never go under it.",

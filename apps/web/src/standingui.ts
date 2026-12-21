@@ -380,7 +380,8 @@ export function perkChips(w: World, c: Company, l: Load): { dock: boolean; net: 
 
 /** §1.4, WON: the count toward the next tier once this load is delivered on time. */
 export function wonLine(w: World, c: Company, l: Load): string | null {
-  if (!standingShown(w, c) || !standingLoad(l)) return null;
+  // Said before the load is delivered (the card can be read days after the win): once it's delivered or lost, nothing.
+  if (!standingShown(w, c) || !standingLoad(l) || l.status === "delivered" || l.status === "expired") return null;
   const card = standingCard(w, c, l.origin);
   if (!card || !card.next) return null;
   const have = Math.max(0, card.score) + loadWeight(w, l);

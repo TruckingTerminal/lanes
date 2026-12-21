@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Company, Load, Truck, World } from "@lanes/engine";
-import { LOADS_MIN, nextRoundT, oddsAt, railMarks, railOf, railPct, railRate, readRounds, shutsBeforeRound, type Rail } from "../src/bidrail.js";
+import { LOADS_MIN, nextRoundT, oddsAt, oddsBook, railMarks, THIRD_MIN, railOf, railPct, railRate, readRounds, shutsBeforeRound, type Rail } from "../src/bidrail.js";
 import { dropResults, nextResult, pushResult, resultsWaiting } from "../src/bidresults.js";
 import { bidRange, boardRows, profitOver } from "../src/board.js";
 import { BIDRAIL } from "../src/copy-bid.js";
@@ -62,6 +62,9 @@ describe("the rail", () => {
     expect(m.map((x) => x.tier)).toEqual([0, 1, 0]);
     // A mark off the rail is left out.
     expect(railMarks({ ...rail, be: 1.5 }).map((x) => x.key)).toEqual(["clears", "book"]);
+    // Three close together: Book now and the break-even keep their labels; what clears keeps its tick, its label left off.
+    const three = railMarks({ lo: 1.7, hi: 3.97, be: 3.19, clears: 3.35, book: 3.38, start: 3.38 });
+    expect(three.map((x) => [x.key, x.tier, x.label])).toEqual([["be", 1, true], ["clears", 1, false], ["book", 0, true]]);
     expect(railPct(rail, 3)).toBe(50);
     expect(railRate(rail, 0.25)).toBe(2.5);
   });
@@ -69,7 +72,7 @@ describe("the rail", () => {
 
 describe("how often a rate would have won", () => {
   /** A world with only what the reading needs: the round's number, the minute, the loads and the round's hours. */
-  const load = (id: number, over: Partial<Load> = {}): Load => ({ id, origin: 1, dest: 2, equipment: "van", status: "open", contractId: 0, localUntilRound: 0, hot: 1, refRate: 2, bookNow: 2, carrierId: null, clearedRate: 0, ...over }) as Load;
+  const load = (id: number, over: Partial<Load> = {}): Load => ({ id, origin: 1, dest: 2, equipment: "van", status: "open", contractId: 0, localUntilRound: 0, hot: 1, refRate: 2, bookNow: 2, miles: 100, carrierId: null, clearedRate: 0, ...over }) as Load;
   const world = (loads: Load[]): World => ({ round: 10, t: 360, loads: new Map(loads.map((l) => [l.id, l])), cfg: { time: { gameMinutesPerDay: 1440, boardRoundHours: [6, 18] } } }) as unknown as World;
 
   it("counts the loads nobody took as won at any rate, the ones a round cleared by what they went for, and the ones booked first as lost", () => {
@@ -91,12 +94,15 @@ describe("how often a rate would have won", () => {
     readRounds(w);
     const ask = load(20);
     // At the wait's start all five are read: under 1.80 wins the two it cleared and the two nobody took; between, one and two; over, two.
-    expect(oddsAt(w, ask, 1.5)).toEqual({ won: 4, n: 5 });
-    expect(oddsAt(w, ask, 2)).toEqual({ won: 3, n: 5 });
-    expect(oddsAt(w, ask, 2.5)).toEqual({ won: 2, n: 5 });
+    expect(oddsAt(w, ask, 1.5)).toEqual({ won: 4, n: 5, third: null });
+    expect(oddsAt(w, ask, 2)).toEqual({ won: 3, n: 5, third: null });
+    expect(oddsAt(w, ask, 2.5)).toEqual({ won: 2, n: 5, third: null });
+    // A book taken now is of this moment: the clock running on doesn't move it.
+    const book = oddsBook(w, ask);
     // Four hours into the wait, a load booked three hours into its own is no longer one like it.
     w.t += 240;
-    expect(oddsAt(w, ask, 2)).toEqual({ won: 3, n: 4 });
+    expect(oddsAt(w, ask, 2)).toEqual({ won: 3, n: 4, third: null });
+    expect(book.at(2)).toEqual({ won: 3, n: 5, third: null });
     // Another trailer, or another market: nothing to say.
     expect(oddsAt(w, load(21, { equipment: "reefer" }), 2)).toBeNull();
     expect(oddsAt(w, load(22, { origin: 3 }), 2)).toBeNull();
@@ -117,6 +123,59 @@ describe("how often a rate would have won", () => {
         expect(low!.won).toBeLessThanOrEqual(at.n);
       }
       expect(said).toBeGreaterThan(0);
+    });
+  }, 120_000);
+
+  it("counts the loads in this one's third of its market's pay when there are enough, and says which", () => {
+    // Twenty-four loads, eight at each of three pays (the trip's at its reference): the best-paying went for well over their
+    // reference, the rest at it.
+    const pays = [1, 2, 3];
+    const l = pays.flatMap((p, k) => Array.from({ length: THIRD_MIN }, (_, i) => load(100 + k * THIRD_MIN + i, { refRate: p })));
+    const w = world(l);
+    readRounds(w);
+    w.t += 720;
+    w.round++;
+    for (const x of l) Object.assign(x, { status: "assigned", carrierId: 9, clearedRate: x.refRate === 3 ? 3.6 : x.refRate });
+    readRounds(w);
+    // A best-paying load (reference 3): a bid at 3.30 a mile, 1.1 of it, would have beaten every one of its own third...
+    const best = oddsAt(w, load(200, { refRate: 3 }), 3.3)!;
+    expect(best).toEqual({ won: THIRD_MIN, n: THIRD_MIN, third: 2 });
+    // ...and at 1.25 of its reference, none of them.
+    expect(oddsAt(w, load(201, { refRate: 3 }), 3.75)).toEqual({ won: 0, n: THIRD_MIN, third: 2 });
+    // A lowest-paying one is read against its own third.
+    expect(oddsAt(w, load(202, { refRate: 1 }), 1.1)).toEqual({ won: 0, n: THIRD_MIN, third: 0 });
+    expect(BIDRAIL.odds(6, 10, "Atlanta", 2)).toBe("At this rate you'd have won about 6 in 10 of the best-paying loads out of Atlanta this week.");
+    expect(BIDRAIL.odds(0, 10, "Atlanta", 0)).toBe("At this rate you'd have won hardly any of the lowest-paying loads out of Atlanta this week.");
+    expect(BIDRAIL.odds(10, 10, "Atlanta", 1)).toBe("At this rate you'd have won nearly every one of the middle-paying loads out of Atlanta this week.");
+  });
+
+  it("over a running world, along the whole rail: never higher for a higher rate, and still while the sheet's clock runs", async () => {
+    const { g, c, truck } = await game();
+    await withGame(g, () => {
+      for (let h = 0; h < 24 * 8; h++) g.stepHour();
+      let said = 0;
+      let thirds = 0;
+      const kept: { at: (x: number) => unknown; along: number[]; before: unknown[] }[] = [];
+      for (const r of boardRows(g.w, c, truck, { dest: "any", maxDh: Infinity, query: "" })) {
+        const rail = railOf(g.w, c, r, null);
+        const book = oddsBook(g.w, r.l);
+        const along = Array.from({ length: 41 }, (_, i) => railRate(rail, i / 40));
+        const before = along.map((x) => book.at(x));
+        if (!before[0]) continue;
+        said++;
+        if (before[0].third !== null) thirds++;
+        for (let i = 1; i < before.length; i++) {
+          expect(before[i]!.n).toBe(before[0].n);
+          expect(before[i]!.won).toBeLessThanOrEqual(before[i - 1]!.won);
+          expect(Math.round((10 * before[i]!.won) / before[i]!.n)).toBeLessThanOrEqual(Math.round((10 * before[i - 1]!.won) / before[i - 1]!.n));
+        }
+        kept.push({ at: (x) => book.at(x), along, before });
+      }
+      // Each book keeps its moment while the world runs on, through a round.
+      for (let h = 0; h < 13; h++) g.stepHour();
+      for (const k of kept) expect(k.along.map((x) => k.at(x))).toEqual(k.before);
+      expect(said).toBeGreaterThan(0);
+      expect(thirds).toBeGreaterThan(0);
     });
   }, 120_000);
 

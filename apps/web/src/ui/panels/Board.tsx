@@ -6,13 +6,13 @@ import { markStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { ComponentChildren, JSX } from "preact";
 import { marketLine } from "../../hubcard.js";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipFd, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning } from "../ProfitChip.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
-import { cls, fdFull, grouped, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
+import { cls, fdFull, grouped, hhmm, pct, profitNotRed, profitSigned, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { FRAME } from "../../frame.js";
 import { boardCards, guardScrolls, type ListEl } from "../../latecards.js";
 import { nextRoundHour, nextRoundLabel, nextRoundWait, reloadLabel, roundProgress, seasonSwing } from "../../logic.js";
@@ -35,12 +35,12 @@ import { FIXES } from "../../copy-fixes.js";
 import { selectOnFocus } from "../fields.js";
 import { boardLegend, boardShown, bookedSitOf, bookRedLine, handBidTap, loadGoneLine, nextBookTap, nothingPaysLine, redLaneLine, rentCreditLine, rowYourPay, sheetCashOf, signedFd } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
-import { limitsShown, nextThree, type NextPick } from "../../limitsui.js";
+import { boardPicks, limitsShown, nextThree, type NextPick } from "../../limitsui.js";
 import { motion } from "../../motion.js";
 import { WaysOutCard, WaysOutRows } from "../WaysOut.js";
 import { BidRail, RoundRing } from "../BidRail.js";
 import { BIDRAIL } from "../../copy-bid.js";
-import { oddsAt, railOf, shutsBeforeRound } from "../../bidrail.js";
+import { oddsBook, railOf, shutsBeforeRound } from "../../bidrail.js";
 import { firstLoadLocked } from "../../tutorial.js";
 import { truckFrameUrl } from "../../assets.js";
 import { dropResults, nextResult, resultsWaiting } from "../../bidresults.js";
@@ -113,7 +113,7 @@ export function Loads(): JSX.Element {
   );
   if (table && !isPhone()) {
     return (
-      <div class="stack">
+      <div class="stack boardtable">
         <div class="row">{viewToggle}</div>
         <LoadsTable />
       </div>
@@ -185,8 +185,8 @@ export function Loads(): JSX.Element {
   const waiting = rows.filter((r) => !shown.has(r.l.id)).length;
   const sortedAll = sortRows(rows, sort, firstVisit).filter((r) => r !== pinned && shown.has(r.l.id) && !(r.l.firstCall?.state === "open" && r.l.firstCall.companyId === me().id));
   // The truck's best loads by the Next load cards' own picks (limitsui.ts nextThree): the best a day leads the list, named.
-  const picks = new Map<number, NextPick>();
-  for (const x of nextThree(w, c, truck)) if (x.pick !== "next") picks.set(x.row.l.id, x.pick);
+  // A best that is pocket change beside the board's biggest profit gets no mark (limitsui.ts boardPicks); the best's mark carries its figure.
+  const { picks, bestDayFd } = boardPicks(w, c, truck, rows);
   const bestId = [...picks].find(([, p]) => p === "best")?.[0];
   const best = sortedAll.find((r) => r.l.id === bestId);
   const sorted = best ? [best, ...sortedAll.filter((r) => r !== best)] : sortedAll;
@@ -316,7 +316,7 @@ export function Loads(): JSX.Element {
       {sorted.length ? (
         <div class="loadcards" ref={cardList}>
           {listed.map((r, i) => (
-            <LoadCard key={r.l.id} r={r} truck={truck} name={name} pick={picks.get(r.l.id) ?? null} i={i} said={wall !== null} />
+            <LoadCard key={r.l.id} r={r} truck={truck} name={name} pick={picks.get(r.l.id) ?? null} pickDayFd={bestDayFd} i={i} said={wall !== null} />
           ))}
         </div>
       ) : (
@@ -502,7 +502,7 @@ function ProfitFigure({ r }: { r: BoardRow }): JSX.Element {
   );
 }
 
-export function LoadCard({ r, truck, name, pick = null, i = 0, said = false }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; i?: number; said?: boolean }): JSX.Element {
+export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0, said = false }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; pickDayFd?: number | null; i?: number; said?: boolean }): JSX.Element {
   const { l } = r;
   const w = S.game!.w;
   // Client batch W (the director's §1): the windows, drawn as the trip's strip under the route.
@@ -515,7 +515,7 @@ export function LoadCard({ r, truck, name, pick = null, i = 0, said = false }: {
   const bidPays = !r.block && r.profitBook < 0 && r.suggest !== null && r.profitSuggest !== null && r.profitSuggest > 0;
   return (
     <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)} · ${place(l.originPlace)} → ${place(l.destPlace)}`}>
-      {pick ? <span class="lcpick">{PENDING.nextPick[pick]}</span> : null}
+      {pick ? <span class="lcpick">{pick === "best" && pickDayFd !== null ? BIDRAIL.bestPick(profitSigned(pickDayFd)) : PENDING.nextPick[pick]}</span> : null}
       <span class="lctop">
         {r.block ? <span class="lcfig lcunit">{BIDRAIL.cantTake}</span> : <ProfitFigure r={r} />}
         <span class="lcroute">
@@ -809,6 +809,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // suggestion, else Book now when it pays, else at what pays; while the first load is still to book, at Book now. Nothing
   // is placed until the player presses.
   const rail = railOf(w, w.companies[truck.companyId - 1]!, r, firstLoadLocked(w, me()) && !bidHere ? l.bookNow : start);
+  const oddsNow = useMemo(() => oddsBook(w, l), [l.id, truck.id]);
   const [bid, setBid] = useState<number | null>(rail.start);
   const bidState = bid;
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
@@ -988,13 +989,17 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const bidGone = bidShut || bidOut || shutsFirst;
   const mainBook = atBook || bidGone || liveBid === null;
   const railProfit = atBook ? r.profitBook : profitOver(w, truck, railAt, r.be, l.miles, l);
-  // How often the handle's rate would have won out of this market lately (bidrail.ts oddsAt), or that there were too few loads to say.
-  const odds = oddsAt(w, l, railAt);
+  // How often the handle's rate would have won out of this market lately, or that there were too few loads to say: of one
+  // moment, the sheet's opening (bidrail.ts oddsBook), so the line never drifts as the clock runs or reads higher for more.
+  const odds = oddsNow.at(railAt);
   // A bid under a Book now that pays is never drawn as the best choice: the line says what booking gives over it.
   const underBook = liveBid !== null && !mainBook && liveBid < l.bookNow - 0.005 && r.profitBook >= 0;
-  const oddsLine = underBook ? BIDRAIL.bookPaysMore(fdFull(r.profitBook - railProfit)) : odds ? BIDRAIL.odds(odds.won, odds.n, w.net.hubs[l.origin]!.name) : BIDRAIL.oddsFew;
+  const oddsLine = underBook ? BIDRAIL.bookPaysMore(fdFull(r.profitBook - railProfit)) : odds ? BIDRAIL.odds(odds.won, odds.n, w.net.hubs[l.origin]!.name, odds.third) : BIDRAIL.oddsFew;
+  // The trade in one line, under the two buttons it is about (Help's "Win a load" says it in the same words).
+  const tradeLine = hi <= l.bookNow + 0.005 ? BIDRAIL.tradeTop(rateShown(l, l.bookNow), nextRoundHour()) : `${BIDRAIL.tradeBook(rateShown(l, l.bookNow))} ${BIDRAIL.tradeBid(nextRoundHour())}`;
   const bookButton = (
-    <TwoTap t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>
+    // Keyed, so it moves rather than mounts again when the main button changes sides (its open row closing says why, in place).
+    <TwoTap key="book" t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>
       {(tap) => (
         <Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap}>
           {mainBook ? BIDRAIL.book(signed(r.profitBook)) : BIDRAIL.bookSmall(rateShown(l, l.bookNow))}
@@ -1215,7 +1220,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           {/* Page batch P20, item 10 (the player's change 9): the bid asks first, in the confirm row (sitsui.ts handBidTap), at
               the rate the field holds; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). */}
           {shutsFirst ? null : (
-            <TwoTap t={truck} x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={() => void placeBid()}>
+            <TwoTap key="bid" t={truck} x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={() => void placeBid()}>
               {(tap) => (
                 <Btn
                   primary={!mainBook && !underBook && profitNotRed(bidProfit)}
@@ -1242,6 +1247,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             </Btn>
           ) : null}
         </div>
+        {!bidGone && !r.block ? <p class="small muted bidtrade">{tradeLine}</p> : null}
       </div>
     </div>
   );

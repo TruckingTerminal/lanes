@@ -1,11 +1,12 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { BIDRAIL } from "../copy-bid.js";
 import { PENDING } from "../copy-pending.js";
 import { PENDING_RULES } from "../copy-pending-rules.js";
 import { MOVE, ROUND } from "../copy.js";
 import { fdFull, profitSigned } from "../format.js";
 import { satTitle, satTrucks, wallTrucks, waysOut } from "../logic.js";
-import { askStands, confirmOf, homeDaysOf, isWayKey, loadGoneLine, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitCostLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
+import { askStands, bookedUnderLine, confirmOf, homeDaysOf, jobOf, isWayKey, loadGoneLine, reachIdleLine, runYoursLine, satLooksLine, satRentLine, sitCostLine, sitFigure, sitWays, bookedSitOf, tapAsk, tapWay, wayKey, type HomeWhich, type SitConfirm, type SitWay, type TapAsk } from "../sitsui.js";
 import { homeRunCardLine, placeWithState } from "../limitsui.js";
 import { boardRows } from "../board.js";
 import { emptyRun } from "../rolling.js";
@@ -71,17 +72,24 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
   const live = confirmOf(w, t, ways, open);
   // A confirm of this card's whose way or figures have moved goes back to the first step for good.
   const mine = (x: SitConfirm | null): boolean => x !== null && x.truckId === t.id && isWayKey(x.key);
+  // A Book now whose truck was booked meanwhile says so (sitsui.ts bookedUnderLine): this card goes with the truck's idling,
+  // so in a toast.
+  const wayLoad = (x: SitConfirm): TapAsk["load"] => {
+    const m = /^book:(\d+)$/.exec(x.key);
+    const l = m ? w.loads.get(Number(m[1])) : undefined;
+    return l ? { id: l.id, lane: `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}` } : undefined;
+  };
   useEffect(() => {
     if (mine(open) && !live) {
       // Page batch P28, item 1: a Book now whose load left the board while its row stood says so.
-      sayGoneWay(open, c.id);
+      if (!sayBookedUnder(open!, wayLoad(open!), false)) sayGoneWay(open, c.id);
       setTapConfirm(null);
     }
   });
   // The card gone, or showing another truck: its confirm goes too (and says so where its load left the board).
   useEffect(
     () => () => {
-      if (mine(S.tapConfirm)) sayGoneWay(S.tapConfirm, c.id);
+      if (mine(S.tapConfirm) && !sayBookedUnder(S.tapConfirm!, wayLoad(S.tapConfirm!), false)) sayGoneWay(S.tapConfirm, c.id);
       dropTapConfirm(mine);
     },
     [t.id],
@@ -192,7 +200,42 @@ export function wayGo(t: Truck, x: SitWay, ev?: MouseEvent): void {
 /** Opens a confirm in place of any other (null: none open), and redraws. */
 export function setTapConfirm(x: SitConfirm | null): void {
   S.tapConfirm = x;
+  if (x) S.tapNote = null;
   bumpData();
+}
+
+/**
+ * A row that closed because its truck was booked meanwhile, or a bid's round cleared first (sitsui.ts bookedUnderLine):
+ * said in its place, under the button, while the button stands (`here`), else as a toast. True when it said so.
+ */
+function sayBookedUnder(open: SitConfirm, load: TapAsk["load"], here: boolean): boolean {
+  const w = S.game?.w;
+  const line = w ? bookedUnderLine(w, open, load, (id) => S.handLoads.has(id)) : null;
+  if (!line) return false;
+  if (here) S.tapNote = { truckId: open.truckId, key: open.key, text: line };
+  else toast(line, true);
+  return true;
+}
+
+/** The words a closed row left in its place (S.tapNote), for this truck's button `k`, and an OK that clears them. */
+function TapNote({ truckId, k }: { truckId: number; k: string }): JSX.Element | null {
+  const n = S.tapNote;
+  if (!n || n.truckId !== truckId || n.key !== k) return null;
+  return (
+    <p class="small tapnote" role="status">
+      {n.text}{" "}
+      <Btn
+        sm
+        ghost
+        onClick={() => {
+          S.tapNote = null;
+          bumpData();
+        }}
+      >
+        {BIDRAIL.noteOk}
+      </Btn>
+    </p>
+  );
 }
 /** Drops the confirm open when `whose` says it is a card's own that has gone (no redraw: nothing on screen holds it). */
 export function dropTapConfirm(whose: (x: SitConfirm | null) => boolean): void {
@@ -288,16 +331,19 @@ export function TwoTap({ t, x, go, children }: { t: { id: number }; x: TapAsk; g
   const live = askStands(open, t, x) ? x : null;
   const same = (o: SitConfirm | null): boolean => o !== null && o.truckId === t.id && o.key === x.key;
   // Page batch P28, item 1: a row for a load that left the board while it stood says so, as it closes or as its button goes.
+  // A row whose truck was booked meanwhile (the dispatcher, at a round or between) says what happened, in its place.
   useEffect(() => {
     if (same(open) && !live) {
-      sayGoneTap(x, ownerIdOf(t.id));
+      if (!sayBookedUnder(open!, x.load, true)) sayGoneTap(x, ownerIdOf(t.id));
       setTapConfirm(null);
     }
   });
   useEffect(
     () => () => {
-      if (same(S.tapConfirm)) sayGoneTap(x, ownerIdOf(t.id));
+      if (same(S.tapConfirm) && !sayBookedUnder(S.tapConfirm!, x.load, false)) sayGoneTap(x, ownerIdOf(t.id));
       dropTapConfirm(same);
+      // Its words in place go with the button.
+      if (S.tapNote?.truckId === t.id && S.tapNote.key === x.key) S.tapNote = null;
     },
     [t.id, x.key],
   );
@@ -311,7 +357,8 @@ export function TwoTap({ t, x, go, children }: { t: { id: number }; x: TapAsk; g
       }}
       onCancel={() => setTapConfirm(null)}
     >
-      {children(() => setTapConfirm(tapAsk(t, x)))}
+      <TapNote truckId={t.id} k={x.key} />
+      {children(() => setTapConfirm({ ...tapAsk(t, x), ...(S.game ? jobOf(S.game.w, t.id) : {}) }))}
     </TwoTapSlot>
   );
 }
