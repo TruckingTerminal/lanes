@@ -26,6 +26,8 @@ import { TrailerLines, TruckAssetActions, YardCard } from "./Yard.js";
 import { WaysOutRows } from "../WaysOut.js";
 import { NextLoads, NoticeLine } from "../LimitsUI.js";
 import { DayPlan } from "./Plan.js";
+import { YourCall } from "../YourCall.js";
+import { homeCallStands } from "../../yourcall.js";
 import { COCKPIT } from "../../copy-cockpit.js";
 import { homePress, ReachLine, SatCards, SitWays, TwoTap } from "../SitsUI.js";
 import { emptyRunWhyLine, eyeingLine, homeRunCardLine, hubWithState, jobNoCardLine, limitsShown, nextThree, noticeLine, placeWithState, slotOpen, wonFarLine } from "../../limitsui.js";
@@ -379,6 +381,7 @@ export function Fleet(): JSX.Element {
       {/* dispatcher.limits (the director's ruling 3): a truck that has sat two days, its one card first. */}
       <SatCards />
       <DeliveredCard />
+      <YourCall />
       {/* A loaded truck's lane, progress and ETA (the rolling card) are in its cockpit below (Rolling.tsx RouteLines). */}
       {/* Client batch 8b item 63: a further standing order, offered once at its moment. */}
       <OrderOffers />
@@ -504,7 +507,7 @@ function TiredAlerts(): JSX.Element {
   const f = GAME_CONFIG.fatigue;
   return (
     <>
-      {tiredTrucks().map((t) => {
+      {tiredTrucks().filter((t) => !homeCallStands(t.id)).map((t) => {
         const d = w.staff[t.driverId - 1]!;
         return (
           <Card key={t.id} alert need={`tired:${t.id}`} title={`${d.owner ? "You have" : `${d.name} has`} been out ${plural(d.awayDays, "day")}${d.fatigue >= f.tiredAt ? ` and ${d.owner ? "are" : "is"} tired (${pct(d.fatigue)})` : ""}`}>

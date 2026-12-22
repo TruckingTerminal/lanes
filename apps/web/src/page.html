@@ -2761,6 +2761,48 @@ details.smallprint { margin-top: 4px; }
    Calm names its one property, opacity, as §2.6 has it. */
 html[data-motion="calm"] *, html[data-motion="calm"] *::before, html[data-motion="calm"] *::after { transition-property: opacity !important; transition-duration: 120ms !important; transition-timing-function: ease-out !important; animation-duration: 120ms !important; animation-iteration-count: 1 !important; }
 html[data-motion="still"] *, html[data-motion="still"] *::before, html[data-motion="still"] *::after { transition: none !important; animation: none !important; }
+/* wave 9: your call */
+/* The slip under the delivered card: a ticket (the load card's frame), its head, the dispatcher's half and yours, side by
+   side once the panel gives each half room, else stacked with a perforated rule between them. */
+.card.yourcall { container-type: inline-size; display: grid; gap: 6px; padding: 10px 12px; border-style: dashed; }
+html[data-kit] .card.yourcall { border-style: solid; border-image: var(--frame-ticket) var(--frame-ticket-slice) / var(--frame-ticket-width) / 4px stretch; }
+.card.yourcall.folded { padding: 8px 12px; }
+.card.yourcall.folded > p { margin: 0; }
+.ychead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ycname { font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; font-variant: small-caps; }
+.ycdue { margin-left: auto; color: var(--text-secondary); white-space: nowrap; }
+.ychead .dockclock { flex: none; }
+.ycctx { margin: 0; }
+.ychalves { display: grid; grid-template-columns: 1fr; gap: 0; }
+.ychalf { position: relative; display: grid; gap: 2px; align-content: start; min-width: 0; padding: 6px 0; text-align: left; transition: opacity 180ms var(--ease-out); }
+/* The half's label and its figure share one row: the label at the left, the figure at the right. */
+.yctop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+button.ychalf { width: 100%; border: 0; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+button.ychalf:hover { background: rgba(255, 255, 255, 0.04); }
+.ychalf.dim { opacity: 0.4; }
+.yclabel { font: 600 10px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.ycfig { display: flex; align-items: baseline; gap: 6px; font: 600 24px/1.1 var(--font-mono); letter-spacing: -0.02em; }
+.ycy .ycfig { font-size: 28px; }
+.ycunit { font: 400 12px/1.2 var(--font-body); letter-spacing: 0; color: var(--text-secondary); }
+.ycline { display: block; }
+.ycor { display: none; }
+/* The perforation between the halves, stacked. */
+.ycy { border-top: 2px dashed var(--border); }
+.ycy .btn.ycgo { width: 100%; min-height: 44px; margin-top: 6px; }
+.ycstamp { display: flex; justify-content: center; padding-top: 8px; }
+.btn.ycleave { justify-self: center; min-height: 44px; }
+.yctick { position: absolute; bottom: 8px; right: 6px; width: 8px; height: 14px; border: solid var(--accent-success); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+/* A laptop's console panel, wide enough: the halves side by side with a thin "or" between them. */
+@container (min-width: 490px) {
+  .ychalves { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; }
+  .ycy { border-top: 0; }
+  .ycor { display: flex; align-items: center; padding: 0 2px; border-left: 1px solid var(--border); font: 600 10px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); writing-mode: vertical-rl; }
+}
+html[data-motion="full"] .card.yourcall { animation: yc-drop 180ms var(--ease-out) both; }
+html[data-motion="calm"] .card.yourcall { animation: yc-fade 120ms ease-out both; }
+html[data-motion="full"] .ycwhy { animation: yc-fade 150ms ease-out both; }
+@keyframes yc-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes yc-fade { from { opacity: 0; } to { opacity: 1; } }
 </style>
 <div id="app"></div>
 <!--APP-->

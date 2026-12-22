@@ -22,6 +22,8 @@ import { Dealer } from "./panels/Dealer.js";
 import { Economy } from "./panels/Economy.js";
 import { Finance } from "./panels/Finance.js";
 import { Fleet } from "./panels/Fleet.js";
+import { callDot } from "../yourcall.js";
+import { CALL } from "../copy-call.js";
 import { Guide } from "./panels/Guide.js";
 import { Intel } from "./panels/Intel.js";
 import { Ranks } from "./panels/Ranks.js";
@@ -94,6 +96,7 @@ export function Nav(): JSX.Element | null {
           {phone ? null : <kbd class="tabkey" aria-hidden="true">{NAV_KEYS[i]}</kbd>}
           {id === "more" && moreNew ? <span class="navdot" aria-label="something new" /> : null}
           {id === "loads" && S.result && !S.result.seen ? <span class="navdot" aria-label="a bid result" /> : null}
+          {id === "fleet" && on !== "fleet" && callDot() ? <span class="navdot" aria-label={CALL.dot} /> : null}
           {id === "money" && S.moneyDot ? <span class="navdot" aria-label={S.moneyDot === "invoice" ? "a new invoice" : "pay landed"} /> : null}
         </Btn>
       ))}

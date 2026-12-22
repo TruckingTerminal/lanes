@@ -39,6 +39,7 @@ const NOT_NOTES: Record<string, string> = {
   "radio.ts RADIOS": "what the radio said this sitting (silent in a replay)",
   "rivals.ts WATCH": "what the rival watch told this sitting (silent in a replay)",
   "rolling.ts TICKETS_SEEN": "tickets the screen has shown this sitting",
+  "yourcall.ts SHOWN_CALLS": "the calls this page showed this sitting, and its pauses for them",
 };
 
 const SRC = join(__dirname, "..", "src");
