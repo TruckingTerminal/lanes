@@ -41,6 +41,8 @@ import { LimitsSheet } from "./LimitsUI.js";
 import { tabLocked } from "../tutorial.js";
 import { TUTORIAL } from "../copy.js";
 import { FirstLoad } from "./Walkthrough.js";
+import { School } from "../school/School.js";
+import { schoolOpen } from "../school/run.js";
 
 /** Each tab's panel (tabs.ts holds the order, labels, icons and teasers). A Record, so a tab can't be added without one. */
 const PANELS: Record<Tab, () => JSX.Element> = {
@@ -192,6 +194,8 @@ export function RackBody(): JSX.Element {
       <HeroMoment />
       <LadderSheet />
       <div class="panelbox" ref={box}>
+        {/* The school (school/School.tsx), opened from the menu or More, stands in the panel's place until its Back. */}
+        {schoolOpen() ? <School /> : <>
         {/* The menu system §1.3: the screen's window, above everything in its panel. */}
         <ScreenWindow tab={tab} picking={picking} />
         {/* A screen under More: its way back at the top left, under its painting (ui/Back.tsx). */}
@@ -201,6 +205,7 @@ export function RackBody(): JSX.Element {
             at a time, never one over the other. */}
         {open && !watching ? <>{S.whatNow ? null : <StepMoment />}<FirstLoad /></> : null}
         {picking ? <ChooseHub /> : watching ? <WatchPanel /> : open ? PANELS[tab]() : <TeaserCard id={tab} />}
+        </>}
       </div>
     </>
   );

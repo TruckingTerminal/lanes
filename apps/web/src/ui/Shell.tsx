@@ -13,6 +13,7 @@ import { MapView } from "./MapRegion.js";
 import { Nav, RackBody, SideRack } from "./Rack.js";
 import { TopBar } from "./TopBar.js";
 import { help } from "../helplines.js";
+import { LessonLayer } from "../school/LessonCard.js";
 import { PRESS_MS } from "../helptip.js";
 
 /**
@@ -23,7 +24,13 @@ import { PRESS_MS } from "../helptip.js";
 export function GameScreen(): JSX.Element {
   useData();
   const phone = usePhone();
-  return phone ? <PhoneLayout /> : <SplitLayout top={<TopBar />} map={<MapView />} rack={<SideRack />} ticker={<Ticker />} toast={<Toast />} />;
+  // A lesson under way (school/LessonCard.tsx) stands over either layout.
+  return (
+    <>
+      {phone ? <PhoneLayout /> : <SplitLayout top={<TopBar />} map={<MapView />} rack={<SideRack />} ticker={<Ticker />} toast={<Toast />} />}
+      <LessonLayer />
+    </>
+  );
 }
 
 /** Whether the phone layout applies, following the window across the breakpoint. */

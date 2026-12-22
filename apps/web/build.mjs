@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { notesBuild, replayBuild } from "./replay-build.mjs";
-import { writeWiki } from "./wiki-build.mjs";
+import { pageNames, renderWikiFiles, writeWiki } from "./wiki-build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = process.argv.includes("--site");
@@ -16,6 +16,9 @@ const buildId = site ? (process.env.LANES_BUILD ?? process.env.GITHUB_SHA?.slice
 // Where the game finds the wiki (wikilink.ts): beside the page on the test site; for any other build only an address
 // its builder gives in LANES_WIKI_URL (the folder, ending in "/"), else none, and the game's Wiki entry opens the Guide.
 const wikiBase = site ? "wiki/" : (process.env.LANES_WIKI_URL ?? "").replace(/([^/])$/, "$1/");
+// The wiki as this build renders it, and the pages it holds: the game links only a page that is there.
+const wikiRendered = wikiBase ? await renderWikiFiles({ buildId }) : null;
+const wikiPages = wikiRendered ? pageNames(wikiRendered.files) : [];
 const entry = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "main";
 // The replay build (apps/web/src/cuts.ts REPLAY_BUILD): replay-build.mjs, shared with the node replay.
 const replay = replayBuild();
@@ -34,7 +37,7 @@ const result = await build({
   target: "es2020",
   write: false,
   legalComments: "none",
-  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes), __LANES_WIKI__: JSON.stringify(wikiBase) },
+  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes), __LANES_WIKI__: JSON.stringify(wikiBase), __LANES_WIKI_PAGES__: JSON.stringify(wikiPages) },
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 // A replacer function, so `$&`, `$'` and `$$` in the bundle are kept as written.
@@ -82,7 +85,7 @@ if (site) {
   writeFileSync(join(here, "dist", "site", "test-page.html"), page);
   console.log(`dist/site/index.html: ${(skeleton.length / 1024).toFixed(0)} KB`);
   // The wiki (apps/web/src/wiki): its own static site under dist/site/wiki, built from the same config as the game.
-  const wiki = await writeWiki(join(here, "dist", "site", "wiki"), { buildId });
+  const wiki = await writeWiki(join(here, "dist", "site", "wiki"), { buildId }, wikiRendered ?? undefined);
   console.log(`dist/site/wiki: ${wiki.files.length} files`);
   for (const p of wiki.problems) console.warn(`wiki: ${p}`);
   if (wiki.pending.length) console.log(`wiki: ${wiki.pending.length} links to planned articles not written yet`);

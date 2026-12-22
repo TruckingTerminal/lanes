@@ -1633,9 +1633,9 @@ html[data-motion="calm"] .payday { animation: stamp-fade 120ms ease-out both; }
 /* More as the office (ui/More.tsx, office.ts): each screen a tile, its painting, its name and one live line; two across on a
    phone, as many as fit on a laptop. Lit: something there waits on the player (the need dots' rules). */
 .office { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-/* More's doors to what a stranger looks for (ui/More.tsx FindDoors): three in a row, the list a door opens under them. */
+/* More's doors to what a stranger looks for (ui/More.tsx FindDoors): four in a row, the list a door opens under them. */
 .finddoors { display: grid; gap: 6px; margin-bottom: 10px; }
-.findrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.findrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .finddoor { min-height: 44px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: 600 12px/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
 .finddoor:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
 .finddoor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-panel)); }
@@ -2916,6 +2916,81 @@ html[data-motion="calm"] .ngbar { animation: reserve-in 120ms ease-out 1 both; }
 .ngdoor { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--border); }
 .ngdoor p { margin: 0 0 2px; }
 .ngweeks { margin: 8px 0 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* The school (school/School.tsx): the courses and their lessons in the panel's place. */
+.school { display: grid; gap: 14px; }
+.schoolhead { display: flex; gap: 12px; align-items: flex-start; }
+.schoolhead .stack { gap: 6px; min-width: 0; }
+.course { display: grid; gap: 8px; }
+.coursehead { display: grid; gap: 2px; }
+.coursehead h3 { display: flex; align-items: center; gap: 8px; }
+.lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lessonrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.lessonrow:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.lessonrow.next { border-color: var(--accent); }
+.lessonrow.done { background: color-mix(in srgb, var(--accent-success) 8%, var(--bg-panel)); }
+.lessonrow .stack { gap: 2px; min-width: 0; }
+.lessontitle { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.lessonrow .lessontick { width: 18px; height: 18px; font-size: 11px; }
+.lessonmeta { display: grid; justify-items: end; gap: 2px; flex: none; text-align: right; }
+.lessongo { font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.schoolfuture { display: grid; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
+.course.future .lessonrow { border-style: dashed; }
+.futurebadge { padding: 1px 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent-warn) 22%, transparent); color: var(--accent-warn); font: 600 10px/1.4 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.takelesson { align-self: flex-start; }
+/* A lesson under way (school/LessonCard.tsx): Julia's card over the game, and a spotlight on the real control. The
+   spotlight's shadow dims the rest; neither it nor the layer takes a press, so the screen under still scrolls and works. */
+.lessonlayer { position: fixed; inset: 0; z-index: 56; pointer-events: none; }
+.schoolspot { position: fixed; border-radius: 6px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(10, 6, 14, 0.5); pointer-events: none; transition: left 120ms ease-out, top 120ms ease-out, width 120ms ease-out, height 120ms ease-out; }
+html[data-motion="still"] .schoolspot { transition: none; }
+.lessoncard { position: fixed; left: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); overflow-y: auto; box-sizing: border-box; display: grid; gap: 8px; padding: 10px 12px 12px; pointer-events: auto; background: var(--bg-panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55); }
+.lessoncard.at-top { bottom: auto; top: calc(56px + env(safe-area-inset-top)); }
+.lessontop { display: flex; align-items: center; gap: 8px; }
+.lessontop .lessonwiki { margin-left: auto; }
+.lessoncard .walkbody { flex-direction: row; }
+.lessoncard .said { margin: 0; font-size: 14px; line-height: 1.45; }
+html[data-motion="full"] .lessoncard .walkbody { animation: fold-in 200ms var(--ease-out) both; }
+.lessonsteps { justify-content: flex-end; }
+.lessonsteps .btn:first-child { margin-right: auto; }
+.answers { display: grid; gap: 6px; }
+.answers .btn { justify-content: flex-start; text-align: left; white-space: normal; min-height: 36px; font-size: 12px; }
+.answers .btn.right { outline: 2px solid var(--accent-success); }
+.answers .btn.notright { outline: 2px solid var(--border); }
+.dostate { display: grid; gap: 4px; }
+/* Back and Next stay in reach when a long step scrolls. */
+.lessoncard .lessonsteps { position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 8px 12px 12px; background: var(--bg-panel); }
+@media (max-width: 899px) {
+  .lessoncard { left: 8px; right: 8px; width: auto; bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 46dvh; }
+  .lessoncard.at-top { top: calc(48px + env(safe-area-inset-top)); }
+  /* A step with nothing to point at may take most of the screen. */
+  .lessoncard.step-say, .lessoncard.step-check { max-height: calc(100dvh - 140px); }
+  .lessonrow { min-height: 64px; }
+}
+/* A lesson's picture (school/Picture.tsx): the theme's own colours. */
+.schoolpic { margin: 0; display: grid; gap: 4px; }
+.schoolpic svg { width: 100%; height: auto; display: block; }
+.schoolpic .box { fill: var(--bg-input); stroke: var(--accent); stroke-width: 1.5; }
+.schoolpic .box.mid { stroke: var(--accent-warn); }
+.schoolpic .boxword { fill: var(--text-primary); font: 600 12px var(--font-body); }
+.schoolpic .arrow { stroke: var(--text-secondary); stroke-width: 2; }
+.schoolpic .arrowhead { fill: var(--text-secondary); }
+.schoolpic .arrowword, .schoolpic .tickword { fill: var(--text-secondary); font: 500 10px var(--font-mono); }
+.schoolpic .axis { stroke: var(--border); stroke-width: 2; }
+.schoolpic .tick { fill: var(--accent); }
+.schoolpic .part.plain, .swatch.plain { fill: var(--text-dim); background: var(--text-dim); }
+.schoolpic .part.good, .swatch.good { fill: var(--accent-success); background: var(--accent-success); }
+.schoolpic .part.bad, .swatch.bad { fill: var(--accent-danger); background: var(--accent-danger); }
+.schoolpic .part.accent, .swatch.accent { fill: var(--accent); background: var(--accent); }
+.barkey { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.barkey li { display: flex; align-items: center; gap: 5px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.worked { border-collapse: collapse; width: 100%; font-size: 13px; }
+.worked th { text-align: left; font-weight: 500; padding: 3px 0; color: var(--text-secondary); }
+.worked td { text-align: right; padding: 3px 0; }
+.worked td.plain { color: var(--text-secondary); }
+.worked td.accent { color: var(--accent); }
+.worked tr.total th, .worked tr.total td { border-top: 1px solid var(--border); padding-top: 5px; font-weight: 600; color: var(--text-primary); }
+.worked tr.total td.accent { color: var(--accent); }
 </style>
 <div id="app"></div>
 <!--APP-->

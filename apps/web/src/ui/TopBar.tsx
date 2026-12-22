@@ -27,6 +27,7 @@ import { openReport } from "./Walkthrough.js";
 import { help, type HelpKey } from "../helplines.js";
 import { BackButton } from "./Back.js";
 import { openWiki, wikiBase } from "../wikilink.js";
+import { openSchool } from "../school/run.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
@@ -405,6 +406,7 @@ const SPEED_HELP: HelpKey[] = ["top.speed.pause", "top.speed.live", "top.speed.m
 export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean }): { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] {
   const rows: { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] = [{ key: "title", label: "Title screen", icon: "title", help: "menu.title", run: H.showMenu }];
   if (o.fs) rows.push({ key: "fs", label: o.fsOn ? "Exit full screen" : "Full screen", icon: o.fsOn ? "unfull" : "full", help: o.fsOn ? "title.exitFullScreen" : "title.fullScreen", run: toggleFullscreen });
+  rows.push({ key: "school", label: "School", icon: "school", help: "menu.school", run: openSchool });
   // The wiki in its own window (wikilink.ts); a build that doesn't know where it is opens Help instead.
   rows.push(
     wikiBase()

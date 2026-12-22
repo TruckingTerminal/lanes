@@ -200,12 +200,13 @@ describe("the ≡ menu", () => {
     expect(menuRows({ fs: true, fsOn: false, backToLive: true }).map((r) => [r.label, r.icon])).toEqual([
       ["Title screen", "title"],
       ["Full screen", "full"],
+      ["School", "school"],
       ["Wiki", "wiki"],
       ["Report a bug or an idea", "report"],
       ["Back to the live world", "back"],
     ]);
-    expect(menuRows({ fs: true, fsOn: true, backToLive: false }).map((r) => r.label)).toEqual(["Title screen", "Exit full screen", "Wiki", "Report a bug or an idea"]);
-    expect(menuRows({ fs: false, fsOn: false, backToLive: false }).map((r) => r.label)).toEqual(["Title screen", "Wiki", "Report a bug or an idea"]);
+    expect(menuRows({ fs: true, fsOn: true, backToLive: false }).map((r) => r.label)).toEqual(["Title screen", "Exit full screen", "School", "Wiki", "Report a bug or an idea"]);
+    expect(menuRows({ fs: false, fsOn: false, backToLive: false }).map((r) => r.label)).toEqual(["Title screen", "School", "Wiki", "Report a bug or an idea"]);
     // The Motion setting stands between full screen and the report form, as before.
     const bar = src("ui", "TopBar.tsx");
     expect(bar.indexOf('{rows.filter((r) => r.key === "title" || r.key === "fs").map(row)}')).toBeLessThan(bar.indexOf("<MotionSetting />"));

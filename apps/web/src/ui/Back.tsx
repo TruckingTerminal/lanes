@@ -101,9 +101,9 @@ export const backsOnScreen = (): number => stack.length;
 
 /**
  * A Back or a Close: `to` names the screen Back goes to (its help line, "Go back to More."); `onBack` goes there. The
- * accessible name says where.
+ * accessible name says where. `word`: the button's own word in place of Back or Close (a lesson's Leave).
  */
-export function BackButton({ kind = "back", to, onBack, class: extra, tag }: { kind?: BackKind; to?: string; onBack: () => void; class?: string; tag?: string }): JSX.Element {
+export function BackButton({ kind = "back", to, onBack, class: extra, tag, word: own }: { kind?: BackKind; to?: string; onBack: () => void; class?: string; tag?: string; word?: string }): JSX.Element {
   const run = useRef(onBack);
   run.current = onBack;
   const entry = useRef<Entry | null>(null);
@@ -127,7 +127,7 @@ export function BackButton({ kind = "back", to, onBack, class: extra, tag }: { k
       if (i >= 0) stack.splice(i, 1);
     };
   }, [kind]);
-  const word = kind === "back" ? "Back" : "Close";
+  const word = own ?? (kind === "back" ? "Back" : "Close");
   return (
     <button
       type="button"

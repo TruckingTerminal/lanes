@@ -28,6 +28,8 @@ import { openLoadsAt } from "../logic.js";
 import { RadioLog } from "./panels/Economy.js";
 import { openReport, tabTop } from "./Walkthrough.js";
 import { help, type HelpKey } from "../helplines.js";
+import { openSchool } from "../school/run.js";
+import { SCHOOL } from "../school/words.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -148,6 +150,9 @@ function FindDoors(): JSX.Element {
         </button>
         <button type="button" class={cls("finddoor", open === "cities" && "on")} aria-expanded={open === "cities"} {...help(open === "cities" ? "more.citiesShut" : "more.cities")} onClick={() => flip("cities")}>
           {OFFICE.cities}
+        </button>
+        <button type="button" class="finddoor" {...help("more.school")} onClick={openSchool}>
+          {SCHOOL.name}
         </button>
       </div>
       {open === "radio" ? <RadioLog open /> : open === "cities" ? <CityList /> : <p class="small muted findnews">{OFFICE.news}: {news}</p>}

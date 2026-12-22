@@ -12,11 +12,12 @@
  * opens the guide's topic; nothing reads it yet.
  *
  * The keys are grouped by the screen that draws the control: the way back, the title, the menu and the report form here,
- * the other screens in help/desk.ts, help/office.ts and help/world.ts. A new control takes a new key; the guard tests
+ * the other screens in help/desk.ts, help/office.ts, help/world.ts and help/school.ts. A new control takes a new key; the guard tests
  * (apps/web/test/help-lines*.test.ts) fail for a control with no key, and for a key with no line.
  */
 import { HELP_DESK } from "./help/desk.js";
 import { HELP_OFFICE } from "./help/office.js";
+import { HELP_SCHOOL } from "./help/school.js";
 import { HELP_WORLD } from "./help/world.js";
 
 export type HelpLine = string | ((arg: string) => string);
@@ -72,6 +73,7 @@ export const HELP = {
   ...HELP_DESK,
   ...HELP_OFFICE,
   ...HELP_WORLD,
+  ...HELP_SCHOOL,
 } satisfies Record<string, HelpEntry>;
 
 export type HelpKey = keyof typeof HELP;

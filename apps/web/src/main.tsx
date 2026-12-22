@@ -8,6 +8,7 @@ import { initMotion } from "./motion.js";
 import { installHelpTips } from "./helptip.js";
 import { escBack, escTop, installBack } from "./ui/Back.js";
 import { noteOnTop } from "./ui/HelpDoor.js";
+import { installSchoolAddress } from "./school/run.js";
 import { hearEvent, setRadioPlayer } from "./radio.js";
 import { render } from "preact";
 import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, resting, staffById, type Company, type GameEvent, type World } from "@lanes/engine";
@@ -351,6 +352,7 @@ async function boot(): Promise<void> {
   wireKeys();
   installHelpTips();
   installBack();
+  installSchoolAddress();
   render(<App />, document.getElementById("app")!);
   void checkVersion(); // a page from before the last deploy reloads once onto it (version.ts)
   if (TEST_BUILD) return bootTest();

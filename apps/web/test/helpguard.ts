@@ -43,7 +43,8 @@ export interface Screen {
   back: "back" | "close" | null;
   /**
    * Julia's word on it (help/screens.ts), opened by the "?" beside its title (ui/HelpDoor.tsx). A screen with a way back
-   * names its note, or null where it has none on purpose (a question, a moment, a form to the team).
+   * names its note, or null where it has none on purpose (a question, a moment, a form to the team, the school and its
+   * lesson card, which are Julia speaking already).
    */
   note?: ScreenKey | ScreenKey[] | null;
 }
