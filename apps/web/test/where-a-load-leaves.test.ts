@@ -140,7 +140,7 @@ describe("2: a replay gives the same spells", () => {
 });
 
 describe("3: when the words show", () => {
-  it("cold only under 0.6, never with hot or tight; sat words from 24 h; neither on a blocked row", async () => {
+  it("cold only where the figure reads 0.6 or less, never with hot or tight; sat words from 24 h; neither on a blocked row", async () => {
     const { g, c, truck } = await game();
     const rows = rowsOf(g, c, truck);
     const r = rows.find((x) => !x.block && x.l.dest !== c.homeHub)!;
@@ -148,12 +148,14 @@ describe("3: when the words show", () => {
     const card = (x: BoardRow) => withGame(g, () => textOf(LoadCard({ r: x, truck, name })));
     const sheet = (x: BoardRow) => withGame(g, () => textOf(LeavesLine({ w: g.w, r: x, truck })));
     const cold = LEAVES.cold(name(r.l.dest));
-    expect(COLD_BELOW).toBe(0.6);
-    expect(isCold(0.59)).toBe(true);
-    expect(isCold(0.6)).toBe(false);
+    expect(COLD_BELOW).toBe(0.65);
+    expect(isCold(0.64)).toBe(true);
+    expect(isCold(0.65)).toBe(false);
+    // The figure beside the words: 0.6 or less on a cold row, 0.7 or more on any other.
+    for (let h = 0; h <= 2; h += 0.001) expect(isCold(h), String(h)).toBe(Number(h.toFixed(1)) <= 0.6);
     expect(card({ ...r, heat: 0.4 })).toContain(cold);
-    expect(card({ ...r, heat: 0.6 })).not.toContain(cold);
-    expect(sheet({ ...r, heat: 0.6 })).toBe("");
+    expect(card({ ...r, heat: 0.65 })).not.toContain(cold);
+    expect(sheet({ ...r, heat: 0.65 })).toBe("");
     for (const heat of [1.1, 1.6]) {
       const t = card({ ...r, heat });
       expect(t).not.toContain(cold);

@@ -8,8 +8,11 @@ import { sitsAt, type SitRecord } from "./sitlog.js";
  * board row's own BoardRow.heat), and the places the company's trucks sat a day or more (sitlog.ts).
  */
 
-/** A destination market with fewer loads a truck than this last round is one few loads leave. */
-export const COLD_BELOW = 0.6;
+/**
+ * A destination market with fewer loads a truck than this last round is one few loads leave: the figure beside it, to one
+ * decimal, then reads 0.6 or less on every cold row and 0.7 or more on every other.
+ */
+export const COLD_BELOW = 0.65;
 /** The page names spells from this many game hours. */
 export const SAT_SHOWN_H = 24;
 

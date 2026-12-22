@@ -6,9 +6,10 @@ import { lastRound, roundLine, wonSplit } from "../roundresult.js";
 import { CountUp } from "./CountUp.js";
 
 /**
- * The dispatcher's one line under its name: `lead` (when it next bids), then, in the window after a board round it bid in,
- * what that round did (roundresult.ts roundLine), else `last`, its newest log line. The round line fades in over the old
- * and its won count counts up. A round line that runs past two lines gives its lanes by place name alone; it is never cut.
+ * The dispatcher's one line under its name: in the window after a board round it bid in, what that round did (roundresult.ts
+ * roundLine), which opens with the round's own hour and stands alone; else `lead` (when it next bids) and `last`, its newest
+ * log line. The round line fades in over the old and its won count counts up. A round line that runs past two lines gives
+ * its lanes by place name alone; it is never cut.
  */
 export function RoundLast({ w, c, lead, last }: { w: World; c: Company; lead: string; last: string }): JSX.Element {
   const r = limitsShown(w) ? lastRound(w, c) : null;
@@ -25,7 +26,7 @@ export function RoundLast({ w, c, lead, last }: { w: World; c: Company; lead: st
   const parts = line ? wonSplit(line) : null;
   return (
     <span ref={ref} class="small displast">
-      {lead} ·{" "}
+      {r && line ? null : <>{lead} ·{" "}</>}
       {r && line ? (
         <span key={`round:${r.round}`} class="dispround">
           {parts ? (

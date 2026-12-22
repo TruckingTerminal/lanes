@@ -3,18 +3,21 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { addTruck, dayOf, driverFatigue, newStaff, seatDriver, type Company, type StandingOrder, type Truck } from "@lanes/engine";
+import { addTruck, dayOf, driverFatigue, newStaff, seatDriver, type Company, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { oddsAt } from "../src/bidrail.js";
 import { boardRows } from "../src/board.js";
 import { CALL } from "../src/copy-call.js";
+import { LEAVES } from "../src/copy-leaves.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { satShown, satWords } from "../src/leaves.js";
 import { homeRunLine, otherBidsBest, wouldBidOf, wouldBookOf } from "../src/limitsui.js";
 import { pauseForIdle } from "../src/logic.js";
 import { emptyRun } from "../src/rolling.js";
+import { readSits, spellsOf, type Spell } from "../src/sitlog.js";
 import { bookableNow, homeDaysOf, homeTap, noLoadHours } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { atHomeMarket, whenAt } from "../src/windowsui.js";
-import { answerCall, callId, callView, chooseCall, deviceMem, dominates, freshMem, homeCallStands, keepMem, oddsWords, pauseForCall, type CallView, type LiveCall } from "../src/yourcall.js";
+import { answerCall, callId, callView, chooseCall, deviceMem, dominates, freshMem, homeCallStands, keepMem, liveOf, oddsWords, pauseForCall, type CallView, type LiveCall } from "../src/yourcall.js";
 
 /**
  * Your call: one decision a round window on the Truck tab, beside what the dispatcher will do. A month of test worlds hour by
@@ -78,11 +81,34 @@ function secondTruck(g: TestGame, c: Company, a: Truck): Truck {
   return b;
 }
 
+/**
+ * A spell of `hours` at `hub` put on the company's record through the hour's own reader (sitlog.ts readSits), the truck's
+ * own fields put back after. Returns the undo: the record as it was.
+ */
+function satAt(w: World, c: Company, t: Truck, hub: number, hours: number): () => void {
+  const store = spellsOf(w, c) as { open: Map<number, unknown>; spells: Spell[] };
+  const open = new Map(store.open);
+  const n = store.spells.length;
+  const was = { status: t.status, hub: t.hub, loadId: t.loadId, idleSinceT: t.idleSinceT, sitSinceT: t.sitSinceT };
+  Object.assign(t, { status: "idle", hub, loadId: null, idleSinceT: w.t - hours * 60, sitSinceT: undefined });
+  readSits(w);
+  Object.assign(t, { status: "loaded", loadId: 1 });
+  readSits(w);
+  Object.assign(t, was);
+  return () => {
+    store.spells.length = n;
+    store.open.clear();
+    for (const [k, v] of open) store.open.set(k, v);
+  };
+}
+
 interface Month {
   views: { day: number; win: number; v: CallView | null }[];
   problems: string[];
   k1: number;
   k2: number;
+  /** The dispatcher's roads whose end was read with and without a spell on the record. */
+  sat: number;
   kinds: Set<string>;
   backoff: string[];
 }
@@ -94,7 +120,7 @@ async function month(seed: number, opts: { bookNow?: boolean; two?: boolean } = 
   const orders = [...PLAYER_DISPATCHER_ORDERS, home, ...(opts.bookNow ? [DEFAULT_ORDERS.find((o) => o.kind === "bookNow")!] : [])];
   const { g, c, truck } = await started(seed, orders);
   const done = withPage(g);
-  const out: Month = { views: [], problems: [], k1: 0, k2: 0, kinds: new Set(), backoff: [] };
+  const out: Month = { views: [], problems: [], k1: 0, k2: 0, sat: 0, kinds: new Set(), backoff: [] };
   try {
     const w = g.w;
     bookFirst(g, c, truck);
@@ -149,6 +175,20 @@ async function month(seed: number, opts: { bookNow?: boolean; two?: boolean } = 
           }
         }
         if (call.d.kind === "wait" && live.d.fig >= 0) say("a wait that costs nothing");
+        // Where the dispatcher's load ends, a place the company's trucks sat a day or more is said in the sheet's words; with
+        // no such spell on the record, nothing is.
+        const dl = call.d.loadId === null ? undefined : w.loads.get(call.d.loadId);
+        if (dl && out.sat < 3 && dl.dest !== c.homeHub && satShown(w, c, dl.dest) === null) {
+          out.sat++;
+          if (liveOf(w, c, call)?.d.warn !== null) say("a sat line with no spell on the record");
+          const undo = satAt(w, c, t, dl.dest, 30);
+          const rec = satShown(w, c, dl.dest);
+          const want = rec ? LEAVES.sheetSat(satWords(w, rec)) : null;
+          const got = liveOf(w, c, call)?.d.warn ?? null;
+          undo();
+          if (!want || got !== want || !/^You sat 1\u00a0d\u00a06\u00a0h there on [A-Z][a-z]{2} \d{1,2}\.$/.test(got)) say(`the sat line: ${got}`);
+          if (satShown(w, c, dl.dest) !== null || liveOf(w, c, call)?.d.warn !== null) say("the record was not put back");
+        }
         // A limit's line that names the profit names your road's own figure.
         const named = live.y.warn?.match(/[+−]\d{1,3}(?:,\d{3})*/)?.[0];
         if (named && named !== live.y.figText) say(`the limit's line names ${named}, the figure is ${live.y.figText}`);
@@ -236,6 +276,10 @@ describe("Your call over a month of test worlds", () => {
 
   it("every figure from its function: the board row, the look, the dispatcher's bid and its odds, the run home", () => {
     for (const m of months) expect(m.problems).toEqual([]);
+  });
+
+  it("the dispatcher's end names a place the company's trucks sat a day or more, and nothing without one", () => {
+    expect(months.reduce((s, m) => s + m.sat, 0)).toBeGreaterThan(0);
   });
 
   it("backs off: two Leaves quiet two roads for the day; a Leave quiets the run home until 3 days or 0.1 more fatigue", () => {

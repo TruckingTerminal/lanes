@@ -4,9 +4,11 @@ import { oddsAt, type Odds } from "./bidrail.js";
 import { boardRows, marketHeat, rateShown, type BoardRow } from "./board.js";
 import { BIDRAIL } from "./copy-bid.js";
 import { CALL } from "./copy-call.js";
+import { LEAVES } from "./copy-leaves.js";
 import { PENDING } from "./copy-pending.js";
 import { fdFull, profitSigned } from "./format.js";
 import { bidsNow, daysOffOrdered, homeRunLine, homeRunPlan, limitsShown, lookLine, nextBidLine, nextLookHH, nextLookLine, nextMarkLine, nextTakes, nextThree, otherBidsBest, placeWithState, slotOpen, wouldBidOf, wouldBookOf, type NextCard } from "./limitsui.js";
+import { satShown, satWords } from "./leaves.js";
 import { IDLE_ALERT_HOURS, truckDayCostFd } from "./logic.js";
 import { worldMark } from "./onboard.js";
 import { lastLoads } from "./payday.js";
@@ -48,7 +50,7 @@ export interface Side {
   /** Beside the figure: "if it wins", "a day", or none. */
   unit: string | null;
   lines: string[];
-  /** A limit your road breaks (nextMarkLine), said apart. */
+  /** Said apart, in the warning colour: a limit your road breaks (nextMarkLine); where the dispatcher's load ends, a place the company's trucks sat a day or more. */
   warn: string | null;
 }
 
@@ -371,6 +373,12 @@ const dEndLine = (w: World, id: number): string | null => {
   const l = w.loads.get(id);
   return l ? CALL.dEnd(placeWithState(w, l.destPlace), marketHeat(w, l.dest, l.equipment).toFixed(1)) : null;
 };
+/** Where the company's trucks sat a day or more at the load's destination (leaves.ts satShown), in the load sheet's words. */
+const dSatLine = (w: World, c: Company, id: number): string | null => {
+  const l = w.loads.get(id);
+  const sat = l ? satShown(w, c, l.dest) : null;
+  return sat ? LEAVES.sheetSat(satWords(w, sat)) : null;
+};
 /** The bid's odds in the sheet's words, on the odds taken when the call was frozen. */
 export function oddsWords(w: World, l: Load, odds: Odds | null): string {
   return odds ? BIDRAIL.odds(odds.won, odds.n, w.net.hubs[l.origin]!.name, odds.third) : BIDRAIL.oddsFew;
@@ -381,13 +389,13 @@ function dSide(w: World, c: Company, t: Truck, d: DRoad, odds: Odds | null): Liv
     const l = w.loads.get(d.loadId)!;
     const card = cardOf(w, c, t, d.loadId);
     const why = card ? nextLookLine(w, c, t, card) : lookLine(w, c, t, false);
-    return { fig: d.fig, figText: profitSigned(d.fig), unit: null, lines: [CALL.dBook(laneOf(w, l), whenAt(w, d.at), rateShown(l, d.rate)), dEndLine(w, d.loadId)!].filter(Boolean), warn: null, why };
+    return { fig: d.fig, figText: profitSigned(d.fig), unit: null, lines: [CALL.dBook(laneOf(w, l), whenAt(w, d.at), rateShown(l, d.rate)), dEndLine(w, d.loadId)!].filter(Boolean), warn: dSatLine(w, c, d.loadId), why };
   }
   if (d.kind === "bid") {
     const l = w.loads.get(d.loadId)!;
     const card = cardOf(w, c, t, d.loadId);
     const why = card && card.bid ? nextBidLine(w, card) : null;
-    return { fig: d.fig, figText: profitSigned(d.fig), unit: CALL.ifWins, lines: [CALL.dBid(d.rateWords, laneOf(w, l), whenAt(w, d.at)), oddsWords(w, l, odds), dEndLine(w, d.loadId)!].filter(Boolean), warn: null, why };
+    return { fig: d.fig, figText: profitSigned(d.fig), unit: CALL.ifWins, lines: [CALL.dBid(d.rateWords, laneOf(w, l), whenAt(w, d.at)), oddsWords(w, l, odds), dEndLine(w, d.loadId)!].filter(Boolean), warn: dSatLine(w, c, d.loadId), why };
   }
   return { fig: d.fig, figText: cost(d.fig), unit: CALL.aDay, lines: [CALL.dWait(whenAt(w, d.at))], warn: null, why: null };
 }

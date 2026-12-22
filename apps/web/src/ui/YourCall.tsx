@@ -68,6 +68,7 @@ export function YourCall(): JSX.Element | null {
       {live.d.lines.map((l) => (
         <span class="ycline small">{l}</span>
       ))}
+      {live.d.warn ? <span class="ycline small warn">{live.d.warn}</span> : null}
       {why && dWhy ? <span class="ycline ycwhy small muted">{dWhy}</span> : null}
       {mark === "tick" ? <span class="yctick" aria-label={CALL.foldLeft} role="img" /> : null}
     </>
