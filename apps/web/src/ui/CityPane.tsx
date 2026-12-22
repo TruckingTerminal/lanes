@@ -29,6 +29,7 @@ import { sendPress } from "./panels/Rates.js";
 import { TwoTap } from "./SitsUI.js";
 import { BandMark } from "./LensKey.js";
 import { Stamp } from "./Stamp.js";
+import { citySatWords, satShown } from "../leaves.js";
 
 /**
  * The pane that opens when a city or town is tapped on the map. The hub's painting fills its head (688 × 384,
@@ -206,6 +207,7 @@ export function CityPane(): JSX.Element | null {
               </Btn>
             </div>
           ) : null}
+          <CitySat hub={i} />
           <div class="citycols">
             {/* The year stands last on a phone, and under the loads on a laptop, where that column is often the short one. */}
             <div class="citycol">
@@ -691,3 +693,11 @@ function TownLoop({ kind, scale }: { kind: TownKind; scale: number }): JSX.Eleme
 }
 
 export type { Equipment };
+
+/** Where a load leaves you: how long the company's trucks sat here, a day or more each, in the last 60 days (sitlog.ts sitsAt). */
+export function CitySat({ hub }: { hub: number }): JSX.Element | null {
+  const g = S.game;
+  const co = g ? carrierCo() : null;
+  const r = g && co ? satShown(g.w, co, hub) : null;
+  return r ? <p class="small warn citysat">{citySatWords(g!.w, r)}</p> : null;
+}

@@ -74,7 +74,7 @@ describe("the page's notes (books.ts keepNote)", () => {
     expect(Object.keys(NOT_NOTES).filter((k) => !found.includes(k))).toEqual([]);
     expect(new Set(names).size).toBe(names.length);
     expect(kept.every((k) => found.includes(k))).toBe(true);
-    expect(kept.sort()).toEqual(["bidrail.ts STORES", "books.ts SEIZED", "brokerdesk.ts MEMO", "hubcard.ts history", "neargoals.ts WEEKS", "nexttruck.ts MARKS", "payday.ts BEFORE", "payday.ts LOADS", "payday.ts SETTLED", "people.ts LOGS", "records.ts LOGS", "replay.ts TRACKS", "rivals.ts STORES", "truckmiles.ts READ"]);
+    expect(kept.sort()).toEqual(["bidrail.ts STORES", "books.ts SEIZED", "brokerdesk.ts MEMO", "hubcard.ts history", "neargoals.ts WEEKS", "nexttruck.ts MARKS", "payday.ts BEFORE", "payday.ts LOADS", "payday.ts SETTLED", "people.ts LOGS", "records.ts LOGS", "replay.ts TRACKS", "rivals.ts STORES", "sitlog.ts SPELLS", "truckmiles.ts READ"]);
   });
 
   it("the notes build covers every file that keeps a note or adds an hour hook", () => {

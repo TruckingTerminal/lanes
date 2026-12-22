@@ -44,6 +44,9 @@ import { oddsBook, railOf, shutsBeforeRound } from "../../bidrail.js";
 import { firstLoadLocked } from "../../tutorial.js";
 import { truckFrameUrl } from "../../assets.js";
 import { dropResults, nextResult, resultsWaiting } from "../../bidresults.js";
+import { LEAVES } from "../../copy-leaves.js";
+import { isCold, satShown, satWords } from "../../leaves.js";
+import { hubWithState } from "../../limitsui.js";
 
 /**
  * The board (specs/first-ten-minutes.md, S2–S5): load cards with the profit chip, three sorts and a filter, blocked
@@ -535,6 +538,9 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
   const dp = w.net.places[l.destPlace]!;
   // A red load that a bid above Book now would make pay: the bid's figure, small (board.ts suggestBid).
   const bidPays = !r.block && r.profitBook < 0 && r.suggest !== null && r.profitSuggest !== null && r.profitSuggest > 0;
+  // Where the load leaves the truck: a destination few loads leave, and where the company's trucks sat a day or more; neither on a load it can't take.
+  const cold = !r.block && isCold(r.heat);
+  const sat = r.block ? null : satShown(w, w.companies[truck.companyId - 1]!, l.dest);
   return (
     <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)} · ${place(l.originPlace)} → ${place(l.destPlace)}`}>
       {pick ? <span class="lcpick">{pick === "best" && pickDayFd !== null ? BIDRAIL.bestPick(profitSigned(pickDayFd)) : PENDING.nextPick[pick]}</span> : null}
@@ -550,11 +556,13 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
       <TripStrip w={w} r={r} />
       {/* A load this truck can't take: why, under its strip, unless the line over the list said it for every load. */}
       {r.block && !said ? <span class="small lcwhy">{r.block}</span> : null}
-      {bidPays || r.heat >= 1.1 || win?.sameDay || pay !== null ? (
+      {bidPays || r.heat >= 1.1 || cold || sat || win?.sameDay || pay !== null ? (
         <span class="chips lcfoot">
           {bidPays ? <span class="chip muted">{BOARD.chipSuggest(money(r.profitSuggest!), r.suggest!.toFixed(2))}</span> : null}
           {/* Page batch P11, item 5: the market is small muted text, not a pill, so the one pill on a row is its profit. */}
           {r.heat >= 1.5 ? <span class="small muted marketnote">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="small muted marketnote">{BOARD.tightTo(name(l.dest))}</span> : null}
+          {cold ? <span class="small muted leavescold">{LEAVES.cold(name(l.dest))}</span> : null}
+          {sat ? <span class="small warn leavessat">{satWords(w, sat)}</span> : null}
           {win?.sameDay ? <span class="small muted">{WINDOWS.sameDay(win.sameDay)}</span> : null}
           {/* dispatcher.limits (the director's ruling 1 of 2026-12-08): your pay, small and grey, for a truck the owner
               drives; never added to the profit. */}
@@ -809,6 +817,18 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
 const boardSeen = new Map<string, Set<number>>();
 let boardDrawnAt = 0;
 
+/** The sheet's line under the route: the destination's loads a truck last round when few leave or the company sat there, and the sat words. */
+export function LeavesLine({ w, r, truck }: { w: World; r: BoardRow; truck: Truck }): JSX.Element | null {
+  const sat = r.block ? null : satShown(w, w.companies[truck.companyId - 1]!, r.l.dest);
+  if (r.block || (!isCold(r.heat) && !sat)) return null;
+  return (
+    <p class="small leavesline">
+      <span class="muted">{LEAVES.sheet(hubWithState(w, r.l.dest), r.heat.toFixed(1))}</span>
+      {sat ? <> <span class="warn">{LEAVES.sheetSat(satWords(w, sat))}</span></> : null}
+    </p>
+  );
+}
+
 /** The load's sheet (S3): route, money, shipper, the fold, and Book now and the bid pinned at the bottom. */
 function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   useData();
@@ -1041,6 +1061,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       </div>
       {/* The lane alone: its miles stand on the card right under it, in a face whose figures read. */}
       <h3>{`${place(l.originPlace)} → ${place(l.destPlace)}`}</h3>
+      <LeavesLine w={w} r={r} truck={truck} />
       <FirstCallLine c={me()} l={l} />
       {/* The sheet's head: the profit at Book now big, what it pays, and the trip's strip; the route's detail in its fold. */}
       <div class={cls("loadcard ticket sheethero", r.block && "blocked")}>
