@@ -8,6 +8,7 @@ import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { PENDING } from "../../copy-pending.js";
 import type { EconomyConfig } from "@lanes/config";
 import { Btn, Card, Label } from "../bits.js";
+import { HelpNote, HelpQ } from "../HelpDoor.js";
 import { help, type HelpKey } from "../../helplines.js";
 import { Julia } from "../Walkthrough.js";
 import { iuliiaFirst } from "../../iuliia.js";
@@ -278,7 +279,7 @@ export function DispatcherCard(): JSX.Element {
   );
   if (waiting) {
     return (
-      <Card class="dispatcher" title={DISPATCHER.title}>
+      <Card class="dispatcher" title={DISPATCHER.title} screen="desk">
         <div class="deskswitch">{switchRow}</div>
         <div class="caption">
           <Julia mood="idle" size={64} />
@@ -291,7 +292,7 @@ export function DispatcherCard(): JSX.Element {
   // miles read as other figures for the sheet's limits); it comes back with the sheet's choices saved, or as it was.
   if (limits && S.limitsSheet !== null) {
     return (
-      <Card class="dispatcher" title={DISPATCHER.title}>
+      <Card class="dispatcher" title={DISPATCHER.title} screen="desk">
         <div class="deskswitch">{switchRow}</div>
       </Card>
     );
@@ -374,7 +375,9 @@ export function DispatcherCard(): JSX.Element {
           <b class="deskbig">{name}</b>
           <span class="small muted">{who ? DESK.hiredRole(hired.length - 1) : DESK.youRole(w.cfg.labor.owner.span)}</span>
         </div>
+        <HelpQ id="desk" />
       </div>
+      <HelpNote id="desk" />
       <div class="deskswitch">{switchRow}</div>
       <ul class="desknow">
         {on ? (

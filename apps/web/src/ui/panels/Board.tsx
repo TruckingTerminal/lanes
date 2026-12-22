@@ -1,5 +1,5 @@
 import { DockClock } from "../DockClock.js";
-import { HelpQ } from "../HelpDoor.js";
+import { HelpNote, HelpQ, NoteHead } from "../HelpDoor.js";
 import { NoTrucks } from "../NoTrucks.js";
 import { Window } from "../Window.js";
 import { markStamp, Stamp } from "../Stamp.js";
@@ -154,6 +154,7 @@ export function Loads(): JSX.Element {
     const eta = t ? etaOf(t) : null;
     return (
       <div class="stack">
+        <NoteHead id="loads" title="Load board" />
         <ResultCard />
         <BidsOut />
         {/* No truck at all: why, and the way on (ui/NoTrucks.tsx); else the truck's on the road. */}
@@ -396,13 +397,14 @@ function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]
           <b>{BIDRAIL.from(hub)}</b>
           <span class="ptitle">
             <span class="small muted">{BIDRAIL.count(n)}</span>
-            <HelpQ />
+            <HelpQ id="loads" />
           </span>
         </span>
         {/* The round's clock, here while no bid is out (the bids out strip above carries it then). */}
         {myTrucks().some((x) => w.manualBids.has(x.id)) ? null : <RoundRing p={roundProgress()} left={nextRoundWait()} hour={nextRoundHour()} size={38} />}
         {children}
       </div>
+      <HelpNote id="loads" />
     </div>
   );
 }
@@ -1061,8 +1063,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     <div class="stack loadsheet" ref={top}>
       {/* The way back to the list, at the top left (ui/Back.tsx); Esc does the same. */}
       <BackRow to={LOAD.back} onBack={() => openLoad(null)} />
-      {/* The lane alone: its miles stand on the card right under it, in a face whose figures read. */}
-      <h3>{`${place(l.originPlace)} → ${place(l.destPlace)}`}</h3>
+      {/* The lane alone: its miles stand on the card right under it, in a face whose figures read; its "?" beside it. */}
+      <NoteHead id="load" title={`${place(l.originPlace)} → ${place(l.destPlace)}`} />
       <LeavesLine w={w} r={r} truck={truck} />
       <FirstCallLine c={me()} l={l} />
       {/* The sheet's head: the profit at Book now big, what it pays, and the trip's strip; the route's detail in its fold. */}

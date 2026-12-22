@@ -15,6 +15,7 @@ import { cellStyle } from "./KitIcon.js";
 import { Window } from "./Window.js";
 import { checkMissedMoments } from "./HeroMoment.js";
 import { BackButton } from "./Back.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 
 /**
@@ -190,7 +191,7 @@ export function StandingScreen(): JSX.Element {
   const { soon, cards: movers } = moveGroups(w, c);
   const wall = wallUx(w, c);
   return (
-    <Panel title={STANDING_UX.tab} right={<span class="small muted num">{STANDING_UX.worked(wall.worked, w.net.hubs.length)}</span>} win={<Window name="shp-office" fallback="office" />}>
+    <Panel title={STANDING_UX.tab} screen="standing" right={<span class="small muted num">{STANDING_UX.worked(wall.worked, w.net.hubs.length)}</span>} win={<Window name="shp-office" fallback="office" />}>
       <div class="shpscreen">
         <section class="shpmoves" aria-label={STANDING_UX.movesHead}>
           <h3 class="label">{STANDING_UX.movesHead}</h3>
@@ -268,7 +269,9 @@ export function LadderSheet(): JSX.Element | null {
             <span class="small">{worked && card ? `${STANDING.band[card.band]} · ${STANDING_UX.line2(card.tier, STANDING.trend[card.trend])}` : STANDING_UX.wallNone(m)}</span>
             {card?.next ? <span class="small muted">{STANDING_UX.ladderHave(String(have), card.next.loads, card.next.tier)}</span> : null}
           </div>
+          <HelpQ id="standing.ladder" />
         </div>
+        <HelpNote id="standing.ladder" />
         <div class="shpladrows">
           {rows.map((r) => {
             const perk = milestoneAt(w, r.tier);

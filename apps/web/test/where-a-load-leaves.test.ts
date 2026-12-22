@@ -234,7 +234,7 @@ describe("5: the screens read the words and the record", () => {
     expect(line).toContain("LEAVES.sheet(");
     expect(line).toContain("LEAVES.sheetSat(");
     const sheet = board.slice(board.indexOf("function LoadSheet"));
-    expect(sheet).toMatch(/<h3>\{`\$\{place\(l\.originPlace\)\} → \$\{place\(l\.destPlace\)\}`\}<\/h3>\s*<LeavesLine /);
+    expect(sheet).toMatch(/<NoteHead id="load" title=\{`\$\{place\(l\.originPlace\)\} → \$\{place\(l\.destPlace\)\}`\} \/>\s*<LeavesLine /);
     const city = src("ui", "CityPane.tsx");
     expect(city).toMatch(/class="citybody">[\s\S]*<CitySat hub=\{i\} \/>/);
     expect(city).toContain("satShown(");

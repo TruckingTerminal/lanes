@@ -302,7 +302,7 @@ export function MonthCard({ r, title, first, prev }: { r: MonthReport; title?: s
   const b = monthBridge(r);
   const opening = first ? openingLine(r) : null;
   return (
-    <Card class="monthcard" title={title ?? monthName(midDay(r))}>
+    <Card class="monthcard" title={title ?? monthName(midDay(r))} screen="month" screenAt={r.closedDay}>
       <MonthHero r={r} prev={prev} />
       {/* The books in full, behind one tap. */}
       <details class="fold cockfold monthfold">

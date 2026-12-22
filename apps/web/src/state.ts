@@ -64,6 +64,8 @@ export const S = {
   screen: { kind: "title", menu: { kind: "connecting" } } as Screen,
   loadShare: 0,
   tab: "fleet" as Tab,
+  /** The screen whose word from Julia is open under its head (ui/HelpDoor.tsx): its key, and "@" and the place for a card drawn more than once. */
+  note: null as string | null,
   sheet: "half" as SheetStop,
   /** The first entry's sheet, and the three ringed hubs, ranked once when it opens so they never shuffle under a thumb. */
   entry: { stage: "welcome" as EntryStage, beat: 0, hub: null as number | null, rings: null as number[] | null },
@@ -240,7 +242,7 @@ export const PER_WORLD = [
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "person", "homeNow",
   "delivered", "paidQueue", "payEach", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
-  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm", "tapNote",
+  "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm", "tapNote", "note",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [
   "platform", "live", "test", "game", "screen", "loadShare", "tab", "sheet", "ratesEq", "guidePage", "savedTest",

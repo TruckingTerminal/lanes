@@ -464,7 +464,7 @@ export function Money(): JSX.Element {
   const newest = closedMonths(w, c)[0];
   const lastMonth = newest && day - newest.closedDay <= MONTH_TOP_DAYS ? newest : null;
   return (
-    <Panel title={MONEY.title}>
+    <Panel title={MONEY.title} screen="money">
       <Card class="cashcard moneyhero">
         <p class="label">{MONEY.cash}</p>
         <p class={cls("bigcash", bal < 0 && "bad")}>

@@ -39,11 +39,11 @@ export function Intel(): JSX.Element {
   const rows = intelRows(w);
   if (f.card !== null) {
     const row = rows.find((r) => r.c.id === f.card);
-    if (row) return <Panel title={INTEL.title}>{<CompanyCard row={row} own={row.c === g.carrier || (!!g.brokerage && row.c === g.brokerage)} rows={rows} />}</Panel>;
+    if (row) return <Panel title={INTEL.title} screen="intel.card">{<CompanyCard row={row} own={row.c === g.carrier || (!!g.brokerage && row.c === g.brokerage)} rows={rows} />}</Panel>;
   }
   const lost = hubLosses(w);
   return (
-    <Panel title={RIVALS.title}>
+    <Panel title={RIVALS.title} screen="intel">
       <Rivals />
       {lost.length ? (
         <details class="cockfold">

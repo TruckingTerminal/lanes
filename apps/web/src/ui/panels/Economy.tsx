@@ -103,7 +103,7 @@ export function Economy(): JSX.Element {
   const served = sum((d) => d.roadServiceStop ?? 0) + sum((d) => d.roadServiceHub ?? 0) + sum((d) => d.roadServiceNpc ?? 0);
   const nights = sum((d) => d.siteNights ?? 0) + sum((d) => d.shoulderNights ?? 0);
   return (
-    <Panel title="Economy">
+    <Panel title="Economy" screen="economy">
       {/* The menu system §3: the public report is a trade paper, under its masthead. */}
       <AtlasCell family="screens" id="masthead" class="masthead" />
       <FrontPage />

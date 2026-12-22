@@ -58,6 +58,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "company.policy.set")).toBeTruthy();
     },
     back: "back",
+    note: ["company", "company.safety", "company.policy"],
   },
   {
     name: "Staff: the roster, an empty seat, the hall by role, dispatch and auto-staff",
@@ -78,6 +79,7 @@ const SCREENS: Screen[] = [
       await settle();
     },
     back: "back",
+    note: "staff",
   },
   {
     name: "A person's page: a hire's, and the owner's (the frame's Back goes to Staff, or where the page was opened from)",
@@ -98,6 +100,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "person.leave")).toBeTruthy();
     },
     back: "back",
+    note: "person",
   },
   {
     name: "Dealer: each floor, the showroom's buy and pay, the folds, trailers and facilities",
@@ -124,6 +127,7 @@ const SCREENS: Screen[] = [
       }
     },
     back: "back",
+    note: "market",
   },
   {
     name: "Finance: getting paid, credit, loans, staking",
@@ -132,6 +136,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "finance.pay.quick")).toBeTruthy();
     },
     back: "back",
+    note: "finance",
   },
   {
     name: "Finance: the factoring contract's sheet, with its Close",
@@ -143,6 +148,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "finance.notNow")).toBeTruthy();
     },
     back: "close",
+    note: "finance.factor",
   },
   {
     name: "Finance: a stake's sheet, with its Close",
@@ -162,6 +168,8 @@ const SCREENS: Screen[] = [
       }
     },
     back: "close",
+    // The stake's sheet or, far from the cap, the factoring one's twin: Finance.tsx SHEET_NOTE names each (help-screens.test.ts).
+    note: null,
   },
   {
     name: "Business: the place, the next step, upgrades, the sites, for sale and the small print",
@@ -171,6 +179,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "business.city")).toBeTruthy();
     },
     back: "back",
+    note: "business",
   },
   {
     name: "Logbook",
@@ -178,6 +187,7 @@ const SCREENS: Screen[] = [
       draw(root, underMore(h(Logbook, null)));
     },
     back: "back",
+    note: "logbook",
   },
   {
     name: "Economy, with the CB's lines",
@@ -186,6 +196,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "economy.cb")).toBeTruthy();
     },
     back: "back",
+    note: "economy",
   },
   {
     name: "Brokerage: the start, its terms and fine print",
@@ -196,6 +207,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "broker.vet.strict")).toBeTruthy();
     },
     back: "back",
+    note: "brokerage",
   },
   {
     name: "Brokerage: the carrier's view of it, with the way to its desk",
@@ -206,6 +218,17 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "broker.frontGo")).toBeTruthy();
     },
     back: "back",
+    note: "brokerage.owned",
+  },
+  {
+    name: "Brokerage: the desk",
+    show: (root) => {
+      g.inView = "brokerage";
+      draw(root, h(Book, null));
+      g.inView = "carrier";
+    },
+    back: null,
+    note: "book",
   },
   {
     name: "Brokerage: the desk with an offer, a tender and a posted load, and the tender's sheet",
@@ -239,6 +262,8 @@ const SCREENS: Screen[] = [
       }
     },
     back: "close",
+    // The tender's sheet stands in the desk's place, or Money's Move money where no truck can take these loads.
+    note: null,
   },
   {
     name: "Brokerage: carriers, who may haul and the standing terms",
@@ -248,6 +273,17 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "broker.save")).toBeTruthy();
     },
     back: null,
+    note: "carriers",
+  },
+  {
+    name: "Company, as the brokerage's own office",
+    show: (root) => {
+      g.inView = "brokerage";
+      draw(root, underMore(h(Company, null)));
+      expect(byKey(root, "company.creditGo")).toBeTruthy();
+    },
+    back: "back",
+    note: "broker.company",
   },
   {
     name: "Brokerage: its Money, the bond and Move money",
@@ -257,6 +293,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "broker.bondPost")).toBeTruthy();
     },
     back: null,
+    note: "broker.money",
   },
   {
     name: "Brokerage: Move money's sheet, with its Close",
@@ -270,6 +307,7 @@ const SCREENS: Screen[] = [
       g.inView = "carrier";
     },
     back: "close",
+    note: "broker.money",
   },
 ];
 

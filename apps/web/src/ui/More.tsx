@@ -7,6 +7,7 @@ import { bumpData, isPhone, openIntel, S, setSheet, setTab, useData, visited } f
 import { TABS, tabDef, tabOpen, teaserTabs, type Tab } from "../tabs.js";
 import { standingShown } from "../standingui.js";
 import { Btn, Panel } from "./bits.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { BROKERAGE } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { firstTruckLine } from "../figures.js";
@@ -83,7 +84,7 @@ export function More(): JSX.Element {
   const theirs = desk ? all.filter((id) => TAB_OWNER[id] === "carrier") : [];
   const mine = all.filter((id) => !theirs.includes(id));
   return (
-    <Panel title="More">
+    <Panel title="More" screen="more">
       <FindDoors />
       <nav class="office" aria-label="More" onKeyDown={tileKeys}>
         {mine.map(tile)}
@@ -265,10 +266,14 @@ export function TeaserCard({ id }: { id: Tab }): JSX.Element {
       <header class="teaserhead">
         <TabIcon id={id} size={48} />
         <div>
-          <h3>{def.label}</h3>
+          <div class="ptitle">
+            <h3>{def.label}</h3>
+            <HelpQ id="teaser" />
+          </div>
           <p class="muted small">Opens {t.opens(g.w)}</p>
         </div>
       </header>
+      <HelpNote id="teaser" />
       <p class="small">{t.what}</p>
       {id === "market" && g.player ? <DealerPrice /> : null}
       <div class="caption">

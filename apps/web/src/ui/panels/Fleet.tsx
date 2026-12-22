@@ -376,7 +376,7 @@ export function Fleet(): JSX.Element {
   const pending = ordersOf(w, me().id);
   const phone = isPhone();
   return (
-    <Panel title="Your fleet">
+    <Panel title="Your fleet" screen="fleet">
       {/* No truck to run: why, and the way on (ui/NoTrucks.tsx). */}
       <NoTrucks />
       {/* dispatcher.limits (the director's ruling 3): a truck that has sat two days, its one card first. */}

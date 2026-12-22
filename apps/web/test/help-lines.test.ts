@@ -67,6 +67,7 @@ const SCREENS: Screen[] = [
       draw(root, h(App, null));
     },
     back: null,
+    note: "title",
   },
   {
     name: "Title: a new test world",
@@ -88,6 +89,7 @@ const SCREENS: Screen[] = [
       expect(backs(root)[0]!.getAttribute("data-help-arg")).toBe("Mesa Lantern Freight");
     },
     back: "back",
+    note: "title",
   },
   {
     name: "Title: This replaces … ? (Replace it, Keep it, Close)",
@@ -107,6 +109,7 @@ const SCREENS: Screen[] = [
       await settle();
     },
     back: "close",
+    note: "title",
   },
   {
     name: "The menu under the three bars, shut and open",
@@ -128,11 +131,13 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "report.sendTest")).toBeTruthy();
     },
     back: "close",
+    note: null,
   },
   {
     name: "A screen under More: its Back",
     show: (root) => draw(root, h(BackRow, { to: "More", onBack: () => undefined })),
     back: "back",
+    note: null,
   },
 ];
 

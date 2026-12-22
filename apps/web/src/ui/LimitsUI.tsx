@@ -17,6 +17,7 @@ import { setTapConfirm, TwoTap } from "./SitsUI.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
 import { BackButton } from "./Back.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 import { recordSent } from "./panels/Dispatcher.js";
 import { WaysOutRows } from "./WaysOut.js";
@@ -93,9 +94,11 @@ function SheetBody(): JSX.Element {
           <div class="row backhead limitshead">
             <BackButton kind="close" onBack={closeSheet} />
             <b class="bighead">{PENDING.limitsSheetTitle}</b>
+            <HelpQ id="limits" />
           </div>
         </header>
         <div class="explainbody">
+          <HelpNote id="limits" />
           {/* Page batch P10, item 2: what the dispatcher does with an empty truck comes first, so at 375 x 812 both lines are in
               view with the sticky "Let it bid" when the sheet opens; the region and the floor, choices with defaults, follow. */}
           <p class="muted small limitsempty">{emptyLine(w, c)}</p>

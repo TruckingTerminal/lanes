@@ -196,7 +196,7 @@ export function Dealer(): JSX.Element {
   const priceNote = !it ? "" : it.kind === "lessor" ? SHOW.priceDeposit : it.kind === "offer" ? SHOW.priceWeek : SHOW.priceFd;
   const price = it ? (it.kind === "lessor" ? leaseDepositNow(w, it.eq) : it.price) : 0;
   return (
-    <Panel title="Dealer">
+    <Panel title="Dealer" screen="market">
       <div class="row dfloors" role="group" aria-label={SHOW.floorsLabel}>
         {floors.map((f) => (
           <button type="button" key={f} class={cls("dfloorbtn", f === floor && "on")} aria-pressed={f === floor} {...help(`dealer.floor.${f}`)} onClick={() => pickFloor(f)}>

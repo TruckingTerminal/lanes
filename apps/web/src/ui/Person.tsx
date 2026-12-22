@@ -7,6 +7,7 @@ import { moraleClass, moraleWord, staffPay, Stars, statusText, truckDayCostFd } 
 import { act, bumpData, me, openPerson as openPersonPage, S, selectTruck, setTab, truckNo, useData } from "../state.js";
 import { help } from "../helplines.js";
 import { Btn, Card } from "./bits.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { staffFace } from "../assets.js";
 import { ASSETS, MAP_H, MAP_W, mapLevel, seasonOf } from "../mapart.js";
 import { Loop } from "./Loop.js";
@@ -54,7 +55,10 @@ export function Hero({ s, c }: { s: Staff; c: Company }): JSX.Element {
         <Face s={s} px={112} />
         <div class="pwho">
           <span class="label">{s.owner ? PEOPLE.youRole : PEOPLE.role[s.kind]}</span>
-          <b class="pname">{s.owner ? `${PEOPLE.you} · ${c.name}` : s.name}</b>
+          <span class="ptitle">
+            <b class="pname">{s.owner ? `${PEOPLE.you} · ${c.name}` : s.name}</b>
+            <HelpQ id="person" />
+          </span>
           <span class="phandle">{PEOPLE.handleFrom(col.handle, col.hometown)}</span>
           <span class="pline small muted">{col.line}</span>
         </div>
@@ -439,6 +443,7 @@ export function PersonPage({ id }: { id: number }): JSX.Element | null {
   return (
     <div class="stack ppage" key={id} ref={top}>
       <Hero s={s} c={c} />
+      <HelpNote id="person" />
       {s.kind === "driver" ? <NowCard s={s} c={c} /> : <WeekCard s={s} c={c} />}
       {s.owner ? <JobsCard s={s} c={c} /> : <MoodCard s={s} c={c} />}
       {s.kind === "driver" ? <RecordCard s={s} /> : null}

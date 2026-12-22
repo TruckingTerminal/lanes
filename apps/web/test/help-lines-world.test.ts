@@ -85,6 +85,7 @@ const SCREENS: Screen[] = [
       expect(all(root).filter((e) => e.getAttribute("data-help") === "hub.pick").length).toBe(3);
     },
     back: null,
+    note: "hub.three",
   },
   {
     name: "Choose a home: all hubs, its Back to the three",
@@ -96,6 +97,7 @@ const SCREENS: Screen[] = [
       expect(backs(root)[0]!.getAttribute("data-help-arg")).toBe("Julia's three picks");
     },
     back: "back",
+    note: "hub.all",
   },
   {
     name: "Choose a home: a hub's card, its Back to the three",
@@ -106,6 +108,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "hub.startHere").getAttribute("data-help-arg")).toBe(g.w.net.hubs[ringedHubs()[0]!]!.name);
     },
     back: "back",
+    note: "hub.card",
   },
   {
     name: "Choose a home: a hub's board, its Back to the hub's card",
@@ -119,6 +122,7 @@ const SCREENS: Screen[] = [
       expect(backs(root)[0]!.getAttribute("data-help-arg")).toBe(g.w.net.hubs[hub]!.name);
     },
     back: "back",
+    note: "hub.board",
   },
   {
     name: "Choose a home: naming the company, its Back to the three",
@@ -130,6 +134,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "hub.about")).toBeTruthy();
     },
     back: "back",
+    note: "hub.name",
   },
 
   // --- The shell ----------------------------------------------------------------------------------------------------
@@ -154,6 +159,8 @@ const SCREENS: Screen[] = [
       expect(all(root).filter((e) => (e.getAttribute("class") ?? "").includes("speedrow")).length).toBe(5);
     },
     back: "close",
+    // A list over the bar, not a screen: no note.
+    note: null,
   },
   {
     name: "Nav tabs before the first load (the locked ones say why)",
@@ -197,6 +204,7 @@ const SCREENS: Screen[] = [
       }
     },
     back: null,
+    note: "watch",
   },
 
   // --- A city's page ------------------------------------------------------------------------------------------------
@@ -210,6 +218,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "city.board")).toBeTruthy();
     },
     back: "close",
+    note: "city",
   },
 
   // --- The overlays -------------------------------------------------------------------------------------------------
@@ -222,6 +231,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "explain.ask")).toBeTruthy();
     },
     back: "close",
+    note: null,
   },
   {
     name: "Confirm sheet (its answers are the way out)",
@@ -251,6 +261,7 @@ const SCREENS: Screen[] = [
       draw(root, h(LadderSheet, null));
     },
     back: "close",
+    note: "standing.ladder",
   },
 
   // --- Julia --------------------------------------------------------------------------------------------------------
@@ -284,7 +295,7 @@ const SCREENS: Screen[] = [
     },
     back: null,
   },
-  { name: "Julia's page under More: its Back to More", show: under("iuliia"), back: "back" },
+  { name: "Julia's page under More: its Back to More", show: under("iuliia"), back: "back", note: "iuliia" },
 
   // --- More and the world screens -----------------------------------------------------------------------------------
   {
@@ -297,6 +308,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "more.citiesShut").getAttribute("aria-expanded")).toBe("true");
     },
     back: null,
+    note: "more",
   },
   {
     name: "A screen not open yet (the Back Lot): its card, Tell us what you'd want here, its Back to More",
@@ -305,8 +317,9 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "more.askIdea")).toBeTruthy();
     },
     back: "back",
+    note: "teaser",
   },
-  { name: "Help's front: its Back to More", show: under("guide"), back: "back" },
+  { name: "Help's front: its Back to More", show: under("guide"), back: "back", note: "guide" },
   {
     name: "A Help topic: its Back to All help, and only that one",
     show: async (root) => {
@@ -316,8 +329,9 @@ const SCREENS: Screen[] = [
       expect(backs(root)[0]!.getAttribute("data-help-arg")).toBe("All help");
     },
     back: "back",
+    note: "guide",
   },
-  { name: "Intel: its Back to More", show: under("intel"), back: "back" },
+  { name: "Intel: its Back to More", show: under("intel"), back: "back", note: "intel" },
   {
     name: "A company's page on Intel: its Back to Intel, and only that one",
     show: async (root) => {
@@ -330,10 +344,12 @@ const SCREENS: Screen[] = [
       expect(backs(root)[0]!.getAttribute("data-help-arg")).toBe("Intel");
     },
     back: "back",
+    note: "intel.card",
   },
-  { name: "Standing, with its Contracts card: its Back to More", show: under("standing"), back: "back" },
-  { name: "Ranks: its Back to More", show: under("ranks"), back: "back" },
-  { name: "Rates: its Back to More", show: under("rates"), back: "back" },
+  { name: "Standing, with its Contracts card: its Back to More", show: under("standing"), back: "back", note: "standing" },
+  { name: "Ranks: its Back to More", show: under("ranks"), back: "back", note: "ranks" },
+  // Rates opens at the first delivery: before it, its card says when (help-screens.test.ts names its note).
+  { name: "Rates: its Back to More", show: under("rates"), back: "back", note: "teaser" },
 ];
 
 const TODO: string[] = [];

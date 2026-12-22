@@ -10,7 +10,11 @@ import { S } from "../src/state.js";
 import { firstLoadLocked } from "../src/tutorial.js";
 import { walkSteps } from "../src/walkthrough.js";
 import { herLine, LINE_WORDS } from "../src/ui/Walkthrough.js";
-import { HelpQ } from "../src/ui/HelpDoor.js";
+import { h } from "preact";
+import { HelpNote, HelpQ } from "../src/ui/HelpDoor.js";
+import { SCREEN_NOTES, TAB_NOTE } from "../src/help/screens.js";
+import type { Tab } from "../src/tabs.js";
+import { all, draw, paperCanvas, withMiniDom } from "./minidom.js";
 
 const src = (...p: string[]) => readFileSync(new URL(`../src/${p.join("/")}`, import.meta.url), "utf8");
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -68,9 +72,11 @@ describe("the handbook: eight topics, each a phone screen", () => {
       if (to.startsWith("topic:")) expect(topics.some((t) => `topic:${t.id}` === to), tab).toBe(true);
       else expect(pages.has(to), tab).toBe(true);
     }
-    // One place for the ?: the Panel, and the board's header line, which has none.
-    expect(src("ui", "bits.tsx")).toContain("<HelpQ />");
-    expect(src("ui", "panels", "Board.tsx")).toContain("<HelpQ />");
+    // The Panel draws the "?" beside every title, and the board's header line has its own.
+    expect(src("ui", "bits.tsx")).toContain("<HelpQ id={screen} />");
+    expect(src("ui", "panels", "Board.tsx")).toContain('<HelpQ id="loads" />');
+    // The tab's note leads to the same page of the guide the "?" opened before it opened Julia's word in place.
+    for (const [tab, to] of Object.entries(SCREEN_HELP)) expect((SCREEN_NOTES[TAB_NOTE[tab as Tab]] as { guide?: string }).guide, tab).toBe(to);
   });
 
   it("every figure in a line comes from the config, never typed in", () => {
@@ -137,14 +143,28 @@ describe("Julia's lessons in the same shape", () => {
   });
 });
 
+/** The "?" and its open note, drawn: Julia's words in it, and the guide's link or none. */
+async function noteDrawn(id: "fleet" | "guide", link: boolean): Promise<void> {
+  await withMiniDom(async (root) => {
+    paperCanvas();
+    S.note = id;
+    draw(root, h("div", null, h(HelpQ, { id }), h(HelpNote, { id })));
+    const els = all(root);
+    expect(els.some((e) => e.getAttribute("data-screen") === id)).toBe(true);
+    expect(root.textContent).toContain(SCREEN_NOTES[id].first);
+    expect(els.some((e) => e.getAttribute("data-help") === "note.guide")).toBe(link);
+    S.note = null;
+  });
+}
+
 describe("from a test world: the lock, the doors and a month of figures", () => {
-  it("before the first load: no ?, and a shut door says when it opens; after, the ? and the doors open", async () => {
+  it("before the first load: the ? and Julia's word with no way into the guide, and a shut door says when it opens; after, the guide's page and the doors open", async () => {
     const g = await TestGame.create(undefined, undefined, 7_313);
     const c = g.join("Handbook Freight", "oo", "EWR")!;
-    await withGame(g, () => {
+    await withGame(g, async () => {
       expect(firstLoadLocked(g.w, c)).toBe(true);
       S.tab = "fleet";
-      expect(HelpQ()).toBeNull();
+      await noteDrawn("fleet", false);
       expect(doorOf(g.w, c, "money")).toEqual({ open: false, label: "Money opens with your first load" });
       expect(doorOf(g.w, c, "loads").open).toBe(true);
     });
@@ -153,12 +173,12 @@ describe("from a test world: the lock, the doors and a month of figures", () => 
       const r = bestLoad(g.w, c, truck)!;
       expect(g.act({ type: "book_load", truckId: truck.id, loadId: r.l.id }).ok).toBe(true);
     });
-    await withGame(g, () => {
+    await withGame(g, async () => {
       expect(firstLoadLocked(g.w, c)).toBe(false);
       S.tab = "fleet";
-      expect(HelpQ()).not.toBeNull();
-      S.tab = "guide";
-      expect(HelpQ()).toBeNull();
+      await noteDrawn("fleet", true);
+      // Help's own note has no way into the guide: it is the guide.
+      await noteDrawn("guide", false);
       expect(doorOf(g.w, c, "money")).toEqual({ open: true, label: "Open Money" });
       const staff = doorOf(g.w, c, "staff");
       expect(staff.open).toBe(false);

@@ -17,6 +17,7 @@ import { weekdayDate } from "../format.js";
 import { Btn } from "./bits.js";
 import { PixelMark } from "./PixelMark.js";
 import { BackButton } from "./Back.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help, type HelpKey } from "../helplines.js";
 
 /** The whole screen: title, loading, or the game. */
@@ -103,6 +104,13 @@ function TitleScreen(): JSX.Element {
         <TitleAction asking={asking} setAsking={setAsking} />
       </div>
       <TitleMenuButton />
+      {/* Julia's word on the title (ui/HelpDoor.tsx): the "?" at the top right, her card under the top bar. */}
+      <div class="titleq">
+        <HelpQ id="title" />
+      </div>
+      <div class="titlenote">
+        <HelpNote id="title" />
+      </div>
     </section>
   );
 }

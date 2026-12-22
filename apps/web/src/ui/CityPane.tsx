@@ -29,6 +29,7 @@ import { sendPress } from "./panels/Rates.js";
 import { TwoTap } from "./SitsUI.js";
 import { BandMark } from "./LensKey.js";
 import { BackButton } from "./Back.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 import { Stamp } from "./Stamp.js";
 import { citySatWords, satShown } from "../leaves.js";
@@ -165,9 +166,12 @@ export function CityPane(): JSX.Element | null {
             <TownLoop kind={townKindAt(town.lon, town.lat, false)} scale={2} />
             <BackButton kind="close" class="cityx tap40" onBack={closeCity} />
             <div class="cityname">
-              <h2>
-                {town.name}, {town.state}
-              </h2>
+              <div class="ptitle">
+                <h2>
+                  {town.name}, {town.state}
+                </h2>
+                <HelpQ id="city" />
+              </div>
               <span class="citymeta">
                 {CITY.pop(town.pop.toLocaleString("en-US"))} · {weatherLabel(wx)}
               </span>
@@ -184,12 +188,16 @@ export function CityPane(): JSX.Element | null {
             </span>
             <BackButton kind="close" class="cityx tap40" onBack={closeCity} />
             <div class="cityname">
-              <h2>{hub.name}</h2>
+              <div class="ptitle">
+                <h2>{hub.name}</h2>
+                <HelpQ id="city" />
+              </div>
               {band}
             </div>
           </div>
         )}
         <div class="citybody">
+          <HelpNote id="city" />
           {town ? (
             <div class="citytrades">
               <span class="small">{CITY.trades(hub.name)}</span>

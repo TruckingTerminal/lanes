@@ -690,7 +690,7 @@ function Roster(): JSX.Element {
   const held = heldHireLines(w, c, truckNo);
 
   return (
-    <Panel title="Staff">
+    <Panel title="Staff" screen="staff">
       <PendingCard />
       {/* The player round of 2026-11-24 (item 3): the hire auto-staff held, why in figures, and the way. */}
       {held ? (

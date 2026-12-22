@@ -67,7 +67,7 @@ export function Guide(): JSX.Element {
     );
   } else body = <Front topics={topics} go={go} />;
   return (
-    <Panel title="Help">
+    <Panel title="Help" screen="guide">
       <div class="helpbar">
         <input
           type="search"

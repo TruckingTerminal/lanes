@@ -32,7 +32,7 @@ export function Logbook(): JSX.Element {
   const mine = w.robbery.bounties.filter((b) => b.status === "open" && b.posterId === c.id);
   const name = (id: number) => w.companies[id - 1]?.name ?? `#${id}`;
   return (
-    <Panel title="Logbook">
+    <Panel title="Logbook" screen="logbook">
       {!live ? (
         <Card title="The airdrop">
           <p class="muted small">

@@ -2,7 +2,8 @@ import type { ComponentChildren, JSX } from "preact";
 import { iconUrl } from "../art.js";
 import { cls } from "../format.js";
 import { play } from "../sound.js";
-import { HelpQ } from "./HelpDoor.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
+import type { ScreenKey } from "../help/screens.js";
 import { help as helpAttrs, type HelpKey } from "../helplines.js";
 
 /** The small building blocks every panel is made of, styled after Trucking Terminal. */
@@ -56,15 +57,28 @@ export function Btn({
   );
 }
 
-export function Card({ title, right, alert, sel, onClick, children, class: extra, need }: { title?: ComponentChildren; right?: ComponentChildren; alert?: boolean; sel?: boolean; onClick?: () => void; children?: ComponentChildren; class?: string; need?: string }): JSX.Element {
+/** `screen`: a card that is a screen of its own (the dispatcher's desk, a month's report) carries its "?" beside its title (HelpDoor.tsx); `screenAt` tells apart cards drawn more than once. */
+export function Card({ title, right, alert, sel, onClick, children, class: extra, need, screen, screenAt }: { title?: ComponentChildren; right?: ComponentChildren; alert?: boolean; sel?: boolean; onClick?: () => void; children?: ComponentChildren; class?: string; need?: string; screen?: ScreenKey; screenAt?: string | number }): JSX.Element {
   return (
     <section class={cls("card", alert && "alert", sel && "sel", onClick && "clickable", extra)} onClick={onClick} data-need={need}>
       {title || right ? (
         <header class="card-head">
-          {title ? <h3>{title}</h3> : <span />}
+          {title ? (
+            screen ? (
+              <div class="ptitle">
+                <h3>{title}</h3>
+                <HelpQ id={screen} at={screenAt} />
+              </div>
+            ) : (
+              <h3>{title}</h3>
+            )
+          ) : (
+            <span />
+          )}
           {right ? <div class="row">{right}</div> : null}
         </header>
       ) : null}
+      {screen ? <HelpNote id={screen} at={screenAt} /> : null}
       {children}
     </section>
   );
@@ -138,18 +152,22 @@ export function Bar({ share, tone }: { share: number; tone?: string }): JSX.Elem
   );
 }
 
-/** A screen's panel. `win`: its window (ui/Window.tsx, the menu system §1.3), above the title; beside the title, its "?" (HelpDoor.tsx). */
-export function Panel({ title, right, win, children }: { title: ComponentChildren; right?: ComponentChildren; win?: ComponentChildren; children?: ComponentChildren }): JSX.Element {
+/**
+ * A screen's panel. `win`: its window (ui/Window.tsx, the menu system §1.3), above the title; beside the title, its "?"
+ * (HelpDoor.tsx), and under the head the note it opens: the tab's, or `screen`'s for a page inside a tab.
+ */
+export function Panel({ title, right, win, screen, children }: { title: ComponentChildren; right?: ComponentChildren; win?: ComponentChildren; screen?: ScreenKey; children?: ComponentChildren }): JSX.Element {
   return (
     <div class="stack">
       {win ?? null}
       <header class="panel-head">
         <div class="ptitle">
           <h2>{title}</h2>
-          <HelpQ />
+          <HelpQ id={screen} />
         </div>
         {right ? <div class="row">{right}</div> : null}
       </header>
+      <HelpNote id={screen} />
       {children}
     </div>
   );

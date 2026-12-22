@@ -144,8 +144,10 @@ export const HELP_WORLD = {
   "ftc.why": "The figures behind that verdict, plainly, so you can judge the truck yourself.",
   "ftc.see": "Shows this truck's row on the Dealer, with its price and its condition.",
 
-  // --- The "?" on a screen's title (ui/HelpDoor.tsx), the switch and the name box (ui/fields.tsx) --------------------
-  "helpq": "Opens the guide at this screen's page: what everything here does, with your own figures.",
+  // --- The "?" on a screen's title and its note (ui/HelpDoor.tsx), the switch and the name box (ui/fields.tsx) --------------------
+  "helpq": "I'll explain this screen right here: what it is, what you do on it and where to start. Nothing on it moves.",
+  "helpq.close": "Folds my word on this screen away again. Press it whenever you want the reminder back.",
+  "note.guide": "Opens the guide at this screen's page, with every rule and your own figures. Back to All help is at its top.",
   "field.switch": "Flips this on or off. Nothing is spent by flipping it; the words beside it say what it does.",
   "field.name": "Your company's name. Type your own, or leave it empty and the grey suggestion is the name.",
 

@@ -16,7 +16,7 @@ export type BackKind = "back" | "close";
 
 /** What a Back was opened by: the element, and what finds its like again once the screen it stood on is drawn anew. */
 type Opener = { el: HTMLElement; key: string | null; arg: string | null; text: string };
-type Entry = { kind: BackKind; run: () => void; opener: Opener | null };
+type Entry = { kind: BackKind; run: () => void; opener: Opener | null; tag?: string };
 
 const stack: Entry[] = [];
 /** The last control pressed (a click, a tap, Enter or Space): what a screen that opens now was opened by. */
@@ -85,6 +85,17 @@ export function escBack(): boolean {
   return true;
 }
 
+/** The tag of the newest way back on screen (a screen's note from Julia is tagged "note"; HelpDoor.tsx), or null. */
+export const topTag = (): string | null => stack.at(-1)?.tag ?? null;
+
+/** Runs the newest way back on screen, whatever its kind. True when there was one. */
+export function escTop(): boolean {
+  const e = stack.at(-1);
+  if (!e) return false;
+  e.run();
+  return true;
+}
+
 /** How many ways back stand on screen (the guard test reads it). */
 export const backsOnScreen = (): number => stack.length;
 
@@ -92,7 +103,7 @@ export const backsOnScreen = (): number => stack.length;
  * A Back or a Close: `to` names the screen Back goes to (its help line, "Go back to More."); `onBack` goes there. The
  * accessible name says where.
  */
-export function BackButton({ kind = "back", to, onBack, class: extra }: { kind?: BackKind; to?: string; onBack: () => void; class?: string }): JSX.Element {
+export function BackButton({ kind = "back", to, onBack, class: extra, tag }: { kind?: BackKind; to?: string; onBack: () => void; class?: string; tag?: string }): JSX.Element {
   const run = useRef(onBack);
   run.current = onBack;
   const entry = useRef<Entry | null>(null);
@@ -100,6 +111,7 @@ export function BackButton({ kind = "back", to, onBack, class: extra }: { kind?:
     listen();
     const e: Entry = {
       kind,
+      tag,
       opener: lastPressed,
       run: () => {
         const opener = e.opener;

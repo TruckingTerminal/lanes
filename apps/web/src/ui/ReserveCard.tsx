@@ -9,6 +9,7 @@ import { act, bumpData, me, S, toast, useData } from "../state.js";
 import { Fig } from "./Explain.js";
 import { Btn, Card } from "./bits.js";
 import { BackButton } from "./Back.js";
+import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 
 /**
@@ -157,10 +158,14 @@ export function ReserveSheet(): JSX.Element | null {
     ) : null;
   // The sheet's way back, at its top left (ui/Back.tsx), where the old × stood at the right.
   const head = (title: string) => (
-    <div class="row backhead">
-      <BackButton kind="close" onBack={close} />
-      <strong class="grow">{title}</strong>
-    </div>
+    <>
+      <div class="row backhead">
+        <BackButton kind="close" onBack={close} />
+        <strong class="grow">{title}</strong>
+        <HelpQ id="reserve" />
+      </div>
+      <HelpNote id="reserve" />
+    </>
   );
   if (sheet === "deposit") {
     const s = depositSheet(w, c);

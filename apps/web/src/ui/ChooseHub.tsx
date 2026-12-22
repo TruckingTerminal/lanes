@@ -19,6 +19,7 @@ import { Portrait } from "./Loop.js";
 import { NameField, nameOf } from "./fields.js";
 import type { PortraitMood } from "../portrait.js";
 import { BackRow } from "./Back.js";
+import { HelpNote, HelpQ, NoteHead } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 
 /**
@@ -159,6 +160,8 @@ function Home(): JSX.Element {
   // Behind her chevron: the intro's beats, the rings' rule and the country's reading, as she used to say them.
   const more = [...FIRST_ENTRY.intro, FIRST_ENTRY.home, ...[moodLine(w), youngMarketLine(w)].filter((x): x is string => !!x)];
   return (
+    <>
+    <NoteHead id="hub.three" />
     <Say line={FIRST_ENTRY.pick} more={more}>
       <div class="hubpicks">
         {ringedHubs().map((i, n) => (
@@ -171,6 +174,7 @@ function Home(): JSX.Element {
         </Btn>
       </div>
     </Say>
+    </>
   );
 }
 
@@ -184,7 +188,11 @@ function AllHubs(): JSX.Element {
   const order = [...starters.map((i) => ({ i })), ...rest];
   return (
     <div class="stack">
-      <h3 class="label">{FIRST_ENTRY.allHubsHeader}</h3>
+      <div class="ptitle">
+        <h3 class="label">{FIRST_ENTRY.allHubsHeader}</h3>
+        <HelpQ id="hub.all" />
+      </div>
+      <HelpNote id="hub.all" />
       <div class="hubrows">
         {order.map(({ i }) => (
           <HubRow key={i} hub={i} />
@@ -217,7 +225,7 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
   );
   return (
     <div class="stack hubcard-full">
-      <h2>{f.name}</h2>
+      <NoteHead id="hub.card" title={f.name} level={2} />
       {f.character ? <p>{f.character}</p> : null}
       <p class="muted">{f.season}</p>
       {/* The country's reading on its own line, after the hub's own (client batch 6). */}
@@ -250,7 +258,7 @@ function ReadOnlyBoard({ hub }: { hub: number }): JSX.Element {
   const loads = [...w.loads.values()].filter((l) => l.status === "open" && l.equipment === "van" && l.origin === hub).sort((a, b) => b.bookNow - a.bookNow);
   return (
     <div class="stack">
-      <h3>{name(hub)}</h3>
+      <NoteHead id="hub.board" title={name(hub)} />
       {loads.map((l) => (
         <div class="loadcard ro" key={l.id}>
           <div>
@@ -300,6 +308,7 @@ function Naming({ hub }: { hub: number }): JSX.Element {
   // be typed. The two starts, each in one line, come after; owner-operator is chosen until the player picks the other.
   return (
     <form class="stack namingform" onSubmit={submit}>
+      <NoteHead id="hub.name" />
       <div class="iuliiasay slim">
         <Julia mood="point" size={64} />
         <SaidLine line={NAMING.line(h.name)} more={[NAMING.lineMore, ...(STARTERS[h.id]?.character ? [STARTERS[h.id]!.character] : [])]} />

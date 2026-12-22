@@ -21,6 +21,7 @@ import { TAB_NAME, type Tab, tabOpen } from "../tabs.js";
 import { doorOf } from "../helptopics.js";
 import { Btn, Card } from "./bits.js";
 import { BackButton, escBack } from "./Back.js";
+import { NoteHead } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 import { financeLine } from "./panels/Finance.js";
 import { letDispatcherBid, needs, nextRoundHour, openNeed } from "../logic.js";
@@ -44,7 +45,9 @@ export function Julia({ mood, size = 128 }: { mood: Mood | PortraitMood; size?: 
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current!;
-    const ctx = cv.getContext("2d")!;
+    const ctx = cv.getContext("2d");
+    // No context to draw with (a canvas the browser won't paint): she stays the canvas's own blank.
+    if (!ctx) return;
     const reduced = !moving();
     if (!poster) {
       poster = new Image();
@@ -1054,6 +1057,7 @@ export function IuliiaPanel(): JSX.Element {
   useData();
   return (
     <div class="stack">
+      <NoteHead id="iuliia" title="Julia" level={2} />
       <Walkthrough />
       <CompanySoFar />
       <label class="row switchrow">

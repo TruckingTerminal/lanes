@@ -301,7 +301,7 @@ export function Rates(): JSX.Element {
   const best = [...lanes.values()].sort((a, b) => b.sum / b.n - a.sum / a.n).slice(0, 12);
   const hubName = (i: number) => w.net.hubs[i]!.name;
   return (
-    <Panel title={RATES.title}>
+    <Panel title={RATES.title} screen="rates">
       <BestCard eq={eq} top={top} />
       <MoversCard eq={eq} top={top} />
       <details class="fold cockfold ratesfold">

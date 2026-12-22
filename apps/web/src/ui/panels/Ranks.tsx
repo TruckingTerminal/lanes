@@ -151,7 +151,7 @@ export function Ranks(): JSX.Element {
   );
   if (!mine) {
     return (
-      <Panel title={RANKS.title}>
+      <Panel title={RANKS.title} screen="ranks">
         <Card class="rankhero">
           {seg}
           <p class="small muted">{RANKS.out}</p>
@@ -197,7 +197,7 @@ export function Ranks(): JSX.Element {
   const most = Math.max(1, mine.fig, rival?.fig ?? 0);
 
   return (
-    <Panel title={RANKS.title}>
+    <Panel title={RANKS.title} screen="ranks">
       <Card class="rankhero">
         <p class="rankplace">
           <RollPlace rank={mine.rank} from={move === null ? null : mine.rank + move} id={`${race}:${c.id}:${day}`} />

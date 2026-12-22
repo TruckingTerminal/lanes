@@ -87,7 +87,7 @@ export function BrokerageTab(): JSX.Element {
   if (hasTwo(g))
     return (
       // Client batch 8b item 35: with a brokerage, the panel is the player's own, never "Start a brokerage".
-      <Panel title={PENDING.brokerageOwnedTitle}>
+      <Panel title={PENDING.brokerageOwnedTitle} screen="brokerage.owned">
         <OwnedBrokerage b={g.brokerage!} />
       </Panel>
     );
@@ -256,7 +256,7 @@ function StartBrokerage(): JSX.Element {
   const ask = (ev: MouseEvent) =>
     confirmAct({ verb: "Start", item: DESK.confirmItem(name), costFd: capital + fee, costLine: BROKERAGE.sumTerms(pct(margin), open, BROKERAGE.vetting[vet]), does: DESK.confirmDoes(name, hub), risk: DESK.confirmRisk, go: BROKERAGE.startButton(name), run: () => void start() }, ev);
   return (
-    <Panel title={BROKERAGE.startCard}>
+    <Panel title={BROKERAGE.startCard} screen="brokerage">
       {blocked ? <p class="bad small">{startRefusal(w, blocked)}</p> : null}
       <Card class="bstart">
         <p class="bstartlead">{DESK.startLead}</p>
@@ -479,7 +479,7 @@ export function Book(): JSX.Element {
     requestAnimationFrame(() => document.querySelector(`[data-load="${S.openLoad}"]`)?.scrollIntoView({ block: "center" }));
   }, [S.openLoad]);
   return (
-    <Panel title={c.name}>
+    <Panel title={c.name} screen="book">
       <UnderStakeCard c={c} />
       <DeskHero c={c} counts={{ covered: moving.length, open: onBoard.length + tendered.length, decide: held.length }} />
       <DeskWarning c={c} offers={offers} />
@@ -1022,7 +1022,7 @@ export function Carriers(): JSX.Element {
     </li>
   );
   return (
-    <Panel title="Carriers">
+    <Panel title="Carriers" screen="carriers">
       <Card class="bcall" title={DESK.callHead}>
         {rows.length ? (
           <>
@@ -1090,7 +1090,7 @@ export function BrokerMoney(): JSX.Element {
   // The invoices open by themselves when there is something to do with them: a plan chosen elsewhere, or cash under zero.
   const plan = S.cashPlan.some((id) => owedTo.some((r) => r.id === id));
   return (
-    <Panel title="Money">
+    <Panel title="Money" screen="broker.money">
       <Card class="cashcard moneyhero">
         <span class="label">{DESK.cash}</span>
         <p class={cls("bigcash num", cashFd < 0 && "bad")}>{fd(cashFd)} FD</p>

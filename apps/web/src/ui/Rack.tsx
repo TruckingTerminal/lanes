@@ -13,6 +13,7 @@ import { kindInView, navFor, switchWhenFormed } from "../companies.js";
 import { Book, BrokerageTab, BrokerMoney, Carriers } from "./panels/Brokerage.js";
 import { Btn, Card } from "./bits.js";
 import { BackRow } from "./Back.js";
+import { NoteHead } from "./HelpDoor.js";
 import { personBack, personBackTo } from "./Person.js";
 import type { HelpKey } from "../helplines.js";
 import { ChooseHub, choosing } from "./ChooseHub.js";
@@ -238,7 +239,7 @@ export function WatchPanel(): JSX.Element {
   const joining = lw.pending().find((r) => r.a.type === "join");
   return (
     <div class="stack">
-      <h2>The live world</h2>
+      <NoteHead id="watch" title="The live world" level={2} />
       {joining ? (
         <Card title="Registering your company">
           <p>

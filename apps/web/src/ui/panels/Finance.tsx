@@ -26,6 +26,7 @@ import { TwoTap } from "../SitsUI.js";
 import { help, type HelpKey } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { BackButton } from "../Back.js";
+import type { ScreenKey } from "../../help/screens.js";
 import type { TapAsk } from "../../sitsui.js";
 import { loanRowId, payOffOf, payOffRefusal, payOffWords, type PayOff } from "../../loanholdui.js";
 
@@ -99,9 +100,9 @@ export function Finance(): JSX.Element {
     setSheetState(null);
     requestAnimationFrame(() => document.getElementById(at)?.scrollIntoView({ block: "nearest" }));
   };
-  if (sheet) return <Panel title={FINANCE.title}>{<ConfirmSheet sheet={sheet} close={close} orders={orders} />}</Panel>;
+  if (sheet) return <Panel title={FINANCE.title} screen={SHEET_NOTE[sheet.kind]}>{<ConfirmSheet sheet={sheet} close={close} orders={orders} />}</Panel>;
   return (
-    <Panel title={FINANCE.title}>
+    <Panel title={FINANCE.title} screen="finance">
       {stateA ? <BeforeFirstTruck /> : null}
       {/* On the lessor's truck the lessor pays on delivery: nothing waits, and the first card does the month's sum. */}
       {stateA ? null : <CashAhead />}
@@ -1004,6 +1005,9 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
     </Card>
   );
 }
+
+/** Julia's word on each sheet (help/screens.ts), the "?" on Finance's head while one is open. */
+const SHEET_NOTE = { factor: "finance.factor", borrow: "finance.borrow", stake: "finance.stake", unstake: "finance.unstake" } as const satisfies Record<NonNullable<Sheet>["kind"], ScreenKey>;
 
 /** A sheet's head: its Close at the top left (Esc does the same; ui/Back.tsx), then its title. */
 function SheetHead({ title, close }: { title: string; close: () => void }): JSX.Element {

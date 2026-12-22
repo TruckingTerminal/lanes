@@ -10,6 +10,7 @@ import { moving } from "../../motion.js";
 import { ownerOf, S, selectTruck, truckNo, useData } from "../../state.js";
 import { whenAt } from "../../windowsui.js";
 import { Btn } from "../bits.js";
+import { HelpNote, HelpQ } from "../HelpDoor.js";
 import { help, type HelpKey } from "../../helplines.js";
 
 /**
@@ -31,7 +32,15 @@ export function DayPlan({ trucks, strip }: { trucks: Truck[]; strip?: boolean })
   const chosen = pickLine(w, rows, pick) ?? firstGap(w, rows);
   return (
     <section class={cls("dplan", strip ? "dplanstrip" : "card")} onClick={stop} aria-label={PLAN.title}>
-      {strip ? null : <h3 class="dplantitle">{PLAN.title}</h3>}
+      {strip ? null : (
+        <>
+          <div class="ptitle">
+            <h3 class="dplantitle">{PLAN.title}</h3>
+            <HelpQ id="plan" />
+          </div>
+          <HelpNote id="plan" />
+        </>
+      )}
       <div class="dplanrow dplandays" aria-hidden="true">
         {strip ? null : <span class="dplanno" />}
         <span class="dplantrack">

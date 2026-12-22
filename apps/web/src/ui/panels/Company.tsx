@@ -16,6 +16,7 @@ import { trophiesOf, withinReach, type Trophy } from "../../trophies.js";
 import { markTrophiesSeen, trophyScope, trophySeen } from "../../trophymoment.js";
 import { Fig } from "../Explain.js";
 import { Btn, Card, Kv, Label, Num, Panel } from "../bits.js";
+import { NoteHead } from "../HelpDoor.js";
 import { CountUp } from "../CountUp.js";
 import { bandOf } from "../CityPicture.js";
 import { Rig } from "../Loop.js";
@@ -110,7 +111,7 @@ export function Company(): JSX.Element {
   const day = Math.floor(clockMin() / 1440);
   if (!c) {
     return (
-      <Panel title="The live world">
+      <Panel title="The live world" screen="watch">
         <MarketFold day={day} />
         <TestWorldRow />
       </Panel>
@@ -126,7 +127,7 @@ export function Company(): JSX.Element {
   const tenders = myTenders(c).length;
   const a = c.authority;
   return (
-    <Panel title={HQ.title}>
+    <Panel title={HQ.title} screen="company">
       <Trouble c={c} day={day} />
       {c.role === "carrier" ? <YardStage c={c} day={day} /> : null}
       <div class="hqfigs">
@@ -242,7 +243,7 @@ function BrokerCompany({ c, day }: { c: CompanyT; day: number }): JSX.Element {
   const asked = month.covered + month.lost;
   const score = Math.round(creditScore(w, c));
   return (
-    <Panel title={HQ.title}>
+    <Panel title={HQ.title} screen="broker.company">
       <Trouble c={c} day={day} />
       <div class="hqfigs">
         <div class="hqfig">
@@ -682,7 +683,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
   const lineUnder = (k: "hos" | "speed" | "maintenance") =>
     k === "hos" ? POLICY.hos[p.hos] : k === "speed" ? (p.speed === "legal" ? POLICY.speed.legal(cfg.hos.avgMph) : p.speed === "hot" ? POLICY.speed.hot : POLICY.speed.always(cfg.hos.avgMph, fast)) : p.maintenance === "deferred" ? POLICY.maintDeferred : deferredWeekLine(w, c);
   return (
-    <Card title="Safety and authority" need="safety">
+    <Card title="Safety and authority" need="safety" screen="company.safety">
       <Kv
         rows={[
           ["Authority", authority],
@@ -704,7 +705,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
           ))}
         </ul>
       ) : null}
-      <h3>Policy</h3>
+      <NoteHead id="company.policy" title="Policy" />
       <p class="muted small">{POLICY.lead}</p>
       <div class="row">
         <Label for="pol-hos">Driving hours</Label>

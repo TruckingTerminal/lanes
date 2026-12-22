@@ -66,7 +66,7 @@ export function Business(): JSX.Element {
   const cat = w.cfg.token.catalogue;
   const mine = businessesOf(w, c.id);
   return (
-    <Panel title="Business">
+    <Panel title="Business" screen="business">
       <PlaceStage c={c} />
       <PlaceKey c={c} />
       {cat.enabled ? <NextStepCard c={c} /> : null}

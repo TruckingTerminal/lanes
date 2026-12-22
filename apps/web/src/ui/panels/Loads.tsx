@@ -128,7 +128,7 @@ export function LoadsTable(): JSX.Element {
 
   if (!truck) {
     return (
-      <Panel title="Load board">
+      <Panel title="Load board" screen="loads">
         {search}
         <p class="muted">No idle trucks right now. Loads show here when a truck is free at a hub.</p>
         {S.selHub !== null ? <HubLoadsTable hub={S.selHub} /> : null}
@@ -169,7 +169,7 @@ export function LoadsTable(): JSX.Element {
   const shown = rows.slice(0, 60);
 
   return (
-    <Panel title="Load board" right={pending ? <Btn sm help="table.withdraw" onClick={() => act({ type: "cancel_bid", truckId: truck.id }, "Bid withdrawn")}>Withdraw bid {pending.rate.toFixed(2)}/mi</Btn> : null}>
+    <Panel title="Load board" screen="loads" right={pending ? <Btn sm help="table.withdraw" onClick={() => act({ type: "cancel_bid", truckId: truck.id }, "Bid withdrawn")}>Withdraw bid {pending.rate.toFixed(2)}/mi</Btn> : null}>
       {search}
       <div class="results-head">
         <b>{rows.length} results</b>

@@ -6,7 +6,8 @@ import { truckBefore } from "./payday.js";
 import { hearRecords } from "./hear.js";
 import { initMotion } from "./motion.js";
 import { installHelpTips } from "./helptip.js";
-import { escBack, installBack } from "./ui/Back.js";
+import { escBack, escTop, installBack } from "./ui/Back.js";
+import { noteOnTop } from "./ui/HelpDoor.js";
 import { hearEvent, setRadioPlayer } from "./radio.js";
 import { render } from "preact";
 import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, resting, staffById, type Company, type GameEvent, type World } from "@lanes/engine";
@@ -734,6 +735,12 @@ function wireKeys(): void {
     if (ev.key === "Tab") tabbed = true;
     if (keyOwnedByField(ev.target, ev.key, Boolean(S.game?.player) && !tabbed)) return;
     const g = S.game;
+    // A screen's note from Julia (ui/HelpDoor.tsx) closes first while it is the newest thing open: nothing with a way back
+    // opened since, and no confirm, explain card or menu over it. Its Close hands focus back to its "?".
+    if (ev.key === "Escape" && !ev.defaultPrevented && noteOnTop() && !S.confirm && !S.explain && !document.querySelector("details.menudd[open]") && escTop()) {
+      ev.preventDefault();
+      return;
+    }
     // On the title, Esc is its way back alone (ui/Back.tsx): the question put away, or the game behind it.
     if (ev.key === "Escape" && S.screen.kind === "title") {
       if (!ev.defaultPrevented && escBack()) ev.preventDefault();

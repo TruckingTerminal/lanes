@@ -23,7 +23,7 @@ import { YardCard } from "../src/ui/panels/Yard.js";
 import { openReserveSheet, ReserveSheet } from "../src/ui/ReserveCard.js";
 import { ConfirmRow } from "../src/ui/SitsUI.js";
 import { WaysOutCard } from "../src/ui/WaysOut.js";
-import { byKey, guardScreens, type Screen } from "./helpguard.js";
+import { byKey, checkNote, guardScreens, type Screen } from "./helpguard.js";
 import { all, draw, type MiniEl, press, settle } from "./minidom.js";
 
 /**
@@ -71,10 +71,10 @@ const shows =
   };
 
 const SCREENS: Screen[] = [
-  { name: "Truck tab (Your fleet) and its folds", show: shows(Fleet), back: null },
+  { name: "Truck tab (Your fleet) and its folds", show: shows(Fleet), back: null, note: ["fleet", "desk"] },
   { name: "The yard card", show: shows(YardCard), back: null },
-  { name: "Your dispatcher card and its rules", show: shows(DispatcherCard), back: null },
-  { name: "The next three days (day plan)", show: shows(DayPlan, ({ t }) => ({ trucks: [t] })), back: null },
+  { name: "Your dispatcher card and its rules", show: shows(DispatcherCard), back: null, note: "desk" },
+  { name: "The next three days (day plan)", show: shows(DayPlan, ({ t }) => ({ trucks: [t] })), back: null, note: "plan" },
   { name: "Contracts card", show: shows(ContractsCard, ({ c }) => ({ c })), back: null },
   { name: "Ways out", show: shows(WaysOutCard, ({ t }) => ({ t })), back: null },
   {
@@ -82,7 +82,7 @@ const SCREENS: Screen[] = [
     show: (root) => draw(root, h(ConfirmRow, { ask: "Send it?", go: "Send", onGo: () => undefined, onCancel: () => undefined })),
     back: null,
   },
-  { name: "Loads tab (board, filters, results, bids out)", show: shows(Loads), back: null },
+  { name: "Loads tab (board, filters, results, bids out)", show: shows(Loads), back: null, note: "loads" },
   {
     name: "The load sheet and its bid rail",
     show: async (root) => {
@@ -96,6 +96,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "sheet.book")).toBeTruthy();
     },
     back: "back",
+    note: "load",
   },
   {
     name: "The load table",
@@ -109,8 +110,9 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "table.bid")).toBeTruthy();
     },
     back: null,
+    note: "loads",
   },
-  { name: "Money tab and its folds", show: shows(Money), back: null },
+  { name: "Money tab and its folds", show: shows(Money), back: null, note: "money" },
   {
     name: "The Reserve sheet",
     show: async (root) => {
@@ -127,6 +129,7 @@ const SCREENS: Screen[] = [
       }
     },
     back: "close",
+    note: "reserve",
   },
   {
     name: "The pay card (delivered)",
@@ -139,6 +142,7 @@ const SCREENS: Screen[] = [
       expect(byKey(root, "pay.ok")).toBeTruthy();
     },
     back: "close",
+    note: null,
   },
   {
     name: "Let the dispatcher bid (limits sheet)",
@@ -155,12 +159,16 @@ const SCREENS: Screen[] = [
         draw(root, h(LimitsSheet, null));
         await settle();
         expect(byKey(root, "limits.go")).toBeTruthy();
+        // Julia's note on it, while the sheet stands in the root (its portal goes to the body).
+        await checkNote(root, "limits");
       } finally {
         doc.body = body;
         g.w.cfg = cfg;
       }
     },
     back: "close",
+    // Checked inside its show, where the sheet's portal reaches the root.
+    note: null,
   },
 ];
 
