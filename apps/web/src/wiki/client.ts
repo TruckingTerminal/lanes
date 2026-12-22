@@ -35,6 +35,13 @@ const shutTerms = (but?: Element | null) =>
     w.classList.remove("open");
     w.querySelector(".term")?.setAttribute("aria-expanded", "false");
   });
+/** Keeps a shown box on the screen: it opens leftward where it would cross the right edge. */
+function place(w: Element): void {
+  const box = w.querySelector<HTMLElement>(".def");
+  if (!box) return;
+  w.classList.remove("left");
+  if (box.getBoundingClientRect().right > doc.documentElement.clientWidth - 8) w.classList.add("left");
+}
 doc.addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest<HTMLElement>(".term");
   const w = t?.closest(".tw");
@@ -46,12 +53,14 @@ doc.addEventListener("click", (e) => {
   const open = !w.classList.contains("open");
   w.classList.toggle("open", open);
   t.setAttribute("aria-expanded", String(open));
-  if (open) {
-    const box = w.querySelector<HTMLElement>(".def");
-    w.classList.remove("left");
-    if (box && box.getBoundingClientRect().right > window.innerWidth - 8) w.classList.add("left");
-  }
+  if (open) place(w);
 });
+// Shown by the pointer or the keyboard, a box is placed the same way.
+for (const ev of ["mouseover", "focusin"] as const)
+  doc.addEventListener(ev, (e) => {
+    const w = (e.target as HTMLElement | null)?.closest?.(".tw");
+    if (w) place(w);
+  });
 doc.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   shutTerms();

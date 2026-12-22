@@ -26,3 +26,7 @@ export function packArticles(mod: Record<string, unknown>): ArticleSource[] {
 export const writtenSources = (): ArticleSource[] => [...ARTICLES, ...PACKS.flatMap(packArticles)];
 
 // --- The packs, one line each -----------------------------------------------------------------------------------------
+import * as w1a from "./pack-w1a.js"; PACKS.push(w1a);
+import * as w1b from "./pack-w1b.js"; PACKS.push(w1b);
+import * as w2a from "./pack-w2a.js"; PACKS.push(w2a);
+import * as w2b from "./pack-w2b.js"; PACKS.push(w2b);

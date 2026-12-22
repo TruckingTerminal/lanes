@@ -139,10 +139,15 @@ dl.glossary { margin: 0; }
 .tw { position: relative; display: inline; }
 .term { all: unset; cursor: help; border-bottom: 1px dotted var(--accent); color: inherit; }
 .term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.def { visibility: hidden; opacity: 0; position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: max-content; max-width: min(300px, 80vw); padding: 8px 12px; border: 1px solid var(--sun); border-radius: var(--radius); background: var(--bg-primary); color: var(--text-primary); font-size: 14px; font-style: normal; font-weight: 400; line-height: 1.45; box-shadow: 0 8px 24px rgba(0,0,0,0.5); transition: opacity 120ms ease-out; }
+.def { display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: max-content; max-width: min(300px, 80vw); padding: 8px 12px; border: 1px solid var(--sun); border-radius: var(--radius); background: var(--bg-primary); color: var(--text-primary); font-size: 14px; font-style: normal; font-weight: 400; line-height: 1.45; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
 .def a { white-space: nowrap; }
-.tw:hover .def, .tw:focus-within .def, .tw.open .def { visibility: visible; opacity: 1; }
+/* A box is drawn only while shown: one that waits takes no room, so a term near the edge never widens the page. */
+.tw:hover .def, .tw:focus-within .def, .tw.open .def { display: block; }
 .tw.left .def { left: auto; right: 0; }
+/* On a narrow screen a box opens along the bottom, always whole and on the screen. */
+@media (max-width: 860px) {
+  .def, .tw.left .def { position: fixed; z-index: 60; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; max-width: none; }
+}
 
 /* Diagrams: the wide drawing on a wide screen, the tall one on a phone. */
 .diagram { margin: 18px 0; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); text-align: center; }

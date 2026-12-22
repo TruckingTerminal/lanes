@@ -1,0 +1,145 @@
+import type { EconomyConfig } from "@lanes/config";
+import { article, bars, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+
+/** Z3. Rate per mile, linehaul, surcharge, accessorials, spot and contract, tightness; and how LANES builds a posted rate. */
+export default (cfg: EconomyConfig) => {
+  const r = cfg.rates;
+  const win = cfg.windows;
+  // Under delivery windows the engine reads the ratio with windows.ratioExponent and clamps it at windows.ratioClampTop
+  // (freight.ts generateRoundFreight); off, the rates block's own.
+  const ex = win.enabled ? win.ratioExponent : r.ratioExponent;
+  const [ratioLo, baseTop] = r.ratioClamp;
+  const ratioHi = win.enabled ? (win.ratioClampTop ?? baseTop) : baseTop;
+  const tight = (ratio: number) => Math.pow(Math.min(ratioHi, Math.max(ratioLo, ratio)), ex);
+  const bookShare = (ratio: number) => {
+    const pts = cfg.bookNow.openAtRatio;
+    if (ratio <= pts[0]![0]) return pts[0]![1];
+    for (let i = 1; i < pts.length; i++) {
+      const [r0, s0] = pts[i - 1]!;
+      const [r1, s1] = pts[i]!;
+      if (ratio <= r1) return s0 + ((s1 - s0) * (ratio - r0)) / (r1 - r0);
+    }
+    return pts[pts.length - 1]![1];
+  };
+  // The example: a dry van load out of a balanced market, everything else neutral.
+  const MI = 500;
+  const lane = r.baseRatePerMile + r.shortHaulBonus / MI;
+  const ref1 = lane * tight(1);
+  const ceil1 = ref1 * r.npcCeilingMarkup;
+  const book1 = Math.min(ceil1, ref1 * bookShare(1));
+  const TIGHT = 2;
+  const ref2 = lane * tight(TIGHT);
+  const book2 = Math.min(ref2 * r.npcCeilingMarkup, ref2 * bookShare(TIGHT));
+  const reefer = ref1 * r.equipmentPremium.reefer;
+  // A surcharge with diesel a tenth over its base.
+  const diesel = cfg.fuel.baseFd * 1.1;
+  const fsc = (cfg.fuel.surchargePassThrough * (diesel - cfg.fuel.baseFd)) / cfg.fuel.surchargeMpg;
+  const SHORT = 100;
+  const shortLane = r.baseRatePerMile + r.shortHaulBonus / SHORT;
+  const ratios = [0.5, 1, 2, 4].filter((x) => x <= ratioHi);
+  return article({
+    id: "how-freight-is-priced",
+    section: "from-zero",
+    title: "How freight is priced",
+    summary: "Rate per mile, linehaul, fuel surcharge, accessorials, spot and contract rates, and market tightness: what sets the price of a load, in trucking and in LANES.",
+    level: "basics",
+    body: [
+      p(`Freight has no price tag. Every load's price is a small negotiation between someone who needs it moved and someone with a truck, and the answer changes by the week, the city and the trailer. The good news: the things that move it are few, and once you can name them you can read any load on the board.`),
+      fromZero(
+        [
+          p(`Think of a taxi on a rainy Friday night. The ride is the same distance it was on Tuesday afternoon, but there are more people wanting cabs and the same number of cabs, so the price goes up. Freight works the same way, except the "rain" is a harvest, a holiday, a port full of ships or a city full of idle trucks.`),
+        ],
+        "A taxi on a rainy night",
+      ),
+      h2("The words trucking uses"),
+      table(
+        ["Word", "What it means"],
+        [
+          [term("rate-per-mile", "Rate per mile"), "The load's pay divided by its loaded miles. The one number that lets you compare a short load with a long one."],
+          [term("linehaul"), "The pay for moving the freight from the pickup to the delivery, before anything is added."],
+          [term("fsc", "Fuel surcharge"), "An extra per mile that rises and falls with the price of diesel, so the carrier isn't ruined by a fuel spike."],
+          [term("accessorial", "Accessorials"), "Charges for extra work: waiting at a dock, an extra stop, unloading by hand, a night held over."],
+          [term("all-in-rate", "All-in rate"), "Linehaul, surcharge and accessorials together: what the load really pays."],
+          [term("spot-market", "Spot market"), "Loads priced one at a time, today, at whatever the market says."],
+          [term("contract-rate", "Contract rate"), "A price agreed ahead of time for steady freight on a lane, held for months."],
+        ],
+      ),
+      h2("Spot and contract"),
+      p(`Big shippers sign carriers and brokers to ${term("contract-rate", "contract rates")} on their regular lanes: a fixed price for a season or a year, in exchange for reliable trucks. The rest of the freight, and any contract load a carrier turns down, goes to the ${term("spot-market")}, priced load by load. Contract rates are calm and slow. Spot rates are lively: above the contract when trucks are scarce, below it when trucks are everywhere. Carriers live on a mix of the two.`),
+      p(`In LANES the board is the spot market. Contracts exist too: shippers in your home market offer them to local carriers with a good record, at the market's trailing contract level, and brokers take the shippers' freight at contract rates that trail the open market by about ${num(cfg.brokerRisk.contractLagDays)} game days (${link("contracts-and-tenders", "contracts and tenders")}).`),
+      h3("Contracts in LANES"),
+      p(`A contract here is a weekly volume of ${num(cfg.contracts.loadsPerWeek[0])} to ${num(cfg.contracts.loadsPerWeek[1])} loads on one lane at a fixed rate for ${num(cfg.contracts.termDays)} game days. Its rate is the market's trailing contract level, the same level brokers get, so it sits below spot in a hot season and above it in a slump. Each load arrives as a ${term("tender")} held for you for ${num(cfg.contracts.tenderHours)} hours; take it or let it go to the board. ${cfg.contracts.direct.enabled ? `Offers come only to a company with a sales rep on staff, and each rep carries ${num(cfg.labor.managers.sales.contractsEach)} contracts.` : `A company holds ${num(cfg.contracts.maxPerCompany)} at a time.`} The trade is the old one: steady freight at a steady price, against the chance of a spike.`),
+      h2("Tightness: trucks against loads"),
+      p(`The biggest single force on a spot rate is how many loads there are against how many trucks want them nearby. Load boards publish this as the ${term("load-to-truck-ratio", "load-to-truck ratio")}. Many loads and few trucks: the market is tight, and shippers pay up to get covered. Few loads and many trucks: the market is loose, and carriers undercut each other to get moving.`),
+      p(`LANES counts it within ${mi(cfg.map.nearbyRadiusMi)} of each market, for each kind of trailer, every round. Trucks that sat idle because they wouldn't take that round's rates don't count as supply${win.enabled ? ", and freight that went unhauled lately counts as extra demand" : ""}. The ratio's effect is softened, not straight: the rate moves with the ratio to the power ${num(ex, 2)}, and the ratio is held between ${num(ratioLo, 1)} and ${num(ratioHi, 1)}.`),
+      bars(
+        ratios.map((x) => ({ label: `Ratio ${num(x, 1)}`, value: lane * tight(x), tone: x === 1 ? ("accent" as const) : x > 1 ? ("good" as const) : ("warn" as const), text: perMile(lane * tight(x)) })),
+        { caption: `The reference rate on a ${mi(MI)} dry van load as the market tightens, everything else even.` },
+      ),
+      h2("How LANES builds a posted rate"),
+      p(`Every load a computer-run shipper posts starts from a <b>reference rate</b>. Here is its recipe, in order:`),
+      list([
+        `<b>The lane's base:</b> ${perMile(r.baseRatePerMile)} for a dry van, plus ${fd(r.shortHaulBonus)} spread over the load's miles, so a short load pays more a mile.`,
+        `<b>× tightness</b> at the origin, as above.`,
+        `<b>× weather</b> at the origin that day.`,
+        `<b>× trailer:</b> a ${term("reefer")} ×${num(r.equipmentPremium.reefer, 2)}, a ${term("flatbed")} ×${num(r.equipmentPremium.flatbed, 2)}.`,
+        `<b>× season</b> at the origin (${link("seasons-and-cycles", "seasons and cycles")}).`,
+        `<b>× destination:</b> freight into a market where trucks pile up pays more, because the carrier will run empty to get out; freight into a busy market pays a little less (×${num(r.reloadClamp[0], 2)} to ×${num(r.reloadClamp[1], 2)}).`,
+        `<b>+ costs passed on:</b> the fuel surcharge, the tolls on the route, the fuel to climb its grades, a premium where cargo theft is common, and part of the expected empty run out of a hard destination.`,
+        `<b>× extras on the load itself:</b> a pickup far out of town, a high-value cargo${win.enabled ? `, a load ready the same day (×${num(win.sameDayPremium, 2)})` : ""}, a hot load with a tight deadline.`,
+      ]),
+      p(`On top of the reference sit two more prices. The <b>ceiling</b> is the most the poster will pay: the reference ×${num(r.npcCeilingMarkup, 2)}. <b>Book now</b> is what it offers right now, opening at ${pct(cfg.bookNow.openAtRatio[0][1])} of the reference where trucks pile up, ${pct(cfg.bookNow.openAtRatio[1][1])} in a balanced market and ${pct(cfg.bookNow.openAtRatio[2][1])} where they're scarce, never over the ceiling. It rises as the load's pickup window closes. ${link("book-now")} and ${link("bidding")} say how a load is taken.`),
+      example({
+        title: `A ${mi(MI)} dry van load in a balanced market`,
+        lines: [
+          { say: `The lane's base: ${perMile(r.baseRatePerMile)} + ${fd(r.shortHaulBonus)} ÷ ${mi(MI)}`, fig: perMile(lane) },
+          { say: `× tightness at a ratio of 1`, fig: `×${num(tight(1), 2)}`, op: "×" },
+          { say: "The reference rate", fig: perMile(ref1), op: "=" },
+          { say: `Book now opens at ${pct(bookShare(1))} of it`, fig: perMile(book1) },
+          { say: `The ceiling, ×${num(r.npcCeilingMarkup, 2)}`, fig: perMile(ceil1) },
+        ],
+        result: { say: `Book now on the whole load`, fig: fd(book1 * MI), op: "=" },
+        note: `Weather, season and destination are left at even, and diesel at its base price, so there's no surcharge. The same load out of a market at a ratio of ${num(TIGHT)} references ${perMile(ref2)} and opens Book now at ${perMile(book2)}; on a reefer it would reference ${perMile(reefer)}.`,
+      }),
+      h3("The fuel surcharge"),
+      p(`Real surcharges follow a published weekly diesel price: a fixed "base" price is agreed, and every cent above it is passed on, divided by an assumed miles a gallon. LANES does the same. Diesel starts at ${fd(cfg.fuel.baseFd, 2)} a gallon; the surcharge passes on ${pct(cfg.fuel.surchargePassThrough)} of the move above that, at ${num(cfg.fuel.surchargeMpg, 1)} miles a gallon. With diesel a tenth over its base, at ${fd(diesel, 2)}, that's ${perMile(fsc, 3)} on every loaded mile, or ${fd(fsc * MI)} on the ${mi(MI)} load above. When diesel falls below base, the surcharge goes negative. ${link("fuel")} has the pump side.`),
+      p(`Notice what the surcharge doesn't do: it passes on ${pct(cfg.fuel.surchargePassThrough)} of the move, not all of it, and it pays only on loaded miles. A carrier whose trucks run a lot empty, or whose trucks get fewer than ${num(cfg.fuel.surchargeMpg, 1)} miles a gallon, still feels a fuel spike. A frugal tractor feels it less.`),
+      h3("Who sets the final price"),
+      p(`The reference is the shipper's view. The final price is set on the board, between carriers. A load taken at Book now pays Book now. A load won in a round pays the winning bid, and the winning bid isn't simply the cheapest: bids are scored on price, the carrier's reputation and how far its truck is from the pickup. A bid can ask anything up to the ceiling${cfg.board.refuseOverCeiling ? ", and never over it" : ""}. That's where your edge lives: knowing when the market will pay near the ceiling and when someone will take it at Book now before the round ever clears (${link("bidding")}).`),
+      h3("Short loads pay more a mile"),
+      p(`A truck on a short load spends as long at the docks as one on a long load, and drives fewer paid miles in the day. So short freight pays more a mile. In LANES the lane's base on a ${mi(SHORT)} load is ${perMile(shortLane)}, against ${perMile(lane)} on a ${mi(MI)} one. Don't compare a short load's rate with a long load's as if they were the same thing: compare what each leaves you at the end of the day.`),
+      h3("Why rates swing over the months"),
+      p(`Tightness doesn't stay put. Harvests move north through the year, stores stock up before the holidays, and the whole economy has good years and bad ones. Real carriers watch those swings as closely as the weather. LANES has them too: each market follows its own freight season, national demand runs in cycles, and when trucks are bought in a boom they tend to arrive as it turns (${link("seasons-and-cycles", "seasons and cycles")}). A rate that looks high or low today is high or low against the season, not against forever.`),
+      h2("Accessorials"),
+      p(`Real carriers bill extras: ${term("detention")} for waiting at a dock past the free hours, a fee for an extra stop, for unloading by hand, for a night held over, for a load cancelled after the truck was sent. Shippers and brokers dispute them. A lot of trucking's grumbling is about accessorials.`),
+      p(cfg.detention.enabled
+        ? cfg.detention.fromOpening === true
+          ? `LANES bills no extras today. It pays no detention, so time at a dock costs you the hours. Tolls and climbing fuel aren't billed as extras; they're in the rate from the start.`
+          : `LANES keeps one: detention, ${fd(cfg.detention.fdPerHour)} an hour past ${num(cfg.detention.freeHours)} free hours at a closed dock, up to ${num(cfg.detention.maxHours)} hours a stop, paid by the poster with the load. Tolls and climbing fuel aren't billed as extras; they're in the rate from the start.`
+        : `LANES bills no extras. Tolls and climbing fuel are in the rate from the start.`),
+      inLanes({ screen: "Loads tab", control: "a load's sheet" }, [
+        list([`<b>Pay</b> and its rate per mile`, `<b>Book now</b>, and the ceiling as the most a bid can ask`, `<b>Break-even</b>: what the load costs your truck, per mile`, `The destination's reload odds`]),
+        p(`More › Rates shows each market's rates by trailer, and the map's lens colours the country by them.`),
+      ]),
+      h2("What it means for your decisions"),
+      list([
+        `<b>Read the market, not the load.</b> A rich rate out of a tight market is normal. A rich rate into a dead-end city is the shipper paying you for the empty miles you're about to drive.`,
+        `<b>Rate per mile is a ratio.</b> Short loads always look rich and long loads always look poor. What matters is what the truck earns in the day and where it ends up.`,
+        `<b>Book now is a first offer.</b> In a loose market it rises as the pickup nears; in a tight one somebody else takes it.`,
+      ]),
+      h2("Common mistakes"),
+      list([
+        `Chasing the highest rate per mile on the board. It's usually a short load, or a load into a place nobody leaves.`,
+        `Forgetting the surcharge moves. When diesel jumps, your costs move the same day; the rates follow at the next postings.`,
+        `Bidding the ceiling every time. You win less often, and a dispatcher who bids smarter takes the loads you wanted.`,
+      ]),
+      julia(`The rate is the shipper's opinion of the market. Your break-even is yours. The trick is noticing which one's wrong today.`),
+      h2("In LANES"),
+      list([
+        `<b>Kept:</b> rates per mile, the fuel surcharge with a base price, tightness as loads against trucks, spot against contract, short loads paying more a mile, the premium on reefer and flatbed freight.`,
+        `<b>Simplified:</b> ${cfg.detention.enabled && cfg.detention.fromOpening !== true ? "one accessorial (detention)" : "no accessorials"}; tolls and climbing fuel built into the rate; a shipper's price set by a recipe the whole market shares.`,
+        `<b>Read next:</b> ${link("how-carriers-get-paid", "how carriers get paid")}, ${link("lanes-and-empty-miles", "lanes and empty miles")}, then ${link("how-rates-are-set", "how rates are set")} for the game's every detail.`,
+      ]),
+    ],
+  });
+};

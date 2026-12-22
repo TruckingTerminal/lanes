@@ -98,16 +98,16 @@ function firstTerms(cfg: EconomyConfig): Term[] {
     { id: "tractor", word: "Tractor", def: "The truck itself, with the engine and the cab, that pulls a trailer.", article: "trucks-and-trailers" },
     { id: "hours-of-service", word: "Hours of service", def: "The limit on how long a driver may drive before resting.", article: "hours-of-service" },
   ];
-  if (cfg.detention.enabled)
-    terms.push({
-      id: "detention",
-      word: "Detention",
-      def:
-        cfg.detention.fromOpening === true
-          ? `Pay for waiting at a dock. It doesn't come up here: docks load and unload you within ${Math.max(cfg.dwell.loadMinutes[1], cfg.dwell.unloadMinutes[1]) / 60} hours of your slot or their opening.`
-          : `Pay for waiting at a closed dock: ${fd(cfg.detention.fdPerHour)} an hour past ${cfg.detention.freeHours} free hours, from the load's poster.`,
-      article: "docks-and-detention",
-    });
+  terms.push({
+    id: "detention",
+    word: "Detention",
+    def:
+      cfg.detention.enabled && cfg.detention.fromOpening !== true
+        ? `Pay for waiting at a closed dock: ${fd(cfg.detention.fdPerHour)} an hour past ${cfg.detention.freeHours} free hours, from the load's poster.`
+        : "In real trucking, pay by the hour for a truck held at a dock past its free time. LANES pays none today: time at a dock costs you the hours.",
+    article: "docks-and-detention",
+    heading: "detention",
+  });
   if (cfg.token.payment.enabled) {
     terms.push({ id: "net-terms", word: `Net ${cfg.token.payment.termsDays}`, def: `Paid ${cfg.token.payment.termsDays} days after delivery, as shippers pay a truck you own.`, article: "getting-paid" });
     terms.push({ id: "quick-pay", word: "Quick pay", def: `Each load paid on delivery, less ${pct(cfg.token.payment.quickPayPct)}.`, article: "getting-paid" });
@@ -120,3 +120,9 @@ function firstTerms(cfg: EconomyConfig): Term[] {
     terms.push({ id: "standing", word: "Standing", def: `A market's scorecard on you, tier 1 to ${cfg.standing.loadFloors.length}, from its own loads you've hauled.`, article: "standing" });
   return terms;
 }
+
+// --- The packs, one line each -----------------------------------------------------------------------------------------
+import * as gw1a from "./glossary-w1a.js"; GLOSSARY_PACKS.push(gw1a);
+import * as gw1b from "./glossary-w1b.js"; GLOSSARY_PACKS.push(gw1b);
+import * as gw2a from "./glossary-w2a.js"; GLOSSARY_PACKS.push(gw2a);
+import * as gw2b from "./glossary-w2b.js"; GLOSSARY_PACKS.push(gw2b);

@@ -41,16 +41,19 @@ describe("the wiki's build", () => {
     expect(html).toContain(RULESET);
     expect(html).toContain('<link rel="stylesheet" href="wiki.css">');
     expect(html).toContain('<script src="wiki.js" defer></script>');
-    const ex = read("what-a-load-is.html");
-    expect(ex).toContain('class="toc toc-side"');
-    expect(ex).toContain('<a href="#who-is-who">Who is who</a>');
-    expect(ex).not.toContain('rel="prev"');
+    // The first article in the reading order: contents at the side, nothing before it.
+    const first = read("who-moves-freight.html");
+    expect(first).toContain('class="toc toc-side"');
+    expect(first).toContain('<a href="#the-cast">The cast</a>');
+    expect(first).not.toContain('rel="prev"');
+    // The kit's example stood in for it and now leads there.
+    expect(read("what-a-load-is.html")).toContain('location.replace("who-moves-freight.html"+location.hash)');
   });
 
   it("links resolve to pages and headings that exist, with the article's title when none is given", () => {
-    const ex = read("what-a-load-is.html");
-    expect(ex).toContain('<a href="load-board.html">how a round clears</a>');
-    expect(read("load-board.html")).toContain('id="how-a-round-clears"');
+    expect(read("bidding.html")).toContain('<a href="home-hub.html#the-local-edge">Choosing your home</a>');
+    expect(read("home-hub.html")).toContain('id="the-local-edge"');
+    expect(read("a-trip.html")).toContain('<a href="load-board.html">The load board</a>');
     expect(read("questions.html")).toContain('<a href="worlds.html">The live world and test worlds</a>');
     for (const f of written.files.filter((x) => x.endsWith(".html")))
       for (const m of read(f).matchAll(/href="([a-z0-9-]+)\.html(?:#([^"]+))?"/g)) {
@@ -59,17 +62,27 @@ describe("the wiki's build", () => {
       }
   });
 
-  it("a glossary term's first use in a part shows its definition; later ones are plain", () => {
-    const { pages, terms } = buildWiki(GAME_CONFIG);
-    const ex = pages.find((p) => p.article.id === "what-a-load-is")!.html;
+  it("a glossary term's first use in a part shows its definition; later ones are plain", async () => {
+    vi.resetModules();
+    vi.doMock("../src/wiki/articles/index.js", async () => {
+      const real = await vi.importActual<typeof import("../src/wiki/articles/index.js")>("../src/wiki/articles/index.js");
+      const kit = await vi.importActual<typeof import("../src/wiki/kit.js")>("../src/wiki/kit.js");
+      const extra = () =>
+        kit.article({ id: "term-check", section: "reference", title: "Term check", summary: "Terms twice in a part.", level: "game", body: [kit.p(`A ${kit.term("carrier", "carrier")} is a ${kit.term("carrier", "carrier")}.`), kit.h2("Who is who"), kit.p(`${kit.term("carrier", "Carrier")} and ${kit.term("carrier", "carrier")}.`)] });
+      return { ...real, writtenSources: () => [...real.writtenSources(), extra] };
+    });
+    const site = await import("../src/wiki/site.js");
+    const { pages, terms } = site.buildWiki(GAME_CONFIG);
+    const ex = pages.find((p) => p.article.id === "term-check")!.html;
     const carrier = terms.find((t) => t.id === "carrier")!;
     const opening = ex.split(/(?=<h2[\s>])/)[0]!;
     expect(opening.match(/<button type="button" class="term"[^>]*>carrier<\/button>/g)?.length).toBe(1);
-    // Its article (who-moves-freight) isn't written yet; the example stands in for it.
-    expect(opening).toContain(`${carrier.def.replace(/'/g, "'")} <a href="what-a-load-is.html">More</a>`);
+    // "More" leads to the article that explains it.
+    expect(opening).toContain(`${carrier.def.replace(/'/g, "'")} <a href="who-moves-freight.html">More</a>`);
     const who = ex.split(/(?=<h2[\s>])/).find((x) => x.includes('id="who-is-who"'))!;
     expect(who.match(/class="term"[^>]*>Carrier</g)?.length).toBe(1);
     expect(who).toContain('<span class="termlater">carrier</span>');
+    vi.doUnmock("../src/wiki/articles/index.js");
   });
 
   it("search finds titles, headings and text, and opens at the heading", () => {
@@ -77,10 +90,10 @@ describe("the wiki's build", () => {
     expect(ix.articles.length).toBe(buildWiki(GAME_CONFIG).pages.length);
     const fuel = search(ix, "fuel");
     expect(fuel[0]!.article).toBe("fuel");
-    const round = search(ix, "how a round clears");
-    expect(round[0]).toMatchObject({ article: "load-board", heading: "how-a-round-clears" });
-    const who = search(ix, "who is who");
-    expect(who[0]).toMatchObject({ article: "what-a-load-is", heading: "who-is-who" });
+    const edge = search(ix, "the local edge");
+    expect(edge[0]).toMatchObject({ article: "home-hub", heading: "the-local-edge" });
+    const cast = search(ix, "owner-operators and leasing on");
+    expect(cast[0]).toMatchObject({ article: "who-moves-freight", heading: "owner-operators-and-leasing-on" });
     expect(search(ix, "deadhead").some((h) => h.article === "glossary")).toBe(true);
     expect(search(ix, "zzzqqq")).toEqual([]);
     // The glossary's boxes are not searched as the article's own words.
@@ -92,6 +105,8 @@ describe("the wiki's build", () => {
     expect(css).toContain(':root, [data-theme="sunset"]{--bg-primary:#1a1220');
     expect(css).toContain("@media (max-width: 860px)");
     expect(css).toContain("@media print");
+    // A term's box takes no room until it is shown: one that waited, laid out, widened a narrow page.
+    expect(css).toContain(".def { display: none;");
     expect(read("index.html")).toContain("family=Pixelify+Sans");
   });
 
@@ -165,22 +180,22 @@ describe("the writers' packs", () => {
     vi.doMock("../src/wiki/articles/index.js", async () => {
       const real = await vi.importActual<typeof import("../src/wiki/articles/index.js")>("../src/wiki/articles/index.js");
       const kit = await vi.importActual<typeof import("../src/wiki/kit.js")>("../src/wiki/kit.js");
-      const board = () =>
-        kit.article({ id: "load-board", section: "market", title: "The load board", summary: "Where loads are posted.", level: "game", body: [kit.p(`See ${kit.link("price-a-bid")} and ${kit.link("fuel", "fuel")}.`)] });
-      const pack = { default: [board] };
-      return { ...real, PACKS: [pack], writtenSources: () => [...real.ARTICLES, ...real.packArticles(pack)] };
+      const rates = () =>
+        kit.article({ id: "how-rates-are-set", section: "market", title: "How rates are set", summary: "Where a lane's pay comes from.", level: "game", body: [kit.p(`See ${kit.link("price-a-bid")} and ${kit.link("fuel", "fuel")}.`)] });
+      const pack = { default: [rates] };
+      return { ...real, PACKS: [...real.PACKS, pack], writtenSources: () => [...real.writtenSources(), ...real.packArticles(pack)] };
     });
     const site = await import("../src/wiki/site.js");
     const built = site.buildWiki();
     expect(built.problems).toEqual([]);
-    const page = built.pages.find((p) => p.article.id === "load-board")!;
+    const page = built.pages.find((p) => p.article.id === "how-rates-are-set")!;
     expect(page.standIn).toBe(false);
     expect(page.html).toContain('<span class="soon" title="Still to be written">Price a bid</span>');
     expect(page.html).toContain('<a href="fuel.html">fuel</a>');
-    expect(built.pending).toContain("load-board → price-a-bid");
-    expect(built.moved.get("board")).toBe("load-board");
+    expect(built.pending).toContain("how-rates-are-set → price-a-bid");
+    expect(built.moved.get("rates")).toBe("how-rates-are-set");
     const { files } = site.renderWiki({ themes });
-    expect(files["board.html"]).toContain('location.replace("load-board.html"+location.hash)');
+    expect(files["rates.html"]).toContain('location.replace("how-rates-are-set.html"+location.hash)');
     vi.doUnmock("../src/wiki/articles/index.js");
   });
 
@@ -199,13 +214,13 @@ describe("the writers' packs", () => {
     const g = await import("../src/wiki/glossary.js");
     const before = g.glossary(GAME_CONFIG).length;
     g.GLOSSARY_PACKS.push({ terms: (): import("../src/wiki/glossary.js").Term[] => [
-      { id: "bill-of-lading", word: "Bill of lading", def: "The paper that says what is in the trailer.", article: "life-of-a-load" },
+      { id: "test-only-term", word: "Test-only term", def: "A word no pack gives.", article: "life-of-a-load" },
       { id: "deadhead", word: "Deadhead", def: "Miles driven empty.", article: "lanes-and-empty-miles" },
     ] });
     const of = g.glossaryOf(GAME_CONFIG);
     expect(of.terms.length).toBe(before + 1);
     expect(of.terms.find((t) => t.id === "deadhead")!.def).toBe("Miles driven empty.");
-    expect(of.replaced).toEqual(["deadhead"]);
+    expect(of.replaced).toContain("deadhead");
     g.GLOSSARY_PACKS.push({ more: [{ id: "deadhead", word: "Deadhead", def: "Again.", article: "lanes-and-empty-miles" }] });
     expect(g.glossaryOf(GAME_CONFIG).problems).toEqual(['Two glossary packs give the term "deadhead"']);
     g.GLOSSARY_PACKS.length = 0;
