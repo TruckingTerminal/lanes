@@ -8,6 +8,8 @@ export const H = {
   choose: (_name: string, _hub: string, _start: StartKind, _look?: "m" | "f"): void => {},
   backToLive: (): void => {},
   backToTest: (): void => {},
+  /** The title's Back: into the game that stands behind it. */
+  backToGame: (): void => {},
   openWorld: (): void => {},
   takeover: (): void => {},
   join: (_name: string, _hub: string, _look?: "m" | "f"): void => {},

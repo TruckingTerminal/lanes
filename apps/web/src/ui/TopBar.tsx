@@ -23,6 +23,9 @@ import { Window } from "./Window.js";
 import { bookStates } from "./panels/Brokerage.js";
 import { DESK } from "../copy-broker.js";
 import { TILE_WINDOW } from "../office.js";
+import { openReport } from "./Walkthrough.js";
+import { help, type HelpKey } from "../helplines.js";
+import { BackButton } from "./Back.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
@@ -58,7 +61,7 @@ export function TopBar(): JSX.Element {
       <CompanySwitch />
       {/* On a laptop, the company's mark and name lead the bar (a tap opens Company); with two, the switch names it. */}
       {c && !hasTwo(g) ? (
-        <button type="button" class="coname-bar laptop-only" title={c.name} onClick={() => setTab("company")}>
+        <button type="button" class="coname-bar laptop-only" {...help("top.company", { arg: c.name })} onClick={() => setTab("company")}>
           <KitIcon name="company" size={32} />
           <span class="coname">{c.name}</span>
         </button>
@@ -75,7 +78,7 @@ export function TopBar(): JSX.Element {
       {/* The player's long runs, item 9 (a bare "AUTHORITY REVOKED"): the pill says why (the authority's own record, its
           last line) and opens Company, where the record is. */}
       {c && c.authority.status !== "active" ? (
-        <button type="button" class="badge alert authpill" title={FIXES.authorityWhy(authorityLast(c))} aria-label={FIXES.authorityWhy(authorityLast(c))} onClick={() => setTab("company")}>
+        <button type="button" class="badge alert authpill" aria-label={FIXES.authorityWhy(authorityLast(c))} {...help(c.authority.status === "revoked" ? "top.authRevoked" : "top.authSuspended")} onClick={() => setTab("company")}>
           {c.authority.status === "revoked" ? "Authority revoked" : "Suspended"}
         </button>
       ) : null}
@@ -129,12 +132,14 @@ function CompanySwitch(): JSX.Element | null {
   ];
   return (
     <span class="needswrap" ref={wrap}>
-      <button type="button" class={cls("coswitch", `co-${kind}`)} aria-label={BROKERAGE.chipLabel(c.name)} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" class={cls("coswitch", `co-${kind}`)} aria-label={BROKERAGE.chipLabel(c.name)} aria-expanded={open} {...help(open ? "top.listClose" : "top.switch")} onClick={() => setOpen(!open)}>
         <KitIcon name="switch-32" size={32} />
         <span class="coname">{BROKERAGE.chipLaptop(c.name)}</span>
       </button>
       {open ? (
-        <div class="needslist colist" role="menu" aria-label={BROKERAGE.sheetTitle}>
+        <div class="needslist colist">
+          <ListHead title={BROKERAGE.sheetTitle} close={() => setOpen(false)} />
+          <div class="listrows" role="menu" aria-label={BROKERAGE.sheetTitle}>
           {rows.map(([k, co], i) => {
             const bal = g.w.ledger.balance(companyAccount(co.id));
             const waits = waiting().filter((n) => n.company === k).length;
@@ -146,6 +151,7 @@ function CompanySwitch(): JSX.Element | null {
                 class={cls("corow", `co-${k}`, k === kind && "on")}
                 style={{ "--i": i } as JSX.CSSProperties}
                 aria-current={k === kind ? "true" : undefined}
+                {...help(k === kind ? "top.switchHere" : "top.switchTo", { arg: co.name })}
                 onClick={() => {
                   setOpen(false);
                   switchCompany(k);
@@ -166,9 +172,23 @@ function CompanySwitch(): JSX.Element | null {
               </button>
             );
           })}
+          </div>
         </div>
       ) : null}
     </span>
+  );
+}
+
+/**
+ * The head of a list that opens from the bar (the two companies, Needs you, the phone's speeds): its name and a Close at
+ * its left, the visible way to shut it beside a tap outside and Esc. The list closes on its own Esc (main.tsx OWN_ESC).
+ */
+function ListHead({ title, close }: { title: string; close: () => void }): JSX.Element {
+  return (
+    <div class="listhead">
+      <BackButton kind="close" onBack={close} />
+      <span class="label">{title}</span>
+    </div>
   );
 }
 
@@ -195,17 +215,19 @@ function NeedsButton(): JSX.Element {
   const tap = () => (list.length === 1 && !open ? openNeed(list[0]!, () => setOpen(true)) : setOpen(!open));
   return (
     <span class="needswrap" ref={wrap}>
-      <button type="button" class="alertdot" aria-label={NEEDS.badge(list.length)} aria-expanded={list.length > 1 || open ? open : undefined} onClick={tap}>
+      <button type="button" class="alertdot" aria-label={NEEDS.badge(list.length)} aria-expanded={list.length > 1 || open ? open : undefined} {...help(open ? "top.listClose" : list.length === 1 ? "top.needsOne" : "top.needs")} onClick={tap}>
         {list.length}
       </button>
       {open && list.length > 0 ? (
         <div class="needslist" role="group" aria-label={NEEDS.title}>
+          <ListHead title={NEEDS.title} close={() => setOpen(false)} />
           {list.map((n) => (
             <div class="needrow" key={n.key} data-key={n.key}>
               <KitIcon name={n.company === "brokerage" ? "book" : n.icon} size={16} />
               <button
                 type="button"
                 class="needline"
+                {...help("top.needLine")}
                 onClick={() => {
                   setOpen(false);
                   openNeed(n);
@@ -228,7 +250,7 @@ function NeedsButton(): JSX.Element {
                   }}
                 >
                   {(tap) => (
-                    <Btn sm primary class="needact" onClick={tap}>
+                    <Btn sm primary class="needact" help="top.needActAsk" helpArg={n.button} onClick={tap}>
                       {n.button}
                     </Btn>
                   )}
@@ -238,6 +260,8 @@ function NeedsButton(): JSX.Element {
                   sm
                   primary
                   class="needact"
+                  help="top.needAct"
+                  helpArg={n.button}
                   onClick={(ev: MouseEvent) => {
                     setOpen(false);
                     if (n.company && S.game && kindInView(S.game) !== n.company) switchCompany(n.company);
@@ -252,6 +276,8 @@ function NeedsButton(): JSX.Element {
                 <Btn
                   sm
                   class="needact"
+                  help="top.needSecond"
+                  helpArg={n.second.button}
                   onClick={(ev: MouseEvent) => {
                     setOpen(false);
                     if (n.company && S.game && kindInView(S.game) !== n.company) switchCompany(n.company);
@@ -304,7 +330,7 @@ function Speeds(): JSX.Element {
       {/* One joined control, the speed in play lit; each with its key (space pauses, 1 to 4 set the speed: main.tsx). */}
       <div class="speeds speedseg laptop-only" role="group" aria-label="Test world speed">
         {SPEEDS.map((sp, i) => (
-          <button type="button" key={sp.icon} class={cls("segbtn", S.speed === i && "on")} aria-pressed={S.speed === i} title={`${S.speed === i ? `${sp.title} (now)` : sp.title} (${i === 0 ? "space" : i})`} onPointerDown={i === 0 ? pauseOnPress : undefined} onClick={() => setSpeed(i)}>
+          <button type="button" key={sp.icon} class={cls("segbtn", S.speed === i && "on")} aria-pressed={S.speed === i} {...help(SPEED_HELP[i]!, { arg: sp.label })} onPointerDown={i === 0 ? pauseOnPress : undefined} onClick={() => setSpeed(i)}>
             <span class="spname">{sp.label}</span>
             <span class="spshort" aria-hidden="true">{SPEED_SHORT[i]}</span>
             <kbd class="segkey" aria-hidden="true">{i === 0 ? "␣" : i}</kbd>
@@ -338,11 +364,13 @@ export function SpeedPicker(): JSX.Element {
   const now = SPEEDS[S.speed]!;
   return (
     <span class="speedwrap" ref={wrap}>
-      <button type="button" class="btn sm tap40 speedpick phone-only" title={now.title} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" class="btn sm tap40 speedpick phone-only" aria-haspopup="menu" aria-expanded={open} {...help(open ? "top.listClose" : "top.speedPick", { arg: now.label })} onClick={() => setOpen(!open)}>
         {now.label}
       </button>
       {open ? (
-        <div class="speedlist" role="menu" aria-label={SPEED_WORDS.list}>
+        <div class="speedlist">
+          <ListHead title={SPEED_WORDS.list} close={() => setOpen(false)} />
+          <div class="listrows" role="menu" aria-label={SPEED_WORDS.list}>
           {SPEEDS.map((sp, i) => (
             <button
               type="button"
@@ -350,6 +378,7 @@ export function SpeedPicker(): JSX.Element {
               key={sp.icon}
               aria-checked={S.speed === i}
               class={cls("speedrow", i === 0 && "pause", S.speed === i && "on")}
+              {...help(SPEED_HELP[i]!, { arg: sp.label })}
               onPointerDown={i === 0 ? pauseOnPress : undefined}
               onClick={() => {
                 setSpeed(i);
@@ -360,6 +389,7 @@ export function SpeedPicker(): JSX.Element {
               {S.speed === i ? <span class="label">{SPEED_WORDS.now}</span> : null}
             </button>
           ))}
+          </div>
         </div>
       ) : null}
     </span>
@@ -367,30 +397,39 @@ export function SpeedPicker(): JSX.Element {
 }
 /** The picker's words. */
 const SPEED_WORDS = { list: "Test world speed", pause: "Pause", now: "Now" };
+/** Each speed's help line, in SPEEDS' order. */
+const SPEED_HELP: HelpKey[] = ["top.speed.pause", "top.speed.live", "top.speed.minute", "top.speed.six", "top.speed.two"];
 
 /** The ≡ menu's rows in order (the Motion setting sits after full screen): each its words, its drawn icon and its action. */
-export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean }): { key: string; label: string; icon: MarkName; run: () => void }[] {
-  const rows: { key: string; label: string; icon: MarkName; run: () => void }[] = [{ key: "title", label: "Title screen", icon: "title", run: H.showMenu }];
-  if (o.fs) rows.push({ key: "fs", label: o.fsOn ? "Exit full screen" : "Full screen", icon: o.fsOn ? "unfull" : "full", run: toggleFullscreen });
+export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean }): { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] {
+  const rows: { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] = [{ key: "title", label: "Title screen", icon: "title", help: "menu.title", run: H.showMenu }];
+  if (o.fs) rows.push({ key: "fs", label: o.fsOn ? "Exit full screen" : "Full screen", icon: o.fsOn ? "unfull" : "full", help: o.fsOn ? "title.exitFullScreen" : "title.fullScreen", run: toggleFullscreen });
   rows.push({
     key: "report",
     label: "Report a bug or an idea",
     icon: "report",
-    run: () => {
-      S.reportKind = "bug";
-      S.reporting = true;
-      bumpData();
-    },
+    help: "menu.report",
+    run: () => openReport("bug"),
   });
-  if (o.backToLive) rows.push({ key: "live", label: "Back to the live world", icon: "back", run: H.backToLive });
+  if (o.backToLive) rows.push({ key: "live", label: "Back to the live world", icon: "back", help: "menu.live", run: H.backToLive });
   return rows;
 }
 
 /**
  * "≡": the title screen, full screen and the report form (and, for the owner in a test world, the way back to the live
- * one). Page batch P33: rows of 44 px, each with its drawn icon, lit on hover and on keyboard focus.
+ * one). Page batch P33: rows of 44 px, each with its drawn icon, lit on hover and on keyboard focus. Its way back is its
+ * own button, which shows a cross while the menu is open; a press outside it closes it too, and Esc (main.tsx escapeTop),
+ * which hands focus back to the button.
  */
-function Menu(): JSX.Element {
+export function Menu(): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && wrap.current.removeAttribute("open");
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   const close = (ev: MouseEvent) => (ev.currentTarget as HTMLElement).closest("details")?.removeAttribute("open");
   const rows = menuRows({ fs: fsEnabled(), fsOn: fsActive(), backToLive: S.game?.kind === "test" && Boolean(S.live) });
   const row = (r: (typeof rows)[number]) => (
@@ -398,6 +437,7 @@ function Menu(): JSX.Element {
       type="button"
       class="menurow"
       key={r.key}
+      {...help(r.help)}
       onClick={(ev) => {
         close(ev);
         r.run();
@@ -408,9 +448,9 @@ function Menu(): JSX.Element {
     </button>
   );
   return (
-    <details class="menudd">
-      <summary class="btn sm tap40" aria-label="Menu">
-        <PixelMark name="menu" />
+    <details class="menudd" ref={wrap} onToggle={(ev) => setOpen((ev.currentTarget as HTMLDetailsElement).open)}>
+      <summary class="btn sm tap40" aria-label={open ? "Close the menu" : "Menu"} aria-expanded={open} {...help(open ? "menu.close" : "menu.open")}>
+        <PixelMark name={open ? "close" : "menu"} />
       </summary>
       <div class="menudd-list">
         {rows.filter((r) => r.key === "title" || r.key === "fs").map(row)}
@@ -434,7 +474,7 @@ function CostChip(): JSX.Element | null {
   if (!chip) return null;
   // Page batch P13, item 4: two costs are named with their figures (moneymotion.ts costChipText).
   return (
-    <button type="button" class="costchip" key={chip.at} onClick={() => setTab("money")}>
+    <button type="button" class="costchip" key={chip.at} {...help("top.costChip")} onClick={() => setTab("money")}>
       {costChipText(chip)}
     </button>
   );
@@ -467,7 +507,7 @@ export function MotionChoice({ now, pick }: { now: Motion; pick: (m: Motion) => 
       </span>
       <div class="seg motionseg">
         {MOTIONS.map((m) => (
-          <button type="button" key={m} class={cls("segbtn", now === m && "on")} aria-pressed={now === m} onClick={() => pick(m)}>
+          <button type="button" key={m} class={cls("segbtn", now === m && "on")} aria-pressed={now === m} {...help(`menu.motion.${m}`)} onClick={() => pick(m)}>
             {MENUS.motionChoice[m]}
           </button>
         ))}
@@ -501,7 +541,7 @@ export function SoundChoice({ now, pick }: { now: SoundLevel; pick: (l: SoundLev
       </span>
       <div class="seg motionseg">
         {SOUND_LEVELS.map((l) => (
-          <button type="button" key={l} class={cls("segbtn", now === l && "on")} aria-pressed={now === l} onClick={() => pick(l)}>
+          <button type="button" key={l} class={cls("segbtn", now === l && "on")} aria-pressed={now === l} {...help(`menu.sound.${l}`)} onClick={() => pick(l)}>
             {MENUS.soundChoice[l]}
           </button>
         ))}
@@ -528,6 +568,7 @@ function RadioSetting(): JSX.Element {
             key={String(v)}
             class={cls("segbtn", on === v && "on")}
             aria-pressed={on === v}
+            {...help(v ? "menu.radio.on" : "menu.radio.off")}
             onClick={() => {
               setRadioOn(v);
               bumpData();

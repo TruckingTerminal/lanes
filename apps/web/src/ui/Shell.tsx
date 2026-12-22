@@ -12,6 +12,8 @@ import { Julia } from "./Walkthrough.js";
 import { MapView } from "./MapRegion.js";
 import { Nav, RackBody, SideRack } from "./Rack.js";
 import { TopBar } from "./TopBar.js";
+import { help } from "../helplines.js";
+import { PRESS_MS } from "../helptip.js";
 
 /**
  * The game screen, as regions (the top bar, the map, the rack, the ticker, the toast) that a layout places.
@@ -136,7 +138,7 @@ function Sheet(): JSX.Element {
   useData();
   const el = useRef<HTMLElement>(null);
   // The drag in progress: where it started, the sheet's height then, and its height now (null until it moves).
-  const drag = useRef<{ y: number; h: number; now: number | null } | null>(null);
+  const drag = useRef<{ y: number; h: number; now: number | null; at: number; touch: boolean } | null>(null);
   const [live, setLive] = useState<number | null>(null);
   const room = () => (el.current?.parentElement ? roomPx(el.current.parentElement) : window.innerHeight - 100);
   // The map keeps what it centres on above the sheet once the sheet settles (and nothing hidden when it goes).
@@ -213,7 +215,7 @@ function Sheet(): JSX.Element {
     } catch {
       /* no capture for this pointer: the drag still follows it over the handle */
     }
-    drag.current = { y: ev.clientY, h: el.current?.getBoundingClientRect().height ?? stopPx(S.sheet, room()), now: null };
+    drag.current = { y: ev.clientY, h: el.current?.getBoundingClientRect().height ?? stopPx(S.sheet, room()), now: null, at: ev.timeStamp, touch: ev.pointerType === "touch" };
   };
   const move = (ev: PointerEvent) => {
     const d = drag.current;
@@ -223,12 +225,14 @@ function Sheet(): JSX.Element {
     d.now = Math.max(stopPx("strip", room()), Math.min(stopPx("full", room()), d.h + dy));
     setLive(d.now);
   };
-  const up = () => {
+  const up = (ev: PointerEvent) => {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
     setLive(null);
     if (d.now === null) {
+      // A finger held still for the help bubble's time read the handle's help (helptip.ts): that press doesn't fold it.
+      if (d.touch && ev.timeStamp - d.at >= PRESS_MS) return;
       setSheet(S.sheet === "strip" ? "half" : "strip");
       return;
     }
@@ -238,7 +242,29 @@ function Sheet(): JSX.Element {
   };
   return (
     <section ref={el} class={cls("sheet", S.sheet, `ontab-${S.tab}`, strip && "mapstrip", live !== null && "dragging")} style={live !== null ? { height: `${live}px` } : undefined} aria-label="Panel">
-      <div class="sheethandle" role="button" aria-label="Drag to resize; tap to open or close" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div
+        class="sheethandle"
+        role="button"
+        tabIndex={0}
+        aria-label="Drag to resize; tap to open or close"
+        aria-expanded={S.sheet !== "strip"}
+        {...help("shell.handle")}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onKeyDown={(ev) => {
+          // Enter or Space opens or folds it, as a tap does; the arrows raise and lower it a stop.
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            setSheet(S.sheet === "strip" ? "half" : "strip");
+          } else if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
+            ev.preventDefault();
+            const i = STOPS.indexOf(S.sheet) + (ev.key === "ArrowUp" ? 1 : -1);
+            setSheet(STOPS[Math.max(0, Math.min(STOPS.length - 1, i))]!);
+          }
+        }}
+      >
         <span class="grip" aria-hidden="true" />
         <span class="sheetline">{sheetLine()}</span>
       </div>
@@ -367,6 +393,7 @@ function OneToast({ t }: { t: NonNullable<typeof S.toast> }): JSX.Element {
     <button
       type="button"
       class="toast rich"
+      {...help("shell.toast")}
       onClick={() => {
         toastGone(t);
         go();

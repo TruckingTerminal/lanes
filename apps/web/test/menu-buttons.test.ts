@@ -144,7 +144,7 @@ describe("the title's main plate", () => {
     expect(subParts(p.sub)).toEqual({ lead: "Mesa Lantern Freight", tail: " · Thu Jan 11" });
     // A company name with its own " · " keeps it; the day is the line's last part.
     expect(subParts("A · B Haulage · Mon Feb 2")).toEqual({ lead: "A · B Haulage", tail: " · Mon Feb 2" });
-    const v = TitleMain({ text: p.head, sub: p.sub, label: full, onClick: () => undefined }) as VNode<Record<string, unknown>>;
+    const v = TitleMain({ text: p.head, sub: p.sub, label: full, onClick: () => undefined, helpKey: "title.continue" }) as VNode<Record<string, unknown>>;
     expect(v.type).toBe("button");
     expect(v.props["aria-label"]).toBe(full);
     expect(v.props.class).toBe("btn primary titlemain");
@@ -162,35 +162,35 @@ describe("the title's main plate", () => {
 
   it("each state is the same plate; the ones that wait are calm (the plum plate with three dots), never the disabled grey", () => {
     const app = src("ui", "App.tsx");
-    expect(app).toContain("<TitleMain wait text={LOGIN.connecting} />");
-    expect(app).toContain("<TitleMain wait text={LOGIN.notOpen} />");
-    expect(app).toContain("<TitleMain wait text={LOGIN.update} title={LOGIN.updateHover(m.theirs, RULESET)} />");
-    expect(app).toContain("<TitleMain text={LOGIN.signIn} onClick={H.retry} />");
-    expect(app).toContain("<TitleMain text={LOGIN.enter} onClick={H.enterWorld} />");
-    expect(app).toContain("<TitleMain text={LOGIN.openWorld} onClick={H.openWorld} />");
-    expect(app).toContain("<TitleMain text={LOGIN.newTest} onClick={H.openTest} />");
+    expect(app).toContain('<TitleMain wait text={LOGIN.connecting} helpKey="title.connecting" />');
+    expect(app).toContain('<TitleMain wait text={LOGIN.notOpen} helpKey="title.notOpen" />');
+    expect(app).toContain('<TitleMain wait text={LOGIN.update} shut={LOGIN.updateHover(m.theirs, RULESET)} helpKey="title.update" />');
+    expect(app).toContain('<TitleMain text={LOGIN.signIn} onClick={H.retry} helpKey="title.signIn" />');
+    expect(app).toContain('<TitleMain text={LOGIN.enter} onClick={H.enterWorld} helpKey="title.enter" />');
+    expect(app).toContain('<TitleMain text={LOGIN.openWorld} onClick={H.openWorld} helpKey="title.openWorld" />');
+    expect(app).toContain('<TitleMain text={LOGIN.newTest} onClick={H.openTest} helpKey="title.newTest" />');
     expect(app).toContain('<p class="starting titlemain wait" role="status">');
-    const w = TitleMain({ wait: true, text: LOGIN.connecting }) as VNode<Record<string, unknown>>;
+    const w = TitleMain({ wait: true, text: LOGIN.connecting, helpKey: "title.connecting" }) as VNode<Record<string, unknown>>;
     expect(w.props.class).toBe("btn primary titlemain wait");
     expect(w.props.disabled).toBe(true);
     expect(nodes(w).find((n) => n.type === PixelMark)?.props.name).toBe("wait");
     expect(page).toContain(".titleaction .titlemain.wait { --pl: var(--plate-title-wait); color: var(--plate-on-dark);");
     // Unreachable: the words large and Retry under them, its name the whole sentence.
     expect(continueParts(LOGIN.unreachable)).toEqual({ head: "Can't reach the world", sub: "Retry" });
-    expect(app).toContain("<TitleMain text={p.head} sub={p.sub} label={LOGIN.unreachable} onClick={H.retry} />");
+    expect(app).toContain('<TitleMain text={p.head} sub={p.sub} label={LOGIN.unreachable} onClick={H.retry} helpKey="title.retry" />');
   });
 
   it("the second actions sit under it in the plum plate; the replace question is a panel with Replace it in brick and Keep it in plum", () => {
     const app = src("ui", "App.tsx");
-    expect(app).toContain("{current ? <Btn onClick={() => setConfirm(true)}>{LOGIN.newTest}</Btn> : null}");
-    expect(app).toContain("{S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}");
-    expect(app).toContain("<Btn onClick={H.showTestMenu}>{LOGIN.testWorld}</Btn>");
+    expect(app).toContain('{current ? <Btn onClick={() => setConfirm(true)} help="title.newTestAsk" helpArg={current.name}>{LOGIN.newTest}</Btn> : null}');
+    expect(app).toContain('{S.live ? <Btn onClick={H.backToLive} help="title.backToLive">Back to the live world</Btn> : null}');
+    expect(app).toContain('<Btn onClick={H.showTestMenu} help="title.testWorld">{LOGIN.testWorld}</Btn>');
     expect(app).toContain('<div class="titlepanel titleask" role="group" aria-label={LOGIN.replaces(current.name)}>');
-    expect(app).toContain("<Btn danger onClick={H.openTest}>{LOGIN.replace}</Btn>");
-    expect(app).toContain("<Btn onClick={() => setConfirm(false)}>{LOGIN.keep}</Btn>");
+    expect(app).toContain('<Btn danger onClick={H.openTest} help="title.replace" helpArg={current.name}>{LOGIN.replace}</Btn>');
+    expect(app).toContain('<Btn onClick={() => setConfirm(false)} help="title.keep" helpArg={current.name}>{LOGIN.keep}</Btn>');
     expect(page).toContain(".titlepanel { width: min(100%, 460px);");
     // The corner: full screen only, a 40 px plate with the drawn corners.
-    expect(app).toContain('<Btn sm class="fsbtn" title={LOGIN.fullScreen} label={LOGIN.fullScreen} onClick={toggleFullscreen}>');
+    expect(app).toContain('<Btn sm class="fsbtn" label={fsActive() ? "Exit full screen" : LOGIN.fullScreen} help={fsActive() ? "title.exitFullScreen" : "title.fullScreen"} onClick={toggleFullscreen}>');
     expect(page).toContain(".titlemenu .fsbtn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; }");
   });
 });

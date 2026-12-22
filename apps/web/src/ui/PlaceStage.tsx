@@ -12,6 +12,7 @@ import { clockMin, S, selectTruck, setTab, truckNo, useData } from "../state.js"
 import { PLACE } from "../copy-place.js";
 import { bandOf, type Band } from "./CityPicture.js";
 import { Window } from "./Window.js";
+import { help } from "../helplines.js";
 
 /**
  * The company's place as one picture: the yard's painting (the truck stop's without a yard) graded for the hour by its
@@ -425,7 +426,7 @@ export function PlaceStage({ c, compact }: { c: Company; compact?: boolean }): J
                 class={cls("placespot", st.home && "home")}
                 style={{ left: `${(truckX(st, scene.pitch) + 8) * k}px`, top: `${(st.y - 84) * k}px`, width: `${112 * k}px`, height: `${86 * k}px` }}
                 aria-label={PLACE.spot(st.no, st.home)}
-                title={PLACE.spot(st.no, st.home)}
+                {...help("place.spot", { arg: `Truck ${st.no}` })}
                 onClick={() => open(st.t!)}
               >
                 {st.home ? <b class="placeno">{st.no}</b> : null}

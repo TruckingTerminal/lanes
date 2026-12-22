@@ -31,6 +31,7 @@ import { WINDOWS } from "../../copy-windows.js";
 import { reputationLine } from "../../reputationui.js";
 import { deferredConfirmLine, deferredWeekLine } from "../../ruleslines.js";
 import { WeeksAllThree } from "../NearGoals.js";
+import { help } from "../../helplines.js";
 
 const crowdWord = (r: number): string => (r >= 1.5 ? "crowded" : r >= 1.1 ? "busy" : r >= 0.75 ? "fair share" : "wide open");
 
@@ -154,7 +155,7 @@ export function Company(): JSX.Element {
       {c.role === "carrier" ? <RecordsCard c={c} day={day} /> : null}
       {c.role === "carrier" ? <TrophyWall c={c} day={day} /> : null}
       <details class="fold mfold">
-        <summary>
+        <summary {...help("company.fold.reputation")}>
           <b>{HQ.reputation}</b>
           <span class="muted">
             {pct(c.reputation)} · level {level}
@@ -173,7 +174,7 @@ export function Company(): JSX.Element {
       </details>
       {/* Open by itself while anything there is wrong: a Needs row points into it. */}
       <details class="fold mfold" open={a.status !== "active" || c.safety.alerts.length > 0 || c.safety.rating === "conditional" || c.safety.rating === "unsatisfactory"}>
-        <summary>
+        <summary {...help("company.fold.safety")}>
           <b>{HQ.safety}</b>
           <span class={a.status === "active" && !c.safety.alerts.length ? "muted" : "bad"}>
             {a.status === "active" ? "Active" : a.status === "suspended" ? "Suspended" : "Revoked"} · {ratingLabel(c)}
@@ -182,14 +183,14 @@ export function Company(): JSX.Element {
         <RecordCard c={c} />
       </details>
       <details class="fold mfold" open={offers + tenders > 0}>
-        <summary>
+        <summary {...help("company.fold.contracts")}>
           <b>{HQ.contracts}</b>
           <span class={offers + tenders ? "warn" : "muted"}>{tenders ? `${tenders} tender${tenders > 1 ? "s" : ""} waiting` : HQ.contractsShort(activeContracts(w, c.id).length, offers)}</span>
         </summary>
         <ContractsCard c={c} />
       </details>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("company.fold.insurance")}>
           <b>{HQ.insurance}</b>
           <span class="muted">
             {ins.total < 0.5 && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc") ? HQ.lessorCovers : `${fd(ins.total)} FD a week · renews ${shortDate(c.insurance.renewDay)}`}
@@ -198,7 +199,7 @@ export function Company(): JSX.Element {
         <InsuranceCard c={c} />
       </details>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("company.fold.home")}>
           <b>{HQ.home}</b>
           <span class="muted">
             {w.net.hubs[c.homeHub]!.name} · {crowdWord(crowd)}
@@ -207,7 +208,7 @@ export function Company(): JSX.Element {
         <HomeCard c={c} />
       </details>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("company.fold.worth")}>
           <b>{INTEL.netWorth}</b>
           <span class="muted">{fd(netWorthFd(w, c))} FD</span>
         </summary>
@@ -221,7 +222,7 @@ export function Company(): JSX.Element {
       </details>
       {/* Every company lives on Intel now (specs/intel-ux.md): by Miles, in counts and bands, never worth. */}
       <nav class="morelist" aria-label={INTEL.title}>
-        <button type="button" class="morerow" onClick={() => openIntel({ sort: "miles" })}>
+        <button type="button" class="morerow" {...help("company.intel")} onClick={() => openIntel({ sort: "miles" })}>
           <span>{INTEL.everyCompany}</span>
         </button>
       </nav>
@@ -270,10 +271,10 @@ function BrokerCompany({ c, day }: { c: CompanyT; day: number }): JSX.Element {
           ]}
         />
         <p class="muted small">{HQ.creditWhy}</p>
-        <Btn sm onClick={() => setTab("finance")}>{HQ.creditGo}</Btn>
+        <Btn sm help="company.creditGo" onClick={() => setTab("finance")}>{HQ.creditGo}</Btn>
       </Card>
       <nav class="morelist" aria-label={INTEL.title}>
-        <button type="button" class="morerow" onClick={() => openIntel({ brokers: true, sort: "month" })}>
+        <button type="button" class="morerow" {...help("company.brokersEarned")} onClick={() => openIntel({ brokers: true, sort: "month" })}>
           <span>{BROKERAGE.earnedLink}</span>
         </button>
       </nav>
@@ -394,7 +395,7 @@ function YardStage({ c, day }: { c: CompanyT; day: number }): JSX.Element {
           const where = whereWords(w, c, t);
           const n = truckNo(t.id);
           return (
-            <button type="button" key={t.id} class={cls("hqbay", !home && "out")} aria-label={HQ.open(n, where)} onClick={() => open(t)}>
+            <button type="button" key={t.id} class={cls("hqbay", !home && "out")} aria-label={HQ.open(n, where)} {...help("company.bay", { arg: `Truck ${n}` })} onClick={() => open(t)}>
               {home ? (
                 <span class="hqrig">
                   <Rig eq={t.trailer} scale={scale} alt="" />
@@ -482,7 +483,7 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
 function Plate({ t, fresh, next, on, pick }: { t: Trophy; fresh: boolean; next: boolean; on: boolean; pick: () => void }): JSX.Element {
   const won = t.day !== null;
   return (
-    <button type="button" class={cls("trplate", won ? "won" : "dim", on && "on")} aria-pressed={on} aria-label={`${t.name}: ${won ? HQ.won(shortDate(t.day!)) : t.left}`} onClick={pick}>
+    <button type="button" class={cls("trplate", won ? "won" : "dim", on && "on")} aria-pressed={on} aria-label={`${t.name}: ${won ? HQ.won(shortDate(t.day!)) : t.left}`} {...help("company.trophy", { arg: t.name })} onClick={pick}>
       {fresh ? <i class="trtag new">{HQ.newMark}</i> : next ? <i class="trtag next">{HQ.nextMark}</i> : null}
       <svg class="trmark" width="33" height="33" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
         <path d={markPath(t.mark)} fill="currentColor" />
@@ -540,7 +541,7 @@ function MarketFold({ day, c }: { day: number; c?: CompanyT }): JSX.Element {
   const word = cyc > 1.1 ? "boom" : cyc < 0.9 ? "slump" : "normal";
   return (
     <details class="fold mfold">
-      <summary>
+      <summary {...help("company.fold.market")}>
         <b>{HQ.market}</b>
         <span class="muted">{HQ.marketShort(`demand ${word}`, fuelPrice(w).toFixed(2))}</span>
       </summary>
@@ -567,12 +568,12 @@ function TestWorldRow(): JSX.Element | null {
   return g.kind === "test" ? (
     <div class="row">
       {/* New test world lives on the title screen, not under the record (sprint 3's cheap list). */}
-      {S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}
+      {S.live ? <Btn help="company.backToLive" onClick={H.backToLive}>Back to the live world</Btn> : null}
     </div>
   ) : S.platform.owner ? (
     <>
       <div class="row">
-        <Btn onClick={H.showTestMenu}>Open a test world</Btn>
+        <Btn help="company.openTest" onClick={H.showTestMenu}>Open a test world</Btn>
       </div>
       <p class="muted small">Only you see this. A test world is a private copy you can pause and speed up; the live world keeps running meanwhile.</p>
     </>
@@ -707,7 +708,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
       <p class="muted small">{POLICY.lead}</p>
       <div class="row">
         <Label for="pol-hos">Driving hours</Label>
-        <select id="pol-hos" defaultValue={p.hos}>
+        <select id="pol-hos" defaultValue={p.hos} {...help("company.policy.hours")}>
           <option value="legal">Legal: {legalH} h a day</option>
           <option value="hot">{overH} h on hot loads</option>
           <option value="always">{overH} h every day</option>
@@ -716,7 +717,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
       <p class="muted small">{lineUnder("hos")}</p>
       <div class="row">
         <Label for="pol-speed">Speed</Label>
-        <select id="pol-speed" defaultValue={p.speed}>
+        <select id="pol-speed" defaultValue={p.speed} {...help("company.policy.speed")}>
           <option value="legal">Legal pace</option>
           <option value="hot">{fast} mph on hot loads</option>
           <option value="always">{fast} mph always</option>
@@ -725,14 +726,14 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
       <p class="muted small">{lineUnder("speed")}</p>
       <div class="row">
         <Label for="pol-maint">Maintenance</Label>
-        <select id="pol-maint" defaultValue={p.maintenance}>
+        <select id="pol-maint" defaultValue={p.maintenance} {...help("company.policy.maint")}>
           <option value="full">Full</option>
           <option value="deferred">Deferred: {pct(1 - cfg.safety.maintenance.deferredCostMult)} cheaper, defects build up</option>
         </select>
       </div>
       {lineUnder("maintenance") ? <p class="muted small">{lineUnder("maintenance")}</p> : null}
       <div class="row">
-        <Btn primary onClick={(ev) => setPolicy(ev)}>
+        <Btn primary help="company.policy.set" onClick={(ev) => setPolicy(ev)}>
           Set policy
         </Btn>
       </div>

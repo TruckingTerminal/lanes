@@ -310,7 +310,7 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     expect(PENDING.cureShort(v.more!)).toBe(`You need ${up(cost.dueFd)} FD more.`);
     expect(PENDING.cureButton(v.due, v.truck)).toBe(`Pay ${up(cost.dueFd)} FD, keep Truck ${truck.id}`);
     const finance = src("ui", "panels", "Finance.tsx");
-    expect(finance).toContain("<Btn primary disabled={v.more !== null} onClick={tap}>");
+    expect(finance).toContain('<Btn primary disabled={v.more !== null} help="finance.cure" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>');
     expect(finance).toContain('{ type: "cure_loan", loanId: cure.loanId }');
     setCash(w, c, cost.dueFd - 40);
     expect(cureWords(w, loanCure(w, loan.id)!, n).more).toBe("40");

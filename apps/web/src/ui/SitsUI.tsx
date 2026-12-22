@@ -14,6 +14,7 @@ import { openLoadOf } from "./WhatNow.js";
 import { recordSent } from "./panels/Dispatcher.js";
 import { act, bumpData, ownerOf, S, toast, truckNo, useData } from "../state.js";
 import { Btn, Card } from "./bits.js";
+import { help } from "../helplines.js";
 import { confirmSpend } from "./Confirm.js";
 import { NoticeLine } from "./LimitsUI.js";
 import { takeExit } from "./WaysOut.js";
@@ -121,24 +122,24 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
             {x.kind === "book" ? (
               // Page batch P7, item 4: Book now's empty miles and cash on a second line. Page batch P9, item 1: the name the
               // line above gives it, when that line names the load (`label`).
-              <Btn primary={i === 0} class={x.facts ? "twoline" : undefined} onClick={(ev) => tap(x, ev)}>
+              <Btn primary={i === 0} class={x.facts ? "twoline" : undefined} onClick={(ev) => tap(x, ev)} help="ways.book">
                 <span>{x.label ?? PENDING.satBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), profitSigned(x.profitFd), x.payFd === null ? null : fdFull(x.payFd))}</span>
                 {x.facts ? <small class="btnnote">{x.facts}</small> : null}
               </Btn>
             ) : x.kind === "bid" ? (
               // Page batch P7, item 6: where bids clear and the break-even on a second line, when the board has the load.
-              <Btn primary={i === 0} class={x.note ? "twoline" : undefined} onClick={(ev) => tap(x, ev)}>
+              <Btn primary={i === 0} class={x.note ? "twoline" : undefined} onClick={(ev) => tap(x, ev)} help="ways.bid">
                 <span>{x.label}</span>
                 {x.note ? <small class="btnnote">{x.note}</small> : null}
               </Btn>
             ) : x.kind === "order" ? (
-              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)}>
+              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)} help="ways.order">
                 <span>{x.label}</span>
                 <small class="btnnote">{x.note}</small>
               </Btn>
             ) : (
               // Page batch P6, A6: the name, then its facts on a second line set apart (and the notice's note under them).
-              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)}>
+              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)} help={x.exit.home ? "ways.runHome" : "ways.run"}>
                 <span>{x.label}</span>
                 <small class="btnnote">{x.facts}</small>
                 {x.note ? <small class="btnnote">{x.note}</small> : null}
@@ -147,7 +148,7 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
           </TwoTapSlot>
         );
       })}
-      {!ways.length ? <Btn onClick={() => waysOut(t)}>{PENDING.waysOutBoard}</Btn> : null}
+      {!ways.length ? <Btn onClick={() => waysOut(t)} help="truck.waysBoard">{PENDING.waysOutBoard}</Btn> : null}
     </div>
   );
 }
@@ -227,6 +228,7 @@ function TapNote({ truckId, k }: { truckId: number; k: string }): JSX.Element | 
       <Btn
         sm
         ghost
+        help="twotap.noteOk"
         onClick={() => {
           S.tapNote = null;
           bumpData();
@@ -260,10 +262,10 @@ export function ConfirmRow({ ask, go, onGo, onCancel }: { ask: string; go: strin
     >
       <p class="small">{ask}</p>
       <div class="row">
-        <button type="button" class="btn" onClick={onCancel}>
+        <button type="button" class="btn" onClick={onCancel} {...help("twotap.cancel")}>
           {PENDING.sitConfirmCancel}
         </button>
-        <button type="button" class="btn primary sitconfirmgo" onClick={onGo}>
+        <button type="button" class="btn primary sitconfirmgo" onClick={onGo} {...help("twotap.go")}>
           {go}
         </button>
       </div>

@@ -243,7 +243,7 @@ describe("page batch P30: Lease it asks once, with the term it binds the company
     // Short of two weeks' rent, the button stays shut, the line beside it.
     const show = src("ui", "panels", "Showroom.tsx");
     expect(show).toContain("need?.short === true ? (");
-    expect(show).toContain("<Btn sm disabled>");
+    expect(show).toContain('<Btn sm disabled help="shop.leaseTake" shut={need.line}>');
     expect(show).toContain("x={leaseTakeTap(w, me(), o)}");
   }, 120_000);
 });

@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { SCREEN_HELP } from "../helptopics.js";
 import { S, setTab } from "../state.js";
 import { firstLoadLocked } from "../tutorial.js";
+import { help } from "../helplines.js";
 
 /**
  * The small "?" beside a screen's title (ui/bits.tsx Panel): it opens the screen's topic in Help, or its page of the
@@ -18,7 +19,7 @@ export function HelpQ(): JSX.Element | null {
       type="button"
       class="helpq"
       aria-label="Help with this screen"
-      title="Help with this screen"
+      {...help("helpq")}
       onClick={() => {
         S.guidePage = to;
         setTab("guide");

@@ -24,6 +24,8 @@ import { WINDOWS } from "../../copy-windows.js";
 import { aheadable, agreement, agreeShown, boardable, bookBar, busyNextLine, clearsTiming, deadlineShutLine, dockShutLine, freeAt, windowLine } from "../../windowsui.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { Btn, Card, Kv } from "../bits.js";
+import { BackRow } from "../Back.js";
+import { help } from "../../helplines.js";
 import { LoadsTable } from "./Loads.js";
 import { scrollBoxesOf } from "../Walkthrough.js";
 import { Fig } from "../Explain.js";
@@ -120,10 +122,10 @@ export function Loads(): JSX.Element {
   // text on a transparent ground). The laptop only: a phone has no table.
   const viewToggle = (
     <div class="seg laptop-only boardview" role="group" aria-label={PENDING.boardViewLabel}>
-      <Btn sm on={!table} onClick={() => setTable(false)}>
+      <Btn sm on={!table} onClick={() => setTable(false)} help="board.cards">
         {PENDING.boardCards}
       </Btn>
-      <Btn sm on={table} onClick={() => setTable(true)}>
+      <Btn sm on={table} onClick={() => setTable(true)} help="board.table">
         {BOARD.table}
       </Btn>
     </div>
@@ -255,7 +257,7 @@ export function Loads(): JSX.Element {
       <BoardHead trucks={trucks} truck={truck} hub={hub} n={takeable} aside={viewToggle}>
         <label class="sortpick">
           <span class="small muted">{BOARD.sortLabel}</span>
-          <select value={sort} onChange={(ev) => setSort((ev.currentTarget as HTMLSelectElement).value as BoardSort)}>
+          <select value={sort} {...help("board.sort")} onChange={(ev) => setSort((ev.currentTarget as HTMLSelectElement).value as BoardSort)}>
             {shownSorts.map((k) => (
               <option key={k} value={k}>
                 {k === "pickup" ? WINDOWS.sortPickup : BOARD.sorts[k as "nearest" | "pay" | "hot"]}
@@ -264,7 +266,7 @@ export function Loads(): JSX.Element {
             {sort === "clears" ? <option value="clears">{LOAD.clearsNear}</option> : null}
           </select>
         </label>
-        <Btn sm on={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
+        <Btn sm on={filterOpen} onClick={() => setFilterOpen(!filterOpen)} help="board.filter">
           {filtersOn ? BOARD.filterOn(filtersOn) : BOARD.filter}
         </Btn>
       </BoardHead>
@@ -274,20 +276,20 @@ export function Loads(): JSX.Element {
             <label class="label" for="bdest">
               {BOARD.destination}
             </label>
-            <input id="bdest" type="text" placeholder={BOARD.destPlaceholder} value={dest} onInput={(ev) => setDest((ev.currentTarget as HTMLInputElement).value)} />
+            <input id="bdest" type="text" {...help("board.dest")} placeholder={BOARD.destPlaceholder} value={dest} onInput={(ev) => setDest((ev.currentTarget as HTMLInputElement).value)} />
           </div>
           <div class="row">
             <div class="field grow">
               <label class="label" for="brpm">
                 {BOARD.minRpm}
               </label>
-              <input id="brpm" type="number" min="0" step="0.05" placeholder="any" value={minRpm || ""} onInput={(ev) => setMinRpm(Number((ev.currentTarget as HTMLInputElement).value) || 0)} />
+              <input id="brpm" type="number" {...help("board.minRpm")} min="0" step="0.05" placeholder="any" value={minRpm || ""} onInput={(ev) => setMinRpm(Number((ev.currentTarget as HTMLInputElement).value) || 0)} />
             </div>
             <div class="field grow">
               <label class="label" for="bmiles">
                 {BOARD.maxMiles}
               </label>
-              <input id="bmiles" type="number" min="0" step="50" placeholder="any" value={maxMiles || ""} onInput={(ev) => setMaxMiles(Number((ev.currentTarget as HTMLInputElement).value) || 0)} />
+              <input id="bmiles" type="number" {...help("board.maxMiles")} min="0" step="50" placeholder="any" value={maxMiles || ""} onInput={(ev) => setMaxMiles(Number((ev.currentTarget as HTMLInputElement).value) || 0)} />
             </div>
           </div>
           <div class="field">
@@ -296,17 +298,17 @@ export function Loads(): JSX.Element {
             </label>
             {/* Page batch P5, S5: the slider's top is the truck's reach itself (345 read 340 on a step of 10 from 0): its
                 steps start at the top's remainder, so the top is one of them. */}
-            <input id="bdh" type="range" min={dhTop % 10} max={dhTop} step="10" value={maxDh} onInput={(ev) => setMaxDh(Number((ev.currentTarget as HTMLInputElement).value))} />
+            <input id="bdh" type="range" {...help("board.maxEmpty")} min={dhTop % 10} max={dhTop} step="10" value={maxDh} onInput={(ev) => setMaxDh(Number((ev.currentTarget as HTMLInputElement).value))} />
           </div>
           <div class="field">
             <label class="label" for="bq">
               {BOARD.query}
             </label>
-            <input id="bq" type="text" placeholder={BOARD.queryPlaceholder} value={query} onInput={(ev) => setQuery((ev.currentTarget as HTMLInputElement).value)} />
+            <input id="bq" type="text" {...help("board.query")} placeholder={BOARD.queryPlaceholder} value={query} onInput={(ev) => setQuery((ev.currentTarget as HTMLInputElement).value)} />
           </div>
           {tabOpen("rates", w, c) ? (
             <div class="row">
-              <Btn sm ghost onClick={() => setTab("rates")}>
+              <Btn sm ghost onClick={() => setTab("rates")} help="board.rates">
                 {BOARD.ratesByHub}
               </Btn>
             </div>
@@ -330,6 +332,7 @@ export function Loads(): JSX.Element {
         <button
           type="button"
           class="newpill"
+          {...help("board.newLoads")}
           onClick={() => {
             for (const r of rows) shown.add(r.l.id);
             bumpData();
@@ -348,12 +351,12 @@ export function Loads(): JSX.Element {
         <div class="stack">
           <p class="muted">{BOARD.nothing(TRAILER_NAME[truck.trailer].toLowerCase(), maxDh, hub, nextRoundHour())}</p>
           <div class="row">
-            <Btn onClick={widen}>{BOARD.widen}</Btn>
+            <Btn onClick={widen} help="board.widen">{BOARD.widen}</Btn>
           </div>
         </div>
       )}
       {sorted.length > listed.length && !more ? (
-        <Btn class="boardmore" onClick={() => setMore(true)}>
+        <Btn class="boardmore" onClick={() => setMore(true)} help="board.more">
           {BOARD.more(Math.min(60, sorted.length) - listed.length)}
         </Btn>
       ) : null}
@@ -377,7 +380,7 @@ function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]
           const free = t.status === "idle" ? BIDRAIL.freeNow : aheadable(w, t) ? BIDRAIL.freeAt(freeAt(w, t).label) : null;
           const pic = truckFrameUrl(2, "mine", t.trailer, "west");
           return (
-            <button key={t.id} type="button" class={cls("truckchip", t.id === truck.id && "on")} aria-pressed={t.id === truck.id} disabled={!can} title={aheadable(w, t) ? WINDOWS.pickerBusy(truckNo(t.id), TRAILER_NAME[t.trailer], freeAt(w, t).label, freeAt(w, t).placeName) : BOARD.truck(truckNo(t.id), TRAILER_NAME[t.trailer])} onClick={() => selectTruck(t.id)}>
+            <button key={t.id} type="button" class={cls("truckchip", t.id === truck.id && "on")} aria-pressed={t.id === truck.id} disabled={!can} {...help("board.truck", { arg: String(truckNo(t.id)), shut: bar ? bar.short : null })} onClick={() => selectTruck(t.id)}>
               {pic ? <img src={pic} alt="" /> : null}
               <span class="tcwords">
                 <b>{BIDRAIL.truckChip(truckNo(t.id))}</b>
@@ -542,7 +545,7 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
   const cold = !r.block && isCold(r.heat);
   const sat = r.block ? null : satShown(w, w.companies[truck.companyId - 1]!, l.dest);
   return (
-    <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} title={`${name(l.origin)} → ${name(l.dest)} · ${place(l.originPlace)} → ${place(l.destPlace)}`}>
+    <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} {...help("board.card")}>
       {pick ? <span class="lcpick">{pick === "best" && pickDayFd !== null ? BIDRAIL.bestPick(profitSigned(pickDayFd)) : PENDING.nextPick[pick]}</span> : null}
       <span class="lctop">
         {r.block ? <span class="lcfig lcunit">{BIDRAIL.cantTake}</span> : <ProfitFigure r={r} />}
@@ -584,7 +587,7 @@ function NonePaysCard({ truck, rows, nothingPays, narrowed, widen }: { truck: Tr
       <p class="small">{BOARD.nonePaysWait(nextRoundHour())}</p>
       {narrowed ? (
         <div class="row">
-          <Btn sm onClick={widen}>
+          <Btn sm onClick={widen} help="board.widen">
             {BOARD.widen}
           </Btn>
         </div>
@@ -684,7 +687,7 @@ function BidsOut(): JSX.Element | null {
                 selectTruck(t.id);
                 openLoad(l.id, el);
               }}
-              title={BOARD.line1(place(l.originPlace), place(l.destPlace), Math.round(l.miles).toLocaleString("en-US"))}
+              {...help("board.bidOut")}
             >
               {/* The menu system §2.3 (batch M1): BID IN lands on the bid's own ticket, in its top corner, clear of the figures. */}
               <Stamp word={MENUS.stampBidIn} id={`bid:${t.id}:${l.id}`} size={40} />
@@ -698,7 +701,7 @@ function BidsOut(): JSX.Element | null {
                 </span>
               </span>
             </button>
-            <Btn sm ghost onClick={() => void withdraw(t)}>
+            <Btn sm ghost onClick={() => void withdraw(t)} help="board.takeBack">
               {BIDRAIL.takeBack}
             </Btn>
           </div>
@@ -754,7 +757,7 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
       {!res.won && res.winning !== null ? (
         <>
           {res.winnerId ? (
-            <button type="button" class="linkrow" onClick={() => openIntel({ card: res.winnerId })}>
+            <button type="button" class="linkrow" onClick={() => openIntel({ card: res.winnerId })} {...help("board.lostTo")}>
               {INTEL.lostTo(w.companies[res.winnerId - 1]?.name ?? "", res.winning.toFixed(2))}
             </button>
           ) : (
@@ -773,12 +776,13 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
       {!res.won && res.why ? <p class="small">{PENDING.lostWhy(res.why)}</p> : null}
       <div class="row resultgo">
         {res.won ? (
-          <Btn primary onClick={close}>
+          <Btn primary onClick={close} help="board.resultOk">
             {ROUND.ok}
           </Btn>
         ) : best ? (
           <Btn
             primary
+            help="board.nextBest"
             onClick={(ev: MouseEvent) => {
               const el = ev.currentTarget as Element;
               close();
@@ -791,6 +795,7 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
         ) : (
           <Btn
             primary
+            help="board.bidAgain"
             onClick={() => {
               close();
               onBidAgain?.();
@@ -800,11 +805,11 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
           </Btn>
         )}
         {waiting > 0 ? (
-          <Btn sm onClick={close}>
+          <Btn sm onClick={close} help="board.nextResult">
             {`${BIDRAIL.skip} · ${BIDRAIL.more(waiting)}`}
           </Btn>
         ) : !res.won && best ? (
-          <Btn sm ghost onClick={close}>
+          <Btn sm ghost onClick={close} help="board.resultOk">
             {ROUND.ok}
           </Btn>
         ) : null}
@@ -1043,7 +1048,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     // Keyed, so it moves rather than mounts again when the main button changes sides (its open row closing says why, in place).
     <TwoTap key="book" t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>
       {(tap) => (
-        <Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap}>
+        <Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap} help="sheet.book" shut={r.block ? blockLine(r.block) : !crewed(truck) ? PENDING.bookNeedsDriver : null}>
           {mainBook ? BIDRAIL.book(signed(r.profitBook)) : BIDRAIL.bookSmall(rateShown(l, l.bookNow))}
         </Btn>
       )}
@@ -1054,11 +1059,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   const redLine = bookRedLine(w, r, truck);
   return (
     <div class="stack loadsheet" ref={top}>
-      <div class="row">
-        <Btn sm ghost onClick={() => openLoad(null)}>
-          ‹ {LOAD.back}
-        </Btn>
-      </div>
+      {/* The way back to the list, at the top left (ui/Back.tsx); Esc does the same. */}
+      <BackRow to={LOAD.back} onBack={() => openLoad(null)} />
       {/* The lane alone: its miles stand on the card right under it, in a face whose figures read. */}
       <h3>{`${place(l.originPlace)} → ${place(l.destPlace)}`}</h3>
       <LeavesLine w={w} r={r} truck={truck} />
@@ -1075,7 +1077,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         <TripStrip w={w} r={r} />
       </div>
       <details class="fold sheetfold">
-        <summary>{LOAD.route}</summary>
+        <summary {...help("sheet.route")}>{LOAD.route}</summary>
         <Kv
           rows={[
             ...routeRows,
@@ -1143,9 +1145,9 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         />
       </Card>
       <details class="fold sheetfold">
-        <summary>{poster ? `${LOAD.shipper} · ${poster.name}` : LOAD.shipper}</summary>
+        <summary {...help("sheet.shipper")}>{poster ? `${LOAD.shipper} · ${poster.name}` : LOAD.shipper}</summary>
         {poster ? (
-          <button type="button" class="linkrow" onClick={() => openIntel({ card: poster.id })}>
+          <button type="button" class="linkrow" onClick={() => openIntel({ card: poster.id })} {...help("sheet.poster")}>
             {poster.name} ›
           </button>
         ) : null}
@@ -1159,7 +1161,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         <SheetStandingLine c={me()} l={l} />
       </details>
       <details class="fold">
-        <summary>{LOAD.more}</summary>
+        <summary {...help("sheet.more")}>{LOAD.more}</summary>
         <Kv
           rows={[
             [LOAD.commodity, k.name],
@@ -1212,7 +1214,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             />
           ) : null}
         <div class="row stepper" hidden={shutsFirst}>
-          <Btn sm disabled={bidShut || (bid !== null && bid <= rail.lo)} onClick={() => step(-0.05)} title="Bid 0.05 lower">
+          <Btn sm disabled={bidShut || (bid !== null && bid <= rail.lo)} onClick={() => step(-0.05)} label="Bid 0.05 lower" help="sheet.down">
             −
           </Btn>
           {/* The figure is typed (the gamer: fifteen taps of ±); held to the range when it's left. */}
@@ -1221,6 +1223,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             inputMode="decimal"
             class="num bidval bidinput"
             aria-label={PENDING.bidFieldLabel}
+            {...help("sheet.bidField")}
             disabled={bidShut}
             value={bidText ?? (bid === null ? "" : bid.toFixed(2))}
             // The player round of 2026-11-24 ("5.5.3030"): focused, the field selects its figure, so typing replaces it.
@@ -1250,7 +1253,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
               if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
             }}
           />
-          <Btn sm disabled={bidShut || (bid !== null && bid >= hi)} onClick={() => step(0.05)} title="Bid 0.05 higher">
+          <Btn sm disabled={bidShut || (bid !== null && bid >= hi)} onClick={() => step(0.05)} label="Bid 0.05 higher" help="sheet.up">
             +
           </Btn>
           {/* QA's M4.5: no "range 2.52–2.52" when the break-even is at or over the ceiling; say no bid pays. */}
@@ -1271,6 +1274,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
                   sm={mainBook}
                   class={mainBook ? "bidother" : "bidmain"}
                   disabled={bidGone || liveBid === null || floorWhy !== null}
+                  help="sheet.bid"
+                  shut={r.block && !r.files ? blockLine(r.block) : bidOut ? PENDING.bidReach(Math.floor(handMi)) : liveBid === null ? (bidWhy ?? PENDING.bidEmpty) : floorWhy}
                   // Batch M1: pressed while the field is being typed in, the field keeps its focus, so a phone's keyboard doesn't
                   // close and drop the pinned row under the finger before the tap ends (rule 4.4); the typed figure is the bid.
                   onPointerDown={(ev) => {
@@ -1285,7 +1290,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           )}
           {mainBook ? null : bookButton}
           {bidHere ? (
-            <Btn ghost sm class="bidother" onClick={() => void withdraw(truck)}>
+            <Btn ghost sm class="bidother" onClick={() => void withdraw(truck)} help="sheet.withdraw">
               {LOAD.withdraw}
             </Btn>
           ) : null}
@@ -1322,6 +1327,7 @@ function PosterChip({ name }: { name: string }): JSX.Element {
       <Btn
         sm
         label={BOARD.showEvery}
+        help="board.showEvery"
         onClick={() => {
           S.boardPoster = null;
           bumpData();

@@ -15,6 +15,8 @@ import { Btn } from "./bits.js";
 import { Julia } from "./Walkthrough.js";
 import { askWhatNow, openLoadOf } from "./WhatNow.js";
 import { figureAct } from "../figureact.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 
 /**
  * Help on every figure (specs/guidance.md section 2, guidance-ux.md section 3). A covered figure is a `Fig`: a dotted
@@ -24,7 +26,7 @@ import { figureAct } from "../figureact.js";
  */
 export function Fig({ k, ctx = {}, label, children }: { k: string; ctx?: FigureCtx; label: string; children: ComponentChildren }): JSX.Element {
   return (
-    <button type="button" class="fig" data-explain={k} onClick={(e) => openExplain(k, ctx, label, (e.currentTarget as HTMLElement).textContent ?? "", e.currentTarget as HTMLElement)}>
+    <button type="button" class="fig" data-explain={k} {...help("explain.fig", { arg: label })} onClick={(e) => openExplain(k, ctx, label, (e.currentTarget as HTMLElement).textContent ?? "", e.currentTarget as HTMLElement)}>
       {children}
     </button>
   );
@@ -79,7 +81,7 @@ function FootAnswer({ k, entryMoves }: { k: string; entryMoves: string }): JSX.E
           <b>{a.action}</b>
           <span class="small">{a.reason}</span>
           <div class="row">
-            <Btn sm primary onClick={() => (closeExplain(), openLoadOf(a.truckId, a.loadId))}>
+            <Btn sm primary help="explain.act" helpArg={a.button} onClick={() => (closeExplain(), openLoadOf(a.truckId, a.loadId))}>
               {a.button}
             </Btn>
           </div>
@@ -87,7 +89,7 @@ function FootAnswer({ k, entryMoves }: { k: string; entryMoves: string }): JSX.E
       ) : (
         <span class="small">{a?.line ?? entryMoves}</span>
       )}
-      <button type="button" class="linkish small" onClick={() => (closeExplain(), askWhatNow())}>
+      <button type="button" class="linkish small" {...help("explain.whole")} onClick={() => (closeExplain(), askWhatNow())}>
         {FIGURE_ACT.whole}
       </button>
     </div>
@@ -122,6 +124,8 @@ export function ExplainSheet(): JSX.Element | null {
   const swipe = {
     // Captured, so a mouse drag that leaves the header still ends here (QA: touch closed it, a mouse didn't).
     onPointerDown: (ev: PointerEvent) => {
+      // A press on the Close is the Close's own, not the start of a swipe.
+      if ((ev.target as Element | null)?.closest?.("button")) return;
       down.current = ev.clientY;
       (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId);
     },
@@ -137,14 +141,13 @@ export function ExplainSheet(): JSX.Element | null {
       <header class="explainhead" {...swipe}>
         <span class="grab" aria-hidden="true" />
         <div class="row">
+          {/* Its one way back, at the head's left (ui/Back.tsx); Esc and the phone's Back close it too. */}
+          <BackButton kind="close" onBack={() => closeExplain()} />
           <Julia mood="point" size={64} />
           <div class="stack grow">
             <span class="label">{e.label}</span>
             <b class="bighead">{e.value}</b>
           </div>
-          <button type="button" class="explainx" aria-label="Close" onClick={() => closeExplain()}>
-            ×
-          </button>
         </div>
       </header>
       <div class="explainbody">
@@ -160,7 +163,7 @@ export function ExplainSheet(): JSX.Element | null {
                 <div class="kvrow" key={i}>
                   <span class="small">{r.label}</span>
                   {r.key && EXPLAIN(GAME_CONFIG)[r.key] ? (
-                    <button type="button" class="fig" onClick={() => (S.explain = { key: r.key!, ctx: e.ctx, label: r.label, value: r.value, side: e.side, tab: e.tab }, bumpData())}>
+                    <button type="button" class="fig" {...help("explain.fig", { arg: r.label })} onClick={() => (S.explain = { key: r.key!, ctx: e.ctx, label: r.label, value: r.value, side: e.side, tab: e.tab }, bumpData())}>
                       {r.value}
                     </button>
                   ) : (
@@ -182,10 +185,7 @@ export function ExplainSheet(): JSX.Element | null {
       </div>
       {askedFor === `${e.key}|${e.value}` && c ? <FootAnswer k={e.key} entryMoves={entry.moves} /> : null}
       <div class="row explainfoot">
-        <Btn sm onClick={() => setAskedFor(`${e.key}|${e.value}`)}>{FIGURE_ACT.ask}</Btn>
-        <Btn sm ghost onClick={() => closeExplain()}>
-          Close
-        </Btn>
+        <Btn sm help="explain.ask" onClick={() => setAskedFor(`${e.key}|${e.value}`)}>{FIGURE_ACT.ask}</Btn>
       </div>
     </section>
     </>,

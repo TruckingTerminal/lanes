@@ -17,6 +17,7 @@ import { FIXES } from "../../copy-fixes.js";
 import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
+import { help } from "../../helplines.js";
 import { Portrait } from "../Loop.js";
 import { handBidTap, nextBookTap } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
@@ -71,9 +72,12 @@ export function LoadsTable(): JSX.Element {
     }
   };
   const th = (k: SortKey, label: string, col?: string) => (
-    <th class={cls("sortable", sort === k && "sorted", col)} aria-sort={sort === k ? (desc ? "descending" : "ascending") : "none"} onClick={() => sortBy(k)}>
-      {label}
-      {sort === k ? (desc ? " ↓" : " ↑") : ""}
+    <th class={cls("sortable", sort === k && "sorted", col)} aria-sort={sort === k ? (desc ? "descending" : "ascending") : "none"}>
+      {/* A button inside the header cell, so the sort is reached by keyboard too. */}
+      <button type="button" class="thsort" onClick={() => sortBy(k)} {...help("table.sort", { arg: label })}>
+        {label}
+        {sort === k ? (desc ? " ↓" : " ↑") : ""}
+      </button>
     </th>
   );
 
@@ -82,7 +86,7 @@ export function LoadsTable(): JSX.Element {
       <div class="searchbar">
         <div class="field">
           <span class="label">Truck</span>
-          <select value={truck?.id ?? ""} onChange={(ev) => selectTruck(Number((ev.currentTarget as HTMLSelectElement).value))}>
+          <select value={truck?.id ?? ""} {...help("table.truck")} onChange={(ev) => selectTruck(Number((ev.currentTarget as HTMLSelectElement).value))}>
             {trucks.map((t, i) => (
               <option value={t.id} key={t.id} disabled={t.status !== "idle"}>
                 Truck {truckNo(t.id)} · {TRAILER_NAME[t.trailer]}
@@ -93,15 +97,15 @@ export function LoadsTable(): JSX.Element {
         </div>
         <div class="field">
           <span class="label">Origin</span>
-          <input type="text" readOnly value={truck ? `${w.net.places[truck.place]!.name}, ${w.net.places[truck.place]!.state}` : "—"} />
+          <input type="text" readOnly {...help("table.origin")} value={truck ? `${w.net.places[truck.place]!.name}, ${w.net.places[truck.place]!.state}` : "—"} />
         </div>
         <div class="field">
           <span class="label">Empty miles, max</span>
-          <input type="number" min="0" max={handMi} value={maxDh} onInput={(ev) => setMaxDh(Math.max(0, Math.min(handMi, Number((ev.currentTarget as HTMLInputElement).value) || 0)))} />
+          <input type="number" min="0" max={handMi} value={maxDh} {...help("table.maxEmpty")} onInput={(ev) => setMaxDh(Math.max(0, Math.min(handMi, Number((ev.currentTarget as HTMLInputElement).value) || 0)))} />
         </div>
         <div class="field">
           <span class="label">Destination</span>
-          <select value={dest} onChange={(ev) => setDest((ev.currentTarget as HTMLSelectElement).value)}>
+          <select value={dest} {...help("table.dest")} onChange={(ev) => setDest((ev.currentTarget as HTMLSelectElement).value)}>
             <option value="any">Anywhere</option>
             {w.net.hubs.map((h) => (
               <option value={h.id} key={h.id}>
@@ -112,11 +116,11 @@ export function LoadsTable(): JSX.Element {
         </div>
         <div class="field">
           <span class="label">Equipment</span>
-          <input type="text" readOnly value={truck ? TRAILER_NAME[truck.trailer] : "—"} />
+          <input type="text" readOnly value={truck ? TRAILER_NAME[truck.trailer] : "—"} {...help("table.equip")} />
         </div>
         <div class="field">
           <span class="label">Commodity or place</span>
-          <input type="text" placeholder="e.g. produce, Tulsa" value={query} onInput={(ev) => setQuery((ev.currentTarget as HTMLInputElement).value)} />
+          <input type="text" placeholder="e.g. produce, Tulsa" value={query} {...help("table.query")} onInput={(ev) => setQuery((ev.currentTarget as HTMLInputElement).value)} />
         </div>
       </div>
     </Card>
@@ -165,7 +169,7 @@ export function LoadsTable(): JSX.Element {
   const shown = rows.slice(0, 60);
 
   return (
-    <Panel title="Load board" right={pending ? <Btn sm onClick={() => act({ type: "cancel_bid", truckId: truck.id }, "Bid withdrawn")}>Withdraw bid {pending.rate.toFixed(2)}/mi</Btn> : null}>
+    <Panel title="Load board" right={pending ? <Btn sm help="table.withdraw" onClick={() => act({ type: "cancel_bid", truckId: truck.id }, "Bid withdrawn")}>Withdraw bid {pending.rate.toFixed(2)}/mi</Btn> : null}>
       {search}
       <div class="results-head">
         <b>{rows.length} results</b>
@@ -255,12 +259,24 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
         </td>
         <td class="num c-trip">{l.miles}</td>
         <td>
-          <div class="lane">
-            ● {op.name}, {op.state}
-          </div>
-          <div class="lane">
-            ○ {dp.name}, {dp.state}
-          </div>
+          {/* The row opens by its lane too, as a button, so a keyboard reaches it; a tap anywhere on the row still does. */}
+          <button
+            type="button"
+            class="rowopen"
+            aria-expanded={open}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              toggle();
+            }}
+            {...help("table.row")}
+          >
+            <span class="lane">
+              ● {op.name}, {op.state}
+            </span>
+            <span class="lane">
+              ○ {dp.name}, {dp.state}
+            </span>
+          </button>
         </td>
         <td class="num">{r.dh}</td>
         {(() => {
@@ -325,6 +341,8 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
   // Client batch 8a item 46: a truck with no driver can't book (said under the button, never refused after the tap).
   const noDriver = !crewed(truck);
   const off = Boolean(r.block) || noDriver;
+  // Why Book now and the bid are shut, in the words the row's note gives.
+  const offWhy = r.block ? `Not for you yet: ${r.block}.` : noDriver ? PENDING.bookNeedsDriver : null;
   // leverage.localHoldHandBids: Book now stays shut through the hold; a bid is filed for its opening round.
   const bidOff = off && !r.files;
   const bidId = `bid-${l.id}`;
@@ -376,18 +394,18 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             Page batch P13, item 1: with the hold and the block, as the board's row has them, so a red row gives the sheet's cash. */}
         <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way")}>
           {(tap) => (
-            <Btn primary disabled={off} onClick={tap}>
+            <Btn primary disabled={off} onClick={tap} help="sheet.book" shut={offWhy}>
               Book now · {rateShown(l, l.bookNow)}
             </Btn>
           )}
         </TwoTap>
-        <input type="number" id={bidId} step="0.01" min={bidFloorOf(w, me(), l) > 0 ? bidFloorOf(w, me(), l).toFixed(2) : "0.5"} max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} />
+        <input type="number" id={bidId} step="0.01" min={bidFloorOf(w, me(), l) > 0 ? bidFloorOf(w, me(), l).toFixed(2) : "0.5"} max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} {...help("sheet.bidField", { shut: bidOff ? offWhy : null })} />
         {/* Page batch P21: the bid asks first, in the confirm row the card's and the sheet's bids give (sitsui.ts handBidTap),
             at the typed rate; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). A figure that is not a rate, or is
             over the ceiling, goes straight to placeBid, which says why nothing is placed. */}
         <TwoTap t={truck} x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}>
           {(tap) => (
-            <Btn on={mine} disabled={bidOff} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
+            <Btn on={mine} disabled={bidOff} help="table.bid" shut={bidOff ? offWhy : null} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
               {mine ? "Change bid" : "Bid"}
             </Btn>
           )}

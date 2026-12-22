@@ -5,6 +5,8 @@ import { onCost } from "./books.js";
 import { truckBefore } from "./payday.js";
 import { hearRecords } from "./hear.js";
 import { initMotion } from "./motion.js";
+import { installHelpTips } from "./helptip.js";
+import { escBack, installBack } from "./ui/Back.js";
 import { hearEvent, setRadioPlayer } from "./radio.js";
 import { render } from "preact";
 import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, resting, staffById, type Company, type GameEvent, type World } from "@lanes/engine";
@@ -346,6 +348,8 @@ async function boot(): Promise<void> {
   truckSheet();
   wireHandlers();
   wireKeys();
+  installHelpTips();
+  installBack();
   render(<App />, document.getElementById("app")!);
   void checkVersion(); // a page from before the last deploy reloads once onto it (version.ts)
   if (TEST_BUILD) return bootTest();
@@ -652,6 +656,9 @@ function wireHandlers(): void {
   H.backToTest = () => {
     if (S.test) showGame(S.test);
   };
+  H.backToGame = () => {
+    if (S.game) showGame(S.game);
+  };
   H.showTestMenu = () => {
     if (S.platform.owner) showTitle({ kind: "test" });
   };
@@ -727,6 +734,11 @@ function wireKeys(): void {
     if (ev.key === "Tab") tabbed = true;
     if (keyOwnedByField(ev.target, ev.key, Boolean(S.game?.player) && !tabbed)) return;
     const g = S.game;
+    // On the title, Esc is its way back alone (ui/Back.tsx): the question put away, or the game behind it.
+    if (ev.key === "Escape" && S.screen.kind === "title") {
+      if (!ev.defaultPrevented && escBack()) ev.preventDefault();
+      return;
+    }
     if (!g) return;
     if (ev.key === "f" || ev.key === "F") toggleFullscreen();
     if (ev.key === "+" || ev.key === "=") setZoom(zoomIndex() + 1);
@@ -736,10 +748,14 @@ function wireKeys(): void {
     if ((ev.key === "k" || ev.key === "K") && g.player && !ev.metaKey && !ev.ctrlKey && !ev.altKey) toggleLens();
     // "?" asks What now? from anywhere outside a text field (guidance-ux.md, laptop).
     if (ev.key === "?") askWhatNow();
-    if (ev.key === "Escape" && S.cityView !== null) {
-      S.cityView = null;
-      S.townView = null;
-      bumpData();
+    // A city's page closes on Esc, through its Close (CityPane.tsx) so focus goes back to what opened it, unless something
+    // opened over it stands on top (its standing ladder, a confirm, the menu): that goes first (escapeTop).
+    if (ev.key === "Escape" && S.cityView !== null && S.ladder === null && !S.confirm && !S.explain && !document.querySelector("details.menudd[open]")) {
+      closeBy(".cityhero .cityx", () => {
+        S.cityView = null;
+        S.townView = null;
+        bumpData();
+      });
       return;
     }
     if (ev.key === "Escape" && !ev.defaultPrevented && escapeTop()) return;
@@ -761,25 +777,41 @@ function wireKeys(): void {
   });
 }
 
+/** What closes on its own Esc (a dialog, the Needs you and speed lists, the pay card): with one open, the way back waits. */
+const OWN_ESC = '[role="dialog"], [aria-modal="true"], .needslist, .speedlist, .delivered';
 /**
  * Escape closes the one thing standing on top, the nearest first: the menu under the three bars, the confirm card, the
- * dispatcher's limits sheet, the standing ladder, the hero moment. The explain card and the pay card close on their own
- * Escape (Explain.tsx, Rolling.tsx), so with either open this leaves the rest. True when it closed something.
+ * dispatcher's limits sheet, the standing ladder, the hero moment, then the way back of the screen on top (ui/Back.tsx).
+ * The explain card and the pay card close on their own Escape (Explain.tsx, Rolling.tsx), so with either open this leaves
+ * the rest. True when it closed something.
  */
 function escapeTop(): boolean {
   const menu = document.querySelector("details.menudd[open]");
   if (menu) {
     menu.removeAttribute("open");
+    // Focus goes back to the button that opened it.
+    menu.querySelector<HTMLElement>(":scope > summary")?.focus();
     return true;
   }
   if (S.explain || document.querySelector(".delivered")) return false;
   if (S.confirm) closeConfirm();
-  else if (S.limitsSheet !== null) S.limitsSheet = null;
-  else if (S.ladder !== null) S.ladder = null;
+  // The limits sheet and the ladder close through their own Close (LimitsUI.tsx, Standing.tsx), so focus goes back to the
+  // control that opened them.
+  else if (S.limitsSheet !== null) closeBy(".limitssheet .backbtn", () => (S.limitsSheet = null));
+  else if (S.ladder !== null) closeBy(".shpladhead > .backbtn", () => (S.ladder = null));
   else if (heroNow()) closeHero();
+  // Last, the way back of the screen or sheet on top (ui/Back.tsx), unless something that closes on its own Esc stands open.
+  else if (!document.querySelector(OWN_ESC) && escBack()) return true;
   else return false;
   bumpData();
   return true;
+}
+
+/** Presses the overlay's own Close when it stands on the page, else shuts it outright. */
+function closeBy(sel: string, shut: () => void): void {
+  const close = document.querySelector<HTMLElement>(sel);
+  if (close) close.click();
+  else shut();
 }
 
 // --- The loop --------------------------------------------------------------------------------

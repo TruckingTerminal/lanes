@@ -21,6 +21,7 @@ import { TierBadge } from "./Standing.js";
 import { ReplayButton } from "./Replay.js";
 import { awaySpec, filmOf } from "../replay.js";
 import { owedTo } from "../books.js";
+import { help } from "../helplines.js";
 
 /**
  * The return card (the director's R21, player5-ux.md section 2; the writer's copy-player5.md): after a long absence,
@@ -193,7 +194,7 @@ export function ReturnCard(): JSX.Element | null {
       {l.go ? (
         <>
           {" "}
-          <button type="button" class="linkish" onClick={l.go}>
+          <button type="button" class="linkish" {...help("ret.go", { arg: l.button })} onClick={l.go}>
             {l.button} ›
           </button>
         </>
@@ -235,7 +236,7 @@ export function ReturnCard(): JSX.Element | null {
                   {l.badge ? <TierBadge tier={l.badge.tier} band={l.badge.band} size={24} /> : null}
                   {l.text}
                 </span>
-                <Btn sm onClick={l.go}>
+                <Btn sm help="ret.need" helpArg={l.button} onClick={l.go}>
                   {l.button}
                 </Btn>
               </div>
@@ -243,11 +244,11 @@ export function ReturnCard(): JSX.Element | null {
           </div>
         ) : null}
         <details class="fold cockfold awayfold">
-          <summary class="tap40">{PAYDAY.awayRest}</summary>
+          <summary class="tap40" {...help("ret.rest")}>{PAYDAY.awayRest}</summary>
           {lines.map(line)}
         </details>
         <div class="row">
-          <Btn sm ghost onClick={close}>
+          <Btn sm ghost help="ret.ok" onClick={close}>
             {RETURN.ok}
           </Btn>
         </div>

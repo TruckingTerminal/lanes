@@ -979,6 +979,53 @@ html:not([data-motion="full"]) .flash { animation: none; outline: 2px solid var(
 /* On a phone the open menu stands over the panel's sheet (z 12) and the tab bar (z 15); the bar's own layer held it under them.
    So do the bar's other lists: the speeds, what waits, the two companies. */
 .topbar:has(.menudd[open], .speedlist, .needslist) { z-index: 16; }
+/* Page batch P82: the way back (ui/Back.tsx). Back for a screen gone into, Close for a sheet or an overlay over one: the
+   small plate at the screen's top left, its drawn arrow or cross before the word; 44 px tall and wide on a phone. */
+.backrow { display: flex; justify-content: flex-start; margin: 0 0 4px; }
+/* The load table's sort and row, and the bid rail's marks: buttons that keep the look of the cell, row and label they were. */
+.thsort, .rowopen, button.railmark { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.rowopen { display: block; width: 100%; }
+.rowopen .lane { display: block; }
+button.railmark:disabled { cursor: default; }
+.limitshead { flex-wrap: nowrap; align-items: center; gap: 8px; }
+/* The pay card's Close at its head's left (ui/panels/Rolling.tsx PayHero): Delivered and its chip beside it, the postcard right. */
+.payhead:has(> .backbtn) { justify-content: flex-start; flex-wrap: wrap; row-gap: 6px; }
+.payhead > .chip { white-space: nowrap; }
+.payhead > .backbtn { flex: none; }
+.btn.backbtn { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; min-height: 32px; justify-content: flex-start; }
+.btn.backbtn .pxmark { flex: none; display: block; }
+.card-head.backhead { justify-content: flex-start; gap: 10px; }
+/* The office screens (P82 part B): Driver of the week is a button now, drawn as the card it was. */
+button.card.dotw { width: 100%; text-align: left; font: inherit; color: inherit; }
+.titleback { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 8px; z-index: 2; }
+.titleback .btn.backbtn { min-height: 40px; filter: drop-shadow(0 4px 0 rgba(8, 5, 12, 0.45)); }
+@media (max-width: 899px) { .btn.backbtn, .titleback .btn.backbtn { min-height: 44px; min-width: 72px; } }
+/* Page batch P82, part C: the lists that open from the top bar (the two companies, Needs you, the phone's speeds) carry
+   their name and a Close at their head; a city's page has its Close at its picture's top left and its clock at the right;
+   the postcard's and the film's Close stand at the sheet's top left; a Rates market's name is its row's button. */
+.listhead { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.listhead > .backbtn, .shpladhead > .backbtn, .explainsheet .row > .backbtn { flex: none; }
+.colist .listhead, .speedlist .listhead { padding: 0 0 6px; }
+.listrows { display: flex; flex-direction: column; }
+.colist .listrows { gap: 6px; }
+.speedlist .listrows { gap: 4px; }
+.cityhero .cityx { left: 8px; right: auto; }
+.cityhero .citytime { left: auto; right: 10px; }
+.pcsheet > .pcback { position: absolute; top: -10px; left: -10px; z-index: 1; }
+.ratesrowpick { min-height: 0; padding: 0; color: inherit; font-weight: inherit; text-decoration: none; }
+.ratesrowpick:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }
+/* The help bubble (helptip.ts): one line over the screen, never in the way of a press; it fades in by the Motion
+   setting (the menu system §2.1 and §2.6): Full lifts 4 px and fades in --t-quick, Calm only fades, Still shows at once. */
+.helptip { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(280px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--sun, #f8b878); border-radius: var(--radius); background: #1a1220; color: var(--text-primary); font: 500 13px/1.35 var(--font-body); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); pointer-events: none; opacity: 0; overflow-wrap: anywhere; }
+.helptip[hidden] { display: none; }
+.helptip.on { opacity: 1; }
+html[data-motion="full"] .helptip.on { animation: tip-in var(--t-quick, 120ms) var(--ease-out) both; }
+html[data-motion="full"] .helptip.on[data-side="below"] { animation-name: tip-in-below; }
+html[data-motion="calm"] .helptip.on { animation: stamp-fade 120ms ease-out both; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes tip-in-below { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* A held finger reads the help: no callout or text selection on a control that has a line. */
+:is(button, summary, a, [role=button])[data-help] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /*
  * The painted frames and buttons (the menu system §1.2–1.6, step 3). kitcss.ts cuts each nine-slice piece out of the
  * kit atlas into a custom property and sets html[data-kit] once they're in; until then, and wherever the kit is

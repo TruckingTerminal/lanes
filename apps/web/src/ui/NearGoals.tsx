@@ -7,6 +7,7 @@ import { coOf, goalDoneWhat, nextDoor, reviewIn, reviewT, strictPassed, weekView
 import { me, S, SPEEDS, toastRich, useData } from "../state.js";
 import { play } from "../sound.js";
 import { Card } from "./bits.js";
+import { help } from "../helplines.js";
 import { DockClock } from "./DockClock.js";
 import { Stamp } from "./Stamp.js";
 
@@ -64,7 +65,7 @@ function GoalRowView({ r, id, open, toggle }: { r: GoalRow; id: string; open: bo
   const share = Math.max(0, Math.min(1, r.done ? 1 : p.share));
   return (
     <li class={cls("ngrow", r.done && "done")}>
-      <button type="button" class="ngtap" aria-expanded={open} onClick={toggle}>
+      <button type="button" class="ngtap" aria-expanded={open} onClick={toggle} {...help("goals.row")}>
         <span class="nglabel">{r.label}</span>
         {r.done ? <Stamp word={GOALS.stampDone} ink="green" kind="result" id={id} size={36} inline /> : null}
         <span class="ngfig">{p.figure}</span>

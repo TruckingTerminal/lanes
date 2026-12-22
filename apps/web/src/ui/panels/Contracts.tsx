@@ -7,6 +7,7 @@ import { COMMODITIES } from "@lanes/data";
 import { cls, dateLabel, fd, fdFull, grouped, hhmm, pct, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { act, clockMin, myTrucks, S, setTab, truckNo } from "../../state.js";
 import { Btn, Card, Num } from "../bits.js";
+import { help } from "../../helplines.js";
 import { confirmAct } from "../Confirm.js";
 import { contract as contractLines } from "../../confirmspecs.js";
 import { CONFIRM } from "../../copy.js";
@@ -47,14 +48,14 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
             <div class="row">
               {trucks.length ? (
                 <>
-                  <select id={id} aria-label="Truck">
+                  <select id={id} aria-label="Truck" {...help("tender.truck")}>
                     {trucks.map((t) => (
                       <option value={t.id} key={t.id}>
                         Truck {truckNo(t.id)} · {emptyMiles(w, w.companies[t.companyId - 1], t.place, l.originPlace)} mi away
                       </option>
                     ))}
                   </select>
-                  <Btn primary onClick={() => act({ type: "accept_tender", loadId: l.id, truckId: Number((document.getElementById(id) as HTMLSelectElement).value) }, "Tender accepted at your contract rate")}>
+                  <Btn primary help="tender.accept" onClick={() => act({ type: "accept_tender", loadId: l.id, truckId: Number((document.getElementById(id) as HTMLSelectElement).value) }, "Tender accepted at your contract rate")}>
                     Accept
                   </Btn>
                 </>
@@ -64,9 +65,9 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
                 </span>
               )}
               {own ? (
-                <Btn onClick={() => act({ type: "decline_tender", loadId: l.id }, `Declined. ${own.name} posts it to the board.`)}>Decline</Btn>
+                <Btn help="tender.decline" onClick={() => act({ type: "decline_tender", loadId: l.id }, `Declined. ${own.name} posts it to the board.`)}>Decline</Btn>
               ) : (
-                <Btn onClick={() => act({ type: "decline_tender", loadId: l.id }, "Tender left for the board")}>Leave it for the board</Btn>
+                <Btn help="tender.leave" onClick={() => act({ type: "decline_tender", loadId: l.id }, "Tender left for the board")}>Leave it for the board</Btn>
               )}
             </div>
             <PassToBrokerage load={l} />
@@ -164,10 +165,12 @@ function OfferCard({ c, k, i }: { c: Company; k: Contract; i: number }): JSX.Ele
       ) : null}
       <div class="row kcardgo">
         {full && slots.slots > 0 ? <span class="small muted grow">{CONTRACT_UX.full(slots.held)}</span> : full ? <span class="small muted grow">{CONTRACT_UX.needRep(w.cfg.labor.managers.sales.contractsEach, fdFull(w.cfg.labor.managers.sales.payPerWeek[0]))}</span> : shortFd > 0.5 ? <span class="small warn grow">{CONTRACT_UX.short(fdFull(shortFd))}</span> : <span class="grow" />}
-        <Btn onClick={() => act({ type: "decline_contract", contractId: k.id }, CONTRACT_UX.declined)}>{CONTRACT_UX.decline}</Btn>
+        <Btn help="contract.decline" onClick={() => act({ type: "decline_contract", contractId: k.id }, CONTRACT_UX.declined)}>{CONTRACT_UX.decline}</Btn>
         <Btn
           primary
           disabled={full || shortFd > 0.5}
+          help="contract.sign"
+          shut={full ? (slots.slots > 0 ? CONTRACT_UX.full(slots.held) : CONTRACT_UX.needRep(w.cfg.labor.managers.sales.contractsEach, fdFull(w.cfg.labor.managers.sales.payPerWeek[0]))) : shortFd > 0.5 ? CONTRACT_UX.short(fdFull(shortFd)) : null}
           onClick={(ev) =>
             confirmAct(
               {
@@ -253,14 +256,14 @@ export function ContractsCard({ c }: { c: Company }): JSX.Element {
         needRep ? (
           <p class="small shpnone row">
             <span class="grow">{CONTRACT_UX.needRep(w.cfg.labor.managers.sales.contractsEach, fdFull(w.cfg.labor.managers.sales.payPerWeek[0]))}</span>
-            <Btn sm onClick={() => setTab("staff")}>{CONTRACT_UX.staff} ›</Btn>
+            <Btn sm help="contract.staff" onClick={() => setTab("staff")}>{CONTRACT_UX.staff} ›</Btn>
           </p>
         ) : (
           <p class="small shpnone">{st ? PENDING.contractStanding(w.net.hubs[c.homeHub]!.name, st.expected.toFixed(1), st.fit, st.rank) : CONTRACT_UX.none}</p>
         )
       ) : null}
       <details class="fold cockfold khow">
-        <summary>{CONTRACT_UX.how}</summary>
+        <summary {...help("contract.how")}>{CONTRACT_UX.how}</summary>
         <p class="muted small">
           Local shippers at {w.net.hubs[c.homeHub]!.name} give carriers based nearby first call on {pct(share)} of their van loads right now (more when trucks pile up, less when they're scarce), and offer the reliable ones contract lanes: a weekly volume at a fixed rate for {w.cfg.contracts.termDays} days. The dispatcher takes offers unless you turn that off. Your tender acceptance: {pct(c.tenderAcceptance)}.
         </p>

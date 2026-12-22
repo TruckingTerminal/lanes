@@ -19,7 +19,7 @@ export function renderDocs(): string {
       (s) =>
         `<h2>${esc(s)}</h2>${pages
           .filter((p) => p.section === s)
-          .map((p) => `<section id="${p.id}"><h3>${esc(p.title)}</h3>${p.html.replace(/ data-act="guide" data-page="[^"]*"/g, "")}</section>`)
+          .map((p) => `<section id="${p.id}"><h3>${esc(p.title)}</h3>${p.html.replace(/ data-act="guide" data-page="[^"]*"( data-help="[^"]*")?/g, "")}</section>`)
           .join("")}`,
     )
     .join("");

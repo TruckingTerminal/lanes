@@ -8,7 +8,7 @@ import { FLEET_START_EXTRA_FD, GAME_CONFIG, type StartKind } from "../game.js";
 import { H } from "../handlers.js";
 import { clearsNear, rateShown } from "../board.js";
 import { hubFacts, moodLine, youngMarketLine, rankStarters, seasonReading } from "../hubcard.js";
-import { iuliiaFirst } from "../iuliia.js";
+import { iuliiaFirst, iuliiaFirstOver } from "../iuliia.js";
 import { bumpData, clockMin, isPhone, S, TEST_BUILD, useData, type EntryStage } from "../state.js";
 import { Btn, Card } from "./bits.js";
 import { Julia, IuliiaLine, SaidLine } from "./Walkthrough.js";
@@ -17,6 +17,8 @@ import { ASSETS, hasAsset } from "../mapart.js";
 import { Portrait } from "./Loop.js";
 import { NameField, nameOf } from "./fields.js";
 import type { PortraitMood } from "../portrait.js";
+import { BackRow } from "./Back.js";
+import { help } from "../helplines.js";
 
 /**
  * The first entry (specs/first-ten-minutes.md, S1, draft 4): the world before a home. No company exists yet, so
@@ -47,6 +49,8 @@ function go(stage: EntryStage, hub: number | null = S.entry.hub): void {
   if (hub !== null) S.selHub = hub;
   S.sheet = stage === "card" || stage === "board" || stage === "all" ? "full" : "half";
   bumpData();
+  // Each step opens at its top, its Back and her line first, not at the last step's scroll.
+  if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".panelbox, .sheetbody").forEach((b) => (b.scrollTop = 0)));
 }
 /** A hub tapped on the map before there is a company opens its card (mapview.ts calls this). */
 export function openHubCard(hub: number): void {
@@ -68,12 +72,19 @@ export function ChooseHub(): JSX.Element {
   // Her intro is one line over the three cities now; its beats stay behind her chevron there.
   if (stage === "welcome" || stage === "home") return <Home />;
   // Her line for these screens sits above them: the caption strip has nothing to say before a company exists.
-  if (stage === "all") return <><IuliiaLine /><AllHubs /></>;
+  // Each screen past the three has its one way back at its top left (ui/Back.tsx), above her line: the hub's board back to
+  // the hub's card, the rest back to the three.
+  // Keyed by the step, so each Back is new with its step and hands focus back to what opened that step.
+  const toThree = <BackRow key={stage} to={HUB_BACK.three} onBack={() => go("home")} />;
+  if (stage === "all") return <>{toThree}<IuliiaLine /><AllHubs /></>;
   if (hub === null) return <Home />;
-  if (stage === "card") return <><IuliiaLine /><HubCard hub={hub} /></>;
-  if (stage === "board") return <><IuliiaLine /><ReadOnlyBoard hub={hub} /></>;
-  return <Naming hub={hub} />;
+  if (stage === "card") return <>{toThree}<IuliiaLine /><HubCard hub={hub} /></>;
+  if (stage === "board") return <><BackRow key="board" to={S.game!.w.net.hubs[hub]!.name} onBack={() => go("card", hub)} /><IuliiaLine /><ReadOnlyBoard hub={hub} /></>;
+  return <><BackRow key="name" to={HUB_BACK.three} onBack={() => go("home", null)} /><Naming hub={hub} /></>;
 }
+
+/** Where the hub choice's Back goes, in its words. */
+const HUB_BACK = { three: "Julia's three picks" };
 
 /** Julia at 64 px with one line, the rest behind her chevron, and what to do about it. */
 function Say({ line, more = [], mood = "wave", children }: { line: string; more?: readonly string[]; mood?: PortraitMood; children?: JSX.Element | (JSX.Element | null)[] | null }): JSX.Element {
@@ -104,7 +115,7 @@ function MoodLine(): JSX.Element | null {
 function HubRow({ hub }: { hub: number }): JSX.Element {
   const f = hubFacts(S.game!.w, hub);
   return (
-    <button type="button" class="hubrow" onClick={() => go("card", hub)}>
+    <button type="button" class="hubrow" {...help("hub.row", { arg: f.name })} onClick={() => go("card", hub)}>
       <b>{f.name}</b>
       {f.character ? <span class="small">{f.character}</span> : null}
       {/* The hub's own line; the country's is said once, under the list (the diaries: it printed on all 60). */}
@@ -121,7 +132,7 @@ function HubPick({ hub, i }: { hub: number; i: number }): JSX.Element {
   const hour = (clockMin() / 60) % 24;
   const pic = isPhone() ? null : [`cityviews/${h.id}-${hour >= 6 && hour < 19 ? "day" : "night"}.png`, `cityviews/${h.id}.png`].find(hasAsset);
   return (
-    <button type="button" class={cls("hubpick", pic && "withpic")} style={{ "--i": i } as JSX.CSSProperties} onClick={() => pickHome(hub)}>
+    <button type="button" class={cls("hubpick", pic && "withpic")} style={{ "--i": i } as JSX.CSSProperties} {...help("hub.pick", { arg: h.name })} onClick={() => pickHome(hub)}>
       {pic ? <img class="px hubpickpic" src={`${ASSETS}${pic}`} alt="" /> : null}
       <b>{h.name}</b>
       {line ? <span class="small">{line}</span> : null}
@@ -142,7 +153,7 @@ function Home(): JSX.Element {
         ))}
       </div>
       <div class="row">
-        <Btn ghost onClick={() => go("all")}>
+        <Btn ghost help="hub.all" onClick={() => go("all")}>
           {FIRST_ENTRY.allHubs}
         </Btn>
       </div>
@@ -160,11 +171,6 @@ function AllHubs(): JSX.Element {
   const order = [...starters.map((i) => ({ i })), ...rest];
   return (
     <div class="stack">
-      <div class="row">
-        <Btn sm ghost onClick={() => go("home")}>
-          ‹ {HUB_CARD.back}
-        </Btn>
-      </div>
       <h3 class="label">{FIRST_ENTRY.allHubsHeader}</h3>
       <div class="hubrows">
         {order.map(({ i }) => (
@@ -183,7 +189,8 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
   // Julia on a card's first opening (iuliia-lines.md, first entry): a thin month first, else ringed, starter or neither.
   useEffect(() => {
     const thin = seasonReading(w, hub) < w.cfg.ui.season.thinUnder;
-    iuliiaFirst(thin ? "hub:thin" : ringedHubs().includes(hub) ? "hub:ringed" : starter ? "hub:starter" : "hub:other", `hub:${hub}`);
+    // Opened from All hubs, its line ("sorted by today's freight") gives way to the card's own.
+    iuliiaFirstOver("hub:all", thin ? "hub:thin" : ringedHubs().includes(hub) ? "hub:ringed" : starter ? "hub:starter" : "hub:other", `hub:${hub}`);
   }, [hub]);
   const group = (title: string, lines: string[]) => (
     <Card title={title}>
@@ -196,11 +203,6 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
   );
   return (
     <div class="stack hubcard-full">
-      <div class="row">
-        <Btn sm ghost onClick={() => go("home")}>
-          ‹ {HUB_CARD.back}
-        </Btn>
-      </div>
       <h2>{f.name}</h2>
       {f.character ? <p>{f.character}</p> : null}
       <p class="muted">{f.season}</p>
@@ -213,9 +215,9 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
       {group(HUB_CARD.costs, f.costs)}
       {group(HUB_CARD.outbound, [f.outbound])}
       <div class="row pinned">
-        <Btn onClick={() => go("board", hub)}>{HUB_CARD.seeBoard}</Btn>
+        <Btn help="hub.seeBoard" helpArg={f.name} onClick={() => go("board", hub)}>{HUB_CARD.seeBoard}</Btn>
         {starter ? (
-          <Btn primary onClick={() => go("name", hub)}>
+          <Btn primary help="hub.startHere" helpArg={f.name} onClick={() => go("name", hub)}>
             {HUB_CARD.startHere}
           </Btn>
         ) : (
@@ -234,11 +236,6 @@ function ReadOnlyBoard({ hub }: { hub: number }): JSX.Element {
   const loads = [...w.loads.values()].filter((l) => l.status === "open" && l.equipment === "van" && l.origin === hub).sort((a, b) => b.bookNow - a.bookNow);
   return (
     <div class="stack">
-      <div class="row">
-        <Btn sm ghost onClick={() => go("card", hub)}>
-          ‹ {HUB_CARD.back}
-        </Btn>
-      </div>
       <h3>{name(hub)}</h3>
       {loads.map((l) => (
         <div class="loadcard ro" key={l.id}>
@@ -253,7 +250,7 @@ function ReadOnlyBoard({ hub }: { hub: number }): JSX.Element {
       <p class="muted small">{HUB_CARD.boardFooter}</p>
       {isStarter(w.net.hubs[hub]!.id) ? (
         <div class="row pinned">
-          <Btn primary onClick={() => go("name", hub)}>
+          <Btn primary help="hub.startHere" helpArg={name(hub)} onClick={() => go("name", hub)}>
             {HUB_CARD.startHere}
           </Btn>
         </div>
@@ -312,7 +309,7 @@ function Naming({ hub }: { hub: number }): JSX.Element {
           {/* The owner keeps face 1 of the look picked here (assets.ts driverFace). */}
           <div class="row lookpick" role="radiogroup" aria-label={NAMING.you}>
             {(["m", "f"] as const).map((l) => (
-              <button type="button" key={l} role="radio" aria-checked={look === l} aria-label={l === "m" ? NAMING.lookM : NAMING.lookF} class={cls("lookbtn", look === l && "on")} onClick={() => setLook(l)}>
+              <button type="button" key={l} role="radio" aria-checked={look === l} aria-label={l === "m" ? NAMING.lookM : NAMING.lookF} class={cls("lookbtn", look === l && "on")} {...help("hub.look")} onClick={() => setLook(l)}>
                 <Portrait file={`driver-${l}1`} />
               </button>
             ))}
@@ -322,7 +319,7 @@ function Naming({ hub }: { hub: number }): JSX.Element {
       </div>
       {/* Start right under the name: one tap, whatever is below left as it is. */}
       <div class="row pinned">
-        <Btn primary type="submit">
+        <Btn primary type="submit" help="hub.start" helpArg={h.name}>
           {NAMING.start(h.name)}
         </Btn>
       </div>
@@ -332,14 +329,14 @@ function Naming({ hub }: { hub: number }): JSX.Element {
           <span class="label">{NAMING.howYouStart}</span>
           <div class="startchoices">
             <label class={cls("choice", start === "oo" && "on")}>
-              <input type="radio" name="start" value="oo" aria-label={NAMING.ownerOperator} checked={start === "oo"} onChange={() => setStart("oo")} />
+              <input type="radio" name="start" value="oo" aria-label={NAMING.ownerOperator} {...help("hub.startOo")} checked={start === "oo"} onChange={() => setStart("oo")} />
               <span>
                 <b>{NAMING.ownerOperator}</b>
                 <span class="small">{NAMING.ownerOperatorNote}</span>
               </span>
             </label>
             <label class={cls("choice", start === "fleet" && "on")}>
-              <input type="radio" name="start" value="fleet" aria-label={NAMING.smallFleet} checked={start === "fleet"} onChange={() => setStart("fleet")} />
+              <input type="radio" name="start" value="fleet" aria-label={NAMING.smallFleet} {...help("hub.startFleet")} checked={start === "fleet"} onChange={() => setStart("fleet")} />
               <span>
                 <b>{NAMING.smallFleet}</b>
                 <span class="small">{NAMING.smallFleetNote(fd(GAME_CONFIG.company.startingGrantFd + FLEET_START_EXTRA_FD))}</span>
@@ -349,10 +346,7 @@ function Naming({ hub }: { hub: number }): JSX.Element {
         </div>
       ) : null}
       <div class="row nameback">
-        <Btn sm ghost onClick={() => go("home", null)}>
-          ‹ {NAMING.back}
-        </Btn>
-        <Btn sm ghost onClick={() => go("card", hub)}>
+        <Btn sm ghost help="hub.about" helpArg={h.name} onClick={() => go("card", hub)}>
           {NAMING.about(h.name)}
         </Btn>
       </div>

@@ -7,6 +7,7 @@ import { fdFull, shortDate, weekday } from "../../format.js";
 import { invoices } from "../../ledger.js";
 import { bumpData, order, S, useData } from "../../state.js";
 import { Btn } from "../bits.js";
+import { help } from "../../helplines.js";
 import { Fig } from "../Explain.js";
 import { PENDING } from "../../copy-pending.js";
 
@@ -79,6 +80,7 @@ export function InvoiceRows({ c }: { c: Company }): JSX.Element | null {
         <button
           type="button"
           class="newpill"
+          {...help("cashnow.newPill")}
           onClick={() => {
             for (const r of fresh) {
               seen.add(r.id);
@@ -114,7 +116,7 @@ export function InvoiceRows({ c }: { c: Company }): JSX.Element | null {
                   </Fig>
                 </span>
                 <span class="grow" />
-                <Btn sm onClick={() => setSheet(r.id)}>
+                <Btn sm onClick={() => setSheet(r.id)} help="cashnow.open">
                   {CASHNOW.rowButton}
                 </Btn>
               </span>
@@ -154,7 +156,7 @@ export function CashSeveral({ c, ids }: { c: Company; ids: number[] }): JSX.Elem
     bumpData();
   };
   return (
-    <Btn primary onClick={() => void go()}>
+    <Btn primary onClick={() => void go()} help="cashnow.several">
       {CASHNOW.several(rows.length, fd(lands))}
     </Btn>
   );
@@ -191,10 +193,10 @@ function CashSheet({ c, r, rate, lane, onDone }: { c: Company; r: Receivable; ra
       <p class="muted small">{CASHNOW.note(CASHNOW.dueWhen(weekday(r.dueDay), r.dueDay - today))}</p>
       {c.role === "broker" ? <p class="muted small">{CASHNOW.brokerNote}</p> : null}
       <div class="row">
-        <Btn sm primary onClick={() => void send()}>
+        <Btn sm primary onClick={() => void send()} help="cashnow.go">
           {CASHNOW.button(fd(lands))}
         </Btn>
-        <Btn sm ghost onClick={onDone}>
+        <Btn sm ghost onClick={onDone} help="cashnow.notNow">
           {CASHNOW.notNow}
         </Btn>
       </div>

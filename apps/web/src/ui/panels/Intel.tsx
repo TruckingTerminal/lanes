@@ -23,6 +23,7 @@ import { WINDOWS } from "../../copy-windows.js";
 import { hubLosses } from "../../windowsui.js";
 import { Stamp } from "../Stamp.js";
 import { faceOf } from "./Ranks.js";
+import { help, type HelpKey } from "../../helplines.js";
 
 /**
  * Intel: the player's three rivals and the week's race against each (rivals.ts), then the market's lost loads, the
@@ -46,7 +47,7 @@ export function Intel(): JSX.Element {
       <Rivals />
       {lost.length ? (
         <details class="cockfold">
-          <summary>{RIVALS.lostFold(w.net.hubs[lost[0]!.hub]!.name, lost[0]!.lost)}</summary>
+          <summary {...help("intel.lost")}>{RIVALS.lostFold(w.net.hubs[lost[0]!.hub]!.name, lost[0]!.lost)}</summary>
           {lost.map((x) => (
             <p key={x.hub} class="small">
               {WINDOWS.hubLost(w.net.hubs[x.hub]!.name, x.lost, x.liftPct)}
@@ -56,12 +57,20 @@ export function Intel(): JSX.Element {
       ) : null}
       {/* The public monthly report (Jeff's yes, 2026-11-13; econreport.ts): aggregates only. */}
       <details class="cockfold">
-        <summary>{RIVALS.econFold}</summary>
+        <summary {...help("intel.econ")}>{RIVALS.econFold}</summary>
         <EconomyReport />
       </details>
       <EveryCompany rows={rows} />
     </Panel>
   );
+}
+
+/** A company's page's way back: to the screen it was opened from, else Intel's list. */
+export function intelBack(): void {
+  const to = S.intel.back;
+  S.intel = { ...S.intel, card: null, back: null };
+  if (to) setTab(to);
+  else bumpData();
 }
 
 // --- The rivals ------------------------------------------------------------------------------
@@ -125,7 +134,7 @@ function Rivals(): JSX.Element | null {
       ) : (
         <p class="small muted">{RIVALS.none}</p>
       )}
-      <button type="button" class="linkish small" onClick={() => openIntel({ card: me.id })}>
+      <button type="button" class="linkish small" {...help("intel.howOthers")} onClick={() => openIntel({ card: me.id })}>
         {RIVALS.howOthers}
       </button>
     </section>
@@ -211,7 +220,7 @@ function RivalCard({ id, i, ids, swap }: { id: number; i: number; ids: readonly 
   return (
     <article class={cls("duel", res === "won" && "lead", res === "lost" && "behind", shut && "shut")} style={{ "--i": i } as JSX.CSSProperties}>
       <div class="duelhead">
-        <button type="button" class="duelwho" onClick={() => openIntel({ card: c.id })}>
+        <button type="button" class="duelwho" {...help("intel.open", { arg: c.name })} onClick={() => openIntel({ card: c.id })}>
           <img class="duelface" src={faceUrl(w, c)} alt="" />
           <span class="duelname">
             <b>{c.name}</b>
@@ -233,7 +242,7 @@ function RivalCard({ id, i, ids, swap }: { id: number; i: number; ids: readonly 
       {shut ? (
         <>
           <p class="small">{RIVALS.closed(c.name)}</p>
-          <Btn sm primary onClick={() => setPicking(true)}>
+          <Btn sm primary help="intel.swapClosed" helpArg={c.name} onClick={() => setPicking(true)}>
             {RIVALS.swap}
           </Btn>
         </>
@@ -270,7 +279,7 @@ function RivalCard({ id, i, ids, swap }: { id: number; i: number; ids: readonly 
           ) : null}
           <div class="duelfoot">
             <p class="duelgap small">{gapLine(w, me, c, a, b)}</p>
-            <Btn sm ghost onClick={() => setPicking(true)}>
+            <Btn sm ghost help="intel.swap" helpArg={c.name} onClick={() => setPicking(true)}>
               {RIVALS.swap}
             </Btn>
           </div>
@@ -281,10 +290,10 @@ function RivalCard({ id, i, ids, swap }: { id: number; i: number; ids: readonly 
 }
 
 /** A company as a row to pick: its face, name, city and trucks. */
-function PickRow({ c, pick }: { c: Company; pick: () => void }): JSX.Element {
+function PickRow({ c, pick, out = false }: { c: Company; pick: () => void; out?: boolean }): JSX.Element {
   const w = S.game!.w;
   return (
-    <button type="button" class="duelpick" onClick={pick}>
+    <button type="button" class="duelpick" {...help(out ? "intel.replace" : "intel.pick", { arg: c.name })} onClick={pick}>
       <img class="duelface sm" src={faceUrl(w, c)} alt="" />
       <span class="duelname">
         <b>{c.name}</b>
@@ -313,9 +322,9 @@ function SwapPicker({ c, ids, pick, cancel }: { c: Company; ids: readonly number
   return (
     <article class="duel picking">
       <p class="label">{RIVALS.swapFor(c.name)}</p>
-      <input type="search" class="intelfind" placeholder={RIVALS.find} aria-label={RIVALS.find} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <input type="search" class="intelfind" placeholder={RIVALS.find} aria-label={RIVALS.find} {...help("intel.findRival")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       <div class="duelpicks">{list.length ? list.map((x) => <PickRow key={x.id} c={x} pick={() => pick(x.id)} />) : <p class="small muted">{RIVALS.noMatch(q.trim())}</p>}</div>
-      <Btn sm ghost onClick={cancel}>
+      <Btn sm ghost help="intel.cancel" onClick={cancel}>
         {RIVALS.cancel}
       </Btn>
     </article>
@@ -351,8 +360,8 @@ function EveryCompany({ rows }: { rows: IntelRow[] }): JSX.Element {
     : [];
   // With two companies, both are the player's own (brokerage-ux.md section 4).
   const mine = (c: Company) => c === me || (hasTwo(g) && (c === g.carrier || c === g.brokerage));
-  const chip = (on: boolean, label: string, flip: () => void) => (
-    <Btn sm on={on} onClick={flip}>
+  const chip = (on: boolean, label: string, flip: () => void, key: HelpKey) => (
+    <Btn sm on={on} help={key} onClick={flip}>
       {label}
     </Btn>
   );
@@ -372,13 +381,13 @@ function EveryCompany({ rows }: { rows: IntelRow[] }): JSX.Element {
         }
       }}
     >
-      <summary>{RIVALS.every(rows.length)}</summary>
+      <summary {...help("intel.every")}>{RIVALS.every(rows.length)}</summary>
       {f.list ? (
         <>
-          <input type="search" class="intelfind" placeholder={INTEL.find} aria-label={INTEL.find} value={f.q} onInput={(e) => set({ q: (e.target as HTMLInputElement).value })} />
+          <input type="search" class="intelfind" placeholder={INTEL.find} aria-label={INTEL.find} {...help("intel.find")} value={f.q} onInput={(e) => set({ q: (e.target as HTMLInputElement).value })} />
           <div class="row chips">
-            {me ? chip(f.myHub, INTEL.myHub, () => set({ myHub: !f.myHub, hub: null })) : null}
-            <select aria-label={INTEL.hub} value={f.hub ?? ""} onChange={(e) => set({ hub: (e.target as HTMLSelectElement).value || null, myHub: false })}>
+            {me ? chip(f.myHub, INTEL.myHub, () => set({ myHub: !f.myHub, hub: null }), "intel.myHub") : null}
+            <select aria-label={INTEL.hub} {...help("intel.hub")} value={f.hub ?? ""} onChange={(e) => set({ hub: (e.target as HTMLSelectElement).value || null, myHub: false })}>
               <option value="">{INTEL.anyHub}</option>
               {[...w.net.hubs].sort((a, b) => a.name.localeCompare(b.name)).map((h) => (
                 <option key={h.id} value={h.id}>
@@ -386,13 +395,13 @@ function EveryCompany({ rows }: { rows: IntelRow[] }): JSX.Element {
                 </option>
               ))}
             </select>
-            {chip(f.players, INTEL.players, () => set({ players: !f.players }))}
-            {chip(f.brokers, INTEL.brokers, () => set({ brokers: !f.brokers }))}
+            {chip(f.players, INTEL.players, () => set({ players: !f.players }), "intel.players")}
+            {chip(f.brokers, INTEL.brokers, () => set({ brokers: !f.brokers }), "intel.brokers")}
           </div>
           <div class="row">
             <span class="label">{INTEL.sortBy}</span>
             {(["miles", "trucks", "month"] as const).map((s) => (
-              <Btn sm key={s} on={f.sort === s} onClick={() => set({ sort: s })}>
+              <Btn sm key={s} on={f.sort === s} help="intel.sort" helpArg={s === "miles" ? INTEL.sortMiles : s === "trucks" ? INTEL.sortTrucks : INTEL.sortMonth} onClick={() => set({ sort: s })}>
                 {s === "miles" ? INTEL.sortMiles : s === "trucks" ? INTEL.sortTrucks : INTEL.sortMonth}
               </Btn>
             ))}
@@ -407,11 +416,12 @@ function EveryCompany({ rows }: { rows: IntelRow[] }): JSX.Element {
           ) : (
             <>
               <p class="muted">{noneText}</p>
-              <Btn onClick={() => set({ q: "", myHub: false, hub: null, players: false, brokers: false })}>{INTEL.clear}</Btn>
+              <Btn help="intel.clear" onClick={() => set({ q: "", myHub: false, hub: null, players: false, brokers: false })}>{INTEL.clear}</Btn>
             </>
           )}
           {shown.length > f.shown ? (
             <Btn
+              help="intel.moreRows"
               onClick={() => {
                 S.intel = { ...S.intel, shown: S.intel.shown + PAGE };
                 bumpData();
@@ -436,7 +446,7 @@ function Row({ x, own }: { x: { r: IntelRow; rank: number }; own?: boolean }): J
   const { r, rank } = x;
   const hub = w.net.hubs[r.c.homeHub]?.name ?? "";
   return (
-    <button type="button" class={cls("intelrow", own && "you")} onClick={() => openCard(r.c.id)}>
+    <button type="button" class={cls("intelrow", own && "you")} {...help("intel.open", { arg: r.c.name })} onClick={() => openCard(r.c.id)}>
       <span>
         #{rank} · <b>{r.c.name}</b>
         {r.player ? <span class="chip good">{INTEL.player}</span> : null}
@@ -511,7 +521,7 @@ function MakeRival({ c }: { c: Company }): JSX.Element | null {
   };
   if (!asking)
     return (
-      <Btn sm primary onClick={() => (ids.length < 3 ? put(ids.length) : setAsking(true))}>
+      <Btn sm primary help="intel.makeRival" onClick={() => (ids.length < 3 ? put(ids.length) : setAsking(true))}>
         {COMPANY.makeRival}
       </Btn>
     );
@@ -519,9 +529,9 @@ function MakeRival({ c }: { c: Company }): JSX.Element | null {
     <div class="coslots">
       <p class="label">{COMPANY.pickSlot}</p>
       {ids.map((id, slot) => (
-        <PickRow key={id} c={w.companies[id - 1]!} pick={() => put(slot)} />
+        <PickRow key={id} c={w.companies[id - 1]!} pick={() => put(slot)} out />
       ))}
-      <Btn sm ghost onClick={() => setAsking(false)}>
+      <Btn sm ghost help="intel.cancel" onClick={() => setAsking(false)}>
         {RIVALS.cancel}
       </Btn>
     </div>
@@ -627,12 +637,6 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
   const vetting = VETTING_NAMES[c.vetting];
   const costs = own ? ownCosts(w, c) : null;
   const age = authorityAge(d - a.since, w.cfg.time.daysPerMonth, w.cfg.time.daysPerSeason);
-  const back = () => {
-    const to = S.intel.back;
-    S.intel = { ...S.intel, card: null, back: null };
-    if (to) setTab(to);
-    else bumpData();
-  };
   const past = pastSeasons(w, c);
   const me = S.game!.carrier;
   const side = !own && !!me && me.role === "carrier" && c.role === "carrier";
@@ -641,16 +645,16 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
   for (const l of w.loads.values()) if (l.status === "open" && posterOf(l) === c.id) theirLoads++;
   const partner = partnerOf(w, c);
   const running = INTEL.runningValue(row.trucks, trailers, byType, row.drivers);
-  // A company's page opens at its top, wherever the list was scrolled to.
+  // A company's page opens at its top, wherever the list was scrolled to, with its Back (the frame's, above it) in view.
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => top.current?.scrollIntoView({ block: "start" }), [c.id]);
+  useEffect(() => {
+    const page = top.current;
+    (page?.closest(".panelbox")?.querySelector<HTMLElement>(".backrow") ?? page)?.scrollIntoView({ block: "start" });
+  }, [c.id]);
   return (
     <div class="stack">
-      <div class="row" ref={top}>
-        <Btn sm ghost onClick={back}>
-          ‹ {INTEL.back}
-        </Btn>
-      </div>
+      {/* Its way back is the screen's own (Rack.tsx screenBack): to where the page was opened from, else the list. */}
+      <div ref={top} />
       {own ? <p class="label">{INTEL.howOthers}</p> : null}
       <Card class="cohero">
         <div class="cohead">
@@ -668,7 +672,7 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
         {row.broker ? <p class="bighead">{INTEL.brokerLine(row.credit, bonded, vetting)}</p> : null}
         {/* A player's carrier and brokerage: common ownership is public (brokerage-rule.md section 5). */}
         {partner ? (
-          <button type="button" class="linkish small" onClick={() => openIntel({ card: partner.id })}>
+          <button type="button" class="linkish small" {...help("intel.partner", { arg: partner.name })} onClick={() => openIntel({ card: partner.id })}>
             {BROKERAGE.sameOwner(partner.name)}
           </button>
         ) : null}
@@ -676,6 +680,8 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
           <Btn
             sm
             primary
+            help="intel.theirLoads"
+            helpArg={c.name}
             onClick={() => {
               S.boardPoster = c.id;
               S.intel = { ...S.intel, card: null, back: null };
@@ -703,7 +709,7 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
         />
         {past.length ? (
           <details class="fold">
-            <summary>{INTEL.pastSeasons}</summary>
+            <summary {...help("intel.past")}>{INTEL.pastSeasons}</summary>
             {past.map((p) => (
               <p key={p.season} class="small">
                 {INTEL.pastRow(p.season, fdFull(p.miles), p.rank)}
@@ -716,7 +722,7 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
             <p class="muted small">{INTEL.ownCredit(row.credit, pct(costs.credit.down), `${(costs.credit.weeklyRate * 100).toFixed(2)}%`, costs.credit.maxLoans)}</p>
             <p class="muted small">{costs.vetting ? INTEL.ownSafety(costs.vetting.tier === "strict" ? "Strict" : "Standard", costs.vetting.reason) : INTEL.ownSafetyClear}</p>
             <p class="muted small">{costs.premiumOver <= 0.005 ? INTEL.ownInsuranceClean : c.safety.rating === "none" ? INTEL.ownInsuranceUnrated(pct(costs.premiumOver)) : INTEL.ownInsurance(pct(costs.premiumOver))}</p>
-            <Btn sm ghost onClick={() => setTab("company")}>
+            <Btn sm ghost help="intel.fullBooks" onClick={() => setTab("company")}>
               {INTEL.fullBooks}
             </Btn>
           </>

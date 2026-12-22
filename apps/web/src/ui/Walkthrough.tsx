@@ -20,6 +20,8 @@ import { cls, pct, TRAILER_NAME } from "../format.js";
 import { TAB_NAME, type Tab, tabOpen } from "../tabs.js";
 import { doorOf } from "../helptopics.js";
 import { Btn, Card } from "./bits.js";
+import { BackButton, escBack } from "./Back.js";
+import { help } from "../helplines.js";
 import { financeLine } from "./panels/Finance.js";
 import { letDispatcherBid, needs, nextRoundHour, openNeed } from "../logic.js";
 import { lessonNow, stripNeed } from "../stripnow.js";
@@ -93,7 +95,7 @@ function Beads({ steps, view, current, total, browse }: { steps: readonly WalkSt
   const skipped = skippedSteps(S.onboard.seen, g.w, c);
   return (
     <div class="beads">
-      <button type="button" class="beadstep" aria-label="The lesson before" disabled={view <= 0} onClick={() => browse(view - 1)}>
+      <button type="button" class="beadstep" aria-label="The lesson before" disabled={view <= 0} {...help("walk.prev", { shut: view <= 0 ? WALK_SHUT.first : null })} onClick={() => browse(view - 1)}>
         ‹
       </button>
       <div class="beadrow" role="group" aria-label="Julia's lessons">
@@ -107,6 +109,7 @@ function Beads({ steps, view, current, total, browse }: { steps: readonly WalkSt
               class={cls("bead", done && "done", skip && "skip", i === current && "now", i === view && "view")}
               aria-label={`${i + 1}. ${s.title}${done ? ", done" : skip ? `, ${CAPTION.skipped}` : ""}`}
               aria-current={i === view ? "step" : undefined}
+              {...help("walk.bead", { arg: s.title })}
               onClick={() => browse(i)}
             >
               <i />
@@ -114,12 +117,15 @@ function Beads({ steps, view, current, total, browse }: { steps: readonly WalkSt
           );
         })}
       </div>
-      <button type="button" class="beadstep" aria-label="The next lesson" disabled={view >= total} onClick={() => browse(view + 1)}>
+      <button type="button" class="beadstep" aria-label="The next lesson" disabled={view >= total} {...help("walk.next", { shut: view >= total ? WALK_SHUT.last : null })} onClick={() => browse(view + 1)}>
         ›
       </button>
     </div>
   );
 }
+
+/** Why a bead arrow is shut, in its help bubble. */
+const WALK_SHUT = { first: "This is the first lesson. There's nothing before it but the coffee.", last: "This is the end of my clipboard. Every lesson is behind you." };
 
 /**
  * The walkthrough card (walkthrough.ts), on the Julia tab: one lesson at a time in the handbook's shape. Her line, at
@@ -196,7 +202,7 @@ export function Walkthrough(): JSX.Element | null {
         </p>
         {S.tab !== step.tab ? (
           door.open ? (
-            <Btn sm primary={!isDone} onClick={() => setTab(step.tab)}>
+            <Btn sm primary={!isDone} help="walk.go" helpArg={TAB_NAME[step.tab]} onClick={() => setTab(step.tab)}>
               Go to {TAB_NAME[step.tab]}
             </Btn>
           ) : (
@@ -205,7 +211,7 @@ export function Walkthrough(): JSX.Element | null {
         ) : null}
       </div>
       <details class="lessonmore" key={`m${step.id}`}>
-        <summary>More from Julia</summary>
+        <summary {...help("walk.more")}>More from Julia</summary>
         {rest.map((p, i) => (
           <p class="small" key={i}>
             {p}
@@ -216,8 +222,8 @@ export function Walkthrough(): JSX.Element | null {
         </p>
       </details>
       <div class="row lessonnav">
-        {S.walkView !== null ? <Btn sm ghost onClick={() => browse(current)}>Back to now</Btn> : null}
-        {!isDone && !isSkipped ? <Btn sm ghost onClick={() => skipStep(step.id)}>{CAPTION.skip}</Btn> : null}
+        {S.walkView !== null ? <Btn sm ghost help="walk.now" onClick={() => browse(current)}>Back to now</Btn> : null}
+        {!isDone && !isSkipped ? <Btn sm ghost help="walk.skip" onClick={() => skipStep(step.id)}>{CAPTION.skip}</Btn> : null}
         <span class="muted small">{done} of {total} done</span>
       </div>
     </Card>
@@ -454,20 +460,20 @@ export function FirstLoad(): JSX.Element | null {
           <SaidLine line={b.beats[b.i]!} more={b.more} title={b.screen === "truck" ? TUTORIAL.truckTitle : TUTORIAL.loadsTitle} />
           <div class="row">
             {!last ? (
-              <Btn sm primary onClick={(ev: MouseEvent) => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
+              <Btn sm primary help="cap.beat" onClick={(ev: MouseEvent) => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
                 {CAPTION.next}
               </Btn>
             ) : b.screen === "truck" ? (
-              <Btn sm primary onClick={toBoard}>
+              <Btn sm primary help="walk.showBoard" onClick={toBoard}>
                 {TUTORIAL.showBoard}
               </Btn>
             ) : (
-              <Btn sm primary onClick={() => mark(["arrival", "say:board"])}>
+              <Btn sm primary help="walk.gotIt" onClick={() => mark(["arrival", "say:board"])}>
                 {TUTORIAL.gotIt}
               </Btn>
             )}
             {last && b.screen === "truck" && b.fleet ? (
-              <Btn sm onClick={() => (mark(["arrival"]), letDispatcherBid())}>
+              <Btn sm help="walk.letBid" onClick={() => (mark(["arrival"]), letDispatcherBid())}>
                 {DISPATCHER.letBid}
               </Btn>
             ) : null}
@@ -495,7 +501,7 @@ export function SaidLine({ line, more, title }: { line: string; more: readonly s
       <div class="saidrow">
         <p class="small said">{line}</p>
         {more.length ? (
-          <button type="button" class="capmore" aria-expanded={shown} aria-label={shown ? FIRST_ENTRY.moreShut : FIRST_ENTRY.moreOpen} onClick={() => setOpen(shown ? null : line)}>
+          <button type="button" class="capmore" aria-expanded={shown} aria-label={shown ? FIRST_ENTRY.moreShut : FIRST_ENTRY.moreOpen} {...help(shown ? "said.less" : "said.more")} onClick={() => setOpen(shown ? null : line)}>
             <span aria-hidden="true">{shown ? "▴" : "▾"}</span>
           </button>
         ) : null}
@@ -647,15 +653,15 @@ export function StepMoment({ only }: { only?: string }): JSX.Element | null {
             {/* Page batch P14, item 8: a next step's moment in the same card is read from its top. */}
             {/* Page batch P20, item 10 (the player's change 7): inside another card (the pay card's "Getting paid", `only`) her
                 Next is not filled as the card's own OK is, so the two read apart by class as well as by the frame's outline. */}
-            <Btn sm primary={!only} onClick={(ev: MouseEvent) => (mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
+            <Btn sm primary={!only} help="cap.beat" onClick={(ev: MouseEvent) => (mark(), walkTop((ev.currentTarget as Element | null)?.closest(".walk.moment") ?? null))}>
               {CAPTION.next}
             </Btn>
             {step.id === "law" && S.tab !== "company" ? (
-              <Btn sm onClick={() => (mark(), setTab("company"))}>
+              <Btn sm help="walk.seeRecord" onClick={() => (mark(), setTab("company"))}>
                 {CAPTION.seeRecord}
               </Btn>
             ) : null}
-            <Btn sm ghost onClick={() => skipStep(step.id)}>
+            <Btn sm ghost help="walk.skip" onClick={() => skipStep(step.id)}>
               {CAPTION.skip}
             </Btn>
           </div>
@@ -815,7 +821,7 @@ export function Caption(): JSX.Element | null {
   );
   // On Finance and Intel, the screen's own line first (one line at most, in the caption strip), once each.
   const fin = S.tab === "finance" ? financeLine() : S.tab === "intel" && !seen("intel:first") ? { key: "intel:first", line: INTEL.iuliia } : null;
-  if (fin) return standing(fin.key, say(fin.line, <Btn sm onClick={() => mark(fin.key)}>{CAPTION.next}</Btn>));
+  if (fin) return standing(fin.key, say(fin.line, <Btn sm help="cap.next" onClick={() => mark(fin.key)}>{CAPTION.next}</Btn>));
   // The arrival (S1): once, after the company is created, her line about the lease and one button to the board. It
   // retires once a load is the truck's, by the player's bid or booking or the dispatcher's (Jeff, 2026-11-02: it
   // still said "Let's find one" with the truck loaded and rolling).
@@ -828,7 +834,7 @@ export function Caption(): JSX.Element | null {
       "arrival",
       say(
         DISPATCHER.offerFleet,
-        <Btn sm primary onClick={() => (mark("arrival"), letDispatcherBid())}>
+        <Btn sm primary help="walk.letBid" onClick={() => (mark("arrival"), letDispatcherBid())}>
           {DISPATCHER.letBid}
         </Btn>,
         "wave",
@@ -842,7 +848,7 @@ export function Caption(): JSX.Element | null {
       "offer:speed",
       say(
         DISPATCHER.offerSpeed,
-        <Btn sm primary onClick={() => (mark("offer:speed"), letDispatcherBid())}>
+        <Btn sm primary help="walk.letBid" onClick={() => (mark("offer:speed"), letDispatcherBid())}>
           {DISPATCHER.letBid}
         </Btn>,
       ),
@@ -859,7 +865,7 @@ export function Caption(): JSX.Element | null {
       say(
         // A small fleet starts on its own two trucks, not the lessor's (QA, carry-over row 3).
         `${(g.w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc") ? ARRIVAL.line(g.w.net.hubs[c.homeHub]!.name, pct(GAME_CONFIG.costs.npcLeaseShareOfGross)) : ARRIVAL.lineFleet(g.w.net.hubs[c.homeHub]!.name)} ${ARRIVAL.fd}`,
-        <Btn sm primary onClick={showBoard}>
+        <Btn sm primary help="walk.showBoard" onClick={showBoard}>
           {ARRIVAL.showBoard}
         </Btn>,
         "wave",
@@ -879,7 +885,7 @@ export function Caption(): JSX.Element | null {
         say(
           // A bid still waiting for its round is said as one, with when it clears; "Yours." once a load is booked or won.
           { load: TUTORIAL.unlocked, bid: PENDING.unlockedBid(nextRoundHour()), none: PENDING.unlockedOpen }[unlockedBy(g.w, c)],
-          <Btn sm primary onClick={() => mark("tut:open")}>
+          <Btn sm primary help="cap.next" onClick={() => mark("tut:open")}>
             {CAPTION.next}
           </Btn>,
           "wave",
@@ -897,6 +903,7 @@ export function Caption(): JSX.Element | null {
       <Btn
         sm
         primary
+        help="cap.seeDispatcher"
         onClick={() => {
           mark("dispatcher");
           S.sheet = "full";
@@ -917,7 +924,7 @@ export function Caption(): JSX.Element | null {
   // where that card stands, nothing (the card says it); else a lesson the company can act on today; else her face alone.
   const top = firstLoadLocked(g.w, c) ? null : stripNeed(needs(), S.tab);
   if (top?.here) return MilestoneLine() ?? bare();
-  if (top) return standing(`need:${top.need.key}`, say(top.need.text, <Btn sm onClick={() => openNeed(top.need)}>{NOW.stepButton(TAB_NAME[top.need.tab])}</Btn>));
+  if (top) return standing(`need:${top.need.key}`, say(top.need.text, <Btn sm help="cap.needGo" helpArg={TAB_NAME[top.need.tab]} onClick={() => openNeed(top.need)}>{NOW.stepButton(TAB_NAME[top.need.tab])}</Btn>));
   // Her tab-and-card line (iuliia.ts) takes the Do line's place for a few seconds, only where the walkthrough's own line
   // isn't speaking; called only when it would show, so its seconds start when it does.
   const her = (mood: Mood = "point") => {
@@ -944,7 +951,7 @@ export function Caption(): JSX.Element | null {
       <div class="caption iuliia">
         <Julia mood={mood} size={96} />
         <span class="small">{a.action}</span>
-        <Btn sm class="stepgo" onClick={a.go}>
+        <Btn sm class="stepgo" help="cap.stepGo" helpArg={a.button} onClick={a.go}>
           {a.button}
         </Btn>
         <WhatNowChip />
@@ -973,12 +980,12 @@ export function Caption(): JSX.Element | null {
   if (!seen(`say:${step.id}`) && momentHere(step)) return her(step.mood) ?? bare(step.mood);
   // Elsewhere, the brief points to the screen where the moment plays instead of spending it with Next.
   const screen = !seen(`say:${step.id}`) && currentStep()?.id === step.id ? momentScreen(step) : null;
-  if (screen && S.tab !== screen) return say(step.doNow?.(g.w, c) ?? stepText(step, g.w, c).brief, <Btn sm onClick={() => setTab(screen)}>{NOW.stepButton(TAB_NAME[screen])}</Btn>, step.mood);
+  if (screen && S.tab !== screen) return say(step.doNow?.(g.w, c) ?? stepText(step, g.w, c).brief, <Btn sm help="cap.goScreen" helpArg={TAB_NAME[screen]} onClick={() => setTab(screen)}>{NOW.stepButton(TAB_NAME[screen])}</Btn>, step.mood);
   if (!seen(`say:${step.id}`)) {
     // A step that reads the company's state (step 9) speaks that state, not its fixed brief (QA's step-9 replay).
     return say(
       step.doNow?.(g.w, c) ?? stepText(step, g.w, c).brief,
-      <Btn sm onClick={() => mark(`say:${step.id}`)}>
+      <Btn sm help="cap.next" onClick={() => mark(`say:${step.id}`)}>
         {CAPTION.next}
       </Btn>,
       step.mood,
@@ -993,11 +1000,11 @@ export function Caption(): JSX.Element | null {
     <div class="caption">
       <Julia mood={step.mood} size={64} />
       <span class="small">{stepDo(step, g.w, c)}</span>
-      <Btn sm ghost onClick={() => mark(`hide:${step.id}`)}>
+      <Btn sm ghost help="cap.hide" onClick={() => mark(`hide:${step.id}`)}>
         {CAPTION.hide}
       </Btn>
       {S.tab !== "iuliia" && !firstLoadLocked(g.w, c) ? (
-        <Btn sm ghost onClick={() => setTab("iuliia")}>
+        <Btn sm ghost help="cap.more" onClick={() => setTab("iuliia")}>
           {CAPTION.more}
         </Btn>
       ) : null}
@@ -1050,14 +1057,34 @@ export function IuliiaPanel(): JSX.Element {
       <Walkthrough />
       <CompanySoFar />
       <label class="row switchrow">
-        <Switch on={iuliiaMuted()} name={CAPTION.quiet} onFlip={setIuliiaMuted} />
+        <Switch on={iuliiaMuted()} name={CAPTION.quiet} help="julia.quiet" onFlip={setIuliiaMuted} />
         <span>{CAPTION.quiet}</span>
       </label>
       <p class="muted small">{CAPTION.quietNote}</p>
       <div class="row">
-        <Btn sm ghost onClick={() => { S.guidePage = "roadmap"; setTab("guide"); }}>The road ahead</Btn>
+        <Btn sm ghost help="julia.road" onClick={() => { S.guidePage = "roadmap"; setTab("guide"); }}>The road ahead</Btn>
       </div>
     </div>
+  );
+}
+
+/**
+ * Opens the report form where it can be seen: on a phone the sheet rises full (the form stands in its panel, under a
+ * strip-height sheet it would open out of sight), and the form is brought into view; on a laptop its box takes focus.
+ */
+export function openReport(kind: "bug" | "idea"): void {
+  S.reportKind = kind;
+  S.reporting = true;
+  bumpData();
+  if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") return;
+  if (isPhone()) setSheet("full");
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(".card.report");
+      if (!card) return;
+      card.scrollIntoView({ block: "start" });
+      if (!isPhone()) card.querySelector<HTMLElement>("textarea")?.focus({ preventScroll: true });
+    }),
   );
 }
 
@@ -1100,15 +1127,29 @@ export function ReportCard(): JSX.Element | null {
     }
   };
   return (
-    <Card class="report" title="Report a bug or an idea" right={<Btn sm ghost onClick={close}>Close</Btn>}>
+    <Card class="report">
+      {/* Its way back at the top left (ui/Back.tsx), then its title. */}
+      <header class="card-head backhead">
+        <BackButton kind="close" onBack={close} />
+        <h3>Report a bug or an idea</h3>
+      </header>
       <div class="row">
-        <Btn sm on={kind === "bug"} onClick={() => setKind("bug")}>A bug</Btn>
-        <Btn sm on={kind === "idea"} onClick={() => setKind("idea")}>An idea</Btn>
+        <Btn sm on={kind === "bug"} onClick={() => setKind("bug")} help="report.bug">A bug</Btn>
+        <Btn sm on={kind === "idea"} onClick={() => setKind("idea")} help="report.idea">An idea</Btn>
       </div>
-      <textarea rows={4} value={text} placeholder={kind === "bug" ? "What you did, what you saw, what you expected. A truck's number if one is involved." : "What you'd want, and why. A dispatcher's or a broker's eye is exactly what we need."} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} aria-label="Your report" />
+      <textarea
+        rows={4}
+        value={text}
+        {...help("report.text")}
+        onKeyDown={(e) => {
+          // Esc in the box: an empty form closes; with words in it, the box lets go first, so a stray Esc loses nothing.
+          if (e.key !== "Escape") return;
+          if (!text.trim()) escBack();
+          else (e.currentTarget as HTMLTextAreaElement).blur();
+        }} placeholder={kind === "bug" ? "What you did, what you saw, what you expected. A truck's number if one is involved." : "What you'd want, and why. A dispatcher's or a broker's eye is exactly what we need."} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} aria-label="Your report" />
       <p class="muted small">Sent with the day, your company, the tab you're on and your last few orders. No email, no wallet.</p>
       <div class="row">
-        <Btn primary disabled={busy} onClick={() => void send()}>
+        <Btn primary disabled={busy} onClick={() => void send()} help={g.kind === "live" ? "report.send" : "report.sendTest"}>
           {busy ? "Sending…" : "Send"}
         </Btn>
       </div>

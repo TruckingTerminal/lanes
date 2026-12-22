@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { haulSpec, postcardFile, type PostcardSpec } from "../postcard.js";
 import { isPhone, ownerOf, S, type PaidCard } from "../state.js";
 import { KitIcon } from "./KitIcon.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 
 /**
  * A picture to send (postcard.ts draws it): a small button where something worth showing happened, and the picture
@@ -67,7 +69,7 @@ export function SaveFile({ url, file, name, label }: { url: string; file: Blob; 
   const [said, setSaid] = useState<string | null>(null);
   if (!framed() || !saver)
     return (
-      <a class="btn primary" href={url} download={name}>
+      <a class="btn primary" href={url} download={name} {...help("pc.save", { arg: label })}>
         {label}
       </a>
     );
@@ -78,7 +80,7 @@ export function SaveFile({ url, file, name, label }: { url: string; file: Blob; 
       (e) => setSaid((e as { code?: string })?.code === "declined" ? null : PC.notSaved),
     );
   return (
-    <button type="button" class="btn primary" onClick={save}>
+    <button type="button" class="btn primary" {...help("pc.save", { arg: label })} onClick={save}>
       {said ?? label}
     </button>
   );
@@ -117,7 +119,7 @@ function PostcardSheet({ make, name, onClose }: { make: () => PostcardSpec | nul
   const [failed, setFailed] = useState(false);
   const [ways, setWays] = useState<Ways>({ share: false, save: false, copy: false });
   const [copied, setCopied] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLElement>(null);
   useEffect(() => {
     let live = true;
     let url = "";
@@ -143,7 +145,7 @@ function PostcardSheet({ make, name, onClose }: { make: () => PostcardSpec | nul
     };
   }, []);
   useEffect(() => {
-    closeRef.current?.focus();
+    closeRef.current?.querySelector<HTMLElement>(".backbtn")?.focus();
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape") return;
       ev.stopPropagation();
@@ -173,10 +175,9 @@ function PostcardSheet({ make, name, onClose }: { make: () => PostcardSpec | nul
   const none = !ways.share && !ways.save && !ways.copy;
   return createPortal(
     <div class="pcscrim" role="dialog" aria-modal="true" aria-label={PC.title} onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
-      <figure class="pcsheet">
-        <button ref={closeRef} type="button" class="pcclose" aria-label={PC.close} onClick={onClose}>
-          ✕
-        </button>
+      <figure class="pcsheet" ref={closeRef}>
+        {/* Its way back at the top left (ui/Back.tsx); its own Esc closes it too. */}
+        <BackButton kind="close" class="pcback" onBack={onClose} />
         {pic ? (
           <img class="pcpic" src={pic.url} alt={PC.title} data-ms={pic.ms} width={1080} height={1350} onError={() => (setPic(null), setFailed(true))} />
         ) : (
@@ -187,13 +188,13 @@ function PostcardSheet({ make, name, onClose }: { make: () => PostcardSpec | nul
         {pic ? (
           <figcaption class="pcfoot">
             {ways.share ? (
-              <button type="button" class="btn primary" onClick={share}>
+              <button type="button" class="btn primary" {...help("pc.share")} onClick={share}>
                 {PC.share}
               </button>
             ) : null}
             {ways.save ? <SaveFile url={pic.url} file={pic.file} name={name} label={PC.save} /> : null}
             {ways.copy ? (
-              <button type="button" class={ways.save ? "btn" : "btn primary"} onClick={copy}>
+              <button type="button" class={ways.save ? "btn" : "btn primary"} {...help("pc.copy")} onClick={copy}>
                 {copied ? PC.copied : PC.copy}
               </button>
             ) : null}
@@ -218,7 +219,7 @@ export function PostcardButton({ make, name, class: extra }: { make: () => Postc
         type="button"
         class={`btn sm ghost pcbtn ${extra ?? ""}`}
         aria-label={PC.openLabel}
-        title={PC.openLabel}
+        {...help("pc.open")}
         onClick={(ev) => {
           ev.stopPropagation();
           setOpen(true);

@@ -279,7 +279,7 @@ describe("3: every control at least 40 px tall at a phone's width", () => {
     expect(count(src("ui", "MapRegion.tsx"), '<Btn sm class="tap40"')).toBe(3);
     const top = src("ui", "TopBar.tsx");
     expect(top).toContain('class="btn sm tap40 speedpick phone-only"');
-    expect(top).toContain('<summary class="btn sm tap40" aria-label="Menu">');
+    expect(top).toContain('<summary class="btn sm tap40" aria-label={open ? "Close the menu" : "Menu"}');
     expect(src("ui", "WhatNow.tsx")).toContain('<Btn sm class="whatnowchip tap40" onClick={askWhatNow}');
     const fleet = src("ui", "panels", "Fleet.tsx");
     expect(count(fleet, "WINDOWS.release(")).toBe(4);
@@ -288,7 +288,7 @@ describe("3: every control at least 40 px tall at a phone's width", () => {
     const form = src("ui", "panels", "Dispatcher.tsx");
     expect(count(form, '<label class="label tap40">')).toBe(4);
     expect(count(form, '<label class="label">')).toBe(0);
-    expect(form).toContain('<summary class="tap40" onClick={() => iuliiaFirst("dispatcher:rules")}>');
+    expect(form).toContain('<summary class="tap40" {...help("desk.moreRules")} onClick={() => iuliiaFirst("dispatcher:rules")}>');
     expect(src("ui", "LimitsUI.tsx")).toMatch(/<label class="label tap40">\s*<input type="checkbox" id="o-cheapout"/);
   });
 });

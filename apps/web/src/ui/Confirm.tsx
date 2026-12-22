@@ -7,6 +7,7 @@ import { fdFull } from "../format.js";
 import { GAME_CONFIG } from "../game.js";
 import { bumpData, isPhone, me, S, useData } from "../state.js";
 import { Btn } from "./bits.js";
+import { help } from "../helplines.js";
 
 /**
  * The confirm card (the director's R6, player2-ux.md section 1; the writer's copy-player2.md): before anything that
@@ -118,13 +119,14 @@ export function ConfirmSheet(): JSX.Element | null {
     close();
     s.run();
   };
+  const goWord = s.go ?? CONFIRM.go(s.verb, fdFull(s.costFd ?? 0));
   const go = (
-    <Btn sm primary={!s.destructive} danger={s.destructive} disabled={short > 0} onPointerDown={() => (down.current = performance.now())} onClick={confirm}>
-      {s.go ?? CONFIRM.go(s.verb, fdFull(s.costFd ?? 0))}
+    <Btn sm primary={!s.destructive} danger={s.destructive} disabled={short > 0} help={s.destructive ? "confirm.goDanger" : "confirm.go"} helpArg={goWord} shut={short > 0 ? CONFIRM.short(fdFull(s.costFd ?? 0), fdFull(cash)) : null} onPointerDown={() => (down.current = performance.now())} onClick={confirm}>
+      {goWord}
     </Btn>
   );
   const cancel = (
-    <Btn sm ghost onClick={close}>
+    <Btn sm ghost help="confirm.cancel" onClick={close}>
       {CONFIRM.cancel}
     </Btn>
   );

@@ -5,6 +5,7 @@ import { attentionItems } from "../logic.js";
 import { S } from "../state.js";
 import { Caption, Julia } from "./Walkthrough.js";
 import { WhatNowChip } from "./WhatNow.js";
+import { help } from "../helplines.js";
 
 /**
  * Julia's caption as one slim line at the top of every tab: her face small, the start of what she says, What now? and a
@@ -83,7 +84,7 @@ export function CaptionStrip(): JSX.Element {
       )}
       {/* Wave 8: shut, her line takes two lines; past them (or with a button folded away) the strip says "more". */}
       {has && (open || cut) ? (
-        <button type="button" class={cls("capmore", !open && "capword")} aria-expanded={open} aria-label={open ? "Show less" : "Show all she says"}>
+        <button type="button" class={cls("capmore", !open && "capword")} aria-expanded={open} aria-label={open ? "Show less" : "Show all she says"} {...help(open ? "cap.strip.less" : "cap.strip.more")}>
           {open ? <span aria-hidden="true">▴</span> : <span aria-hidden="true">more ▾</span>}
         </button>
       ) : null}

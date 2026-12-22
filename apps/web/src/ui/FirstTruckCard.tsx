@@ -4,6 +4,7 @@ import { PENDING } from "../copy-pending.js";
 import { bumpData, S, setTab } from "../state.js";
 import { Bar, Btn } from "./bits.js";
 import { fdFull } from "../format.js";
+import { help } from "../helplines.js";
 
 /**
  * The first-truck verdict as one block (client batch 8a item 57, the director's ruling A): its name, the one verdict, the
@@ -30,7 +31,7 @@ export function FirstTruckVerdictBlock({ f, here = false }: { f: FirstTruckVerdi
       {f.watch ? <p class="muted small">{f.watch}</p> : null}
       {f.why.length ? (
         <details class="fold">
-          <summary>{PENDING.whyLabel}</summary>
+          <summary {...help("ftc.why")}>{PENDING.whyLabel}</summary>
           {f.why.map((line) => (
             <p class="muted small" key={line}>
               {line}
@@ -40,7 +41,7 @@ export function FirstTruckVerdictBlock({ f, here = false }: { f: FirstTruckVerdi
       ) : null}
       {f.open ? (
         <div class="row">
-          <Btn sm onClick={() => openTruckRow(f.open!, here)}>
+          <Btn sm help="ftc.see" onClick={() => openTruckRow(f.open!, here)}>
             {PENDING.seeIt}
           </Btn>
         </div>

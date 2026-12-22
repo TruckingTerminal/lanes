@@ -4,6 +4,7 @@ import { railMarks, railPct, railRate, type Rail, type RailMark } from "../bidra
 import { BIDRAIL } from "../copy-bid.js";
 import { cls } from "../format.js";
 import { play } from "../sound.js";
+import { help } from "../helplines.js";
 
 /**
  * The bid rail: a line from the lowest rate a bid may be to the ceiling, red under the break-even, with the break-even,
@@ -45,6 +46,7 @@ export function BidRail({ rail, value, onChange, disabled = false }: { rail: Rai
         aria-valuenow={value}
         aria-valuetext={`${value.toFixed(2)}/mi`}
         aria-disabled={disabled}
+        {...help("rail.slider")}
         onPointerDown={(ev) => {
           if (disabled || ev.button > 0) return;
           (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId);
@@ -81,24 +83,25 @@ export function BidRail({ rail, value, onChange, disabled = false }: { rail: Rai
           <span class={cls("railknob", under && "under")} />
         </span>
       </div>
-      <div class={cls("railmarks", marks.some((m) => m.label && m.tier === 1) && "two")} aria-hidden="true">
+      <div class={cls("railmarks", marks.some((m) => m.label && m.tier === 1) && "two")}>
         {marks
           .filter((m) => m.label)
           .map((m) => (
-            <MarkLabel key={m.key} m={m} onPick={() => !disabled && set(m.rate)} />
+            <MarkLabel key={m.key} m={m} disabled={disabled} onPick={() => !disabled && set(m.rate)} />
           ))}
       </div>
     </div>
   );
 }
 
-function MarkLabel({ m, onPick }: { m: RailMark; onPick: () => void }): JSX.Element {
+/** A mark's label under the rail; a press sets the bid to the mark's rate, by keyboard as well as by touch. */
+function MarkLabel({ m, disabled, onPick }: { m: RailMark; disabled: boolean; onPick: () => void }): JSX.Element {
   // Held inside the rail at its ends: a mark near the left edge is labelled from it, one near the right edge up to it.
   const style: JSX.CSSProperties = m.pct < 15 ? { left: "0" } : m.pct > 85 ? { right: "0" } : { left: `${m.pct}%`, transform: "translateX(-50%)" };
   return (
-    <span class={`railmark mark-${m.key} tier${m.tier}`} style={style} onClick={onPick}>
+    <button type="button" class={`railmark mark-${m.key} tier${m.tier}`} style={style} disabled={disabled} onClick={onPick} {...help("rail.mark", { arg: BIDRAIL.mark[m.key] })}>
       {BIDRAIL.mark[m.key]} <b class="num">{m.rate.toFixed(2)}</b>
-    </span>
+    </button>
   );
 }
 

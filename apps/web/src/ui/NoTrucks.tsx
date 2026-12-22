@@ -21,6 +21,7 @@ export function NoTrucks(): JSX.Element | null {
         </p>
         {/* Help's own page on it (guide.ts "broke"), where What now? goes too. */}
         <Btn
+          help="notrucks.guide"
           onClick={() => {
             S.guidePage = "broke";
             setTab("guide");
@@ -35,7 +36,7 @@ export function NoTrucks(): JSX.Element | null {
     <Card class="notrucks" title={why.kind === "coming" ? NOTRUCKS.comingTitle : NOTRUCKS.noneTitle}>
       <p>{why.kind === "coming" ? NOTRUCKS.coming(shortDate(why.day)) : NOTRUCKS.none}</p>
       {why.kind === "none" ? (
-        <Btn primary onClick={() => setTab("market")}>
+        <Btn primary onClick={() => setTab("market")} help="notrucks.dealer">
           {NOTRUCKS.dealer}
         </Btn>
       ) : null}

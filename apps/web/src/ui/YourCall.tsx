@@ -10,6 +10,7 @@ import { carrierCo, S, useData } from "../state.js";
 import { whenAt } from "../windowsui.js";
 import { answerCall, callId, callView, LAND_MS, type LiveCall, type Mark, type Side } from "../yourcall.js";
 import { Btn } from "./bits.js";
+import { help } from "../helplines.js";
 import { CountUp } from "./CountUp.js";
 import { DockClock } from "./DockClock.js";
 import { bidByHand, homePress, TwoTap, wayGo } from "./SitsUI.js";
@@ -83,7 +84,7 @@ export function YourCall(): JSX.Element | null {
       <p class="small ycctx">{live.context}</p>
       <div class="ychalves">
         {dWhy && !mark ? (
-          <button type="button" class={cls("ychalf ycd", chosen === "y" && "dim")} aria-expanded={why} title={CALL.why} onClick={() => setWhy(!why)}>
+          <button type="button" class={cls("ychalf ycd", chosen === "y" && "dim")} aria-expanded={why} {...help("call.why")} onClick={() => setWhy(!why)}>
             {dBody}
           </button>
         ) : (
@@ -108,7 +109,7 @@ export function YourCall(): JSX.Element | null {
         </div>
       </div>
       {mark ? null : (
-        <Btn ghost class="ycleave" onClick={() => answerCall(w, c, "leave")}>
+        <Btn ghost class="ycleave" onClick={() => answerCall(w, c, "leave")} help="call.leave">
           {CALL.leave}
         </Btn>
       )}
@@ -144,7 +145,7 @@ function YourButton({ live }: { live: LiveCall }): JSX.Element | null {
     return (
       <TwoTap t={t} x={{ ...x, key: `call:${x.key}` }} go={(ev) => sendHome(ev)}>
         {(tap) => (
-          <Btn primary class="ycgo" onClick={tap}>
+          <Btn primary class="ycgo" onClick={tap} help="call.home">
             {CALL.sendHomeButton}
           </Btn>
         )}
@@ -157,6 +158,7 @@ function YourButton({ live }: { live: LiveCall }): JSX.Element | null {
       <Btn
         primary
         class="ycgo"
+        help="call.bid"
         onClick={() => {
           answerCall(w, c, "bid");
           bidByHand(t, loadId, live.bidRate);
@@ -181,7 +183,7 @@ function YourButton({ live }: { live: LiveCall }): JSX.Element | null {
   return (
     <TwoTap t={t} x={x} go={book}>
       {(tap) => (
-        <Btn primary class="ycgo" onClick={tap}>
+        <Btn primary class="ycgo" onClick={tap} help="call.book">
           {CALL.bookIt}
         </Btn>
       )}

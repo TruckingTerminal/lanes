@@ -6,6 +6,7 @@ import { doorOf, helpSearch, helpTopics, type HelpTopic } from "../../helptopics
 import { bumpData, S, setTab, TEST_BUILD, useData } from "../../state.js";
 import { Btn, Panel } from "../bits.js";
 import { Window } from "../Window.js";
+import { help } from "../../helplines.js";
 
 const DOCS_URL = TEST_BUILD ? "docs.html" : "https://truckingterminal.github.io/lanes-play/docs.html";
 
@@ -52,7 +53,7 @@ export function Guide(): JSX.Element {
   else if (topic) body = <Topic t={topic} onClick={onClick} />;
   else if (page) {
     const i = pages.indexOf(page);
-    const step = (p: (typeof pages)[number] | undefined, label: string) => (p ? <Btn sm ghost onClick={() => go(p.id)}>{label}: {p.title}</Btn> : null);
+    const step = (p: (typeof pages)[number] | undefined, label: string) => (p ? <Btn sm ghost help={label === "Next" ? "guide.pageNext" : "guide.pagePrev"} helpArg={p.title} onClick={() => go(p.id)}>{label}: {p.title}</Btn> : null);
     body = (
       <section class="card guide helpage" onClick={onClick}>
         <span class="label">{page.section}</span>
@@ -68,17 +69,13 @@ export function Guide(): JSX.Element {
   return (
     <Panel title="Help">
       <div class="helpbar">
-        {(topic || page) && !q ? (
-          <button type="button" class="helpback" onClick={() => go(HELP_HOME)}>
-            ‹ All help
-          </button>
-        ) : null}
         <input
           type="search"
           class="helpsearch"
           value={query}
           placeholder="Search: late, fuel, a lost bid"
           aria-label="Search help"
+          {...help("guide.search")}
           enterKeyHint="search"
           onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
         />
@@ -96,21 +93,21 @@ function Front({ topics, go }: { topics: HelpTopic[]; go: (id: string) => void }
     <>
       <div class="helpcards">
         {topics.map((t, i) => (
-          <button type="button" key={t.id} class="helpcard" style={{ "--i": String(i) }} onClick={() => go(`topic:${t.id}`)}>
+          <button type="button" key={t.id} class="helpcard" style={{ "--i": String(i) }} {...help("guide.topic", { arg: t.title })} onClick={() => go(`topic:${t.id}`)}>
             <Window name={t.art.name} fallback={t.art.fallback} still class="helpart" />
             <span class="helpname">{t.title}</span>
           </button>
         ))}
       </div>
       <details class="helpall">
-        <summary>Every page, by subject</summary>
+        <summary {...help("guide.every")}>Every page, by subject</summary>
         {sections.map((s) => (
           <div class="guidenav" key={s}>
             <span class="label">{s}</span>
             {pages
               .filter((p) => p.section === s)
               .map((p) => (
-                <Btn sm key={p.id} onClick={() => go(p.id)}>
+                <Btn sm key={p.id} help="guide.page" helpArg={p.title} onClick={() => go(p.id)}>
                   {p.title}
                 </Btn>
               ))}
@@ -118,7 +115,7 @@ function Front({ topics, go }: { topics: HelpTopic[]; go: (id: string) => void }
         ))}
         <p class="muted small">
           Every page on one screen:{" "}
-          <a href={DOCS_URL} target="_blank" rel="noopener">
+          <a href={DOCS_URL} target="_blank" rel="noopener" {...help("guide.docs")}>
             the LANES docs
           </a>
           .
@@ -162,7 +159,7 @@ function Topic({ t, onClick }: { t: HelpTopic; onClick: (ev: MouseEvent) => void
                     {fig ? <span class="helpfig">{fig}</span> : null}
                     {door ? (
                       door.open ? (
-                        <Btn sm class="helpgo" onClick={() => setTab(s.go!)}>
+                        <Btn sm class="helpgo" help="guide.go" helpArg={door.label} onClick={() => setTab(s.go!)}>
                           {door.label}
                         </Btn>
                       ) : (
@@ -177,7 +174,7 @@ function Topic({ t, onClick }: { t: HelpTopic; onClick: (ev: MouseEvent) => void
         })}
       </ol>
       <details class="helprule" onClick={onClick}>
-        <summary>The whole rule</summary>
+        <summary {...help("guide.rule")}>The whole rule</summary>
         {t.pages
           .map((id) => pages.find((p) => p.id === id))
           .filter((p) => p !== undefined)
@@ -200,7 +197,7 @@ function Hits({ query, go }: { query: string; go: (id: string) => void }): JSX.E
     <ul class="helphits" aria-live="polite">
       {hits.map((h) => (
         <li key={`${h.kind}:${h.id}`}>
-          <button type="button" class="helphit" onClick={() => go(h.kind === "topic" ? `topic:${h.id}` : h.id)}>
+          <button type="button" class="helphit" {...help("guide.hit", { arg: h.title })} onClick={() => go(h.kind === "topic" ? `topic:${h.id}` : h.id)}>
             <b>{h.title}</b>
             <span>{marked(h.sentence, h.marks)}</span>
           </button>

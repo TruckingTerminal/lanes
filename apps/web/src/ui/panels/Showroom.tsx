@@ -50,6 +50,8 @@ import { hubMiles, placeMiles, placeOfHub, type Action, type Company, type NewPa
 import { Btn, Kv, Num } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { confirmAct } from "../Confirm.js";
+import { help } from "../../helplines.js";
+import { SHUT } from "../../help/office.js";
 import { buyRisks, capRefusal, cureBinds } from "../../ruleslines.js";
 import { newTruck, trailer as trailerLines, usedTruck, type Lines } from "../../confirmspecs.js";
 import { dealerUsed, inFirstMonth, leasedNo, leaseOnRun, listingWhy, nextWeeklyCheckDay, truckPlace, type ShownTruck } from "../../figures.js";
@@ -249,7 +251,7 @@ export function BuyItem({ it, mode, onMode }: { it: FloorItem; mode: PayMode | n
     const cash = w.ledger.balance(companyAccount(c.id));
     return (
       <div class="row buyrow">
-        <Btn primary disabled={!(cash >= it.price && it.block === null)} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TIER_NAME[tier]}`, costFd: it.price, ...newTruck(w, tier, tr, lead), run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, `Ordered. Delivery in ${plural(lead, "day")}`) }, ev)}>
+        <Btn primary disabled={!(cash >= it.price && it.block === null)} help="shop.order" shut={it.block ?? SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TIER_NAME[tier]}`, costFd: it.price, ...newTruck(w, tier, tr, lead), run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, `Ordered. Delivery in ${plural(lead, "day")}`) }, ev)}>
           Order{onLease ? " (replaces your lease)" : ""} · {fd(it.price)}
         </Btn>
       </div>
@@ -286,7 +288,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
   const w = S.game!.w;
   const c = me();
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
-  const { onLease, capWhy } = buyRoom(w, c);
+  const { onLease, capWhy, roomWhy } = buyRoom(w, c);
   const rig = bestSource(w, c.id, "rig", tier, tr);
   const tractor = bestSource(w, c.id, "tractor", tier, tr);
   const spares = yardTrailers(w, c).length;
@@ -297,11 +299,13 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
   const usd = dollarWindow && !rig.dealershipId;
   return (
     <details class="fold cockfold shopmore">
-      <summary>{SHOP.moreWays}</summary>
+      <summary {...help("shop.moreWays")}>{SHOP.moreWays}</summary>
       {parts ? (
         <Btn
           sm
           disabled={!rigLeft || blocked}
+          help="shop.expedite"
+          shut={!rigLeft ? SHUT.noneLeft : capWhy ?? roomWhy}
           onClick={(ev) =>
             confirmAct(
               {
@@ -327,7 +331,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
           <p class="muted small">{PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}</p>
         ) : (
           <div class="row">
-            <Btn disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0)} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
+            <Btn disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0)} help="shop.usd" shut={!rigLeft ? SHUT.noneLeft : trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
               {PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}
             </Btn>
           </div>
@@ -361,13 +365,13 @@ export function OfferAct({ o }: { o: LeaseOffer }): JSX.Element {
       <div class="row buyrow">
         {/* Page batch P30: one ask before the lease binds the company for its term (leaseui.ts leaseTakeTap). */}
         {need?.short === true ? (
-          <Btn sm disabled>
+          <Btn sm disabled help="shop.leaseTake" shut={need.line}>
             {PENDING.leaseTakeGo}
           </Btn>
         ) : (
           <TwoTap t={{ id: o.truckId }} x={leaseTakeTap(w, me(), o)} go={() => act({ type: "take_lease", offerId: o.id }, "Leased: it joins your fleet where it stands, with your trailer")}>
             {(tap) => (
-              <Btn primary onClick={tap}>
+              <Btn primary help="shop.leaseTake" onClick={tap}>
                 {PENDING.leaseTakeGo}
               </Btn>
             )}
@@ -426,7 +430,7 @@ export function TrailerShop(): JSX.Element {
           const buy = trailerBuy(w, c, src, tr, DEALER.tax); // costs.newEquipmentTax: the cash with both taxes, and its lines
           const lines = trailerLines(tr);
           return (
-            <Btn key={tr} disabled={!(cash >= buy.needFd && left && trailerRoom > 0)} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TRAILER_NAME[tr].toLowerCase()} trailer`, costFd: buy.needFd, ...lines, ...(buy.lines ? { does: `${lines.does} ${buy.lines.map(([k, v]) => `${k} ${v}.`).join(" ")}` } : {}), run: () => act({ type: "buy_trailer", trailer: tr, dealershipId: src.dealershipId || undefined }, PENDING.trailerOrderedReady(src.days)) }, ev)}>
+            <Btn key={tr} disabled={!(cash >= buy.needFd && left && trailerRoom > 0)} help="shop.trailer" helpArg={TRAILER_NAME[tr].toLowerCase()} shut={trailerRoom <= 0 ? SHUT.trailerRoom : !left ? SHUT.noneLeft : SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TRAILER_NAME[tr].toLowerCase()} trailer`, costFd: buy.needFd, ...lines, ...(buy.lines ? { does: `${lines.does} ${buy.lines.map(([k, v]) => `${k} ${v}.`).join(" ")}` } : {}), run: () => act({ type: "buy_trailer", trailer: tr, dealershipId: src.dealershipId || undefined }, PENDING.trailerOrderedReady(src.days)) }, ev)}>
               {TRAILER_NAME[tr]} · {fd(src.price)} · {src.days} d
             </Btn>
           );
@@ -441,7 +445,7 @@ export function TrailerShop(): JSX.Element {
               <span>
                 {TRAILER_NAME[tr.type]} · {PENDING.conditionSince(pct(trailerCondition(w, tr)))} · {Math.round(tr.odometer / 1000)}k mi · asking <Num>{fd(l.askFd)}</Num> (value {fd(trailerValue(w, tr))})
               </span>
-              <Btn sm disabled={cash < l.askFd || trailerRoom <= 0} onClick={(ev) => confirmAct({ verb: "Buy", item: `this ${TRAILER_NAME[tr.type].toLowerCase()}`, costFd: l.askFd, ...trailerLines(tr.type), run: () => act({ type: "buy_listing", listingId: l.id }, "Bought: it's in your yard") }, ev)}>
+              <Btn sm disabled={cash < l.askFd || trailerRoom <= 0} help="shop.usedTrailer" shut={trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `this ${TRAILER_NAME[tr.type].toLowerCase()}`, costFd: l.askFd, ...trailerLines(tr.type), run: () => act({ type: "buy_listing", listingId: l.id }, "Bought: it's in your yard") }, ev)}>
                 Buy
               </Btn>
             </div>
@@ -555,20 +559,20 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
       <div class="row buyrow">
         {/* One button acts on what is shown; cash or the loan is the choice beside it. */}
         {onLoan ? (
-          <Btn primary disabled={loanWhy !== null} onClick={(ev) => ask({ ...action, finance: true }, ev)}>
+          <Btn primary disabled={loanWhy !== null} help="shop.buyLoan" shut={loanWhy} onClick={(ev) => ask({ ...action, finance: true }, ev)}>
             {ordered ? PENDING.orderLoanButton(fdFull(p.loanNowFd ?? 0)) : DEALER.buyLoan(fdFull(p.loanNowFd ?? 0))}
           </Btn>
         ) : (
-          <Btn primary disabled={cashWhy !== null} onClick={(ev) => ask(action, ev)}>
+          <Btn primary disabled={cashWhy !== null} help="shop.buyCash" shut={cashWhy} onClick={(ev) => ask(action, ev)}>
             {label ?? what} · {fdFull(price)}
           </Btn>
         )}
         {loanOn ? (
           <div class="seg payseg" role="group" aria-label={SHOP.payWith}>
-            <Btn sm on={mode === "cash"} onClick={() => pick("cash")}>
+            <Btn sm on={mode === "cash"} help="shop.payCash" onClick={() => pick("cash")}>
               {SHOP.cash}
             </Btn>
-            <Btn sm on={mode === "loan"} onClick={() => pick("loan")}>
+            <Btn sm on={mode === "loan"} help="shop.payLoan" onClick={() => pick("loan")}>
               {SHOP.loan}
             </Btn>
           </div>
@@ -584,7 +588,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
       {onLoan && p.loan ? (
         <>
           <details class="fold cockfold loanterms" ref={sheet}>
-            <summary>{ordered ? PENDING.orderLoanTitle(what) : DEALER.loanTitle(what)}</summary>
+            <summary {...help("shop.loanTerms")}>{ordered ? PENDING.orderLoanTitle(what) : DEALER.loanTitle(what)}</summary>
             <Kv
               rows={[
                 [DEALER.price, <Fig k="dealer.price" label={DEALER.price}>{`${fdFull(price)} FD`}</Fig>],

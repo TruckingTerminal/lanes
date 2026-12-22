@@ -24,6 +24,7 @@ import { Julia } from "./Walkthrough.js";
 import { watchReserveLanding } from "./ReserveCard.js";
 import { watchTrophies } from "../trophymoment.js";
 import { watchGoals } from "./NearGoals.js";
+import { help } from "../helplines.js";
 
 /**
  * A hero moment (the menu system §1.3, §2.2): a 16:9 painting over a dimmed screen, only for moments, never a working
@@ -208,7 +209,7 @@ function StepCard(): JSX.Element | null {
     setTab("standing");
   };
   return (
-    <button type="button" class="shpstep" data-band={band} aria-label={STANDING_UX.stepA11y(market, to)} onClick={open}>
+    <button type="button" class="shpstep" data-band={band} aria-label={STANDING_UX.stepA11y(market, to)} {...help("hero.step", { arg: market })} onClick={open}>
       <span class="shpstepbadge">
         <TierBadge tier={to} band={band} size={72} />
         <span class="shptier num">{to}</span>
@@ -429,6 +430,8 @@ export function HeroMoment(): JSX.Element | null {
           <span class="grow" />
           {h.action ? (
             <Btn
+              help="hero.action"
+              helpArg={h.action.label}
               onClick={() => {
                 const run = h.action!.run;
                 dismiss();
@@ -438,7 +441,7 @@ export function HeroMoment(): JSX.Element | null {
               {h.action.label}
             </Btn>
           ) : null}
-          <Btn primary onClick={dismiss}>
+          <Btn primary help={h.serious ? "hero.okSerious" : "hero.ok"} onClick={dismiss}>
             {MENUS.heroOk}
           </Btn>
         </div>

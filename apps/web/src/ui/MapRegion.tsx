@@ -28,6 +28,7 @@ export function MapView(): JSX.Element {
         <div class="mapfollow">
           <Btn
             sm
+            help="map.follow"
             onClick={() => {
               S.following = true;
               bumpData();
@@ -38,24 +39,24 @@ export function MapView(): JSX.Element {
         </div>
       ) : null}
       <div class="mapzoom" role="group" aria-label="Map zoom">
-        <Btn sm class="tap40" title="Zoom out (-)" disabled={zoomIndex() === 0} onClick={() => setZoom(zoomIndex() - 1)}>
+        <Btn sm class="tap40" label="Zoom out (-)" help="map.zoomOut" shut={zoomIndex() === 0 ? MAP_SHUT.out : null} disabled={zoomIndex() === 0} onClick={() => setZoom(zoomIndex() - 1)}>
           −
         </Btn>
         <span class="label" aria-live="polite">
           {zoomLabel()}
         </span>
-        <Btn sm class="tap40" title="Zoom in (+, wheel or double-click)" disabled={maxZoom()} onClick={() => setZoom(zoomIndex() + 1)}>
+        <Btn sm class="tap40" label="Zoom in (+, wheel or double-click)" help="map.zoomIn" shut={maxZoom() ? MAP_SHUT.in : null} disabled={maxZoom()} onClick={() => setZoom(zoomIndex() + 1)}>
           +
         </Btn>
         {/* Client batch 7 (QA: "− FIT + FIT"): at the fit the readout already says Fit, so the button shows once zoomed. */}
         {zoomIndex() === 0 ? null : (
-          <Btn sm class="tap40" title="Whole map (0)" onClick={() => setZoom(0)}>
+          <Btn sm class="tap40" help="map.fit" onClick={() => setZoom(0)}>
             Fit
           </Btn>
         )}
         {/* The market lens (marketlens.ts): every city coloured by its market for the truck in view's trailer. */}
         {S.game?.player ? (
-          <Btn sm on={lensOn()} class="tap40 lensbtn" title="Markets on the map (K)" onClick={toggleLens}>
+          <Btn sm on={lensOn()} class="tap40 lensbtn" help={lensOn() ? "map.lensOff" : "map.lensOn"} onClick={toggleLens}>
             Markets
           </Btn>
         ) : null}
@@ -64,6 +65,9 @@ export function MapView(): JSX.Element {
     </div>
   );
 }
+
+/** Why a zoom button is shut, said in its help bubble. */
+const MAP_SHUT = { out: "This is the whole map already. Any further out and we'd be looking at the Moon.", in: "As close as the map goes. Tap a city to open its own page instead." };
 
 /** Until the map's painting is up (S1): the home hub's own picture and "Finding Dallas…", not an empty box. */
 function Finding(): JSX.Element | null {

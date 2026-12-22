@@ -13,5 +13,5 @@ export const ul = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).
 export const h = (s: string) => `<h4>${s}</h4>`;
 export const table = (head: string[], rows: (string | number)[][]) =>
   `<table><tr>${head.map((x) => `<th>${x}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;
-/** A link to another page of the guide. */
-export const see = (id: string, title: string) => `<a href="#${id}" data-act="guide" data-page="${id}">${title}</a>`;
+/** A link to another page of the guide, with its help line (helplines.ts "guide.see"; the docs page drops both). */
+export const see = (id: string, title: string) => `<a href="#${id}" data-act="guide" data-page="${id}" data-help="guide.see">${title}</a>`;

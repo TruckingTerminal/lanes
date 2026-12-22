@@ -598,7 +598,7 @@ describe("5: the log folds a round's also-rans into its won line", () => {
     const ui = src("ui", "LimitsUI.tsx");
     expect(ui).toContain('<details class="fold didearlier">');
     // The producer's amendment: the summary takes the fold's rule and the phone's 40 px target.
-    expect(ui).toContain('<summary class="small tap40">{PENDING.didEarlier}</summary>');
+    expect(ui).toContain('<summary class="small tap40" {...help("desk.didEarlier")}>{PENDING.didEarlier}</summary>');
     expect(PENDING.didEarlier).toBe("Earlier");
     expect(PENDING.didAlsoBid(1)).toBe(" (its bid on 1 other load was dropped when this one won)");
     // The engine keeps 14 days, 40 entries a truck and 600 in all.

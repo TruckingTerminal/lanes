@@ -10,6 +10,7 @@ import { moving } from "../../motion.js";
 import { ownerOf, S, selectTruck, truckNo, useData } from "../../state.js";
 import { whenAt } from "../../windowsui.js";
 import { Btn } from "../bits.js";
+import { help, type HelpKey } from "../../helplines.js";
 
 /**
  * The plan (dayplan.ts): one row per truck across the next three days, now at the left. A block for the load under way and
@@ -56,7 +57,7 @@ export function DayPlan({ trucks, strip }: { trucks: Truck[]; strip?: boolean })
             {chosen.key ? <span class="muted dplankey">{PLAN.key}</span> : null}
           </p>
           {chosen.button ? (
-            <Btn sm primary={chosen.primary} onClick={chosen.button.run}>
+            <Btn sm primary={chosen.primary} onClick={chosen.button.run} help={chosen.button.help}>
               {chosen.button.label}
             </Btn>
           ) : null}
@@ -77,7 +78,7 @@ function PlanLine({ w, row, i, strip, days, pick, setPick }: { w: World; row: Pl
   return (
     <div class={cls("dplanrow", row.off && "off")} style={{ "--i": Math.min(i, 9) } as JSX.CSSProperties}>
       {strip ? null : (
-        <button type="button" class="dplanno" onClick={() => openTruck(row.truckId)} aria-label={PLAN.truck(no)}>
+        <button type="button" class="dplanno" onClick={() => openTruck(row.truckId)} aria-label={PLAN.truck(no)} {...help("plan.truck", { arg: String(no) })}>
           {no}
         </button>
       )}
@@ -91,7 +92,7 @@ function PlanLine({ w, row, i, strip, days, pick, setPick }: { w: World; row: Pl
           const key = `${row.truckId}:${j}`;
           if (planX(w, b.a) >= 1) return null;
           return (
-            <button key={key} type="button" class={cls("dplanblk", `k-${b.kind}`, pick === key && "on")} style={{ ...span(w, b.a, b.b), "--j": j } as JSX.CSSProperties} onClick={() => setPick(pick === key ? null : key)} aria-label={blockLine(w, b)}>
+            <button key={key} type="button" class={cls("dplanblk", `k-${b.kind}`, pick === key && "on")} style={{ ...span(w, b.a, b.b), "--j": j } as JSX.CSSProperties} onClick={() => setPick(pick === key ? null : key)} aria-label={blockLine(w, b)} aria-pressed={pick === key} {...help("plan.block")}>
               {b.pickupT !== undefined ? <span class="dplanempty" style={{ width: pctOf(Math.min(1, (b.pickupT - b.a) / Math.max(1, b.b - b.a))) }} /> : null}
               {(b.waits ?? []).map(([x, y], k) => (
                 <span key={k} class="dplanwait" style={{ left: pctOf((x - b.a) / Math.max(1, b.b - b.a)), width: pctOf((y - x) / Math.max(1, b.b - b.a)) }} />
@@ -115,6 +116,7 @@ function PlanLine({ w, row, i, strip, days, pick, setPick }: { w: World; row: Pl
             style={{ left: pctOf(gapX) }}
             onClick={() => (row.fillable ? loadsFor(row.truckId) : setPick(pick === gapKey ? null : gapKey))}
             aria-label={row.fillable ? PLAN.findLoads(place(row.free.place)) : gapLine(w, row)}
+            {...help(row.fillable ? "plan.gapFill" : "plan.gap")}
           >
             <span>{1 - gapX >= 0.3 ? `${PLAN.open} · ${place(row.free.place)}` : PLAN.open}</span>
           </button>
@@ -133,7 +135,7 @@ function span(w: World, a: number, b: number): JSX.CSSProperties {
 /** A city's name goes in a block only where it fits whole on the narrowest phone's track (about 250 px). */
 const fitsName = (name: string, wide: number): boolean => name.length * 6.5 + 10 <= wide * 250;
 
-type Chosen = { text: string; key?: boolean; button?: { label: string; run: () => void }; primary?: boolean };
+type Chosen = { text: string; key?: boolean; button?: { label: string; run: () => void; help: HelpKey }; primary?: boolean };
 
 /** The tapped block's or gap's line, with what it opens. */
 function pickLine(w: World, rows: PlanRow[], pick: string | null): Chosen | null {
@@ -142,13 +144,13 @@ function pickLine(w: World, rows: PlanRow[], pick: string | null): Chosen | null
   if (pick.startsWith("gap:")) {
     const row = rows.find((r) => `gap:${r.truckId}` === pick);
     if (!row) return null;
-    return { text: `${many ? `${PLAN.truck(truckNo(row.truckId))} · ` : ""}${gapLine(w, row)}`, ...(many ? { button: { label: PLAN.openTruck, run: () => openTruck(row.truckId) } } : {}) };
+    return { text: `${many ? `${PLAN.truck(truckNo(row.truckId))} · ` : ""}${gapLine(w, row)}`, ...(many ? { button: { label: PLAN.openTruck, run: () => openTruck(row.truckId), help: "plan.openTruck" } } : {}) };
   }
   const [id, j] = pick.split(":").map(Number);
   const row = rows.find((r) => r.truckId === id);
   const b = row?.blocks[j!];
   if (!row || !b) return null;
-  return { text: `${many ? `${PLAN.truck(truckNo(row.truckId))} · ` : ""}${blockLine(w, b)}`, key: true, ...(many ? { button: { label: PLAN.openTruck, run: () => openTruck(row.truckId) } } : {}) };
+  return { text: `${many ? `${PLAN.truck(truckNo(row.truckId))} · ` : ""}${blockLine(w, b)}`, key: true, ...(many ? { button: { label: PLAN.openTruck, run: () => openTruck(row.truckId), help: "plan.openTruck" } } : {}) };
 }
 
 /** The first gap a load can fill, soonest first: the plan's next thing to do. */
@@ -157,7 +159,7 @@ function firstGap(w: World, rows: PlanRow[]): Chosen | null {
   if (!row) return null;
   const at = w.net.places[row.free.place]!.name;
   const who = rows.length > 1 ? `${PLAN.truck(truckNo(row.truckId))} · ` : "";
-  return { text: `${who}${gapLine(w, row)}`, button: { label: PLAN.findLoads(at), run: () => loadsFor(row.truckId) }, primary: true };
+  return { text: `${who}${gapLine(w, row)}`, button: { label: PLAN.findLoads(at), run: () => loadsFor(row.truckId), help: "plan.findLoads" }, primary: true };
 }
 
 /** The board for a truck, from where and when it comes free (logic.tsx goLoads), opened at its top; the map goes to the truck. */

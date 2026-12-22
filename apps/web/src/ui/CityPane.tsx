@@ -28,6 +28,8 @@ import { LoadCard } from "./panels/Board.js";
 import { sendPress } from "./panels/Rates.js";
 import { TwoTap } from "./SitsUI.js";
 import { BandMark } from "./LensKey.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 import { Stamp } from "./Stamp.js";
 import { citySatWords, satShown } from "../leaves.js";
 
@@ -161,9 +163,7 @@ export function CityPane(): JSX.Element | null {
           <div class="cityhero townhero" {...headMoves}>
             <span class="cityhandle" aria-hidden="true" />
             <TownLoop kind={townKindAt(town.lon, town.lat, false)} scale={2} />
-            <Btn sm class="cityx tap40" title="Close (Esc)" onClick={closeCity}>
-              {CITY.close}
-            </Btn>
+            <BackButton kind="close" class="cityx tap40" onBack={closeCity} />
             <div class="cityname">
               <h2>
                 {town.name}, {town.state}
@@ -182,9 +182,7 @@ export function CityPane(): JSX.Element | null {
             <span class="citytime">
               {hhmm(minute)} · {BAND_LABEL[bandOf((minute / 60) % 24)]} · {weatherLabel(wx)}
             </span>
-            <Btn sm class="cityx tap40" title="Close (Esc)" onClick={closeCity}>
-              {CITY.close}
-            </Btn>
+            <BackButton kind="close" class="cityx tap40" onBack={closeCity} />
             <div class="cityname">
               <h2>{hub.name}</h2>
               {band}
@@ -198,6 +196,8 @@ export function CityPane(): JSX.Element | null {
               <Btn
                 sm
                 class="tap40"
+                help="city.openHub"
+                helpArg={hub.name}
                 onClick={() => {
                   S.townView = null;
                   bumpData();
@@ -223,12 +223,12 @@ export function CityPane(): JSX.Element | null {
           </div>
           <div class="cityfolds">
             <details class="fold cockfold">
-              <summary>{CITY.figures}</summary>
+              <summary {...help("city.figures")}>{CITY.figures}</summary>
               <MarketFigures hub={i} />
               <SeasonFigures hub={i} />
             </details>
             <details class="fold cockfold">
-              <summary>{CITY.every(openLoadsAt(i).length)}</summary>
+              <summary {...help("city.every", { arg: hub.name })}>{CITY.every(openLoadsAt(i).length)}</summary>
               <HubLoadsTable hub={i} />
             </details>
           </div>
@@ -275,6 +275,7 @@ export function LoadsHere({ hub }: { hub: number }): JSX.Element {
         <Btn
           sm
           class="tap40"
+          help="city.board"
           onClick={() => {
             setTab("loads");
             closeCity();
@@ -344,7 +345,7 @@ export function RunHere({ hub }: { hub: number }): JSX.Element | null {
       </p>
       <TwoTap t={t} x={{ ...runTap(w, { hub, mi: run.mi, fd: run.fd, cash: run.cash, pays: paysFrom(w, ownerOf(t), t, hub) }), key: `city:${hub}` }} go={(ev) => sendPress(t, hub, ev)}>
         {(tap) => (
-          <Btn sm primary class="tap40" onClick={tap}>
+          <Btn sm primary class="tap40" help="city.sendTo" helpArg={name} onClick={tap}>
             {MOVE.sendTo(name)}
           </Btn>
         )}
@@ -424,6 +425,7 @@ export function WhoIsHere({ hub: i }: { hub: number }): JSX.Element {
                 type="button"
                 key={t.id}
                 class="citychip me"
+                {...help("city.yourTruck", { arg: String(truckNo(t.id)) })}
                 onClick={() => {
                   S.selTruck = t.id;
                   setTab("fleet");
@@ -441,7 +443,7 @@ export function WhoIsHere({ hub: i }: { hub: number }): JSX.Element {
         {shown.length ? (
           <span class="citychips">
             {shown.map((r) => (
-              <button type="button" key={r.c.id} class={cls("citychip", r.c.id === mine && "me")} onClick={() => openIntel({ card: r.c.id })}>
+              <button type="button" key={r.c.id} class={cls("citychip", r.c.id === mine && "me")} {...help(r.c.id === mine ? "city.yourCompany" : "city.company", { arg: r.c.name })} onClick={() => openIntel({ card: r.c.id })}>
                 <span class="citychipname">{r.c.name}</span>
                 <span class="muted num"> {r.c.id === mine ? CITY.you : r.trucks}</span>
               </button>

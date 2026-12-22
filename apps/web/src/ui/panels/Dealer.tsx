@@ -16,6 +16,8 @@ import { ANSWER, CONFIRM, DEALER } from "../../copy.js";
 import { buyingNew, firstTruckLine, fleetCaps, inFirstMonth } from "../../figures.js";
 import { PENDING } from "../../copy-pending.js";
 import { CapsLine } from "../Caps.js";
+import { help } from "../../helplines.js";
+import { SHUT } from "../../help/office.js";
 import { youngRatesLine } from "../../hubcard.js";
 import { goalMove, goalMoveLine, nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
 
@@ -197,7 +199,7 @@ export function Dealer(): JSX.Element {
     <Panel title="Dealer">
       <div class="row dfloors" role="group" aria-label={SHOW.floorsLabel}>
         {floors.map((f) => (
-          <button type="button" key={f} class={cls("dfloorbtn", f === floor && "on")} aria-pressed={f === floor} onClick={() => pickFloor(f)}>
+          <button type="button" key={f} class={cls("dfloorbtn", f === floor && "on")} aria-pressed={f === floor} {...help(`dealer.floor.${f}`)} onClick={() => pickFloor(f)}>
             {SHOW.floors[f]} <span class="dcount">{count(f)}</span>
             {readyOn(f) ? <i class="dcan" role="img" aria-label={SHOW.floorReady} title={SHOW.floorReady} /> : null}
           </button>
@@ -227,10 +229,10 @@ export function Dealer(): JSX.Element {
         )}
         {list.length > 1 ? (
           <>
-            <button type="button" class="dnav prev" aria-label={SHOW.prev} onClick={() => step(-1)}>
+            <button type="button" class="dnav prev" aria-label={SHOW.prev} {...help("dealer.prev")} onClick={() => step(-1)}>
               ‹
             </button>
-            <button type="button" class="dnav next" aria-label={SHOW.next} onClick={() => step(1)}>
+            <button type="button" class="dnav next" aria-label={SHOW.next} {...help("dealer.next")} onClick={() => step(1)}>
               ›
             </button>
           </>
@@ -240,7 +242,7 @@ export function Dealer(): JSX.Element {
       {list.length > 1 && floor !== "new" ? (
         <div class="dstrip" ref={strip} role="group" aria-label={SHOW.others}>
           {list.map((x) => (
-            <button type="button" key={x.id} id={x.id} class={cls("dthumb", x === it && "on")} aria-pressed={x === it} aria-label={`${x.name}, ${fdFull(x.kind === "lessor" ? leaseDepositNow(w, x.eq) : x.price)} FD`} onClick={() => show(x, list.indexOf(x) >= idx ? "l" : "r")}>
+            <button type="button" key={x.id} id={x.id} class={cls("dthumb", x === it && "on")} aria-pressed={x === it} aria-label={`${x.name}, ${fdFull(x.kind === "lessor" ? leaseDepositNow(w, x.eq) : x.price)} FD`} {...help("dealer.thumb", { arg: x.name })} onClick={() => show(x, list.indexOf(x) >= idx ? "l" : "r")}>
               <Rig eq={x.eq} paint={x.grey ? "grey" : undefined} scale={0.25} alt="" />
               <span class="dthumbname">{x.kind === "new" || x.kind === "offer" ? TIER_NAME[x.tier] : x.kind === "listing" ? `${Math.round(x.spec.odometer / 1000)}k mi` : TRAILER_NAME[x.eq]}</span>
               <span class="dthumbprice">{fd(x.kind === "lessor" ? leaseDepositNow(w, x.eq) : x.price)}</span>
@@ -275,7 +277,7 @@ export function Dealer(): JSX.Element {
             <>
               {leaseWhy(it.eq) ? null : <p class="dready">{SHOW.canLease}</p>}
               <div class="row buyrow">
-                <Btn primary disabled={leaseWhy(it.eq) !== null} onClick={(ev) => confirmAct({ verb: "Lease", item: `a ${TRAILER_NAME[it.eq].toLowerCase()} truck`, costFd: leaseDepositNow(w, it.eq), ...leaseTruck(w, it.eq, leaseDepositNow(w, it.eq), leaseWeeklyMin(w, it.eq)), go: `Lease · ${fdFull(leaseDepositNow(w, it.eq))} FD`, run: () => void lease(it.eq) }, ev)}>
+                <Btn primary disabled={leaseWhy(it.eq) !== null} help="dealer.lease" shut={leaseWhy(it.eq)} onClick={(ev) => confirmAct({ verb: "Lease", item: `a ${TRAILER_NAME[it.eq].toLowerCase()} truck`, costFd: leaseDepositNow(w, it.eq), ...leaseTruck(w, it.eq, leaseDepositNow(w, it.eq), leaseWeeklyMin(w, it.eq)), go: `Lease · ${fdFull(leaseDepositNow(w, it.eq))} FD`, run: () => void lease(it.eq) }, ev)}>
                   {SHOW.leaseGo(fdFull(leaseDepositNow(w, it.eq)))}
                 </Btn>
               </div>
@@ -295,14 +297,14 @@ export function Dealer(): JSX.Element {
             <div class="row dpick">
               <div class="seg" role="group" aria-label={SHOW.tier}>
                 {TIERS.map((tier) => (
-                  <Btn key={tier} sm on={tier === it.tier} onClick={() => show(list.find((x) => x.tier === tier && x.eq === it.eq)!, null)}>
+                  <Btn key={tier} sm on={tier === it.tier} help="dealer.tier" onClick={() => show(list.find((x) => x.tier === tier && x.eq === it.eq)!, null)}>
                     {TIER_NAME[tier]}
                   </Btn>
                 ))}
               </div>
               <div class="seg" role="group" aria-label={SHOW.trailer}>
                 {TYPES.map((tr) => (
-                  <Btn key={tr} sm on={tr === it.eq} onClick={() => show(list.find((x) => x.eq === tr && x.tier === it.tier && x.kind === it.kind)!, null)}>
+                  <Btn key={tr} sm on={tr === it.eq} help="dealer.trailer" onClick={() => show(list.find((x) => x.eq === tr && x.tier === it.tier && x.kind === it.kind)!, null)}>
                     {TRAILER_NAME[tr]}
                   </Btn>
                 ))}
@@ -316,12 +318,12 @@ export function Dealer(): JSX.Element {
         <CapsLine />
       ) : (
         <details class="fold cockfold">
-          <summary>{SHOW.limits}</summary>
+          <summary {...help("dealer.fold.limits")}>{SHOW.limits}</summary>
           <CapsLine />
         </details>
       )}
       <details class="fold cockfold">
-        <summary>{SHOW.notes}</summary>
+        <summary {...help("dealer.fold.notes")}>{SHOW.notes}</summary>
         {/* R7: each offer says when it delivers, and the wait says its cause when there's one. */}
         {dealerBacklog(w).counted > 0 ? <p class="muted small">{DEALER.newLead(lead)}</p> : null}
         {w.cfg.assets.enabled ? <DealerNotes /> : null}
@@ -329,12 +331,12 @@ export function Dealer(): JSX.Element {
       </details>
       {w.cfg.assets.enabled ? (
         <details class="fold cockfold">
-          <summary>{SHOW.trailers}</summary>
+          <summary {...help("dealer.fold.trailers")}>{SHOW.trailers}</summary>
           <TrailerShop />
         </details>
       ) : null}
       <details class="fold cockfold">
-        <summary>{SHOW.facilities}</summary>
+        <summary {...help("dealer.fold.facilities")}>{SHOW.facilities}</summary>
         {facTypes.map((type) => {
           const spec = w.cfg.facilities.types[type];
           const best = w.net.hubs
@@ -355,7 +357,7 @@ export function Dealer(): JSX.Element {
               <p class="muted small">Ships its own freight from its hub; you earn the goods margin and shipper Miles.</p>
               <div class="row">
                 {best.map((b) => (
-                  <Btn key={b.h.id} disabled={!(cash >= spec.priceFd && w.facilitySupply[type] > 0)} onClick={(ev) => confirmAct({ verb: "Open", item: `a ${FAC_NAME[type].toLowerCase()} at ${b.h.name}`, costFd: spec.priceFd, does: CONFIRM.facility(FAC_NAME[type].toLowerCase(), b.h.name), risk: CONFIRM.upkeepRisk(fd(spec.upkeepPerWeekFd)), run: () => act({ type: "buy_facility", facility: type, hubId: b.h.id }, `${FAC_NAME[type]} open at ${b.h.name}`) }, ev)}>
+                  <Btn key={b.h.id} disabled={!(cash >= spec.priceFd && w.facilitySupply[type] > 0)} help="dealer.facility" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={(ev) => confirmAct({ verb: "Open", item: `a ${FAC_NAME[type].toLowerCase()} at ${b.h.name}`, costFd: spec.priceFd, does: CONFIRM.facility(FAC_NAME[type].toLowerCase(), b.h.name), risk: CONFIRM.upkeepRisk(fd(spec.upkeepPerWeekFd)), run: () => act({ type: "buy_facility", facility: type, hubId: b.h.id }, `${FAC_NAME[type]} open at ${b.h.name}`) }, ev)}>
                     {b.h.name} · {(b.o.loadsPerRound * 2).toFixed(1)} loads/day
                   </Btn>
                 ))}
@@ -364,7 +366,7 @@ export function Dealer(): JSX.Element {
                 <div class="row">
                   <span class="muted small">{PENDING.orUsd(usd(assetPriceUsd(w, spec.priceFd)))}:</span>
                   {best.map((b) => (
-                    <Btn key={`usd-${b.h.id}`} disabled={!(c.usd.wallet >= assetPriceUsd(w, spec.priceFd) && w.facilitySupply[type] > 0)} onClick={() => act({ type: "buy_facility", facility: type, hubId: b.h.id, pay: "usd" }, `${FAC_NAME[type]} open at ${b.h.name}, paid in dollars`)}>
+                    <Btn key={`usd-${b.h.id}`} disabled={!(c.usd.wallet >= assetPriceUsd(w, spec.priceFd) && w.facilitySupply[type] > 0)} help="dealer.facilityUsd" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={() => act({ type: "buy_facility", facility: type, hubId: b.h.id, pay: "usd" }, `${FAC_NAME[type]} open at ${b.h.name}, paid in dollars`)}>
                       {b.h.name} · {usd(assetPriceUsd(w, spec.priceFd))}
                     </Btn>
                   ))}
@@ -472,7 +474,7 @@ function TakesFold({ it, goalKey, replacing }: { it: FloorItem; goalKey: string 
   };
   return (
     <details class="fold cockfold">
-      <summary>{SHOW.takes}</summary>
+      <summary {...help("dealer.takes")}>{SHOW.takes}</summary>
       <Kv
         rows={[
           ...g.parts.map(([k, v]) => [k, `${fdFull(v)} FD`] as [string, string]),
@@ -495,7 +497,7 @@ function TakesFold({ it, goalKey, replacing }: { it: FloorItem; goalKey: string 
         <p class="muted small">{SHOW.aiming}</p>
       ) : aimable ? (
         <div class="row">
-          <Btn sm onClick={aim}>
+          <Btn sm help="dealer.aim" onClick={aim}>
             {SHOW.aim}
           </Btn>
         </div>

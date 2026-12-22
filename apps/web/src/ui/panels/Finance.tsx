@@ -23,6 +23,9 @@ import { youngRatesLine } from "../../hubcard.js";
 import { PENDING } from "../../copy-pending.js";
 import { cureBinds, cureWords, defaultedLoans, loanCure, loanCures, loanTakeLine, stakeOutcome, type LoanCure } from "../../ruleslines.js";
 import { TwoTap } from "../SitsUI.js";
+import { help, type HelpKey } from "../../helplines.js";
+import { SHUT } from "../../help/office.js";
+import { BackButton } from "../Back.js";
 import type { TapAsk } from "../../sitsui.js";
 import { loanRowId, payOffOf, payOffRefusal, payOffWords, type PayOff } from "../../loanholdui.js";
 
@@ -90,7 +93,13 @@ export function Finance(): JSX.Element {
   const owns = ownsATruck(w, c);
   const broker = c.role === "broker";
   const stateA = !owns && !broker;
-  if (sheet) return <Panel title={FINANCE.title}>{<ConfirmSheet sheet={sheet} close={() => setSheetState(null)} orders={orders} />}</Panel>;
+  // A sheet closed, by its answer or its Close: the card it was opened from comes back into view, with what changed on it.
+  const close = () => {
+    const at = sheet?.kind === "factor" ? "fin-paid" : sheet?.kind === "borrow" ? "fin-loans" : "fin-stake";
+    setSheetState(null);
+    requestAnimationFrame(() => document.getElementById(at)?.scrollIntoView({ block: "nearest" }));
+  };
+  if (sheet) return <Panel title={FINANCE.title}>{<ConfirmSheet sheet={sheet} close={close} orders={orders} />}</Panel>;
   return (
     <Panel title={FINANCE.title}>
       {stateA ? <BeforeFirstTruck /> : null}
@@ -151,7 +160,7 @@ function BeforeFirstTruck(): JSX.Element {
       </p>
       <p class={short <= 0 ? "good" : "warn"}>{short <= 0 ? FINANCE.firstEnough : FINANCE.firstShort(fdFull(short))}</p>
       <details class="fold">
-        <summary>{FINANCE.firstMonth}</summary>
+        <summary {...help("finance.firstMonth")}>{FINANCE.firstMonth}</summary>
         <Kv
           rows={[
             [FINANCE.firstMonth, FINANCE.firstMonthValue(fdFull(month))],
@@ -162,7 +171,7 @@ function BeforeFirstTruck(): JSX.Element {
         />
       </details>
       <div class="row">
-        <Btn primary onClick={() => setTab("market")}>
+        <Btn primary help="finance.toDealer" onClick={() => setTab("market")}>
           {FINANCE.firstDealer}
         </Btn>
       </div>
@@ -200,7 +209,7 @@ function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Shee
   // there is one), when, and the fee; the one in force is lit and says so.
   const figs = avg !== null && !stateA;
   const row = (id: "net" | "quick" | "factor", name: string, fee: number, when: string, terms: string, onClick: () => void, on = !stateA && c.payTerms === id) => (
-    <button type="button" key={id} class={cls("paycard", id === "factor" && "wide", on && "on")} aria-pressed={!stateA && c.payTerms === id} disabled={stateA} onClick={onClick}>
+    <button type="button" key={id} class={cls("paycard", id === "factor" && "wide", on && "on")} aria-pressed={!stateA && c.payTerms === id} disabled={stateA} {...help(on && id === "factor" ? "finance.pay.inForce" : `finance.pay.${id}` as const, { shut: stateA ? FINANCE.leasedNote : null })} onClick={onClick}>
       <span class="paycardhead">
         <b>{name}</b>
         {on ? <span class="chip good">{FINANCE.inForce}</span> : stateA ? null : <span class="chip paychoose" aria-hidden="true">{FINANCE.payChoose}</span>}
@@ -242,13 +251,13 @@ function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Shee
         {/* "Open invoices", under the options (finance.md draft 2): the same rows as Money's, each with Cash it now; open when What now? chose some. */}
         {!stateA && cashNowOn(w) && owed.length ? (
           <details class="fold cockfold" id="fin-invoices" open={S.cashPlan.length > 0}>
-            <summary>{CASHNOW.openHeader(owed.length, fdFull(owed.reduce((s, x) => s + x.amountFd, 0)))}</summary>
+            <summary {...help("finance.invoices")}>{CASHNOW.openHeader(owed.length, fdFull(owed.reduce((s, x) => s + x.amountFd, 0)))}</summary>
             {next ? <p class="small">{FINANCE.rowNet4(fdFull(next.amountFd), shortDate(next.dueDay))}</p> : null}
             <InvoiceRows c={c} />
           </details>
         ) : null}
         <details class="fold cockfold">
-          <summary>{FINANCE.termsFold}</summary>
+          <summary {...help("finance.terms")}>{FINANCE.termsFold}</summary>
           <p class="small">{header}</p>
           <p class="muted small">
             <Fig k="finance.quickPayFee" label={FINANCE.rowQuick}>{FINANCE.whatQuick(pct(k.quickPayPct))}</Fig>
@@ -278,7 +287,7 @@ function UnderContract(): JSX.Element {
   const trucks = operatingTrucks(w, c.id);
   const paper = playerPaperWaiting(w, c);
   const seg = (terms: "factor" | "net" | "quick", label: string) => (
-    <Btn sm key={terms} on={end === terms} onClick={() => void orders.go(`end-${terms}`, { type: "set_pay_terms", terms }, label)}>
+    <Btn sm key={terms} on={end === terms} help={`finance.end.${terms}` as const} onClick={() => void orders.go(`end-${terms}`, { type: "set_pay_terms", terms }, label)}>
       {orders.label(`end-${terms}`, label)}
     </Btn>
   );
@@ -310,7 +319,7 @@ function RateFold({ c }: { c: Company }): JSX.Element {
   const w = S.game!.w;
   return (
     <details class="fold">
-      <summary>{FINANCE.foldRates}</summary>
+      <summary {...help("finance.rates")}>{FINANCE.foldRates}</summary>
       {rateLadder(w, operatingTrucks(w, c.id)).map((x) => (
         <p key={x.n} class={cls("small", x.you && "good")}>
           {FINANCE.foldRow(x.n, rate1(x.rate))}
@@ -380,7 +389,7 @@ function Credit(): JSX.Element {
           ]}
         />
         <details class="fold cockfold">
-          <summary>{FINANCE.creditMoves}</summary>
+          <summary {...help("finance.creditMoves")}>{FINANCE.creditMoves}</summary>
           <p class="small">{FINANCE.creditScore(score, band)}</p>
           <Kv
             rows={[
@@ -452,7 +461,7 @@ function Loans({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => 
                   {/* The engine pays off an equipment loan early (repay_loan); a purchase loan runs its term. */}
                   {l.kind === "equipment" ? (
                     <div class="row">
-                      <Btn disabled={cash < l.owedFd} onClick={() => void orders.go(`repay-${l.id}`, { type: "repay_loan", loanId: l.id }, FINANCE.payOff(fdFull(l.owedFd)))}>
+                      <Btn disabled={cash < l.owedFd} help="finance.repay" shut={FINANCE.youHave(fdFull(cash))} onClick={() => void orders.go(`repay-${l.id}`, { type: "repay_loan", loanId: l.id }, FINANCE.payOff(fdFull(l.owedFd)))}>
                         {orders.label(`repay-${l.id}`, FINANCE.payOff(fdFull(l.owedFd)))}
                       </Btn>
                       {cash < l.owedFd ? <span class="muted small">{FINANCE.youHave(fdFull(cash))}</span> : null}
@@ -494,13 +503,13 @@ function Loans({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => 
         {room.map(({ t, cap }) => (
           <div class="row" key={t.id}>
             <span class="small">{FINANCE.borrowRow(truckNo(t.id), fdFull(cap), pct(ef.weeklyRate), ef.termWeeks)}</span>
-            <Btn sm onClick={() => open({ kind: "borrow", truckId: t.id, fd: cap })}>
+            <Btn sm help="finance.borrow" onClick={() => open({ kind: "borrow", truckId: t.id, fd: cap })}>
               {FINANCE.borrow}
             </Btn>
           </div>
         ))}
         <details class="fold cockfold">
-          <summary>{FINANCE.leasesFold(leases.length)}</summary>
+          <summary {...help("finance.leases")}>{FINANCE.leasesFold(leases.length)}</summary>
           {leases.length ? (
             leases.map((t) => (
               <p key={t.id} class="small">
@@ -705,7 +714,7 @@ function CashMoves({ stateA, open }: { stateA: boolean; open: (s: Sheet) => void
   const best = borrowable(w, myTrucks()).sort((a, b) => b.cap - a.cap)[0];
   const rv = reserveCard(w, c);
   const move = (key: string, head: string, sub: string, go: () => void) => (
-    <button type="button" key={key} class={cls("finmove", key === "cure" && "danger")} onClick={go}>
+    <button type="button" key={key} class={cls("finmove", key === "cure" && "danger")} {...help(`finance.move.${key}` as HelpKey)} onClick={go}>
       <b>{head}</b>
       <span class="muted small">{sub}</span>
     </button>
@@ -754,7 +763,7 @@ function CureRow({ cure, orders }: { cure: LoanCure; orders: Orders }): JSX.Elem
       <div class="row">
         <TwoTap t={{ id: cure.truckId }} x={cureTap(cure, v)} go={() => void orders.go(key, { type: "cure_loan", loanId: cure.loanId }, PENDING.cureDone(v.truck), { done: PENDING.cureDone(v.truck) })}>
           {(tap) => (
-            <Btn primary disabled={v.more !== null} onClick={tap}>
+            <Btn primary disabled={v.more !== null} help="finance.cure" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>
               {orders.label(key, PENDING.cureButton(v.due, v.truck))}
             </Btn>
           )}
@@ -784,7 +793,7 @@ function PayOffRow({ loanId, orders }: { loanId: number; orders: Orders }): JSX.
       <div class="row">
         <TwoTap t={{ id: x.truckId }} x={payOffTap(x, v, truck)} go={() => void orders.go(key, { type: "pay_off_loan", loanId }, PENDING.payOffDone(truck, x.frees), { done: PENDING.payOffDone(truck, x.frees), refuse: payOffRefusal })}>
           {(tap) => (
-            <Btn disabled={v.more !== null} onClick={tap}>
+            <Btn disabled={v.more !== null} help="finance.payOff" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>
               {orders.label(key, FINANCE.payOff(v.sum))}
             </Btn>
           )}
@@ -793,7 +802,7 @@ function PayOffRow({ loanId, orders }: { loanId: number; orders: Orders }): JSX.
       </div>
       {orders.note(key)}
       <details class="fold cockfold">
-        <summary>{FINANCE.payOffFold}</summary>
+        <summary {...help("finance.payOffFold")}>{FINANCE.payOffFold}</summary>
         <p class="small">{PENDING.payOffLine(v.sum, v.stake, truck, x.frees)}</p>
       </details>
     </>
@@ -852,7 +861,7 @@ function Staking({ open, orders }: { open: (s: Sheet) => void; orders: Orders })
       <div id="fin-stake">
         <Card>
           <details class="fold cockfold">
-            <summary>{FINANCE.stakeQuiet(cap, running)}</summary>
+            <summary {...help("finance.stakeQuiet")}>{FINANCE.stakeQuiet(cap, running)}</summary>
             <p class="small">{next ? (yard < next.trucks ? FINANCE.stakeBelowYard(cap, fdFull(next.stake), yard) : FINANCE.stakeBelow(cap, fdFull(next.stake), next.trucks)) : FINANCE.stakeMay(cap, running)}</p>
             <p class="small">
               <span class="chip muted">{FINANCE.later}</span> {FINANCE.laterLine}
@@ -879,15 +888,15 @@ function Staking({ open, orders }: { open: (s: Sheet) => void; orders: Orders })
             />
             <CapsLine />
             <div class="row">
-              <input type="number" id="stake-fd" min="1" step="100" defaultValue="1000" aria-label={FINANCE.stakeField} />
+              <input type="number" id="stake-fd" min="1" step="100" defaultValue="1000" aria-label={FINANCE.stakeField} {...help("finance.stakeFd")} />
               {/* The player round of 2026-11-24 (item 8): a stake asks first, with what it opens and how it comes back. */}
-              <Btn primary disabled={cash < 1} onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
+              <Btn primary disabled={cash < 1} help="finance.stake" shut={SHUT.cash} onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
                 {orders.label("stake", FINANCE.stake)}
               </Btn>
-              <Btn disabled={c.stakedFd < 1} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
+              <Btn disabled={c.stakedFd < 1} help="finance.unstake" shut={SHUT.noStake} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
                 {orders.label("unstake", FINANCE.unstake(k.exitDays))}
               </Btn>
-              <Btn danger disabled={c.stakedFd < 1} onClick={() => open({ kind: "unstake", fd: Math.min(c.stakedFd, field()) })}>
+              <Btn danger disabled={c.stakedFd < 1} help="finance.unstakeNow" shut={SHUT.noStake} onClick={() => open({ kind: "unstake", fd: Math.min(c.stakedFd, field()) })}>
                 {FINANCE.unstakeNow(pct(1 - k.instantHaircut))}
               </Btn>
             </div>
@@ -912,13 +921,13 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
   const done = async (key: string, a: Action, ok: string, answer?: Answer) => {
     if (await orders.go(key, a, ok, answer)) close();
   };
-  const actions = (key: string, primary: string, a: Action, danger = false, answer?: Answer) => (
+  const actions = (key: string, primary: string, a: Action, danger = false, answer?: Answer, go: HelpKey = "finance.sign") => (
     <>
       <div class="row">
-        <Btn primary={!danger} danger={danger} onClick={() => void done(key, a, primary, answer)}>
+        <Btn primary={!danger} danger={danger} help={go} onClick={() => void done(key, a, primary, answer)}>
           {orders.label(key, primary)}
         </Btn>
-        <Btn ghost onClick={close}>
+        <Btn ghost help={sheet.kind === "unstake" ? "finance.keepIt" : "finance.notNow"} onClick={close}>
           {sheet.kind === "unstake" ? FINANCE.keepIt : FINANCE.notNow}
         </Btn>
       </div>
@@ -931,7 +940,8 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
     const end = today(w) + months * w.cfg.time.daysPerMonth;
     const { avg } = loadsSeen(w);
     return (
-      <Card title={FINANCE.sheetTitle}>
+      <Card>
+        <SheetHead title={FINANCE.sheetTitle} close={close} />
         <Kv
           rows={[
             [FINANCE.sheetRate, <Fig k="finance.factoringRate" label={FINANCE.sheetRate}>{FINANCE.sheetRateValue(rate1(r), shortDate(end))}</Fig>],
@@ -943,14 +953,15 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
             ...(avg !== null ? ([[FINANCE.sheetAvg, `${fdFull(avg * r)} FD`]] as [string, string][]) : []),
           ]}
         />
-        {actions("sign", FINANCE.sheetSign(months), { type: "set_pay_terms", terms: "factor" })}
+        {actions("sign", FINANCE.sheetSign(months), { type: "set_pay_terms", terms: "factor" }, false, undefined, "finance.sign")}
       </Card>
     );
   }
   if (sheet.kind === "borrow") {
     const ef = w.cfg.equipmentFinance;
     return (
-      <Card title={FINANCE.borrowTitle(truckNo(sheet.truckId))}>
+      <Card>
+        <SheetHead title={FINANCE.borrowTitle(truckNo(sheet.truckId))} close={close} />
         <Kv
           rows={[
             [FINANCE.borrowGet, `${fdFull(sheet.fd)} FD`],
@@ -960,35 +971,47 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
         {/* The director's ruling 22: Julia, under the weekly payment, while the market is young. */}
         {youngRatesLine(w) ? <p class="small">{youngRatesLine(w)}</p> : null}
         <p class="warn small">{FINANCE.borrowRepo(ef.missedPaymentsToRepossess)}</p>
-        {actions("borrow", FINANCE.borrowGo(fdFull(sheet.fd)), { type: "borrow", truckId: sheet.truckId, amountFd: sheet.fd })}
+        {actions("borrow", FINANCE.borrowGo(fdFull(sheet.fd)), { type: "borrow", truckId: sheet.truckId, amountFd: sheet.fd }, false, undefined, "finance.borrowGo")}
       </Card>
     );
   }
   if (sheet.kind === "stake") {
     const out = stakeOutcome(w, c, sheet.fd);
     return (
-      <Card title={PENDING.stakeSheetTitle}>
+      <Card>
+        <SheetHead title={PENDING.stakeSheetTitle} close={close} />
         <p class="small">{PENDING.stakeSheetAmount(fdFull(sheet.fd), fdFull(c.stakedFd + sheet.fd))}</p>
         {out.lines.map((x) => (
           <p class="small" key={x}>
             {x}
           </p>
         ))}
-        {actions("stake", PENDING.stakeGo(fdFull(sheet.fd)), { type: "stake_fd", fd: sheet.fd })}
+        {actions("stake", PENDING.stakeGo(fdFull(sheet.fd)), { type: "stake_fd", fd: sheet.fd }, false, undefined, "finance.stakeGo")}
       </Card>
     );
   }
   const haircut = w.cfg.token.staking.instantHaircut;
   return (
-    <Card title={FINANCE.unstakeTitle}>
+    <Card>
+      <SheetHead title={FINANCE.unstakeTitle} close={close} />
       <Kv
         rows={[
           [FINANCE.unstakeBack, `${fdFull(sheet.fd * (1 - haircut))} FD`],
           [FINANCE.unstakeBurned, `${fdFull(sheet.fd * haircut)} FD`],
         ]}
       />
-      {actions("unstake-now", FINANCE.unstakeGo, { type: "unstake_fd", fd: sheet.fd, instant: true }, true, { done: ANSWER.unstakeNowDone(fdFull(sheet.fd * (1 - haircut)), fdFull(sheet.fd * haircut)), refuse: unstakeRefusal })}
+      {actions("unstake-now", FINANCE.unstakeGo, { type: "unstake_fd", fd: sheet.fd, instant: true }, true, { done: ANSWER.unstakeNowDone(fdFull(sheet.fd * (1 - haircut)), fdFull(sheet.fd * haircut)), refuse: unstakeRefusal }, "finance.unstakeGo")}
     </Card>
+  );
+}
+
+/** A sheet's head: its Close at the top left (Esc does the same; ui/Back.tsx), then its title. */
+function SheetHead({ title, close }: { title: string; close: () => void }): JSX.Element {
+  return (
+    <header class="card-head backhead">
+      <BackButton kind="close" onBack={close} />
+      <h3>{title}</h3>
+    </header>
   );
 }
 
@@ -1011,11 +1034,11 @@ export function FinanceLinks(): JSX.Element | null {
   return (
     <nav class="morelist" aria-label={FINANCE.title}>
       {k.enabled ? (
-        <button type="button" class="morerow" onClick={() => go("fin-paid")}>
+        <button type="button" class="morerow" {...help("finance.link.paid")} onClick={() => go("fin-paid")}>
           <span>{FINANCE.linkPaid(state)}</span>
         </button>
       ) : null}
-      <button type="button" class="morerow" onClick={() => go("fin-loans")}>
+      <button type="button" class="morerow" {...help("finance.link.loans")} onClick={() => go("fin-loans")}>
         {/* R7: a purchase loan on a truck still on order says so (diary 2: "loans owed" for trucks not yet delivered). */}
         <span>{defaulted ? PENDING.linkLoansDefaulted(defaulted) : !loans.length ? FINANCE.linkNoLoans : onOrder ? FINANCE.linkLoansOnOrder(fdFull(owed), onOrder, fdFull(weekly)) : FINANCE.linkLoans(fdFull(owed), fdFull(weekly))}</span>
       </button>

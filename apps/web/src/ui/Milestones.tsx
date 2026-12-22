@@ -20,6 +20,7 @@ import { Fig } from "./Explain.js";
 import { FirstTruckVerdictBlock } from "./FirstTruckCard.js";
 import { Julia } from "./Walkthrough.js";
 import { askWhatNow, WhatNowChip } from "./WhatNow.js";
+import { help } from "../helplines.js";
 
 /**
  * Milestones (guidance-ux.md section 4): caption rule 3, after the walkthrough's lines and before her tab lines. One at a
@@ -77,7 +78,7 @@ export function MilestoneLine(): JSX.Element | null {
   return (
     <div class={cls("caption iuliia", cur.held && "heldline")}>
       {cur.held ? (
-        <Btn sm ghost class="capx" label={MILESTONE.dismiss} onClick={dismissMilestone}>
+        <Btn sm ghost class="capx" label={MILESTONE.dismiss} help="ms.dismiss" onClick={dismissMilestone}>
           ×
         </Btn>
       ) : null}
@@ -88,6 +89,8 @@ export function MilestoneLine(): JSX.Element | null {
         {v.button && v.go ? (
           <Btn
             sm
+            help="ms.go"
+            helpArg={v.button}
             onClick={() => {
               S.milestone = null;
               v.go!();
@@ -219,7 +222,7 @@ export function CompanySoFar(): JSX.Element | null {
       {awayIsHere(S.lastReturn, g.w, c) ? (
         <ul class="timeline">
           <li>
-            <button type="button" class="linkish" onClick={reopenReturn}>
+            <button type="button" class="linkish" {...help("ms.reopen")} onClick={reopenReturn}>
               {RETURN.timeline(weekdayDate(Math.floor(S.lastReturn!.backT / g.w.cfg.time.gameMinutesPerDay)))}
             </button>
           </li>
@@ -231,7 +234,7 @@ export function CompanySoFar(): JSX.Element | null {
             const v = words(g.w, c, m, "at");
             return (
               <li key={m.key}>
-                <button type="button" class="linkish" onClick={() => setOpen(open === m.key ? null : m.key)}>
+                <button type="button" class="linkish" aria-expanded={open === m.key} {...help(open === m.key ? "ms.itemShut" : "ms.item")} onClick={() => setOpen(open === m.key ? null : m.key)}>
                   <span class="muted small">{m.day !== null ? shortDate(m.day) : MILESTONE.noDate}</span> {m.via === "trucks" ? MILESTONE.dispatcher.nameTrucks : m.key === "truckOrdered" ? PENDING.msOrderedName : MILESTONE[m.key].name}
                 </button>
                 {open === m.key ? (

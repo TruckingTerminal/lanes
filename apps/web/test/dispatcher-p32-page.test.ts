@@ -243,7 +243,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     expect(tap.go).toBe(`Pay ${sum} FD`);
     const finance = src("ui", "panels", "Finance.tsx");
     expect(finance).toContain('{ type: "pay_off_loan", loanId }');
-    expect(finance).toContain("<Btn disabled={v.more !== null} onClick={tap}>");
+    expect(finance).toContain('<Btn disabled={v.more !== null} help="finance.payOff" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>');
     expect(finance).toContain("{orders.label(key, FINANCE.payOff(v.sum))}");
     // Short: how much more, and the engine's refusal.
     setCash(w, c, 1_000);

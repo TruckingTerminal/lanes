@@ -23,6 +23,7 @@ import { FIXES } from "../../copy-fixes.js";
 import { moving } from "../../motion.js";
 import { busRowLine, rideWords, riderLine, ridingToSeat, seatHeld, sendTargets } from "../../busui.js";
 import { useHeldRows } from "../fields.js";
+import { help } from "../../helplines.js";
 import { dispatchTrade, heldHireLines, homeFirst } from "../../ruleslines.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
@@ -367,7 +368,7 @@ function Roster(): JSX.Element {
     return (
       <section key={s.id} class="card crewcard" data-need={s.unhappyNotice ? `notice:${s.id}` : undefined} ref={(el: HTMLElement | null) => el && landHere(el, s.id)}>
         {/* A tap on the person opens their own page (ui/Person.tsx). */}
-        <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openPage(s.name)} onClick={() => openPerson(s.id)}>
+        <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openPage(s.name)} {...help("person.open", { arg: s.name })} onClick={() => openPerson(s.id)}>
           <Face file={staffFace(s)} />
           <div class="crewwho">
             <span class="crewname">
@@ -386,40 +387,40 @@ function Roster(): JSX.Element {
           <span class={cls("chip", m.tone)}>{m.word}</span>
           <span class={m.tone === "good" ? "muted" : m.tone}>{m.why}</span>
           {s.offer && s.offer.companyId > 0 ? (
-            <Btn primary sm onClick={() => act({ type: "set_staff_pay", staffId: s.id, pay: s.offer!.pay }, "Pay changed")}>
+            <Btn primary sm help="staff.match" helpArg={s.name} onClick={() => act({ type: "set_staff_pay", staffId: s.id, pay: s.offer!.pay }, "Pay changed")}>
               Match
             </Btn>
           ) : null}
         </div>
         <details class="fold cockfold crewfold" open={waits || undefined}>
-          <summary>{STAFF.manage}</summary>
+          <summary {...help("staff.manage")}>{STAFF.manage}</summary>
           <p class="small muted">{facts.join(" · ")}</p>
           {!s.owner && payFloorWords(w, c, s) ? <p class="small muted payfloor">{payFloorWords(w, c, s)}</p> : null}
           <div class="row crewctl">
             {/* Page batch P30, item 7: the least the control takes is the engine's floor for this person at this company
                 (labor.ts payFloor, every kind of staff), said under it (payFloorWords). */}
-            <input type="number" id={`pay-${s.id}`} class="payin" step={s.kind === "driver" ? "0.01" : "10"} min={floorMin(s)} defaultValue={s.kind === "driver" ? s.pay.toFixed(2) : String(Math.round(s.pay))} aria-label="Pay" />
-            <Btn onClick={() => setPay(s)}>Set pay</Btn>
+            <input type="number" id={`pay-${s.id}`} class="payin" step={s.kind === "driver" ? "0.01" : "10"} min={floorMin(s)} defaultValue={s.kind === "driver" ? s.pay.toFixed(2) : String(Math.round(s.pay))} aria-label="Pay" {...help("staff.pay")} />
+            <Btn help="staff.setPay" onClick={() => setPay(s)}>Set pay</Btn>
           </div>
           {canSeat ? (
             <div class="row crewctl">
-              <select id={`seat-${s.id}`} aria-label="Truck to drive">
+              <select id={`seat-${s.id}`} aria-label="Truck to drive" {...help("staff.seatPick")}>
                 <TruckOptions pick={seatFor} />
               </select>
-              <Btn onClick={() => seat(s, false)}>Drive it</Btn>
+              <Btn help="staff.drive" onClick={() => seat(s, false)}>Drive it</Btn>
             </div>
           ) : null}
           {canTeam ? (
             <div class="row crewctl">
-              <select id={`team-${s.id}`} aria-label="Truck to co-drive">
+              <select id={`team-${s.id}`} aria-label="Truck to co-drive" {...help("staff.teamPick")}>
                 <TruckOptions pick={teamFor} />
               </select>
-              <Btn onClick={() => seat(s, true)}>Co-drive</Btn>
+              <Btn help="staff.coDrive" onClick={() => seat(s, true)}>Co-drive</Btn>
             </div>
           ) : null}
           {sendable.length ? (
             <div class="row crewctl">
-              <select id={`send-${s.id}`} aria-label={FIXES.sendSelect}>
+              <select id={`send-${s.id}`} aria-label={FIXES.sendSelect} {...help("staff.sendPick")}>
                 {sendable.map((t) => {
                   const r = rideWords(w, s, t);
                   return (
@@ -430,6 +431,7 @@ function Roster(): JSX.Element {
                 })}
               </select>
               <Btn
+                help="staff.send"
                 onClick={() => {
                   const t = w.trucks[Number(sel(`send-${s.id}`)) - 1]!;
                   act({ type: "send_driver", staffId: s.id, truckId: t.id }, FIXES.sentToast(s.owner ? null : s.name, w.net.places[t.place]!.name));
@@ -442,6 +444,8 @@ function Roster(): JSX.Element {
           <div class="row crewctl">
             <Btn
               danger
+              help="staff.letGo"
+              helpArg={s.name}
               onClick={(ev) =>
                 // QA's 0.25.3 replay: let go within the hiring month, the engine charges severance (labor.ts severance); the Confirm says it.
                 confirmAct({ verb: "Let go", item: s.name, costFd: severance(w, s) >= 0.5 ? severance(w, s) : null, ...(severance(w, s) >= 0.5 ? { costLine: (w.cfg.labor.hiring.severanceFromPeak === true && c.human && s.peakPay > s.pay + 1e-9 ? PENDING.letGoSeverancePeak : FIXES.letGoSeverance)(fd(severance(w, s)), w.cfg.labor.hiring.severanceWeeks, w.cfg.labor.hiring.severanceWithinDays) } : {}), does: PENDING.letGoDoes(s.name, s.truckId > 0), risk: PENDING.letGoRisk, go: PENDING.letGoGo(s.name), destructive: true, run: () => act({ type: "release_staff", staffId: s.id }, "Let go") }, ev)
@@ -459,7 +463,7 @@ function Roster(): JSX.Element {
   const ownerTruck = owner?.truckId ? w.trucks[owner.truckId - 1] : undefined;
   const youCard = (
     <section class="card crewcard you">
-      <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openYourPage} onClick={() => owner && openPerson(owner.id)} disabled={!owner}>
+      <button type="button" class="crewtop crewopen" aria-label={PEOPLE.openYourPage} {...help("person.openYou")} onClick={() => owner && openPerson(owner.id)} disabled={!owner}>
         {/* The owner's own face, the look picked at first entry (QA's Dealer replay: it was always the man's). */}
         <Face file={owner ? staffFace(owner) : "driver-m1"} />
         <div class="crewwho">
@@ -477,7 +481,7 @@ function Roster(): JSX.Element {
       {/* Client batch 8b item 27: the owner off the road, said so. */}
       {owner && !owner.truckId && trucks.length ? <p class="bad small">{PENDING.ownerOffRoad}</p> : null}
       <details class="fold cockfold crewfold">
-        <summary>{STAFF.youFold}</summary>
+        <summary {...help("staff.youFold")}>{STAFF.youFold}</summary>
         <p class="muted small">You drive and you dispatch, until you hire. {PENDING.ownerSeat}</p>
         <Kv
           rows={[
@@ -532,12 +536,13 @@ function Roster(): JSX.Element {
                   </div>
                 </div>
                 <p class="small muted">{compareLine(s, ask)}</p>
-                <Btn primary class="seathire" onClick={(ev) => hireRef.current(s, ask, "hire", ev, t.id)}>
+                <Btn primary class="seathire" help="staff.seatHire" helpArg={s.name} onClick={(ev) => hireRef.current(s, ask, "hire", ev, t.id)}>
                   {STAFF.hireWho(s.name)}
                 </Btn>
                 <button
                   type="button"
                   class="linkish"
+                  {...help("staff.seeAll")}
                   onClick={() => {
                     setRole("driver");
                     setAll(true);
@@ -587,23 +592,23 @@ function Roster(): JSX.Element {
         <span class="small muted">{compareLine(s, ask)}</span>
         {can ? (
           <div class="row candgo">
-            <Btn sm onClick={(ev) => hireRef.current(s, offer(), "hire", ev)}>
+            <Btn sm help="staff.hire" helpArg={s.name} onClick={(ev) => hireRef.current(s, offer(), "hire", ev)}>
               Hire
             </Btn>
             <details class="fold candterms">
-              <summary>{STAFF.terms}</summary>
+              <summary {...help("staff.terms")}>{STAFF.terms}</summary>
               <p class="small muted">{record}</p>
               {driver ? (
-                <select id={`hire-${s.id}`} aria-label="Truck">
+                <select id={`hire-${s.id}`} aria-label="Truck" {...help("staff.hireTruck")}>
                   <TruckOptions pick={openSeat} />
                 </select>
               ) : null}
-              <input type="number" class="payin" id={`offer-${s.id}`} inputMode="decimal" step={driver ? "0.01" : "10"} min={driver ? ask.toFixed(2) : String(Math.ceil(ask))} max={String(cap)} defaultValue={driver ? (Math.ceil(ask * 100) / 100).toFixed(2) : String(Math.ceil(ask))} aria-label="Pay offered" />
+              <input type="number" class="payin" id={`offer-${s.id}`} inputMode="decimal" step={driver ? "0.01" : "10"} min={driver ? ask.toFixed(2) : String(Math.ceil(ask))} max={String(cap)} defaultValue={driver ? (Math.ceil(ask * 100) / 100).toFixed(2) : String(Math.ceil(ask))} aria-label="Pay offered" {...help("staff.offerPay")} />
             </details>
           </div>
         ) : (
           <div class="row candgo">
-            <Btn sm disabled>
+            <Btn sm disabled help="staff.hire" helpArg={s.name} shut={`${STAFF.noOpenSeat.charAt(0).toUpperCase()}${STAFF.noOpenSeat.slice(1)}: every truck here has its driver.`}>
               Hire
             </Btn>
             <span class="muted small">{STAFF.noOpenSeat}</span>
@@ -640,13 +645,13 @@ function Roster(): JSX.Element {
         {bonus ? <span class={bonus.short ? "small warn poachbonus" : "small muted poachbonus"}>{bonus.line}</span> : null}
         {can ? (
           <div class="row candgo">
-            <Btn sm onClick={() => hireRef.current(s, needed, "poach")}>
+            <Btn sm help="staff.poach" helpArg={s.name} onClick={() => hireRef.current(s, needed, "poach")}>
               Offer {staffPay(s, needed)}
             </Btn>
             {driver ? (
               <details class="fold candterms">
-                <summary>{STAFF.terms}</summary>
-                <select id={`poach-${s.id}`} aria-label="Truck">
+                <summary {...help("staff.poachTerms")}>{STAFF.terms}</summary>
+                <select id={`poach-${s.id}`} aria-label="Truck" {...help("staff.hireTruck")}>
                   <TruckOptions pick={openSeat} />
                 </select>
               </details>
@@ -654,7 +659,7 @@ function Roster(): JSX.Element {
           </div>
         ) : bonus?.short ? null : (
           <div class="row candgo">
-            <Btn sm disabled>
+            <Btn sm disabled help="staff.poach" helpArg={s.name} shut={`${STAFF.noOpenSeat.charAt(0).toUpperCase()}${STAFF.noOpenSeat.slice(1)}: every truck here has its driver.`}>
               Offer {staffPay(s, needed)}
             </Btn>
             <span class="muted small">{STAFF.noOpenSeat}</span>
@@ -678,7 +683,7 @@ function Roster(): JSX.Element {
   ];
   const moreCard = (list: readonly StaffT[]) =>
     list.length > HALL_FIRST && !all ? (
-      <button type="button" class="cand candmore" onClick={() => setAll(true)}>
+      <button type="button" class="cand candmore" {...help("staff.more")} onClick={() => setAll(true)}>
         {STAFF.more(list.length - HALL_FIRST)}
       </button>
     ) : null;
@@ -724,6 +729,7 @@ function Roster(): JSX.Element {
               key={r.id}
               sm
               on={role === r.id}
+              help={`staff.role.${r.id}` as const}
               onClick={() => {
                 setRole(r.id);
                 setAll(false);
@@ -778,7 +784,7 @@ function Roster(): JSX.Element {
         {poachAnswer ? <p class={poachAnswer.bad ? "bad small" : "small"}>{poachAnswer.text}</p> : null}
       </section>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("staff.fold.dispatch")}>
           <b>{STAFF.dispatchFold}</b>
           <span class="muted">{STAFF.dispatchShort(prof.span, operating, c.autoStaff)}</span>
         </summary>
@@ -790,11 +796,11 @@ function Roster(): JSX.Element {
         />
         <p class="muted small">Your bids by hand aren't limited by any of this.</p>
         <label class="row switchrow">
-          <input type="checkbox" checked={c.autoStaff} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} /> Auto-staff: fill empty seats and hire or let go a dispatcher as the fleet changes
+          <input type="checkbox" checked={c.autoStaff} {...help("staff.autoStaff")} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} /> Auto-staff: fill empty seats and hire or let go a dispatcher as the fleet changes
         </label>
       </details>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("staff.fold.market")}>
           <b>{STAFF.marketFold}</b>
           <span class="muted">{STAFF.marketShort(w.labor.wageIndex.toFixed(2))}</span>
         </summary>

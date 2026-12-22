@@ -11,6 +11,7 @@ import { markKey, me, openIntel, S, setTab, useData } from "../../state.js";
 import { Btn, Card, Panel } from "../bits.js";
 import { ProgressBar } from "./Rolling.js";
 import { Stamp } from "../Stamp.js";
+import { help } from "../../helplines.js";
 
 export const RANKS = {
   title: "Ranks",
@@ -108,7 +109,7 @@ function RoadRow({ s, race, mine, i }: { s: Spot; race: Race; mine: Company; i: 
   const you = c === mine;
   return (
     <li class={cls("rankrow", you && "you")} style={{ "--i": i } as JSX.CSSProperties}>
-      <button type="button" onClick={() => openIntel({ card: c.id })}>
+      <button type="button" {...help(you ? "ranks.you" : "intel.open", { arg: c.name })} onClick={() => openIntel({ card: c.id })}>
         <SmallTruck w={w} c={c} mine={mine} />
         <span class="rankno">#{grouped(s.rank)}</span>
         <span class="rankname">
@@ -142,7 +143,7 @@ export function Ranks(): JSX.Element {
   const seg = (
     <div class="seg rankseg" role="group" aria-label="Race">
       {RACES.map((r) => (
-        <button type="button" key={r} class={cls("segbtn", r === race && "on")} aria-pressed={r === race} onClick={() => pick(r)}>
+        <button type="button" key={r} class={cls("segbtn", r === race && "on")} aria-pressed={r === race} {...help("ranks.race", { arg: RANKS.race[r] })} onClick={() => pick(r)}>
           {RANKS.race[r]}
         </button>
       ))}
@@ -216,6 +217,7 @@ export function Ranks(): JSX.Element {
           <Btn
             sm
             primary
+            help="ranks.onward"
             onClick={() => {
               const m = readMemory(scope);
               delete m.passed;
@@ -237,7 +239,7 @@ export function Ranks(): JSX.Element {
       </Card>
       {rival ? (
         <Card class="rankrival">
-          <button type="button" class="rivalhead" onClick={() => openIntel({ card: rival.row.c.id })}>
+          <button type="button" class="rivalhead" {...help("intel.open", { arg: rival.row.c.name })} onClick={() => openIntel({ card: rival.row.c.id })}>
             <img class="rivalface" src={`${ASSETS}people/${faceOf(w, rival.row.c)}.png`} alt="" />
             <span class="rivalwho">
               <span class="label">{RANKS.rival}</span>
@@ -263,14 +265,14 @@ export function Ranks(): JSX.Element {
         </Card>
       ) : null}
       <details class="cockfold ranktop">
-        <summary>{RANKS.top}</summary>
+        <summary {...help("ranks.top")}>{RANKS.top}</summary>
         <ol class="ranklist">
           {t.spots.slice(0, 10).map((s, i) => (
             <RoadRow key={s.row.c.id} s={s} race={race} mine={c} i={i} />
           ))}
         </ol>
       </details>
-      <Btn ghost onClick={() => openIntel({ sort: race })}>
+      <Btn ghost help="ranks.every" onClick={() => openIntel({ sort: race })}>
         {RANKS.every}
       </Btn>
     </Panel>
@@ -286,7 +288,7 @@ export function RankLine(): JSX.Element | null {
   if (!s) return null;
   const t = table(w, "miles");
   return (
-    <button type="button" class="rankline small" onClick={() => setTab("ranks")}>
+    <button type="button" class="rankline small" {...help("ranks.line")} onClick={() => setTab("ranks")}>
       <span>{RANKS.moneyLine(s.rank, t.spots.length)}</span>
       <PlaceMove n={sinceYesterday(w, c, "miles")} short />
       <span class="chev" aria-hidden="true">›</span>

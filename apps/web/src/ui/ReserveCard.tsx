@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { useEffect } from "preact/hooks";
 import { reserveOn, type Company } from "@lanes/engine";
 import { RESERVE } from "../copy-reserve.js";
 import { FIXES } from "../copy-fixes.js";
@@ -7,6 +8,8 @@ import { depositLines, depositSheet, reserveCard, withdrawAfterLine, withdrawShe
 import { act, bumpData, me, S, toast, useData } from "../state.js";
 import { Fig } from "./Explain.js";
 import { Btn, Card } from "./bits.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 
 /**
  * The Reserve on Money (UX next-screens §3.8): the card, its two half sheets, and the toast when a withdrawal lands. The
@@ -64,10 +67,10 @@ export function ReserveCardView({ c, titled = true }: { c: Company; titled?: boo
         </p>
       ))}
       <div class="row">
-        <Btn primary onClick={() => openReserveSheet("deposit")}>
+        <Btn primary onClick={() => openReserveSheet("deposit")} help="reserve.deposit">
           {RESERVE.deposit}
         </Btn>
-        <Btn disabled={x.balance < 0.5} onClick={() => openReserveSheet("withdraw")}>
+        <Btn disabled={x.balance < 0.5} onClick={() => openReserveSheet("withdraw")} help="reserve.withdraw">
           {RESERVE.withdraw}
         </Btn>
       </div>
@@ -99,6 +102,20 @@ function ReserveBar({ x }: { x: NonNullable<ReturnType<typeof reserveCard>> }): 
 /** §3.8's two sheets, over the page (a half sheet on a phone, the rack's panel on a laptop). */
 export function ReserveSheet(): JSX.Element | null {
   useData();
+  // Esc closes an open sheet through its Close, so focus goes back to the button that opened it. The sheet is a dialog,
+  // which main.tsx leaves to its own keys.
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented) return;
+      const b = document.querySelector<HTMLElement>(".reservesheet .backbtn");
+      if (!b) return;
+      ev.preventDefault();
+      b.click();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sheet]);
   const g = S.game;
   if (!g || !sheet || !reserveOn(g.w)) return null;
   const w = g.w;
@@ -119,6 +136,7 @@ export function ReserveSheet(): JSX.Element | null {
         step="1"
         value={field}
         aria-label={label}
+        {...help("reserve.amount")}
         onInput={(ev) => {
           field = (ev.currentTarget as HTMLInputElement).value;
           bumpData();
@@ -131,18 +149,17 @@ export function ReserveSheet(): JSX.Element | null {
     list.length ? (
       <div class="row reservechips">
         {list.map((ch) => (
-          <button type="button" class="chip" key={ch.label} onClick={() => set(whole ? Math.floor(ch.fd) : ch.fd)}>
+          <button type="button" class="chip" key={ch.label} onClick={() => set(whole ? Math.floor(ch.fd) : ch.fd)} {...help("reserve.chip", { arg: ch.label })}>
             {ch.label}
           </button>
         ))}
       </div>
     ) : null;
+  // The sheet's way back, at its top left (ui/Back.tsx), where the old × stood at the right.
   const head = (title: string) => (
-    <div class="row">
+    <div class="row backhead">
+      <BackButton kind="close" onBack={close} />
       <strong class="grow">{title}</strong>
-      <Btn sm ghost label={RESERVE.close} onClick={close}>
-        ×
-      </Btn>
     </div>
   );
   if (sheet === "deposit") {
@@ -169,6 +186,8 @@ export function ReserveSheet(): JSX.Element | null {
           <Btn
             primary
             disabled={s.disabled !== null || !valid || tooMuch}
+            help="reserve.depositGo"
+            shut={s.disabled ?? (tooMuch ? FIXES.depositOverCash(fdFull(s.cash)) : null)}
             onClick={() => {
               act({ type: "reserve_deposit", fd }, RESERVE.depositDone(fdFull(fd)));
               close();
@@ -193,6 +212,7 @@ export function ReserveSheet(): JSX.Element | null {
         <Btn
           primary
           disabled={!valid || tooMuch}
+          help="reserve.withdrawGo"
           onClick={() => {
             act({ type: "reserve_withdraw", fd: Math.min(fd, s.balance) }, RESERVE.withdrawDone(fdFull(fd), weekday(s.settleDay)));
             close();

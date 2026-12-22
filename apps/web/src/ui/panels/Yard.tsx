@@ -25,6 +25,7 @@ import { dateLabel, fd, pct, TRAILER_NAME, fdFull } from "../../format.js";
 import { act, me, myTrucks, order, ownerOf, S, setTab, toast, truckNo, useData } from "../../state.js";
 import { leaseBackCost, leaseBackShortLine, leaseRentCap } from "../../leaseui.js";
 import { Btn, Card, Kv, Num } from "../bits.js";
+import { help } from "../../helplines.js";
 import { confirmAct } from "../Confirm.js";
 import { scrap as scrapLines, scrapCreditLine, tradeIn as tradeInLines } from "../../confirmspecs.js";
 import { FIXES } from "../../copy-fixes.js";
@@ -108,13 +109,13 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const scrap =
     standing && !leasedIn ? (
       <>
-        <Btn danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)}>
+        <Btn danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)} help="yard.scrap" shut={held}>
           Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
         </Btn>
         {held ? (
           <>
             <span class="small muted loanheld">{held}</span>
-            <Btn sm ghost onClick={() => openFinanceAt(loanAnchor(w, t.id))}>
+            <Btn sm ghost onClick={() => openFinanceAt(loanAnchor(w, t.id))} help="yard.loan">
               {PENDING.loanHeldLink}
             </Btn>
           </>
@@ -125,13 +126,13 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   return (
     <>
       {spares.map((sp) => (
-        <Btn key={sp.id} onClick={() => act({ type: "swap_trailer", truckId: t.id, trailerId: sp.id }, `It pulls the ${name(sp.type)} now`)}>
+        <Btn key={sp.id} help="yard.hook" onClick={() => act({ type: "swap_trailer", truckId: t.id, trailerId: sp.id }, `It pulls the ${name(sp.type)} now`)}>
           Hook the {name(sp.type)} · {pct(trailerCondition(w, sp))}
         </Btn>
       ))}
       {canRent ? (
         <>
-          <select id={`rent-${t.id}`} aria-label="Trailer to rent" value={rentType} onChange={(ev) => setRentType((ev.currentTarget as HTMLSelectElement).value as Equipment)}>
+          <select id={`rent-${t.id}`} aria-label="Trailer to rent" {...help("yard.rentPick")} value={rentType} onChange={(ev) => setRentType((ev.currentTarget as HTMLSelectElement).value as Equipment)}>
             {TYPES.map((e) => (
               <option key={e} value={e}>
                 {TRAILER_NAME[e]} · {fd(w.cfg.assets.rental.weeklyFd[e])}/wk
@@ -141,7 +142,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           {/* Page batch P11, item 1: a rental bills its week from cash for a minimum term, so Rent takes P9's second tap, the
               row with the trailer picked, its week and the term (sitsui.ts rentTap). */}
           <TwoTap t={t} x={rentTap(w, rentType, name(rentType))} go={() => act({ type: "rent_trailer", truckId: t.id, trailer: rentType }, `Rented a ${name(rentType)}, ${w.cfg.assets.rental.minWeeks} weeks minimum`)}>
-            {(tap) => <Btn onClick={tap}>Rent</Btn>}
+            {(tap) => <Btn onClick={tap} help="yard.rent">Rent</Btn>}
           </TwoTap>
         </>
       ) : null}
@@ -152,7 +153,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           const dealer = w.companies[trade.b.ownerId - 1]?.name ?? "the dealership";
           const town = w.net.hubs[trade.b.hub]?.name ?? "";
           confirmAct({ verb: FIXES.tradeInVerb, item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...tradeInLines(w, t, truckNo(t.id), dealer, town, trade.offer), go: FIXES.tradeInGo(fdFull(trade.offer)), destructive: true, run: () => act({ type: "trade_in", truckId: t.id, dealershipId: trade.b.id }, FIXES.tradeInDone(truckNo(t.id), fdFull(trade.offer), dealer)) }, ev);
-        }}>Trade in · {fd(trade.offer)} FD</Btn>
+        }} help="yard.tradeIn" shut={tradeHeld}>Trade in · {fd(trade.offer)} FD</Btn>
         {tradeHeld ? <span class="small muted tradeheld">{tradeHeld}</span> : null}
         </>
       ) : null}
@@ -160,8 +161,10 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
         <>
           {/* Page batch P30, item 4: the most the weekly rent may be, at the field (leaseui.ts leaseRentCap), and the engine's
               refusal under it as it comes. */}
-          <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} {...(cap ? { max: String(cap.capFd) } : {})} defaultValue={String(leaseFd)} aria-label="Weekly lease price" disabled={held !== null} />
+          <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} {...(cap ? { max: String(cap.capFd) } : {})} defaultValue={String(leaseFd)} {...help("yard.leasePrice", { shut: held })} aria-label="Weekly lease price" disabled={held !== null} />
           <Btn
+            help="yard.offerLease"
+            shut={held}
             disabled={held !== null}
             onClick={() =>
               void order({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum").then((r) => {
@@ -184,7 +187,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           <p class="small warn leaseback">{leaseBackShortLine(truckNo(t.id), back)}</p>
         ) : (
           <TwoTap t={t} x={ownerReturnTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>
-            {(tap) => <Btn onClick={tap}>Return to its owner</Btn>}
+            {(tap) => <Btn onClick={tap} help="yard.returnOwner">Return to its owner</Btn>}
           </TwoTap>
         )
       ) : null}
@@ -237,14 +240,14 @@ export function YardCard(): JSX.Element | null {
             {refurb ? (
               <TwoTap t={{ id: -tr.id }} x={refurbTap(w, tr)} go={() => act({ type: "refurbish_trailer", trailerId: tr.id }, "In the shop for a day")}>
                 {(tap) => (
-                  <Btn sm onClick={tap}>
+                  <Btn sm onClick={tap} help="yard.refurb">
                     Refurbish · {fd(a.trailer.refurbFd[tr.type])}
                   </Btn>
                 )}
               </TwoTap>
             ) : null}
             {tr.status === "dropped" && tr.refurbUntilT === null ? (
-              <Btn sm onClick={() => act({ type: "list_trailer", trailerId: tr.id, askFd: value, floorFd: value * 0.6, stepFd: value * 0.05 }, `Listed at ${fd(value)} FD`)}>
+              <Btn sm help="yard.sellTrailer" onClick={() => act({ type: "list_trailer", trailerId: tr.id, askFd: value, floorFd: value * 0.6, stepFd: value * 0.05 }, `Listed at ${fd(value)} FD`)}>
                 Sell · {fd(value)}
               </Btn>
             ) : null}
@@ -252,13 +255,13 @@ export function YardCard(): JSX.Element | null {
             {(() => {
               const sale = tr.status === "listed" ? w.listings.find((x) => x.status === "open" && x.trailerId === tr.id) : undefined;
               return sale ? (
-                <Btn sm onClick={() => act({ type: "withdraw_listing", listingId: sale.id }, PENDING.offSaleTrailer)}>
+                <Btn sm help="yard.offSale" onClick={() => act({ type: "withdraw_listing", listingId: sale.id }, PENDING.offSaleTrailer)}>
                   {PENDING.takeOffSale} · {PENDING.forSaleAt(fd(sale.askFd))}
                 </Btn>
               ) : null;
             })()}
             {tr.status === "dropped" ? (
-              <Btn sm danger onClick={(ev) => confirmAct({ verb: "Scrap", item: `this ${name(tr.type)}`, costFd: null, costLine: "", does: [CONFIRM.scrapTrailer(name(tr.type), fd(trailerScrapFd(w, tr))), scrapCreditLine(w, tr, "trailer")].filter(Boolean).join(" "), risk: CONFIRM.scrapRisk(fd(trailerValue(w, tr))), go: `Scrap · ${fdFull(trailerScrapFd(w, tr))} FD`, destructive: true, run: () => act({ type: "scrap_trailer", trailerId: tr.id }, "Trailer scrapped") }, ev)}>
+              <Btn sm danger help="yard.scrapTrailer" onClick={(ev) => confirmAct({ verb: "Scrap", item: `this ${name(tr.type)}`, costFd: null, costLine: "", does: [CONFIRM.scrapTrailer(name(tr.type), fd(trailerScrapFd(w, tr))), scrapCreditLine(w, tr, "trailer")].filter(Boolean).join(" "), risk: CONFIRM.scrapRisk(fd(trailerValue(w, tr))), go: `Scrap · ${fdFull(trailerScrapFd(w, tr))} FD`, destructive: true, run: () => act({ type: "scrap_trailer", trailerId: tr.id }, "Trailer scrapped") }, ev)}>
                 Scrap · {fd(trailerScrapFd(w, tr))}
               </Btn>
             ) : null}
@@ -267,9 +270,9 @@ export function YardCard(): JSX.Element | null {
       })}
       <div class="row">
         {/* Lands on the Dealer's trailers, not its used trucks at the top (QA's R6 replay). */}
-        <Btn onClick={() => (setTab("market"), setTimeout(() => document.getElementById("dealer-trailers")?.scrollIntoView({ block: "start" }), 50))}>Buy a trailer</Btn>
+        <Btn help="yard.buyTrailer" onClick={() => (setTab("market"), setTimeout(() => document.getElementById("dealer-trailers")?.scrollIntoView({ block: "start" }), 50))}>Buy a trailer</Btn>
         {/* Yards open: the Business screen, whose next step says what the yard brings and how far the cash is from it. */}
-        <Btn ghost onClick={() => (yardsOpen ? setTab("business") : setDoor(!door))}>
+        <Btn ghost help="yard.more" onClick={() => (yardsOpen ? setTab("business") : setDoor(!door))}>
           More yard space
         </Btn>
       </div>
@@ -278,7 +281,7 @@ export function YardCard(): JSX.Element | null {
           <p class="small">{DOOR.yard(layerDay(w, "businesses"))}</p>
           <div class="row">
             {DOOR.yardButtons.map((b) => (
-              <Btn sm key={b} onClick={() => setTab("fleet")}>
+              <Btn sm key={b} help="yard.makeRoom" onClick={() => setTab("fleet")}>
                 {b}
               </Btn>
             ))}

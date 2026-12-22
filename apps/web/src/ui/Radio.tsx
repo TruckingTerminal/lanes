@@ -6,6 +6,7 @@ import { readMemory } from "../ranks.js";
 import { readKept } from "../rivals.js";
 import { worldMark } from "../onboard.js";
 import { clockMin, isPhone, markKey, openIntel, S, setSheet, setTab, SPEEDS, bumpData, useTick } from "../state.js";
+import { help } from "../helplines.js";
 
 /**
  * The CB radio over the map (radio.ts chooses and words the lines): small speech bubbles, each over the city or the
@@ -256,6 +257,7 @@ export function Radio({ wrap }: { wrap: { current: HTMLElement | null } }): JSX.
             class={`cbline${b.said.mine ? " mine" : ""}${leaving ? " out" : ""}${tail === null ? " docked" : b.up ? " up" : " down"}`}
             style={{ left: `${Math.round(box.l)}px`, top: `${Math.round(box.t)}px`, ...(tail !== null ? { "--tail": `${Math.round(tail)}px` } : {}) }}
             aria-label={`${b.said.text} ${b.said.sign}, ${b.said.city}`}
+            {...help(b.said.open.kind === "city" ? "radio.city" : b.said.open.kind === "company" ? "radio.company" : "radio.ranks", { arg: b.said.open.kind === "city" ? b.said.city : b.said.sign })}
             onClick={() => openSaid(b.said)}
           >
             <span class="cbtext">{b.said.text}</span>

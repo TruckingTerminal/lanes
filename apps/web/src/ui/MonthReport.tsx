@@ -11,6 +11,7 @@ import { loadsBetween } from "../payday.js";
 import { CountUp } from "./CountUp.js";
 import { isPhone, me, S, setTab, truckNo } from "../state.js";
 import { Card } from "./bits.js";
+import { help } from "../helplines.js";
 import { GAME_CONFIG } from "../game.js";
 import { Fig } from "./Explain.js";
 import { STANDING } from "../copy-standing.js";
@@ -305,7 +306,7 @@ export function MonthCard({ r, title, first, prev }: { r: MonthReport; title?: s
       <MonthHero r={r} prev={prev} />
       {/* The books in full, behind one tap. */}
       <details class="fold cockfold monthfold">
-        <summary class="tap40">{PAYDAY.monthBooks}</summary>
+        <summary class="tap40" {...help("month.books")}>{PAYDAY.monthBooks}</summary>
         {/* The menu system §3: the cover, your own ledger on the desk under the lamp; then the report on paper. */}
         <Window name="ledger-desk" fallback="office" />
         <p class="small"><b>{b.heading}</b></p>
@@ -581,7 +582,7 @@ export function MonthReports({ part }: { part: "top" | "past" }): JSX.Element | 
   if (part === "top") return top ? <MonthCard r={newest} first={first(newest)} prev={months[1]} /> : null;
   return past.length ? (
     <details class="fold monthsfold">
-      <summary>{MONTH.pastMonths}</summary>
+      <summary {...help("month.past")}>{MONTH.pastMonths}</summary>
       {past.map((r) => (
         <MonthCard key={r.closedDay} r={r} first={first(r)} prev={months[months.indexOf(r) + 1]} />
       ))}

@@ -7,11 +7,14 @@ import { iuliiaFirst } from "../iuliia.js";
 import { ExplainSheet } from "./Explain.js";
 import { hhmm, realUntil } from "../format.js";
 import { H } from "../handlers.js";
-import { isPhone, S, setTab, useData } from "../state.js";
+import { bumpData, isPhone, S, setTab, useData } from "../state.js";
 import { navOf, tabLabel, tabOpen, teaserTabs, type Tab } from "../tabs.js";
 import { kindInView, navFor, switchWhenFormed } from "../companies.js";
 import { Book, BrokerageTab, BrokerMoney, Carriers } from "./panels/Brokerage.js";
 import { Btn, Card } from "./bits.js";
+import { BackRow } from "./Back.js";
+import { personBack, personBackTo } from "./Person.js";
+import type { HelpKey } from "../helplines.js";
 import { ChooseHub, choosing } from "./ChooseHub.js";
 import { isNew, More, TabIcon, TeaserCard } from "./More.js";
 import { IuliiaPanel, ReportCard, StepMoment, tabTop } from "./Walkthrough.js";
@@ -24,8 +27,8 @@ import { Finance } from "./panels/Finance.js";
 import { Fleet } from "./panels/Fleet.js";
 import { callDot } from "../yourcall.js";
 import { CALL } from "../copy-call.js";
-import { Guide } from "./panels/Guide.js";
-import { Intel } from "./panels/Intel.js";
+import { Guide, HELP_HOME } from "./panels/Guide.js";
+import { Intel, intelBack } from "./panels/Intel.js";
 import { Ranks } from "./panels/Ranks.js";
 import { Loads } from "./panels/Board.js";
 import { Logbook } from "./panels/Logbook.js";
@@ -90,7 +93,7 @@ export function Nav(): JSX.Element | null {
   return (
     <nav class="tabs" aria-label="Tabs">
       {navFor(g).map((id, i) => (
-        <Btn key={id} on={id === on} class={locked(id) ? "locked" : undefined} title={locked(id) ? TUTORIAL.lockedTitle : `${tabLabel(id, g.w, g.player)} (${NAV_KEYS[i]})`} onClick={() => goTab(id)}>
+        <Btn key={id} on={id === on} class={locked(id) ? "locked" : undefined} label={locked(id) ? `${tabLabel(id, g.w, g.player)}: ${TUTORIAL.lockedTitle}` : undefined} help={locked(id) ? "nav.locked" : NAV_HELP[id] ?? "nav.more"} helpArg={tabLabel(id, g.w, g.player)} onClick={() => goTab(id)}>
           <TabIcon id={id} size={phone ? 24 : 48} lit={id === on} />
           <span>{tabLabel(id, g.w, g.player)}</span>
           {phone ? null : <kbd class="tabkey" aria-hidden="true">{NAV_KEYS[i]}</kbd>}
@@ -103,6 +106,9 @@ export function Nav(): JSX.Element | null {
     </nav>
   );
 }
+
+/** Each nav tab's help line. */
+const NAV_HELP: Partial<Record<Tab, HelpKey>> = { fleet: "nav.fleet", loads: "nav.loads", money: "nav.money", more: "nav.more", book: "nav.book", carriers: "nav.carriers" };
 
 /** The keys that open the nav's four tabs on a laptop, in its order (main.tsx): Truck, Loads, Money, More. */
 export const NAV_KEYS = ["T", "L", "M", "O"] as const;
@@ -187,25 +193,47 @@ export function RackBody(): JSX.Element {
       <div class="panelbox" ref={box}>
         {/* The menu system §1.3: the screen's window, above everything in its panel. */}
         <ScreenWindow tab={tab} picking={picking} />
+        {/* A screen under More: its way back at the top left, under its painting (ui/Back.tsx). */}
+        {under ? <ScreenBack tab={tab} /> : null}
         <ReportCard key={S.reportKind} />
         {/* Batch M1 (the player's pass): while What now?'s answer is open it stands in for her step card, one Julia card
             at a time, never one over the other. */}
         {open && !watching ? <>{S.whatNow ? null : <StepMoment />}<FirstLoad /></> : null}
-        {under ? (
-          <div class="row">
-            <Btn sm ghost onClick={() => setTab("more")}>
-              ‹ More
-            </Btn>
-          </div>
-        ) : null}
         {picking ? <ChooseHub /> : watching ? <WatchPanel /> : open ? PANELS[tab]() : <TeaserCard id={tab} />}
       </div>
     </>
   );
 }
 
+/**
+ * The way back of a screen under More, at its top left: to More, or, from a page inside the screen (a Help topic or page,
+ * a company's page on Intel, a person's page on Staff), to the screen's own front or wherever that page was opened from.
+ * One Back, never two.
+ */
+export function ScreenBack({ tab }: { tab: Tab }): JSX.Element {
+  const g = S.game!;
+  if (tab === "guide" && S.guidePage !== HELP_HOME) {
+    return (
+      <BackRow
+        key="guide"
+        to={GUIDE_FRONT}
+        onBack={() => {
+          S.guidePage = HELP_HOME;
+          bumpData();
+          document.querySelector(".panelbox")?.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
+  if (tab === "staff" && S.person.id !== null) return <BackRow key={`person:${S.person.id}`} to={personBackTo()} onBack={personBack} />;
+  if (tab === "intel" && S.intel.card !== null) return <BackRow key={`intel:${S.intel.card}`} to={S.intel.back ? tabLabel(S.intel.back, g.w, g.player) : tabLabel("intel", g.w, g.player)} onBack={intelBack} />;
+  return <BackRow key={`more:${tab}`} to="More" onBack={() => setTab("more")} />;
+}
+/** Help's front, as its Back names it. */
+const GUIDE_FRONT = "All help";
+
 /** For a page with no company on screen: joining, watching from another tab, or a viewer who can't play. */
-function WatchPanel(): JSX.Element {
+export function WatchPanel(): JSX.Element {
   const lw = S.live!;
   const joining = lw.pending().find((r) => r.a.type === "join");
   return (
@@ -221,7 +249,7 @@ function WatchPanel(): JSX.Element {
         <Card title="Open in another tab">
           <p>Your company is being run from another tab or device. This one is watching.</p>
           <div class="row">
-            <Btn primary onClick={H.takeover}>
+            <Btn primary help="watch.takeover" onClick={H.takeover}>
               Play here instead
             </Btn>
           </div>

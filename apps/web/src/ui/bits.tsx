@@ -3,6 +3,7 @@ import { iconUrl } from "../art.js";
 import { cls } from "../format.js";
 import { play } from "../sound.js";
 import { HelpQ } from "./HelpDoor.js";
+import { help as helpAttrs, type HelpKey } from "../helplines.js";
 
 /** The small building blocks every panel is made of, styled after Trucking Terminal. */
 
@@ -21,6 +22,9 @@ export function Btn({
   type,
   children,
   class: extra,
+  help,
+  helpArg,
+  shut,
 }: {
   primary?: boolean;
   danger?: boolean;
@@ -37,9 +41,15 @@ export function Btn({
   type?: "button" | "submit";
   children?: ComponentChildren;
   class?: string;
+  /** Its help line (helplines.ts); with one, the browser's own tooltip (`title`) is left off, the bubble says it. */
+  help?: HelpKey;
+  /** The word the help line takes. */
+  helpArg?: string | null;
+  /** Why it is shut, said in place of the help line while it is disabled. */
+  shut?: string | null;
 }): JSX.Element {
   return (
-    <button type={type ?? "button"} class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)} disabled={disabled} title={title} aria-label={label} aria-pressed={on} onClick={primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick} onPointerDown={onPointerDown}>
+    <button type={type ?? "button"} class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)} disabled={disabled} title={help ? undefined : title} aria-label={label} {...(help ? helpAttrs(help, { arg: helpArg, shut }) : {})} aria-pressed={on} onClick={primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick} onPointerDown={onPointerDown}>
       {icon ? <img class="px" src={iconUrl(icon, 2)} alt="" /> : null}
       {children}
     </button>

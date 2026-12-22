@@ -8,6 +8,7 @@ import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { PENDING } from "../../copy-pending.js";
 import type { EconomyConfig } from "@lanes/config";
 import { Btn, Card, Label } from "../bits.js";
+import { help, type HelpKey } from "../../helplines.js";
 import { Julia } from "../Walkthrough.js";
 import { iuliiaFirst } from "../../iuliia.js";
 import { DH_CAP, DH_CAP_LIMITS, dhCapLimits, FLOOR_MAX_PCT, formOf, formOrders, keepAside, ordersFrom, readAside, REPO_MI } from "../../dispatcherform.js";
@@ -269,7 +270,7 @@ export function DispatcherCard(): JSX.Element {
         <label class="row switchrow">
           {/* The switch's state in the markup too (aria-checked), for readers that don't take a checkbox's own state. */}
           {/* Named by its own short name (QA: both switches read "on", the box's value, not their words, even labelled by an id). */}
-          <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={(to) => (to || !switchOn ? flip(to) : tap(undefined as unknown as MouseEvent))} />
+          <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={(to) => (to || !switchOn ? flip(to) : tap(undefined as unknown as MouseEvent))} help="desk.bidForMe" />
           <span id="dispatcher-switch-label">{DISPATCHER.switchLabel}</span>
         </label>
       )}
@@ -347,11 +348,11 @@ export function DispatcherCard(): JSX.Element {
         <span class="sr"><Label for="o-floor">{PENDING.floorLabel}</Label></span>
         <span class="deskfig" title={floorBig}>
           <span aria-hidden="true">+</span>
-          <input type="number" id="o-floor" min="0" max={FLOOR_MAX_PCT} defaultValue={text("o-floor", f0.floor)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+          <input type="number" id="o-floor" min="0" max={FLOOR_MAX_PCT} defaultValue={text("o-floor", f0.floor)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} {...help("desk.floor")} />
           <span aria-hidden="true">%</span>
         </span>
       </div>
-      <input type="range" class="deskslide" min="0" max={FLOOR_SLIDE} step="1" value={Math.max(0, Math.min(FLOOR_SLIDE, Number.isFinite(floorNow) ? floorNow : 0))} aria-label={DESK.picky} style={{ "--p": `${(Math.max(0, Math.min(FLOOR_SLIDE, Number.isFinite(floorNow) ? floorNow : 0)) / FLOOR_SLIDE) * 100}%` }} onInput={(e) => put("o-floor", Number((e.currentTarget as HTMLInputElement).value))} />
+      <input type="range" class="deskslide" {...help("desk.floorSlide")} min="0" max={FLOOR_SLIDE} step="1" value={Math.max(0, Math.min(FLOOR_SLIDE, Number.isFinite(floorNow) ? floorNow : 0))} aria-label={DESK.picky} style={{ "--p": `${(Math.max(0, Math.min(FLOOR_SLIDE, Number.isFinite(floorNow) ? floorNow : 0)) / FLOOR_SLIDE) * 100}%` }} onInput={(e) => put("o-floor", Number((e.currentTarget as HTMLInputElement).value))} />
       {reach ? <p class="small deskfx" key={`f${reach.pays}:${reach.inReach}`}>{DESK.paysIt(reach.pays, reach.inReach, reach.floorRate === null ? null : reach.floorRate.toFixed(2))}</p> : null}
     </>
   );
@@ -359,7 +360,7 @@ export function DispatcherCard(): JSX.Element {
     <Card class="dispatcher" key={`${c.orders.length}:${on}:${saves}`}>
       {/* One line, on or off, who dispatches, what it did last and when it next bids, over the desk, its form and its log. */}
       <details class="fold cockfold dispfold" open={draftDiffers(draft, base) || deskOpen.has(c.id) || undefined} onToggle={(e) => void ((e.currentTarget as HTMLDetailsElement).open ? deskOpen.add(c.id) : deskOpen.delete(c.id))}>
-      <summary class="tap40 displine">
+      <summary class="tap40 displine" {...help("desk.fold")}>
         <DeskFace file={face} size={40} />
         <span class="deskwho">
           <span class="label">{COCKPIT.dispatcher}</span> <b>{name}</b> <span class={cls("chip", on ? "good" : "muted")}>{on ? COCKPIT.on : COCKPIT.off}</span>
@@ -397,7 +398,7 @@ export function DispatcherCard(): JSX.Element {
       <div class="stack deskctls" onInput={live} onChange={live}>
         <div class="seg deskstyles" role="group" aria-label={DESK.styleTitle}>
           {styles.map((x) => (
-            <Btn key={x.id} sm on={styleOn === x.id} onClick={() => pickStyle(x)}>
+            <Btn key={x.id} sm on={styleOn === x.id} onClick={() => pickStyle(x)} help={STYLE_HELP[x.id]}>
               <span class="deskstylename">{DESK.style[x.id]}</span>
               <span class="deskstylefig">{DESK.styleFigs(`+${x.floor}%`, fdFull(x.dh))}</span>
             </Btn>
@@ -410,22 +411,22 @@ export function DispatcherCard(): JSX.Element {
             {/* Page batch P4, L5: the pickup's empty miles, not an empty run (the run order is under More rules). */}
             <span class="sr"><Label for="o-dh">{PENDING.emptyUpToPickup}</Label></span>
             <span class="deskfig">
-              <input type="number" id="o-dh" min="0" max={limits ? dhCapLimits(w) : DH_CAP} defaultValue={text("o-dh", limits ? Math.min(f0.dh, dhCapLimits(w)) : f0.dh)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <input type="number" id="o-dh" {...help("desk.empty")} min="0" max={limits ? dhCapLimits(w) : DH_CAP} defaultValue={text("o-dh", limits ? Math.min(f0.dh, dhCapLimits(w)) : f0.dh)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
               <span aria-hidden="true">mi</span>
             </span>
           </div>
-          <input type="range" class="deskslide" min="0" max={capMi} step="10" value={Math.max(0, Math.min(capMi, Number.isFinite(dhNow) ? dhNow : 0))} aria-label={DESK.empty} style={{ "--p": `${(Math.max(0, Math.min(capMi, Number.isFinite(dhNow) ? dhNow : 0)) / Math.max(1, capMi)) * 100}%` }} onInput={(e) => put("o-dh", Number((e.currentTarget as HTMLInputElement).value))} />
+          <input type="range" class="deskslide" {...help("desk.emptySlide")} min="0" max={capMi} step="10" value={Math.max(0, Math.min(capMi, Number.isFinite(dhNow) ? dhNow : 0))} aria-label={DESK.empty} style={{ "--p": `${(Math.max(0, Math.min(capMi, Number.isFinite(dhNow) ? dhNow : 0)) / Math.max(1, capMi)) * 100}%` }} onInput={(e) => put("o-dh", Number((e.currentTarget as HTMLInputElement).value))} />
           {reach && deskTruck ? <p class="small deskfx" key={`r${reach.inReach}`}>{DESK.inReach(reach.inReach, fdFull(Math.max(0, Math.min(capMi, dhNow))), trucks.length > 1 ? TRUCK_WORD(truckNo(deskTruck.id)) : null)}</p> : null}
         </div>
         <div class="deskctl deskspot">
           <div class="deskctlhead">
             <label class="label tap40">
-              <input type="checkbox" id="o-bn" defaultChecked={tick("o-bn", f0.bn)} /> <span class="deskname">{DESK.spot}</span>
+              <input type="checkbox" id="o-bn" {...help("desk.spot")} defaultChecked={tick("o-bn", f0.bn)} /> <span class="deskname">{DESK.spot}</span>
             </label>
             {/* Its margin over the floor (break-even with Book now first off), the figure the line under it says. */}
             <span class="deskfig desksmallfig">
               <span aria-hidden="true">+</span>
-              <input type="number" id="o-bn-pct" min="0" max="100" aria-label={bookFirst ? PENDING.bookFirstLabel : DISPATCHER.bookNow} defaultValue={text("o-bn-pct", f0.bnPct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <input type="number" id="o-bn-pct" {...help("desk.spotPct")} min="0" max="100" aria-label={bookFirst ? PENDING.bookFirstLabel : DISPATCHER.bookNow} defaultValue={text("o-bn-pct", f0.bnPct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
               <span aria-hidden="true">%</span>
             </span>
           </div>
@@ -435,9 +436,9 @@ export function DispatcherCard(): JSX.Element {
           <div class="deskctlhead">
             <span class="deskname">{DESK.home}</span>
             <span class="row deskstep">
-              <Btn label={DESK.less(DESK.home)} onClick={() => put("o-home-after", Math.max(1, homeDays - 1))}>−</Btn>
-              <input type="number" id="o-home-after" min="1" max="365" aria-label={DISPATCHER.homeAfter} defaultValue={text("o-home-after", f0.homeAfter)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
-              <Btn label={DESK.moreOf(DESK.home)} onClick={() => put("o-home-after", Math.min(365, homeDays + 1))}>+</Btn>
+              <Btn label={DESK.less(DESK.home)} help="desk.homeLess" onClick={() => put("o-home-after", Math.max(1, homeDays - 1))}>−</Btn>
+              <input type="number" id="o-home-after" {...help("desk.homeAfter")} min="1" max="365" aria-label={DISPATCHER.homeAfter} defaultValue={text("o-home-after", f0.homeAfter)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <Btn label={DESK.moreOf(DESK.home)} help="desk.homeMore" onClick={() => put("o-home-after", Math.min(365, homeDays + 1))}>+</Btn>
             </span>
           </div>
           <p class="small deskfx" key={`h${homeDays}`}>{DESK.homeFx(homeDays, restDays)}</p>
@@ -445,7 +446,7 @@ export function DispatcherCard(): JSX.Element {
       </div>
       {/* What each control does in full, from the engine's rules and the config's figures. */}
       <details class="fold deskhow">
-        <summary class="tap40">{DESK.howTheseWork}</summary>
+        <summary class="tap40" {...help("desk.how")}>{DESK.howTheseWork}</summary>
         <p class="muted small"><b>{DESK.picky}.</b> {limits ? floorRelaxesLimitsLine(w.cfg) : floorRelaxesLine(w.cfg)}</p>
         {/* dispatcher.limits.reach (ruling 2): the limit grows once a truck has sat a day. */}
         {/* Page batch P12, item 4: at 0 the line says what 0 does (the figure shown in the field, as drawn). */}
@@ -456,10 +457,10 @@ export function DispatcherCard(): JSX.Element {
         <p class="muted small homeafterrule">{homeAfterLine(w, c)}</p>
       </details>
       <details class="fold">
-        <summary class="tap40" onClick={() => iuliiaFirst("dispatcher:rules")}>{DISPATCHER.moreRules}</summary>
+        <summary class="tap40" {...help("desk.moreRules")} onClick={() => iuliiaFirst("dispatcher:rules")}>{DISPATCHER.moreRules}</summary>
         <div class="row">
           <Label for="o-pct">{bid?.price.mode === "ceilingPct" ? "Bid at" : (bid?.price.mode ?? "clearsNear") === "clearsNear" ? DISPATCHER.bidAtClears : DISPATCHER.bidAt}</Label>
-          <input type="number" id="o-pct" step="1" min="0" max="120" defaultValue={text("o-pct", f0.pct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+          <input type="number" id="o-pct" {...help("desk.bidPct")} step="1" min="0" max="120" defaultValue={text("o-pct", f0.pct)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
           <span class="muted">{bid?.price.mode === "ceilingPct" ? DISPATCHER.ceilingSuffix : "%"}</span>
         </div>
         {/* Page batch P14, item 2: what sets a bid when loads clear under the floor (standingOrders.ts priceLoad, floorRate). */}
@@ -472,11 +473,11 @@ export function DispatcherCard(): JSX.Element {
             {/* The empty-run order (ruling 3): after [rounds] with nothing, up to [miles]; unticked, the truck waits for you. */}
             <div class="row runorder">
               <label class="label tap40">
-                <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} onChange={(e) => setRunTicked((e.currentTarget as HTMLInputElement).checked)} /> {PENDING.runFormLead}
+                <input type="checkbox" id="o-repo" {...help("desk.runOrder")} defaultChecked={tick("o-repo", f0.repo)} onChange={(e) => setRunTicked((e.currentTarget as HTMLInputElement).checked)} /> {PENDING.runFormLead}
               </label>
-              <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <input type="number" id="o-repo-r" {...help("desk.runRounds")} min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
               <span class="muted">{PENDING.runFormRounds}</span>
-              <input type="number" id="o-repo-mi" min="0" max={DH_CAP_LIMITS} defaultValue={text("o-repo-mi", f0.repo ? (f0.repoMi ?? REPO_MI) : w.cfg.dispatcher.limits.emptyRun.maxMi)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+              <input type="number" id="o-repo-mi" {...help("desk.runMiles")} min="0" max={DH_CAP_LIMITS} defaultValue={text("o-repo-mi", f0.repo ? (f0.repoMi ?? REPO_MI) : w.cfg.dispatcher.limits.emptyRun.maxMi)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
               <span class="muted">mi</span>
             </div>
             {/* Page batch P1, C1: the order's hint, as the switch-on sheet's tick had it (limitsRunHint, runCounted). */}
@@ -486,17 +487,17 @@ export function DispatcherCard(): JSX.Element {
         ) : (
           <div class="row">
             <label class="label tap40">
-              <input type="checkbox" id="o-repo" defaultChecked={tick("o-repo", f0.repo)} /> {DISPATCHER.moveIdle}
+              <input type="checkbox" id="o-repo" {...help("desk.runOrder")} defaultChecked={tick("o-repo", f0.repo)} /> {DISPATCHER.moveIdle}
             </label>
-            <input type="number" id="o-repo-r" min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
+            <input type="number" id="o-repo-r" {...help("desk.runRounds")} min="1" max="20" defaultValue={text("o-repo-r", f0.repoRounds)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
             <span class="muted">{DISPATCHER.idleRounds}</span>
           </div>
         )}
         <div class="row">
           <label class="label tap40">
-            <input type="checkbox" id="o-ct" defaultChecked={tick("o-ct", f0.ct)} /> {PENDING.contractsFormLabel}
+            <input type="checkbox" id="o-ct" {...help("desk.tenders")} defaultChecked={tick("o-ct", f0.ct)} /> {PENDING.contractsFormLabel}
           </label>
-          <select id="o-ct-spot" defaultValue={text("o-ct-spot", f0.ctSpot)}>
+          <select id="o-ct-spot" {...help("desk.tenderLapse")} defaultValue={text("o-ct-spot", f0.ctSpot)}>
             <option value="always">honor every tender</option>
             <option value="0.1">let a tender lapse when spot is 10% above the contract</option>
             <option value="0.15">let it lapse at 15% above</option>
@@ -507,7 +508,7 @@ export function DispatcherCard(): JSX.Element {
       {/* businesses.parking.stopInTown: where a truck sleeps when no site is in reach (the company's choice, kept by the engine). */}
       {w.cfg.businesses.parking.stopInTown ? (
         <label class="row switchrow">
-          <Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label" onFlip={(on) => act({ type: "set_night_stop", choice: on ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
+          <Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label" help="desk.nightStop" onFlip={(on) => act({ type: "set_night_stop", choice: on ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
           {/* Page batch P11, item 4: the tick leads with its name, the one string the guide's row and the truck card's shoulder
               line use (nightStopSwitchName), its sentence under it. */}
           <span class="stack nightstoptext">
@@ -522,7 +523,7 @@ export function DispatcherCard(): JSX.Element {
       {/* dispatcher.limits, rule 6: the last five lines of its log, newest first, in a fold under the rules. */}
       {limits ? (
         <details class="fold deskdid">
-          <summary class="tap40">{DESK.didTitle}</summary>
+          <summary class="tap40" {...help("desk.didFold")}>{DESK.didTitle}</summary>
           <DispatcherDid c={c} />
         </details>
       ) : null}
@@ -530,7 +531,7 @@ export function DispatcherCard(): JSX.Element {
       <div class={cls("stack desksave", draftDiffers(draft, base) && "dirty")}>
       {draftDiffers(draft, base) ? <p class="small warn dispatcherunsaved">{PENDING.dispatcherUnsaved}</p> : null}
       <div class="row">
-        <Btn primary onClick={() => save(on)}>
+        <Btn primary onClick={() => save(on)} help="desk.save">
           {DISPATCHER.save}
         </Btn>
         {/* Page batch P18, item 2: Defaults puts back the rules a new game's switch-on gives (limitsui.ts defaultsOrders), the
@@ -545,7 +546,7 @@ export function DispatcherCard(): JSX.Element {
             act({ type: "set_standing_orders", orders }, DISPATCHER.defaults);
           }}
         >
-          {(tap) => <Btn onClick={tap}>Defaults</Btn>}
+          {(tap) => <Btn onClick={tap} help="desk.defaults">Defaults</Btn>}
         </TwoTap>
       </div>
       </div>
@@ -553,6 +554,9 @@ export function DispatcherCard(): JSX.Element {
     </Card>
   );
 }
+
+/** Each style button's help line (help/desk.ts). */
+const STYLE_HELP = { rolling: "desk.styleRolling", balanced: "desk.styleBalanced", picky: "desk.stylePicky" } as const satisfies Record<DeskStyle["id"], HelpKey>;
 
 /** How many trucks the desk names a line for; the rest are counted. */
 const DESK_TRUCKS = 5;

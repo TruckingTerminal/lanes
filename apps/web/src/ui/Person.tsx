@@ -5,6 +5,7 @@ import { cls, fd, fdFull, pct, shortDate, TRAILER_NAME } from "../format.js";
 import { GAME_CONFIG } from "../game.js";
 import { moraleClass, moraleWord, staffPay, Stars, statusText, truckDayCostFd } from "../logic.js";
 import { act, bumpData, me, openPerson as openPersonPage, S, selectTruck, setTab, truckNo, useData } from "../state.js";
+import { help } from "../helplines.js";
 import { Btn, Card } from "./bits.js";
 import { staffFace } from "../assets.js";
 import { ASSETS, MAP_H, MAP_W, mapLevel, seasonOf } from "../mapart.js";
@@ -60,7 +61,7 @@ export function Hero({ s, c }: { s: Staff; c: Company }): JSX.Element {
       </div>
       {s.kind === "driver" ? (
         t ? (
-          <button type="button" class="ptruck" onClick={() => goTruck(t.id)}>
+          <button type="button" class="ptruck" {...help("person.truck", { arg: `Truck ${truckNo(t.id)}` })} onClick={() => goTruck(t.id)}>
             <span>
               <b>{PEOPLE.truckOf(truckNo(t.id), TRAILER_NAME[t.trailer])}</b>
               <span class="small muted">{statusText(t)}</span>
@@ -146,14 +147,14 @@ export function MoodCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   if (s.offer && s.offer.companyId > 0) {
     const pay = s.offer.pay;
     helps.push(
-      <Btn primary onClick={(ev) => raise(pay, PEOPLE.matchTo(staffPay(s, pay)), ev)}>
+      <Btn primary help="person.match" onClick={(ev) => raise(pay, PEOPLE.matchTo(staffPay(s, pay)), ev)}>
         {PEOPLE.matchTo(staffPay(s, pay))} · +{fd(weekPay(w, s, pay) - weekPay(w, s, s.pay))} FD/wk
       </Btn>,
     );
   } else if (s.unhappyNotice) {
     const pay = cent(Math.max(askingPay(w, s), payFloor(w, s, c)));
     helps.push(
-      <Btn primary onClick={(ev) => raise(pay, PEOPLE.keepTo(staffPay(s, pay)), ev)}>
+      <Btn primary help="person.keep" onClick={(ev) => raise(pay, PEOPLE.keepTo(staffPay(s, pay)), ev)}>
         {PEOPLE.keepTo(staffPay(s, pay))} · +{fd(weekPay(w, s, pay) - weekPay(w, s, s.pay))} FD/wk
       </Btn>,
     );
@@ -164,7 +165,7 @@ export function MoodCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
     if (pay > s.pay + (s.kind === "driver" ? 0.005 : 0.5) && pay <= cap && (target < 0.5 || payRatio < 0.985)) {
       const label = PEOPLE.raiseTo(staffPay(s, pay), fd(weekPay(w, s, pay) - weekPay(w, s, s.pay)));
       helps.push(
-        <Btn primary={helps.length === 0} onClick={(ev) => raise(pay, label, ev)}>
+        <Btn primary={helps.length === 0} help="person.raise" onClick={(ev) => raise(pay, label, ev)}>
           {label}
         </Btn>,
       );
@@ -212,7 +213,7 @@ export function MoodCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
           <div class="row phelps">
             {helps}
             {homeBtns}
-            {terms.some((x) => x.key === "worn") && t ? <Btn onClick={() => goTruck(t.id)}>{PEOPLE.seeTruck}</Btn> : null}
+            {terms.some((x) => x.key === "worn") && t ? <Btn help="person.seeTruck" onClick={() => goTruck(t.id)}>{PEOPLE.seeTruck}</Btn> : null}
           </div>
         </>
       ) : (
@@ -338,7 +339,7 @@ export function LeaveCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   lines.push({ text: hall ? PEOPLE.hallAsks(hall.name, staffPay(hall, ask), vs) : PEOPLE.hallNone });
   return (
     <details class="fold cockfold crewfold pleave">
-      <summary>{PEOPLE.leaveTitle}</summary>
+      <summary {...help("person.leave")}>{PEOPLE.leaveTitle}</summary>
       {lines.map((x) => (
         <p class={cls("small", x.tone)} key={x.text}>
           {x.text}
@@ -408,6 +409,16 @@ export function JobsCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   );
 }
 
+/** Where a person's page goes back to, as its Back names it: Staff, or the tab it was opened from. */
+export const personBackTo = (): string => (S.person.back && S.person.back !== "staff" ? PEOPLE.backTo(TAB_WORD[S.person.back] ?? PEOPLE.back) : PEOPLE.back);
+/** A person's page's way back (its Back in ui/Rack.tsx, and Esc): to Staff, or to the tab it was opened from. */
+export function personBack(): void {
+  const to = S.person.back;
+  S.person = { id: null, back: null };
+  if (to && to !== "staff") setTab(to);
+  else bumpData();
+}
+
 /** A person's own page, in the Staff tab. */
 export function PersonPage({ id }: { id: number }): JSX.Element | null {
   useData();
@@ -415,25 +426,18 @@ export function PersonPage({ id }: { id: number }): JSX.Element | null {
   const c = me();
   const s = w.staff[id - 1];
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => top.current?.scrollIntoView({ block: "start" }), [id]);
-  const back = () => {
-    const to = S.person.back;
-    S.person = { id: null, back: null };
-    if (to && to !== "staff") setTab(to);
-    else bumpData();
-  };
+  // Its Back stands just above it, at the frame's top left (ui/Rack.tsx): bring that into view with the page.
+  useEffect(() => {
+    const page = top.current;
+    (page?.closest(".panelbox")?.querySelector<HTMLElement>(".backrow") ?? page)?.scrollIntoView({ block: "start" });
+  }, [id]);
   if (!s || s.companyId !== c.id || s.status !== "employed") {
     // Gone since the page opened: back to Staff.
-    queueMicrotask(back);
+    queueMicrotask(personBack);
     return null;
   }
   return (
-    <div class="stack ppage" key={id}>
-      <div class="row" ref={top}>
-        <Btn sm ghost onClick={back}>
-          ‹ {S.person.back && S.person.back !== "staff" ? PEOPLE.backTo(TAB_WORD[S.person.back] ?? PEOPLE.back) : PEOPLE.back}
-        </Btn>
-      </div>
+    <div class="stack ppage" key={id} ref={top}>
       <Hero s={s} c={c} />
       {s.kind === "driver" ? <NowCard s={s} c={c} /> : <WeekCard s={s} c={c} />}
       {s.owner ? <JobsCard s={s} c={c} /> : <MoodCard s={s} c={c} />}
@@ -458,6 +462,7 @@ export function CrewChips({ t }: { t: Truck }): JSX.Element | null {
           class="crewchip"
           key={d.id}
           aria-label={d.owner ? PEOPLE.openYourPage : PEOPLE.openPage(d.name)}
+          {...(d.owner ? help("person.openYou") : help("person.open", { arg: d.name }))}
           onClick={(ev) => {
             ev.stopPropagation();
             openPersonPage(d.id);
@@ -499,7 +504,7 @@ export function DriverOfWeek({ c }: { c: Company }): JSX.Element | null {
   const lastFrom = Math.floor(best.L.seenT / w.cfg.time.gameMinutesPerDay);
   const lastDays = Math.max(0, day - 6 - Math.max(day - 13, lastFrom));
   return (
-    <section class="card dotw" onClick={() => openPersonPage(best.s.id)}>
+    <button type="button" class="card dotw" aria-label={best.s.owner ? PEOPLE.openYourPage : PEOPLE.openPage(best.s.name)} {...(best.s.owner ? help("person.openYou") : help("person.dotw", { arg: best.s.name }))} onClick={() => openPersonPage(best.s.id)}>
       <img class="face" src={`${ASSETS}people/${staffFace(best.s)}.png`} alt="" />
       <div class="crewwho">
         <span class="label">{PEOPLE.dotwTitle}</span>
@@ -511,6 +516,6 @@ export function DriverOfWeek({ c }: { c: Company }): JSX.Element | null {
       <span class="dotwgo" aria-hidden="true">
         ›
       </span>
-    </section>
+    </button>
   );
 }

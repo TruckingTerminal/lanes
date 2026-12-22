@@ -17,6 +17,8 @@ import { moving } from "../../motion.js";
 import { CountUp } from "../CountUp.js";
 import { play, paySize } from "../../sound.js";
 import { Bar, Btn, Card, Kv } from "../bits.js";
+import { help } from "../../helplines.js";
+import { BackButton } from "../Back.js";
 import { Fig } from "../Explain.js";
 import { StepMoment, stepIntoView } from "../Walkthrough.js";
 import { PayPostcard } from "../Postcard.js";
@@ -193,21 +195,21 @@ function PaySummary(): JSX.Element {
       </div>
       <div class="payacts">
         <div class="row">
-          <Btn primary class="paynext" onClick={() => openPayCard(0)}>
+          <Btn primary class="paynext" onClick={() => openPayCard(0)} help="pay.each">
             {PAYDAY.sumEach}
           </Btn>
-          <Btn ghost onClick={() => closePayCard(true)}>
+          <Btn ghost onClick={() => closePayCard(true)} help="pay.clear">
             {PAYDAY.sumClear}
           </Btn>
         </div>
       </div>
       <details class="fold cockfold payfold">
-        <summary class="tap40">{PAYDAY.sumList(s.n)}</summary>
+        <summary class="tap40" {...help("pay.list")}>{PAYDAY.sumList(s.n)}</summary>
         <div class="paysumlist">
           {cards.map((d, i) => {
             const p = payFigures(d).profit;
             return (
-              <button type="button" class="paysumrow" key={d.key ?? i} onClick={() => openPayCard(i)}>
+              <button type="button" class="paysumrow" key={d.key ?? i} onClick={() => openPayCard(i)} {...help("pay.row")}>
                 <span class="paysumlane">{PAYDAY.lane(d.from, d.to)}</span>
                 <b class={profitNotRed(p) ? "good" : "bad"}>{profitSigned(p)}</b>
                 <span aria-hidden="true">›</span>
@@ -266,7 +268,7 @@ export function DeliveredCard(): JSX.Element | null {
       <PayActions d={shown} />
       {/* The bill, line by line, behind one tap. */}
       <details class="fold cockfold payfold">
-        <summary class="tap40">{PAYDAY.howItAdds}</summary>
+        <summary class="tap40" {...help("pay.adds")}>{PAYDAY.howItAdds}</summary>
         <Kv rows={rows} />
         <p class="payyours">
           <b>
@@ -330,6 +332,8 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
   return (
     <div class="payhero">
       <p class="payhead">
+        {/* Its Close at the head's left does what OK and Esc do: this card goes, the next waiting one takes its place. */}
+        <BackButton kind="close" onBack={() => closePayCard()} />
         <span class="label">{PAYDAY.delivered}</span>
         <span class={cls("chip", d.lateH > 0 ? "bad" : "good")}>{d.lateH > 0 ? ROLLING.late(d.lateH) : ROLLING.onTime}</span>
         <PayPostcard d={d} profit={profit} />
@@ -393,10 +397,13 @@ function PayActions({ d }: { d: Shown }): JSX.Element {
     const key = (ev: KeyboardEvent) => {
       const at = ev.target as HTMLElement | null;
       if (ev.key !== "Escape" || (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+      // Something open over the card takes this Esc for itself and the card stays: a list from the top bar (the speeds,
+      // Needs you, the companies), the postcard or the film, a figure's sheet. Heard first (capture), while it still stands.
+      if (S.explain || document.querySelector(".speedlist, .needslist, .colist, .pcscrim")) return;
       closePayCard();
     };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
   }, []);
   const w = S.game!.w;
   const waiting = S.paidQueue.length;
@@ -406,10 +413,10 @@ function PayActions({ d }: { d: Shown }): JSX.Element {
       <div class="payacts">
         <p class="small payqueue">{PAYDAY.queue(waiting + 1, profitSigned(total))}</p>
         <div class="row">
-          <Btn primary onClick={() => closePayCard()}>
+          <Btn primary onClick={() => closePayCard()} help="pay.queueNext">
             {PAYDAY.queueNext(waiting)}
           </Btn>
-          <Btn sm ghost onClick={() => closePayCard(true)}>
+          <Btn sm ghost onClick={() => closePayCard(true)} help="pay.closeAll">
             {PAYDAY.closeAll}
           </Btn>
         </div>
@@ -430,11 +437,11 @@ function PayActions({ d }: { d: Shown }): JSX.Element {
       {first && c && live ? <p class="small paynextline">{eyeingLine(w, c, live, first)}</p> : null}
       <div class="row">
         {first && live ? (
-          <Btn primary class="paynext" onClick={() => openNextLoad(live)}>
+          <Btn primary class="paynext" onClick={() => openNextLoad(live)} help="pay.nextLoad">
             {PAYDAY.nextLoad}
           </Btn>
         ) : null}
-        <Btn primary={!first} ghost={!!first} onClick={() => closePayCard()}>
+        <Btn primary={!first} ghost={!!first} onClick={() => closePayCard()} help="pay.ok">
           {DELIVERED.ok}
         </Btn>
       </div>
@@ -529,7 +536,7 @@ export function ProfitCard({ d }: { d: Shown & { limits: NonNullable<Shown["limi
       <PayActions d={d} />
       {/* The bill, line by line, behind one tap: the rows down to Profit, the cash line and what the board said. */}
       <details class="fold cockfold payfold">
-        <summary class="tap40">{PAYDAY.howItAdds}</summary>
+        <summary class="tap40" {...help("pay.adds")}>{PAYDAY.howItAdds}</summary>
         <Kv rows={rows} />
         <p class="payyours">
           <b>

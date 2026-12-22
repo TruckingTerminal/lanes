@@ -112,7 +112,7 @@ describe("the ways into the screen", () => {
   it("the map's site, the yard fold's button, Money's goal and the walkthrough still land on Business, and the site opens there", () => {
     expect(src("mapview.ts")).toContain('S.selSite = site;\n    setTab("business");');
     const yard = src("ui", "panels", "Yard.tsx");
-    expect(yard).toContain('<Btn ghost onClick={() => (yardsOpen ? setTab("business") : setDoor(!door))}>');
+    expect(yard).toContain('<Btn ghost help="yard.more" onClick={() => (yardsOpen ? setTab("business") : setDoor(!door))}>');
     expect(yard).toContain("<PlaceStage c={c} compact />");
     expect(src("nexttruck.ts")).toContain('tab: "business" };');
     expect(src("walkthrough.ts")).toContain('tab: "business",');

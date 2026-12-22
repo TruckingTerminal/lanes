@@ -25,7 +25,8 @@ import { frontPage } from "../news.js";
 import { hubWithState } from "../limitsui.js";
 import { openLoadsAt } from "../logic.js";
 import { RadioLog } from "./panels/Economy.js";
-import { tabTop } from "./Walkthrough.js";
+import { openReport, tabTop } from "./Walkthrough.js";
+import { help, type HelpKey } from "../helplines.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -77,7 +78,7 @@ export function More(): JSX.Element {
     const t = tabDef(id).teaser;
     const fresh = open && !!t && isNew(id);
     const line = shut(id) ? MENUS.afterFirstLoad : !open && t ? OFFICE.opens(t.opens(g.w)) : (said.get(id) ?? lines.get(id) ?? null);
-    return <Tile key={id} id={id} i={i} line={line} lit={!shut(id) && (waiting.has(id) || fresh)} fresh={fresh && !shut(id)} dim={shut(id) || !open} />;
+    return <Tile key={id} id={id} i={i} line={line} lit={!shut(id) && (waiting.has(id) || fresh)} fresh={fresh && !shut(id)} dim={shut(id) || !open} why={shut(id) ? "shut" : open ? null : "soon"} />;
   };
   const theirs = desk ? all.filter((id) => TAB_OWNER[id] === "carrier") : [];
   const mine = all.filter((id) => !theirs.includes(id));
@@ -100,7 +101,7 @@ export function More(): JSX.Element {
           <h3 class="label">{OFFICE.comingSoon}</h3>
           <div class="officesoon">
             {small.map((id) => (
-              <button key={id} type="button" class="osoon" onClick={() => setTab(id)}>
+              <button key={id} type="button" class="osoon" {...help("more.soon", { arg: tabDef(id).label })} onClick={() => setTab(id)}>
                 <TabIcon id={id} size={24} />
                 <span class="stack">
                   <span>{tabDef(id).label}</span>
@@ -130,13 +131,13 @@ function FindDoors(): JSX.Element {
   return (
     <section class="finddoors" aria-label={OFFICE.find}>
       <div class="findrow" role="group" aria-label={OFFICE.find}>
-        <button type="button" class={cls("finddoor", open === "radio" && "on")} aria-expanded={open === "radio"} onClick={() => flip("radio")}>
+        <button type="button" class={cls("finddoor", open === "radio" && "on")} aria-expanded={open === "radio"} {...help(open === "radio" ? "more.radioShut" : "more.radio")} onClick={() => flip("radio")}>
           {OFFICE.radio}
         </button>
         <button
           type="button"
           class="finddoor"
-          title={news}
+          {...help(econ ? "more.news" : "more.newsSoon")}
           onClick={() => {
             setTab("economy");
             tabTop();
@@ -144,7 +145,7 @@ function FindDoors(): JSX.Element {
         >
           {OFFICE.news}
         </button>
-        <button type="button" class={cls("finddoor", open === "cities" && "on")} aria-expanded={open === "cities"} onClick={() => flip("cities")}>
+        <button type="button" class={cls("finddoor", open === "cities" && "on")} aria-expanded={open === "cities"} {...help(open === "cities" ? "more.citiesShut" : "more.cities")} onClick={() => flip("cities")}>
           {OFFICE.cities}
         </button>
       </div>
@@ -174,12 +175,12 @@ function CityList(): JSX.Element {
     .sort((a, b) => (a.i === home ? -1 : b.i === home ? 1 : a.name.localeCompare(b.name)));
   return (
     <div class="citylist">
-      <input type="search" class="cityfind" placeholder={OFFICE.cityFilter} aria-label={OFFICE.cityFilter} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <input type="search" class="cityfind" placeholder={OFFICE.cityFilter} aria-label={OFFICE.cityFilter} {...help("more.cityFind")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       {rows.length ? (
         <ul class="cblist">
           {rows.map((x) => (
             <li key={x.i}>
-              <button type="button" class="linkrow cityrow" onClick={() => openCityPage(x.i)}>
+              <button type="button" class="linkrow cityrow" {...help("more.cityRow", { arg: x.name })} onClick={() => openCityPage(x.i)}>
                 <span>
                   {x.name}
                   {x.i === home ? <span class="muted"> · {OFFICE.cityHome}</span> : null}
@@ -197,10 +198,12 @@ function CityList(): JSX.Element {
 }
 
 /** One screen's tile: its painting with its icon, its name, and the line worth knowing before it opens. */
-function Tile({ id, i, line, lit, fresh, dim }: { id: Tab; i: number; line: string | null; lit: boolean; fresh: boolean; dim: boolean }): JSX.Element {
+function Tile({ id, i, line, lit, fresh, dim, why = null }: { id: Tab; i: number; line: string | null; lit: boolean; fresh: boolean; dim: boolean; why?: "shut" | "soon" | null }): JSX.Element {
   const win = TILE_WINDOW[id];
+  // Its help line: the screen's own; a tile the first load shuts, or one not open yet, says so instead.
+  const key: HelpKey = why === "shut" ? "more.tileShut" : why === "soon" ? "more.soon" : (TILE_HELP[id] ?? "more.soon");
   return (
-    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh ? `opened:${id}` : undefined}>
+    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} {...help(key, { arg: tabDef(id).label })} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh ? `opened:${id}` : undefined}>
       <span class="otpic" aria-hidden="true">
         {win ? <Window name={win.name} fallback={win.fallback} still class="otwin" /> : null}
       </span>
@@ -213,6 +216,25 @@ function Tile({ id, i, line, lit, fresh, dim }: { id: Tab; i: number; line: stri
     </button>
   );
 }
+
+/** Each office tile's help line (helplines.ts, help/world.ts). */
+const TILE_HELP: Partial<Record<Tab, HelpKey>> = {
+  company: "more.tile.company",
+  ranks: "more.tile.ranks",
+  intel: "more.tile.intel",
+  standing: "more.tile.standing",
+  staff: "more.tile.staff",
+  market: "more.tile.market",
+  finance: "more.tile.finance",
+  business: "more.tile.business",
+  rates: "more.tile.rates",
+  economy: "more.tile.economy",
+  brokerage: "more.tile.brokerage",
+  iuliia: "more.tile.iuliia",
+  guide: "more.tile.guide",
+  logbook: "more.tile.logbook",
+  backlot: "more.tile.backlot",
+};
 
 /** Arrow keys move between the tiles: left and right one, up and down a row (as many as stand in the first row). */
 function tileKeys(ev: KeyboardEvent): void {
@@ -255,16 +277,16 @@ export function TeaserCard({ id }: { id: Tab }): JSX.Element {
       </div>
       <div class="row">
         {ask ? (
-          <Btn sm primary onClick={() => { S.reportKind = "idea"; S.reporting = true; bumpData(); }}>
+          <Btn sm primary help="more.askIdea" onClick={() => openReport("idea")}>
             Tell us what you'd want here
           </Btn>
         ) : id === "brokerage" ? (
           // The brokerage's working action before its day: what brokers earned (brokerage-rule.md section 7).
-          <Btn sm ghost onClick={() => openIntel({ brokers: true, sort: "month" })}>
+          <Btn sm ghost help="more.brokers" onClick={() => openIntel({ brokers: true, sort: "month" })}>
             {BROKERAGE.teaserButton}
           </Btn>
         ) : (
-          <Btn sm ghost onClick={() => { S.guidePage = "roadmap"; setTab("guide"); }}>
+          <Btn sm ghost help="julia.road" onClick={() => { S.guidePage = "roadmap"; setTab("guide"); }}>
             The road ahead
           </Btn>
         )}
@@ -292,7 +314,7 @@ export function TeaserRow(): JSX.Element | null {
   return (
     <div class="teaserbar" role="group" aria-label="Coming soon">
       {coming.map((t) => (
-        <button key={t.id} type="button" class={S.tab === t.id ? "teaserseg on" : "teaserseg"} aria-pressed={S.tab === t.id} title={`${t.label}: opens ${t.teaser!.opens(g.w)}`} onClick={() => setTab(t.id)}>
+        <button key={t.id} type="button" class={S.tab === t.id ? "teaserseg on" : "teaserseg"} aria-pressed={S.tab === t.id} {...help("more.soon", { arg: t.label })} onClick={() => setTab(t.id)}>
           {t.label}
         </button>
       ))}

@@ -107,6 +107,19 @@ export function iuliiaFirst(key: string, screen = key): void {
   iuliiaSay(key);
 }
 
+/**
+ * A first-visit line for a screen opened from a list whose own line still shows (a hub's card opened from All hubs): that
+ * line no longer speaks of what is on screen, so it goes, and this one may take its place inside the quiet time.
+ */
+export function iuliiaFirstOver(stale: string, key: string, screen = key): void {
+  if (S.iuliiaLine?.key === stale) {
+    S.iuliiaLine = null;
+    lastShownAt = -Infinity;
+    bumpData();
+  }
+  iuliiaFirst(key, screen);
+}
+
 /** A change seen on a value between frames (a truck starts rolling, cash goes red): says `key` when `now` differs from the last seen. */
 const lastSeen = new Map<string, unknown>();
 export function iuliiaOnChange(id: string, now: unknown, key: string | null): void {

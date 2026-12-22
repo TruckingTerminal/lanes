@@ -16,6 +16,8 @@ import { bookedSitOf, handBidTap, nextBookTap, nextHeldLine, reachShown, reachSt
 import { setTapConfirm, TwoTap } from "./SitsUI.js";
 import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 import { recordSent } from "./panels/Dispatcher.js";
 import { WaysOutRows } from "./WaysOut.js";
 
@@ -87,7 +89,11 @@ function SheetBody(): JSX.Element {
       <section class="explainsheet right confirmsheet limitssheet" role="dialog" aria-label={PENDING.limitsSheetTitle}>
         <header class="explainhead">
           <span class="grab" aria-hidden="true" />
-          <b class="bighead">{PENDING.limitsSheetTitle}</b>
+          {/* Its way back at the top left (ui/Back.tsx), in place of the foot's old "Not now": the sheet closes, nothing saved. */}
+          <div class="row backhead limitshead">
+            <BackButton kind="close" onBack={closeSheet} />
+            <b class="bighead">{PENDING.limitsSheetTitle}</b>
+          </div>
         </header>
         <div class="explainbody">
           {/* Page batch P10, item 2: what the dispatcher does with an empty truck comes first, so at 375 x 812 both lines are in
@@ -98,7 +104,7 @@ function SheetBody(): JSX.Element {
           <p class="label">{PENDING.limitsRegionAsk}</p>
           <div class="seg limitschoice" role="group" aria-label={PENDING.limitsRegionAsk}>
             {regions.map((mi) => (
-              <Btn key={String(mi)} sm on={x.regionMi === mi} onClick={() => setX({ ...x, regionMi: mi })}>
+              <Btn key={String(mi)} sm on={x.regionMi === mi} onClick={() => setX({ ...x, regionMi: mi })} help="limits.region">
                 {regionWords(mi)}
               </Btn>
             ))}
@@ -108,7 +114,7 @@ function SheetBody(): JSX.Element {
           <p class="label">{PENDING.limitsMarginAsk}</p>
           <div class="seg limitschoice" role="group" aria-label={PENDING.limitsMarginAsk}>
             {MARGIN_CHOICES.map((m) => (
-              <Btn key={String(m)} sm on={Math.abs(x.margin - m) < 1e-9} onClick={() => setX({ ...x, margin: m })}>
+              <Btn key={String(m)} sm on={Math.abs(x.margin - m) < 1e-9} onClick={() => setX({ ...x, margin: m })} help="limits.margin">
                 {marginWords(m)}
               </Btn>
             ))}
@@ -118,17 +124,14 @@ function SheetBody(): JSX.Element {
           {/* Page batch P20, item 2: the first rules carry the order to book at Book now over this floor (switchOnOrders). */}
           {bookFirstShown(w) ? <p class="muted small limitsbookfirst">{PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c), w.cfg.bookNow.desperation.idleHours, w.cfg.dispatcher.limits.lookAfterRound?.enabled === true)}</p> : null}
           <label class="row limitstick">
-            <input type="checkbox" id="limits-cheapout" checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
+            <input type="checkbox" id="limits-cheapout" {...help("desk.cheapOut")} checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
             <span>{PENDING.limitsCheapOut}</span>
           </label>
           {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
         </div>
         <div class="row explainfoot">
-          <Btn sm ghost onClick={closeSheet}>
-            {PENDING.limitsNotNow}
-          </Btn>
           <span class="grow" />
-          <Btn sm primary onClick={go}>
+          <Btn sm primary onClick={go} help="limits.go">
             {PENDING.limitsGo}
           </Btn>
         </div>
@@ -191,7 +194,7 @@ export function LimitsFields({ region, cheapOut, onRegion, only }: { region: num
         <label class="label" for="o-region">
           {PENDING.limitsRegionLabel}
         </label>
-        <select id="o-region" defaultValue={shown === null ? "any" : String(shown)} onChange={pick}>
+        <select id="o-region" {...help("desk.region")} defaultValue={shown === null ? "any" : String(shown)} onChange={pick}>
           {regions.map((mi) => (
             <option key={String(mi)} value={mi === null ? "any" : String(mi)}>
               {regionWords(mi)}
@@ -208,7 +211,7 @@ export function LimitsFields({ region, cheapOut, onRegion, only }: { region: num
         <>
           <div class="row">
             <label class="label tap40">
-              <input type="checkbox" id="o-cheapout" defaultChecked={cheapOut} /> {PENDING.limitsCheapOut}
+              <input type="checkbox" id="o-cheapout" defaultChecked={cheapOut} {...help("desk.cheapOut")} /> {PENDING.limitsCheapOut}
             </label>
           </div>
           {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
@@ -263,7 +266,7 @@ export function DispatcherDid({ c }: { c: Company }): JSX.Element | null {
       )}
       {earlier.length ? (
         <details class="fold didearlier">
-          <summary class="small tap40">{PENDING.didEarlier}</summary>
+          <summary class="small tap40" {...help("desk.didEarlier")}>{PENDING.didEarlier}</summary>
           {earlier.map((s, i) => (
             <p class="small" key={i}>
               {s}
@@ -295,7 +298,7 @@ export function NoticeLine({ t, place = "card" }: { t: Truck; place?: string }):
       {canStopRuns(w, c) && repositionNotice(w, t)?.via !== "home" ? (
         <TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>
           {(tap) => (
-            <Btn class="stopruns" onClick={tap}>
+            <Btn class="stopruns" onClick={tap} help="ways.stopRuns">
               {PENDING.stopRuns}
             </Btn>
           )}
@@ -478,7 +481,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
             ready later, and a red Book now's one sentence (sitsui.ts bookAsk). */}
         <TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>
           {(tap) => (
-            <Btn primary onClick={tap}>
+            <Btn primary onClick={tap} help="next.book">
               {/* Page batch P13, item 5: the load sheet's own words, rate then profit (copy.ts CHIP.book), the profit this card shows. */}
               {CHIP.book(rateShown(l, l.bookNow), profitSigned(x.netFd))}
             </Btn>
@@ -488,7 +491,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
         {suggest !== null && !bidOut && !bidIn ? (
           <TwoTap t={t} x={handBidTap(w, l, t, suggest, "card")} go={bid}>
             {(tap) => (
-              <Btn sm class="nextbid" onClick={tap}>
+              <Btn sm class="nextbid" onClick={tap} help="next.bid">
                 {PENDING.nextCardBid(suggest.toFixed(2))}
               </Btn>
             )}

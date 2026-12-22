@@ -5,6 +5,8 @@ import { clipType, FilmPainter, recordClip, type Film } from "../replay.js";
 import { motion } from "../motion.js";
 import { isPhone, setTab } from "../state.js";
 import { canSave, pageAddress, PC, SaveFile, waysFor, type Ways } from "./Postcard.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 
 /**
  * The replay over the screen (replay.ts paints it): the film plays once, a tap skips to its end, and the end stays as a
@@ -34,7 +36,7 @@ const still = (): boolean => motion() === "still";
 
 function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClose: () => void }): JSX.Element {
   const cvRef = useRef<HTMLCanvasElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLElement>(null);
   const painter = useRef<FilmPainter | null>(null);
   const address = useMemo(() => pageAddress(), []);
   const quiet = !!film.quiet;
@@ -65,7 +67,7 @@ function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClos
   }, [stage.kind === "play", run]);
 
   useEffect(() => {
-    closeRef.current?.focus();
+    closeRef.current?.querySelector<HTMLElement>(".backbtn")?.focus();
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape") return;
       ev.stopPropagation();
@@ -126,18 +128,18 @@ function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClos
     return (
       <>
         {s.ways.share ? (
-          <button type="button" class="btn primary" onClick={() => share(s.file)}>
+          <button type="button" class="btn primary" {...help("pc.share")} onClick={() => share(s.file)}>
             {PC.share}
           </button>
         ) : null}
         {s.ways.save ? <SaveFile url={s.url} file={s.file} name={s.file instanceof File ? s.file.name : name} label={kind === "pic" ? PC.save : "Save clip"} /> : null}
         {s.ways.copy ? (
-          <button type="button" class="btn" onClick={() => copy(s.file)}>
+          <button type="button" class="btn" {...help("pc.copy")} onClick={() => copy(s.file)}>
             {PC.copy}
           </button>
         ) : null}
         {none && kind === "pic" ? <p class="small pchold">{isPhone() ? PC.holdPhone : PC.holdMouse}</p> : null}
-        <button type="button" class="btn ghost" onClick={() => setStage({ kind: "end" })}>
+        <button type="button" class="btn ghost" {...help("rp.back")} onClick={() => setStage({ kind: "end" })}>
           {RP.back}
         </button>
       </>
@@ -149,16 +151,15 @@ function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClos
   const showCanvas = stage.kind === "play" || stage.kind === "end" || stage.kind === "rec" || stage.kind === "failed";
   return createPortal(
     <div class="pcscrim rpscrim" role="dialog" aria-modal="true" aria-label={film.spec.title} onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
-      <figure class="pcsheet rpsheet">
-        <button ref={closeRef} type="button" class="pcclose" aria-label={PC.close} onClick={onClose}>
-          ✕
-        </button>
+      <figure class="pcsheet rpsheet" ref={closeRef}>
+        {/* Its way back at the top left (ui/Back.tsx); its own Esc closes it too. */}
+        <BackButton kind="close" class="pcback" onBack={onClose} />
         <canvas ref={cvRef} class={showCanvas ? "rpfilm" : "rpfilm rphide"} role="img" aria-label={film.spec.title} onClick={skip} />
         {stage.kind === "pic" ? <img class="rpfilm" src={stage.url} alt={film.spec.title} /> : null}
         {stage.kind === "clip" ? <video class="rpfilm" src={stage.url} controls playsInline loop muted /> : null}
         <figcaption class="pcfoot rpfoot">
           {stage.kind === "play" ? (
-            <button type="button" class="linkish rpskip" onClick={skip}>
+            <button type="button" class="linkish rpskip" {...help("rp.skip")} onClick={skip}>
               {RP.skip}
             </button>
           ) : null}
@@ -166,20 +167,20 @@ function ReplaySheet({ film, name, onClose }: { film: Film; name: string; onClos
             <>
               {stage.kind === "failed" ? <p class="small pchold">{RP.clipFailed}</p> : null}
               {quiet ? (
-                <button type="button" class="btn primary" onClick={() => (onClose(), setTab("loads"))}>
+                <button type="button" class="btn primary" {...help("rp.findLoad")} onClick={() => (onClose(), setTab("loads"))}>
                   {RP.findLoad}
                 </button>
               ) : null}
               {!quiet && !still() ? (
-                <button type="button" class="btn ghost" onClick={() => (setStage({ kind: "play" }), setRun((r) => r + 1))}>
+                <button type="button" class="btn ghost" {...help("rp.again")} onClick={() => (setStage({ kind: "play" }), setRun((r) => r + 1))}>
                   {RP.again}
                 </button>
               ) : null}
-              <button type="button" class={quiet ? "btn" : "btn primary"} onClick={picture}>
+              <button type="button" class={quiet ? "btn" : "btn primary"} {...help("rp.picture")} onClick={picture}>
                 {RP.picture}
               </button>
               {canClip ? (
-                <button type="button" class="btn" onClick={clip}>
+                <button type="button" class="btn" {...help("rp.clip")} onClick={clip}>
                   {RP.clip}
                 </button>
               ) : null}
@@ -220,6 +221,7 @@ export function ReplayButton({ make, name, label = RP.watch, class: extra, autop
         type="button"
         class={`btn sm ghost rpbtn ${extra ?? ""}`}
         aria-label={RP.watchLabel}
+        {...help("rp.watch")}
         onClick={(ev) => {
           ev.stopPropagation();
           setFilm(make());
@@ -257,7 +259,7 @@ export function ReplayTile({ make, name, head, figure, bad }: { make: () => Film
   if (!preview) return null;
   return (
     <div class="card rptile">
-      <button type="button" class="rpthumb" aria-label={RP.watchLabel} onClick={() => setFilm(make())}>
+      <button type="button" class="rpthumb" aria-label={RP.watchLabel} {...help("rp.watch")} onClick={() => setFilm(make())}>
         <canvas ref={ref} width={180} height={158} />
         <span class="rpplay big" aria-hidden="true" />
       </button>
@@ -265,7 +267,7 @@ export function ReplayTile({ make, name, head, figure, bad }: { make: () => Film
         <span class="label">{head}</span>
         <b class={bad ? "num bad" : "num good"}>{figure}</b>
         <span class="small muted">{preview.quiet ? RP.quiet : RP.loads(preview.loads, preview.late)}</span>
-        <button type="button" class="btn sm rpbtn" onClick={() => setFilm(make())}>
+        <button type="button" class="btn sm rpbtn" {...help("rp.watch")} onClick={() => setFilm(make())}>
           <span class="rpplay" aria-hidden="true" />
           <span>{preview.quiet ? RP.see : RP.watch}</span>
         </button>

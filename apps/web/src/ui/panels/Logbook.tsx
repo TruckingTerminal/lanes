@@ -3,6 +3,7 @@ import { BOOSTABLE, companyAccount, LAYERS, layerOpen, lockedFd, logbookCatalogu
 import { fd } from "../../format.js";
 import { act, me, S, useData } from "../../state.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
+import { help } from "../../helplines.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 const LAYER_NAME: Record<Layer, string> = { businesses: "Businesses and facilities", brokerage: "Re-brokering", robbery: "Crews and the Back Lot" };
@@ -78,7 +79,7 @@ export function Logbook(): JSX.Element {
                     <td>{(m.share * 100).toFixed(1)}%</td>
                     <td>
                       {k.boost.enabled && !done && !boosted && !lb.closed && BOOSTABLE.has(m.id) ? (
-                        <Btn sm disabled={cash < boostPrice} onClick={() => act({ type: "buy_logbook_boost", milestone: m.id }, `${m.text}: bought forward`)}>
+                        <Btn sm disabled={cash < boostPrice} help="logbook.boost" shut={cash < boostPrice ? "Not enough cash for this one yet." : null} onClick={() => act({ type: "buy_logbook_boost", milestone: m.id }, `${m.text}: bought forward`)}>
                           Buy forward · {fd(boostPrice)}
                         </Btn>
                       ) : null}
@@ -115,7 +116,7 @@ export function Logbook(): JSX.Element {
           {mine.length ? <p class="muted small">Your bounties: {mine.map((b) => `${fd(b.fd)} FD on ${name(b.targetId)} (${Math.max(0, b.expiresDay - day)} days left)`).join(", ")}.</p> : null}
           {rk.bounty.enabled ? (
             <div class="row">
-              <input type="number" id="bounty-fd" min={rk.bounty.minFd} step="500" defaultValue={String(Math.max(rk.bounty.minFd, 5_000))} aria-label="Bounty FD" />
+              <input type="number" id="bounty-fd" min={rk.bounty.minFd} step="500" defaultValue={String(Math.max(rk.bounty.minFd, 5_000))} aria-label="Bounty FD" {...help("logbook.bountyFd")} />
               <span class="muted small">FD to put on whoever came for you (held {rk.bounty.days} days; paid to the crew that hits them).</span>
             </div>
           ) : null}
@@ -124,7 +125,7 @@ export function Logbook(): JSX.Element {
             <p key={i} class="small">
               <span class="muted">day {f.day}</span> {f.text}{" "}
               {rk.bounty.enabled && f.victimId === c.id && f.hirerId !== c.id && (f.kind === "hire" || f.kind === "hit") ? (
-                <Btn sm disabled={cash < num("bounty-fd")} onClick={() => act({ type: "post_bounty", targetId: f.hirerId, fd: num("bounty-fd") }, `Bounty on ${name(f.hirerId)}`)}>
+                <Btn sm disabled={cash < num("bounty-fd")} help="logbook.bounty" helpArg={name(f.hirerId)} shut={cash < num("bounty-fd") ? "Not enough cash for the FD in the box." : null} onClick={() => act({ type: "post_bounty", targetId: f.hirerId, fd: num("bounty-fd") }, `Bounty on ${name(f.hirerId)}`)}>
                   Bounty on {name(f.hirerId)}
                 </Btn>
               ) : null}

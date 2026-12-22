@@ -14,6 +14,8 @@ import { ContractsCard } from "./panels/Contracts.js";
 import { cellStyle } from "./KitIcon.js";
 import { Window } from "./Window.js";
 import { checkMissedMoments } from "./HeroMoment.js";
+import { BackButton } from "./Back.js";
+import { help } from "../helplines.js";
 
 /**
  * Standing with a market's shippers on the page (standing.ts), to UX's spec (ux-next-screens-2026-11-15.md part 1):
@@ -99,7 +101,7 @@ function LoadsOutButton({ hub, posted, primary }: { hub: number; posted: number;
   const m = S.game!.w.net.hubs[hub]!.name;
   return (
     <span class="row shploads">
-      <Btn sm primary={primary} class="tap40" onClick={() => openCityOf(hub)}>
+      <Btn sm primary={primary} class="tap40" help="standing.loadsOut" helpArg={m} onClick={() => openCityOf(hub)}>
         {posted > 0 ? STANDING_UX.mover.loads(posted, m) : STANDING_UX.ladderLoads(m)} ›
       </Btn>
       {posted > 0 ? null : <span class="small muted">{STANDING_UX.mover.loadsNone}</span>}
@@ -112,7 +114,7 @@ function MoverCard({ x, i }: { x: Mover; i: number }): JSX.Element {
   const have = Math.round(x.bar[0] * 10) / 10;
   return (
     <div class={cls("standingcard shpmover", x.kind !== "up" && "risk")} data-hub={x.hub} style={{ "--i": i } as JSX.CSSProperties}>
-      <button type="button" class="shpmovertop" onClick={() => openLadder(x.hub)}>
+      <button type="button" class="shpmovertop" {...help("standing.ladder", { arg: x.market })} onClick={() => openLadder(x.hub)}>
         <Shield tier={x.tier} band={x.band} size={52} />
         <span class="stack grow">
           <span class="shpmarket">{x.market}</span>
@@ -139,7 +141,7 @@ function ReviewLine({ soon }: { soon: Mover[] }): JSX.Element {
       <span class="small">{STANDING_UX.atReview(weekdayDate(Math.floor(nextReviewT(w) / w.cfg.time.gameMinutesPerDay)))}</span>
       <span class="row shpreviewlist">
         {soon.map((x) => (
-          <button type="button" key={x.hub} class="shpsoon" onClick={() => openLadder(x.hub)} title={x.sub}>
+          <button type="button" key={x.hub} class="shpsoon" aria-label={`${x.market}: ${x.sub}`} {...help("standing.soon", { arg: x.market })} onClick={() => openLadder(x.hub)}>
             <Shield tier={x.tier + 1} band={bandAt(x.tier + 1)} size={26} />
             <span class="small">{x.market}</span>
           </button>
@@ -164,7 +166,7 @@ function ShieldWall({ cells }: { cells: WallCell[] }): JSX.Element {
   return (
     <div class="shpwall">
       {cells.map((x, i) => (
-        <button type="button" key={x.hub} class="shpcell" data-state={x.state} data-hub={x.hub} aria-label={x.label} title={x.label} onClick={() => openLadder(x.hub)} style={{ "--i": Math.min(i, 30) } as JSX.CSSProperties}>
+        <button type="button" key={x.hub} class="shpcell" data-state={x.state} data-hub={x.hub} aria-label={x.label} {...help(x.tier === null ? "standing.cellNone" : "standing.cell", { arg: x.market })} onClick={() => openLadder(x.hub)} style={{ "--i": Math.min(i, 30) } as JSX.CSSProperties}>
           <Shield tier={x.tier ?? 1} band={x.band} size={34} trend={x.trend} none={x.tier === null} />
           <span class="shpcode">{x.code}</span>
         </button>
@@ -205,7 +207,7 @@ export function StandingScreen(): JSX.Element {
           <ContractsCard c={c} />
         </section>
         <details class="fold cockfold shphow">
-          <summary>{STANDING_UX.howFold}</summary>
+          <summary {...help("standing.how")}>{STANDING_UX.howFold}</summary>
           <p class="small muted">{ladderFoot(w)}</p>
         </details>
       </div>
@@ -225,7 +227,7 @@ export function CompanyStandingCard({ c }: { c: Company }): JSX.Element | null {
   return (
     <>
       <ShieldWall cells={cells} />
-      <button type="button" class="linkish small standinglink" onClick={() => setTab("standing")}>
+      <button type="button" class="linkish small standinglink" {...help("standing.all")} onClick={() => setTab("standing")}>
         {STANDING_UX.allMarkets} ›
       </button>
     </>
@@ -259,15 +261,13 @@ export function LadderSheet(): JSX.Element | null {
     <div class="heroscrim ladderscrim" role="dialog" aria-label={STANDING.title(m)} onClick={close}>
       <div class="herocard laddersheet" onClick={(ev) => ev.stopPropagation()}>
         <div class="row shpladhead">
+          <BackButton kind="close" onBack={close} />
           <Shield tier={tier} band={bandAt(tier)} size={64} trend={card?.trend} none={!worked} />
           <div class="stack grow">
             <strong class="shpladname">{STANDING.title(m)}</strong>
             <span class="small">{worked && card ? `${STANDING.band[card.band]} · ${STANDING_UX.line2(card.tier, STANDING.trend[card.trend])}` : STANDING_UX.wallNone(m)}</span>
             {card?.next ? <span class="small muted">{STANDING_UX.ladderHave(String(have), card.next.loads, card.next.tier)}</span> : null}
           </div>
-          <Btn sm ghost label={STANDING_UX.ladderClose} onClick={close}>
-            ×
-          </Btn>
         </div>
         <div class="shpladrows">
           {rows.map((r) => {
@@ -292,7 +292,7 @@ export function LadderSheet(): JSX.Element | null {
         </div>
         <LoadsOutButton hub={hub} posted={countingLoads(w, c, hub)} primary />
         <details class="fold cockfold shphow">
-          <summary>{STANDING_UX.howFold}</summary>
+          <summary {...help("standing.how")}>{STANDING_UX.howFold}</summary>
           <p class="small muted">{ladderFoot(w)}</p>
         </details>
       </div>
@@ -353,10 +353,10 @@ export function FirstCallCards({ c }: { c: Company }): JSX.Element | null {
             </div>
             <span class="small">{STANDING_UX.callLane(w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, Math.round(l.miles).toLocaleString("en-US"), fdFull(l.bookNow * l.miles), l.latestPickupT !== undefined ? whenAt(w, l.latestPickupT, true) : null)}</span>
             <div class="row">
-              <Btn primary sm onClick={() => openCall(c, l)}>
+              <Btn primary sm help="standing.callOpen" helpArg={m} onClick={() => openCall(c, l)}>
                 {STANDING_UX.callOpen}
               </Btn>
-              <Btn sm onClick={(ev) => passFirstCall(c, l, ev)}>
+              <Btn sm help="standing.callPass" helpArg={m} onClick={(ev) => passFirstCall(c, l, ev)}>
                 {STANDING_UX.callPass}
               </Btn>
             </div>
@@ -375,7 +375,7 @@ export function FirstCallLine({ c, l }: { c: Company; l: Load }): JSX.Element | 
   return (
     <div class="firstcall row">
       <p class="small grow">{STANDING.firstCallLine(call.market, call.until)}</p>
-      <Btn sm ghost onClick={(ev) => passFirstCall(c, l, ev)}>
+      <Btn sm ghost help="standing.callPass" helpArg={call.market} onClick={(ev) => passFirstCall(c, l, ev)}>
         {STANDING_UX.callPass}
       </Btn>
     </div>
@@ -390,7 +390,7 @@ export function CityStandingLine({ hub }: { hub: number }): JSX.Element | null {
   const x = cardUx(g.w, c, hub);
   if (!x) return null;
   return (
-    <button type="button" class="linkish small row standingline" onClick={() => openLadder(hub)}>
+    <button type="button" class="linkish small row standingline" {...help("standing.ladder", { arg: g.w.net.hubs[hub]!.name })} onClick={() => openLadder(hub)}>
       <TierBadge tier={x.tier} band={x.band} size={24} />
       <span>{STANDING_UX.cityLine(x.bandWord, x.tier)}</span>
     </button>

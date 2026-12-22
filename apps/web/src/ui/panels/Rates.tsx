@@ -16,6 +16,7 @@ import { confirmSpend } from "../Confirm.js";
 import { TwoTap } from "../SitsUI.js";
 import { BandMark, PickNo } from "../LensKey.js";
 import { BAND_WORD, bestMarkets, freeHub, marketEq, movers, quarterOf, REACH_MI, sendWhy, trendReady, truckInView, viewMarkets, type Market, type Pick } from "../../marketlens.js";
+import { help } from "../../helplines.js";
 
 /**
  * The top of the load-to-truck ratio (engine freight.ts: rates.ratioClamp's, or windows.ratioClampTop's while windows are
@@ -118,13 +119,13 @@ function PickCard({ p, t, top, first, n }: { p: Pick; t: Truck | undefined; top:
       <p class="small muted mktpay">{RATES.figs(m.rate!.toFixed(2), ratioShown(m.ratio, top), m.n)}</p>
       <p class="small muted mktrun">{going ? RATES.onWay : p.here ? (t && t.hub !== m.i ? RATES.freeHere : RATES.here) : p.run ? PENDING.movePrice(p.run.mi, p.run.fd, p.run.time, p.run.cash) : RATES.away(Math.round(p.mi).toLocaleString("en-US"))}</p>
       <div class="row mktbtns">
-        <Btn sm class="tap40" onClick={() => showMarket(m.i)}>
+        <Btn sm class="tap40" help="rates.map" helpArg={name} onClick={() => showMarket(m.i)}>
           {RATES.map}
         </Btn>
         {going ? null : t && why === null && !p.here && p.run ? (
           <TwoTap t={t} x={{ ...runTap(w, { hub: m.i, mi: p.run.mi, fd: p.run.fd, cash: p.run.cash, pays: paysFrom(w, ownerOf(t), t, m.i) }), key: `market:${m.i}` }} go={(ev) => sendPress(t, m.i, ev)}>
             {(tap) => (
-              <Btn sm primary={first} class="tap40" onClick={tap}>
+              <Btn sm primary={first} class="tap40" help="city.sendTo" helpArg={name} onClick={tap}>
                 {MOVE.sendTo(name)}
               </Btn>
             )}
@@ -164,6 +165,7 @@ function BestCard({ eq, top }: { eq: Equipment; top: number }): JSX.Element {
               key={x.id}
               class={cls("segbtn", x === t && "on")}
               aria-pressed={x === t}
+              {...help("rates.truck", { arg: `Truck ${truckNo(x.id)}` })}
               onClick={() => {
                 S.selTruck = x.id;
                 bumpData();
@@ -198,7 +200,7 @@ function MoverRow({ m, top }: { m: Market; top: number }): JSX.Element {
   const w = S.game!.w;
   return (
     <li>
-      <button type="button" class={cls("mktmover", m.trend > 0 ? "up" : "down")} onClick={() => showMarket(m.i)}>
+      <button type="button" class={cls("mktmover", m.trend > 0 ? "up" : "down")} {...help("rates.mover", { arg: w.net.hubs[m.i]!.name })} onClick={() => showMarket(m.i)}>
         <i class="mktarrow" aria-hidden="true">
           {m.trend > 0 ? "▲" : "▼"}
         </i>
@@ -224,6 +226,7 @@ function MoversCard({ eq, top }: { eq: Equipment; top: number }): JSX.Element {
             key={x}
             class={cls("segbtn", x === eq && "on")}
             aria-pressed={x === eq}
+            {...help("rates.trailer", { arg: TRAILER_NAME[x].toLowerCase() })}
             onClick={() => {
               S.ratesEq = x;
               bumpData();
@@ -302,7 +305,7 @@ export function Rates(): JSX.Element {
       <BestCard eq={eq} top={top} />
       <MoversCard eq={eq} top={top} />
       <details class="fold cockfold ratesfold">
-        <summary class="tap40">{RATES.every(rows.length)}</summary>
+        <summary class="tap40" {...help("rates.every")}>{RATES.every(rows.length)}</summary>
         <p class="muted small">
           Loads per truck at each market last round, for {TRAILER_NAME[eq].toLowerCase()}s. Hot, Fair and Slow go by what a day's work out of a market pays now; with only a load or two posted it counts for less, since they may be gone before you get there. Out/in is how much more freight a market ships than it receives; reload is how easily a truck finds its next load there; security says how often cargo goes missing on a market's roads.
         </p>
@@ -334,7 +337,12 @@ export function Rates(): JSX.Element {
                       bumpData();
                     }}
                   >
-                    <td>{r.h.name}</td>
+                    <td>
+                      {/* The row's press as a button, so a keyboard and a screen reader reach it; its click is the row's. */}
+                      <button type="button" class="linkish ratesrowpick" aria-pressed={r.i === S.selHub} {...help("rates.row", { arg: r.h.name })}>
+                        {r.h.name}
+                      </button>
+                    </td>
                     <td class="num" data-label="Loads/truck">{ratioShown(r.ratio, top)}</td>
                     <td class={cls("mktheat", band)}>
                       <BandMark band={band} />

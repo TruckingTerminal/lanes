@@ -64,7 +64,7 @@ export function WhatNowChip(): JSX.Element | null {
   // The dot: an answer in a tier above the walkthrough's step (client batch 8a item 59: tiers 1 to 5 outrank step 6).
   const dot = now.rule >= 1 && now.rule <= 5 && walkSteps(GAME_CONFIG).some((s) => !s.done(g.w, c));
   return (
-    <Btn sm class="whatnowchip tap40" onClick={askWhatNow} label={NOW.chip}>
+    <Btn sm class="whatnowchip tap40" onClick={askWhatNow} help="now.chip" label={NOW.chip}>
       {NOW.chip}
       {dot ? <span class="amberdot" aria-hidden="true" /> : null}
     </Btn>
@@ -91,7 +91,7 @@ export function WhatNowAnswer(): JSX.Element | null {
       <div class="caption whatnow">
         <Julia mood="idle" size={64} />
         <span class="small">{NOW.stale}</span>
-        <Btn sm onClick={askWhatNow}>
+        <Btn sm help="now.again" onClick={askWhatNow}>
           {NOW.chip}
         </Btn>
       </div>
@@ -111,7 +111,7 @@ export function WhatNowAnswer(): JSX.Element | null {
         <div class="row">
           <AnswerButton view={view} done={close} />
           {view.button !== NOW.calmButton ? (
-            <Btn sm ghost onClick={close}>
+            <Btn sm ghost help="now.notNow" onClick={close}>
               {NOW.notNow}
             </Btn>
           ) : null}
@@ -449,7 +449,7 @@ export function AnswerButton({ view, done }: { view: Words; done: () => void }):
   if (view.noButton) return null;
   if (!view.tap) {
     return (
-      <Btn sm primary onClick={go}>
+      <Btn sm primary help="now.go" helpArg={view.button} onClick={go}>
         {view.button}
       </Btn>
     );
@@ -457,7 +457,7 @@ export function AnswerButton({ view, done }: { view: Words; done: () => void }):
   return (
     <TwoTap t={view.tap.t} x={view.tap.x} go={go}>
       {(tap) => (
-        <Btn sm primary onClick={tap}>
+        <Btn sm primary help="now.goAsk" helpArg={view.button} onClick={tap}>
           {view.button}
         </Btn>
       )}

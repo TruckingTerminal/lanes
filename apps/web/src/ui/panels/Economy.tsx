@@ -9,6 +9,7 @@ import { frontPage, type Story } from "../../news.js";
 import { RADIO_WORDS, radioOn, saidLines } from "../../radio.js";
 import { openSaid } from "../Radio.js";
 import { ECONOMY } from "../../copy.js";
+import { help } from "../../helplines.js";
 
 const TAG_NAME: Record<string, string> = {
   npc_shipper: "Shippers' freight",
@@ -211,7 +212,7 @@ export function Economy(): JSX.Element {
 function Fold({ title, children }: { title: string; children?: ComponentChildren }): JSX.Element {
   return (
     <details class="fold cockfold newsfold">
-      <summary>{title}</summary>
+      <summary {...help("economy.fold")}>{title}</summary>
       {children}
     </details>
   );
@@ -294,13 +295,13 @@ export function RadioLog({ open = false }: { open?: boolean }): JSX.Element {
   const lines = [...saidLines(S.game!.w)].sort((a, b) => b.t - a.t);
   return (
     <details class="fold cockfold newsfold cblog" open={open}>
-      <summary>{RADIO_WORDS.foldTitle(lines.length)}</summary>
+      <summary {...help("economy.cb")}>{RADIO_WORDS.foldTitle(lines.length)}</summary>
       {radioOn() ? null : <p class="muted small">{RADIO_WORDS.off}</p>}
       {lines.length ? (
         <ul class="cblist">
           {lines.map((l) => (
             <li key={l.key}>
-              <button type="button" class="linkrow" onClick={() => openSaid(l)}>
+              <button type="button" class="linkrow" {...help("economy.cbLine")} onClick={() => openSaid(l)}>
                 <span class="cblisttext">{l.text}</span>
                 <span class="cblistsign">
                   {l.sign} · {l.city} · {weekday(Math.floor(l.t / 1440))} {hhmm(l.t)}

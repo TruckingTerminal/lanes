@@ -16,6 +16,8 @@ import { PENDING } from "../copy-pending.js";
 import { weekdayDate } from "../format.js";
 import { Btn } from "./bits.js";
 import { PixelMark } from "./PixelMark.js";
+import { BackButton } from "./Back.js";
+import { help, type HelpKey } from "../helplines.js";
 
 /** The whole screen: title, loading, or the game. */
 export function App(): JSX.Element {
@@ -90,15 +92,33 @@ function TitleScene(): JSX.Element {
  * Connecting and failing show on the button, never in a card; the company and the hub are chosen inside the world.
  */
 function TitleScreen(): JSX.Element {
+  // The test world's "This replaces …?" question: while it stands, the way back at the top left puts it away.
+  const [asking, setAsking] = useState(false);
   return (
     <section class="title">
       <h1 class="sr">LANES</h1>
       <TitleScene />
+      <TitleBack asking={asking} keep={() => setAsking(false)} />
       <div class="titleaction">
-        <TitleAction />
+        <TitleAction asking={asking} setAsking={setAsking} />
       </div>
       <TitleMenuButton />
     </section>
+  );
+}
+
+/**
+ * The title's top left (ui/Back.tsx): Close while the replace question stands (as Keep it); else, with a game behind the
+ * title (opened from the menu under the three bars), Back into it. Nothing on the first title: there is nowhere to go back to.
+ */
+function TitleBack({ asking, keep }: { asking: boolean; keep: () => void }): JSX.Element | null {
+  const g = S.game;
+  if (asking) return <div class="titleback"><BackButton kind="close" onBack={keep} /></div>;
+  if (!g) return null;
+  return (
+    <div class="titleback">
+      <BackButton to={g.player?.name ?? (g.kind === "test" ? "the test world" : "the live world")} onBack={H.backToGame} />
+    </div>
   );
 }
 
@@ -122,9 +142,9 @@ export function subParts(sub: string): { lead: string; tail: string } {
  * is the whole sentence. `wait` is a state that waits on the world (Connecting…, Not open yet, Update in progress,
  * Starting the world…): the calm dusk plate with three dots, never the disabled grey.
  */
-export function TitleMain({ text, sub, label, onClick, wait, title }: { text: string; sub?: string; label?: string; onClick?: () => void; wait?: boolean; title?: string }): JSX.Element {
+export function TitleMain({ text, sub, label, onClick, wait, shut, helpKey }: { text: string; sub?: string; label?: string; onClick?: () => void; wait?: boolean; shut?: string; helpKey: HelpKey }): JSX.Element {
   return (
-    <button type="button" class={wait ? "btn primary titlemain wait" : "btn primary titlemain"} disabled={wait} title={title} aria-label={label} onClick={onClick}>
+    <button type="button" class={wait ? "btn primary titlemain wait" : "btn primary titlemain"} disabled={wait} aria-label={label} onClick={onClick} {...help(helpKey, { shut })}>
       <span class="tmtext">
         <span class="tmhead">{text}</span>
         {sub ? (
@@ -139,28 +159,27 @@ export function TitleMain({ text, sub, label, onClick, wait, title }: { text: st
   );
 }
 
-function TitleAction(): JSX.Element {
+function TitleAction({ asking: confirm, setAsking: setConfirm }: { asking: boolean; setAsking: (v: boolean) => void }): JSX.Element {
   const m = (S.screen as Extract<typeof S.screen, { kind: "title" }>).menu;
-  const [confirm, setConfirm] = useState(false);
   const lw = S.live;
   switch (m.kind) {
     case "connecting":
-      return <TitleMain wait text={LOGIN.connecting} />;
+      return <TitleMain wait text={LOGIN.connecting} helpKey="title.connecting" />;
     case "signin":
-      return <TitleMain text={LOGIN.signIn} onClick={H.retry} />;
+      return <TitleMain text={LOGIN.signIn} onClick={H.retry} helpKey="title.signIn" />;
     case "unreachable": {
       // "Can't reach the world · Retry" as Continue is drawn: the words large, Retry under them (one line ran past a phone).
       const p = continueParts(LOGIN.unreachable);
-      return <TitleMain text={p.head} sub={p.sub} label={LOGIN.unreachable} onClick={H.retry} />;
+      return <TitleMain text={p.head} sub={p.sub} label={LOGIN.unreachable} onClick={H.retry} helpKey="title.retry" />;
     }
     case "notopen":
-      return <TitleMain wait text={LOGIN.notOpen} />;
+      return <TitleMain wait text={LOGIN.notOpen} helpKey="title.notOpen" />;
     case "update":
-      return <TitleMain wait text={LOGIN.update} title={LOGIN.updateHover(m.theirs, RULESET)} />;
+      return <TitleMain wait text={LOGIN.update} shut={LOGIN.updateHover(m.theirs, RULESET)} helpKey="title.update" />;
     case "openworld":
       return (
         <>
-          <TitleMain text={LOGIN.openWorld} onClick={H.openWorld} />
+          <TitleMain text={LOGIN.openWorld} onClick={H.openWorld} helpKey="title.openWorld" />
           <TitleSecond>
             <TestButton />
           </TitleSecond>
@@ -182,7 +201,7 @@ function TitleAction(): JSX.Element {
       const parts = full ? continueParts(full) : null;
       return (
         <>
-          {parts ? <TitleMain text={parts.head} sub={parts.sub} label={full!} onClick={H.enterWorld} /> : <TitleMain text={LOGIN.enter} onClick={H.enterWorld} />}
+          {parts ? <TitleMain text={parts.head} sub={parts.sub} label={full!} onClick={H.enterWorld} helpKey="title.continue" /> : <TitleMain text={LOGIN.enter} onClick={H.enterWorld} helpKey="title.enter" />}
           <TitleSecond>
             <TestButton />
           </TitleSecond>
@@ -200,8 +219,8 @@ function TitleAction(): JSX.Element {
       <div class="titlepanel titleask" role="group" aria-label={LOGIN.replaces(current.name)}>
         <p>{LOGIN.replaces(current.name)}</p>
         <div class="titlesecond">
-          <Btn danger onClick={H.openTest}>{LOGIN.replace}</Btn>
-          <Btn onClick={() => setConfirm(false)}>{LOGIN.keep}</Btn>
+          <Btn danger onClick={H.openTest} help="title.replace" helpArg={current.name}>{LOGIN.replace}</Btn>
+          <Btn onClick={() => setConfirm(false)} help="title.keep" helpArg={current.name}>{LOGIN.keep}</Btn>
         </div>
       </div>
     );
@@ -213,11 +232,11 @@ function TitleAction(): JSX.Element {
   return (
     <>
       {note ? <p class="titlenote titlepanel">{note}</p> : null}
-      {current && parts ? <TitleMain text={parts.head} sub={parts.sub} label={full!} onClick={current.go} /> : <TitleMain text={LOGIN.newTest} onClick={H.openTest} />}
+      {current && parts ? <TitleMain text={parts.head} sub={parts.sub} label={full!} onClick={current.go} helpKey="title.continue" /> : <TitleMain text={LOGIN.newTest} onClick={H.openTest} helpKey="title.newTest" />}
       {current || S.live ? (
         <TitleSecond>
-          {current ? <Btn onClick={() => setConfirm(true)}>{LOGIN.newTest}</Btn> : null}
-          {S.live ? <Btn onClick={H.backToLive}>Back to the live world</Btn> : null}
+          {current ? <Btn onClick={() => setConfirm(true)} help="title.newTestAsk" helpArg={current.name}>{LOGIN.newTest}</Btn> : null}
+          {S.live ? <Btn onClick={H.backToLive} help="title.backToLive">Back to the live world</Btn> : null}
         </TitleSecond>
       ) : null}
     </>
@@ -231,7 +250,7 @@ function TitleSecond({ children }: { children?: ComponentChildren }): JSX.Elemen
 
 /** The owner's way to a private test world from the live page. */
 function TestButton(): JSX.Element | null {
-  return S.platform.owner && !TEST_BUILD ? <Btn onClick={H.showTestMenu}>{LOGIN.testWorld}</Btn> : null;
+  return S.platform.owner && !TEST_BUILD ? <Btn onClick={H.showTestMenu} help="title.testWorld">{LOGIN.testWorld}</Btn> : null;
 }
 
 /** The title's corner: full screen, a 40 px plate with the drawn corners (inward while the page is full screen). */
@@ -249,7 +268,7 @@ function TitleMenuButton(): JSX.Element | null {
   if (!fsEnabled()) return null;
   return (
     <div class="titlemenu">
-      <Btn sm class="fsbtn" title={LOGIN.fullScreen} label={LOGIN.fullScreen} onClick={toggleFullscreen}>
+      <Btn sm class="fsbtn" label={fsActive() ? "Exit full screen" : LOGIN.fullScreen} help={fsActive() ? "title.exitFullScreen" : "title.fullScreen"} onClick={toggleFullscreen}>
         <PixelMark name={fsActive() ? "unfull" : "full"} />
       </Btn>
     </div>

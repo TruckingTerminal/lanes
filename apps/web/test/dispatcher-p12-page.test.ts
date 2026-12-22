@@ -195,14 +195,14 @@ describe("1: the load sheet's Book now asks once", () => {
     // Page batch P28, item 1: the row's action is the booking itself; the row says what it does to days off (one confirm).
     expect(board).toContain('<TwoTap key="book" t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>');
     // The bid rail: Book now is the main button at its mark (or with no bid to make), the smaller one beside the bid otherwise.
-    expect(board).toContain('<Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap}>');
+    expect(board).toContain('<Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap} help="sheet.book"');
     // Page batch P20, item 10: the bid asks first too, in its own row, the one tap's action its go.
     expect(count(board, "<TwoTap")).toBe(2);
     expect(board).toContain('x={handBidTap(w, l, truck, liveBid ?? 0, "sheet")} go={() => void placeBid()}');
     const loads = src("ui", "panels", "Loads.tsx");
     // Page batch P13, item 1: with the hold and the block, as the board's row has them.
     expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")');
-    expect(loads).toContain("<Btn primary disabled={off} onClick={tap}>");
+    expect(loads).toContain('<Btn primary disabled={off} onClick={tap} help="sheet.book"');
     // Page batch P21: the table's bid asks first too, in its own row, the one tap's action its go.
     expect(count(loads, "<TwoTap")).toBe(2);
     expect(loads).toContain('x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}');

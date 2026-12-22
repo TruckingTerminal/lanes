@@ -136,9 +136,9 @@ describe("P25 item 1: every beat of Julia's opens with her card's top under the 
     // Page batch P26, item 1: walkTop's scroll is cardShift's, which keeps topUnder's rule where the card fits its view.
     expect(ui).toContain("box.scrollTop = Math.max(0, box.scrollTop + cardShift(c.top, c.bottom, r.top, viewFoot(r), gap));");
     // The buttons keep their look: Next, Show me the board and Got it are still small primary buttons.
-    expect(ui).toContain("<Btn sm primary onClick={toBoard}>");
-    expect(ui).toContain('<Btn sm primary onClick={() => mark(["arrival", "say:board"])}>');
-    expect(ui).toContain("<Btn sm primary onClick={(ev: MouseEvent) => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark(), walkTop(");
+    expect(ui).toContain("<Btn sm primary help=\"walk.showBoard\" onClick={toBoard}>");
+    expect(ui).toContain('<Btn sm primary help="walk.gotIt" onClick={() => mark(["arrival", "say:board"])}>');
+    expect(ui).toContain("<Btn sm primary help=\"cap.beat\" onClick={(ev: MouseEvent) => (settleShown(`tut:${b.screen}:${b.i + 1}`), mark(), walkTop(");
   });
 });
 

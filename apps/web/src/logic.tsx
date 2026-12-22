@@ -412,17 +412,17 @@ export function attentionItems(): Attention[] {
   // R9: before the first load, Staff is locked (tutorial.ts), so the empty seat waits; the first load is the next step.
   const locked = firstLoadLocked(w, c);
   // Page batch P31, item A: a truck loan in default inside its week, ahead of the rest: the sum, the day and its button.
-  for (const x of loanCures(w, c)) out.push({ ...cureNeed(w, x, truckNo), tone: "bad", fix: <Btn primary onClick={() => openFinanceAt("fin-default")}>{PENDING.cureNowButton}</Btn> });
+  for (const x of loanCures(w, c)) out.push({ ...cureNeed(w, x, truckNo), tone: "bad", fix: <Btn primary help="needs.loan" onClick={() => openFinanceAt("fin-default")}>{PENDING.cureNowButton}</Btn> });
   for (const t of trucks) {
     // QA's 0.25.5 replay (item 2): a seat held for a rider on the bus to it needs nobody; the truck's card says who's coming.
     if (crewed(t) || t.status === "listed" || locked || seatHeld(w, t)) continue;
-    out.push({ key: `driver:${t.id}`, text: `Truck ${truckNo(t.id)} has no driver and earns nothing.`, tone: "bad", fix: <Btn primary onClick={goStaff}>Hire a driver</Btn> });
+    out.push({ key: `driver:${t.id}`, text: `Truck ${truckNo(t.id)} has no driver and earns nothing.`, tone: "bad", fix: <Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn> });
   }
   const bal = w.ledger.balance(companyAccount(c.id));
   const running = trucks.filter((t) => t.status !== "parked" && t.status !== "listed");
   // Page batch P31, item C: what the next weekly check will charge, every bill of it (ledger.ts weekBills).
   const bills = weekBills(w, c);
-  const money = <Btn onClick={() => setTab("money")}>Money</Btn>;
+  const money = <Btn help="needs.money" onClick={() => setTab("money")}>Money</Btn>;
   if (windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd) {
     // The figures the engine's weekly check reads (solvency.ts checkSolvency: windUpFd against the line, at the week's
     // close; cash, or with the director's §15 cash and the Reserve together), from figures.ts debtCountdown, the same as
@@ -441,7 +441,7 @@ export function attentionItems(): Attention[] {
     out.push({ key: "cash", text: PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day)), tone: "warn", fix: money });
   }
   const prof = dispatchProfile(w, c, running.length);
-  if (prof.coverage < 0.8) out.push({ key: "dispatch", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary onClick={goStaff}>Hire a dispatcher</Btn> });
+  if (prof.coverage < 0.8) out.push({ key: "dispatch", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn> });
   for (const t of trucks) {
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked"))
       // Page batch P11, item 1: the bill comes from cash: P9's second tap (sitsui.ts fixTap), keyed apart from the truck card's.
@@ -451,7 +451,7 @@ export function attentionItems(): Attention[] {
         tone: "warn",
         fix: (
           <TwoTap t={t} x={{ ...fixTap(w, t), key: "attn:fix" }} go={() => act({ type: "fix_defects", truckId: t.id }, "Defects fixed")}>
-            {(tap) => <Btn onClick={tap}>{NEEDS.fix(fd(t.defects * w.cfg.safety.maintenance.fixFdPerDefect))}</Btn>}
+            {(tap) => <Btn onClick={tap} help="truck.fixDefects">{NEEDS.fix(fd(t.defects * w.cfg.safety.maintenance.fixFdPerDefect))}</Btn>}
           </TwoTap>
         ),
       });
@@ -974,8 +974,8 @@ export function idleWhy(t: Truck): IdleWhy {
   const c = ownerOf(t);
   const hubName = w.net.hubs[t.hub]!.name;
   const trailer = TRAILER_NAME[t.trailer].toLowerCase();
-  const board = <Btn onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>;
-  if (!crewed(t)) return { why: "No driver is seated, so it can't run.", fixes: [<Btn primary onClick={goStaff}>Hire a driver</Btn>] };
+  const board = <Btn help="truck.bidByHand" onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>;
+  if (!crewed(t)) return { why: "No driver is seated, so it can't run.", fixes: [<Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn>] };
   if (c.authority.status !== "active") return { why: c.authority.status === "revoked" ? "Your authority is revoked: nothing can haul." : "Your authority is suspended: nothing can haul until it's back.", fixes: [] };
   if (t.breakdownMin > 0) return { why: holdWhy(w, t)!, fixes: [] };
   // Home time is rest, not a losing dispatcher (the director's gate, sprint 1).
@@ -988,9 +988,9 @@ export function idleWhy(t: Truck): IdleWhy {
   const bid = w.manualBids.get(t.id);
   if (bid) return { why: `Your bid of ${bid.rate.toFixed(2)}/mi is in for the next round.`, fixes: [] };
   // The first bid by hand (S9): the dispatcher waits for the owner's first call, so the fix is the board, not the orders.
-  if (ordersWaitForHand(w, c)) return { why: DISPATCHER.waitingCard(hubName), fixes: [<Btn primary onClick={() => goLoads(t.id)}>{ARRIVAL.showBoard}</Btn>] };
+  if (ordersWaitForHand(w, c)) return { why: DISPATCHER.waitingCard(hubName), fixes: [<Btn primary help="needs.showBoard" onClick={() => goLoads(t.id)}>{ARRIVAL.showBoard}</Btn>] };
   const order = c.orders.find((o): o is Extract<StandingOrder, { kind: "bid" }> => o.kind === "bid");
-  if (!order) return { why: DISPATCHER.offIdle, fixes: [<Btn primary onClick={letDispatcherBid}>{DISPATCHER.letBid}</Btn>, board] };
+  if (!order) return { why: DISPATCHER.offIdle, fixes: [<Btn primary help="needs.letBid" onClick={letDispatcherBid}>{DISPATCHER.letBid}</Btn>, board] };
   // dispatcher.limits (the director's rulings 3, 6 and 7): from a day with no load the reason is one figure by the engine's
   // order (sitsui.ts sitFigure: nothing in reach, the region, the floor, its bids losing), with the ways out for that
   // reason (ui/SitsUI.tsx SitWays), the sat card's own; in place of the under-floor and bids-losing lines.
@@ -1014,17 +1014,17 @@ export function idleWhy(t: Truck): IdleWhy {
                 const r = emptyRun(w, t, t.hub, best.i);
                 return (
                   <TwoTap t={t} x={runTap(w, { hub: best.i, mi: r.mi, fd: r.fd, cash: r.cash }, "why")} go={() => act({ type: "reposition_truck", truckId: t.id, hubId: best.h.id }, TRUCK.sentEmpty, "truck:sendEmpty")}>
-                    {(tap) => <Btn primary onClick={tap}>{TRUCK.sendEmpty(best.h.name, best.mi)}</Btn>}
+                    {(tap) => <Btn primary onClick={tap} help="truck.sendTo" helpArg={best.h.name}>{TRUCK.sendEmpty(best.h.name, best.mi)}</Btn>}
                   </TwoTap>
                 );
               })(),
             ]
           : []),
-        <Btn onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>,
+        <Btn help="truck.bidByHand" onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>,
       ],
     };
   }
-  if (loads.every((l) => l.hot > 0) && !canMakeHot(c, t)) return { why: `The only ${trailer} loads in range are hot, and a solo driver can't make a hot window legally.`, fixes: [<Btn primary onClick={goStaff}>Seat a co-driver</Btn>] };
+  if (loads.every((l) => l.hot > 0) && !canMakeHot(c, t)) return { why: `The only ${trailer} loads in range are hot, and a solo driver can't make a hot window legally.`, fixes: [<Btn primary help="needs.coDriver" onClick={goStaff}>Seat a co-driver</Btn>] };
   const blocked = loads.map((l) => vettingBlock(w, c, l)).filter((x): x is string => x !== null);
   if (blocked.length === loads.length) return { why: `Every load in range requires vetting you don't pass: ${blocked[0]}.`, fixes: [] };
   const floorPct = floor?.breakEvenPlusPct ?? 0;
@@ -1033,12 +1033,12 @@ export function idleWhy(t: Truck): IdleWhy {
   // Only what this truck may take now, as the board reads it (its block: locals first, a tender, vetting, the authority's
   // age): the diaries' Today line counted Palm Coast's locals-first loads as "pay enough" against an empty board.
   const mayTakeNow = new Set(boardRows(w, c, t, { dest: "any", maxDh, query: "" }).filter((r) => !r.block).map((r) => r.l.id));
-  if (!loads.some((l) => mayTakeNow.has(l.id))) return { why: PENDING.idleStranded(trailer), fixes: [<Btn primary onClick={() => waysOut(t)}>{NEEDS.waysOut}</Btn>] };
+  if (!loads.some((l) => mayTakeNow.has(l.id))) return { why: PENDING.idleStranded(trailer), fixes: [<Btn primary help="needs.waysOut" onClick={() => waysOut(t)}>{NEEDS.waysOut}</Btn>] };
   // The board's own break-even (breakeven.ts), so the alert and the cards never disagree about what pays.
   const payable = loads.filter((l) => mayTakeNow.has(l.id) && l.ceiling >= trueBreakEven(w, t, l, emptyMiles(w, c, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, prof.reloadWeight) * (1 + floorPct));
   if (payable.length === 0) return { why: PENDING.idleUnderFloor(loads.length, trailer, Math.round(floorPct * 100)), fixes: [board] };
-  if (prof.coverage < 1) return { why: `Your dispatcher is stretched: ${prof.span} trucks' worth of attention for the ${running} you run, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary onClick={goStaff}>Hire a dispatcher</Btn>, board] };
-  return { why: PENDING.idleBidsLosing(payable.length, trailer), fixes: [<Btn primary onClick={() => goLoads(t.id)}>Bid by hand</Btn>] };
+  if (prof.coverage < 1) return { why: `Your dispatcher is stretched: ${prof.span} trucks' worth of attention for the ${running} you run, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn>, board] };
+  return { why: PENDING.idleBidsLosing(payable.length, trailer), fixes: [<Btn primary help="truck.bidByHand" onClick={() => goLoads(t.id)}>Bid by hand</Btn>] };
 }
 
 /**

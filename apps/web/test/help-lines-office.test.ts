@@ -1,0 +1,276 @@
+import "./seed.js";
+import { Fragment, h, type ComponentChild } from "preact";
+import { afterAll, beforeAll, describe, expect } from "vitest";
+import { askOf, companyAccount, payFloor, poolOf } from "@lanes/engine";
+import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { S } from "../src/state.js";
+import { BackRow } from "../src/ui/Back.js";
+import { ScreenBack } from "../src/ui/Rack.js";
+import { Book, BrokerageTab, BrokerMoney, Carriers } from "../src/ui/panels/Brokerage.js";
+import { Business } from "../src/ui/panels/Business.js";
+import { Company } from "../src/ui/panels/Company.js";
+import { Dealer } from "../src/ui/panels/Dealer.js";
+import { Economy } from "../src/ui/panels/Economy.js";
+import { Finance } from "../src/ui/panels/Finance.js";
+import { Logbook } from "../src/ui/panels/Logbook.js";
+import { Staff } from "../src/ui/panels/Staff.js";
+import { backs, byKey, faults, guardScreens, type Screen } from "./helpguard.js";
+import { all, draw, type MiniEl, paperCanvas, press, settle } from "./minidom.js";
+
+/**
+ * The help-line guard for the office screens (helpguard.ts): Company, Staff and a person's page, the Dealer, Finance and
+ * its sheets, Business, the Logbook, the Economy, and the brokerage's start, desk, carriers, money and sheets. Each is
+ * drawn from one practice world (a fleet start at Dallas, with a hire and a brokerage formed along the way), as the
+ * player sees it: a screen under More with its Back to More above it (ui/Rack.tsx), a sheet with its Close. Where a
+ * screen has more than one state behind its own buttons, the show presses its way through them and checks each.
+ */
+
+type G = Awaited<ReturnType<typeof TestGame.create>>;
+let g: G;
+const broker = GAME_CONFIG.brokerage as { enabled: boolean };
+const was = { brokerage: broker.enabled, game: S.game };
+
+beforeAll(async () => {
+  broker.enabled = true;
+  g = await TestGame.create(undefined, undefined, 11);
+  const c = g.join("Mesa Lantern Freight", "fleet", "DAL")!;
+  g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), 120_000, "test");
+  S.game = g as never;
+}, 180_000);
+afterAll(() => {
+  broker.enabled = was.brokerage;
+  S.game = was.game;
+  S.person = { id: null, back: null };
+});
+
+/** A screen under More, as the frame draws it: its Back to More, then the screen. */
+const underMore = (screen: ComponentChild): ComponentChild => h(Fragment, null, h(BackRow, { to: "More", onBack: () => undefined }), screen);
+/** Fails now, with the screen's state named, for a control with no line (the guard checks the last state itself). */
+const clean = (root: MiniEl, state: string): void => expect(faults(root), state).toEqual([]);
+const carrier = () => g.carrier!;
+
+const SCREENS: Screen[] = [
+  {
+    name: "Company: the yard, the records, the trophies, the folds and the policy",
+    show: (root) => {
+      draw(root, underMore(h(Company, null)));
+      expect(byKey(root, "company.bay")).toBeTruthy();
+      expect(byKey(root, "company.policy.set")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Staff: the roster, an empty seat, the hall by role, dispatch and auto-staff",
+    show: async (root) => {
+      const c = carrier();
+      // One hire, so the roster has a person with pay, seat and letting go.
+      const d = poolOf(g.w, "dispatcher").sort((a, b) => a.id - b.id)[0]!;
+      expect(g.act({ type: "offer_staff", staffId: d.id, pay: Math.max(askOf(g.w, c, d), payFloor(g.w, d, c)) }).ok).toBe(true);
+      draw(root, underMore(h(Staff, null)));
+      expect(byKey(root, "staff.seatHire")).toBeTruthy();
+      expect(byKey(root, "staff.manage")).toBeTruthy();
+      for (const role of ["dispatcher", "poach", "driver"]) {
+        clean(root, `the hall: ${role}`);
+        press(byKey(root, `staff.role.${role}`));
+        await settle();
+      }
+      press(byKey(root, "staff.more"));
+      await settle();
+    },
+    back: "back",
+  },
+  {
+    name: "A person's page: a hire's, and the owner's (the frame's Back goes to Staff, or where the page was opened from)",
+    show: async (root) => {
+      const c = carrier();
+      const team = g.w.staffByCompany.get(c.id)!;
+      const owner = team.find((s) => s.owner)!;
+      const framed = (): ComponentChild => h(Fragment, null, h(ScreenBack, { tab: "staff" }), h(Staff, null));
+      S.person = { id: owner.id, back: "staff" };
+      draw(root, framed());
+      expect(backs(root).map((b) => b.getAttribute("data-help-arg"))).toEqual(["Staff"]);
+      clean(root, "the owner's page");
+      const hire = team.find((s) => !s.owner)!;
+      S.person = { id: hire.id, back: "fleet" };
+      draw(root, framed());
+      await settle();
+      expect(backs(root).map((b) => b.getAttribute("data-help-arg"))).toEqual(["Trucks"]);
+      expect(byKey(root, "person.leave")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Dealer: each floor, the showroom's buy and pay, the folds, trailers and facilities",
+    show: async (root) => {
+      S.person = { id: null, back: null };
+      paperCanvas();
+      draw(root, underMore(h(Dealer, null)));
+      const floors = all(root)
+        .map((e) => e.getAttribute("data-help") ?? "")
+        .filter((k) => k.startsWith("dealer.floor."));
+      expect(floors.length).toBeGreaterThan(1);
+      for (const f of floors) {
+        press(byKey(root, f));
+        await settle();
+        clean(root, f);
+      }
+      press(byKey(root, "dealer.floor.new"));
+      await settle();
+      const loan = byKey(root, "shop.payLoan");
+      if (loan) {
+        press(loan);
+        await settle();
+        expect(byKey(root, "shop.loanTerms")).toBeTruthy();
+      }
+    },
+    back: "back",
+  },
+  {
+    name: "Finance: getting paid, credit, loans, staking",
+    show: (root) => {
+      draw(root, underMore(h(Finance, null)));
+      expect(byKey(root, "finance.pay.quick")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Finance: the factoring contract's sheet, with its Close",
+    show: async (root) => {
+      draw(root, h(Finance, null));
+      press(byKey(root, "finance.pay.factor"));
+      await settle();
+      expect(byKey(root, "finance.sign")).toBeTruthy();
+      expect(byKey(root, "finance.notNow")).toBeTruthy();
+    },
+    back: "close",
+  },
+  {
+    name: "Finance: a stake's sheet, with its Close",
+    show: async (root) => {
+      draw(root, h(Finance, null));
+      const fold = byKey(root, "finance.stakeQuiet");
+      expect(fold ?? byKey(root, "finance.stake")).toBeTruthy();
+      const stake = byKey(root, "finance.stake");
+      if (stake) {
+        press(stake);
+        await settle();
+        expect(byKey(root, "finance.stakeGo")).toBeTruthy();
+      } else {
+        // Far from the cap with nothing staked, staking is one fold; the sheet is the factoring one's twin.
+        press(byKey(root, "finance.pay.factor"));
+        await settle();
+      }
+    },
+    back: "close",
+  },
+  {
+    name: "Business: the place, the next step, upgrades, the sites, for sale and the small print",
+    show: (root) => {
+      paperCanvas();
+      draw(root, underMore(h(Business, null)));
+      expect(byKey(root, "business.city")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Logbook",
+    show: (root) => {
+      draw(root, underMore(h(Logbook, null)));
+    },
+    back: "back",
+  },
+  {
+    name: "Economy, with the CB's lines",
+    show: (root) => {
+      draw(root, underMore(h(Economy, null)));
+      expect(byKey(root, "economy.cb")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Brokerage: the start, its terms and fine print",
+    show: (root) => {
+      if (g.w.ladder) g.w.ladder.brokerage = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
+      draw(root, underMore(h(BrokerageTab, null)));
+      expect(byKey(root, "broker.start")).toBeTruthy();
+      expect(byKey(root, "broker.vet.strict")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Brokerage: the carrier's view of it, with the way to its desk",
+    show: (root) => {
+      const capital = g.w.cfg.token.staking.roles.broker + g.w.cfg.permits.brokerLicenseRenewalFd + 5_000;
+      expect(g.act({ type: "form_brokerage", name: "Mesa Lantern Logistics", capitalFd: capital }, "carrier").ok).toBe(true);
+      draw(root, underMore(h(BrokerageTab, null)));
+      expect(byKey(root, "broker.frontGo")).toBeTruthy();
+    },
+    back: "back",
+  },
+  {
+    name: "Brokerage: the desk with an offer, a tender and a posted load, and the tender's sheet",
+    show: async (root) => {
+      const b = g.brokerage!;
+      const c = carrier();
+      const [held, tendered, posted] = [...g.w.loads.values()].filter((l) => l.status === "open" && l.shipperId === null).slice(0, 3);
+      for (const l of [held!, tendered!, posted!]) l.brokerId = b.id;
+      held!.hold = { brokerId: b.id, until: g.w.t + 600, declinable: true };
+      tendered!.tenderedTo = c.id;
+      tendered!.ownTenderRate = 2.48;
+      g.inView = "brokerage";
+      draw(root, h(Book, null));
+      expect(byKey(root, "broker.post")).toBeTruthy();
+      clean(root, "the desk");
+      const tender = all(root).find((e) => e.getAttribute("data-help") === "broker.tender" && e.getAttribute("disabled") === null);
+      if (tender) {
+        press(tender);
+        await settle();
+        expect(byKey(root, "broker.tenderSend")).toBeTruthy();
+        expect(backs(root).length).toBe(1);
+      } else {
+        // No truck of the carrier can take these loads: the desk leaves the tender out and says why once above the offers;
+        // the sheet is checked on Money instead.
+        expect(byKey(root, "broker.tender")).toBeFalsy();
+        press(byKey(root, "broker.decline"));
+        await settle();
+        draw(root, h(BrokerMoney, null));
+        press(byKey(root, "broker.moveLink"));
+        await settle();
+      }
+    },
+    back: "close",
+  },
+  {
+    name: "Brokerage: carriers, who may haul and the standing terms",
+    show: (root) => {
+      g.inView = "brokerage";
+      draw(root, h(Carriers, null));
+      expect(byKey(root, "broker.save")).toBeTruthy();
+    },
+    back: null,
+  },
+  {
+    name: "Brokerage: its Money, the bond and Move money",
+    show: (root) => {
+      g.inView = "brokerage";
+      draw(root, h(BrokerMoney, null));
+      expect(byKey(root, "broker.bondPost")).toBeTruthy();
+    },
+    back: null,
+  },
+  {
+    name: "Brokerage: Move money's sheet, with its Close",
+    show: async (root) => {
+      g.inView = "brokerage";
+      draw(root, h(BrokerMoney, null));
+      press(byKey(root, "broker.moveLink"));
+      await settle();
+      expect(byKey(root, "broker.moveGo")).toBeTruthy();
+      expect(byKey(root, "broker.swap")).toBeTruthy();
+      g.inView = "carrier";
+    },
+    back: "close",
+  },
+];
+
+describe("help lines: the office screens", () => guardScreens(SCREENS, []));

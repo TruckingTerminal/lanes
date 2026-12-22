@@ -19,6 +19,7 @@ import { act, bumpData, feed, markKey, me, S, setTab, truckNo, useData } from ".
 import { loanRows } from "../../finance.js";
 import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
+import { help } from "../../helplines.js";
 import { RankLine } from "./Ranks.js";
 import { MONTH_TOP_DAYS, monthBridge, MonthReports, ThisWeekCard } from "../MonthReport.js";
 import { closedMonths, idleFuelWeek, monthReport, shownReport } from "../../books.js";
@@ -58,7 +59,7 @@ function Net30Line(): JSX.Element | null {
   return (
     <p class="small warn net30">
       {PENDING.net30Warn(dateLabel(dip.day), fdFull(dip.lowFd), dateLabel(dip.landsDay))} <span class="muted">{paid ? PENDING.net30ExplainPaid(paid.why, fdFull(cashPath(w, me()).deliveredFd), paid.share >= 1 - 1e-9) : PENDING.net30Explain}</span>{" "}
-      <Btn sm ghost onClick={() => openFinanceAt("fin-ahead")}>
+      <Btn sm ghost onClick={() => openFinanceAt("fin-ahead")} help="money.ahead">
         {FINANCE.aheadSee}
       </Btn>
     </p>
@@ -233,7 +234,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
   const deposit = g.kind === "truck" ? g.haveFd - Math.max(0, w.ledger.balance(companyAccount(c.id))) : 0;
   return (
     <Card class="goalcard" title={g.kind === "truck" ? MONEY_NOW.goalTitle : MONEY_NOW.goalYard}>
-      <button type="button" class="goalhead" onClick={() => openGoal(g)} aria-label={`${g.name}, ${fdFull(g.priceFd)} FD`}>
+      <button type="button" class="goalhead" onClick={() => openGoal(g)} aria-label={`${g.name}, ${fdFull(g.priceFd)} FD`} {...help("money.goal")}>
         {g.eq ? <Rig eq={g.eq} paint={g.used ? "grey" : undefined} scale={0.5} alt="" /> : null}
         <span class="goalname">
           <b>{g.name}</b>
@@ -265,7 +266,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
       {nearer ? <p class="small">{MONEY_NOW.goalNearer(`${nearer.name} (${nearer.sub})`, fdFull(nearer.ofFd), fdFull(nearer.ofFd - nearer.haveFd))}</p> : null}
       {credit ? <p class="small">{MONEY_NOW.goalCredit(pct(creditShare), credit)}</p> : null}
       <details class="fold">
-        <summary>{MONEY_NOW.goalTakes}</summary>
+        <summary {...help("money.goalTakes")}>{MONEY_NOW.goalTakes}</summary>
         <Kv
           rows={[
             ...g.parts.map(([k, v]) => [k, `${fdFull(v)} FD`] as [string, string]),
@@ -279,10 +280,10 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
       </details>
       {n.choices.length > 1 && !compact ? (
         <details class="fold goalpick">
-          <summary>{MONEY_NOW.goalPick}</summary>
+          <summary {...help("money.goalPick")}>{MONEY_NOW.goalPick}</summary>
           <div class="morelist">
             {n.choices.map((x) => (
-              <button type="button" key={x.key} class={cls("morerow", x.key === g.key && "on")} aria-pressed={x.key === g.key} onClick={(ev) => choose(x.key, ev)}>
+              <button type="button" key={x.key} class={cls("morerow", x.key === g.key && "on")} aria-pressed={x.key === g.key} onClick={(ev) => choose(x.key, ev)} {...help("money.goalChoice", { arg: x.name })}>
                 <span>
                   {x.name} · {fdFull(x.priceFd)} FD
                   <span class="muted small"> {x.sub}</span>
@@ -291,7 +292,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
               </button>
             ))}
             {n.chosen ? (
-              <button type="button" class="morerow" onClick={(ev) => choose(null, ev)}>
+              <button type="button" class="morerow" onClick={(ev) => choose(null, ev)} {...help("money.goalDefault")}>
                 <span>{MONEY_NOW.goalDefault}</span>
               </button>
             ) : null}
@@ -299,7 +300,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
         </details>
       ) : null}
       <div class="row">
-        <Btn sm onClick={() => openGoal(g)}>
+        <Btn sm onClick={() => openGoal(g)} help="money.goal">
           {g.kind === "truck" ? MONEY_NOW.goalSee : g.kind === "yard" ? MONEY_NOW.goalOpenYard : MONEY_NOW.goalOpenStake}
         </Btn>
       </div>
@@ -311,7 +312,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
 function Road({ share, eq, used, onClick }: { share: number; eq: Goal["eq"] & string; used: boolean; onClick?: () => void }): JSX.Element {
   const s = Math.max(0, Math.min(1, share));
   return (
-    <div class={cls("goalroad", onClick && "tap")} style={{ "--p": String(s) }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(s * 100)} onClick={onClick}>
+    <div class={cls("goalroad", onClick && "tap")} style={{ "--p": String(s) }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(s * 100)} onClick={onClick} {...(onClick ? help("money.goal") : {})}>
       <i class="goalfill" />
       <i class="goalflag" />
       <span class="goalcar">
@@ -384,15 +385,15 @@ export function Money(): JSX.Element {
         {/* R4: the small yard's dollar price, moved off Business (the first month's path) into this fold. */}
         {uw.enabled && c.yard === "none" ? (
           <div class="row">
-            <Btn onClick={() => act({ type: "buy_item", item: "yardSmall", pay: "usd" }, "Yard bought with dollars")}>
+            <Btn help="money.yardUsd" onClick={() => act({ type: "buy_item", item: "yardSmall", pay: "usd" }, "Yard bought with dollars")}>
               Small yard · {usd(itemPriceUsd(w, "yardSmall"))}
             </Btn>
           </div>
         ) : null}
         {au.enabled ? (
           <div class="row">
-            <input type="number" id="bid-usd" min="1" step="10" defaultValue="100" aria-label="Dollars to bid" />
-            <Btn disabled={c.usd.wallet < 1 || myBids >= au.capUsd} onClick={() => act({ type: "bid_auction", usd: num("bid-usd") }, "Bid placed")}>
+            <input type="number" id="bid-usd" min="1" step="10" defaultValue="100" aria-label="Dollars to bid" {...help("money.auctionField")} />
+            <Btn disabled={c.usd.wallet < 1 || myBids >= au.capUsd} help="money.auctionBid" onClick={() => act({ type: "bid_auction", usd: num("bid-usd") }, "Bid placed")}>
               Bid in the opening auction
             </Btn>
             <span class="muted small">Every dollar bid buys FD at the same price when the pool opens, and goes into the pool.</span>
@@ -417,14 +418,14 @@ export function Money(): JSX.Element {
           ]}
         />
         <div class="row">
-          <input type="number" id="buy-usd" min="1" step="1" defaultValue="10" aria-label="Dollars to spend" />
-          <Btn disabled={c.usd.wallet < 1} onClick={() => act({ type: "buy_fd", usd: num("buy-usd") }, "FD bought")}>
+          <input type="number" id="buy-usd" min="1" step="1" defaultValue="10" aria-label="Dollars to spend" {...help("money.buyField")} />
+          <Btn disabled={c.usd.wallet < 1} help="money.buyFd" onClick={() => act({ type: "buy_fd", usd: num("buy-usd") }, "FD bought")}>
             Buy FD with $ {bridge.enabled ? "(deposited)" : ""}
           </Btn>
         </div>
         <div class="row">
-          <input type="number" id="sell-fd" min="100" step="100" defaultValue={String(Math.max(100, Math.floor(sellableFd(w, c) / 2)))} aria-label="FD to withdraw" />
-          <Btn disabled={sellableFd(w, c) < 100} onClick={() => act({ type: "sell_fd", fd: num("sell-fd") }, bridge.enabled ? "Withdrawal requested" : "FD sold")}>
+          <input type="number" id="sell-fd" min="100" step="100" defaultValue={String(Math.max(100, Math.floor(sellableFd(w, c) / 2)))} aria-label="FD to withdraw" {...help("money.sellField")} />
+          <Btn disabled={sellableFd(w, c) < 100} help="money.sellFd" onClick={() => act({ type: "sell_fd", fd: num("sell-fd") }, bridge.enabled ? "Withdrawal requested" : "FD sold")}>
             {bridge.enabled ? "Withdraw FD (a sale)" : "Sell FD for $"}
           </Btn>
         </div>
@@ -436,7 +437,7 @@ export function Money(): JSX.Element {
             {c.withdrawals.length ? (
               <div class="row">
                 <span class="small">Waiting: {c.withdrawals.map((r) => `${fd(r.fd)} FD, ${plural(Math.max(0, r.day + bridgeDelayDays(w, r.day) - day), "day")}`).join(" · ")}</span>
-                <Btn sm onClick={() => act({ type: "cancel_withdrawal" }, "Withdrawals taken back")}>
+                <Btn sm help="money.cancelWithdraw" onClick={() => act({ type: "cancel_withdrawal" }, "Withdrawals taken back")}>
                   Take back ({Math.round(bridge.cancelBurn * 100)}% burned)
                 </Btn>
               </div>
@@ -445,7 +446,7 @@ export function Money(): JSX.Element {
         ) : null}
         {a && a.weeksLeft > 0 && !a.claimedEarly ? (
           <div class="row">
-            <Btn onClick={() => act({ type: "claim_airdrop_now" }, "Airdrop claimed at half")}>Claim the rest now at half</Btn>
+            <Btn help="money.claimAirdrop" onClick={() => act({ type: "claim_airdrop_now" }, "Airdrop claimed at half")}>Claim the rest now at half</Btn>
           </div>
         ) : null}
         <p class="muted small">Buying pays 1% to the treasury; selling burns 5% of the FD. Half the treasury's revenue buys FD back and burns it.</p>
@@ -495,7 +496,7 @@ export function Money(): JSX.Element {
         ) : null}
         {rvNeed ? (
           <div class="row">
-            <Btn sm onClick={() => withdrawShort(rvNeed.shortFd, rvNeed.after)}>
+            <Btn sm onClick={() => withdrawShort(rvNeed.shortFd, rvNeed.after)} help="money.reserveShort">
               {rvNeed.button}
             </Btn>
           </div>
@@ -517,7 +518,7 @@ export function Money(): JSX.Element {
       {/* R10: the last month's report, for a week after its close: a fold whose line is the month's own heading. */}
       {lastMonth ? (
         <details class="fold mfold monthtop">
-          <summary>
+          <summary {...help("money.lastMonth")}>
             <b>{MONTH.lastMonth}</b>
             <span class="muted">{monthBridge(shownReport(monthReport(lastMonth))).heading.replace(/^[^·]*· /, "")}</span>
           </summary>
@@ -528,7 +529,7 @@ export function Money(): JSX.Element {
       {/* R9: the week's breakdowns, fines and claims over guard.newsFd, in the money style. */}
       <ThisWeekCard />
       <details class="fold mfold">
-        <summary>
+        <summary {...help("money.cashFold")}>
           <b>{MONEY_NOW.cashFold}</b>
           <span class="muted">{cush !== null ? MONEY_NOW.cushionShort(cush) : MONEY_NOW.cashDaysShort(cashHist.length + 1)}</span>
         </summary>
@@ -547,7 +548,7 @@ export function Money(): JSX.Element {
         {held >= 0.5 ? <p class="muted small">{MONEY.heldNote(`${Math.round(w.cfg.freeEntry.leases.byValue.escrowShareOfPay * 100)}%`)}</p> : null}
         {rv && rv.balance >= 0.5 ? (
           <p class="small">
-            <button type="button" class="linkish" onClick={openReserveFold}>
+            <button type="button" class="linkish" onClick={openReserveFold} {...help("money.reserveLink")}>
               {RESERVE.cashLine(fdFull(rv.balance))}
             </button>
           </p>
@@ -558,7 +559,7 @@ export function Money(): JSX.Element {
         </p>
       </details>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("money.owedFold")}>
           <b>{MONEY.owed}</b>
           <span class="muted">{owed.length ? MONEY_NOW.owedShort(owed.length, fdFull(owedFd)) : myTruckLeased(w, c) ? MONEY_NOW.owedLease : MONEY_NOW.owedNone}</span>
         </summary>
@@ -571,7 +572,7 @@ export function Money(): JSX.Element {
         </Card>
       </details>
       <details class="fold mfold">
-        <summary>
+        <summary {...help("money.weekFold")}>
           <b>{MONEY.week}</b>
           <span class="muted">{MONEY_NOW.weekShort(fdFull(bills.fd + loanWeek), shortDate(bills.day))}</span>
         </summary>
@@ -609,7 +610,7 @@ export function Money(): JSX.Element {
       </details>
       {rv ? (
         <details class="fold mfold reservefold">
-          <summary>
+          <summary {...help("money.reserveFold")}>
             <b>{RESERVE.fold}</b>
             <span class="muted">{`${fdFull(rv.balance)} FD`}</span>
           </summary>
@@ -617,7 +618,7 @@ export function Money(): JSX.Element {
         </details>
       ) : null}
       <details class="fold mfold">
-        <summary>
+        <summary {...help("money.standingFold")}>
           <b>{MONEY.standing}</b>
           <span class="muted">{MONEY_NOW.milesShort(fdFull(milesOf(c)))}</span>
         </summary>
@@ -625,7 +626,7 @@ export function Money(): JSX.Element {
       </details>
       <MonthReports part="past" />
       <details class="fold mfold">
-        <summary onClick={() => iuliiaFirst("money:token")}>
+        <summary {...help("money.tokenFold")} onClick={() => iuliiaFirst("money:token")}>
           <b>{MONEY.token}</b>
         </summary>
         {token}
