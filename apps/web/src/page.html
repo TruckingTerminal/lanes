@@ -506,6 +506,9 @@ html:not([data-motion="full"]) .btn::after, html:not([data-motion="full"]) .logo
 .guidenav .label { width: 100%; }
 /* Help, the handbook (ui/panels/Guide.tsx, helptopics.ts): search, eight picture cards, a topic a phone screen long. */
 .helpbar { display: flex; gap: 6px; align-items: center; }
+/* The wiki (wikilink.ts): its door at the head of Help, and a Guide page's full article, each in the wiki's own window. */
+.helpbar .helpwiki { min-height: 44px; padding: 4px 14px; text-decoration: none; }
+.helparticle { margin: 10px 0 4px; font-weight: 600; }
 input.helpsearch { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; font: 16px/1.2 var(--font-body); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--text-primary); }
 input.helpsearch::placeholder { color: var(--text-dim); }
 input.helpsearch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

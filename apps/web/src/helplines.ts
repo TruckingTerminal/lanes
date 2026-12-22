@@ -57,6 +57,8 @@ export const HELP = {
   "menu.sound.off": "No sounds at all. For the office, or the bedroom at two in the morning.",
   "menu.sound.low": "Quiet sounds for a booking, the road and the pay. Enough to notice, not enough to wake anyone.",
   "menu.sound.on": "Sounds for a booking, the road and the pay, and a phone buzzes too. The good kind of noise.",
+  "menu.wiki": "Opens the LANES Wiki in its own window: every rule, every trucking word, and search. The game carries on here.",
+  "menu.wikiGuide": "Opens Help, the guide to every rule in the game. The full wiki isn't reachable from this build.",
   "menu.radio.off": "Hides the truckers' chatter over the map. The road gets very quiet.",
   "menu.radio.on": "Shows truckers' chatter over the map, drawn from what just happened on the road. Gossip, but useful.",
 

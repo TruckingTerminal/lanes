@@ -205,6 +205,8 @@ export const HELP_WORLD = {
   "guide.page": (t: string) => `Opens the guide's page on ${t}.`,
   "guide.pagePrev": (t: string) => `The page before: ${t}.`,
   "guide.pageNext": (t: string) => `The next page: ${t}.`,
+  "guide.wiki": "Opens the LANES Wiki in its own window: the long version of all this, with search and a glossary.",
+  "guide.article": (t: string) => `Opens the wiki's full article on ${t} in its own window. Same rules, more room to explain them.`,
   "guide.docs": "Opens the whole guide on one page, in a new tab. Handy for reading away from the game.",
   "guide.go": (l: string) => `${l}: goes straight to the place where this step happens.`,
   "guide.rule": "The full rule behind these steps, with every number. The fine print, in plain words.",

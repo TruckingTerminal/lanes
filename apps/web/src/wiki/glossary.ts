@@ -1,0 +1,122 @@
+import type { EconomyConfig } from "@lanes/config";
+import { fd, pct } from "./kit.js";
+
+/**
+ * The wiki's glossary: one entry a term, its plain definition (one or two sentences, no links: it shows in a small box
+ * over the article), and the article that explains it, with a heading in it if one fits. An article marks a term with
+ * kit.ts term(id); its first use in each part of the article shows this definition. A definition's figures come from the
+ * config, like an article's. The glossary page (wiki/glossary.html) lists every entry, A to Z.
+ *
+ * The first entries are the in-game Guide's glossary (guide/reference.ts), with its words.
+ */
+export interface Term {
+  /** How articles name it: term("deadhead"). Lower case, words joined by "-". */
+  id: string;
+  /** The word as a reader sees it. */
+  word: string;
+  /** Plain words, no links. */
+  def: string;
+  /** The article that explains it, and a heading in it if one fits. */
+  article: string;
+  heading?: string;
+}
+
+/**
+ * The writers' glossary packs (glossary-<pack>.ts, each exporting (cfg) => Term[] or a Term[] under any name), one line
+ * each: `import * as gw1 from "./glossary-w1.js"; GLOSSARY_PACKS.push(gw1);`.
+ */
+export const GLOSSARY_PACKS: Record<string, unknown>[] = [];
+
+const isTerm = (x: unknown): x is Term => typeof x === "object" && x !== null && typeof (x as Term).id === "string" && typeof (x as Term).word === "string" && typeof (x as Term).def === "string";
+/** A pack's terms, whatever it named its export. */
+export function packTerms(mod: Record<string, unknown>, cfg: EconomyConfig): Term[] {
+  const out: Term[] = [];
+  for (const v of Object.values(mod)) {
+    const got = typeof v === "function" ? (v as (c: EconomyConfig) => unknown)(cfg) : v;
+    if (Array.isArray(got) && got.length > 0 && got.every(isTerm)) out.push(...got);
+  }
+  return out;
+}
+
+/**
+ * Every term: the first entries below, each replaced by a pack's term of the same id, then the packs' own. `problems`:
+ * two packs giving one id.
+ */
+export function glossaryOf(cfg: EconomyConfig): { terms: Term[]; problems: string[]; replaced: string[] } {
+  const base = firstTerms(cfg);
+  const fromPacks = new Map<string, Term>();
+  const problems: string[] = [];
+  for (const mod of GLOSSARY_PACKS)
+    for (const t of packTerms(mod, cfg)) {
+      if (fromPacks.has(t.id)) problems.push(`Two glossary packs give the term "${t.id}"`);
+      fromPacks.set(t.id, t);
+    }
+  const replaced = base.filter((t) => fromPacks.has(t.id)).map((t) => t.id);
+  const terms = [...base.map((t) => fromPacks.get(t.id) ?? t), ...[...fromPacks.values()].filter((t) => !base.some((b) => b.id === t.id))];
+  return { terms, problems, replaced };
+}
+
+/** Every term (glossaryOf's). */
+export const glossary = (cfg: EconomyConfig): Term[] => glossaryOf(cfg).terms;
+
+/** The first entries: the Guide's glossary and the words the kit's example leans on. */
+function firstTerms(cfg: EconomyConfig): Term[] {
+  const terms: Term[] = [
+    // The Guide's glossary (guide/reference.ts).
+    { id: "backhaul", word: "Backhaul", def: "The return trip out of a market that takes in more than it ships: cheap freight.", article: "lanes-and-empty-miles" },
+    { id: "break-even", word: "Break-even", def: "The rate per mile that just covers a load's costs, including the empty miles before and after.", article: "break-even" },
+    { id: "ceiling", word: "Ceiling", def: "The most a poster will pay per mile for a load.", article: "bidding" },
+    { id: "claim", word: "Claim", def: "What a carrier pays when a load goes wrong: late, a no-show, released, or spoiled. It is also a mark on the record.", article: "delivery-windows" },
+    { id: "deadhead", word: "Deadhead", def: "Miles driven empty.", article: "lanes-and-empty-miles" },
+    { id: "delivery-window", word: "Delivery window", def: "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it.", article: "delivery-windows" },
+    { id: "duty-day", word: "Duty day", def: "The 24 hours from when a truck first rolls; driving hours reset after it.", article: "hours-and-nights" },
+    { id: "fd", word: "FD", def: "Freight Dollars, the game's money.", article: "where-fd-goes" },
+    { id: "fsc", word: "FSC", def: "Fuel surcharge, paid on top of the linehaul rate.", article: "how-freight-is-priced" },
+    { id: "garaging", word: "Garaging", def: "Where a carrier is based, for insurance.", article: "insurance" },
+    { id: "headhaul", word: "Headhaul", def: "Freight into a market that takes in more than it ships: well paid.", article: "lanes-and-empty-miles" },
+    { id: "hot-load", word: "Hot load", def: "Freight with a tight window, at a premium.", article: "hot-loads-and-teams" },
+    { id: "load-to-truck-ratio", word: "Load-to-truck ratio", def: "Loads posted against trucks available nearby; higher means tighter, better-paying.", article: "lanes-and-empty-miles" },
+    { id: "miles", word: "Miles", def: "Points earned for hauling well, converted to the airdrop at launch.", article: "miles" },
+    { id: "out-of-service", word: "Out of service", def: "Ordered off the road at an inspection until a problem is fixed.", article: "inspections" },
+    { id: "reload-odds", word: "Reload odds", def: "How easily a truck finds its next load after delivering at a hub.", article: "reload-odds" },
+    { id: "span", word: "Span", def: "How many trucks a dispatcher can run.", article: "dispatchers" },
+    { id: "standing-orders", word: "Standing orders", def: "Your dispatcher's rules for bidding and moving trucks.", article: "standing-orders" },
+    { id: "vetting", word: "Vetting", def: "A poster's requirements for who may haul its freight.", article: "vetting" },
+    // Words the trucking-from-zero articles lean on.
+    { id: "load", word: "Load", def: "One shipment hauled by one truck, from a pickup to a delivery, for an agreed pay.", article: "who-moves-freight" },
+    { id: "shipper", word: "Shipper", def: "The business whose goods need moving, and who pays for it.", article: "who-moves-freight" },
+    { id: "broker", word: "Broker", def: "A middleman who takes a shipper's load and finds a carrier to haul it, keeping part of the pay.", article: "who-moves-freight" },
+    { id: "carrier", word: "Carrier", def: "A trucking company: it owns or leases the trucks and hauls the loads. In LANES, that's you.", article: "who-moves-freight" },
+    { id: "rate-per-mile", word: "Rate per mile", def: "A load's pay divided by its loaded miles: how trucking compares one load with another.", article: "how-freight-is-priced" },
+    { id: "linehaul", word: "Linehaul", def: "The pay for moving the freight from pickup to delivery, before any surcharge.", article: "how-freight-is-priced" },
+    { id: "lessor", word: "Lessor", def: `The company that leases you your first truck. It takes ${pct(cfg.costs.npcLeaseShareOfGross)} of each load's pay.`, article: "leasing" },
+    { id: "hub", word: "Hub", def: "A freight market on the map: a city where loads start and end.", article: "home-hub" },
+    { id: "dispatcher", word: "Dispatcher", def: "The person who finds loads for trucks and tells them where to go next.", article: "dispatchers" },
+    { id: "dry-van", word: "Dry van", def: "A closed box trailer for goods that need no cooling: the most common trailer on the road.", article: "trucks-and-trailers" },
+    { id: "reefer", word: "Reefer", def: "A refrigerated trailer, for food and anything else that must stay cold.", article: "trucks-and-trailers" },
+    { id: "flatbed", word: "Flatbed", def: "An open trailer with no walls, for steel, lumber and machines.", article: "trucks-and-trailers" },
+    { id: "tractor", word: "Tractor", def: "The truck itself, with the engine and the cab, that pulls a trailer.", article: "trucks-and-trailers" },
+    { id: "hours-of-service", word: "Hours of service", def: "The limit on how long a driver may drive before resting.", article: "hours-of-service" },
+  ];
+  if (cfg.detention.enabled)
+    terms.push({
+      id: "detention",
+      word: "Detention",
+      def:
+        cfg.detention.fromOpening === true
+          ? `Pay for waiting at a dock. It doesn't come up here: docks load and unload you within ${Math.max(cfg.dwell.loadMinutes[1], cfg.dwell.unloadMinutes[1]) / 60} hours of your slot or their opening.`
+          : `Pay for waiting at a closed dock: ${fd(cfg.detention.fdPerHour)} an hour past ${cfg.detention.freeHours} free hours, from the load's poster.`,
+      article: "docks-and-detention",
+    });
+  if (cfg.token.payment.enabled) {
+    terms.push({ id: "net-terms", word: `Net ${cfg.token.payment.termsDays}`, def: `Paid ${cfg.token.payment.termsDays} days after delivery, as shippers pay a truck you own.`, article: "getting-paid" });
+    terms.push({ id: "quick-pay", word: "Quick pay", def: `Each load paid on delivery, less ${pct(cfg.token.payment.quickPayPct)}.`, article: "getting-paid" });
+    if (cfg.token.payment.factoring.contract.enabled)
+      terms.push({ id: "factoring", word: "Factoring", def: "A contract with an outside company that pays every invoice on delivery and keeps a share.", article: "getting-paid" });
+  }
+  if (cfg.token.settlementFee?.enabled)
+    terms.push({ id: "settlement-fee", word: "Settlement fee", def: `${pct(cfg.token.settlementFee.share)} of a carrier's pay for each load, and of every sale between companies; gone for good.`, article: "taxes-and-fees" });
+  if (cfg.standing.enabled)
+    terms.push({ id: "standing", word: "Standing", def: `A market's scorecard on you, tier 1 to ${cfg.standing.loadFloors.length}, from its own loads you've hauled.`, article: "standing" });
+  return terms;
+}

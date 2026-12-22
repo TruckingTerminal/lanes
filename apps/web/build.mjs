@@ -7,11 +7,15 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { notesBuild, replayBuild } from "./replay-build.mjs";
+import { writeWiki } from "./wiki-build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = process.argv.includes("--site");
 // The site build's id (version.ts): CI's commit, or LANES_BUILD; "local" never checks for a newer deploy.
 const buildId = site ? (process.env.LANES_BUILD ?? process.env.GITHUB_SHA?.slice(0, 7) ?? "local") : "local";
+// Where the game finds the wiki (wikilink.ts): beside the page on the test site; for any other build only an address
+// its builder gives in LANES_WIKI_URL (the folder, ending in "/"), else none, and the game's Wiki entry opens the Guide.
+const wikiBase = site ? "wiki/" : (process.env.LANES_WIKI_URL ?? "").replace(/([^/])$/, "$1/");
 const entry = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "main";
 // The replay build (apps/web/src/cuts.ts REPLAY_BUILD): replay-build.mjs, shared with the node replay.
 const replay = replayBuild();
@@ -30,7 +34,7 @@ const result = await build({
   target: "es2020",
   write: false,
   legalComments: "none",
-  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes) },
+  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes), __LANES_WIKI__: JSON.stringify(wikiBase) },
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 // A replacer function, so `$&`, `$'` and `$$` in the bundle are kept as written.
@@ -77,7 +81,12 @@ if (site) {
   // The same test build without the document skeleton, for publishing as a preview artifact.
   writeFileSync(join(here, "dist", "site", "test-page.html"), page);
   console.log(`dist/site/index.html: ${(skeleton.length / 1024).toFixed(0)} KB`);
-  // The docs page: the guide's pages rendered here, at build time, from the same source as the Guide tab.
+  // The wiki (apps/web/src/wiki): its own static site under dist/site/wiki, built from the same config as the game.
+  const wiki = await writeWiki(join(here, "dist", "site", "wiki"), { buildId });
+  console.log(`dist/site/wiki: ${wiki.files.length} files`);
+  for (const p of wiki.problems) console.warn(`wiki: ${p}`);
+  if (wiki.pending.length) console.log(`wiki: ${wiki.pending.length} links to planned articles not written yet`);
+  // The docs page: it sends the reader to the wiki, at the article of the same id when the address names one.
   const docs = await build({ entryPoints: [join(here, "src", "docs.ts")], bundle: true, format: "esm", platform: "node", write: false, legalComments: "none" });
   const { renderDocs } = await import(`data:text/javascript;base64,${Buffer.from(docs.outputFiles[0].text).toString("base64")}`);
   const html = renderDocs();

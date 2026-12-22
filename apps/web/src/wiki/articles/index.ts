@@ -1,0 +1,28 @@
+import type { ArticleSource } from "../kit.js";
+
+/**
+ * The written articles. Each writer's pack (pack-<pack>.ts, exporting its array of article functions as default or under
+ * any name) comes in with one line at the end of this file:
+ *
+ *   import * as w1 from "./pack-w1.js"; PACKS.push(w1);
+ *
+ * An article outside a pack goes in ARTICLES. Order doesn't matter: the site reads in the outline's order (outline.ts),
+ * then the rest in the order given. The guard tests fail for an article file or a pack that isn't taken in.
+ */
+export const PACKS: Record<string, unknown>[] = [];
+export const ARTICLES: ArticleSource[] = [];
+
+/** A pack's article functions, whatever it named its export. */
+export function packArticles(mod: Record<string, unknown>): ArticleSource[] {
+  const out: ArticleSource[] = [];
+  for (const v of Object.values(mod)) {
+    if (Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === "function")) out.push(...(v as ArticleSource[]));
+    else if (typeof v === "function" && mod.default === v && !Object.values(mod).some((x) => Array.isArray(x))) out.push(v as ArticleSource);
+  }
+  return out;
+}
+
+/** Every written article: ARTICLES, then each pack's. */
+export const writtenSources = (): ArticleSource[] => [...ARTICLES, ...PACKS.flatMap(packArticles)];
+
+// --- The packs, one line each -----------------------------------------------------------------------------------------

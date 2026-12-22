@@ -88,6 +88,9 @@ jobs:
           # The painted map levels, seasons and sprites load from assets/ next to the page.
           rm -rf out/assets
           cp -R apps/web/dist/site/assets out/
+          # The wiki is a folder of its own beside the page.
+          rm -rf out/wiki
+          cp -R apps/web/dist/site/wiki out/
           touch out/.nojekyll
           cd out
           git config user.name "lanes-ci"

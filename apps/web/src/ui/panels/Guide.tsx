@@ -7,6 +7,7 @@ import { bumpData, S, setTab, TEST_BUILD, useData } from "../../state.js";
 import { Btn, Panel } from "../bits.js";
 import { Window } from "../Window.js";
 import { help } from "../../helplines.js";
+import { wikiLinkProps } from "../../wikilink.js";
 
 const DOCS_URL = TEST_BUILD ? "docs.html" : "https://truckingterminal.github.io/lanes-play/docs.html";
 
@@ -59,6 +60,7 @@ export function Guide(): JSX.Element {
         <span class="label">{page.section}</span>
         <h3>{page.title}</h3>
         <div dangerouslySetInnerHTML={{ __html: page.html }} />
+        <WikiArticle id={page.id} title={page.title} />
         <div class="row">
           {step(pages[i - 1], "Back")}
           {step(pages[i + 1], "Next")}
@@ -79,9 +81,34 @@ export function Guide(): JSX.Element {
           enterKeyHint="search"
           onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
         />
+        <WikiDoor />
       </div>
       {body}
     </Panel>
+  );
+}
+
+/** The wiki, at the head of Help: its own window, the same one each press (wikilink.ts). None when the build can't reach it. */
+function WikiDoor(): JSX.Element | null {
+  const link = wikiLinkProps();
+  if (!link) return null;
+  return (
+    <a class="btn sm helpwiki" {...link} {...help("guide.wiki")}>
+      Wiki
+    </a>
+  );
+}
+
+/** Under a Guide page: its article in the wiki, which opens with the same words and goes on from there. */
+function WikiArticle({ id, title }: { id: string; title: string }): JSX.Element | null {
+  const link = wikiLinkProps(id);
+  if (!link) return null;
+  return (
+    <p class="helparticle">
+      <a {...link} {...help("guide.article", { arg: title })}>
+        Read the full article
+      </a>
+    </p>
   );
 }
 
@@ -113,13 +140,15 @@ function Front({ topics, go }: { topics: HelpTopic[]; go: (id: string) => void }
               ))}
           </div>
         ))}
-        <p class="muted small">
-          Every page on one screen:{" "}
-          <a href={DOCS_URL} target="_blank" rel="noopener" {...help("guide.docs")}>
-            the LANES docs
-          </a>
-          .
-        </p>
+        {wikiLinkProps() ? null : (
+          <p class="muted small">
+            Every page on one screen:{" "}
+            <a href={DOCS_URL} target="_blank" rel="noopener" {...help("guide.docs")}>
+              the LANES docs
+            </a>
+            .
+          </p>
+        )}
       </details>
     </>
   );
