@@ -30,6 +30,7 @@ import { CompanyStandingCard } from "../Standing.js";
 import { WINDOWS } from "../../copy-windows.js";
 import { reputationLine } from "../../reputationui.js";
 import { deferredConfirmLine, deferredWeekLine } from "../../ruleslines.js";
+import { WeeksAllThree } from "../NearGoals.js";
 
 const crowdWord = (r: number): string => (r >= 1.5 ? "crowded" : r >= 1.1 ? "busy" : r >= 0.75 ? "fair share" : "wide open");
 
@@ -472,6 +473,7 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
       ) : (
         <p class="muted small">{HQ.recordsNone}</p>
       )}
+      <WeeksAllThree c={c} />
     </Card>
   );
 }

@@ -32,6 +32,7 @@ import { heldBackFor, heldRowLine, type HeldRow } from "../../owedui.js";
 import { biggestCost, goalDrift, goalMove, goalMoveLine, nearerGoal, nextGoal, pace, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
 import { Rig } from "../Loop.js";
 import { openTruckRow } from "../FirstTruckCard.js";
+import { NearGoals } from "../NearGoals.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -511,6 +512,7 @@ export function Money(): JSX.Element {
           </p>
         ))}
       </Card>
+      <NearGoals />
       <NextTruck />
       {/* R10: the last month's report, for a week after its close: a fold whose line is the month's own heading. */}
       {lastMonth ? (

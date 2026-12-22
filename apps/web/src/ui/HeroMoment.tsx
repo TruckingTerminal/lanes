@@ -23,6 +23,7 @@ import { CityPicture } from "./CityPicture.js";
 import { Julia } from "./Walkthrough.js";
 import { watchReserveLanding } from "./ReserveCard.js";
 import { watchTrophies } from "../trophymoment.js";
+import { watchGoals } from "./NearGoals.js";
 
 /**
  * A hero moment (the menu system §1.3, §2.2): a 16:9 painting over a dimmed screen, only for moments, never a working
@@ -391,6 +392,7 @@ export function HeroMoment(): JSX.Element | null {
   watchReserveLanding(); // UX next-screens §3.8: a withdrawal landing in cash is a toast, once
   // A trophy just won (trophies.ts): its moment once, when the screen is free.
   watchTrophies(hero === null && !S.delivered && S.confirm === null);
+  watchGoals(hero === null && !S.delivered && S.confirm === null);
   if (!hero) return <StepCard />;
   const h = hero;
   return (

@@ -191,6 +191,18 @@ export function weekSoFar(w: World, c: Company): { inFd: number; outFd: number }
   return { inFd: Math.max(0, now.inFd - start.inFd), outFd: Math.max(0, now.outFd - start.outFd) };
 }
 
+/**
+ * In and out over the days [fromDay, toDay), counted as weekSoFar counts them (toDay past now reads to now): a week already
+ * closed, read after its close. Null before the books begin.
+ */
+export function flowsBetween(w: World, c: Company, fromDay: number, toDay: number): { inFd: number; outFd: number } | null {
+  const pts = pointsOf(w, c);
+  if (!pts.length) return null;
+  const a = cumAt(pts, fromDay);
+  const b = cumAt(pts, Math.min(toDay, w.t / w.cfg.time.gameMinutesPerDay));
+  return { inFd: Math.max(0, b.inFd - a.inFd), outFd: Math.max(0, b.outFd - a.outFd) };
+}
+
 /** What the company kept a week over the last four weeks (fewer for a young one); null under a week of books. */
 export function pace(w: World, c: Company): { perWeekFd: number; weeks: number } | null {
   const pts = pointsOf(w, c);
