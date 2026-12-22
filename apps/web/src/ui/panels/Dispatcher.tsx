@@ -24,6 +24,7 @@ import { ASSETS } from "../../mapart.js";
 import { Loop } from "../Loop.js";
 import { nextRoundHour } from "../../logic.js";
 import { oddsWords } from "../../rolling.js";
+import { RoundLast } from "../RoundLine.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 /**
@@ -362,7 +363,7 @@ export function DispatcherCard(): JSX.Element {
         <DeskFace file={face} size={40} />
         <span class="deskwho">
           <span class="label">{COCKPIT.dispatcher}</span> <b>{name}</b> <span class={cls("chip", on ? "good" : "muted")}>{on ? COCKPIT.on : COCKPIT.off}</span>
-          <span class="small displast">{on ? `${COCKPIT.nextRound(nextRoundHour())} · ${lastDid(w, c) ?? COCKPIT.nothingYet}` : COCKPIT.offLine}</span>
+          {on ? <RoundLast w={w} c={c} lead={COCKPIT.nextRound(nextRoundHour())} last={lastDid(w, c) ?? COCKPIT.nothingYet} /> : <span class="small displast">{COCKPIT.offLine}</span>}
         </span>
       </summary>
       {/* The desk: the dispatcher's face and name, the switch, and what each truck gets from it next. */}

@@ -1,7 +1,9 @@
 import type { Equipment } from "@lanes/config";
-import { dayOf, dispatchLogOf, reputationFactor, type Company, type World } from "@lanes/engine";
+import { dayOf, reputationFactor, type Company, type World } from "@lanes/engine";
 import { intelRows, monthKept, ranked, type IntelRow, type IntelSort } from "./intel.js";
 import { fdFull, grouped, plural, shortDate } from "./format.js";
+import { ROUNDLINE } from "./copy-round.js";
+import { takers } from "./roundresult.js";
 
 /**
  * Ranks (ui/panels/Ranks.tsx): the player's place among the carriers in one of Intel's three races, the stretch of the
@@ -312,18 +314,17 @@ export function rivalNow(w: World, c: Company, race: Race, kept: Kept | null): {
 }
 
 /**
- * One line on what the rival did lately, where the world holds it: the newest load the player's own bid lost to it (the
- * dispatcher's log), else a load it is hauling out of the player's home city now. Null when there is neither.
+ * One line on what the rival did lately, where the world holds it: the loads the player's dispatcher bid on that it took
+ * (roundresult.ts takers, over the dispatcher's log), how many since when and the newest's lane, else a load it is hauling
+ * out of the player's home city now. Null when there is neither.
  */
 export function rivalLately(w: World, c: Company, rival: Company): string | null {
-  const log = dispatchLogOf(w, c.id);
-  for (let i = log.length - 1; i >= 0; i--) {
-    const e = log[i]!;
-    if (e.kind !== "bid" || e.result !== "lost" || e.lostTo?.companyId !== rival.id) continue;
-    const from = e.fromPlace !== undefined ? w.net.places[e.fromPlace]?.name : undefined;
-    const to = e.toPlace !== undefined ? w.net.places[e.toPlace]?.name : undefined;
-    const lane = from && to ? `, ${from} to ${to}` : "";
-    return `Took a load you bid on${lane}, ${shortDate(dayOf(e.t, w.cfg))}.`;
+  const took = takers(w, c).find((x) => x.companyId === rival.id);
+  if (took) {
+    const e = took.last;
+    const from = (e.fromPlace !== undefined ? w.net.places[e.fromPlace]?.name : undefined) ?? null;
+    const to = (e.toPlace !== undefined ? w.net.places[e.toPlace]?.name : undefined) ?? null;
+    return took.n >= 2 ? ROUNDLINE.ranksMany(took.n, shortDate(dayOf(took.firstT, w.cfg)), from, to) : ROUNDLINE.ranksOne(shortDate(dayOf(e.t, w.cfg)), from, to);
   }
   let n = 0;
   for (const l of w.loads.values()) if (l.carrierId === rival.id && l.origin === c.homeHub && (l.status === "assigned" || l.status === "inTransit")) n++;

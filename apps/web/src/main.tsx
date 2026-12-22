@@ -21,6 +21,7 @@ import { H } from "./handlers.js";
 import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./live.js";
 import { checkAttention, checkIdleAlerts, needs, pauseForIdle, settleHandBids } from "./logic.js";
 import { pauseForCall } from "./yourcall.js";
+import { noteRound } from "./roundresult.js";
 import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
 import { PAY_QUEUE_MAX, payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
@@ -874,6 +875,7 @@ function observe(s: Session): void {
   }
   if (w.t === f.lastT) return;
   if (s === S.game) settleHandBids(s);
+  noteRound(s);
   // Julia on named changes (iuliia-lines.md): a truck rolling or waiting for its first load, wear past the rebuild line,
   // a shoulder night on a load of the player's own, the first thing waiting, cash below zero, the first invoice on an owned
   // truck, the safety rating moving, the policy renewing, a driver turning restless. The first look only sets a baseline.

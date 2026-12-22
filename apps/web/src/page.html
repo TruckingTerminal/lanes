@@ -2803,6 +2803,13 @@ html[data-motion="calm"] .card.yourcall { animation: yc-fade 120ms ease-out both
 html[data-motion="full"] .ycwhy { animation: yc-fade 150ms ease-out both; }
 @keyframes yc-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @keyframes yc-fade { from { opacity: 0; } to { opacity: 1; } }
+/* wave 9: the round */
+/* The dispatcher's summary with a round line: the line wraps and is never cut (the name's clamp lets go). */
+.dispfold > summary .deskwho:has(.dispround) { display: block; -webkit-line-clamp: unset; overflow: visible; }
+html[data-motion="full"] .dispround { animation: stamp-fade 160ms ease-out both; }
+html[data-motion="calm"] .dispround { animation: stamp-fade 120ms ease-out both; }
+/* The won count is one or two digits: no room held for it, so "won 1 of 2" keeps its spaces. */
+.dispround .countup { min-width: 0 !important; }
 </style>
 <div id="app"></div>
 <!--APP-->
