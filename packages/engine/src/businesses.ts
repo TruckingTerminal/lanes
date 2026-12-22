@@ -12,6 +12,7 @@
  *   (road service), and parking that cuts a resting truck's idling to a quarter for a nightly fee.
  */
 import { layerBlock } from "./ladder.js";
+import { closedHubRefusal } from "./openMap.js";
 import { dayOf } from "./clock.js";
 import { clamp } from "./economics.js";
 import { payAssetUsd, priceIndex } from "./items.js";
@@ -94,6 +95,8 @@ export function buyBusiness(w: World, c: Company, kind: HubBusinessKind, hubId: 
   }
   const hub = w.net.hubs.findIndex((h) => h.id === hubId);
   if (hub < 0) return "unknown hub";
+  const shut = closedHubRefusal(w, hubId); // freight.openMap: nothing is bought at a closed hub
+  if (shut) return shut;
   const spec = w.cfg.businesses.kinds[kind];
   if (businessesAt(w, hub, kind).length >= spec.perHub) return "no room for another at this hub";
   const price = businessPriceFd(w, kind);

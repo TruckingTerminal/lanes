@@ -1,6 +1,8 @@
 import type { Equipment, FacilityType } from "@lanes/config";
 import { HUB_SEASONS } from "@lanes/data";
 import { clamp } from "./economics.js";
+import { followFactor } from "./followTrucks.js";
+import { hubOpen } from "./openMap.js";
 import type { Facility } from "./types.js";
 import type { World } from "./world.js";
 
@@ -143,19 +145,21 @@ export function planFreight(w: World, day: number): FreightPlan {
   const vol = w.stab.emissionVolMult;
   const hubExpected = w.emission.hubExpectedToday;
   for (let i = 0; i < n; i++) {
+    const follow = followFactor(w, i); // freight.followTrucks and freight.openMap: 0 at a closed hub, else the multiplier (1 when off)
     for (let e = 0; e < EQUIPMENT.length; e++) {
       const k = planIndex(i, e);
       const demand = hubDemandPerRound(w, i, EQUIPMENT[e]!, day);
       const cap = w.cfg.facilities.maxPlayerShareOfHub * demand;
       const player = Math.min(facilityTotal[k]!, cap);
       if (facilityTotal[k]! > cap) scale[k] = cap / facilityTotal[k]!;
-      npcExpected[k] = (demand - player) * vol;
+      npcExpected[k] = (demand - player) * vol * follow;
       hubExpected[i]! += npcExpected[k]!;
     }
   }
   const facilityExpected = new Float64Array(w.facilities.length);
   w.facilities.forEach((f, k) => {
-    facilityExpected[k] = nominal[k]! * scale[planIndex(f.hub, EQUIPMENT.indexOf(f.equipment))]!;
+    const shut = hubOpen(w, f.hub) ? 1 : 0; // freight.openMap: a facility at a closed hub ships nothing (off: 1)
+    facilityExpected[k] = nominal[k]! * scale[planIndex(f.hub, EQUIPMENT.indexOf(f.equipment))]! * shut;
   });
   return { npcExpected, facilityExpected };
 }

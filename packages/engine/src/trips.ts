@@ -16,6 +16,7 @@ import { payLegFuel, roadService, serviceBill, shopAt } from "./businesses.js";
 import { leaveParking, legMile, parkForTheNight, planNight, siteHere, siteInReach, sitesAlong } from "./sites.js";
 import { managerBreakdownMult, managerMaintenanceMult } from "./labor.js";
 import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
+import { noteHaul } from "./workingTrucks.js";
 import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } from "./economics.js";
 import { carryNoLoadClock, clearStop, noLoadClockOn, noteStop, rentCreditOn } from "./dispatcherLimits.js";
 import { noteEmissionCommitment, npcPayKind } from "./emission.js";
@@ -1145,6 +1146,7 @@ function deliver(w: World, truck: Truck, now: number): void {
   const at = arrived;
   // windows.spoilAfterDeadline: a spoiled load is never on time.
   const late = at > deadline || (spoilAfter && spoiled);
+  noteHaul(w, truck, load.miles); // freight.workingTrucks: the delivered load's miles (off: nothing)
   let onTime: number = cfg.miles.onTime.onTime;
   // windows.oneDeadline: no early tier (the producer's choice (c), 2026-11-13): the old due time retires entirely, and the
   // deadline's 35 to 168 hours of slack would make nearly every load "early". On time or late only.

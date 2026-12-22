@@ -15,6 +15,8 @@ import { canMake, windowsOn } from "./windows.js";
 import type { Company, Contract, Load, StandingOrder, Truck } from "./types.js";
 import { crewed, emptyMiles, hubMiles, placeToll, type World } from "./world.js";
 import { placeEndsInRegion, regionMeasure } from "./region.js";
+import { truckWeight, workingTrucksOn } from "./workingTrucks.js";
+import { closedHubRefusal, hubOpen, noOpenDest, openDestWeights } from "./openMap.js";
 
 /**
  * Shipper leverage, local-first tendering and contracts (Jeff's design, 2026-10-28).
@@ -123,11 +125,17 @@ export function contractSlots(w: World, c: Company): number {
   return w.cfg.contracts.direct.enabled ? salesContracts(w, c) : w.cfg.contracts.maxPerCompany;
 }
 
+/**
+ * The loads a week an offer carries: what the shipper wants, at most what the carrier's trucks have room for; with
+ * freight.workingTrucks on (room in working trucks' share, not whole trucks), at most the whole loads of that room.
+ */
+export const offerVolume = (w: World, wanted: number, room: number): number => Math.min(wanted, workingTrucksOn(w) ? Math.floor(room) : room);
+
 /** Direct freight: the loads a week this carrier's own trucks of this trailer can still take on (no limit when off). */
 export function contractRoom(w: World, c: Company, eq: Equipment): number {
   if (!w.cfg.contracts.direct.enabled) return Infinity;
   let trucks = 0;
-  for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.trailer === eq && t.status !== "retired" && t.status !== "listed" && t.status !== "parked") trucks++;
+  for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.trailer === eq && t.status !== "retired" && t.status !== "listed" && t.status !== "parked") trucks += truckWeight(w, t); // freight.workingTrucks: 1 when off
   const held = w.contracts.filter((k) => k.carrierId === c.id && k.equipment === eq && (k.status === "active" || k.status === "offered")).reduce((s, k) => s + k.loadsPerWeek, 0);
   return trucks * w.cfg.contracts.direct.loadsPerTruckWeek - held;
 }
@@ -177,7 +185,10 @@ export function weeklyContracts(w: World): void {
       endContract(w, c);
       if (c.acceptance >= k.renewAbove) logbookCount(carrier, "contractsKept");
       const rated = c.acceptance >= k.renewAbove ? contractRatingBlock(w, carrier) : null;
-      if (rated) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; the shipper isn't renewing with ${rated}.`, "bad");
+      // freight.openMap: no new term from or to a closed hub.
+      const shut = closedEnd(w, c);
+      if (shut) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; there's no new term: ${shut}`, "info");
+      else if (rated) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; the shipper isn't renewing with ${rated}.`, "bad");
       else if (c.acceptance >= k.renewAbove) {
         const rate = contractRate(w, c.origin, c.dest, c.equipment);
         offer(w, carrier, c.origin, c.dest, c.equipment, c.originPlace, c.destPlace, c.loadsPerWeek, rate, c.dedicated === true);
@@ -204,13 +215,14 @@ export function weeklyContracts(w: World): void {
   // or not, the higher tier first; the rest as before. Off, nobody.
   const callers = standingOn(w) ? standingIndex(w, cfg.standing.perks.contractTier) : null;
   for (let m = 0; m < w.net.hubs.length; m++) {
+    if (!hubOpen(w, m)) continue; // freight.openMap: a closed market's shippers offer nothing
     const top = callers?.get(m);
     const tierOf = top ? new Map(top.map((x) => [x.c.id, x.tier])) : null;
     const locals = w.companies.filter((c) => c.role === "carrier" && c.authority.status === "active" && c.liquidatingSince === null && (isLocal(w, c, m) || (tierOf?.has(c.id) === true && c.localBanUntilDay <= day)) && activeContracts(w, c.id).length + offeredContracts(w, c.id).length < contractSlots(w, c) && contractRatingBlock(w, c) === null);
     if (locals.length === 0) continue;
     for (const eq of EQUIPMENT) {
       // Only carriers that run this trailer.
-      const fit = locals.filter((c) => w.trucksByCompany.get(c.id)!.some((t) => t.trailer === eq && t.status !== "retired" && t.status !== "listed") && contractRoom(w, c, eq) >= 1);
+      const fit = locals.filter((c) => w.trucksByCompany.get(c.id)!.some((t) => t.trailer === eq && t.status !== "retired" && t.status !== "listed" && truckWeight(w, t) > 0) && contractRoom(w, c, eq) >= 1); // freight.workingTrucks: a truck of weight 0 doesn't make a carrier fit
       if (fit.length === 0) continue;
       const share = localShare(w, m, eq);
       // Expected offers this week; the fraction is a draw, so a market with one local carrier still sees offers.
@@ -222,7 +234,8 @@ export function weeklyContracts(w: World): void {
         .map((c) => ({ c, s: c.reputation * (0.5 + 0.5 * c.tenderAcceptance) * (activeContracts(w, c.id).length === 0 ? k.newcomerBoost : 1) + rng.next() * 0.1 }))
         .sort((a, b) => (tierOf ? (tierOf.get(b.c.id) ?? 0) - (tierOf.get(a.c.id) ?? 0) : 0) || b.s - a.s || a.c.id - b.c.id)
         .slice(0, n);
-      const weights = laneDestWeights(cfg, w.net, m, eq);
+      const weights = openDestWeights(w, m, laneDestWeights(cfg, w.net, m, eq)); // freight.openMap: none to a closed hub (off: the weights)
+      if (noOpenDest(w, weights)) continue;
       const lanes = w.net.lanesFrom[m]!;
       for (const { c } of ranked) {
         if (lanes.length === 0) break;
@@ -240,7 +253,7 @@ export function weeklyContracts(w: World): void {
         // Direct freight: a sales rep wins a better rate, and the volume fits what the fleet can haul.
         const rate = contractRate(w, m, lane.dest, eq) * (k.direct.enabled ? 1 + salesRatePremium(w, c) : 1);
         if (!(rate > 0)) continue;
-        offer(w, c, m, lane.dest, eq, originPlace, destPlace, Math.min(rng.int(k.loadsPerWeek[0], k.loadsPerWeek[1]), contractRoom(w, c, eq)), rate);
+        offer(w, c, m, lane.dest, eq, originPlace, destPlace, offerVolume(w, rng.int(k.loadsPerWeek[0], k.loadsPerWeek[1]), contractRoom(w, c, eq)), rate);
       }
     }
   }
@@ -256,6 +269,7 @@ export function weeklyContracts(w: World): void {
 function dedicatedOffers(w: World, day: number): void {
   const p = w.cfg.standing.perks;
   for (const [hub, list] of standingIndex(w, p.dedicatedTier)) {
+    if (!hubOpen(w, hub)) continue; // freight.openMap: no dedicated lane from a closed hub
     for (const { c } of list) {
       const s = scorecard(w, c, hub);
       if (!s || (s.dedicatedDay !== undefined && day - s.dedicatedDay < p.dedicated.reofferDays)) continue;
@@ -263,14 +277,14 @@ function dedicatedOffers(w: World, day: number): void {
       if (activeContracts(w, c.id).length + offeredContracts(w, c.id).length >= contractSlots(w, c) || contractRatingBlock(w, c) !== null) continue;
       const pick = busiestLane(s);
       const lane = pick ? w.net.lanesFrom[hub]!.find((l) => l.id === pick.laneId) : undefined;
-      if (!pick || !lane) continue;
+      if (!pick || !lane || !hubOpen(w, lane.dest)) continue; // freight.openMap: nor to one
       const eq = pick.equipment;
-      if (!w.trucksByCompany.get(c.id)!.some((t) => t.trailer === eq && t.status !== "retired" && t.status !== "listed")) continue;
+      if (!w.trucksByCompany.get(c.id)!.some((t) => t.trailer === eq && t.status !== "retired" && t.status !== "listed" && truckWeight(w, t) > 0)) continue; // freight.workingTrucks: a truck of weight 0 doesn't make a carrier fit
       const room = contractRoom(w, c, eq);
       if (room < 1) continue;
       const rate = contractRate(w, hub, lane.dest, eq, true) * (w.cfg.contracts.direct.enabled ? 1 + salesRatePremium(w, c) : 1);
       if (!(rate > 0)) continue;
-      offer(w, c, hub, lane.dest, eq, PLACE_OF_HUB[hub]!, PLACE_OF_HUB[lane.dest]!, Math.min(p.dedicated.loadsPerWeek, room), rate, true);
+      offer(w, c, hub, lane.dest, eq, PLACE_OF_HUB[hub]!, PLACE_OF_HUB[lane.dest]!, offerVolume(w, p.dedicated.loadsPerWeek, room), rate, true);
       s.dedicatedDay = day;
       standingStats(w).dedicatedOffered++;
     }
@@ -317,8 +331,17 @@ export function contractRatingBlock(w: World, c: Company): string | null {
   return null;
 }
 
+/** freight.openMap: the refusal for a contract from or to a closed hub; null when both ends are open (always, with the switch off). */
+function closedEnd(w: World, k: Contract): string | null {
+  const end = !hubOpen(w, k.origin) ? k.origin : !hubOpen(w, k.dest) ? k.dest : -1;
+  return end < 0 ? null : closedHubRefusal(w, w.net.hubs[end]!.id);
+}
+
 export function acceptOffer(w: World, c: Company, contract: Contract): string | null {
   if (contract.carrierId !== c.id || contract.status !== "offered") return "that offer isn't yours to take";
+  // freight.openMap: no contract from or to a closed hub is taken.
+  const shut = closedEnd(w, contract);
+  if (shut) return shut;
   const rated = contractRatingBlock(w, c);
   if (rated) return `shippers don't sign contracts with ${rated}`;
   const slots = contractSlots(w, c);

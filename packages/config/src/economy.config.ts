@@ -469,6 +469,42 @@ export const economyConfig = {
     // reference, and a quiet lane fades to its hub, a quiet hub to the reference. priorClears replaces the five-clear gate.
     // The table changes meaning, so it resets when the switch turns.
     clearsNear: { halfLifeDays: 0, priorClears: 5, ratio: false },
+    // A truck counts as capacity by its work (engine workingTrucks.ts; off: every truck counts 1). Where the engine counts
+    // trucks as capacity (trucks in service, the idle trucks in a hub's load-to-truck ratio, the open-load surplus, contract
+    // room and the carriers fit for an offer, the idle trucks by hub), a company's truck counts 1 with a load in hand, else
+    // its loaded miles delivered in the last `days` days over `barMiles`, at most 1. Set once a day, before the day's
+    // metrics close; a truck new to its company counts from its first load in hand.
+    workingTrucks: { enabled: false, days: 30, barMiles: 2000 },
+    // NPC shippers post in step with the trucks at work (engine followTrucks.ts; off: as before). Once a game day, at the
+    // day's end, one national multiplier on NPC shippers' expected loads is set; before the first day's end it is 1. The
+    // target is perTruckDay loads a day for each counted truck (every company truck in service, by its working-truck
+    // weight), swung by a cycle of cycleDays days and cycleAmp either side, then held inside `band` (with these values the
+    // band's top clips the swing: the target sits at 1.25 for about 46% of the cycle, averages about 1.11 and runs from
+    // 0.84 to 1.25). The wanted multiplier is the target's loads over `base`, the NPC loads a day the open hubs would post
+    // at multiplier 1 before seasons, the sector, weather, the cycle feed and the emission's volume lever, which multiply
+    // on top in planFreight. The floor and the caps act on the multiplier, not on the loads posted: each day it moves
+    // toward the wanted one by at most growthCapPerMonth or fallCapPerMonth over daysPerMonth (compounded over a 30-day
+    // month, at most about +28% or -22%), takes it at once on its first day, and is never under minLoadsDay / base. So
+    // the loads posted can be under minLoadsDay when those later factors are under 1; a city that opens adds its share to
+    // `base` and its loads at once, the multiplier unchanged; and a move of the stabilizer's volume dial or the
+    // player-base scale (both inside `base`) reaches the loads at once and is worked back at the caps' pace.
+    followTrucks: {
+      enabled: false,
+      perTruckDay: 1.2,
+      band: [0.55, 1.25] as readonly [number, number],
+      cycleAmp: 0.3,
+      cycleDays: 180,
+      minLoadsDay: 40,
+      growthCapPerMonth: 0.25,
+      fallCapPerMonth: 0.25,
+    },
+    // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
+    // first day. A closed hub posts and receives no NPC or facility freight; no company is based there; nothing is bought
+    // there; no truck runs empty there; no contract or dedicated lane from or to it is offered, taken, tendered or
+    // renewed. Once a game day the counted trucks over the open hubs join a window; when the window holds windowDays days
+    // and its mean is over trucksPerHub, the closed hub nearest by road to an open one opens and the window starts again.
+    // A hub never closes.
+    openMap: { enabled: false, start: ["DAL", "HOU", "MEM", "ATL"] as readonly string[], trucksPerHub: 25, windowDays: 28 },
   },
 
   // §Rates, demand and the scaled fuel engine
@@ -2736,6 +2772,12 @@ export const economyConfig = {
     // `startDay`, rule bots standing in for new players (strategy "wave:…"; the dial never touches them). The beta admits
     // no newcomers otherwise (token.newCompanies runs after launch), so the wave's twelve carry the normal two.
     wave: { enabled: false, startDay: 140, weeks: 8, perWeek: 12 },
+    // The companies a world opens with (apps/web game.ts newWorld). Off: every world opens with the rule bots' population.
+    // On: the shared world opens with no company run by the game, and a private test world with `standIns` one-truck
+    // carriers run by the rule bots, spread evenly over the hubs a company may start at on the first day; and no company
+    // run by the game joins later: not the newcomers (token.newCompanies), the join wave, the population dial's entrants
+    // or the sybil clusters (adversaries), whatever their own switches say.
+    humansOnly: { enabled: false, standIns: 20 },
   },
 
   // The hub card's season line (studio/reviews/economy-first-board.md): this block only feeds the hub card, never the sim.

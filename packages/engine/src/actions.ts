@@ -4,6 +4,7 @@ import { buyLogbookBoost } from "./logbook.js";
 import { fitSecurity, hireCrew, postBounty } from "./robbery.js";
 import { scaleDiscount } from "./scale.js";
 import { acceptOffer, acceptTender, declineOffer, filesForOpening, mayTake, rejectTender } from "./contracts.js";
+import { closedHubRefusal } from "./openMap.js";
 import { addParking, buyBusiness, buyTruckStop, serviceBill, setParkingPrice, setShopMarkup } from "./businesses.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { chargeNewEquipmentTax, newEquipmentTaxFd, newEquipmentTaxLive, newPartsOf } from "./newEquipmentTax.js";
@@ -1102,6 +1103,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "reposition_truck": {
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
+      const shutTo = closedHubRefusal(w, action.hubId); // freight.openMap: no truck runs empty to a closed hub
+      if (shutTo) return { ok: false, reason: shutTo };
       // labor.turnWhileEmpty: a truck running empty turns for the new hub now, from where it is (trips.ts turnTruck).
       if (truck.status === "repositioning" && cfg.labor.turnWhileEmpty) {
         const to = w.net.hubs.findIndex((h) => h.id === action.hubId);
@@ -1211,6 +1214,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (closed) return { ok: false, reason: closed };
       const hub = w.net.hubs.findIndex((h) => h.id === action.hubId);
       if (hub < 0) return { ok: false, reason: "unknown hub" };
+      const shut = closedHubRefusal(w, action.hubId); // freight.openMap: nothing is bought at a closed hub
+      if (shut) return { ok: false, reason: shut };
       if (w.facilitySupply[action.facility] <= 0) return { ok: false, reason: "PoC supply exhausted" };
       if (facilitiesOf(w, company.id).length >= facilityCap(w, company)) return { ok: false, reason: "company facility cap" };
       const price = cfg.facilities.types[action.facility].priceFd;

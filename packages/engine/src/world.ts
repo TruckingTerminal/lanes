@@ -129,6 +129,12 @@ export interface World {
    * facility freight, `n:{hub}` for NPC shippers' freight (batch 7). Absent with windows off.
    */
   winTally?: Record<string, { day: number; taken: number; lost: number }[]>;
+  /** freight.workingTrucks (workingTrucks.ts): each company truck's deliveries in the window and its weight as capacity, made on first use. */
+  workTrucks?: import("./workingTrucks.js").WorkingTrucksState;
+  /** freight.openMap (openMap.ts): which hubs are open, the window of counted trucks and the openings, made on the first daily step. */
+  openMap?: import("./openMap.js").OpenMapState;
+  /** freight.followTrucks (followTrucks.ts): the multiplier on NPC shippers' expected loads and its figures, made on the first daily step. */
+  freightFollow?: import("./followTrucks.js").FreightFollowState;
   /** The public monthly report's tallies and closed months (econMonth.ts): state for the screens, read by no rule. */
   econ?: import("./econMonth.js").EconBook;
   /**

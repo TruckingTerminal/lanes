@@ -94,7 +94,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { businessesOf, businessPriceFd, sitePriceFd, type BusinessKind } from "@lanes/engine";
-import { companyName } from "@lanes/engine";
+import { companyName, hubOpen } from "@lanes/engine";
 import { brokerEntryOn, dueEntrants, openEntrant } from "@lanes/engine";
 import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, ownLoadBlock, partnerOf } from "@lanes/engine";
 import { reserveCapFd, reserveFd, reserveOn } from "@lanes/engine";
@@ -119,6 +119,8 @@ export interface PopulationOptions {
   /** Small fleets seeded with owned PoC equipment. */
   fleets: number;
   brokers: number;
+  /** The free owner-operators' homes, taken in turn from this list (hub ids); absent: drawn from the starter hubs by size. */
+  homes?: readonly string[];
 }
 
 /** How a carrier bot prices bids; `value` moves with its win rate. */
@@ -408,8 +410,13 @@ function brokerOrders(strategy: Strategy, rng: Rng): StandingOrder[] {
 }
 
 /** New companies start at the 10 starter hubs, weighted by hub size. */
+/**
+ * A starter hub drawn by size: the home of a company the game makes. With freight.openMap on, from the open starters
+ * only (the same list, and so the same draw, with it off).
+ */
 function starterHub(w: World, rng: Rng): string {
-  const starters = w.net.starterIdx;
+  const open = w.net.starterIdx.filter((i) => hubOpen(w, i));
+  const starters = open.length > 0 ? open : w.net.starterIdx;
   return w.net.hubs[starters[rng.weighted(starters.map((i) => w.net.hubs[i]!.weight))]!]!.id;
 }
 
@@ -467,7 +474,7 @@ export function populate(w: World, o: PopulationOptions): void {
     // A farmer (config adversaries): drawn only when the adversaries are on, so the base world is unchanged.
     const farmer = adv.enabled && adv.farmerShare > 0 && rng.next() < adv.farmerShare;
     if (farmer) makeFarmer(profile, false);
-    const home = starterHub(w, rng);
+    const home = o.homes && o.homes.length > 0 ? o.homes[i % o.homes.length]! : starterHub(w, rng);
     const c = formCompany(w, {
       name: companyName(w, "oo", home),
       role: "carrier",
@@ -553,8 +560,9 @@ export function populate(w: World, o: PopulationOptions): void {
     // How carefully it picks carriers (fraud.ts): open, standard or strict.
     c.vetting = rng.weighted(w.cfg.fraud.botBrokerVetting) as 0 | 1 | 2;
   }
-  // Sybil clusters (config adversaries): one actor across many free-path wallets, every one a farmer.
-  if (adv.enabled) {
+  // Sybil clusters (config adversaries): one actor across many free-path wallets, every one a farmer. None in a world of
+  // people's companies (population.humansOnly).
+  if (adv.enabled && gameJoins(w)) {
     for (let k = 0; k < adv.sybil.clusters; k++) {
       const home = starterHub(w, rng);
       for (let j = 0; j < adv.sybil.wallets; j++) {
@@ -569,6 +577,12 @@ export function populate(w: World, o: PopulationOptions): void {
   }
   w.aiFleetStart = aiFleet(w);
 }
+
+/**
+ * Whether companies run by the game may join a world: the newcomers, the join wave, the population dial's entrants and
+ * the sybil clusters. Not in a world of people's companies (population.humansOnly), whatever the other switches say.
+ */
+const gameJoins = (w: World): boolean => w.cfg.population.humansOnly?.enabled !== true;
 
 /** Trucks run by AI companies (every company but the humans, whose strategy is "player:…"). */
 function aiFleet(w: World): number {
@@ -676,7 +690,8 @@ function runDial(w: World, today: number): void {
     }
     weak.sort((a, b) => a.profit - b.profit || a.c.id - b.c.id);
     for (const { c } of weak.slice(0, k.windDownPerWeek)) startWindDown(w, c);
-  } else if (s === "over") {
+  } else if (s === "over" && gameJoins(w)) {
+    // population.humansOnly: no entrant joins a world of people's companies.
     for (let i = 0; i < k.entrantsPerWeek; i++) {
       const strategy = STRATEGIES[rng.int(0, STRATEGIES.length - 1)]!;
       const profile = carrierProfile(strategy, rng);
@@ -1689,9 +1704,10 @@ export const ruleBotHook: DailyAgentHook = (w) => {
   const burnPressure = daysUntilLock(w) <= 45 ? 3 : holdingCostApplies(w) ? 2 : 1;
   const outlooks: Outlooks = new Map();
   const live = tokenLive(w);
-  if (live && dayOf(w.t, cfg) % 7 === 0) admitNewcomers(w);
-  // The join wave (population.wave, a batch scenario) and the population dial (population.dial).
-  if (cfg.population.wave.enabled) admitWave(w, dayOf(w.t, cfg));
+  // population.humansOnly: no company run by the game joins after the opening, by any of these ways (gameJoins).
+  if (live && dayOf(w.t, cfg) % 7 === 0 && gameJoins(w)) admitNewcomers(w);
+  // The join wave (population.wave, a batch scenario) and the population dial (population.dial; its entrants only).
+  if (cfg.population.wave.enabled && gameJoins(w)) admitWave(w, dayOf(w.t, cfg));
   if (dialOn(w) && dayOf(w.t, cfg) % 7 === 0) runDial(w, dayOf(w.t, cfg));
   if (brokerEntryOn(w)) openBrokerEntrants(w); // brokerRisk.entry: the brokerages founded lagDays ago open
   // Adversaries (config adversaries): the speculators' wallets come with the launch, then trade daily. With the

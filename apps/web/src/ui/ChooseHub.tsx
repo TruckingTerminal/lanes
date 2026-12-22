@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { hubs as HUBS } from "@lanes/data";
+import { closedHubRefusal } from "@lanes/engine";
 import { defaultName, FIRST_ENTRY, HUB_CARD, NAMING, STARTERS } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { cls, fd } from "../format.js";
@@ -34,7 +35,19 @@ export function choosing(): boolean {
   return g.writer && !!S.platform.uid && !g.pending().some((r) => r.a.type === "join");
 }
 
-const isStarter = (id: string): boolean => HUBS.some((h) => h.id === id && h.isStarter);
+/** A starter hub, open or not. */
+const anyStarter = (id: string): boolean => HUBS.some((h) => h.id === id && h.isStarter);
+/** A hub the map hasn't opened yet (freight.openMap; none with the map off). */
+const isClosed = (id: string): boolean => !!S.game && closedHubRefusal(S.game.w, id) !== null;
+/** A hub a company may start at now: a starter hub, and open (every starter with the map off). */
+const isStarter = (id: string): boolean => anyStarter(id) && !isClosed(id);
+/** What a closed hub's card says (freight.openMap): a starter names the open starters; any other hub, no freight yet. */
+function closedLine(id: string, name: string): string | null {
+  const g = S.game;
+  if (!g || !isClosed(id)) return null;
+  if (!anyStarter(id)) return NAMING.closedCity(name);
+  return NAMING.closedStarter(name, g.w.net.starterIdx.filter((i) => isStarter(g.w.net.hubs[i]!.id)).map((i) => g.w.net.hubs[i]!.name));
+}
 /**
  * The three ringed hubs: the starters with the best freight right now (hubcard.ts rankStarters), ranked once when the
  * choice opens and kept for it, so the rings don't move under the player's thumb.
@@ -189,8 +202,9 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
   // Julia on a card's first opening (iuliia-lines.md, first entry): a thin month first, else ringed, starter or neither.
   useEffect(() => {
     const thin = seasonReading(w, hub) < w.cfg.ui.season.thinUnder;
+    const closed = isClosed(w.net.hubs[hub]!.id);
     // Opened from All hubs, its line ("sorted by today's freight") gives way to the card's own.
-    iuliiaFirstOver("hub:all", thin ? "hub:thin" : ringedHubs().includes(hub) ? "hub:ringed" : starter ? "hub:starter" : "hub:other", `hub:${hub}`);
+    iuliiaFirstOver("hub:all", closed ? "hub:closed" : thin ? "hub:thin" : ringedHubs().includes(hub) ? "hub:ringed" : starter ? "hub:starter" : "hub:other", `hub:${hub}`);
   }, [hub]);
   const group = (title: string, lines: string[]) => (
     <Card title={title}>
@@ -221,7 +235,7 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
             {HUB_CARD.startHere}
           </Btn>
         ) : (
-          <span class="muted small">{NAMING.notStarter(f.name)}</span>
+          <span class="muted small">{closedLine(w.net.hubs[hub]!.id, f.name) ?? NAMING.notStarter(f.name)}</span>
         )}
       </div>
     </div>

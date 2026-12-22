@@ -367,6 +367,11 @@ export const NAMING = {
   opening: "Opening your authority…",
   /** A hub that can't be a home (the engine lets only the starter hubs be one, game.ts joinCompany). */
   notStarter: (hub: string) => `${hub} is a fine place to deliver to, not yet a place to live. The ringed cities are.`,
+  /** A starter hub the map hasn't opened yet (freight.openMap), with the starters that are open. */
+  closedStarter: (hub: string, open: string[]) =>
+    `${hub} isn't open yet. The map opens one city at a time, the next once the trucks crowd the open ones. You can start in ${open.length > 1 ? `${open.slice(0, -1).join(", ")} or ${open.at(-1)}` : open[0]} today.`,
+  /** Any other hub the map hasn't opened yet: no freight in or out. */
+  closedCity: (hub: string) => `${hub} isn't open yet: no freight in or out until the map gets here. Deliver to the open cities for now.`,
 };
 
 export const ARRIVAL = {
@@ -1112,6 +1117,7 @@ export const IULIIA_SAY: Record<string, readonly string[]> = {
   "hub:ringed": ["One of the three starting hubs with the most freight right now. Read the costs before the character.", "Ringed for a reason: freight leaves here for a new carrier."],
   "hub:starter": ["You may start here. Whether you should is what the card is for.", "Every city has a character. Look at what it costs to live with it."],
   "hub:other": ["A fine place to deliver to. For a home, look at the rings."],
+  "hub:closed": ["Closed for now: no freight in or out yet. It opens once the cities next door get crowded.", "Chairs still on the tables here. The map opens the next city when the open ones fill up."],
   "hub:board": ["Look, don't touch: these are someone else's loads until you live here.", "Read the ceilings. Those are what shippers pay a stranger."],
   "hub:all": ["Sorted by today's freight. Today's, not forever's."],
   "hub:thin": ["Thin this month. My grandmother planted in May anyway; she also had a pension."],

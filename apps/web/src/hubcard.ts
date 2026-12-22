@@ -1,4 +1,4 @@
-import { dayOf, EQUIPMENT, marketMood, garagingOf, homeCrowding, hubTheftRisk, localShare, planIndex, reloadOdds, type World } from "@lanes/engine";
+import { dayOf, EQUIPMENT, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadOdds, type World } from "@lanes/engine";
 import { hubs as HUBS } from "@lanes/data";
 import { starterBreakEven } from "./breakeven.js";
 import { keepNote } from "./books.js";
@@ -88,8 +88,8 @@ export function seasonReading(w: World, hub: number): number {
 /** How many rounds' readings the rolling mean has for a hub so far. */
 export const seasonRounds = (w: World, hub: number): number => history.get(w)?.get(hub)?.length ?? 0;
 
-/** The starter hubs (the only ones a company may call home), as world hub indices. */
-export const starterHubs = (w: World): number[] => w.net.hubs.map((h, i) => (HUBS.some((x) => x.id === h.id && x.isStarter) ? i : -1)).filter((i) => i >= 0);
+/** The starter hubs open now (the only ones a company may call home; every starter with freight.openMap off), as world hub indices. */
+export const starterHubs = (w: World): number[] => w.net.hubs.map((h, i) => (HUBS.some((x) => x.id === h.id && x.isStarter) && hubOpen(w, i) ? i : -1)).filter((i) => i >= 0);
 
 /** Takes a reading of every starter hub for the rolling mean (the test world's warm-up calls it after each round). */
 export function sampleStarters(w: World): void {

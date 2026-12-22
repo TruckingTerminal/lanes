@@ -12,6 +12,7 @@ import type { Company, Load, StandingOrder, Truck } from "./types.js";
 import { canMake, dispatchPlan, freeOf, windowsOn, type Free } from "./windows.js";
 import { emptyMiles, hubMiles, placeLegMiles, placeMiles, placeOfHub, placeToll, roadMilesOn, type World } from "./world.js";
 import { homeMiles, placeEndsInRegion } from "./region.js";
+import { truckWeight } from "./workingTrucks.js";
 
 /**
  * A truck that sits (dispatcher.limits.repositionPays, and the page's selectors for a truck that sits): which loads pay a
@@ -374,7 +375,7 @@ export function payingMoves(w0: World, c: Company, truck0: Truck, at: SitsAt = s
     best(withinMi) {
       if (!idle) {
         idle = new Map();
-        for (const t of w.trucks) if (t.status === "idle" && t.trailer === truck.trailer) idle.set(t.hub, (idle.get(t.hub) ?? 0) + 1);
+        for (const t of w.trucks) if (t.status === "idle" && t.trailer === truck.trailer) idle.set(t.hub, (idle.get(t.hub) ?? 0) + truckWeight(w, t)); // freight.workingTrucks: 1 when off
       }
       let best: number | null = null;
       let bestValue = -Infinity;

@@ -1,5 +1,36 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — a world of people's companies, three rules and a way to open one, all off by default.
+  freight.followTrucks: once a day one national multiplier on NPC shippers' expected loads is set (1 before the first
+  day's end). Its target is perTruckDay 1.2 loads a day for each counted truck, swung 30% by a 180-day cycle and held
+  inside 0.55-1.25 (the top clips: about 46% of the cycle at 1.25, a mean near 1.11); wanted = target x counted trucks /
+  the open hubs' NPC loads at multiplier 1, before seasons and the emission's volume lever. Each day the multiplier moves
+  toward the wanted one by at most 0.25 over 30 up or down (compounded, about +28% or -22% a month) and is never under
+  40 / those loads. The floor and caps hold the multiplier, not the loads posted: the later factors can put the loads
+  under 40 a day, a city that opens adds its loads at once, and a move of the volume dial or the player-base scale reaches
+  the loads at once and is worked back at the caps' pace.
+  freight.openMap: the world opens at Dallas, Houston, Memphis and Atlanta. A closed city posts and receives no NPC or
+  facility freight; no company is based there; nothing is bought there (facility or business); no truck runs empty there
+  (by hand, by a reposition order or on a stuck truck's way out); no contract or dedicated lane from or to it is
+  offered, taken, tendered or renewed. Once the counted trucks over the open cities average more than 25 over 28 days,
+  the closed city nearest by road to an open one opens.
+  population.humansOnly: the shared world opens with no company run by the game, a test world with 20 one-truck
+  stand-ins run by the rule bots, spread over the open starter cities; no company run by the game joins later, by the
+  newcomers, the join wave, the population dial's entrants or the sybil clusters, whatever their own switches say.
+  The trucks counted are every company truck in service by its working weight (freight.workingTrucks), the stand-ins'
+  included. Nothing is drawn from a world stream; the state (World.openMap, World.freightFollow) travels in the world's
+  checkpoint. With the switches off the ten-day digest is unchanged.
+
+- 2026-12-21 — a truck counts as capacity by its work: an engine rule behind freight.workingTrucks (enabled, days,
+  barMiles; enabled false by default, days 30, barMiles 2000). Where the engine counts trucks as capacity (trucks in
+  service, the idle trucks in a hub's load-to-truck ratio, the open-load surplus, contract room and the carriers fit for a
+  contract offer or a dedicated lane, the idle trucks by hub for an empty run), a company's truck counts 1 with a load in
+  hand, else its loaded miles delivered in the last `days` days over `barMiles`, at most 1. A truck counts 1 until the
+  first daily sweep after it joins a company; a truck new to its company, or moved to another, then counts from its
+  first load in hand; trucks of no company count 1. The weights are set once a day,
+  just before the day's metrics close; nothing is drawn from a world stream; the state (World.workTrucks) travels in the
+  world's checkpoint. With the switch off the ten-day digest is unchanged.
+
 - 2026-12-17 — the producer, on ruleset 0.30.0-phase0.54, the fair turn and the new equipment tax, and on the new
   screens of the same night: live the same night, the empty world restarted on it (d326d3e, page v84), opening at
   day 45.

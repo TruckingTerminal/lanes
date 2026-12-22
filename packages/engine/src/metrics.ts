@@ -6,6 +6,7 @@ import type { Company, Load } from "./types.js";
 import { condition } from "./wear.js";
 import { windowsOn, type PosterKind } from "./windows.js";
 import type { World } from "./world.js";
+import { truckWeight } from "./workingTrucks.js";
 
 /**
  * Burns outside operations — the season close and the real-money layer (buybacks,
@@ -428,7 +429,7 @@ export class MetricsRecorder {
     let inService = 0;
     for (const t of w.trucks) {
       if (t.status === "idle") idle++;
-      if (t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed") inService++;
+      if (t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed") inService += truckWeight(w, t); // freight.workingTrucks: 1 when off
       if (t.lease === "owned" && t.companyId !== 0 && t.status !== "retired") {
         owned++;
         conditionSum += condition(w.cfg, t);

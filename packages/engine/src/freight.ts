@@ -189,6 +189,8 @@ import { startHold } from "./brokerage.js";
 import { aiBroker, brokerKey, brokerUncovered, drawLeadDays, facilityKey, lostMemory, noteNpcPosted, openWindow, readyToday, sameDayMult, tally, windowHoursOf, windowsOn } from "./windows.js";
 import type { World } from "./world.js";
 import { noteBrokerTender } from "./brokerEntry.js";
+import { truckWeight } from "./workingTrucks.js";
+import { hubOpen, noOpenDest, openDestWeights } from "./openMap.js";
 
 /** Destination weights per origin hub and equipment; static, so cached per network. */
 const destWeightCache = new WeakMap<Network, Map<string, number[]>>();
@@ -270,7 +272,7 @@ export function generateRoundFreight(w: World): RoundFreight {
     for (let e = 0; e < E; e++) trucksAt[planIndex(i, e)] = cfg.npc.trucksPerHubWeight * net.hubs[i]!.weight * cfg.freight.equipmentShare[EQUIPMENT[e]!];
   }
   for (const truck of w.trucks) {
-    if (truck.status === "idle" && truck.pricedOutRound !== w.round) trucksAt[planIndex(truck.hub, EQUIPMENT.indexOf(truck.trailer))]!++;
+    if (truck.status === "idle" && truck.pricedOutRound !== w.round) trucksAt[planIndex(truck.hub, EQUIPMENT.indexOf(truck.trailer))]! += truckWeight(w, truck); // freight.workingTrucks: 1 when off
   }
   const [lo, hiRates] = cfg.rates.ratioClamp;
   // Batch 5: while windows are on, the ratio's top is windows.ratioClampTop (the memory's lift reaches further); this one
@@ -548,7 +550,8 @@ export function generateRoundFreight(w: World): RoundFreight {
     if (lanes.length === 0) continue;
     for (let e = 0; e < EQUIPMENT.length; e++) {
       const eq = EQUIPMENT[e]!;
-      const weights = destWeights(cfg, net, i, eq);
+      const weights = openDestWeights(w, i, destWeights(cfg, net, i, eq)); // freight.openMap: none to a closed hub (off: the weights)
+      if (noOpenDest(w, weights)) continue; // freight.openMap: no open market among this one's lanes
       for (let k = 0; k < npcCounts[planIndex(i, e)]!; k++) {
         const lane = lanes[rng.weighted(weights)]!;
         const load = newLoad(lane, eq, refRate(lane, eq));
@@ -577,6 +580,7 @@ export function generateRoundFreight(w: World): RoundFreight {
   // 4. Contract tenders: a load on the contract's lane and places, at spot prices on paper but held for its carrier.
   for (const c of w.contracts) {
     if (c.status !== "active" || rng.next() >= tenderOdds(w, c)) continue;
+    if (!hubOpen(w, c.origin) || !hubOpen(w, c.dest)) continue; // freight.openMap: no tender from or to a closed hub
     const lane = net.lanes[c.laneId]!;
     const load = newLoad(lane, c.equipment, refRate(lane, c.equipment));
     finish(load, 0);
@@ -593,7 +597,9 @@ export function generateRoundFreight(w: World): RoundFreight {
   w.facilities.forEach((f, k) => {
     const lanes = net.lanesFrom[f.hub]!;
     if (lanes.length === 0 || f.ownerId === 0) return;
-    const weights = destWeights(cfg, net, f.hub, f.equipment);
+    if (!hubOpen(w, f.hub)) return; // freight.openMap: a facility at a closed hub posts nothing
+    const weights = openDestWeights(w, f.hub, destWeights(cfg, net, f.hub, f.equipment)); // freight.openMap: none to a closed hub (off: the weights)
+    if (noOpenDest(w, weights)) return; // freight.openMap: no open market among this one's lanes
     for (let c = 0; c < facilityCounts[k]!; c++) {
       const lane = lanes[rng.weighted(weights)]!;
       const ref = refRate(lane, f.equipment);
@@ -758,6 +764,7 @@ export function bestExitHub(w: World, hub: number, eq: Equipment, company: Compa
   let bestValue = 0;
   for (let j = 0; j < w.net.hubs.length; j++) {
     if (j === hub) continue;
+    if (!hubOpen(w, j)) continue; // freight.openMap: no empty run to a closed hub
     if (allow && !allow(j)) continue; // dispatcher.limits, rule 3: only hubs the caller allows
     const miles = hubMiles(w, hub, j);
     if (miles > k.repositionWithinMi) continue;

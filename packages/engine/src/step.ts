@@ -12,6 +12,9 @@ import { runBoardRound, autoBook } from "./board.js";
 import { clearBuyback } from "./buyback.js";
 import { chargeMinimumRent, monthlyCapacity } from "./capacity.js";
 import { ceilingOn, weeklyCeiling } from "./ceiling.js";
+import { sweepWorkingTrucks } from "./workingTrucks.js";
+import { dailyOpenMap } from "./openMap.js";
+import { dailyFollowTrucks } from "./followTrucks.js";
 import { dailyEmission, dialMayMoveTo, volumeDialMayMoveTo } from "./emission.js";
 import { dayOf, isRoundBoundary, MINUTES_PER_HOUR, seasonOf } from "./clock.js";
 import { clamp, fuelPrice } from "./economics.js";
@@ -228,6 +231,9 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
     // A later airdrop season closes with the year (token.ts).
     if (tokenLive(w) && !launchedToday) seasonAirdrop(w);
   }
+  sweepWorkingTrucks(w, day); // freight.workingTrucks: each company truck's weight for the day to come (off: nothing)
+  dailyOpenMap(w, day); // freight.openMap: the window's day and any opening (off: nothing)
+  dailyFollowTrucks(w, day); // freight.followTrucks: NPC shippers' multiplier for the day to come (off: nothing)
   w.metrics.closeDay(w, day, fuelPrice(w));
   dailyEmission(w, day); // the emission cap: the day's commitments close against today's levers, and the levers for the day to come (emission.ts)
   dailyPopulationDial(w, day); // the population dial reads the day just closed (population.ts)

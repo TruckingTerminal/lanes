@@ -21,6 +21,8 @@ import { AHEAD_STATUSES, aiBroker, brokerKey, canMake, daysOffHold, dispatchPlan
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
 import { companyById, crewed, hubHours, hubMiles, roadMilesOn, truckById, type World, placeMiles, placeOfHub, placeLegMiles, placeToll } from "./world.js";
 import { placeEndsInRegion } from "./region.js";
+import { truckWeight } from "./workingTrucks.js";
+import { hubOpen, openMapOn } from "./openMap.js";
 
 export interface RoundResult {
   round: number;
@@ -826,12 +828,12 @@ export function giveUp(w: World, load: Load, noShow = false): void {
   w.loads.delete(load.id);
 }
 
-/** Open loads minus idle trucks, per hub and equipment, after clearing. */
-function openLoadSurplus(w: World): Map<string, number> {
+/** Open loads minus idle trucks (each by its weight, workingTrucks.ts), per hub and equipment (boardKey), after clearing. */
+export function openLoadSurplus(w: World): Map<string, number> {
   const surplus = new Map<string, number>();
   const bump = (key: string, d: number) => surplus.set(key, (surplus.get(key) ?? 0) + d);
   for (const load of w.loads.values()) if (load.status === "open" && readyToday(w, load)) bump(boardKey(load.origin, load.equipment), 1);
-  for (const truck of w.trucks) if (truck.status === "idle") bump(boardKey(truck.hub, truck.trailer), -1);
+  for (const truck of w.trucks) if (truck.status === "idle") bump(boardKey(truck.hub, truck.trailer), -truckWeight(w, truck)); // freight.workingTrucks: 1 when off
   return surplus;
 }
 
@@ -1008,6 +1010,11 @@ type NoRun = { why: NoRunWhy; order: number; hub?: number; withinMi?: number };
 /** The index of the first reposition order whose idle rounds are up for the truck (-1 with none). */
 const firstDue = (company: Company, truck: Truck): number => company.orders.findIndex((o) => o.kind === "reposition" && truck.idleRounds >= o.afterIdleRounds);
 
+/** The starter hubs a reposition order may name: with freight.openMap on, the open ones (every starter with it off). */
+function starterTargets(w: World): readonly number[] {
+  return openMapOn(w) ? w.net.starterIdx.filter((i) => hubOpen(w, i)) : w.net.starterIdx;
+}
+
 /**
  * dispatcher.limits.record (ruling 5 rule 3): why the first reposition order whose idle rounds are up names no hub that
  * passes the run test, read as orderTarget reads it: at a starter hub already ("atStarter"); its named hub is where the
@@ -1021,8 +1028,9 @@ function orderMiss(w: World, company: Company, truck: Truck, pays: PayingMoves):
   if (!o || o.kind !== "reposition") return { why: "nothing", order };
   const failed = (hub: number): NoRun => ({ why: hub === truck.hub ? "atHub" : (pays.fails(hub) ?? "loads"), order, hub });
   if (o.to === "nearestStarterHub") {
-    if (w.net.starterIdx.includes(truck.hub)) return { why: "atStarter", order };
-    return failed(w.net.starterIdx.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best)));
+    const starters = starterTargets(w);
+    if (starters.includes(truck.hub) || starters.length === 0) return { why: "atStarter", order };
+    return failed(starters.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best)));
   }
   if ("openLoadsWithinMi" in o.to) {
     const withinMi = o.to.openLoadsWithinMi;
@@ -1073,14 +1081,15 @@ function orderTarget(w: World, company: Company, truck: Truck, pays: PayingMoves
     if (o.kind !== "reposition" || truck.idleRounds < o.afterIdleRounds) continue;
     let target: number | null;
     if (o.to === "nearestStarterHub") {
-      if (w.net.starterIdx.includes(truck.hub)) continue;
-      target = w.net.starterIdx.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best));
+      const starters = starterTargets(w);
+      if (starters.includes(truck.hub) || starters.length === 0) continue;
+      target = starters.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best));
     } else if ("openLoadsWithinMi" in o.to) target = pays.best(o.to.openLoadsWithinMi);
     else {
       const hubId = o.to.hubId;
       target = w.net.hubs.findIndex((h) => h.id === hubId);
     }
-    if (target === null || target < 0 || target === truck.hub || pays.fails(target) !== null) continue;
+    if (target === null || target < 0 || target === truck.hub || !hubOpen(w, target) || pays.fails(target) !== null) continue; // freight.openMap: never to a closed hub
     return target;
   }
   return null;
@@ -1113,8 +1122,9 @@ function repositionTarget(w: World, company: Company, truck: Truck, surplus: Map
     if (o.kind !== "reposition" || truck.idleRounds < o.afterIdleRounds) continue;
     let target = truck.hub;
     if (o.to === "nearestStarterHub") {
-      if (w.net.starterIdx.includes(truck.hub)) continue;
-      target = w.net.starterIdx.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best));
+      const starters = starterTargets(w);
+      if (starters.includes(truck.hub) || starters.length === 0) continue;
+      target = starters.reduce((best, s) => (hubMiles(w, truck.hub, s) < hubMiles(w, truck.hub, best) ? s : best));
     } else if ("openLoadsWithinMi" in o.to) {
       // Head for the hub with the most uncovered freight for this trailer, net of
       // idle trucks already there, discounted by the empty miles to reach it.
@@ -1122,7 +1132,7 @@ function repositionTarget(w: World, company: Company, truck: Truck, surplus: Map
       for (let j = 0; j < w.net.hubs.length; j++) {
         const miles = hubMiles(w, truck.hub, j);
         if (j === truck.hub || miles > o.to.openLoadsWithinMi) continue;
-        if (!inRegion(j)) continue;
+        if (!inRegion(j) || !hubOpen(w, j)) continue; // freight.openMap: never to a closed hub, a season coming or not
         const open = surplus.get(boardKey(j, truck.trailer)) ?? 0;
         // A dispatcher who sees the season coming moves trucks toward markets about to heat up.
         let rising = 0;
@@ -1145,7 +1155,7 @@ function repositionTarget(w: World, company: Company, truck: Truck, surplus: Map
       target = w.net.hubs.findIndex((h) => h.id === hubId);
     }
     if (target < 0 || target === truck.hub) continue;
-    if (!inRegion(target)) continue;
+    if (!inRegion(target) || !hubOpen(w, target)) continue; // freight.openMap: never to a closed hub
     return { hub: target, via: "order" };
   }
   // Stuck: nothing bookable for a day. Run empty to the best market in reach by its load-to-truck

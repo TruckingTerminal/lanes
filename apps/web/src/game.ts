@@ -1,14 +1,16 @@
 import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
-import { populate, ruleBotHook } from "@lanes/agents";
+import { populate, ruleBotHook, type PopulationOptions } from "@lanes/agents";
 import { noteActApplied } from "./actsapplied.js";
 import { booksAfterHour, watchBooks } from "./books.js";
 import {
   addTruck,
   applyAction,
+  closedHubRefusal,
   companyAccount,
   createWorld,
   formCompany,
+  hubOpen,
   stepHour,
   type Action,
   type ActionResult,
@@ -46,6 +48,22 @@ export const RULESET = `lanes-live-1/${economyConfig.version}`;
 export const FIRST_HUBS: readonly string[] = ["DAL", "LAX", "PHX"];
 
 export const POPULATION = { freeOwnerOperators: 400, fleets: 120, brokers: 60 };
+
+/** The shared world every player is in, or a private test world (one visitor). */
+export type WorldKind = "shared" | "test";
+
+/**
+ * The companies a world opens with (config population.humansOnly). Off: the rule bots' population (POPULATION). On: none
+ * in the shared world; in a test world `standIns` one-truck carriers run by the rule bots, their homes taken in turn from
+ * the hubs a company may start at on the world's first day (the starter hubs that are open, freight.openMap).
+ */
+export function openingPopulation(w: World, kind: WorldKind): PopulationOptions {
+  const k = w.cfg.population.humansOnly;
+  if (k?.enabled !== true) return POPULATION;
+  if (kind === "shared") return { freeOwnerOperators: 0, fleets: 0, brokers: 0 };
+  const homes = w.net.starterIdx.filter((i) => hubOpen(w, i)).map((i) => w.net.hubs[i]!.id);
+  return { freeOwnerOperators: k.standIns, fleets: 0, brokers: 0, homes };
+}
 /** Play dollars for the token market (this build has no real money). */
 export const PLAYER_WALLET_USD = 100;
 export const FLEET_START_EXTRA_FD = 20_000;
@@ -93,8 +111,11 @@ export function hubState(places: readonly { lat: number; lon: number; state: str
   return best.state;
 }
 
-/** `cfg`: the rules (tests only: client batch W's run a world with windows on before the switch-on commit). */
-export function newWorld(seed: number, cfg: EconomyConfig = GAME_CONFIG): World {
+/**
+ * `cfg`: the rules (tests only: client batch W's run a world with windows on before the switch-on commit); `kind`: the
+ * shared world or a test world, for the companies it opens with (openingPopulation).
+ */
+export function newWorld(seed: number, cfg: EconomyConfig = GAME_CONFIG, kind: WorldKind = "shared"): World {
   const built = buildNetwork(hubs, cfg);
   // Client batch 8e item 71: one name for one place. A hub's own town is called by the hub's name ("Newark", not "New
   // York City" for the town the Newark hub sits in), so the truck card, the board and Julia agree.
@@ -111,7 +132,7 @@ export function newWorld(seed: number, cfg: EconomyConfig = GAME_CONFIG): World 
   });
   const net = { ...built, places };
   const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed });
-  populate(w, POPULATION);
+  populate(w, openingPopulation(w, kind));
   // The month's books read every posting from here on (books.ts); they only read, so the replay is untouched.
   watchBooks(w);
   return w;
@@ -122,6 +143,7 @@ export type StartKind = "oo" | "fleet";
 /** A human company. The live world only offers the owner-operator start, the same free path every newcomer gets. */
 export function joinCompany(w: World, key: string, name: string, hub: string, start: StartKind = "oo", look: "m" | "f" = "m"): Company | null {
   if (!hubs.some((h) => h.id === hub && h.isStarter)) return null;
+  if (closedHubRefusal(w, hub) !== null) return null; // freight.openMap: no company starts at a closed hub
   const c = formCompany(w, {
     name: name.trim().slice(0, 32) || "Unnamed Freight",
     role: "carrier",
@@ -261,7 +283,7 @@ export class TestGame {
    */
   /** `onHour` sees the world after each warm-up hour (the screen samples the hub readings there; it only reads). */
   static async create(onProgress?: (share: number) => void, onHour?: (w: World) => void, seed = Math.floor(Math.random() * 1e9), cfg?: EconomyConfig): Promise<TestGame> {
-    const w = newWorld(seed, cfg);
+    const w = newWorld(seed, cfg, "test");
     await warmUp(w, WARM_HOURS, onProgress, onHour);
     return new TestGame({ v: 1, ruleset: RULESET, seed, name: "", start: "oo", hub: "", t: w.t, acts: [] }, w);
   }
@@ -297,7 +319,7 @@ export class TestGame {
       g.refusedOnRestore = from.refused;
       next = from.n;
     } else {
-      const w = newWorld(log.seed);
+      const w = newWorld(log.seed, GAME_CONFIG, "test");
       if (log.warm) await warmUp(w, log.warm);
       // A fresh log the replay writes into, as play would; the saved one is only read.
       g = new TestGame({ ...log, warm: undefined, t: w.t, acts: [] }, w);
