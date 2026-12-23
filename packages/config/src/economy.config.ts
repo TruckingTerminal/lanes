@@ -2885,8 +2885,11 @@ export const economyConfig = {
     // lease). In a test world, `standInsPerMonth` more stand-ins arrive as each game month begins while fewer than
     // `standInsCap` companies of the game have a truck, each at the open starter hub with the fewest companies' trucks
     // based there; `testTrucksPerHub`, when set, is the map's trucksPerHub in a test world (freight.openMap; null: the
-    // map's own). The shared world has no stand-ins, so none of these touch it.
-    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null },
+    // map's own). `firstBidEases`: a stand-in's first bid by hand (freeEntry.firstBidByHand) is priced on the floor its
+    // dispatcher would use for the truck, eased with its hours without a load as bookNow.desperation eases it, and with
+    // dispatcher.backhaul on takes the backhaul rule's load when none clears that floor; off, it bids only over its
+    // break-even. The shared world has no stand-ins, so none of these touch it.
+    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false },
   },
 
   // The hub card's season line (studio/reviews/economy-first-board.md): this block only feeds the hub card, never the sim.

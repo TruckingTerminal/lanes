@@ -103,6 +103,7 @@ import { financedBase, newEquipmentTaxFd, newPartsOf, sourceParts, type NewParts
 import { crewFeeFd, crewOn, crewStakeFd, fenceShareOf, fittingsCut, hubTheftRisk, securityTheftMult } from "@lanes/engine";
 import { depositCredit, lotPrice, lotSpec, npcDealerMult } from "@lanes/engine";
 import { MANUAL_BID_MAX_DEADHEAD_MI, boardKey, canMakeHot, companyById, creditScore, dispatchProfile, estimateBreakEven, floorRate, fuelPrice, hardCap, hubMiles, indexOpenLoads, loadCreditPremium, mayTake, ordersWaitForHand, placeMiles, resting, vettingBlock, type BoardIndex, type Load } from "@lanes/engine";
+import { backhaulFloorOf, backhaulOn, backhaulRank, desperation, placeToll } from "@lanes/engine";
 
 /**
  * Tier A rule bots (§AI-agent simulation): scripted greedy, conservative and
@@ -965,6 +966,12 @@ function crookery(w: World, c: Company, rng: Rng): void {
  * board the way a player would and counters on the open load it may take that pays best over its break-even, at the
  * price its bid order would ask, through place_bid like a player. The bid clears at the next round; the orders run
  * from then on, win or lose. A board with nothing it may take at a profit leaves the truck waiting another day.
+ * population.humansOnly.firstBidEases, for a test world's stand-in: the bid is priced on the floor its dispatcher would
+ * use for the truck (standingOrders.ts floorRate), eased with the truck's hours without a load as desperation eases it,
+ * the ask eased toward that floor as the bid loop eases it, and any load whose price clears that floor may take it. With
+ * dispatcher.backhaul binding the company, no cheap way out is read, and when no load clears that floor a load under it
+ * that saves the truck waiting (backhaulFloorOf) is bid on at its ceiling, or the ask where lower, never under the rule's
+ * least: the one with the most cash result and days saved (backhaulRank).
  */
 function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): void {
   const pricing = p.pricing;
@@ -975,6 +982,14 @@ function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): v
   const team = dispatchProfile(w, c, 1);
   const floor = c.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
   const maxDh = Math.min(p.maxDeadheadMi, MANUAL_BID_MAX_DEADHEAD_MI);
+  // population.humansOnly.firstBidEases: a stand-in's floor eases as its dispatcher's would (`desperate`); where the
+  // backhaul rule binds, no cheap way out (`below`) and the rule's loads when none clears the floor (`cheap`).
+  const eases = p.standIn === true && w.cfg.population.humansOnly?.firstBidEases === true;
+  const desperate = eases ? desperation(w, c, truck) : 0;
+  const rule = eases && backhaulOn(w, c);
+  const below = rule ? 0 : undefined;
+  const runs = rule ? new Map<number, number>() : undefined;
+  let cheap: { load: Load; rate: number; rank: number } | null = null;
   let best: { load: Load; rate: number; profit: number } | null = null;
   for (const hub of w.net.nearby[truck.hub]!) {
     if (hubMiles(w, truck.hub, hub) > maxDh + w.cfg.commodities.placeSlackMi) break; // nearby is sorted nearest first
@@ -989,17 +1004,29 @@ function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): v
       if (load.brokerId !== null && creditScore(w, companyById(w, load.brokerId)) < c.minBrokerCredit) continue; // no paper below the floor
       if (load.hot > 0 && !canMakeHot(c, truck)) continue;
       const be = estimateBreakEven(w, truck, load, dh, fuel, team);
-      const least = floorRate(w, load, be, floor, 0);
-      const ask = (pricing.mode === "ceilingPct" ? load.ceiling * pricing.value : be * (1 + pricing.value)) * (1 + loadCreditPremium(w, load.brokerId));
+      const least = floorRate(w, load, be, floor, desperate, below);
+      const asked = (pricing.mode === "ceilingPct" ? load.ceiling * pricing.value : be * (1 + pricing.value)) * (1 + loadCreditPremium(w, load.brokerId));
+      const ask = eases ? asked * (1 - desperate * 0.5) + least * desperate * 0.5 : asked;
       const rate = Math.max(least, Math.min(ask, hardCap(w, load)));
       if (!(rate > 0)) continue;
+      if (eases && (rate > hardCap(w, load) + 1e-9 || (w.cfg.board.refuseOverCeiling && rate > load.ceiling + 1e-9))) {
+        // Under the floor: with the backhaul rule, a load that saves the truck waiting, at its ceiling or the ask.
+        const bh = rule ? backhaulFloorOf(w, c, truck, load, dh, placeToll(w, truck.place, load.originPlace), fuel, runs) : null;
+        if (!bh) continue;
+        const r = Math.max(Math.min(least, bh.floorRate), Math.min(ask, load.ceiling));
+        if (!(r > 0) || r > load.ceiling + 1e-9 || ownLoadBlock(w, c, load, r) !== null) continue;
+        const rank = backhaulRank(w, truck, load, r, bh.cashBe, bh.savedDays, 0);
+        if (!cheap || rank > cheap.rank || (rank === cheap.rank && load.id < cheap.load.id)) cheap = { load, rate: r, rank };
+        continue;
+      }
       if (ownLoadBlock(w, c, load, rate) !== null) continue; // brokerage.ownCarrierFloor: place_bid would refuse it
       const profit = (rate - be) * load.miles;
-      if (profit <= 0) continue;
+      if (!eases && profit <= 0) continue;
       if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, rate, profit };
     }
   }
-  if (best) applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: best.load.id, rate: best.rate });
+  const pick = best ?? cheap;
+  if (pick) applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: pick.load.id, rate: pick.rate });
 }
 
 /**
