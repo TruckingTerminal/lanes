@@ -182,6 +182,24 @@ const SCREENS: Screen[] = [
         await settle();
         clean(root, f);
       }
+      // Page batch P85a, item 10: the line of what limits the fleet names its help line, in its fold and, at the limit, in
+      // the open (ui/Caps.tsx CapsLine).
+      expect(byKey(root, "caps.line"), "the limits line in its fold").toBeTruthy();
+      const company = g.w.cfg.company as { maxTrucks: number };
+      const max = company.maxTrucks;
+      try {
+        company.maxTrucks = (g.w.trucksByCompany.get(carrier().id) ?? []).length;
+        draw(root, underMore(h(Dealer, null)));
+        await settle();
+        const caps = byKey(root, "caps.line");
+        expect(caps, "the limits line at the limit").toBeTruthy();
+        expect((caps.getAttribute("class") ?? "").split(" ")).toContain("warn");
+        clean(root, "at the truck limit");
+      } finally {
+        company.maxTrucks = max;
+      }
+      draw(root, underMore(h(Dealer, null)));
+      await settle();
       press(byKey(root, "dealer.floor.new"));
       await settle();
       const loan = byKey(root, "shop.payLoan");

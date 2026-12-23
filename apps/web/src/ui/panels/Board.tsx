@@ -26,7 +26,7 @@ import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { Btn, Card, Kv } from "../bits.js";
 import { BackRow } from "../Back.js";
 import { help } from "../../helplines.js";
-import { LoadsTable } from "./Loads.js";
+import { HotMark, LoadsTable } from "./Loads.js";
 import { scrollBoxesOf } from "../Walkthrough.js";
 import { Fig } from "../Explain.js";
 import { PENDING } from "../../copy-pending.js";
@@ -187,7 +187,9 @@ export function Loads(): JSX.Element {
   // booking (the player pressed nothing); one left open behind another screen closes without a word.
   const gone = S.openLoad !== null ? loadGoneLine(w, S.openLoad, null, c.id, false) : null;
   if (gone !== null) {
-    const said = S.openLoad !== sheetLeftOpen;
+    // Page batch P85a, item 4: a load the player bid on, gone as its round cleared, has its result card on the list, which
+    // says who took it and at what: no second word for it.
+    const said = S.openLoad !== sheetLeftOpen && !(S.openLoad !== null && resultFor(S.openLoad));
     S.openLoad = null;
     if (said) queueMicrotask(() => toast(gone, true));
   }
@@ -561,8 +563,9 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
       <TripStrip w={w} r={r} />
       {/* A load this truck can't take: why, under its strip, unless the line over the list said it for every load. */}
       {r.block && !said ? <span class="small lcwhy">{r.block}</span> : null}
-      {bidPays || r.heat >= 1.1 || cold || sat || win?.sameDay || pay !== null ? (
+      {l.hot > 0 || bidPays || r.heat >= 1.1 || cold || sat || win?.sameDay || pay !== null ? (
         <span class="chips lcfoot">
+          {l.hot > 0 ? <HotMark /> : null}
           {bidPays ? <span class="chip muted">{BOARD.chipSuggest(money(r.profitSuggest!), r.suggest!.toFixed(2))}</span> : null}
           {/* Page batch P11, item 5: the market is small muted text, not a pill, so the one pill on a row is its profit. */}
           {r.heat >= 1.5 ? <span class="small muted marketnote">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="small muted marketnote">{BOARD.tightTo(name(l.dest))}</span> : null}
@@ -729,6 +732,9 @@ const turned = new Set<string>();
  * WON in green, LOST in grey, stamped). Won: what the load leaves over what Book now would have then. Lost: what it went
  * for and by how much, and the truck's next best load one tap away. More results of the same round wait behind it.
  */
+/** Page batch P85a, item 4: whether the result standing is the round's answer to a bid on this load. */
+const resultFor = (loadId: number): boolean => !!S.result && (S.result.loadId === loadId || S.result.lost?.loadId === loadId);
+
 function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | null {
   const res = S.result;
   if (!res) return null;
@@ -1067,6 +1073,9 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       <NoteHead id="load" title={`${place(l.originPlace)} → ${place(l.destPlace)}`} />
       <LeavesLine w={w} r={r} truck={truck} />
       <FirstCallLine c={me()} l={l} />
+      {/* Page batch P85a, item 4: a round that clears while the sheet of a load bid on stands open, the load still on the
+          board (nobody took it), says how the bid did here, with what to do next, not only on the list behind the sheet. */}
+      {resultFor(l.id) ? <ResultCard /> : null}
       {/* The sheet's head: the profit at Book now big, what it pays, and the trip's strip; the route's detail in its fold. */}
       <div class={cls("loadcard ticket sheethero", r.block && "blocked")}>
         <span class="lctop">
@@ -1077,6 +1086,11 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           </span>
         </span>
         <TripStrip w={w} r={r} />
+        {l.hot > 0 ? (
+          <span class="chips lcfoot">
+            <HotMark />
+          </span>
+        ) : null}
       </div>
       <details class="fold sheetfold">
         <summary {...help("sheet.route")}>{LOAD.route}</summary>

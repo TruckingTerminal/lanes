@@ -50,7 +50,7 @@ export function contractsHeld(cfg: EconomyConfig): string {
   if (!d.enabled) return `You can hold ${cfg.contracts.maxPerCompany} at a time.`;
   const each = cfg.labor.managers.sales.contractsEach;
   if (!(cfg.labor.managers.enabled && cfg.labor.managers.roles)) return `Offers come only to a company with a sales rep on staff, and no sales rep can be hired in this world yet.`;
-  return `Offers come only to a company with a sales rep on staff, and each rep carries ${each} contract${each === 1 ? "" : "s"}, offers waiting included. Hire one on the Staff tab, under Managers; auto-staff hires them too once your fleet is big enough to sell to shippers, and until then lets go one you hired, so switch auto-staff off to keep a rep you hire early. Your contracts together carry at most ${d.loadsPerTruckWeek} loads a week for each truck of their trailer you run${cfg.freight.workingTrucks.enabled ? ", each truck counted by its share of work, and whole loads only" : ""}. Each one locks a performance stake of ${d.stakeWeeks} weeks of its freight from your cash, back when the term ends. A tender you turn down or let lapse takes from it what the load's Book now pays over the contract, plus ${pct(d.failFee)} of the load at the contract rate, and that money is gone for good; when the stake runs out, the contract ends.`;
+  return `Offers come only to a company with a sales rep on staff, and each rep carries ${each} contract${each === 1 ? "" : "s"}, offers waiting included. Hire one on the Staff tab, under Managers (Staff opens ${PENDING.staffOpens}); auto-staff hires them too once your fleet is big enough to sell to shippers, and until then lets go one you hired, so switch auto-staff off to keep a rep you hire early. Your contracts together carry at most ${d.loadsPerTruckWeek} loads a week for each truck of their trailer you run${cfg.freight.workingTrucks.enabled ? ", each truck counted by its share of work, and whole loads only" : ""}. Each one locks a performance stake of ${d.stakeWeeks} weeks of its freight from your cash, back when the term ends. A tender you turn down or let lapse takes from it what the load's Book now pays over the contract, plus ${pct(d.failFee)} of the load at the contract rate, and that money is gone for good; when the stake runs out, the contract ends.`;
 }
 
 /**
@@ -248,7 +248,12 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
           // Page batch P32, item E: contracts.releaseCountsRefused (contracts.ts tenderReleased).
           ...(cfg.contracts.releaseCountsRefused === true ? [`A tender you accepted and then release before pickup, or don't pick up in time, counts as refused: your acceptance drops as if you'd turned it down, and where the contract holds a performance stake it loses what a refusal would, less the claim you paid. A release a breakdown forces doesn't count.`] : []),
           `<b>Acceptance</b> is what the shipper watches. Below ${pct(cfg.contracts.cutBelow)} after ${cfg.contracts.afterTenders} tenders they cut a load a week, and local shippers pass you over for ${cfg.leverage.unreliableDays} days. At ${pct(cfg.contracts.renewAbove)} or better, when the term ends, the shipper offers you a new one at the then-current rate${cfg.contracts.closedToBadRating ? ", unless your safety rating is conditional or unsatisfactory" : ""}.`,
-          `The dispatcher takes offers and honors tenders unless you tell it to let a tender lapse when spot runs a set share above the contract. ${lapseWords(cfg)}`,
+          // Page batch P85a, item 2: with guard.dispatcherDefaultOn off, a person's company joins with no contracts order, and
+          // the dispatcher's switch brings one with acceptOffers off (game.ts PLAYER_DISPATCHER_ORDERS); tenders are taken
+          // only under a contracts order (contracts.ts autoTenders), offers only with acceptOffers (weeklyContracts).
+          cfg.guard.dispatcherDefaultOn
+            ? `The dispatcher takes offers and honors tenders unless you tell it to let a tender lapse when spot runs a set share above the contract. ${lapseWords(cfg)}`
+            : `Once you switch your dispatcher on, it honors tenders unless you tell it to let a tender lapse when spot runs a set share above the contract. It signs offers only if you tick Contracts under More rules on the Your dispatcher card, on the Truck tab; that starts unticked, so each offer waits for you. ${lapseWords(cfg)}`,
         ]),
     },
     {

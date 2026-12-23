@@ -75,7 +75,7 @@ export default (cfg: EconomyConfig) => {
       guideHtml,
 
       h2("Value, claims and the cargo on the sheet"),
-      p(`Every load's sheet shows a <b>cargo value</b>. It is what the goods are worth to whoever might claim for them, and it is counted from the load's pay at the market's going rate: about ${num(m.npcDirect, 1)} times that pay for a load a shipper posts directly, and more for one an AI broker posts (${num(m.van)} times on a dry van, ${num(m.reefer)} on a reefer, ${num(m.flatbed)} on a flatbed). A ${term("hot-load")}'s is at least ${num(m.hot, 1)} times higher again.`),
+      p(`Every load's sheet shows a <b>cargo value</b>. It is what the goods are worth to whoever might claim for them, and it is counted from the load's pay at the market's going rate: about ${num(m.npcDirect, 1)} times that pay for a load a shipper posts directly, and more for one a broker posts (${num(m.van)} times on a dry van, ${num(m.reefer)} on a reefer, ${num(m.flatbed)} on a flatbed). A ${term("hot-load")}'s is at least ${num(m.hot, 1)} times higher again.`),
       p(`It matters in one case you control: spoilage. A perishable that reaches its receiver past its spoil time is refused. There is no pay, the load counts as late, and the carrier owes a cargo ${term("claim")} of ${pct(spoil)} of the cargo value.`),
       example({
         title: "A reefer load that spoils",
@@ -83,7 +83,7 @@ export default (cfg: EconomyConfig) => {
           { say: `A day's drive, ${mi(dayMi)}, at a reefer's rate out of an even market in a new world, ${num(rate, 2)} FD a mile`, fig: fd(pay) },
           { say: `Cargo value if a shipper posted it directly (× ${num(m.npcDirect, 1)})`, fig: fd(direct) },
           { say: `Cargo claim on spoiling, ${pct(spoil)} of that`, fig: fd(direct * spoil), op: "=" },
-          { say: `Cargo value if an AI broker posted it (× ${num(m.reefer)})`, fig: fd(brokered) },
+          { say: `Cargo value if a broker posted it (× ${num(m.reefer)})`, fig: fd(brokered) },
           { say: `Cargo claim on spoiling, ${pct(spoil)} of that`, fig: fd(brokered * spoil), op: "=" },
         ],
         note: `The sheet shows the exact cargo value and, in its "What you're agreeing to" box, the exact claim, before you book. Either way the pay itself is lost too.`,

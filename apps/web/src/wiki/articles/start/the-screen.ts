@@ -42,7 +42,8 @@ export default (cfg: EconomyConfig) => {
       julia(`Watch the cash line every day, the way my grandmother watched the samovar. Trust, and verify. Mostly verify.`),
       h2("The map"),
       list([
-        `<b>Every hub and every truck.</b> Yours, other players' and the AI companies'. The lanes between cities are the real roads.`,
+        // Page batch P85a, item 12: population.humansOnly, as the Guide's map line says it (guide/start.ts).
+        `<b>Every hub and every truck.</b> ${cfg.population.humansOnly?.enabled === true ? "Yours and other players' (in a test world, the stand-ins' too)" : "Yours, other players' and the AI companies'"}. The lanes between cities are the real roads.`,
         `<b>Move it.</b> Drag, pinch or use the wheel. The + and − keys zoom, 0 fits the whole country, F goes full screen.`,
         `<b>Tap a city</b> to open its page over the map: its loads out, its market in figures, who's based there, and a way to send your truck there empty.`,
         `<b>The market lens</b> colors every city by what its market pays your truck's trailer. K turns it on and off.`,

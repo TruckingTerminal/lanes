@@ -228,6 +228,15 @@ export const PENDING = withGrammar({
   // step and with the businesses layer).
   dealerOpens: "the moment you can afford your first truck, or when Julia brings it up",
   financeOpens: "with the Dealer",
+  // ui/panels/Company.tsx, the insurance market row (page batch P85a, item 8): lossRatio over the months the engine keeps
+  // (insurance.ts: one a month, the month running included, at most 12); `months` is how many it holds.
+  lossRatioLine: (pct: string, months: number) => (months >= 12 ? `insurers paid out ${pct} of premiums over about the last year` : `insurers have paid out ${pct} of premiums since the world began`),
+  // ui/panels/Yard.tsx, Offer for lease: its answer, with the order's own minimum term (leaseui.ts offerMinWeeks).
+  leaseOffered: (weeks: number) => `Offered for lease: ${weeks} ${weeks === 1 ? "week" : "weeks"} minimum`,
+  // tabs.ts: Staff's teaser card, after "Opens " (its `open`: a second truck, or a truck with no driver); Contracts and the
+  // Guide's contracts page say the same where they send a player to Staff (page batch P85a, item 1).
+  staffOpens: "at your second truck, or a truck without a driver",
+  staffShut: "Staff opens at your second truck, or a truck without a driver. Hire a sales rep there then.",
   // ui/More.tsx TeaserCard (the Dealer, before it opens): the price of the goal, never a dead tap. figures.ts gapToTruck:
   // the cheapest route's cash on the day on a purchase loan (down payment, stake, tax, less the lease deposit). The
   // teaser then shows firstTruckToGo under it. (Client pass 2: the cushion left the figure; it is firstTruckCushion now.)
@@ -728,7 +737,14 @@ export const PENDING = withGrammar({
   // driver's card, plainly, a wage paid with no truck.
   ownerSeat: "Hiring doesn't take your seat. If your truck goes, you take a hired driver's at the next hub, and that driver waits for the next empty seat.",
   ownerOffRoad: "You're off the road: no truck of yours has a free seat at a hub yet.",
-  paidNoTruck: (fd: string) => `Paid with no truck: about ${fd} FD a week until a seat frees up.`,
+  // Page batch P85a, item 6: a driver is paid by the mile driven (trips.ts: the trip's wages), so one with no truck draws
+  // no pay. Off the truck away from home (labor.truckLessHomeByHub: past the home radius of where they stepped off), each
+  // day costs a layover's per diem (labor.ts dailyLabor), or the bus fare home that the per diem prices (busRide); `perDiem`
+  // is labor.driver.perDiemFd then, and null at home, where a driver with no truck costs nothing.
+  paidNoTruck: (perDiem: string | null) =>
+    perDiem === null
+      ? "No truck, so no pay: a driver earns by the mile. They wait at home, free of cost, until a seat frees up."
+      : `No truck, so no mile pay, but they're away from home: about ${perDiem} FD a day in per diem until they're back or in a seat.`,
   // Client batch 8b items 31 and 62 (the director's K; the middleman's 90% margin): under the margin field (step 3 and
   // the standing order), before it's saved, the margin in figures and against the market, from the world's own loads at
   // the brokerage's hub. `marginUnder` when the pay it posts at sits under what loads like them clear at there.
@@ -2824,8 +2840,11 @@ export const PENDING = withGrammar({
   // sign-on bonus before the tap (labor.hiring.bonusHeld: the bonus with those of the company's other open offers, against
   // what it holds).
   payFloorLine: (pay: string, share: string) => `The least you may pay: ${pay}, ${share} of their market rate.`,
-  poachBonus: (name: string, bonus: string, others: string | null, holds: string) => `A sign-on bonus of ${bonus} FD is due when ${name} moves${others ? `, and your other open offers need ${others} FD more` : ""}. You hold ${holds} FD.`,
-  letGoSeverancePeak: (fd: string, weeks: number, days: number) => `${fd} FD of severance: ${weeks} weeks of the most they were paid since you hired them, let go within ${days} days of hiring.`,
+  // Page batch P85a, item 7: a driver's bonus and severance weeks are worked from labor.hiring.milesPerWeek (labor.ts
+  // signOnBonus, severance): `basis` says so for a driver, else null.
+  poachBonus: (name: string, bonus: string, others: string | null, holds: string, basis: string | null = null) => `A sign-on bonus of ${bonus} FD is due when ${name} moves${basis ? `: ${basis}` : ""}${others ? `, and your other open offers need ${others} FD more` : ""}. You hold ${holds} FD.`,
+  bonusBasis: (weeks: number, mi: string) => `${weeks} weeks' pay at ${mi} miles a week`,
+  letGoSeverancePeak: (fd: string, weeks: number, days: number, mi: string | null = null) => `${fd} FD of severance: ${weeks} weeks of the most they were paid since you hired them${mi ? `, at ${mi} miles a week` : ""}, let go within ${days} days of hiring.`,
   // Page batch P30, item 9: a load held for local carriers whose pickup closes before the round it opens to everyone at
   // (board.ts localClosesFirst): `when`, the pickup's close.
   wallLocalCloses: (when: string) => `Held for local carriers until its pickup closes, ${when}: it won't open to everyone.`,

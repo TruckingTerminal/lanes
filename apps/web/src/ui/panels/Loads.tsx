@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { marketLine } from "../../hubcard.js";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { crewed, dispatchProfile, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
+import { crewed, dispatchProfile, hubOpen, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { allInRate, bidCeiling, bidFloorOf, bidFloorWhy, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
 import { ANSWER } from "../../copy.js";
@@ -107,7 +107,9 @@ export function LoadsTable(): JSX.Element {
           <span class="label">Destination</span>
           <select value={dest} {...help("table.dest")} onChange={(ev) => setDest((ev.currentTarget as HTMLSelectElement).value)}>
             <option value="any">Anywhere</option>
-            {w.net.hubs.map((h) => (
+            {/* Page batch P85a, item 13: no load goes to a city the open map hasn't opened (openMap.ts openDestWeights,
+                closedHubRefusal), so the filter leaves one out, unless it is the one picked. */}
+            {w.net.hubs.filter((h, i) => hubOpen(w, i) || h.id === dest).map((h) => (
               <option value={h.id} key={h.id}>
                 {h.name} ({h.id}) market
               </option>
@@ -220,6 +222,15 @@ export function LoadsTable(): JSX.Element {
   );
 }
 
+/** Page batch P85a, item 11: a hot load's mark, with its help line, wherever a load is shown (the table, a card, the sheet). */
+export function HotMark(): JSX.Element {
+  return (
+    <span class="hotmark" {...help("board.hot")}>
+      {LOAD.hot}
+    </span>
+  );
+}
+
 function poster(l: Load): { name: string; kind: string; rep: number | null; onTime: string } {
   const w = S.game!.w;
   const c = l.brokerId !== null ? w.companies[l.brokerId - 1] : l.shipperId !== null ? w.companies[l.shipperId - 1] : null;
@@ -296,7 +307,15 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
         <td class="num c-eq">{TRAILER_CODE[l.equipment]}</td>
         <td class="c-load">
           <div>{k.name}</div>
-          <div class="muted small">{fd(l.cargoValue)} FD cargo{l.hot > 0 ? " · hot" : ""}</div>
+          <div class="muted small">
+            {fd(l.cargoValue)} FD cargo
+            {l.hot > 0 ? (
+              <>
+                {" · "}
+                <HotMark />
+              </>
+            ) : null}
+          </div>
           {localOnly(w, l) ? <div class={cls("small", isLocal(w, me(), l.origin) ? "good" : "warn")}>local shippers first this round</div> : null}
           {l.tenderedTo === me().id ? <div class="small good">your contract tender · {(w.contracts.find((x) => x.id === l.contractId)?.ratePerMile ?? 0).toFixed(2)}/mi · accept by {hhmm(l.tenderUntil)}</div> : null}
         </td>
@@ -437,7 +456,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             rows={[
               ["Equipment", TRAILER_NAME[l.equipment]],
               ["Commodity", <>{k.name}{k.spoilHours !== null ? <span class="warn"> · {windowsOn(w) && w.cfg.windows.spoilAfterDeadline ? WINDOWS.spoilsAfterDeadline(k.spoilHours) : `spoils ${k.spoilHours} h after`}</span> : null}</>],
-              ["Cargo value", <><Num>{fd(l.cargoValue)} FD</Num>{l.hot > 0 ? " · hot" : ""}</>],
+              ["Cargo value", <><Num>{fd(l.cargoValue)} FD</Num>{l.hot > 0 ? <>{" · "}<HotMark /></> : null}</>],
               ["Driving", <>{r.hours.toFixed(1)} h{r.highway >= 0.05 ? <span class="warn"> · {pct(r.highway)} two-lane</span> : " · interstate"}</>],
               ["Tolls", r.tolls > 0 ? <span class="warn">{fd(r.tolls)} FD</span> : "none"],
               // Client batch 8b item 5: the sheet's name for the place (it read "Reload at ABE" here, Allentown there).

@@ -146,7 +146,7 @@ export default (cfg: EconomyConfig) => {
         [said("Co-drive", "ui/panels/Staff.tsx"), "staff.coDrive"],
         [ui(FIXES.sendByBus), "staff.send"],
         [said("Let go", "ui/panels/Staff.tsx"), "staff.letGo", "this person"],
-        [`the tick ${said("Auto-staff: fill empty seats and hire or let go a dispatcher as the fleet changes", "ui/panels/Staff.tsx")}`, "staff.autoStaff"],
+        [`the tick ${ui(STAFF.autoStaffTick(cfg.labor.managers.enabled))}`, "staff.autoStaff"],
         [ui(STAFF.youFold), "staff.youFold"],
       ]),
       h3("A person's page"),

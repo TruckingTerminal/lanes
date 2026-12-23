@@ -14,7 +14,7 @@ export function glossaryW2a(cfg: EconomyConfig): Term[] {
   return [
     // Getting started.
     { id: "live-world", word: "Live world", def: `The one world every player shares. It runs on the real clock, a game day every ${realDay} real hours, and never pauses or resets.`, article: "worlds" },
-    { id: "test-world", word: "Test world", def: "A private practice copy of the rules, kept on your own device, with only you and the AI companies in it. You can pause it and speed it up.", article: "worlds" },
+    { id: "test-world", word: "Test world", def: `A private practice copy of the rules, kept on your own device, with only you and ${cfg.population.humansOnly?.enabled === true ? `${cfg.population.humansOnly.standIns} one-truck carriers the game runs, standing in for other players,` : "the AI companies"} in it. You can pause it and speed it up.`, article: "worlds" },
     { id: "home-hub", word: "Home hub", def: "The city your company is based in. It sets your local edge with shippers, your yard rent and where your insurance is written.", article: "home-hub" },
     { id: "local-first", word: "Local-first", def: `A share of a market's loads that shippers offer only to carriers based within ${cfg.map.nearbyRadiusMi} miles for a round before anyone else may take them.`, article: "home-hub", heading: "the-local-edge" },
     { id: "yard-rent", word: "Yard rent", def: `A weekly charge for each truck past your first, set by your home hub's size and how crowded it is; the base is ${fd(cfg.homeBase.yardPerTruckWeek)} a truck.`, article: "home-hub", heading: "yard-rent" },
