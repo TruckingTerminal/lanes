@@ -104,8 +104,11 @@ export const newBrokerLine = (w: World, c: Company | null | undefined): string |
  */
 export const clearsNear = (w: World, l: Load): number => engineClearsNear(w, l);
 
-/** Where clearsNear's figure came from, for its explanation. freight.ts reads a table once it has CLEARS_MIN clears (5). */
-const CLEARS_MIN = 5;
+/**
+ * Where clearsNear's figure came from, for its explanation. freight.ts reads a table once it has CLEARS_MIN clears (5); the
+ * recorder (pro/recorder.ts) keeps a day's taken rate only over as many clears.
+ */
+export const CLEARS_MIN = 5;
 export function clearsNearSource(w: World, l: Load): { from: "lane" | "market" | "load"; n: number; rate: number; capped: boolean; shares?: { lane: number; market: number; load: number } } {
   // The economy's ratio rule (freight.clearsNear.ratio): the figure's share from the lane, its market and the load's own
   // reference, by the weights the engine blends them with (freight.ts clearsNearParts); the largest names the source.

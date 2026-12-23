@@ -5,6 +5,7 @@ import { noteLoadProfit, noteSettled, truckBefore } from "./payday.js";
 import { notePersonBreakdown, notePersonLoad, notePersonNotice } from "./people.js";
 import { lessorRowsOf, payLine, payProfit, payTermsAt, wholeLine } from "./rolling.js";
 import { bookedBy } from "./sitsui.js";
+import { hearRecorder } from "./pro/recorder.js";
 
 /**
  * What the page keeps from the world's events rather than reads from the world: each driver's loads, breakdowns and offers
@@ -15,6 +16,13 @@ import { bookedBy } from "./sitsui.js";
  * shows and says nothing; that is main.tsx's, in play only.
  */
 export function hearRecords(w: World, e: GameEvent): void {
+  // The recorder's history (pro/recorder.ts), in a test world only: the market's spot clears, and a person's own bids, loads
+  // and paper. A throw there must not cost this event the page's other records.
+  try {
+    hearRecorder(w, e);
+  } catch (err) {
+    console.error(err);
+  }
   if (!("companyId" in e)) return;
   const c = w.companies[e.companyId - 1];
   if (!c || !c.human || c.role !== "carrier") return;

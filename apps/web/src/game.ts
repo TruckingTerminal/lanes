@@ -227,6 +227,14 @@ export interface TestStart {
 }
 
 /**
+ * The worlds this page runs as a test world: each TestGame's, made new, replayed from the first day or opened from a copy.
+ * The shared world (live.ts) is never one. Page state only; the world doesn't hold it.
+ */
+const TEST_WORLDS = new WeakSet<World>();
+/** Whether this page runs `w` as a test world (a TestGame's). */
+export const isTestWorld = (w: World): boolean => TEST_WORLDS.has(w);
+
+/**
  * A private test world: same rules, nobody else in it, and the only place the clock
  * can pause or speed up. Actions apply the moment they're taken. Its log lets the
  * test build carry the world across visits by replaying it.
@@ -264,6 +272,7 @@ export class TestGame {
   private constructor(log: TestLog, w: World) {
     this.log = log;
     this.w = w;
+    TEST_WORLDS.add(w);
     this.w.listener = (e) => {
       // A screen's handler that throws must not abort the engine's hour (the red team, persistence §6).
       for (const l of this.listeners) {
