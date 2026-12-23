@@ -145,9 +145,19 @@ function breakEvenParts(w: World, c: Company, ctx: FigureCtx): { parts: [string,
   const keep = (t.lease !== "owned" ? 1 - w.cfg.costs.npcLeaseShareOfGross : 1) - settlementShare(w.cfg);
   const per = (x: number) => x / (l.miles * keep);
   const tolls = placeToll(w, from, l.originPlace) + l.routeTollFd + climb;
+  // Page batch P91: with labor.owner.drawOwnShare on and the owner in one seat of a team, the owner's draw is the owner's own
+  // share of the team's pay (economics.ts ownerDrawFd): that share under the draw's label, the rest under the drivers' pay.
+  const draw = ownerDrawFd(w, t, driven);
+  const ownShare = w.cfg.labor.owner.drawOwnShare?.enabled === true && t.coDriverId > 0 && draw > 0 && draw < cost.wages;
+  const pay: [string, number][] = ownShare
+    ? [
+        ["Your draw as the driver (stays with you)", per(draw)],
+        ["Driver's pay", per(cost.wages - draw)],
+      ]
+    : [[draw > 0 ? "Your draw as the driver (stays with you)" : "Driver's pay", per(cost.wages)]];
   const parts: [string, number][] = [
     ["Fuel", per(cost.fuel)],
-    [ownerDrawFd(w, t, driven) > 0 ? "Your draw as the driver (stays with you)" : "Driver's pay", per(cost.wages)],
+    ...pay,
     ["Maintenance", per(cost.maintenance)],
     ["Insurance", per(cost.insurance)],
     ["Expected repairs", per(expectedRepairPerMile(w.cfg, t) * driven)],

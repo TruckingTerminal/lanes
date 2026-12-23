@@ -17,8 +17,31 @@ export const HAUL = {
   basisHired: (truck: string | null) => `${truck ?? "Your truck"} stays on its full break-even: a hired driver's pay has to be covered on every load.`,
   basisPayLeaves: (truck: string | null) => `${truck ?? "Your truck"} stays on its full break-even: your pay as its driver leaves the company, so every load must cover it.`,
   basisNoDriver: (truck: string | null) => `${truck ?? "Your truck"} has no driver, so it stays on its full break-even.`,
-  /** A load the dispatcher takes on the cash basis: how far under the card's break-even, and what it adds to cash. */
-  cashTake: (under: string, adds: string) => `That's ${under}/mi under its full break-even, and it still adds ${adds} FD to cash: fuel, tolls and wear paid.`,
+  /**
+   * A load the dispatcher takes on the cash basis: how far under the card's break-even, and what it adds to cash. Page batch
+   * P91: `held`, the clause on what of the load's pay is held toward the owner's own truck (heldFig, heldPart), or "".
+   */
+  cashTake: (under: string, adds: string, held = "") => `That's ${under}/mi under its full break-even, and it still adds ${adds} FD to cash${held}: fuel, tolls and wear paid.`,
+  /**
+   * Page batch P91: where a load's cash figure is said and the lease holds part of its pay toward the owner's own truck: the
+   * held figure and what that leaves for the account; `heldPart` where the page has no figure for it (a log entry).
+   */
+  heldFig: (held: string, left: string) => ` (${held} of its pay is held toward your own truck, still yours, leaving ${left} FD for your account)`,
+  heldPart: " (part of its pay is held toward your own truck, still yours)",
+  /**
+   * Page batch P91: what took a truck's floor for a load under the card's break-even, beside the floor: the cash basis
+   * (dispatcher.limits.cashFloor) or the backhaul rule's least (dispatcher.backhaul); the cheap way out's own words are
+   * PENDING.floorUnderBreakEven.
+   */
+  underCash: "under break-even: it now takes any load that adds cash",
+  underRule: "under break-even by your cheap way out, toward a town where it waits less",
+  /** Page batch P91: the Next look's line where the truck's floor is on the cash basis: the floor, and the figure as cash. */
+  lookCashFloor: (floor: string) => `${floor} floor on cash costs`,
+  lookCashAdds: (adds: string, held: string) => `it adds about ${adds} FD to cash${held}`,
+  /** Page batch P91: the Next look's line for a load the backhaul rule books: the truck's own floor it is under. */
+  lookRuleUnder: (floor: string | null) => (floor ? `under your ${floor} floor` : "under what your floor asks for it"),
+  /** Page batch P91: the desk's bid floor line with the rule on and the cheap way out ticked: its one exception. */
+  bidFloorRule: "The one exception is your cheap way out: a load under your floor toward a town where the truck will wait less.",
 
   // --- The backhaul rule (dispatcher.backhaul) -------------------------------------------------------------------------
   /** The floor order's tick, with the rule on: what it does, in place of the 12% line (limitsCheapOutLoss). */
@@ -29,15 +52,29 @@ export const HAUL = {
   satCheapOutDone: "Cheap way out on: when nothing pays the floor, your dispatcher takes a load toward a busier town",
   /**
    * A load the rule takes, from its mark (BackhaulMark). `saved`: the days of waiting saved in words (daysSaid). Where it
-   * still adds cash: how far under the card's break-even, what it adds, the waiting it saves, the empty run it beats.
+   * still adds cash: where the rate stands against the card's break-even (`where`: beUnder, beAt, beOver), what it adds,
+   * the waiting it saves, the empty run it beats. `held`: heldFig or heldPart, or "". `yet`: the rate is under break-even.
    */
-  takeAdds: (under: string, adds: string, saved: string, run: string) =>
-    `A cheap way out: ${under}/mi under break-even, yet it adds ${adds} FD to cash, saves ${saved} of waiting and beats a ${run} FD empty run there.`,
+  takeAdds: (where: string, adds: string, saved: string, run: string, held = "", yet = true) =>
+    `A cheap way out: ${where}, ${yet ? "yet" : "and"} it adds ${adds} FD to cash${held}, saves ${saved} of waiting and beats a ${run} FD empty run there.`,
   /** Where it takes cash: what it takes, against the empty run, and the waiting saved. */
-  takeCosts: (takes: string, run: string, saved: string) => `A cheap way out: it takes ${takes} FD from cash, against ${run} FD to drive there empty, and saves ${saved} of waiting.`,
+  takeCosts: (takes: string, run: string, saved: string, held = "") => `A cheap way out: it takes ${takes} FD from cash${held}, against ${run} FD to drive there empty, and saves ${saved} of waiting.`,
   /** The dispatcher's log, after the entry's own words. */
-  didAdds: (under: string, adds: string, saved: string, run: string) => ` A cheap way out: ${under}/mi under break-even, adding ${adds} FD to cash and saving ${saved} of waiting against a ${run} FD empty run.`,
-  didCosts: (takes: string, run: string, saved: string) => ` A cheap way out: it took ${takes} FD from cash, against ${run} FD to drive there empty, and saved ${saved} of waiting.`,
+  didAdds: (where: string, adds: string, saved: string, run: string, held = "") => ` A cheap way out: ${where}, adding ${adds} FD to cash${held} and saving ${saved} of waiting against a ${run} FD empty run.`,
+  didCosts: (takes: string, run: string, saved: string, held = "") => ` A cheap way out: it took ${takes} FD from cash${held}, against ${run} FD to drive there empty, and saved ${saved} of waiting.`,
+  /**
+   * Page batch P91: where a load's rate stands against the card's break-even, in the rule's line: under it by a figure; at it
+   * (a figure that rounds to 0.00); over it (`did`, the log's tense), with "but not your floor" where the rate shows under the
+   * truck's own floor for the load (`underFloor`).
+   */
+  beUnder: (under: string) => `${under}/mi under break-even`,
+  beAt: "at break-even",
+  beOver: (did: boolean, underFloor = true) => `it ${did ? "cleared" : "clears"} break-even${underFloor ? " but not your floor" : ""}`,
+  /** Page batch P91: the log's booking the rule made: the owner's floor for the load it was under (the mark's), or no figure. */
+  didBookRule: (when: string, truck: number, lane: string, rate: string, net: string, floor: string | null) =>
+    `${when} · Truck ${truck} booked ${lane} at its Book now, ${rate}/mi: profit about ${net} FD, ${floor ? `under your floor of ${floor}` : "under what your floor asks for it"}`,
+  /** Page batch P91: a lost bid the rule priced at its least (the entry's atFloor), in place of "Your bid was your floor". */
+  didAtLeast: ". Your bid was the least your cheap way out takes for that load.",
   /** Days of waiting as people say them, from whole and half days. */
   days: (whole: number, half: boolean) =>
     whole === 0 ? "about half a day" : whole === 1 ? (half ? "about a day and a half" : "about a day") : half ? `about ${whole} and a half days` : `about ${whole} days`,

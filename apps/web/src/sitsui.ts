@@ -78,9 +78,9 @@ import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
 import { BIDRAIL } from "./copy-bid.js";
-import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf, wouldBookOf } from "./limitsui.js";
+import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, lookOnCash, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf, wouldBookOf } from "./limitsui.js";
 import { HAUL } from "./copy-haul.js";
-import { backhaulShown, takeLine } from "./haulwords.js";
+import { backhaulShown, takeLine, underCause } from "./haulwords.js";
 import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
@@ -879,7 +879,9 @@ const whyOf = (w: World, t: Truck): WhySits => sitOf(w, t).why;
  * dispatcher.limits.readersFloor) is never called "break-even": its rate for the load, and that the cheap way out took it
  * under break-even.
  */
-export const floorWords = (l: Load, floor: number, be: number): string => (be > 0 && floor < be - 0.005 ? PENDING.floorCheapOut(rateShown(l, floor)) : PENDING.limitsFloorWords(be > 0 ? Math.max(0, Math.round((floor / be - 1) * 100)) : 0));
+// Page batch P91: `why`, the words for what took it under break-even (haulwords.ts underCause), where the caller has them.
+export const floorWords = (l: Load, floor: number, be: number, why: ((floor: number, be: number) => string) | null = null): string =>
+  be > 0 && floor < be - 0.005 ? PENDING.floorCheapOut(rateShown(l, floor), why ? why(floor, be) : null) : PENDING.limitsFloorWords(be > 0 ? Math.max(0, Math.round((floor / be - 1) * 100)) : 0);
 
 /** Whether the truck's dispatcher takes only loads toward home now (standingOrders.ts homePlan, as the bid path reads it). */
 function dueHome(w: World, c: Company, t: Truck): boolean {
@@ -952,7 +954,9 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
     // Page batch P90: a load taken by the backhaul rule or on the cash basis says what it costs and gains (haulwords.ts takeLine).
     const b = wouldBookOf(w, c, t);
     const bl = b ? w.loads.get(b.loadId) : undefined;
-    return withTake(look, b && bl ? takeLine(w, c, t, bl, b.bookNow, b.backhaul, b.dhMi) : null);
+    // Page batch P91: where the look's line already gave the load's cash figure with what is held toward the owner's own
+    // truck (limitsui.ts lookOnCash), the take line does not say it again.
+    return withTake(look, b && bl ? takeLine(w, c, t, bl, b.bookNow, b.backhaul, b.dhMi, lookOnCash(w, c, t, b)) : null);
   }
   if (ans && ans.skip === null && ans.bids.length > 0) {
     const b = ans.bids[0]!;
@@ -1113,9 +1117,11 @@ function shortLine(w: World, c: Company, t: Truck, why: WhySits, from: string, t
   // Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): a load ready on a later day must clear the floor plus the wait
   // for it (WhySits.readyWaitPerMile). Its ceiling at or over the floor: the wait is what holds it, said with both figures.
   const wait = waitShown(why.readyWaitPerMile);
-  if (wait !== null && l.ceiling >= why.floor) return PENDING.sitShortWait(from, to, ceiling, floorWords(l, why.floor, why.breakEven), `${wait}/mi`);
+  // Page batch P91: a floor under break-even says what took it there (haulwords.ts underCause).
+  const cause = (floor: number, be: number): string => underCause(w, c, t, l, floor, be);
+  if (wait !== null && l.ceiling >= why.floor) return PENDING.sitShortWait(from, to, ceiling, floorWords(l, why.floor, why.breakEven, cause), `${wait}/mi`);
   if (p < 0) return PENDING.sitShortLoss(from, to, ceiling, fdFull(-p), dh);
-  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(l, why.floor, why.breakEven), wait !== null ? `${wait}/mi` : null);
+  return PENDING.sitShortUnder(from, to, ceiling, profitSigned(p), dh, floorWords(l, why.floor, why.breakEven, cause), wait !== null ? `${wait}/mi` : null);
 }
 
 /**

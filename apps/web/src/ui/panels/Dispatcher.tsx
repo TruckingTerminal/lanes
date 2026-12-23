@@ -27,7 +27,7 @@ import { Loop } from "../Loop.js";
 import { nextRoundHour } from "../../logic.js";
 import { oddsWords } from "../../rolling.js";
 import { RoundLast } from "../RoundLine.js";
-import { basisLine } from "../../haulwords.js";
+import { basisLine, bidFloorRule } from "../../haulwords.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 /**
@@ -473,6 +473,8 @@ export function DispatcherCard(): JSX.Element {
         </div>
         {/* Page batch P14, item 2: what sets a bid when loads clear under the floor (standingOrders.ts priceLoad, floorRate). */}
         {(bid?.price.mode ?? "clearsNear") === "clearsNear" ? <p class="muted small bidfloorline">{PENDING.bidFloorLine}</p> : null}
+        {/* Page batch P91: with dispatcher.backhaul on and the cheap way out ticked, its one exception, right under it (haulwords.ts bidFloorRule). */}
+        {(bid?.price.mode ?? "clearsNear") === "clearsNear" && bidFloorRule(w, limits && tick("o-cheapout", f0.cheapOut)) ? <p class="muted small bidfloorrule">{bidFloorRule(w, true)}</p> : null}
         {/* Page batch P4, L5: with the limits on, the region the switch-on sheet set. */}
         {limits ? <LimitsFields only="region" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}
         {limits ? <LimitsFields only="cheapOut" region={regionShown} cheapOut={tick("o-cheapout", f0.cheapOut)} /> : null}

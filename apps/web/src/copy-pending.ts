@@ -1,3 +1,4 @@
+import { HAUL } from "./copy-haul.js";
 import { withGrammar } from "./format.js";
 
 /**
@@ -1254,11 +1255,14 @@ export const PENDING = withGrammar({
   // desperationParts, the larger part): `cause` is easedNoLoad or easedAway; `home`: at home the ease is halved.
   // Page batch P23, item 4: `under`, the floor shown stands under break-even (dispatcher.limits.readersFloor: the cheap way
   // out ticked, a load into a busier market, truckSits.ts truckFloor), said after the cause, as floorUnderBreakEven says it.
-  limitsFloorEased: (yours: number, cause: string, home: boolean, under = false) => `eased from your +${yours}%: ${cause}${home ? ", half as much at home" : ""}${under ? "; under break-even by your cheap way out" : ""}`,
+  // Page batch P91: `under` may be the words for what took it under break-even (haulwords.ts underCause), said in their place.
+  limitsFloorEased: (yours: number, cause: string, home: boolean, under: boolean | string = false) =>
+    `eased from your +${yours}%: ${cause}${home ? ", half as much at home" : ""}${under ? `; ${under === true ? "under break-even by your cheap way out" : under}` : ""}`,
   // Page batch P23, item 4: a floor the cheap way out has eased under break-even, never called "break-even": in a bracket
   // beside its rate, and in a sentence as its rate with these words (floorCheapOut).
   floorUnderBreakEven: "under break-even by your cheap way out",
-  floorCheapOut: (rate: string) => `${rate}/mi, under break-even by your cheap way out`,
+  // Page batch P91: `why`, the words for what took it under break-even (haulwords.ts underCause), where given.
+  floorCheapOut: (rate: string, why: string | null = null) => `${rate}/mi, ${why ?? "under break-even by your cheap way out"}`,
   // The hours without a load, as the idle card words them ("2 d 8 h").
   easedNoLoad: (time: string) => `no load for ${time}`,
   // The driver's days away from home ("16 days").
@@ -1409,15 +1413,21 @@ export const PENDING = withGrammar({
   // the pickup, with "eased to" and the skip's caution in fewer words.
   // Page batch P24, item 1: `plus`, the wait for a load ready on a later day that the Book now clears over the floor
   // (board.ts WouldBook readyWaitPerMile; plusWait), said after the floor; in the shortest form without "at the pickup".
-  lookBooks: (when: string, atRound: boolean, lane: string, rate: string, dh: string, floor: string, profit: string, skip: boolean, wait: string | null, lead = true, later = false, plus: string | null = null) => {
+  // Page batch P91: `how`, with dispatcher.limits.cashFloor or dispatcher.backhaul on: `cash` (the truck's floor on the cash
+  // basis at the look, so `profit` is the load's cash figure: the held clause, HAUL.heldFig, or ""), said as the floor on cash
+  // costs and what the load adds to cash; `rule` (a load the backhaul rule books, HAUL.lookRuleUnder), the truck's own floor
+  // it is under in place of the floor it clears. Null: the line as before.
+  lookBooks: (when: string, atRound: boolean, lane: string, rate: string, dh: string, floor: string, profit: string, skip: boolean, wait: string | null, lead = true, later = false, plus: string | null = null, how: { cash?: string; rule?: string } | null = null) => {
     const at = `${lead ? "Leave it: at" : "At"} ${when}`;
-    const body = (over: string, short = false): string => `your dispatcher books ${lane} at Book now, ${rate}/mi, ${dh} mi empty, over ${overNeed(`your ${over}`, floor, plus, short)}: about ${profit}, if no one books it first.`;
-    const eased = later ? `floor, eased to ${floor} by then` : `${floor} floor`;
+    const cash = how?.cash;
+    const fig = cash !== undefined ? HAUL.lookCashAdds(profit, cash) : `about ${profit}`;
+    const body = (over: string, short = false): string => `your dispatcher books ${lane} at Book now, ${rate}/mi, ${dh} mi empty, ${how?.rule ?? `over ${overNeed(`your ${over}`, floor, plus, short)}`}: ${fig}, if no one books it first.`;
+    const eased = later ? `floor${cash !== undefined ? " on cash costs" : ""}, eased to ${floor} by then` : cash !== undefined ? HAUL.lookCashFloor(floor) : `${floor} floor`;
     const tail = skip ? " It may pass this truck over." : wait ? ` The truck waits about ${wait} there.` : "";
     return firstFit(
       `${at}${atRound ? ", before the bids," : ""} ${body(eased)}${tail}`,
       `${at} ${body(eased)}${tail}`,
-      `${at} ${body(later ? `floor of ${floor} by then` : `${floor} floor`, true)}${skip ? " It may skip this truck." : ""}`,
+      `${at} ${body(later ? `floor of ${floor} by then` : cash !== undefined ? HAUL.lookCashFloor(floor) : `${floor} floor`, true)}${skip ? " It may skip this truck." : ""}`,
     );
   },
   // Page batch P20, item 3: a pickup that closes before the next round (`round`, its hour): with Book now under the truck's

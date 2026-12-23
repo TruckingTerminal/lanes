@@ -317,6 +317,13 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
                 <HotMark />
               </>
             ) : null}
+            {/* Page batch P91: the load's Headhaul or Backhaul mark, small, as the board's row foot draws it (none on a row it greys). */}
+            {!r.block && haulOf(w, l) !== null ? (
+              <>
+                {" · "}
+                <HaulMark w={w} l={l} compact />
+              </>
+            ) : null}
           </div>
           {localOnly(w, l) ? <div class={cls("small", isLocal(w, me(), l.origin) ? "good" : "warn")}>local shippers first this round</div> : null}
           {l.tenderedTo === me().id ? <div class="small good">your contract tender · {(w.contracts.find((x) => x.id === l.contractId)?.ratePerMile ?? 0).toFixed(2)}/mi · accept by {hhmm(l.tenderUntil)}</div> : null}

@@ -121,7 +121,7 @@ describe("P4b item 2: the eased floor says what eased it", () => {
     expect(easedYours(w, c, truck, 10)).toBe(PENDING.limitsFloorYours(10));
     // The Next load card's floor mark and the idle card's short reason read the same words.
     // Page batch P23, item 4: through floorYours, which adds that a floor under break-even is so.
-    expect(src("limitsui.ts")).toContain("yours: floorYours(w, c, truck, floor, row.be)");
+    expect(src("limitsui.ts")).toContain("yours: floorYours(w, c, truck, floor, row.be, row.l)");
     expect(src("limitsui.ts")).toContain("if (pick !== null) return easedYours(w, c, t, pick, under);");
     // Page batch P6, A1: the idle card's floor reason no longer gives the floor or its easing (the Leave-it line carries it).
     expect(src("sitsui.ts")).not.toContain("easedYours(w, c, t, yours)");

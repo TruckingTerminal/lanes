@@ -14,6 +14,7 @@ import {
   crewed,
   dayOf,
   dispatchPlan,
+  dispatcherFloorBasis,
   dispatcherWouldBid,
   fleetWouldBook,
   handOverWaiting,
@@ -65,7 +66,7 @@ import {
 } from "@lanes/engine";
 import { actsApplied } from "./actsapplied.js";
 import { homeRunRule, hubAtHome } from "./ledger.js";
-import { boardRows, ceilingShown, daysOffLeft, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
+import { boardRows, ceilingShown, daysOffLeft, leaseHold, marketHeat, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type NotFreeLook, type RentWeek } from "./copy-pending.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { fdFull, hoursLabel, plural, profitSigned } from "./format.js";
@@ -73,7 +74,8 @@ import { movesFor, orderMissAt, otherMarket, paysFrom } from "./exits.js";
 import { deliveryEtaMin, emptyRun } from "./rolling.js";
 import { afterHour } from "./books.js";
 import { truckNumber } from "./trucknos.js";
-import { backhaulLine, backhaulShown } from "./haulwords.js";
+import { HAUL } from "./copy-haul.js";
+import { backhaulLine, backhaulShown, cashFloorShown, heldAt, heldClause, shownUnder, underCause } from "./haulwords.js";
 import { riderLine } from "./busui.js";
 import { COCKPIT as COCKPIT_WORDS, DESK as COCKPIT_DESK } from "./copy-cockpit.js";
 import { formOf as formOfOrders } from "./dispatcherform.js";
@@ -503,7 +505,31 @@ export function lookLine(w: World, c: Company, t: Truck, lead = true): string | 
   const atRound = b.lookT === roundT(w, w.round + 1);
   const wait = readyWait(w, t, l);
   // Page batch P24, item 1: the wait for a load ready on a later day that the Book now clears over the floor (readyWaitPerMile).
-  return PENDING.lookBooks(whenAt(w, b.lookT), atRound, laneOf(w, l), rateShown(l, b.bookNow), fdFull(Math.round(b.dhMi)), rateShown(l, b.floorRate), profitSigned(b.profitFd), b.mayBeSkipped, wait?.wait ?? null, lead, lookLater(w, c, b), waitShown(b.readyWaitPerMile));
+  return PENDING.lookBooks(whenAt(w, b.lookT), atRound, laneOf(w, l), rateShown(l, b.bookNow), fdFull(Math.round(b.dhMi)), rateShown(l, b.floorRate), profitSigned(b.profitFd), b.mayBeSkipped, wait?.wait ?? null, lead, lookLater(w, c, b), waitShown(b.readyWaitPerMile), lookHow(w, c, t, b, l));
+}
+
+/**
+ * Page batch P91: whether the look prices the truck on the load's cash cost (dispatcher.limits.cashFloor), read as the engine
+ * reads the truck for the look (board.ts fleetWouldBook: answerClocks' view at the look's minute, else the truck as it
+ * stands): its floor and its profit (WouldBook floorRate, profitFd) are then on the cash basis.
+ */
+export function lookOnCash(w: World, c: Company, t: Truck, b: WouldBook): boolean {
+  if (!cashFloorShown(w)) return false;
+  const v = answerClocks(w, c, t, b.lookT);
+  return dispatcherFloorBasis(v?.w ?? w, c, v?.truck ?? t).basis === "cash";
+}
+
+/**
+ * Page batch P91: the look's line's figures as the engine gives them: on the cash basis (lookOnCash), the floor said as on
+ * cash costs and the profit as what the load adds to cash, with what the lease holds of its pay toward the owner's own
+ * truck at Book now (haulwords.ts heldAt, heldClause); for a load the backhaul rule books (its mark), the truck's own floor
+ * for the load it is under (the mark's ordinary floor; no figure where Book now does not show under it), never the rule's
+ * least (floorRate) as the floor it clears. Null where neither applies: the line as before.
+ */
+function lookHow(w: World, c: Company, t: Truck, b: WouldBook, l: Load): { cash?: string; rule?: string } | null {
+  const cash = lookOnCash(w, c, t, b) ? heldClause(b.profitFd, heldAt(w, t, l, b.bookNow)) : undefined;
+  const rule = b.backhaul && backhaulShown(w) ? HAUL.lookRuleUnder(shownUnder(b.bookNow, b.backhaul.ordinary) ? rateShown(l, b.backhaul.ordinary) : null) : undefined;
+  return cash === undefined && rule === undefined ? null : { ...(cash !== undefined ? { cash } : {}), ...(rule !== undefined ? { rule } : {}) };
 }
 
 /** Page batch P21: the look that books is later than the next one, so the floor it clears is the floor eased by then. */
@@ -522,7 +548,8 @@ export function nextLookLine(w: World, c: Company, t: Truck, x: NextCard): strin
   const when = whenAt(w, b.lookT);
   const l = w.loads.get(b.loadId);
   if (!l) return null;
-  const eased = lookLater(w, c, b) ? rateShown(l, b.floorRate) : null;
+  // Page batch P91: a load the backhaul rule books (its mark) clears no eased floor: floorRate is the rule's least.
+  const eased = lookLater(w, c, b) && !(b.backhaul && backhaulShown(w)) ? rateShown(l, b.floorRate) : null;
   // Page batch P24, item 1: beside the eased floor, the wait for a load ready on a later day it clears too.
   const wait = waitShown(b.readyWaitPerMile);
   if (b.loadId === x.row.l.id) return PENDING.nextLookBooksThis(when, eased, wait);
@@ -629,7 +656,7 @@ function markOfWhy(w: World, c: Company, truck: Truck, row: BoardRow, why: NoBid
   if (why.kind === "region" && radius !== null) return { kind: "region", mi: homeMiles(w, c, row.l.destPlace), radiusMi: radius };
   if (why.kind === "floor") {
     // Page batch P24, item 1: with the wait for a load ready on a later day the engine added to the floor (readyWaitPerMile).
-    const m: NextMark = { kind: "floor", rate: why.mostRate, floor: why.floorRate, yours: floorYours(w, c, truck, why.floorRate, row.be), most: true };
+    const m: NextMark = { kind: "floor", rate: why.mostRate, floor: why.floorRate, yours: floorYours(w, c, truck, why.floorRate, row.be, row.l), most: true };
     if (why.readyWaitPerMile !== undefined && why.readyWaitPerMile > 0) m.wait = why.readyWaitPerMile;
     return m;
   }
@@ -661,7 +688,7 @@ export function nextMark(w: World, c: Company, truck: Truck, row: BoardRow, from
   // Page batch P25, item 2: Book now must clear the floor plus the wait the look adds for a load ready on a later day (lookWait).
   const wait = lookWait(w, c, truck, row.l, row.dh);
   if (row.l.bookNow < floor + wait - 0.005) {
-    const m: NextMark = { kind: "floor", rate: row.l.bookNow, floor, yours: floorYours(w, c, truck, floor, row.be) };
+    const m: NextMark = { kind: "floor", rate: row.l.bookNow, floor, yours: floorYours(w, c, truck, floor, row.be, row.l) };
     if (wait > 0) m.wait = wait;
     return m;
   }
@@ -953,7 +980,7 @@ export function floorPickEased(c: Company, nowShare: number): number | null {
  * the idle card's "no load for") or the driver's days from home, the idle part on a tie; halved at home. With no part
  * easing it, the pick alone, as P4 said it.
  */
-export function easedYours(w: World, c: Company, t: Truck, yours: number, under = false): string {
+export function easedYours(w: World, c: Company, t: Truck, yours: number, under: boolean | string = false): string {
   const p = desperationParts(w, c, t);
   if (!(p.value > 0)) return PENDING.limitsFloorYours(yours);
   // Page batch P18, item 8: at home the away part counts no days from home (the engine's count resets at the day's end).
@@ -967,11 +994,13 @@ export function easedYours(w: World, c: Company, t: Truck, yours: number, under 
  * cheap way out ticked, a load into a busier market: truckSits.ts truckFloor with dispatcher.limits.readersFloor, the bid
  * loop's floor), that it does, in the cheap way out's words; null where neither applies.
  */
-export function floorYours(w: World, c: Company, t: Truck, floor: number, be: number): string | null {
-  const under = be > 0 && floor < be - 0.005;
+export function floorYours(w: World, c: Company, t: Truck, floor: number, be: number, l?: Load): string | null {
+  // Page batch P91: with the load, the words for what took it under break-even (haulwords.ts underCause: the cash basis,
+  // the backhaul rule's least, or the cheap way out); without it, the cheap way out's.
+  const under = be > 0 && floor < be - 0.005 ? (l ? underCause(w, c, t, l, floor, be) : true) : false;
   const pick = floorPickEased(c, be > 0 ? floor / be - 1 : 0);
   if (pick !== null) return easedYours(w, c, t, pick, under);
-  return under ? PENDING.floorUnderBreakEven : null;
+  return under === false ? null : under === true ? PENDING.floorUnderBreakEven : under;
 }
 
 /**
@@ -1408,6 +1437,12 @@ export const DID_LINES = 5;
 export const hubWithState = (w: World, hub: number): string => placeWithState(w, placeOfHub(hub));
 
 /**
+ * Page batch P91: for a log line's cash figure, "part" where the truck's lease holds a share of each load's pay toward the
+ * owner's own truck now (board.ts leaseHold); the entry keeps no held figure, so the line names none. Null otherwise.
+ */
+const heldNow = (w: World, t: Truck | undefined): "part" | null => (t && leaseHold(w, t, 1) > 0 ? "part" : null);
+
+/**
  * One line of the log in words, or null for the owner's own booking (not the dispatcher's). The director's ruling 2 of
  * 2026-12-08: each line is formatted from its entry alone (dispatcherLimits.ts DispatchLogEntry), so it reads the same a
  * day later: the lane from its places, a notice's time from its game minute, its miles, cost and count, a re-post's old
@@ -1454,7 +1489,11 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // Page batch P20, item 4: the load's Book now against the floor the bid was priced from, and a raise to Book now, from the
     // entry (dispatcher.limits.bookNowFirst, or the record); an entry without them reads as before.
     // Page batch P24, item 1: the entry's wait for a load ready on a later day (readyWaitPerMile) is added to the floor, and said.
-    const bn = e.bookNow !== undefined && e.floorRate !== undefined ? PENDING.didBidBookNow(e.bookNow.toFixed(2), e.floorRate.toFixed(2), e.bookNow < e.floorRate + (e.readyWaitPerMile ?? 0) - 0.005, e.raisedToBookNow === true, e.rate > e.bookNow + 0.005, waitShown(e.readyWaitPerMile)) : "";
+    const bnFloor = e.bookNow !== undefined && e.floorRate !== undefined ? PENDING.didBidBookNow(e.bookNow.toFixed(2), e.floorRate.toFixed(2), e.bookNow < e.floorRate + (e.readyWaitPerMile ?? 0) - 0.005, e.raisedToBookNow === true, e.rate > e.bookNow + 0.005, waitShown(e.readyWaitPerMile)) : "";
+    // Page batch P91: on a bid the backhaul rule priced (the entry's mark), `floorRate` is the rule's least; the floor named
+    // is the truck's own for the load, the mark's ordinary floor.
+    const own = e.backhaul && backhaulShown(w) && e.bookNow !== undefined ? e.backhaul.ordinary : null;
+    const bn = own !== null && e.bookNow !== undefined ? PENDING.didBidBookNow(e.bookNow.toFixed(2), own.toFixed(2), e.bookNow < own + (e.readyWaitPerMile ?? 0) - 0.005, e.raisedToBookNow === true, e.rate > e.bookNow + 0.005, waitShown(e.readyWaitPerMile)) : bnFloor;
     const empty = bn + (e.dhMi !== undefined && e.dhMi >= 0.5 ? PENDING.didEmptyMi(fdFull(Math.round(e.dhMi))) + (past ? PENDING.didPastYours(past.own, past.hours) : "") : "");
     // Page batch P14, item 2: a lost bid whose rate the floor set (the entry's atFloor) says so. The producer's amendment: only
     // where a carrier won it at a lower rate; a bid lost because the truck won another load, or that no carrier took, or that a
@@ -1466,13 +1505,19 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // (the entry's raisedToBookNow) says the Book now set it (didOverFloorRaised).
     const overFloor = e.result === "lost" && e.atFloor === false && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
     // Page batch P90: a won bid the backhaul rule took (the entry's mark), as a cheap way out with its figures.
-    const cheap = e.result === "won" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true) ?? "") : "";
-    return withCheap(PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty), cheap) + (underbid ? PENDING.didAtFloor : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
+    // Page batch P91: with "part of its pay held toward your own truck" where the truck's lease holds a share (heldNow).
+    const cheap = e.result === "won" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true, heldNow(w, t)) ?? "") : "";
+    // Page batch P91: a lost bid the rule priced at its least (atFloor on a marked entry) says so, never "your floor".
+    return withCheap(PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty), cheap) + (underbid ? (e.backhaul && backhaulShown(w) ? HAUL.didAtLeast : PENDING.didAtFloor) : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
   }
   // Page batch P20, item 4: a booking at Book now with the Book now and the floor it cleared, from the entry.
   // Page batch P24, item 1: with the entry's wait for a load ready on a later day (readyWaitPerMile).
   // Page batch P90: a booking the backhaul rule made (the entry's mark), as a cheap way out with its figures.
-  const cheapBook = e.kind === "book" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true) ?? "") : "";
+  const cheapBook = e.kind === "book" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true, heldNow(w, t)) ?? "") : "";
+  // Page batch P91: a booking the rule made (its mark) was under the truck's own floor for the load, the mark's ordinary
+  // floor, never "clearing your floor" at the rule's least (the entry's floorRate); a Book now at or over that floor (a
+  // Book now order's margin or the wait held it) names no figure.
+  if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.backhaul && cheapBook) return withCheap(HAUL.didBookRule(when, no, lane(e), e.bookNow.toFixed(2), profit(e), shownUnder(e.bookNow, e.backhaul.ordinary) ? e.backhaul.ordinary.toFixed(2) : null), cheapBook);
   if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.floorRate !== undefined) return withCheap(PENDING.didBookAtBookNow(when, no, lane(e), e.bookNow.toFixed(2), profit(e), e.floorRate.toFixed(2), waitShown(e.readyWaitPerMile)), cheapBook);
   if (e.kind === "book") return withCheap(PENDING.didBook(when, no, lane(e), e.rate.toFixed(2), e.via === "tender", profit(e)), cheapBook);
   if (e.kind === "notice") {

@@ -438,7 +438,7 @@ describe("D3: a load the rule takes", () => {
     const line = takeLine(w, c, truck, L, b.rate, m)!;
     const saved = daysSaid(m.savedDays);
     const run = fdFull(Math.round(m.emptyRunFd));
-    expect(line).toBe(Math.round(m.cashFd) >= 0 ? HAUL.takeAdds((m.breakEven - b.rate).toFixed(2), profitSigned(m.cashFd), saved, run) : HAUL.takeCosts(fdFull(Math.round(-m.cashFd)), run, saved));
+    expect(line).toBe(Math.round(m.cashFd) >= 0 ? HAUL.takeAdds(HAUL.beUnder((m.breakEven - b.rate).toFixed(2)), profitSigned(m.cashFd), saved, run) : HAUL.takeCosts(fdFull(Math.round(-m.cashFd)), run, saved));
     // A dearer price takes cash, said with no joke; a cheaper still adds it.
     const costs = { ...m, cashFd: -180, emptyRunFd: 610, savedDays: 3 };
     expect(backhaulLine(w, costs, 1)).toBe("A cheap way out: it takes 180 FD from cash, against 610 FD to drive there empty, and saves about 3 days of waiting.");
