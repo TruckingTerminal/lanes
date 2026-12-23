@@ -3,6 +3,7 @@ import {
   bookNowFirstOn,
   breakEvenPerMile,
   canMake,
+  desperation,
   desperationParts,
   freeTimesOf,
   homeMiles,
@@ -1376,13 +1377,16 @@ export function otherBidsBest(w: World, c: Company, t: Truck, ans: DispatcherWou
  * (truckSits.ts truckFloor, the bid path's standingOrders.ts floorRate at the truck's desperation), as a share over a
  * break-even of 1, so a truck that has sat reads the eased floor. With the cheap way out's share left out (truckFloor's),
  * the load's markets don't move it, so any load of the truck's trailer at its hub stands for one. A truck on a job: the
- * order's own margin.
+ * order's own margin. The reading is taken at the truck's own desperation, given (standingOrders.ts desperation, the
+ * value truckFloor reads when none is given), so it stays this floor with dispatcher.limits.cashFloor and
+ * dispatcher.backhaul on: what those take under it depends on the load (its cash cost, the rule's least), which a
+ * stand-in load does not carry, and their own lines say it (the desk's basis line, the rule's line, a card's take line).
  */
 export function floorNowPct(w: World, c: Company, t: Truck): number {
   const floor = find(c.orders, "floor");
   if (t.status !== "idle") return floor?.breakEvenPlusPct ?? 0;
   const probe = { origin: t.hub, dest: t.hub, equipment: t.trailer } as Parameters<typeof truckFloor>[3];
-  return Math.max(0, truckFloor(w, c, t, probe, 1) - 1);
+  return Math.max(0, truckFloor(w, c, t, probe, 1, desperation(w, c, t)) - 1);
 }
 
 /** With the slot taken by a load booked ahead: who booked it (Load.aheadByHand: the owner) and what a release costs now. */

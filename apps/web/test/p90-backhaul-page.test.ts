@@ -43,7 +43,7 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { afterSaid, backhaulLine, backhaulShown, basisLine, cashFloorShown, cashTakeLine, daysSaid, haulOf, takeLine } from "../src/haulwords.js";
 import { hubFacts } from "../src/hubcard.js";
 import { HELP_MAX, helpLine } from "../src/helplines.js";
-import { defaultsOrders, didLine, firstOrders, sheetChoice } from "../src/limitsui.js";
+import { defaultsOrders, didLine, firstOrders, floorAtRound, floorNowPct, sheetChoice } from "../src/limitsui.js";
 import { reloadClass, reloadLabel } from "../src/logic.js";
 import { S } from "../src/state.js";
 import { HaulMark } from "../src/ui/HaulMark.js";
@@ -513,6 +513,28 @@ describe("D5 and E: with the rule off nothing of D is drawn; every new line has 
       const l = helpOf(k);
       expect(l.length).toBeLessThanOrEqual(HELP_MAX);
       expect(l.length).toBeGreaterThan(40);
+    }
+  });
+});
+
+describe("F: the desk's floor for an idle truck (floorNowPct) with the rules on", () => {
+  it("reads the floor order's margin, eased as the truck sits, the same with the cash floor and the backhaul rule on or off", () => {
+    for (const idleFor of [0, 40 * HOUR]) {
+      const read = (backhaul: boolean, cashFloor: boolean, cheapOut: boolean): { now: number; atRound: number } => {
+        const { w, c, truck } = setUp(backhaul, cashFloor, idleFor, cheapOut);
+        c.orders = [HOME, BIDS, { kind: "floor", breakEvenPlusPct: 0.2, ...(cheapOut ? { cheapOut: true } : {}) }];
+        expect(truck.status).toBe("idle");
+        return { now: floorNowPct(w, c, truck), atRound: floorAtRound(w, c, truck) };
+      };
+      const off = read(false, false, false);
+      for (const [backhaul, cashFloor, cheapOut] of [[true, true, true], [true, false, true], [false, true, false], [true, true, false]] as const) {
+        const on = read(backhaul, cashFloor, cheapOut);
+        expect(on.now).toBeCloseTo(off.now, 9);
+        expect(on.atRound).toBeCloseTo(off.atRound, 9);
+      }
+      if (idleFor === 0) expect(off.now).toBeCloseTo(0.2, 6);
+      else expect(off.now).toBeLessThan(0.2);
+      expect(off.now).toBeGreaterThanOrEqual(0);
     }
   });
 });
