@@ -359,7 +359,7 @@ export function FirstCallCards({ c }: { c: Company }): JSX.Element | null {
               <Btn primary sm help="standing.callOpen" helpArg={m} onClick={() => openCall(c, l)}>
                 {STANDING_UX.callOpen}
               </Btn>
-              <Btn sm help="standing.callPass" helpArg={m} onClick={(ev) => passFirstCall(c, l, ev)}>
+              <Btn sm help="standing.callPass" act="decline_tender" helpArg={m} onClick={(ev) => passFirstCall(c, l, ev)}>
                 {STANDING_UX.callPass}
               </Btn>
             </div>
@@ -378,7 +378,7 @@ export function FirstCallLine({ c, l }: { c: Company; l: Load }): JSX.Element | 
   return (
     <div class="firstcall row">
       <p class="small grow">{STANDING.firstCallLine(call.market, call.until)}</p>
-      <Btn sm ghost help="standing.callPass" helpArg={call.market} onClick={(ev) => passFirstCall(c, l, ev)}>
+      <Btn sm ghost help="standing.callPass" act="decline_tender" helpArg={call.market} onClick={(ev) => passFirstCall(c, l, ev)}>
         {STANDING_UX.callPass}
       </Btn>
     </div>

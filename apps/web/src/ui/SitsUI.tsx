@@ -122,24 +122,24 @@ export function SitWays({ t }: { t: Truck }): JSX.Element {
             {x.kind === "book" ? (
               // Page batch P7, item 4: Book now's empty miles and cash on a second line. Page batch P9, item 1: the name the
               // line above gives it, when that line names the load (`label`).
-              <Btn primary={i === 0} class={x.facts ? "twoline" : undefined} onClick={(ev) => tap(x, ev)} help="ways.book">
+              <Btn primary={i === 0} class={x.facts ? "twoline" : undefined} onClick={(ev) => tap(x, ev)} help="ways.book" act="book_load">
                 <span>{x.label ?? PENDING.satBook(placeWithState(w, x.row.l.originPlace), placeWithState(w, x.row.l.destPlace), profitSigned(x.profitFd), x.payFd === null ? null : fdFull(x.payFd))}</span>
                 {x.facts ? <small class="btnnote">{x.facts}</small> : null}
               </Btn>
             ) : x.kind === "bid" ? (
               // Page batch P7, item 6: where bids clear and the break-even on a second line, when the board has the load.
-              <Btn primary={i === 0} class={x.note ? "twoline" : undefined} onClick={(ev) => tap(x, ev)} help="ways.bid">
+              <Btn primary={i === 0} class={x.note ? "twoline" : undefined} onClick={(ev) => tap(x, ev)} help="ways.bid" act="place_bid">
                 <span>{x.label}</span>
                 {x.note ? <small class="btnnote">{x.note}</small> : null}
               </Btn>
             ) : x.kind === "order" ? (
-              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)} help="ways.order">
+              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)} help="ways.order" act="set_standing_orders">
                 <span>{x.label}</span>
                 <small class="btnnote">{x.note}</small>
               </Btn>
             ) : (
               // Page batch P6, A6: the name, then its facts on a second line set apart (and the notice's note under them).
-              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)} help={x.exit.home ? "ways.runHome" : "ways.run"}>
+              <Btn primary={i === 0} class="twoline" onClick={(ev) => tap(x, ev)} help={x.exit.home ? "ways.runHome" : "ways.run"} act="reposition_truck">
                 <span>{x.label}</span>
                 <small class="btnnote">{x.facts}</small>
                 {x.note ? <small class="btnnote">{x.note}</small> : null}

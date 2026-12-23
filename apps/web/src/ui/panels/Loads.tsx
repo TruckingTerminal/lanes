@@ -171,7 +171,7 @@ export function LoadsTable(): JSX.Element {
   const shown = rows.slice(0, 60);
 
   return (
-    <Panel title="Load board" screen="loads" right={pending ? <Btn sm help="table.withdraw" onClick={() => act({ type: "cancel_bid", truckId: truck.id }, "Bid withdrawn")}>Withdraw bid {pending.rate.toFixed(2)}/mi</Btn> : null}>
+    <Panel title="Load board" screen="loads" right={pending ? <Btn act="cancel_bid" sm help="table.withdraw" onClick={() => act({ type: "cancel_bid", truckId: truck.id }, "Bid withdrawn")}>Withdraw bid {pending.rate.toFixed(2)}/mi</Btn> : null}>
       {search}
       <div class="results-head">
         <b>{rows.length} results</b>
@@ -413,7 +413,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             Page batch P13, item 1: with the hold and the block, as the board's row has them, so a red row gives the sheet's cash. */}
         <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way")}>
           {(tap) => (
-            <Btn primary disabled={off} onClick={tap} help="sheet.book" shut={offWhy}>
+            <Btn act="book_load" primary disabled={off} onClick={tap} help="sheet.book" shut={offWhy}>
               Book now · {rateShown(l, l.bookNow)}
             </Btn>
           )}
@@ -424,7 +424,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             over the ceiling, goes straight to placeBid, which says why nothing is placed. */}
         <TwoTap t={truck} x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}>
           {(tap) => (
-            <Btn on={mine} disabled={bidOff} help="table.bid" shut={bidOff ? offWhy : null} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
+            <Btn on={mine} disabled={bidOff} help="table.bid" act="place_bid" shut={bidOff ? offWhy : null} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
               {mine ? "Change bid" : "Bid"}
             </Btn>
           )}

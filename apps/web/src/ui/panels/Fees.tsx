@@ -3,14 +3,14 @@ import { useEffect, useState } from "preact/hooks";
 import { FEES } from "../../copy-fees.js";
 import { weekdayDate } from "../../format.js";
 import { SALE } from "../../copy-sale.js";
-import { cantPay, fdc, feeRules, feeView, pctOf, PAY, payWays, prepayPrice, selfPayDay, usdc, type FeeView } from "../../feeview.js";
+import { backPay, backWait, cantPay, fdc, feeRules, feeView, pctOf, PAY, payWays, aheadOff, prepayPrice, selfPayDay, usdc, type FeeView } from "../../feeview.js";
 import { help } from "../../helplines.js";
 import { S, useData } from "../../state.js";
 import { tabLabel } from "../../tabs.js";
 import { BackRow } from "../Back.js";
 import { Btn, Card, Kv, Panel } from "../bits.js";
 import { FileAuthority } from "../FdSale.js";
-import { closeFees, feeCompany, feesOpenedFrom, feesPageLeft, leftTo, MoneyFrom, payFees } from "../FeeNotice.js";
+import { backWithLines, closeFees, feeCompany, feesOpenedFrom, feesPageLeft, leftTo, moneyAt, MoneyFrom, payFees, sheetMore, takeBackAsk } from "../FeeNotice.js";
 import { TwoTapSlot } from "../SitsUI.js";
 
 /**
@@ -174,8 +174,8 @@ function Ahead({ v, pay }: { v: FeeView; pay: "fd" | "usd" }): JSX.Element {
   }
   const lead = (
     <>
-      <p class="small">{FEES.aheadLead(pctOf(k.discountPct), k.maxWeeks)}</p>
-      {k.fromWeeks > 1 ? <p class="small muted">{FEES.aheadFrom(pctOf(k.discountPct), k.fromWeeks)}</p> : null}
+      <p class="small">{FEES.aheadLead(k.maxWeeks)}</p>
+      {k.discountPct > 0 ? <p class="small aheadfrom">{FEES.aheadFrom(pctOf(k.discountPct), k.fromWeeks)}</p> : null}
     </>
   );
   if (v.state === "stopped" || v.room < 1) {
@@ -208,7 +208,7 @@ function Ahead({ v, pay }: { v: FeeView; pay: "fd" | "usd" }): JSX.Element {
         >
           {weeks.map((i) => (
             <option key={i} value={String(i)}>
-              {i}
+              {FEES.aheadOption(i, pctOf(k.discountPct), aheadOff(w, i))}
             </option>
           ))}
         </select>
@@ -216,7 +216,7 @@ function Ahead({ v, pay }: { v: FeeView; pay: "fd" | "usd" }): JSX.Element {
       <p class="small">{FEES.aheadPrice(usdc(x.faceUsd), usdc(x.usd), fdc(x.fd), x.off)}</p>
       <TwoTapSlot
         k="fees-ahead"
-        live={asking ? { ask: FEES.aheadAsk(n, usdc(x.usd), fdc(x.fd), untilWords), go: FEES.aheadGo } : null}
+        live={asking ? { ask: x.off ? FEES.aheadAskOff(n, usdc(x.usd), fdc(x.fd), usdc(x.faceUsd), pctOf(k.discountPct), untilWords) : FEES.aheadAsk(n, usdc(x.usd), fdc(x.fd), untilWords), go: FEES.aheadGo } : null}
         onGo={() => {
           setAsking(false);
           void payFees(PAY.ahead(pay, n), FEES.paidAhead(n, untilWords));
@@ -246,13 +246,33 @@ function Authority({ v }: { v: FeeView }): JSX.Element | null {
   );
 }
 
-/** A closed company: the weeks left unpaid with their interest, the comeback fee, and the way back and from when. */
+/**
+ * A closed company: the weeks left unpaid with their interest, the comeback fee, what it all costs today, and the way back:
+ * when it opens (feeview.ts backWait: a date at the soonest, or once its last truck is sold), how it is paid (backPay:
+ * from the company's FD, the rest from the wallet before the token launches; FD bought on Money first after it), asked
+ * once with the whole price; then what the company comes back with and still owes, and its brokerage's part.
+ */
 function Unpaid({ v, pay }: { v: FeeView; pay: "fd" | "usd" }): JSX.Element {
   const w = S.game!.w;
   const o = v.owed;
   const fee = feeRules(w).comebackUsd;
   const b = v.comeback;
-  const shut = b ? cantPay(v, b.usd, pay, b.fd) : null;
+  const wait = backWait(w, v);
+  const how = backPay(w, v, pay);
+  const [asking, setAsking] = useState(() => takeBackAsk() && !!b?.now && how?.why === null);
+  const howLine = !how
+    ? null
+    : pay === "usd"
+      ? FEES.backFromUsd(usdc(how.usd))
+      : how.live
+        ? how.why
+          ? FEES.backBuy(fdc(v.cashFd))
+          : FEES.backFromFd(fdc(how.fromFd))
+        : how.fromUsd > 0
+          ? how.fromFd >= 0.005
+            ? FEES.backFromBoth(fdc(how.fromFd), usdc(how.fromUsd), usdc(v.priceUsd))
+            : FEES.backFromWallet(usdc(how.fromUsd), usdc(v.priceUsd))
+          : FEES.backFromFd(fdc(how.fromFd));
   return (
     <Card title={FEES.unpaidHead} class="feeunpaid" id="fee-back">
       <Kv
@@ -262,20 +282,58 @@ function Unpaid({ v, pay }: { v: FeeView; pay: "fd" | "usd" }): JSX.Element {
           ...(b ? ([[<b>{FEES.backTotal}</b>, <b>{sum(b.usd, b.fd, pay)}</b>]] as [JSX.Element, JSX.Element][]) : []),
         ]}
       />
-      {!b ? (
+      {!b || !wait ? (
         <p class="small">{FEES.closedBarred}</p>
-      ) : !b.now ? (
-        <p class="small">{FEES.backWhen(FEES.at(weekdayDate(b.day)), leftTo(b.day * w.cfg.time.gameMinutesPerDay))}</p>
+      ) : wait.kind === "trucks" ? (
+        <p class="small">{FEES.backTrucks(wait.listed)}</p>
+      ) : wait.kind === "date" ? (
+        <p class="small">{FEES.backWhen(FEES.at(weekdayDate(wait.day)), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), !wait.holds)}</p>
       ) : (
         <>
           <p class="small">{FEES.backNow}</p>
-          <div class="row">
-            <Btn primary help="fees.comeBack" helpArg={usdc(b.usd)} disabled={shut !== null} shut={shut} onClick={() => void payFees(PAY.due(pay), FEES.cameBack)}>
-              {pay === "usd" ? FEES.comeBackUsd(usdc(b.usd)) : FEES.comeBack(usdc(b.usd), fdc(b.fd))}
-            </Btn>
-          </div>
+          {/* The ask names how it is paid itself, so the line stands only while the ask is shut. */}
+          {howLine && !asking ? <p class="small feebackhow">{howLine}</p> : null}
+          {how?.live && pay === "fd" ? (
+            <div class="row feebackbuy">
+              <span class="grow small muted">{FEES.backBuyLost}</span>
+              {how.why ? (
+                <Btn sm help="fees.buyBack" onClick={() => moneyAt("details.tokenfold", "#buy-usd")}>
+                  {FEES.backBuyGo}
+                </Btn>
+              ) : null}
+            </div>
+          ) : null}
+          <TwoTapSlot
+            k="fees-back"
+            live={asking && how && how.why === null ? { ask: FEES.backAsk(v.carrier.name, usdc(b.usd), howLine ?? ""), go: FEES.backGo } : null}
+            onGo={() => {
+              setAsking(false);
+              void payFees(PAY.due(pay), FEES.cameBack);
+            }}
+            onCancel={() => setAsking(false)}
+          >
+            <div class="row">
+              <Btn primary help="fees.comeBack" helpArg={usdc(b.usd)} disabled={how?.why != null} shut={how?.why ?? null} onClick={() => setAsking(true)}>
+                {pay === "usd" ? FEES.comeBackUsd(usdc(b.usd)) : FEES.comeBack(usdc(b.usd), fdc(b.fd))}
+              </Btn>
+            </div>
+          </TwoTapSlot>
         </>
       )}
+      {sheetMore(v)
+        .filter((l) => !backWithLines(v).includes(l))
+        .map((l) => (
+          <p key={l} class="small muted">
+            {l}
+          </p>
+        ))}
+      {b
+        ? backWithLines(v).map((l) => (
+            <p key={l} class="small">
+              {l}
+            </p>
+          ))
+        : null}
     </Card>
   );
 }

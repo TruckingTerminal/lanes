@@ -1,10 +1,14 @@
 import type { ComponentChildren, JSX } from "preact";
+import type { Action } from "@lanes/engine";
 import { iconUrl } from "../art.js";
 import { cls } from "../format.js";
 import { play } from "../sound.js";
+import { feeShutFor } from "./feeshut.js";
 import { HelpNote, HelpQ } from "./HelpDoor.js";
 import type { ScreenKey } from "../help/screens.js";
 import { help as helpAttrs, type HelpKey } from "../helplines.js";
+
+export { feeShutFor };
 
 /** The small building blocks every panel is made of, styled after Trucking Terminal. */
 
@@ -13,6 +17,7 @@ export function shutPress(ev: Event): void {
   ev.preventDefault();
   ev.stopPropagation();
 }
+
 
 export function Btn({
   primary,
@@ -32,6 +37,8 @@ export function Btn({
   help,
   helpArg,
   shut,
+  act,
+  actAs,
 }: {
   primary?: boolean;
   danger?: boolean;
@@ -54,20 +61,29 @@ export function Btn({
   helpArg?: string | null;
   /** Why it is shut, said in place of the help line while it is disabled. */
   shut?: string | null;
+  /**
+   * The kind of order its press gives (and `actAs`, the company it gives it for, where not the one in view): while the
+   * fees refuse that order (a fee unpaid, the company closed for fees) it is shut beforehand with their words.
+   */
+  act?: Action["type"];
+  actAs?: "carrier" | "brokerage";
 }): JSX.Element {
+  const feeWhy = act ? feeShutFor(act, actAs) : null;
+  const isShut = !!disabled || feeWhy !== null;
+  const why = feeWhy ?? shut;
   // A shut button with a reason stays in the keyboard's reach (aria-disabled, its press blocked here, the same look), so
   // its reason shows at focus and at a long press like any other help line; one with no reason is shut outright.
-  const soft = !!disabled && !!help && !!shut;
+  const soft = isShut && !!why && (!!help || feeWhy !== null);
   const press = primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick;
   return (
     <button
       type={type ?? "button"}
       class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)}
-      disabled={disabled && !soft}
+      disabled={isShut && !soft}
       aria-disabled={soft ? "true" : undefined}
-      title={help ? undefined : title}
+      title={help ? undefined : (feeWhy ?? title)}
       aria-label={label}
-      {...(help ? helpAttrs(help, { arg: helpArg, shut }) : {})}
+      {...(help ? helpAttrs(help, { arg: helpArg, shut: why }) : {})}
       aria-pressed={on}
       onClick={soft ? shutPress : press}
       onPointerDown={soft ? undefined : onPointerDown}

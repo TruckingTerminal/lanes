@@ -152,14 +152,14 @@ export function MoodCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   if (s.offer && s.offer.companyId > 0) {
     const pay = s.offer.pay;
     helps.push(
-      <Btn primary help="person.match" onClick={(ev) => raise(pay, PEOPLE.matchTo(staffPay(s, pay)), ev)}>
+      <Btn primary help="person.match" act="set_staff_pay" onClick={(ev) => raise(pay, PEOPLE.matchTo(staffPay(s, pay)), ev)}>
         {PEOPLE.matchTo(staffPay(s, pay))} · +{fd(weekPay(w, s, pay) - weekPay(w, s, s.pay))} FD/wk
       </Btn>,
     );
   } else if (s.unhappyNotice) {
     const pay = cent(Math.max(askingPay(w, s), payFloor(w, s, c)));
     helps.push(
-      <Btn primary help="person.keep" onClick={(ev) => raise(pay, PEOPLE.keepTo(staffPay(s, pay)), ev)}>
+      <Btn primary help="person.keep" act="set_staff_pay" onClick={(ev) => raise(pay, PEOPLE.keepTo(staffPay(s, pay)), ev)}>
         {PEOPLE.keepTo(staffPay(s, pay))} · +{fd(weekPay(w, s, pay) - weekPay(w, s, s.pay))} FD/wk
       </Btn>,
     );
@@ -170,7 +170,7 @@ export function MoodCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
     if (pay > s.pay + (s.kind === "driver" ? 0.005 : 0.5) && pay <= cap && (target < 0.5 || payRatio < 0.985)) {
       const label = PEOPLE.raiseTo(staffPay(s, pay), fd(weekPay(w, s, pay) - weekPay(w, s, s.pay)));
       helps.push(
-        <Btn primary={helps.length === 0} help="person.raise" onClick={(ev) => raise(pay, label, ev)}>
+        <Btn primary={helps.length === 0} help="person.raise" act="set_staff_pay" onClick={(ev) => raise(pay, label, ev)}>
           {label}
         </Btn>,
       );

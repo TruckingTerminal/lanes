@@ -126,7 +126,7 @@ function PickCard({ p, t, top, first, n }: { p: Pick; t: Truck | undefined; top:
         {going ? null : t && why === null && !p.here && p.run ? (
           <TwoTap t={t} x={{ ...runTap(w, { hub: m.i, mi: p.run.mi, fd: p.run.fd, cash: p.run.cash, pays: paysFrom(w, ownerOf(t), t, m.i) }), key: `market:${m.i}` }} go={(ev) => sendPress(t, m.i, ev)}>
             {(tap) => (
-              <Btn sm primary={first} class="tap40" help="city.sendTo" helpArg={name} onClick={tap}>
+              <Btn sm primary={first} class="tap40" help="city.sendTo" act="reposition_truck" helpArg={name} onClick={tap}>
                 {MOVE.sendTo(name)}
               </Btn>
             )}

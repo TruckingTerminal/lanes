@@ -188,7 +188,7 @@ export function ReserveSheet(): JSX.Element | null {
             </p>
           ))}
           {s.disabled ? <p class="small muted">{s.disabled}</p> : tooMuch ? <p class="small warn">{FIXES.depositOverCash(fdFull(s.cash))}</p> : null}
-          <Btn
+          <Btn act="reserve_deposit"
             primary
             disabled={s.disabled !== null || !valid || tooMuch}
             help="reserve.depositGo"
@@ -214,7 +214,7 @@ export function ReserveSheet(): JSX.Element | null {
         {chips(s.chips, false)}
         <p class="small">{s.when}</p>
         {valid && !tooMuch && withdrawAfterLine(w, c, fd) !== null ? <p class="small">{withdrawAfterLine(w, c, fd)}</p> : null}
-        <Btn
+        <Btn act="reserve_withdraw"
           primary
           disabled={!valid || tooMuch}
           help="reserve.withdrawGo"

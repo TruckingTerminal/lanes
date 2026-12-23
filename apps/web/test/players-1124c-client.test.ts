@@ -291,7 +291,7 @@ describe("items 11 to 14: phone layout, Scrap apart, and the bond's take-back as
     const yard = src("ui", "panels", "Yard.tsx");
     expect(yard).toContain('if (only === "scrap") return scrap;');
     // Page batch P32, item A: shut while a loan is on the truck, the lender's sentence beside it.
-    expect(yard).toMatch(/const scrap =\n\s+standing && !leasedIn \? \(\n\s+<>\n\s+<Btn danger disabled=\{held !== null\} onClick=\{\(ev\) => confirmAct\(\{ verb: "Scrap"[^\n]*destructive: true/);
+    expect(yard).toMatch(/const scrap =\n\s+standing && !leasedIn \? \(\n\s+<>\n\s+<Btn act="scrap_truck" danger disabled=\{held !== null\} onClick=\{\(ev\) => confirmAct\(\{ verb: "Scrap"[^\n]*destructive: true/);
     // The truck's actions without `only` draw no Scrap of their own.
     expect(yard).not.toMatch(/\{standing && !leasedIn \? \(\n\s+<Btn danger/);
   });
@@ -305,6 +305,6 @@ describe("items 11 to 14: phone layout, Scrap apart, and the bond's take-back as
     expect(b).toContain("PENDING.bondBackLeaves(fd(back), leaves, k.exitDays)");
     // Nothing is sent from the take-back button itself: only the sheet's own button sends unstake_fd.
     expect(b.match(/type: "unstake_fd"/g)?.length).toBe(1);
-    expect(b).toMatch(/<Btn primary onClick=\{\(\) => void send\(\{ type: "unstake_fd", fd: back, instant: false \}/);
+    expect(b).toMatch(/<Btn act="unstake_fd" primary onClick=\{\(\) => void send\(\{ type: "unstake_fd", fd: back, instant: false \}/);
   });
 });

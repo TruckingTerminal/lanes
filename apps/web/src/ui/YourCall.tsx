@@ -145,7 +145,7 @@ function YourButton({ live }: { live: LiveCall }): JSX.Element | null {
     return (
       <TwoTap t={t} x={{ ...x, key: `call:${x.key}` }} go={(ev) => sendHome(ev)}>
         {(tap) => (
-          <Btn primary class="ycgo" onClick={tap} help="call.home">
+          <Btn primary class="ycgo" onClick={tap} help="call.home" act="send_home">
             {CALL.sendHomeButton}
           </Btn>
         )}
@@ -183,7 +183,7 @@ function YourButton({ live }: { live: LiveCall }): JSX.Element | null {
   return (
     <TwoTap t={t} x={x} go={book}>
       {(tap) => (
-        <Btn primary class="ycgo" onClick={tap} help="call.book">
+        <Btn primary class="ycgo" onClick={tap} help="call.book" act="book_load">
           {CALL.bookIt}
         </Btn>
       )}

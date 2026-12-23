@@ -56,7 +56,7 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
                       </option>
                     ))}
                   </select>
-                  <Btn primary help="tender.accept" onClick={() => act({ type: "accept_tender", loadId: l.id, truckId: Number((document.getElementById(id) as HTMLSelectElement).value) }, "Tender accepted at your contract rate")}>
+                  <Btn act="accept_tender" primary help="tender.accept" onClick={() => act({ type: "accept_tender", loadId: l.id, truckId: Number((document.getElementById(id) as HTMLSelectElement).value) }, "Tender accepted at your contract rate")}>
                     Accept
                   </Btn>
                 </>
@@ -66,9 +66,9 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
                 </span>
               )}
               {own ? (
-                <Btn help="tender.decline" onClick={() => act({ type: "decline_tender", loadId: l.id }, `Declined. ${own.name} posts it to the board.`)}>Decline</Btn>
+                <Btn act="decline_tender" help="tender.decline" onClick={() => act({ type: "decline_tender", loadId: l.id }, `Declined. ${own.name} posts it to the board.`)}>Decline</Btn>
               ) : (
-                <Btn help="tender.leave" onClick={() => act({ type: "decline_tender", loadId: l.id }, "Tender left for the board")}>Leave it for the board</Btn>
+                <Btn act="decline_tender" help="tender.leave" onClick={() => act({ type: "decline_tender", loadId: l.id }, "Tender left for the board")}>Leave it for the board</Btn>
               )}
             </div>
             <PassToBrokerage load={l} />
@@ -178,8 +178,8 @@ function OfferCard({ c, k, i }: { c: Company; k: Contract; i: number }): JSX.Ele
       ) : null}
       <div class="row kcardgo">
         {full && slots.slots > 0 ? <span class="small muted grow">{CONTRACT_UX.full(slots.held)}</span> : full ? <span class="small muted grow">{needRepLine(c)}</span> : shortFd > 0.5 ? <span class="small warn grow">{CONTRACT_UX.short(fdFull(shortFd))}</span> : <span class="grow" />}
-        <Btn help="contract.decline" onClick={() => act({ type: "decline_contract", contractId: k.id }, CONTRACT_UX.declined)}>{CONTRACT_UX.decline}</Btn>
-        <Btn
+        <Btn act="decline_contract" help="contract.decline" onClick={() => act({ type: "decline_contract", contractId: k.id }, CONTRACT_UX.declined)}>{CONTRACT_UX.decline}</Btn>
+        <Btn act="accept_contract"
           primary
           disabled={full || shortFd > 0.5}
           help="contract.sign"

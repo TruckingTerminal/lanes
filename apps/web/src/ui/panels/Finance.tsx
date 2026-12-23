@@ -15,7 +15,7 @@ import { ProgressBar } from "./Rolling.js";
 import { invoices, leaseMinFor } from "../../ledger.js";
 import { isPhone, markKey, me, myTrucks, order, S, setTab, truckNo, useData } from "../../state.js";
 import { lastLoads, loadsBetween } from "../../payday.js";
-import { Bar, Btn, Card, Kv, Panel } from "../bits.js";
+import { Bar, Btn, Card, feeShutFor, Kv, Panel, shutPress } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { CapsLine } from "../Caps.js";
 import { fleetCaps } from "../../figures.js";
@@ -209,8 +209,10 @@ function GettingPaid({ stateA, open, orders }: { stateA: boolean; open: (s: Shee
   // One card per way of being paid: its name, what the company's average load brings that way (a share of a load before
   // there is one), when, and the fee; the one in force is lit and says so.
   const figs = avg !== null && !stateA;
+  // token.fees: the terms are a setting the stop refuses (set_pay_terms); the cards stay readable, shut with its words.
+  const feeTerms = feeShutFor("set_pay_terms");
   const row = (id: "net" | "quick" | "factor", name: string, fee: number, when: string, terms: string, onClick: () => void, on = !stateA && c.payTerms === id) => (
-    <button type="button" key={id} class={cls("paycard", id === "factor" && "wide", on && "on")} aria-pressed={!stateA && c.payTerms === id} disabled={stateA} {...help(on && id === "factor" ? "finance.pay.inForce" : `finance.pay.${id}` as const, { shut: stateA ? FINANCE.leasedNote : null })} onClick={onClick}>
+    <button type="button" key={id} class={cls("paycard", id === "factor" && "wide", on && "on")} aria-pressed={!stateA && c.payTerms === id} disabled={stateA} aria-disabled={!stateA && feeTerms ? "true" : undefined} {...help(on && id === "factor" ? "finance.pay.inForce" : `finance.pay.${id}` as const, { shut: stateA ? FINANCE.leasedNote : feeTerms })} onClick={feeTerms ? shutPress : onClick}>
       <span class="paycardhead">
         <b>{name}</b>
         {on ? <span class="chip good">{FINANCE.inForce}</span> : stateA ? null : <span class="chip paychoose" aria-hidden="true">{FINANCE.payChoose}</span>}
@@ -288,7 +290,7 @@ function UnderContract(): JSX.Element {
   const trucks = operatingTrucks(w, c.id);
   const paper = playerPaperWaiting(w, c);
   const seg = (terms: "factor" | "net" | "quick", label: string) => (
-    <Btn sm key={terms} on={end === terms} help={`finance.end.${terms}` as const} onClick={() => void orders.go(`end-${terms}`, { type: "set_pay_terms", terms }, label)}>
+    <Btn act="set_pay_terms" sm key={terms} on={end === terms} help={`finance.end.${terms}` as const} onClick={() => void orders.go(`end-${terms}`, { type: "set_pay_terms", terms }, label)}>
       {orders.label(`end-${terms}`, label)}
     </Btn>
   );
@@ -462,7 +464,7 @@ function Loans({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => 
                   {/* The engine pays off an equipment loan early (repay_loan); a purchase loan runs its term. */}
                   {l.kind === "equipment" ? (
                     <div class="row">
-                      <Btn disabled={cash < l.owedFd} help="finance.repay" shut={FINANCE.youHave(fdFull(cash))} onClick={() => void orders.go(`repay-${l.id}`, { type: "repay_loan", loanId: l.id }, FINANCE.payOff(fdFull(l.owedFd)))}>
+                      <Btn act="repay_loan" disabled={cash < l.owedFd} help="finance.repay" shut={FINANCE.youHave(fdFull(cash))} onClick={() => void orders.go(`repay-${l.id}`, { type: "repay_loan", loanId: l.id }, FINANCE.payOff(fdFull(l.owedFd)))}>
                         {orders.label(`repay-${l.id}`, FINANCE.payOff(fdFull(l.owedFd)))}
                       </Btn>
                       {cash < l.owedFd ? <span class="muted small">{FINANCE.youHave(fdFull(cash))}</span> : null}
@@ -504,7 +506,7 @@ function Loans({ stateA, open, orders }: { stateA: boolean; open: (s: Sheet) => 
         {room.map(({ t, cap }) => (
           <div class="row" key={t.id}>
             <span class="small">{FINANCE.borrowRow(truckNo(t.id), fdFull(cap), pct(ef.weeklyRate), ef.termWeeks)}</span>
-            <Btn sm help="finance.borrow" onClick={() => open({ kind: "borrow", truckId: t.id, fd: cap })}>
+            <Btn sm help="finance.borrow" act="borrow" onClick={() => open({ kind: "borrow", truckId: t.id, fd: cap })}>
               {FINANCE.borrow}
             </Btn>
           </div>
@@ -764,7 +766,7 @@ function CureRow({ cure, orders }: { cure: LoanCure; orders: Orders }): JSX.Elem
       <div class="row">
         <TwoTap t={{ id: cure.truckId }} x={cureTap(cure, v)} go={() => void orders.go(key, { type: "cure_loan", loanId: cure.loanId }, PENDING.cureDone(v.truck), { done: PENDING.cureDone(v.truck) })}>
           {(tap) => (
-            <Btn primary disabled={v.more !== null} help="finance.cure" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>
+            <Btn act="cure_loan" primary disabled={v.more !== null} help="finance.cure" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>
               {orders.label(key, PENDING.cureButton(v.due, v.truck))}
             </Btn>
           )}
@@ -794,7 +796,7 @@ function PayOffRow({ loanId, orders }: { loanId: number; orders: Orders }): JSX.
       <div class="row">
         <TwoTap t={{ id: x.truckId }} x={payOffTap(x, v, truck)} go={() => void orders.go(key, { type: "pay_off_loan", loanId }, PENDING.payOffDone(truck, x.frees), { done: PENDING.payOffDone(truck, x.frees), refuse: payOffRefusal })}>
           {(tap) => (
-            <Btn disabled={v.more !== null} help="finance.payOff" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>
+            <Btn act="pay_off_loan" disabled={v.more !== null} help="finance.payOff" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>
               {orders.label(key, FINANCE.payOff(v.sum))}
             </Btn>
           )}
@@ -891,13 +893,13 @@ function Staking({ open, orders }: { open: (s: Sheet) => void; orders: Orders })
             <div class="row">
               <input type="number" id="stake-fd" min="1" step="100" defaultValue="1000" aria-label={FINANCE.stakeField} {...help("finance.stakeFd")} />
               {/* The player round of 2026-11-24 (item 8): a stake asks first, with what it opens and how it comes back. */}
-              <Btn primary disabled={cash < 1} help="finance.stake" shut={SHUT.cash} onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
+              <Btn primary disabled={cash < 1} help="finance.stake" shut={SHUT.cash} act="stake_fd" onClick={() => open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })}>
                 {orders.label("stake", FINANCE.stake)}
               </Btn>
-              <Btn disabled={c.stakedFd < 1} help="finance.unstake" shut={SHUT.noStake} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
+              <Btn act="unstake_fd" disabled={c.stakedFd < 1} help="finance.unstake" shut={SHUT.noStake} onClick={() => void orders.go("unstake", { type: "unstake_fd", fd: field(), instant: false }, FINANCE.unstake(k.exitDays), { done: ANSWER.unstakeDone(fdFull(Math.min(c.stakedFd, field())), shortDate(today(w) + k.exitDays)), refuse: unstakeRefusal })}>
                 {orders.label("unstake", FINANCE.unstake(k.exitDays))}
               </Btn>
-              <Btn danger disabled={c.stakedFd < 1} help="finance.unstakeNow" shut={SHUT.noStake} onClick={() => open({ kind: "unstake", fd: Math.min(c.stakedFd, field()) })}>
+              <Btn danger disabled={c.stakedFd < 1} help="finance.unstakeNow" shut={SHUT.noStake} act="unstake_fd" onClick={() => open({ kind: "unstake", fd: Math.min(c.stakedFd, field()) })}>
                 {FINANCE.unstakeNow(pct(1 - k.instantHaircut))}
               </Btn>
             </div>
@@ -925,7 +927,7 @@ function ConfirmSheet({ sheet, close, orders }: { sheet: NonNullable<Sheet>; clo
   const actions = (key: string, primary: string, a: Action, danger = false, answer?: Answer, go: HelpKey = "finance.sign") => (
     <>
       <div class="row">
-        <Btn primary={!danger} danger={danger} help={go} onClick={() => void done(key, a, primary, answer)}>
+        <Btn primary={!danger} danger={danger} help={go} act={a.type} onClick={() => void done(key, a, primary, answer)}>
           {orders.label(key, primary)}
         </Btn>
         <Btn ghost help={sheet.kind === "unstake" ? "finance.keepIt" : "finance.notNow"} onClick={close}>

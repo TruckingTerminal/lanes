@@ -2,15 +2,17 @@ import type { JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Action, Company, World } from "@lanes/engine";
 import { FEES } from "../copy-fees.js";
-import { cls, fdFull, hhmm, pct, weekdayDate } from "../format.js";
-import { fdc, feeView, leftWords, moneySources, noticeState, PAY, payWays, cantPay, selfPayDay, setFeeRefusedHook, usdc, prepayPrice, type FeeView, type NoticeState, type Source, type SourceKey } from "../feeview.js";
+import { cls, hhmm, pct, weekdayDate } from "../format.js";
+import { backPay, backWait, backWith, brokerageAt, fdc, feeShutWords, feeView, leftWords, moneySources, noticeState, ownsPlaces, PAY, payWays, cantPay, selfPayDay, setFeeRefusedHook, usdc, prepayPrice, type FeeView, type NoticeState, type Source, type SourceKey } from "../feeview.js";
 import type { HelpKey } from "../helplines.js";
 import { bumpData, isPhone, onWorldReset, order, pushKeyed, S, setTab, toast, useData, type Session } from "../state.js";
 import type { Tab } from "../tabs.js";
 import { BackButton } from "./Back.js";
 import { Btn } from "./bits.js";
+import { setFeeShutHook } from "./feeshut.js";
 import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { openReserveSheet } from "./ReserveCard.js";
+import { openFinanceAt } from "./panels/Finance.js";
 
 /**
  * The fees on every screen (copy-fees.ts, feeview.ts): the notice, a band under the top bar that pushes the screen down;
@@ -135,10 +137,23 @@ function PayButtons({ v, sheet = false }: { v: FeeView; sheet?: boolean }): JSX.
       </Btn>,
     );
   } else if (v.state === "closed" && v.comeback?.now) {
+    // The way back asks once, on the Fees page, with the whole price and how it is paid (Fees.tsx Unpaid).
     const b = v.comeback;
-    const shut = cantPay(v, b.usd, pay, b.fd);
+    const shut = backPay(w, v, pay)?.why ?? null;
     out.push(
-      <Btn key="back" primary sm={!sheet} help="fees.comeBack" helpArg={usdc(b.usd)} disabled={shut !== null} shut={shut} onClick={() => void payFees(PAY.due(pay), FEES.cameBack).then(() => sheet && closeFeeSheet())}>
+      <Btn
+        key="back"
+        primary
+        sm={!sheet}
+        help="fees.comeBack"
+        helpArg={usdc(b.usd)}
+        disabled={shut !== null}
+        shut={shut}
+        onClick={() => {
+          if (sheet) closeFeeSheet();
+          askBack();
+        }}
+      >
         {payLabel(w, b.usd, b.fd, FEES.comeBack, FEES.comeBackUsd)}
       </Btn>,
     );
@@ -172,19 +187,62 @@ export function noticeWords(v: FeeView, name: string, broker: boolean): { head: 
     if (v.closeDay !== null) lines.push(FEES.stoppedCloses(FEES.at(weekdayDate(v.closeDay)), leftTo(v.closeDay * w.cfg.time.gameMinutesPerDay)));
     return { head: FEES.stoppedHead, lines };
   }
-  if (v.state === "closed") {
-    const fee = w.cfg.token.fees.comebackUsd;
-    const b = v.comeback;
-    const line = !b
-      ? FEES.closedBarred
-      : !b.now
-        ? FEES.closedWindingBack(usdc(b.usd), fdc(b.fd), weekdayDate(b.day), leftTo(b.day * w.cfg.time.gameMinutesPerDay))
-        : fee > 0
-          ? FEES.closedBackFee(usdc(b.usd), fdc(b.fd), usdc(fee))
-          : FEES.closedBack(usdc(b.usd), fdc(b.fd));
-    return { head: FEES.closedHead(name), lines: [line] };
-  }
+  if (v.state === "closed") return { head: FEES.closedHead(name), lines: [closedLine(v)] };
   return { head: "", lines: [] };
+}
+
+/** A closed company's one line: the way back's price and when it opens (backWait), or that it can't come back. */
+export function closedLine(v: FeeView): string {
+  const w = S.game!.w;
+  const fee = w.cfg.token.fees.comebackUsd;
+  const b = v.comeback;
+  const wait = backWait(w, v);
+  if (!b || !wait) return FEES.closedBarred;
+  if (wait.kind === "trucks") return FEES.closedWindingTrucks(usdc(b.usd), fdc(b.fd));
+  if (wait.kind === "date") return FEES.closedWindingBack(usdc(b.usd), fdc(b.fd), weekdayDate(wait.day), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), !wait.holds);
+  return fee > 0 ? FEES.closedBackFee(usdc(b.usd), fdc(b.fd), usdc(fee)) : FEES.closedBack(usdc(b.usd), fdc(b.fd));
+}
+
+/**
+ * What the sheet says besides the band's lines: while stopped, what its own places do and the brokerage's part; while
+ * closed, that nothing but the way back can be done, the brokerage wound up with it, and what it comes back with and
+ * still owes (backWith).
+ */
+export function sheetMore(v: FeeView): string[] {
+  const w = S.game!.w;
+  const out: string[] = [];
+  const bro = brokerageAt(w, v.carrier);
+  if (v.state === "stopped") {
+    if (ownsPlaces(w, v.carrier)) out.push(FEES.stoppedPlaces);
+    if (bro) out.push(FEES.brokerStopped(bro.name));
+    return out;
+  }
+  if (v.state !== "closed") return out;
+  out.push(FEES.closedWhat);
+  if (bro) out.push(!v.comeback ? FEES.brokerBarred(bro.name) : v.comeback.now ? FEES.brokerShut(bro.name) : FEES.brokerClosed(bro.name, fdc(bro.cashFd), bro.openLoads));
+  if (v.comeback) out.push(...backWithLines(v));
+  return out;
+}
+
+/** What a closed company comes back with, and what it still owes (feeview.ts backWith). */
+export function backWithLines(v: FeeView): string[] {
+  const x = backWith(S.game!.w, v);
+  const out = [FEES.backWith, x.cashFd < -0.5 ? FEES.backOwes(fdc(-x.cashFd)) : FEES.backOwesNone];
+  if (x.judgmentFd >= 0.5) out.push(FEES.backJudgment(fdc(x.judgmentFd)));
+  return out;
+}
+
+/** The way back is asked on the Fees page: the band's and the sheet's Come back open it there, its ask open. */
+let backAsked = false;
+export function askBack(): void {
+  backAsked = true;
+  openFees("back", true);
+}
+/** Whether a press asked for the way back's ask (read once by the Fees page). */
+export function takeBackAsk(): boolean {
+  const x = backAsked;
+  backAsked = false;
+  return x;
 }
 
 /** Whether the person has a brokerage, which a stop stops too. */
@@ -286,7 +344,7 @@ export function FeeSheet(): JSX.Element | null {
           <HelpQ id="fees.sheet" />
         </div>
         <HelpNote id="fees.sheet" />
-        {words.lines.map((l) => (
+        {[...words.lines, ...sheetMore(v)].map((l) => (
           <p key={l} class="small">
             {l}
           </p>
@@ -301,7 +359,7 @@ export function FeeSheet(): JSX.Element | null {
 // --- Where the money can come from, while stopped ------------------------------------------------------------------------
 
 /** Money, at a fold of it (`fold`: a details' selector), with `focus` brought into view inside it. Leaves the Fees page. */
-function moneyAt(fold: string, focus?: string): void {
+export function moneyAt(fold: string, focus?: string): void {
   feesFrom = null;
   if (isPhoneNow() && S.sheet === "strip") S.sheet = "half";
   setTab("money");
@@ -321,7 +379,7 @@ function moneyAt(fold: string, focus?: string): void {
 }
 
 /** Each place's door: the screen where its order is given (Money's Reserve sheet, its invoices, its FD exchange). */
-const GO: Record<SourceKey, () => void> = {
+const GO: Partial<Record<SourceKey, () => void>> = {
   reserve: () => {
     moneyAt("details.reservefold");
     openReserveSheet("withdraw");
@@ -330,17 +388,28 @@ const GO: Record<SourceKey, () => void> = {
   cashouts: () => moneyAt("details.tokenfold", ".withdrawrow button"),
   buy: () => moneyAt("details.tokenfold", "#buy-usd"),
   brokerage: () => moneyAt("details.owedfold", ".morerow"),
+  stake: () => {
+    feesFrom = null;
+    openFinanceAt("fin-stake");
+  },
+  airdrop: () => moneyAt("details.tokenfold", ".airdroprow button"),
 };
-const GO_HELP: Record<SourceKey, HelpKey> = { reserve: "fees.fromReserve", invoices: "fees.fromInvoices", cashouts: "fees.fromCashouts", buy: "fees.fromBuy", brokerage: "fees.fromBrokerage" };
+const GO_HELP: Partial<Record<SourceKey, HelpKey>> = { reserve: "fees.fromReserve", invoices: "fees.fromInvoices", cashouts: "fees.fromCashouts", buy: "fees.fromBuy", brokerage: "fees.fromBrokerage", stake: "fees.fromStake", airdrop: "fees.fromAirdrop" };
 
-/** What a place would bring, in words. */
+/** The day a place's money lands, as said: "Fri Mar 3". */
+const landsOn = (day: number | null): string => (day === null ? "" : weekdayDate(day));
+
+/** What a place would bring, in words; every FD figure by the fees' one rule (feeview.ts fdc). */
 function sourceWords(s: Source): string {
   const w = S.game!.w;
-  if (s.key === "reserve") return FEES.fromReserve(fdFull(s.fd), s.days);
-  if (s.key === "invoices") return FEES.fromInvoices(fdFull(s.fd));
-  if (s.key === "cashouts") return FEES.fromCashouts(fdFull(s.fd), pct(w.cfg.token.bridge.cancelBurn));
+  if (s.key === "reserve") return FEES.fromReserve(fdc(s.fd), landsOn(s.day));
+  if (s.key === "reserveComing") return FEES.fromComing(fdc(s.fd), landsOn(s.day));
+  if (s.key === "invoices") return FEES.fromInvoices(fdc(s.fd), s.count);
+  if (s.key === "cashouts") return FEES.fromCashouts(fdc(s.fd), pct(w.cfg.token.bridge.cancelBurn));
   if (s.key === "buy") return FEES.fromBuy(usdc(s.usd));
-  return FEES.fromBrokerage(fdFull(s.fd));
+  if (s.key === "stake") return FEES.fromStake(fdc(s.fd), FEES.at(landsOn(s.day)));
+  if (s.key === "airdrop") return FEES.fromAirdrop(pct(1 - S.game!.w.cfg.token.airdrop.instantClaimHaircut));
+  return FEES.fromBrokerage(fdc(s.fd));
 }
 
 /**
@@ -369,16 +438,18 @@ export function MoneyFrom({ onGo, id }: { onGo?: () => void; id?: string }): JSX
               <span class="grow small">
                 <b>{FEES.from[s.key]}</b> <span class="muted">{sourceWords(s)}</span>
               </span>
-              <Btn
-                sm
-                help={GO_HELP[s.key]}
-                onClick={() => {
-                  onGo?.();
-                  GO[s.key]();
-                }}
-              >
-                {FEES.fromGo[s.key]}
-              </Btn>
+              {GO[s.key] && GO_HELP[s.key] ? (
+                <Btn
+                  sm
+                  help={GO_HELP[s.key]}
+                  onClick={() => {
+                    onGo?.();
+                    GO[s.key]!();
+                  }}
+                >
+                  {FEES.fromGo[s.key]}
+                </Btn>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -462,3 +533,50 @@ setFeeRefusedHook(
     return Boolean(g && c && noticeState(g.w, c) === "closed");
   },
 );
+
+// --- A screen while the fees stop it ----------------------------------------------------------------------------------
+
+/** The company an order of a screen is given for: `as` where the press says, else the one in view (state.ts actsFor). */
+function actingCompany(as?: "carrier" | "brokerage"): Company | null {
+  const g = S.game;
+  if (!g) return null;
+  return as === "carrier" ? g.carrier : as === "brokerage" ? g.brokerage : g.player;
+}
+
+setFeeShutHook((type, as) => {
+  const g = S.game;
+  const c = actingCompany(as);
+  if (!g || !c) return null;
+  const s = noticeState(g.w, c);
+  return s === "stopped" || s === "closed" ? feeShutWords(g.w, c, type) : null;
+});
+
+/**
+ * At the head of a screen while the fees stop the company in view (Rack.tsx): one line saying its presses that start work
+ * or spend money are shut, each with the reason a press would get, and the door to the Fees page at the part that
+ * matters. On the brokerage's screens (`broker`) it says where the brokerage stands too: stopped with its carrier, or
+ * wound up with it (sheetMore's brokerage line). Nothing while it runs, or with the fees off.
+ */
+export function FeeShutLine({ broker = false }: { broker?: boolean }): JSX.Element | null {
+  useData();
+  const g = S.game;
+  const c = g?.player ?? null;
+  if (!g || !c) return null;
+  const s = noticeState(g.w, c);
+  if (s !== "stopped" && s !== "closed") return null;
+  const v = feeView(g.w, c);
+  const bro = broker && v ? brokerageAt(g.w, v.carrier) : null;
+  const broLine = !bro || !v ? null : s === "stopped" ? FEES.brokerStopped(bro.name) : !v.comeback ? FEES.brokerBarred(bro.name) : v.comeback.now ? FEES.brokerShut(bro.name) : FEES.brokerClosed(bro.name, fdc(bro.cashFd), bro.openLoads);
+  return (
+    <div class={cls("feeshut", `fee-${s}`)} role="note">
+      <p class="small grow">
+        {v && broker ? <b class="feehead">{noticeWords(v, v.carrier.name, true).head} </b> : null}
+        {s === "closed" ? FEES.shutClosed : c.role === "broker" ? FEES.shutBroker : FEES.shutStopped}
+        {broLine ? ` ${broLine}` : ""}
+      </p>
+      <Btn sm help="fees.see" onClick={() => openFees(partFor(s))}>
+        {FEES.seeFees}
+      </Btn>
+    </div>
+  );
+}

@@ -738,7 +738,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
       </div>
       {lineUnder("maintenance") ? <p class="muted small">{lineUnder("maintenance")}</p> : null}
       <div class="row">
-        <Btn primary help="company.policy.set" onClick={(ev) => setPolicy(ev)}>
+        <Btn primary help="company.policy.set" act="set_compliance" onClick={(ev) => setPolicy(ev)}>
           Set policy
         </Btn>
       </div>

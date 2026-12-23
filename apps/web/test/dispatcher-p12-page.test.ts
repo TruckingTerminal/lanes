@@ -202,7 +202,7 @@ describe("1: the load sheet's Book now asks once", () => {
     const loads = src("ui", "panels", "Loads.tsx");
     // Page batch P13, item 1: with the hold and the block, as the board's row has them.
     expect(loads).toContain('nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")');
-    expect(loads).toContain('<Btn primary disabled={off} onClick={tap} help="sheet.book"');
+    expect(loads).toContain('<Btn act="book_load" primary disabled={off} onClick={tap} help="sheet.book"');
     // Page batch P21: the table's bid asks first too, in its own row, the one tap's action its go.
     expect(count(loads, "<TwoTap")).toBe(2);
     expect(loads).toContain('x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}');

@@ -407,7 +407,7 @@ function Roster(): JSX.Element {
           <span class={cls("chip", m.tone)}>{m.word}</span>
           <span class={m.tone === "good" ? "muted" : m.tone}>{m.why}</span>
           {s.offer && s.offer.companyId > 0 ? (
-            <Btn primary sm help="staff.match" helpArg={s.name} onClick={() => act({ type: "set_staff_pay", staffId: s.id, pay: s.offer!.pay }, "Pay changed")}>
+            <Btn act="set_staff_pay" primary sm help="staff.match" helpArg={s.name} onClick={() => act({ type: "set_staff_pay", staffId: s.id, pay: s.offer!.pay }, "Pay changed")}>
               Match
             </Btn>
           ) : null}
@@ -420,14 +420,14 @@ function Roster(): JSX.Element {
             {/* Page batch P30, item 7: the least the control takes is the engine's floor for this person at this company
                 (labor.ts payFloor, every kind of staff), said under it (payFloorWords). */}
             <input type="number" id={`pay-${s.id}`} class="payin" step={s.kind === "driver" ? "0.01" : "10"} min={floorMin(s)} defaultValue={s.kind === "driver" ? s.pay.toFixed(2) : String(Math.round(s.pay))} aria-label="Pay" {...help("staff.pay")} />
-            <Btn help="staff.setPay" onClick={() => setPay(s)}>Set pay</Btn>
+            <Btn help="staff.setPay" act="set_staff_pay" onClick={() => setPay(s)}>Set pay</Btn>
           </div>
           {canSeat ? (
             <div class="row crewctl">
               <select id={`seat-${s.id}`} aria-label="Truck to drive" {...help("staff.seatPick")}>
                 <TruckOptions pick={seatFor} />
               </select>
-              <Btn help="staff.drive" onClick={() => seat(s, false)}>Drive it</Btn>
+              <Btn help="staff.drive" act="assign_driver" onClick={() => seat(s, false)}>Drive it</Btn>
             </div>
           ) : null}
           {canTeam ? (
@@ -435,7 +435,7 @@ function Roster(): JSX.Element {
               <select id={`team-${s.id}`} aria-label="Truck to co-drive" {...help("staff.teamPick")}>
                 <TruckOptions pick={teamFor} />
               </select>
-              <Btn help="staff.coDrive" onClick={() => seat(s, true)}>Co-drive</Btn>
+              <Btn help="staff.coDrive" act="assign_driver" onClick={() => seat(s, true)}>Co-drive</Btn>
             </div>
           ) : null}
           {sendable.length ? (
@@ -450,7 +450,7 @@ function Roster(): JSX.Element {
                   );
                 })}
               </select>
-              <Btn
+              <Btn act="send_driver"
                 help="staff.send"
                 onClick={() => {
                   const t = w.trucks[Number(sel(`send-${s.id}`)) - 1]!;
@@ -465,6 +465,7 @@ function Roster(): JSX.Element {
             <Btn
               danger
               help="staff.letGo"
+              act="release_staff"
               helpArg={s.name}
               onClick={(ev) =>
                 // QA's 0.25.3 replay: let go within the hiring month, the engine charges severance (labor.ts severance); the Confirm says it.
@@ -556,7 +557,7 @@ function Roster(): JSX.Element {
                   </div>
                 </div>
                 <p class="small muted">{compareLine(s, ask)}</p>
-                <Btn primary class="seathire" help="staff.seatHire" helpArg={s.name} onClick={(ev) => hireRef.current(s, ask, "hire", ev, t.id)}>
+                <Btn primary class="seathire" help="staff.seatHire" act="offer_staff" helpArg={s.name} onClick={(ev) => hireRef.current(s, ask, "hire", ev, t.id)}>
                   {STAFF.hireWho(s.name)}
                 </Btn>
                 <button
@@ -614,7 +615,7 @@ function Roster(): JSX.Element {
         <span class="small muted">{compareLine(s, ask)}</span>
         {can ? (
           <div class="row candgo">
-            <Btn sm help="staff.hire" helpArg={s.name} onClick={(ev) => hireRef.current(s, offer(), "hire", ev)}>
+            <Btn sm help="staff.hire" act="offer_staff" helpArg={s.name} onClick={(ev) => hireRef.current(s, offer(), "hire", ev)}>
               Hire
             </Btn>
             <details class="fold candterms">
@@ -667,7 +668,7 @@ function Roster(): JSX.Element {
         {bonus ? <span class={bonus.short ? "small warn poachbonus" : "small muted poachbonus"}>{bonus.line}</span> : null}
         {can ? (
           <div class="row candgo">
-            <Btn sm help="staff.poach" helpArg={s.name} onClick={() => hireRef.current(s, needed, "poach")}>
+            <Btn sm help="staff.poach" act="offer_staff" helpArg={s.name} onClick={() => hireRef.current(s, needed, "poach")}>
               Offer {staffPay(s, needed)}
             </Btn>
             {driver ? (

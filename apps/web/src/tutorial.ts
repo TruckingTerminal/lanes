@@ -1,4 +1,4 @@
-import { crewed, type Company, type World } from "@lanes/engine";
+import { crewed, feeState, type Company, type World } from "@lanes/engine";
 
 /**
  * The first load's lock (Jeff, 2026-11-04: a real tutorial, where no other menu opens until the first load is booked).
@@ -17,6 +17,9 @@ export const FIRST_LOAD_TABS: readonly string[] = ["fleet", "loads"];
 export function tabLocked(w: World, c: Company | null, tab: string): boolean {
   if (FIRST_LOAD_TABS.includes(tab) || !firstLoadLocked(w, c)) return false;
   if ((tab === "staff" || tab === "more") && hasDriverlessTruck(w, c!)) return false;
+  // token.fees: a company the fee has stopped or closed books nothing until it is paid, so the lock would never lift;
+  // Money, where the Fees page is, stays open to it.
+  if (tab === "money" && (feeState(w, c!) === "stopped" || feeState(w, c!) === "liquidated")) return false;
   return true;
 }
 const hasDriverlessTruck = (w: World, c: Company): boolean =>

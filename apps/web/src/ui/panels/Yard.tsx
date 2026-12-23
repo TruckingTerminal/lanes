@@ -109,7 +109,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const scrap =
     standing && !leasedIn ? (
       <>
-        <Btn danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)} help="yard.scrap" shut={held}>
+        <Btn act="scrap_truck" danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)} help="yard.scrap" shut={held}>
           Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
         </Btn>
         {held ? (
@@ -126,7 +126,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   return (
     <>
       {spares.map((sp) => (
-        <Btn key={sp.id} help="yard.hook" onClick={() => act({ type: "swap_trailer", truckId: t.id, trailerId: sp.id }, `It pulls the ${name(sp.type)} now`)}>
+        <Btn act="swap_trailer" key={sp.id} help="yard.hook" onClick={() => act({ type: "swap_trailer", truckId: t.id, trailerId: sp.id }, `It pulls the ${name(sp.type)} now`)}>
           Hook the {name(sp.type)} · {pct(trailerCondition(w, sp))}
         </Btn>
       ))}
@@ -142,14 +142,14 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           {/* Page batch P11, item 1: a rental bills its week from cash for a minimum term, so Rent takes P9's second tap, the
               row with the trailer picked, its week and the term (sitsui.ts rentTap). */}
           <TwoTap t={t} x={rentTap(w, rentType, name(rentType))} go={() => act({ type: "rent_trailer", truckId: t.id, trailer: rentType }, `Rented a ${name(rentType)}, ${w.cfg.assets.rental.minWeeks} weeks minimum`)}>
-            {(tap) => <Btn onClick={tap} help="yard.rent">Rent</Btn>}
+            {(tap) => <Btn act="rent_trailer" onClick={tap} help="yard.rent">Rent</Btn>}
           </TwoTap>
         </>
       ) : null}
       {trade ? (
         // UX next-screens §3.1 (the producer, 2026-11-15): a trade-in can't be undone, so it asks first, as Scrap does.
         <>
-        <Btn disabled={tradeHeld !== null} onClick={(ev) => {
+        <Btn act="trade_in" disabled={tradeHeld !== null} onClick={(ev) => {
           const dealer = w.companies[trade.b.ownerId - 1]?.name ?? "the dealership";
           const town = w.net.hubs[trade.b.hub]?.name ?? "";
           confirmAct({ verb: FIXES.tradeInVerb, item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...tradeInLines(w, t, truckNo(t.id), dealer, town, trade.offer), go: FIXES.tradeInGo(fdFull(trade.offer)), destructive: true, run: () => act({ type: "trade_in", truckId: t.id, dealershipId: trade.b.id }, FIXES.tradeInDone(truckNo(t.id), fdFull(trade.offer), dealer)) }, ev);
@@ -162,7 +162,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           {/* Page batch P30, item 4: the most the weekly rent may be, at the field (leaseui.ts leaseRentCap), and the engine's
               refusal under it as it comes. */}
           <input type="number" id={`lease-${t.id}`} step="10" min={String(w.cfg.assets.playerLeases.weeklyFdRange[0])} {...(cap ? { max: String(cap.capFd) } : {})} defaultValue={String(leaseFd)} {...help("yard.leasePrice", { shut: held })} aria-label="Weekly lease price" disabled={held !== null} />
-          <Btn
+          <Btn act="offer_lease"
             help="yard.offerLease"
             shut={held}
             disabled={held !== null}
@@ -189,7 +189,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
           <p class="small warn leaseback">{leaseBackShortLine(truckNo(t.id), back)}</p>
         ) : (
           <TwoTap t={t} x={ownerReturnTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Back to its owner")}>
-            {(tap) => <Btn onClick={tap} help="yard.returnOwner">Return to its owner</Btn>}
+            {(tap) => <Btn act="return_lease" onClick={tap} help="yard.returnOwner">Return to its owner</Btn>}
           </TwoTap>
         )
       ) : null}
@@ -242,14 +242,14 @@ export function YardCard(): JSX.Element | null {
             {refurb ? (
               <TwoTap t={{ id: -tr.id }} x={refurbTap(w, tr)} go={() => act({ type: "refurbish_trailer", trailerId: tr.id }, "In the shop for a day")}>
                 {(tap) => (
-                  <Btn sm onClick={tap} help="yard.refurb">
+                  <Btn act="refurbish_trailer" sm onClick={tap} help="yard.refurb">
                     Refurbish · {fd(a.trailer.refurbFd[tr.type])}
                   </Btn>
                 )}
               </TwoTap>
             ) : null}
             {tr.status === "dropped" && tr.refurbUntilT === null ? (
-              <Btn sm help="yard.sellTrailer" onClick={() => act({ type: "list_trailer", trailerId: tr.id, askFd: value, floorFd: value * 0.6, stepFd: value * 0.05 }, `Listed at ${fd(value)} FD`)}>
+              <Btn act="list_trailer" sm help="yard.sellTrailer" onClick={() => act({ type: "list_trailer", trailerId: tr.id, askFd: value, floorFd: value * 0.6, stepFd: value * 0.05 }, `Listed at ${fd(value)} FD`)}>
                 Sell · {fd(value)}
               </Btn>
             ) : null}
@@ -257,13 +257,13 @@ export function YardCard(): JSX.Element | null {
             {(() => {
               const sale = tr.status === "listed" ? w.listings.find((x) => x.status === "open" && x.trailerId === tr.id) : undefined;
               return sale ? (
-                <Btn sm help="yard.offSale" onClick={() => act({ type: "withdraw_listing", listingId: sale.id }, PENDING.offSaleTrailer)}>
+                <Btn act="withdraw_listing" sm help="yard.offSale" onClick={() => act({ type: "withdraw_listing", listingId: sale.id }, PENDING.offSaleTrailer)}>
                   {PENDING.takeOffSale} · {PENDING.forSaleAt(fd(sale.askFd))}
                 </Btn>
               ) : null;
             })()}
             {tr.status === "dropped" ? (
-              <Btn sm danger help="yard.scrapTrailer" onClick={(ev) => confirmAct({ verb: "Scrap", item: `this ${name(tr.type)}`, costFd: null, costLine: "", does: [CONFIRM.scrapTrailer(name(tr.type), fd(trailerScrapFd(w, tr))), scrapCreditLine(w, tr, "trailer")].filter(Boolean).join(" "), risk: CONFIRM.scrapRisk(fd(trailerValue(w, tr))), go: `Scrap · ${fdFull(trailerScrapFd(w, tr))} FD`, destructive: true, run: () => act({ type: "scrap_trailer", trailerId: tr.id }, "Trailer scrapped") }, ev)}>
+              <Btn act="scrap_trailer" sm danger help="yard.scrapTrailer" onClick={(ev) => confirmAct({ verb: "Scrap", item: `this ${name(tr.type)}`, costFd: null, costLine: "", does: [CONFIRM.scrapTrailer(name(tr.type), fd(trailerScrapFd(w, tr))), scrapCreditLine(w, tr, "trailer")].filter(Boolean).join(" "), risk: CONFIRM.scrapRisk(fd(trailerValue(w, tr))), go: `Scrap · ${fdFull(trailerScrapFd(w, tr))} FD`, destructive: true, run: () => act({ type: "scrap_trailer", trailerId: tr.id }, "Trailer scrapped") }, ev)}>
                 Scrap · {fd(trailerScrapFd(w, tr))}
               </Btn>
             ) : null}

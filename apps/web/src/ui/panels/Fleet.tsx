@@ -78,13 +78,13 @@ function MoveBtn({ t, toHub, label, full, does, primary, run, onPress, help, hel
   // QA's sprint pass (M4.2): on a laptop the whole line is the button, and a long one wraps rather than clip both ends.
   if (!isPhone())
     return (
-      <Btn primary={primary} onClick={press} class="wrapbtn" help={help} helpArg={helpArg}>
+      <Btn primary={primary} onClick={press} class="wrapbtn" help={help} helpArg={helpArg} act="reposition_truck">
         {full}
       </Btn>
     );
   return (
     <span class="movebtn">
-      <Btn primary={primary} onClick={press} help={help} helpArg={helpArg}>
+      <Btn primary={primary} onClick={press} help={help} helpArg={helpArg} act="reposition_truck">
         {label}
       </Btn>
       <Fig k="move.cost" label={label} ctx={{ truckId: t.id, toHub }}>
@@ -171,7 +171,7 @@ function CallOffHome({ t }: { t: Truck }): JSX.Element | null {
   return (
     <TwoTap t={t} x={x} go={() => act({ type: "call_off_home", truckId: t.id }, PENDING.callOffHomeDone)}>
       {(tap) => (
-        <Btn sm class="callofhome" onClick={tap} help="truck.callOffHome">
+        <Btn act="call_off_home" sm class="callofhome" onClick={tap} help="truck.callOffHome">
           {PENDING.callOffHome}
         </Btn>
       )}
@@ -210,7 +210,7 @@ export function SendHomeActions({ t, primary, card }: { t: Truck; primary?: bool
         {toWork ? (
           <TwoTap t={t} x={homeTap(w, c, t, "nowWork", days)} go={(ev) => homePress(t, "nowWork", ev)}>
             {(tap) => (
-              <Btn primary={primary} onClick={tap} help="truck.turnHomeWork">
+              <Btn primary={primary} onClick={tap} help="truck.turnHomeWork" act="send_home">
                 {PENDING_RULES.sendHomeNowWork}
               </Btn>
             )}
@@ -218,7 +218,7 @@ export function SendHomeActions({ t, primary, card }: { t: Truck; primary?: bool
         ) : null}
         <TwoTap t={t} x={homeTap(w, c, t, "nowDays", days)} go={(ev) => homePress(t, "nowDays", ev)}>
           {(tap) => (
-            <Btn primary={primary && !toWork} onClick={tap} help="truck.turnHomeDays">
+            <Btn primary={primary && !toWork} onClick={tap} help="truck.turnHomeDays" act="send_home">
               {PENDING_RULES.sendHomeNowDays(days)}
             </Btn>
           )}
@@ -252,7 +252,7 @@ export function SendHomeActions({ t, primary, card }: { t: Truck; primary?: bool
   const work = owner && w.cfg.labor.sendHomeToWork ? (
     <TwoTap t={t} x={afterHomeTap(w, c, t, "work", days)} go={() => act({ type: "send_home", truckId: t.id, work: true }, PENDING_RULES.homeAfterWorkToast, "truck:sendHome")}>
       {(tap) => (
-        <Btn primary={primary} class="wrapbtn" onClick={tap} help="truck.afterHomeWork">
+        <Btn act="send_home" primary={primary} class="wrapbtn" onClick={tap} help="truck.afterHomeWork">
           {PENDING_RULES.homeAfterWork(t.loadId !== null)}
         </Btn>
       )}
@@ -265,7 +265,7 @@ export function SendHomeActions({ t, primary, card }: { t: Truck; primary?: bool
       {/* P9 (dispatcher preview, the UX pass): the long label wraps inside the button at 375, never clipped at both ends. */}
       <TwoTap t={t} x={afterHomeTap(w, c, t, "days", days)} go={() => act({ type: "send_home", truckId: t.id }, PENDING.homeTimeQueuedToast(w.cfg.fatigue.homeward.deadheadWithinMi.toLocaleString("en-US"), homeWaitDays(w)), "truck:sendHome")}>
         {(tap) => (
-          <Btn primary={primary && !work} class="wrapbtn" onClick={tap} help="truck.afterHomeDays">
+          <Btn act="send_home" primary={primary && !work} class="wrapbtn" onClick={tap} help="truck.afterHomeDays">
             {PENDING.headHomeAfterDays(days, t.loadId !== null)}
           </Btn>
         )}
@@ -314,7 +314,7 @@ function NoDriverActions({ t }: { t: Truck }): JSX.Element {
           ride's own figures (sitsui.ts riderTap). */}
       {rider ? (
         <TwoTap t={t} x={riderTap(w, rider.s, rideWords(w, rider.s, t))} go={() => act({ type: "send_driver", staffId: rider.s.id, truckId: t.id }, FIXES.sentToast(rider.s.owner ? null : rider.s.name, town))}>
-          {(tap) => <Btn onClick={tap} help="truck.sendRider">{rider.label}</Btn>}
+          {(tap) => <Btn act="send_driver" onClick={tap} help="truck.sendRider">{rider.label}</Btn>}
         </TwoTap>
       ) : null}
       <Btn primary onClick={goStaff} help="truck.hireDriver">
@@ -404,7 +404,7 @@ export function Fleet(): JSX.Element {
           <div class="row" key={o.id}>
             <span class="muted small">{PENDING.orderOnRow(what, dateLabel(o.dueDay))}</span>
             {q && !("why" in q) ? (
-              <Btn
+              <Btn act="expedite_order"
                 sm
                 help="truck.expedite"
                 onClick={(ev) =>
@@ -713,8 +713,8 @@ function WindowsLines({ t }: { t: Truck }): JSX.Element | null {
           <p key={i}>{x}</p>
         ))}
         <div class="row">
-          <Btn class="tap40" onClick={(ev) => release(ask.releaseFd, ev)} help="truck.release">{WINDOWS.release(fdFull(Math.round(ask.releaseFd)))}</Btn>
-          <Btn onClick={() => act({ type: "keep_load", loadId: next.id }, WINDOWS.kept)} help="truck.keepLoad">{WINDOWS.askKeepButton}</Btn>
+          <Btn class="tap40" onClick={(ev) => release(ask.releaseFd, ev)} help="truck.release" act="release_load">{WINDOWS.release(fdFull(Math.round(ask.releaseFd)))}</Btn>
+          <Btn act="keep_load" onClick={() => act({ type: "keep_load", loadId: next.id }, WINDOWS.kept)} help="truck.keepLoad">{WINDOWS.askKeepButton}</Btn>
         </div>
       </div>
     );
@@ -726,7 +726,7 @@ function WindowsLines({ t }: { t: Truck }): JSX.Element | null {
       {nn.now ? <p>{nn.now}</p> : null}
       <p>{nn.next}</p>
       <div class="row">
-        <Btn sm class="tap40" onClick={(ev) => release(price, ev)} help="truck.release">{WINDOWS.release(fdFull(Math.round(price)))}</Btn>
+        <Btn sm class="tap40" onClick={(ev) => release(price, ev)} help="truck.release" act="release_load">{WINDOWS.release(fdFull(Math.round(price)))}</Btn>
       </div>
       {/* Page batch P11, item 9: why the price moves, the rule's own terms. */}
       <p class="muted small releaserule">{releaseRuleLine(w, next)}</p>
@@ -766,8 +766,8 @@ function CurrentLines({ t }: { t: Truck }): JSX.Element | null {
           <p key={i}>{s}</p>
         ))}
         <div class="row">
-          <Btn class="tap40" onClick={(ev) => release(x.ask!.releaseFd, ev)} help="truck.release">{WINDOWS.release(fdFull(Math.round(x.ask!.releaseFd)))}</Btn>
-          <Btn onClick={() => act({ type: "keep_load", loadId: l.id }, WINDOWS.kept)} help="truck.keepLoad">{WINDOWS.askKeepButton}</Btn>
+          <Btn class="tap40" onClick={(ev) => release(x.ask!.releaseFd, ev)} help="truck.release" act="release_load">{WINDOWS.release(fdFull(Math.round(x.ask!.releaseFd)))}</Btn>
+          <Btn act="keep_load" onClick={() => act({ type: "keep_load", loadId: l.id }, WINDOWS.kept)} help="truck.keepLoad">{WINDOWS.askKeepButton}</Btn>
         </div>
       </div>
     );
@@ -775,7 +775,7 @@ function CurrentLines({ t }: { t: Truck }): JSX.Element | null {
   return (
     <div class="row small" onClick={stop}>
       <span>{t.status === "loading" && l.readyT !== undefined ? FIXES.waitingAtDock(w.net.places[l.originPlace]!.name, whenAt(w, l.readyT)) : FIXES.headingTo(w.net.places[l.originPlace]!.name, whenAt(w, l.latestPickupT ?? l.appointmentT))}</span>
-      <Btn sm class="tap40" onClick={(ev) => release(x.priceFd, ev)} help="truck.release">{WINDOWS.release(fdFull(Math.round(x.priceFd)))}</Btn>
+      <Btn sm class="tap40" onClick={(ev) => release(x.priceFd, ev)} help="truck.release" act="release_load">{WINDOWS.release(fdFull(Math.round(x.priceFd)))}</Btn>
       {/* Page batch P11, item 9: why the price moves, the rule's own terms. */}
       <span class="muted small releaserule">{releaseRuleLine(w, l)}</span>
     </div>
@@ -835,10 +835,10 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
           {/* labor.turnWhileEmpty: Send to also turns a truck running empty, from where it is. */}
           {(t.status === "idle" && !resting(w, t)) || (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty) ? <SendEmpty t={t} nearby={nearby} /> : null}
           {mine && t.status === "idle" && cond <= w.cfg.wear.rebuildMaxCondition && rebuildable(w.cfg, t) ? (
-            <Btn help="truck.rebuild" onClick={(ev) => confirmAct({ verb: "Rebuild", item: `truck ${truckNo(t.id)}`, costFd: rebuildCost(w.cfg, t), ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Truck is in the shop for two days", "truck:rebuild") }, ev)}>Rebuild · {fd(rebuildCost(w.cfg, t))} FD</Btn>
+            <Btn act="rebuild_truck" help="truck.rebuild" onClick={(ev) => confirmAct({ verb: "Rebuild", item: `truck ${truckNo(t.id)}`, costFd: rebuildCost(w.cfg, t), ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Truck is in the shop for two days", "truck:rebuild") }, ev)}>Rebuild · {fd(rebuildCost(w.cfg, t))} FD</Btn>
           ) : null}
-          {mine && t.status === "idle" ? <Btn help="truck.park" onClick={() => act({ type: "park_truck", truckId: t.id }, "Truck parked", "truck:park")}>Park</Btn> : null}
-          {t.status === "parked" ? <Btn help="truck.unpark" onClick={() => act({ type: "unpark_truck", truckId: t.id }, "Truck back on the road")}>Back on the road</Btn> : null}
+          {mine && t.status === "idle" ? <Btn act="park_truck" help="truck.park" onClick={() => act({ type: "park_truck", truckId: t.id }, "Truck parked", "truck:park")}>Park</Btn> : null}
+          {t.status === "parked" ? <Btn act="unpark_truck" help="truck.unpark" onClick={() => act({ type: "unpark_truck", truckId: t.id }, "Truck back on the road")}>Back on the road</Btn> : null}
           {mine && (t.status === "idle" || t.status === "parked") && myTrucks().length > 1 ? (
             (() => {
               // Page batch P32, item A: the floor covers the truck's loans where the engine asks it to (loanholdui.ts sellPlan);
@@ -848,7 +848,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
               const path = pricePath(value, plan.floorFd, value * 0.05);
               return (
                 <>
-                  <Btn
+                  <Btn act="list_truck"
                     disabled={plan.shut !== null}
                     help="truck.sell"
                     shut={plan.shut}
@@ -876,7 +876,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
             isPhone() ? null : <span class="muted small returnopens">{returnLeaseOpens(w, t)}</span>
           ) : t.lease === "lessor" && t.status === "idle" ? (
             <TwoTap t={t} x={returnLeaseTap(w, t)} go={() => act({ type: "return_lease", truckId: t.id }, "Lease returned")}>
-              {(tap) => <Btn onClick={tap} help="truck.returnLease">Return lease</Btn>}
+              {(tap) => <Btn act="return_lease" onClick={tap} help="truck.returnLease">Return lease</Btn>}
             </TwoTap>
           ) : null}
           {/* Client batch 8a item 6: a listed truck can come off sale (engine withdraw_listing). */}
@@ -885,7 +885,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
             return sale ? (
               <>
                 <span class="small">{PENDING.forSaleAt(fd(sale.askFd))}</span>
-                <Btn onClick={() => offSale(w, t, sale.id)} help="truck.offSale">{PENDING.takeOffSale}</Btn>
+                <Btn onClick={() => offSale(w, t, sale.id)} help="truck.offSale" act="withdraw_listing">{PENDING.takeOffSale}</Btn>
               </>
             ) : null;
           })()}
@@ -894,7 +894,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
             // Page batch P11, item 1: the bill comes from cash, so it takes P9's second tap (sitsui.ts fixTap).
             <TwoTap t={t} x={fixTap(w, t)} go={() => act({ type: "fix_defects", truckId: t.id }, "Defects fixed")}>
               {(tap) => (
-                <Btn onClick={tap} help="truck.fixDefects">
+                <Btn act="fix_defects" onClick={tap} help="truck.fixDefects">
                   Fix {plural(t.defects, "defect")} · {fd(t.defects * w.cfg.safety.maintenance.fixFdPerDefect)} FD
                 </Btn>
               )}

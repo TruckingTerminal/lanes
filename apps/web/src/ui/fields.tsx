@@ -1,7 +1,9 @@
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { PENDING } from "../copy-pending.js";
+import type { Action } from "@lanes/engine";
 import { help as helpAttrs, type HelpKey } from "../helplines.js";
+import { feeShutFor } from "./feeshut.js";
 
 /**
  * Small field behaviours the page shares (the 2026-11-24 player round): a name box whose suggestion is a placeholder, so
@@ -56,8 +58,12 @@ export function NameField(p: { id: string; typed: string; suggestion: string; ma
  * paragraph; a longer text beside it is its description (aria-describedby); its state is aria-checked. QA's players-bc
  * pass: both dispatcher switches read "on" though each was labelled by an id.
  */
-export function Switch(p: { on: boolean; name: string; describedBy?: string; help?: HelpKey; helpArg?: string; onFlip: (on: boolean) => void }): JSX.Element {
-  // Its help line: the screen's own, else the plain word on any switch (helplines.ts).
+export function Switch(p: { on: boolean; name: string; describedBy?: string; help?: HelpKey; helpArg?: string; onFlip: (on: boolean) => void; act?: Action["type"] }): JSX.Element {
+  // Its help line: the screen's own, else the plain word on any switch (helplines.ts). `act`: the order its flip gives;
+  // while the fees refuse it the switch stays where it is, shut with their words (ui/feeshut.ts).
+  const shut = p.act ? feeShutFor(p.act) : null;
+  if (shut)
+    return <input type="checkbox" role="switch" checked={p.on} aria-checked={p.on} aria-label={p.name} aria-describedby={p.describedBy} aria-disabled="true" {...helpAttrs(p.help ?? "field.switch", { arg: p.helpArg, shut })} onClick={(e) => e.preventDefault()} />;
   return <input type="checkbox" role="switch" checked={p.on} aria-checked={p.on} aria-label={p.name} aria-describedby={p.describedBy} {...helpAttrs(p.help ?? "field.switch", { arg: p.helpArg })} onChange={(e) => p.onFlip((e.currentTarget as HTMLInputElement).checked)} />;
 }
 

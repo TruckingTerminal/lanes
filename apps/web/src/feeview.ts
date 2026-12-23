@@ -1,13 +1,17 @@
 import {
-  cashNowRate,
+  businessesOf,
   companyAccount,
+  dayOf,
+  facilitiesOf,
   feeAuthority,
   feeComebackDay,
   feeComebackUsd,
   feeCredit,
   feeFdFor,
   feeFiler,
+  feeMoneyFrom,
   feeNextDue,
+  feeOrderRefusal,
   feeOwed,
   feePrepayRoom,
   feePriceUsd,
@@ -15,10 +19,11 @@ import {
   feeState,
   feeWeekBill,
   feeWeekDays,
+  liquidationHolds,
+  lotListings,
   prepayDiscount,
-  reserveFd,
-  reserveOn,
   tokenLive,
+  type Action,
   type Company,
   type FeeBill,
   type FeeOwed,
@@ -26,7 +31,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { FEES } from "./copy-fees.js";
-import { grouped, hhmm, shortDate, weekdayDate } from "./format.js";
+import { fdFull, grouped, hhmm, shortDate, weekdayDate } from "./format.js";
 
 /**
  * The fees as the page reads them (engine fees.ts): every call into the engine's fee rules is in this file, so a rename
@@ -73,12 +78,8 @@ export const usdc = (x: number): string => {
   const v = cents(x);
   return `$${grouped(Math.floor(v))}.${String(Math.round((v - Math.floor(v)) * 100)).padStart(2, "0")}`;
 };
-/** FD to the cent, as a fee is paid: "50.00". */
-export const fdc = (x: number): string => {
-  if (!Number.isFinite(x)) return "–";
-  const v = cents(x);
-  return `${grouped(Math.floor(v))}.${String(Math.round((v - Math.floor(v)) * 100)).padStart(2, "0")}`;
-};
+/** An FD figure of the fees, by the page's one rule for FD (format.ts fdFull): whole FD with thousands separators, "2,500". */
+export const fdc = (x: number): string => (Number.isFinite(x) ? fdFull(x) : "–");
 /** A percent from a share or a percent figure: "5%". */
 export const pctOf = (x: number): string => `${Math.round(x * 100) / 100}%`;
 
@@ -90,6 +91,9 @@ export function prepayPrice(w: World, c: Company, n: number): { faceUsd: number;
   const usd = cents(face * (1 - off));
   return { faceUsd: face, usd, fd: feeFdFor(w, usd), off: off > 0 };
 }
+
+/** Whether `n` weeks paid at once take the discount (the engine's prepayDiscount: from discountFromWeeks on). */
+export const aheadOff = (w: World, n: number): boolean => prepayDiscount(w, n) > 0;
 
 /** The most whole weeks that may be paid ahead now (the engine's feePrepayRoom); 0 when none may. */
 export const prepayRoom = (w: World, c: Company): number => feePrepayRoom(w, c)?.weeks ?? 0;
@@ -224,47 +228,178 @@ export const dueClock = (t: number): string => hhmm(t);
 // --- Where the money can come from, while a fee is due ------------------------------------------------------------------
 
 /** The places a stopped company may raise money from (the orders the engine still takes from it), in the order shown. */
-export type SourceKey = "reserve" | "invoices" | "cashouts" | "buy" | "brokerage";
+export type SourceKey = "reserve" | "reserveComing" | "invoices" | "cashouts" | "buy" | "brokerage" | "stake" | "airdrop";
 
 export interface Source {
   key: SourceKey;
-  /** What it would bring, in FD (the Reserve, invoices, cash-outs, the brokerage) or dollars (the wallet, to buy FD). */
+  /** What it would bring, in FD (the Reserve, invoices, cash-outs, the brokerage, the stake) or dollars (the wallet, to buy FD). */
   fd: number;
   usd: number;
-  /** Game days until it reaches cash (the Reserve's settle), 0 at once. */
-  days: number;
+  /** The game day it reaches cash (the Reserve's withdrawal lands at that day's end); null: at once, or not said. */
+  day: number | null;
+  /** How many (invoices). */
+  count: number;
 }
 
 /**
  * Where a stopped company's money can come from: each order the engine still takes from it that brings its own money to
- * its cash, with what it would bring where the engine can say. A place that would bring nothing is left out; none while
- * the company is closed (only the fee itself is taken then), nor while it runs.
+ * its cash. The Reserve, the Reserve already on its way, invoices cashed now, cash-outs taken back and the brokerage's
+ * cash are the engine's own figures (feeMoneyFrom: each as the order would bring it into cash); the wallet's dollars to
+ * buy FD with once the token trades, the stake and the rest of the airdrop are the company's own, with their doors on
+ * Money and Finance. A place that would bring nothing is left out; none while the company is closed (only the fee itself
+ * is taken then), nor while it runs. The engine also takes pool withdrawals and Equipment Finance deposits back while
+ * stopped; the page has no screen for either, so they have no row.
  */
 export function moneySources(w: World, c0: Company): Source[] {
   const c = feeCarrier(w, c0);
   if (noticeState(w, c) !== "stopped") return [];
+  const m = feeMoneyFrom(w, c);
+  if (!m) return [];
   const out: Source[] = [];
-  if (reserveOn(w)) {
-    const fd = reserveFd(w, c.id);
-    if (fd >= 0.5) out.push({ key: "reserve", fd, usd: 0, days: Math.max(0, w.cfg.cashReserve.settleDays) });
-  }
-  let cashNow = 0;
-  for (const r of w.receivables) {
-    if (r.holder !== c.id) continue;
-    const rate = cashNowRate(w, c, r);
-    if (typeof rate === "number") cashNow += r.amountFd * (1 - rate);
-  }
-  if (cashNow >= 0.5) out.push({ key: "invoices", fd: cashNow, usd: 0, days: 0 });
-  const bridge = w.cfg.token.bridge;
-  const waiting = c.withdrawals.reduce((s, r) => s + r.fd, 0);
-  if (bridge.enabled && waiting >= 0.5) out.push({ key: "cashouts", fd: waiting * (1 - bridge.cancelBurn), usd: 0, days: 0 });
-  if (tokenLive(w) && c.usd.wallet >= 1) out.push({ key: "buy", fd: 0, usd: c.usd.wallet, days: 0 });
-  const b = c.partnerId !== undefined ? w.companies[c.partnerId - 1] : undefined;
-  if (b && b.role === "broker" && b.human === true && b.liquidatingSince === null) {
-    const fd = w.ledger.balance(companyAccount(b.id)) / (1 + w.cfg.brokerage.transferFeePct);
-    if (fd >= 0.5) out.push({ key: "brokerage", fd, usd: 0, days: 0 });
-  }
+  const row = (key: SourceKey, fd: number, o: Partial<Source> = {}) => out.push({ key, fd, usd: 0, day: null, count: 0, ...o });
+  if (m.reserve.fd >= 0.5) row("reserve", m.reserve.fd, { day: m.reserve.day });
+  if (m.reserveComing && m.reserveComing.fd >= 0.5) row("reserveComing", m.reserveComing.fd, { day: m.reserveComing.day });
+  if (m.invoices.fd >= 0.5) row("invoices", m.invoices.fd, { count: m.invoices.count });
+  if (m.cashOutsFd >= 0.5) row("cashouts", m.cashOutsFd);
+  if (tokenLive(w) && c.usd.wallet >= 1 && open(w, c, "buy_fd")) row("buy", 0, { usd: c.usd.wallet });
+  if (m.brokerageFd >= 0.5) row("brokerage", m.brokerageFd);
+  if (c.stakedFd >= 1 && open(w, c, "unstake_fd")) row("stake", c.stakedFd, { day: dayOf(w.t, w.cfg) + w.cfg.token.staking.exitDays });
+  const a = c.airdrop;
+  if (tokenLive(w) && a && a.weeksLeft > 0 && !a.claimedEarly && open(w, c, "claim_airdrop_now")) row("airdrop", 0);
   return out;
+}
+
+/** The fees let the company give an order of this kind now (fees.ts feeOrderRefusal; the order's other rules aside). */
+const open = (w: World, c: Company, type: Action["type"]): boolean => feeOrderRefusal(w, c, { type } as Action) === null;
+
+// --- Every other order, shut beforehand while the fees stop it ------------------------------------------------------------
+
+/**
+ * Why the fees shut a press that gives an order of `type` for the company in view (or `as`, its carrier or brokerage), in
+ * the words a refused press gets (feeRefusal's), or null: the engine's own answer (fees.ts feeOrderRefusal) for that
+ * company now. A control whose order the engine takes while stopped (paying, bringing money in, the settings) stays open.
+ */
+export function feeShutWords(w: World, c: Company | null, type: Action["type"]): string | null {
+  if (!c) return null;
+  const r = feeOrderRefusal(w, c, { type } as Action);
+  return r === null ? null : refusalText(r);
+}
+
+/**
+ * Whether a refusal said on a screen was the fees' (feeRefusal's words for a fee due or a closure) and no longer stands:
+ * the company it came from runs again. A screen that keeps a refusal line drops such a one then.
+ */
+export function feeWordsGone(w: World, c: Company | null, text: string): boolean {
+  if (!c || (text !== FEES.refused && text !== FEES.refusedBroker && text !== FEES.refusedClosed)) return false;
+  const s = noticeState(w, c);
+  return s !== "stopped" && s !== "closed";
+}
+
+/** A fee refusal's words, without the band's pulse (a shut press says them before it is pressed). */
+function refusalText(reason: string): string | null {
+  const r = reason.toLowerCase();
+  if (r.startsWith(FEE_DUE_REFUSAL)) return FEES.refused;
+  if (r.startsWith("its carrier has a fee due")) return FEES.refusedBroker;
+  if (r.startsWith("the company was liquidated for unpaid fees") || r.startsWith("its carrier was liquidated for unpaid fees") || r.startsWith("the company is being liquidated for unpaid fees")) return FEES.refusedClosed;
+  return null;
+}
+
+// --- A closed company: its way back -------------------------------------------------------------------------------------
+
+/**
+ * How the way back would be paid now, as the engine's pay_fee takes it (fees.ts payFee, chargeFee): in dollars from the
+ * wallet where fees are paid in dollars; in FD where they are paid in FD, from the FD the company holds, and before the
+ * token launches the FD it doesn't hold bought within the order at the day's price from the wallet's dollars. The engine
+ * has no getter for that split, so `fromFd` and `fromUsd` follow chargeFee's own arithmetic here, in this one place.
+ * `why`: the reason the order would be refused now, else null.
+ */
+export interface BackPay {
+  usd: number;
+  fd: number;
+  /** FD taken from the company's cash, and the dollars taken from its wallet for the rest (0 when the FD covers it). */
+  fromFd: number;
+  fromUsd: number;
+  /** The token trades: the way back is paid in FD only, bought on Money first where the cash is short. */
+  live: boolean;
+  why: string | null;
+}
+
+export function backPay(w: World, v: FeeView, pay: "fd" | "usd"): BackPay | null {
+  const b = v.comeback;
+  if (!b) return null;
+  const live = w.token.launchDay !== null;
+  if (pay === "usd") return { usd: b.usd, fd: b.fd, fromFd: 0, fromUsd: b.usd, live, why: b.usd > v.walletUsd + 1e-9 ? FEES.shortUsd(usdc(v.walletUsd)) : null };
+  if (!Number.isFinite(b.fd)) return { usd: b.usd, fd: b.fd, fromFd: 0, fromUsd: 0, live, why: FEES.noPrice };
+  if (v.cashFd >= b.fd - 1e-9) return { usd: b.usd, fd: b.fd, fromFd: b.fd, fromUsd: 0, live, why: null };
+  if (live) return { usd: b.usd, fd: b.fd, fromFd: b.fd, fromUsd: 0, live, why: FEES.shortFd(fdc(v.cashFd)) };
+  const fromFd = Math.max(0, Math.floor(v.cashFd * 100) / 100);
+  const fromUsd = Math.ceil((b.fd - fromFd) * v.priceUsd * 100) / 100;
+  return { usd: b.usd, fd: b.fd, fromFd, fromUsd, live, why: fromUsd > v.walletUsd + 1e-9 ? FEES.shortBoth(fdc(v.cashFd), usdc(v.walletUsd)) : null };
+}
+
+/**
+ * What a closed company's way back still waits for (the engine's feeComebackDay, and liquidationHolds for itself and the
+ * brokerage wound up with it): "date" while the liquidation's least wait runs (the day it is over at the soonest); "trucks"
+ * once that day has passed and what it owns is still on the lot or out (its listings still open are counted); "now" once
+ * it may come back; null when it can't (barred for good).
+ */
+export type BackWait = { kind: "date"; day: number; holds: boolean } | { kind: "trucks"; listed: number } | { kind: "now" } | null;
+
+export function backWait(w: World, v: FeeView): BackWait {
+  const b = v.comeback;
+  if (!b) return null;
+  if (b.now) return { kind: "now" };
+  const c = v.carrier;
+  const today = dayOf(w.t, w.cfg);
+  const bro = woundUpBrokerage(w, c);
+  const listed = lotListings(w).filter((l) => l.sellerId === c.id || (bro !== null && l.sellerId === bro.id)).length;
+  const holds = liquidationHolds(w, c) || (bro !== null && bro.liquidatingSince !== null && liquidationHolds(w, bro)) || listed > 0;
+  const since = c.liquidatingSince;
+  const waited = since !== null && today - since >= w.cfg.insolvency.restartAfterDays;
+  return waited && holds ? { kind: "trucks", listed } : { kind: "date", day: b.day, holds };
+}
+
+/** The person's brokerage wound up with its carrier at a fee closure (the engine's fee account keeps it), else null. */
+export function woundUpBrokerage(w: World, c: Company): Company | null {
+  const id = feeRecord(w, c)?.bro;
+  const b = id !== undefined ? w.companies[id - 1] : undefined;
+  return b && b.retiredDay === undefined ? b : null;
+}
+
+/**
+ * The person's brokerage as a stop or a closing touches it (A3): stopped, it takes no tender and may move its cash to the
+ * carrier; closed, it is wound up with the carrier: its open loads run to delivery, what it holds is forfeited when the
+ * liquidation is over, and it comes back with the carrier (not where the carrier is barred for good). Null for a person
+ * with no brokerage.
+ */
+export interface BrokerageAt {
+  name: string;
+  /** Its cash now, and its loads still on the road. */
+  cashFd: number;
+  openLoads: number;
+  /** Wound up with the carrier (closed for fees). */
+  woundUp: boolean;
+}
+
+export function brokerageAt(w: World, c: Company): BrokerageAt | null {
+  const closed = noticeState(w, c) === "closed";
+  const b = closed ? woundUpBrokerage(w, c) : c.partnerId !== undefined ? (w.companies[c.partnerId - 1] ?? null) : null;
+  if (!b || b.role !== "broker" || b.human !== true || b.retiredDay !== undefined) return null;
+  return { name: b.name, cashFd: w.ledger.balance(companyAccount(b.id)), openLoads: Math.max(0, b.openBrokerLoads), woundUp: closed };
+}
+
+/**
+ * What a closed company comes back with (A4): the free path's leased truck and none of its own (they were sold), and
+ * what it owed still owed: its cash where it is below 0 and its judgments, as the engine keeps them through a comeback
+ * (solvency.ts refile with keepDebts).
+ */
+export function backWith(w: World, v: FeeView): { cashFd: number; judgmentFd: number } {
+  return { cashFd: v.cashFd, judgmentFd: v.carrier.judgmentFd ?? 0 };
+}
+
+/** The stop's lists say what the company has that a stop touches: places that serve others (a business or facility of its own). */
+export function ownsPlaces(w: World, c: Company): boolean {
+  return businessesOf(w, c.id).length > 0 || facilitiesOf(w, c.id).length > 0;
 }
 
 // --- A press refused because of the fees -------------------------------------------------------------------------------

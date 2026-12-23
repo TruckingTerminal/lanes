@@ -10,7 +10,8 @@ export const HELP_FEES = {
   "fees.payNow": (usd: string) => `Pays the fee that's due, ${usd}, in FD at today's price. Your company starts again at once. It can't be undone.`,
   "fees.payNowUsd": (usd: string) => `Pays the fee that's due, ${usd}, from your dollars. Your company starts again at once. It can't be undone.`,
   "fees.payWeek": (usd: string) => `Pays next week's fee now, ${usd}, as credit. The bill draws on it when it falls due, so nothing stops.`,
-  "fees.comeBack": (usd: string) => `Brings the company back for ${usd}: the weeks it left unpaid, with interest. It starts again without authority.`,
+  "fees.comeBack": (usd: string) => `Asks once, then brings the company back for ${usd}: the weeks it left unpaid, with interest. What it owes stays owed.`,
+  "fees.buyBack": "Opens the FD exchange on Money. Buy what the way back needs and come back the same day; what's left unused that day is lost.",
   "fees.see": "Opens the Fees page: this week's bill, when it's due, your credit, paying ahead and what happens if a fee waits.",
 
   // --- Where the money can come from, on the stopped sheet and the Fees page (ui/FeeNotice.tsx MoneyFrom) -------------
@@ -19,6 +20,8 @@ export const HELP_FEES = {
   "fees.fromCashouts": "Opens your waiting cash-outs on Money. Taking them back returns the FD to your cash, less the burn it says.",
   "fees.fromBuy": "Opens the FD exchange on Money, where your dollars buy FD for your cash. Then the fee can be paid in FD.",
   "fees.fromBrokerage": "Opens Move money on Money, so your brokerage's cash can come over to the carrier that owes the fee.",
+  "fees.fromStake": "Opens your stake on Finance. Taken back, it waits out its exit days; taken back now, it pays the early haircut.",
+  "fees.fromAirdrop": "Opens the FD exchange on Money, where the rest of your airdrop can be claimed now, less its haircut, into your cash.",
   // --- The card on Money (ui/FeeCard.tsx) ---------------------------------------------------------------------------
   "fees.card": "Opens the Fees page, with the whole bill laid out and the ways to pay. No surprises; I don't like them either.",
 

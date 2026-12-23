@@ -79,7 +79,7 @@ export function Logbook(): JSX.Element {
                     <td>{(m.share * 100).toFixed(1)}%</td>
                     <td>
                       {k.boost.enabled && !done && !boosted && !lb.closed && BOOSTABLE.has(m.id) ? (
-                        <Btn sm disabled={cash < boostPrice} help="logbook.boost" shut={cash < boostPrice ? "Not enough cash for this one yet." : null} onClick={() => act({ type: "buy_logbook_boost", milestone: m.id }, `${m.text}: bought forward`)}>
+                        <Btn act="buy_logbook_boost" sm disabled={cash < boostPrice} help="logbook.boost" shut={cash < boostPrice ? "Not enough cash for this one yet." : null} onClick={() => act({ type: "buy_logbook_boost", milestone: m.id }, `${m.text}: bought forward`)}>
                           Buy forward · {fd(boostPrice)}
                         </Btn>
                       ) : null}
@@ -125,7 +125,7 @@ export function Logbook(): JSX.Element {
             <p key={i} class="small">
               <span class="muted">day {f.day}</span> {f.text}{" "}
               {rk.bounty.enabled && f.victimId === c.id && f.hirerId !== c.id && (f.kind === "hire" || f.kind === "hit") ? (
-                <Btn sm disabled={cash < num("bounty-fd")} help="logbook.bounty" helpArg={name(f.hirerId)} shut={cash < num("bounty-fd") ? "Not enough cash for the FD in the box." : null} onClick={() => act({ type: "post_bounty", targetId: f.hirerId, fd: num("bounty-fd") }, `Bounty on ${name(f.hirerId)}`)}>
+                <Btn act="post_bounty" sm disabled={cash < num("bounty-fd")} help="logbook.bounty" helpArg={name(f.hirerId)} shut={cash < num("bounty-fd") ? "Not enough cash for the FD in the box." : null} onClick={() => act({ type: "post_bounty", targetId: f.hirerId, fd: num("bounty-fd") }, `Bounty on ${name(f.hirerId)}`)}>
                   Bounty on {name(f.hirerId)}
                 </Btn>
               ) : null}

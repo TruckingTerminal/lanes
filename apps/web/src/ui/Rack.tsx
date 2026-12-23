@@ -43,7 +43,7 @@ import { TUTORIAL } from "../copy.js";
 import { FirstLoad } from "./Walkthrough.js";
 import { School } from "../school/School.js";
 import { schoolOpen } from "../school/run.js";
-import { feesPageOpen, feesShown } from "./FeeNotice.js";
+import { FeeShutLine, feesPageOpen, feesShown } from "./FeeNotice.js";
 import { FeesPage } from "./panels/Fees.js";
 
 /** Each tab's panel (tabs.ts holds the order, labels, icons and teasers). A Record, so a tab can't be added without one. */
@@ -72,6 +72,9 @@ const PANELS: Record<Tab, () => JSX.Element> = {
   book: () => <Book />,
   carriers: () => <Carriers />,
 };
+
+/** The screens whose presses start work or spend money: while the fees stop the company, each says so at its head (FeeShutLine). */
+const FEE_SHUT_TABS: readonly Tab[] = ["fleet", "loads", "company", "staff", "market", "rates", "logbook", "finance", "business", "brokerage", "book", "carriers", "standing"];
 
 /** Tabs a page with no company can still read. */
 const WATCHABLE: readonly Tab[] = ["more", "iuliia", "guide", "company", "intel", "rates", "economy"];
@@ -206,6 +209,7 @@ export function RackBody(): JSX.Element {
         {/* Batch M1 (the player's pass): while What now?'s answer is open it stands in for her step card, one Julia card
             at a time, never one over the other. */}
         {open && !watching ? <>{S.whatNow ? null : <StepMoment />}<FirstLoad /></> : null}
+        {open && !watching && !picking && FEE_SHUT_TABS.includes(tab) ? <FeeShutLine broker={tab === "brokerage" || tab === "book" || tab === "carriers"} /> : null}
         {picking ? <ChooseHub /> : watching ? <WatchPanel /> : open ? PANELS[tab]() : <TeaserCard id={tab} />}
         </>}
       </div>

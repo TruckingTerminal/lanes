@@ -289,7 +289,7 @@ function StartBrokerage(): JSX.Element {
         )}
         {tooSmall ? <p class="bad small">{BROKERAGE.nextDisabled}</p> : null}
         {nameOver ? <p class="bad small">{PENDING.nameLimit(NAME_MAX)}</p> : null}
-        <Btn primary disabled={shut} help="broker.start" shut={blocked ? startRefusal(w, blocked) : (capWhy ?? (short > 0.5 ? BROKERAGE.wouldBeShort(carrier.name, fd(short)) : tooSmall ? BROKERAGE.nextDisabled : nameOver ? PENDING.nameLimit(NAME_MAX) : null))} onClick={(ev) => ask(ev)}>
+        <Btn primary disabled={shut} help="broker.start" act="form_brokerage" actAs="carrier" shut={blocked ? startRefusal(w, blocked) : (capWhy ?? (short > 0.5 ? BROKERAGE.wouldBeShort(carrier.name, fd(short)) : tooSmall ? BROKERAGE.nextDisabled : nameOver ? PENDING.nameLimit(NAME_MAX) : null))} onClick={(ev) => ask(ev)}>
           {BROKERAGE.startButton(name)}
         </Btn>
         {note ? <p class="bad small">{note}</p> : null}
@@ -420,7 +420,7 @@ function UnderStakeCard({ c }: { c: Company }): JSX.Element | null {
   return (
     <Card alert>
       <p class="small">{FIXES.underStake(fdFull(short), fdFull(need), fdFull(c.stakedFd), shortDate(c.tierGraceDay), over)}</p>
-      <Btn primary disabled={!can || short <= 0} help="broker.underStake" shut={!can ? SHUT.cash : null} onClick={() => void order({ type: "stake_fd", fd: Math.ceil(short) }, FIXES.underStakeDone)}>
+      <Btn act="stake_fd" primary disabled={!can || short <= 0} help="broker.underStake" shut={!can ? SHUT.cash : null} onClick={() => void order({ type: "stake_fd", fd: Math.ceil(short) }, FIXES.underStakeDone)}>
         {FIXES.underStakeGo(fdFull(Math.ceil(short)))}
       </Btn>
     </Card>
@@ -521,7 +521,7 @@ export function Book(): JSX.Element {
                   tendering === l.id && !cant ? (
                     <TenderSheet load={l} carrier={partner} onDone={() => setTendering(null)} />
                   ) : shut ? null : (
-                    <Btn sm help="broker.tender" helpArg={partner.name} onClick={() => setTendering(l.id)}>
+                    <Btn sm help="broker.tender" act="tender_own" actAs="brokerage" helpArg={partner.name} onClick={() => setTendering(l.id)}>
                       {BROKERAGE.tenderButton(partner.name)}
                     </Btn>
                   )
@@ -650,7 +650,7 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
     return (
       <Card alert class="bwarn">
         <p class="small">{DESK.warnOffer(lane(w, atRisk), rate(t.askPerMi), rate(t.postPerMi))}</p>
-        <Btn sm help="broker.warnDecline" onClick={() => void order({ type: "decline_tender", loadId: atRisk.id }, BROKERAGE.decline, "brokerage")}>
+        <Btn act="decline_tender" sm help="broker.warnDecline" onClick={() => void order({ type: "decline_tender", loadId: atRisk.id }, BROKERAGE.decline, "brokerage")}>
           {DESK.warnOfferGo}
         </Btn>
       </Card>
@@ -797,16 +797,16 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
           <Rail shipPerMi={t.shipPerMi} askPerMi={t.askPerMi} postPerMi={t.postPerMi} maxPct={maxPct} marginPct={margin} onMargin={setMargin} loss={t.fd < 0} />
           {t.postPerMi < t.askPerMi - 0.005 ? <p class="small warn">{DESK.under}</p> : null}
           <div class="row btacts">
-            <Btn sm primary help="broker.post" onClick={() => void act({ type: "post_tender", loadId: load.id, marginPct: margin }, BROKERAGE.postIt)}>
+            <Btn act="post_tender" sm primary help="broker.post" onClick={() => void act({ type: "post_tender", loadId: load.id, marginPct: margin }, BROKERAGE.postIt)}>
               {DESK.postAt(pct(margin))}
             </Btn>
             {partner && !passed ? (
-              <Btn sm disabled={!!cant} help="broker.tender" helpArg={partner.name} shut={cant} onClick={() => setTendering(true)}>
+              <Btn sm disabled={!!cant} help="broker.tender" act="tender_own" actAs="brokerage" helpArg={partner.name} shut={cant} onClick={() => setTendering(true)}>
                 {BROKERAGE.tenderButton(partner.name)}
               </Btn>
             ) : null}
             {load.hold!.declinable ? (
-              <Btn sm ghost help="broker.decline" onClick={() => void act({ type: "decline_tender", loadId: load.id }, BROKERAGE.decline)}>
+              <Btn act="decline_tender" sm ghost help="broker.decline" onClick={() => void act({ type: "decline_tender", loadId: load.id }, BROKERAGE.decline)}>
                 {BROKERAGE.decline}
               </Btn>
             ) : null}
@@ -878,7 +878,7 @@ function TenderSheet({ load, carrier, onDone }: { load: Load; carrier: Company; 
       <p class="muted small">{BROKERAGE.tenderNote1(w.cfg.token.payment.termsDays)}</p>
       <p class="muted small">{BROKERAGE.tenderNote2}</p>
       <div class="row">
-        <Btn sm primary help="broker.tenderSend" onClick={() => void send()}>
+        <Btn sm primary help="broker.tenderSend" act="tender_own" actAs="brokerage" onClick={() => void send()}>
           {BROKERAGE.tenderAt(rate.toFixed(2))}
         </Btn>
         <Btn sm ghost help="broker.notNow" onClick={onDone}>
@@ -1060,7 +1060,7 @@ export function Carriers(): JSX.Element {
               <p class="muted small">{BROKERAGE.ownFirstRate(partner.name)}</p>
             </>
           ) : null}
-          <Btn sm primary help="broker.save" onClick={() => void order({ type: "set_standing_orders", orders: [...c.orders.filter((x) => x.kind !== "broker"), { kind: "broker", marginPct: margin, maxOpenLoads: open, ...(ownFirst ? { ownFirst: true } : {}) }] }, BROKERAGE.saved, "brokerage").then((r) => (r.ok ? r.at === null && toast(BROKERAGE.saved) : toast(r.reason, true)))}>
+          <Btn act="set_standing_orders" sm primary help="broker.save" onClick={() => void order({ type: "set_standing_orders", orders: [...c.orders.filter((x) => x.kind !== "broker"), { kind: "broker", marginPct: margin, maxOpenLoads: open, ...(ownFirst ? { ownFirst: true } : {}) }] }, BROKERAGE.saved, "brokerage").then((r) => (r.ok ? r.at === null && toast(BROKERAGE.saved) : toast(r.reason, true)))}>
             {BROKERAGE.save}
           </Btn>
         </div>
@@ -1179,7 +1179,7 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
       {contractOn(w) ? <p class="muted small">{PENDING.bondFull}</p> : null}
       <div class="row">
         <input type="number" id="bond-fd" min="1" step="1000" defaultValue="10000" aria-label={PENDING.bondPostField} {...help("broker.bondFd")} />
-        <Btn primary disabled={cashFd < 1} help="broker.bondPost" shut={SHUT.cash} onClick={() => (setBack(null), setAsk(Math.max(0, Math.min(field("bond-fd"), cashFd))))}>
+        <Btn primary disabled={cashFd < 1} help="broker.bondPost" act="stake_fd" shut={SHUT.cash} onClick={() => (setBack(null), setAsk(Math.max(0, Math.min(field("bond-fd"), cashFd))))}>
           {PENDING.bondPost}
         </Btn>
       </div>
@@ -1188,7 +1188,7 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
           <p class="muted small">{PENDING.bondTakeBackOver(fd(free))}</p>
           <div class="row">
             <input type="number" id="bond-back-fd" min="1" step="1000" max={String(Math.floor(free))} defaultValue={String(Math.floor(free))} aria-label={PENDING.bondBackField} {...help("broker.bondBackFd")} />
-            <Btn help="broker.bondBack" onClick={() => (setAsk(null), setBack(Math.max(0, Math.min(field("bond-back-fd"), free))))}>{PENDING.bondTakeBack(k.exitDays)}</Btn>
+            <Btn help="broker.bondBack" act="unstake_fd" onClick={() => (setAsk(null), setBack(Math.max(0, Math.min(field("bond-back-fd"), free))))}>{PENDING.bondTakeBack(k.exitDays)}</Btn>
           </div>
         </>
       ) : null}
@@ -1202,7 +1202,7 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
           <p class="small">{PENDING.bondSheetRaises(fd(bond + ask))}</p>
           <p class="small">{PENDING.bondSheetBack(k.exitDays, fd(k.roles.broker))}</p>
           <div class="row">
-            <Btn primary onClick={() => void send({ type: "stake_fd", fd: ask }, PENDING.bondPosted(fd(ask))).then((ok) => ok && setAsk(null))} help="broker.bondPostGo">
+            <Btn act="stake_fd" primary onClick={() => void send({ type: "stake_fd", fd: ask }, PENDING.bondPosted(fd(ask))).then((ok) => ok && setAsk(null))} help="broker.bondPostGo">
               {/* QA's players-bc pass: the bond's own word, not the stake's ("STAKE 1,000 FD" under "Post more bond?"). */}
               {PENDING.bondPostGo(fd(ask))}
             </Btn>
@@ -1222,7 +1222,7 @@ function PostBond({ c }: { c: Company }): JSX.Element | null {
           <p class="small">{PENDING.bondBackCaps(fd(bond - back), fd(brokerApFd(w, c.id)))}</p>
           <p class="small">{PENDING.bondBackLeaves(fd(back), leaves, k.exitDays)}</p>
           <div class="row">
-            <Btn primary onClick={() => void send({ type: "unstake_fd", fd: back, instant: false }, PENDING.bondTakeBackDone(fd(back), leaves)).then((ok) => ok && setBack(null))} help="broker.bondBackGo">
+            <Btn act="unstake_fd" primary onClick={() => void send({ type: "unstake_fd", fd: back, instant: false }, PENDING.bondTakeBackDone(fd(back), leaves)).then((ok) => ok && setBack(null))} help="broker.bondBackGo">
               {PENDING.bondBackGo(fd(back))}
             </Btn>
             <Btn ghost help="broker.notNow" onClick={() => setBack(null)}>
@@ -1314,7 +1314,7 @@ function MoveMoney({ onDone }: { onDone: () => void }): JSX.Element {
       {callBack ? <p class="small callback">{callBack}</p> : null}
       {why ? <p class="bad small">{why}</p> : null}
       <div class="row">
-        <Btn sm primary disabled={!(amount > 0) || why !== null} help="broker.moveGo" shut={why ?? SHUT.noAmount} onClick={() => void send()}>
+        <Btn sm primary disabled={!(amount > 0) || why !== null} help="broker.moveGo" act="transfer_capital" actAs={fromKind} shut={why ?? SHUT.noAmount} onClick={() => void send()}>
           {BROKERAGE.moveButton(fd(amount))}
         </Btn>
         <Btn sm ghost help="broker.notNow" onClick={onDone}>
@@ -1360,7 +1360,7 @@ export function PassToBrokerage({ load }: { load: Load }): JSX.Element | null {
   if (!open)
     return (
       <div class="stack">
-        <Btn disabled={grey !== null} help="broker.pass" helpArg={b.name} shut={grey} onClick={() => setOpen(true)}>
+        <Btn disabled={grey !== null} help="broker.pass" act="pass_tender" actAs="carrier" helpArg={b.name} shut={grey} onClick={() => setOpen(true)}>
           {BROKERAGE.passButton(b.name)}
         </Btn>
         <span class="muted small">{grey ?? BROKERAGE.passUnder(b.name)}</span>
@@ -1377,7 +1377,7 @@ export function PassToBrokerage({ load }: { load: Load }): JSX.Element | null {
       <p class="small">{t1}</p>
       <p class="small">{t2}</p>
       <div class="row">
-        <Btn sm primary help="broker.passGo" helpArg={b.name} onClick={() => void send()}>
+        <Btn sm primary help="broker.passGo" act="pass_tender" actAs="carrier" helpArg={b.name} onClick={() => void send()}>
           {BROKERAGE.passButton(b.name)}
         </Btn>
         <Btn sm ghost help="broker.notNow" onClick={() => setOpen(false)}>

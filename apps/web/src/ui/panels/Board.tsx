@@ -1,3 +1,4 @@
+import { feeWordsGone } from "../../feeview.js";
 import { DockClock } from "../DockClock.js";
 import { HelpNote, HelpQ, NoteHead } from "../HelpDoor.js";
 import { NoTrucks } from "../NoTrucks.js";
@@ -706,7 +707,7 @@ function BidsOut(): JSX.Element | null {
                 </span>
               </span>
             </button>
-            <Btn sm ghost onClick={() => void withdraw(t)} help="board.takeBack">
+            <Btn sm ghost onClick={() => void withdraw(t)} help="board.takeBack" act="cancel_bid">
               {BIDRAIL.takeBack}
             </Btn>
           </div>
@@ -1056,7 +1057,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     // Keyed, so it moves rather than mounts again when the main button changes sides (its open row closing says why, in place).
     <TwoTap key="book" t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>
       {(tap) => (
-        <Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap} help="sheet.book" shut={r.block ? blockLine(r.block) : !crewed(truck) ? PENDING.bookNeedsDriver : null}>
+        <Btn primary={bookUp && mainBook} sm={!mainBook} class={mainBook ? "bidmain" : "bidother"} disabled={!!r.block || !crewed(truck)} onClick={tap} help="sheet.book" act="book_load" shut={r.block ? blockLine(r.block) : !crewed(truck) ? PENDING.bookNeedsDriver : null}>
           {mainBook ? BIDRAIL.book(signed(r.profitBook)) : BIDRAIL.bookSmall(rateShown(l, l.bookNow))}
         </Btn>
       )}
@@ -1204,7 +1205,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
         {/* leverage.localHoldHandBids: the hold's last round files a bid for the opening instead of the first-call wall. */}
         {r.files ? <p class="small">{PENDING_RULES.bidFilesFor(localOpensWords(w, l))}</p> : r.block ? <p class="bad small">{blockLine(r.block)}</p> : null}
         {/* A refusal or an answer, at the block's top: it grows upward from there, so nothing below it moves. */}
-        {note ? <p class={cls("small", note.bad && "bad")}>{note.text}</p> : null}
+        {/* A refusal for a fee goes once the fee is paid (feeview.ts feeWordsGone), not only when the sheet opens again. */}
+        {note && !(note.bad && feeWordsGone(w, me(), note.text)) ? <p class={cls("small", note.bad && "bad")}>{note.text}</p> : null}
         {/* Client batch 8a item 46: shut with its reason when the truck has no driver, never refused after the tap. */}
         {!crewed(truck) ? <p class="bad small">{PENDING.bookNeedsDriver}</p> : null}
         {/* The bid rail: the profit at the handle's rate, big; the rail with the break-even, what clears and Book now on it;
@@ -1291,6 +1293,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
                   class={mainBook ? "bidother" : "bidmain"}
                   disabled={bidGone || liveBid === null || floorWhy !== null}
                   help="sheet.bid"
+                  act="place_bid"
                   shut={r.block && !r.files ? blockLine(r.block) : bidOut ? PENDING.bidReach(Math.floor(handMi)) : liveBid === null ? (bidWhy ?? PENDING.bidEmpty) : floorWhy}
                   // Batch M1: pressed while the field is being typed in, the field keeps its focus, so a phone's keyboard doesn't
                   // close and drop the pinned row under the finger before the tap ends (rule 4.4); the typed figure is the bid.
@@ -1306,7 +1309,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           )}
           {mainBook ? null : bookButton}
           {bidHere ? (
-            <Btn ghost sm class="bidother" onClick={() => void withdraw(truck)} help="sheet.withdraw">
+            <Btn ghost sm class="bidother" onClick={() => void withdraw(truck)} help="sheet.withdraw" act="cancel_bid">
               {LOAD.withdraw}
             </Btn>
           ) : null}

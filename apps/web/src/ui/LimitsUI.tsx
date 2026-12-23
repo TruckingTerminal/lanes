@@ -134,7 +134,7 @@ function SheetBody(): JSX.Element {
         </div>
         <div class="row explainfoot">
           <span class="grow" />
-          <Btn sm primary onClick={go} help="limits.go">
+          <Btn sm primary onClick={go} help="limits.go" act="set_standing_orders">
             {PENDING.limitsGo}
           </Btn>
         </div>
@@ -301,7 +301,7 @@ export function NoticeLine({ t, place = "card" }: { t: Truck; place?: string }):
       {canStopRuns(w, c) && repositionNotice(w, t)?.via !== "home" ? (
         <TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>
           {(tap) => (
-            <Btn class="stopruns" onClick={tap} help="ways.stopRuns">
+            <Btn class="stopruns" onClick={tap} help="ways.stopRuns" act="set_standing_orders">
               {PENDING.stopRuns}
             </Btn>
           )}
@@ -484,7 +484,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
             ready later, and a red Book now's one sentence (sitsui.ts bookAsk). */}
         <TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>
           {(tap) => (
-            <Btn primary onClick={tap} help="next.book">
+            <Btn primary onClick={tap} help="next.book" act="book_load">
               {/* Page batch P13, item 5: the load sheet's own words, rate then profit (copy.ts CHIP.book), the profit this card shows. */}
               {CHIP.book(rateShown(l, l.bookNow), profitSigned(x.netFd))}
             </Btn>
@@ -494,7 +494,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
         {suggest !== null && !bidOut && !bidIn ? (
           <TwoTap t={t} x={handBidTap(w, l, t, suggest, "card")} go={bid}>
             {(tap) => (
-              <Btn sm class="nextbid" onClick={tap} help="next.bid">
+              <Btn sm class="nextbid" onClick={tap} help="next.bid" act="place_bid">
                 {PENDING.nextCardBid(suggest.toFixed(2))}
               </Btn>
             )}

@@ -203,7 +203,7 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
           {c.withdrawals.length ? (
             <div class="row withdrawrow">
               <span class="small">Waiting: {c.withdrawals.map((r) => `${fd(r.fd)} FD, ${plural(Math.max(0, r.day + bridgeDays(w, r.day) - day), "day")}`).join(" · ")}</span>
-              <Btn sm help="money.cancelWithdraw" onClick={() => act({ type: "cancel_withdrawal" }, "Withdrawals taken back")}>
+              <Btn act="cancel_withdrawal" sm help="money.cancelWithdraw" onClick={() => act({ type: "cancel_withdrawal" }, "Withdrawals taken back")}>
                 Take back ({Math.round(bridge.cancelBurn * 100)}% burned)
               </Btn>
             </div>

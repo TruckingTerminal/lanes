@@ -127,7 +127,7 @@ function NextStepCard({ c }: { c: Company }): JSX.Element {
             {PLACE.sellYard(w.net.hubs[c.homeHub]!.name)}
           </label>
           <input type="number" id="yard-ask" step="1000" min="1" defaultValue={String(Math.round(itemPriceFd(w, c.yard === "large" ? "yardLarge" : "yardSmall") * 0.8))} aria-label="Asking price for the yard" {...help("business.yardAsk")} />
-          <Btn sm help="business.sellYard" onClick={() => act({ type: "list_asset_sale", kind: "yard", refId: c.id, askFd: num("yard-ask") }, "Yard up for sale to carriers at your home hub")}>
+          <Btn act="list_asset_sale" sm help="business.sellYard" onClick={() => act({ type: "list_asset_sale", kind: "yard", refId: c.id, askFd: num("yard-ask") }, "Yard up for sale to carriers at your home hub")}>
             {PLACE.sellGo}
           </Btn>
         </div>
@@ -142,7 +142,7 @@ function NextStepCard({ c }: { c: Company }): JSX.Element {
             <span>
               {name(x)} · <Num>{fdFull(x.totalFd)} FD</Num>
             </span>
-            <Btn sm disabled={x.shortFd > 0} help="business.yardOther" shut={x.shortFd > 0 ? `${SHUT.cash} ${PLACE.short(fdFull(x.shortFd))}.` : null} onClick={(ev) => buyYard(x, ev)}>
+            <Btn sm disabled={x.shortFd > 0} help="business.yardOther" act="buy_item" shut={x.shortFd > 0 ? `${SHUT.cash} ${PLACE.short(fdFull(x.shortFd))}.` : null} onClick={(ev) => buyYard(x, ev)}>
               {x.shortFd > 0 ? PLACE.short(fdFull(x.shortFd)) : go(x)}
             </Btn>
           </div>
@@ -215,7 +215,7 @@ function NextStepCard({ c }: { c: Company }): JSX.Element {
           {step.shortFd > 0 ? <span>{pct(share)}</span> : <b class="good">{PLACE.ready}</b>}
         </p>
       </div>
-      <Btn primary disabled={step.shortFd > 0} help="business.yardNext" shut={step.shortFd > 0 ? `${SHUT.cash} ${PLACE.short(fdFull(step.shortFd))}.` : null} onClick={(ev) => buyYard(step, ev)}>
+      <Btn primary disabled={step.shortFd > 0} help="business.yardNext" act="buy_item" shut={step.shortFd > 0 ? `${SHUT.cash} ${PLACE.short(fdFull(step.shortFd))}.` : null} onClick={(ev) => buyYard(step, ev)}>
         {step.shortFd > 0 ? PLACE.short(fdFull(step.shortFd)) : go(step)}
       </Btn>
       {fold}
@@ -285,7 +285,7 @@ function ModLine({ r, t, c, cash }: { r: ModRow; t: Truck; c: Company; cash: num
       {r.fitted ? (
         <span class="modok">{PLACE.fitted}</span>
       ) : (
-        <Btn sm disabled={cash < r.priceFd} help="business.fit" shut={`${SHUT.cash} ${PLACE.short(fd(r.priceFd - cash))}.`} onClick={(ev) => confirmAct({ verb: "Fit", item: `${name.toLowerCase()} to truck ${truckNo(t.id)}`, costFd: r.priceFd, ...itemLines(w, c, r.mod, t, truckNo(t.id), r.priceFd), run: () => act({ type: "buy_item", item: r.mod, pay: "fd", truckId: t.id }, `${name} fitted to truck ${truckNo(t.id)}`) }, ev)}>
+        <Btn act="buy_item" sm disabled={cash < r.priceFd} help="business.fit" shut={`${SHUT.cash} ${PLACE.short(fd(r.priceFd - cash))}.`} onClick={(ev) => confirmAct({ verb: "Fit", item: `${name.toLowerCase()} to truck ${truckNo(t.id)}`, costFd: r.priceFd, ...itemLines(w, c, r.mod, t, truckNo(t.id), r.priceFd), run: () => act({ type: "buy_item", item: r.mod, pay: "fd", truckId: t.id }, `${name} fitted to truck ${truckNo(t.id)}`) }, ev)}>
           {cash < r.priceFd ? PLACE.short(fd(r.priceFd - cash)) : PLACE.fit(fd(r.priceFd))}
         </Btn>
       )}
@@ -383,7 +383,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
                   <p class="small muted">{PLACE.costParts(fdFull(cost.priceFd), fdFull(cost.taxFd), fdFull(cost.bondFd))}</p>
                 </details>
                 <div class="row">
-                  <Btn
+                  <Btn act="buy_business"
                     disabled={why !== null}
                     help={k === "fence" || k === "chopShop" ? "business.openNow" : "business.open"}
                     helpArg={hub.name}
@@ -397,7 +397,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
                     {why ?? PLACE.openAt(hub.name)}
                   </Btn>
                   {assetDollars && n.room > 0 && !closed ? (
-                    <Btn sm disabled={lock !== null || cash < spec.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.openUsd" helpArg={hub.name} shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: k, hubId: hub.id, pay: "usd" }, `${KIND_NAME[k]} open at ${hub.name}, paid in dollars`)}>
+                    <Btn act="buy_business" sm disabled={lock !== null || cash < spec.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.openUsd" helpArg={hub.name} shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: k, hubId: hub.id, pay: "usd" }, `${KIND_NAME[k]} open at ${hub.name}, paid in dollars`)}>
                       {PENDING.orUsd(usd(assetPriceUsd(w, cost.priceFd)))} (the bond in FD)
                     </Btn>
                   ) : null}
@@ -457,11 +457,11 @@ function SiteRow({ s, focus, lock, cash, dollars }: { s: TruckStopSite; focus: b
       </p>
       {!stop && s.open ? (
         <div class="row">
-          <Btn sm primary={focus} disabled={why !== null} help="business.build" shut={lock ?? (closed ? CLOSED.shutWhy(w.net.hubs[city]!.name) : `${SHUT.cash} ${PLACE.short(fdFull(short))}.`)} onClick={(ev) => confirmAct({ verb: "Build", item: "a truck stop", costFd: cost.totalFd, does: CONFIRM.business("truck stop", siteLabel(s), fd(k.bondFd)), risk: CONFIRM.upkeepRisk(fd(k.upkeepPerWeekFd)), run: () => act({ type: "buy_business", kind: "truckStop", siteId: s.id }, "Truck stop open: fuel, a shop and parking") }, ev)}>
+          <Btn act="buy_business" sm primary={focus} disabled={why !== null} help="business.build" shut={lock ?? (closed ? CLOSED.shutWhy(w.net.hubs[city]!.name) : `${SHUT.cash} ${PLACE.short(fdFull(short))}.`)} onClick={(ev) => confirmAct({ verb: "Build", item: "a truck stop", costFd: cost.totalFd, does: CONFIRM.business("truck stop", siteLabel(s), fd(k.bondFd)), risk: CONFIRM.upkeepRisk(fd(k.upkeepPerWeekFd)), run: () => act({ type: "buy_business", kind: "truckStop", siteId: s.id }, "Truck stop open: fuel, a shop and parking") }, ev)}>
             {why ?? PLACE.build(fd(cost.totalFd))}
           </Btn>
           {dollars && !closed ? (
-            <Btn sm disabled={lock !== null || cash < k.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.buildUsd" shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: "truckStop", siteId: s.id, pay: "usd" }, "Truck stop open, paid in dollars: fuel, a shop and parking")}>
+            <Btn act="buy_business" sm disabled={lock !== null || cash < k.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.buildUsd" shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: "truckStop", siteId: s.id, pay: "usd" }, "Truck stop open, paid in dollars: fuel, a shop and parking")}>
               {PENDING.orUsd(usd(assetPriceUsd(w, cost.priceFd)))} (the bond in FD)
             </Btn>
           ) : null}
@@ -505,7 +505,7 @@ function YourBusiness({ b }: { b: Biz }): JSX.Element {
           </label>
           <div class="row">
             <input type="range" id={`mk-${b.id}`} min={String(range[0])} max={String(range[1])} step="0.01" value={String(mk)} {...help("business.markup")} onInput={(ev) => setMk(Number((ev.currentTarget as HTMLInputElement).value))} />
-            <Btn disabled={Math.abs(mk - b.markup) < 0.005} help="business.markupSet" shut={SHUT.unchanged} onClick={() => act({ type: "set_shop_markup", businessId: b.id, markup: mk }, "Prices set")}>
+            <Btn act="set_shop_markup" disabled={Math.abs(mk - b.markup) < 0.005} help="business.markupSet" shut={SHUT.unchanged} onClick={() => act({ type: "set_shop_markup", businessId: b.id, markup: mk }, "Prices set")}>
               {PLACE.setIt}
             </Btn>
           </div>
@@ -518,7 +518,7 @@ function YourBusiness({ b }: { b: Biz }): JSX.Element {
           </label>
           <div class="row">
             <input type="range" id={`pk-${b.id}`} min={String(p.priceRange[0])} max={String(p.priceRange[1])} step="1" value={String(park)} {...help("business.parking")} onInput={(ev) => setPark(Number((ev.currentTarget as HTMLInputElement).value))} />
-            <Btn disabled={Math.abs(park - b.parkingFd) < 0.5} help="business.parkingSet" shut={SHUT.unchanged} onClick={() => act({ type: "set_parking_price", businessId: b.id, fd: park }, "Parking price set")}>
+            <Btn act="set_parking_price" disabled={Math.abs(park - b.parkingFd) < 0.5} help="business.parkingSet" shut={SHUT.unchanged} onClick={() => act({ type: "set_parking_price", businessId: b.id, fd: park }, "Parking price set")}>
               {PLACE.setIt}
             </Btn>
           </div>
@@ -543,7 +543,7 @@ function YourBusiness({ b }: { b: Biz }): JSX.Element {
         />
         {b.kind === "truckStop" ? (
           <div class="row">
-            <Btn sm disabled={cash < addPrice} help="business.addSpaces" shut={SHUT.cash} onClick={() => act({ type: "add_parking", businessId: b.id }, `${p.spacesPerPurchase} spaces added`)}>
+            <Btn act="add_parking" sm disabled={cash < addPrice} help="business.addSpaces" shut={SHUT.cash} onClick={() => act({ type: "add_parking", businessId: b.id }, `${p.spacesPerPurchase} spaces added`)}>
               {PLACE.addSpaces(p.spacesPerPurchase, fd(addPrice))}
             </Btn>
             {site ? (
@@ -575,7 +575,7 @@ function SellRow({ b }: { b: Biz }): JSX.Element {
     return (
       <div class="row">
         <span class="muted small">For sale at {fd(sale.askFd)} FD</span>
-        <Btn sm ghost help="business.takeDown" onClick={() => act({ type: "withdraw_asset_sale", saleId: sale.id }, "Taken off the market")}>
+        <Btn act="withdraw_asset_sale" sm ghost help="business.takeDown" onClick={() => act({ type: "withdraw_asset_sale", saleId: sale.id }, "Taken off the market")}>
           Take it down
         </Btn>
       </div>
@@ -583,7 +583,7 @@ function SellRow({ b }: { b: Biz }): JSX.Element {
   return (
     <div class="row">
       <input type="number" id={`sell-${b.id}`} step="1000" min="1" defaultValue={String(Math.round(b.purchaseFd * 0.9))} aria-label="Asking price" {...help("business.sellAsk")} />
-      <Btn sm help="business.sell" onClick={() => act({ type: "list_asset_sale", kind: "business", refId: b.id, askFd: num(`sell-${b.id}`) }, "Up for sale: the buyer takes over the bond")}>
+      <Btn act="list_asset_sale" sm help="business.sell" onClick={() => act({ type: "list_asset_sale", kind: "business", refId: b.id, askFd: num(`sell-${b.id}`) }, "Up for sale: the buyer takes over the bond")}>
         Sell to a player
       </Btn>
     </div>
@@ -620,7 +620,7 @@ function SalesCard(): JSX.Element {
             <span>
               {label(x)} · asking <Num>{fd(x.askFd)}</Num>
             </span>
-            <Btn sm help="business.buySale" onClick={() => act({ type: "buy_asset_sale", saleId: x.id }, "Bought from another player")}>
+            <Btn act="buy_asset_sale" sm help="business.buySale" onClick={() => act({ type: "buy_asset_sale", saleId: x.id }, "Bought from another player")}>
               Buy
             </Btn>
           </div>

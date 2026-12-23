@@ -121,7 +121,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     expect(applyAction(w, c.id, { type: "scrap_truck", truckId: truck.id })).toEqual({ ok: false, reason: said });
     expect(applyAction(w, c.id, { type: "offer_lease", truckId: truck.id, weeklyFd: ON.assets.playerLeases.weeklyFdRange[0], minWeeks: 4 })).toEqual({ ok: false, reason: said });
     const yard = src("ui", "panels", "Yard.tsx");
-    expect(yard).toContain("<Btn danger disabled={held !== null}");
+    expect(yard).toContain('<Btn act="scrap_truck" danger disabled={held !== null}');
     expect(yard).toContain('aria-label="Weekly lease price" disabled={held !== null} />');
     expect(yard).toContain("            disabled={held !== null}\n            onClick={() =>");
     expect(yard).toContain('<span class="small muted loanheld">{held}</span>');
@@ -137,7 +137,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     expect(tradeInHeld(w, truck, 30_000)).toBe(tradeInLoanBlock(w, c.id, truck, 30_000));
     expect(tradeInHeld(w, truck, 30_000)).toBe(`The trade-in offer, 30,000 FD, doesn't cover the 40,000 FD owed on Truck ${truck.id}'s loans.`);
     expect(tradeInHeld(w, truck, 40_000)).toBeNull();
-    expect(yard).toContain("<Btn disabled={tradeHeld !== null} onClick={(ev) => {");
+    expect(yard).toContain('<Btn act="trade_in" disabled={tradeHeld !== null} onClick={(ev) => {');
     expect(yard).toContain('{tradeHeld ? <span class="small muted tradeheld">{tradeHeld}</span> : null}');
     // The switch off: nothing shut.
     w.cfg = HOLD_OFF;
@@ -243,7 +243,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     expect(tap.go).toBe(`Pay ${sum} FD`);
     const finance = src("ui", "panels", "Finance.tsx");
     expect(finance).toContain('{ type: "pay_off_loan", loanId }');
-    expect(finance).toContain('<Btn disabled={v.more !== null} help="finance.payOff" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>');
+    expect(finance).toContain('<Btn act="pay_off_loan" disabled={v.more !== null} help="finance.payOff" shut={v.more ? PENDING.cureShort(v.more) : null} onClick={tap}>');
     expect(finance).toContain("{orders.label(key, FINANCE.payOff(v.sum))}");
     // Short: how much more, and the engine's refusal.
     setCash(w, c, 1_000);

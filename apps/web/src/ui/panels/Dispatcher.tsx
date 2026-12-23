@@ -271,7 +271,7 @@ export function DispatcherCard(): JSX.Element {
         <label class="row switchrow">
           {/* The switch's state in the markup too (aria-checked), for readers that don't take a checkbox's own state. */}
           {/* Named by its own short name (QA: both switches read "on", the box's value, not their words, even labelled by an id). */}
-          <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={(to) => (to || !switchOn ? flip(to) : tap(undefined as unknown as MouseEvent))} help="desk.bidForMe" />
+          <Switch on={switchOn} name={DISPATCHER.switchLabel} onFlip={(to) => (to || !switchOn ? flip(to) : tap(undefined as unknown as MouseEvent))} help="desk.bidForMe" act="set_standing_orders" />
           <span id="dispatcher-switch-label">{DISPATCHER.switchLabel}</span>
         </label>
       )}
@@ -511,7 +511,7 @@ export function DispatcherCard(): JSX.Element {
       {/* businesses.parking.stopInTown: where a truck sleeps when no site is in reach (the company's choice, kept by the engine). */}
       {w.cfg.businesses.parking.stopInTown ? (
         <label class="row switchrow">
-          <Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label" help="desk.nightStop" onFlip={(on) => act({ type: "set_night_stop", choice: on ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
+          <Switch on={c.nightStop === "town"} name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label" help="desk.nightStop" act="set_night_stop" onFlip={(on) => act({ type: "set_night_stop", choice: on ? "town" : "shoulder" }, PENDING_RULES.nightStopSaved)} />
           {/* Page batch P11, item 4: the tick leads with its name, the one string the guide's row and the truck card's shoulder
               line use (nightStopSwitchName), its sentence under it. */}
           <span class="stack nightstoptext">
@@ -534,7 +534,7 @@ export function DispatcherCard(): JSX.Element {
       <div class={cls("stack desksave", draftDiffers(draft, base) && "dirty")}>
       {draftDiffers(draft, base) ? <p class="small warn dispatcherunsaved">{PENDING.dispatcherUnsaved}</p> : null}
       <div class="row">
-        <Btn primary onClick={() => save(on)} help="desk.save">
+        <Btn primary onClick={() => save(on)} help="desk.save" act="set_standing_orders">
           {DISPATCHER.save}
         </Btn>
         {/* Page batch P18, item 2: Defaults puts back the rules a new game's switch-on gives (limitsui.ts defaultsOrders), the
@@ -549,7 +549,7 @@ export function DispatcherCard(): JSX.Element {
             act({ type: "set_standing_orders", orders }, DISPATCHER.defaults);
           }}
         >
-          {(tap) => <Btn onClick={tap} help="desk.defaults">Defaults</Btn>}
+          {(tap) => <Btn act="set_standing_orders" onClick={tap} help="desk.defaults">Defaults</Btn>}
         </TwoTap>
       </div>
       </div>

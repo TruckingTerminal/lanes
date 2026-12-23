@@ -60,7 +60,7 @@ export function WaysOutRows({ t, label, place = "ways" }: { t: Truck; label?: bo
                 town (sitsui.ts runTap); the row's action is the old press, R6's card still following over a share of cash. */}
             <TwoTap t={t} x={e.home ? exitHomeTap(w, e) : runTap(w, e, "exit")} go={(ev) => takeExit(t, e, ev)}>
               {(tap) => (
-                <Btn sm primary={i === 0} onClick={tap} help={e.home ? "ways.runHome" : "ways.run"}>
+                <Btn sm primary={i === 0} onClick={tap} help={e.home ? "ways.runHome" : "ways.run"} act="reposition_truck">
                   {exitButton(w, e)}
                 </Btn>
               )}

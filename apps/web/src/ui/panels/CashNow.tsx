@@ -156,7 +156,7 @@ export function CashSeveral({ c, ids }: { c: Company; ids: number[] }): JSX.Elem
     bumpData();
   };
   return (
-    <Btn primary onClick={() => void go()} help="cashnow.several">
+    <Btn primary onClick={() => void go()} help="cashnow.several" act="cash_invoice">
       {CASHNOW.several(rows.length, fd(lands))}
     </Btn>
   );
@@ -193,7 +193,7 @@ function CashSheet({ c, r, rate, lane, onDone }: { c: Company; r: Receivable; ra
       <p class="muted small">{CASHNOW.note(CASHNOW.dueWhen(weekday(r.dueDay), r.dueDay - today))}</p>
       {c.role === "broker" ? <p class="muted small">{CASHNOW.brokerNote}</p> : null}
       <div class="row">
-        <Btn sm primary onClick={() => void send()} help="cashnow.go">
+        <Btn sm primary onClick={() => void send()} help="cashnow.go" act="cash_invoice">
           {CASHNOW.button(fd(lands))}
         </Btn>
         <Btn sm ghost onClick={onDone} help="cashnow.notNow">

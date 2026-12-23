@@ -5,7 +5,7 @@ import { assetPriceUsd, companyAccount, condition, dealerBacklog, deliveryDays, 
 import { facilityUrl } from "../../art.js";
 import { cls, FAC_NAME, fd, fdFull, hhmm, pct, TIER_NAME, TRAILER_NAME, usd } from "../../format.js";
 import { act, bumpData, isPhone, markKey, me, myTrucks, order, S, useData } from "../../state.js";
-import { Btn, Card, Kv, Num, Panel, Pixel } from "../bits.js";
+import { Btn, Card, feeShutFor, Kv, Num, Panel, Pixel } from "../bits.js";
 import { Rig } from "../Loop.js";
 import { Window } from "../Window.js";
 import { Fig } from "../Explain.js";
@@ -289,7 +289,7 @@ export function Dealer(): JSX.Element {
             <>
               {leaseWhy(it.eq) ? null : <p class="dready">{SHOW.canLease}</p>}
               <div class="row buyrow">
-                <Btn primary disabled={leaseWhy(it.eq) !== null} help="dealer.lease" shut={leaseWhy(it.eq)} onClick={(ev) => confirmAct({ verb: "Lease", item: `a ${TRAILER_NAME[it.eq].toLowerCase()} truck`, costFd: leaseDepositNow(w, it.eq), ...leaseTruck(w, it.eq, leaseDepositNow(w, it.eq), leaseWeeklyMin(w, it.eq)), go: `Lease · ${fdFull(leaseDepositNow(w, it.eq))} FD`, run: () => void lease(it.eq) }, ev)}>
+                <Btn primary disabled={leaseWhy(it.eq) !== null} help="dealer.lease" act="lease_truck" shut={leaseWhy(it.eq)} onClick={(ev) => confirmAct({ verb: "Lease", item: `a ${TRAILER_NAME[it.eq].toLowerCase()} truck`, costFd: leaseDepositNow(w, it.eq), ...leaseTruck(w, it.eq, leaseDepositNow(w, it.eq), leaseWeeklyMin(w, it.eq)), go: `Lease · ${fdFull(leaseDepositNow(w, it.eq))} FD`, run: () => void lease(it.eq) }, ev)}>
                   {SHOW.leaseGo(fdFull(leaseDepositNow(w, it.eq)))}
                 </Btn>
               </div>
@@ -372,7 +372,7 @@ export function Dealer(): JSX.Element {
               {someClosed ? <p class="muted small facclosed">{CLOSED.openOnly} {CLOSED.opens}</p> : null}
               <div class="row">
                 {best.map((b) => (
-                  <Btn key={b.h.id} disabled={!(cash >= spec.priceFd && w.facilitySupply[type] > 0)} help="dealer.facility" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={(ev) => confirmAct({ verb: "Open", item: `a ${FAC_NAME[type].toLowerCase()} at ${b.h.name}`, costFd: spec.priceFd, does: CONFIRM.facility(FAC_NAME[type].toLowerCase(), b.h.name), risk: CONFIRM.upkeepRisk(fd(spec.upkeepPerWeekFd)), run: () => act({ type: "buy_facility", facility: type, hubId: b.h.id }, `${FAC_NAME[type]} open at ${b.h.name}`) }, ev)}>
+                  <Btn act="buy_facility" key={b.h.id} disabled={!(cash >= spec.priceFd && w.facilitySupply[type] > 0)} help="dealer.facility" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={(ev) => confirmAct({ verb: "Open", item: `a ${FAC_NAME[type].toLowerCase()} at ${b.h.name}`, costFd: spec.priceFd, does: CONFIRM.facility(FAC_NAME[type].toLowerCase(), b.h.name), risk: CONFIRM.upkeepRisk(fd(spec.upkeepPerWeekFd)), run: () => act({ type: "buy_facility", facility: type, hubId: b.h.id }, `${FAC_NAME[type]} open at ${b.h.name}`) }, ev)}>
                     {b.h.name} · {(b.o.loadsPerRound * 2).toFixed(1)} loads/day
                   </Btn>
                 ))}
@@ -381,7 +381,7 @@ export function Dealer(): JSX.Element {
                 <div class="row">
                   <span class="muted small">{PENDING.orUsd(usd(assetPriceUsd(w, spec.priceFd)))}:</span>
                   {best.map((b) => (
-                    <Btn key={`usd-${b.h.id}`} disabled={!(c.usd.wallet >= assetPriceUsd(w, spec.priceFd) && w.facilitySupply[type] > 0)} help="dealer.facilityUsd" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={() => act({ type: "buy_facility", facility: type, hubId: b.h.id, pay: "usd" }, `${FAC_NAME[type]} open at ${b.h.name}, paid in dollars`)}>
+                    <Btn act="buy_facility" key={`usd-${b.h.id}`} disabled={!(c.usd.wallet >= assetPriceUsd(w, spec.priceFd) && w.facilitySupply[type] > 0)} help="dealer.facilityUsd" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={() => act({ type: "buy_facility", facility: type, hubId: b.h.id, pay: "usd" }, `${FAC_NAME[type]} open at ${b.h.name}, paid in dollars`)}>
                       {b.h.name} · {usd(assetPriceUsd(w, spec.priceFd))}
                     </Btn>
                   ))}
@@ -448,10 +448,12 @@ function TruckLine({ it, replacing }: { it: FloorItem; replacing: boolean }): JS
   // What moved this truck's figure since about a month ago, from the engine's parts (nexttruck.ts goalMove).
   const moved = goalMove(w, c, g);
   const movedLine = moved ? <p class="small muted goalmove">{goalMoveLine(moved)}</p> : null;
+  // token.fees: while the fees stop or close the company its Buy is shut, so the line says why rather than "You can buy".
+  const feeShut = feeShutFor("buy_asset");
   if (left <= 0.5)
     return (
       <>
-        <p class="dready">{it.shown!.arrivesDay > today ? SHOW.canOrder : SHOW.canBuy}</p>
+        <p class={feeShut ? "small bad" : "dready"}>{feeShut ?? (it.shown!.arrivesDay > today ? SHOW.canOrder : SHOW.canBuy)}</p>
         {movedLine}
       </>
     );

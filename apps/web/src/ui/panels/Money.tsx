@@ -389,7 +389,7 @@ export function Money(): JSX.Element {
         {/* R4: the small yard's dollar price, moved off Business (the first month's path) into this fold. */}
         {uw.enabled && c.yard === "none" ? (
           <div class="row">
-            <Btn help="money.yardUsd" onClick={() => act({ type: "buy_item", item: "yardSmall", pay: "usd" }, "Yard bought with dollars")}>
+            <Btn act="buy_item" help="money.yardUsd" onClick={() => act({ type: "buy_item", item: "yardSmall", pay: "usd" }, "Yard bought with dollars")}>
               Small yard · {usd(itemPriceUsd(w, "yardSmall"))}
             </Btn>
           </div>
@@ -397,7 +397,7 @@ export function Money(): JSX.Element {
         {au.enabled ? (
           <div class="row">
             <input type="number" id="bid-usd" min="1" step="10" defaultValue="100" aria-label="Dollars to bid" {...help("money.auctionField")} />
-            <Btn disabled={c.usd.wallet < 1 || myBids >= au.capUsd} help="money.auctionBid" onClick={() => act({ type: "bid_auction", usd: num("bid-usd") }, "Bid placed")}>
+            <Btn act="bid_auction" disabled={c.usd.wallet < 1 || myBids >= au.capUsd} help="money.auctionBid" onClick={() => act({ type: "bid_auction", usd: num("bid-usd") }, "Bid placed")}>
               Bid in the opening auction
             </Btn>
             <span class="muted small">Every dollar bid buys FD at the same price when the pool opens, and goes into the pool.</span>
@@ -423,15 +423,15 @@ export function Money(): JSX.Element {
         />
         <div class="row">
           <input type="number" id="buy-usd" min="1" step="1" defaultValue="10" aria-label="Dollars to spend" {...help("money.buyField")} />
-          <Btn disabled={c.usd.wallet < 1} help="money.buyFd" onClick={() => act({ type: "buy_fd", usd: num("buy-usd") }, "FD bought")}>
+          <Btn act="buy_fd" disabled={c.usd.wallet < 1} help="money.buyFd" onClick={() => act({ type: "buy_fd", usd: num("buy-usd") }, "FD bought")}>
             Buy FD with $ {bridge.enabled ? "(deposited)" : ""}
           </Btn>
         </div>
         {/* The FD sale under the fees and the allowance (ui/FdSale.tsx): the filing box, the quote, cash-outs held. */}
         <FdSale c={c} />
         {a && a.weeksLeft > 0 && !a.claimedEarly ? (
-          <div class="row">
-            <Btn help="money.claimAirdrop" onClick={() => act({ type: "claim_airdrop_now" }, "Airdrop claimed at half")}>Claim the rest now at half</Btn>
+          <div class="row airdroprow">
+            <Btn act="claim_airdrop_now" help="money.claimAirdrop" onClick={() => act({ type: "claim_airdrop_now" }, "Airdrop claimed at half")}>Claim the rest now at half</Btn>
           </div>
         ) : null}
         <p class="muted small">Buying pays 1% to the treasury; selling burns 5% of the FD. Half the treasury's revenue buys FD back and burns it.</p>
