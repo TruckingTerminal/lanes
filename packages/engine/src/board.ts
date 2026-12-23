@@ -10,7 +10,7 @@ import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
 import { payCompany } from "./solvency.js";
-import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, basisFloor, cashBreakEven, cashFloorOn, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, backhaulFloorOf, backhaulHolds, backhaulMarkOf, backhaulOn, backhaulRank, freeOfLoads, noteBackhaulTaken, type BoardIndex } from "./standingOrders.js";
+import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, basisFloor, cashBreakEven, cashFloorOn, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, backhaulFloorOf, backhaulHolds, backhaulMarkOf, backhaulOn, backhaulRank, backhaulRiskFd, bidReachOf, freeOfLoads, noteBackhaulTaken, type BoardIndex } from "./standingOrders.js";
 import { bookNowFirstOn, lookAfterRoundOn, lookLine, waitLine, waitSinceAt, fairTurnOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtNextRound, sitsAtRoundInHand, teamOf, type PayingMoves, type SitsAt } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
@@ -63,7 +63,9 @@ export function runBoardRound(w: World): RoundResult {
   // dispatcher.limits.bookNowFirst (the director's ruling 1 of 2026-12-11): a human company's look for Book now runs
   // before the round's bids (and autoBook leaves its look out at this hour, or with dispatcher.limits.lookAfterRound runs
   // it again after the round).
-  const lookBooked = lookBeforeRound(w);
+  // dispatcher.backhaul: what the look's bookings by the rule risk counts against the round's bids' cash bound too.
+  const roundRisk = new Map<number, number>();
+  const lookBooked = lookBeforeRound(w, roundRisk);
   const idx = indexOpenLoads(w);
   const openByEq = { van: 0, reefer: 0, flatbed: 0 };
   for (const load of w.loads.values()) if (load.status === "open" && readyToday(w, load)) openByEq[load.equipment]++;
@@ -78,7 +80,7 @@ export function runBoardRound(w: World): RoundResult {
     if (c.role !== "carrier") continue;
     if (c.human && feeCeased(w, c)) continue; // token.fees: a stopped company's trucks take no load
     // A truck bid by hand this round doesn't also bid through standing orders.
-    const own = bidsFromStandingOrders(w, c, idx, handTrucks).filter((b) => !byHand.has(b.truckId));
+    const own = bidsFromStandingOrders(w, c, idx, handTrucks, roundRisk.get(c.id) ?? 0).filter((b) => !byHand.has(b.truckId));
     if (own.length === 0) continue;
     c.bidStats.truckRounds += new Set(own.map((b) => b.truckId)).size;
     for (const b of own) bids.push(b);
@@ -201,7 +203,8 @@ function manualRoundBids(w: World): Bid[] {
     const held = load.firstCall?.state === "open" && load.firstCall.companyId === company.id;
     const rate = Math.min(mb.rate, hardCap(w, load), held ? load.bookNow : Infinity);
     if (ownLoadBlock(w, company, load, rate) !== null) continue; // brokerage.ownCarrierFloor
-    out.push({ loadId: load.id, truckId, companyId: company.id, rate, deadheadMi, score: scoreBid(w, load.ceiling, rate, company.reputation, deadheadMi, homeEdge(w, company, load.origin)), tiebreak: 0 });
+    // dispatcher.backhaul: a stand-in's first bid by hand that the rule priced carries its mark (markHandBidByRule).
+    out.push({ loadId: load.id, truckId, companyId: company.id, rate, deadheadMi, score: scoreBid(w, load.ceiling, rate, company.reputation, deadheadMi, homeEdge(w, company, load.origin)), tiebreak: 0, ...(mb.backhaul ? { backhaul: mb.backhaul } : {}) });
   }
   w.manualBids.clear();
   return out;
@@ -353,7 +356,10 @@ export function autoBook(w: World): void {
   // Contract tenders first: honoured at the contract rate. contracts.acceptAfterBooking: for a person's company the tender
   // settles in the booking, and a booking refused leaves it open (contracts.ts acceptTender, bookLoad).
   const books = contractOn(w) ? brokerBooks(w) : undefined;
-  for (const t of autoTenders(w)) {
+  // dispatcher.backhaul: what the tenders and the look's bookings by the rule in this pass would take from each company's
+  // cash, which the rule's cash bound takes off the share it allows (standingOrders.ts backhaulFloorOf `usedFd`).
+  const risk = new Map<number, number>();
+  for (const t of autoTenders(w, risk)) {
     if (acceptTender(w, t.company, t.load, t.truck) === null && bookLoad(w, t.company, t.truck, t.load, t.dh, false, t.rate, books, t.backhaul) === null) {
       creditDispatch(w, t.company);
       if (t.breakEven !== undefined) logDispatch(w, t.company, { kind: "book", t: w.t, truckId: t.truck.id, loadId: t.load.id, via: "tender", ...(t.backhaul ? { backhaul: t.backhaul } : {}), ...figures(t.rate, t.breakEven, t.load.miles, pricedAt(w, t.truck, t.rate, t.breakEven, t.load.miles, t.load)), ...laneOf(t.load) }); // dispatcher.limits, rule 6
@@ -370,12 +376,12 @@ export function autoBook(w: World): void {
   // dispatcher.limits.fairTurn: the trucks take their turns in the look's line (dispatcherLimits.ts lookLine).
   const line = lookLine(w);
   if (line) {
-    lookInLine(w, line, idx, fuel, books, (company) => !skipsLook(company), heldOf);
+    lookInLine(w, line, idx, fuel, books, (company) => !skipsLook(company), heldOf, undefined, risk);
     return;
   }
   for (const company of w.companies) {
     if (skipsLook(company)) continue;
-    lookFor(w, company, idx, fuel, books, heldOf(company));
+    lookFor(w, company, idx, fuel, books, heldOf(company), undefined, risk);
   }
 }
 
@@ -384,23 +390,28 @@ export function autoBook(w: World): void {
  * company's look takes it (lookTruck), the company's look read once (lookCtx) and its dispatch team's draws from the same
  * stream; a company `takes` leaves out is passed over.
  */
-function lookInLine(w: World, line: readonly { c: Company; truck: Truck }[], idx: BoardIndex, fuel: number, books: Map<number, BrokerBook> | undefined, takes: (c: Company) => boolean, heldOf: (c: Company) => ReadonlySet<number> | undefined, booked?: Set<number>): void {
+function lookInLine(w: World, line: readonly { c: Company; truck: Truck }[], idx: BoardIndex, fuel: number, books: Map<number, BrokerBook> | undefined, takes: (c: Company) => boolean, heldOf: (c: Company) => ReadonlySet<number> | undefined, booked?: Set<number>, risk?: Map<number, number>): void {
   const ctxs = new Map<number, LookCtx | null>();
   for (const { c, truck } of line) {
     if (!takes(c)) continue;
     let ctx = ctxs.get(c.id);
-    if (ctx === undefined) ctxs.set(c.id, (ctx = lookCtx(w, c, idx, fuel)));
+    if (ctx === undefined) {
+      ctxs.set(c.id, (ctx = lookCtx(w, c, idx, fuel)));
+      if (ctx) ctx.riskFd = risk?.get(c.id) ?? 0;
+    }
     if (ctx) lookTruck(w, c, ctx, truck, books, heldOf(c), booked);
   }
+  if (risk) for (const [id, ctx] of ctxs) if (ctx) risk.set(id, ctx.riskFd);
 }
 
 /**
  * dispatcher.limits.bookNowFirst (ruling 1 rule 2): at a round, before its bids (runBoardRound), the look for Book now of
  * each company the switch binds, as autoBook's look and with the same tests. Does nothing, and reads nothing, with the
  * switch off or for any other company. The trucks it booked a load for. dispatcher.limits.fairTurn: truck by truck in the
- * look's line (dispatcherLimits.ts lookLine; lookInLine).
+ * look's line (dispatcherLimits.ts lookLine; lookInLine). `risk` (dispatcher.backhaul) gathers, by company id, what its
+ * bookings by the rule would take from each company's cash (standingOrders.ts backhaulRiskFd), for the round's bids.
  */
-export function lookBeforeRound(w: World): Set<number> {
+export function lookBeforeRound(w: World, risk?: Map<number, number>): Set<number> {
   const booked = new Set<number>();
   if (w.cfg.dispatcher.limits.bookNowFirst?.enabled !== true || !w.cfg.dispatcher.limits.enabled) return booked;
   let ready: { idx: BoardIndex; fuel: number; books: Map<number, BrokerBook> | undefined } | null = null;
@@ -410,14 +421,14 @@ export function lookBeforeRound(w: World): Set<number> {
     if (!w.companies.some((c) => bookNowFirstOn(w, c))) return booked;
     const idx = indexOpenLoads(w);
     if (idx.size === 0) return booked;
-    lookInLine(w, line, idx, fuelPrice(w), contractOn(w) ? brokerBooks(w) : undefined, (c) => bookNowFirstOn(w, c), () => undefined, booked);
+    lookInLine(w, line, idx, fuelPrice(w), contractOn(w) ? brokerBooks(w) : undefined, (c) => bookNowFirstOn(w, c), () => undefined, booked, risk);
     return booked;
   }
   for (const company of w.companies) {
     if (!bookNowFirstOn(w, company)) continue;
     ready ??= { idx: indexOpenLoads(w), fuel: fuelPrice(w), books: contractOn(w) ? brokerBooks(w) : undefined };
     if (ready.idx.size === 0) return booked;
-    lookFor(w, company, ready.idx, ready.fuel, ready.books, undefined, booked);
+    lookFor(w, company, ready.idx, ready.fuel, ready.books, undefined, booked, risk);
   }
   return booked;
 }
@@ -445,6 +456,12 @@ interface LookCtx {
    * an earlier look's answer took.
    */
   skip?: ReadonlySet<number>;
+  /**
+   * dispatcher.backhaul: what the company's bookings by the rule earlier in the same pass (its tenders taken in the same
+   * autoBook, and its earlier trucks' bookings) would take from its cash (standingOrders.ts backhaulRiskFd), which the
+   * rule's cash bound takes off the share it allows (backhaulFloorOf `usedFd`). Grows as the look books.
+   */
+  riskFd: number;
 }
 
 /** The loads the company's trucks have a hand bid on for the next round (World.manualBids). */
@@ -468,7 +485,7 @@ function lookCtx(w: World, company: Company, idx: BoardIndex, fuel: number, ahea
   const below = lim ? cheapOutBelow(w, floor) : undefined;
   const day = dayOf(ahead ? ahead.closeT : w.t, w.cfg);
   const first = bookNowFirstOn(w, company);
-  const ctx: LookCtx = { order, floor, team, allowed, lim, below, fuel, idx, first, readyDays: readyAheadDaysOf(w, company), day };
+  const ctx: LookCtx = { order, floor, team, allowed, lim, below, fuel, idx, first, readyDays: readyAheadDaysOf(w, company), day, riskFd: 0 };
   if (ahead) ctx.ahead = ahead;
   // dispatcher.limits.bookNowFirst: a load one of the company's trucks has a hand bid on stays for the round's clearing,
   // where the hand bid wins or loses as it would have.
@@ -515,7 +532,9 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
   // dispatcher.backhaul: where the rule binds the company the cheap way out is not read (`low`). With
   // dispatcher.limits.bookNowFirst for the company, a truck with no load in hand and none booked ahead keeps the best load
   // under its ordinary floor that saves it waiting and whose Book now clears the rule's least (`cheap`), and books it only
-  // when no load in reach clears that floor at the most a bid may be (`ordinaryHere`): the round's bids would take that one.
+  // when no load the round's bids would reach clears that floor at the most a bid may be (`ordinaryHere`): the bids would
+  // take that one. The bids' reach (standingOrders.ts bidReachOf) is read for that alone: a load past the look's own
+  // reach is never booked here.
   const rule = backhaulOn(w, company);
   const low = rule ? 0 : below;
   const cheapOk = rule && ctx.first && freeOfLoads(w, truck);
@@ -540,7 +559,9 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
   // counts against it (standingOrders.ts planWaitCost).
   const idleAhead = !plan.ahead && ctx.readyDays > 0 ? { day: ctx.day, days: ctx.readyDays } : undefined;
   const readyWait = idleAhead !== undefined || plan.usualT !== undefined;
-  for (const hub of scanMarkets(w, at, maxDh)) {
+  const bids = cheapOk ? bidReachOf(w, company, truck) : null;
+  const scanMi = bids ? Math.max(maxDh, bids.reachMi) : maxDh;
+  for (const hub of scanMarkets(w, at, scanMi)) {
     const loads = planLoads(w, plan, idx, hub, truck.trailer, boardKey, readyKey, idleAhead);
     if (!loads) continue;
     for (const load of loads) {
@@ -549,9 +570,12 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
       // The scan's bound: the quick estimate; then, for a human company with board.roadMilesHuman, the road's miles,
       // which the load is held to the reach on and priced and ranked by.
       const est = placeMiles(w, at.place, load.originPlace);
-      if (est > maxDh) continue;
+      if (est > scanMi) continue;
       const dh = road ? placeLegMiles(w, at.place, load.originPlace) : est;
-      if (dh > maxDh) continue;
+      if (dh > scanMi) continue;
+      const looked = est <= maxDh && dh <= maxDh; // in the look's own reach
+      const bidOn = bids !== null && est <= bids.reachMi && dh <= bids.reachMi && bids.covers(load, dh); // in a bid order's
+      if (!looked && !bidOn) continue;
       // dispatcherWouldBook: a load whose pickup closes by the look's minute is gone by then.
       if (ctx.ahead && load.latestPickupT !== undefined && windowsOn(w) && ctx.ahead.closeT >= load.latestPickupT) continue;
       if (!dispatcherMayTake(w, company, truck, load, allowed, ctx.ahead?.view)) continue;
@@ -570,12 +594,13 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
       // readyWaitPerMile; 0 otherwise).
       const wait = lim ? planReadyWait(w, company, load, dh, team, plan, ctx.day) : 0;
       const min = (ctx.first ? fl * (1 + order.breakEvenPlusPct) : Math.max(be * (1 + want), fl)) + wait;
-      if (cheapOk && Math.min(load.ceiling, hardCap(w, load)) >= fl + wait) ordinaryHere = true;
+      if (bidOn && Math.min(load.ceiling, hardCap(w, load)) >= fl + wait) ordinaryHere = true;
+      if (!looked) continue;
       if (load.bookNow < min) {
         // dispatcher.backhaul: a load under the ordinary floor that saves the truck waiting, at its Book now.
         if (cheapOk && !ordinaryHere && ownLoadBlock(w, company, load, load.bookNow) === null) {
           const tolls = placeToll(w, at.place, load.originPlace);
-          const bh = backhaulFloorOf(w, company, at, load, dh, tolls, fuel, runs);
+          const bh = backhaulFloorOf(w, company, at, load, dh, tolls, fuel, runs, ctx.riskFd);
           const least = bh ? Math.min(fl, bh.floorRate) : Infinity;
           if (bh && load.bookNow >= least + wait) {
             const rank = backhaulRank(w, at, load, load.bookNow, bh.cashBe, bh.savedDays, planWaitCost(w, at, load, dh, team, plan, readyWait));
@@ -599,10 +624,12 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
  * `held` (dispatcher.limits.lookAfterRound): trucks left alone, before any test or draw; `booked`: gathers the trucks it
  * booked a load for.
  */
-function lookFor(w: World, company: Company, idx: BoardIndex, fuel: number, books: Map<number, BrokerBook> | undefined, held?: ReadonlySet<number>, booked?: Set<number>): void {
+function lookFor(w: World, company: Company, idx: BoardIndex, fuel: number, books: Map<number, BrokerBook> | undefined, held?: ReadonlySet<number>, booked?: Set<number>, risk?: Map<number, number>): void {
   const ctx = lookCtx(w, company, idx, fuel);
   if (!ctx) return;
+  ctx.riskFd = risk?.get(company.id) ?? 0;
   for (const truck of w.trucksByCompany.get(company.id)!) lookTruck(w, company, ctx, truck, books, held, booked);
+  risk?.set(company.id, ctx.riskFd);
 }
 
 /**
@@ -621,6 +648,7 @@ function lookTruck(w: World, company: Company, ctx: LookCtx, truck: Truck, books
   const mark = best?.backhaul; // dispatcher.backhaul: a load the rule takes carries its mark
   if (best && bookLoad(w, company, truck, best.load, best.dh, false, undefined, books, mark) === null) {
     booked?.add(truck.id);
+    ctx.riskFd += backhaulRiskFd(mark);
     creditDispatch(w, company);
     // Rule 6; dispatcher.limits.bookNowFirst, rule 8: the Book now booked at and the truck's floor it cleared.
     // dispatcher.limits.record (ruling 5 rule 2): those whatever bookNowFirst, and what the look was judged against.
@@ -767,14 +795,17 @@ export function fleetWouldBook(w: World, c: Company): Map<number, WouldBook> {
     const day = dayOf(lookT, w.cfg);
     let idx = idxByDay.get(day);
     if (!idx) idxByDay.set(day, (idx = indexOpenLoads(w, day)));
+    // dispatcher.backhaul: what the answers at this look take by the rule counts against its cash bound for the trucks after.
+    const risk = { fd: 0 };
     // dispatcher.limits.fairTurn: the company's trucks in the look's line as it stands at that look's minute (waitLine).
     for (const truck of fairTurnOn(w) ? waitLine(w, fleet, lookT) : fleet) {
       if (out.has(truck.id)) continue;
       const view = answerClocks(w, c, truck, lookT);
-      const ans = view ? wouldBookOn(view.w, c, view.truck, lookT, atRound, idx, taken) : wouldBookOn(w, c, truck, lookT, atRound, idx, taken);
+      const ans = view ? wouldBookOn(view.w, c, view.truck, lookT, atRound, idx, taken, risk.fd) : wouldBookOn(w, c, truck, lookT, atRound, idx, taken, risk.fd);
       if (!ans) continue;
       out.set(truck.id, ans);
       taken.add(ans.loadId);
+      risk.fd += backhaulRiskFd(ans.backhaul);
     }
   }
   return out;
@@ -804,10 +835,11 @@ export function fairTurnPlace(w: World, truck: Truck): { place: number; of: numb
  * `atRound`, that minute is the next round's (read on the world itself: a view's clock stands at `lookT`). fleetWouldBook
  * passes the index of open loads for the look's day (built once a day read) and the loads its earlier answers took.
  */
-function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound: boolean, idx?: BoardIndex, taken?: ReadonlySet<number>): WouldBook | null {
+function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound: boolean, idx?: BoardIndex, taken?: ReadonlySet<number>, riskFd = 0): WouldBook | null {
   const ahead: NonNullable<LookCtx["ahead"]> = atRound ? { view: { round: w.round + 1, lapseT: lookT }, closeT: lookT } : { closeT: lookT };
   const ctx = lookCtx(w, c, idx ?? indexOpenLoads(w, dayOf(lookT, w.cfg)), fuelPrice(w), ahead);
   if (!ctx) return null;
+  ctx.riskFd = riskFd;
   if (taken && taken.size > 0) ctx.skip = ctx.skip ? new Set([...ctx.skip, ...taken]) : taken;
   const best = lookPick(w, c, ctx, truck, null);
   if (!best) return null;

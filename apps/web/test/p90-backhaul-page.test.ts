@@ -502,7 +502,7 @@ describe("D5 and E: with the rule off nothing of D is drawn; every new line has 
     const { w, c, truck, L, card } = setUp(false, false);
     expect(backhaulShown(w)).toBe(false);
     priceAt(L, 0.85 * card);
-    const m = { breakEven: 2.5, ordinary: 2.5, least: 2, bound: "emptyRun", waitHereDays: 4, waitThereDays: 1, savedDays: 3, emptyRunFd: 610, cashFd: -180 } as const;
+    const m = { breakEven: 2.5, ordinary: 2.5, least: 2, bound: "emptyRun", hereHub: 0, waitHereDays: 4, waitThereDays: 1, savedDays: 3, emptyRunFd: 610, cashFd: -180 } as const;
     expect(backhaulLine(w, m, 2)).toBeNull();
     expect(takeLine(w, c, truck, L, 2, m)).toBeNull();
     expect(helpOf("desk.cheapOut")).toBe("Lets the dispatcher take a small loss to get a truck out of a town where nothing pays, rather than leave it sitting.");

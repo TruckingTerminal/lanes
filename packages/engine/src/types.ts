@@ -220,6 +220,12 @@ export interface Company {
   strategy: string;
   /** Run by a person (the bad-actor actions can be locked to AI: config `fraud.players`). */
   human: boolean;
+  /**
+   * A test world's stand-in for a person (population.humansOnly; agents ruleBots.ts populate's `standIns`, admitStandIns):
+   * a one-truck carrier the rule bots run. brokerage.playerCarrierFloor holds it as it holds a person's carrier
+   * (brokerage.ts playerLoadBlock). Absent otherwise.
+   */
+  standIn?: true;
   /** businesses.parking.stopInTown: the company's night choice when no site is in reach ("town"); absent, the shoulder. */
   nightStop?: "town";
   /** Started on the free NPC-lease path (§Roles — carrier free start). */
@@ -998,10 +1004,11 @@ export interface Truck {
   sitSinceT?: number;
   /**
    * dispatcher.backhaul: the run of loads the rule took for the truck under its ordinary floor, while it lasts: the markets
-   * it has been in along the run (`hubs`, the first load's pickup market first) and the shortest of their destinations'
-   * expected waits for a load (freight.ts expectedWaitDays, days) as each was read when the load was taken (`waitDays`).
-   * The next such load must end in a market not in `hubs` whose wait is under `waitDays`; a load taken any other way ends
-   * the run. Absent otherwise.
+   * it has been in along the run (`hubs`: the market the truck stood in when it took the first load, then each load's
+   * pickup and destination markets, and any market it stood in when it took a later one) and the shortest of their
+   * destinations' expected waits for a load (freight.ts expectedWaitDays, days) as each was read when the load was taken
+   * (`waitDays`). The next such load must end in a market not in `hubs` whose wait is under `waitDays`, and be picked up
+   * where the truck stands or in a market not in `hubs`; a load taken any other way ends the run. Absent otherwise.
    */
   backhaulRun?: { hubs: number[]; waitDays: number };
   /** Drivers (labor.ts): the driver, and a co-driver for a team (0 = none). */
@@ -1326,16 +1333,20 @@ export interface Bid {
  * (standingOrders.ts backhaulMarkOf), figures a mile without the wait for a later ready day: the card's break-even
  * (`breakEven`), the ordinary floor (`ordinary`), the least the rule took (`least`) and which bound set it (`bound`: "wait",
  * the loss the days saved are worth; "emptyRun", no worse off than the empty run to the destination; "cash", at most
- * limits.emptyRun.cashShare of the company's cash; "share", minCashShare × the load's cash cost per mile; "ordinary", the
+ * limits.emptyRun.cashShare of the company's cash; "share", minCashShare × the load's cash cost per mile; "brokered", on
+ * a load a brokerage posted, the load's cash break-even by the ledger's reading, trips.ts loadLegCash; "ordinary", the
  * ordinary floor itself), the expected waits for a load where the truck stood and at the destination and the days saved
  * (freight.ts expectedWaitDays), the empty run to the destination from where the truck stood (`emptyRunFd`, trips.ts
- * emptyRunCost cashFd), and the load's cash result at the rate (`cashFd`, negative for a loss).
+ * emptyRunCost cashFd), and the load's cash result at the rate (`cashFd`, negative for a loss). `hereHub`: the market the
+ * truck stood in (as its dispatcher planned it) when the load was read, where `waitHereDays` is read; a run of such loads
+ * (Truck.backhaulRun) holds it.
  */
 export interface BackhaulMark {
   breakEven: number;
   ordinary: number;
   least: number;
-  bound: "wait" | "emptyRun" | "cash" | "share" | "ordinary";
+  bound: "wait" | "emptyRun" | "cash" | "share" | "brokered" | "ordinary";
+  hereHub: number;
   waitHereDays: number;
   waitThereDays: number;
   savedDays: number;

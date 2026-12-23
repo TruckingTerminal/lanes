@@ -43,7 +43,7 @@ export default (cfg: EconomyConfig) => {
   const share = lim.emptyRun.cashShare;
   const settle = T.kept < 1;
   const best = (["wait", "empty", "take"] as const).reduce((a, b) => (T.ways[b].totalFd > T.ways[a].totalFd ? b : a));
-  const BOUND_WORDS = { wait: "the waiting it saves", emptyRun: "the empty run's cost", cash: "the share of your cash", share: `${bh ? pct(bh.minCashShare) : ""} of the load's cash cost` } as const;
+  const BOUND_WORDS = { wait: "the waiting it saves", emptyRun: "the empty run's cost", cash: "the share of your cash", share: `${bh ? pct(bh.minCashShare) : ""} of the load's cash cost`, brokered: "the load's cash break-even, as on every load a brokerage posts" } as const;
   const ceilingUnder = T.out.ceiling < T.floors.card;
   // An empty-run order holds for a load the rule would take: through truckSits.ts truckFloor (readersFloor) where the
   // order runs only when no load pays (repositionPays), else through board.ts backhaulHolds, as the game's companies.

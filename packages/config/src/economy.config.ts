@@ -2219,6 +2219,11 @@ export const economyConfig = {
       // owner's own pay), still priced into every break-even so one-truck carriers don't bid their labor away; false, and
       // it leaves the books like a hired driver's wage.
       drawStays: false,
+      // With drawStays, a team with the owner in a seat: the owner's draw on a leg is the owner's own share of the team's
+      // pay (the owner's pay × labor.driver.teamPayShare), and the other driver's share leaves the company as wages
+      // (trips.ts payTripCosts). Off, the owner at the wheel keeps the whole team's pay and an owner as co-driver none.
+      // Optional in the type, so a config written before it reads as off.
+      ...({ drawOwnShare: { enabled: false } } as { drawOwnShare?: { enabled: boolean } }),
       botSkill: [0.3, 0.7] as const, // AI owners average a typical driver
       humanSkill: 0.3,
       potential: 0.9,
@@ -2574,6 +2579,16 @@ export const economyConfig = {
       // truck is on and why (dispatcherFloorBasis) and what a load adds to cash (loadCash). Optional in the type, so a
       // config written before it reads as off.
       ...({ cashFloor: { enabled: false } } as { cashFloor?: { enabled: boolean } }),
+      // The cash a leg takes, read as the ledger posts it (engine trips.ts legCash): for a load, the empty run to the pickup
+      // and the loaded miles settled together at delivery (trips.ts payTripCosts), and for an empty run its one leg; the
+      // fuel with the climb weighted as the ledger weighs it, less the fleet, stake and lock discounts; the fuel tax on those
+      // gallons (costs.fuelTax, charged at the month's close); maintenance billed at the shop where it is settled
+      // (businesses.ts billService: the company's own shop, another's markup, the maintenance manager's cut) with its sales
+      // tax; expected repairs at road service's price with their sales tax; the tolls the ledger posts; and the drivers'
+      // pay that leaves the company. With it, cashCostsFd (so cashBreakEven, loadCash and the backhaul rule) and
+      // trips.ts emptyRunCost's cashFd read it; off, as before. Optional in the type, so a config written before it reads
+      // as off.
+      ...({ legCash: { enabled: false } } as { legCash?: { enabled: boolean } }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },

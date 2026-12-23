@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
-import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
+import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
 import { botState, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import {
   addTruck,
   autoBook,
+  autoTenders,
   backhaulFloorOf,
   backhaulHolds,
   backhaulOn,
@@ -24,18 +25,23 @@ import {
   dispatcherWouldBook,
   emptyRunCost,
   encodeWorld,
+  fleetWouldBook,
   expectedWaitDays,
   formCompany,
   fuelPrice,
   grossKept,
+  hubOpen,
   indexOpenLoads,
+  loadLegCash,
   lookaheadValue,
   newStaff,
+  nextLookT,
   payingMoves,
   pricedAt,
   runBoardRound,
   setBackhaulTap,
   sitsAtRoundInHand,
+  stakeFd,
   stepHour,
   teamOf,
   truckFloor,
@@ -326,6 +332,39 @@ describe("dispatcher.backhaul, R2: the cheap load is the fallback", () => {
   });
 });
 
+describe("dispatcher.backhaul, R2: the look reads the bids' reach", () => {
+  it("a person's look books no load under the floor while one in the bid orders' reach past its own clears it", () => {
+    for (const over of [true, false]) {
+      const w = world(cfgWith(true));
+      const c = company(w, true, [HOME, BIDS, floorOrder(true), { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 50 }]);
+      const truck = truckAt(w, c, DAL, 0);
+      const A = load(w, DAL, HOU);
+      priceAt(A, 0.85 * cardBreakEvenAt(w, truck, A, teamOf(w, c), fuelPrice(w)));
+      // B: picked up in a town 80 to 130 mi from Dallas, past the look's 50 mi and inside the bids' 150 mi.
+      const dallas = PLACE_OF_HUB[DAL]!;
+      let far = -1;
+      for (let p = 0; p < net.places.length && far < 0; p++) {
+        const m = placeLegMiles(w, dallas, p);
+        if (m > 80 && m < 130) far = p;
+      }
+      const B = load(w, DAL, OKC);
+      B.originPlace = far;
+      B.origin = net.places[far]!.market;
+      const cardB = cardBreakEvenAt(w, truck, B, teamOf(w, c), fuelPrice(w));
+      // Over the floor the round's bids take it; under it (and to a market as slow as Dallas), nothing clears the floor.
+      if (!over) setIndex(w, OKC, 0.25);
+      priceAt(B, over ? 1.4 * cardB : 0.5 * cardB);
+      w.t += HOUR; // between rounds
+      const bid = dispatcherWouldBid(w, c, truck)!.bids.map((b) => b.loadId);
+      expect(bid).toEqual(over ? [B.id] : [A.id]);
+      expect(dispatcherWouldBook(w, c, truck)?.loadId ?? null).toBe(over ? null : A.id);
+      autoBook(w);
+      expect(A.truckId === truck.id).toBe(!over);
+      expect(B.status).toBe("open");
+    }
+  });
+});
+
 describe("dispatcher.backhaul, R3: the least", () => {
   /** Dallas and Houston close (a third of a day saved), the share bound off: the days saved set the least. */
   const near = (weight: number, home = "ATL") => {
@@ -406,6 +445,203 @@ describe("dispatcher.backhaul, R3: the least", () => {
     // And under it where the bound is lower: the reader's floor is the rule's least.
     const s = setUp(true, 0);
     expect(truckFloor(s.w, s.c, s.truck, s.L, s.card)).toBeCloseTo(backhaulFloorOf(s.w, s.c, s.truck, s.L, 0, 0)!.floorRate, 9);
+  });
+});
+
+describe("dispatcher.backhaul, R3: the cash share is the company's, across a round and a look", () => {
+  /**
+   * A company with `cash` FD and three vans at Dallas (hired drivers), three loads Dallas to Houston priced (ceiling and
+   * Book now) just over the rule's least for the first truck, which the cash share sets with 500 FD.
+   */
+  function three(human: boolean, cash: number) {
+    const w = world(cfgWith(true, { "labor.dispatcher.noise": [0, 0], "labor.owner.span": 3 })); // the owner dispatches all three
+    const orders = human ? [HOME, BIDS, floorOrder(true), { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 150 } as StandingOrder] : [BIDS, floorOrder(false)];
+    const c = company(w, human, orders, "ATL", 500);
+    const trucks = [0, 1, 2].map(() => truckAt(w, c, DAL, 0, false));
+    const loads = [0, 1, 2].map(() => load(w, DAL, HOU));
+    const bh = backhaulFloorOf(w, c, trucks[0]!, loads[0]!, 0, 0)!;
+    expect(bh.bound).toBe("cash");
+    for (const L of loads) priceAt(L, bh.floorRate + 1e-6);
+    setCash(w, c, cash);
+    const rows: BackhaulTaken[] = [];
+    setBackhaulTap(w, (r) => rows.push(r));
+    return { w, c, trucks, loads, rows, share: w.cfg.dispatcher.limits.emptyRun.cashShare! };
+  }
+
+  it("in one round the loads the rule takes for a company's trucks lose at most the share of its cash together", () => {
+    for (const human of [false, true]) {
+      // A person's company: its look runs before the round's bids at the round's minute (bookNowFirst), and counts with them.
+      const { w, rows, share } = three(human, 500);
+      runBoardRound(w);
+      expect(rows).toHaveLength(1);
+      expect(-rows.reduce((x, r) => x + r.cashFd, 0)).toBeLessThanOrEqual(share * 500 + 1e-6);
+      // With cash enough, each truck takes one.
+      const rich = three(human, 400_000);
+      runBoardRound(rich.w);
+      expect(rich.rows).toHaveLength(3);
+    }
+  });
+
+  it("the would-bid answer counts the bids the rule makes for the trucks before it in the loop", () => {
+    const { w, c, trucks, loads } = three(true, 500);
+    w.t += HOUR; // read for the next round from between rounds
+    const ids = (t: Truck) => dispatcherWouldBid(w, c, t)!.bids.map((b) => b.loadId);
+    expect(ids(trucks[0]!).sort()).toEqual(loads.map((l) => l.id).sort());
+    expect(ids(trucks[1]!)).toEqual([]);
+    expect(ids(trucks[2]!)).toEqual([]);
+    // The trucks before it with nothing to bid on by the rule (a run that rules every load out): it bids.
+    trucks[0]!.backhaulRun = { hubs: [HOU], waitDays: 0 };
+    trucks[1]!.backhaulRun = { hubs: [HOU], waitDays: 0 };
+    expect(ids(trucks[2]!).length).toBe(3);
+  });
+
+  it("in one pass of the look the rule's bookings for a company's trucks lose at most the share of its cash together", () => {
+    const { w, c, loads, rows, share } = three(true, 500);
+    w.t += HOUR; // between rounds
+    const look = nextLookT(w, c);
+    const fleet = [...fleetWouldBook(w, c).values()].filter((k) => k.lookT === look);
+    autoBook(w);
+    expect(loads.filter((l) => l.status !== "open")).toHaveLength(1);
+    expect(rows).toHaveLength(1); // the tap tells a load as it is taken, a booking too
+    expect(-rows[0]!.cashFd).toBeLessThanOrEqual(share * 500 + 1e-6);
+    expect(fleet).toHaveLength(1);
+    const rich = three(true, 400_000);
+    rich.w.t += HOUR;
+    expect([...fleetWouldBook(rich.w, rich.c).values()].filter((k) => k.lookT === nextLookT(rich.w, rich.c))).toHaveLength(3);
+    autoBook(rich.w);
+    expect(rich.loads.filter((l) => l.status !== "open")).toHaveLength(3);
+  });
+});
+
+describe("dispatcher.backhaul, R3: a brokerage's load is never taken at a cash loss", () => {
+  /** setUp's load, posted by an AI brokerage where `brokered`, else by its shipper; legCash as given. */
+  function posted(brokered: boolean, legCash = true) {
+    const s = setUp(true, 0, true, { "dispatcher.limits.legCash.enabled": legCash });
+    if (brokered) {
+      const b = formCompany(s.w, { name: "Brokerage", role: "broker", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human: false });
+      setCash(s.w, b, 100_000);
+      expect(stakeFd(s.w, b, 50_000)).toBeNull(); // its bond, for what it owes carriers
+      s.L.brokerId = b.id;
+    }
+    s.c.orders = [...s.c.orders, { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 150 }];
+    return s;
+  }
+
+  it("the least on a brokerage's load is never under its cash break-even by the ledger's reading; a shipper's load as before", () => {
+    const ship = posted(false);
+    const sb = backhaulFloorOf(ship.w, ship.c, ship.truck, ship.L, 0, 0)!;
+    const bro = posted(true);
+    const bb = backhaulFloorOf(bro.w, bro.c, bro.truck, bro.L, 0, 0)!;
+    const cashBe = cashBreakEven(bro.w, bro.truck, bro.L, 0, 0);
+    expect(sb.floorRate).toBeLessThan(cashBe);
+    expect(cashBe).toBeLessThan(bro.card);
+    expect(bb).toMatchObject({ bound: "brokered" });
+    expect(bb.floorRate).toBeCloseTo(cashBe, 9);
+    expect(sb.bound).not.toBe("brokered");
+    // With legCash off the bound still reads the ledger's cost (trips.ts loadLegCash).
+    const off = posted(true, false);
+    const bo = backhaulFloorOf(off.w, off.c, off.truck, off.L, 0, 0)!;
+    expect(bo.bound).toBe("brokered");
+    expect(bo.floorRate).toBeCloseTo(loadLegCash(off.w, off.truck, off.L, 0).totalFd / (off.L.miles * grossKept(off.w.cfg, off.truck)), 9);
+    // The page reads the same.
+    expect(backhaulReading(bro.w, bro.truck, bro.L)).toMatchObject({ bound: "brokered", backhaul: { bound: "brokered" } });
+    expect(backhaulReading(bro.w, bro.truck, bro.L)!.least).toBeCloseTo(cashBe, 9);
+  });
+
+  it("priced between the old least and its cash break-even: the rule bids on and books the shipper's load only", () => {
+    for (const brokered of [false, true]) {
+      const { w, c, truck, L } = posted(brokered);
+      const cashBe = cashBreakEven(w, truck, L, 0, 0);
+      // The least the rule would read with no broker on the load, and the cash break-even: priced half way.
+      const unbrokered = backhaulFloorOf(w, c, truck, { ...L, brokerId: null }, 0, 0)!;
+      expect(unbrokered.floorRate).toBeLessThan(cashBe);
+      priceAt(L, (unbrokered.floorRate + cashBe) / 2);
+      expect(bidOn(w, c, truck, L) !== null).toBe(!brokered);
+      w.t += HOUR; // between rounds
+      expect(dispatcherWouldBook(w, c, truck)?.loadId === L.id).toBe(!brokered);
+      autoBook(w);
+      expect(L.truckId === truck.id).toBe(!brokered);
+    }
+  });
+
+  it("at or over its cash break-even a brokerage's load is taken, the new bound in its mark", () => {
+    const { w, c, truck, L } = posted(true);
+    const cashBe = cashBreakEven(w, truck, L, 0, 0);
+    priceAt(L, cashBe + 0.01);
+    const b = bidOn(w, c, truck, L)!;
+    expect(b.backhaul).toMatchObject({ bound: "brokered" });
+    expect(b.backhaul!.least).toBeCloseTo(cashBe, 9);
+    w.t += HOUR;
+    const k = dispatcherWouldBook(w, c, truck)!;
+    expect(k.backhaul).toMatchObject({ bound: "brokered" });
+    autoBook(w);
+    expect(L.truckId).toBe(truck.id);
+    const e = dispatchLogOf(w, c.id).find((x) => x.kind === "book" && x.loadId === L.id)!;
+    expect(e.kind === "book" && e.backhaul?.bound).toBe("brokered");
+  });
+});
+
+describe("dispatcher.backhaul, R3: a contract tender", () => {
+  const CONTRACTS: StandingOrder = { kind: "contracts", acceptOffers: true, spotAbovePct: null, maxDeadheadMi: 300 };
+  /** setUp's company with a contracts order, and its load Dallas to Houston tendered to it under an active contract at `rate`. */
+  function tendered(on: boolean, rate: (s: ReturnType<typeof setUp>, least: number) => number) {
+    const s = setUp(on);
+    s.c.orders = [...s.c.orders, CONTRACTS];
+    // The rule's least read with the switch on, so both arms price the tender alike.
+    const probe = setUp(true);
+    const bh = backhaulFloorOf(probe.w, probe.c, probe.truck, probe.L, 0, 0)!;
+    const id = 1 + s.w.contracts.length;
+    const r = rate(s, bh.floorRate);
+    s.w.contracts.push({
+      id, carrierId: s.c.id, origin: DAL, dest: HOU, laneId: s.L.laneId, equipment: "van", originPlace: s.L.originPlace, destPlace: s.L.destPlace,
+      ratePerMile: r, loadsPerWeek: 1, startDay: 0, endDay: 1_000, offerExpiresDay: 0, tendered: 1, accepted: 0, acceptance: 1, cut: false, status: "active", stakeFd: 0,
+    });
+    s.L.contractId = id;
+    s.L.tenderedTo = s.c.id;
+    s.L.tenderUntil = s.w.t + DAY;
+    return { ...s, least: bh.floorRate, rate: r };
+  }
+
+  it("is taken down to the rule's least, with its mark; refused under it; refused under the ordinary floor with the rule off", () => {
+    for (const on of [true, false]) {
+      // Between the rule's least and the card's break-even.
+      const { w, c, truck, L, card, least, rate } = tendered(on, (s, least) => (least + s.card) / 2);
+      expect(rate).toBeLessThan(card);
+      const taken = autoTenders(w).filter((x) => x.load.id === L.id);
+      expect(taken.length).toBe(on ? 1 : 0);
+      if (on) {
+        expect(taken[0]!.truck.id).toBe(truck.id);
+        expect(taken[0]!.backhaul).toMatchObject({ least, savedDays: expect.any(Number), hereHub: DAL });
+      } else {
+        const pass = dispatchLogOf(w, c.id).find((e) => e.kind === "passed" && e.loadId === L.id);
+        expect(pass).toMatchObject({ via: "tender", limit: "floor" });
+      }
+    }
+    // Under the least: refused, the least logged as the floor.
+    const under = tendered(true, (_s, least) => least - 0.05);
+    expect(autoTenders(under.w).filter((x) => x.load.id === under.L.id)).toEqual([]);
+    const pass = dispatchLogOf(under.w, under.c.id).find((e) => e.kind === "passed" && e.loadId === under.L.id) as { floorRate?: number } | undefined;
+    expect(pass?.floorRate).toBeCloseTo(under.least, 9);
+  });
+
+  it("the tenders the rule takes for a company count against its cash share together", () => {
+    const w = world(cfgWith(true, { "labor.dispatcher.noise": [0, 0], "labor.owner.span": 3 }));
+    const c = company(w, true, [HOME, BIDS, floorOrder(true), CONTRACTS], "ATL", 500);
+    const trucks = [0, 1, 2].map(() => truckAt(w, c, DAL, 0, false));
+    const loads = [0, 1, 2].map(() => load(w, DAL, HOU));
+    const bh = backhaulFloorOf(w, c, trucks[0]!, loads[0]!, 0, 0)!;
+    expect(bh.bound).toBe("cash");
+    loads.forEach((L, i) => {
+      const id = 1 + w.contracts.length;
+      w.contracts.push({
+        id, carrierId: c.id, origin: DAL, dest: HOU, laneId: L.laneId, equipment: "van", originPlace: L.originPlace, destPlace: L.destPlace,
+        ratePerMile: bh.floorRate + 1e-6, loadsPerWeek: 1, startDay: 0, endDay: 1_000, offerExpiresDay: 0, tendered: 1, accepted: 0, acceptance: 1, cut: false, status: "active", stakeFd: 0,
+      });
+      Object.assign(L, { contractId: id, tenderedTo: c.id, tenderUntil: w.t + DAY + i });
+    });
+    const taken = autoTenders(w);
+    expect(taken).toHaveLength(1);
+    expect(taken[0]!.backhaul!.cashFd).toBeGreaterThanOrEqual(-w.cfg.dispatcher.limits.emptyRun.cashShare! * 500 - 1e-6);
   });
 });
 
@@ -561,6 +797,68 @@ describe("dispatcher.backhaul, R6: the empty run, the run guard and the rest kep
     expect(bidOn(w, c, truck, back)).not.toBeNull();
   });
 
+  it("a run holds the market the truck stood in when it took its first load, picked up in another market: no load back there", () => {
+    const [ONT, LAX, PHX] = ["ONT", "LAX", "PHX"].map(hubIdx) as [number, number, number];
+    const w = world(cfgWith(true, { "labor.dispatcher.noise": [0, 0] }));
+    setIndex(w, ONT, 0.3);
+    setIndex(w, LAX, 0.3);
+    setIndex(w, PHX, 0.8);
+    const c = company(w, false, [BIDS, floorOrder(false)]);
+    const truck = truckAt(w, c, ONT, 0);
+    const first = load(w, LAX, PHX);
+    priceAt(first, 0.85 * cardBreakEvenAt(w, truck, first, teamOf(w, c), fuelPrice(w)));
+    runBoardRound(w);
+    expect(first.truckId).toBe(truck.id);
+    expect(truck.backhaulRun!.hubs).toEqual([ONT, LAX, PHX]);
+    // Delivered at Phoenix; Ontario now waits less than Phoenix did when the first load was taken.
+    first.status = "delivered";
+    Object.assign(truck, { status: "idle", loadId: null, place: PLACE_OF_HUB[PHX]!, targetPlace: PLACE_OF_HUB[PHX]!, hub: PHX, targetHub: PHX, idleSinceT: w.t });
+    setIndex(w, PHX, 0.3);
+    setIndex(w, ONT, 0.95);
+    const back = load(w, PHX, ONT);
+    priceAt(back, 0.85 * cardBreakEvenAt(w, truck, back, teamOf(w, c), fuelPrice(w)));
+    expect(waitAt(w, c, ONT)).toBeLessThan(truck.backhaulRun!.waitDays);
+    expect(backhaulFloorOf(w, c, truck, back, 0, 0)).toBeNull();
+    w.t += 4 * HOUR;
+    runBoardRound(w);
+    expect(back.truckId).toBeNull();
+    // With no run the rule reaches it.
+    delete truck.backhaulRun;
+    expect(backhaulFloorOf(w, c, truck, back, 0, 0)).not.toBeNull();
+  });
+
+  it("along a run a load picked up in another market of the run is not reached; one picked up where the truck stands is", () => {
+    const [EWR, PHL, CHI] = ["EWR", "PHL", "CHI"].map(hubIdx) as [number, number, number];
+    const w = world(cfgWith(true, { "labor.dispatcher.noise": [0, 0] }));
+    setIndex(w, EWR, 0.3);
+    setIndex(w, PHL, 0.3);
+    setIndex(w, CHI, 0.9);
+    const c = company(w, false, [BIDS, floorOrder(false)]);
+    const truck = truckAt(w, c, PHL, 0);
+    truck.backhaulRun = { hubs: [EWR, PHL], waitDays: 5 };
+    const there = load(w, EWR, CHI);
+    priceAt(there, 0.85 * cardBreakEvenAt(w, truck, there, teamOf(w, c), fuelPrice(w)));
+    const dh = placeLegMiles(w, truck.place, there.originPlace);
+    expect(dh).toBeLessThan(150);
+    expect(backhaulFloorOf(w, c, truck, there, dh, 0)).toBeNull();
+    const here = load(w, PHL, CHI);
+    priceAt(here, 0.85 * cardBreakEvenAt(w, truck, here, teamOf(w, c), fuelPrice(w)));
+    expect(backhaulFloorOf(w, c, truck, here, 0, 0)).not.toBeNull();
+    here.status = "expired"; // off the board: the round reads the other load alone
+    runBoardRound(w);
+    expect(there.truckId).toBeNull();
+    // With no run the rule reaches the load at the other market and the round gives it to the truck.
+    const w2 = world(cfgWith(true, { "labor.dispatcher.noise": [0, 0] }));
+    for (const [h, v] of [[EWR, 0.3], [PHL, 0.3], [CHI, 0.9]] as const) setIndex(w2, h, v);
+    const c2 = company(w2, false, [BIDS, floorOrder(false)]);
+    const t2 = truckAt(w2, c2, PHL, 0);
+    const there2 = load(w2, EWR, CHI);
+    priceAt(there2, 0.85 * cardBreakEvenAt(w2, t2, there2, teamOf(w2, c2), fuelPrice(w2)));
+    expect(backhaulFloorOf(w2, c2, t2, there2, dh, 0)).not.toBeNull();
+    runBoardRound(w2);
+    expect(there2.truckId).toBe(t2.id);
+  });
+
   it("the owner's own booking is not limited, and a load taken any other way ends the run", () => {
     const { w, c, truck } = setUp(true, 0);
     truck.backhaulRun = { hubs: [OKC, DAL], waitDays: 0.1 };
@@ -693,4 +991,54 @@ describe("dispatcher.backhaul: a copy of a world", () => {
       expect(enc(r)).toBe(enc(w));
     }
   }, 120_000);
+
+  it("a world with a person's company, the cash floor and stand-ins on, restored mid-run, steps on as the original", () => {
+    const game: EconomyConfig = { ...LIVE, seasonClose: { ...LIVE.seasonClose, enabled: false }, token: { ...LIVE.token, enabled: true } };
+    const cfg = applyLevers(game, {
+      "population.dial.enabled": false,
+      "freight.workingTrucks.enabled": true,
+      "freight.followTrucks.enabled": true,
+      "freight.openMap.enabled": true,
+      "population.humansOnly.enabled": true,
+      "population.humansOnly.standIns": 30,
+      "population.humansOnly.standInsPerMonth": 0,
+      "population.humansOnly.standInsCap": 30,
+      "population.humansOnly.firstBidEases": true,
+      "dispatcher.backhaul.enabled": true,
+      "dispatcher.limits.cashFloor.enabled": true,
+      "dispatcher.limits.legCash.enabled": true,
+      "labor.owner.drawOwnShare.enabled": true,
+    });
+    const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed: 47 }) }, seed: 47, test: true });
+    const homes = w.net.starterIdx.filter((i) => hubOpen(w, i)).map((i) => w.net.hubs[i]!.id);
+    populate(w, { freeOwnerOperators: 30, fleets: 0, brokers: 0, homes, standIns: true });
+    const orders: StandingOrder[] = [
+      { kind: "bid", maxDeadheadMi: 150, price: { mode: "clearsNear", pct: 0 } },
+      floorOrder(true),
+      { kind: "bookNow", breakEvenPlusPct: 0.2, maxDeadheadMi: 150 },
+      HOME,
+    ];
+    const me = formCompany(w, { name: "Me", role: "carrier", homeHubId: homes[0]!, strategy: "player:me", human: true, orders, freePath: true });
+    me.firstHandBidDay = 0;
+    const rows: BackhaulTaken[] = [];
+    setBackhaulTap(w, (r) => rows.push(r));
+    for (let h = 0; h < 30 * 24 && !(h >= 10 * 24 && w.trucks.some((t) => t.backhaulRun !== undefined)); h++) stepHour(w, ruleBotHook);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(w.companies.some((x) => x.standIn === true && x.firstHandBidDay !== null)).toBe(true);
+    expect(dispatchLogOf(w, me.id).some((e) => (e as { backhaul?: unknown }).backhaul !== undefined)).toBe(true); // the person's dispatcher took one
+    const onRun = w.trucks.filter((t) => t.backhaulRun !== undefined);
+    expect(onRun.length).toBeGreaterThan(0);
+    const enc = (x: World) => encodeWorld(x, botState(x));
+    const { w: r, extras } = decodeWorld(enc(w), { cfg: w.cfg, net: w.net, feeds: w.feeds });
+    restoreBotState(r, extras as BotState);
+    for (const t of onRun) expect(r.trucks[t.id - 1]!.backhaulRun).toEqual(t.backhaulRun);
+    expect(r.companies.filter((x) => x.standIn === true).length).toBe(w.companies.filter((x) => x.standIn === true).length);
+    for (let d = 1; d <= 3; d++) {
+      for (let h = 0; h < 24; h++) {
+        stepHour(w, ruleBotHook);
+        stepHour(r, ruleBotHook);
+      }
+      expect(enc(r)).toBe(enc(w));
+    }
+  }, 240_000);
 });

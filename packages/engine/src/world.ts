@@ -8,7 +8,7 @@ import { Ledger, companyAccount } from "./ledger.js";
 import { truckCap } from "./staking.js";
 import { newPool } from "./pools.js";
 import { Rng } from "./rng.js";
-import type { BrokerEntryState, BrokerWoundUp, BuybackWeek, BrokerageLog, GameEvent, TokenState, Company, Business, DriverClock, EmissionState, Facility, TruckStopSite, FinancePool, FactoringLog, PopulationState, FraudCase, LeaseKind, Listing, Load, ManagerKind, Pool, PoolLine, PurchaseLoan, Receivable, Role, SeasonCloseRecord, Staff, StandingOrder, StandingStats, Trailer, Truck, TruckOrder, Contract, LeaseOffer } from "./types.js";
+import type { BackhaulMark, BrokerEntryState, BrokerWoundUp, BuybackWeek, BrokerageLog, GameEvent, TokenState, Company, Business, DriverClock, EmissionState, Facility, TruckStopSite, FinancePool, FactoringLog, PopulationState, FraudCase, LeaseKind, Listing, Load, ManagerKind, Pool, PoolLine, PurchaseLoan, Receivable, Role, SeasonCloseRecord, Staff, StandingOrder, StandingStats, Trailer, Truck, TruckOrder, Contract, LeaseOffer } from "./types.js";
 import { newEmissionState } from "./emission.js";
 import { fitTrailer, handBack, hook, hookedTrailer, newTrailer } from "./trailers.js";
 import type { AssetSale } from "./assetSales.js";
@@ -175,8 +175,12 @@ export interface World {
   demandScale: number;
   /** Trucks the AI companies started with (set by populate): the beta cap on their growth is a multiple of it. */
   aiFleetStart: number;
-  /** Bids placed by hand for the next board round, by truck. */
-  manualBids: Map<number, { loadId: number; rate: number }>;
+  /**
+   * Bids placed by hand for the next board round, by truck. `backhaul` (dispatcher.backhaul): a test world's stand-in's
+   * first bid by hand on a load the rule took under its floor carries the rule's mark (standingOrders.ts
+   * markHandBidByRule), which the round passes on as the dispatcher's own bids carry it.
+   */
+  manualBids: Map<number, { loadId: number; rate: number; backhaul?: BackhaulMark }>;
   /** Every driver and dispatcher, in the pool or employed (labor.ts). Ids are index + 1. */
   staff: Staff[];
   staffByCompany: Map<number, Staff[]>;

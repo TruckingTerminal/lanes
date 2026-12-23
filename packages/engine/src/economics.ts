@@ -133,10 +133,18 @@ export function wagesFor(cfg: EconomyConfig, truck: { wagePerMile?: number; trai
 /**
  * The owner's draw on a leg (Jeff, 2026-11-04: "pay it to myself"): when the owner drives and `labor.owner.drawStays`,
  * the driver's pay stays with the company, since it is the owner's own; it is still priced into break-even (tripCost's
- * wages), so one-truck carriers don't bid their labor away. 0 for a hired driver or with the switch off.
+ * wages), so one-truck carriers don't bid their labor away. 0 for a hired driver or with the switch off. A team
+ * (`coDriverId`) with labor.owner.drawOwnShare on: the owner's own share of the team's pay, the owner's pay ×
+ * labor.driver.teamPayShare, whichever seat the owner is in (the other driver's share leaves as wages); off, the whole
+ * team's pay with the owner at the wheel and none with the owner as co-driver.
  */
-export function ownerDrawFd(w: { cfg: EconomyConfig; staff: readonly { owner: boolean }[] }, truck: { driverId: number; wagePerMile?: number; trailer: Equipment }, driven: number): number {
+export function ownerDrawFd(w: { cfg: EconomyConfig; staff: readonly { owner: boolean; pay: number }[] }, truck: { driverId: number; coDriverId?: number; wagePerMile?: number; trailer: Equipment }, driven: number): number {
   if (!w.cfg.labor.owner.drawStays || !truck.driverId) return 0;
   const d = w.staff[truck.driverId - 1];
+  if (truck.coDriverId && w.cfg.labor.owner.drawOwnShare?.enabled === true) {
+    const co = w.staff[truck.coDriverId - 1];
+    const owner = d?.owner ? d : co?.owner ? co : undefined;
+    return owner ? wagesFor(w.cfg, { wagePerMile: owner.pay * w.cfg.labor.driver.teamPayShare, trailer: truck.trailer }, driven) : 0;
+  }
   return d?.owner ? wagesFor(w.cfg, truck, driven) : 0;
 }

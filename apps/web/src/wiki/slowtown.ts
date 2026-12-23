@@ -118,7 +118,7 @@ export interface SlowTown {
   /** The fully eased floors on the load out: the card's, the older cheap way out's, the cash floor's. */
   floors: { card: number; cheap: number; cash: number };
   /** The backhaul rule's least (with the switch on), which bound set it, and the company cash it read; null with no rule in the config. */
-  rule: { least: number; bound: "wait" | "emptyRun" | "cash" | "share"; cashFd: number; worthFd: number } | null;
+  rule: { least: number; bound: "wait" | "emptyRun" | "cash" | "share" | "brokered"; cashFd: number; worthFd: number } | null;
 }
 
 /**

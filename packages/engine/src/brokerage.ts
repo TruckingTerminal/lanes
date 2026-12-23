@@ -390,12 +390,13 @@ export const ownLoadBlockOn = (w: World): boolean => w.cfg.brokerage.ownCarrierF
 export const centUp = (rate: number): number => Math.ceil(rate * 100 - 1e-6) / 100;
 
 /**
- * brokerage.playerCarrierFloor: why a person's carrier may not take, at `rate` per mile, a load another person's brokerage
- * posted (a person's company, not the carrier itself nor its own brokerage, samePerson), or null: such a load pays it at
- * least the lane's floor (ownFloor). A bot carrier, and a load an AI broker or no broker posted, are not held. Off: null.
+ * brokerage.playerCarrierFloor: why a person's carrier, or a test world's stand-in for one (Company.standIn), may not take,
+ * at `rate` per mile, a load another person's brokerage posted (a person's company, not the carrier itself nor its own
+ * brokerage, samePerson), or null: such a load pays it at least the lane's floor (ownFloor). Any other bot carrier, and a
+ * load an AI broker or no broker posted, are not held. Off: null.
  */
 function playerLoadBlock(w: World, carrier: Company, load: Load, rate: number): string | null {
-  if (w.cfg.brokerage.playerCarrierFloor !== true || !carrier.human || load.brokerId === null || load.brokerId === carrier.id) return null;
+  if (w.cfg.brokerage.playerCarrierFloor !== true || !(carrier.human || carrier.standIn === true) || load.brokerId === null || load.brokerId === carrier.id) return null;
   const broker = w.companies[load.brokerId - 1];
   if (!broker || !broker.human || samePerson(w, broker.id, carrier.id)) return null;
   const floor = ownFloor(w, load);

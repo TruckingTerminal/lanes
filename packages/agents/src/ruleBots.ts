@@ -103,7 +103,7 @@ import { financedBase, newEquipmentTaxFd, newPartsOf, sourceParts, type NewParts
 import { crewFeeFd, crewOn, crewStakeFd, fenceShareOf, fittingsCut, hubTheftRisk, securityTheftMult } from "@lanes/engine";
 import { depositCredit, lotPrice, lotSpec, npcDealerMult } from "@lanes/engine";
 import { MANUAL_BID_MAX_DEADHEAD_MI, boardKey, canMakeHot, companyById, creditScore, dispatchProfile, estimateBreakEven, floorRate, fuelPrice, hardCap, hubMiles, indexOpenLoads, loadCreditPremium, mayTake, ordersWaitForHand, placeMiles, resting, vettingBlock, type BoardIndex, type Load } from "@lanes/engine";
-import { backhaulFloorOf, backhaulOn, backhaulRank, desperation, placeToll } from "@lanes/engine";
+import { backhaulFloorOf, backhaulMarkOf, backhaulOn, backhaulRank, desperation, markHandBidByRule, placeToll, type BackhaulMark } from "@lanes/engine";
 
 /**
  * Tier A rule bots (§AI-agent simulation): scripted greedy, conservative and
@@ -513,6 +513,7 @@ export function populate(w: World, o: PopulationOptions): void {
       ownerSkill: ownerSkill(w, rng),
       authorityAgeDays: authorityAge(rng.int(0, 400), o.standIns === true),
     });
+    if (o.standIns) c.standIn = true; // brokerage.playerCarrierFloor holds it as a person's carrier
     profiles.set(c, profile);
     c.usd.wallet = WALLETS.oo(rng);
     setConduct(w, c, profile);
@@ -700,6 +701,7 @@ function admitStandIns(w: World, today: number): void {
       ownerSkill: ownerSkill(w, rng),
       authorityAgeDays: authorityAge(rng.int(0, 400), true),
     });
+    c.standIn = true; // brokerage.playerCarrierFloor holds it as a person's carrier
     profiles.set(c, profile);
     c.usd.wallet = WALLETS.oo(rng);
     setConduct(w, c, profile);
@@ -971,7 +973,8 @@ function crookery(w: World, c: Company, rng: Rng): void {
  * the ask eased toward that floor as the bid loop eases it, and any load whose price clears that floor may take it. With
  * dispatcher.backhaul binding the company, no cheap way out is read, and when no load clears that floor a load under it
  * that saves the truck waiting (backhaulFloorOf) is bid on at its ceiling, or the ask where lower, never under the rule's
- * least: the one with the most cash result and days saved (backhaulRank).
+ * least: the one with the most cash result and days saved (backhaulRank); that bid carries the rule's mark
+ * (standingOrders.ts markHandBidByRule), so the round passes it on as it does a dispatcher's bid by the rule.
  */
 function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): void {
   const pricing = p.pricing;
@@ -989,7 +992,7 @@ function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): v
   const rule = eases && backhaulOn(w, c);
   const below = rule ? 0 : undefined;
   const runs = rule ? new Map<number, number>() : undefined;
-  let cheap: { load: Load; rate: number; rank: number } | null = null;
+  let cheap: { load: Load; rate: number; rank: number; mark: BackhaulMark } | null = null;
   let best: { load: Load; rate: number; profit: number } | null = null;
   for (const hub of w.net.nearby[truck.hub]!) {
     if (hubMiles(w, truck.hub, hub) > maxDh + w.cfg.commodities.placeSlackMi) break; // nearby is sorted nearest first
@@ -1016,7 +1019,7 @@ function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): v
         const r = Math.max(Math.min(least, bh.floorRate), Math.min(ask, load.ceiling));
         if (!(r > 0) || r > load.ceiling + 1e-9 || ownLoadBlock(w, c, load, r) !== null) continue;
         const rank = backhaulRank(w, truck, load, r, bh.cashBe, bh.savedDays, 0);
-        if (!cheap || rank > cheap.rank || (rank === cheap.rank && load.id < cheap.load.id)) cheap = { load, rate: r, rank };
+        if (!cheap || rank > cheap.rank || (rank === cheap.rank && load.id < cheap.load.id)) cheap = { load, rate: r, rank, mark: backhaulMarkOf(w, truck, load, r, be, least, bh) };
         continue;
       }
       if (ownLoadBlock(w, c, load, rate) !== null) continue; // brokerage.ownCarrierFloor: place_bid would refuse it
@@ -1026,7 +1029,10 @@ function firstBidByHand(w: World, c: Company, p: BotProfile, idx: BoardIndex): v
     }
   }
   const pick = best ?? cheap;
-  if (pick) applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: pick.load.id, rate: pick.rate });
+  if (!pick) return;
+  const placed = applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: pick.load.id, rate: pick.rate }).ok;
+  // A load the rule took under the floor: the bid carries the rule's mark, so a win starts the truck's run of such loads.
+  if (placed && !best && cheap) markHandBidByRule(w, truck, cheap.load, cheap.mark);
 }
 
 /**

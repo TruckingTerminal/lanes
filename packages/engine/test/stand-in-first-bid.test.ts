@@ -3,7 +3,11 @@ import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { botState, populate, ruleBotHook } from "@lanes/agents";
 import {
+  applyAction,
   backhaulFloorOf,
+  formCompany,
+  ownFloor,
+  ownLoadBlock,
   cardBreakEvenAt,
   createWorld,
   dayOf,
@@ -12,7 +16,10 @@ import {
   floorRate,
   fuelPrice,
   ordersWaitForHand,
+  runBoardRound,
+  setBackhaulTap,
   teamOf,
+  type BackhaulTaken,
   type Company,
   type Load,
   type StandingOrder,
@@ -154,6 +161,30 @@ describe("population.humansOnly.firstBidEases: a stand-in's first booking", () =
     expect(botsTurn(w, truck)).toBeNull();
   });
 
+  it("its first bid by the rule carries the rule's mark, and winning it starts the truck's run as a dispatcher's bid does", () => {
+    for (const under of [true, false]) {
+      const { w, c, truck } = setUp({ "population.humansOnly.firstBidEases": true, "dispatcher.backhaul.enabled": true }, true, 0);
+      const L = load(w, 1);
+      const be = cardOf(w, c, truck, L);
+      const bh = backhaulFloorOf(w, c, truck, L, 0, 0)!;
+      // Under the floor, a load the rule takes; over break-even, an ordinary one.
+      L.ceiling = L.bookNow = under ? Math.max(bh.floorRate, 0.5 * be) + 0.05 : be + 0.3;
+      const bid = botsTurn(w, truck)!;
+      expect(bid.loadId).toBe(L.id);
+      expect(bid.backhaul !== undefined).toBe(under);
+      if (bid.backhaul) {
+        expect(bid.backhaul).toMatchObject({ least: Math.min(bh.floorRate, bid.backhaul.ordinary), hereHub: DAL, savedDays: bh.savedDays });
+        expect(bid.rate).toBeGreaterThanOrEqual(bid.backhaul.least - 1e-9);
+      }
+      const rows: BackhaulTaken[] = [];
+      setBackhaulTap(w, (r) => rows.push(r));
+      runBoardRound(w);
+      expect(L.truckId).toBe(truck.id);
+      expect(rows.map((r) => r.loadId)).toEqual(under ? [L.id] : []);
+      expect(truck.backhaulRun).toEqual(under ? { hubs: [DAL, HOU], waitDays: rows[0]!.waitThereDays } : undefined);
+    }
+  });
+
   it("the game's own bots (no stand-in mark) bid as before with the switch on", () => {
     const { w, c, truck } = setUp({ "population.humansOnly.firstBidEases": true }, false, 30 * HOUR);
     const L = load(w, 1);
@@ -163,3 +194,35 @@ describe("population.humansOnly.firstBidEases: a stand-in's first booking", () =
     expect(botsTurn(w, truck)).toBeNull();
   });
 });
+
+describe("brokerage.playerCarrierFloor: a test world's stand-in on a load a person's brokerage posted", () => {
+  /** A person's brokerage (or an AI broker's, `human` false) posting the Dallas to Houston load at `rate` a mile. */
+  function brokered(w: World, rate: number, human = true): Load {
+    const b = formCompany(w, { name: "Brokerage", role: "broker", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human });
+    const L = load(w, rate);
+    L.brokerId = b.id;
+    return L;
+  }
+
+  it("holds a stand-in to the lane's floor as it holds a person's carrier; the game's own bots are not held", () => {
+    for (const standIn of [true, false]) {
+      const { w, c, truck } = setUp({ "brokerage.playerCarrierFloor": true }, standIn, 0);
+      expect(c.standIn === true).toBe(standIn);
+      const L = brokered(w, 2);
+      const floor = ownFloor(w, L);
+      expect(floor).toBeLessThan(L.ceiling);
+      expect(ownLoadBlock(w, c, L, floor - 0.1) !== null).toBe(standIn);
+      expect(ownLoadBlock(w, c, L, floor)).toBeNull();
+      // Its hand bid under the floor is refused by the order itself; at the floor it is taken.
+      expect(applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: L.id, rate: floor - 0.1 }).ok).toBe(!standIn);
+      expect(applyAction(w, c.id, { type: "place_bid", truckId: truck.id, loadId: L.id, rate: floor }).ok).toBe(true);
+      // A load an AI broker posted: not held.
+      const ai = brokered(w, 2, false);
+      expect(ownLoadBlock(w, c, ai, 0.1)).toBeNull();
+      // Off: nobody held.
+      const off = setUp({ "brokerage.playerCarrierFloor": false }, standIn, 0);
+      expect(ownLoadBlock(off.w, off.c, brokered(off.w, 2), 0.1)).toBeNull();
+    }
+  });
+});
+

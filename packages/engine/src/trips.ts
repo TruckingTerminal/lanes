@@ -32,7 +32,7 @@ import { payCompany } from "./solvency.js";
 import { closeDutyDay, drivingLimitMin, legalDrivingMin, mphFor, safetyTick } from "./safety.js";
 import { loanToSeizeAtDelivery, seize } from "./purchaseLoans.js";
 import type { Company, Load, Receivable, Truck } from "./types.js";
-import { breakdownsPer1000Mi } from "./wear.js";
+import { breakdownsPer1000Mi, expectedRepairPerMile, type TruckSpec } from "./wear.js";
 import { companyById, crewed, crewOf, hubMiles, hubRoute, hubToll, type World, emptyMiles, placeHours, placeLegMiles, placeOfHub, placeRoute, placeToll } from "./world.js";
 import { repDelivered } from "./reputation.js";
 
@@ -833,8 +833,117 @@ export function emptyRunCost(w: World, truck: Truck, fromHub: number, toHub: num
   const hours = here && from !== to ? placeHours(w, from, to) + off / w.cfg.hos.avgMph : mi / w.cfg.hos.avgMph;
   const parts = { fuel: run.fuel, wages: run.wages, tolls: here ? placeToll(w, from, to) : hubToll(w, fromHub, toHub) };
   const route = here ? (from === to ? null : placeRoute(w, from, to)) : hubRoute(w, fromHub, toHub);
-  const cashFd = emptyRunCash(w, truck, here ? truck.hub : fromHub, mi, route);
+  const billHub = here ? truck.hub : fromHub;
+  // dispatcher.limits.legCash: the run as the ledger posts it (legCash), the fuel tax and the expected repairs with it.
+  const cashFd = w.cfg.dispatcher.limits.legCash?.enabled === true ? legCash(w, truck, { emptyMi: mi, loadedMi: 0, route, legMi: mi, billHub }).totalFd : emptyRunCash(w, truck, billHub, mi, route);
   return { mi, hours, costFd: parts.fuel + parts.wages + parts.tolls, cashFd, parts };
+}
+
+/**
+ * What a leg takes from its company's cash as the ledger posts it (legCash), FD, in parts: the fuel (`fuelFd`, the climb's
+ * too, less the fleet, stake and lock discounts) and its gallons; the fuel tax on those gallons (`fuelTaxFd`, costs.fuelTax,
+ * charged at the month's close); the maintenance billed at the settling market's shop with its sales tax
+ * (`maintenanceFd`); the expected repairs (`repairsFd`); the tolls (`tollsFd`); the drivers' pay that leaves the company
+ * (`wagesFd`) and the owner's own pay, which stays (`drawFd`, economics.ts ownerDrawFd); `totalFd`, all but the draw.
+ */
+export interface LegCash {
+  fuelFd: number;
+  gallons: number;
+  fuelTaxFd: number;
+  maintenanceFd: number;
+  repairsFd: number;
+  tollsFd: number;
+  wagesFd: number;
+  drawFd: number;
+  totalFd: number;
+}
+
+/**
+ * The miles one settlement pays for (payTripCosts): `emptyMi` then `loadedMi`, driven as one run with `route` the leg
+ * driven last and `legMi` its miles as the truck set out on it (Truck.legMiles: a load's miles for its loaded leg, an
+ * empty run's own). `pickupRoute`, for a load, the empty leg to the pickup (its grades for the breakdown odds). `billHub`,
+ * where the truck stands at the settlement, whose shop bills the maintenance (a load's origin; an empty run's start).
+ */
+export interface LegSpec {
+  emptyMi: number;
+  loadedMi: number;
+  route: Route | null;
+  legMi: number;
+  pickupRoute?: Route | null;
+  billHub: number;
+}
+
+/** A truck as legCash reads it: the spec, and where it has them its company, its drivers, its place and its upgrades. */
+export type LegTruck = TruckSpec & Partial<Pick<Truck, "companyId" | "driverId" | "coDriverId" | "place" | "mods">>;
+
+/**
+ * The cash `leg` takes from the truck's company when it is settled, as payTripCosts and billService post it, read only (no
+ * posting, no lock's budget counted). Fuel: tripCost's gallons (loaded and empty miles) and the climb's: the meters
+ * climbed on the leg driven last (roads.terrain) × the share of it these miles are, weighted by the loaded share of the
+ * miles between equipmentOps' loaded and empty climb; at `price`, less the fleet discount (scale.ts) and the stake's
+ * (staking.ts: the lock's discount as it stands with lock discounts on). The fuel tax on those gallons. Maintenance:
+ * tripCost's, the maintenance manager's cut, the same discounts, billed at `billHub`'s shop as billService prices it (the
+ * company's own at its parts share, another's at its markup) with the sales tax. Expected repairs: wear.ts
+ * expectedRepairPerMile (0 for a truck not owned) × the maintenance manager's cut of the breakdown odds × each leg's
+ * miles at its grades' odds (roads.terrain breakdownPerMountainShare), at road service's price with no shop in reach
+ * (businesses.roadService.npcMarkup, list with businesses off) with the sales tax. The tolls: the leg driven last's, the
+ * share these miles cover (beginLeg, payTripCosts). The drivers' pay less the owner's draw. Fuel bought at the company's
+ * own station or truck stop leaves it the margin, and a shop in reach of a breakdown may come out cheaper than road
+ * service; this takes off neither.
+ */
+export function legCash(w: World, truck: LegTruck, leg: LegSpec, price: number = fuelPrice(w)): LegCash {
+  const cfg = w.cfg;
+  const c = truck.companyId ? w.companies[truck.companyId - 1] : undefined;
+  const driven = leg.emptyMi + leg.loadedMi;
+  const cost = tripCost(cfg, truck, price, driven, leg.loadedMi);
+  const tr = cfg.roads.terrain;
+  const ops = cfg.equipmentOps;
+  const loadedShare = driven > 0 ? leg.loadedMi / driven : 0;
+  const weight = ops.enabled ? loadedShare * ops.loadedClimbMult + (1 - loadedShare) * ops.emptyClimbMult : 1;
+  const terrain = tr.enabled && leg.route ? routeTerrain(w.net.roads, leg.route, tr) : NO_TERRAIN;
+  const climbGal = tr.enabled && leg.legMi > 0 ? tr.fuelGalPerClimbM * terrain.climbM * Math.min(1, driven / leg.legMi) * weight : 0;
+  const keep = c ? 1 - stakeDiscount(w, c) : 1;
+  const scale = c ? scaleDiscount(w, c) : 0;
+  const lock = (gross: number, tiered: number): number => (c && locksOn(w) ? gross - peekDiscount(w, c, gross) : tiered);
+  const gross = cost.fuel + climbGal * price;
+  const fuelFd = lock(gross * (1 - scale), gross * keep * (1 - scale));
+  const gallons = cost.gallons + climbGal;
+  const fuelTaxFd = cfg.costs.fuelTax.enabled ? gallons * cfg.costs.fuelTax.perGal : 0;
+  const mgr = c ? managerMaintenanceMult(w, c) : 1;
+  const listFd = lock(cost.maintenance * mgr, cost.maintenance * keep * mgr);
+  let bill = listFd;
+  const shop = c && listFd > 0 ? shopAt(w, leg.billHub, c.id) : null;
+  if (shop && (shop.kind === "shop" || shop.kind === "truckStop")) {
+    const partsFd = listFd * cfg.businesses.kinds[shop.kind].partsShare;
+    bill = shop.ownerId === c!.id ? partsFd : Math.max(partsFd, listFd * shop.markup);
+  }
+  const maintenanceFd = bill > 0 ? bill + salesTaxOn(w, bill) : 0;
+  // Expected repairs: the leg driven last at its grades' odds, the miles before it (a load's empty leg) at theirs.
+  const perMi = expectedRepairPerMile(cfg, truck) * (c ? managerBreakdownMult(w, c) : 1);
+  let repairsFd = 0;
+  if (perMi > 0 && driven > 0) {
+    const odds = (route: Route | null | undefined, mi: number): number => (tr.enabled && route && mi > 0 ? 1 + tr.breakdownPerMountainShare * (routeTerrain(w.net.roads, route, tr).mountainMi / mi) : 1);
+    const lastMi = leg.pickupRoute !== undefined ? leg.loadedMi : driven;
+    const listRepair = perMi * (lastMi * odds(leg.route, leg.legMi) + (driven - lastMi) * odds(leg.pickupRoute, driven - lastMi));
+    const priced = listRepair * (cfg.businesses.enabled ? cfg.businesses.roadService.npcMarkup : 1);
+    repairsFd = priced + salesTaxOn(w, priced);
+  }
+  const tollsFd = leg.route && leg.route.miles > 0 && leg.legMi > 0 ? leg.route.tollFd * Math.min(1, leg.legMi / leg.route.miles) * Math.min(1, driven / leg.legMi) : 0;
+  const drawFd = Math.min(cost.wages, ownerDrawFd(w, { driverId: truck.driverId ?? 0, coDriverId: truck.coDriverId ?? 0, wagePerMile: truck.wagePerMile, trailer: truck.trailer }, driven));
+  const wagesFd = cost.wages - drawFd;
+  return { fuelFd, gallons, fuelTaxFd, maintenanceFd, repairsFd, tollsFd, wagesFd, drawFd, totalFd: fuelFd + fuelTaxFd + maintenanceFd + repairsFd + tollsFd + wagesFd };
+}
+
+/**
+ * A load as the ledger settles it (legCash): the empty run of `dhMi` from where the truck stands (`truck.place`) to the
+ * pickup and the loaded miles, settled together at delivery with the maintenance billed at the load's origin; the loaded
+ * leg is the load's route between its places, `load.miles` long. The ledger posts the climb and the tolls of the leg
+ * driven last, so the empty leg's own tolls and climb are not in it.
+ */
+export function loadLegCash(w: World, truck: LegTruck, load: Load, dhMi: number, price: number = fuelPrice(w)): LegCash {
+  const route = placeRoute(w, load.originPlace, load.destPlace);
+  const pickupRoute = truck.place !== undefined && dhMi > 0 && truck.place !== load.originPlace ? placeRoute(w, truck.place, load.originPlace) : null;
+  return legCash(w, truck, { emptyMi: dhMi, loadedMi: load.miles, route, legMi: load.miles, pickupRoute, billHub: load.origin }, price);
 }
 
 /**
