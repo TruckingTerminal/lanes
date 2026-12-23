@@ -625,6 +625,7 @@ function choose(name: string, hub: string, start: StartKind, look: "m" | "f" = "
     // A small fleet's dispatcher runs from the start (no first bid by hand to wait for), so it starts at Day a minute.
     S.speed = start === "fleet" ? 2 : 1;
     firstBidSped = start === "fleet";
+    S.firstLoadPace = !firstBidSped;
     // The arrival opens where the player lands (S1): the Truck tab, the sheet at half, Julia's arrival line.
     setTab("fleet");
     S.sheet = "half";
@@ -975,6 +976,7 @@ function loop(now: number): void {
   const t = S.test;
   if (t && S.game === t && !firstBidSped && t.player?.firstHandBidDay !== null && t.player) {
     firstBidSped = true;
+    S.firstLoadPace = false;
     // Client batch 8e item 74 (QA: "the clock changes speed by itself"): the first load by hand runs at a day a minute,
     // by design (the truck's first run, watched), and now it says so.
     if (S.speed === 1) {

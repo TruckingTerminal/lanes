@@ -1,22 +1,23 @@
 import type { EconomyConfig, Equipment } from "@lanes/config";
-import { crewed, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ordersWaitForHand, windowsOn, type Company, type Staff, type Truck, type World } from "@lanes/engine";
+import { crewed, handReachMi, NEW_TRUCK, MANUAL_BID_MAX_DEADHEAD_MI, ordersWaitForHand, windowsOn, type Company, type Staff, type Truck, type World } from "@lanes/engine";
 import { shutsBeforeRound } from "../bidrail.js";
 import { bidRange, boardRows, type BoardRow } from "../board.js";
 import { exitsFor } from "../exits.js";
 import { fdFull, hhmm, pct as pctOf } from "../format.js";
 import { GAME_CONFIG } from "../game.js";
-import type { HelpKey } from "../helplines.js";
+import { isHelpKey, type HelpKey } from "../helplines.js";
 import { intelRows } from "../intel.js";
 import { limitsShown } from "../limitsui.js";
 import { lensOn } from "../marketlens.js";
 import { worldMark } from "../onboard.js";
 import { reserveCard } from "../reserveui.js";
 import { canRival, readKept } from "../rivals.js";
-import { bumpData, isPhone, myTrucks, S, setTab } from "../state.js";
-import { navOf, tabOpen, type Tab } from "../tabs.js";
+import { bumpData, isPhone, myTrucks, S, setTab, SPEEDS } from "../state.js";
+import { navOf, tabDef, tabOpen, type Tab } from "../tabs.js";
 import { tabLocked } from "../tutorial.js";
 import { choosing, ringedHubs } from "../ui/ChooseHub.js";
-import { floorItems, type Floor } from "../ui/panels/Showroom.js";
+import { buyRoom, floorItems, payWay, type Floor, type FloorItem } from "../ui/panels/Showroom.js";
+import { buyingNew } from "../figures.js";
 import { boardable } from "../windowsui.js";
 import { placeOf } from "./places.js";
 
@@ -58,8 +59,30 @@ export interface Ctx {
 export type Words = string | ((x: Ctx) => string);
 /** Julia's face for a step (her portrait's moods). */
 export type Mood = "idle" | "wave" | "point" | "laugh";
+/**
+ * One control among several that share a help key, told apart by the word the screen gives it (its `data-help-arg`): More's
+ * tiles carry their screen's name, `"more.soon@Business"`. Made with `keyAt(key, arg)`; the guard test holds its key to the
+ * help registry.
+ */
+export type KeyAt = `${string}@${string}`;
 /** The control a step points at, by its help key; with several, the first one on screen wins (a card or a table row). */
-export type Target = HelpKey | readonly HelpKey[];
+export type Target = HelpKey | KeyAt | readonly (HelpKey | KeyAt)[];
+
+/** A key and the word that picks one control among those sharing it: `keyAt("more.soon", "Business")`. */
+export const keyAt = (key: HelpKey, arg: string): KeyAt => `${key}@${arg}`;
+/** The help key of a target's entry (`"more.soon@Business"` gives `"more.soon"`). */
+export const keyOf = (k: string): HelpKey => k.split("@")[0] as HelpKey;
+/** The word an entry picks its control by, or null for a plain key. */
+export const argOf = (k: string): string | null => (k.includes("@") ? k.slice(k.indexOf("@") + 1) : null);
+/**
+ * One screen's tile on More, whichever way it is drawn now: open (`more.tile.<tab>`), not open yet (`more.soon`) or shut
+ * until the first load (`more.tileShut`), each for that screen's tile alone. `show(moreTile("business"), ...)`.
+ */
+export function moreTile(tab: Tab): readonly (HelpKey | KeyAt)[] {
+  const label = tabDef(tab)?.label ?? tab;
+  const own = `more.tile.${tab}`;
+  return [...(isHelpKey(own) ? [own] : []), keyAt("more.soon", label), keyAt("more.tileShut", label)];
+}
 
 // --- Pictures: drawn as inline SVG in the game's palette (school/Picture.tsx) ---------------------------------------
 
@@ -234,11 +257,46 @@ export const worked = (rows: WorkedPic["rows"], total?: WorkedPic["total"], capt
 /** Figures as the game writes them: `fig.pct(0.03)` "3%", `fig.fd(1234.5)` "1,235", `fig.hour(6)` "06:00". */
 export const fig = {
   pct: (x: number): string => pctOf(x),
+  /** A share as a percent to one decimal where it has one: `fig.pct1(0.015)` "1.5%", `fig.pct1(0.03)` "3%". */
+  pct1: (x: number): string => `${Math.round(x * 1000) / 10}%`,
   fd: (x: number): string => fdFull(x),
   hour: (h: number): string => hhmm(h * 60),
   /** A plain whole number with separators. */
   n: (x: number): string => fdFull(x),
 };
+
+// --- The clock: read, never set -----------------------------------------------------------------------------------
+
+/** The game's clock as the player sees it now, for a lesson's words. Read only: nothing here can change its speed. */
+export interface ClockView {
+  /** "live": the shared world, whose clock never stops; "test": a test world with its own speeds; "none": no world yet. */
+  world: "live" | "test" | "none";
+  /** The clock is moving now (the live world always; a test world unless paused or stopped). */
+  running: boolean;
+  /** The speed's name as the top bar gives it ("Paused", "Live pace", "Day a minute", "Day in 6 s", "Day in 2 s"). */
+  pace: string;
+  /** Real seconds a game day takes at this speed; null while it stands still. */
+  secondsPerDay: number | null;
+  /**
+   * A test world at Live pace whose first load by hand is still to come: that load (booked or bid on) sets the clock to
+   * Day a minute, so the player can watch it roll.
+   */
+  firstLoadSpeedsUp: boolean;
+  /** The speed the first load by hand sets, by name ("Day a minute"). */
+  firstLoadPace: string;
+}
+const FIRST_LOAD_SPEED = 2;
+/** The clock now: `clock(x).running`, `clock(x).pace`. */
+export function clock(x: Ctx): ClockView {
+  const firstLoadPace = SPEEDS[FIRST_LOAD_SPEED]!.label;
+  const perDay = (hps: number): number | null => (hps > 0 ? 24 / hps : null);
+  if (!x.w) return { world: "none", running: false, pace: SPEEDS[0]!.label, secondsPerDay: null, firstLoadSpeedsUp: false, firstLoadPace };
+  if (x.live) return { world: "live", running: true, pace: SPEEDS[1]!.label, secondsPerDay: perDay(SPEEDS[1]!.hoursPerSec), firstLoadSpeedsUp: false, firstLoadPace };
+  const sp = SPEEDS[S.speed] ?? SPEEDS[0]!;
+  const broken = !!(S.game as { broken?: unknown } | null)?.broken;
+  const running = sp.hoursPerSec > 0 && !broken;
+  return { world: "test", running, pace: running ? sp.label : SPEEDS[0]!.label, secondsPerDay: running ? perDay(sp.hoursPerSec) : null, firstLoadSpeedsUp: S.firstLoadPace && S.speed === 1, firstLoadPace };
+}
 
 // --- Openers -------------------------------------------------------------------------------------------------------
 
@@ -631,6 +689,57 @@ export const go = {
       return true;
     },
   }),
+  /**
+   * The hiring hall on Staff with one role's list shown ("driver", "dispatcher", "manager", "poach": Hire away), as a press
+   * on its filter shows it. False while Staff is shut. The role isn't put back at Leave (Staff starts on drivers each time
+   * it opens).
+   */
+  hall: (role: "driver" | "dispatcher" | "manager" | "poach"): Opener => ({
+    id: `hall:${role}`,
+    screen: "staff",
+    open: (x) => {
+      if (!tabFree(x, "staff")) return false;
+      openTab("staff");
+      S.hallRole = role;
+      bumpData();
+      return true;
+    },
+  }),
+  /**
+   * The Dealer on the first truck a purchase loan is offered for (the lot, the listings, then new rigs; or the floor named),
+   * shown with the loan picked as a press on Loan shows it: the loan's buy button (shop.buyLoan) and its terms
+   * (shop.loanTerms), `folds` opened. Nothing is bought or ordered. False with no truck a loan is offered for.
+   */
+  dealerLoan: (floor?: Floor, ...folds: HelpKey[]): Opener => ({
+    id: `dealerLoan:${floor ?? ""}:${folds.join(",")}`,
+    screen: "market",
+    unfold: folds,
+    open: (x) => {
+      if (!x.w || !x.c || !tabFree(x, "market")) return false;
+      const it = loanItem(x.w, x.c, floor);
+      if (!it) return false;
+      S.dealerFocus = it.id;
+      S.buyMode = "loan";
+      openTab("market");
+      bumpData();
+      return true;
+    },
+  }),
+  /** The Dealer's lease floor on another carrier's lease offer (its Take the lease, shop.leaseTake). False with none on offer. */
+  leaseOffer: (...folds: HelpKey[]): Opener => ({
+    id: `leaseOffer:${folds.join(",")}`,
+    screen: "market",
+    unfold: folds,
+    open: (x) => {
+      if (!x.w || !x.c || !tabFree(x, "market")) return false;
+      const it = floorItems(x.w, x.c).lease.find((i) => i.kind === "offer");
+      if (!it) return false;
+      S.dealerFocus = it.id;
+      openTab("market");
+      bumpData();
+      return true;
+    },
+  }),
   /** The key's own place, as the kit's table says (school/places.ts): the opener and the condition its control shows on. */
   to: (key: HelpKey): Opener => ({
     id: `to:${key}`,
@@ -648,6 +757,23 @@ export const go = {
     },
   }),
 };
+
+/**
+ * The first truck on the Dealer's floors a purchase loan is offered for, as the Dealer reads its way to pay (Dealer.tsx): a
+ * used lot rig, another company's listing or a new rig (new rigs only with assets on: else one order in cash).
+ */
+export function loanItem(w: World, c: Company, floor?: Floor): FloorItem | null {
+  const items = floorItems(w, c);
+  const { onLease } = buyRoom(w, c);
+  const floors: Floor[] = floor ? [floor] : ["lot", "listing", "new"];
+  for (const f of floors)
+    for (const it of items[f]) {
+      if (!(it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled))) continue;
+      const way = payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, it.block, "loan", it.shown ? buyingNew(w, it.shown.route, it.shown.spec, it.price) : undefined);
+      if (way.loanOn && way.mode === "loan") return it;
+    }
+  return null;
+}
 
 /** Each tab's screen, by its note's key (help/screens.ts), where the screen draws its "?". */
 const TAB_SCREEN: Partial<Record<Tab, string>> = {

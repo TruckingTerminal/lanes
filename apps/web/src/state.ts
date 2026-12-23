@@ -131,6 +131,12 @@ export const S = {
   /** The confirm card open now (R6, ui/Confirm.tsx), and when it opened (its confirm is inert for ui.tapSettleMs). */
   /** The Dealer's row to bring into view when it next draws (the first-truck card's "See it", client batch 8a item 57). */
   dealerFocus: null as string | null,
+  /** The Dealer's way to pay to show when it next draws ("loan": the loan's button and its terms), taken once (school/kit.ts go.dealerLoan). */
+  buyMode: null as null | "cash" | "loan",
+  /** The hiring hall's role to show when Staff next draws, taken once (school/kit.ts go.hall). */
+  hallRole: null as null | "driver" | "dispatcher" | "manager" | "poach",
+  /** A test world's clock goes to Day a minute at the player's first load by hand (main.tsx): true until that has happened. */
+  firstLoadPace: false,
   confirm: null as null | import("./ui/Confirm.js").ConfirmSpec & { openedAt: number; swap: boolean; tab: string; anchor?: { top: number; left: number } },
   /** dispatcher.limits: the switch-on sheet open now (ui/LimitsUI.tsx), by the real time it opened (its form's key). */
   limitsSheet: null as number | null,
@@ -242,6 +248,7 @@ export const PER_WORLD = [
   "bookedSit", "boardPoster", "boardSortOnce", "boardReachOnce", "bidFirstOnce", "waysOut", "milestone", "confirm", "lastAct", "returnCard", "lastReturn", "poachResults",
   "gapSeen", "cashPlan", "cashed", "brokerSwitch", "lastDriver", "listedCrew", "explain", "whatNow", "iuliiaLine", "intel", "person", "homeNow",
   "delivered", "paidQueue", "payEach", "moneyDot", "invoiceLanes", "following", "result", "selSite", "walkView", "okText", "dealerFocus",
+  "buyMode", "hallRole", "firstLoadPace",
   "declinedCalls", "handHires", "ladder", "hintsSeen", "limitsSheet", "tapConfirm", "tapNote", "note",
 ] as const satisfies readonly (keyof typeof S)[];
 export const KEPT_ACROSS_WORLDS = [

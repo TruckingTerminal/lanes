@@ -7,7 +7,7 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { isHelpKey } from "../src/helplines.js";
 import { S } from "../src/state.js";
 import { COURSES } from "../src/school/catalog.js";
-import { did, go, place, refold, unfoldIn, type Check, type Ctx, type Opener, type Target } from "../src/school/kit.js";
+import { clock, did, fig, go, keyAt, keyOf, moreTile, place, refold, unfoldIn, type Check, type Ctx, type Opener, type Target } from "../src/school/kit.js";
 import { placeOf, places } from "../src/school/places.js";
 import { leaveLesson, running, startLesson } from "../src/school/run.js";
 import { MapView } from "../src/ui/MapRegion.js";
@@ -46,7 +46,7 @@ beforeAll(() => {
 });
 
 // The page state an opener may move, put back after each row (the runner does the same at Leave: run.ts restore).
-const KEEP = ["game", "tab", "sheet", "openLoad", "selTruck", "person", "intel", "guidePage", "limitsSheet", "waysOut", "ladder", "entry", "selHub", "dealerFocus", "ratesEq", "delivered", "paidQueue", "payEach", "result", "cityView"] as const;
+const KEEP = ["game", "tab", "sheet", "openLoad", "selTruck", "person", "intel", "guidePage", "limitsSheet", "waysOut", "ladder", "entry", "selHub", "dealerFocus", "ratesEq", "delivered", "paidQueue", "payEach", "result", "cityView", "buyMode", "hallRole"] as const;
 const bag = S as unknown as Record<string, unknown>;
 const snap = (): Record<string, unknown> => Object.fromEntries(KEEP.map((k) => [k, k === "game" ? bag[k] : structuredClone(bag[k])]));
 const first = snap();
@@ -321,6 +321,9 @@ const RARE = new Map<string, string>([
   ["yard.offerLease", "an owned idle truck beside another"],
   ["econ.read", "a month's economy report out"],
   ["logbook.boost", "the token live with a logbook of the company's own"],
+  ["standing.callOpen", "a first call from a market where the company's standing reached its tier"],
+  ["shop.leaseTake", "another carrier's truck offered for lease"],
+  ["guide.wiki", "a build that links the wiki (a test page has no wiki address)"],
 ]);
 
 describe("the lessons and the table", () => {
@@ -360,6 +363,49 @@ describe("the lessons and the table", () => {
       await settle();
       for (const k of ["tab", "openLoad", "selTruck", "person", "intel", "limitsSheet", "waysOut", "ladder", "ratesEq"] as const) expect(bag[k], k).toEqual(before[k]);
     });
+  });
+});
+
+describe("the kit's figures, words and clock", () => {
+  it("fig.pct1 prints a share to one decimal where it has one; fig.pct stays whole", () => {
+    expect(fig.pct1(0.015)).toBe("1.5%");
+    expect(fig.pct1(0.005)).toBe("0.5%");
+    expect(fig.pct1(0.03)).toBe("3%");
+    expect(fig.pct1(0.1234)).toBe("12.3%");
+    expect(fig.pct(0.015)).toBe("2%");
+  });
+
+  it("a key with its word picks one control, its key a key of the table; More's tile reads open, soon or shut", () => {
+    expect(keyAt("more.soon", "Business")).toBe("more.soon@Business");
+    expect(keyOf("more.soon@Business")).toBe("more.soon");
+    expect(placeOf("more.soon@Business")).toBe(placeOf("more.soon"));
+    const t = moreTile("business");
+    expect(t).toContain("more.tile.business");
+    expect(t).toContain("more.soon@Business");
+    for (const k of t) expect(isHelpKey(keyOf(k)), k).toBe(true);
+  });
+
+  it("the clock reads the speed and changes nothing", () => {
+    const wd = worlds.find((x) => x.name === "a new company, first load locked")!;
+    wd.ready();
+    const speed = S.speed;
+    try {
+      S.speed = 1;
+      S.firstLoadPace = true;
+      const a = clock(ctx());
+      expect(a).toMatchObject({ world: "test", running: true, pace: "Live pace", firstLoadSpeedsUp: true, firstLoadPace: "Day a minute" });
+      expect(a.secondsPerDay).toBeGreaterThan(20_000);
+      S.speed = 2;
+      expect(clock(ctx())).toMatchObject({ running: true, pace: "Day a minute", secondsPerDay: 60, firstLoadSpeedsUp: false });
+      S.speed = 0;
+      expect(clock(ctx())).toMatchObject({ running: false, pace: "Paused", secondsPerDay: null });
+      expect(S.speed).toBe(0);
+      expect(clock({ ...ctx(), live: true })).toMatchObject({ world: "live", running: true });
+      expect(clock({ ...ctx(), w: null, c: null })).toMatchObject({ world: "none", running: false });
+    } finally {
+      S.speed = speed;
+      S.firstLoadPace = false;
+    }
   });
 });
 

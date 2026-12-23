@@ -84,7 +84,7 @@ export const HELP_DESK = {
   "desk.homeMore": "One day more before a driver heads home. More time earning, though tired drivers are slow drivers.",
   "desk.how": "Opens the small print: what each control here does, in full. Bedtime reading, if you run a trucking company.",
   "desk.moreRules": "Opens the rarer rules: the bid price, the region, empty runs and contract tenders.",
-  "desk.bidPct": "Sets where the dispatcher bids, as a percent of the mark named beside it. Lower earns more a load and wins fewer.",
+  "desk.bidPct": "Sets the dispatcher's bid against the mark named beside it. Higher earns more a load and wins fewer; lower wins more.",
   "desk.region": "How far from home the dispatcher may send your trucks. Close keeps them near home; anywhere keeps them busy.",
   "desk.cheapOut": "Lets the dispatcher take a small loss to get a truck out of a town where nothing pays, rather than leave it sitting.",
   "desk.runOrder": "Lets the dispatcher run an idle truck empty to a busier town after it sits a while. Unticked, it waits for you.",

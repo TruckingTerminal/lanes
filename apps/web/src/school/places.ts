@@ -1,4 +1,4 @@
-import { BOOSTABLE, condition, contractOn, logbookCatalogue, tokenLive, crewed, marketPay, offeredContracts, rebuildable, resting, seatBlock, type Company, type Staff, type Truck, type World } from "@lanes/engine";
+import { activeContracts, BOOSTABLE, condition, contractOn, logbookCatalogue, tokenLive, crewed, marketPay, offeredContracts, rebuildable, resting, seatBlock, type Company, type Staff, type Truck, type World } from "@lanes/engine";
 import { boardRows } from "../board.js";
 import { sendTargets, seatHeld } from "../busui.js";
 import { planX, truckPlan } from "../dayplan.js";
@@ -18,7 +18,8 @@ import { moodTerms, payForTarget } from "../people.js";
 import { reserveCard } from "../reserveui.js";
 import { defaultedLoans, loanCure } from "../ruleslines.js";
 import { leasePaidLines, returnLeaseOpens } from "../sitsui.js";
-import { moveGroups, standingShown } from "../standingui.js";
+import { firstCallsFor, moveGroups, standingShown } from "../standingui.js";
+import { slotsLeft } from "../contractsui.js";
 import { isPhone, myTrucks, ownerOf, S, todaysTicker } from "../state.js";
 import { tabOpen, type Tab } from "../tabs.js";
 import { tabLocked } from "../tutorial.js";
@@ -28,7 +29,8 @@ import { callOffTap } from "../ui/panels/Fleet.js";
 import { wikiLinkProps } from "../wikilink.js";
 import { aheadable, boardable, currentRelease, hubLosses, nowNext } from "../windowsui.js";
 import { callView } from "../yourcall.js";
-import { go, loadIs, type Ctx, type Opener, type PersonPick, type TruckPick } from "./kit.js";
+import { go, keyOf, loadIs, loanItem, type Ctx, type Opener, type PersonPick, type TruckPick } from "./kit.js";
+import { floorItems } from "../ui/panels/Showroom.js";
 
 /**
  * The kit's table of places (the writers' table in school-kit-api.md): for each help key a lesson's show step may name,
@@ -180,6 +182,14 @@ function build(): PlaceRow[] {
     { key: "sheet.up", open: go.loadSheet(), when: "a load a free truck can take" },
     { key: "sheet.route", open: go.loadSheet(), when: "a load a free truck can take" },
     { key: "sheet.shipper", open: go.loadSheet(), when: "a load a free truck can take" },
+    { key: "sheet.more", open: go.loadSheet("sheet.more"), when: "a load a free truck can take (its More about this load fold, which go.to opens: the cargo and its value)" },
+    {
+      key: "standing.callOpen",
+      open: go.board(),
+      shows: (x) => has(x, (xc) => standingShown(xc.w, xc.c) && firstCallsFor(xc.w, xc.c).length > 0),
+      when: "a first call from a market where your standing reached its tier, pinned above the board",
+      alt: ["standing.callPass"],
+    },
     { key: "sheet.bid", open: go.sheetWhere(loadIs.biddable), when: "a load a free truck can take, open to bids before its pickup closes" },
     { key: "rail.slider", open: go.sheetWhere(loadIs.biddable), when: "a load a free truck can take, open to bids, with a range to bid in" },
     { key: "rail.mark", open: go.sheetWhere(loadIs.biddable), when: "a load a free truck can take, open to bids, with a range to bid in" },
@@ -297,6 +307,17 @@ function build(): PlaceRow[] {
 
     // --- Contracts and Standing ------------------------------------------------------------------------------------------------
     { key: "contract.how", open: go.fold("company", "company.fold.contracts", "contract.how") },
+    {
+      key: "contract.staff",
+      open: go.fold("company", "company.fold.contracts"),
+      shows: (x) =>
+        has(x, (xc) => {
+          const day = Math.floor(xc.w.t / 1440);
+          return xc.w.cfg.contracts.direct.enabled && slotsLeft(xc.w, xc.c).slots === 0 && !offeredContracts(xc.w, xc.c.id).length && !activeContracts(xc.w, xc.c.id).length && !(xc.c.localBanUntilDay > day);
+        }),
+      when: "no sales rep to carry an offer, and no contract offered or held (inside the Contracts fold, which go.to opens)",
+      alt: ["contract.how"],
+    },
     { key: "contract.sign", open: go.fold("company", "company.fold.contracts"), shows: (x) => has(x, (xc) => offeredContracts(xc.w, xc.c.id).length > 0), when: "a contract offered" },
     { key: "standing.how", open: go.more("standing") },
     { key: "standing.ladder", open: go.more("standing"), shows: (x) => has(x, (xc) => moveGroups(xc.w, xc.c).cards.length > 0), when: "a market where your standing moves" },
@@ -306,7 +327,13 @@ function build(): PlaceRow[] {
     { key: "staff.terms", open: go.more("staff"), shows: (x) => has(x, (xc) => myTrucks().some((t) => openSeat(xc, t))), when: "a truck with an open seat (the terms of a driver for hire)" },
     { key: "staff.role.dispatcher", open: go.more("staff") },
     { key: "staff.role.manager", open: go.more("staff"), when: "managers in the game" },
-    { key: "staff.poach", open: null, alt: ["staff.role.poach"], why: PRIVATE("the hall's Poach choice, staff.role.poach") },
+    {
+      key: "staff.poach",
+      open: go.hall("poach"),
+      anchor: "staff.role.poach",
+      when: "someone skilled at another company to hire away (Hire away's list, which go.to shows; its Offer is shut while every seat is taken)",
+      alt: ["staff.role.poach"],
+    },
     { key: "staff.setPay", open: go.fold("staff", "staff.manage"), shows: (x) => has(x, (xc) => team(xc).length > 0), when: "a hire (inside their Manage fold, which go.to opens)" },
     { key: "staff.seatPick", open: go.fold("staff", "staff.manage"), shows: (x) => someHire(x, hire.seat), when: "a driver who could take an open seat" },
     { key: "staff.coDrive", open: go.fold("staff", "staff.manage"), shows: (x) => someHire(x, hire.team), when: "a driver who could co-drive a truck at its hub" },
@@ -328,9 +355,21 @@ function build(): PlaceRow[] {
     { key: "dealer.fold.facilities", open: go.dealer() },
     { key: "dealer.facility", open: go.dealer(undefined, "dealer.fold.facilities"), anchor: "dealer.fold.facilities", when: "a facility for sale" },
     { key: "dealer.aim", open: go.dealer("new"), anchor: "dealer.floor.new", when: "a truck in view you could set as your next goal" },
-    { key: "shop.buyLoan", open: null, alt: ["shop.buyCash"], why: PRIVATE("the truck's Loan choice") },
-    { key: "shop.loanTerms", open: null, alt: ["shop.buyCash"], why: PRIVATE("the truck's Loan choice") },
-    { key: "shop.order", open: go.dealer("new"), anchor: "dealer.floor.new", when: "a new truck to order (assets on)" },
+    { key: "shop.buyLoan", open: go.dealerLoan(), shows: (x) => has(x, (xc) => loanItem(xc.w, xc.c) !== null), when: "a truck on the floor a purchase loan is offered for (go.to shows it with Loan picked)", alt: ["shop.buyCash"] },
+    { key: "shop.loanTerms", open: go.dealerLoan(), shows: (x) => has(x, (xc) => loanItem(xc.w, xc.c) !== null), when: "a truck on the floor a purchase loan is offered for (its terms' fold, under the loan's button)", alt: ["shop.payLoan", "shop.buyCash"] },
+    {
+      key: "shop.order",
+      open: go.dealer("new"),
+      anchor: "dealer.floor.new",
+      when: "a new truck to order, drawn only with assets off; with assets on (as the game's rules have it now) go.to lands on the new truck's buy button, shop.buyCash or shop.buyLoan, so put them after it in the Target",
+      alt: ["shop.buyCash", "shop.buyLoan"],
+    },
+    {
+      key: "shop.leaseTake",
+      open: go.leaseOffer(),
+      shows: (x) => has(x, (xc) => floorItems(xc.w, xc.c).lease.some((i) => i.kind === "offer")),
+      when: "another carrier's truck offered for lease (go.to shows the first on the lease floor)",
+    },
     { key: "shop.expedite", open: go.dealer("new", "shop.moreWays"), anchor: "dealer.floor.new", when: "a new truck whose wait can be cut (inside More ways, which go.to opens)" },
     { key: "yard.hook", open: go.truck((x, t) => pick.assets(x, t) && t.status === "idle" && t.hub === x.c.homeHub, "truck.moreActions"), anchor: "nav.fleet", when: "an owned truck idle at the home yard, with a spare trailer there" },
     { key: "yard.rent", open: go.truck((x, t) => reachable(pick.assets)(x, t) && t.status === "idle", "truck.moreActions"), anchor: "nav.fleet", when: "an owned idle truck" },
@@ -395,6 +434,7 @@ function build(): PlaceRow[] {
       alt: ["more.soon"],
     },
     { key: "guide.search", open: go.more("guide") },
+    { key: "guide.wiki", open: go.more("guide"), shows: () => wikiLinkProps() !== null, when: "a wiki to link (with none, guide.docs stands in its place)", alt: ["guide.docs"] },
     { key: "guide.docs", open: go.fold("guide", "guide.every"), shows: () => wikiLinkProps() === null, when: "no wiki to link (the wiki's door, guide.wiki, stands in its place)", alt: ["guide.wiki"] },
 
     // --- The first minutes -------------------------------------------------------------------------------------------------
@@ -413,5 +453,6 @@ export function places(): readonly PlaceRow[] {
 /** A key's row, or undefined where the table has none. */
 export function placeOf(key: string): PlaceRow | undefined {
   byKey ??= new Map(places().map((r) => [r.key, r]));
-  return byKey.get(key);
+  // A target's entry that picks one control by its word ("more.soon@Business") has its key's row.
+  return byKey.get(keyOf(key));
 }

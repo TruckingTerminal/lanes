@@ -2,7 +2,8 @@ import { GAME_CONFIG } from "../game.js";
 import { bumpData, isPhone, onWorldReset, S, toast, type SheetStop } from "../state.js";
 import type { Tab } from "../tabs.js";
 import { COURSES, lessonById } from "./catalog.js";
-import { refold, type Ctx, type Lesson, type Step } from "./kit.js";
+import { refold, unfoldIn, type Ctx, type FoldEl, type Lesson, type Step } from "./kit.js";
+import type { HelpKey } from "../helplines.js";
 import { markOf, writeMark } from "./progress.js";
 import { SCHOOL } from "./words.js";
 
@@ -54,6 +55,11 @@ export interface Running {
   starts: Map<number, unknown>;
   /** Whether this step's opener opened its screen (null: the step has none). */
   opened: boolean | null;
+  /**
+   * A do step whose control can't be on screen now (its opener said no, or its look found nothing): the card says the
+   * step's not-here words and Next goes on (the lesson layer sets it, school/LessonCard.tsx).
+   */
+  absent?: boolean;
 }
 
 const R = { list: false, lesson: null as Running | null };
@@ -131,6 +137,7 @@ function enterStep(): void {
   const st = r.lesson.steps[r.step]!;
   const x = ctxNow();
   r.opened = null;
+  r.absent = false;
   if (st.kind === "show" || st.kind === "do") {
     if (st.open) {
       try {
@@ -140,6 +147,7 @@ function enterStep(): void {
       }
     }
     if (st.kind === "do" && !r.starts.has(r.step)) r.starts.set(r.step, st.done.start(x));
+    if (st.kind === "do" && r.opened === false) r.absent = true;
   }
   writeMark(x.w, r.lesson.id, r.step, false);
   bumpData();
@@ -163,7 +171,23 @@ export function stepMet(r: Running, i: number): boolean {
 /** Whether Next is open on the step: a do step waits for its check, or for "Just show me". */
 export function nextOpen(r: Running): boolean {
   const st: Step = r.lesson.steps[r.step]!;
-  return st.kind !== "do" || showingMe(r, r.step) || stepMet(r, r.step);
+  return st.kind !== "do" || showingMe(r, r.step) || stepMet(r, r.step) || !!r.absent;
+}
+
+/** The lesson layer's word on a do step's control: not on screen now (true), or there (false). Read by the card and Next. */
+export function setAbsent(r: Running, step: number, absent: boolean): void {
+  if (R.lesson !== r || r.step !== step || !!r.absent === absent) return;
+  r.absent = absent;
+  bumpData();
+}
+
+/**
+ * Opens a step's folds among the page's summaries, only while that step of that lesson is still under way: a Leave (or
+ * Next) that lands between the layer's looks shuts the folds once, and no late look opens them again.
+ */
+export function unfoldStep(r: Running, step: number, keys: readonly HelpKey[] | undefined, els: Iterable<FoldEl>): number {
+  if (R.lesson !== r || r.step !== step) return 0;
+  return unfoldIn(keys, els);
 }
 
 export function nextStep(): void {
@@ -206,6 +230,9 @@ function restore(o: Origin): void {
   if ("selHub" in o) S.selHub = o.selHub ?? null;
   if (o.ratesEq) S.ratesEq = o.ratesEq;
   if (o.inView && S.game) S.game.inView = o.inView;
+  // A way to pay or a hall's role asked for and not yet drawn (kit.ts go.dealerLoan, go.hall) is dropped.
+  S.buyMode = null;
+  S.hallRole = null;
   refold();
   R.list = o.school;
 }

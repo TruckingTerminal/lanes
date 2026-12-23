@@ -90,7 +90,14 @@ export function Dealer(): JSX.Element {
   const lead = deliveryDays(w);
   const today = Math.floor(w.t / 1440);
   const [, redraw] = useState(0);
-  const [mode, setMode] = useState<PayMode | null>(null);
+  const [picked, setMode] = useState<PayMode | null>(null);
+  // A way to pay asked for once (a lesson's opener, school/kit.ts go.dealerLoan): shown as a press on Cash or Loan shows it.
+  let mode = picked;
+  if (S.buyMode) {
+    mode = S.buyMode;
+    S.buyMode = null;
+    if (mode !== picked) setMode(mode);
+  }
   const [dir, setDir] = useState<"l" | "r" | null>(null);
   const items = floorItems(w, c);
   const all = [...items.lot, ...items.listing, ...items.new, ...items.lease];

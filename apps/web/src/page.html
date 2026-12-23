@@ -2941,6 +2941,12 @@ html[data-motion="calm"] .ngbar { animation: reserve-in 120ms ease-out 1 both; }
 /* A lesson under way (school/LessonCard.tsx): Julia's card over the game, and a spotlight on the real control. The
    spotlight's shadow dims the rest; neither it nor the layer takes a press, so the screen under still scrolls and works. */
 .lessonlayer { position: fixed; inset: 0; z-index: 56; pointer-events: none; }
+/* A sheet over the screen (a Confirm card, an explanation, the dispatcher's switch-on sheet, z 60, its tap-outside layer
+   59): the lesson layer stands over both, so the card's Back, Next and Leave stay in reach; the card keeps to the room above
+   the sheet (its height set on the card), so the sheet's own controls stay in view. */
+.lessonlayer.over { z-index: 62; }
+/* The page's toasts read over a lesson (a press in a do step that starts the clock says so): above its dim and its card. */
+:root:has(.lessonlayer) .toasts { z-index: 64; }
 .schoolspot { position: fixed; border-radius: 6px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(10, 6, 14, 0.5); pointer-events: none; transition: left 120ms ease-out, top 120ms ease-out, width 120ms ease-out, height 120ms ease-out; }
 html[data-motion="still"] .schoolspot { transition: none; }
 .lessoncard { position: fixed; left: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); overflow-y: auto; box-sizing: border-box; display: grid; gap: 8px; padding: 10px 12px 12px; pointer-events: auto; background: var(--bg-panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55); }
@@ -2959,6 +2965,9 @@ html[data-motion="full"] .lessoncard .walkbody { animation: fold-in 200ms var(--
 .dostate { display: grid; gap: 4px; }
 /* Back and Next stay in reach when a long step scrolls. */
 .lessoncard .lessonsteps { position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 8px 12px 12px; background: var(--bg-panel); }
+/* At a phone's width the do step's three buttons share the row: each may wrap its words rather than run past the card. */
+.lessoncard .lessonsteps { flex-wrap: nowrap; }
+.lessoncard .lessonsteps .btn { white-space: normal; text-align: center; line-height: 1.2; min-width: 0; }
 @media (max-width: 899px) {
   .lessoncard { left: 8px; right: 8px; width: auto; bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 46dvh; }
   .lessoncard.at-top { top: calc(48px + env(safe-area-inset-top)); }
@@ -2985,8 +2994,11 @@ html[data-motion="full"] .lessoncard .walkbody { animation: fold-in 200ms var(--
 .barkey li { display: flex; align-items: center; gap: 5px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .worked { border-collapse: collapse; width: 100%; font-size: 13px; }
-.worked th { text-align: left; font-weight: 500; padding: 3px 0; color: var(--text-secondary); }
-.worked td { text-align: right; padding: 3px 0; }
+.worked th { text-align: left; font-weight: 500; padding: 3px 12px 3px 0; color: var(--text-secondary); }
+.worked td { text-align: right; padding: 3px 0 3px 12px; }
+/* A worked figure stays a table at every width (the phone's rule lays other tables out as blocks): a label and its value
+   each keep a column, with room between them. */
+table.worked { display: table; overflow-x: visible; }
 .worked td.plain { color: var(--text-secondary); }
 .worked td.accent { color: var(--accent); }
 .worked tr.total th, .worked tr.total td { border-top: 1px solid var(--border); padding-top: 5px; font-weight: 600; color: var(--text-primary); }

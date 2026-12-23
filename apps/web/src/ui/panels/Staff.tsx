@@ -198,7 +198,14 @@ function Roster(): JSX.Element {
   // moved under the pointer as the pool changed); a row whose person has gone stays, and Hire gets the engine's refusal.
   const driversHeld = useHeldRows();
   const poachHeld = useHeldRows();
-  const [role, setRole] = useState<Role>("driver");
+  const [shownRole, setRole] = useState<Role>("driver");
+  // A role asked for once (a lesson's opener, school/kit.ts go.hall): shown as a press on its filter shows it.
+  let role = shownRole;
+  if (S.hallRole) {
+    role = S.hallRole;
+    S.hallRole = null;
+    if (role !== shownRole) setRole(role);
+  }
   const [all, setAll] = useState(false);
   const byIds = (ids: readonly number[]): StaffT[] => ids.map((id) => w.staff[id - 1]).filter((x): x is StaffT => x !== undefined);
   const poolDrivers = byIds(driversHeld.rows(poolOf(w, "driver").sort((a, b) => value(a) - value(b) || a.id - b.id).slice(0, 10).map((x) => x.id)));

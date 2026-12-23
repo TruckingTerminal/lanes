@@ -9,10 +9,10 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { isHelpKey } from "../src/helplines.js";
 import { S } from "../src/state.js";
 import { COURSES, lessonById } from "../src/school/catalog.js";
-import { course, did, FUTURE_KINDS, FUTURE_LINE, lesson, MAX_STEPS, MAX_WORDS, right, say, show, wrong, ask, type Course, type Ctx, type Lesson, type Words } from "../src/school/kit.js";
+import { course, did, FUTURE_KINDS, FUTURE_LINE, keyOf, lesson, MAX_STEPS, MAX_WORDS, right, say, show, wrong, ask, type Course, type Ctx, type Lesson, type Words } from "../src/school/kit.js";
 import { LessonCard, targetOf } from "../src/school/LessonCard.js";
 import { markOf, SCHOOL_KEY, writeMark } from "../src/school/progress.js";
-import { lessonAddress, lessonInAddress, leaveLesson, nextOpen, running, schoolOpen, setShowMe, startLesson, openSchool, closeSchool, type Running } from "../src/school/run.js";
+import { lessonAddress, lessonInAddress, leaveLesson, nextOpen, running, schoolOpen, setShowMe, startLesson, openSchool, closeSchool, unfoldStep, type Running } from "../src/school/run.js";
 import { School } from "../src/school/School.js";
 import { SCHOOL } from "../src/school/words.js";
 import { planned } from "../src/wiki/outline.js";
@@ -50,7 +50,8 @@ function lessonFaults(l: Lesson, c: Course, xs: readonly Ctx[]): string[] {
     }
   };
   const keys = (i: number, t: string | readonly string[]) => {
-    for (const k of typeof t === "string" ? [t] : t) if (!isHelpKey(k)) at(i, `the key ${k} isn't in the help registry`);
+    // An entry that picks one control by its word ("more.soon@Business") is held to its key.
+    for (const k of typeof t === "string" ? [t] : t) if (!isHelpKey(keyOf(k))) at(i, `the key ${k} isn't in the help registry`);
   };
   l.steps.forEach((st, i) => {
     if (c.future && !FUTURE_KINDS.includes(st.kind)) at(i, `a future season's lesson uses say and ask steps only, not ${st.kind}`);
@@ -272,6 +273,21 @@ describe("the lesson card", () => {
     });
   });
 
+  it("a do step whose control can't be on screen says its not-here words at once, and Next goes on", async () => {
+    const { withMiniDom } = await import("./minidom.js");
+    const st = bid().steps[doAt()]!;
+    const r = runningAt(bid(), doAt(), { absent: true });
+    expect(nextOpen(r)).toBe(true);
+    expect(nextOpen(runningAt(bid(), doAt()))).toBe(false);
+    await withMiniDom((root: MiniEl) => {
+      draw(root, h(LessonCard, { r, x: NO_WORLD }));
+      expect(st.kind === "do" && root.textContent.includes(said(st.showMe.notHere, NO_WORLD))).toBe(true);
+      expect(root.textContent).not.toContain(SCHOOL.waiting);
+      expect(all(root).some((e) => e.getAttribute("data-help") === "school.showMe")).toBe(false);
+      expect(byKey(root, "school.next").getAttribute("data-help-shut")).toBe(null);
+    });
+  });
+
   it("a step's target is the show step's, or the do step's, or its Just show me's", () => {
     const st = bid().steps[doAt()]!;
     expect(st.kind === "do" && targetOf(st, true)).toEqual(st.kind === "do" ? st.showMe.target : null);
@@ -342,6 +358,27 @@ describe("the runner", () => {
     expect(nextOpen(r)).toBe(false);
     setShowMe(true);
     expect(nextOpen(r)).toBe(true);
+  });
+
+  it("a Leave between the layer's looks: no late look opens a fold again", async () => {
+    const { g } = await testWorld();
+    S.game = g as never;
+    startLesson("first-bid", false);
+    const r = running()!;
+    const fold = () => {
+      const details = { localName: "details", open: false };
+      return { details, summary: { localName: "summary", parentNode: details, getAttribute: (k: string) => (k === "data-help" ? "truck.termsFold" : null) } };
+    };
+    const a = fold();
+    expect(unfoldStep(r, r.step, ["truck.termsFold"], [a.summary])).toBe(1);
+    expect(a.details.open).toBe(true);
+    leaveLesson();
+    // Leave shut it; a look that comes after finds the lesson gone and opens nothing.
+    expect(a.details.open).toBe(false);
+    const b = fold();
+    expect(unfoldStep(r, r.step, ["truck.termsFold"], [a.summary, b.summary])).toBe(0);
+    expect(a.details.open).toBe(false);
+    expect(b.details.open).toBe(false);
   });
 
   it("a lesson finished is ticked and stays ticked when taken again", async () => {
