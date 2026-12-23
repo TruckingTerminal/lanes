@@ -2561,6 +2561,19 @@ export const economyConfig = {
       // (dispatcherLimits.ts cheapOutBelow). Off: the readers' floor never goes under break-even. Optional in the type, so
       // a config written before it reads as off.
       ...({ readersFloor: { enabled: false } } as { readersFloor?: { enabled: boolean } }),
+      // cashFloor (human companies the limits bind): a truck its owner drives, whose pay stays with the company
+      // (labor.owner.drawStays), once it has had no load for bookNow.desperation.idleHours on its no-load clock, is priced
+      // by its dispatcher on the load's cash cost in place of the card's break-even: what leaves the company for that load
+      // (fuel and its climb, the fuel tax on those gallons, upkeep and expected repairs by the mile, tolls, a hired
+      // co-driver's pay where any leaves, the lessor's share over the rent credit and the settlement fee), not the
+      // owner's own pay, the weekly insurance bill or the empty run out of the destination (standingOrders.ts
+      // cashBreakEven). Its asks are anchored there, its loads ranked by what they add to cash, and its floor is the lower
+      // of the ordinary floor and the floor on the cash cost, never eased under it (the bid loop, the look, the tenders
+      // and the readers' truckFloor alike). A booking stops the clock, so it is back on the card's break-even once the
+      // truck takes a load. A hired driver's truck and every AI company's are unchanged. The page reads which floor a
+      // truck is on and why (dispatcherFloorBasis) and what a load adds to cash (loadCash). Optional in the type, so a
+      // config written before it reads as off.
+      ...({ cashFloor: { enabled: false } } as { cashFloor?: { enabled: boolean } }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },

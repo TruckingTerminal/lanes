@@ -10,7 +10,7 @@ import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
 import { payCompany } from "./solvency.js";
-import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, floorRate, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
+import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, basisFloor, cashBreakEven, cashFloorOn, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
 import { bookNowFirstOn, lookAfterRoundOn, lookLine, waitLine, waitSinceAt, fairTurnOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtNextRound, sitsAtRoundInHand, teamOf, type PayingMoves, type SitsAt } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
@@ -509,6 +509,7 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
   const at = plan.at;
   if (draw !== null && draw()) return null;
   const desperate = desperation(w, company, at);
+  const cash = lim && cashFloorOn(w, company, truck); // dispatcher.limits.cashFloor
   const want = order.breakEvenPlusPct * (1 - desperate);
   const home = homePlan(w, company, truck, plan);
   if (home.none) return null; // labor.dueHomePlan: due, and home: nothing leaves home
@@ -545,8 +546,11 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
       if (!planMakes(w, truck, plan, load)) continue; // never what the truck can't make (canMake)
       if (lim && !placeEndsInRegion(w, company, at.place, load.destPlace)) continue; // dispatcher.limits, rule 3 (on towns), after the home rules
       // dispatcher.limits, rule 1: the card's break-even, no noise; off, the dispatcher's noisy read.
-      const be = lim ? trueBreakEven(w, at, load, dh, placeToll(w, at.place, load.originPlace), team.foresightDays, team.reloadWeight, fuel) : estimateBreakEven(w, at, load, dh, fuel, team);
-      const fl = floorRate(w, load, be, floor, desperate, below);
+      const card = lim ? trueBreakEven(w, at, load, dh, placeToll(w, at.place, load.originPlace), team.foresightDays, team.reloadWeight, fuel) : estimateBreakEven(w, at, load, dh, fuel, team);
+      // dispatcher.limits.cashFloor: a truck on the cash basis prices on the load's cash cost (standingOrders.ts basisFloor).
+      const cashBe = cash ? cashBreakEven(w, at, load, dh, placeToll(w, at.place, load.originPlace), fuel) : undefined;
+      const be = cashBe ?? card;
+      const fl = basisFloor(w, load, card, cashBe, floor, desperate, below);
       // dispatcher.limits.bookNowFirst (ruling 1 rules 2 and 3): the truck's floor, eased as the bids' floor is, times
       // (1 + the order's own margin); off, the order's margin over break-even (eased) or the floor, the larger.
       // dispatcher.limits.readyWaitFloor: plus the wait for a load ready on a later day (standingOrders.ts

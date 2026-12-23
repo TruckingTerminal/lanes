@@ -5,7 +5,7 @@ import { fuelPrice, ownerDrawFd } from "./economics.js";
 import { clearsNear } from "./freight.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { answerClocks, desperation, desperationAt, dispatcherMayTake, floorRate, homePlan, homeTakes, nextRoundView, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
+import { answerClocks, basisFloor, cashBreakEven, cashFloorOn, desperation, desperationAt, dispatcherMayTake, homePlan, homeTakes, nextRoundView, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
 import type { RoundView } from "./contracts.js";
 import { emptyRunCost } from "./trips.js";
 import type { Company, Load, StandingOrder, Truck } from "./types.js";
@@ -219,10 +219,15 @@ function pastLimit(w: World, c: Company, from: number, to: number, limitMi: numb
  * company (readersFloorOn), the dispatcher's own floor: with the floor order's cheapOut ticked, eased under break-even
  * toward a better market by cheapOutShare × desperation (dispatcherLimits.ts cheapOutBelow), as the bid loop
  * (standingOrders.ts priceLoad), the look (board.ts lookPick) and the tenders ease it; off, never under break-even.
+ * dispatcher.limits.cashFloor: read for the truck as it stands (no `desperate` given) with the truck on the cash basis
+ * (standingOrders.ts cashFloorOn), the lower of that and the floor on the load's cash cost from where it stands
+ * (basisFloor), as the bid loop, the look and the tenders read it; a reading at the owner's own pick (`desperate` given)
+ * stays on break-even.
  */
-export function truckFloor(w: World, c: Company, at: Truck, load: Load, be: number, desperate: number = desperation(w, c, at)): number {
+export function truckFloor(w: World, c: Company, at: Truck, load: Load, be: number, desperate?: number): number {
   const floor = c.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
-  return floorRate(w, load, be, floor, desperate, readersFloorOn(w, c) ? cheapOutBelow(w, floor) : 0);
+  const cashBe = desperate === undefined && cashFloorOn(w, c, at) ? cashBreakEven(w, at, load, emptyMiles(w, c, at.place, load.originPlace), placeToll(w, at.place, load.originPlace)) : undefined;
+  return basisFloor(w, load, be, cashBe, floor, desperate ?? desperation(w, c, at), readersFloorOn(w, c) ? cheapOutBelow(w, floor) : 0);
 }
 
 /**

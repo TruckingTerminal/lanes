@@ -8,7 +8,7 @@ import { clamp, fmtInt, fscPerMile, fuelPrice } from "./economics.js";
 import { laneDestWeights, reloadFactor } from "./freight.js";
 import { dispatchProfile, salesContracts, salesRatePremium } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { desperation, floorRate, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
+import { basisFloor, cashBreakEven, cashFloorOn, desperation, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
 import { cheapOutBelow, figures, laneOf, limitsOn, logDispatch, orderEmptyMi, passedThisRound } from "./dispatcherLimits.js";
 import { busiestLane, declineFirstCall, scorecard, standingIndex, standingOn, standingStats } from "./standing.js";
 import { canMake, windowsOn } from "./windows.js";
@@ -650,8 +650,11 @@ export function autoTenders(w: World): { company: Company; load: Load; truck: Tr
       if (load.latestPickupT !== undefined && windowsOn(w) && !canMake(w, truck, load).ok) continue; // delivery windows: one it can make
       let be: number | undefined;
       if (lim) {
-        be = trueBreakEven(w, truck, load, dh, placeToll(w, truck.place, load.originPlace), team.foresightDays, team.reloadWeight);
-        const least = floorRate(w, load, be, floor, desperation(w, company, truck), cheapOutBelow(w, floor));
+        const card = trueBreakEven(w, truck, load, dh, placeToll(w, truck.place, load.originPlace), team.foresightDays, team.reloadWeight);
+        // dispatcher.limits.cashFloor: a truck on the cash basis is judged on the load's cash cost (standingOrders.ts basisFloor).
+        const cashBe = cashFloorOn(w, company, truck) ? cashBreakEven(w, truck, load, dh, placeToll(w, truck.place, load.originPlace)) : undefined;
+        be = cashBe ?? card;
+        const least = basisFloor(w, load, card, cashBe, floor, desperation(w, company, truck), cheapOutBelow(w, floor));
         const limit = !placeEndsInRegion(w, company, truck.place, load.destPlace) ? "region" : rate < least ? "floor" : null; // rules 3, then 1 and 2
         if (limit !== null) {
           if (!refused || dh < refused.dh) refused = { truck, dh, be, least, limit };
