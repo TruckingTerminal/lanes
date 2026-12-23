@@ -144,7 +144,7 @@ export const SCREEN_NOTES = {
   // The fees (token.fees): the Fees page and the sheet when a fee goes unpaid (ui/panels/Fees.tsx, ui/FeeNotice.tsx).
   fees: {
     name: "Fees",
-    what: "Your authority's running cost: a weekly fee, the same for every company, and a one-off fee to file it.",
+    what: "Your authority's running cost: a weekly fee, the same for every company, and a fee to file it.",
     does: "See the bill and its day, pay it or pay weeks ahead, and file when you want more trucks.",
     first: "Find the day your first bill falls due. Nothing is paid until you press.",
   },

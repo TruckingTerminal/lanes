@@ -401,7 +401,7 @@ export function DispatcherCard(): JSX.Element {
       <div class="stack deskctls" onInput={live} onChange={live}>
         <div class="seg deskstyles" role="group" aria-label={DESK.styleTitle}>
           {styles.map((x) => (
-            <Btn key={x.id} sm on={styleOn === x.id} onClick={() => pickStyle(x)} help={STYLE_HELP[x.id]}>
+            <Btn key={x.id} sm on={styleOn === x.id} onClick={() => pickStyle(x)} help={STYLE_HELP[x.id]} act="set_standing_orders">
               <span class="deskstylename">{DESK.style[x.id]}</span>
               <span class="deskstylefig">{DESK.styleFigs(`+${x.floor}%`, fdFull(x.dh))}</span>
             </Btn>
@@ -439,9 +439,9 @@ export function DispatcherCard(): JSX.Element {
           <div class="deskctlhead">
             <span class="deskname">{DESK.home}</span>
             <span class="row deskstep">
-              <Btn label={DESK.less(DESK.home)} help="desk.homeLess" onClick={() => put("o-home-after", Math.max(1, homeDays - 1))}>−</Btn>
+              <Btn label={DESK.less(DESK.home)} help="desk.homeLess" act="set_standing_orders" onClick={() => put("o-home-after", Math.max(1, homeDays - 1))}>−</Btn>
               <input type="number" id="o-home-after" {...help("desk.homeAfter")} min="1" max="365" aria-label={DISPATCHER.homeAfter} defaultValue={text("o-home-after", f0.homeAfter)} onFocus={selectOnFocus.onFocus} onMouseUp={selectOnFocus.onMouseUp} onBlur={selectOnFocus.onBlur} />
-              <Btn label={DESK.moreOf(DESK.home)} help="desk.homeMore" onClick={() => put("o-home-after", Math.min(365, homeDays + 1))}>+</Btn>
+              <Btn label={DESK.moreOf(DESK.home)} help="desk.homeMore" act="set_standing_orders" onClick={() => put("o-home-after", Math.min(365, homeDays + 1))}>+</Btn>
             </span>
           </div>
           <p class="small deskfx" key={`h${homeDays}`}>{DESK.homeFx(homeDays, restDays)}</p>

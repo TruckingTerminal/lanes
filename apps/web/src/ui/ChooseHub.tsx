@@ -8,7 +8,7 @@ import { cls, fd } from "../format.js";
 import { FLEET_START_EXTRA_FD, GAME_CONFIG, type StartKind } from "../game.js";
 import { H } from "../handlers.js";
 import { clearsNear, rateShown } from "../board.js";
-import { allThin, hubFacts, moodLine, youngMarketLine, rankStarters, seasonReading } from "../hubcard.js";
+import { allFine, allThin, hubFacts, moodLine, youngMarketLine, rankStarters, seasonReading } from "../hubcard.js";
 import { iuliiaFirst, iuliiaFirstOver } from "../iuliia.js";
 import { bumpData, clockMin, isPhone, S, TEST_BUILD, useData, type EntryStage } from "../state.js";
 import { Btn, Card } from "./bits.js";
@@ -164,14 +164,16 @@ function HubPick({ hub, i }: { hub: number; i: number }): JSX.Element {
 
 function Home(): JSX.Element {
   const w = S.game!.w;
-  // Where none of the three reads more than thin (hubcard.ts allThin), she says so in place of "I checked".
+  // Where none of the three reads more than thin (hubcard.ts allThin), she says so in place of "I checked"; where they are
+  // mixed, some under good (allFine), she says they are the best there is, without "I checked".
   const thin = allThin(w, ringedHubs());
+  const fine = !thin && allFine(w, ringedHubs());
   // Behind her chevron: the intro's beats, the rings' rule and the country's reading, as she used to say them.
   const more = [...FIRST_ENTRY.intro, thin ? FIRST_ENTRY.homeThin : FIRST_ENTRY.home, ...[moodLine(w), youngMarketLine(w)].filter((x): x is string => !!x)];
   return (
     <>
     <NoteHead id="hub.three" />
-    <Say line={thin ? FIRST_ENTRY.pickThin : FIRST_ENTRY.pick} more={more}>
+    <Say line={thin ? FIRST_ENTRY.pickThin : fine ? FIRST_ENTRY.pick : FIRST_ENTRY.pickMixed} more={more}>
       <div class="hubpicks">
         {ringedHubs().map((i, n) => (
           <HubPick key={i} hub={i} i={n} />

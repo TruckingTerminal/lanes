@@ -1,5 +1,6 @@
 import {
   businessesOf,
+  capitalHeld,
   companyAccount,
   dayOf,
   facilitiesOf,
@@ -16,6 +17,7 @@ import {
   feePrepayRoom,
   feePriceUsd,
   feeRecord,
+  feeShut,
   feeState,
   feeWeekBill,
   feeWeekDays,
@@ -351,12 +353,20 @@ export function backWait(w: World, v: FeeView): BackWait {
   if (b.now) return { kind: "now" };
   const c = v.carrier;
   const today = dayOf(w.t, w.cfg);
-  const bro = woundUpBrokerage(w, c);
-  const listed = lotListings(w).filter((l) => l.sellerId === c.id || (bro !== null && l.sellerId === bro.id)).length;
-  const holds = liquidationHolds(w, c) || (bro !== null && bro.liquidatingSince !== null && liquidationHolds(w, bro)) || listed > 0;
+  const { listed, holds } = windingHolds(w, c);
   const since = c.liquidatingSince;
   const waited = since !== null && today - since >= w.cfg.insolvency.restartAfterDays;
   return waited && holds ? { kind: "trucks", listed } : { kind: "date", day: b.day, holds };
+}
+
+/**
+ * What a closed company's wind-up still holds (liquidationHolds for itself and the brokerage wound up with it), with its
+ * listings still open on the lot counted; read whether or not it may come back.
+ */
+export function windingHolds(w: World, c: Company): { listed: number; holds: boolean } {
+  const bro = woundUpBrokerage(w, c);
+  const listed = lotListings(w).filter((l) => l.sellerId === c.id || (bro !== null && l.sellerId === bro.id)).length;
+  return { listed, holds: liquidationHolds(w, c) || (bro !== null && bro.liquidatingSince !== null && liquidationHolds(w, bro)) || listed > 0 };
 }
 
 /** The person's brokerage wound up with its carrier at a fee closure (the engine's fee account keeps it), else null. */
@@ -374,6 +384,8 @@ export function woundUpBrokerage(w: World, c: Company): Company | null {
  */
 export interface BrokerageAt {
   name: string;
+  /** Stopped: whether its cash may move to the carrier now (the engine's capitalHeld). */
+  canMove: boolean;
   /** Its cash now, and its loads still on the road. */
   cashFd: number;
   openLoads: number;
@@ -385,7 +397,7 @@ export function brokerageAt(w: World, c: Company): BrokerageAt | null {
   const closed = noticeState(w, c) === "closed";
   const b = closed ? woundUpBrokerage(w, c) : c.partnerId !== undefined ? (w.companies[c.partnerId - 1] ?? null) : null;
   if (!b || b.role !== "broker" || b.human !== true || b.retiredDay !== undefined) return null;
-  return { name: b.name, cashFd: w.ledger.balance(companyAccount(b.id)), openLoads: Math.max(0, b.openBrokerLoads), woundUp: closed };
+  return { name: b.name, canMove: capitalHeld(w, b) === null, cashFd: w.ledger.balance(companyAccount(b.id)), openLoads: Math.max(0, b.openBrokerLoads), woundUp: closed };
 }
 
 /**
@@ -396,6 +408,24 @@ export function brokerageAt(w: World, c: Company): BrokerageAt | null {
 export function backWith(w: World, v: FeeView): { cashFd: number; judgmentFd: number } {
   return { cashFd: v.cashFd, judgmentFd: v.carrier.judgmentFd ?? 0 };
 }
+
+/**
+ * Whether a closed company is shut (the engine's feeShut): its wind-up over and what it held forfeited. Until then what it
+ * holds is still to be forfeited at the shut.
+ */
+export const feeIsShut = (w: World, v: FeeView): boolean => v.state === "closed" && feeShut(w, v.carrier);
+
+/** A brokerage wound up with its carrier comes back with no licence stake where staking is on (token.staking). */
+export const stakingOn = (w: World): boolean => w.cfg.token.staking?.enabled === true;
+
+/** The free path's lease deposit toward a first truck starts again after a comeback (freeEntry.leases.byValue). */
+export const leaseDepositOn = (w: World): boolean => {
+  const b = w.cfg.freeEntry.leases.byValue;
+  return b.enabled && b.depositToPurchase;
+};
+
+/** An FD figure that may be below zero, with the minus the page prints: "−500". */
+export const fdSigned = (x: number): string => (x < -0.005 ? `−${fdc(-x)}` : fdc(x));
 
 /** The stop's lists say what the company has that a stop touches: places that serve others (a business or facility of its own). */
 export function ownsPlaces(w: World, c: Company): boolean {

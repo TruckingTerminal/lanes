@@ -24,6 +24,7 @@ import { moving } from "../../motion.js";
 import { busRowLine, rideWords, riderLine, ridingToSeat, seatHeld, sendTargets } from "../../busui.js";
 import { useHeldRows } from "../fields.js";
 import { help } from "../../helplines.js";
+import { feeShutFor } from "../feeshut.js";
 import { dispatchTrade, heldHireLines, homeFirst } from "../../ruleslines.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
@@ -179,6 +180,7 @@ function Roster(): JSX.Element {
   const trucks = myTrucks();
   const operating = trucks.filter((t) => t.status !== "parked" && t.status !== "listed").length;
   const prof = dispatchProfile(w, c, operating);
+  const autoShut = feeShutFor("set_auto_staff");
   const team = w.staffByCompany.get(c.id) ?? [];
   const owner = team.find((s) => s.owner);
   const kindOrder = (k: StaffT["kind"]): number => ["driver", "dispatcher", "opsManager", "maintManager", "salesRep", "securityManager", "ceo"].indexOf(k) >>> 0;
@@ -822,7 +824,14 @@ function Roster(): JSX.Element {
         />
         <p class="muted small">Your bids by hand aren't limited by any of this.</p>
         <label class="row switchrow">
-          <input type="checkbox" checked={c.autoStaff} {...help("staff.autoStaff")} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} /> {STAFF.autoStaffTick(w.cfg.labor.managers.enabled)}
+          {/* While the fees refuse set_auto_staff (the company closed for fees) the box is shut beforehand with their words,
+              aria-disabled and still in the keyboard's reach (ui/feeshut.ts), as a Switch with `act` is. */}
+          {autoShut ? (
+            <input type="checkbox" checked={c.autoStaff} aria-disabled="true" {...help("staff.autoStaff", { shut: autoShut })} onClick={(ev) => ev.preventDefault()} />
+          ) : (
+            <input type="checkbox" checked={c.autoStaff} {...help("staff.autoStaff")} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} />
+          )}{" "}
+          {STAFF.autoStaffTick(w.cfg.labor.managers.enabled)}
         </label>
       </details>
       <details class="fold mfold">

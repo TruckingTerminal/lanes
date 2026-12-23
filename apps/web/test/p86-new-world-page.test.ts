@@ -13,7 +13,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
 import { helpLine } from "../src/helplines.js";
-import { allThin, seasonMeasure, shippersPost } from "../src/hubcard.js";
+import { allFine, allThin, seasonMeasure, shippersPost } from "../src/hubcard.js";
 import { bandQuarter, hotShown, markets, quarterOf, rankMarkets, type Market } from "../src/marketlens.js";
 import { hubWithState } from "../src/limitsui.js";
 import { nextDoor } from "../src/neargoals.js";
@@ -127,7 +127,7 @@ describe("A1: the season measure and Julia's three", () => {
     expect(scaled).toBeGreaterThan(0);
   }, 120_000);
 
-  it("the three are open starters; where all three are thin she says so, else she says they have freight", async () => {
+  it("the three are open starters; where all three are thin she says so, where all are good that they have freight, else that they are the best there is", async () => {
     const w = choosing("home");
     const three = ringedHubs();
     expect(three.length).toBe(3);
@@ -144,16 +144,29 @@ describe("A1: the season measure and Julia's three", () => {
       await settle();
       expect(root.textContent).toContain(FIRST_ENTRY.pickThin);
       expect(root.textContent).not.toContain(FIRST_ENTRY.pick);
-      withRules(w, { "ui.season.thinUnder": -1 }, () => {
+      withRules(w, { "ui.season.thinUnder": -1, "ui.season.fineFrom": -1 }, () => {
         expect(allThin(w, three)).toBe(false);
+        expect(allFine(w, three)).toBe(true);
         draw(root, h(ChooseHub, null));
       });
       await settle();
       expect(root.textContent).toContain(FIRST_ENTRY.pick);
       expect(root.textContent).not.toContain(FIRST_ENTRY.pickThin);
+      expect(root.textContent).not.toContain(FIRST_ENTRY.pickMixed);
+      // Mixed: some under good and not all thin. She names them the best there is, and doesn't say she checked.
+      withRules(w, { "ui.season.thinUnder": -1, "ui.season.fineFrom": 1e9 }, () => {
+        expect(allThin(w, three)).toBe(false);
+        expect(allFine(w, three)).toBe(false);
+        draw(root, h(ChooseHub, null));
+      });
+      await settle();
+      expect(root.textContent).toContain(FIRST_ENTRY.pickMixed);
+      expect(root.textContent).not.toContain(FIRST_ENTRY.pick);
+      expect(root.textContent).not.toContain("I checked");
       expect(faults(root)).toEqual([]);
     });
     expect(allThin(w, [])).toBe(false);
+    expect(allFine(w, [])).toBe(false);
   });
 
   it("her thin line is calm, has no figure in it and promises no wait: the paying loads are few and go fast", () => {

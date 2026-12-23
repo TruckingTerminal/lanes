@@ -24,7 +24,7 @@ import { brokerageClosing, spanLabel } from "../../windowsui.js";
 import { help, type HelpKey } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { BackButton } from "../Back.js";
-import { START_MARGIN, deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, freeNear, ticketOf } from "../../brokerdesk.js";
+import { START_MARGIN, deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, freeNear, ticketOf, vetShutsAll } from "../../brokerdesk.js";
 
 /**
  * A player's brokerage (specs/brokerage-rule.md, brokerage-ux.md draft 2, the writer's brokerage-strings.md), on the
@@ -391,6 +391,7 @@ function Vetting({ vet, setVet, lines }: { vet: 0 | 1 | 2; setVet: (x: 0 | 1 | 2
         ))}
       </div>
       <p class="muted small">{lines[vet]}</p>
+      {vetShutsAll(S.game!.w, vet) ? <p class="small warn vetshut">{DESK.vetShutTier}</p> : null}
       <p class="muted small">{BROKERAGE.tighter}</p>
     </div>
   );
@@ -755,6 +756,8 @@ function PostedTicket({ load, i, children }: { load: Load; i: number; children?:
         <span class="muted">{DESK.ship(rate(t.shipPerMi))}</span>
       </div>
       {under ? <p class="small warn">{DESK.walks(nextRoundHour())}</p> : null}
+      {vetShutsAll(w, load.vet) ? <p class="small warn vetshut">{DESK.vetShut(BROKERAGE.vetting[load.vet] ?? "")}</p> : null}
+      {load.hot > 0 ? <p class="small muted hotteam">{DESK.hotTeam}</p> : null}
       {children}
     </div>
   );

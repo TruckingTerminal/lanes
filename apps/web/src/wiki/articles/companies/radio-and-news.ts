@@ -5,7 +5,8 @@ import { article, h2, inLanes, julia, link, list, num, p, term } from "../../kit
 /**
  * K4: the CB radio over the map (apps/web radio.ts, ui/Radio.tsx: what it hears, who says it, voiceAt's game-run voices,
  * the setting) and the news screen's front page (news.ts frontPage, ui/panels/Economy.tsx). Page code: no config figures
- * of its own; the voices depend on population.humansOnly (no company run by the game in the shared world).
+ * of its own; the voices depend on population.humansOnly (no company run by the game in the shared world: any trading
+ * company's truck at the city speaks, a person's signing as "A trucker").
  */
 export default (cfg: EconomyConfig) => {
   const humansOnly = cfg.population.humansOnly.enabled;
@@ -33,7 +34,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       p(`The CB never tells a load's pay, a bid, a company's cash or its loans: nothing the map and Intel don't already show. Tap a line to open what it's about: the city, the company, or the ranks. Lines pause while a sheet, a dialog or the menu is open, and never sit over your own trucks.`),
       humansOnly
-        ? p(`The voices on the CB are drivers of companies the game runs. In the shared world of people's companies there are none, so the CB stays quiet there. In a test world the ${num(standIns)} stand-ins' drivers do the talking.${standInsArrive(cfg)}`)
+        ? p(`The voices on the CB are drivers at the city a line is about, from any company trading there. A person's driver signs as "A trucker", never with the company's name; in the shared world of people's companies, every voice is one of those.${standIns > 0 || standInsArrive(cfg) ? ` In a test world the stand-ins' drivers talk too, under their companies' names: ${num(standIns)} at the opening.${standInsArrive(cfg)}` : ""}`)
         : p(`The voices are drivers of companies the game runs; news about a company a person runs is passed on by a driver who was there.`),
 
       h2("The news", "the-news"),

@@ -32,7 +32,7 @@ export const SEASONS_AND_CYCLES = lesson({
     ),
     say(
       (x) =>
-        `Then there's the cycle. The country's freight demand rises and falls on a slow wave of its own, every market at once, with no calendar to read. A slump means fewer loads, so fewer for each truck, so lower rates, without anyone deciding it.${x.cfg.freight.followTrucks?.enabled ? " Freight here also grows and shrinks with the trucks at work, slowly." : ""} Seasons come back; the cycle keeps you guessing.`,
+        `Then there's the cycle. The country's freight demand rises and falls on a slow wave of its own, every market at once, with no calendar to read. A slump means fewer loads for each truck and lower rates, without anyone deciding it.${x.cfg.freight.followTrucks?.enabled ? " Freight here also follows the trucks at work, slowly." : ""} Seasons come back; the cycle keeps you guessing.`,
     ),
     show("company.fold.market", "Under More, Company, the Market fold is the whole country in a few lines: freight demand and its word, yesterday's average rate, diesel, your home's loads per truck, loads cleared against posted. Under it, \"Seasons now\" names the hottest and coldest markets for each trailer.", {
       open: go.to("company.fold.market"),

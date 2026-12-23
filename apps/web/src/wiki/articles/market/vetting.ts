@@ -47,7 +47,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>Shippers' own loads</b> are open, except hot loads, which are at least standard: a shipper in a hurry wants a carrier with some history.`,
         humansOnly
-          ? `<b>Brokers' loads</b> carry the vetting their brokerage sets. Every brokerage here is a player's${brokerages ? `; a new one starts at ${defaultVet} and its owner can change it` : ""}.`
+          ? `<b>Brokers' loads</b> carry the vetting their brokerage sets. Every brokerage here is a player's${brokerages ? `; a new one starts at ${defaultVet} and its owner can change it` : ""}. In a world that has just opened every carrier's authority is new, so until the first reach ${days(v.standard.minAuthorityDays)} nobody can take a standard or strict load, hot ones included.`
           : `<b>Brokers' loads</b> carry their broker's vetting. Among the computer-run brokers about ${pct(split[0]!)} post open, ${pct(split[1]!)} standard and ${pct(split[2]!)} strict.${brokerages ? ` A player's brokerage starts at ${defaultVet} and its owner can change it.` : ""}`,
       ]),
       h2("Earning your way up"),

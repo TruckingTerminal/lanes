@@ -21,7 +21,7 @@ export const SALE = {
   // --- Filing authority ---------------------------------------------------------------------------------------------
   fileTitle: "Your authority",
   fileWhat:
-    "Authority is a carrier's licence to haul for pay in its own name. You file it once, before your first cash-out, and the fee is the same for everyone.",
+    "Authority is a carrier's licence to haul for pay in its own name. You file it before your first cash-out, and again after a closure or a wind-up. The fee starts the same for everyone and grows each real month until you file.",
   fileToday: (usd: string, fd: string, price: string) => `Filing today: ${usd}, paid as ${fd} FD at ${price} an FD.`,
   fileTodayUsd: (usd: string) => `Filing today: ${usd}, paid from your dollars.`,
   fileTodayEither: (usd: string, fd: string, price: string) => `Filing today: ${usd}, from your dollars or as ${fd} FD at ${price} an FD.`,
@@ -83,8 +83,8 @@ export const SALE = {
 
   // --- Cash-outs held -----------------------------------------------------------------------------------------------
   heldFile: "These wait until you file your authority. They keep their place and carry on once you have.",
-  heldStopped: "These are held while this week's fee is unpaid. Pay it and they carry on where they were.",
-  heldClosed: "These are held while the company is closed for unpaid fees.",
+  heldStopped: "These are held while this week's fee is unpaid. Pay it and they carry on where they were; if the company closes instead, they are forfeited with the rest.",
+  heldClosed: "These were waiting when the company closed. When its wind-up ends they are forfeited with everything else it holds; coming back doesn't return them.",
 
   // --- The haulers' pot ---------------------------------------------------------------------------------------------
   potTitle: "Haulers' pot",

@@ -156,7 +156,7 @@ describe("the notice, the card and the sheet", () => {
       draw(root, h(FeeNotice, null));
       await settle();
       expect(root.textContent).toContain(usdc(v.comeback!.usd));
-      expect(root.textContent).toContain("it can from");
+      expect(root.textContent).toContain("at the soonest");
       expect(byKey(root, "fees.comeBack").length).toBe(0);
       S.tab = "money";
       openFees();

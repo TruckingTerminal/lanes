@@ -46,7 +46,7 @@ export default (cfg: EconomyConfig) => {
   const margins = [0.02, k.defaultMarginPct, 0.08, 0.12].filter((m, i, xs) => xs.indexOf(m) === i).sort((x, y) => x - y);
 
   const rivals = humansOnly
-    ? `In the shared world every other brokerage belongs to a player; the game runs none. In a test world the only other companies are the ${standInsSaid(cfg, "stand-in carriers the game's rules run")}; one may form a brokerage of its own once it can fund the bond.`
+    ? `In the shared world every other brokerage belongs to a player; the game runs none. In a test world the only other companies are the ${standInsSaid(cfg, "stand-in carriers the game's rules run")}, and none of them forms a brokerage, so yours is the only one there.`
     : `You compete with the brokerages the game runs and with other players'. A shipper picks among all of them the same way.`;
   const haulers = humansOnly
     ? `In the shared world the carriers that book your loads are other players, and your own. In a test world they are the stand-in carriers and your own.`
@@ -151,6 +151,9 @@ export default (cfg: EconomyConfig) => {
         ],
         `New brokerages start at Standard. ${link("vetting", "Vetting")} has the whole rule.`,
       ),
+      ...(humansOnly
+        ? [p(`In a world that has just opened every carrier's authority is new, so until the first reach ${days(vet.standard.minAuthorityDays)} no carrier passes Standard or Strict, and a load posted that way waits; Open lets anyone haul it. A hot load also needs a team, since a solo driver can't make its window legally. The desk says so on a load nobody may take.`)]
+        : []),
       p(`Tighter is safer and slower to fill. ${floorLine}`),
       h3("When the load moves"),
       flow(

@@ -296,6 +296,11 @@ export const FIRST_ENTRY = {
    * reading is a share (few of the loads posted clear a starter's bar), not an empty board, so she says they go fast.
    */
   pickThin: "I'm Julia. Pick a home. Freight is thin at all three right now: the loads that pay well are few, and they go fast. Quick thumbs win.",
+  /**
+   * Her line when the three are mixed, some under "good" and not all thin (hubcard.ts allFine, allThin): they are still the
+   * best freight among the starters, but not all of it is good, so she doesn't say she checked they have freight.
+   */
+  pickMixed: "I'm Julia. Pick a home. These three have the best freight right now, but some of it is thin. Good loads go early.",
   /** Her chevron's label, open and shut. */
   moreOpen: "Show all she says",
   moreShut: "Show less",
@@ -818,9 +823,11 @@ export const POLICY = {
     game: "The AI companies choose from the same options.",
     /** A world of people's companies with none run by the game (the shared world under population.humansOnly). */
     people: "Every other company here is a person's, choosing from the same options.",
+    /** A test world under population.humansOnly that opens with no stand-ins and adds none: no other company picks from them. */
+    none: "No stand-ins come to this test world and the game runs no company here, so nobody else picks from these.",
   },
 };
-/** Who else picks from the safety options: the game's companies, or in a world of people's companies with no stand-ins, people. */
+/** Who else picks from the safety options: the game's companies, or in a world of people's companies with no stand-ins, people; in a test world none ever come to, nobody. */
 type StandInRules = { population: { humansOnly: { standIns: number; standInsPerMonth: number; standInsCap: number } } };
 const whole = (x: number): string => Math.round(x).toLocaleString("en-US");
 /** How a test world's stand-ins grow (population.humansOnly): how many arrive each game month and the most the game runs; null while none arrive. */
@@ -844,8 +851,14 @@ export function standInsArrive(cfg: StandInRules): string {
   return g ? ` ${g.perMonth} more arrive each game month, up to ${g.cap}.` : "";
 }
 
-export const policyOthers = (w: { cfg: { population: { humansOnly: { enabled: boolean } } }; standIns?: unknown }): string =>
-  w.cfg.population.humansOnly.enabled && !w.standIns ? POLICY.others.people : POLICY.others.game;
+export const policyOthers = (w: { cfg: StandInRules & { population: { humansOnly: { enabled: boolean } } }; standIns?: unknown; companies?: readonly { human: boolean }[] }): string => {
+  const k = w.cfg.population.humansOnly;
+  if (!k.enabled) return POLICY.others.game;
+  if (!w.standIns) return POLICY.others.people;
+  // A test world whose stand-ins never come (none at the opening, none a month) and none in it now: no one else picks.
+  const none = k.standIns <= 0 && k.standInsPerMonth <= 0 && !(w.companies ?? []).some((c) => !c.human);
+  return none ? POLICY.others.none : POLICY.others.game;
+};
 export const SAFETY_NEWS = {
   auditDue: (date: string) => `An auditor reviews your record on ${date}.`,
   /** The audit's why (the writer's: alerts are the record's current ones). */

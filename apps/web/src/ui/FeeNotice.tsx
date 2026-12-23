@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Action, Company, World } from "@lanes/engine";
 import { FEES } from "../copy-fees.js";
 import { cls, hhmm, pct, weekdayDate } from "../format.js";
-import { backPay, backWait, backWith, brokerageAt, fdc, feeShutWords, feeView, leftWords, moneySources, noticeState, ownsPlaces, PAY, payWays, cantPay, selfPayDay, setFeeRefusedHook, usdc, prepayPrice, type FeeView, type NoticeState, type Source, type SourceKey } from "../feeview.js";
+import { backPay, backWait, backWith, brokerageAt, fdc, feeIsShut, feeShutWords, feeView, leaseDepositOn, leftWords, moneySources, noticeState, ownsPlaces, PAY, payWays, cantPay, selfPayDay, setFeeRefusedHook, stakingOn, usdc, prepayPrice, windingHolds, type BrokerageAt, type FeeView, type NoticeState, type Source, type SourceKey } from "../feeview.js";
 import type { HelpKey } from "../helplines.js";
 import { bumpData, isPhone, onWorldReset, order, pushKeyed, S, setTab, toast, useData, type Session } from "../state.js";
 import type { Tab } from "../tabs.js";
@@ -154,7 +154,7 @@ function PayButtons({ v, sheet = false }: { v: FeeView; sheet?: boolean }): JSX.
           askBack();
         }}
       >
-        {payLabel(w, b.usd, b.fd, FEES.comeBack, FEES.comeBackUsd)}
+        {fromWalletOnly(w, v) ? FEES.comeBackUsd(usdc(b.usd)) : payLabel(w, b.usd, b.fd, FEES.comeBack, FEES.comeBackUsd)}
       </Btn>,
     );
   }
@@ -175,19 +175,54 @@ function PayButtons({ v, sheet = false }: { v: FeeView; sheet?: boolean }): JSX.
   return <div class="row feeacts">{out}</div>;
 }
 
-/** What the notice says in each state: its head and its lines. */
-export function noticeWords(v: FeeView, name: string, broker: boolean): { head: string; lines: string[] } {
+/** The way back is paid from the wallet alone (before the token's launch, the company holding no FD): feeview.ts backPay. */
+function fromWalletOnly(w: World, v: FeeView): boolean {
+  const how = backPay(w, v, payWays(w)[0]!);
+  return !!how && !how.live && how.fromUsd > 0 && how.fromFd < 0.005;
+}
+
+/** The company's cash today, said where it is something (the part of what a closure forfeits the page can name). */
+const cashSaid = (v: FeeView): string | null => (v.cashFd >= 0.5 ? fdc(v.cashFd) : null);
+
+/** What a stopped company's close would take, all of it (the sheet and the Fees page): closeTakes, closeForfeit, the cash today. */
+export function closeLines(v: FeeView): string[] {
+  const cash = cashSaid(v);
+  return [FEES.closeTakes, FEES.closeForfeit, ...(cash ? [FEES.holdsToday(cash)] : [])];
+}
+
+/** The band's one line on what a stop's close would take, with the cash today (the Fees page's bill says it too). */
+export const stopForfeitLine = (v: FeeView): string => FEES.stoppedForfeit(cashSaid(v));
+
+/** A closed company still being wound up: what it holds is forfeited at the shut (feeShut); null once shut. */
+export function closedForfeitLine(v: FeeView): string | null {
+  const w = S.game!.w;
+  if (feeIsShut(w, v)) return null;
+  // Its trucks are named only while the wind-up still holds something to sell (liquidationHolds).
+  return FEES.closedForfeit(cashSaid(v), windingHolds(w, v.carrier).holds, v.comeback === null);
+}
+
+/**
+ * What the notice says in each state: its head and its lines. `full`: the sheet's words, where a stop's close is said in
+ * full (closeLines) in place of the band's one line.
+ */
+export function noticeWords(v: FeeView, name: string, broker: boolean, full = false): { head: string; lines: string[] } {
   const g = S.game!;
   const w = g.w;
   const n = v.next;
-  if (v.state === "coming" && n) return { head: FEES.comingHead, lines: [FEES.coming(usdc(n.usd), fdc(n.fd), weekdayDate(n.day), leftTo(n.dueT))] };
-  if (v.state === "dueSoon" && n) return { head: FEES.dueSoonHead(leftTo(n.dueT)), lines: [FEES.dueSoon(usdc(n.usd), fdc(n.fd), FEES.at(weekdayDate(n.day)))] };
+  // A week ahead is priced on today's trucks; where the week's most is more, the band says what that leaves due.
+  const peakMore = !!v.bill && v.bill.peak.usd > v.bill.today.usd + 0.005;
+  if (v.state === "coming" && n) return { head: FEES.comingHead, lines: [FEES.coming(usdc(n.usd), fdc(n.fd), weekdayDate(n.day), leftTo(n.dueT)), ...(peakMore ? [FEES.aheadOnToday] : [])] };
+  if (v.state === "dueSoon" && n) return { head: FEES.dueSoonHead(leftTo(n.dueT)), lines: [FEES.dueSoon(usdc(n.usd), fdc(n.fd), FEES.at(weekdayDate(n.day))), ...(peakMore ? [FEES.aheadOnToday] : [])] };
   if (v.state === "stopped" && n) {
     const lines = [FEES.stoppedWhat(broker), FEES.stoppedRuns, FEES.stoppedCost(usdc(n.usd), fdc(n.fd))];
     if (v.closeDay !== null) lines.push(FEES.stoppedCloses(FEES.at(weekdayDate(v.closeDay)), leftTo(v.closeDay * w.cfg.time.gameMinutesPerDay)));
+    lines.push(...(full ? closeLines(v) : [stopForfeitLine(v)]));
     return { head: FEES.stoppedHead, lines };
   }
-  if (v.state === "closed") return { head: FEES.closedHead(name), lines: [closedLine(v)] };
+  if (v.state === "closed") {
+    const f = closedForfeitLine(v);
+    return { head: FEES.closedHead(name), lines: [closedLine(v), ...(f ? [f] : [])] };
+  }
   return { head: "", lines: [] };
 }
 
@@ -200,6 +235,7 @@ export function closedLine(v: FeeView): string {
   if (!b || !wait) return FEES.closedBarred;
   if (wait.kind === "trucks") return FEES.closedWindingTrucks(usdc(b.usd), fdc(b.fd));
   if (wait.kind === "date") return FEES.closedWindingBack(usdc(b.usd), fdc(b.fd), weekdayDate(wait.day), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), !wait.holds);
+  if (fromWalletOnly(w, v)) return fee > 0 ? FEES.closedBackWalletFee(usdc(b.usd), usdc(fee)) : FEES.closedBackWallet(usdc(b.usd));
   return fee > 0 ? FEES.closedBackFee(usdc(b.usd), fdc(b.fd), usdc(fee)) : FEES.closedBack(usdc(b.usd), fdc(b.fd));
 }
 
@@ -214,20 +250,29 @@ export function sheetMore(v: FeeView): string[] {
   const bro = brokerageAt(w, v.carrier);
   if (v.state === "stopped") {
     if (ownsPlaces(w, v.carrier)) out.push(FEES.stoppedPlaces);
-    if (bro) out.push(FEES.brokerStopped(bro.name));
+    if (bro) out.push(brokerLine(v, bro));
     return out;
   }
   if (v.state !== "closed") return out;
   out.push(FEES.closedWhat);
-  if (bro) out.push(!v.comeback ? FEES.brokerBarred(bro.name) : v.comeback.now ? FEES.brokerShut(bro.name) : FEES.brokerClosed(bro.name, fdc(bro.cashFd), bro.openLoads));
+  if (feeIsShut(w, v)) out.push(FEES.closedForfeited);
+  if (bro) out.push(brokerLine(v, bro));
   if (v.comeback) out.push(...backWithLines(v));
   return out;
+}
+
+/** The owner's brokerage as a stop or a closing touches it: stopped with its carrier, wound up with it, shut, or barred. */
+export function brokerLine(v: FeeView, bro: BrokerageAt): string {
+  const staked = stakingOn(S.game!.w);
+  if (v.state === "stopped") return FEES.brokerStopped(bro.name, bro.canMove);
+  if (!v.comeback) return FEES.brokerBarred(bro.name);
+  return v.comeback.now ? FEES.brokerShut(bro.name, staked) : FEES.brokerClosed(bro.name, bro.cashFd >= 0.5 ? fdc(bro.cashFd) : null, bro.openLoads, staked);
 }
 
 /** What a closed company comes back with, and what it still owes (feeview.ts backWith). */
 export function backWithLines(v: FeeView): string[] {
   const x = backWith(S.game!.w, v);
-  const out = [FEES.backWith, x.cashFd < -0.5 ? FEES.backOwes(fdc(-x.cashFd)) : FEES.backOwesNone];
+  const out = [FEES.backWith(leaseDepositOn(S.game!.w)), x.cashFd < -0.5 ? FEES.backOwes(fdc(-x.cashFd)) : FEES.backOwesNone];
   if (x.judgmentFd >= 0.5) out.push(FEES.backJudgment(fdc(x.judgmentFd)));
   return out;
 }
@@ -334,7 +379,7 @@ export function FeeSheet(): JSX.Element | null {
   const v = feeView(g.w, c);
   // The sheet goes once what it said no longer stands (a fee paid elsewhere, the company back).
   if (!v || (v.state !== "stopped" && v.state !== "closed")) return null;
-  const words = noticeWords(v, v.carrier.name, hasBrokerage());
+  const words = noticeWords(v, v.carrier.name, hasBrokerage(), true);
   return (
     <div class="heroscrim feescrim" role="dialog" aria-label={v.state === "stopped" ? FEES.sheetStopped : FEES.sheetClosed} onClick={closeFeeSheet}>
       <div class={cls("herocard feesheet", `fee-${v.state}`)} onClick={(ev) => ev.stopPropagation()}>
@@ -399,15 +444,19 @@ const GO_HELP: Partial<Record<SourceKey, HelpKey>> = { reserve: "fees.fromReserv
 /** The day a place's money lands, as said: "Fri Mar 3". */
 const landsOn = (day: number | null): string => (day === null ? "" : weekdayDate(day));
 
-/** What a place would bring, in words; every FD figure by the fees' one rule (feeview.ts fdc). */
-function sourceWords(s: Source): string {
+/**
+ * What a place would bring, in words; every FD figure by the fees' one rule (feeview.ts fdc). `closeDay`: the day the
+ * company closes as it begins, if the fee is still unpaid. A Reserve withdrawal lands at a day's end, before the fees'
+ * turn, so one landing on the close's eve or later is too late; the stake's usual way lands as its day begins.
+ */
+function sourceWords(s: Source, closeDay: number | null): string {
   const w = S.game!.w;
-  if (s.key === "reserve") return FEES.fromReserve(fdc(s.fd), landsOn(s.day));
+  if (s.key === "reserve") return closeDay !== null && s.day !== null && s.day >= closeDay - 1 ? FEES.fromReserveLate(fdc(s.fd), landsOn(s.day)) : FEES.fromReserve(fdc(s.fd), landsOn(s.day));
   if (s.key === "reserveComing") return FEES.fromComing(fdc(s.fd), landsOn(s.day));
   if (s.key === "invoices") return FEES.fromInvoices(fdc(s.fd), s.count);
   if (s.key === "cashouts") return FEES.fromCashouts(fdc(s.fd), pct(w.cfg.token.bridge.cancelBurn));
   if (s.key === "buy") return FEES.fromBuy(usdc(s.usd));
-  if (s.key === "stake") return FEES.fromStake(fdc(s.fd), FEES.at(landsOn(s.day)));
+  if (s.key === "stake") return FEES.fromStake(fdc(s.fd), FEES.at(landsOn(s.day)), closeDay !== null && s.day !== null && s.day >= closeDay, pct(w.cfg.token.staking.instantHaircut));
   if (s.key === "airdrop") return FEES.fromAirdrop(pct(1 - S.game!.w.cfg.token.airdrop.instantClaimHaircut));
   return FEES.fromBrokerage(fdc(s.fd));
 }
@@ -436,12 +485,13 @@ export function MoneyFrom({ onGo, id }: { onGo?: () => void; id?: string }): JSX
           {rows.map((s) => (
             <li key={s.key} class="row feefromrow">
               <span class="grow small">
-                <b>{FEES.from[s.key]}</b> <span class="muted">{sourceWords(s)}</span>
+                <b>{FEES.from[s.key]}</b> <span class="muted">{sourceWords(s, v?.closeDay ?? null)}</span>
               </span>
               {GO[s.key] && GO_HELP[s.key] ? (
                 <Btn
                   sm
                   help={GO_HELP[s.key]}
+                  helpArg={s.key === "stake" ? pct(g.w.cfg.token.staking.instantHaircut) : undefined}
                   onClick={() => {
                     onGo?.();
                     GO[s.key]!();
@@ -566,7 +616,7 @@ export function FeeShutLine({ broker = false }: { broker?: boolean }): JSX.Eleme
   if (s !== "stopped" && s !== "closed") return null;
   const v = feeView(g.w, c);
   const bro = broker && v ? brokerageAt(g.w, v.carrier) : null;
-  const broLine = !bro || !v ? null : s === "stopped" ? FEES.brokerStopped(bro.name) : !v.comeback ? FEES.brokerBarred(bro.name) : v.comeback.now ? FEES.brokerShut(bro.name) : FEES.brokerClosed(bro.name, fdc(bro.cashFd), bro.openLoads);
+  const broLine = !bro || !v ? null : brokerLine(v, bro);
   return (
     <div class={cls("feeshut", `fee-${s}`)} role="note">
       <p class="small grow">

@@ -1,4 +1,4 @@
-import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, type Company, type Load, type World } from "@lanes/engine";
+import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, vettingBlock, type Company, type Load, type World } from "@lanes/engine";
 import { afterHour, keepNote } from "./books.js";
 import { clearsNearSource } from "./board.js";
 
@@ -181,4 +181,21 @@ export function ticketOf(w: World, l: Load, marginPct?: number): { shipFd: numbe
   const postPerMi = marginPct !== undefined ? l.shipperRate * (1 - marginPct) : l.ceiling;
   const feeFd = w.cfg.board.posterFeePct * shipFd;
   return { shipFd, shipPerMi: l.shipperRate, askPerMi: clearsNearSource(w, l).rate, postPerMi, feeFd, fd: shipFd - postPerMi * l.miles - feeFd };
+}
+
+/**
+ * Whether vetting at `vet` turns away every carrier trading now (the engine's vettingBlock, each carrier asked as the load
+ * would ask it): in a world that has just opened, every authority is new, so a vetted load has no carrier that may take it.
+ * False at Open, or while one carrier may.
+ */
+export function vetShutsAll(w: World, vet: number): boolean {
+  if (vet <= 0) return false;
+  const probe = { vet } as Load;
+  let any = false;
+  for (const c of w.companies) {
+    if (c.role !== "carrier" || c.retiredDay !== undefined || c.liquidatingSince !== null || c.authority.status !== "active") continue;
+    any = true;
+    if (vettingBlock(w, c, probe) === null) return false;
+  }
+  return any;
 }

@@ -107,7 +107,12 @@ export function safetyPages(cfg: EconomyConfig): GuidePage[] {
             ["Strict", `All of the above, plus at least ${v.strict.minAuthorityDays} days and ${v.strict.minDelivered} loads delivered (or a year old), no conditional rating or alerts, no revocation in the past year; tracking on the load`],
           ],
         ) +
-        p(`Hot loads are at least standard. A new carrier starts on open freight and earns its way up. Open freight draws more bidders, so it tends to clear cheaper.`),
+        p(`Hot loads are at least standard. A new carrier starts on open freight and earns its way up. Open freight draws more bidders, so it tends to clear cheaper.`) +
+        // A world of people's companies opens with every authority new (a test world's stand-ins too): until the first
+        // reach the standard days, a standard or strict load, a hot one included, has no carrier that may take it.
+        (cfg.population.humansOnly?.enabled === true
+          ? p(`In a world that has just opened every carrier's authority is new, so until the first reach ${v.standard.minAuthorityDays} days nobody can take a standard or strict load, hot ones included, and a brokerage's vetted loads wait for takers. A hot load also needs a team: a solo driver can't make its window legally.`)
+          : ""),
     },
   ];
 }

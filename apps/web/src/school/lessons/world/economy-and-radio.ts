@@ -3,7 +3,7 @@ import { ask, go, lesson, right, say, show, wrong } from "../../kit.js";
 /**
  * 9.3: following the market's news. The news screen's front page (news.ts, ui/panels/Economy.tsx), the month's report on
  * Intel (ui/EconomyReport.tsx), and the CB radio over the map (radio.ts, ui/Radio.tsx; the menu's switch in ui/TopBar.tsx).
- * Who talks on the CB depends on population.humansOnly.
+ * Who talks on the CB depends on population.humansOnly: there, any company's truck at the city, a person's signing as "A trucker".
  */
 export const ECONOMY_AND_RADIO = lesson({
   id: "economy-and-radio",
@@ -25,7 +25,7 @@ export const ECONOMY_AND_RADIO = lesson({
     }),
     say((x) =>
       x.cfg.population.humansOnly.enabled
-        ? `Every CB line comes from something that really happened: a long load booked or delivered, a breakdown, a market turning hot or cold for your trailer, diesel's daily move, a rival passing you. The voices are the drivers of companies the game runs, so in a world of people's companies the CB stays quiet. In a test world, the stand-ins' drivers talk.`
+        ? `Every CB line comes from something that really happened: a long load booked or delivered, a breakdown, a market turning hot or cold for your trailer, diesel's daily move, a rival passing you. Any company's driver at the city may say it; a person's signs as "A trucker". It never tells a load's pay, a bid or anyone's cash.`
         : "Every CB line comes from something that really happened: a long load booked or delivered, a breakdown, a market turning hot or cold for your trailer, diesel's daily move, a rival passing you. Tap a line to open what it's about. It never tells a load's pay, a bid or anyone's cash.",
     ),
     show("economy.cb", "On the Economy screen, On the CB keeps the last lines the radio said, newest first, for when you missed one. Tap a line to see what it was about.", {

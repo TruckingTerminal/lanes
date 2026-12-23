@@ -222,14 +222,14 @@ describe("the owner's brokerage", () => {
     await withMiniDom(async (root) => {
       draw(root, h(FeeShutLine, { broker: true }));
       await settle();
-      expect(root.textContent).toContain(FEES.brokerStopped(b.name));
+      expect(root.textContent).toContain(FEES.brokerStopped(b.name, brokerageAt(x.w, x.c)!.canMove));
       at(x, "winding");
       x.w.fees!.co[x.c.id]!.bro = b.id;
       draw(root, h(FeeShutLine, { broker: true }));
       await settle();
       const at2 = brokerageAt(x.w, x.c)!;
       expect(at2.woundUp).toBe(true);
-      expect(root.textContent).toContain(FEES.brokerClosed(b.name, fdc(at2.cashFd), at2.openLoads));
+      expect(root.textContent).toContain(FEES.brokerClosed(b.name, at2.cashFd >= 0.5 ? fdc(at2.cashFd) : null, at2.openLoads, x.w.cfg.token.staking.enabled === true));
     });
   });
 });

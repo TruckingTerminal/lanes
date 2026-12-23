@@ -82,7 +82,8 @@ export function TopBar(): JSX.Element {
           last line) and opens Company, where the record is. */}
       {c && c.authority.status !== "active" ? (
         <button type="button" class="badge alert authpill" aria-label={FIXES.authorityWhy(authorityLast(c))} {...help(c.authority.status === "revoked" ? "top.authRevoked" : "top.authSuspended")} onClick={() => setTab("company")}>
-          {c.authority.status === "revoked" ? "Authority revoked" : "Suspended"}
+          {/* On a phone the pill says one word, so the speed and ≡ stay on a 375 px screen (its aria-label says why). */}
+          {c.authority.status === "revoked" ? <><span class="laptop-only">Authority revoked</span><span class="phone-only">Revoked</span></> : "Suspended"}
         </button>
       ) : null}
       {g.kind === "live" && g.broken ? <Badge tone="alert" title={g.broken.reason}>World stopped</Badge> : null}

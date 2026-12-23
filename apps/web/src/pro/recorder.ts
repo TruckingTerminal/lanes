@@ -32,7 +32,8 @@ import { bookedBy } from "../sitsui.js";
  * Every figure is a whole number: FD rounded to the FD, rates a mile in cents, ratios in hundredths, times in game minutes
  * or hours; days are game days (time.gameMinutesPerDay), weeks seven of them, months time.daysPerMonth.
  *
- * - R1 market day: per city and trailer, each game day (r1Days, then r1Weeks), and the taken rate by lane (r1Lanes).
+ * - R1 market day: per city and trailer, each game day from the join, quiet ones too (r1Days, then r1Weeks), and the taken
+ *   rate by lane (r1Lanes).
  * - R2 clears: each load taken in a round or at Book now, without its rate (r2).
  * - R3 own bids: each bid of the company's, once its round has cleared (Own.bids).
  * - R4 own loads: each load the company delivered, and when its pay came in (Own.loads, then Own.loadMonths).
@@ -505,6 +506,9 @@ function readHour(w: World): void {
   const D = dayLen(w);
   const r = recOf(w, w.t - 60);
   const hourDay = Math.floor((w.t - 1) / D);
+  // R1 keeps a row for every day from the join, a day with nothing posted, taken or lost included (its idle trucks, its
+  // ratio, zeros): where freight posts only at a few hours, a join after the day's last posting still has its day.
+  accOf(w, r, hourDay);
   readLoads(w, r, hourDay);
   readLot(w, r, hourDay);
   for (const c of w.companies) {

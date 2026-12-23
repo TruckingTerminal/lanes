@@ -45,6 +45,10 @@ export const DESK = withGrammar({
   decideIn: (h: string) => `Decide in ${h}`,
   lostIn: (h: string) => `Lost in ${h}`,
   under: "Under what trucks ask: it waits, and each round's raise comes out of your margin.",
+  // Why nobody takes a load: vetting no carrier passes yet (brokerdesk.ts vetShutsAll), a hot load's window (a team's).
+  vetShut: (tier: string) => `No carrier here passes ${tier} vetting yet: every authority is too new, so this load waits for one. Open, under Carriers, lets anyone haul the loads you post next.`,
+  hotTeam: "Hot: only a team can make its window legally, so a solo driver can't take it.",
+  vetShutTier: "No carrier here passes this yet: every authority is too new, so loads vetted this way wait. Open lets anyone haul.",
   walks: (hh: string) => `Unfilled, it rises 10% at ${hh}, up to what the shipper pays.`,
   postAt: (pct: string) => `Post at ${pct}`,
   marginLabel: (pct: string) => `Margin ${pct}`,

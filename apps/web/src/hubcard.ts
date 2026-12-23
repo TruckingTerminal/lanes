@@ -122,6 +122,8 @@ export function rankStarters(w: World): number[] {
 
 /** Whether every one of these hubs reads thin (under ui.season.thinUnder): Julia's three, when none has freight to speak of. */
 export const allThin = (w: World, hubs: readonly number[]): boolean => hubs.length > 0 && hubs.every((i) => seasonReading(w, i) < w.cfg.ui.season.thinUnder);
+/** Whether every one of these hubs reads good or better (from ui.season.fineFrom): Julia's three, when each has freight to speak of. */
+export const allFine = (w: World, hubs: readonly number[]): boolean => hubs.length > 0 && hubs.every((i) => seasonReading(w, i) >= w.cfg.ui.season.fineFrom);
 
 export function seasonLine(w: World, hub: number): string {
   const k = w.cfg.ui.season;
