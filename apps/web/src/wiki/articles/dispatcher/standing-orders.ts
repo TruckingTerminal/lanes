@@ -12,6 +12,10 @@ import { article, clock, days, example, flow, fromZero, h2, h3, hours, inLanes, 
 export default (cfg: EconomyConfig) => {
   const k = cfg.bookNow.desperation;
   const lim = cfg.dispatcher.limits;
+  // Docs batch W90: the backhaul rule (dispatcher.backhaul) behind the Cheap way out box, and the cash floor
+  // (dispatcher.limits.cashFloor), each said both ways.
+  const bhOn = cfg.dispatcher.backhaul?.enabled === true;
+  const cashFloor = lim.enabled && lim.cashFloor?.enabled === true && cfg.labor.owner.drawStays;
   const rounds = cfg.time.boardRoundHours;
   const margin = 0.1; // the example's floor: a player's choice
   const spot = 0.02; // the example's Book-on-the-spot margin: a player's choice
@@ -19,7 +23,7 @@ export default (cfg: EconomyConfig) => {
   const signed = (x: number) => (x > 1e-9 ? `+${pct(x, 1)}` : Math.abs(x) <= 1e-9 ? "break-even" : pct(x, 1));
   const idleRows = [0, 0.5, 1].map((f) => {
     const h = f * k.idleHours;
-    return [hours(h), signed(eased(f)), signed(eased(f * k.atHomeMult)), signed(eased(f, true))];
+    return [hours(h), signed(eased(f)), signed(eased(f * k.atHomeMult)), ...(bhOn ? [] : [signed(eased(f, true))])];
   });
   const awayRows = [0, 0.5, 1].map((f) => [days(k.awayAfterDays + f * k.awayDays), signed(eased(f))]);
   const reachDays = (lim.reach.capMult - 1) / lim.reach.perDay;
@@ -84,9 +88,13 @@ export default (cfg: EconomyConfig) => {
         `<b>Days from home.</b> The driver's days away. After ${days(k.awayAfterDays)} the margin starts to shrink, and is gone ${days(k.awayDays)} later.`,
         `<b>At home</b> (within ${mi(cfg.map.nearbyRadiusMi)} of your home city) it eases only ${pct(k.atHomeMult)} as far: a truck at home can afford to wait.`,
       ]),
-      p(`It never goes under break-even, unless you tick <b>Cheap way out</b> (below).`),
+      p(
+        `It never goes under break-even, unless you tick <b>Cheap way out</b> (below)${bhOn ? ", which in this world takes a cheap load toward a shorter wait once nothing in reach pays the floor" : ""}.${
+          cashFloor ? ` One more exception: a truck you drive yourself, once it has had no load for ${hours(k.idleHours)}, moves to a floor on the load's cash cost, which leaves out your own pay and the week's insurance, so it takes any load that adds cash (${link("the-owners-limits", "The cash floor", "cash-floor")}).` : ""
+        }`,
+      ),
       table(
-        ["No load for", "Floor away from home", "Floor at home", "With Cheap way out, to a busier market"],
+        ["No load for", "Floor away from home", "Floor at home", ...(bhOn ? [] : ["With Cheap way out, to a busier market"])],
         idleRows,
         `A floor of break-even +${pct(margin)}, as the hours without a load pass.`,
       ),
@@ -131,7 +139,9 @@ export default (cfg: EconomyConfig) => {
       h3("Home region"),
       p(`<b>Home region.</b> How far from home the dispatcher may send your trucks: a distance from your home city, or anywhere. The dispatcher takes only loads that end inside the region, or nearer home than where the truck stands, so a truck outside it works its way back. Close keeps trucks near home, where drivers rest and you know the lanes; anywhere keeps them busy. ${lim.defaultRegionMi === null ? "A new company starts with anywhere." : ""}`),
       h3("Cheap way out"),
-      p(`<b>Cheap way out to a busier market.</b> Ticked, a truck stuck in a quiet town may take a load a little <i>under</i> break-even, as the floor eases: the further it has eased, the further under it may go, to at most ${pct(lim.cheapOutShare)} under once it has fully eased. So only a truck that has sat a while, or whose driver has been out long, ever goes under. And only on a load to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than where it stands. A small loss to escape, rather than a long wait. The card says the most it could lose on a long load.`),
+      bhOn
+        ? p(`<b>Cheap way out to a busier market.</b> Ticked, a truck with no load in hand and none booked ahead, when no load in its reach pays the floor, may take a cheap load toward a market where it should wait less for its next one. It doesn't undercut: at the round it bids the load's ceiling. It never takes a loss bigger than driving there empty would cost, nor more than the waiting it saves is worth${cfg.dispatcher.limits.emptyRun.cashShare !== null ? `, nor more than ${pct(cfg.dispatcher.limits.emptyRun.cashShare)} of your cash` : ""}. It never runs back to a market it left on the same run. Unticked, the floor holds (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`)
+        : p(`<b>Cheap way out to a busier market.</b> Ticked, a truck stuck in a quiet town may take a load a little <i>under</i> break-even, as the floor eases: the further it has eased, the further under it may go, to at most ${pct(lim.cheapOutShare)} under once it has fully eased. So only a truck that has sat a while, or whose driver has been out long, ever goes under. And only on a load to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than where it stands. A small loss to escape, rather than a long wait. The card says the most it could lose on a long load.`),
       h3("Empty runs"),
       p(`<b>Run an idle truck empty to a better market after … bidding rounds with no load, up to … mi.</b> Ticked, a truck that has sat that many rounds is driven empty to the market where most loads would pay it, if one is within the miles. It only goes where a load there pays the truck's floor${lim.emptyRun.paysShare > 0 ? ` with ${lim.emptyRun.paysShare >= 1 ? "the run" : `${pct(lim.emptyRun.paysShare)} of the run's miles`} counted` : ""}${lim.emptyRun.cashShare !== null ? `, never for more than ${pct(lim.emptyRun.cashShare)} of your cash` : ""}, and it tells you a round before it goes. Unticked, the truck waits for you. ${link("when-a-truck-sits")} covers every way out.`),
       h3("Contracts"),
@@ -173,7 +183,9 @@ export default (cfg: EconomyConfig) => {
         `A floor so high nothing pays it, then wondering why trucks sit. The easing helps, but only after hours of nothing.`,
         `Empty miles so wide the truck drives half a day for a load that barely pays.`,
         `Changing the rules and not pressing Save.`,
-        `Ticking Cheap way out and expecting it to take any loss. It's small, rare, and only toward busier markets.`,
+        bhOn
+          ? `Ticking Cheap way out and expecting it to take any loss. It goes only toward a shorter wait, and never loses more than an empty run there would.`
+          : `Ticking Cheap way out and expecting it to take any loss. It's small, rare, and only toward busier markets.`,
       ]),
       h2("Read next"),
       list([

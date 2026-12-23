@@ -96,7 +96,14 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
     [`${DISPATCHER.homeAfter} … days`, homeGuide(cfg)],
     [`${DISPATCHER.bidAtClears} … %`, PENDING.guideBidClears(defaultsBidPct)],
     ...(lim.region ? [lim.region] : []),
-    [PENDING.limitsCheapOut, PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare))],
+    // Docs batch W90: with dispatcher.backhaul on the box switches on the backhaul rule (standingOrders.ts backhaulOn,
+    // backhaulFloorOf); off, the cheap way out under break-even (dispatcherLimits.ts cheapOutBelow).
+    [
+      PENDING.limitsCheapOut,
+      cfg.dispatcher.backhaul?.enabled === true
+        ? `When nothing in reach pays a truck's floor, lets a truck with nothing booked take a cheap load toward a market where it should wait less: it bids the load's ceiling at the round, and never loses more than driving there empty would`
+        : PENDING.guideCheapOut(pct(cfg.dispatcher.limits.cheapOutShare)),
+    ],
     lim.run ?? [`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, moveIdleGuide],
     [`${PENDING.contractsFormLabel} …`, PENDING.guideContracts],
   ];

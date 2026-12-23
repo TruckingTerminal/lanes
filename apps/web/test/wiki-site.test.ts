@@ -216,11 +216,11 @@ describe("the writers' packs", () => {
     const before = g.glossary(GAME_CONFIG).length;
     g.GLOSSARY_PACKS.push({ terms: (): import("../src/wiki/glossary.js").Term[] => [
       { id: "test-only-term", word: "Test-only term", def: "A word no pack gives.", article: "life-of-a-load" },
-      { id: "deadhead", word: "Deadhead", def: "Miles driven empty.", article: "lanes-and-empty-miles" },
+      { id: "deadhead", word: "Deadhead", def: "A test pack's own words for it.", article: "lanes-and-empty-miles" },
     ] });
     const of = g.glossaryOf(GAME_CONFIG);
     expect(of.terms.length).toBe(before + 1);
-    expect(of.terms.find((t) => t.id === "deadhead")!.def).toBe("Miles driven empty.");
+    expect(of.terms.find((t) => t.id === "deadhead")!.def).toBe("A test pack's own words for it.");
     expect(of.replaced).toContain("deadhead");
     g.GLOSSARY_PACKS.push({ more: [{ id: "deadhead", word: "Deadhead", def: "Again.", article: "lanes-and-empty-miles" }] });
     expect(g.glossaryOf(GAME_CONFIG).problems).toEqual(['Two glossary packs give the term "deadhead"']);

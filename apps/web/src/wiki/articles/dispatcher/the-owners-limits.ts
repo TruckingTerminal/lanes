@@ -1,6 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { standInsSaid } from "../../../copy.js";
-import { article, clock, days, example, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
+import { article, clock, days, example, fd, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /**
  * D3: the limits an owner sets on the dispatcher of a person's company (dispatcher.limits, live): the floor on the card's
@@ -8,7 +8,8 @@ import { article, clock, days, example, flow, fromZero, h2, h3, hours, inLanes, 
  * the reach (reachMult, reachMi, orderEmptyMi), the home region (region.ts placeEndsInRegion), the owner first (rule 4),
  * the notice before an empty run (repositionNoticeRounds, repositionPays, emptyRun), the log (logDays, logCap, logPerTruck,
  * record), Book now first (bookNowFirst, lookAfterRound, readyAheadDays, readyWaitFloor) and the fair turn (fairTurn,
- * board.ts lookInLine). The example's break-even is the lessor's truck of the break-even article (M4), worked the same way.
+ * board.ts lookInLine). Docs batch W90: the cash floor (cashFloor, dispatcherFloorBasis) and, with dispatcher.backhaul on,
+ * the backhaul rule in place of the cheap way out (backhaulOn, backhaulFloorOf, priceBackhaul, runAllows). The example's break-even is the lessor's truck of the break-even article (M4), worked the same way.
  */
 export default (cfg: EconomyConfig) => {
   const lim = cfg.dispatcher.limits;
@@ -62,6 +63,12 @@ export default (cfg: EconomyConfig) => {
   const ahead = lim.readyAheadDays ?? 0;
   const notice = lim.repositionNoticeRounds;
   const run = lim.emptyRun;
+  // Docs batch W90: the cash floor (dispatcher.limits.cashFloor, standingOrders.ts dispatcherFloorBasis) and the backhaul
+  // rule (dispatcher.backhaul, backhaulOn, backhaulFloorOf), each said both ways.
+  const cashFloor = on && lim.cashFloor?.enabled === true;
+  const drawStays = cfg.labor.owner.drawStays;
+  const bh = cfg.dispatcher.backhaul;
+  const bhOn = bh?.enabled === true;
 
   return article({
     id: "the-owners-limits",
@@ -95,6 +102,14 @@ export default (cfg: EconomyConfig) => {
       h2("The floor, on the card's own break-even", "the-floor"),
       p(`The load card's break-even counts everything a load costs this truck: fuel, the driver, upkeep, the lessor's share if the truck is leased, tolls, the hills, the empty miles to the pickup and the empty run it will likely make after delivering (${link("break-even")}). The dispatcher prices on that same figure. It does not estimate or guess. If the card says a load clears your floor, the dispatcher agrees.`),
       p(`Your floor is that break-even plus a margin you pick on the sheet: a short list, from break-even itself up to a healthy cushion. A load that can't pay the floor gets no bid and no booking.`),
+      h3("The cash floor", "cash-floor"),
+      cashFloor
+        ? p(
+            drawStays
+              ? `A truck you drive yourself, whose pay stays with the company, changes floors once it has had no load for ${hours(k.idleHours)}: its dispatcher prices it on the load's cash cost a mile, the rate at which a load adds nothing to cash, not on the card's break-even. That cash cost is fuel${cfg.costs.fuelTax.enabled ? ", the fuel tax" : ""}, upkeep, expected repairs and tolls; not your own pay, the week's insurance bill (owed whatever the truck hauls) or the empty run after delivery. The floor is then the lower of the two, never eased under the cash cost; on the cash floor alone, no load the truck takes costs the company cash${bhOn ? ", though the cheap way out below can go under it" : ""}. The Dispatcher's desk says, under the floor's line, which one each truck prices on. A booking stops the clock, so the truck is back on the card's break-even once it takes a load. A truck a hired driver drives stays on the card's break-even throughout.`
+              : `Switched on in this world, but here a driver's pay always leaves the company, the owner's own included, so no truck is on it: every truck stays on the card's break-even.`,
+          )
+        : p(`Switched off in this world: every truck is priced on the card's break-even, however long it has sat. With it on, a truck you drive yourself would move, after ${hours(k.idleHours)} with no load, to a floor on the load's cash cost, leaving out your own pay and the week's insurance, so it would take any load that adds cash, and back to the card's break-even once it books.`),
       h3("How the floor eases"),
       p(`A floor that never moved would leave a truck in a quiet town forever. So it eases as the truck's need to move grows. Two clocks measure that need, and the one further along counts:`),
       list([
@@ -103,7 +118,22 @@ export default (cfg: EconomyConfig) => {
       ]),
       p(`Inside the home market (within ${mi(radius)} of home) the need counts at ${pct(k.atHomeMult)}: a driver at home costs no layover, so waiting there is cheaper. ${link("standing-orders", "Standing orders")} has the tables, hour by hour and day by day.`),
       h3("The cheap way out", "cheap-way-out"),
-      p(`One box on the sheet lets the floor go <i>under</i> break-even: the ${term("cheap-way-out", "cheap way out")}. Ticked, a truck whose floor has eased may take a load that loses a little money, if that load goes to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than in the town it picks up in. The further the floor has eased, the further under it may go, to at most ${pct(lim.cheapOutShare)} under break-even once the clocks have run out. A truck whose clocks are both fresh never goes under. Unticked, the floor stops at break-even.`),
+      bhOn && bh
+        ? [
+            p(`One box on the sheet, the ${term("cheap-way-out", "cheap way out")}, lets a truck take a load <i>under</i> its floor. In this world it switches on the backhaul rule for your dispatcher (the companies the game runs work by it always). It acts for a truck with no load in hand and none booked ahead, only when no load in its reach pays the truck's floor, and only on a load toward a market where the truck should wait less for its next load. A contract tender is the exception: one that saves the truck waiting is taken down to the same least whatever else is on the board.`),
+            list([
+              `<b>The least it takes</b> is the highest of: the rate at which the load loses no more than the waiting saved is worth, at ${fd(cfg.bookNow.desperation.opportunityFdPerDay * bh.waitWeight)} a day saved (${pct(k.atHomeMult)} of that at home); the rate that leaves you no poorer than driving there empty; and ${pct(bh.minCashShare)} of the load's own cash cost a mile${run.cashShare !== null ? `. Nor does it lose more than ${pct(run.cashShare)} of your cash on one load` : ""}. Never more than the floor it would otherwise keep.`,
+              `<b>It doesn't undercut.</b> At the round it bids the load's ceiling, or its usual ask where that's lower.${first ? " Between rounds, where you've ticked <b>Book at Book now</b>, it books at the load's Book now." : ""}`,
+              `<b>A run of them</b> never goes back to a market of the run, and each load must end where the wait is shorter than anywhere on the run so far.`,
+              ...(lim.repositionPays && lim.readersFloor?.enabled === true
+                ? [`<b>Empty runs wait.</b> While a load in the truck's reach that the rule would take pays the rule's least, the empty-run order holds.`]
+                : !lim.repositionPays
+                  ? [`<b>Empty runs wait.</b> The empty-run order holds while a load the rule would take goes where the truck would run to, or somewhere with a shorter wait.`]
+                  : []),
+            ]),
+            p(`Unticked, the floor holds. ${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")} works an example through.`),
+          ].join("")
+        : p(`One box on the sheet lets the floor go <i>under</i> break-even: the ${term("cheap-way-out", "cheap way out")}. Ticked, a truck whose floor has eased may take a load that loses a little money, if that load goes to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than in the town it picks up in. The further the floor has eased, the further under it may go, to at most ${pct(lim.cheapOutShare)} under break-even once the clocks have run out. A truck whose clocks are both fresh never goes under. Unticked, the floor stops at break-even.`),
       example({
         title: "One truck, as the clocks run",
         lines: [
@@ -112,7 +142,7 @@ export default (cfg: EconomyConfig) => {
           { say: `Just free, away from home: the floor is`, fig: perMile(be * (1 + margin)) },
           { say: `${hours(k.idleHours * half)} with no load, away from home: the margin halves to ${pct(eased, 1)}, so the floor is`, fig: perMile(be * (1 + eased)) },
           { say: `The same hours inside the home market (the need at ${pct(k.atHomeMult)}): margin ${pct(easedHome, 1)}, floor`, fig: perMile(be * (1 + easedHome)) },
-          { say: `${hours(k.idleHours)} with no load, away from home, cheap way out ticked, on a load to a busier market: as low as`, fig: perMile(be * (1 - cheapUnder)) },
+          ...(bhOn ? [] : [{ say: `${hours(k.idleHours)} with no load, away from home, cheap way out ticked, on a load to a busier market: as low as`, fig: perMile(be * (1 - cheapUnder)) }]),
         ],
         note: `The figures are the break-even article's leased truck, with fuel at the base price. Each load has its own break-even, so a real truck's floor moves load by load as well as hour by hour.`,
       }),
@@ -194,7 +224,9 @@ export default (cfg: EconomyConfig) => {
       h2("Common mistakes"),
       list([
         `Setting a home region and then wondering why a truck far away takes a load "away from home". It doesn't: a load that ends nearer home always passes.`,
-        `Expecting the cheap way out on a fresh truck. It only opens as the clocks run.`,
+        bhOn
+          ? `Expecting the cheap way out to take any loss. It takes a cheap load only toward a shorter wait, and never at a bigger loss than driving there empty.`
+          : `Expecting the cheap way out on a fresh truck. It only opens as the clocks run.`,
         `Leaving a hand bid on a truck and then wondering why the dispatcher did nothing for it. Rule four.`,
         `Ticking the empty-run order and forgetting it costs fuel each time. The notice is your chance to stop one.`,
       ]),

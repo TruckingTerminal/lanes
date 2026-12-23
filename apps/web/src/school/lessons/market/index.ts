@@ -9,6 +9,7 @@ import { RELOAD_ODDS } from "./reload-odds.js";
 import { SEASONS_AND_CYCLES } from "./seasons-and-cycles.js";
 import { STANDING } from "./standing.js";
 import { THE_ROUND } from "./the-round.js";
+import { THE_WAY_OUT } from "./the-way-out.js";
 import { WINDOWS_AND_CLAIMS } from "./windows-and-claims.js";
 
 /** The second course: the market. How sealed bids clear, what a load really costs, when to wait and when to take. */
@@ -16,5 +17,5 @@ export const MARKET = course({
   id: "market",
   title: "The market",
   blurb: "How bids clear, what a load really costs you, when to wait or take, and the shippers, seasons and docks behind every load.",
-  lessons: [THE_ROUND, BREAK_EVEN, BOOK_OR_BID, RELOAD_ODDS, SEASONS_AND_CYCLES, RATES_AND_THE_LENS, WINDOWS_AND_CLAIMS, DOCKS, BROKERS_AND_VETTING, CONTRACTS, STANDING],
+  lessons: [THE_ROUND, BREAK_EVEN, BOOK_OR_BID, RELOAD_ODDS, THE_WAY_OUT, SEASONS_AND_CYCLES, RATES_AND_THE_LENS, WINDOWS_AND_CLAIMS, DOCKS, BROKERS_AND_VETTING, CONTRACTS, STANDING],
 });

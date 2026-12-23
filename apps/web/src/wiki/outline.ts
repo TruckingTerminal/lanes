@@ -55,6 +55,7 @@ export const OUTLINE: Planned[] = [
   { code: "M15", id: "standing", section: "market", guide: "standing" },
   { code: "M16", id: "vetting", section: "market", guide: "vetting" },
   { code: "M17", id: "reading-the-market", section: "market" },
+  { code: "M18", id: "headhauls-and-backhauls", section: "market" },
   { code: "O1", id: "a-trip", section: "trucks" },
   { code: "O2", id: "hours-and-nights", section: "trucks", guide: "hours" },
   { code: "O3", id: "roads-tolls-weather", section: "trucks", guide: "roads" },

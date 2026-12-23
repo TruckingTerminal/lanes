@@ -2,7 +2,7 @@ import { COMMODITIES, hubs as HUBS, PLACE_ROWS } from "@lanes/data";
 const PLACE_COUNT = PLACE_ROWS.length;
 const HUB_COUNT = HUBS.length;
 import type { EconomyConfig } from "@lanes/config";
-import { MANUAL_BID_MAX_DEADHEAD_MI, windowHoursOf } from "@lanes/engine";
+import { MANUAL_BID_MAX_DEADHEAD_MI, RELOAD_FAIR_AT, RELOAD_GOOD_AT, windowHoursOf } from "@lanes/engine";
 import { type GuidePage, h, n, p, pct, pctx, see, table, ul } from "./util.js";
 import { PENDING } from "../copy-pending.js";
 import { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../demandwords.js";
@@ -109,6 +109,49 @@ function lapseWords(cfg: EconomyConfig): string {
   return `${staked ? "A lapse counts as a refusal and costs the same: your acceptance drops and the stake loses what a refusal takes." : "A lapse counts as a refusal: your acceptance drops."} The load goes to the board at spot, and your truck stays unbooked until you or the dispatcher give it another load.`;
 }
 
+/**
+ * Docs batch W90: where the dispatcher may go under the floor its Book now order eases to, each said only with its switch
+ * on: the cash floor (dispatcher.limits.cashFloor: a truck its owner drives, whose pay stays with the company, priced on the
+ * load's cash cost once it has had no load for bookNow.desperation.idleHours; standingOrders.ts dispatcherFloorBasis,
+ * cashBreakEven) and the backhaul rule behind the Cheap way out box (dispatcher.backhaul: board.ts lookPick books a cheap
+ * load at its Book now, with bookNowFirst, when no load in reach clears the floor; standingOrders.ts backhaulFloorOf).
+ * Empty with both off.
+ */
+export function underTheFloor(cfg: EconomyConfig): string {
+  const lim = cfg.dispatcher.limits;
+  const out: string[] = [];
+  if (lim.enabled && lim.cashFloor?.enabled === true && cfg.labor.owner.drawStays)
+    out.push(`A truck you drive yourself is the exception: once it has had no load for ${cfg.bookNow.desperation.idleHours} hours, its floor drops to the load's cash cost a mile (fuel${cfg.costs.fuelTax.enabled ? " and its tax" : ""}, upkeep, repairs and tolls, not your own pay or the week's insurance), so it takes any load that adds cash, until it books.`);
+  if (cfg.dispatcher.backhaul?.enabled === true)
+    out.push(`With <b>Cheap way out to a busier market</b> ticked, a truck with nothing booked may also take a cheap load under that floor when nothing in reach pays it: toward a market where it should wait less, bidding the load's ceiling at the round${lim.bookNowFirst?.enabled === true ? " or, with the Book at Book now order, booking at Book now between rounds" : ""}, never losing more than driving there empty would (${see("reload", "Headhaul, backhaul and reload odds")}).`);
+  return out.join(" ");
+}
+
+/**
+ * Docs batch W90: the way out of a slow town, for the Guide's reload page: the three ways, a day counted at
+ * bookNow.desperation.opportunityFdPerDay (freight.ts bestExitHub), and what the box behind the cheap way out does,
+ * dispatcher.backhaul both ways (standingOrders.ts backhaulOn, backhaulFloorOf; off: dispatcherLimits.ts cheapOutBelow).
+ */
+export function wayOutWords(cfg: EconomyConfig): string {
+  const k = cfg.bookNow.desperation;
+  const lim = cfg.dispatcher.limits;
+  const bh = cfg.dispatcher.backhaul;
+  return (
+    h("The way out of a slow town") +
+    ul([
+      `<b>Wait.</b> The fewer loads per truck a market has lately, the longer a truck waits there, up to ${k.maxWaitDays} days; a visitor sees only the loads not held for local carriers, so it waits longer than a local. Each day's end burns idle fuel${cfg.costs.fuelTax.enabled ? " (and its fuel tax)" : ""}, and once the truck has stood a full day away from home, the driver's per diem; and the load that comes is still a load out of a slow town.`,
+      `<b>Drive empty</b> to a busier market: fuel, upkeep, the shop's sales tax and the driver's hours, and no pay.`,
+      `<b>Take the cheap load out</b>, the backhaul: it pays for its own road, and ends where the next load comes sooner.`,
+    ]) +
+    p(`Count each in cash and in days the truck earns nothing; the game counts a truck's day at ${n(k.opportunityFdPerDay)} FD. A cheap backhaul often wins, even under your break-even.`) +
+    p(
+      bh?.enabled === true
+        ? `Your dispatcher takes one only with <b>Cheap way out to a busier market</b> ticked: for a truck with nothing booked, when no load in reach pays its floor, toward a market where it should wait less. It doesn't undercut: it bids the load's ceiling at the round${lim.bookNowFirst?.enabled === true ? ", or, with the Book at Book now order, books at Book now between rounds," : ","} and never takes a loss bigger than an empty run there, nor bigger than the waiting it saves is worth at ${n(k.opportunityFdPerDay * bh.waitWeight)} FD a day (${pct(k.atHomeMult)} of that at home)${lim.emptyRun.cashShare !== null ? `, nor more than ${pct(lim.emptyRun.cashShare)} of your cash` : ""}. You can do better by hand: line up the way out before the truck gets there.`
+        : `Your dispatcher's <b>Cheap way out to a busier market</b> box lets a truck that has sat, or whose driver is long from home, go up to ${pct(lim.cheapOutShare)} under break-even on a load to a market with at least ${pct(k.betterBy - 1)} more loads per truck lately. You can do better by hand: line up the way out before the truck gets there.`,
+    )
+  );
+}
+
 /** The three kinds of dock (docks.ts DockRule), as the guide names them. */
 const DOCK_WORD = { appointment: "appointment", fcfs: "first come", daylight: "daylight" } as const;
 
@@ -171,7 +214,8 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
         ]) +
         h("Your dispatcher and book-now") +
         // Client batch 5: the easing as the engine applies it (standingOrders.ts desperation, floorRate), as the dispatcher's floor line says it.
-        p(PENDING.guideBookNowEases(cfg.bookNow.desperation.idleHours, cfg.bookNow.desperation.awayAfterDays, cfg.bookNow.desperation.awayAfterDays + cfg.bookNow.desperation.awayDays, Math.round(cfg.bookNow.desperation.belowBreakEven * 100), cfg.bookNow.autoEveryHours)),
+        p(PENDING.guideBookNowEases(cfg.bookNow.desperation.idleHours, cfg.bookNow.desperation.awayAfterDays, cfg.bookNow.desperation.awayAfterDays + cfg.bookNow.desperation.awayDays, Math.round(cfg.bookNow.desperation.belowBreakEven * 100), cfg.bookNow.autoEveryHours)) +
+        (underTheFloor(cfg) ? p(underTheFloor(cfg)) : ""),
     },
     {
       id: "commodities",
@@ -277,16 +321,18 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
       title: "Headhaul, backhaul and reload odds",
       html:
         p(`Some markets consume far more than they ship. Miami takes in plenty and sends little out, so trucks pile up there and wait. Freight <i>into</i> Miami is the headhaul and pays well; freight <i>out</i> is the backhaul and barely pays. Producing markets work the other way.`) +
-        p(`<b>Reload odds</b> combine a market's balance for each trailer type with how tight it has been lately against the national average, smoothed over about a week. Every load shows its destination's odds:`) +
+        p(`<b>Reload odds</b> combine a market's balance for each trailer type with how tight it has been lately against the ${cfg.freight.openMap?.enabled === true ? "open cities'" : "national"} average, smoothed over about ${n(r.reloadSmoothingRounds / cfg.time.boardRoundHours.length)} days. Every load shows its destination's odds as a word:`) +
         table(
           ["Label", "Odds", "Means"],
           [
-            ["Good", "≥ 1.25", "Easy to reload; freight in pays a bit less"],
-            ["Fair", "0.8–1.25", "About average"],
-            ["Poor", "< 0.8", "Expect empty miles; freight in pays more"],
+            ["Good", `≥ ${RELOAD_GOOD_AT}`, "Easy to reload; freight in pays a bit less"],
+            ["Fair", `${RELOAD_FAIR_AT}–${RELOAD_GOOD_AT}`, "About average"],
+            ["Poor", `< ${RELOAD_FAIR_AT}`, "Expect empty miles; freight in pays more"],
           ],
         ) +
-        p(`Expected empty miles after delivery are ${b.reloadDeadheadMi} ÷ the odds, between ${b.reloadDeadheadClamp[0]} and ${b.reloadDeadheadClamp[1]}. The destination's price factor is odds<sup>−${r.reloadExponent}</sup>, within ×${r.reloadClamp[0]}–${r.reloadClamp[1]}. A cheap load into a good market can beat a rich one into a dead end.`),
+        p(`Beside it a load may carry a <b>Headhaul</b> or <b>Backhaul</b> mark, small on its card on the board and beside the Reload line when you open it: Backhaul when the word where it ends is better than the word where it starts, Headhaul when it is worse, no mark when the two are the same.`) +
+        p(`Expected empty miles after delivery are ${b.reloadDeadheadMi} ÷ the odds where trucks reload at least as well as average; where they reload worse, part of the expected run is the way out of the market to a busier one. Either way between ${b.reloadDeadheadClamp[0]} and ${b.reloadDeadheadClamp[1]} mi. The destination's price factor is odds<sup>−${r.reloadExponent}</sup>, within ×${r.reloadClamp[0]}–${r.reloadClamp[1]}. A cheap load into a good market can beat a rich one into a dead end.`) +
+        wayOutWords(cfg),
     },
     {
       id: "seasons",

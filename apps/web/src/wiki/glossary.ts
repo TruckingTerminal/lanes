@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { fd, pct } from "./kit.js";
+import { glossaryHaul } from "../guide/reference.js";
 import { dutyDayWords } from "../guide/operations.js";
 
 /**
@@ -66,18 +67,19 @@ export const glossary = (cfg: EconomyConfig): Term[] => glossaryOf(cfg).terms;
 function firstTerms(cfg: EconomyConfig): Term[] {
   const terms: Term[] = [
     // The Guide's glossary (guide/reference.ts).
-    { id: "backhaul", word: "Backhaul", def: "The return trip out of a market that takes in more than it ships: cheap freight.", article: "lanes-and-empty-miles" },
+    // Docs batch W90: the three trucking words as the Guide's glossary gives them (guide/reference.ts glossaryHaul).
+    { id: "backhaul", word: "Backhaul", def: glossaryHaul(cfg).backhaul, article: "headhauls-and-backhauls" },
     { id: "break-even", word: "Break-even", def: "The rate per mile that just covers a load's costs, including the empty miles before and after.", article: "break-even" },
     { id: "ceiling", word: "Ceiling", def: "The most a poster will pay per mile for a load.", article: "bidding" },
     { id: "claim", word: "Claim", def: "What a carrier pays when a load goes wrong: late, a no-show, released, or spoiled. It is also a mark on the record.", article: "delivery-windows" },
-    { id: "deadhead", word: "Deadhead", def: "Miles driven empty.", article: "lanes-and-empty-miles" },
+    { id: "deadhead", word: "Deadhead", def: glossaryHaul(cfg).deadhead, article: "lanes-and-empty-miles" },
     { id: "delivery-window", word: "Delivery window", def: "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it.", article: "delivery-windows" },
     // Page batch P84 (wiki item 2): the Guide's own words, which follow hos.restHours (guide/operations.ts dutyDayWords).
     { id: "duty-day", word: "Duty day", def: `${dutyDayWords(cfg)}.`, article: "hours-and-nights" },
     { id: "fd", word: "FD", def: "Freight Dollars, the game's money.", article: "where-fd-goes" },
     { id: "fsc", word: "FSC", def: "Fuel surcharge, paid on top of the linehaul rate.", article: "how-freight-is-priced" },
     { id: "garaging", word: "Garaging", def: "Where a carrier is based, for insurance.", article: "insurance" },
-    { id: "headhaul", word: "Headhaul", def: "Freight into a market that takes in more than it ships: well paid.", article: "lanes-and-empty-miles" },
+    { id: "headhaul", word: "Headhaul", def: glossaryHaul(cfg).headhaul, article: "headhauls-and-backhauls" },
     { id: "hot-load", word: "Hot load", def: "Freight with a tight window, at a premium.", article: "hot-loads-and-teams" },
     { id: "load-to-truck-ratio", word: "Load-to-truck ratio", def: "Loads posted against trucks available nearby; higher means tighter, better-paying.", article: "lanes-and-empty-miles" },
     { id: "miles", word: "Miles", def: "Points earned for hauling well, converted to the airdrop at launch.", article: "miles" },
@@ -137,3 +139,4 @@ import * as gw4a from "./glossary-w4a.js"; GLOSSARY_PACKS.push(gw4a);
 import * as gw4b from "./glossary-w4b.js"; GLOSSARY_PACKS.push(gw4b);
 import * as gw6a from "./glossary-w6a.js"; GLOSSARY_PACKS.push(gw6a);
 import * as gw6b from "./glossary-w6b.js"; GLOSSARY_PACKS.push(gw6b);
+import * as gw90 from "./glossary-w90.js"; GLOSSARY_PACKS.push(gw90);

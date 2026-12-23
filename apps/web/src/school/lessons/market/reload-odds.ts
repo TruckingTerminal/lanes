@@ -1,8 +1,11 @@
+import { RELOAD_FAIR_AT, RELOAD_GOOD_AT } from "@lanes/engine";
 import { ask, fig, flow, go, lesson, right, say, show, worked, wrong, type Ctx } from "../../kit.js";
 
 /**
  * 2.4: the load after the load. Reload odds (engine freight.ts reloadOdds, expectedReloadDeadheadMi, bestExitHub): the
  * market's balance times its board lately, and the empty run they mean. Figures from the config (x.cfg); no rate figure.
+ * Docs batch W90: the Reload word's thresholds are the engine's (freight.ts RELOAD_GOOD_AT, RELOAD_FAIR_AT), and the load's
+ * Headhaul or Backhaul mark (standingOrders.ts loadHaul) is named; "The way out of a slow town" follows it.
  */
 
 /** The expected short hop at reload odds `odds` (board.reloadDeadheadMi ÷ odds), in miles. */
@@ -41,7 +44,7 @@ export const RELOAD_ODDS = lesson({
       },
     ),
     say("The game counts this three ways. A load into a poor market pays more per mile, for part of the way out. Your break-even counts the run after. And crowded markets hold more loads for local carriers first, so a visitor waits longer. A rich load into a poor town can lose to two plain ones into busy towns."),
-    show("sheet.route", "Open the route on a load's sheet. \"Reload at\" names where the load leaves you, with a word, good, fair or poor, and about how many miles empty to the next load. Read it before you book, not after you arrive.", {
+    show("sheet.route", `Open the route on a load's sheet. "Reload at" names where the load leaves you, with a word (good from ${RELOAD_GOOD_AT}, fair from ${RELOAD_FAIR_AT}, else poor), about how many miles empty to the next load, and a Headhaul or Backhaul mark that compares it with the pickup town's. Read it before you book, not after you arrive.`, {
       open: go.to("sheet.route"),
       notHere: "This would be the route on a load's sheet, with its \"Reload at\" line. No truck of yours can take a load right now, so there's no sheet to open. Take this step again when a truck is free.",
       mood: "point",

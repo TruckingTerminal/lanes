@@ -5,7 +5,8 @@ import { ask, fig, go, lesson, right, say, show, wrong, type Ctx } from "../../k
  * ends inside the radius, or nearer home than the truck's town), the cheap way out (dispatcherLimits.ts cheapOutBelow: at most
  * dispatcher.limits.cheapOutShare under break-even, as the floor eases, to a market bookNow.desperation.betterBy easier), the
  * empty-run order (repositionPays, emptyRun, repositionNoticeRounds); just under the fold, the night's stop
- * (businesses.parking.stopInTown).
+ * (businesses.parking.stopInTown). Docs batch W90: with dispatcher.backhaul on, the box is the backhaul rule's
+ * (standingOrders.ts backhaulOn, backhaulFloorOf).
  */
 const desk = (x: Ctx): string => (x.cfg.freeEntry.firstBidByHand ? " A one-truck company's card opens up after its first load by hand." : "");
 const inFold = (name: string) => (x: Ctx): string => `${name} sits under More rules on the dispatcher's card, which isn't drawn yet.${desk(x)}`;
@@ -30,7 +31,9 @@ export const MORE_RULES = lesson({
     show(
       "desk.cheapOut",
       (x) =>
-        `Cheap way out: a truck that has sat may take a load a little under break-even, at most ${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under once its floor has fully eased, and only into a market where loads are at least ${fig.pct(x.cfg.bookNow.desperation.betterBy - 1)} easier to find. A fresh truck never goes under. A small loss to escape a long wait.`,
+        x.cfg.dispatcher.backhaul?.enabled === true
+          ? "Cheap way out: ticked, a truck with nothing booked, when no load in reach pays its floor, may take a cheap load toward a town where it waits less. At the round it bids the load's ceiling. It never loses more than driving there empty would: a loss, but less than the empty run or the wait."
+          : `Cheap way out: a truck that has sat, or whose driver is long from home, may take a load a little under break-even, at most ${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under once its floor has fully eased, and only into a market where loads are at least ${fig.pct(x.cfg.bookNow.desperation.betterBy - 1)} easier to find. A small loss to escape a long wait.`,
       { open: go.to("desk.cheapOut"), notHere: inFold("Cheap way out") },
     ),
     show(

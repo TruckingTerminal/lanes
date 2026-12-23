@@ -20,6 +20,8 @@ export interface Cover {
   state: CoverState;
   /** Not for players: why. */
   nfp?: string;
+  /** The School's lessons that teach it, by id (school/lessons): named where a lesson was written for it. */
+  lessons?: string[];
 }
 
 const make =
@@ -30,6 +32,8 @@ const engine = make("engine");
 const data = make("data");
 const config = make("config");
 const nfp = (kind: CoverKind, name: string, why: string): Cover => ({ kind, name, articles: [], state: "game", nfp: why });
+/** An entry with the School's lessons that teach it. */
+const taught = (c: Cover, lessons: string[]): Cover => ({ ...c, lessons });
 
 export const COVERAGE: Cover[] = [
   // --- The Truck, Loads and Money screens and their sheets (help-lines-desk.test.ts) -------------------------------
@@ -290,6 +294,12 @@ export const COVERAGE: Cover[] = [
   config("labor", ["drivers", "auto-staff", "home-time-rules"]),
   config("guard", ["the-screen", "auto-staff"]),
   config("dispatcher", ["the-owners-limits", "the-dispatcher-at-work"]),
+  // Docs batch W90: the way out of a slow town. The backhaul rule behind the Cheap way out box (dispatcher.backhaul,
+  // standingOrders.ts backhaulOn, backhaulFloorOf), the cash floor (dispatcher.limits.cashFloor, dispatcherFloorBasis),
+  // and the load's Headhaul or Backhaul mark and the Reload word (standingOrders.ts loadHaul, freight.ts reloadGrade).
+  taught(config("dispatcher.backhaul", ["headhauls-and-backhauls", "the-owners-limits", "standing-orders"]), ["the-way-out", "more-rules"]),
+  taught(config("dispatcher.limits.cashFloor", ["the-owners-limits", "headhauls-and-backhauls", "when-a-truck-sits"]), ["the-way-out"]),
+  taught(engine("loadHaul and reloadGrade", ["headhauls-and-backhauls", "reload-odds"]), ["the-way-out", "reload-odds"]),
   config("safety", ["safety-record", "how-you-run", "hot-loads-and-teams"]),
   config("insurance", "insurance"),
   config("homeBase", "home-hub"),

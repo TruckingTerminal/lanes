@@ -37,3 +37,4 @@ import * as w4a from "./pack-w4a.js"; PACKS.push(w4a);
 import * as w4b from "./pack-w4b.js"; PACKS.push(w4b);
 import * as w6a from "./pack-w6a.js"; PACKS.push(w6a);
 import * as w6b from "./pack-w6b.js"; PACKS.push(w6b);
+import * as w90 from "./pack-w90.js"; PACKS.push(w90);

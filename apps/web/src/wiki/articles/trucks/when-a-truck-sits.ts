@@ -27,6 +27,9 @@ export default (cfg: EconomyConfig) => {
   const openMap = cfg.freight.openMap.enabled;
   const working = cfg.freight.workingTrucks.enabled;
   const humansOnly = cfg.population.humansOnly.enabled;
+  // Docs batch W90: the backhaul rule (dispatcher.backhaul) and the cash floor (dispatcher.limits.cashFloor), both ways.
+  const bhOn = cfg.dispatcher.backhaul?.enabled === true;
+  const cashFloor = lim.enabled && lim.cashFloor?.enabled === true && cfg.labor.owner.drawStays;
 
   // Worked example 1: the empty-mile figure a new dispatcher's first rules give (limitsui.ts defaultEmptyMi), day by day.
   const ownerMi = Math.min(lim.defaultEmptyMi ?? 150, capMi ?? Infinity);
@@ -97,7 +100,12 @@ export default (cfg: EconomyConfig) => {
         : []),
       h3("It asks less"),
       p(`Your floor asks for a margin over break-even. As a truck sits, that margin shrinks: after ${num(des.idleHours)} hours with no load it's gone, and the truck takes loads that just cover its costs. A driver long from home counts the same way, from ${num(des.awayAfterDays)} days away, fully ${num(des.awayDays)} days later. At home it eases only half as far.`),
-      p(`With the <b>cheap way out</b> ticked in your orders, a truck that has sat may go up to ${pct(lim.cheapOutShare)} under break-even, but only for a load into a busier market than the one it's in, where its next load should come easier.`),
+      cashFloor
+        ? p(`A truck you drive yourself goes further: after ${num(des.idleHours)} hours with no load its floor drops to the load's cash cost, leaving out your own pay and the week's insurance, so it takes any load that adds cash, until it books (${link("the-owners-limits", "The cash floor", "cash-floor")}).`)
+        : "",
+      bhOn
+        ? p(`With the <b>cheap way out</b> ticked in your orders, a truck with nothing booked may take a load under its floor when nothing in reach pays it: a cheap load toward a market where it should wait less, bidding the load's ceiling at the round, never losing more than driving there empty would (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`)
+        : p(`With the <b>cheap way out</b> ticked in your orders, a truck that has sat, or whose driver is long from home, may go up to ${pct(lim.cheapOutShare)} under break-even, but only for a load into a busier market than the one it's in, where its next load should come easier.`),
       example({
         title: `A floor of break-even plus ${pct(plus)}`,
         lines: [
@@ -105,9 +113,9 @@ export default (cfg: EconomyConfig) => {
           { say: `Half a day with no load, away from home`, fig: signed(marginAt(des.idleHours / 2, false, false)) },
           { say: `A full day with no load, away from home`, fig: signed(marginAt(des.idleHours, false, false)) },
           { say: `A full day with no load, at home`, fig: signed(marginAt(des.idleHours, true, false)) },
-          { say: `A full day away, cheap way out on, a load into a busier market`, fig: signed(marginAt(des.idleHours, false, true)) },
+          ...(bhOn ? [] : [{ say: `A full day away, cheap way out on, a load into a busier market`, fig: signed(marginAt(des.idleHours, false, true)) }]),
         ],
-        note: `The figure is the least your dispatcher asks over the load's break-even. It never goes under break-even without the cheap way out.`,
+        note: `The figure is the least your dispatcher asks over the load's break-even. It never goes under break-even without the cheap way out${cashFloor ? " or, for a truck you drive, the cash floor" : ""}.`,
       }),
 
       h2("The ways out"),
@@ -157,6 +165,7 @@ export default (cfg: EconomyConfig) => {
         `Waiting for the perfect load. A truck that sits three days needs a far better load to catch up.`,
         `Running empty to a hub that looked busy last week.`,
         `Ticking the cheap way out and forgetting it's on for every truck.`,
+        `Driving empty out of a slow town past a cheap load going the same way (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`,
       ]),
       julia(`A truck sitting in a yard is the most expensive lawn ornament you will ever own.`),
       h2("Read next"),

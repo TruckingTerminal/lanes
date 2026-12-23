@@ -65,6 +65,7 @@ export default (cfg: EconomyConfig) => {
         `The ${term("backhaul")} is the trip out. Trucks are plentiful and loads are few, so it pays poorly, and sometimes there's none.`,
       ]),
       p(`Florida is the classic case: a state full of people and stores, sending comparatively little north outside its produce season. A load into Florida pays well partly because everyone knows the truck may come out empty or cheap.`),
+      p(`So carriers take the backhaul even when it barely pays, and sometimes when it pays less than the trip costs on paper. The alternatives are worse: a truck that waits days earns nothing, and a truck that drives out empty pays for every mile itself. A cheap load out at least pays for part of the road, and it ends where the next good load is. In LANES a load carries a <b>Headhaul</b> or <b>Backhaul</b> mark when the Reload word where it ends is worse or better than the word where it starts (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`),
       flow(
         [
           { label: "Busy market", sub: "ships plenty" },
@@ -115,6 +116,7 @@ export default (cfg: EconomyConfig) => {
         `<b>Ask where the truck will be tomorrow.</b> A load is a ride to your next load. Pick the ride as well as the fare.`,
         `<b>Rich loads into dead ends are paying you for the way out.</b> That can be a fine deal, but the way out uses your driver's hours, not just fuel.`,
         `<b>Chain loads.</b> A cheap load into a busy market can set up two good ones after it.`,
+        `<b>Take a cheap load out.</b> Stuck in a quiet town, a backhaul under your break-even can still beat both the wait and the empty run: count the cash and the days.`,
       ]),
       h2("Common mistakes"),
       list([
@@ -128,9 +130,9 @@ export default (cfg: EconomyConfig) => {
       fromGuide(cfg, "reload").html,
       h2("In LANES"),
       list([
-        `<b>Kept:</b> lanes one way at a time, deadhead as a pure cost, headhaul and backhaul, markets out of balance, loads into dead ends paying for the way out, shippers favouring local carriers where trucks pile up.`,
-        `<b>Simplified:</b> reload odds are worked out for you and shown on every load, and the market's balance is one figure per trailer type.`,
-        `<b>Read next:</b> ${link("hours-of-service", "hours of service")}, then ${link("reload-odds", "reload odds")} for the game's detail.`,
+        `<b>Kept:</b> lanes one way at a time, deadhead as a pure cost, headhaul and backhaul, markets out of balance, loads into dead ends paying for the way out, cheap backhauls taken to get a truck back to busy freight, shippers favouring local carriers where trucks pile up.`,
+        `<b>Simplified:</b> reload odds are worked out for you and shown on every load with a word, the headhaul and backhaul marks compare the Reload words of the load's two towns, and the market's balance is one figure per trailer type.`,
+        `<b>Read next:</b> ${link("hours-of-service", "hours of service")}, then ${link("reload-odds", "reload odds")} and ${link("headhauls-and-backhauls", "the way out of a slow town")} for the game's detail.`,
       ]),
     ],
   });

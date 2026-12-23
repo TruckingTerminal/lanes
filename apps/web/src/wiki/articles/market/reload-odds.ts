@@ -1,9 +1,10 @@
 import type { EconomyConfig } from "@lanes/config";
+import { RELOAD_FAIR_AT, RELOAD_GOOD_AT } from "@lanes/engine";
 import { article, bars, example, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
-// The page's words for reload odds (logic.tsx reloadLabel): screens only, not config.
-const GOOD_FROM = 1.25;
-const FAIR_FROM = 0.8;
+// The Reload word's thresholds (docs batch W90): the engine's own (freight.ts reloadGrade), not the page's.
+const GOOD_FROM = RELOAD_GOOD_AT;
+const FAIR_FROM = RELOAD_FAIR_AT;
 
 /** M9: Reload odds: how easily a truck finds its next load at a market, and the empty run it can expect. Engine: freight.ts reloadOdds, expectedReloadDeadheadMi, bestExitHub. */
 export default (cfg: EconomyConfig) => {
@@ -43,7 +44,7 @@ export default (cfg: EconomyConfig) => {
       fromZero(
         [
           p(`Freight doesn't flow evenly. Some places make things: ports, farm country, factory towns. Others mostly consume: big cities at the end of the line, resort states. A truck that hauls into a place that ships little out has to wait for a load or drive empty to find one. Those empty miles are ${term("deadhead")}.`),
-          p(`Carriers call the loaded trip out a ${term("headhaul")} and the trip back a ${term("backhaul")}. A headhaul into a consuming market often pays well exactly because the backhaul will be poor. Experienced carriers price the trip and the way home together.`),
+          p(`Carriers call the loaded trip in a ${term("headhaul")} and the trip back out a ${term("backhaul")}. A headhaul into a consuming market often pays well exactly because the backhaul will be poor. Experienced carriers price the trip and the way home together.`),
         ],
         "Why the next load matters",
       ),
@@ -53,7 +54,8 @@ export default (cfg: EconomyConfig) => {
         `<b>Its balance.</b> How much freight of that type the market ships against what it receives. A market that ships more than it takes in reads above 1; one that mostly consumes reads below. This is fixed by the map: what the places under the market make and use.`,
         `<b>Its board lately.</b> The market's loads per truck, smoothed over about ${num(smoothDays, 0)} days (${num(r.reloadSmoothingRounds)} board rounds) so one busy round doesn't swing it, against the average of every market. A market busier than usual lately reads above 1.`,
       ]),
-      p(`So 1 is an ordinary market on an ordinary week. The page puts a word on it: <b>good</b> from ${num(GOOD_FROM, 2)}, <b>fair</b> from ${num(FAIR_FROM, 1)}, <b>poor</b> under that.`),
+      p(`So 1 is an ordinary market on an ordinary week. The page puts a word on it, the ${term("reload", "Reload")} word: <b>good</b> from ${num(GOOD_FROM, 2)}, <b>fair</b> from ${num(FAIR_FROM, 2)}, <b>poor</b> under that.${openMap ? ` For the word, the average is that of the cities open so far: a city not open yet posts no freight, and counting it would make every open market look good.` : ""}`),
+      p(`Beside the word a load can carry a <b>Headhaul</b> or <b>Backhaul</b> mark. That one compares the word where the load ends with the word where it starts: a backhaul ends at a better word, a headhaul at a worse one, and a load between two towns of the same word carries no mark (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`),
       julia(`A poor market isn't a bad delivery. It's a bad place to finish the week. Plan the next move before you get there.`),
       h2("The empty run it means"),
       p(`The game turns the odds into the empty miles a truck can expect to run before its next load:`),
@@ -93,13 +95,13 @@ export default (cfg: EconomyConfig) => {
         note: `At ${perMile(r.deadheadFdPerMile)}, the figure the game prices empty miles at, that's about ${num(dhFd)} FD of empty running to expect after this delivery. Both inputs are illustrations; the game reads them live for every market.`,
       }),
       inLanes({ screen: "Loads", control: "a load's sheet" }, [
-        p(`"Reload at" names the destination with its word and "about N mi empty to the next". The Rates screen (More › Rates) shows every market's reload figure in its Reload column, and a city's card on the map shows the word under "The board right now".`),
+        p(`"Reload at" names the destination with its word and "about N mi empty to the next", with the Headhaul or Backhaul mark beside it where the load has one. The Rates screen (More › Rates) shows every market's reload figure in its Reload column, and a city's card on the map shows the word under "The board right now".`),
       ]),
       h2("What it means for your decisions"),
       list([
         `Price the round trip, not the load. A rich load into a poor market and a modest load out of it can lose to two ordinary loads in good markets.`,
         `Good odds plus a good rate is the find. Watch for loads into markets that are heating up.`,
-        `When you do go into a poor market, know your way out before you arrive. The Rates screen's "Where the money is" counts the empty run to each market for you (${link("reading-the-market", "Reading the market")}).`,
+        `When you do go into a poor market, know your way out before you arrive. The Rates screen's "Where the money is" counts the empty run to each market for you (${link("reading-the-market", "Reading the market")}). A cheap backhaul out often beats both the empty run and the wait (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town", "three-ways-out")}).`,
         `A market's word changes. Busy weeks lift the second half of the odds; the first half, the balance, never moves.`,
       ]),
       h2("Common mistakes"),
@@ -108,7 +110,7 @@ export default (cfg: EconomyConfig) => {
         `Treating "poor" as "never". The rate already pays you for part of the empty run; sometimes it pays enough.`,
         `Expecting the word to be the same for every trailer. A market can be good for reefers and poor for vans.`,
       ]),
-      p(`Before this: ${link("lanes-and-empty-miles", "Lanes and empty miles")} and ${link("how-rates-are-set", "How rates are set")}. Next: ${link("seasons", "Seasons")} and ${link("reading-the-market", "Reading the market")}.`),
+      p(`Before this: ${link("lanes-and-empty-miles", "Lanes and empty miles")} and ${link("how-rates-are-set", "How rates are set")}. Next: ${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}, ${link("seasons", "Seasons")} and ${link("reading-the-market", "Reading the market")}.`),
     ],
   });
 };

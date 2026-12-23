@@ -31,7 +31,7 @@ export const FLOOR_AND_BID = lesson({
     say(
       (x) => {
         const k = x.cfg.bookNow.desperation;
-        return `A floor that never moved would strand a truck in a quiet town. So it eases: with no load, the margin shrinks and is gone after ${k.idleHours} hours. A driver over ${k.awayAfterDays} days from home eases it too. At home it eases only ${k.atHomeMult === 0.5 ? "half" : fig.pct(k.atHomeMult)} as far. ${x.cfg.dispatcher.limits.enabled ? "It stops at break-even, unless you allow the cheap way out." : "A truck headed for a busier market may go a little under break-even."}`;
+        return `A floor that never moved would strand a truck in a quiet town. So it eases: with no load, the margin shrinks and is gone after ${k.idleHours} hours. A driver over ${k.awayAfterDays} days from home eases it too. At home it eases only ${k.atHomeMult === 0.5 ? "half" : fig.pct(k.atHomeMult)} as far. ${x.cfg.dispatcher.limits.enabled ? (x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays ? "It stops at break-even, or at a load's cash cost for a truck you drive, unless you allow the cheap way out." : "It stops at break-even, unless you allow the cheap way out.") : "A truck headed for a busier market may go a little under break-even."}`;
       },
       {
         picture: timeline(
