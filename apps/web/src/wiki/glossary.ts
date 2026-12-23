@@ -126,3 +126,4 @@ import * as gw1a from "./glossary-w1a.js"; GLOSSARY_PACKS.push(gw1a);
 import * as gw1b from "./glossary-w1b.js"; GLOSSARY_PACKS.push(gw1b);
 import * as gw2a from "./glossary-w2a.js"; GLOSSARY_PACKS.push(gw2a);
 import * as gw2b from "./glossary-w2b.js"; GLOSSARY_PACKS.push(gw2b);
+import * as gw7 from "./glossary-w7.js"; GLOSSARY_PACKS.push(gw7);

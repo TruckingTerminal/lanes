@@ -118,7 +118,8 @@ describe("the wiki's build", () => {
     const home = read("index.html");
     expect(home).toContain('<a href="section-from-zero.html">Trucking from zero</a>');
     expect(home).toContain('href="glossary.html"');
-    expect(home).not.toContain("A future season");
+    // The Back Lot (pack W7) is the first future season: its section is listed apart, under its own heading.
+    expect(home).toContain('<h2>A future season</h2><p class="muted">Designed and written up, not in the game yet: <a href="section-back-lot.html">The Back Lot</a>.');
     const docs = renderDocs();
     expect(docs).toContain('location.replace("wiki/"');
     for (const g of guidePages(GAME_CONFIG)) expect(docs).toContain(`href="wiki/${g.id}.html"`);
@@ -140,7 +141,7 @@ describe("a future season", () => {
     const page = files["next-thing.html"]!;
     expect(page).toContain('<p class="future" role="note">Coming in a future season. Not in the game yet; details may change before it ships.</p>');
     expect(page).toContain('The next thing <span class="badge">Future season</span></a>');
-    expect(files["index.html"]).toContain('<h2>A future season</h2><p class="muted">Designed and written up, not in the game yet: <a href="next-thing.html">The next thing</a>.');
+    expect(files["index.html"]).toContain('<h2>A future season</h2><p class="muted">Designed and written up, not in the game yet: <a href="section-back-lot.html">The Back Lot</a>, <a href="next-thing.html">The next thing</a>.');
     expect(files["fuel.html"]).not.toContain('class="future"');
     const ix = new Function(`const window = {}; ${files["search-index.js"]}; return window.__WIKI_INDEX__;`)() as SearchIndex;
     expect(search(ix, "next thing")[0]).toMatchObject({ article: "next-thing", future: true });
@@ -166,7 +167,7 @@ describe("a future season", () => {
     expect(problems).toEqual([]);
     expect(files["later-one.html"]).toContain('<p class="future" role="note">');
     expect(files["later-one.html"]).toContain('<a href="section-someday.html">Someday</a> <span class="badge">Future season</span></summary>');
-    expect(files["index.html"]).toContain('not in the game yet: <a href="section-someday.html">Someday</a>.');
+    expect(files["index.html"]).toContain('not in the game yet: <a href="section-back-lot.html">The Back Lot</a>, <a href="section-someday.html">Someday</a>.');
     expect(files["index.html"]).toContain('<section class="card future">');
     expect(files["section-someday.html"]).toContain('<p class="future" role="note">');
     vi.doUnmock("../src/wiki/sections.js");
