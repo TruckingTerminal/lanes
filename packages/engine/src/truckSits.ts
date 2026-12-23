@@ -5,7 +5,7 @@ import { fuelPrice, ownerDrawFd } from "./economics.js";
 import { clearsNear } from "./freight.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { answerClocks, basisFloor, cashBreakEven, cashFloorOn, desperation, desperationAt, dispatcherMayTake, homePlan, homeTakes, nextRoundView, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
+import { answerClocks, backhaulFloorOf, backhaulOn, basisFloor, cashBreakEven, cashFloorOn, desperation, desperationAt, dispatcherMayTake, homePlan, homeTakes, nextRoundView, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
 import type { RoundView } from "./contracts.js";
 import { emptyRunCost } from "./trips.js";
 import type { Company, Load, StandingOrder, Truck } from "./types.js";
@@ -222,12 +222,18 @@ function pastLimit(w: World, c: Company, from: number, to: number, limitMi: numb
  * dispatcher.limits.cashFloor: read for the truck as it stands (no `desperate` given) with the truck on the cash basis
  * (standingOrders.ts cashFloorOn), the lower of that and the floor on the load's cash cost from where it stands
  * (basisFloor), as the bid loop, the look and the tenders read it; a reading at the owner's own pick (`desperate` given)
- * stays on break-even.
+ * stays on break-even. dispatcher.backhaul, where the rule binds the company: no cheap way out is read, and with readersFloor
+ * a reading for the truck as it stands gives a load under its ordinary floor that saves it waiting the rule's least where
+ * that is lower (standingOrders.ts backhaulFloorOf); a reading at the owner's own pick does not.
  */
 export function truckFloor(w: World, c: Company, at: Truck, load: Load, be: number, desperate?: number): number {
   const floor = c.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor");
   const cashBe = desperate === undefined && cashFloorOn(w, c, at) ? cashBreakEven(w, at, load, emptyMiles(w, c, at.place, load.originPlace), placeToll(w, at.place, load.originPlace)) : undefined;
-  return basisFloor(w, load, be, cashBe, floor, desperate ?? desperation(w, c, at), readersFloorOn(w, c) ? cheapOutBelow(w, floor) : 0);
+  const rule = backhaulOn(w, c);
+  const readers = readersFloorOn(w, c);
+  const ordinary = basisFloor(w, load, be, cashBe, floor, desperate ?? desperation(w, c, at), rule || !readers ? 0 : cheapOutBelow(w, floor));
+  const bh = rule && readers && desperate === undefined ? backhaulFloorOf(w, c, at, load, emptyMiles(w, c, at.place, load.originPlace), placeToll(w, at.place, load.originPlace)) : null;
+  return bh ? Math.min(ordinary, bh.floorRate) : ordinary;
 }
 
 /**

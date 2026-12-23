@@ -996,6 +996,14 @@ export interface Truck {
    * until the truck next gets a load. Absent otherwise.
    */
   sitSinceT?: number;
+  /**
+   * dispatcher.backhaul: the run of loads the rule took for the truck under its ordinary floor, while it lasts: the markets
+   * it has been in along the run (`hubs`, the first load's pickup market first) and the shortest of their destinations'
+   * expected waits for a load (freight.ts expectedWaitDays, days) as each was read when the load was taken (`waitDays`).
+   * The next such load must end in a market not in `hubs` whose wait is under `waitDays`; a load taken any other way ends
+   * the run. Absent otherwise.
+   */
+  backhaulRun?: { hubs: number[]; waitDays: number };
   /** Drivers (labor.ts): the driver, and a co-driver for a team (0 = none). */
   driverId: number;
   coDriverId: number;
@@ -1305,6 +1313,34 @@ export interface Bid {
    * limits bind with the switch on; absent on every other bid. Read by board.ts clearRound.
    */
   rank?: number;
+  /**
+   * dispatcher.backhaul: set on a dispatcher's bid or booking of a load the backhaul rule took under the truck's ordinary
+   * floor (BackhaulMark; standingOrders.ts backhaulMarkOf). Read when the load is taken (board.ts assign): the truck's run
+   * of such loads, and the log.
+   */
+  backhaul?: BackhaulMark;
+}
+
+/**
+ * dispatcher.backhaul, what a load the rule took under the truck's ordinary floor was measured against
+ * (standingOrders.ts backhaulMarkOf), figures a mile without the wait for a later ready day: the card's break-even
+ * (`breakEven`), the ordinary floor (`ordinary`), the least the rule took (`least`) and which bound set it (`bound`: "wait",
+ * the loss the days saved are worth; "emptyRun", no worse off than the empty run to the destination; "cash", at most
+ * limits.emptyRun.cashShare of the company's cash; "share", minCashShare × the load's cash cost per mile; "ordinary", the
+ * ordinary floor itself), the expected waits for a load where the truck stood and at the destination and the days saved
+ * (freight.ts expectedWaitDays), the empty run to the destination from where the truck stood (`emptyRunFd`, trips.ts
+ * emptyRunCost cashFd), and the load's cash result at the rate (`cashFd`, negative for a loss).
+ */
+export interface BackhaulMark {
+  breakEven: number;
+  ordinary: number;
+  least: number;
+  bound: "wait" | "emptyRun" | "cash" | "share" | "ordinary";
+  waitHereDays: number;
+  waitThereDays: number;
+  savedDays: number;
+  emptyRunFd: number;
+  cashFd: number;
 }
 
 export interface Facility {

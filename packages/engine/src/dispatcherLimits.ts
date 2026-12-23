@@ -1,4 +1,4 @@
-import type { Action, Company, Load, StandingOrder, Truck } from "./types.js";
+import type { Action, BackhaulMark, Company, Load, StandingOrder, Truck } from "./types.js";
 import type { NotDispatchers } from "./standingOrders.js";
 import type { World } from "./world.js";
 
@@ -513,8 +513,12 @@ export type DispatchLogEntry =
    * dispatcher.limits.readyWaitFloor: `readyWaitPerMile`, over 0 for a load ready on a later day, the wait added to the
    * floor (standingOrders.ts readyWaitPerMile, FD per loaded mile): `floorRate` is the floor without it, and the least the
    * dispatcher may bid is `floorRate` plus it. Absent where nothing is added.
+   * dispatcher.backhaul: `backhaul` on a bid on a load under the truck's ordinary floor that the backhaul rule let it take
+   * (types.ts BackhaulMark: the ordinary floor, the rule's least and the bound that set it, the days saved, the empty run
+   * to the destination it was measured against, the load's cash result at the rate); won, the load was taken by the rule.
+   * `floorRate` is then the rule's least. Absent otherwise.
    */
-  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true; readyWaitPerMile?: number } & Priced & Lane & Judged)
+  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true; readyWaitPerMile?: number; backhaul?: BackhaulMark } & Priced & Lane & Judged)
   /**
    * A booking at book-now, or a contract or own-brokerage tender taken under the contracts order. With
    * dispatcher.limits.bookNowFirst (ruling 1 rule 8), a booking at book-now also gives the Book now it booked at
@@ -522,8 +526,10 @@ export type DispatchLogEntry =
    * before the order's own margin). dispatcher.limits.readyWaitFloor: `readyWaitPerMile`, over 0 for a load ready on a
    * later day, the wait the Book now cleared over the floor times one plus the order's margin (standingOrders.ts
    * readyWaitPerMile); `floorRate` is the floor without it. Absent where nothing is added.
+   * dispatcher.backhaul: `backhaul` on a load the backhaul rule took under the truck's ordinary floor (types.ts
+   * BackhaulMark), as on a bid. Absent otherwise.
    */
-  | ({ kind: "book"; t: number; truckId: number; loadId: number; via: "bookNow" | "tender"; bookNow?: number; floorRate?: number; readyWaitPerMile?: number } & Priced & Lane & Judged)
+  | ({ kind: "book"; t: number; truckId: number; loadId: number; via: "bookNow" | "tender"; bookNow?: number; floorRate?: number; readyWaitPerMile?: number; backhaul?: BackhaulMark } & Priced & Lane & Judged)
   /**
    * A reposition posted ahead (rule 5): by the reposition order, or the stuck run; `round` the round it is due at.
    * `updated`: the posted notice's hub brought up to date (its round stands; repositionPays off).

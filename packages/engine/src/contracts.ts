@@ -8,11 +8,11 @@ import { clamp, fmtInt, fscPerMile, fuelPrice } from "./economics.js";
 import { laneDestWeights, reloadFactor } from "./freight.js";
 import { dispatchProfile, salesContracts, salesRatePremium } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { basisFloor, cashBreakEven, cashFloorOn, desperation, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
+import { backhaulFloorOf, backhaulMarkOf, backhaulOn, basisFloor, cashBreakEven, cashFloorOn, desperation, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
 import { cheapOutBelow, figures, laneOf, limitsOn, logDispatch, orderEmptyMi, passedThisRound } from "./dispatcherLimits.js";
 import { busiestLane, declineFirstCall, scorecard, standingIndex, standingOn, standingStats } from "./standing.js";
 import { canMake, windowsOn } from "./windows.js";
-import type { Company, Contract, Load, StandingOrder, Truck } from "./types.js";
+import type { BackhaulMark, Company, Contract, Load, StandingOrder, Truck } from "./types.js";
 import { crewed, emptyMiles, hubMiles, placeToll, type World } from "./world.js";
 import { placeEndsInRegion, regionMeasure } from "./region.js";
 import { truckWeight, workingTrucksOn } from "./workingTrucks.js";
@@ -619,10 +619,12 @@ export function acceptTender(w: World, company: Company, load: Load, truck: Truc
  * above the contract. Returns the bookings to make (the board assigns them).
  * dispatcher.limits (a human company): no truck with a hand bid pending (rule 4), only a run that ends inside the home
  * region or nearer home (rule 3), and only at a rate at or over the floor on the card's break-even for that truck (rules 1
- * and 2); `breakEven` is that figure, for the log.
+ * and 2); `breakEven` is that figure, for the log. dispatcher.backhaul, where the rule binds such a company: no cheap way
+ * out read; a free truck takes a tender under its ordinary floor that saves it waiting down to the rule's least
+ * (standingOrders.ts backhaulFloorOf), and `backhaul` is then the mark of the tender (backhaulMarkOf).
  */
-export function autoTenders(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number }[] {
-  const out: { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number }[] = [];
+export function autoTenders(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] {
+  const out: { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] = [];
   const taken = new Set<number>();
   for (const load of w.loads.values()) {
     if (load.tenderedTo === 0 || load.status !== "open") continue;
@@ -638,7 +640,7 @@ export function autoTenders(w: World): { company: Company; load: Load; truck: Tr
     const team = dispatchProfile(w, company, fleet.filter((t) => t.status !== "parked" && t.status !== "listed").length);
     const lim = limitsOn(w, company);
     const floor = lim ? company.orders.find((o): o is Extract<StandingOrder, { kind: "floor" }> => o.kind === "floor") : undefined;
-    let best: { truck: Truck; dh: number; be?: number } | null = null;
+    let best: { truck: Truck; dh: number; be?: number; mark?: BackhaulMark } | null = null;
     // dispatcher.limits: the nearest truck that would have taken the tender but for the region or the floor (logged as a pass).
     let refused: { truck: Truck; dh: number; be: number; least: number; limit: "floor" | "region" } | null = null;
     for (const truck of fleet) {
@@ -654,12 +656,21 @@ export function autoTenders(w: World): { company: Company; load: Load; truck: Tr
         // dispatcher.limits.cashFloor: a truck on the cash basis is judged on the load's cash cost (standingOrders.ts basisFloor).
         const cashBe = cashFloorOn(w, company, truck) ? cashBreakEven(w, truck, load, dh, placeToll(w, truck.place, load.originPlace)) : undefined;
         be = cashBe ?? card;
-        const least = basisFloor(w, load, card, cashBe, floor, desperation(w, company, truck), cheapOutBelow(w, floor));
+        const desperate = desperation(w, company, truck);
+        // dispatcher.backhaul: no cheap way out where the rule binds; a tender under the ordinary floor that saves the truck
+        // waiting is taken down to the rule's least (standingOrders.ts backhaulFloorOf).
+        const rule = backhaulOn(w, company);
+        const ordinary = basisFloor(w, load, card, cashBe, floor, desperate, rule ? 0 : cheapOutBelow(w, floor));
+        const bh = rule && rate < ordinary ? backhaulFloorOf(w, company, truck, load, dh, placeToll(w, truck.place, load.originPlace)) : null;
+        const least = bh ? Math.min(ordinary, bh.floorRate) : ordinary;
         const limit = !placeEndsInRegion(w, company, truck.place, load.destPlace) ? "region" : rate < least ? "floor" : null; // rules 3, then 1 and 2
         if (limit !== null) {
           if (!refused || dh < refused.dh) refused = { truck, dh, be, least, limit };
           continue;
         }
+        const mark = bh ? backhaulMarkOf(w, truck, load, rate, card, ordinary, bh) : undefined;
+        if (!best || dh < best.dh) best = mark ? { truck, dh, be, mark } : { truck, dh, be };
+        continue;
       }
       if (!best || dh < best.dh) best = { truck, dh, be };
     }
@@ -671,7 +682,7 @@ export function autoTenders(w: World): { company: Company; load: Load; truck: Tr
       continue;
     }
     taken.add(best.truck.id);
-    out.push(lim ? { company, load, truck: best.truck, rate, dh: best.dh, breakEven: best.be } : { company, load, truck: best.truck, rate, dh: best.dh });
+    out.push(lim ? { company, load, truck: best.truck, rate, dh: best.dh, breakEven: best.be, ...(best.mark ? { backhaul: best.mark } : {}) } : { company, load, truck: best.truck, rate, dh: best.dh });
   }
   return out;
 }

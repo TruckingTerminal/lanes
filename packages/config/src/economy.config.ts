@@ -2577,6 +2577,30 @@ export const economyConfig = {
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },
+    // The backhaul rule (engine standingOrders.ts backhaulOn, backhaulFloorOf): a truck with no load takes a cheap load
+    // toward a market where it waits less rather than sit or run there empty. It binds every AI company (the stand-ins
+    // too) and a person's company whose floor order has its cheapOut flag; for them it takes the place of
+    // bookNow.desperation.belowBreakEven and of limits.cheapOutShare. Desperation, the asks and the ranking of loads that
+    // clear the truck's ordinary floor (the floor order's margin as desperation eases it, the cash floor counted where
+    // limits.cashFloor is on) are as without the rule. With it:
+    // - only when no load clears that floor, a truck with no load in hand and none booked ahead may take one under it that
+    //   saves it waiting: the expected wait for a load of its trailer (freight.ts expectedWaitDays, the measure the stuck
+    //   run reads) is shorter at the load's destination than where it stands;
+    // - the least it takes on such a load is the rate at which the load's cash result is minus the days saved ×
+    //   bookNow.desperation.opportunityFdPerDay × `waitWeight` (atHomeMult of that at home), never under the rate that
+    //   leaves the company no worse off in cash than driving empty to the destination (trips.ts emptyRunCost cashFd), the
+    //   rate that costs it at most limits.emptyRun.cashShare of its cash, or `minCashShare` × the load's cash cost per mile
+    //   (cashBreakEven), and never over its ordinary floor;
+    // - it does not undercut: a person's dispatcher with limits.bookNowFirst takes Book now at or over that least, and
+    //   otherwise it bids the load's ceiling, or its ordinary ask where that is lower;
+    // - among such loads it takes the one with the most cash result + days saved × opportunityFdPerDay;
+    // - along a run of such loads it never returns to a market of the run, and each ends where the wait is shorter than
+    //   at any market of the run so far;
+    // - the dispatcher runs a truck empty only when no such load goes to the hub it would run to, or to a market with a
+    //   shorter wait than that hub's.
+    // The owner's own bookings and hand bids are never limited. Optional in the type, so a config written before it reads
+    // as off.
+    ...({ backhaul: { enabled: false, minCashShare: 0.5, waitWeight: 1 } } as { backhaul?: { enabled: boolean; minCashShare: number; waitWeight: number } }),
   },
 
   // Design proposal (Jeff, 2026-10-28): safety and compliance. Owners choose how

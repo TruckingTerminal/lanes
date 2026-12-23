@@ -10,7 +10,7 @@ import { homeEdge, updateHomeCrowding } from "./home.js";
 import { creditDispatch, dispatchProfile, startHomeTime } from "./labor.js";
 import { companyAccount } from "./ledger.js";
 import { payCompany } from "./solvency.js";
-import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, basisFloor, cashBreakEven, cashFloorOn, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, type BoardIndex } from "./standingOrders.js";
+import { answerClocks, bidsFromStandingOrders, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, basisFloor, cashBreakEven, cashFloorOn, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, backhaulFloorOf, backhaulHolds, backhaulMarkOf, backhaulOn, backhaulRank, freeOfLoads, noteBackhaulTaken, type BoardIndex } from "./standingOrders.js";
 import { bookNowFirstOn, lookAfterRoundOn, lookLine, waitLine, waitSinceAt, fairTurnOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtNextRound, sitsAtRoundInHand, teamOf, type PayingMoves, type SitsAt } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
@@ -18,7 +18,7 @@ import type { DispatchProfile } from "./labor.js";
 import { emptyRunCost, startEmptyRun, startJob } from "./trips.js";
 import { bookingCapBlock, bookingCapWouldBlock, brokerBooks, contractOn, type BrokerBook } from "./receivables.js";
 import { AHEAD_STATUSES, aiBroker, brokerKey, canMake, daysOffHold, dispatchPlan, facilityKey, fallOffLineOn, noteLost, noShow, pickupClosed, planLoads, planMakes, posterKind, readyToday, tally, urgencyStep, urgent, windowsOn } from "./windows.js";
-import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
+import type { BackhaulMark, Bid, Company, Load, StandingOrder, Truck } from "./types.js";
 import { companyById, crewed, hubHours, hubMiles, roadMilesOn, truckById, type World, placeMiles, placeOfHub, placeLegMiles, placeToll } from "./world.js";
 import { placeEndsInRegion } from "./region.js";
 import { feeCeased } from "./fees.js";
@@ -230,6 +230,7 @@ function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false, ha
   load.status = "assigned";
   load.carrierId = bid.companyId;
   load.truckId = truck.id;
+  noteBackhaulTaken(w, truck, load, bid.rate, bid.backhaul); // dispatcher.backhaul: the truck's run of loads taken by the rule
   if (windowsOn(w) || fallOffLineOn(w)) load.booked = true; // the red team's bundle pass, finding 4 (giveUp)
   load.clearedRate = bid.rate;
   const personsHand = handBid && load.bookNow > 0 && companyById(w, bid.companyId).human;
@@ -296,7 +297,7 @@ export function raiseCeiling(w: World, load: Load): void {
  * book-now). The caller has checked ownership, vetting and the hot-load rule;
  * this checks what can change under it and assigns.
  */
-export function bookLoad(w: World, company: Company, truck: Truck, load: Load, deadheadMi: number, manual: boolean, rate = load.bookNow, books?: Map<number, BrokerBook>): string | null {
+export function bookLoad(w: World, company: Company, truck: Truck, load: Load, deadheadMi: number, manual: boolean, rate = load.bookNow, books?: Map<number, BrokerBook>, backhaul?: BackhaulMark): string | null {
   if (load.status !== "open") return "that load is gone";
   if (pickupClosed(w, load)) return "that load's pickup has closed";
   // Delivery windows (batch 2): a truck on a job books one load ahead (the caller has checked canMake), never a second.
@@ -320,7 +321,7 @@ export function bookLoad(w: World, company: Company, truck: Truck, load: Load, d
   if (capped) return capped;
   if (settleLast) settleTender(w, company, load);
   w.manualBids.delete(truck.id);
-  assign(w, load, truck, { loadId: load.id, truckId: truck.id, companyId: company.id, rate, deadheadMi, score: 0, tiebreak: 0 }, manual);
+  assign(w, load, truck, { loadId: load.id, truckId: truck.id, companyId: company.id, rate, deadheadMi, score: 0, tiebreak: 0, ...(backhaul ? { backhaul } : {}) }, manual);
   company.bidStats.truckRounds++;
   company.bidStats.wins++;
   w.booked.n++;
@@ -353,9 +354,9 @@ export function autoBook(w: World): void {
   // settles in the booking, and a booking refused leaves it open (contracts.ts acceptTender, bookLoad).
   const books = contractOn(w) ? brokerBooks(w) : undefined;
   for (const t of autoTenders(w)) {
-    if (acceptTender(w, t.company, t.load, t.truck) === null && bookLoad(w, t.company, t.truck, t.load, t.dh, false, t.rate, books) === null) {
+    if (acceptTender(w, t.company, t.load, t.truck) === null && bookLoad(w, t.company, t.truck, t.load, t.dh, false, t.rate, books, t.backhaul) === null) {
       creditDispatch(w, t.company);
-      if (t.breakEven !== undefined) logDispatch(w, t.company, { kind: "book", t: w.t, truckId: t.truck.id, loadId: t.load.id, via: "tender", ...figures(t.rate, t.breakEven, t.load.miles, pricedAt(w, t.truck, t.rate, t.breakEven, t.load.miles, t.load)), ...laneOf(t.load) }); // dispatcher.limits, rule 6
+      if (t.breakEven !== undefined) logDispatch(w, t.company, { kind: "book", t: w.t, truckId: t.truck.id, loadId: t.load.id, via: "tender", ...(t.backhaul ? { backhaul: t.backhaul } : {}), ...figures(t.rate, t.breakEven, t.load.miles, pricedAt(w, t.truck, t.rate, t.breakEven, t.load.miles, t.load)), ...laneOf(t.load) }); // dispatcher.limits, rule 6
     }
   }
   const idx = indexOpenLoads(w);
@@ -494,6 +495,8 @@ interface LookPick {
   ownMi: number;
   desperate: number;
   plan: NonNullable<ReturnType<typeof dispatchPlan>>;
+  /** dispatcher.backhaul: the mark of a load the rule takes under the truck's ordinary floor (standingOrders.ts backhaulMarkOf). Absent otherwise. */
+  backhaul?: BackhaulMark;
 }
 
 /**
@@ -509,6 +512,16 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
   const at = plan.at;
   if (draw !== null && draw()) return null;
   const desperate = desperation(w, company, at);
+  // dispatcher.backhaul: where the rule binds the company the cheap way out is not read (`low`). With
+  // dispatcher.limits.bookNowFirst for the company, a truck with no load in hand and none booked ahead keeps the best load
+  // under its ordinary floor that saves it waiting and whose Book now clears the rule's least (`cheap`), and books it only
+  // when no load in reach clears that floor at the most a bid may be (`ordinaryHere`): the round's bids would take that one.
+  const rule = backhaulOn(w, company);
+  const low = rule ? 0 : below;
+  const cheapOk = rule && ctx.first && freeOfLoads(w, truck);
+  const runs = cheapOk ? new Map<number, number>() : undefined;
+  let cheap: LookPick | null = null;
+  let ordinaryHere = false;
   const cash = lim && cashFloorOn(w, company, truck); // dispatcher.limits.cashFloor
   const want = order.breakEvenPlusPct * (1 - desperate);
   const home = homePlan(w, company, truck, plan);
@@ -550,20 +563,35 @@ function lookPick(w: World, company: Company, ctx: LookCtx, truck: Truck, draw: 
       // dispatcher.limits.cashFloor: a truck on the cash basis prices on the load's cash cost (standingOrders.ts basisFloor).
       const cashBe = cash ? cashBreakEven(w, at, load, dh, placeToll(w, at.place, load.originPlace), fuel) : undefined;
       const be = cashBe ?? card;
-      const fl = basisFloor(w, load, card, cashBe, floor, desperate, below);
+      const fl = basisFloor(w, load, card, cashBe, floor, desperate, low);
       // dispatcher.limits.bookNowFirst (ruling 1 rules 2 and 3): the truck's floor, eased as the bids' floor is, times
       // (1 + the order's own margin); off, the order's margin over break-even (eased) or the floor, the larger.
       // dispatcher.limits.readyWaitFloor: plus the wait for a load ready on a later day (standingOrders.ts
       // readyWaitPerMile; 0 otherwise).
       const wait = lim ? planReadyWait(w, company, load, dh, team, plan, ctx.day) : 0;
       const min = (ctx.first ? fl * (1 + order.breakEvenPlusPct) : Math.max(be * (1 + want), fl)) + wait;
-      if (load.bookNow < min) continue;
+      if (cheapOk && Math.min(load.ceiling, hardCap(w, load)) >= fl + wait) ordinaryHere = true;
+      if (load.bookNow < min) {
+        // dispatcher.backhaul: a load under the ordinary floor that saves the truck waiting, at its Book now.
+        if (cheapOk && !ordinaryHere && ownLoadBlock(w, company, load, load.bookNow) === null) {
+          const tolls = placeToll(w, at.place, load.originPlace);
+          const bh = backhaulFloorOf(w, company, at, load, dh, tolls, fuel, runs);
+          const least = bh ? Math.min(fl, bh.floorRate) : Infinity;
+          if (bh && load.bookNow >= least + wait) {
+            const rank = backhaulRank(w, at, load, load.bookNow, bh.cashBe, bh.savedDays, planWaitCost(w, at, load, dh, team, plan, readyWait));
+            if (!cheap || rank > cheap.profit || (rank === cheap.profit && load.id < cheap.load.id)) {
+              cheap = { load, dh, profit: rank, be, floorRate: least, wait, maxDh, ownMi, desperate, plan, backhaul: backhaulMarkOf(w, at, load, load.bookNow, card, fl, bh) };
+            }
+          }
+        }
+        continue;
+      }
       if (ownLoadBlock(w, company, load, load.bookNow) !== null) continue; // brokerage.ownCarrierFloor
       const profit = (load.bookNow - be) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait);
       if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit, be, floorRate: fl, wait, maxDh, ownMi, desperate, plan };
     }
   }
-  return best;
+  return best ?? (ordinaryHere ? null : cheap);
 }
 
 /**
@@ -590,7 +618,8 @@ function lookTruck(w: World, company: Company, ctx: LookCtx, truck: Truck, books
   // dispatcher.limits.record: the hours with no load as the look read them, before a booking stops the clock.
   const rec = best !== null && ctx.lim && recordOn(w, company);
   const noLoadHours = rec ? (noLoadFor(w, truck)?.hours ?? 0) : 0;
-  if (best && bookLoad(w, company, truck, best.load, best.dh, false, undefined, books) === null) {
+  const mark = best?.backhaul; // dispatcher.backhaul: a load the rule takes carries its mark
+  if (best && bookLoad(w, company, truck, best.load, best.dh, false, undefined, books, mark) === null) {
     booked?.add(truck.id);
     creditDispatch(w, company);
     // Rule 6; dispatcher.limits.bookNowFirst, rule 8: the Book now booked at and the truck's floor it cleared.
@@ -598,7 +627,7 @@ function lookTruck(w: World, company: Company, ctx: LookCtx, truck: Truck, books
     const vs = ctx.first || rec ? { bookNow: best.load.clearedRate, floorRate: best.floorRate } : {};
     const wait = best.wait > 0 ? { readyWaitPerMile: best.wait } : {}; // dispatcher.limits.readyWaitFloor
     const judged = rec ? lookJudged(ctx, best, noLoadHours) : {};
-    if (ctx.lim) logDispatch(w, company, { kind: "book", t: w.t, truckId: truck.id, loadId: best.load.id, via: "bookNow", ...vs, ...wait, ...judged, ...figures(best.load.clearedRate, best.be, best.load.miles, pricedAt(w, truck, best.load.clearedRate, best.be, best.load.miles, best.load)), ...laneOf(best.load) });
+    if (ctx.lim) logDispatch(w, company, { kind: "book", t: w.t, truckId: truck.id, loadId: best.load.id, via: "bookNow", ...vs, ...wait, ...judged, ...(mark ? { backhaul: mark } : {}), ...figures(best.load.clearedRate, best.be, best.load.miles, pricedAt(w, truck, best.load.clearedRate, best.be, best.load.miles, best.load)), ...laneOf(best.load) });
   }
 }
 
@@ -648,6 +677,8 @@ export interface WouldBook {
   profitFd: number;
   mayBeSkipped: boolean;
   readyWaitPerMile?: number;
+  /** dispatcher.backhaul: a load under the truck's ordinary floor that the rule lets it book, and what it was measured against (`floorRate` is the rule's least). */
+  backhaul?: BackhaulMark;
 }
 
 /**
@@ -783,6 +814,7 @@ function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound:
   const l = best.load;
   const out: WouldBook = { lookT, loadId: l.id, bookNow: l.bookNow, floorRate: best.floorRate, dhMi: best.dh, breakEven: best.be, profitFd: pricedAt(w, truck, l.bookNow, best.be, l.miles, l).profitFd, mayBeSkipped: ctx.team.coverage < 1 };
   if (best.wait > 0) out.readyWaitPerMile = best.wait; // dispatcher.limits.readyWaitFloor
+  if (best.backhaul) out.backhaul = best.backhaul; // dispatcher.backhaul
   return out;
 }
 
@@ -915,7 +947,9 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
   const lim = limitsOn(w, company);
   // dispatcher.limits.repositionPays: only the reposition order moves the truck, under a notice that names one hub.
   if (lim && repositionPaysOn(w, company)) return repositionPaid(w, company, truck, surplus);
-  const move = repositionTarget(w, company, truck, surplus, lim);
+  const target = repositionTarget(w, company, truck, surplus, lim);
+  // dispatcher.backhaul: no empty run while a load the rule would take goes to that hub or to a market with a shorter wait.
+  const move = target && backhaulHolds(w, company, truck, target.hub) ? null : target;
   if (!lim) {
     if (move) moveEmpty(w, company, truck, move.hub);
     return;
