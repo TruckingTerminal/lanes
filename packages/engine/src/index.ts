@@ -12,6 +12,7 @@ export * from "./openMap.js";
 export * from "./followTrucks.js";
 export * from "./allowance.js";
 export * from "./fees.js";
+export * from "./pro.js";
 export * from "./emission.js";
 export * from "./companyNames.js";
 export * from "./contracts.js";

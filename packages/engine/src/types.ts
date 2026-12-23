@@ -7,6 +7,16 @@ export type Role = "carrier" | "broker" | "holder";
  * Standing orders: the small rule language shared by humans and bots
  * (§Load board — standing orders). Bots never bid any other way.
  */
+/**
+ * token.pro (pro.ts): a company's Pro. `paidThrough`: the game minute it runs to (it lapses then); `kind`: how it came, a
+ * trial, paid, or switched on by hand in a test world; `asleep`: Pro-only orders put to sleep at a lapse (none exist yet).
+ */
+export interface ProEntitlement {
+  paidThrough: number;
+  kind: "trial" | "paid" | "test";
+  asleep: StandingOrder[];
+}
+
 export type StandingOrder =
   | {
       kind: "bid";
@@ -379,6 +389,8 @@ export interface Company {
   taxBaseFd: number;
   /** Player brokerages (brokerage.ts): the owner's other company, the carrier's brokerage or the brokerage's carrier. */
   partnerId?: number;
+  /** token.pro (pro.ts): Pro, written only while the switch is on. */
+  pro?: ProEntitlement;
   /** The Reserve (cashReserve.ts): its lowest balance this week, and withdrawals on their way to cash. */
   reserveLowFd?: number;
   reserveOut?: { fd: number; day: number }[];
@@ -1586,8 +1598,10 @@ export type Action =
   /** The bridge (token.bridge): takes back the withdrawals still waiting, for the cancel burn. */
   | { type: "cancel_withdrawal" }
   | { type: "sell_fd"; fd: number }
-  /** token.fees (fees.ts payFee): pay what is due, in dollars or FD; `file`: file authority (the authority fee with its interest and any bill due); `prepayWeeks`: whole weeks paid ahead. */
-  | { type: "pay_fee"; in: "usd" | "fd"; file?: boolean; prepayWeeks?: number }
+  /** token.fees (fees.ts payFee): pay what is due, in dollars or FD; `file`: file authority (the authority fee with its interest and any bill due); `prepayWeeks`: whole weeks paid ahead; `pro` (token.pro, pro.ts payWithPro): Pro paid with it, in FD. */
+  | { type: "pay_fee"; in: "usd" | "fd"; file?: boolean; prepayWeeks?: number; pro?: boolean }
+  /** token.pro (pro.ts setProTest): Pro switched on or off by hand, in a test world only. */
+  | { type: "set_pro"; on: boolean }
   | { type: "stake_fd"; fd: number; months?: number; roll?: boolean }
   | { type: "unstake_fd"; fd: number; instant: boolean; breakLocks?: boolean }
   | { type: "deposit_pool"; line: PoolLine; amountFd: number }

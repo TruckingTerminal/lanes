@@ -233,7 +233,7 @@ const FUNDING: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["wait", "r
  */
 export function feeOrderRefusal(w: World, c: Company, a: Action): string | null {
   const r = holding(w, c);
-  if (!r || a.type === "pay_fee") return null;
+  if (!r || a.type === "pay_fee" || a.type === "set_pro") return null;
   const own = carrierOf(w, c) === c;
   if (r.closed) return own ? "the company was liquidated for unpaid fees: pay them to come back once its liquidation is over" : "its carrier was liquidated for unpaid fees";
   if (FUNDING.has(a.type) || (a.type === "bid_auction" && w.token.launchDay === null) || (a.type === "transfer_capital" && !own)) return null;
@@ -548,8 +548,11 @@ function lotHolds(w: World, l: Listing): boolean {
   return seller !== undefined && seller.liquidatingSince === null && truck !== undefined && truck.companyId === 0;
 }
 
-/** Takes `due` dollars of fees from the company in dollars or FD and splits it; the company's account counts it. */
-function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" | "fd"): string | null {
+/**
+ * Takes `due` dollars of fees from the company in dollars or FD and splits it; the company's account counts it. In FD,
+ * `reserveFd` more must stay in the account (what the same order pays next: Pro, pro.ts).
+ */
+function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" | "fd", reserveFd = 0): string | null {
   const k = w.cfg.token.fees;
   if (pay === "usd") {
     if (due > c.usd.wallet + 1e-9) return "not enough dollars";
@@ -568,7 +571,7 @@ function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" 
   const fd = feeFdFor(w, due);
   if (!Number.isFinite(fd)) return "FD has no dollar price now";
   const acct = companyAccount(c.id);
-  if (w.ledger.balance(acct) < fd - 1e-9) return "not enough FD";
+  if (w.ledger.balance(acct) < fd + reserveFd - 1e-9) return "not enough FD";
   state(w).lastPriceUsd = price;
   const burn = cents(fd * k.burnShare);
   const held = cents(fd - burn);
@@ -600,7 +603,7 @@ export function prepayDiscount(w: World, n: number): number {
  * the bill x n when `n` is under discountFromWeeks, charged as any fee; the credit is kept at face value. Refused while a bill is due, for a company that pays none, and past
  * maxWeeks x today's bill of credit.
  */
-function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: number): string | null {
+function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: number, reserveFd: number): string | null {
   const k = w.cfg.token.fees;
   if (!k.prepay.enabled) return "fees can't be paid ahead";
   if (closed || !feePayer(c)) return "this company pays no fees";
@@ -611,7 +614,7 @@ function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: 
   const face = cents(bill * n);
   if (r.credit + face > k.prepay.maxWeeks * bill + 0.005) return `at most ${k.prepay.maxWeeks} weeks ahead`;
   const cost = cents(face * (1 - prepayDiscount(w, n)));
-  const err = cost > 0.005 ? chargeFee(w, c, r, cost, pay) : null;
+  const err = cost > 0.005 ? chargeFee(w, c, r, cost, pay, reserveFd) : null;
   if (err) return err;
   r.credit = cents(r.credit + face);
   return null;
@@ -620,8 +623,9 @@ function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: 
 /**
  * The order pay_fee: what is due, in dollars or FD as payIn allows. `file`: a company without authority files it, paying
  * the authority fee with its interest and any bill due. A closed company comes back. `prepayWeeks`: weeks paid ahead.
+ * `reserveFd`: FD the same order pays after the fee, left in the account or the fee is refused (pro.ts payWithPro).
  */
-export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, prepayWeeks?: number): string | null {
+export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, prepayWeeks?: number, reserveFd = 0): string | null {
   if (!feesOn(w)) return "there are no fees";
   const k = w.cfg.token.fees;
   const comeback = feeClosed(w, c);
@@ -630,7 +634,7 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
   if (comeback && was!.bar !== null && was!.bar >= PERMANENT_BAR) return "this account is barred for good";
   if (!feePayer(c) && !comeback) return c.liquidatingSince !== null && c.role === "carrier" && c.human === true ? "the company is being wound up: its fees are paid after its restart" : "this company pays no fees";
   if (k.payIn !== "either" && k.payIn !== pay) return k.payIn === "usd" ? "fees are paid in dollars" : "fees are paid in FD";
-  if (prepayWeeks !== undefined) return prepayFee(w, c, pay, comeback, prepayWeeks);
+  if (prepayWeeks !== undefined) return prepayFee(w, c, pay, comeback, prepayWeeks, reserveFd);
   const r = account(w, c);
   const day = dayOf(w.t, w.cfg);
   const owed = comeback ? withInterest(w, r.owed, day) : null;
@@ -639,7 +643,7 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
   const authority = filing ? withInterest(w, [[k.authorityUsd, r.authFrom]], day) : null;
   const due = owed ? owed.usd + k.comebackUsd : authority ? authority.usd + weekDue : r.dueUsd;
   if (!(due > 0.005)) return "nothing is due";
-  const err = chargeFee(w, c, r, due, pay);
+  const err = chargeFee(w, c, r, due, pay, reserveFd);
   if (err) return err;
   if (weekDue > 0 || (!filing && !comeback)) r.weeksPaid += Math.max(1, r.bills.length);
   r.dueExtraUsd = 0;

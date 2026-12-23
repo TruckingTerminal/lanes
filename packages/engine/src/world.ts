@@ -19,6 +19,7 @@ import { MetricsRecorder } from "./metrics.js";
 import { leaseValueFd } from "./wear.js";
 import { noteHeldFrom } from "./newEquipmentTax.js";
 import { openFeeAccount } from "./fees.js";
+import { startProTrial } from "./pro.js";
 
 export interface WorldOptions {
   cfg: EconomyConfig;
@@ -27,6 +28,8 @@ export interface WorldOptions {
   seed: number;
   /** Keep every ledger entry (tests, inspection). Long sims keep totals only. */
   keepLedgerEntries?: boolean;
+  /** A person's private test world (token.pro: set_pro switches Pro there); kept only while token.pro is on. */
+  test?: boolean;
 }
 
 export interface World {
@@ -142,6 +145,10 @@ export interface World {
   allowance?: import("./allowance.js").AllowanceState;
   /** token.fees (fees.ts): each person's carrier's fee account and the haul pot's spend-only count, made on the first daily step. */
   fees?: import("./fees.js").FeesState;
+  /** token.pro: a private test world, where set_pro is taken (createWorld's `test`). */
+  test?: true;
+  /** token.pro: the accounts (a person's company strategy, "player:<key>") that have had a Pro trial, in the order they had it. */
+  proTrials?: string[];
   /** The public monthly report's tallies and closed months (econMonth.ts): state for the screens, read by no rule. */
   econ?: import("./econMonth.js").EconBook;
   /**
@@ -366,6 +373,7 @@ export function createWorld(o: WorldOptions): World {
     listener: null,
     metrics: new MetricsRecorder(),
   };
+  if (o.test === true && cfg.token.pro.enabled) w.test = true;
   seedPool(w);
   buildSites(w);
   return w;
@@ -907,6 +915,7 @@ export function formCompany(w: World, c: NewCompany): Company {
     if (w.cfg.freeEntry.leases.byValue.enabled) starter.depositDueFd = w.cfg.freeEntry.leases.byValue.depositShare * leaseValueFd(w.cfg, starter);
   }
   openFeeAccount(w, company); // token.fees: its first bill's day fixed from its first day (off: nothing)
+  startProTrial(w, company);
   return company;
 }
 
