@@ -14,6 +14,7 @@ import { offerFd } from "./buyback.js";
 import { leaseTruck, returnLease } from "./capacity.js";
 import { bidAuction, buyFd, cancelWithdrawal, claimAirdropNow, sellFd } from "./token.js";
 import { feeOrderRefusal, feeTruckRefusal, payFee } from "./fees.js";
+import { payWithPro, setProTest } from "./pro.js";
 import { payAssetUsd } from "./items.js";
 import { dayOf } from "./clock.js";
 import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, tractorPrice, trailerOrdersOf, trailerPrice } from "./dealer.js";
@@ -178,7 +179,9 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
     case "sell_fd":
       return finiteIn(a.fd, 0.01, 1e12) ? null : "bad amount";
     case "pay_fee":
-      return (a.in === "usd" || a.in === "fd") && (a.file === undefined || typeof a.file === "boolean") && (a.prepayWeeks === undefined || (Number.isInteger(a.prepayWeeks) && a.prepayWeeks >= 1 && a.prepayWeeks <= 520)) ? null : "bad fee payment";
+      return (a.in === "usd" || a.in === "fd") && (a.file === undefined || typeof a.file === "boolean") && (a.prepayWeeks === undefined || (Number.isInteger(a.prepayWeeks) && a.prepayWeeks >= 1 && a.prepayWeeks <= 520)) && (a.pro === undefined || typeof a.pro === "boolean") ? null : "bad fee payment";
+    case "set_pro":
+      return typeof a.on === "boolean" ? null : "bad switch";
     case "stake_fd":
       // board.knownFieldsOnly: the lock keeps roll (staking.ts openLock), so it is a boolean or left out; off, unchecked as before.
       if (cfg.board.knownFieldsOnly === true && a.roll !== undefined && typeof a.roll !== "boolean") return "bad stake";
@@ -231,7 +234,7 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
 const LIQUIDATING_BLOCKED = new Set<Action["type"]>(["place_bid", "book_load", "reposition_truck", "buy_asset", "buy_trailer", "rent_trailer", "buy_facility", "lease_truck", "borrow", "buy_listing", "unpark_truck", "offer_staff", "take_lease", "buy_asset_sale", "list_asset_sale", "expedite_order", "cure_loan", "pay_off_loan"]);
 
 /** What a company whose authority was revoked can still do: wait out the bar, file again, and handle its money. */
-const ALLOWED_REVOKED = new Set<Action["type"]>(["wait", "transfer_capital", "reserve_withdraw", "cash_invoice", "cure_loan", "pay_off_loan", "refile_authority", "buy_fd", "bid_auction", "sell_fd", "cancel_withdrawal", "offer_fd", "claim_airdrop_now", "withdraw_finance", "withdraw_listing", "set_compliance", "set_vetting", "set_auto_staff", "standing_seen", "pay_fee"]);
+const ALLOWED_REVOKED = new Set<Action["type"]>(["wait", "transfer_capital", "reserve_withdraw", "cash_invoice", "cure_loan", "pay_off_loan", "refile_authority", "buy_fd", "bid_auction", "sell_fd", "cancel_withdrawal", "offer_fd", "claim_airdrop_now", "withdraw_finance", "withdraw_listing", "set_compliance", "set_vetting", "set_auto_staff", "standing_seen", "pay_fee", "set_pro"]);
 const SCOPES: RuleScope[] = ["legal", "hot", "always"];
 /**
  * The bad-actor actions: an illegal policy, re-brokering and theft. Players may
@@ -1170,7 +1173,10 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       return result(sellFd(w, company, action.fd));
 
     case "pay_fee":
-      return result(payFee(w, company, action.in, action.file === true, action.prepayWeeks));
+      return result(action.pro === true ? payWithPro(w, company, action.in, action.file === true, action.prepayWeeks) : payFee(w, company, action.in, action.file === true, action.prepayWeeks));
+
+    case "set_pro":
+      return result(setProTest(w, company, action.on));
 
     case "stake_fd":
       return result(stakeFd(w, company, action.fd, action.months, action.roll ?? false));
