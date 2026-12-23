@@ -65,22 +65,39 @@ describe("the reload's word (reloadGrade)", () => {
 });
 
 describe("a load's haul (loadHaul)", () => {
-  it("a backhaul ends in a better market by betterBy, a headhaul leaves one, else neither", () => {
+  it("a backhaul ends at a better reload word than it starts at, a headhaul at a worse one, else neither", () => {
     const w = world();
-    expect(w.cfg.bookNow.desperation.betterBy).toBe(1.1);
+    const rank = { poor: 0, fair: 1, good: 2 } as const;
+    const word = (hub: number, eq: "van" | "reefer" = "van") => rank[reloadGrade(w, hub, eq)];
+    setIndex(w, HOU, 4);
+    expect(word(DAL)).toBeLessThan(word(HOU));
     expect(loadHaul(w, { origin: DAL, dest: HOU, equipment: "van" })).toBe("backhaul");
-    expect(endsBetter(w, { origin: DAL, dest: HOU, equipment: "van" })).toBe(true);
     expect(loadHaul(w, { origin: HOU, dest: DAL, equipment: "van" })).toBe("headhaul");
-    expect(endsBetter(w, { origin: HOU, dest: DAL, equipment: "van" })).toBe(false);
-    // Within 10% either way: neither.
-    setIndex(w, OKC, 0.32);
+    // Two markets of the same word: neither, though the destination's index is over betterBy times the origin's
+    // (endsBetter, the test floorRate reads, still says so).
+    setIndex(w, OKC, w.reloadIndex[DAL * 3]! * 1.2);
+    expect(word(OKC)).toBe(word(DAL));
+    expect(w.cfg.bookNow.desperation.betterBy).toBe(1.1);
+    expect(endsBetter(w, { origin: DAL, dest: OKC, equipment: "van" })).toBe(true);
     expect(loadHaul(w, { origin: DAL, dest: OKC, equipment: "van" })).toBe("neither");
     expect(loadHaul(w, { origin: OKC, dest: DAL, equipment: "van" })).toBe("neither");
-    // Another trailer reads its own index: every reefer index here is the world's own.
+    // Every load's mark agrees with its destination's word: no backhaul ends at poor, no headhaul at good.
+    for (let i = 0; i < net.hubs.length; i++) {
+      for (let j = 0; j < net.hubs.length; j++) {
+        const haul = loadHaul(w, { origin: i, dest: j, equipment: "van" });
+        expect(haul).toBe(word(j) > word(i) ? "backhaul" : word(j) < word(i) ? "headhaul" : "neither");
+        if (haul === "backhaul") expect(reloadGrade(w, j, "van")).not.toBe("poor");
+        if (haul === "headhaul") expect(reloadGrade(w, j, "van")).not.toBe("good");
+      }
+    }
+    // Another trailer reads its own words.
     const e = 1;
-    w.reloadIndex[DAL * 3 + e] = 2;
-    w.reloadIndex[HOU * 3 + e] = 1;
+    w.reloadMean[e] = 1;
+    w.reloadIndex[DAL * 3 + e] = 4;
+    w.reloadIndex[HOU * 3 + e] = 0.2;
+    expect(word(DAL, "reefer")).toBeGreaterThan(word(HOU, "reefer"));
     expect(loadHaul(w, { origin: DAL, dest: HOU, equipment: "reefer" })).toBe("headhaul");
+    expect(loadHaul(w, { origin: DAL, dest: HOU, equipment: "van" })).toBe("backhaul");
   });
 
   it("reads only: a world encodes the same after every reading", () => {

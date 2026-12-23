@@ -6,7 +6,7 @@ import { roundT } from "./standing.js";
 import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
 import { creditScore, loadCreditPremium } from "./credit.js";
 import { breakEvenCosts, breakEvenOverCredit, breakEvenPerMile, fuelPrice, grossKept, ownerDrawFd, profitOverCredit, tripCost, weeklyMinimumRentFd } from "./economics.js";
-import { clearsNear, expectedReloadDeadheadMi, expectedWaitDays } from "./freight.js";
+import { clearsNear, expectedReloadDeadheadMi, expectedWaitDays, reloadGrade, type ReloadGrade } from "./freight.js";
 import { companyAccount } from "./ledger.js";
 import { emptyRunCost } from "./trips.js";
 import { vettingBlock } from "./fraud.js";
@@ -1680,14 +1680,19 @@ export function endsBetter(w: World, load: Pick<Load, "origin" | "dest" | "equip
   return reloadIndexOf(w, load.dest, load.equipment) >= reloadIndexOf(w, load.origin, load.equipment) * w.cfg.bookNow.desperation.betterBy;
 }
 
+const GRADE_RANK: Record<ReloadGrade, number> = { poor: 0, fair: 1, good: 2 };
+
 /**
- * For the page: whether a load is a headhaul, a backhaul or neither, from the markets' own reload indexes for its trailer
- * (World.reloadIndex, each market's live load-to-truck ratio): "backhaul" when it ends in a better market than it starts in
- * (endsBetter), "headhaul" when it starts in the better market by the same test, else "neither". Reads only.
+ * For the page: whether a load is a headhaul, a backhaul or neither, from the reload words of its two markets for its
+ * trailer (freight.ts reloadGrade: good, fair or poor): "backhaul" when its destination's word is better than its origin's,
+ * "headhaul" when it is worse, else "neither". So the mark agrees with the reload word a screen shows for the destination
+ * (a backhaul never ends at poor, a headhaul never at good), and a load between two markets of the same word carries
+ * none, whatever their indexes. Reads only.
  */
 export function loadHaul(w: World, load: Pick<Load, "origin" | "dest" | "equipment">): "headhaul" | "backhaul" | "neither" {
-  if (endsBetter(w, load)) return "backhaul";
-  return endsBetter(w, { origin: load.dest, dest: load.origin, equipment: load.equipment }) ? "headhaul" : "neither";
+  const from = GRADE_RANK[reloadGrade(w, load.origin, load.equipment)];
+  const to = GRADE_RANK[reloadGrade(w, load.dest, load.equipment)];
+  return to > from ? "backhaul" : to < from ? "headhaul" : "neither";
 }
 
 /**

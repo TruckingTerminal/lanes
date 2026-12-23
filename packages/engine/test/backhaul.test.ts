@@ -45,8 +45,7 @@ import {
   type Load,
   type StandingOrder,
   type Truck,
-  type World,
-} from "../src/index.js";
+  type World, loadHaul } from "../src/index.js";
 import { placeLegMiles, seatDriver } from "../src/world.js";
 
 /**
@@ -599,7 +598,7 @@ describe("dispatcher.backhaul, R7: what the page reads", () => {
     const { w, c, truck, L, card, cash } = setUp(true, 0);
     const r = backhaulReading(w, truck, L, 0.85 * card)!;
     const bh = backhaulFloorOf(w, c, truck, L, 0, 0)!;
-    expect(r).toMatchObject({ haul: "backhaul", backhaul: { floorRate: bh.floorRate, bound: bh.bound, worthFd: bh.worthFd }, bound: bh.bound, rate: 0.85 * card });
+    expect(r).toMatchObject({ haul: loadHaul(w, L), backhaul: { floorRate: bh.floorRate, bound: bh.bound, worthFd: bh.worthFd }, bound: bh.bound, rate: 0.85 * card });
     expect(r.waitHereDays).toBeCloseTo(waitAt(w, c, DAL), 12);
     expect(r.waitThereDays).toBeCloseTo(waitAt(w, c, HOU), 12);
     expect(r.savedDays).toBeCloseTo(bh.savedDays, 12);
