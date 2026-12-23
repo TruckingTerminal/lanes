@@ -150,11 +150,29 @@ export function reveal(el: HTMLElement): void {
   }
 }
 
-/** Whether the control reads in the clear band now. */
+/**
+ * The part of a control the boxes that scroll it show: a box cuts off what is scrolled past its edge, so a control can
+ * stand inside the screen and still be out of sight. `cut` says a box hides some of it; a control none of whose height
+ * shows has top at or under bottom.
+ */
+function shown(el: HTMLElement): { top: number; bottom: number; cut: boolean } {
+  const r = el.getBoundingClientRect();
+  let top = r.top;
+  let bottom = r.bottom;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (!scrollsY(p)) continue;
+    const lo = p.getBoundingClientRect().top + p.clientTop;
+    top = Math.max(top, lo);
+    bottom = Math.min(bottom, lo + p.clientHeight);
+  }
+  return { top, bottom, cut: top > r.top + 1 || bottom < r.bottom - 1 };
+}
+
+/** Whether the control reads in the clear band now, with all of it showing in every box that scrolls it. */
 function clear(el: HTMLElement): boolean {
   const r = el.getBoundingClientRect();
   const band = clearBand(el);
-  return r.top >= band.top - 1 && r.bottom <= band.bottom + 1;
+  return r.top >= band.top - 1 && r.bottom <= band.bottom + 1 && !shown(el).cut;
 }
 
 /** The lesson layer (ui/Shell.tsx): nothing while no lesson is under way; starts a lesson the address named. */
@@ -216,11 +234,15 @@ export function LessonLayer(): JSX.Element | null {
       if (el) {
         if (!theirs && now - t0 < SETTLE_MS && !clear(el)) reveal(el);
         const b = el.getBoundingClientRect();
-        const box = { left: b.left - PAD, top: b.top - PAD, width: b.width + PAD * 2, height: b.height + PAD * 2 };
-        const k = `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.width)},${Math.round(box.height)}`;
+        // The ring stands on what shows of the control: where a box has scrolled part of it out of sight the ring keeps to
+        // the rest, and with none of it showing there is no ring (the control is on the page, so nothing says it isn't).
+        const part = shown(el);
+        const none = part.cut && part.bottom - part.top < 4;
+        const box = { left: b.left - PAD, top: part.top - PAD, width: b.width + PAD * 2, height: part.bottom - part.top + PAD * 2 };
+        const k = none ? "unseen" : `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.width)},${Math.round(box.height)}`;
         if (k !== last.current) {
           last.current = k;
-          setSpot(box);
+          setSpot(none ? null : box);
           setMissing(false);
           if (doing) setAbsent(r, step, false);
         }

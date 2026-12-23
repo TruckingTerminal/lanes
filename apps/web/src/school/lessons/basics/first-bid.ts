@@ -1,4 +1,5 @@
 import { ask, bar, did, doIt, fig, go, lesson, right, say, show, timeline, wrong } from "../../kit.js";
+import { SPED_UP } from "./book-now.js";
 
 /**
  * The example lesson: it uses every kind of step (say, show, doIt, ask) and a picture of each kind a figure needs. A writer
@@ -40,7 +41,7 @@ export const FIRST_BID = lesson({
       {
         target: ["sheet.bid", "table.bid"],
         done: did.bid(),
-        doneSay: "There it is: your bid, waiting for the round. Nobody sees anyone else's bid, so there's no use peeking over the fence.",
+        doneSay: (x) => `There it is: your bid, waiting for the round. Nobody sees anyone else's bid, so there's no use peeking over the fence.${x.live ? "" : ` ${SPED_UP}`}`,
         showMe: {
           say: "This is Bid. It places your rate for the next round, after one more look at the figures. Until the round you can change it or take it back for free.",
           target: ["sheet.bid", "table.bid"],
