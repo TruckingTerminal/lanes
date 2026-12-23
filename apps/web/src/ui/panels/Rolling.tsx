@@ -176,11 +176,27 @@ function PaySummary(): JSX.Element {
   const cards = payCards();
   const s = paySummary(cards);
   const loss = !profitNotRed(s.profit);
+  // Esc closes the summary as its Close does (Back.tsx: focus goes back to what opened it), unless something open over it
+  // takes the Esc for itself (as the pay card's own Esc, PayActions).
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      const at = ev.target as HTMLElement | null;
+      if (ev.key !== "Escape" || ev.defaultPrevented || (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+      if (overPay()) return;
+      const close = document.querySelector<HTMLElement>(".paysum .payhead > .backbtn");
+      if (close) close.click();
+      else closePayCard(true);
+    };
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, []);
   return (
     <Card class={cls("delivered payday paysum", loss && "loss")}>
       <LandInView k="paysum" />
       <div class="payhero">
         <p class="payhead">
+          {/* Its Close at the head's left, as the pay card's: the summary goes, and every card it stands for with it (Clear all). */}
+          <BackButton kind="close" onBack={() => closePayCard(true)} />
           <span class="label">{PAYDAY.delivered}</span>
         </p>
         <div class="payrow">
@@ -356,6 +372,14 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
   );
 }
 
+/**
+ * Whether something open over a pay card or the summary takes an Esc for itself, so the card stays: a list from the top bar
+ * (the speeds, Needs you, the companies), the postcard or the film, a figure's sheet.
+ */
+function overPay(): boolean {
+  return !!S.explain || !!document.querySelector(".speedlist, .needslist, .colist, .pcscrim");
+}
+
 /** Closes the pay card on view; the next waiting card, if any, takes its place. `all` closes every waiting card too. */
 export function closePayCard(all = false): void {
   S.delivered = all ? null : (S.paidQueue.shift() ?? null);
@@ -397,9 +421,9 @@ function PayActions({ d }: { d: Shown }): JSX.Element {
     const key = (ev: KeyboardEvent) => {
       const at = ev.target as HTMLElement | null;
       if (ev.key !== "Escape" || (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
-      // Something open over the card takes this Esc for itself and the card stays: a list from the top bar (the speeds,
-      // Needs you, the companies), the postcard or the film, a figure's sheet. Heard first (capture), while it still stands.
-      if (S.explain || document.querySelector(".speedlist, .needslist, .colist, .pcscrim")) return;
+      // Something open over the card takes this Esc for itself and the card stays (overPay). Heard first (capture), while it
+      // still stands.
+      if (overPay()) return;
       closePayCard();
     };
     addEventListener("keydown", key, true);

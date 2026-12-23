@@ -178,7 +178,9 @@ describe("which acts and events call which cue", () => {
 
   it("each place calls play once, with its cue", () => {
     expect(src("state.ts")).toContain("const cue = actionCue(a.type);");
-    expect(src("ui", "bits.tsx")).toContain('onClick={primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick}');
+    expect(src("ui", "bits.tsx")).toContain('const press = primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick;');
+    // A shut button that says why (aria-disabled) presses nothing and plays nothing.
+    expect(src("ui", "bits.tsx")).toContain("onClick={soft ? shutPress : press}");
     expect(src("ui", "Stamp.tsx")).toContain('if (THUD.has(word)) play("stamp");');
     expect(src("ui", "panels", "Rolling.tsx")).toContain('play(loss ? "loss" : "pay", { size: paySize(profit), key: `pay:${d.key ?? stamp}` });');
     expect(src("ui", "ReturnCard.tsx")).toContain("returning: true");

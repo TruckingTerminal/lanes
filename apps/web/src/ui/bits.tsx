@@ -8,6 +8,12 @@ import { help as helpAttrs, type HelpKey } from "../helplines.js";
 
 /** The small building blocks every panel is made of, styled after Trucking Terminal. */
 
+/** A shut button's press (aria-disabled): nothing happens, as with a disabled one; no form is sent, no card under it is pressed. */
+export function shutPress(ev: Event): void {
+  ev.preventDefault();
+  ev.stopPropagation();
+}
+
 export function Btn({
   primary,
   danger,
@@ -49,8 +55,23 @@ export function Btn({
   /** Why it is shut, said in place of the help line while it is disabled. */
   shut?: string | null;
 }): JSX.Element {
+  // A shut button with a reason stays in the keyboard's reach (aria-disabled, its press blocked here, the same look), so
+  // its reason shows at focus and at a long press like any other help line; one with no reason is shut outright.
+  const soft = !!disabled && !!help && !!shut;
+  const press = primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick;
   return (
-    <button type={type ?? "button"} class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)} disabled={disabled} title={help ? undefined : title} aria-label={label} {...(help ? helpAttrs(help, { arg: helpArg, shut }) : {})} aria-pressed={on} onClick={primary && onClick ? (ev: MouseEvent) => (play("press"), onClick(ev)) : onClick} onPointerDown={onPointerDown}>
+    <button
+      type={type ?? "button"}
+      class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)}
+      disabled={disabled && !soft}
+      aria-disabled={soft ? "true" : undefined}
+      title={help ? undefined : title}
+      aria-label={label}
+      {...(help ? helpAttrs(help, { arg: helpArg, shut }) : {})}
+      aria-pressed={on}
+      onClick={soft ? shutPress : press}
+      onPointerDown={soft ? undefined : onPointerDown}
+    >
       {icon ? <img class="px" src={iconUrl(icon, 2)} alt="" /> : null}
       {children}
     </button>

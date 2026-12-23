@@ -28,7 +28,7 @@ export const CONTRACTS = lesson({
       (x) =>
         `The reliable locals also get contract offers: a lane, a number of loads a week, a fixed rate for ${fig.n(x.cfg.contracts.termDays)} days. Offers come weekly, and only through a sales rep on your staff: each rep carries ${fig.n(x.cfg.labor.managers.sales.contractsEach)} contracts. No rep, no offers, however good your record.`,
     ),
-    show("contract.staff", "With no sales rep, the Contracts fold says so here, and this button leads to Staff, which opens at your second truck: hire a rep there, under Managers. Auto-staff hires one once the fleet is big enough, and until then lets go one you hired, so switch it off to keep yours. A rep earns a weekly wage.", {
+    show("contract.staff", "With no sales rep, the Contracts fold says so here. This button leads to Staff, shut until your second truck: hire a rep there, under Managers. Auto-staff hires one once the fleet is big enough, and until then lets go one you hired, so switch it off to keep yours. A rep earns a weekly wage.", {
       open: go.fold("company", "company.fold.contracts"),
       notHere: "This would be the Staff button in the Contracts fold, under More's Company screen. It shows while you have no sales rep and no contract. More opens after your first load.",
       mood: "point",

@@ -54,7 +54,7 @@ p { margin: 0; }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover { border-color: var(--border); }
 .btn.sm { min-height: 24px; padding: 2px 7px; font-size: 10px; }
-.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.btn:is([disabled], [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
 /*
  * The plates (page batch P33): every button but a ghost and a tab is a pixel plate drawn in code, from the first paint.
  * Each plate is an SVG on a 2 px grid given to border-image as a nine-slice: stepped corners, a dark outline, a light top
@@ -107,13 +107,13 @@ p { margin: 0; }
 .btn.danger:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-danger); --pl-hover: var(--plate-danger-hover); --pl-press: var(--plate-danger-press); color: var(--plate-on-dark); text-shadow: 0 1px 0 var(--plate-ink); }
 .btn.sm.danger:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-danger); --pl-hover: var(--plate-sm-danger-hover); --pl-press: var(--plate-sm-danger-press); }
 @media (hover: hover) {
-  .btn:where(:not(.ghost, .tabs .btn, [disabled])):hover { border-image-source: var(--pl-hover); }
+  .btn:where(:not(.ghost, .tabs .btn, [disabled], [aria-disabled="true"])):hover { border-image-source: var(--pl-hover); }
 }
-.btn:where(:not(.ghost, .tabs .btn, [disabled])):active { border-image-source: var(--pl-press); }
-.btn[disabled]:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-off); color: var(--plate-off-ink); text-shadow: none; opacity: 1; filter: none; }
-.btn.sm[disabled]:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-off); }
-.btn[disabled]:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-offlit); color: var(--plate-offlit-ink); }
-.btn.sm[disabled]:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-offlit); }
+.btn:where(:not(.ghost, .tabs .btn, [disabled], [aria-disabled="true"])):active { border-image-source: var(--pl-press); }
+.btn:is([disabled], [aria-disabled="true"]):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-off); color: var(--plate-off-ink); text-shadow: none; opacity: 1; filter: none; }
+.btn.sm:is([disabled], [aria-disabled="true"]):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-off); }
+.btn:is([disabled], [aria-disabled="true"]):where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-offlit); color: var(--plate-offlit-ink); }
+.btn.sm:is([disabled], [aria-disabled="true"]):where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-offlit); }
 /* Keyboard focus: an apricot ring clear of the plate's outline (8.9:1 on the panel); ink on the paper. */
 .btn:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }
 :is(.delivered, .monthcard) .btn:focus-visible { outline-color: var(--ink); }
@@ -173,9 +173,9 @@ html[data-motion="calm"] .card.walk.slim { animation: stamp-fade 120ms ease-out 
 /* The first load's pointer (Walkthrough.tsx tutPointer): the control to tap next carries a ring in --sun, breathing under
    Full, steady under Calm and Still. An outline, so the tickets' framed edge (border-image-outset) doesn't cover it. */
 @keyframes tut-ring { 50% { outline-color: color-mix(in srgb, var(--sun) 25%, transparent); } }
-html[data-tut="loads-tab"] .tabs > .btn:nth-child(2), html[data-tut="ticket"] .loadcards > .ticket:nth-child(1 of :not(.blocked)), html[data-tut="book"] .loadsheet .btn.primary:not(:disabled) { outline: 3px solid var(--sun); outline-offset: 2px; }
+html[data-tut="loads-tab"] .tabs > .btn:nth-child(2), html[data-tut="ticket"] .loadcards > .ticket:nth-child(1 of :not(.blocked)), html[data-tut="book"] .loadsheet .btn.primary:not(:disabled, [aria-disabled="true"]) { outline: 3px solid var(--sun); outline-offset: 2px; }
 html[data-tut="loads-tab"] .tabs > .btn:nth-child(2) { outline-offset: -4px; }
-html[data-motion="full"][data-tut="loads-tab"] .tabs > .btn:nth-child(2), html[data-motion="full"][data-tut="book"] .loadsheet .btn.primary:not(:disabled) { animation: tut-ring 1.6s ease-in-out infinite; }
+html[data-motion="full"][data-tut="loads-tab"] .tabs > .btn:nth-child(2), html[data-motion="full"][data-tut="book"] .loadsheet .btn.primary:not(:disabled, [aria-disabled="true"]) { animation: tut-ring 1.6s ease-in-out infinite; }
 html[data-motion="full"][data-tut="ticket"] .loadcards > .ticket:nth-child(1 of :not(.blocked)) { animation: lc-in 220ms var(--ease-out) both, tut-ring 1.6s ease-in-out 220ms infinite; }
 .portrait.placeholder { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--bg-secondary); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 24px; color: var(--text-secondary); }
 .card.report textarea { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; background: var(--bg-secondary); color: inherit; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; resize: vertical; }

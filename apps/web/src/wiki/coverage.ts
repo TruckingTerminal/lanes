@@ -46,6 +46,7 @@ export const COVERAGE: Cover[] = [
   screen("Money tab and its folds", "reading-money"),
   screen("The Reserve sheet", "holding-cost-and-reserve"),
   screen("The pay card (delivered)", "getting-paid"),
+  screen("The pay summary (four cards or more)", "getting-paid"),
   screen("Let the dispatcher bid (limits sheet)", "the-owners-limits"),
   // --- The office screens (help-lines-office.test.ts) -----------------------------------------------------------------
   screen("Company: the yard, the records, the trophies, the folds and the policy", ["your-company-page", "how-you-run"]),

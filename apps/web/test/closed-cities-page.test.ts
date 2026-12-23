@@ -176,13 +176,15 @@ describe("a closed city is never offered for what the engine refuses", () => {
       await settle();
       expect(opens().length).toBeGreaterThan(0);
       for (const b of opens()) {
-        expect(b.hasAttribute("disabled")).toBe(true);
+        // Shut, and in the keyboard's reach so its reason shows at focus (ui/bits.tsx Btn): aria-disabled, not disabled.
+        expect(b.getAttribute("aria-disabled")).toBe("true");
         expect(b.getAttribute("data-help-shut")).toBe(CLOSED.shutWhy("Los Angeles"));
         expect(b.textContent).toBe(CLOSED.shut);
       }
       expect(builds(root).length).toBeGreaterThan(0);
       for (const b of builds(root)) {
-        expect(b.hasAttribute("disabled")).toBe(true);
+        // Shut, and in the keyboard's reach so its reason shows at focus (ui/bits.tsx Btn): aria-disabled, not disabled.
+        expect(b.getAttribute("aria-disabled")).toBe("true");
         expect(b.getAttribute("data-help-shut")).toBe(CLOSED.shutWhy("Los Angeles"));
         expect(b.textContent).toBe(CLOSED.shut);
       }

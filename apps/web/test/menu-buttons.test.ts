@@ -87,8 +87,8 @@ describe("the plates come from page.html's CSS, not the kit", () => {
     expect(page).toContain(".btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--border);");
     expect(page).toContain(".btn.sm { min-height: 24px; padding: 2px 7px; font-size: 10px; }");
     // Hover only where there is a hover; pressed and disabled swap the plate.
-    expect(page).toMatch(/@media \(hover: hover\) \{\n {2}\.btn:where\(:not\(\.ghost, \.tabs \.btn, \[disabled\]\)\):hover \{ border-image-source: var\(--pl-hover\); \}/);
-    expect(page).toContain(".btn:where(:not(.ghost, .tabs .btn, [disabled])):active { border-image-source: var(--pl-press); }");
+    expect(page).toMatch(/@media \(hover: hover\) \{\n {2}\.btn:where\(:not\(\.ghost, \.tabs \.btn, \[disabled\], \[aria-disabled="true"\]\)\):hover \{ border-image-source: var\(--pl-hover\); \}/);
+    expect(page).toContain('.btn:where(:not(.ghost, .tabs .btn, [disabled], [aria-disabled="true"])):active { border-image-source: var(--pl-press); }');
     expect(page).not.toContain(".btn[disabled] { filter: saturate(0.3); opacity: 0.5; }");
     // A visible ring on keyboard focus, clear of the outline.
     expect(page).toContain(".btn:focus-visible { outline: 2px solid #f8b878; outline-offset: 2px; }");
@@ -122,8 +122,11 @@ describe("the labels' contrast, worked out from the plates' own colours", () => 
     expect(face("sm-off")).toBe(face("off"));
     expect(page).toContain(".btn:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-primary); --pl-hover: var(--plate-primary-hover); --pl-press: var(--plate-primary-press); color: var(--plate-on-lit);");
     expect(page).toContain(".btn.danger:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-danger); --pl-hover: var(--plate-danger-hover); --pl-press: var(--plate-danger-press); color: var(--plate-on-dark);");
-    expect(page).toContain(".btn[disabled]:where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-off); color: var(--plate-off-ink);");
-    expect(page).toContain(".btn[disabled]:where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-offlit); color: var(--plate-offlit-ink); }");
+    // A shut button that says why stays focusable (aria-disabled, ui/bits.tsx Btn) and takes the same plate.
+    expect(page).toContain('.btn:is([disabled], [aria-disabled="true"]):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-off); color: var(--plate-off-ink);');
+    expect(page).toContain('.btn:is([disabled], [aria-disabled="true"]):where(.primary, .on):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-offlit); color: var(--plate-offlit-ink); }');
+    expect(page).toContain('.btn.sm:is([disabled], [aria-disabled="true"]):where(:not(.ghost, .tabs .btn)) { --pl: var(--plate-sm-off); }');
+    expect(page).toContain('.btn:is([disabled], [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }');
   });
 
   it("the secondary plate stands clearly lighter than the panels it sits on", () => {

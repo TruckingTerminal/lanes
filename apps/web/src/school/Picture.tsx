@@ -1,5 +1,4 @@
 import type { JSX } from "preact";
-import { pct } from "../format.js";
 import type { Ctx, Picture as Pic, Tone, Words } from "./kit.js";
 
 /**
@@ -93,11 +92,32 @@ function Timeline({ pic, x, label }: { pic: Extract<Pic, { kind: "timeline" }>; 
 
 const TONE: Record<Tone, string> = { plain: "plain", good: "good", bad: "bad", accent: "accent" };
 
+/**
+ * A bar's parts in whole percents that add to 100 (largest remainder): each part takes its share rounded down, then the
+ * points left over go one each to the parts with the largest remainders, the first of equals first. All parts zero: all 0.
+ */
+export function barPercents(values: readonly number[]): number[] {
+  const v = values.map((x) => (Number.isFinite(x) ? Math.max(0, x) : 0));
+  const total = v.reduce((s, x) => s + x, 0);
+  if (total <= 0) return v.map(() => 0);
+  const exact = v.map((x) => (x / total) * 100);
+  const out = exact.map((e) => Math.floor(e + 1e-9));
+  let left = 100 - out.reduce((s, x) => s + x, 0);
+  const order = exact.map((e, i) => ({ i, r: e - out[i]! })).sort((a, b) => b.r - a.r || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    out[i] = out[i]! + 1;
+    left -= 1;
+  }
+  return out;
+}
+
 function Bar({ pic, x, label }: { pic: Extract<Pic, { kind: "bar" }>; x: Ctx; label: string | null }): JSX.Element {
   const parts = pic.parts.map((p) => ({ label: wordsOf(p.label, x), value: Math.max(0, numOf(p.value, x)), tone: TONE[p.tone ?? "plain"] }));
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;
+  const shares = barPercents(parts.map((p) => p.value));
   let left = 0;
-  const said = parts.map((p) => `${p.label} ${pct(p.value / total)}`).join(", ");
+  const said = parts.map((p, i) => `${p.label} ${shares[i]}%`).join(", ");
   return (
     <>
       <svg viewBox={`0 0 ${W} 22`} role="img" aria-label={label ? `${label}: ${said}` : said}>
@@ -112,7 +132,7 @@ function Bar({ pic, x, label }: { pic: Extract<Pic, { kind: "bar" }>; x: Ctx; la
         {parts.map((p, i) => (
           <li key={i}>
             <i class={`swatch ${p.tone}`} aria-hidden="true" />
-            {p.label} <span class="num">{pct(p.value / total)}</span>
+            {p.label} <span class="num">{shares[i]}%</span>
           </li>
         ))}
       </ul>
