@@ -18,6 +18,7 @@ import { limitsOn } from "./dispatcherLimits.js";
 import { MetricsRecorder } from "./metrics.js";
 import { leaseValueFd } from "./wear.js";
 import { noteHeldFrom } from "./newEquipmentTax.js";
+import { openFeeAccount } from "./fees.js";
 
 export interface WorldOptions {
   cfg: EconomyConfig;
@@ -139,6 +140,8 @@ export interface World {
   standIns?: StandInsState;
   /** token.exchange.allowance (allowance.ts): the haul odometers, the allowances and the haul pot's pay period, made on first use. */
   allowance?: import("./allowance.js").AllowanceState;
+  /** token.fees (fees.ts): each person's carrier's fee account and the haul pot's spend-only count, made on the first daily step. */
+  fees?: import("./fees.js").FeesState;
   /** The public monthly report's tallies and closed months (econMonth.ts): state for the screens, read by no rule. */
   econ?: import("./econMonth.js").EconBook;
   /**
@@ -903,6 +906,7 @@ export function formCompany(w: World, c: NewCompany): Company {
     // A lease priced by value: the deposit is held back from the first settlements (trips.ts).
     if (w.cfg.freeEntry.leases.byValue.enabled) starter.depositDueFd = w.cfg.freeEntry.leases.byValue.depositShare * leaseValueFd(w.cfg, starter);
   }
+  openFeeAccount(w, company); // token.fees: its first bill's day fixed from its first day (off: nothing)
   return company;
 }
 

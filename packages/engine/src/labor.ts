@@ -1,4 +1,5 @@
 import { dayOf, weekdayName } from "./clock.js";
+import { feeCeased } from "./fees.js";
 import { managersOf, managerSkill } from "./world.js";
 import { clamp, finiteIn, fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
@@ -488,6 +489,7 @@ export function dailyLabor(w: World): void {
   }
   for (const c of w.companies) {
     if (c.role !== "carrier") continue;
+    if (c.human && feeCeased(w, c)) continue; // token.fees: a stopped company hires no one
     if (c.autoStaff) autoStaff(w, c);
     else if (w.cfg.labor.seatPaidDrivers) seatPaidDrivers(w, c); // the director's rule I
   }

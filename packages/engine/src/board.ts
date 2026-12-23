@@ -21,6 +21,7 @@ import { AHEAD_STATUSES, aiBroker, brokerKey, canMake, daysOffHold, dispatchPlan
 import type { Bid, Company, Load, StandingOrder, Truck } from "./types.js";
 import { companyById, crewed, hubHours, hubMiles, roadMilesOn, truckById, type World, placeMiles, placeOfHub, placeLegMiles, placeToll } from "./world.js";
 import { placeEndsInRegion } from "./region.js";
+import { feeCeased } from "./fees.js";
 import { truckWeight } from "./workingTrucks.js";
 import { hubOpen, openMapOn } from "./openMap.js";
 
@@ -75,6 +76,7 @@ export function runBoardRound(w: World): RoundResult {
   const byHand = new Set(manual.map((b) => b.truckId));
   for (const c of w.companies) {
     if (c.role !== "carrier") continue;
+    if (c.human && feeCeased(w, c)) continue; // token.fees: a stopped company's trucks take no load
     // A truck bid by hand this round doesn't also bid through standing orders.
     const own = bidsFromStandingOrders(w, c, idx, handTrucks).filter((b) => !byHand.has(b.truckId));
     if (own.length === 0) continue;
@@ -186,6 +188,7 @@ function manualRoundBids(w: World): Bid[] {
     if (!load || load.status !== "open" || (truck.status !== "idle" && !ahead) || truck.trailer !== load.equipment || truck.companyId === 0 || !crewed(truck)) continue;
     const company = companyById(w, truck.companyId);
     if (company.authority.status !== "active" || vettingBlock(w, company, load) !== null || load.doubleBroker?.companyId === company.id) continue;
+    if (company.human && feeCeased(w, company)) continue; // token.fees: stopped
     if (!mayTake(w, company, load)) continue;
     if (load.hot > 0 && !canMakeHot(company, truck)) continue;
     const reach = win && (ahead || load.latestPickupT !== undefined) ? canMake(w, truck, load) : null;
@@ -303,6 +306,7 @@ export function bookLoad(w: World, company: Company, truck: Truck, load: Load, d
   if (truck.nextLoadId !== undefined) return "this truck already has its next load booked";
   if (truck.trailer !== load.equipment) return "wrong trailer";
   if (company.authority.status !== "active") return "your authority isn't active";
+  if (company.human && feeCeased(w, company)) return "a fee is due: pay it to book loads again"; // token.fees
   if (load.releasedBy?.includes(company.id)) return "you released that load: it's another carrier's now";
   if (!mayTake(w, company, load)) return load.tenderedTo ? "that load is tendered to another carrier" : "local shippers only for now";
   const own = ownLoadBlock(w, company, load, rate); // brokerage.ownCarrierFloor
@@ -896,6 +900,8 @@ function maybeReposition(w: World, truck: Truck, surplus: Map<string, number>): 
   if (truck.moveNotice?.via === "home") held();
   // assets.handOverAtTruck (the director's sprint §6): a leased truck whose replacement is ready elsewhere runs there
   // empty, for a company whose dispatcher bids (every bot); with the dispatcher off the game never moves it.
+  // token.fees: a stopped company's trucks run empty to nothing new (the home rule above still takes drivers home).
+  if (company.human && feeCeased(w, company)) return held();
   const ho = handOverWaiting(w, company, truck);
   if (ho && company.orders.some((o) => o.kind === "bid")) {
     held(); // the hand-over's run is the owner's order, not the reposition order's: no notice, no region

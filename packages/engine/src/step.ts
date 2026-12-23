@@ -14,6 +14,7 @@ import { chargeMinimumRent, monthlyCapacity } from "./capacity.js";
 import { ceilingOn, weeklyCeiling } from "./ceiling.js";
 import { sweepWorkingTrucks } from "./workingTrucks.js";
 import { dailyAllowance } from "./allowance.js";
+import { dailyFees } from "./fees.js";
 import { dailyOpenMap } from "./openMap.js";
 import { dailyFollowTrucks } from "./followTrucks.js";
 import { dailyEmission, dialMayMoveTo, volumeDialMayMoveTo } from "./emission.js";
@@ -191,6 +192,7 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
     dailyBridge(w);
     dailyBuyback(w);
   }
+  dailyFees(w, day); // token.fees: the weeks' bills, the stops and the liquidations for fees (off: nothing)
 
   // Broker bond via the Surety Desk: 2–12% of 75,000 FD a year by credit, charged daily (§Roles —
   // broker license and bond). The surety pool carries the bond while it is capitalised (pools.ts),

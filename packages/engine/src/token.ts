@@ -4,6 +4,7 @@ import { emptyReserve, reserveOn } from "./cashReserve.js";
 import { dpow } from "@lanes/data";
 import { allowanceHolder, allowanceOn, allowanceRate, allowanceSold, HAUL_POT } from "./allowance.js";
 import { startCeiling } from "./ceiling.js";
+import { cashOutFee, feeBridgeHeld, feeFree } from "./fees.js";
 import { dayOf } from "./clock.js";
 import { facilitiesOf } from "./demand.js";
 import { returnPoolCashToDepositors } from "./finance.js";
@@ -278,6 +279,7 @@ export function bridgeDelayDays(w: World, day: number): number {
 export function sellFd(w: World, c: Company, fd: number): string | null {
   if (!tokenLive(w)) return "FD isn't on the market yet";
   if (!(fd > 0) || fd > sellableFd(w, c) + 0.01) return "only unlocked FD can be sold";
+  if (feeFree(w, c)) return "file your authority first: it's paid with your first cash-out"; // token.fees
   if (c.onChain) return asError(settleSale(w, c, fd, companyAccount(c.id), "wallet", false));
   if (!w.cfg.token.bridge.enabled) return asError(settleSale(w, c, fd, companyAccount(c.id), "bridge", false));
   w.ledger.post(w.t, companyAccount(c.id), bridgeAccount(c.id), fd, `bridge:request:${c.id}`, "freeOnly");
@@ -367,7 +369,7 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
   w.ledger.post(w.t, from, EXCHANGE_ACCOUNT, net, `swap:sell:${c.id}`, mode);
   w.token.exchange.soldFd += net;
   w.token.poolUsd -= usd;
-  c.usd.out += usd;
+  c.usd.out += path === "bridge" ? usd - cashOutFee(w, c, usd) : usd; // token.fees.cashOutFeePct: the studio's share (off: 0)
   if (path === "bridge") {
     c.soldFd.fd += fd;
     w.token.bridge.dayOut.fd += fd;
@@ -430,6 +432,7 @@ export function dailyBridge(w: World): void {
   const st = w.token.bridge;
   for (const c of w.companies) {
     if (c.withdrawals.length === 0) continue;
+    if (feeBridgeHeld(w, c)) continue; // token.fees: waits while the company hasn't filed, is stopped or is closed
     const kept: Company["withdrawals"] = [];
     let capped = false;
     for (const r of c.withdrawals) {
