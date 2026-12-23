@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /** C11: Your brokerage: forming one, the bond, the tenders that come to it, posting them, and the rules between it and your carrier. */
@@ -14,7 +15,6 @@ export default (cfg: EconomyConfig) => {
   const tenderH = cfg.contracts.tenderHours;
   const openDay = cfg.unlockLadder.enabled ? cfg.unlockLadder.layers.brokerage.afterDays : 0;
   const humansOnly = cfg.population.humansOnly.enabled;
-  const standIns = cfg.population.humansOnly.standIns;
   const om = cfg.freight.openMap;
   const follow = cfg.freight.followTrucks;
   const vet = cfg.fraud.vetting;
@@ -46,7 +46,7 @@ export default (cfg: EconomyConfig) => {
   const margins = [0.02, k.defaultMarginPct, 0.08, 0.12].filter((m, i, xs) => xs.indexOf(m) === i).sort((x, y) => x - y);
 
   const rivals = humansOnly
-    ? `In the shared world every other brokerage belongs to a player; the game runs none. In a test world the only other companies are the ${num(standIns)} stand-in carriers the game's rules run; one may form a brokerage of its own once it can fund the bond.`
+    ? `In the shared world every other brokerage belongs to a player; the game runs none. In a test world the only other companies are the ${standInsSaid(cfg, "stand-in carriers the game's rules run")}; one may form a brokerage of its own once it can fund the bond.`
     : `You compete with the brokerages the game runs and with other players'. A shipper picks among all of them the same way.`;
   const haulers = humansOnly
     ? `In the shared world the carriers that book your loads are other players, and your own. In a test world they are the stand-in carriers and your own.`

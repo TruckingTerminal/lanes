@@ -1,7 +1,7 @@
 import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, handBidFloorBlock, handBidFloorFd, ownLoadBlock, ownFloor, centUp, pickupClosed, roundT, type Company, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { trueBreakEven } from "./breakeven.js";
-import { LOAD, WALL } from "./copy.js";
+import { LOAD, WALL, type VetPoster } from "./copy.js";
 import { grammar, grouped, shortDate } from "./format.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
@@ -272,6 +272,12 @@ export function vetWall(w: World, c: Company, l: Load): "standard" | "strictDate
   return null;
 }
 
+/**
+ * Who set a load's vetting (engine freight.ts finish): its broker; with none, the shipper posting it itself (it vets a hot
+ * load; a facility's owner is its shipper).
+ */
+export const vetPoster = (l: Load): VetPoster => (l.brokerId !== null ? "broker" : "shipper");
+
 /** The chip's words for a load this company can't take (copy-first-ten-minutes.md, S2 "Blocked chips"). */
 export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLine: string | null = null): string | null {
   // QA's 0.25.3 replay: a load this company released comes back to the board, never to it (the red team's finding 1). Said
@@ -281,10 +287,11 @@ export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLi
   if (v) {
     const k = w.cfg.fraud.vetting;
     const age = dayOf(w.t, w.cfg) - c.authority.since;
-    if (v.startsWith("authority under") && l.vet === 1) return WALL.vettingStandard(k.standard.minAuthorityDays, shortDate(c.authority.since + k.standard.minAuthorityDays));
+    const who = vetPoster(l);
+    if (v.startsWith("authority under") && l.vet === 1) return WALL.vettingStandard(k.standard.minAuthorityDays, shortDate(c.authority.since + k.standard.minAuthorityDays), who);
     // Strict: only the date is short once the loads are there; else both counts, theirs and yours.
-    if (v.startsWith("authority under") && c.delivered >= k.strict.minDelivered) return WALL.vettingStrictDate(k.strict.minAuthorityDays, shortDate(c.authority.since + k.strict.minAuthorityDays));
-    if (v.startsWith("authority under") || v.startsWith("fewer than")) return grammar(WALL.vettingStrict(k.strict.minAuthorityDays, k.strict.minDelivered, age, c.delivered)); // "1 loads" (fail 7)
+    if (v.startsWith("authority under") && c.delivered >= k.strict.minDelivered) return WALL.vettingStrictDate(k.strict.minAuthorityDays, shortDate(c.authority.since + k.strict.minAuthorityDays), who);
+    if (v.startsWith("authority under") || v.startsWith("fewer than")) return grammar(WALL.vettingStrict(k.strict.minAuthorityDays, k.strict.minDelivered, age, c.delivered, who)); // "1 loads" (fail 7)
     return v.charAt(0).toUpperCase() + v.slice(1);
   }
   if (l.hot > 0 && !canMakeHot(c, truck)) return WALL.hot;

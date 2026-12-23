@@ -1,14 +1,14 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, fromZero, h2, h3, inLanes, julia, link, list, num, p, steps, table, term } from "../../kit.js";
 
 /** K1: Rivals and ranks: the week's race against three rivals on Intel, and your place in the three races on Ranks. */
 export default (cfg: EconomyConfig) => {
   const humansOnly = cfg.population.humansOnly.enabled;
-  const standIns = cfg.population.humansOnly.standIns;
   const seasons = cfg.seasonClose.enabled;
 
   const field = humansOnly
-    ? `Who you race depends on the world. In the shared world every carrier in the races is another player's: the game runs no companies there. In a test world the field is you and the ${num(standIns)} stand-in carriers the game's rules run.`
+    ? `Who you race depends on the world. In the shared world every carrier in the races is another player's: the game runs no companies there. In a test world the field is you and the ${standInsSaid(cfg, "stand-in carriers the game's rules run")}.`
     : `The field is every carrier still trading: other players' and the ones the game runs, side by side in the same tables.`;
   const milesWord = seasons ? "Miles this season" : "Miles";
   const milesNote = seasons

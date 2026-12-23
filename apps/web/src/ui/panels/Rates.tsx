@@ -15,7 +15,7 @@ import { runTap } from "../../sitsui.js";
 import { confirmSpend } from "../Confirm.js";
 import { TwoTap } from "../SitsUI.js";
 import { BandMark, PickNo } from "../LensKey.js";
-import { BAND_WORD, bestMarkets, freeHub, marketEq, movers, quarterOf, REACH_MI, sendWhy, trendReady, truckInView, viewMarkets, type Market, type Pick } from "../../marketlens.js";
+import { BAND_WORD, bestMarkets, freeHub, hotShown, marketEq, movers, REACH_MI, sendWhy, trendReady, truckInView, viewMarkets, type Market, type Pick } from "../../marketlens.js";
 import { help } from "../../helplines.js";
 
 /**
@@ -41,6 +41,7 @@ export const RATES = {
   perDay: (fd: string) => `about ${fd} FD a day`,
   figs: (rate: string, ratio: string, n: number) => `${rate} FD/mi · ${ratio} loads a truck · ${n} posted`,
   hotIs: (q: number) => `Hot: the best ${q} cities for a day's pay now.`,
+  hotIsOne: "Hot: the best city for a day's pay now.",
   here: "No empty run: it's here",
   freeHere: "No empty run: it's free here",
   onWay: "It's on its way there",
@@ -150,6 +151,8 @@ function BestCard({ eq, top }: { eq: Equipment; top: number }): JSX.Element {
   const at = t && from === t.hub ? w.net.places[t.place]!.name : w.net.hubs[from]!.name;
   const trailer = TRAILER_NAME[own].toLowerCase();
   const picks = bestMarkets(w, c, t, own);
+  // How many cities the lens draws hot (marketlens.ts hotShown): a quarter of the map, or of the open cities.
+  const hot = hotShown(w, own);
   const head = !t
     ? RATES.fromHome(TRAILER_NAME[own], at)
     : t.status === "repositioning"
@@ -180,7 +183,7 @@ function BestCard({ eq, top }: { eq: Equipment; top: number }): JSX.Element {
       <p class="small muted mktfor">{head}</p>
       <p class="small mkthotis">
         <BandMark band="hot" />
-        {RATES.hotIs(quarterOf(w))}
+        {hot === 1 ? RATES.hotIsOne : RATES.hotIs(hot)}
       </p>
       {picks.length ? (
         <ol class="mktpicks">

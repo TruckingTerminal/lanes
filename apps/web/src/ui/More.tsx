@@ -105,7 +105,7 @@ export function More(): JSX.Element {
           <h3 class="label">{OFFICE.comingSoon}</h3>
           <div class="officesoon">
             {small.map((id) => (
-              <button key={id} type="button" class="osoon" data-tab={id} {...help("more.soon", { arg: tabDef(id).label })} onClick={() => setTab(id)}>
+              <button key={id} type="button" class="osoon" data-tab={id} {...help("more.soon", { arg: tabDef(id).label })} onClick={(ev) => openFromTile(id, ev)}>
                 <TabIcon id={id} size={24} />
                 <span class="stack">
                   <span>{tabDef(id).label}</span>
@@ -169,7 +169,10 @@ export function openCityPage(hub: number): void {
   bumpData();
 }
 
-/** Every city, home first, then by name, with its loads out now; a filter for a name. A tap opens its page. */
+/**
+ * Every city, home first, then by name, with its loads out now; a filter for a name. A tap opens its page. The cities the
+ * map hasn't opened yet (freight.openMap) follow the open ones, marked, with no loads count, since they post nothing.
+ */
 export function CityList(): JSX.Element {
   const g = S.game!;
   const w = g.w;
@@ -179,7 +182,7 @@ export function CityList(): JSX.Element {
   const want = q.trim().toLowerCase();
   const rows = all
     .filter((x) => !want || x.name.toLowerCase().includes(want))
-    .sort((a, b) => (a.i === home ? -1 : b.i === home ? 1 : a.name.localeCompare(b.name)));
+    .sort((a, b) => (a.i === home ? -1 : b.i === home ? 1 : Number(!hubOpen(w, a.i)) - Number(!hubOpen(w, b.i)) || a.name.localeCompare(b.name)));
   return (
     <div class="citylist">
       <input type="search" class="cityfind" placeholder={OFFICE.cityFilter} aria-label={OFFICE.cityFilter} {...help("more.cityFind")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
@@ -193,7 +196,7 @@ export function CityList(): JSX.Element {
                   {hubOpen(w, x.i) ? x.name : CLOSED.option(x.name)}
                   {x.i === home ? <span class="muted"> · {OFFICE.cityHome}</span> : null}
                 </span>
-                <span class="cblistsign">{OFFICE.cityLoads(openLoadsAt(x.i).length)}</span>
+                {hubOpen(w, x.i) ? <span class="cblistsign">{OFFICE.cityLoads(openLoadsAt(x.i).length)}</span> : null}
               </button>
             </li>
           ))}
@@ -211,7 +214,7 @@ function Tile({ id, i, line, lit, fresh, dim, why = null }: { id: Tab; i: number
   // Its help line: the screen's own; a tile the first load shuts, or one not open yet, says so instead.
   const key: HelpKey = why === "shut" ? "more.tileShut" : why === "soon" ? "more.soon" : (TILE_HELP[id] ?? "more.soon");
   return (
-    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} {...help(key, { arg: tabDef(id).label })} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-tab={id} data-need={fresh ? `opened:${id}` : undefined}>
+    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} {...help(key, { arg: tabDef(id).label })} onClick={(ev) => openFromTile(id, ev)} data-tab={id} data-need={fresh ? `opened:${id}` : undefined}>
       <span class="otpic" aria-hidden="true">
         {win ? <Window name={win.name} fallback={win.fallback} still class="otwin" /> : null}
       </span>
@@ -223,6 +226,31 @@ function Tile({ id, i, line, lit, fresh, dim, why = null }: { id: Tab; i: number
       {line ? <span class="otline small">{line}</span> : null}
     </button>
   );
+}
+
+/**
+ * A tile's press: opens its screen. Pressed from the keyboard (Enter or Space: a click with no pointer, detail 0), focus
+ * goes to the opened screen's Back, or its heading where there is none, once it is drawn; a mouse or touch press leaves
+ * focus and the scroll as they are.
+ */
+function openFromTile(id: Tab, ev: MouseEvent): void {
+  if (id === "intel") openIntel({});
+  else setTab(id);
+  if (ev.detail === 0) setTimeout(focusOpenedScreen, 30);
+}
+
+/** Focus on the screen now in the panel: its Back, else its heading; only when focus has nowhere else to be. */
+export function focusOpenedScreen(): void {
+  if (typeof document === "undefined") return;
+  const now = document.activeElement as HTMLElement | null;
+  if (now && now !== document.body && now.isConnected) return;
+  const shown = (e: HTMLElement) => e.getClientRects().length > 0;
+  const back = [...document.querySelectorAll<HTMLElement>(".panelbox .backrow .backbtn")].find(shown);
+  const head = [...document.querySelectorAll<HTMLElement>(".panelbox .panel-head h2, .panelbox h2")].find(shown);
+  const to = back ?? head;
+  if (!to) return;
+  if (to === head) to.tabIndex = -1;
+  to.focus({ preventScroll: true });
 }
 
 /**

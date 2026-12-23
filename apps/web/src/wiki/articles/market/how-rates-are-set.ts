@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, bars, enginePay, example, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, term } from "../../kit.js";
 
 /** M8: How rates are set: the reference rate and everything that moves it. Engine: freight.ts generateRoundFreight. */
@@ -110,7 +111,7 @@ export default (cfg: EconomyConfig) => {
       h3(humansOnly ? "Who adds trucks to the count" : "Whose trucks those are"),
       p(
         humansOnly
-          ? `Every company in the shared world is a person's. The baseline doesn't change with who's playing, so the companies' trucks in the count are all players'. In a private test world, ${num(cfg.population.humansOnly.standIns)} one-truck stand-in carriers run by the computer share the map with you and count like anyone else.`
+          ? `Every company in the shared world is a person's. The baseline doesn't change with who's playing, so the companies' trucks in the count are all players'. In a private test world, ${standInsSaid(cfg, "one-truck stand-in carriers run by the computer")} share the map with you and count like anyone else.`
           : `The companies' trucks in the count are everyone's: yours, other players', and the carriers the computer runs. A market where a lot of trucks sit idle reads loose, whoever owns them.`,
       ),
       h2("The trailer, the season and the destination"),

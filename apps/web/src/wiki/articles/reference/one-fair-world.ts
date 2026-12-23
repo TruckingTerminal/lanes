@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, flow, h2, h3, hours, inLanes, julia, link, list, num, p, term } from "../../kit.js";
+import { standInsSaid } from "../../../copy.js";
+import { article, clock, flow, h2, h3, hours, inLanes, julia, link, list, p, term } from "../../kit.js";
 
 /** R10: one shared world, orders and how they land, and rulesets. */
 export default (cfg: EconomyConfig) => {
@@ -41,7 +42,7 @@ export default (cfg: EconomyConfig) => {
         `Nothing resets and nothing is undone. A sale is a sale; a load released is released. Big spends and presses that can't be taken back ask you to confirm first.`,
         `There are no saves. The world is its history: every order anyone has given, applied in order.`,
       ]),
-      p(`Test worlds are the opposite: your own private copy of the rules, with only you and ${cfg.population.humansOnly?.enabled === true ? `${num(cfg.population.humansOnly.standIns)} one-truck carriers the game runs, standing in for other players,` : "the AI"} in it, which you can pause, speed up and start again (${link("worlds")}). Nothing in a test world touches the live one.`),
+      p(`Test worlds are the opposite: your own private copy of the rules, with only you and ${cfg.population.humansOnly?.enabled === true ? `${standInsSaid(cfg, "one-truck carriers the game runs")}, standing in for other players,` : "the AI"} in it, which you can pause, speed up and start again (${link("worlds")}). Nothing in a test world touches the live one.`),
       h2("Rulesets"),
       p(`The rules a world runs on, every figure and every switch, are its ${term("ruleset")}. A world keeps the ruleset it was opened on, because replaying its history under different rules would change its past: a different breakdown here, a different winning bid there, and a different world by the end of the week.`),
       h3("When the rules change"),

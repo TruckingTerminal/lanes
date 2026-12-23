@@ -60,13 +60,17 @@ export const GOALS = {
   momentSub: (done: number, of: number, left: string) => `${done} of ${of} done. Sunday's review in ${left}.`,
   momentLast: (what: string) => `Last week: ${what}.`,
   momentLastSub: (done: number, of: number) => `${done} of ${of} done.`,
-  /** The next door: brokers that vet, in the board's own words. */
-  doorStandard: (date: string, days: number) => `Brokers that vet open to you on ${date}: ${days} days in business.`,
-  doorStrict: (loads: number, have: number, days: number, date: string) => `Brokers that vet strictly: ${loads} loads delivered (you have ${have}) and ${days} days in business (on ${date}).`,
-  doorStrictLoads: (loads: number, have: number, days: number) => `Brokers that vet strictly: ${loads} loads delivered (you have ${have}); your ${days} days in business are in.`,
-  doorStrictDate: (days: number, date: string) => `Brokers that vet strictly: ${days} days in business (on ${date}); your loads are in.`,
+  /**
+   * The next door: brokers that vet, in the board's own words. In a world of people's companies (population.humansOnly)
+   * the game runs no broker: a hot load's shipper vets, and so may a player for the freight they post (`people`).
+   */
+  doorStandard: (date: string, days: number, people = false) => `${people ? "Hot loads, and players who vet their freight," : "Brokers that vet"} open to you on ${date}: ${days} days in business.`,
+  doorStrict: (loads: number, have: number, days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"}: ${loads} loads delivered (you have ${have}) and ${days} days in business (on ${date}).`,
+  doorStrictLoads: (loads: number, have: number, days: number, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"}: ${loads} loads delivered (you have ${have}); your ${days} days in business are in.`,
+  doorStrictDate: (days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"}: ${days} days in business (on ${date}); your loads are in.`,
   doorCount: (n: number, truck: number) => `${n === 1 ? "1 load" : `${n} loads`} near Truck ${truck} now ${n === 1 ? "is" : "are"} theirs.`,
   doorOpen: "Brokers that vet strictly take your bids now.",
+  doorOpenPeople: "Players who vet their freight strictly take your bids now.",
   /** Company's records. */
   recordsAll: (n: number) => `Weeks with all three: ${n}`,
 };

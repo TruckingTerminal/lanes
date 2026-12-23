@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, DEMAND_BOOM_AT, DEMAND_SLUMP_AT, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 // The Market fold's words for the country's freight demand (ui/panels/Company.tsx MarketFold), read from the page's own
@@ -106,7 +107,7 @@ export default (cfg: EconomyConfig) => {
       ...(humansOnly
         ? [
             h2("The population dial"),
-            p(`Every carrier in the shared world is a person's company, so the number of trucks chasing freight is the number players run. The game's ${term("population-dial", "population dial")}, which elsewhere adds or retires computer-run carriers to keep trucks and freight in proportion, has nothing to act on here: in a boom, it's players who decide whether to grow; in a slump, whether to hold on. In a private test world, the ${num(ho.standIns)} computer-run stand-in carriers can wind down in a long glut${dial.enabled ? `, when the country's loads a day for each truck average under ${num(dial.band[0], 2)} over ${num(dial.windowDays)} days` : ""}, but no new ones join.`),
+            p(`Every carrier in the shared world is a person's company, so the number of trucks chasing freight is the number players run. The game's ${term("population-dial", "population dial")}, which elsewhere adds or retires computer-run carriers to keep trucks and freight in proportion, has nothing to act on here: in a boom, it's players who decide whether to grow; in a slump, whether to hold on. In a private test world, the ${standInsSaid(cfg, "computer-run stand-in carriers")} can wind down in a long glut${dial.enabled ? `, when the country's loads a day for each truck average under ${num(dial.band[0], 2)} over ${num(dial.windowDays)} days` : ""}${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.`),
           ]
         : [
             h2("The population dial"),

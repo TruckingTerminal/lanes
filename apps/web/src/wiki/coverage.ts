@@ -73,6 +73,7 @@ export const COVERAGE: Cover[] = [
   screen("Choose a home: Julia's three", "home-hub"),
   screen("Choose a home: all hubs", "home-hub"),
   screen("Choose a home: a hub's card", "home-hub"),
+  screen("Choose a home: a closed city's card", "home-hub"),
   screen("Choose a home: a hub's board", "home-hub"),
   screen("Choose a home: naming the company", "home-hub"),
   screen("Top bar: the company and the speeds", "the-screen"),

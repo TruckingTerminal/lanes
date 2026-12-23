@@ -3,7 +3,7 @@ import { CityStandingLine } from "./Standing.js";
 import { useEffect, useRef } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
 import type { Sector } from "@lanes/data";
-import { EQUIPMENT, handReachMi, planIndex, seasonality, type Truck } from "@lanes/engine";
+import { closedHubRefusal, EQUIPMENT, handReachMi, hubOpen, planIndex, seasonality, type Truck } from "@lanes/engine";
 import { ASSETS, hasAsset, LOOP_FPS, townKindAt, type TownKind } from "../mapart.js";
 import { bumpData, carrierCo, clockMin, isPhone, myTrucks, openIntel, ownerOf, S, setTab, truckNo, useData } from "../state.js";
 import { cls, fdFull, hhmm, pct, shortDate, signedPct, TRAILER_NAME } from "../format.js";
@@ -27,7 +27,7 @@ import { HubLoadsTable } from "./panels/Loads.js";
 import { LoadCard } from "./panels/Board.js";
 import { sendPress } from "./panels/Rates.js";
 import { TwoTap } from "./SitsUI.js";
-import { BandMark } from "./LensKey.js";
+import { BandMark, ClosedMark } from "./LensKey.js";
 import { BackButton } from "./Back.js";
 import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help } from "../helplines.js";
@@ -124,7 +124,15 @@ export function CityPane(): JSX.Element | null {
   const m = viewMarkets(w, eq).find((x) => x.i === i);
   const trailer = TRAILER_NAME[eq].toLowerCase();
   // The market's band for the trailer in view and what a day's work out of it pays (the lens's own figure).
-  const band = m ? (
+  // A city the map hasn't opened yet (freight.openMap) is no market: its own mark and the closed word, never a band.
+  const band = !hubOpen(w, i) ? (
+    <span class="citymkt closed">
+      <b class="citybandword">
+        <ClosedMark />
+        {CLOSED.shut}
+      </b>
+    </span>
+  ) : m ? (
     <span class={cls("citymkt", m.band)}>
       <b class="citybandword">
         <BandMark band={m.band} />
@@ -215,6 +223,11 @@ export function CityPane(): JSX.Element | null {
               </Btn>
             </div>
           ) : null}
+          {/* A city the map hasn't opened yet (freight.openMap) is no market: the engine's words on what opens it, and nothing more. */}
+          {!hubOpen(w, i) ? (
+            <ClosedCityLine hub={i} />
+          ) : (
+            <>
           <CitySat hub={i} />
           <div class="citycols">
             {/* The year stands last on a phone, and under the loads on a laptop, where that column is often the short one. */}
@@ -240,10 +253,21 @@ export function CityPane(): JSX.Element | null {
               <HubLoadsTable hub={i} />
             </details>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>
   );
+}
+
+/**
+ * A city the map hasn't opened yet (freight.openMap), in the engine's own words (closedHubRefusal): why it is closed, what
+ * opens it and the open cities nearest by road. The city pane and the join screen's card both lead with it.
+ */
+export function ClosedCityLine({ hub }: { hub: number }): JSX.Element {
+  const w = S.game!.w;
+  return <p class="hubclosedline">{closedHubRefusal(w, w.net.hubs[hub]!.id)}</p>;
 }
 
 /** The truck the board books for, by the board's own rule (Board.tsx Loads): the one picked if it can book, else the first idle one that can, else one booking ahead. */

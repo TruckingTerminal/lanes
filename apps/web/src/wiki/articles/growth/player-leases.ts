@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, steps, table, term } from "../../kit.js";
 
 /** C6: Leasing a tractor to or from another player: the offer, the rent and its cap, the term, and who pays for what. */
@@ -6,7 +7,6 @@ export default (cfg: EconomyConfig) => {
   const k = cfg.assets.playerLeases;
   const [lo, hi] = k.weeklyFdRange;
   const humansOnly = cfg.population.humansOnly.enabled;
-  const standIns = cfg.population.humansOnly.standIns;
   const notOwned = cfg.assets.leasedInNotOwned;
   const lenderHolds = cfg.equipmentFinance.lenderHoldsTruck;
   const rental = cfg.assets.rental;
@@ -20,7 +20,7 @@ export default (cfg: EconomyConfig) => {
   const early = (termWeeks - leftAt) * rent;
 
   const whoOffers = humansOnly
-    ? `In the shared world every offer comes from another player's company: no company there is run by the game. In a test world the ${num(standIns)} stand-in carriers run by the game's rules are the only other companies, so offers there are few or none.`
+    ? `In the shared world every offer comes from another player's company: no company there is run by the game. In a test world the ${standInsSaid(cfg, "stand-in carriers run by the game's rules")} are the only other companies, so offers there are few or none.`
     : `Offers come from other players and from carriers the game runs, which park a spare tractor and put it up for lease the same way. Both appear side by side.`;
 
   return article({

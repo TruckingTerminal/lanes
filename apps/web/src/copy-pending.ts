@@ -2321,8 +2321,10 @@ export const PENDING = withGrammar({
   // against yours, `d` and `l`), "strictDate" (the loads are there; only the days, reached on `date`), "standard" (`days`
   // in business, reached on `date`). Strict vetting also passes a carrier a year in business (strict.orAuthorityDays),
   // which no first-year company reaches, so the line leaves it out.
-  stuckVet: (truck: number, place: string, held: number, kind: "standard" | "strictDate" | "strict", days: number, loads: number, d: number, l: number, date: string) =>
-    `Truck ${truck} is idle at ${place}. ${held === 1 ? "1 load near here is from a broker that vets" : `${held} loads near here are from brokers that vet`}${kind === "standard" ? "" : " strictly"}: ${
+  // `people`: a world of people's companies (population.humansOnly), where the game runs no broker and the loads that vet are
+  // hot loads, vetted by their shippers, and freight a player posts with vetting set; the line says the loads vet.
+  stuckVet: (truck: number, place: string, held: number, kind: "standard" | "strictDate" | "strict", days: number, loads: number, d: number, l: number, date: string, people = false) =>
+    `Truck ${truck} is idle at ${place}. ${people ? (held === 1 ? "1 load near here vets its carrier" : `${held} loads near here vet their carriers`) : held === 1 ? "1 load near here is from a broker that vets" : `${held} loads near here are from brokers that vet`}${kind === "standard" ? "" : " strictly"}: ${
       kind === "strict" ? `${days} days in business and ${loads} loads delivered, and you have ${d} ${d === 1 ? "day" : "days"} and ${l}.` : `${days} days in business, which yours reaches on ${date}.`
     }`,
   // Page batch P16, item 4: under that heading on the wall card (ui/panels/Fleet.tsx IdleAlerts), the ways the card itself

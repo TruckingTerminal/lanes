@@ -1,7 +1,9 @@
 import "./seed.js";
 import { h } from "preact";
 import { afterEach, describe, expect } from "vitest";
-import { TestGame } from "../src/game.js";
+import { applyLevers } from "@lanes/config";
+import { hubOpen } from "@lanes/engine";
+import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
 import { stepScope } from "../src/walkthrough.js";
 import { ChooseHub, ringedHubs } from "../src/ui/ChooseHub.js";
@@ -56,6 +58,23 @@ async function choosing(): Promise<TestGame> {
   S.entry = { ...S.entry, stage: "home", hub: null, rings: null };
   return g;
 }
+/** A world with the map opening one city at a time (freight.openMap), before its company and with one: closed cities in both. */
+const OPEN_MAP = applyLevers(GAME_CONFIG, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, "freight.openMap.enabled": true });
+let openBefore: Promise<TestGame> | null = null;
+let openAfter: Promise<TestGame> | null = null;
+async function openMapChoosing(): Promise<TestGame> {
+  const g = await (openBefore ??= TestGame.create(undefined, undefined, 5_152, OPEN_MAP));
+  S.game = g as never;
+  S.entry = { ...S.entry, stage: "home", hub: null, rings: null };
+  return g;
+}
+async function openMapPlaying(): Promise<TestGame> {
+  const g = await (openAfter ??= TestGame.create(undefined, undefined, 5_152, OPEN_MAP).then((x) => (x.join("Shut Gate Freight", "oo", "DAL"), x)));
+  g.player!.firstHandBidDay = 0;
+  S.game = g as never;
+  S.tab = "fleet";
+  return g;
+}
 /** A company at Los Angeles; unless `locked`, its first load's lock lifted so every tab opens. */
 async function playing(locked = false): Promise<TestGame> {
   const g = await (after ??= TestGame.create(undefined, undefined, 5_151).then((x) => (x.join("Mesa Lantern Freight", "oo", "LAX"), x)));
@@ -98,6 +117,30 @@ const SCREENS: Screen[] = [
     },
     back: "back",
     note: "hub.all",
+  },
+  {
+    name: "Choose a home: all hubs with cities not open yet, its Back to the three",
+    show: async (root) => {
+      await openMapChoosing();
+      draw(root, h(ChooseHub, null));
+      press(byKey(root, "hub.all"));
+      await settle();
+      expect(all(root).filter((e) => e.getAttribute("data-help") === "hub.rowClosed").length).toBeGreaterThan(0);
+    },
+    back: "back",
+    note: "hub.all",
+  },
+  {
+    name: "Choose a home: a closed city's card, its Back to the three",
+    show: async (root) => {
+      const g = await openMapChoosing();
+      const hub = g.w.net.hubs.findIndex((_, i) => !hubOpen(g.w, i));
+      S.entry = { ...S.entry, stage: "card", hub };
+      draw(root, h(ChooseHub, null));
+      expect(all(root).filter((e) => e.getAttribute("data-help") === "hub.startHere").length).toBe(0);
+    },
+    back: "back",
+    note: "hub.card",
   },
   {
     name: "Choose a home: a hub's card, its Back to the three",
@@ -216,6 +259,18 @@ const SCREENS: Screen[] = [
       expect(S.cityView).toBeGreaterThan(-1);
       draw(root, h(CityPane, null));
       expect(byKey(root, "city.board")).toBeTruthy();
+    },
+    back: "close",
+    note: "city",
+  },
+  {
+    name: "City pane: a city not open yet, its Close",
+    show: async (root) => {
+      const g = await openMapPlaying();
+      S.cityView = g.w.net.hubs.findIndex((_, i) => !hubOpen(g.w, i));
+      expect(S.cityView).toBeGreaterThan(-1);
+      draw(root, h(CityPane, null));
+      expect(all(root).filter((e) => e.getAttribute("data-help") === "city.board").length).toBe(0);
     },
     back: "close",
     note: "city",

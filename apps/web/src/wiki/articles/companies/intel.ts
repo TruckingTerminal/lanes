@@ -1,16 +1,16 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, fromZero, h2, h3, inLanes, julia, link, list, num, p, table, term } from "../../kit.js";
+import { standInsSaid } from "../../../copy.js";
+import { article, fromZero, h2, h3, inLanes, julia, link, list, p, table, term } from "../../kit.js";
 
 /** K2: Intel: what every company can see of every other, the list, a company's page, and where loads went unhauled. */
 export default (cfg: EconomyConfig) => {
   const humansOnly = cfg.population.humansOnly.enabled;
-  const standIns = cfg.population.humansOnly.standIns;
   const windows = cfg.windows.enabled;
   const seasons = cfg.seasonClose.enabled;
   const om = cfg.freight.openMap;
 
   const who = humansOnly
-    ? `In the shared world every company on the list is another player's: the game runs none there, so every row carries the Player chip. In a test world the list is you and the ${num(standIns)} stand-in carriers, marked AI.`
+    ? `In the shared world every company on the list is another player's: the game runs none there, so every row carries the Player chip. In a test world the list is you and the ${standInsSaid(cfg, "stand-in carriers")}, marked AI.`
     : `The list holds every company in the world: players' companies, marked Player, and the ones the game runs, marked AI. Carriers and brokers both.`;
 
   return article({

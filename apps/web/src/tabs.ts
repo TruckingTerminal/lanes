@@ -143,7 +143,9 @@ export const TABS: readonly TabDef[] = [
     teaser: {
       what: "What your Miles become, and when.",
       iuliia: "It opens with the token, and not before.",
-      opens: (w) => `at the token's launch, ${dayDate(w.cfg.token.betaYears * 365)}`,
+      // In plain words, as the Back Lot's: the beta's end is the launch the config holds (token.betaYears, with the token
+      // on); with the token off no launch is held, so no time is named.
+      opens: (w) => (w.cfg.token.enabled ? "with the token, when the beta ends" : "with the token"),
       open: (w) => tokenLive(w),
     },
   },

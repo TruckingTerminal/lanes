@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, clock, days, example, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /**
@@ -16,7 +17,6 @@ export default (cfg: EconomyConfig) => {
   const radius = cfg.map.nearbyRadiusMi;
   const on = lim.enabled;
   const humansOnly = cfg.population.humansOnly.enabled;
-  const standIns = cfg.population.humansOnly.standIns;
 
   // The example's break-even: the lessor's truck, a day's driving loaded, the board's usual empty runs (as M4 works it).
   const ops = cfg.equipmentOps;
@@ -79,7 +79,7 @@ export default (cfg: EconomyConfig) => {
         "A dispatcher with a rule book",
       ),
       on
-        ? p(`In this game the limits bind the dispatcher of every company a person runs. They don't bind the companies the game runs${humansOnly ? `, and in a world of people's companies only the test world's ${num(standIns)} stand-ins are those` : ""}.`)
+        ? p(`In this game the limits bind the dispatcher of every company a person runs. They don't bind the companies the game runs${humansOnly ? `, and in a world of people's companies only the test world's ${standInsSaid(cfg, "stand-ins")} are those` : ""}.`)
         : p(`In a world where these limits are switched off, a person's dispatcher prices loads by its own reading, with a dispatcher's usual small mistakes, and none of the rules below apply.`),
       h2("The rules at a glance"),
       steps([

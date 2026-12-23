@@ -796,7 +796,7 @@ const OWN_ESC = '[role="dialog"], [aria-modal="true"], .needslist, .speedlist, .
  * Escape closes the one thing standing on top, the nearest first: the menu under the three bars, the confirm card, the
  * dispatcher's limits sheet, the standing ladder, the hero moment, then the way back of the screen on top (ui/Back.tsx).
  * The explain card and the pay card close on their own Escape (Explain.tsx, Rolling.tsx), so with either open this leaves
- * the rest. True when it closed something.
+ * the rest; a confirm card over a pay card closes first. True when it closed something.
  */
 function escapeTop(): boolean {
   const menu = document.querySelector("details.menudd[open]");
@@ -806,8 +806,11 @@ function escapeTop(): boolean {
     menu.querySelector<HTMLElement>(":scope > summary")?.focus();
     return true;
   }
-  if (S.explain || document.querySelector(".delivered")) return false;
+  if (S.explain) return false;
+  // A Confirm card stands over everything but the menu and a figure's sheet, a pay card included (Rolling.tsx overPay
+  // leaves this Esc to it).
   if (S.confirm) closeConfirm();
+  else if (document.querySelector(".delivered")) return false;
   // The limits sheet and the ladder close through their own Close (LimitsUI.tsx, Standing.tsx), so focus goes back to the
   // control that opened them.
   else if (S.limitsSheet !== null) closeBy(".limitssheet .backbtn", () => (S.limitsSheet = null));

@@ -8,7 +8,7 @@ import { Julia } from "../ui/Walkthrough.js";
 import { COURSES } from "./catalog.js";
 import { FUTURE_LINE, type Course, type Lesson } from "./kit.js";
 import { markOf } from "./progress.js";
-import { closeSchool, startLesson } from "./run.js";
+import { closeSchool, schoolFocusBack, startLesson } from "./run.js";
 import { SCHOOL } from "./words.js";
 
 /**
@@ -31,7 +31,14 @@ export function School({ courses = COURSES }: { courses?: readonly Course[] }): 
   const later = courses.filter((c) => c.future);
   return (
     <section class="school" aria-label={SCHOOL.name}>
-      <BackRow to={to} onBack={closeSchool} />
+      {/* Back's own return finds what opened the school when it still stands; after a lesson it is gone, so the school's door. */}
+      <BackRow
+        to={to}
+        onBack={() => {
+          closeSchool();
+          setTimeout(schoolFocusBack, 90);
+        }}
+      />
       <header class="schoolhead">
         <Julia mood="wave" size={64} />
         <div class="stack">

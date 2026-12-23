@@ -161,6 +161,7 @@ export const HELP_WORLD = {
   "hub.pick": (c: string) => `Makes ${c} your home: the map flies there and you name your company. Nothing is final until Start.`,
   "hub.all": "Every city on the map, the starter cities first and the busiest after. For the explorers.",
   "hub.row": (c: string) => `Opens ${c}'s card: its freight, who's based there and what it costs to run from it.`,
+  "hub.rowClosed": (c: string) => `Opens ${c}'s card: what opens the city, and the open cities nearest it by road.`,
   "hub.seeBoard": (c: string) => `Shows the loads waiting in ${c} right now, so you can see the kind of work before you start.`,
   "hub.startHere": (c: string) => `Picks ${c} as your home and takes you to naming your company. Nothing is final until Start.`,
   "hub.look": "Picks this face for you, the owner. Purely for looks; the trucks don't mind either way.",

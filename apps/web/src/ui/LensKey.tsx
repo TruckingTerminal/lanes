@@ -1,6 +1,8 @@
 import type { JSX } from "preact";
 import { TRAILER_NAME } from "../format.js";
-import { BAND_COLOR, BAND_WORD, marketEq, PICK_GOLD, quarterOf, viewPicks, type Band } from "../marketlens.js";
+import { hubOpen, openMapOn } from "@lanes/engine";
+import { CLOSED } from "../copy.js";
+import { BAND_COLOR, BAND_WORD, CLOSED_COLOR, hotShown, marketEq, PICK_GOLD, viewPicks, type Band } from "../marketlens.js";
 import { S } from "../state.js";
 
 const INK = "#090c17";
@@ -26,6 +28,15 @@ export function BandMark({ band }: { band: Band }): JSX.Element {
   );
 }
 
+/** A city the map hasn't opened yet, as the lens draws it (marketlens.ts closedMark): a grey dot. */
+export function ClosedMark(): JSX.Element {
+  return (
+    <svg class="bandmark closedmark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <circle cx="8" cy="8" r="3.5" fill={CLOSED_COLOR} stroke={INK} stroke-width="1.5" />
+    </svg>
+  );
+}
+
 /** A pick's number as the lens draws it (marketlens.ts badge): ink on gold. */
 export function PickNo({ n }: { n: number }): JSX.Element {
   return (
@@ -43,7 +54,8 @@ export const LENS_KEY = {
 
 /**
  * The lens's key under the zoom buttons: the trailer it reads and what it measures, the three bands with their marks (hot the
- * best quarter), the picks' numbers when they show, and what the arrows say.
+ * best quarter), the cities the map hasn't opened yet while any are closed (freight.openMap), the picks' numbers when they
+ * show, and what the arrows say.
  */
 export function LensKey(): JSX.Element {
   const eq = marketEq();
@@ -58,9 +70,15 @@ export function LensKey(): JSX.Element {
       {(["hot", "fair", "slow"] as Band[]).map((b) => (
         <span class="lenskeyband" key={b}>
           <BandMark band={b} />
-          {b === "hot" ? LENS_KEY.hot(quarterOf(w)) : BAND_WORD[b]}
+          {b === "hot" ? LENS_KEY.hot(hotShown(w, eq)) : BAND_WORD[b]}
         </span>
       ))}
+      {openMapOn(w) && w.net.hubs.some((_, i) => !hubOpen(w, i)) ? (
+        <span class="lenskeyband">
+          <ClosedMark />
+          {CLOSED.shut}
+        </span>
+      ) : null}
       {picks ? (
         <span class="lenskeyband">
           <PickNo n={1} />

@@ -187,7 +187,7 @@ export function wallLine(t: Truck): string {
     const c = ownerOf(t);
     const age = dayOf(w.t, w.cfg) - c.authority.since;
     const days = wall.vet.kind === "standard" ? k.standard.minAuthorityDays : k.strict.minAuthorityDays;
-    return PENDING.stuckVet(truckNo(t.id), place, wall.vet.n, wall.vet.kind, days, k.strict.minDelivered, age, c.delivered, shortDate(c.authority.since + days));
+    return PENDING.stuckVet(truckNo(t.id), place, wall.vet.n, wall.vet.kind, days, k.strict.minDelivered, age, c.delivered, shortDate(c.authority.since + days), w.cfg.population.humansOnly?.enabled === true);
   }
   if (wall.reason) return NEEDS.stuck(truckNo(t.id), place, wall.reason);
   const c = ownerOf(t);

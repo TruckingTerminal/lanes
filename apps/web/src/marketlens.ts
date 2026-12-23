@@ -1,5 +1,5 @@
 import type { Equipment } from "@lanes/config";
-import { crewed, dispatchProfile, hubHours, hubMiles, hubOpen, legalDrivingMin, operatingTrucks, planIndex, profitAt, resting, transitMinutes, trueBreakEven, EQUIPMENT, type Company, type Load, type Truck, type TruckSpec, type World } from "@lanes/engine";
+import { crewed, dispatchProfile, hubHours, hubMiles, hubOpen, legalDrivingMin, openMapOn, operatingTrucks, planIndex, profitAt, resting, transitMinutes, trueBreakEven, EQUIPMENT, type Company, type Load, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { motion } from "./motion.js";
 import { bumpData, isPhone, myTrucks, S } from "./state.js";
 import { emptyRun, type EmptyRun } from "./rolling.js";
@@ -19,6 +19,15 @@ export const BAND_WORD: Record<Band, string> = { hot: "Hot", fair: "Fair", slow:
 export const BAND_COLOR: Record<Band, string> = { hot: "#ff7b45", fair: "#ffd96a", slow: "#62b6ff" };
 /** How many markets each end band holds: a quarter of them (15 of 60). */
 export const quarterOf = (w: World): number => Math.round(w.net.hubs.length / 4);
+/**
+ * The end bands' size the lens ranks by: with freight.openMap on, a quarter of the open cities, at least one, since a
+ * closed city is no market; with it off, quarterOf.
+ */
+export function bandQuarter(w: World): number {
+  if (!openMapOn(w)) return quarterOf(w);
+  const open = w.net.hubs.reduce((n, _, i) => n + Number(hubOpen(w, i)), 0);
+  return Math.max(1, Math.round(open / 4));
+}
 
 /**
  * Which way a market moves: last round's loads per truck against its smoothed figure, up or down by at least 15% and
@@ -123,7 +132,12 @@ export function markets(w: World, eq: Equipment, c?: Company, t?: Truck): Market
     const has = b.length > 0;
     return { i, ratio, reload, band: "slow", trend: ready ? trendOf(ratio, reload) : 0, n: k, rate: k ? perMi[i]! / k : null, pay: k ? fd[i]! / k : null, share, profit: has ? mean(0) : null, days: has ? mean(1) : null, day: has ? mean(2) * share : null, rank: 0 };
   });
-  rankMarkets(out, quarterOf(w));
+  // With freight.openMap on, the open cities are ranked among themselves and a closed one, no market, is slow after them.
+  if (openMapOn(w)) {
+    const open = out.filter((m) => hubOpen(w, m.i));
+    rankMarkets(open, bandQuarter(w));
+    out.filter((m) => !hubOpen(w, m.i)).forEach((m, k) => ((m.band = "slow"), (m.rank = open.length + k + 1)));
+  } else rankMarkets(out, quarterOf(w));
   memo.at.set(key, out);
   return out;
 }
@@ -144,6 +158,9 @@ export function rankMarkets(all: Market[], q: number): void {
     m.band = m.day === null || k >= all.length - q ? "slow" : k < q ? "hot" : "fair";
   });
 }
+
+/** How many markets the view draws hot for the trailer (the key's and Rates' "best N"): quarterOf with freight.openMap off. */
+export const hotShown = (w: World, eq: Equipment): number => (openMapOn(w) ? viewMarkets(w, eq).filter((m) => m.band === "hot").length : quarterOf(w));
 
 /** The markets for the trailer as the player's view prices them: for the player's company and its truck in view. */
 export function viewMarkets(w: World, eq: Equipment): Market[] {
@@ -350,6 +367,20 @@ function mark(ctx: CanvasRenderingContext2D, b: Band, X: number, Y: number, m: n
   }
 }
 
+/** A city the map hasn't opened yet (freight.openMap): a quiet grey dot, no glow, so it never reads as a slow market. */
+export const CLOSED_COLOR = "#8a90a3";
+function closedMark(ctx: CanvasRenderingContext2D, X: number, Y: number, m: number, edge: number): void {
+  const r = Math.max(1.5 * edge, m * 0.55);
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(X, Y, r + edge, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = CLOSED_COLOR;
+  ctx.beginPath();
+  ctx.arc(X, Y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /** The pick numbers' gold, on ink. */
 export const PICK_GOLD = "#ffc93c";
 const badges = new Map<string, HTMLCanvasElement>();
@@ -407,7 +438,8 @@ let lastAt = 0;
  * more a day's work pays there (the best market the strongest), with the band's mark at its centre, an arrow for a market on
  * the move, and the truck in view's three picks numbered in gold. When a market's band changes the new glow grows in and the
  * old fades (Full), fades across (Calm) or swaps (Still); the lens fades in and out with its button. On a phone's
- * whole-country view, fair and slow keep small plain marks and slow no glow. `at(i)` is a market's point on the canvas;
+ * whole-country view, fair and slow keep small plain marks and slow no glow. A city the map hasn't opened yet
+ * (freight.openMap) has a quiet grey dot of its own, no glow and no arrow. `at(i)` is a market's point on the canvas;
  * `zoomRel` the zoom against the fit.
  */
 export function drawLens(ctx: CanvasRenderingContext2D, w: World, at: (i: number) => [number, number], visible: (X: number, Y: number) => boolean, now: number, zoomRel: number): void {
@@ -444,6 +476,11 @@ export function drawLens(ctx: CanvasRenderingContext2D, w: World, at: (i: number
   const lift = (mk: Market): number => (mk.band !== "hot" ? 0 : topDay > floorDay ? (worthOf(mk) - floorDay) / (topDay - floorDay) : 1);
   ctx.save();
   for (const mk of all) {
+    // A closed city (freight.openMap) has no glow: its own mark only, below.
+    if (!hubOpen(w, mk.i)) {
+      drawn.delete(mk.i);
+      continue;
+    }
     const [X, Y] = at(mk.i);
     const f = lift(mk);
     const target = mk.band === "hot" ? base * (0.95 + 0.7 * f) : mk.band === "fair" ? base * (simple ? 0.45 : 0.7) : simple ? 0 : base * 0.5;
@@ -475,6 +512,11 @@ export function drawLens(ctx: CanvasRenderingContext2D, w: World, at: (i: number
   for (const mk of all) {
     const [X, Y] = at(mk.i);
     if (!visible(X, Y)) continue;
+    if (!hubOpen(w, mk.i)) {
+      ctx.globalAlpha = fade;
+      closedMark(ctx, X, Y, m, edge);
+      continue;
+    }
     const st = drawn.get(mk.i)!;
     const p = crossMs === 0 || !st.prev ? 1 : Math.min(1, (now - st.t0) / crossMs);
     const mm = mk.band === "hot" ? Math.round(m * (0.9 + 0.35 * lift(mk))) : m;

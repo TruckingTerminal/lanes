@@ -80,8 +80,13 @@ export const schoolOpen = (): boolean => R.list && !R.lesson;
 /** The lesson under way, if any. */
 export const running = (): Running | null => R.lesson;
 
+/** What had focus when the school was opened (its door on More, a menu row), for its Back (schoolFocusBack). */
+let openedBy: HTMLElement | null = null;
+
 /** Opens the school's list over the panel, from the menu, More or a door. */
 export function openSchool(): void {
+  const at = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+  openedBy = at && at !== document.body && !at.closest(".backbtn") ? at : null;
   R.list = true;
   if (phone()) S.sheet = "full";
   bumpData();
@@ -89,6 +94,27 @@ export function openSchool(): void {
 export function closeSchool(): void {
   R.list = false;
   bumpData();
+}
+
+/** Whether an element stands on the page now and can take focus. */
+const shown = (el: Element | null | undefined): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0 && !(el as HTMLButtonElement).disabled;
+
+/**
+ * After the school's Back, once the screen under it is drawn: focus on what opened the school if it still stands, else on
+ * the school's door on More, else on the screen's heading. Only when focus has nowhere else to be (a lesson in between
+ * takes what opened the school with it), as Back.tsx returnFocus.
+ */
+export function schoolFocusBack(): void {
+  if (typeof document === "undefined") return;
+  const now = document.activeElement as HTMLElement | null;
+  if (now && now !== document.body && now.isConnected && !now.closest(".backbtn")) return;
+  const door = [...document.querySelectorAll<HTMLElement>('[data-help="more.school"]')].find(shown);
+  const head = [...document.querySelectorAll<HTMLElement>(".panelbox .panel-head h2, .panelbox h2")].find(shown);
+  const to = shown(openedBy) ? openedBy : (door ?? head);
+  if (!to) return;
+  if (to === head) to.tabIndex = -1;
+  to.focus({ preventScroll: true });
+  to.scrollIntoView?.({ block: "nearest" });
 }
 
 /** The step a lesson opens at: where it was left, or the top for one finished or not started. */

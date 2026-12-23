@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { POPULATION } from "../../../game.js";
+import { standInsArrive } from "../../../copy.js";
 import { article, days, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
 
@@ -63,7 +64,7 @@ export default (cfg: EconomyConfig) => {
         ),
         h3("In a test world: stand-ins"),
         p(
-          `A test world is yours alone, so it would be empty without help. It opens with ${num(cfg.population.humansOnly.standIns)} ${term("stand-in", "stand-ins")}: one-truck carriers run by the game's ${term("rule-bot", "rule bots")}, spread over the ${sw.openMap ? "open" : "starter"} cities, to give the board some competition. They play by the same rules you do. They're there for practice; the shared world has none.`,
+          `A test world is yours alone, so it would be empty without help. It opens with ${num(cfg.population.humansOnly.standIns)} ${term("stand-in", "stand-ins")}: one-truck carriers run by the game's ${term("rule-bot", "rule bots")}, spread over the ${sw.openMap ? "open" : "starter"} cities, to give the board some competition.${standInsArrive(cfg)} They play by the same rules you do. They're there for practice; the shared world has none.`,
         ),
       ]
     : [

@@ -448,6 +448,12 @@ export function vetHeld(w: World, c: Company): { n: number; truck: number } | nu
   return { n, truck: truckNumber(w, t) };
 }
 
+/**
+ * A world of people's companies (population.humansOnly): the game runs no broker, so the loads that vet are hot loads,
+ * which their shippers vet, and freight a player posts with vetting set.
+ */
+export const peoplesWorld = (w: World): boolean => w.cfg.population.humansOnly?.enabled === true;
+
 /** The next door's line and count, or null once strict vetting passes. */
 export function nextDoor(w: World, c: Company): NextDoor | null {
   if (strictPassed(w, c)) return null;
@@ -455,13 +461,14 @@ export function nextDoor(w: World, c: Company): NextDoor | null {
   const age = dayOf(w.t, w.cfg) - c.authority.since;
   const have = Math.floor(c.delivered);
   const strictDate = shortDate(c.authority.since + k.strict.minAuthorityDays);
+  const people = peoplesWorld(w);
   const line =
     age < k.standard.minAuthorityDays
-      ? GOALS.doorStandard(shortDate(c.authority.since + k.standard.minAuthorityDays), k.standard.minAuthorityDays)
+      ? GOALS.doorStandard(shortDate(c.authority.since + k.standard.minAuthorityDays), k.standard.minAuthorityDays, people)
       : have >= k.strict.minDelivered
-        ? GOALS.doorStrictDate(k.strict.minAuthorityDays, strictDate)
+        ? GOALS.doorStrictDate(k.strict.minAuthorityDays, strictDate, people)
         : age >= k.strict.minAuthorityDays
-          ? GOALS.doorStrictLoads(k.strict.minDelivered, have, k.strict.minAuthorityDays)
-          : GOALS.doorStrict(k.strict.minDelivered, have, k.strict.minAuthorityDays, strictDate);
+          ? GOALS.doorStrictLoads(k.strict.minDelivered, have, k.strict.minAuthorityDays, people)
+          : GOALS.doorStrict(k.strict.minDelivered, have, k.strict.minAuthorityDays, strictDate, people);
   return { line, held: vetHeld(w, c) };
 }

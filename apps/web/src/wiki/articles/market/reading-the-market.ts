@@ -56,7 +56,12 @@ export default (cfg: EconomyConfig) => {
         ["Column", "What it says"],
         [
           ["Loads/truck", `Last round's ${term("load-to-truck-ratio")} for the trailer. "${num(ratioTop)}+" means the top of the reading.`],
-          ["Hot, Fair, Slow", `What a day's work out of the market pays now, ranked against every market: the best ${num(quarter)} are Hot, the last ${num(quarter)} and any with no load Slow. A market with only a load or two counts for less, since they may be gone before you arrive.`],
+          [
+            "Hot, Fair, Slow",
+            openMap
+              ? `What a day's work out of the market pays now, ranked against every open market: the best quarter of the open cities (at least one) are Hot, the last quarter and any with no load Slow; the key says how many are Hot. A city not open yet has its own grey dot. A market with only a load or two counts for less, since they may be gone before you arrive.`
+              : `What a day's work out of the market pays now, ranked against every market: the best ${num(quarter)} are Hot, the last ${num(quarter)} and any with no load Slow. A market with only a load or two counts for less, since they may be gone before you arrive.`,
+          ],
           ["Out/in", `How much freight the market ships for each load it receives. Above 1 it produces; below, it consumes.`],
           ["Reload", `How easily a truck finds its next load there (${link("reload-odds", "Reload odds")}).`],
           ["Posted", `The average Book now a mile of its open loads, and how many.`],

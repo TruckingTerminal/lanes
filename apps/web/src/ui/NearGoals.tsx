@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import type { Company, World } from "@lanes/engine";
 import { GOALS } from "../copy-goals.js";
 import { cls } from "../format.js";
-import { coOf, goalDoneWhat, nextDoor, reviewIn, reviewT, strictPassed, weekView, weeksAllThree, type GoalRow, type Pick } from "../neargoals.js";
+import { coOf, goalDoneWhat, nextDoor, peoplesWorld, reviewIn, reviewT, strictPassed, weekView, weeksAllThree, type GoalRow, type Pick } from "../neargoals.js";
 import { me, S, SPEEDS, toastRich, useData } from "../state.js";
 import { play } from "../sound.js";
 import { Card } from "./bits.js";
@@ -142,7 +142,7 @@ export function watchGoals(free: boolean): void {
     mine.vetopen = week;
     writeSaid(said);
     lastAt = now;
-    toastRich({ text: GOALS.doorOpen });
+    toastRich({ text: peoplesWorld(w) ? GOALS.doorOpenPeople : GOALS.doorOpen });
     return;
   }
   if (!co) return;

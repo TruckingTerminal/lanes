@@ -435,6 +435,7 @@ html[data-motion="full"] .logowrap::after { animation: logo-gleam 1.4s ease-in-o
 .citymkt.hot .citybandword { color: #ff9a6e; }
 .citymkt.fair .citybandword { color: #ffd96a; }
 .citymkt.slow .citybandword { color: #8ccaff; }
+.citymkt.closed .citybandword { color: var(--text-secondary); }
 .townhero { display: grid; place-items: center; min-height: 220px; padding-bottom: 56px; background: linear-gradient(#2b3d72, #8a6a8f 72%, #c98f6c); }
 .townhero .townpic { width: 192px; height: 192px; image-rendering: pixelated; }
 .citybody { display: grid; gap: 12px; padding: 12px; overflow: auto; min-height: 0; }
@@ -1796,6 +1797,7 @@ html[data-motion="full"] .titlemain.wait .pxmark path:nth-child(3) { animation-d
 .hubrows { display: grid; gap: 6px; }
 .hubrow { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); cursor: pointer; }
 .hubrow:hover { border-color: var(--accent); }
+.hubrow.closed b { font-weight: 400; color: var(--text-secondary); }
 /* The first screen (ChooseHub.tsx): her one line, the three cities as big plates with a line each, then the name. */
 .iuliiasay.slim { align-items: flex-start; gap: 10px; }
 .iuliiasay.slim .portrait.md { width: 56px; height: 56px; }

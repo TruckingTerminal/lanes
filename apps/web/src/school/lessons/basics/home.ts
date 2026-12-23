@@ -46,7 +46,7 @@ export const HOME = lesson({
       (x) =>
         `Home costs something too. Each truck past your first pays weekly yard rent there: a base of ${fig.fd(x.cfg.homeBase.yardPerTruckWeek)} FD, scaled by the city's size and how crowded it is. Each city's card gives its figure. Your first truck parks free. Insurance on trucks you own is priced by where they're kept, so it follows home as well.`,
     ),
-    show("hub.pick", "These are my three: starter cities with freight right now. Each says in a line what it's like. Tap one and the map flies there, on to naming. All hubs, below them, lists every city with its card. Nothing is final until the very last tap, so look around.", {
+    show("hub.pick", "These are my three picks among the starter cities open today. Each says in a line what it's like. Tap one and the map flies there, on to naming. All hubs, below them, lists every city with its card. Nothing is final until the very last tap, so look around.", {
       open: go.to("hub.pick"),
       notHere: (x) => chosen(x, "This is where my three starter cities stand, on the screen where a home is picked."),
       mood: "point",

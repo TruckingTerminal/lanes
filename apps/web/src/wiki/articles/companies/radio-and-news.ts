@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsArrive } from "../../../copy.js";
 import { article, h2, inLanes, julia, link, list, num, p, term } from "../../kit.js";
 
 /**
@@ -32,7 +33,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       p(`The CB never tells a load's pay, a bid, a company's cash or its loans: nothing the map and Intel don't already show. Tap a line to open what it's about: the city, the company, or the ranks. Lines pause while a sheet, a dialog or the menu is open, and never sit over your own trucks.`),
       humansOnly
-        ? p(`The voices on the CB are drivers of companies the game runs. In the shared world of people's companies there are none, so the CB stays quiet there. In a test world the ${num(standIns)} stand-ins' drivers do the talking.`)
+        ? p(`The voices on the CB are drivers of companies the game runs. In the shared world of people's companies there are none, so the CB stays quiet there. In a test world the ${num(standIns)} stand-ins' drivers do the talking.${standInsArrive(cfg)}`)
         : p(`The voices are drivers of companies the game runs; news about a company a person runs is passed on by a driver who was there.`),
 
       h2("The news", "the-news"),

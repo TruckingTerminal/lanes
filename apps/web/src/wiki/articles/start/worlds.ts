@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, bars, clock, days, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, num, p, table, term } from "../../kit.js";
 
 /** G2: the live world and test worlds, and how the clock runs in each. Grows the Guide's page "worlds". */
@@ -62,7 +63,7 @@ export default (cfg: EconomyConfig) => {
       julia(`The market does not sleep, so I recommend that one of us does. You first.`),
       h2("Test worlds"),
       list([
-        `<b>Private.</b> ${ho ? `Only you and ${num(ho.standIns)} one-truck carriers the game runs, standing in for other players, are in it.` : "Only you and the AI companies are in it."} No other player sees it, and nothing in it touches the live world.`,
+        `<b>Private.</b> ${ho ? `Only you and ${standInsSaid(cfg, "one-truck carriers the game runs")}, standing in for other players, are in it.` : "Only you and the AI companies are in it."} No other player sees it, and nothing in it touches the live world.`,
         `<b>On this device.</b> It lives in your browser. Starting a new one replaces the old one; the game asks once before it does.`,
         `<b>Pause and speed.</b> The top bar has the speeds: Paused, Live pace, Day a minute, Day in 6 s and Day in 2 s. On a keyboard, Space pauses and the number keys pick a speed.`,
         `<b>Two starts.</b> The owner-operator start, as in the live world, or a small fleet of two used trucks of your own with more money, for practice at running several trucks.`,

@@ -1,14 +1,14 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { hubs as HUBS } from "@lanes/data";
-import { closedHubRefusal } from "@lanes/engine";
-import { defaultName, FIRST_ENTRY, HUB_CARD, NAMING, STARTERS } from "../copy.js";
+import { closedHubRefusal, hubOpen, type World } from "@lanes/engine";
+import { CLOSED, defaultName, FIRST_ENTRY, HUB_CARD, NAMING, STARTERS } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { cls, fd } from "../format.js";
 import { FLEET_START_EXTRA_FD, GAME_CONFIG, type StartKind } from "../game.js";
 import { H } from "../handlers.js";
 import { clearsNear, rateShown } from "../board.js";
-import { hubFacts, moodLine, youngMarketLine, rankStarters, seasonReading } from "../hubcard.js";
+import { allThin, hubFacts, moodLine, youngMarketLine, rankStarters, seasonReading } from "../hubcard.js";
 import { iuliiaFirst, iuliiaFirstOver } from "../iuliia.js";
 import { bumpData, clockMin, isPhone, S, TEST_BUILD, useData, type EntryStage } from "../state.js";
 import { Btn, Card } from "./bits.js";
@@ -19,6 +19,7 @@ import { Portrait } from "./Loop.js";
 import { NameField, nameOf } from "./fields.js";
 import type { PortraitMood } from "../portrait.js";
 import { BackRow } from "./Back.js";
+import { ClosedCityLine } from "./CityPane.js";
 import { HelpNote, HelpQ, NoteHead } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 
@@ -42,13 +43,8 @@ const anyStarter = (id: string): boolean => HUBS.some((h) => h.id === id && h.is
 const isClosed = (id: string): boolean => !!S.game && closedHubRefusal(S.game.w, id) !== null;
 /** A hub a company may start at now: a starter hub, and open (every starter with the map off). */
 const isStarter = (id: string): boolean => anyStarter(id) && !isClosed(id);
-/** What a closed hub's card says (freight.openMap): a starter names the open starters; any other hub, no freight yet. */
-function closedLine(id: string, name: string): string | null {
-  const g = S.game;
-  if (!g || !isClosed(id)) return null;
-  if (!anyStarter(id)) return NAMING.closedCity(name);
-  return NAMING.closedStarter(name, g.w.net.starterIdx.filter((i) => isStarter(g.w.net.hubs[i]!.id)).map((i) => g.w.net.hubs[i]!.name));
-}
+/** The starters a company may start at today, by name (freight.openMap: the open ones). */
+const openStarterNames = (w: World): string[] => w.net.starterIdx.filter((i) => isStarter(w.net.hubs[i]!.id)).map((i) => w.net.hubs[i]!.name);
 /**
  * The three ringed hubs: the starters with the best freight right now (hubcard.ts rankStarters), ranked once when the
  * choice opens and kept for it, so the rings don't move under the player's thumb.
@@ -127,7 +123,18 @@ function MoodLine(): JSX.Element | null {
 }
 
 function HubRow({ hub }: { hub: number }): JSX.Element {
-  const f = hubFacts(S.game!.w, hub);
+  const w = S.game!.w;
+  const name = w.net.hubs[hub]!.name;
+  // A city the map hasn't opened yet (freight.openMap): marked in the page's closed words, with no season line, since it
+  // posts nothing; its help line says what its card shows.
+  if (!hubOpen(w, hub)) {
+    return (
+      <button type="button" class="hubrow closed" {...help("hub.rowClosed", { arg: name })} onClick={() => go("card", hub)}>
+        <b>{CLOSED.option(name)}</b>
+      </button>
+    );
+  }
+  const f = hubFacts(w, hub);
   return (
     <button type="button" class="hubrow" {...help("hub.row", { arg: f.name })} onClick={() => go("card", hub)}>
       <b>{f.name}</b>
@@ -157,12 +164,14 @@ function HubPick({ hub, i }: { hub: number; i: number }): JSX.Element {
 
 function Home(): JSX.Element {
   const w = S.game!.w;
+  // Where none of the three reads more than thin (hubcard.ts allThin), she says so in place of "I checked".
+  const thin = allThin(w, ringedHubs());
   // Behind her chevron: the intro's beats, the rings' rule and the country's reading, as she used to say them.
-  const more = [...FIRST_ENTRY.intro, FIRST_ENTRY.home, ...[moodLine(w), youngMarketLine(w)].filter((x): x is string => !!x)];
+  const more = [...FIRST_ENTRY.intro, thin ? FIRST_ENTRY.homeThin : FIRST_ENTRY.home, ...[moodLine(w), youngMarketLine(w)].filter((x): x is string => !!x)];
   return (
     <>
     <NoteHead id="hub.three" />
-    <Say line={FIRST_ENTRY.pick} more={more}>
+    <Say line={thin ? FIRST_ENTRY.pickThin : FIRST_ENTRY.pick} more={more}>
       <div class="hubpicks">
         {ringedHubs().map((i, n) => (
           <HubPick key={i} hub={i} i={n} />
@@ -181,11 +190,14 @@ function Home(): JSX.Element {
 function AllHubs(): JSX.Element {
   const w = S.game!.w;
   useEffect(() => iuliiaFirst("hub:all"), []);
-  // The starters first, in the rings' order, then every other city busiest first.
+  // The starters first, in the rings' order, then every other open city busiest first, then the cities the map hasn't
+  // opened yet (freight.openMap) by name.
   const rings = ringedHubs();
   const starters = [...rings, ...rankStarters(w).filter((i) => !rings.includes(i))];
-  const rest = w.net.hubs.map((_, i) => ({ i, posted: hubFacts(w, i).posted })).filter((x) => !starters.includes(x.i)).sort((a, b) => b.posted - a.posted || a.i - b.i);
-  const order = [...starters.map((i) => ({ i })), ...rest];
+  const others = w.net.hubs.map((_, i) => i).filter((i) => !starters.includes(i));
+  const rest = others.filter((i) => hubOpen(w, i)).map((i) => ({ i, posted: hubFacts(w, i).posted })).sort((a, b) => b.posted - a.posted || a.i - b.i);
+  const shut = others.filter((i) => !hubOpen(w, i)).sort((a, b) => w.net.hubs[a]!.name.localeCompare(w.net.hubs[b]!.name) || a - b);
+  const order = [...starters.map((i) => ({ i })), ...rest, ...shut.map((i) => ({ i }))];
   return (
     <div class="stack">
       <div class="ptitle">
@@ -205,15 +217,29 @@ function AllHubs(): JSX.Element {
 
 function HubCard({ hub }: { hub: number }): JSX.Element {
   const w = S.game!.w;
-  const f = hubFacts(w, hub);
-  const starter = isStarter(w.net.hubs[hub]!.id);
-  // Julia on a card's first opening (iuliia-lines.md, first entry): a thin month first, else ringed, starter or neither.
+  const id = w.net.hubs[hub]!.id;
+  const starter = isStarter(id);
+  const closed = isClosed(id);
+  // Julia on a card's first opening (iuliia-lines.md, first entry): a closed city first, then a thin month, else ringed,
+  // starter or neither.
   useEffect(() => {
     const thin = seasonReading(w, hub) < w.cfg.ui.season.thinUnder;
-    const closed = isClosed(w.net.hubs[hub]!.id);
     // Opened from All hubs, its line ("sorted by today's freight") gives way to the card's own.
     iuliiaFirstOver("hub:all", closed ? "hub:closed" : thin ? "hub:thin" : ringedHubs().includes(hub) ? "hub:ringed" : starter ? "hub:starter" : "hub:other", `hub:${hub}`);
   }, [hub]);
+  // A city the map hasn't opened yet (freight.openMap): the engine's own words on what opens it lead, naming the open cities
+  // nearest by road; no market figures, character line, board or young-market line, since it posts nothing. A closed
+  // starter names the starters open today.
+  if (closed) {
+    return (
+      <div class="stack hubcard-full hubcard-closed">
+        <NoteHead id="hub.card" title={w.net.hubs[hub]!.name} level={2} />
+        <ClosedCityLine hub={hub} />
+        {anyStarter(id) ? <p class="muted small">{NAMING.startOpen(openStarterNames(w))}</p> : null}
+      </div>
+    );
+  }
+  const f = hubFacts(w, hub);
   const group = (title: string, lines: string[]) => (
     <Card title={title}>
       {lines.map((l) => (
@@ -243,7 +269,7 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
             {HUB_CARD.startHere}
           </Btn>
         ) : (
-          <span class="muted small">{closedLine(w.net.hubs[hub]!.id, f.name) ?? NAMING.notStarter(f.name)}</span>
+          <span class="muted small">{NAMING.notStarter(f.name)}</span>
         )}
       </div>
     </div>

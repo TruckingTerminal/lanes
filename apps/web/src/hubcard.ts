@@ -1,4 +1,5 @@
-import { dayOf, EQUIPMENT, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadOdds, type World } from "@lanes/engine";
+import { dayOf, EQUIPMENT, followFactor, followTrucksOn, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadOdds, type World } from "@lanes/engine";
+import type { Equipment } from "@lanes/config";
 import { hubs as HUBS } from "@lanes/data";
 import { starterBreakEven } from "./breakeven.js";
 import { keepNote } from "./books.js";
@@ -38,9 +39,17 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 export const monthName = (day: number): string => MONTHS[Math.min(11, Math.floor((day % 365) / 30))]!;
 
 /**
+ * What NPC shippers post at a hub for a trailer against its base freight (freight.followTrucks): the engine's follow
+ * multiplier (followFactor; 0 at a closed hub), and 1 with the switch off. The one place the page reads it.
+ */
+export const shippersPost = (w: World, hub: number, _eq: Equipment): number => (followTrucksOn(w) ? followFactor(w, hub) : 1);
+
+/**
  * The season line (studio/reviews/economy-first-board.md, "the measure"): the hub's open dry-van loads a starter would
- * clear by `ui.season.margin` over its break-even, per round of the hub's base van freight. It reads the board as it
- * stands this round (the engine keeps no past boards to average over), so near a cut point it can move round to round.
+ * clear by `ui.season.margin` over its break-even, per round of the van freight the hub posts now: its base van freight
+ * times what its shippers post for the trucks at work (shippersPost; 1 with freight.followTrucks off, so the reading is
+ * as it always was). It reads the board as it stands this round (the engine keeps no past boards to average over), so
+ * near a cut point it can move round to round.
  */
 const measured = new WeakMap<World, { t: number; byHub: Map<number, number> }>();
 export function seasonMeasure(w: World, hub: number): number {
@@ -63,7 +72,7 @@ function measure(w: World, hub: number): number {
   const f = w.cfg.freight;
   const totalWeight = w.net.hubs.reduce((a, h) => a + h.weight, 0);
   const h = w.net.hubs[hub]!;
-  const base = (f.baseLoadsPerRound * h.weight) / totalWeight * f.equipmentShare.van * h.imbalance.van;
+  const base = (f.baseLoadsPerRound * h.weight) / totalWeight * f.equipmentShare.van * h.imbalance.van * shippersPost(w, hub, "van");
   return base > 0 ? good / base : 0;
 }
 /**
@@ -110,6 +119,9 @@ export function rankStarters(w: World): number[] {
   const score = new Map(starters.map((i) => [i, ready ? seasonReading(w, i) : 0]));
   return [...starters].sort((a, b) => score.get(b)! - score.get(a)! || fall(a) - fall(b) || a - b);
 }
+
+/** Whether every one of these hubs reads thin (under ui.season.thinUnder): Julia's three, when none has freight to speak of. */
+export const allThin = (w: World, hubs: readonly number[]): boolean => hubs.length > 0 && hubs.every((i) => seasonReading(w, i) < w.cfg.ui.season.thinUnder);
 
 export function seasonLine(w: World, hub: number): string {
   const k = w.cfg.ui.season;

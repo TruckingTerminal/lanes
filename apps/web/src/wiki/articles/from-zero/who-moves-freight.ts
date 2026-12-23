@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { standInsSaid } from "../../../copy.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** Z1. The cast of the freight business, real and in LANES. */
@@ -13,7 +14,6 @@ export default (cfg: EconomyConfig) => {
   // Page batch P85a, item 12: with population.humansOnly the game runs no company in the shared world, and a test world
   // holds only its one-truck stand-in carriers (game.ts openingPopulation: no fleets, no brokers; broker entry founds none).
   const ho = cfg.population.humansOnly?.enabled === true;
-  const standIns = cfg.population.humansOnly.standIns;
   const [dLo, dHi] = cfg.labor.driver.payPerMile;
   const [sLo, sHi] = cfg.labor.dispatcher.span;
   // The worked example: one load on the lessor's truck, at the lane's base rate.
@@ -47,7 +47,7 @@ export default (cfg: EconomyConfig) => {
           [term("shipper", "Shipper"), "Owns the goods and pays to have them moved.", "The towns and metros under each market (computer-run), and later any company that buys a facility."],
           [term("receiver", "Receiver"), "Takes delivery at the other end and signs for the goods.", "The town at the load's far end. It keeps dock hours and signs off the delivery."],
           [term("broker", "Broker"), "Takes the shipper's load and finds a carrier for it, keeping the difference.", ho ? "Players who open a brokerage. The game runs none." : "AI brokers, and later players who open a brokerage."],
-          [term("carrier", "Carrier"), "The trucking company: runs the trucks, hires the drivers, hauls the loads.", ho ? `You and every other player; in a test world, ${num(standIns)} one-truck stand-ins the game runs.` : "You, the AI carriers and every other player."],
+          [term("carrier", "Carrier"), "The trucking company: runs the trucks, hires the drivers, hauls the loads.", ho ? `You and every other player; in a test world, ${standInsSaid(cfg, "one-truck stand-ins the game runs")}.` : "You, the AI carriers and every other player."],
           [term("owner-operator", "Owner-operator"), "A driver who runs their own one-truck business.", "How every player starts."],
           [term("lessor", "Lessor"), "Rents trucks to carriers and drivers.", "The NPC lessor that lends you your first truck."],
           [term("dispatcher", "Dispatcher"), "Finds the next load for each truck and plans its days.", "You, at first. Later, hired dispatchers."],
@@ -96,7 +96,7 @@ export default (cfg: EconomyConfig) => {
       p(`At the start of LANES you are both. You drive the one truck and you dispatch it, by hand or with standing rules your dispatcher follows. Your own pay as a driver is a draw of ${perMile(cfg.labor.owner.driverPayPerMile)}, counted in every cost so you never bid your own labor away. As you grow you hire drivers (the market pays them from about ${perMile(dLo)} for a rookie to ${perMile(dHi)} for the best, before the wage index moves it) and, past ${num(cfg.labor.owner.span)} trucks, dispatchers, each able to run ${sLo === sHi ? `up to ${num(sLo)}` : `${num(sLo)} to ${num(sHi)}`} trucks. ${link("drivers-and-dispatchers", "Drivers and dispatchers")} has their side of the story.`),
       h2("Who else is out there"),
       list([
-        ho ? `<b>Stand-ins</b>: in a test world, ${num(standIns)} one-truck carriers the game runs bid against you, standing in for other players. The shared world has none.` : `<b>AI carriers</b> bid against you for the same loads, from one-truck operators to fleets.`,
+        ho ? `<b>Stand-ins</b>: in a test world, ${standInsSaid(cfg, "one-truck carriers the game runs")} bid against you, standing in for other players. The shared world has none.` : `<b>AI carriers</b> bid against you for the same loads, from one-truck operators to fleets.`,
         ho ? `<b>Players' brokerages</b> are offered about ${pct(brokered)} of the computer-run shippers' freight first, as above.` : `<b>AI brokers</b> post about ${pct(brokered)} of the computer-run shippers' freight, as above.`,
         `<b>The lessor</b>, the <b>dealer</b> and its <b>used lot</b>, the <b>lender</b> behind purchase loans, the <b>insurer</b> and the <b>factor</b> that buys invoices: the businesses that keep the market's lights on.`,
         `<b>Other players</b>, every one of them in the same shared world.`,

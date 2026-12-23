@@ -2,6 +2,8 @@ import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config
 
 /** The live levers, for lines that get no config (the first-load beats on Loads): the same windows and settlement fee as GAME_CONFIG. */
 const LIVE = withLiveLevers(economyConfig);
+/** Who set a load's vetting: its broker, or the shipper posting it itself (board.ts vetPoster). */
+export type VetPoster = "broker" | "shipper";
 /**
  * The first ten minutes' words (studio/specs/copy-first-ten-minutes.md, draft 4), in one place so the writer's next
  * pass is one file. Numbers come in as arguments from the config or the world; none is typed here.
@@ -67,8 +69,9 @@ export const CONFIRM = {
 export const ANSWER = {
   bid: (rate: string, origin: string, dest: string, hh: string) => `Bid in: ${rate}/mi on ${origin} to ${dest}. It clears at ${hh}.`,
   // Page batch P16, item 4: whose rule it is and in plain words ("days in business", as the wall card says it).
-  bookVetting: (days: number, loads: number, d: number, l: number) => `This load's broker vets strictly: ${days} days in business and ${loads} loads delivered. You have ${d} ${d === 1 ? "day" : "days"} and ${l}.`,
-  bookVettingStd: (days: number, d: number) => `This load's broker vets: ${days} days in business. You have ${d}.`,
+  // Who vets is the load's poster (board.ts vetPoster): its broker, or with none the shipper posting it itself (a hot load).
+  bookVetting: (days: number, loads: number, d: number, l: number, who: VetPoster = "broker") => `This load's ${who} vets strictly: ${days} days in business and ${loads} loads delivered. You have ${d} ${d === 1 ? "day" : "days"} and ${l}.`,
+  bookVettingStd: (days: number, d: number, who: VetPoster = "broker") => `This load's ${who} vets: ${days} days in business. You have ${d}.`,
   ceiling: (ceiling: string) => `Above the ceiling: this shipper pays at most ${ceiling}/mi.`,
   lease: (make: string, hub: string, deposit: string) => `Leased: a ${make} at ${hub}, ${deposit} FD deposit paid. It's on the Truck tab.`,
   leaseDeposit: (fd: string, have: string) => `Deposit ${fd} FD: you have ${have}.`,
@@ -91,9 +94,10 @@ export const ANSWER = {
 /** One true reason, where the wall is (the writer's copy-player5.md, R22): the engine's first refusal, vetting before local-first. */
 export const WALL = {
   // Page batch P16, item 4: the board's chips and load sheet in the wall card's plain words ("days in business").
-  vettingStandard: (days: number, date: string) => `Its broker vets: ${days} days in business, which yours reaches ${date}.`,
-  vettingStrict: (days: number, n: number, d: number, l: number) => `Its broker vets strictly: ${days} days in business and ${n} loads delivered. You have ${d} days, ${l} loads.`,
-  vettingStrictDate: (days: number, date: string) => `Its broker vets strictly: ${days} days in business, which yours reaches on ${date}.`,
+  // Who vets is the load's poster (board.ts vetPoster): its broker, or with none the shipper posting it itself (a hot load).
+  vettingStandard: (days: number, date: string, who: VetPoster = "broker") => `Its ${who} vets: ${days} days in business, which yours reaches ${date}.`,
+  vettingStrict: (days: number, n: number, d: number, l: number, who: VetPoster = "broker") => `Its ${who} vets strictly: ${days} days in business and ${n} loads delivered. You have ${d} days, ${l} loads.`,
+  vettingStrictDate: (days: number, date: string, who: VetPoster = "broker") => `Its ${who} vets strictly: ${days} days in business, which yours reaches on ${date}.`,
   localFirst: (hh: string) => `Local carriers first this round. Open to everyone from ${hh}.`,
   hot: "A hot load needs a team.",
   /** R22: one line under the board's header when every load in reach fails the same wall (engineering's, for the writer). */
@@ -287,10 +291,16 @@ export const FIRST_ENTRY = {
   next: "Next",
   /** Her one line over the three ringed cities: the intro and the rings' rule stay behind her chevron (`intro`, `home`). */
   pick: "I'm Julia. Pick a home. These three have freight right now; I checked.",
+  /**
+   * Her line when none of the three reads more than thin (hubcard.ts allThin): what the cities' own lines say, calmly. The
+   * reading is a share (few of the loads posted clear a starter's bar), not an empty board, so she says they go fast.
+   */
+  pickThin: "I'm Julia. Pick a home. Freight is thin at all three right now: the loads that pay well are few, and they go fast. Quick thumbs win.",
   /** Her chevron's label, open and shut. */
   moreOpen: "Show all she says",
   moreShut: "Show less",
   home: "The rings mark where a new carrier finds freight right now. You may start at any starter city; any city shows its freight.",
+  homeThin: "The rings mark the starter cities with the best freight right now, thin as it is. You may start at any starter city open today; any city shows its freight.",
   allHubs: "All hubs",
   allHubsHeader: "All hubs · busiest first",
 };
@@ -368,11 +378,11 @@ export const NAMING = {
   opening: "Opening your authority…",
   /** A hub that can't be a home (the engine lets only the starter hubs be one, game.ts joinCompany). */
   notStarter: (hub: string) => `${hub} is a fine place to deliver to, not yet a place to live. The ringed cities are.`,
-  /** A starter hub the map hasn't opened yet (freight.openMap), with the starters that are open (none: the ringed ones). */
-  closedStarter: (hub: string, open: string[]) =>
-    `${hub} isn't open yet. The map opens one city at a time, the next once the trucks crowd the open ones. ${open.length ? `You can start in ${open.length > 1 ? `${open.slice(0, -1).join(", ")} or ${open.at(-1)}` : open[0]} today.` : "Start in one of the ringed cities for now."}`,
-  /** Any other hub the map hasn't opened yet: no freight in or out. */
-  closedCity: (hub: string) => `${hub} isn't open yet: no freight in or out until the map gets here. Deliver to the open cities for now.`,
+  /**
+   * Under a closed starter hub's card (freight.openMap), after the engine's own words on what opens it: the starters open
+   * today (none: the ringed ones).
+   */
+  startOpen: (open: string[]) => (open.length ? `You can start in ${open.length > 1 ? `${open.slice(0, -1).join(", ")} or ${open.at(-1)}` : open[0]} today.` : "Start in one of the ringed cities for now."),
 };
 
 /**
@@ -811,6 +821,29 @@ export const POLICY = {
   },
 };
 /** Who else picks from the safety options: the game's companies, or in a world of people's companies with no stand-ins, people. */
+type StandInRules = { population: { humansOnly: { standIns: number; standInsPerMonth: number; standInsCap: number } } };
+const whole = (x: number): string => Math.round(x).toLocaleString("en-US");
+/** How a test world's stand-ins grow (population.humansOnly): how many arrive each game month and the most the game runs; null while none arrive. */
+function standInsGrowth(cfg: StandInRules): { perMonth: string; cap: string } | null {
+  const k = cfg.population.humansOnly;
+  return k.standInsPerMonth > 0 ? { perMonth: whole(k.standInsPerMonth), cap: whole(k.standInsCap) } : null;
+}
+/**
+ * A test world's stand-ins counted in a sentence: the opening count, then `phrase` (what they are, up to the clause's end);
+ * while more arrive each game month (standInsPerMonth above 0), how many a month and the most the game runs, in brackets.
+ * With none arriving, the count and the phrase alone. Every line that says how many stand-ins there are reads this or
+ * standInsArrive.
+ */
+export function standInsSaid(cfg: StandInRules, phrase: string): string {
+  const g = standInsGrowth(cfg);
+  return `${whole(cfg.population.humansOnly.standIns)} ${phrase}${g ? ` at first (${g.perMonth} more each game month, up to ${g.cap})` : ""}`;
+}
+/** The same growth as a sentence of its own, after a line that names the opening count; empty while none arrive. */
+export function standInsArrive(cfg: StandInRules): string {
+  const g = standInsGrowth(cfg);
+  return g ? ` ${g.perMonth} more arrive each game month, up to ${g.cap}.` : "";
+}
+
 export const policyOthers = (w: { cfg: { population: { humansOnly: { enabled: boolean } } }; standIns?: unknown }): string =>
   w.cfg.population.humansOnly.enabled && !w.standIns ? POLICY.others.people : POLICY.others.game;
 export const SAFETY_NEWS = {

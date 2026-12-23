@@ -374,10 +374,11 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
 
 /**
  * Whether something open over a pay card or the summary takes an Esc for itself, so the card stays: a list from the top bar
- * (the speeds, Needs you, the companies), the postcard or the film, a figure's sheet.
+ * (the speeds, Needs you, the companies), the postcard or the film, a figure's sheet, a Confirm card (main.tsx escapeTop
+ * closes it).
  */
 function overPay(): boolean {
-  return !!S.explain || !!document.querySelector(".speedlist, .needslist, .colist, .pcscrim");
+  return !!S.explain || !!S.confirm || !!document.querySelector(".speedlist, .needslist, .colist, .pcscrim");
 }
 
 /** Closes the pay card on view; the next waiting card, if any, takes its place. `all` closes every waiting card too. */
