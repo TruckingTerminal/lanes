@@ -141,6 +141,19 @@ export const SCREEN_NOTES = {
     does: "Put FD in or take it out. A withdrawal reaches your cash the next day.",
     first: "Leave this week's bills in cash, and shelter only what's left over.",
   },
+  // The fees (token.fees): the Fees page and the sheet when a fee goes unpaid (ui/panels/Fees.tsx, ui/FeeNotice.tsx).
+  fees: {
+    name: "Fees",
+    what: "Your authority's running cost: a weekly fee, the same for every company, and a one-off fee to file it.",
+    does: "See the bill and its day, pay it or pay weeks ahead, and file when you want more trucks.",
+    first: "Find the day your first bill falls due. Nothing is paid until you press.",
+  },
+  "fees.sheet": {
+    name: "A fee unpaid",
+    what: "My word when a weekly fee goes unpaid: what waits, what still runs, and the cost of starting again.",
+    does: "Pay from here, or see where you can raise the money first. A closed company finds its way back here too.",
+    first: "Read the cost line first: paying it is what starts things again.",
+  },
 
   // --- More ------------------------------------------------------------------------------------------------------------
   more: {

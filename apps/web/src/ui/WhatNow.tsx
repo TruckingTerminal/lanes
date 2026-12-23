@@ -1,7 +1,9 @@
 import { answerTab, screenWindow } from "../screenwindows.js";
 import { Window } from "./Window.js";
 import type { JSX } from "preact";
-import { emptyMiles, ownerDrawFd, type Company, type Truck, type World } from "@lanes/engine";
+import { emptyMiles, feeState, ownerDrawFd, type Company, type Truck, type World } from "@lanes/engine";
+import { NOTRUCKS } from "../copy-notrucks.js";
+import { openFees } from "./FeeNotice.js";
 import { NEEDS, NOW } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { cureBinds, cureWords, debtStop, loanCure } from "../ruleslines.js";
@@ -180,6 +182,8 @@ function words(a: NextAction): Words {
   const load = (id: number) => w.loads.get(id);
   switch (a.kind) {
     case "liquidating": {
+      // token.fees: a company closed for unpaid fees comes back only by its comeback, on the Fees page.
+      if (feeState(w, c) === "liquidated") return { action: NOW.feesClosedAction, reason: NOTRUCKS.fees, button: NOTRUCKS.feesGo, go: () => openFees("back") };
       // Page batch P32, item D: and, where the reader gives a figure, the capital its restart can call back (insolvency.capitalCallBack).
       const back = liquidatingCallBackLine(w, c);
       return { action: NOW.liquidatingAction, reason: `${NOW.liquidatingReason(shortDate(a.restartDay))}${back ? ` ${back}` : ""}`, button: NOW.liquidatingButton, go: () => ((S.guidePage = "broke"), setTab("guide")) };

@@ -28,6 +28,7 @@ import { help, type HelpKey } from "../helplines.js";
 import { BackButton } from "./Back.js";
 import { openWiki, wikiBase } from "../wikilink.js";
 import { openSchool } from "../school/run.js";
+import { FeeNotice } from "./FeeNotice.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
@@ -91,6 +92,7 @@ export function TopBar(): JSX.Element {
     </header>
     {/* QA's 0.24.1 replay, item 4: the watching tab says so for as long as it watches, not in a toast alone. */}
     {g.kind === "test" && S.testWatching ? <div class="watchbar" role="status">{PENDING.testWatching}</div> : null}
+    <FeeNotice />
     </>
   );
 }

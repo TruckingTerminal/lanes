@@ -79,9 +79,9 @@ export function Btn({
 }
 
 /** `screen`: a card that is a screen of its own (the dispatcher's desk, a month's report) carries its "?" beside its title (HelpDoor.tsx); `screenAt` tells apart cards drawn more than once. */
-export function Card({ title, right, alert, sel, onClick, children, class: extra, need, screen, screenAt }: { title?: ComponentChildren; right?: ComponentChildren; alert?: boolean; sel?: boolean; onClick?: () => void; children?: ComponentChildren; class?: string; need?: string; screen?: ScreenKey; screenAt?: string | number }): JSX.Element {
+export function Card({ title, right, alert, sel, onClick, children, class: extra, need, screen, screenAt, id }: { title?: ComponentChildren; right?: ComponentChildren; alert?: boolean; sel?: boolean; onClick?: () => void; children?: ComponentChildren; class?: string; need?: string; screen?: ScreenKey; screenAt?: string | number; id?: string }): JSX.Element {
   return (
-    <section class={cls("card", alert && "alert", sel && "sel", onClick && "clickable", extra)} onClick={onClick} data-need={need}>
+    <section class={cls("card", alert && "alert", sel && "sel", onClick && "clickable", extra)} onClick={onClick} data-need={need} id={id}>
       {title || right ? (
         <header class="card-head">
           {title ? (

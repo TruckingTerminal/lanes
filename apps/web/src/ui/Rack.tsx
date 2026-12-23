@@ -43,13 +43,15 @@ import { TUTORIAL } from "../copy.js";
 import { FirstLoad } from "./Walkthrough.js";
 import { School } from "../school/School.js";
 import { schoolOpen } from "../school/run.js";
+import { feesPageOpen, feesShown } from "./FeeNotice.js";
+import { FeesPage } from "./panels/Fees.js";
 
 /** Each tab's panel (tabs.ts holds the order, labels, icons and teasers). A Record, so a tab can't be added without one. */
 const PANELS: Record<Tab, () => JSX.Element> = {
   fleet: () => <Fleet />,
   loads: () => <Loads />,
   // The brokerage in view has its own Money (brokerage-ux.md section 2).
-  money: () => (kindInView(S.game!) === "brokerage" ? <BrokerMoney /> : <Money />),
+  money: () => (feesPageOpen() && feesShown() ? <FeesPage /> : kindInView(S.game!) === "brokerage" ? <BrokerMoney /> : <Money />),
   more: () => <More />,
   iuliia: () => <IuliiaPanel />,
   guide: () => <Guide />,

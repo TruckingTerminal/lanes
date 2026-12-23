@@ -132,7 +132,8 @@ export function newWorld(seed: number, cfg: EconomyConfig = GAME_CONFIG, kind: W
     if (p !== undefined && places[p] && places[p]!.name !== h.name) places[p] = { ...places[p]!, name: h.name, state: hubState(built.economy.places, h) };
   });
   const net = { ...built, places };
-  const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed });
+  // token.pro: a private test world is made as one (World.test, which set_pro needs); the engine sets it only with Pro on.
+  const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed, test: kind === "test" });
   populate(w, openingPopulation(w, kind));
   // The month's books read every posting from here on (books.ts); they only read, so the replay is untouched.
   watchBooks(w);

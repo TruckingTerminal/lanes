@@ -26,6 +26,7 @@ import { createMeta, LiveWorld, readMeta, type DbLike, type WorldMeta } from "./
 import { checkAttention, checkIdleAlerts, needs, pauseForIdle, settleHandBids } from "./logic.js";
 import { pauseForCall } from "./yourcall.js";
 import { noteRound } from "./roundresult.js";
+import { noteLot } from "./lotview.js";
 import { eventCue, hushSound, initSound, play, paySize, soundScene, statusCue } from "./sound.js";
 import { PAY_QUEUE_MAX, payFigures } from "./ui/panels/Rolling.js";
 import { invoices } from "./ledger.js";
@@ -58,6 +59,8 @@ import { datedReason } from "./leaseui.js";
 import { idbCuts, LOCAL_CUTS } from "./cuts.js";
 import { assetBodies, Keeper, localBodies, SHARED_CUTS, worldHash, type AssetsLike } from "./keeper.js";
 import { clockAfter, FRAME, panelsMayRedraw } from "./frame.js";
+import { watchFees } from "./ui/FeeNotice.js";
+import { feeRefusal } from "./feeview.js";
 
 /**
  * Boot, sessions and the game loop. The screen itself is the Preact app in ui/;
@@ -416,7 +419,7 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     S.okText.delete(r.s);
     if (res.ok) toast(ok ?? "Done");
     // Page batch P32, item A: pay_off_loan's refusals in a player's words (loanholdui.ts payOffRefusal).
-    else toast(`${r.a.type.replace(/_/g, " ")} failed: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
+    else toast(feeRefusal(res.reason) ?? `${r.a.type.replace(/_/g, " ")} failed: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
     bumpData();
   };
   // The live rings (S1): read the starter hubs after each round of the replay's last two game days and from then on, so
@@ -915,9 +918,11 @@ function observe(s: Session): void {
       else if (S.homeNow.delete(t.id)) S.idleFrom.set(t.id, w.t);
     }
   }
+  watchFees(s);
   if (w.t === f.lastT) return;
   if (s === S.game) settleHandBids(s);
   noteRound(s);
+  noteLot(s); // token.fees: trucks taken back for unpaid fees reaching the used lot, a line in the feed
   // Julia on named changes (iuliia-lines.md): a truck rolling or waiting for its first load, wear past the rebuild line,
   // a shoulder night on a load of the player's own, the first thing waiting, cash below zero, the first invoice on an owned
   // truck, the safety rating moving, the policy renewing, a driver turning restless. The first look only sets a baseline.

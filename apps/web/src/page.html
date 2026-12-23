@@ -3005,6 +3005,163 @@ table.worked { display: table; overflow-x: visible; }
 .worked td.accent { color: var(--accent); }
 .worked tr.total th, .worked tr.total td { border-top: 1px solid var(--border); padding-top: 5px; font-weight: 600; color: var(--text-primary); }
 .worked tr.total td.accent { color: var(--accent); }
+/* --- Fees, part A (fees-a): the notice under the top bar, its sheet, the Fees card on Money and the Fees page (ui/FeeNotice.tsx,
+   ui/FeeCard.tsx, ui/panels/Fees.tsx). The band stands in the page's flow under the bar and pushes the screen down: on a laptop
+   the deck is measured under it (Shell.tsx), on a phone the map and the sheet start under it by its height, --feeband-h. */
+.feeband { position: relative; z-index: 11; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; background: var(--bg-secondary); border-bottom: 1px solid var(--border); border-left: 4px solid var(--accent); font-size: 13px; line-height: 1.35; }
+.feetext { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.feehead { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.feeline { color: var(--text-secondary); }
+.feeacts { flex: 0 1 auto; gap: 6px; flex-wrap: wrap; align-items: center; }
+.feeband.fee-dueSoon { border-left: 6px solid var(--accent-warn); background: color-mix(in srgb, var(--accent-warn) 14%, var(--bg-secondary)); padding: 10px 14px; }
+.feeband.fee-dueSoon .feehead { font-size: 17px; color: var(--accent-warn); }
+.feeband.fee-dueSoon .feeline { color: var(--text-primary); }
+.feeband:is(.fee-stopped, .fee-closed) { border-left: 8px solid var(--accent-danger); border-bottom: 2px solid var(--accent-danger); background: color-mix(in srgb, var(--accent-danger) 24%, var(--bg-secondary)); padding: 10px 14px; }
+.feeband:is(.fee-stopped, .fee-closed) .feehead { font-size: 19px; color: var(--accent-danger); letter-spacing: 0.01em; }
+.feeband:is(.fee-stopped, .fee-closed) .feeline { color: var(--text-primary); }
+.feeband:is(.fee-stopped, .fee-closed) .feehead::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--accent-danger); vertical-align: 2px; }
+/* The band itself only fades (the deck is measured by its box, which a transform would move); its words slide in. */
+html[data-motion="full"] .feeband { animation: stamp-fade 200ms ease-out both; }
+html[data-motion="full"] .feeband > * { animation: fee-in 260ms var(--ease-out) both; }
+html[data-motion="full"] .feeband:is(.fee-stopped, .fee-closed) .feehead::before { animation: blink 1.6s steps(2, end) infinite; }
+html[data-motion="full"] .feeband.feepulse { animation: fee-pulse 650ms ease-in-out 2; }
+html[data-motion="calm"] .feeband { animation: stamp-fade 120ms ease-out both; }
+@keyframes fee-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes fee-pulse { 50% { box-shadow: inset 0 0 0 3px var(--accent-danger); } }
+.feesheet:is(.fee-stopped, .fee-closed) { border-top: 4px solid var(--accent-danger); }
+.feesheet .feehead { margin: 0; font-size: 18px; color: var(--accent-danger); }
+.feesheet p { margin: 0; }
+.feesheet .feeacts { margin-top: 4px; }
+.feecard .card-head h3 { font-family: var(--font-display); }
+.feebadge.fee-calm { color: var(--accent-success); border-color: color-mix(in srgb, var(--accent-success) 50%, var(--border)); }
+.feebadge.fee-coming { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.feebadge.fee-dueSoon { color: var(--accent-warn); border-color: var(--accent-warn); }
+.feebadge:is(.fee-stopped, .fee-closed) { color: var(--accent-danger); border-color: var(--accent-danger); }
+.feecard.fee-stopped, .feecard.fee-closed { border-color: var(--accent-danger); }
+.feecard p { margin: 0 0 6px; }
+.feepage .feelead { margin: 0 0 4px; }
+.feepage .card p { margin: 0 0 6px; }
+.feepage .feestate .feehead { margin: 0 0 4px; font-size: 17px; color: var(--accent-danger); }
+.feepayin { gap: 10px; }
+.feeweeks { gap: 10px; margin: 6px 0; }
+.feeweeks select { min-width: 76px; }
+.feesteplist { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.feestepnow { margin: 8px 0 0 !important; padding-top: 6px; border-top: 1px dashed var(--border); }
+html[data-motion="full"] .feepage .card { animation: cock-in 220ms var(--ease-out) both; }
+html[data-motion="full"] .feepage .card:nth-of-type(2) { animation-delay: 40ms; }
+html[data-motion="full"] .feepage .card:nth-of-type(3) { animation-delay: 80ms; }
+html[data-motion="full"] .feepage .card:nth-of-type(n+4) { animation-delay: 120ms; }
+html[data-motion="calm"] .feepage .card { animation: stamp-fade 120ms ease-out both; }
+/* Toasts drop below the band, never over it. */
+@media (min-width: 900px) {
+  :root:has(.feeband) .deck ~ .toasts { top: calc(53px + 14px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+  :root:has(.feeband):has(.deck .boardtable) .deck ~ .toasts { top: calc(53px + 58px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+}
+@media (max-width: 899px) {
+  :root:has(.feeband) .toasts { top: calc(48px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+  .feeband { padding: 6px 10px; gap: 6px; font-size: 12.5px; }
+  .feeband:is(.fee-dueSoon, .fee-stopped, .fee-closed) { padding: 8px 10px; }
+  .feeband:is(.fee-stopped, .fee-closed) .feehead { font-size: 16px; }
+  .feeband.fee-dueSoon .feehead { font-size: 15px; }
+  .feetext { flex-basis: 100%; }
+  .feeacts { width: 100%; flex-wrap: nowrap; }
+  .feeacts .btn { min-height: 40px; white-space: normal; line-height: 1.2; padding-top: 4px; padding-bottom: 4px; }
+  .feeacts .btn.primary { flex: 1 1 auto; }
+  .feeacts .btn:not(.primary) { flex: 0 0 auto; }
+  .phone:has(.feeband) { --room: calc(100dvh - 100px - var(--feeband-h, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .phone:has(.feeband) .phonemap .mapwrap { top: calc(44px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+}
+/* fees-b: selling FD under the fees (ui/FdSale.tsx) */
+/* The filing box: a panel inside the FD exchange card, its price line first, the rows, what filing changes and the button.
+   Pressed from a sale that waits for it (focusFiling), it glows once (320 ms) in Full and Calm. */
+.salefile { margin: 8px 0 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent-warn) 55%, var(--border)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent-warn) 6%, var(--bg-input)); }
+.salefile > .label { margin: 0 0 4px; color: var(--accent-warn); }
+.salefile p { margin: 0 0 6px; }
+.salefileprice { font-size: 15px; }
+.salefile .kv { margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.salefile .kv dd { text-align: right; font-family: var(--font-mono); }
+.salefilechanges { margin: 0 0 6px; padding-left: 18px; }
+.salefilechanges li { margin: 2px 0; }
+.salefilego { flex-wrap: wrap; gap: 8px; }
+.salefilego .sitway { flex: 1 1 200px; min-width: 0; }
+.salefilego .btn { width: 100%; min-height: 44px; }
+/* The allowance and its ramp: a thin bar to the top of the ramp, filled to the share climbed. */
+.saleallow { margin: 6px 0 4px; }
+.saleallow .kv dd { font-variant-numeric: tabular-nums; }
+.saleallow > p { margin: 4px 0; }
+.saleramp { height: 6px; margin: 2px 0 6px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
+.saleramp > i { display: block; height: 100%; background: var(--accent); }
+html[data-motion="full"] .saleramp > i { animation: goal-fill-x 250ms var(--ease-out) both; transform-origin: left center; }
+/* A sale's quote under the field: plain when it all sits inside the allowance, a warm edge when part pays the high fee. */
+.salequote { margin: 2px 0 6px; padding: 6px 10px; border-left: 3px solid var(--accent-success); background: color-mix(in srgb, var(--accent-success) 6%, transparent); }
+.salequote.over { border-left-color: var(--accent-warn); background: color-mix(in srgb, var(--accent-warn) 7%, transparent); }
+.salequote p { margin: 0 0 3px; }
+.salequote p:empty { display: none; }
+html[data-motion="full"] .salequote { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="calm"] .salequote { animation: stamp-fade 120ms ease-out both; }
+.saleheld { margin: 2px 0 6px; }
+/* The haulers' pot on the cash card: one line under the week bar, its rows when opened. */
+.potfold { margin: 6px 0 2px; }
+.potfold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; }
+.potfold > summary .muted { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.potfold > p { margin: 4px 0; }
+.potfold .kv dd { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+html[data-motion="full"] .potfold[open] > :not(summary) { animation: fold-in 200ms var(--ease-out) both; }
+/* Fees, part C (fees-c): the used lot's falling prices and the truck limit before filing (ui/panels/Showroom.tsx). On the
+   Listed floor, Julia's line on a falling price and the two orders; on a listing, its kind with a coloured edge, the track
+   of its price from now down to the floor with the next drop marked, the ask now, the next drop and the floor as the
+   Dealer's three figures, and the first-taker line. A control the limit shuts has the way to filing beside its reason. */
+.lotbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.lotnerve { flex: 1 1 260px; margin: 0; color: var(--text-secondary); }
+.lotsort .btn.sm { min-height: 44px; min-width: 88px; }
+.lotcard { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--lotk, var(--accent)); border-radius: var(--radius); background: color-mix(in srgb, var(--lotk, var(--accent)) 7%, transparent); }
+.lotcard.lot-feeClosure { --lotk: var(--accent-danger); }
+.lotcard.lot-fireSale { --lotk: var(--accent-warn); }
+.lotcard.lot-repossession { --lotk: var(--accent-warn); }
+.lotcard.lot-owner { --lotk: var(--accent); }
+.lotkind { margin: 0; line-height: 1.35; }
+.lotkind b { color: var(--text-primary); }
+.lottrack { position: relative; height: 10px; margin: 4px 6px; border-radius: 5px; background: var(--bg-input); }
+.lottrack > i { position: absolute; top: 50%; display: block; }
+.lotfall { left: 0; width: calc(var(--at, 1) * 100%); height: 4px; margin-top: -2px; border-radius: 2px; background: linear-gradient(to right, var(--lotk, var(--accent)), color-mix(in srgb, var(--lotk, var(--accent)) 30%, transparent)); transform-origin: left center; }
+.lotnow, .lotnext, .lotfloor { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; }
+.lotnow { left: 0; background: var(--lotk, var(--accent)); box-shadow: 0 0 6px var(--lotk, var(--accent)); }
+.lotnext { left: calc(var(--at, 1) * 100%); border: 2px solid var(--lotk, var(--accent)); background: var(--bg-input); }
+.lotfloor { left: 100%; width: 4px; height: 16px; margin: -8px 0 0 -2px; border-radius: 1px; background: var(--text-dim); }
+.lotfigs { padding: 6px 0; }
+.lotfigs .dfig .num { font-size: 15px; }
+.lotfirst { margin: 0; color: var(--text-secondary); }
+.lotshut { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.lotshut > p { flex: 1 1 220px; margin: 0; }
+.lotshut .btn.sm { min-height: 44px; }
+html[data-motion="full"] .lotcard { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="full"] .lotfall { animation: lot-fall 420ms var(--ease-out) 120ms both; }
+html[data-motion="full"] .lotnext { animation: lot-pulse 1.6s ease-in-out 600ms 2 both; }
+html[data-motion="calm"] .lotcard { animation: reserve-in 120ms ease-out both; }
+@keyframes lot-fall { from { transform: scaleX(0); } }
+@keyframes lot-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--lotk, var(--accent)) 25%, transparent); } }
+@media (max-width: 479px) { .lotfigs { gap: 6px; } .lotfigs .dfig .num { font-size: 14px; } }
+/* --- Fees, joined (fees-join): the filing box as a section of the Fees page, where a stopped company's money can come
+   from (its sheet and the page), Money's one line and door to filing, and the lot's starting ask. */
+.feeauth .salefile { margin: 0; padding: 0; border: 0; background: none; }
+.feefrom > .label { margin: 0 0 4px; }
+.feefrom p { margin: 0 0 6px; }
+.feefromlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.feefromrow { gap: 8px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--border); }
+.feefromrow .btn.sm { min-height: 40px; flex: 0 0 auto; }
+.feesheet .feefrom { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.feesheet .backhead .helpq { flex: 0 0 auto; }
+.salefileline { gap: 8px; align-items: center; margin: 6px 0; }
+.salefileline .btn.sm { min-height: 40px; }
+.lotstart { margin: 2px 0 0; }
+html[data-motion="full"] .feefromrow { animation: fold-in 200ms var(--ease-out) both; }
+html[data-motion="full"] .feefromrow:nth-child(2) { animation-delay: 40ms; }
+html[data-motion="full"] .feefromrow:nth-child(n+3) { animation-delay: 80ms; }
+@media (max-width: 899px) {
+  .feefromrow { flex-wrap: wrap; }
+  .feefromrow > .grow { flex-basis: 100%; }
+  .salefileline { flex-wrap: wrap; }
+}
 </style>
 <div id="app"></div>
 <!--APP-->

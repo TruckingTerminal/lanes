@@ -4,6 +4,7 @@ import { shortDate } from "../format.js";
 import { noTrucksOf } from "../notrucks.js";
 import { me, myTrucks, S, setTab } from "../state.js";
 import { Btn, Card } from "./bits.js";
+import { openFees } from "./FeeNotice.js";
 import { ProgressBar } from "./panels/Rolling.js";
 
 /** What Truck and Loads say while the company has no truck (notrucks.ts): the reason, the day it changes, and the way on. */
@@ -11,6 +12,16 @@ export function NoTrucks(): JSX.Element | null {
   const g = S.game!;
   const why = noTrucksOf(g.w, me(), myTrucks().length);
   if (!why) return null;
+  if (why.kind === "fees") {
+    return (
+      <Card class="notrucks wind" title={NOTRUCKS.feesTitle}>
+        <p>{NOTRUCKS.fees}</p>
+        <Btn help="fees.see" onClick={() => openFees("back")}>
+          {NOTRUCKS.feesGo}
+        </Btn>
+      </Card>
+    );
+  }
   if (why.kind === "wind") {
     return (
       <Card class="notrucks wind" title={NOTRUCKS.windTitle}>

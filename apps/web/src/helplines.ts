@@ -18,7 +18,10 @@
 import { HELP_DESK } from "./help/desk.js";
 import { HELP_OFFICE } from "./help/office.js";
 import { HELP_SCHOOL } from "./help/school.js";
+import { HELP_SALE } from "./help/sale.js";
 import { HELP_WORLD } from "./help/world.js";
+import { HELP_FEES } from "./help/fees.js";
+import { HELP_LOT } from "./help/lot.js";
 
 export type HelpLine = string | ((arg: string) => string);
 export type HelpEntry = HelpLine | { line: HelpLine; more?: string };
@@ -74,6 +77,9 @@ export const HELP = {
   ...HELP_OFFICE,
   ...HELP_WORLD,
   ...HELP_SCHOOL,
+  ...HELP_FEES,
+  ...HELP_SALE,
+  ...HELP_LOT,
 } satisfies Record<string, HelpEntry>;
 
 export type HelpKey = keyof typeof HELP;

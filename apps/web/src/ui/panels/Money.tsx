@@ -3,8 +3,8 @@ import { useState } from "preact/hooks";
 import { CashSeveral, InvoiceRows } from "./CashNow.js";
 import { cashPlan, owedInAll } from "../../cashout.js";
 import { MoveMoneyLink } from "./Brokerage.js";
-import { averagePriceUsd, bridgeDelayDays, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
-import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, plural, weekdayDate } from "../../format.js";
+import { averagePriceUsd, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
+import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, weekdayDate } from "../../format.js";
 import { CASHNOW, DEBT, FINANCE, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
 import { cureLine, loanArrearsLine, loanCures } from "../../ruleslines.js";
@@ -21,6 +21,7 @@ import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
 import { help } from "../../helplines.js";
 import { RankLine } from "./Ranks.js";
+import { FeeCard } from "../FeeCard.js";
 import { MONTH_TOP_DAYS, monthBridge, MonthReports, ThisWeekCard } from "../MonthReport.js";
 import { closedMonths, idleFuelWeek, monthReport, shownReport } from "../../books.js";
 import { depositWhole } from "../../board.js";
@@ -34,6 +35,7 @@ import { biggestCost, goalDrift, goalMove, goalMoveLine, nearerGoal, nextGoal, p
 import { Rig } from "../Loop.js";
 import { openTruckRow } from "../FirstTruckCard.js";
 import { NearGoals } from "../NearGoals.js";
+import { FdSale, FeeFileLine, PotLine } from "../FdSale.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -382,6 +384,8 @@ export function Money(): JSX.Element {
             ...(au.enabled ? ([["Opening auction", <Num>{fd(au.trancheFd)} FD at one clearing price · ${allBids.toLocaleString("en-US")} bid so far · yours ${myBids.toLocaleString("en-US")} of ${au.capUsd.toLocaleString("en-US")}</Num>]] as [string, JSX.Element][]) : []),
           ]}
         />
+        {/* Before launch, a line and a door to filing authority on the Fees page (ui/FdSale.tsx): the truck limit lifts with it. */}
+        <FeeFileLine c={c} />
         {/* R4: the small yard's dollar price, moved off Business (the first month's path) into this fold. */}
         {uw.enabled && c.yard === "none" ? (
           <div class="row">
@@ -423,27 +427,8 @@ export function Money(): JSX.Element {
             Buy FD with $ {bridge.enabled ? "(deposited)" : ""}
           </Btn>
         </div>
-        <div class="row">
-          <input type="number" id="sell-fd" min="100" step="100" defaultValue={String(Math.max(100, Math.floor(sellableFd(w, c) / 2)))} aria-label="FD to withdraw" {...help("money.sellField")} />
-          <Btn disabled={sellableFd(w, c) < 100} help="money.sellFd" onClick={() => act({ type: "sell_fd", fd: num("sell-fd") }, bridge.enabled ? "Withdrawal requested" : "FD sold")}>
-            {bridge.enabled ? "Withdraw FD (a sale)" : "Sell FD for $"}
-          </Btn>
-        </div>
-        {bridge.enabled ? (
-          <>
-            <p class="muted small">
-              Every withdrawal is a sale: it waits {bridgeDelayDays(w, day)} days ({Math.round(bridgeDelayDays(w, day) / 4)} real days), frozen, then leaves through the early-sale tax and the daily limits, at most {Math.round(bridge.dailyOutflowShareOfPool * 100)}% of the pool a day for everyone. Taking it back burns {Math.round(bridge.cancelBurn * 100)}%.
-            </p>
-            {c.withdrawals.length ? (
-              <div class="row">
-                <span class="small">Waiting: {c.withdrawals.map((r) => `${fd(r.fd)} FD, ${plural(Math.max(0, r.day + bridgeDelayDays(w, r.day) - day), "day")}`).join(" · ")}</span>
-                <Btn sm help="money.cancelWithdraw" onClick={() => act({ type: "cancel_withdrawal" }, "Withdrawals taken back")}>
-                  Take back ({Math.round(bridge.cancelBurn * 100)}% burned)
-                </Btn>
-              </div>
-            ) : null}
-          </>
-        ) : null}
+        {/* The FD sale under the fees and the allowance (ui/FdSale.tsx): the filing box, the quote, cash-outs held. */}
+        <FdSale c={c} />
         {a && a.weeksLeft > 0 && !a.claimedEarly ? (
           <div class="row">
             <Btn help="money.claimAirdrop" onClick={() => act({ type: "claim_airdrop_now" }, "Airdrop claimed at half")}>Claim the rest now at half</Btn>
@@ -472,6 +457,7 @@ export function Money(): JSX.Element {
         </p>
         <p class="small duenext">{due.fd >= 0.5 ? MONEY_NOW.due(fdFull(due.fd), due.what, weekdayDate(due.day)) : MONEY_NOW.nothingDue(weekdayDate(bills.day))}</p>
         {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} /> : null}
+        <PotLine c={c} />
         <RankLine />
         {debtCountdown(w, c).under || c.weeksInDebt > 0 ? (
           <p class="small bad">
@@ -513,6 +499,7 @@ export function Money(): JSX.Element {
           </p>
         ))}
       </Card>
+      <FeeCard />
       <NearGoals />
       <NextTruck />
       {/* R10: the last month's report, for a week after its close: a fold whose line is the month's own heading. */}
@@ -558,7 +545,7 @@ export function Money(): JSX.Element {
           <Fig k="guide.cushion" label={GUIDE_LABEL.cushion}>{GUIDE_LABEL.cushionValue(cushion(w, c).weeks)}</Fig>
         </p>
       </details>
-      <details class="fold mfold">
+      <details class="fold mfold owedfold">
         <summary {...help("money.owedFold")}>
           <b>{MONEY.owed}</b>
           <span class="muted">{owed.length ? MONEY_NOW.owedShort(owed.length, fdFull(owedFd)) : myTruckLeased(w, c) ? MONEY_NOW.owedLease : MONEY_NOW.owedNone}</span>
@@ -625,7 +612,7 @@ export function Money(): JSX.Element {
         <p>{MONEY.miles(fdFull(milesOf(c)))}</p>
       </details>
       <MonthReports part="past" />
-      <details class="fold mfold">
+      <details class="fold mfold tokenfold">
         <summary {...help("money.tokenFold")} onClick={() => iuliiaFirst("money:token")}>
           <b>{MONEY.token}</b>
         </summary>

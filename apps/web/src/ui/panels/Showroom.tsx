@@ -61,6 +61,9 @@ import { CAPS, DOOR } from "../../copy.js";
 import { expediteOn, listingBlock } from "@lanes/engine";
 import { partsBeforeOrder, expediteLines, waitSentence } from "../../expediteui.js";
 import { youngRatesLine } from "../../hubcard.js";
+import { LOT } from "../../copy-lot.js";
+import { dropWhen, feeLimit, feeLimitWhy, feeShutWhy, isFeeLimit, LOT_VIEW, lotOn, lotRows, type LotRow, type LotSort } from "../../lotview.js";
+import { openFiling } from "../FdSale.js";
 
 export const TIERS: TractorTier[] = ["workhorse", "highwayPro", "flagship"];
 export const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
@@ -98,10 +101,12 @@ export interface FloorItem {
   block: string | null;
   listing?: { l: Listing; t: Truck };
   offer?: LeaseOffer;
+  /** With the fees on: the listing's falling price (lotview.ts). */
+  lot?: LotRow;
 }
 
 /** The fleet's caps and the trailer room as the buy buttons read them (R7: a cap that binds disables an order with its words). */
-export function buyRoom(w: World, c: Company): { capWhy: string | null; roomWhy: string | null; trailerRoom: number; rigRoom: number; onLease: boolean } {
+export function buyRoom(w: World, c: Company): { capWhy: string | null; feeWhy: string | null; leaseFeeWhy: string | null; roomWhy: string | null; trailerRoom: number; rigRoom: number; onLease: boolean } {
   const fleet = myTrucks();
   const onLease = fleet.some((t) => t.lease === "npc");
   const ownTrailers = ownedTrailers(w, c).length + trailerOrdersOf(w, c.id).length;
@@ -112,9 +117,15 @@ export function buyRoom(w: World, c: Company): { capWhy: string | null; roomWhy:
   // trailers than tractors" rule without a yard is for a trailer bought alone (QA's Finance replay: the first rig was blocked).
   const rigRoom = trailerCap(w, c) - ownTrailers;
   const caps = fleetCaps(w, c);
-  const capWhy = caps.running + (onLease ? 0 : 1) > caps.cap ? (caps.binding.kind === "yard" ? DOOR.yardFull(caps.cap, caps.running + 1) : DOOR.capFull(CAPS.binding[caps.binding.kind](caps.cap), caps.running + 1)) : null;
+  // token.fees: the limit before filing authority, in its own words where it binds first. A truck bought to replace the
+  // lessor's adds none; one leased adds one whatever the company runs.
+  // A fee unpaid shuts them all first, in the words a refused press would get (feeview.ts feeRefusal).
+  const shut = feeShutWhy(w, c);
+  const leaseFeeWhy = shut ?? feeLimitWhy(w, c, caps.cap);
+  const feeWhy = shut ?? (onLease ? null : leaseFeeWhy);
+  const capWhy = feeWhy ?? (caps.running + (onLease ? 0 : 1) > caps.cap ? (caps.binding.kind === "yard" ? DOOR.yardFull(caps.cap, caps.running + 1) : DOOR.capFull(CAPS.binding[caps.binding.kind](caps.cap), caps.running + 1)) : null);
   const roomWhy = rigRoom <= 0 ? DOOR.yardTrailer(trailerCap(w, c), ownTrailers + 1) : null;
-  return { capWhy, roomWhy, trailerRoom, rigRoom, onLease };
+  return { capWhy, feeWhy, leaseFeeWhy, roomWhy, trailerRoom, rigRoom, onLease };
 }
 
 const nameOf = (tier: TractorTier, tr: Equipment) => `${TIER_NAME[tier]} + ${TRAILER_NAME[tr]}`;
@@ -147,8 +158,12 @@ export function floorItems(w: World, c: Company): Record<Floor, FloorItem[]> {
       });
     }
   }
-  for (const { l, t } of dealerUsed(w, c)) {
+  // With the fees on, the lot's every truck with its falling price, in the order chosen (lotview.ts); else the Dealer's list.
+  const lot = lotOn(w) ? lotRows(w, c) : null;
+  const used = lot ? lot.map((r) => ({ l: w.listings[r.listingId - 1]!, t: r.truck, r })) : dealerUsed(w, c).map((x) => ({ ...x, r: undefined }));
+  for (const { l, t, r } of used) {
     const seller = l.sellerId === 0 ? null : w.companies[l.sellerId - 1]?.name;
+    const why = listingBlock(w, c.id, l.id, Infinity);
     out.listing.push({
       id: `used-${l.id}`,
       floor: "listing",
@@ -161,8 +176,9 @@ export function floorItems(w: World, c: Company): Record<Floor, FloorItem[]> {
       price: l.askFd,
       spec: { ...t, lease: "owned" },
       shown: { route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: today, price: l.askFd, col: collateralOf(w, t), open: `used-${l.id}` },
-      block: listingWhy(w, c, listingBlock(w, c.id, l.id, Infinity)),
+      block: isFeeLimit(w, c, why) && room.feeWhy ? room.feeWhy : listingWhy(w, c, why),
       listing: { l, t },
+      ...(r ? { lot: r } : {}),
     });
   }
   for (const tier of TIERS)
@@ -177,7 +193,7 @@ export function floorItems(w: World, c: Company): Record<Floor, FloorItem[]> {
         // Assets off: the dealer's one price and the month's supply.
         const price = dealerPrice(w, { tier, trailer: tr });
         const left = availableSupply(w, tier, tr, !myTrucks().some((t) => t.lease === "owned") && ordersOf(w, c.id).length === 0);
-        out.new.push({ id, floor: "new", kind: "new", eq: tr, tier, grey: false, name: nameOf(tier, tr), sub: `New · ${left} left · ${deliveryDays(w)} days to deliver`, price, spec, shown: null, block: left > 0 ? null : DEALER.whySupply });
+        out.new.push({ id, floor: "new", kind: "new", eq: tr, tier, grey: false, name: nameOf(tier, tr), sub: `New · ${left} left · ${deliveryDays(w)} days to deliver`, price, spec, shown: null, block: left > 0 ? room.feeWhy : DEALER.whySupply });
       }
     }
   for (const tr of TYPES) {
@@ -226,21 +242,25 @@ export function BuyItem({ it, mode, onMode }: { it: FloorItem; mode: PayMode | n
     const run = leaseOnRun(w, c);
     return (
       // The same loan and deposit rules as the lot (QA's Dealer replay); the engine's own checks, cash aside, name any block.
-      <Buy
-        what={it.name}
-        label={run ? PENDING.buyWhenIdleLabel : "Buy today"}
-        price={l.askFd}
-        replacing={onLease}
-        block={it.block}
-        action={{ type: "buy_listing", listingId: l.id }}
-        // Client batch 7b: while the leased truck isn't idle, the listing isn't ready today either.
-        when={run ? PENDING.readyWhenIdle(run.no) : DEALER.deliversToday}
-        lines={usedTruck(w, c, t, t.hub, t.place)}
-        truck={collateralOf(w, t)}
-        ok="Bought. It's yours, idle where it stands"
-        mode={mode}
-        onMode={onMode}
-      />
+      // With the fees on, its falling price above the button (LotCard).
+      <>
+        {it.lot ? <LotCard r={it.lot} /> : null}
+        <Buy
+          what={it.name}
+          label={run ? PENDING.buyWhenIdleLabel : "Buy today"}
+          price={l.askFd}
+          replacing={onLease}
+          block={it.block}
+          action={{ type: "buy_listing", listingId: l.id }}
+          // Client batch 7b: while the leased truck isn't idle, the listing isn't ready today either.
+          when={run ? PENDING.readyWhenIdle(run.no) : DEALER.deliversToday}
+          lines={usedTruck(w, c, t, t.hub, t.place)}
+          truck={collateralOf(w, t)}
+          ok="Bought. It's yours, idle where it stands"
+          mode={mode}
+          onMode={onMode}
+        />
+      </>
     );
   }
   if (it.kind !== "new") return null;
@@ -288,7 +308,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
   const w = S.game!.w;
   const c = me();
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
-  const { onLease, capWhy, roomWhy } = buyRoom(w, c);
+  const { onLease, capWhy, feeWhy, roomWhy } = buyRoom(w, c);
   const rig = bestSource(w, c.id, "rig", tier, tr);
   const tractor = bestSource(w, c.id, "tractor", tier, tr);
   const spares = yardTrailers(w, c).length;
@@ -331,7 +351,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
           <p class="muted small">{PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}</p>
         ) : (
           <div class="row">
-            <Btn disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0)} help="shop.usd" shut={!rigLeft ? SHUT.noneLeft : trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
+            <Btn disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0) || feeWhy !== null} help="shop.usd" shut={feeWhy ?? (!rigLeft ? SHUT.noneLeft : trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash)} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
               {PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}
             </Btn>
           </div>
@@ -359,12 +379,18 @@ export function OfferAct({ o }: { o: LeaseOffer }): JSX.Element {
   // Page batch P30, item 4: the weeks' rent taking it needs in hand, beside what the company holds (leaseui.ts).
   const need = leaseTakeNeed(w, me(), o);
   const offers = [o];
+  // token.fees: a tractor taken on lease counts against the limit before filing authority.
+  const feeWhy = buyRoom(w, me()).leaseFeeWhy;
   return (
     <div class="stack">
       {offers.length && youngRatesLine(w) ? <p class="small">{youngRatesLine(w)}</p> : null}
       <div class="row buyrow">
         {/* Page batch P30: one ask before the lease binds the company for its term (leaseui.ts leaseTakeTap). */}
-        {need?.short === true ? (
+        {feeWhy ? (
+          <Btn sm disabled help="shop.leaseTake" shut={feeWhy}>
+            {PENDING.leaseTakeGo}
+          </Btn>
+        ) : need?.short === true ? (
           <Btn sm disabled help="shop.leaseTake" shut={need.line}>
             {PENDING.leaseTakeGo}
           </Btn>
@@ -378,7 +404,7 @@ export function OfferAct({ o }: { o: LeaseOffer }): JSX.Element {
           </TwoTap>
         )}
       </div>
-      {need ? <p class={need.short ? "small warn leasetake" : "small muted leasetake"}>{need.line}</p> : null}
+      {feeWhy ? <ShutLine why={feeWhy} /> : need ? <p class={need.short ? "small warn leasetake" : "small muted leasetake"}>{need.line}</p> : null}
     </div>
   );
 }
@@ -547,7 +573,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
   };
   const go = async (a: typeof action) => {
     const r = await order(a, ok);
-    if (!r.ok) return setRefused(capRefusal(w, c, r.reason)); // question 11: the cap that binds, named
+    if (!r.ok) return setRefused(capRefusal(w, c, r.reason)); // question 11: the cap that binds, named (the fee limit's own words: feeview.ts feeRefusal)
     setRefused(null);
     toast(ok);
     if (said) iuliiaSay(said);
@@ -581,8 +607,8 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
       {when ? <p class="small">{when}</p> : null}
       {/* costs.newEquipmentTax: both taxes in view on a new truck, and whether the loan carries the second. */}
       {taxes ? <p class="small">{taxes.map(([k, v]) => `${k} ${v}`).join(" · ")}</p> : null}
-      {!onLoan && cashWhy ? <p class="muted small">{cashWhy}</p> : null}
-      {onLoan && loanWhy ? <p class="muted small">{loanWhy}</p> : null}
+      {!onLoan && cashWhy ? <ShutLine why={cashWhy} /> : null}
+      {onLoan && loanWhy ? <ShutLine why={loanWhy} /> : null}
       {p.cashOnly && !block ? <p class="muted small">{PENDING_RULES.cashOnly(p.cashOnly, fdFull(p.cashNowFd))}</p> : null}
       {refused ? <p class="bad small">{refused}</p> : null}
       {onLoan && p.loan ? (
@@ -612,6 +638,95 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
         </>
       ) : null}
       {children}
+    </div>
+  );
+}
+
+/**
+ * Why a buy or lease control is shut, under it; when it is the truck limit before filing authority (token.fees), the way
+ * to filing beside it. With the fees off, the line alone, as before.
+ */
+export function ShutLine({ why }: { why: string }): JSX.Element {
+  const w = S.game!.w;
+  const f = feeLimit(w, me());
+  const fee = f !== null && why === feeLimitWhy(w, me());
+  return fee ? (
+    <div class="lotshut">
+      <p class="muted small">{why}</p>
+      <Btn sm help="lot.fileDoor" helpArg={String(f.limit)} onClick={openFiling}>
+        {LOT.fileDoor}
+      </Btn>
+    </div>
+  ) : (
+    <p class="muted small">{why}</p>
+  );
+}
+
+/** The lot's floor with the fees on (Dealer.tsx, the Listed floor): Julia on a falling price, and its two orders. Null with the fees off or an empty lot. */
+export function LotBar({ onSort }: { onSort: () => void }): JSX.Element | null {
+  const w = S.game!.w;
+  if (!lotOn(w) || !lotRows(w, me()).length) return null;
+  const pick = (x: LotSort) => {
+    LOT_VIEW.sort = x;
+    onSort();
+  };
+  return (
+    <div class="lotbar">
+      <p class="small lotnerve">{LOT.nerve}</p>
+      <div class="seg lotsort" role="group" aria-label={LOT.sortLabel}>
+        <Btn sm on={LOT_VIEW.sort === "price"} help="lot.sortPrice" onClick={() => pick("price")}>
+          {LOT.sortPrice}
+        </Btn>
+        <Btn sm on={LOT_VIEW.sort === "drop"} help="lot.sortDrop" onClick={() => pick("drop")}>
+          {LOT.sortDrop}
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One truck's falling price on the lot: what kind of sale it is, the ask now, the next drop (its day, the time to it and
+ * the ask then) or the day it leaves the lot, the floor, and that the first taker wins. The track draws the ask's way down
+ * from now to the floor, the next drop marked on it.
+ */
+export function LotCard({ r }: { r: LotRow }): JSX.Element {
+  const w = S.game!.w;
+  const when = dropWhen(w, r);
+  const leaves = r.nextAskFd === null;
+  const holds = !leaves && r.nextAskFd! >= r.askFd - 0.005;
+  const span = r.askFd - r.floorFd;
+  const at = leaves || holds || span <= 0.005 ? 1 : Math.min(1, Math.max(0, (r.askFd - r.nextAskFd!) / span));
+  return (
+    <div class={`lotcard lot-${r.kind}`}>
+      <p class="lotkind">
+        <b>{LOT.kind[r.kind]}</b> <span class="muted">{LOT.kindWhy[r.kind]}</span>
+      </p>
+      {r.startAskFd !== null && r.startAskFd > r.askFd + 0.5 ? <p class="small muted lotstart">{LOT.listedAt(fdFull(r.startAskFd), fdFull(r.startAskFd - r.askFd))}</p> : null}
+      <div class="lottrack" role="img" aria-label={LOT.ladder(fdFull(r.askFd), fdFull(r.floorFd))} style={{ "--at": String(at) }}>
+        <i class="lotfall" />
+        <i class="lotnow" />
+        {leaves || holds ? null : <i class="lotnext" />}
+        <i class="lotfloor" />
+      </div>
+      <div class="dfigs lotfigs">
+        <div class="dfig">
+          <span class="label">{LOT.askNow}</span>
+          <b class="num">{`${fdFull(r.askFd)} FD`}</b>
+          <span class="small muted">{LOT.askNote}</span>
+        </div>
+        <div class="dfig">
+          <span class="label">{leaves ? LOT.leaves : holds ? LOT.holds : LOT.nextDrop}</span>
+          <b class="num">{leaves ? when.date : holds ? LOT.atFloor : `${fdFull(r.nextAskFd!)} FD`}</b>
+          <span class="small muted">{leaves ? LOT.leavesWhen(when.left) : holds ? LOT.holdsNote : LOT.dropOn(when.date, when.left)}</span>
+        </div>
+        <div class="dfig">
+          <span class="label">{LOT.floor}</span>
+          <b class="num">{`${fdFull(r.floorFd)} FD`}</b>
+          <span class="small muted">{LOT.floorNote}</span>
+        </div>
+      </div>
+      <p class="small lotfirst">{LOT.firstTaker}</p>
     </div>
   );
 }

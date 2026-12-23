@@ -16,6 +16,7 @@ import { TUTORIAL } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber, truckWordsIn } from "./trucknos.js";
 import { datedReason } from "./leaseui.js";
+import { feeRefusal } from "./feeview.js";
 import { actionCue, play } from "./sound.js";
 
 /**
@@ -445,7 +446,7 @@ export const truckWords = (text: string): string => (S.game ? truckWordsIn(S.gam
  * An order's refusal as the page says it: a sentence, each truck by the player's number (page batch P32), a game day as a
  * date (page batch P30, item 4).
  */
-export const refusalWords = (reason: string): string => datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
+export const refusalWords = (reason: string): string => feeRefusal(reason) ?? datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
 /** The number the player knows a truck by: given once and never changed (trucknos.ts, client batch 8a items 1 and 19). */
 export function truckNo(id: number): number {
   const g = S.game;
@@ -858,6 +859,14 @@ export function describe(a: LiveAction): string {
       return `Charge ${fd(a.fd)} a night for parking`;
     case "add_parking":
       return "Add parking spaces";
+    case "pay_fee": {
+      // token.fees: the weekly fee, weeks ahead, filing the authority, or a closed company's comeback; Pro beside it.
+      const pay = a.in === "usd" ? "in dollars" : "in FD";
+      const what = a.file ? "File your authority" : a.prepayWeeks ? `Pay ${a.prepayWeeks === 1 ? "a week" : `${a.prepayWeeks} weeks`} of fees ahead` : "Pay the fee that's due";
+      return `${what} ${pay}${a.pro ? ", with Pro" : ""}`;
+    }
+    case "set_pro":
+      return a.on ? "Switch Pro on in this test world" : "Switch Pro off in this test world";
     default:
       return a.type.replace(/_/g, " ");
   }

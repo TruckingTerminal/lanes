@@ -1280,6 +1280,7 @@ export const NOW = {
   eventLayer: (layer: string) => `${layer} opening`,
   eventFactoring: "your factoring contract's end",
   liquidatingAction: "Your company is being wound up.",
+  feesClosedAction: "Your company is closed for unpaid fees.",
   liquidatingReason: (day: string) => `Its trucks are being sold. You start again on a lease on ${day}.`,
   liquidatingButton: "What happens next",
   noneAction: "I don't have a sure answer for this one.",

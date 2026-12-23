@@ -12,6 +12,7 @@ import { Julia } from "./Walkthrough.js";
 import { MapView } from "./MapRegion.js";
 import { Nav, RackBody, SideRack } from "./Rack.js";
 import { TopBar } from "./TopBar.js";
+import { feeBandState } from "./FeeNotice.js";
 import { help } from "../helplines.js";
 import { LessonLayer } from "../school/LessonCard.js";
 import { PRESS_MS } from "../helptip.js";
@@ -66,7 +67,7 @@ function SplitLayout({ top, map, rack, ticker, toast }: Regions): JSX.Element {
     if (!el) return;
     const measure = () => {
       // The deck starts under the bar (and the watching line, when there is one), whatever their height.
-      const bar = Math.max(0, ...[...document.querySelectorAll(".topbar, .watchbar")].map((b) => b.getBoundingClientRect().bottom));
+      const bar = Math.max(0, ...[...document.querySelectorAll(".topbar, .watchbar, .feeband")].map((b) => b.getBoundingClientRect().bottom));
       if (bar && el.style.top !== `${bar}px`) el.style.top = `${bar}px`;
       const d = el.getBoundingClientRect();
       const con = el.querySelector(".console")?.getBoundingClientRect();
@@ -79,9 +80,9 @@ function SplitLayout({ top, map, rack, ticker, toast }: Regions): JSX.Element {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     for (const n of el.querySelectorAll(".console, .ticker")) ro.observe(n);
-    for (const n of document.querySelectorAll(".topbar, .watchbar")) ro.observe(n);
+    for (const n of document.querySelectorAll(".topbar, .watchbar, .feeband")) ro.observe(n);
     return () => ro.disconnect();
-  }, [strip, S.testWatching]);
+  }, [strip, S.testWatching, feeBandState()]);
   useEffect(() => () => setMapSide(0, 0), []);
   return (
     <>
@@ -306,7 +307,7 @@ function Sheet(): JSX.Element {
 }
 /** The room for the sheet: the phone's height between the top strip and the nav. */
 function roomPx(phone: HTMLElement): number {
-  const top = phone.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 44;
+  const top = (phone.querySelector(".feeband") ?? phone.querySelector(".topbar"))?.getBoundingClientRect().bottom ?? 44;
   const nav = phone.querySelector(".tabs")?.getBoundingClientRect().top ?? window.innerHeight - 56;
   return Math.max(120, nav - top);
 }

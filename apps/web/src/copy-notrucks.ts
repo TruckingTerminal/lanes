@@ -1,5 +1,8 @@
 /** The Truck and Loads screens' words while a company has no truck to run (notrucks.ts, ui/NoTrucks.tsx). */
 export const NOTRUCKS = {
+  feesTitle: "Closed for unpaid fees",
+  fees: "Your company closed when its weekly fees went unpaid, and its trucks went to the used lot. It runs again once you bring it back, on the Fees page.",
+  feesGo: "See fees",
   windTitle: "Wound up",
   wind: "Your company couldn't cover its debts. Its trucks are sold to pay what it owes, and no loads run until then.",
   back: (day: string, days: number) => (days <= 0 ? `You start again on a lease on ${day}.` : `You start again on a lease on ${day}, in ${days === 1 ? "1 day" : `${days} days`}.`),

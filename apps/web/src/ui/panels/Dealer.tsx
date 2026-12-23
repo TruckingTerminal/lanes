@@ -9,7 +9,7 @@ import { Btn, Card, Kv, Num, Panel, Pixel } from "../bits.js";
 import { Rig } from "../Loop.js";
 import { Window } from "../Window.js";
 import { Fig } from "../Explain.js";
-import { BuyItem, buyRoom, DealerNotes, floorItems, OfferAct, payWay, TIERS, TrailerShop, TYPES, type Floor, type FloorItem, type PayMode } from "./Showroom.js";
+import { BuyItem, buyRoom, DealerNotes, floorItems, LotBar, OfferAct, payWay, ShutLine, TIERS, TrailerShop, TYPES, type Floor, type FloorItem, type PayMode } from "./Showroom.js";
 import { confirmAct } from "../Confirm.js";
 import { leaseDepositNow, leaseTruck, leaseWeeklyMin } from "../../confirmspecs.js";
 import { ANSWER, CLOSED, CONFIRM, DEALER } from "../../copy.js";
@@ -177,6 +177,7 @@ export function Dealer(): JSX.Element {
     if (!fleet.some((t) => t.lease === "owned")) return SHOW.needsOwned;
     if (w.lessor.out >= w.lessor.fleet) return SHOW.lessorNone;
     if (lessorTrucksOf(w, c.id).length >= w.cfg.freeEntry.leases.maxPerCompany) return ANSWER.leaseMax(w.cfg.freeEntry.leases.maxPerCompany);
+    if (buyRoom(w, c).leaseFeeWhy) return buyRoom(w, c).leaseFeeWhy; // token.fees: the limit before filing authority
     if (running >= cap) return ANSWER.leaseYard(cap, running + 1);
     const deposit = leaseDepositNow(w, tr);
     return deposit > cash + 0.005 ? ANSWER.leaseDeposit(fdFull(deposit), fdFull(cash)) : null;
@@ -190,7 +191,7 @@ export function Dealer(): JSX.Element {
   // freight.openMap: a city still closed is left out of the facility sites, and the list says so.
   const someClosed = openHubs(w).length < w.net.hubs.length;
   const caps = fleetCaps(w, c);
-  const { onLease } = buyRoom(w, c);
+  const { onLease, feeWhy } = buyRoom(w, c);
   // The figures and the way to pay for the truck in view, by its money alone (a block is said under its button).
   const way = it && (it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled)) ? payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, null, mode, it.shown ? buyingNew(w, it.shown.route, it.shown.spec, it.price) : undefined) : null;
   // A lit dot on a floor that holds a truck the company can buy, order or lease right now.
@@ -247,6 +248,8 @@ export function Dealer(): JSX.Element {
           </>
         ) : null}
       </div>
+      {/* With the fees on, the lot's falling prices: Julia's word on them and their two orders (Showroom.tsx LotBar). */}
+      {floor === "listing" ? <LotBar onSort={() => redraw((n) => n + 1)} /> : null}
       {/* The others on the floor, a tap away; new rigs are chosen by their tier and trailer instead (nine alike). */}
       {list.length > 1 && floor !== "new" ? (
         <div class="dstrip" ref={strip} role="group" aria-label={SHOW.others}>
@@ -281,7 +284,7 @@ export function Dealer(): JSX.Element {
             </div>
           </div>
           {/* A listing waiting on the leased truck's run still shows what it takes; a truck that can't be had doesn't. */}
-          {way && it.shown && (!it.block || it.kind === "listing") ? <TruckLine it={it} replacing={onLease} /> : null}
+          {way && it.shown && (!it.block || (it.kind === "listing" && it.block !== feeWhy)) ? <TruckLine it={it} replacing={onLease} /> : null}
           {it.kind === "lessor" ? (
             <>
               {leaseWhy(it.eq) ? null : <p class="dready">{SHOW.canLease}</p>}
@@ -290,7 +293,7 @@ export function Dealer(): JSX.Element {
                   {SHOW.leaseGo(fdFull(leaseDepositNow(w, it.eq)))}
                 </Btn>
               </div>
-              {leaseWhy(it.eq) ? <p class="muted small">{leaseWhy(it.eq)}</p> : null}
+              {leaseWhy(it.eq) ? <ShutLine why={leaseWhy(it.eq)!} /> : null}
               {/* The director's ruling 22: Julia, under the lease's weekly figure, while the market is young. */}
               {youngRatesLine(w) ? <p class="small">{youngRatesLine(w)}</p> : null}
               {leaseAnswer ? <p class={leaseAnswer.bad ? "bad small" : "small"}>{leaseAnswer.text}</p> : null}
@@ -320,7 +323,7 @@ export function Dealer(): JSX.Element {
               </div>
             </div>
           ) : null}
-          {way && it.shown && (!it.block || it.kind === "listing") ? <TakesFold it={it} goalKey={goalKey} replacing={onLease} /> : null}
+          {way && it.shown && (!it.block || (it.kind === "listing" && it.block !== feeWhy)) ? <TakesFold it={it} goalKey={goalKey} replacing={onLease} /> : null}
         </div>
       ) : null}
       {caps.running >= caps.cap ? (
