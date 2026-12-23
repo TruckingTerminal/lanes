@@ -35,6 +35,7 @@ import {
   dialState,
   startWindDown,
   windDownStep,
+  leaseAgain,
   countEntrant,
   contractOn,
   brokerBooks,
@@ -1966,6 +1967,13 @@ export const ruleBotHook: DailyAgentHook = (w) => {
 
       if (!locked) {
         const npcTruck = fleet.find((t) => t.lease === "npc");
+        // population.humansOnly.standInLeasesAgain: a stand-in with no truck and none on order (as its loan's truck seized
+        // leaves it) takes the free path's lease again on its trailer where the engine allows it (capacity.ts leaseAgain),
+        // else winds down and leaves the market (population.ts startWindDown).
+        if (p.standIn === true && cfg.population.humansOnly?.standInLeasesAgain === true && fleet.length === 0 && ordersOf(w, c.id).length === 0) {
+          if (leaseAgain(w, c) !== null) startWindDown(w, c);
+          continue;
+        }
         if (p.buyIn && !npcTruck && fleet.length === 0 && ordersOf(w, c.id).length === 0) {
           buyIn(w, c, p);
           continue;

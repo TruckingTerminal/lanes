@@ -7,6 +7,7 @@ import {
   autoBook,
   autoTenders,
   backhaulFloorOf,
+  backhaulHeldFd,
   backhaulHolds,
   backhaulOn,
   backhaulRank,
@@ -38,6 +39,7 @@ import {
   nextLookT,
   payingMoves,
   pricedAt,
+  reopenLoad,
   runBoardRound,
   setBackhaulTap,
   sitsAtRoundInHand,
@@ -513,6 +515,118 @@ describe("dispatcher.backhaul, R3: the cash share is the company's, across a rou
   });
 });
 
+describe("dispatcher.backhaul, R3: the cash share holds across a day, while the rule's loads are in hand", () => {
+  /**
+   * A company with 500 FD and `n` vans at Dallas (hired drivers), `n` loads Dallas to Houston priced just over the rule's
+   * least for the first truck, which the cash share sets: each would take the whole share.
+   */
+  function fleet(human: boolean, n: number) {
+    const w = world(cfgWith(true, { "labor.dispatcher.noise": [0, 0], "labor.owner.span": n }));
+    const orders = human ? [HOME, BIDS, floorOrder(true), { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 150 } as StandingOrder] : [BIDS, floorOrder(false)];
+    const c = company(w, human, orders, "ATL", 500);
+    const trucks = Array.from({ length: n }, () => truckAt(w, c, DAL, 0, false));
+    const loads = Array.from({ length: n }, () => load(w, DAL, HOU));
+    const bh = backhaulFloorOf(w, c, trucks[0]!, loads[0]!, 0, 0)!;
+    expect(bh.bound).toBe("cash");
+    for (const L of loads) priceAt(L, bh.floorRate + 1e-6);
+    const rows: BackhaulTaken[] = [];
+    setBackhaulTap(w, (r) => rows.push(r));
+    return { w, c, trucks, loads, rows, share: w.cfg.dispatcher.limits.emptyRun.cashShare! };
+  }
+
+  it("a person's look at 08, 10, 12, 14 and 16 takes one such load in all, and the next round's bids none", () => {
+    const { w, c, loads, rows, share } = fleet(true, 5);
+    for (const h of [8, 10, 12, 14, 16]) {
+      w.t = 2 * DAY + h * HOUR;
+      autoBook(w);
+    }
+    expect(loads.filter((l) => l.status !== "open")).toHaveLength(1);
+    expect(rows).toHaveLength(1);
+    // What the load takes is kept on it and counted while it is in hand.
+    const taken = loads.find((l) => l.status !== "open")!;
+    expect(taken.backhaulRiskFd).toBeCloseTo(-rows[0]!.cashFd, 9);
+    expect(backhaulHeldFd(w, c)).toBeCloseTo(-rows[0]!.cashFd, 9);
+    expect(backhaulHeldFd(w, c)).toBeLessThanOrEqual(share * 500 + 1e-6);
+    // The next round, at 18:00: its look and its bids leave the rest alone.
+    w.t = 2 * DAY + 18 * HOUR;
+    runBoardRound(w);
+    expect(rows).toHaveLength(1);
+    expect(loads.filter((l) => l.status !== "open")).toHaveLength(1);
+  });
+
+  it("an AI fleet's rounds at 06 and 18 take one such load in all", () => {
+    const { w, loads, rows } = fleet(false, 3);
+    runBoardRound(w);
+    expect(rows).toHaveLength(1);
+    w.t += 12 * HOUR;
+    // The freight the round posted goes, so the next round reads these loads alone.
+    for (const [id, l] of [...w.loads]) if (l.status === "open" && !loads.includes(l)) w.loads.delete(id);
+    for (const L of loads) if (L.status === "open") L.postedRound = w.round + 1;
+    runBoardRound(w);
+    expect(rows).toHaveLength(1);
+    expect(loads.filter((l) => l.status !== "open")).toHaveLength(1);
+  });
+
+  it("the would-bid and would-book answers count the loads in hand: none for the trucks left", () => {
+    const { w, c, trucks, loads } = fleet(true, 3);
+    w.t = 2 * DAY + 8 * HOUR;
+    autoBook(w);
+    const left = trucks.filter((t) => t.loadId === null && t.nextLoadId === undefined);
+    expect(left).toHaveLength(2);
+    for (const t of left) expect(dispatcherWouldBid(w, c, t)!.bids.filter((b) => loads.some((l) => l.id === b.loadId))).toEqual([]);
+    expect([...fleetWouldBook(w, c).keys()].filter((id) => left.some((t) => t.id === id))).toEqual([]);
+  });
+
+  it("a load that leaves the truck no longer counts, and one taken again without a mark loses its figure", () => {
+    const { w, c, trucks, loads } = fleet(true, 3);
+    w.t = 2 * DAY + 8 * HOUR;
+    autoBook(w);
+    const L = loads.find((l) => l.status !== "open")!;
+    const t = trucks.find((x) => x.loadId === L.id || x.nextLoadId === L.id)!;
+    expect(backhaulHeldFd(w, c)).toBeGreaterThan(0);
+    // Put back on the board, the truck free again: nothing in hand.
+    if (t.loadId === L.id) t.loadId = null;
+    else delete t.nextLoadId;
+    t.status = "idle";
+    reopenLoad(w, L);
+    expect(backhaulHeldFd(w, c)).toBe(0);
+    expect(L.backhaulRiskFd).toBeGreaterThan(0);
+    // Booked again by the owner's own hand (no mark): the load keeps no figure.
+    setCash(w, c, 400_000);
+    priceAt(L, 30);
+    expect(bookLoad(w, c, t, L, 0, true)).toBeNull();
+    expect(L.backhaulRiskFd).toBeUndefined();
+    expect(backhaulHeldFd(w, c)).toBe(0);
+  });
+
+  it("delivered, the load no longer counts; a copy of the world counts the same loads in hand", () => {
+    const { w, c, trucks, loads, rows } = fleet(true, 2);
+    w.t = 2 * DAY + 8 * HOUR;
+    autoBook(w);
+    expect(rows).toHaveLength(1);
+    const held = backhaulHeldFd(w, c);
+    expect(held).toBeGreaterThan(0);
+    // A copy: the same count, and its next look takes nothing more, as the original's.
+    const { w: r } = decodeWorld(encodeWorld(w), { cfg: w.cfg, net: w.net, feeds: w.feeds });
+    expect(backhaulHeldFd(r, r.companies[c.id - 1]!)).toBeCloseTo(held, 12);
+    w.t = r.t = 2 * DAY + 10 * HOUR;
+    autoBook(w);
+    autoBook(r);
+    expect(encodeWorld(r)).toBe(encodeWorld(w));
+    expect(loads.filter((l) => l.status !== "open")).toHaveLength(1);
+    // Stepped to its delivery: its figure stays on the load, and the company's count leaves it out.
+    const L = loads.find((l) => l.status !== "open")!;
+    for (const x of trucks) if (x.loadId !== L.id && x.nextLoadId !== L.id) x.backhaulRun = { hubs: [HOU, DAL], waitDays: 0 }; // the other truck takes nothing by the rule
+    for (let h = 0; h < 48 && L.status !== "delivered"; h++) stepHour(w);
+    expect(L.status).toBe("delivered");
+    expect(L.backhaulRiskFd).toBeGreaterThan(0);
+    let inHand = 0;
+    for (const x of trucks) for (const id of [x.loadId, x.nextLoadId]) if (id !== null && id !== undefined) inHand += w.loads.get(id)?.backhaulRiskFd ?? 0;
+    expect(backhaulHeldFd(w, c)).toBeCloseTo(inHand, 9);
+    expect(trucks.some((x) => x.loadId === L.id || x.nextLoadId === L.id)).toBe(false);
+  });
+});
+
 describe("dispatcher.backhaul, R3: a brokerage's load is never taken at a cash loss", () => {
   /** setUp's load, posted by an AI brokerage where `brokered`, else by its shipper; legCash as given. */
   function posted(brokered: boolean, legCash = true) {
@@ -965,6 +1079,46 @@ describe("dispatcher.backhaul: the log", () => {
       const e = dispatchLogOf(w, c.id).find((x) => x.kind === "book" && x.loadId === L.id)!;
       expect(withMark(e)).toBe(!over);
       expect(truck.backhaulRun !== undefined).toBe(!over);
+    }
+  });
+});
+
+describe("dispatcher.backhaul: what the lease holds toward the owner's truck, in the mark", () => {
+  it("a leased truck whose deposit is short: the mark keeps the hold at the rate, as the ledger holds it at delivery; an owned truck's keeps none", () => {
+    for (const leased of [true, false]) {
+      const w = world(cfgWith(true));
+      const c = formCompany(w, { name: "Mine", role: "carrier", homeHubId: "ATL", strategy: "test", orders: [], freePath: leased, human: true });
+      c.orders = [HOME, BIDS, floorOrder(true), { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 150 }];
+      c.firstHandBidDay = 0;
+      setCash(w, c, 400_000);
+      c.authority.since -= 400;
+      let truck: Truck;
+      if (leased) {
+        truck = w.trucksByCompany.get(c.id)![0]!;
+        truck.place = truck.targetPlace = PLACE_OF_HUB[DAL]!;
+        truck.hub = truck.targetHub = DAL;
+        expect(truck.lease).toBe("npc");
+        expect(truck.depositDueFd - truck.depositFd).toBeGreaterThan(1);
+      } else truck = truckAt(w, c, DAL, 0);
+      const L = load(w, DAL, HOU);
+      priceAt(L, 0.85 * cardBreakEvenAt(w, truck, L, teamOf(w, c), fuelPrice(w)));
+      w.t += HOUR; // between rounds
+      autoBook(w);
+      expect(L.truckId).toBe(truck.id);
+      const e = dispatchLogOf(w, c.id).find((x): x is Extract<DispatchLogEntry, { kind: "book" }> => x.kind === "book" && x.loadId === L.id)!;
+      const m = e.backhaul!;
+      expect(m).toBeDefined();
+      if (!leased) {
+        expect(m.heldFd).toBeUndefined();
+        continue;
+      }
+      const owed = truck.depositDueFd - truck.depositFd;
+      expect(m.heldFd).toBeCloseTo(Math.min(owed, e.rate * L.miles * w.cfg.freeEntry.leases.byValue.escrowShareOfPay), 9);
+      const before = truck.depositFd;
+      for (let h = 0; h < 72 && L.status !== "delivered"; h++) stepHour(w);
+      expect(L.status).toBe("delivered");
+      expect(L.clearedRate).toBeCloseTo(e.rate, 12);
+      expect(truck.depositFd - before).toBeCloseTo(m.heldFd!, 6);
     }
   });
 });

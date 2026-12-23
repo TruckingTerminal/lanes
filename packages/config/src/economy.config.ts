@@ -2590,8 +2590,10 @@ export const economyConfig = {
       // fuel with the climb weighted as the ledger weighs it, less the fleet, stake and lock discounts; the fuel tax on those
       // gallons (costs.fuelTax, charged at the month's close); maintenance billed at the shop where it is settled
       // (businesses.ts billService: the company's own shop, another's markup, the maintenance manager's cut) with its sales
-      // tax; expected repairs at road service's price with their sales tax; the tolls the ledger posts; and the drivers'
-      // pay that leaves the company. With it, cashCostsFd (so cashBreakEven, loadCash and the backhaul rule) and
+      // tax; expected repairs at road service's price with their sales tax; the tolls the ledger posts; the drivers' pay
+      // that leaves the company; and the idling at the leg's nights and a loaded reefer's unit at those nights and at the
+      // receiver's gate, with their fuel tax (trips.ts loadStops, emptyRunStops: the truck's hours run forward as windows.ts
+      // Run plans them). With it, cashCostsFd (so cashBreakEven, loadCash and the backhaul rule) and
       // trips.ts emptyRunCost's cashFd read it; off, as before. Optional in the type, so a config written before it reads
       // as off.
       ...({ legCash: { enabled: false } } as { legCash?: { enabled: boolean } }),
@@ -2913,8 +2915,15 @@ export const economyConfig = {
     // stand-in, at the opening and later, takes the trailer whose share of the companies' trucks in service is furthest
     // under its share of the freight the open cities' shippers post (demand.ts hubDemandPerRound, today), on the NPC lease
     // with the lessor's trailer of that kind, and its first owned truck keeps that trailer. The shared world has no
-    // stand-ins, so none of these touch it.
-    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false, standInTrailers: "van" as "van" | "mix" },
+    // stand-ins, so none of these touch it. `standInCashFloor` (optional in the type; false): with dispatcher.limits.cashFloor
+    // on, a stand-in's dispatcher puts its truck on the cash basis as a person's company's does (engine dispatcherLimits.ts
+    // standInCashOn, read where limitsOn decides it: dispatcherFloorBasis, the bids, the look and the backhaul rule's
+    // reading), its hours without a load read on the idle clock its desperation reads (Truck.idleSinceT); false, a stand-in
+    // prices on the card's break-even as every AI company does. `standInLeasesAgain` (optional in the type; false): a stand-in
+    // with no truck and none on order (as its loan's truck seized leaves it) takes the free path's NPC lease again on its
+    // trailer (Company.leaseTrailer), where the engine allows it (capacity.ts leaseAgain), else winds down and leaves the
+    // market; false, it stays with no truck.
+    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false, standInTrailers: "van" as "van" | "mix", ...({ standInCashFloor: false, standInLeasesAgain: false } as { standInCashFloor?: boolean; standInLeasesAgain?: boolean }) },
   },
 
   // The hub card's season line (studio/reviews/economy-first-board.md): this block only feeds the hub card, never the sim.

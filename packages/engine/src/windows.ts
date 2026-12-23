@@ -445,6 +445,16 @@ export class Run {
   ) {}
 
   /**
+   * The nights the run stands for its day's or its week's hours, as trips.ts moveTrucks charges a night (sites.ts
+   * parkForTheNight): a stand from the minute the hours run out that lasts past the end of that hour, once a shift (a stand
+   * before the run first drives is not counted when the truck's night for its shift is already charged: Truck.restShiftT
+   * at its shiftStartT). Stops (Run.stop) are not nights. Read by trips.ts loadStops; it changes no time.
+   */
+  nights = 0;
+  /** The truck's night for its shift already charged, until the run drives, stops as long as a rest or stands once. */
+  private charged = false;
+
+  /**
    * From now: the day's hours left read without opening a new duty day (dutyResetAt), a fresh day once it has reset.
    * `fromArrival`: windows.marginFromArrival for this plan (the page's sheet asks for it whatever the switch).
    */
@@ -466,7 +476,9 @@ export class Run {
     // drivingMinutesLeft gives them back; only on a legal log, which the weekly clock binds (a falsified one drives through).
     const spent = cycleLeft <= 1e-9 && truck.cycleLastT !== undefined && w.cfg.windows?.restUntilReset === true && company !== undefined && limitsOn(w, company) && drivingLimitMin(w, truck, company) <= limit;
     const restartT = spent ? truck.cycleLastT! + hos.restartHours * MINUTES_PER_HOUR : null;
-    return new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual, known, restartT, spent ? (fresh ? w.t : reset) : null);
+    const run = new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual, known, restartT, spent ? (fresh ? w.t : reset) : null);
+    run.charged = truck.restShiftT !== null && truck.restShiftT === truck.shiftStartT;
+    return run;
   }
 
   /**
@@ -491,7 +503,16 @@ export class Run {
   }
 
   copy(): Run {
-    return new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual, this.reset, this.restartT, this.resetsFrom);
+    const run = new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual, this.reset, this.restartT, this.resetsFrom);
+    run.nights = this.nights;
+    run.charged = this.charged;
+    return run;
+  }
+
+  /** A stand for the hours that began at `from` and ends now: a night (Run.nights) when it lasts past the end of that hour. */
+  private night(from: number): void {
+    if (!this.charged && this.t >= Math.floor(from / MINUTES_PER_HOUR) * MINUTES_PER_HOUR + MINUTES_PER_HOUR) this.nights++;
+    this.charged = false;
   }
 
   /**
@@ -533,6 +554,7 @@ export class Run {
     if (min >= this.rest) {
       this.left = this.limit;
       this.shift = 0;
+      this.charged = false;
     }
     if (min >= this.restart) this.cycleLeft = this.cycleFull;
     this.resetReached(); // windows.restUntilReset: a stop that reaches the known reset
@@ -552,13 +574,17 @@ export class Run {
       if (this.cycleLeft <= 1e-9 && this.restartT !== null) {
         // windows.restUntilReset: the week spent before the run has driven, the truck stands until its weekly hours come
         // back (Run.weekBack), as moveTrucks sets out then.
+        const from = this.t;
         if (this.t < this.restartT) this.t = Run.weekBack(this.w, this.restartT, this.resetsFrom).t;
+        this.night(from);
         this.weekBackAt(this.t);
         continue;
       }
       if (this.cycleLeft <= 1e-9) {
         // The week's hours are spent: a restart, which gives the day's hours back too.
+        const from = this.t;
         this.t += this.restart;
+        this.night(from);
         this.cycleLeft = this.cycleFull;
         this.left = this.limit;
         this.shift = 0;
@@ -567,8 +593,10 @@ export class Run {
       if (this.left <= 1e-9) {
         // windows.restUntilReset: out of hours before the run has driven, the truck stands until its known reset (trips.ts
         // moveTrucks: off duty until dutyResetAt, rolling on from there); else a whole rest from here.
+        const from = this.t;
         if (this.reset !== null) this.t = Math.max(this.t, this.reset);
         else this.t += this.rest;
+        this.night(from);
         this.left = this.limit;
         this.shift = 0;
         this.reset = null;
@@ -590,6 +618,7 @@ export class Run {
         this.reset = null;
         this.restartT = null;
         this.resetsFrom = null;
+        this.charged = false;
       }
       if (breakDue) this.t += hos.breakMinutes;
       else if (ends) this.left = 0;

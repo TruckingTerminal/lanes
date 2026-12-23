@@ -48,6 +48,27 @@ export function leaseTruck(w: World, c: Company, trailer: Equipment): string | n
   return null;
 }
 
+/**
+ * The free path's NPC lease taken again (population.humansOnly.standInLeasesAgain, read by the agents for a test world's
+ * stand-in): a Workhorse and the company's lease trailer (Company.leaseTrailer; a dry van when absent), for a carrier with
+ * no truck and none on order, its deposit held back from pay as formCompany holds a newcomer's. Refused in liquidation,
+ * winding down or retired, with the authority revoked, or with no room under the truck cap or the fees' limit.
+ */
+export function leaseAgain(w: World, c: Company): string | null {
+  if (c.role !== "carrier") return "only carriers run trucks in Phase 0";
+  if (c.liquidatingSince !== null) return "in liquidation";
+  if (c.windingDownDay !== undefined || c.retiredDay !== undefined) return "leaving the market";
+  if (c.authority.status === "revoked") return "the authority is revoked";
+  if ((w.trucksByCompany.get(c.id) ?? []).length > 0 || ordersOf(w, c.id).length > 0) return "the company has a truck";
+  const feeLimit = feeTruckRefusal(w, c);
+  if (feeLimit) return feeLimit;
+  if (truckCap(w, c, false) < 1) return "company truck cap";
+  const t = createTruck(w, c, "npc", "workhorse", c.leaseTrailer ?? "van");
+  const byValue = w.cfg.freeEntry.leases.byValue;
+  if (byValue.enabled) t.depositDueFd = byValue.depositShare * leaseValueFd(w.cfg, t);
+  return null;
+}
+
 /** Hands a leased truck back: idle at a hub, past the minimum term (waived in liquidation). */
 export function returnLease(w: World, c: Company, truck: Truck): string | null {
   if (truck.companyId !== c.id || truck.lease !== "lessor") return "not a truck you lease";

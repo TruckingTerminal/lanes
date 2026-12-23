@@ -90,6 +90,13 @@ export function nextOpen(w: World, t: number, h: DockHours): number {
   return t;
 }
 
+/** The slot setSlot gives an appointment load for an arrival estimate `etaT`; 0 for any other load or with docks off. Reads only. */
+export function slotAt(w: World, load: Load, etaT: number): number {
+  const k = w.cfg.docks;
+  if (!k.enabled || dockRule(w, load) !== "appointment") return 0;
+  return Math.min(load.appointmentT, Math.ceil((etaT + k.appointment.leadMinutes) / 60) * 60);
+}
+
 /** An appointment load's slot, set at booking: the arrival estimate plus the lead, on the hour, never after the shipper's appointment; due at the slot's grace. */
 export function setSlot(w: World, load: Load, etaT: number): void {
   const k = w.cfg.docks;
@@ -97,9 +104,8 @@ export function setSlot(w: World, load: Load, etaT: number): void {
     load.slotT = 0;
     return;
   }
-  const a = k.appointment;
-  load.slotT = Math.min(load.appointmentT, Math.ceil((etaT + a.leadMinutes) / 60) * 60);
-  load.dueT = load.slotT + a.graceMinutes;
+  load.slotT = slotAt(w, load, etaT);
+  load.dueT = load.slotT + k.appointment.graceMinutes;
 }
 
 /** At the shipper: appointment freight loads at any hour; first come, first served waits for the dock to open. */

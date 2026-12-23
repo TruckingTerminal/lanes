@@ -6,8 +6,8 @@ import { scaleDiscount } from "./scale.js";
 import { endOfLife } from "./assets.js";
 import { addTrailerMiles } from "./trailers.js";
 import { COMMODITIES, dcos, dexp, greatCircleMiles, NO_TERRAIN, routeTerrain, type Route } from "@lanes/data";
-import { deliveryWait, detentionMinutes, pickupWait, setSlot } from "./docks.js";
-import { afterBreakdown, claimOn, noShow, onTimeBy, whenLabel, windowsOn } from "./windows.js";
+import { deliveryWait, detentionMinutes, pickupWait, setSlot, slotAt } from "./docks.js";
+import { afterBreakdown, claimOn, noShow, onTimeBy, Run, whenLabel, windowsOn } from "./windows.js";
 import { swapAtIdle } from "./dealer.js";
 import { dockPriority, standingDelivered, standingTerms } from "./standing.js";
 import { flatbedDamage, reeferUnit } from "./equipment.js";
@@ -76,20 +76,7 @@ function payDetention(w: World, load: Load, carrier: Company): number {
  */
 export function startJob(w: World, truck: Truck, load: Load, deadheadMi: number): void {
   const { cfg } = w;
-  // Due = the HOS schedule (11 driving hours, then off until the 24-hour duty day
-  // resets) + worst-case loading and unloading + slack. A long breakdown makes it late.
-  // A hot load's window assumes 15 driving hours a day and little slack: a solo driver makes it only on falsified logs.
-  // Driving time follows the roads: interstates are quicker than two-lane highways.
-  const perDay = load.hot > 0 ? cfg.safety.hotLoads.hoursPerDay : cfg.hos.drivingHoursPerDay;
-  const drivingH = (deadheadMi > 0 ? placeHours(w, truck.place, load.originPlace) : 0) + load.routeHours;
-  // Full rest days before the last driving day: a run of exactly one day's driving has none.
-  const fullDays = Math.max(0, Math.ceil(drivingH / perDay) - 1);
-  const transitMin = (fullDays * cfg.hos.dutyDayHours + (drivingH - fullDays * perDay)) * 60;
-  const ops = cfg.equipmentOps;
-  const dwellMin = cfg.dwell.loadMinutes[1] + cfg.dwell.unloadMinutes[1] + (ops.enabled && load.equipment === "flatbed" ? ops.flatbedSecureMinutes[1] + ops.flatbedUntarpMinutes[1] : 0);
-  // Delivery windows: a truck at the shipper before the load is ready waits for it (startLoading), so the schedule
-  // counts from then.
-  const start = load.readyT !== undefined ? Math.max(w.t, load.readyT - (deadheadMi > 0 ? placeHours(w, truck.place, load.originPlace) * 60 : 0)) : w.t;
+  const { start, transitMin, dwellMin } = jobSchedule(w, truck.place, load, deadheadMi, w.t);
   // Due by the HOS schedule, and never after the shipper's appointment.
   load.dueT = Math.min(load.appointmentT, start + transitMin + dwellMin + (load.hot > 0 ? cfg.safety.hotLoads.slackMinutes : cfg.freight.deliverySlackMinutes));
   // Appointment freight (docks.ts): a delivery slot on the hour after the arrival estimate, due at its grace.
@@ -107,6 +94,26 @@ export function startJob(w: World, truck: Truck, load: Load, deadheadMi: number)
     truck.targetPlace = load.originPlace;
     truck.remainingMi = placeLegMiles(w, truck.place, load.originPlace); // the bid's estimate, now the road's own figure
   }
+}
+
+/**
+ * startJob's schedule for a load taken at `now` by a truck at `place`, `deadheadMi` from the pickup: the HOS schedule (11
+ * driving hours, then off until the 24-hour duty day resets; a hot load's window assumes 15 driving hours a day, which a
+ * solo driver makes only on falsified logs) over the roads' hours (`transitMin`), the worst-case loading and unloading
+ * (`dwellMin`), and the minute it counts from (`start`: delivery windows, a truck at the shipper before the load is ready
+ * waits for it, startLoading). Reads only.
+ */
+export function jobSchedule(w: World, place: number, load: Load, deadheadMi: number, now: number): { start: number; transitMin: number; dwellMin: number } {
+  const { cfg } = w;
+  const perDay = load.hot > 0 ? cfg.safety.hotLoads.hoursPerDay : cfg.hos.drivingHoursPerDay;
+  const drivingH = (deadheadMi > 0 ? placeHours(w, place, load.originPlace) : 0) + load.routeHours;
+  // Full rest days before the last driving day: a run of exactly one day's driving has none.
+  const fullDays = Math.max(0, Math.ceil(drivingH / perDay) - 1);
+  const transitMin = (fullDays * cfg.hos.dutyDayHours + (drivingH - fullDays * perDay)) * 60;
+  const ops = cfg.equipmentOps;
+  const dwellMin = cfg.dwell.loadMinutes[1] + cfg.dwell.unloadMinutes[1] + (ops.enabled && load.equipment === "flatbed" ? ops.flatbedSecureMinutes[1] + ops.flatbedUntarpMinutes[1] : 0);
+  const start = load.readyT !== undefined ? Math.max(now, load.readyT - (deadheadMi > 0 ? placeHours(w, place, load.originPlace) * 60 : 0)) : now;
+  return { start, transitMin, dwellMin };
 }
 
 /**
@@ -820,7 +827,8 @@ export function nearestTown(w: World, truck: Truck): { place: number; offMi: num
  * and the tolls: no maintenance, no climb, no fleet or stake discount, no shop markup or sales tax, and the owner's draw
  * not taken off. So the two differ by all of those: for an owner who drives `cashFd` is usually the smaller (the pay
  * stays in the company), and for a hired driver usually the larger (the maintenance and the climb, less the discounts).
- * The run test's cash cap (truckSits.ts payingMoves.fails) reads `cashFd`.
+ * The run test's cash cap (truckSits.ts payingMoves.fails) reads `cashFd`. With dispatcher.limits.legCash on, `cashFd` is
+ * legCash's reading of the run, the fuel tax, the expected repairs and the idling at its nights (emptyRunStops) with it.
  */
 export function emptyRunCost(w: World, truck: Truck, fromHub: number, toHub: number): { mi: number; hours: number; costFd: number; cashFd: number; parts: { fuel: number; wages: number; tolls: number } } {
   const here = fromHub === truck.hub;
@@ -834,20 +842,25 @@ export function emptyRunCost(w: World, truck: Truck, fromHub: number, toHub: num
   const parts = { fuel: run.fuel, wages: run.wages, tolls: here ? placeToll(w, from, to) : hubToll(w, fromHub, toHub) };
   const route = here ? (from === to ? null : placeRoute(w, from, to)) : hubRoute(w, fromHub, toHub);
   const billHub = here ? truck.hub : fromHub;
-  // dispatcher.limits.legCash: the run as the ledger posts it (legCash), the fuel tax and the expected repairs with it.
-  const cashFd = w.cfg.dispatcher.limits.legCash?.enabled === true ? legCash(w, truck, { emptyMi: mi, loadedMi: 0, route, legMi: mi, billHub }).totalFd : emptyRunCash(w, truck, billHub, mi, route);
+  // dispatcher.limits.legCash: the run as the ledger posts it (legCash), the fuel tax, the expected repairs and the nights'
+  // idling with it.
+  const cashFd = w.cfg.dispatcher.limits.legCash?.enabled === true ? legCash(w, truck, { emptyMi: mi, loadedMi: 0, route, legMi: mi, billHub, stops: emptyRunStops(w, truck, hours, mi) }).totalFd : emptyRunCash(w, truck, billHub, mi, route);
   return { mi, hours, costFd: parts.fuel + parts.wages + parts.tolls, cashFd, parts };
 }
 
 /**
  * What a leg takes from its company's cash as the ledger posts it (legCash), FD, in parts: the fuel (`fuelFd`, the climb's
- * too, less the fleet, stake and lock discounts) and its gallons; the fuel tax on those gallons (`fuelTaxFd`, costs.fuelTax,
- * charged at the month's close); the maintenance billed at the settling market's shop with its sales tax
- * (`maintenanceFd`); the expected repairs (`repairsFd`); the tolls (`tollsFd`); the drivers' pay that leaves the company
- * (`wagesFd`) and the owner's own pay, which stays (`drawFd`, economics.ts ownerDrawFd); `totalFd`, all but the draw.
+ * too, less the fleet, stake and lock discounts); the idling at the leg's nights (`idleFuelFd`, sites.ts parkForTheNight)
+ * and a loaded reefer's unit parked (`reeferFuelFd`, equipment.ts reeferUnit), less the stake and lock discounts; the
+ * gallons of all three; the fuel tax on those gallons (`fuelTaxFd`, costs.fuelTax, charged at the month's close); the
+ * maintenance billed at the settling market's shop with its sales tax (`maintenanceFd`); the expected repairs
+ * (`repairsFd`); the tolls (`tollsFd`); the drivers' pay that leaves the company (`wagesFd`) and the owner's own pay, which
+ * stays (`drawFd`, economics.ts ownerDrawFd); `totalFd`, all but the draw.
  */
 export interface LegCash {
   fuelFd: number;
+  idleFuelFd: number;
+  reeferFuelFd: number;
   gallons: number;
   fuelTaxFd: number;
   maintenanceFd: number;
@@ -871,6 +884,20 @@ export interface LegSpec {
   legMi: number;
   pickupRoute?: Route | null;
   billHub: number;
+  /** The leg's nights and a loaded reefer's parked minutes (LegStops; trips.ts loadStops, emptyRunStops); absent, none. */
+  stops?: LegStops;
+}
+
+/**
+ * What a leg stands still for that the ledger charges: the nights it stands for its hours (`nights`, sites.ts
+ * parkForTheNight's idling, each night once), those of them with the load aboard (`loadedNights`, a reefer's unit runs
+ * equipmentOps.nightHours of each), and the minutes it waits at the receiver's gate with the load aboard (`gateMin`, a
+ * reefer's unit runs through them: docks.ts deliveryWait).
+ */
+export interface LegStops {
+  nights: number;
+  loadedNights: number;
+  gateMin: number;
 }
 
 /** A truck as legCash reads it: the spec, and where it has them its company, its drivers, its place and its upgrades. */
@@ -887,9 +914,11 @@ export type LegTruck = TruckSpec & Partial<Pick<Truck, "companyId" | "driverId" 
  * expectedRepairPerMile (0 for a truck not owned) × the maintenance manager's cut of the breakdown odds × each leg's
  * miles at its grades' odds (roads.terrain breakdownPerMountainShare), at road service's price with no shop in reach
  * (businesses.roadService.npcMarkup, list with businesses off) with the sales tax. The tolls: the leg driven last's, the
- * share these miles cover (beginLeg, payTripCosts). The drivers' pay less the owner's draw. Fuel bought at the company's
- * own station or truck stop leaves it the margin, and a shop in reach of a breakdown may come out cheaper than road
- * service; this takes off neither.
+ * share these miles cover (beginLeg, payTripCosts). The drivers' pay less the owner's draw. With `leg.stops`: the idling
+ * at the leg's nights and a loaded reefer's unit parked (LegStops), the gallons with the rest. Fuel bought at the
+ * company's own station or truck stop leaves it the margin, and a shop in reach of a breakdown may come out cheaper than
+ * road service; this takes off neither. A night at a player's truck stop (its idling multiplier and its price), a night in
+ * a town's detour, a shoulder's ticket and a flatbed's damage claim are not read.
  */
 export function legCash(w: World, truck: LegTruck, leg: LegSpec, price: number = fuelPrice(w)): LegCash {
   const cfg = w.cfg;
@@ -907,7 +936,15 @@ export function legCash(w: World, truck: LegTruck, leg: LegSpec, price: number =
   const lock = (gross: number, tiered: number): number => (c && locksOn(w) ? gross - peekDiscount(w, c, gross) : tiered);
   const gross = cost.fuel + climbGal * price;
   const fuelFd = lock(gross * (1 - scale), gross * keep * (1 - scale));
-  const gallons = cost.gallons + climbGal;
+  // The leg's nights (sites.ts parkForTheNight: idleFuelGalPerDay, half with an APU, at a rest area or on the shoulder) and
+  // a loaded reefer's unit at those nights and at the receiver's gate (equipment.ts reeferUnit), at `price` less the stake
+  // discount (lockCost), no fleet discount.
+  const st = leg.stops;
+  const idleGal = st ? st.nights * cfg.costs.idleFuelGalPerDay * (truck.mods?.apu ? 0.5 : 1) : 0;
+  const reeferGal = st && ops.enabled && truck.trailer === "reefer" ? ((st.loadedNights * ops.nightHours * MINUTES_PER_HOUR + st.gateMin) / MINUTES_PER_HOUR) * ops.reeferUnitGalPerHour : 0;
+  const idleFuelFd = idleGal > 0 ? lock(idleGal * price, idleGal * price * keep) : 0;
+  const reeferFuelFd = reeferGal > 0 ? lock(reeferGal * price, reeferGal * price * keep) : 0;
+  const gallons = cost.gallons + climbGal + idleGal + reeferGal;
   const fuelTaxFd = cfg.costs.fuelTax.enabled ? gallons * cfg.costs.fuelTax.perGal : 0;
   const mgr = c ? managerMaintenanceMult(w, c) : 1;
   const listFd = lock(cost.maintenance * mgr, cost.maintenance * keep * mgr);
@@ -931,19 +968,59 @@ export function legCash(w: World, truck: LegTruck, leg: LegSpec, price: number =
   const tollsFd = leg.route && leg.route.miles > 0 && leg.legMi > 0 ? leg.route.tollFd * Math.min(1, leg.legMi / leg.route.miles) * Math.min(1, driven / leg.legMi) : 0;
   const drawFd = Math.min(cost.wages, ownerDrawFd(w, { driverId: truck.driverId ?? 0, coDriverId: truck.coDriverId ?? 0, wagePerMile: truck.wagePerMile, trailer: truck.trailer }, driven));
   const wagesFd = cost.wages - drawFd;
-  return { fuelFd, gallons, fuelTaxFd, maintenanceFd, repairsFd, tollsFd, wagesFd, drawFd, totalFd: fuelFd + fuelTaxFd + maintenanceFd + repairsFd + tollsFd + wagesFd };
+  return { fuelFd, idleFuelFd, reeferFuelFd, gallons, fuelTaxFd, maintenanceFd, repairsFd, tollsFd, wagesFd, drawFd, totalFd: fuelFd + idleFuelFd + reeferFuelFd + fuelTaxFd + maintenanceFd + repairsFd + tollsFd + wagesFd };
 }
 
 /**
  * A load as the ledger settles it (legCash): the empty run of `dhMi` from where the truck stands (`truck.place`) to the
  * pickup and the loaded miles, settled together at delivery with the maintenance billed at the load's origin; the loaded
  * leg is the load's route between its places, `load.miles` long. The ledger posts the climb and the tolls of the leg
- * driven last, so the empty leg's own tolls and climb are not in it.
+ * driven last, so the empty leg's own tolls and climb are not in it. For a truck of the fleet (or a plan's copy of one), the
+ * nights and a reefer's parked minutes as loadStops reads them.
  */
 export function loadLegCash(w: World, truck: LegTruck, load: Load, dhMi: number, price: number = fuelPrice(w)): LegCash {
   const route = placeRoute(w, load.originPlace, load.destPlace);
   const pickupRoute = truck.place !== undefined && dhMi > 0 && truck.place !== load.originPlace ? placeRoute(w, truck.place, load.originPlace) : null;
-  return legCash(w, truck, { emptyMi: dhMi, loadedMi: load.miles, route, legMi: load.miles, pickupRoute, billHub: load.origin }, price);
+  const stops = hasClocks(truck) ? loadStops(w, truck, load, dhMi) : undefined;
+  return legCash(w, truck, { emptyMi: dhMi, loadedMi: load.miles, route, legMi: load.miles, pickupRoute, billHub: load.origin, ...(stops ? { stops } : {}) }, price);
+}
+
+/** A truck legCash's callers pass with its hours' clocks and place (a truck of the fleet, or windows.ts dispatchPlan's copy). */
+const hasClocks = (t: LegTruck): t is Truck => typeof (t as Partial<Truck>).shiftDrivenMin === "number" && typeof (t as Partial<Truck>).id === "number" && t.place !== undefined;
+
+/**
+ * What a load taken now stands still for (LegStops), read from the truck's hours as windows.ts Run plans them with the
+ * dwells and a missed slot's wait at the middle of their ranges and no planning margin: the empty run to the pickup when
+ * the truck is not there (`dhMi` over 0), then the haul (the waits for the ready time and the dock, the loading, the
+ * loaded drive). `nights`: the run's nights (Run.nights) on both legs; `loadedNights`: those on the haul. `gateMin`, for
+ * appointment freight with docks on and a reefer: the wait at the receiver docks.ts deliveryWait gives at the run's
+ * arrival, against the slot startJob would set from now (jobSchedule, docks.ts slotAt), or the load's own where the truck
+ * holds it. Reads only.
+ */
+export function loadStops(w: World, truck: Truck, load: Load, dhMi: number): LegStops {
+  const run = Run.start(w, truck, false, true);
+  if (dhMi > 0 && truck.place !== load.originPlace) run.leg(truck.place, load.originPlace);
+  const empty = run.nights;
+  const { arrive } = run.haul(load);
+  const loadedNights = run.nights - empty;
+  let gateMin = 0;
+  const k = w.cfg.docks;
+  if (w.cfg.equipmentOps.enabled && truck.trailer === "reefer" && k.enabled) {
+    const own = load.truckId === truck.id && load.slotT > 0;
+    const plan = own ? null : jobSchedule(w, truck.place, load, dhMi, w.t);
+    const slot = plan ? slotAt(w, load, plan.start + plan.transitMin + plan.dwellMin) : load.slotT;
+    const a = k.appointment;
+    if (slot > 0 && arrive < slot - a.earlyMinutes) gateMin = slot - a.earlyMinutes - arrive;
+    else if (slot > 0 && arrive > slot + a.graceMinutes) gateMin = ((a.nextSlotHours[0] + a.nextSlotHours[1]) / 2) * MINUTES_PER_HOUR;
+  }
+  return { nights: run.nights, loadedNights, gateMin };
+}
+
+/** The nights an empty run of `mi` miles over `hours` of the road stands for, from the truck's hours now (Run.nights). Reads only. */
+export function emptyRunStops(w: World, truck: Truck, hours: number, mi: number): LegStops {
+  const run = Run.start(w, truck, false, true);
+  run.drive(hours * MINUTES_PER_HOUR, mi);
+  return { nights: run.nights, loadedNights: 0, gateMin: 0 };
 }
 
 /**
@@ -1173,6 +1250,17 @@ export function payLeaseShare(w: World, truck: Truck, carrierAcct: string, paid:
     truck.depositFd += hold;
   }
   return lease;
+}
+
+/**
+ * What a leased truck's lease would hold toward the deposit (freeEntry.leases.byValue, payLeaseShare's hold) from a
+ * load's pay `paidFd`: escrowShareOfPay of it, at most what the deposit still lacks, while it lacks more than 0.005 FD; 0
+ * for an owned truck and for no pay. Reads only.
+ */
+export function leaseHoldFd(w: World, truck: Pick<Truck, "lease" | "depositDueFd" | "depositFd">, paidFd: number): number {
+  const owed = truck.depositDueFd - truck.depositFd;
+  if (truck.lease === "owned" || owed <= 0.005 || paidFd <= 0) return 0;
+  return Math.min(owed, paidFd * w.cfg.freeEntry.leases.byValue.escrowShareOfPay);
 }
 
 /** The free tier "spendOnly": after launch the free path's earnings on its NPC lease are spend-only until a truck is owned. */

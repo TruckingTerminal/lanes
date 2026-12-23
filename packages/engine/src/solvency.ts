@@ -487,7 +487,8 @@ export function restart(w: World, c: Company, keepDebts = false): void {
   c.weeklySpend = [];
   c.orders = c.suspendedOrders;
   c.suspendedOrders = [];
-  // A fresh start: no record to trade on, and carriers go back to the NPC lease.
+  // A fresh start: no record to trade on, and carriers go back to the NPC lease, of the trailer the company's free path
+  // started on (Company.leaseTrailer; a dry van when absent).
   c.reputation = w.cfg.reputation.start;
   c.delivered = 0;
   c.onTime = 0;
@@ -495,7 +496,7 @@ export function restart(w: World, c: Company, keepDebts = false): void {
   if (c.failed !== undefined) c.failed = 0;
   repRestart(w, c); // reputation.threeParts: experience starts over; the dated service failures stay (the red team's R2)
   const fleet = w.trucksByCompany.get(c.id)!;
-  if (c.role === "carrier" && !fleet.some((t) => t.lease === "npc")) createTruck(w, c, "npc", "workhorse", "van");
+  if (c.role === "carrier" && !fleet.some((t) => t.lease === "npc")) createTruck(w, c, "npc", "workhorse", c.leaseTrailer ?? "van");
   if (fully) {
     // insolvency.windUpSettlesFully: the NPC lease's deposit starts again from nothing, held back from pay as for a
     // newcomer (world.ts formCompany; trips.ts payLeaseShare).

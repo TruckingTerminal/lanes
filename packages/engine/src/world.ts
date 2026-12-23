@@ -921,6 +921,7 @@ export function formCompany(w: World, c: NewCompany): Company {
   if (c.role === "carrier" && c.freePath) {
     // A stand-in on standInTrailers "mix" leases the lessor's trailer of its kind (addTruck holds every other NPC lease to a dry van).
     const starter = c.trailer !== undefined && c.trailer !== "van" ? createTruck(w, company, "npc", "workhorse", c.trailer) : addTruck(w, company, "npc", "workhorse", "van");
+    if (c.trailer !== undefined && c.trailer !== "van") company.leaseTrailer = c.trailer; // the lease a restart goes back to (solvency.ts restart)
     // A lease priced by value: the deposit is held back from the first settlements (trips.ts).
     if (w.cfg.freeEntry.leases.byValue.enabled) starter.depositDueFd = w.cfg.freeEntry.leases.byValue.depositShare * leaseValueFd(w.cfg, starter);
   }

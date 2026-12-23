@@ -226,6 +226,12 @@ export interface Company {
    * (brokerage.ts playerLoadBlock). Absent otherwise.
    */
   standIn?: true;
+  /**
+   * The trailer of the free path's NPC lease when it is not a dry van (world.ts formCompany's `trailer`: a test world's
+   * stand-in on population.humansOnly.standInTrailers "mix"). The lease the company goes back to at a restart after a wind-up
+   * (solvency.ts restart) is of this trailer. Absent: a dry van.
+   */
+  leaseTrailer?: Equipment;
   /** businesses.parking.stopInTown: the company's night choice when no site is in reach ("town"); absent, the shoulder. */
   nightStop?: "town";
   /** Started on the free NPC-lease path (§Roles — carrier free start). */
@@ -1262,6 +1268,13 @@ export interface Load {
    * release it (at the early share, `fd`) or keep it (windows.ts afterBreakdown). Unanswered, the close makes it a no-show.
    */
   releaseAsk?: { truckId: number; fd: number; t: number };
+  /**
+   * dispatcher.backhaul: what the load, taken by the backhaul rule under its truck's ordinary floor, takes from its
+   * carrier's cash at the rate taken (standingOrders.ts backhaulRiskFd of its mark), written when it is taken
+   * (noteBackhaulTaken) where that is over 0. The rule's cash bound counts it while the load is the truck's in hand or
+   * booked ahead (backhaulHeldFd). Absent for any other load, and taken off when the load is taken without a mark.
+   */
+  backhaulRiskFd?: number;
   /** Batch 4: posted for pickup the same day, with windows.sameDayPremium on its reference. */
   sameDay?: true;
   /**
@@ -1352,6 +1365,12 @@ export interface BackhaulMark {
   savedDays: number;
   emptyRunFd: number;
   cashFd: number;
+  /**
+   * What the truck's lease holds of the load's pay at the rate toward the deposit on the owner's own truck
+   * (freeEntry.leases.byValue; trips.ts leaseHoldFd, the hold payLeaseShare takes at delivery), as the truck stood when
+   * the mark was made. Absent where the lease holds none (an owned truck, a deposit already whole).
+   */
+  heldFd?: number;
 }
 
 export interface Facility {

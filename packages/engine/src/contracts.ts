@@ -621,12 +621,13 @@ export function acceptTender(w: World, company: Company, load: Load, truck: Truc
  * region or nearer home (rule 3), and only at a rate at or over the floor on the card's break-even for that truck (rules 1
  * and 2); `breakEven` is that figure, for the log. dispatcher.backhaul, where the rule binds such a company: no cheap way
  * out read; a free truck takes a tender under its ordinary floor that saves it waiting down to the rule's least
- * (standingOrders.ts backhaulFloorOf), and `backhaul` is then the mark of the tender (backhaulMarkOf). `risk`: what the
- * tenders taken so far by the rule would take from each company's cash (backhaulRiskFd), by company id, which the rule's
- * cash bound takes off the share it allows; the tenders it takes add to it.
+ * (standingOrders.ts backhaulFloorOf), and `backhaul` is then the mark of the tender (backhaulMarkOf). What the tenders
+ * taken so far in the pass by the rule would take from each company's cash (backhaulRiskFd) is taken off the share the
+ * rule's cash bound allows, after what the rule's loads in hand take (backhaulHeldFd).
  */
-export function autoTenders(w: World, risk: Map<number, number> = new Map()): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] {
+export function autoTenders(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] {
   const out: { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] = [];
+  const risk = new Map<number, number>();
   const taken = new Set<number>();
   for (const load of w.loads.values()) {
     if (load.tenderedTo === 0 || load.status !== "open") continue;

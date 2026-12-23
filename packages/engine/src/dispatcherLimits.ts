@@ -38,6 +38,16 @@ export const MANUAL_BID_MAX_DEADHEAD_MI = 300;
 export const limitsOn = (w: World, c: Company): boolean => w.cfg.dispatcher.limits.enabled && c.human;
 
 /**
+ * population.humansOnly.standInCashFloor: a test world's stand-in (Company.standIn) is a company the cash floor
+ * (dispatcher.limits.cashFloor) binds, as a person's company is (its hours read on its idle clock, standingOrders.ts
+ * idleHoursOf); false with the setting off or absent, and for every other company.
+ */
+export const standInCashOn = (w: World, c: Company): boolean => w.cfg.population.humansOnly?.standInCashFloor === true && c.standIn === true && !c.human;
+
+/** The companies dispatcher.limits.cashFloor may put on the cash basis: those the limits bind (limitsOn), and standInCashOn's. */
+export const cashLimitsOn = (w: World, c: Company): boolean => limitsOn(w, c) || standInCashOn(w, c);
+
+/**
  * dispatcher.limits.bookNowFirst (the director's ruling 1 of 2026-12-11): the switch on, for a company the limits bind
  * (limitsOn). Never true for an AI company.
  */
