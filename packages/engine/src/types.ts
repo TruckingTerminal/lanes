@@ -1463,6 +1463,8 @@ export interface Listing {
   /** Weekly price cut while unsold. */
   stepFd: number;
   status: "open" | "sold" | "withdrawn" | "returned";
+  /** token.fees: the ask it was listed at (written only with the fees on). */
+  startAskFd?: number;
 }
 
 /** The Equipment Finance pool: depositors' shares against cash plus what borrowers owe. */
@@ -1584,6 +1586,8 @@ export type Action =
   /** The bridge (token.bridge): takes back the withdrawals still waiting, for the cancel burn. */
   | { type: "cancel_withdrawal" }
   | { type: "sell_fd"; fd: number }
+  /** token.fees (fees.ts payFee): pay what is due, in dollars or FD; `file`: file authority (the authority fee with its interest and any bill due); `prepayWeeks`: whole weeks paid ahead. */
+  | { type: "pay_fee"; in: "usd" | "fd"; file?: boolean; prepayWeeks?: number }
   | { type: "stake_fd"; fd: number; months?: number; roll?: boolean }
   | { type: "unstake_fd"; fd: number; instant: boolean; breakLocks?: boolean }
   | { type: "deposit_pool"; line: PoolLine; amountFd: number }

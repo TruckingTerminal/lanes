@@ -6,6 +6,7 @@ import type { EconomyConfig, Equipment } from "@lanes/config";
 import { COMMODITIES, destWeights as placeDestWeights, dexp, dpow, marketMix, originWeights, PLACE_OF_HUB, placeMiles as netPlaceMiles, placeMilesFast as netPlaceMilesFast, placeRoute as netPlaceRoute, type Lane, type Network } from "@lanes/data";
 import { dayOf } from "./clock.js";
 import { genesisShares } from "./ledger.js";
+import { feeCeased } from "./fees.js";
 import { EQUIPMENT, planFreight, planIndex, seasonality } from "./demand.js";
 import type { VettingTier, Company } from "./types.js";
 import { clamp, fscPerMile, fuelPrice } from "./economics.js";
@@ -656,6 +657,7 @@ function tenderToBroker(w: World, load: Load, brokers: Company[], contractShippe
   let capped = false;
   let uncovered = false;
   for (const b of brokers) {
+    if (b.human && feeCeased(w, b)) continue; // token.fees: a stopped company's brokerage takes no new load
     const order = b.orders.find((o) => o.kind === "broker");
     if (order && order.kind === "broker" && b.openBrokerLoads < order.maxOpenLoads && brokerLicensed(w, b)) {
       // Windows batch 6: an AI broker that loses too much of what it takes at this hub doesn't take another tender here;

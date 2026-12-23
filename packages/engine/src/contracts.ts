@@ -17,6 +17,7 @@ import { crewed, emptyMiles, hubMiles, placeToll, type World } from "./world.js"
 import { placeEndsInRegion, regionMeasure } from "./region.js";
 import { truckWeight, workingTrucksOn } from "./workingTrucks.js";
 import { closedHubRefusal, hubOpen, noOpenDest, openDestWeights } from "./openMap.js";
+import { feeCeased } from "./fees.js";
 
 /**
  * Shipper leverage, local-first tendering and contracts (Jeff's design, 2026-10-28).
@@ -258,6 +259,52 @@ export function weeklyContracts(w: World): void {
     }
   }
   if (standingOn(w)) dedicatedOffers(w, day);
+}
+
+/**
+ * token.fees.repostContracts: a company liquidated for unpaid fees has each active contract ended (its stake back to it)
+ * and the same lane, places and volume offered to one other carrier at the origin market, picked as the weekly new offers
+ * pick (local or at the contract tier with the market, active, not in liquidation, not stopped for a fee, a free slot, no rating block, a working
+ * truck of the trailer with room; the tier first, then reputation x tender acceptance x the newcomer boost and the same
+ * seeded tie-break from the contracts' stream), at today's contract rate, for as many whole loads a week as the carrier
+ * has room for. A contract with no such carrier just ends. Returns the offers made.
+ */
+export function repostContracts(w: World, from: Company): Contract[] {
+  const { cfg } = w;
+  const k = cfg.contracts;
+  const day = today(w);
+  const rng = w.rng.contracts;
+  const out: Contract[] = [];
+  const callers = standingOn(w) ? standingIndex(w, cfg.standing.perks.contractTier) : null;
+  for (const old of activeContracts(w, from.id)) {
+    endContract(w, old);
+    const m = old.origin;
+    const eq = old.equipment;
+    if (!hubOpen(w, m)) continue;
+    const top = callers?.get(m);
+    const tierOf = top ? new Map(top.map((x) => [x.c.id, x.tier])) : null;
+    const fit = w.companies.filter(
+      (c) =>
+        c.id !== from.id &&
+        c.role === "carrier" &&
+        c.authority.status === "active" &&
+        c.liquidatingSince === null &&
+        !(c.human && feeCeased(w, c)) &&
+        (isLocal(w, c, m) || (tierOf?.has(c.id) === true && c.localBanUntilDay <= day)) &&
+        activeContracts(w, c.id).length + offeredContracts(w, c.id).length < contractSlots(w, c) &&
+        contractRatingBlock(w, c) === null &&
+        w.trucksByCompany.get(c.id)!.some((t) => t.trailer === eq && t.status !== "retired" && t.status !== "listed" && truckWeight(w, t) > 0) &&
+        contractRoom(w, c, eq) >= 1,
+    );
+    if (fit.length === 0) continue;
+    const best = fit
+      .map((c) => ({ c, s: c.reputation * (0.5 + 0.5 * c.tenderAcceptance) * (activeContracts(w, c.id).length === 0 ? k.newcomerBoost : 1) + rng.next() * 0.1 }))
+      .sort((a, b) => (tierOf ? (tierOf.get(b.c.id) ?? 0) - (tierOf.get(a.c.id) ?? 0) : 0) || b.s - a.s || a.c.id - b.c.id)[0]!.c;
+    const rate = contractRate(w, m, old.dest, eq) * (k.direct.enabled ? 1 + salesRatePremium(w, best) : 1);
+    if (!(rate > 0)) continue;
+    out.push(offer(w, best, m, old.dest, eq, old.originPlace, old.destPlace, offerVolume(w, old.loadsPerWeek, contractRoom(w, best, eq)), rate, old.dedicated === true));
+  }
+  return out;
 }
 
 /**
@@ -580,6 +627,7 @@ export function autoTenders(w: World): { company: Company; load: Load; truck: Tr
   for (const load of w.loads.values()) {
     if (load.tenderedTo === 0 || load.status !== "open") continue;
     const company = w.companies[load.tenderedTo - 1]!;
+    if (company.human && feeCeased(w, company)) continue; // token.fees: a stopped company's contracts dispatch nothing
     const order = contractOrder(company);
     const c = w.contracts.find((k) => k.id === load.contractId);
     const own = load.ownTenderRate; // Rule B: the own brokerage's tender, at its pay
