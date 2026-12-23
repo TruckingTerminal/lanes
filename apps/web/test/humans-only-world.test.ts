@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import type { ComponentChildren, VNode } from "preact";
+import { h, type ComponentChildren, type VNode } from "preact";
 import { applyLevers } from "@lanes/config";
 import { companyAccount, countedTrucks, dayOf, decodeWorld, encodeWorld, hubOpen, stepHour, type World } from "@lanes/engine";
 import { botConduct, botState, ruleBotHook } from "@lanes/agents";
@@ -11,6 +11,8 @@ import { GAME_CONFIG, joinCompany, newWorld, openingPopulation, POPULATION, PLAY
 import { hubFacts, rankStarters, seasonLine, starterHubs } from "../src/hubcard.js";
 import { S } from "../src/state.js";
 import { CityStampCard, LoadsHere, RunHere, WhoIsHere, YearPicture } from "../src/ui/CityPane.js";
+import { Company } from "../src/ui/panels/Company.js";
+import { draw, settle, withMiniDom } from "./minidom.js";
 
 /**
  * The world a game opens with (population.humansOnly) and a page over a map that opens city by city (freight.openMap):
@@ -127,8 +129,10 @@ describe("a test world's stand-ins keep every rule", () => {
     const sum = (k: "doubleBrokers" | "thefts") => w.metrics.days.reduce((s, m) => s + m[k], 0);
     return { illegal, reposted: sum("doubleBrokers"), stolen: sum("thefts") };
   }
-  // Re-posting open from the first day (the unlock ladder off), so a re-post could happen at any time in the run.
-  const OPEN = { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false };
+  // Re-posting open from the first day (the unlock ladder off), so a re-post could happen at any time in the run; and a
+  // carrier may steal the load it hauls (the 0.18 rules; the live levers turn it off for every company), so a theft could
+  // too. The engine's stand-ins test has the control where thefts happen (stand-ins.test.ts).
+  const OPEN = { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false, "fraud.theft.byCarrier": true };
 
   it("over 150 days of 60 stand-ins and 10 more a month: none re-posts a load, none steals, none runs an illegal policy", () => {
     const cfg = applyLevers(ON, { ...OPEN, "population.humansOnly.standIns": 60, "population.humansOnly.standInsPerMonth": 10, "population.humansOnly.standInsCap": 400 });
@@ -160,6 +164,51 @@ describe("the page's words on who else is in the world", () => {
     expect(policyOthers(newWorld(31, OFF, "test"))).toBe(POLICY.others.game);
     expect(POLICY.others.game).toBe("The AI companies choose from the same options.");
   }, 120_000);
+
+  /** The Company page as a test world's page draws it: its words, the safety card's line among them. */
+  async function companyPage(g: TestGame): Promise<string> {
+    const was = S.game;
+    S.game = g as never;
+    try {
+      return await withMiniDom(async (root) => {
+        draw(root, h(Company, null));
+        await settle();
+        return (root.textContent ?? "").replace(/\s+/g, " ");
+      });
+    } finally {
+      S.game = was;
+    }
+  }
+
+  it("the safety card says it as the Company page draws it: the game's companies in a test world, people's in a world without stand-ins", async () => {
+    const g = await TestGame.create(undefined, undefined, 4_212, ON);
+    expect(g.join("Record Card Freight", "oo", "DAL")).not.toBeNull();
+    const text = await companyPage(g);
+    expect(text).toContain(`${POLICY.record} ${POLICY.others.game}`);
+    expect(text).not.toContain(POLICY.others.people);
+    // World.standIns is made only in a test world (game.ts openingPopulation); without it the card reads a world of
+    // people's companies, as the shared world's does.
+    const standIns = g.w.standIns;
+    try {
+      delete g.w.standIns;
+      expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.people}`);
+    } finally {
+      g.w.standIns = standIns;
+    }
+  }, 120_000);
+
+  it("a test world opened with no stand-ins shows the game's line, and its stand-ins arrive as the month begins", async () => {
+    const cfg = applyLevers(ON, { "population.humansOnly.standIns": 0, "population.humansOnly.standInsPerMonth": 10, "population.humansOnly.standInsCap": 400 });
+    const g = await TestGame.create(undefined, undefined, 4_213, cfg);
+    expect(g.w.companies).toEqual([]);
+    expect(g.w.standIns).toEqual({ arrived: 0, days: [] });
+    expect(g.join("Alone Freight", "oo", "DAL")).not.toBeNull();
+    expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.game}`);
+    while (dayOf(g.w.t, g.w.cfg) < 30) g.stepHour();
+    expect(g.w.standIns!.arrived).toBe(10);
+    expect(g.w.companies.filter((c) => !c.human).length).toBe(10);
+    expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.game}`);
+  }, 180_000);
 });
 
 describe("nor by a brokerage, a speculator's wallet or broker entry", () => {
@@ -275,6 +324,29 @@ describe("a test world's stand-ins arriving", () => {
     expect(back.standIns).toEqual(straight.standIns);
     const who = (w: World) => w.companies.map((c) => `${c.name}@${w.net.hubs[c.homeHub]!.id}:${c.strategy}`);
     expect(who(back)).toEqual(who(straight));
+    expect(whole(back)).toBe(whole(straight));
+  }, 180_000);
+
+  it("a world saved as a month begins comes back with that day's arrivals, the same arrive after, and none twice", () => {
+    const cfg = applyLevers(ARRIVE, { "population.humansOnly.standInsCap": 30 });
+    const whole = (w: World) => encodeWorld(w, botState(w));
+    const straight = newWorld(10, cfg, "test");
+    run(straight, 65);
+    const saved = newWorld(10, cfg, "test");
+    run(saved, 30);
+    // Day 30's first minute: the month's arrivals came with the midnight step, so the copy holds them.
+    expect(saved.t).toBe(30 * cfg.time.gameMinutesPerDay);
+    expect(saved.standIns!.days).toEqual([30, 30, 30, 30]);
+    const fresh = newWorld(10, cfg, "test");
+    const { w: back, extras } = decodeWorld(encodeWorld(saved, cutExtras(saved)), { cfg: fresh.cfg, net: fresh.net, feeds: fresh.feeds });
+    restoreCutExtras(back, extras as CutExtras);
+    expect(back.standIns).toEqual(saved.standIns);
+    // Every stand-in's one-truck mark comes back with the bots' state.
+    expect(botState(back).profiles.map(([, p]) => (p as { standIn?: boolean }).standIn)).toEqual(back.companies.map(() => true));
+    run(back, 65);
+    expect(back.standIns!.days.filter((d) => d === 30).length).toBe(4);
+    expect(back.standIns!.days.filter((d) => d === 60).length).toBeGreaterThan(0);
+    expect(back.standIns).toEqual(straight.standIns);
     expect(whole(back)).toBe(whole(straight));
   }, 180_000);
 

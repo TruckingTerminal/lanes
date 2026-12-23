@@ -1,5 +1,14 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — a test world's stand-ins stand in for people's companies from the first day to the last. Every stand-in,
+  at the opening or arriving later, starts with a new authority, as a person's company does: no person's company holds
+  an authority older than the day it joined. At the opening the age is still drawn and set aside, so a stand-in's other
+  draws are the ones it would have made. And a stand-in stays a one-truck carrier for good: its mark is set at its
+  founding and kept with the bots' state, so before and after the token's launch, with the token off and after a
+  restore it never adds a truck by a yard, a stake, a purchase, a lease or a parked truck put back on the road. It keeps
+  a one-truck carrier's ways with its own truck: the free path's first owned truck replaces its lease, and a worn truck
+  is rebuilt or run out. With the switches off nothing moves and the ten-day digest is unchanged.
+
 - 2026-12-22 — the fees, round 2 (behind token.fees, still off; with it off the ten-day digest is unchanged).
   A company closed for unpaid fees is shut, and what it holds forfeited, only once its liquidation is over and
   insolvency.restartAfterDays have passed since it began: every truck and trailer it owns sold (its own on the lot, a

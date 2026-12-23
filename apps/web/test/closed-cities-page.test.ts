@@ -2,11 +2,12 @@ import "./seed.js";
 import { h } from "preact";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
-import { companyAccount, dailyOpenMap, facilityOutlook, hubMiles, hubOpen, payingMoves, placeOfHub, siteHub, type Company, type Truck } from "@lanes/engine";
+import { companyAccount, dailyOpenMap, emptyMiles, facilityOutlook, hubMiles, hubOpen, payingMoves, placeOfHub, siteHub, type Company, type Load, type Truck } from "@lanes/engine";
 import { CLOSED } from "../src/copy.js";
 import { exitsFor, orderMissAt, otherMarket, paysFrom } from "../src/exits.js";
 import { GAME_CONFIG, joinCompany, newWorld, TestGame } from "../src/game.js";
 import { runWhyWords } from "../src/limitsui.js";
+import { idleWhy, openLoadsAt } from "../src/logic.js";
 import { bestMarkets, sendWhy } from "../src/marketlens.js";
 import { S } from "../src/state.js";
 import { RunHere } from "../src/ui/CityPane.js";
@@ -195,6 +196,41 @@ describe("a closed city is never offered for what the engine refuses", () => {
     });
     } finally {
       forSale.forEach((s, i) => (s.open = was[i]!));
+    }
+  });
+
+  it("the reason a truck sits names the nearest freight at an open city only, where the board would name a closed one", () => {
+    S.game = g as never;
+    const orders = c.orders;
+    const hand = c.firstHandBidDay;
+    // The ranking the reason uses (logic.tsx idleWhy): loads of the truck's trailer at a hub within 800 miles, less the run.
+    const rank = (open: boolean) =>
+      g.w.net.hubs
+        .map((_, i) => ({ i, mi: hubMiles(g.w, t.hub, i), n: openLoadsAt(i).filter((l) => l.equipment === t.trailer).length }))
+        .filter((x) => x.i !== t.hub && x.n > 0 && x.mi <= 800 && (!open || hubOpen(g.w, x.i)))
+        .sort((a, b) => b.n - b.mi / 200 - (a.n - a.mi / 200))[0]?.i;
+    // Nothing in the dispatcher's reach: an order that runs no miles empty, and the loads at the truck's own place set aside.
+    const aside: Load[] = [...g.w.loads.values()].filter((l) => l.status === "open" && l.equipment === t.trailer && emptyMiles(g.w, c, t.place, l.originPlace) <= 0);
+    const best = rank(true);
+    try {
+      c.orders = [{ kind: "bid", maxDeadheadMi: 0, price: { mode: "breakEvenPlus", pct: 0.1 } }];
+      c.firstHandBidDay = 0;
+      for (const l of aside) l.status = "assigned";
+      expect(best).toBeDefined();
+      expect(idleWhy(t).why).toContain(` at ${name(best!)}, `);
+      // That city closed with its loads still on the board, as a city closed in a world switched on with freight there: the
+      // board alone would still name it, and the reason names an open city in its place, or none.
+      g.w.openMap!.open[best!] = false;
+      expect(rank(false)).toBe(best);
+      const why = idleWhy(t).why;
+      expect(why).not.toContain(name(best!));
+      const next = rank(true);
+      if (next !== undefined) expect(why).toContain(` at ${name(next)}, `);
+    } finally {
+      g.w.openMap!.open[best!] = true;
+      for (const l of aside) l.status = "open";
+      c.orders = orders;
+      c.firstHandBidDay = hand;
     }
   });
 

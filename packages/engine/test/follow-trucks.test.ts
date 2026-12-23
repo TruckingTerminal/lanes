@@ -534,6 +534,22 @@ describe("a closed hub, the words and the choices", () => {
     for (const b of m.businesses) expect(hubOpen(m, b.kind === "truckStop" ? siteHub(m, m.sites[b.site - 1]!) : b.hub), b.kind).toBe(true);
   }, 60_000);
 
+  it("the bots build truck stops near open hubs, where the busiest site for sale, the pick blind to the map, is near a closed one", () => {
+    // Every other business out of reach, so a rich bot's business is a truck stop.
+    const priced = { "businesses.kinds.shop.priceFd": 1e12, "businesses.kinds.dealership.priceFd": 1e12, "businesses.kinds.fuelStation.priceFd": 1e12 };
+    const m = world(applyLevers(MAP, { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false, ...priced }), 43);
+    populate(m, { freeOwnerOperators: 12, fleets: 0, brokers: 0, homes: M.start });
+    for (const c of m.companies) m.ledger.post(m.t, "faucet:starting_grant", companyAccount(c.id), 5_000_000, "test");
+    // A pick blind to the map takes the busiest site for sale; it is near a closed hub, so the engine would refuse it.
+    const busiest = m.sites.filter((s) => s.open && s.businessId === 0).sort((a, b) => b.traffic - a.traffic || a.id - b.id)[0]!;
+    expect(hubOpen(m, siteHub(m, busiest))).toBe(false);
+    for (let h = 0; h < 14 * 24; h++) stepHour(m, ruleBotHook);
+    const stops = m.businesses.filter((b) => b.kind === "truckStop");
+    expect(stops.length).toBeGreaterThan(0);
+    for (const b of stops) expect(hubOpen(m, siteHub(m, m.sites[b.site - 1]!)), net.hubs[siteHub(m, m.sites[b.site - 1]!)]!.id).toBe(true);
+    expect(busiest.businessId).toBe(0);
+  }, 60_000);
+
   it("a reposition order that names a closed hub runs nowhere, and the record keeps the round as closed", () => {
     const HOUR = 60;
     const cfg = (map: boolean) =>

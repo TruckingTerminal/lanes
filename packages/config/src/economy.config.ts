@@ -2833,10 +2833,13 @@ export const economyConfig = {
     // join wave, the population dial's entrants, the sybil clusters or the speculators' wallets (adversaries), a brokerage
     // founded by broker entry (brokerRisk.entry) or one a carrier bot forms (brokerage.bots), whatever their own switches
     // say. Every stand-in is an honest carrier: it runs legal hours, speed and maintenance, never re-posts a load it won
-    // and never steals. In a test world, `standInsPerMonth` more stand-ins arrive as each game month begins while fewer
-    // than `standInsCap` companies of the game have a truck, each at the open starter hub with the fewest companies'
-    // trucks based there; `testTrucksPerHub`, when set, is the map's trucksPerHub in a test world (freight.openMap; null:
-    // the map's own). The shared world has no stand-ins, so none of these touch it.
+    // and never steals. Every stand-in, at the opening or later, starts with a new authority, as a person's company does,
+    // and stays a one-truck carrier for good: before and after the token's launch, with the token off and after a
+    // restore, it never has a second truck, owned, on order or leased in (the free path's first owned truck replaces its
+    // lease). In a test world, `standInsPerMonth` more stand-ins arrive as each game month begins while fewer than
+    // `standInsCap` companies of the game have a truck, each at the open starter hub with the fewest companies' trucks
+    // based there; `testTrucksPerHub`, when set, is the map's trucksPerHub in a test world (freight.openMap; null: the
+    // map's own). The shared world has no stand-ins, so none of these touch it.
     humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null },
   },
 

@@ -210,6 +210,14 @@ interface BotProfile {
   cheating: boolean;
   /** Trucks put up for sale: not unparked again before this day if they come back unsold. */
   noUnpark: Map<number, number>;
+  /**
+   * A test world's stand-in (population.humansOnly), marked at its founding and kept with the bots' state: a one-truck
+   * carrier for good. It never adds a truck, whatever its strategy's fleet target, the token's launch or the switches
+   * say: no yard or stake for more trucks, no second truck bought, leased or unparked. It keeps the one-truck carrier's
+   * ways with its own truck: the free path's first owned truck replaces its lease, and a worn truck is rebuilt or run out.
+   * Absent for every other bot.
+   */
+  standIn?: true;
 }
 
 const profiles = new WeakMap<Company, BotProfile>();
@@ -237,9 +245,13 @@ function conductOf(rng: Rng): BotProfile["conduct"] {
   return r < CONDUCT_MIX.clean ? "clean" : r < CONDUCT_MIX.clean + CONDUCT_MIX.cutter ? "cutter" : "outlaw";
 }
 
-/** A carrier bot's persona; `honest` (a test world's stand-in, population.humansOnly): clean, whatever its conduct draw says. */
+/**
+ * A carrier bot's persona; `honest` (a test world's stand-in, population.humansOnly): clean, whatever its conduct draw
+ * says, and a one-truck carrier for good (`standIn`).
+ */
 function carrierProfile(strategy: Strategy, rng: Rng, honest = false): BotProfile {
   const p = carrierProfileFor(strategy, rng, honest);
+  if (honest) p.standIn = true;
   // Outlaws double broker some of what they win; most still pay the hauler. The order goes on only while they're cheating.
   if (p.conduct === "outlaw") p.rebroker = { kind: "rebroker", share: 0.1, keepPct: 0.15, pays: rng.next() < 0.8 };
   // Book-now between rounds: the greedy hold out for a margin, the careful take a sure thing.
@@ -468,6 +480,13 @@ const WALLETS = {
 
 const ownerSkill = (w: World, rng: Rng) => rng.range(w.cfg.labor.owner.botSkill[0], w.cfg.labor.owner.botSkill[1]);
 
+/**
+ * An owner-operator's authority age at its founding: the age drawn, or none for a test world's stand-in
+ * (population.humansOnly), which stands in for a person's company, and no person's company holds an authority older than
+ * the day it joined. The age is drawn either way, so a stand-in's other draws are the ones it would have made.
+ */
+const authorityAge = (drawn: number, standIn: boolean): number => (standIn ? 0 : drawn);
+
 export function populate(w: World, o: PopulationOptions): void {
   const rng = w.rng.agents.fork("populate");
   let n = 0;
@@ -491,7 +510,7 @@ export function populate(w: World, o: PopulationOptions): void {
       orders: carrierOrders(profile),
       freePath: true,
       ownerSkill: ownerSkill(w, rng),
-      authorityAgeDays: rng.int(0, 400),
+      authorityAgeDays: authorityAge(rng.int(0, 400), o.standIns === true),
     });
     profiles.set(c, profile);
     c.usd.wallet = WALLETS.oo(rng);
@@ -652,7 +671,7 @@ function trucksBasedAt(w: World): number[] {
 
 /**
  * A test world's stand-ins (population.humansOnly), at the start of each game month: `standInsPerMonth` more one-truck
- * carriers run by the rule bots while fewer than `standInsCap` companies of the game have a truck, each at the open
+ * carriers run by the rule bots, each with a new authority, while fewer than `standInsCap` companies of the game have a truck, each at the open
  * starter hub with the fewest trucks based there (ties: the earlier starter). Its own figures are drawn from a stream
  * forked for the company it becomes; its owner's name and traits come from the labor stream, as every company's do.
  */
@@ -678,7 +697,7 @@ function admitStandIns(w: World, today: number): void {
       orders: carrierOrders(profile),
       freePath: true,
       ownerSkill: ownerSkill(w, rng),
-      authorityAgeDays: rng.int(0, 400),
+      authorityAgeDays: authorityAge(rng.int(0, 400), true),
     });
     profiles.set(c, profile);
     c.usd.wallet = WALLETS.oo(rng);
@@ -1928,7 +1947,8 @@ export const ruleBotHook: DailyAgentHook = (w) => {
         const pending = ordersOf(w, c.id).length;
         // Staking (0.18.0): the next truck tier needs a stake; a bot that wants more trucks and can spare the FD stakes it first.
         // The catalogue (0.18.0): more trucks than the yard holds needs a yard; in the farming season a paying bot buys it with dollars.
-        if (cfg.token.catalogue.enabled && grow() && active + pending >= yardTrucks(w, c) && active + pending < p.targetFleet) {
+        // A test world's stand-in grows by none of the three ways (the yard, the stake, the next truck): it runs one truck for good.
+        if (cfg.token.catalogue.enabled && !p.standIn && grow() && active + pending >= yardTrucks(w, c) && active + pending < p.targetFleet) {
           const yard = c.yard === "none" ? "yardSmall" : c.yard === "small" ? "yardLarge" : null;
           if (yard) {
             const usd = itemPriceUsd(w, yard);
@@ -1959,7 +1979,7 @@ export const ruleBotHook: DailyAgentHook = (w) => {
           }
         }
         const tier = nextTruckTier(w, c);
-        if (tier && grow() && active + pending >= truckCap(w, c) && active + pending < p.targetFleet) {
+        if (tier && !p.standIn && grow() && active + pending >= truckCap(w, c) && active + pending < p.targetFleet) {
           // The stake bought with dollars when the bot pays to win: the design's demand engine (TOKENOMICS.md §2).
           const short = tier.stake - c.stakedFd - (w.ledger.balance(acct) - reserve(w, c, p));
           if (short > 0 && live && p.payToWin) buyFdFor(w, c, short);
@@ -1974,7 +1994,7 @@ export const ruleBotHook: DailyAgentHook = (w) => {
         // Cheapest capacity first: a parked truck, then a used one (today), then
         // a new one (after the dealer's lead time), borrowing if this bot does.
         const parkedTruck = () => fleet.find((t) => t.status === "parked" && (p.noUnpark.get(t.id) ?? 0) <= today && !openLeaseOffers(w).some((o) => o.truckId === t.id));
-        if (active > 0 && grow() && active + pending < target && fleet.length + pending < truckCap(w, c) && idle / active <= idleLimit && worthAnotherTruck(w, c, p, today, active) && (phase !== "top" || parkedTruck())) {
+        if (active > 0 && !p.standIn && grow() && active + pending < target && fleet.length + pending < truckCap(w, c) && idle / active <= idleLimit && worthAnotherTruck(w, c, p, today, active) && (phase !== "top" || parkedTruck())) {
           const parked = parkedTruck();
           const cash = w.ledger.balance(acct);
           const need = reserve(w, c, p);
