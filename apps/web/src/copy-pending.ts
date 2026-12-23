@@ -510,7 +510,8 @@ export const PENDING = withGrammar({
   lostBookReason: (rate: string, fd: string) => `You lost the last one. This load books now at ${rate}/mi and pays ${fd} FD over break-even.`,
   // The guide's Book-now prices page (guide/market.ts) where board.refuseOverCeiling is on: no bid over the ceiling wins.
   // `board` is the link to the load board page. And its dispatcher paragraph, eased as the dispatcher's floor line says it.
-  guideBookNowIntro: (board: string) => `Every load shows a <b>book-now</b> price: what the poster is offering right now. Take it and the load is yours at once, no round to wait for. Want more? Bid above it and wait for the round: the poster takes the best bid at or under its ceiling, weighing price, on-time record and empty miles, and refuses one over it (${board}). Anyone who'd take the posted price just books.`,
+  // Page batch P84, item A9: `range`, the rates a hand bid may name (guide/market.ts bidRange).
+  guideBookNowIntro: (board: string, range: string) => `Every load shows a <b>book-now</b> price: what the poster is offering right now. Take it and the load is yours at once, no round to wait for. Or bid your own rate, ${range}, and wait for the round: the poster takes the best bid at or under its ceiling, weighing price, on-time record and empty miles, and refuses one over it (${board}). Anyone who'd take the posted price just books.`,
   guideBookNowEases: (idleH: number, awayFrom: number, awayTo: number, below: number, everyH: number) => `The standing order "Book loads between rounds" takes a load whenever its book-now clears your break-even plus a margin. The margin eases as the truck needs to move: down to nothing by ${idleH} hours idle, or as its driver's days from home run from ${awayFrom} to ${awayTo}. At home it eases only halfway. It never books under break-even, nor under your dispatcher's floor as that eases. Dispatchers look every ${everyH} hours.`,
   // Client batch 6b: `hauls` (the director) names the company's freight when the priced truck's trailer isn't it: "…a
   // reefer, 480k miles, 48% condition; your company hauls dry van." Null when it matches.
@@ -1069,7 +1070,7 @@ export const PENDING = withGrammar({
   repoStakeBack: (fd: string) => `The rest of the loan's stake, ${fd} FD, came back to you.`,
   repoCashNow: (fd: string) => `Cash now: ${fd} FD.`,
   // Item 3: a hire auto-staff held (labor.ts autoStaff, guard.hireCoverWeeks; Company.hireBlock). `who` is hireHeldWho's.
-  hireHeldWho: (kind: string, truck: number | null) => (truck !== null ? `a driver for Truck ${truck}` : kind === "dispatcher" ? "a dispatcher" : `a ${kind}`),
+  hireHeldWho: (kind: string, truck: number | null) => (truck !== null ? `a driver for Truck ${truck}` : kind === "dispatcher" ? "a dispatcher" : `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}`),
   hireHeld: (who: string, weeks: number, need: string, weekly: string, cash: string) => `Auto-staff is holding the hire of ${who}. It hires only when cash covers ${weeks} weeks of the new wages: ${need} FD, at ${weekly} FD a week. You have ${cash} FD.`,
   hireHeldWay: (need: string) => `Hire by hand now, or auto-staff hires when your cash reaches ${need} FD.`,
   hireHeldWayNow: "Cash covers it now: auto-staff hires at the end of today, or you can hire by hand now.",
@@ -2598,7 +2599,7 @@ export const PENDING = withGrammar({
   defaultsBookAt: (pct: number, first: boolean) => (first ? (pct > 0 ? `at your floor plus ${pct}%` : "at your floor") : `at break-even plus ${pct}%`),
   defaultsGo: "Put back",
   guideCheapOut: (share: string) => `Lets a truck that has sat or whose driver is long from home take a load into a busier market for up to ${share} under break-even.`,
-  guideContracts: "Signs the contracts local shippers offer you and puts their tenders on an idle truck within reach; the choice beside it says when a tender may lapse because spot pays more.",
+  guideContracts: "Signs the contracts local shippers offer you and puts their tenders on an idle truck within reach; the choice beside it says when a tender may lapse because spot pays more. A lapse counts as a refusal.",
   // The home region row (rule 3, region.ts placeEndsInRegion): a delivery within the radius of the home hub's town, or nearer
   // home than where the truck stands; `road`: the miles are the road's (board.roadMilesHuman). The second sentence is
   // limitsRegionNote's own; "Anywhere" is the region's own button (limitsRegionAny).
@@ -2913,7 +2914,7 @@ export const PENDING = withGrammar({
   // Page batch P32, item B: a load accepted as its contract's tender, released or not picked up (contracts.releaseCountsRefused;
   // contracts.ts tenderReleaseCost): the release cards' lines, and Contracts' sentence on acceptance.
   tenderRelease: (acceptance: string, slash: string | null, ends: boolean) =>
-    `This load is a tender you accepted: releasing it counts as refusing it. The contract's acceptance falls to ${acceptance}${slash ? `, and ${slash} FD of the performance stake goes to the shipper` : ""}.${ends ? " The stake is then spent, and the contract ends." : ""}`,
+    `This load is a tender you accepted: releasing it counts as refusing it. The contract's acceptance falls to ${acceptance}${slash ? `, and ${slash} FD of the performance stake is gone for good` : ""}.${ends ? " The stake is then spent, and the contract ends." : ""}`,
   tenderNoShow: "Missing its pickup counts as refused too.",
   tenderReleaseRule: "An accepted tender released before pickup, or not picked up in time, counts as refused. A release a breakdown forces doesn't.",
   // Page batch P32, item C: deferred maintenance (safety.maintenance.deferredAnyDay; safety.ts deferredSwitched, dailySafety).

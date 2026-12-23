@@ -8,10 +8,7 @@ import { article, bars, enginePay, example, fd, fromGuide, fromZero, h2, h3, inL
  */
 export default (cfg: EconomyConfig) => {
   const g = fromGuide(cfg, "commodities");
-  // The Guide page's opening says the commodity sets "what the load is worth", but the sheet's cargo value is the pay
-  // times fraud.cargoMultiple (freight.ts finish); the commodity's own value sets only the theft risk and the high-value
-  // premium (risk.ts). Said here as the engine runs it until the Guide page is corrected.
-  const guideHtml = g.html.replace("what the load is worth, ", "how much thieves want it, ");
+  const guideHtml = g.html;
   const kinds = (g.html.match(/<tr><td>/g) ?? []).length;
   const eq = cfg.freight.equipmentShare;
   const m = cfg.fraud.cargoMultiple;
@@ -78,7 +75,7 @@ export default (cfg: EconomyConfig) => {
       guideHtml,
 
       h2("Value, claims and the cargo on the sheet"),
-      p(`Every load's sheet shows a <b>cargo value</b>. It is what the goods are worth to whoever might claim for them, and it is counted from the load's pay at the market's going rate: about ${num(m.npcDirect, 1)} times that pay for a load a shipper posts directly, and more for one an AI broker posts (${num(m.van)} times on a dry van, ${num(m.reefer)} on a reefer, ${num(m.flatbed)} on a flatbed). A ${term("hot-load")}'s is ${num(m.hot, 1)} times higher again.`),
+      p(`Every load's sheet shows a <b>cargo value</b>. It is what the goods are worth to whoever might claim for them, and it is counted from the load's pay at the market's going rate: about ${num(m.npcDirect, 1)} times that pay for a load a shipper posts directly, and more for one an AI broker posts (${num(m.van)} times on a dry van, ${num(m.reefer)} on a reefer, ${num(m.flatbed)} on a flatbed). A ${term("hot-load")}'s is at least ${num(m.hot, 1)} times higher again.`),
       p(`It matters in one case you control: spoilage. A perishable that reaches its receiver past its spoil time is refused. There is no pay, the load counts as late, and the carrier owes a cargo ${term("claim")} of ${pct(spoil)} of the cargo value.`),
       example({
         title: "A reefer load that spoils",

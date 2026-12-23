@@ -7,6 +7,8 @@ export interface GuidePage {
 }
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** A share as a percent to a tenth where it has one: pctx(0.005) "0.5%", pctx(0.08) "8%" (page batch P84: pct rounds 0.5% to 1%). */
+export const pctx = (x: number) => `${Math.round(x * 1000) / 10}%`;
 export const n = (x: number) => Math.round(x).toLocaleString("en-US");
 export const p = (s: string) => `<p>${s}</p>`;
 export const ul = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;

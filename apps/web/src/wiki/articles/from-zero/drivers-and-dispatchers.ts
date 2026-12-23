@@ -71,7 +71,7 @@ export default (cfg: EconomyConfig) => {
         { unit: (x) => fd(x), caption: "A team day against a solo day, in wages." },
       ),
       h3("Dispatchers"),
-      p(`Your dispatcher in LANES runs your standing orders: the rules it bids and books by for every idle truck you don't handle by hand. Past your own ${num(lab.owner.span)} trucks you hire dispatchers, each running up to ${dspSpan} trucks, quoted at ${fd(dsp.payPerWeek[0])}–${fd(dsp.payPerWeek[1])} a week for a full span and billed for the trucks they actually run. A green one misjudges costs by about ${pct(dsp.noise[0])}; the best by about ${pct(dsp.noise[1], 1)}. They learn with every load, and so do you.`),
+      p(`Your dispatcher in LANES runs your standing orders: the rules it bids and books by for every idle truck you don't handle by hand. Past your own ${num(lab.owner.span)} trucks you hire dispatchers, each running up to ${dspSpan} trucks, quoted at ${fd(dsp.payPerWeek[0])}–${fd(dsp.payPerWeek[1])} a week for a full span and billed for the trucks they actually run. ${cfg.dispatcher.limits.enabled ? "Yours reads your costs exactly; skill sets how much of the empty run out it prices in and how far ahead it looks." : `A green one misjudges costs by about ${pct(dsp.noise[0])}; the best by about ${pct(dsp.noise[1], 1)}.`} They learn with every load, and so do you.`),
       p(`You can always out-bid them by hand: you see the same board and more. ${link("you-vs-your-dispatcher")} explains why, and ${link("standing-orders")} the rules it follows.`),
       table(
         ["Real world", "LANES"],

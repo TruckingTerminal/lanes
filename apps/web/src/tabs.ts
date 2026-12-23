@@ -168,9 +168,9 @@ export const TABS: readonly TabDef[] = [
     teaser: {
       what: "The market's own books: what comes in, what goes out.",
       iuliia: "A month in, you'll want it.",
-      // The first monthly report: the end of the world's first 30-day month.
-      opens: () => `at the first monthly report, ${dayDate(30)}`,
-      open: (w) => dayOf(w.t, w.cfg) >= 30,
+      // The first monthly report: the end of the world's first month (time.daysPerMonth; page batch P84, part 2).
+      opens: (w) => `at the first monthly report, ${dayDate(w.cfg.time.daysPerMonth)}`,
+      open: (w) => dayOf(w.t, w.cfg) >= w.cfg.time.daysPerMonth,
     },
   },
   {

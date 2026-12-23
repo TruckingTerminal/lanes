@@ -4,7 +4,7 @@ import { article, bars, example, fd, fromZero, gal, h2, h3, hours, inLanes, juli
 /**
  * O2, hours and nights (outline: E trips, sites; C hos, businesses.parking; P Fleet HoursGauge). Written to the engine as it
  * runs (trips.ts drivingMinutesLeft, dutyResetAt, cycleLimitMin, moveTrucks; safety.ts legalDrivingMin; sites.ts planNight,
- * parkForTheNight), not to the Guide's hours page, which still tells the older 24-hour duty day.
+ * parkForTheNight).
  */
 export default (cfg: EconomyConfig) => {
   const k = cfg.hos;

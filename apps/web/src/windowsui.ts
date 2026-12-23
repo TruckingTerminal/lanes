@@ -320,7 +320,7 @@ const withStanding = (w: World, c: Company, l: Load, risk: string): string => {
 /**
  * Page batch P32, item B (contracts.releaseCountsRefused): a load the company accepted as its contract's tender, released,
  * counts as that tender refused (contracts.ts tenderReleaseCost, on the claim as the engine charges it): the contract's
- * acceptance after it, what the stake pays the shipper (left out at 0), and whether the contract ends; then that missing
+ * acceptance after it, what the stake loses (left out at 0), and whether the contract ends; then that missing
  * its pickup counts as refused too. Null where the engine counts nothing: not such a tender, a breakdown's ask on it, a
  * bot, the switch off.
  */

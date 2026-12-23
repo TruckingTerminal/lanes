@@ -8,6 +8,12 @@ import { article, link, p } from "./kit.js";
  */
 export const glossaryArticle = (cfg: EconomyConfig) => {
   const terms = [...glossary(cfg)].sort((a, b) => a.word.localeCompare(b.word, "en"));
+  const byId = new Map(terms.map((t) => [t.id, t]));
+  // Page batch P84 (wiki item 12): a near term's entry, linked on this page.
+  const also = (id: string | undefined): string => {
+    const o = id === undefined ? undefined : byId.get(id);
+    return o ? ` See also <a href="#t-${o.id}">${o.word}</a>.` : "";
+  };
   return article({
     id: "glossary",
     section: "reference",
@@ -16,7 +22,7 @@ export const glossaryArticle = (cfg: EconomyConfig) => {
     level: "reference",
     body: [
       p(`Trucking has a word for everything, and most of them sound like something else. Here they are in plain words; each one leads to the article that explains it.`),
-      `<dl class="glossary">${terms.map((t) => `<div class="gterm" id="t-${t.id}"><dt>${t.word}</dt><dd>${t.def} ${link(t.article, "Read more", t.heading)}</dd></div>`).join("")}</dl>`,
+      `<dl class="glossary">${terms.map((t) => `<div class="gterm" id="t-${t.id}"><dt>${t.word}</dt><dd>${t.def}${also(t.seeAlso)} ${link(t.article, "Read more", t.heading)}</dd></div>`).join("")}</dl>`,
     ],
   });
 };

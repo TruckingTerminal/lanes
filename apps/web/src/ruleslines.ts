@@ -217,7 +217,7 @@ export function heldHire(w: World, c: Company): { kind: Staff["kind"]; truck: Tr
 export function heldHireLines(w: World, c: Company, truckNo: (id: number) => number): { key: string; truckId: number | null; text: string; way: string } | null {
   const h = heldHire(w, c);
   if (!h) return null;
-  const who = PENDING.hireHeldWho(h.kind, h.truck ? truckNo(h.truck.id) : null);
+  const who = PENDING.hireHeldWho(FIXES.staffKind[h.kind] ?? h.kind, h.truck ? truckNo(h.truck.id) : null);
   return {
     key: `held:${h.kind}:${h.truck?.id ?? 0}`,
     truckId: h.truck?.id ?? null,

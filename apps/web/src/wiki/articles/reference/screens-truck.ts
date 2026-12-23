@@ -6,6 +6,7 @@ import { COCKPIT, DESK, PLAN } from "../../../copy-cockpit.js";
 import { PENDING } from "../../../copy-pending.js";
 import { PENDING_RULES } from "../../../copy-pending-rules.js";
 import { CONTRACT_UX } from "../../../copy-standing.js";
+import { STAFF } from "../../../copy-staff.js";
 import { WINDOWS } from "../../../copy-windows.js";
 import { controls, said, screenFirst, screenIntro, ui } from "../../w6b-shared.js";
 
@@ -173,7 +174,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("Contracts and tenders"),
       p(
-        `A contract is a promise between you and a shipper: a set number of loads a week at a fixed rate, for a term. When a contract load is ready, the shipper ${term("tender", "tenders")} it to you, and you pick a truck or let it go.${cfg.contracts.direct.enabled ? " Offers come through a sales rep." : ""} ${link("contracts-and-tenders")} has the rules, and ${link("contracts-or-spot")} the choice.`,
+        `A contract is a promise between you and a shipper: a set number of loads a week at a fixed rate, for a term. When a contract load is ready, the shipper ${term("tender", "tenders")} it to you, and you pick a truck or let it go.${cfg.contracts.direct.enabled ? ` Offers come through a sales rep, hired on Staff under ${STAFF.managers}.` : ""} ${link("contracts-and-tenders")} has the rules, and ${link("contracts-or-spot")} the choice.`,
       ),
       controls([
         [ui(CONTRACT_UX.how), "contract.how"],

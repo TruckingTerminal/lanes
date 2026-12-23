@@ -5,7 +5,7 @@ import { cls, dateLabel, fd, fdFull, hhmm, pct, shortDate, TRAILER_NAME } from "
 import { GAME_CONFIG } from "../../game.js";
 import { atHub, marketPayOf, moraleClass, moraleWord, staffPay, Stars, statusText } from "../../logic.js";
 import { act, me, myTrucks, openPerson, order, S, toast, truckNo, useData } from "../../state.js";
-import { DriverOfWeek, PersonPage } from "../Person.js";
+import { DriverOfWeek, PersonPage, roleDoes } from "../Person.js";
 import { PEOPLE } from "../../copy-people.js";
 import { Btn, Card, Kv, Panel } from "../bits.js";
 import { staffFace } from "../../assets.js";
@@ -181,7 +181,7 @@ function Roster(): JSX.Element {
   const prof = dispatchProfile(w, c, operating);
   const team = w.staffByCompany.get(c.id) ?? [];
   const owner = team.find((s) => s.owner);
-  const kindOrder = (k: StaffT["kind"]): number => ["driver", "dispatcher", "opsManager", "maintManager"].indexOf(k) >>> 0;
+  const kindOrder = (k: StaffT["kind"]): number => ["driver", "dispatcher", "opsManager", "maintManager", "salesRep", "securityManager", "ceo"].indexOf(k) >>> 0;
   const lastIn = (id: number) => (landed.includes(id) ? landed.indexOf(id) : landed.length);
   // Drivers by their truck's number, then the office; anyone hired from this page leads, the latest first.
   const hired = team
@@ -204,9 +204,18 @@ function Roster(): JSX.Element {
   const poolDrivers = byIds(driversHeld.rows(poolOf(w, "driver").sort((a, b) => value(a) - value(b) || a.id - b.id).slice(0, 10).map((x) => x.id)));
   const poolDispatchers = poolOf(w, "dispatcher").sort((a, b) => askingPay(w, a) / spanOf(w, a) - askingPay(w, b) / spanOf(w, b) || a.id - b.id).slice(0, 6);
   const managersOn = w.cfg.labor.managers.enabled;
-  const poolManagers = (kind: "opsManager" | "maintManager") => poolOf(w, kind).sort((a, b) => askingPay(w, a) * (1 - 0.4 * a.skill) - askingPay(w, b) * (1 - 0.4 * b.skill) || a.id - b.id).slice(0, 4);
-  const managers = managersOn ? [...poolManagers("opsManager"), ...poolManagers("maintManager")] : [];
-  const kindLabel = (k: StaffT["kind"]) => (k === "driver" ? "Driver" : k === "dispatcher" ? "Dispatcher" : k === "opsManager" ? "Operations manager" : "Maintenance manager");
+  type ManagerKindT = "opsManager" | "maintManager" | "salesRep" | "securityManager" | "ceo";
+  const poolManagers = (kind: ManagerKindT) => poolOf(w, kind).sort((a, b) => askingPay(w, a) * (1 - 0.4 * a.skill) - askingPay(w, b) * (1 - 0.4 * b.skill) || a.id - b.id).slice(0, 4);
+  // Page batch P84, part 2 (f): the optional roles (labor.managers.roles), hired by hand like the two managers (labor.ts
+  // offerStaff takes any kind from the pool); a sales rep only where it has contracts to win (contracts.direct).
+  const optionalKinds: ManagerKindT[] = managersOn && w.cfg.labor.managers.roles ? [...(w.cfg.contracts.direct.enabled ? ["salesRep" as const] : []), "securityManager", "ceo"] : [];
+  // With the optional roles, the best of each role leads, so the first cards of the hall show every role; then the rest.
+  const managerKinds: ManagerKindT[] = ["opsManager", "maintManager", ...optionalKinds];
+  const managerPools = managersOn ? managerKinds.map((k) => poolManagers(k)) : [];
+  const managers = optionalKinds.length ? [...managerPools.flatMap((l) => l.slice(0, 1)), ...managerPools.flatMap((l) => l.slice(1))] : managerPools.flat();
+  const kindLabel = (k: StaffT["kind"]) => (k === "driver" ? "Driver" : k === "dispatcher" ? "Dispatcher" : k === "opsManager" ? "Operations manager" : k === "maintManager" ? "Maintenance manager" : k === "salesRep" ? "Sales rep" : k === "securityManager" ? "Security manager" : "Chief executive");
+  // What a manager does, from the config (ui/Person.tsx roleDoes).
+  const roleLine = (k: StaffT["kind"]): string => roleDoes(w, k);
   const poachable = byIds(
     poachHeld.rows(
       w.staff
@@ -262,7 +271,7 @@ function Roster(): JSX.Element {
     };
     const hireNow = () => {
       takeOff(s);
-      return S.handHires.add(s.id) && act({ type: "offer_staff", staffId: s.id, pay, truckId: v ? Number(v) : undefined }, kind === "hire" ? "Hired" : "Offer made: their employer has two days to match", kind === "hire" ? (s.kind === "driver" ? "staff:hireDriver" : s.kind === "dispatcher" ? "staff:hireDispatcher" : "staff:hireManager") : undefined);
+      return S.handHires.add(s.id) && act({ type: "offer_staff", staffId: s.id, pay, truckId: v ? Number(v) : undefined }, kind === "hire" ? "Hired" : "Offer made: their employer has two days to match", kind === "hire" ? (s.kind === "driver" ? "staff:hireDriver" : s.kind === "dispatcher" ? "staff:hireDispatcher" : s.kind === "opsManager" || s.kind === "maintManager" ? "staff:hireManager" : "staff:hireRole") : undefined);
     };
     // Client batch 8a item 24 (the borrower: a driver confirmed in one session and not the next, a dispatcher never, and a
     // second tap on a shifting list hired a second dispatcher): every hire asks first, with its weekly cost (a driver's
@@ -279,7 +288,8 @@ function Roster(): JSX.Element {
       const trade = s.kind === "dispatcher" ? dispatchTrade(w, me(), s) : [];
       const home = homeFirst(w, me(), s, v ? w.trucks[Number(v) - 1] : undefined, truckNo);
       const does = [`${parked ? `${lines.does} ${PENDING.hireUnparks(truckNo(Number(v)))}` : lines.does}${rideLine}`, ...trade.slice(0, 1)].join(" ");
-      const risks = [weekly > kept ? lines.risk : null, home, ...trade.slice(1)].filter((x): x is string => !!x);
+      const ceoNow = s.kind === "ceo" ? hired.filter((x) => x.kind === "ceo" && x.status === "employed").sort((a, b) => b.skill - a.skill)[0] : undefined;
+      const risks = [ceoNow ? STAFF.secondCeo(ceoNow.name) : null, weekly > kept ? lines.risk : null, home, ...trade.slice(1)].filter((x): x is string => !!x);
       confirmAct({ verb: "Hire", item: s.name, costFd: null, costLine: CONFIRM.hireCost(fd(weekly)), does, risk: risks.length ? risks.join(" ") : null, go: `Hire ${s.name}`, run }, ev);
     } else run();
   };
@@ -311,7 +321,7 @@ function Roster(): JSX.Element {
     if (among.length > 1 && s.skill >= Math.max(...among.map((x) => x.skill))) return { text: STAFF.mostSkilled, tone: "good" };
     if (among.length > 1 && ask(s) <= Math.min(...among.map(ask))) return { text: STAFF.lowestAsk, tone: "good" };
     if (s.kind === "driver") return { text: STAFF.cleanRecord, tone: "" };
-    return { text: s.kind === "dispatcher" ? "" : s.kind === "opsManager" ? STAFF.runsUpTo(w.cfg.labor.managers.ops.span) : STAFF.runsShop, tone: "" };
+    return { text: s.kind === "dispatcher" ? "" : roleLine(s.kind), tone: "" };
   };
   // Page batch P30, item 7: the floor this company would pay. A driver's is to the cent above, the pay the hire is made
   // at, so the card, its week and the Confirm say one figure.
@@ -334,7 +344,7 @@ function Roster(): JSX.Element {
       ) : s.kind === "opsManager" ? (
         STAFF.runsOffice
       ) : s.kind !== "driver" ? (
-        s.kind === "maintManager" ? STAFF.runsShop : kindLabel(s.kind)
+        roleLine(s.kind)
       ) : t ? (
         `Truck ${truckNo(t.id)}${t.coDriverId === s.id ? " (co-driver)" : ""} · ${offNow(s) ? STAFF.homeTime : statusText(t)}`
       ) : onTheBus(s) ? (
@@ -572,7 +582,7 @@ function Roster(): JSX.Element {
     const st = standout(s, among, askHere);
     // QA item 8: "0/0" said nothing on a phone; the record in words. Client batch 8b item 25: a candidate's days out and
     // fatigue from the last job, which the hire carries.
-    const record = driver ? `${driverRecord(s.violations, s.crashes)}${s.awayDays > 0 || s.fatigue >= 0.005 ? ` · ${PENDING.candidateTired(s.awayDays, pct(s.fatigue))}` : ""}` : s.kind === "dispatcher" ? STAFF.runsUpTo(spanOf(w, s)) : s.kind === "opsManager" ? STAFF.runsUpTo(w.cfg.labor.managers.ops.span) : STAFF.runsShop;
+    const record = driver ? `${driverRecord(s.violations, s.crashes)}${s.awayDays > 0 || s.fatigue >= 0.005 ? ` · ${PENDING.candidateTired(s.awayDays, pct(s.fatigue))}` : ""}` : s.kind === "dispatcher" ? STAFF.runsUpTo(spanOf(w, s)) : roleLine(s.kind);
     return (
       <article key={s.id} class="cand" style={{ "--i": String(i) }}>
         <div class="candtop">
@@ -755,12 +765,15 @@ function Roster(): JSX.Element {
             {moreCard(poolDispatchers)}
           </div>
         ) : role === "manager" ? (
-          <div class={cls("candrow", all && "all")}>
-            {managers.map((s, i) => (
-              <Fragment key={s.id}>{CandCard({ s, i, among: managers.filter((x) => x.kind === s.kind) })}</Fragment>
-            ))}
-            {moreCard(managers)}
-          </div>
+          <>
+            {c.autoStaff ? <p class="small muted mgrauto">{STAFF.autoStaffManagers}</p> : null}
+            <div class={cls("candrow", all && "all")}>
+              {managers.map((s, i) => (
+                <Fragment key={s.id}>{CandCard({ s, i, among: managers.filter((x) => x.kind === s.kind) })}</Fragment>
+              ))}
+              {moreCard(managers)}
+            </div>
+          </>
         ) : (
           <div class={cls("candrow poachrows", all && "all")} {...poachHeld.on}>
             {poachHeld.view(() =>
@@ -808,7 +821,9 @@ function Roster(): JSX.Element {
         <p class="muted small">A dispatcher's pay is quoted for a full span and billed for the trucks they run past your own {w.cfg.labor.owner.span}, with a quarter as a retainer.</p>
         {managersOn ? (
           <p class="muted small">
-            Past {w.cfg.labor.managers.ops.requiredAbove} trucks you need an operations manager, one for every {w.cfg.labor.managers.ops.span} beyond, or the extra trucks park after {w.cfg.token.staking.graceDays} days. A maintenance manager past {w.cfg.labor.managers.maint.requiredAbove}. Their skill sets the edge; pay is a full week's.
+            {/* Page batch P84, item A12: on the staff ladder a manager covers the whole fleet against its span (labor.ts managersNeeded, opsCap). */}
+            Past {w.cfg.labor.managers.ops.requiredAbove} trucks you need an operations manager, one for every {w.cfg.labor.managers.ops.span} {w.cfg.labor.ladder.enabled ? "trucks in the fleet" : "beyond"}, or the extra trucks park after {w.cfg.token.staking.graceDays} days. A maintenance manager past {w.cfg.labor.managers.maint.requiredAbove}, one for every {w.cfg.labor.managers.maint.span} {w.cfg.labor.ladder.enabled ? "trucks" : "beyond"}. Their skill sets the edge; pay is a full week's.
+            {optionalKinds.length ? ` ${STAFF.optionalRoles(optionalKinds.map((k, i) => `${i ? "a" : "A"} ${kindLabel(k).toLowerCase()}`))}` : ""}
           </p>
         ) : null}
         <p class="muted small">Hire away from other companies: their employer gets {w.cfg.labor.morale.noticeDays} days to match. Unhappy people come cheaper.</p>

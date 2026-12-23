@@ -51,6 +51,8 @@ export const COVERAGE: Cover[] = [
   screen("Company: the yard, the records, the trophies, the folds and the policy", ["your-company-page", "how-you-run"]),
   screen("Staff: the roster, an empty seat, the hall by role, dispatch and auto-staff", "hiring-and-keeping"),
   screen("A person's page: a hire's, and the owner's", "hiring-and-keeping"),
+  screen("Staff: the Managers filter with auto-staff on, and a card of each role that is yours to choose", ["managers", "auto-staff"]),
+  screen("A hired sales rep's, security manager's and chief executive's own page", "managers"),
   screen("Dealer: each floor, the showroom's buy and pay, the folds, trailers and facilities", "buying-new"),
   screen("Finance: getting paid, credit, loans, staking", ["getting-paid", "credit-and-loans", "stakes-and-bonds"]),
   screen("Finance: the factoring contract's sheet, with its Close", "getting-paid"),

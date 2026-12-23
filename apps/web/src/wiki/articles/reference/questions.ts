@@ -117,7 +117,7 @@ export default (cfg: EconomyConfig) => {
       ...qa(
         "Why did diesel get dearer?",
         p(
-          `The game's diesel follows real diesel prices, damped: about ${pct(cfg.fuel.realStrength)} of a real move shows up, and only inside a band around its base price. When diesel rises, shippers pay a fuel surcharge that covers ${pct(cfg.fuel.surchargePassThrough)} of the rise for a truck at the reference mileage. See ${link("fuel")}.`,
+          `The game's diesel doesn't follow real pump prices. It starts at its base price and moves only with the economy's ${term("rack-spread", "rack spread")}, the published dial that sets diesel around its base: at most ${pct(cfg.stabilizers.rackSpreadBand)} either side. When diesel rises, shippers pay a fuel surcharge that covers ${pct(cfg.fuel.surchargePassThrough)} of the rise for a truck at the reference mileage. See ${link("fuel")}.`,
         ),
       ),
 

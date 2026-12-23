@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, days, example, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, p, table, term, timeline } from "../../kit.js";
+import { article, clock, COMMODITY_NAME, days, example, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, p, table, term, timeline } from "../../kit.js";
 
 /** Z9: docks, appointments, first come, dwell and detention, for someone who has never backed up to one. */
 export default (cfg: EconomyConfig) => {
@@ -80,7 +80,7 @@ export default (cfg: EconomyConfig) => {
         [
           [
             "<b>Appointment</b>",
-            `Every reefer load, and these dry-van goods that go to the same distribution centers: ${k.appointmentCommodities.join(", ")}.`,
+            `Every reefer load, and these dry-van goods that go to the same distribution centers: ${k.appointmentCommodities.map((id) => ((x) => x.charAt(0).toLowerCase() + x.slice(1))(COMMODITY_NAME[id] ?? id)).join(", ")}.`,
             `Loads at any hour; unloads by slot.`,
           ],
           [

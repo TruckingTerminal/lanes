@@ -202,7 +202,7 @@ export function buildWiki(cfg: EconomyConfig = GAME_CONFIG): Built {
           const to = titleOf.has(t.article) ? t.article : moved.get(t.article);
           // "More" goes to the article that explains it, or, while that's still to be written, to the glossary's entry.
           const more = to && titleOf.has(to) ? ` <a href="${to}.html${t.heading ? `#${t.heading}` : ""}">More</a>` : titleOf.has("glossary") && a.id !== "glossary" ? ` <a href="glossary.html#t-${t.id}">More</a>` : "";
-          return `<span class="tw"><button type="button" class="term" aria-expanded="false" aria-describedby="d${n}">${words}</button><span class="def" id="d${n}">${esc(t.def)}${more}</span></span>`;
+          return `<span class="tw"><button type="button" class="term" aria-expanded="false" aria-describedby="d${n}">${words}</button><span class="def" id="d${n}">${esc(t.def)}${t.seeAlso && termById.has(t.seeAlso) ? ` See also: ${esc(termById.get(t.seeAlso)!.word)}.` : ""}${more}</span></span>`;
         });
       })
       .join("");

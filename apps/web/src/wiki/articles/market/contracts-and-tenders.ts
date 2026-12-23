@@ -125,7 +125,8 @@ export default (cfg: EconomyConfig) => {
       ...(dir.enabled
         ? [
             h2("The stake"),
-            p(`A tender turned down or left to lapse costs the shipper: it has to move the load at the board's price. So it's paid from your stake: what the board's Book now costs over your contract rate, if anything, plus ${pct(dir.failFee)} of the contract rate, over the load's miles. When the stake is spent, the shipper ends the contract.`),
+            // Page batch P84 (re-cut): the slash leaves the game (contracts.ts slashStake → sink:contract_failure), not to the shipper.
+            p(`A tender turned down or left to lapse leaves the shipper to move the load at the board's price. Your stake answers for it: it loses what the board's Book now costs over your contract rate, if anything, plus ${pct(dir.failFee)} of the contract rate, over the load's miles, and that money leaves the game. When the stake is spent, the shipper ends the contract.`),
             example({
               title: `A ${num(perWeek)}-a-week dry-van contract for a ${num(trucks)}-truck company`,
               lines: [

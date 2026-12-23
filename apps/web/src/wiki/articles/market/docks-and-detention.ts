@@ -111,7 +111,7 @@ export default (cfg: EconomyConfig) => {
       h2("Common mistakes"),
       list([
         `Booking a dry van load into a business-hours town that arrives on a Friday evening.`,
-        `Arriving at a receiver three hours early "to be safe", then waiting for the slot anyway.`,
+        `Taking a load that brings the truck to an appointment dock hours before its slot, then waiting at the gate for it.`,
         `Counting on detention to pay for a long wait.`,
       ]),
       h2("Read next"),

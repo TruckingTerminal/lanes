@@ -106,7 +106,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       julia(`The road doesn't care what the load pays. Respect it anyway, and it'll mostly return the favor.`, "proud"),
       inLanes({ screen: "Loads tab", control: "a load's sheet, its route" }, [
-        p(`A load's route shows its roads, tolls and two-lane stretches, and the board flags loads that run on two-lane highway. The map draws the roads and the trucks on them.`),
+        p(`A load's sheet shows its tolls and how much of its route runs on two-lane highway, under "More about this load". The map draws the roads and the trucks on them.`),
         p(`<b>What LANES keeps:</b> the real interstates and US highways, real toll roads at real rates, two-lane danger, real elevation, mountain grades, winter by latitude and passes that close. <b>What it simplifies:</b> no truck-restricted roads, bridges or construction, no wind, and two road speeds instead of every limit. <b>Read next:</b> ${link("roads-tolls-weather")}, ${link("crashes")}.`),
       ]),
       p(`Before this: ${link("how-carriers-grow-and-fail")}. After it: the ${link("glossary")}, or ${link("first-week")} to start playing.`),

@@ -1174,7 +1174,9 @@ export const IULIIA_SAY: Record<string, readonly string[]> = {
   "staff:first": ["People are the dearest line in the ledger, and the only one that can quit.", "Hire slowly. Tolstoy took six years over one book."],
   "staff:hireDriver": ["Pay decides who comes; home time decides who stays.", "Learn their name. They'll be learning yours."],
   "staff:hireDispatcher": ["A dispatcher. Now someone else reads the board at three in the morning."],
-  "staff:hireManager": ["A manager. Your fleet just grew a middle, which every fleet needs."],
+  "staff:hireManager": ["A manager. Your fleet just grew a middle, which every growing fleet needs."],
+  // Fix round, G2: a sales rep, a security manager or a chief executive is the player's choice, never required.
+  "staff:hireRole": ["Nobody made you hire this one. Now make them earn it."],
   "staff:restless": ["Restless. Home time costs less than a replacement."],
 };
 
@@ -1602,7 +1604,8 @@ export const BROKERAGE = {
   decideBy: (hh: string, h: number) => `Decide by ${hh} · ${h} h left`,
   ifNotPost: (pct: string) => `If you don't decide: your standing order posts it with a margin of ${pct}.`,
   ifNotOwn: (carrier: string) => `If you don't decide: your standing order offers it to ${carrier} first.`,
-  ifNotDecline: "If you don't decide: it goes to another broker or the open board.",
+  // Page batch P84, item A13: a declined or lapsed tender goes on the open board as the shipper's own load (brokerage.ts declineHeld).
+  ifNotDecline: "If you don't decide: it goes on the open board as the shipper's own load.",
   fromChip: (carrier: string) => `Passed by ${carrier}`,
   ownFirst: (carrier: string) => `Offer to ${carrier} first`,
   posted: (rate: string, hh: string, wait: string) => `Posted at ${rate}/mi · clears ${hh} · in ${wait}`,

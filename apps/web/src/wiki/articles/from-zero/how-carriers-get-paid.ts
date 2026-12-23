@@ -96,7 +96,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `The first ${days(terms)} on your own truck, on net terms`,
         lines: [
-          { say: `A load every ${days(EVERY)}, each costing about ${fd(COSTS)} in fuel, upkeep and bills`, fig: `${num(loadsInTerm)} loads` },
+          { say: `Say a load every ${days(EVERY)}, each costing about ${fd(COSTS)} in fuel, upkeep and bills`, fig: `${num(loadsInTerm)} loads` },
           { say: `Costs paid before the first invoice comes due`, fig: fd(gap), op: "=" },
         ],
         note: `Made-up but ordinary figures. The pay is coming; the question is whether your cash lasts until it does.`,
@@ -107,7 +107,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("What it means for your decisions"),
       list([
-        `<b>Plan the gap before you buy.</b> The first truck you own is the most dangerous purchase in the game, for cash reasons more than price.`,
+        `<b>Plan the gap before you buy.</b> The first truck you own is paid on net terms, not on delivery: count the weeks of costs you'll carry before the first invoice comes in, and keep that cash beside the price.`,
         `<b>Fees compound.</b> A fee on every load is a fee on every load. Factoring suits a company that needs steady cash; quick pay suits a company that needs it now and then.`,
         `<b>A receivable isn't a reserve.</b> When you count what you have, count cash; count invoices only by their due days.`,
       ]),
@@ -120,7 +120,7 @@ export default (cfg: EconomyConfig) => {
       julia(`Profit is an opinion; cash is a fact. I say that kindly, and usually right before someone buys a truck.`, "concerned"),
       h2("In LANES"),
       list([
-        `<b>Kept:</b> invoices on delivery, net terms, quick pay at a fee, factoring by contract with better rates for bigger fleets, and the gap that sinks new carriers.`,
+        `<b>Kept:</b> invoices on delivery, net terms, quick pay at a fee, factoring by contract with better rates for bigger fleets, and the cash gap a new owner has to carry.`,
         `<b>Simplified:</b> the computer-run shippers and brokers pay in full on the due day; nobody disputes an invoice or pays it slow.`,
         `<b>Read next:</b> ${link("what-a-truck-costs", "what a truck costs")}, then ${link("getting-paid", "getting paid")} for every option on the screen.`,
       ]),

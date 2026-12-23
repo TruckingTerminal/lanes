@@ -15,12 +15,18 @@ export function roadmapPages(cfg: EconomyConfig): GuidePage[] {
       html:
         p(`LANES opens in layers. The beta runs the hauling game end to end from day one; the deeper layers open on published days, and the locked tabs say what each will be.`) +
         ul([
-          `<b>From day one:</b> the freight market, your trucks and trailers, the used lot and loans, docks, weather and terrain, parking, drivers, dispatchers and managers, the yard, inspections and insurance, Miles.`,
-          `<b>Businesses and facilities</b> open on day ${L.businesses.afterDays} of the beta (${weeks(L.businesses.afterDays)}): shops, fuel stations, truck stops on the interstates, dealerships, warehouses that ship their own freight.`,
+          `<b>From day one:</b> the freight market, your trucks and trailers, the used lot and loans, docks, weather and terrain, parking, drivers, dispatchers and managers, your yard at home, inspections and insurance, Miles.`,
+          `<b>Businesses and facilities</b> open on day ${L.businesses.afterDays} of the beta (${weeks(L.businesses.afterDays)}): shops, fuel stations, truck stops on the interstates, dealerships, warehouses that ship their own freight${cfg.assets.enabled ? ", and more yard space" : ""}.`,
           `<b>Re-brokering</b> opens on day ${L.brokerage.afterDays} (${weeks(L.brokerage.afterDays)}): a licence, a bond, and the right to post loads for other carriers.`,
           `<b>The Back Lot</b> comes with a later beta. We'll say what it is when it's ready.`,
           `<b>At the token's launch,</b> Miles become the airdrop, paid into the game and unlocked by the Logbook's milestones; FD leaves the game only through the bridge, with its timer and its tax.`,
-          `<b>Later:</b> the authoritative server and accounts by email, the Monthly Economic Report, new territory when the hubs are crowded.`,
+          // Page batch P84, part 2 (c): freight.openMap opens the closed cities as the open ones fill (engine openMap.ts).
+          ...(cfg.freight.openMap?.enabled === true
+            ? [
+                `<b>The map opens city by city:</b> the world starts at ${cfg.freight.openMap.start.length} cities, and once the open ones average more than ${cfg.freight.openMap.trucksPerHub} trucks for ${cfg.freight.openMap.windowDays} days, the nearest closed city opens.`,
+                `<b>Later:</b> the authoritative server and accounts by email, the Monthly Economic Report.`,
+              ]
+            : [`<b>Later:</b> the authoritative server and accounts by email, the Monthly Economic Report, new territory when the hubs are crowded.`]),
         ]) +
         p(`Nothing here is a promise of money. Miles are your standing in the beta; what they become is announced when the token is.`),
     },

@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { type GuidePage, n, p, pct, see, table } from "./util.js";
+import { dutyDayWords } from "./operations.js";
 
 const S = "Reference";
 
@@ -20,8 +21,9 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           ["NPC lease", `${pct(cfg.costs.npcLeaseShareOfGross)} of each load's pay`],
           ["Workhorse + dry van, list", `${n(cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van)} FD`],
           ["Dealer lead time", `${cfg.dealerDelivery.baseDays}+ days`],
-          ["Driving per duty day", `${cfg.hos.drivingHoursPerDay} h solo, ${cfg.safety.hos.teamHours} h team`],
-          ["Average speed", `${cfg.hos.avgMph} mph`],
+          ["Driving per duty day", `${cfg.hos.drivingHoursPerDay} h solo, ${cfg.safety.hos.teamHours} h team${cfg.hos.restHours > 0 ? `; back ${cfg.hos.restHours} h after the truck last drove` : ""}`],
+          // Page batch P84, part 2 (e): trips run at the road's pace (trips.ts), not hos.avgMph, a fallback.
+          ["Road speed", `${cfg.roads.routing.mph[0]} mph interstate, ${cfg.roads.routing.mph[1]} mph two-lane${cfg.roads.terrain.enabled ? `, ${cfg.roads.terrain.mountainMph} mph on grades` : ""}`],
           ["Diesel base", `${cfg.fuel.baseFd.toFixed(2)} FD/gal`],
           ["Driver market pay", `${cfg.labor.driver.payPerMile[0].toFixed(2)}–${cfg.labor.driver.payPerMile[1].toFixed(2)} FD/mi`],
           ["Dispatcher pay (full span)", `${n(cfg.labor.dispatcher.payPerWeek[0])}–${n(cfg.labor.dispatcher.payPerWeek[1])} FD/wk`],
@@ -51,9 +53,10 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
               : `What a carrier pays for a spoiled load: ${pct(cfg.commodities.spoilClaimShare)} of its value`,
           ],
           ["Deadhead", "Miles driven empty"],
-          ...(cfg.detention.enabled ? [["Detention", cfg.detention.fromOpening === true ? `Doesn't come up here: docks load and unload you within ${Math.max(cfg.dwell.loadMinutes[1], cfg.dwell.unloadMinutes[1]) / 60} hours of your slot or their opening, and a wait before then is your own time` : `Pay for waiting at a closed dock: ${n(cfg.detention.fdPerHour)} FD an hour past ${cfg.detention.freeHours} free hours, from the load's poster`]] : []),
+          // Page batch P84, item A3: with detention.fromOpening on it never pays (guide/operations.ts DETENTION_NONE).
+          ...(cfg.detention.enabled ? [["Detention", cfg.detention.fromOpening === true ? "In real trucking, pay by the hour for a truck held at a dock past its free time, the hours a dock may keep it at no charge. LANES pays none today: time at a dock costs you the hours" : `Pay for waiting at a closed dock: ${n(cfg.detention.fdPerHour)} FD an hour past ${cfg.detention.freeHours} free hours, from the load's poster`]] : []),
           ...(cfg.windows.enabled ? [["Delivery window", "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it"]] : []),
-          ["Duty day", "The 24 hours from when a truck first rolls; driving hours reset after it"],
+          ["Duty day", dutyDayWords(cfg)],
           ...(cfg.token.payment.enabled && cfg.token.payment.factoring.contract.enabled ? [["Factoring", `A contract with an outside company that pays every invoice on delivery and keeps a share (${see("paid", "Getting paid")})`]] : []),
           ["FD", "Freight Dollars, the game's money"],
           ["FSC", "Fuel surcharge, paid on top of the linehaul rate"],

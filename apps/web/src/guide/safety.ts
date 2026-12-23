@@ -79,7 +79,9 @@ export function safetyPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Shutdowns",
       html:
-        p(`A revoked authority means the fleet is sold off, the staff are let go, Miles and any locked airdrop are forfeited, and the account can't file for new authority until its bar runs out:`) +
+        // Page batch P84: what a revocation takes (safety.ts revoke: Miles to 0, then startLiquidation → token.ts forfeitAirdrop,
+        // which forfeits what hasn't unlocked: the slices still queued and the rest of the share).
+        p(`A revoked authority means the fleet is sold off, the staff are let go, the company's Miles are wiped, the part of its airdrop not yet unlocked is lost, and the account can't file for new authority until its bar runs out:`) +
         table(
           ["Cause", "Bar"],
           [

@@ -5,8 +5,7 @@ import { article, clock, days, fd, fromZero, h2, h3, inLanes, julia, link, list,
  * D1, you and your dispatcher (outline: E labor, standingOrders; C labor.dispatcher). Written to the engine as it runs for
  * a person's company (dispatcher.limits on): the dispatcher prices on the card's break-even with no error (standingOrders.ts
  * bid read, rule 1; estimateBreakEven's noise is for AI companies only), so what skill changes is the reload weight, the
- * foresight and the loads looked ahead (labor.ts dispatchProfile), and the span sets the coverage. The Guide's dispatch
- * page still speaks of a misjudged cost; this article does not repeat it.
+ * foresight and the loads looked ahead (labor.ts dispatchProfile), and the span sets the coverage.
  */
 const lerp = (r: readonly [number, number], s: number): number => r[0] + (r[1] - r[0]) * s;
 

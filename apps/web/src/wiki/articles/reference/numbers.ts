@@ -1,7 +1,7 @@
 import type { EconomyConfig, Equipment, TractorTier } from "@lanes/config";
 import { scaleDiscountFor, type World } from "@lanes/engine";
 import { TIER_NAME, TRAILER_NAME } from "../../../format.js";
-import { article, clock, days, enginePay, example, fd, gal, h2, h3, hours, julia, link, mi, mph, num, p, pct, perMile, table } from "../../kit.js";
+import { article, clock, days, enginePay, example, fd, gal, h2, h3, hours, julia, link, mi, mph, num, p, pct, perMile, table, term } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
 
 /**
@@ -32,8 +32,9 @@ export default (cfg: EconomyConfig) => {
   const engine = enginePay(cfg);
   const dayMi = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
   const day = engine.board({ miles: dayMi });
-  const fuelLo = cfg.fuel.baseFd * cfg.fuel.clamp[0];
-  const fuelHi = cfg.fuel.baseFd * cfg.fuel.clamp[1];
+  // Page batch P84 (re-cut): neutral feeds on the page, so diesel is the base times the rack spread (economics.ts fuelPrice).
+  const fuelLo = cfg.fuel.baseFd * (1 - cfg.stabilizers.rackSpreadBand);
+  const fuelHi = cfg.fuel.baseFd * (1 + cfg.stabilizers.rackSpreadBand);
   const h = cfg.holdingCost;
   // Checker (w6b): Equipment Finance's loans against an owned truck stand down with the lending pools (finance.ts closed,
   // pools.ts poolsOn: off while the factoring contract is on), so its rows show only while it lends.
@@ -123,7 +124,7 @@ export default (cfg: EconomyConfig) => {
         ["", "Figure"],
         [
           ["Diesel's base price", `${fd(cfg.fuel.baseFd, 2)} a gallon`],
-          ["Share of a real-world price move the game passes on", pct(cfg.fuel.realStrength)],
+          [`The most the ${term("rack-spread", "rack spread")}, the dial that sets diesel around its base, moves it in a game month`, pct(cfg.stabilizers.rackStepPerMonth)],
           ["The band it stays in", `about ${fd(fuelLo, 2)} to ${fd(fuelHi, 2)} a gallon`],
           ...(c.fuelTax.enabled ? [["Fuel tax, billed at the month's close", `${fd(c.fuelTax.perGal, 2)} a gallon burned`]] : []),
           ["Idling a day, a crewed truck", gal(c.idleFuelGalPerDay)],

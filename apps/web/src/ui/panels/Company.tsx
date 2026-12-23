@@ -33,6 +33,9 @@ import { reputationLine } from "../../reputationui.js";
 import { deferredConfirmLine, deferredWeekLine } from "../../ruleslines.js";
 import { WeeksAllThree } from "../NearGoals.js";
 import { help } from "../../helplines.js";
+import { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../../demandwords.js";
+// Page batch P84, part 2 (d): the produce months from the data's calendar.
+import { produceCalendar } from "../../produceseasons.js";
 
 const crowdWord = (r: number): string => (r >= 1.5 ? "crowded" : r >= 1.1 ? "busy" : r >= 0.75 ? "fair share" : "wide open");
 
@@ -539,7 +542,7 @@ function MarketFold({ day, c }: { day: number; c?: CompanyT }): JSX.Element {
   const w = S.game!.w;
   const lastDay = w.metrics.days.at(-1);
   const cyc = w.feeds.cycle(day);
-  const word = cyc > 1.1 ? "boom" : cyc < 0.9 ? "slump" : "normal";
+  const word = cyc > DEMAND_BOOM_AT ? "boom" : cyc < DEMAND_SLUMP_AT ? "slump" : "normal";
   return (
     <details class="fold mfold">
       <summary {...help("company.fold.market")}>
@@ -610,7 +613,7 @@ function SeasonCard({ day }: { day: number }): JSX.Element {
   };
   return (
     <Card title="Seasons now">
-      <p class="muted small">Seasonal rate swing by origin, against each market's yearly average. Produce moves from South Florida and the Rio Grande Valley in spring to Georgia and the Carolinas in summer and the West and North in fall; northern markets also tighten in winter.</p>
+      <p class="muted small">Seasonal rate swing by origin, against each market's yearly average. Produce runs by region: {produceCalendar()}.</p>
       <Kv
         rows={[
           [TRAILER_NAME.reefer, row("reefer")],

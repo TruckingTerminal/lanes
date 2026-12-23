@@ -128,7 +128,7 @@ export default (cfg: EconomyConfig) => {
       h2("Staff"),
       screenIntro("staff"),
       p(
-        `Staff lists your people and the hiring hall: drivers, dispatchers and managers looking for work, and people at other companies who might move. Each person opens to their own page. ${link("drivers")}, ${link("dispatchers")}, ${link("managers")} and ${link("hiring-and-keeping")} have the rules.`,
+        `Staff lists your people and the hiring hall: drivers, dispatchers and managers looking for work, and people at other companies who might move. Each person opens to their own page.${cfg.labor.managers.enabled && cfg.labor.managers.roles ? ` Under ${STAFF.managers}, the best of each role leads: an operations and a maintenance manager, which a growing fleet must have, then the roles that are yours to choose: ${cfg.contracts.direct.enabled ? "a sales rep, who brings contract offers, " : ""}a security manager and a chief executive. Each card says what they do and their pay; More shows the rest.` : ""} ${link("drivers")}, ${link("dispatchers")}, ${link("managers")} and ${link("hiring-and-keeping")} have the rules.`,
       ),
       controls([
         [ui(STAFF.drivers), "staff.role.driver"],

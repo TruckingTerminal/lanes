@@ -14,8 +14,11 @@ import { Economy } from "../src/ui/panels/Economy.js";
 import { Finance } from "../src/ui/panels/Finance.js";
 import { Logbook } from "../src/ui/panels/Logbook.js";
 import { Staff } from "../src/ui/panels/Staff.js";
+import { roleDoes } from "../src/ui/Person.js";
+import { PEOPLE } from "../src/copy-people.js";
+import { STAFF } from "../src/copy-staff.js";
 import { backs, byKey, faults, guardScreens, type Screen } from "./helpguard.js";
-import { all, draw, type MiniEl, paperCanvas, press, settle } from "./minidom.js";
+import { all, draw, MiniEl, type MiniNode, paperCanvas, press, settle } from "./minidom.js";
 
 /**
  * The help-line guard for the office screens (helpguard.ts): Company, Staff and a person's page, the Dealer, Finance and
@@ -48,6 +51,10 @@ const underMore = (screen: ComponentChild): ComponentChild => h(Fragment, null, 
 /** Fails now, with the screen's state named, for a control with no line (the guard checks the last state itself). */
 const clean = (root: MiniEl, state: string): void => expect(faults(root), state).toEqual([]);
 const carrier = () => g.carrier!;
+/** A drawn tree's words, in page order. */
+const words = (n: MiniNode): string => (n instanceof MiniEl ? n.childNodes.map(words).join(" ") : String(n.data)).replace(/\s+/g, " ");
+/** The fix round's three optional roles (labor.managers.roles), each with the words its card and page give it. */
+const ROLES = ["salesRep", "securityManager", "ceo"] as const;
 
 const SCREENS: Screen[] = [
   {
@@ -77,6 +84,64 @@ const SCREENS: Screen[] = [
       }
       press(byKey(root, "staff.more"));
       await settle();
+    },
+    back: "back",
+    note: "staff",
+  },
+  {
+    name: "Staff: the Managers filter with auto-staff on, and a card of each role that is yours to choose",
+    show: async (root) => {
+      const c = carrier();
+      expect(g.act({ type: "set_auto_staff", on: true }).ok).toBe(true);
+      draw(root, underMore(h(Staff, null)));
+      press(byKey(root, "staff.role.manager"));
+      await settle();
+      clean(root, "the hall: managers, auto-staff on");
+      const text = words(root);
+      expect(text).toContain(STAFF.autoStaffManagers);
+      for (const k of ROLES) {
+        expect(poolOf(g.w, k).length, k).toBeGreaterThan(0);
+        expect(text, k).toContain(PEOPLE.role[k]!);
+        expect(text, k).toContain(roleDoes(g.w, k));
+      }
+      expect(g.act({ type: "set_auto_staff", on: false }).ok).toBe(true);
+      expect(c.autoStaff).toBe(false);
+      draw(root, underMore(h(Staff, null)));
+      await settle();
+      expect(words(root)).not.toContain(STAFF.autoStaffManagers);
+    },
+    back: "back",
+    note: "staff",
+  },
+  {
+    name: "A hired sales rep's, security manager's and chief executive's own page: the role named, what they do; a second chief executive's Confirm says the first one's skill is all that counts",
+    show: async (root) => {
+      const c = carrier();
+      const framed = (): ComponentChild => h(Fragment, null, h(ScreenBack, { tab: "staff" }), h(Staff, null));
+      for (const k of ROLES) {
+        const s = poolOf(g.w, k).sort((a, b) => a.id - b.id)[0]!;
+        expect(g.act({ type: "offer_staff", staffId: s.id, pay: Math.max(askOf(g.w, c, s), payFloor(g.w, s, c)) }).ok, k).toBe(true);
+        expect(s.status).toBe("employed");
+        S.person = { id: s.id, back: "staff" };
+        draw(root, framed());
+        await settle();
+        clean(root, `the page of a hired ${k}`);
+        const text = words(root);
+        expect(text, k).toContain(PEOPLE.role[k]!);
+        expect(text, k).toContain(roleDoes(g.w, k));
+      }
+      S.person = { id: null, back: null };
+      draw(root, underMore(h(Staff, null)));
+      press(byKey(root, "staff.role.manager"));
+      await settle();
+      const ceo = (g.w.staffByCompany.get(c.id) ?? []).find((s) => s.kind === "ceo" && s.status === "employed")!;
+      const other = poolOf(g.w, "ceo")[0]!;
+      const hire = all(root).find((e) => e.getAttribute("data-help") === "staff.hire" && e.getAttribute("data-help-arg") === other.name);
+      expect(hire, "a pool chief executive's Hire").toBeTruthy();
+      press(hire!);
+      await settle();
+      expect((S.confirm as { risk?: string | null } | null)?.risk ?? "").toContain(STAFF.secondCeo(ceo.name));
+      S.confirm = null;
     },
     back: "back",
     note: "staff",

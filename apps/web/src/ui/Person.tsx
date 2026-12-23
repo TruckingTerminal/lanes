@@ -16,6 +16,7 @@ import { HoursGauge, SendHomeActions } from "./panels/Fleet.js";
 import { confirmAct } from "./Confirm.js";
 import { MILES_PER_MONTH } from "../finance.js";
 import { PEOPLE } from "../copy-people.js";
+import { STAFF } from "../copy-staff.js";
 import { bookedBetween, colourOf, dispatcherBill, milesWith, moodTerms, nextStar, payForTarget, personLog, poachRaise, quitOdds, roadOf, weeksWith, workBetween, type MoodTerm } from "../people.js";
 import { homeDaysOf } from "../sitsui.js";
 import { busRowLine } from "../busui.js";
@@ -363,6 +364,27 @@ export function LeaveCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   );
 }
 
+/**
+ * What a manager does, from the config (labor.ts managerEffect and its readers: theftMult, premiumMult, salesRatePremium,
+ * contractSlots; a CEO's dispatchBonus): Staff's hall cards and rows, and a manager's own page. Empty for a driver or a
+ * dispatcher, whose lines are their own.
+ */
+export function roleDoes(w: World, k: Staff["kind"]): string {
+  const mg = w.cfg.labor.managers;
+  const lad = w.cfg.labor.ladder;
+  return k === "opsManager"
+    ? STAFF.runsUpTo(mg.ops.span)
+    : k === "maintManager"
+      ? STAFF.runsShop
+      : k === "salesRep"
+        ? STAFF.salesDoes(mg.sales.contractsEach, pct(mg.sales.ratePremium))
+        : k === "securityManager"
+          ? STAFF.securityDoes(pct(mg.security.theftCut), pct(mg.security.premiumCut), lad.enabled ? Math.floor(mg.security.span * lad.fullUpTo) : null)
+          : k === "ceo"
+            ? STAFF.ceoDoes(pct(mg.ceo.boost))
+            : "";
+}
+
 /** A dispatcher's or a manager's week: what the world says they did, and what they were paid. */
 export function WeekCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   const w = S.game!.w;
@@ -388,6 +410,7 @@ export function WeekCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   }
   return (
     <Card class="pweek" title={PEOPLE.weekTitle}>
+      {roleDoes(w, s.kind) ? <p class="small proledoes">{roleDoes(w, s.kind)}</p> : null}
       <p class="small">{PEOPLE.officeWeek(fdFull(s.pay))}</p>
     </Card>
   );

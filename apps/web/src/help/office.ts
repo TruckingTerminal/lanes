@@ -1,4 +1,5 @@
 import type { HelpEntry } from "../helplines.js";
+import { GAME_CONFIG } from "../game.js";
 
 /** Julia's help lines for the office screens. How a line is written: helplines.ts. */
 export const HELP_OFFICE = {
@@ -49,7 +50,10 @@ export const HELP_OFFICE = {
   "staff.seeAll": "Shows every driver looking for work, in the hall below. Plenty to choose from.",
   "staff.role.driver": "Shows drivers looking for work. A driver puts a truck on the road; a truck with no driver only costs.",
   "staff.role.dispatcher": "Shows dispatchers looking for work. A dispatcher books loads for your trucks while you do other things.",
-  "staff.role.manager": "Shows managers looking for work. Past a certain size, a fleet needs one for the office and one for the shop.",
+  // Page batch P84, part 2 (f): with labor.managers.roles the list holds the optional roles too.
+  "staff.role.manager": GAME_CONFIG.labor.managers.roles
+    ? "Shows managers looking for work. Past a certain size, a fleet needs one for the office and one for the shop; the rest are your choice."
+    : "Shows managers looking for work. Past a certain size, a fleet needs one for the office and one for the shop.",
   "staff.role.poach": "Shows people working for other companies who might move. Their boss gets a few days to match your offer.",
   "staff.hire": (n: string) => `Hires ${n} at the pay under Terms. I'll show the weekly cost and ask once first.`,
   "staff.terms": "Opens the terms: their record, the truck they'd drive and the pay you offer. Their ask is filled in already.",

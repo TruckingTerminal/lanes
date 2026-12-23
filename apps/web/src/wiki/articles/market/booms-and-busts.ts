@@ -1,9 +1,10 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+import { article, DEMAND_BOOM_AT, DEMAND_SLUMP_AT, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
-// The Market fold's words for the country's freight demand (ui/panels/Company.tsx MarketFold): screens only, not config.
-const BOOM_ABOVE = 1.1;
-const SLUMP_UNDER = 0.9;
+// The Market fold's words for the country's freight demand (ui/panels/Company.tsx MarketFold), read from the page's own
+// constants (demandwords.ts) since page batch P84.
+const BOOM_ABOVE = DEMAND_BOOM_AT;
+const SLUMP_UNDER = DEMAND_SLUMP_AT;
 
 /** M11: Booms and busts: the country's freight demand, the published stabilizers, and the population dial. Engine: demand.ts, step.ts monthlyStabilizers, population.ts, followTrucks.ts. */
 export default (cfg: EconomyConfig) => {

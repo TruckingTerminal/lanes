@@ -1,16 +1,13 @@
 import type { EconomyConfig } from "@lanes/config";
 import { fairTurnOn, type World } from "@lanes/engine";
-import { type GuidePage, h, n, p, pct, see, table, ul } from "./util.js";
+import { type GuidePage, h, n, p, pct, pctx, see, table, ul } from "./util.js";
 import { PENDING } from "../copy-pending.js";
 import { PENDING_RULES } from "../copy-pending-rules.js";
-import { DISPATCHER } from "../copy.js";
+import { DISPATCHER, LOAD } from "../copy.js";
 import { DH_CAP, dhCapLimits } from "../dispatcherform.js";
 import { cashShareWords, emptyRunShown, roundHoursWords, runCounted } from "../limitsui.js";
 import { oddsWords } from "../rolling.js";
 import { PLAYER_DISPATCHER_ORDERS } from "../game.js";
-
-/** The director's §29 words: "within two hours". */
-const hoursWord = (h: number) => (h === 1 ? "an hour" : h === 2 ? "two hours" : `${h} hours`);
 
 const S = "Running trucks";
 /** Page batch P18, item 2: the bid's share a new game's rules give (game.ts PLAYER_DISPATCHER_ORDERS), which Defaults puts back. */
@@ -112,12 +109,50 @@ export function formRows(cfg: EconomyConfig): [string, string][] {
   return rows.map(([rule, does]) => [rule, ended(does)]);
 }
 
+/**
+ * Page batch P84, item A1: the driving hours as the engine counts them (trips.ts drivingMinutesLeft, dutyResetAt,
+ * moveTrucks; safety.ts legalDrivingMin). With hos.restHours on, a shift's hours come back that many hours after the truck
+ * last drove (offDutySinceT moves only when it drives, so dock time counts toward the rest); at 0, 24 hours after the duty
+ * day opened, as before. The break (hos.breakMinutes after hos.breakAfterHours of driving in the shift, once a shift),
+ * the weekly clock (hos.cycleHours, a team truck twice that, given back by hos.restartHours in a row without driving:
+ * cycleLastT also moves only when it drives) and the fuel stops (fuel.stopEveryMi), each said only with its figure on.
+ */
+export function drivingHours(cfg: EconomyConfig): string[] {
+  const hos = cfg.hos;
+  const team = cfg.safety.hos.teamHours;
+  // Page batch P84, part 2 (e): a trip runs at its route's own pace (trips.ts: the route's miles over its hours, between
+  // roads.routing.mph's interstate and two-lane speeds; the grades at roads.terrain.mountainMph); hos.avgMph is a fallback.
+  const [fast, slow] = cfg.roads.routing.mph;
+  const speed = `about ${n(hos.drivingHoursPerDay * slow)} to ${n(hos.drivingHoursPerDay * fast)} miles, at ${fast} mph on interstates and ${slow} on two-lane highways${cfg.roads.terrain.enabled ? `, ${cfg.roads.terrain.mountainMph} on mountain grades` : ""} (your driver's skill moves speed ±${pct(cfg.labor.driver.mphRange / 2)})`;
+  return [
+    hos.restHours > 0
+      ? `A driver gets ${hos.drivingHoursPerDay} driving hours a shift: ${speed}. They come back ${hos.restHours} hours after the truck last drove, so time at a dock counts toward the rest. A team of two drivers gets ${team}.`
+      : `A driver gets ${hos.drivingHoursPerDay} driving hours in a ${hos.dutyDayHours}-hour duty day that opens when the truck first rolls: ${speed}. A team of two drivers gets ${team}.`,
+    ...(hos.breakMinutes > 0 ? [`After ${hos.breakAfterHours} hours of driving in a shift the driver takes a ${hos.breakMinutes}-minute break, on duty but not driving.`] : []),
+    ...(hos.cycleHours > 0 ? [`<b>The week.</b> A driver may drive ${hos.cycleHours} hours in all (a team truck ${hos.cycleHours * 2}) until ${hos.restartHours} hours in a row without driving give them back.`] : []),
+    ...(cfg.fuel.stopEveryMi > 0 ? [`A truck stops for fuel every ${n(cfg.fuel.stopEveryMi)} miles, ${cfg.fuel.stopMinutes} minutes each time.`] : []),
+  ];
+}
+
+/** The glossary's duty day (guide/reference.ts), as drivingHours says it. */
+export const dutyDayWords = (cfg: EconomyConfig): string =>
+  cfg.hos.restHours > 0
+    ? `A driver's shift: up to ${cfg.hos.drivingHoursPerDay} driving hours, which come back ${cfg.hos.restHours} hours after the truck last drove`
+    : `The ${cfg.hos.dutyDayHours} hours from when a truck first rolls; driving hours reset after it`;
+
+/**
+ * Page batch P84, item A3: detention with detention.fromOpening on. A wait it may count is a shut first-come dock's, and
+ * only past the dock's opening (docks.ts detentionMinutes), where the wait has already ended, so it never pays; loading,
+ * unloading, a slot and a load not yet ready are never counted (trips.ts startLoading, startUnloading).
+ */
+export const DETENTION_NONE =
+  "<b>Detention.</b> In real trucking a carrier held at a dock past its free time (the hours a dock may keep a truck at no charge) bills the extra hours. LANES pays none today: a wait at a shut dock ends when it opens, and loading, unloading, waiting for a slot or for a load that isn't ready are all part of the job. Time at a dock costs you only the truck's hours.";
+
 /** A row's words ending with a period (page batch P11, item 9). */
 const ended = (x: string): string => (/[.!?]$/.test(x) ? x : `${x}.`);
 
 export function operationsPages(cfg: EconomyConfig): GuidePage[] {
   const lab = cfg.labor;
-  const hos = cfg.hos;
   const hl = cfg.safety.hotLoads;
   const wear = cfg.wear;
   const bd = cfg.breakdowns;
@@ -130,12 +165,16 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
       html:
         p(`Standing orders are your dispatcher's rules. ${cfg.guard.dispatcherDefaultOn ? "Whoever dispatches" : "Once you switch your dispatcher on (on the Truck tab), whoever dispatches"} (you as owner, plus any dispatchers you hire) runs them every round for every idle truck you didn't bid on by hand. Their skill decides how well:`) +
         ul([
-          `<b>Pricing:</b> they misjudge their own costs by about ${pct(lab.dispatcher.noise[0])} when green and ${pct(lab.dispatcher.noise[1])} at their best. The loads they win are disproportionately the ones they underpriced.`,
+          // Page batch P84, item A2: with dispatcher.limits on, a person's company's dispatcher prices on the true break-even
+          // (standingOrders.ts and board.ts: trueBreakEven, no noise); estimateBreakEven's noise reaches AI companies only.
+          cfg.dispatcher.limits.enabled
+            ? `<b>Pricing:</b> they read your costs exactly, with no guessing; their skill changes how much of the empty run out they price in and how far ahead they look. ${cfg.population.humansOnly?.enabled === true ? `(The stand-in carriers in a test world misjudge their costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at their best.)` : `(An AI company's dispatcher misjudges its costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at its best.)`}`
+            : `<b>Pricing:</b> they misjudge their own costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at their best. The loads they win are disproportionately the ones they underpriced.`,
           `<b>Reload awareness:</b> they price in ${lab.dispatcher.reloadAware[0]}× to ${lab.dispatcher.reloadAware[1]}× of the empty run out of a destination.`,
           `<b>Foresight:</b> they look 0 to ${lab.dispatcher.foresightDays[1]} days ahead on each market's season when pricing loads and moving idle trucks.`,
           `<b>Span:</b> you can run ${lab.owner.span} trucks; a hired dispatcher ${lab.dispatcher.span[0] === lab.dispatcher.span[1] ? `up to ${lab.dispatcher.span[0]}` : `${lab.dispatcher.span[0]}–${lab.dispatcher.span[1]}`}. Past the team's span, some idle trucks sit out each round.`,
         ]) +
-        p(`<b>You can always beat the best of them by hand.</b> You see everything they see: exact ceilings, reload odds, every market's season a year out, and where the AI is crowding. You aren't held to their rule set or their mistakes. The Staff tab shows your team's numbers.`),
+        p(`<b>You can always beat the best of them by hand.</b> You see everything they see: exact ceilings, reload odds, every market's season a year out, and where ${cfg.population.humansOnly?.enabled === true ? "other carriers are" : "the AI is"} crowding. You aren't held to their rule set or their mistakes. The Staff tab shows your team's numbers.`),
     },
     {
       id: "orders",
@@ -167,8 +206,8 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
       title: "Hours, dock time and delivery windows",
       html:
         ul([
-          `A driver gets ${hos.drivingHoursPerDay} driving hours in a 24-hour duty day that opens when the truck first rolls: about ${hos.drivingHoursPerDay * hos.avgMph} miles at ${hos.avgMph} mph (your driver's skill moves speed ±${pct(lab.driver.mphRange / 2)}). A team of two drivers gets ${cfg.safety.hos.teamHours}.`,
-          `Loading and unloading take ${cfg.dwell.loadMinutes[0] / 60}–${cfg.dwell.loadMinutes[1] / 60} hours each, on duty but not driving.`,
+          ...drivingHours(cfg),
+          `Loading and unloading take ${cfg.dwell.loadMinutes[0] / 60}–${cfg.dwell.loadMinutes[1] / 60} hours each, on duty but not driving.${cfg.equipmentOps.enabled ? ` A flatbed adds ${cfg.equipmentOps.flatbedSecureMinutes[0]}–${cfg.equipmentOps.flatbedSecureMinutes[1]} minutes at the shipper to chain and tarp it, and ${cfg.equipmentOps.flatbedUntarpMinutes[0]}–${cfg.equipmentOps.flatbedUntarpMinutes[1]} at the receiver to untarp.` : ""}`,
           ...(cfg.docks.enabled
             ? [
                 `<b>Docks.</b> Every load's docks are one of three kinds, set by its commodity (${see("commodities", "Places, commodities and appointments")}). An <b>appointment</b> dock loads at any hour and unloads by slot: the receiver gives your truck a slot when it starts the job; more than ${cfg.docks.appointment.earlyMinutes / 60} hours before it the truck waits, and more than ${cfg.docks.appointment.graceMinutes / 60} hours after it, it waits ${cfg.docks.appointment.nextSlotHours[0]}–${cfg.docks.appointment.nextSlotHours[1]} hours for the next one. A <b>first-come</b> dock is open ${hh(cfg.docks.hours.fcfs.open)}–${hh(cfg.docks.hours.fcfs.close)}, ${cfg.docks.hours.fcfs.days.length} days a week, though the busiest places never close; a <b>daylight</b> dock ${hh(cfg.docks.hours.daylight.open)}–${hh(cfg.docks.hours.daylight.close)}, ${cfg.docks.hours.daylight.days.length} days a week. A truck that reaches a closed dock waits for it to open.${cfg.docks.lateFromArrival ? " Lateness counts from when the truck reaches the receiver, so waiting at its dock never makes a load late." : ""}`,
@@ -176,7 +215,7 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
             : []),
           ...(cfg.detention.enabled
             ? [cfg.detention.fromOpening === true
-                ? `<b>Detention.</b> Docks here load and unload you within ${hoursWord(Math.max(cfg.dwell.loadMinutes[1], cfg.dwell.unloadMinutes[1]) / 60)} of your slot or their opening, so detention doesn't come up. Arrive before then and the wait is your own time, and so is waiting for a load that isn't ready.`
+                ? DETENTION_NONE
                 : `<b>Detention.</b> A wait at a closed dock past ${cfg.detention.freeHours} free hours earns ${n(cfg.detention.fdPerHour)} FD an hour, up to ${cfg.detention.maxHours} hours a stop, paid by the load's poster with the load. Waiting for a slot earns none, and neither does waiting for a load that isn't ready.`]
             : []),
           cfg.windows.enabled && cfg.windows.oneDeadline
@@ -195,7 +234,7 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
               `<b>Ready.</b> About ${pct(cfg.windows.leadDays[0]![2])} of loads are ready the day they're posted; the rest are posted a day or more ahead, up to ${cfg.windows.leadDays[cfg.windows.leadDays.length - 1]![1]} days. A load ready the same day pays ${pct(cfg.windows.sameDayPremium - 1)} more.`,
               `<b>Pick up by.</b> The pickup closes ${cfg.windows.pickupHours.appointment} hours after the load is ready at a shipper with appointments, ${cfg.windows.pickupHours.firstCome} at a first-come dock.${cfg.windows.fullOpenDay && cfg.docks.enabled ? ` At a dock that keeps hours the close never falls while it's shut: it comes back to the end of the last open hours in that time. If the dock can't give a loading's ${cfg.dwell.loadMinutes[1] / 60} hours in that time, the window becomes the dock's next full open day instead, and the load is ready at its opening. The card's pickup times are always ones the dock can meet.` : ""} Waiting at the shipper before the load is ready pays no detention.`,
               `<b>Deliver by.</b> The deadline is the pickup's close, plus the drive at the legal hours, plus the commodity's own hours (${see("commodities", "Places, commodities and appointments")}). A hot load's is counted from when it's ready, at the hot pace.`,
-              `<b>The pay in the last days.</b> A load's price holds until the last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days before its pickup closes, then climbs each round (not on a player's posted load). Wait too long and someone else books it, or nobody does.`,
+              `<b>The pay in the last days.</b> A load's price holds until the last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days before its pickup closes, then rises as the pickup window closes (not on a player's posted load). Waiting for the rise trades a better price against another carrier booking the load first, or the pickup closing with nobody on it.`,
               `<b>Claims.</b> Whoever posted the load claims a share of its pay as booked: ${pct(cfg.windows.lateClaimShare)} for a late delivery, ${pct(cfg.windows.noShowClaimShare)} for a no-show (your truck not at the shipper when the pickup closes). Each is a mark on your record too.${cfg.windows.claimsInFull ? " A claim, a release's included, is paid in full like any bill, even if it takes your cash below zero." : ""}`,
               `<b>Booking ahead.</b> A truck on a job can book its next load: one ahead, never two. Releasing it costs ${pct(cfg.windows.cancelClaimShare.early)} of its pay, or ${pct(cfg.windows.cancelClaimShare.urgent)} in the last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days before its pickup closes, and marks your record. When a breakdown puts it out of reach, your dispatcher releases a load it booked itself at ${pct(cfg.windows.cancelClaimShare.early)}; one you booked by hand waits for you: release it at ${pct(cfg.windows.cancelClaimShare.early)} within a round, or keep it and let the pickup's close decide.${cfg.windows.releaseCurrent ? ` The load a truck is on its way to can be released too, until loading starts, at the same shares: the truck stops at the nearest town, its empty miles so far earn nothing, and you can't book that load again.` : ""}`,
               `<b>Lost loads.</b> A load nobody books by its pickup's close is lost. A broker whose load is lost pays a fall-off charge of ${pct(cfg.brokerRisk.fallOffShare)} of what the shipper agreed to pay; a shipper's goods go unsold.`,
@@ -212,7 +251,7 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
         p(`Every lane runs on the real road network: the interstates and the US highways, drawn on the map, with each route the fastest way between its two hubs at interstate speed (${cfg.roads.routing.mph[0]} mph) or two-lane highway speed (${cfg.roads.routing.mph[1]} mph). Trucks move along the road on the map, and weigh stations sit on the roads a route actually takes.`) +
         ul([
           `<b>Tolls.</b> Toll roads (the Pennsylvania Turnpike, the Ohio and Indiana toll roads, the New Jersey Turnpike, Florida's Turnpike, the Kansas and Oklahoma turnpikes, the New York Thruway and others) charge a truck by the mile at their real rates. Routing weighs a toll against the time it saves, so a free road wins when it's nearly as quick. Tolls are paid as the miles are driven, the load board shows them on every load, and your break-even counts them. Shippers pay toll routes a little more, the way they pay a fuel surcharge.`,
-          `<b>Two-lane highway.</b> A stretch of US highway is slower and ${cfg.roads.crashHighwayMult}× as likely to see a crash as an interstate. The load board flags loads whose route runs on it.`,
+          `<b>Two-lane highway.</b> A stretch of US highway is slower and ${cfg.roads.crashHighwayMult}× as likely to see a crash as an interstate. A load's sheet shows how much of its route runs on it, under "${LOAD.more}"; in the board's table, the opened row's driving line says it too.`,
           `<b>Winter.</b> From December to February, crash odds climb with latitude north of ${cfg.roads.winter.fromLat}°: up to +${pct(cfg.roads.winter.gain.interstate)} on interstates and +${pct(cfg.roads.winter.gain.highway)} on highways at the Canadian border. A Minneapolis run in January is not a Houston run in June.`,
           `<b>Hours.</b> A load's delivery window comes from its route's own driving time, not a flat speed, so a two-lane lane allows more time than an interstate lane of the same length.`,
         ]),

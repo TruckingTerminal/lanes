@@ -1,9 +1,13 @@
 import type { HelpEntry } from "../helplines.js";
+import { GAME_CONFIG } from "../game.js";
 
 /**
  * Julia's help lines for the Truck, Loads and Money screens and their sheets. How a line is written: helplines.ts. Where a
  * press spends money, can't be undone or answers something gone wrong, the line is plain and calm, with no aside.
  */
+/** A count of days in words, as the help lines say them: "a day", "two days", … ("9 days" past seven). */
+const shopDays = (d: number): string => (d === 1 ? "a day" : `${["", "", "two", "three", "four", "five", "six", "seven"][d] || String(d)} days`);
+
 export const HELP_DESK = {
   // --- The Truck tab: a truck's card (ui/panels/Fleet.tsx) ---------------------------------------------------------
   "truck.row": (no: string) => `Opens Truck ${no}'s card: where it is, its load, its next days and its buttons. Press again to fold it away.`,
@@ -22,7 +26,8 @@ export const HELP_DESK = {
   "truck.sendRider": "Sends one of your own drivers by bus to this truck, for the fare on the button. I ask once first.",
   "truck.release": "Gives this load back to its poster, for the sum on the button. A card shows what else it means and asks first.",
   "truck.keepLoad": "Keeps the load, and the truck runs it as planned once it's fixed. Keeping your word costs nothing.",
-  "truck.rebuild": "Sends the truck to the shop for two days to restore its condition. The price is on the button; a card asks first.",
+  // Page batch P84, part 2 (e): the shop's days are wear.rebuildDays (actions.ts rebuild).
+  "truck.rebuild": `Sends the truck to the shop for ${shopDays(GAME_CONFIG.wear.rebuildDays)} to restore its condition. The price is on the button; a card asks first.`,
   "truck.park": "Parks the truck: it takes no loads until you bring it back. Useful when a truck has nothing worth doing.",
   "truck.unpark": "Puts the parked truck back to work, so your dispatcher and the board can find it loads again.",
   "truck.sell": "Lists the truck for sale at the price shown; it drops a little each week until someone buys. A card asks first.",

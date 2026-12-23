@@ -248,7 +248,7 @@ export const CONTRACT_UX = {
   confirmItem: "this contract",
   goSign: (days: number) => `Sign for ${days} days`,
   signed: "Contract signed. Tenders start this week",
-  risk: (cut: number, after: number, days: number, stake: boolean) => `Each load comes as a tender you answer or lose. Under ${cut}% taken after ${after} tenders, the shipper cuts a load a week and local shippers pass you over for ${days} days${stake ? ", and a tender turned down is paid from your stake" : ""}.`,
+  risk: (cut: number, after: number, days: number, stake: boolean) => `Each load comes as a tender you answer or lose. Under ${cut}% taken after ${after} tenders, the shipper cuts a load a week and local shippers pass you over for ${days} days${stake ? ", and a tender turned down costs part of your stake, gone for good" : ""}.`,
   held: "Held",
   heldEnds: (day: string) => `Held · ends ${day}`,
   trust: "Trust",
@@ -263,7 +263,8 @@ export const CONTRACT_UX = {
   banned: (day: string) => `Local shippers pass you over until ${day}: no offers till then.`,
   how: "How contracts work",
   short: (fd: string) => `${fd} FD more for the stake`,
-  needRep: (each: number, pay: string) => `Contract offers need a sales rep on staff: each carries ${each}, from ${pay} FD a week.`,
+  // Page batch P84, part 2 (f): a sales rep is hired on Staff, under Managers (labor.ts offerStaff).
+  needRep: (each: number, pay: string) => `Contract offers need a sales rep on staff: hire one on Staff, under Managers. Each carries ${each}, from ${pay} FD a week.`,
   staff: "Staff",
   none: "Contract offers go each week to local carriers with a good record, and first to those a market's shippers rank Core.",
 };

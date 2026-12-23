@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, example, flow, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, table, term } from "../../kit.js";
+import { article, bars, DEMAND_BOOM_AT, DEMAND_SLUMP_AT, example, flow, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, table, term } from "../../kit.js";
 
 /** Z12: why freight has seasons and cycles, and how LANES moves volume and rates with them. */
 export default (cfg: EconomyConfig) => {
@@ -81,7 +81,7 @@ export default (cfg: EconomyConfig) => {
         { caption: "A season moves how much freight there is and what it pays." },
       ),
       h3("The country's cycle"),
-      p(`Above the seasons, national freight demand rises and falls in a slow wave with some noise in it, a stand-in for the real freight index. It moves every market's volume together; rates follow, through how many loads there are for each truck. Company's market report shows it as one figure: above 1.1 is a boom, below 0.9 a slump. As in real life, booms tempt everyone to buy trucks, and new trucks arrive after the dealer's lead time, often as the market turns.`),
+      p(`Above the seasons, national freight demand rises and falls in a slow wave with some noise in it, a stand-in for the real freight index. It moves every market's volume together; rates follow, through how many loads there are for each truck. Company's market report shows it as one figure: above ${num(DEMAND_BOOM_AT, 1)} is a boom, below ${num(DEMAND_SLUMP_AT, 1)} a slump. As in real life, booms tempt everyone to buy trucks, and new trucks arrive after the dealer's lead time, often as the market turns.`),
       h3("The dials that keep money steady"),
       p(`LANES also runs published dials that keep the money supply in check. Each month, if more money is coming into the game than leaving it, they can trim the freight the computer-run shippers post (by up to ${pct(st.volumeStepPerMonth)} a month) and nudge the price of diesel; when less is coming in, they go the other way. They are announced, not secret, and ${link("booms-and-busts")} explains them.`),
       table(

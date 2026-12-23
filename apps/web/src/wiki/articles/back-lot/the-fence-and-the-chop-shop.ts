@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, days, example, fd, flow, h2, h3, julia, link, list, num, p, pct, stack, table, term } from "../../kit.js";
+import { article, COMMODITY_NAME, days, example, fd, flow, h2, h3, julia, link, list, num, p, pct, stack, table, term } from "../../kit.js";
 
 /**
  * B4, the fence and the chop shop: the Back Lot's buyers, the demand board, its sag and hot items, the wash fee
@@ -12,7 +12,8 @@ export default (cfg: EconomyConfig) => {
   const L = r.lot;
   const B = L.board;
   // The fence's shares, grouped: share → the commodities at it, in plain words.
-  const words = (id: string) => id.replace(/([A-Z])/g, " $1").toLowerCase();
+  // Page batch P84 (re-cut): the screens' own names (kit COMMODITY_NAME), first letter lowered mid-sentence.
+  const words = (id: string) => ((x) => (x.startsWith("Christmas") ? x : x.charAt(0).toLowerCase() + x.slice(1)))(COMMODITY_NAME[id] ?? id.replace(/([A-Z])/g, " $1").toLowerCase());
   const groups = new Map<number, string[]>();
   for (const [id, s] of Object.entries(r.fenceByCommodity)) groups.set(s, [...(groups.get(s) ?? []), words(id)]);
   const byShare = [...groups.entries()].sort((a, b) => b[0] - a[0]);

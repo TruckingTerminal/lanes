@@ -8,7 +8,7 @@ export const PEOPLE = {
   handleFrom: (handle: string, town: string) => (town ? `“${handle}” · from ${town}` : `“${handle}”`),
   you: "You",
   youRole: "Owner · driver and dispatcher",
-  role: { driver: "Driver", dispatcher: "Dispatcher", opsManager: "Operations manager", maintManager: "Maintenance manager" } as Record<string, string>,
+  role: { driver: "Driver", dispatcher: "Dispatcher", opsManager: "Operations manager", maintManager: "Maintenance manager", salesRep: "Sales rep", securityManager: "Security manager", ceo: "Chief executive" } as Record<string, string>,
   truckOf: (no: number, trailer: string) => `Truck ${no} · ${trailer}`,
   noTruck: "No truck",
   ownerOff: "Not driving: you work from the office.",

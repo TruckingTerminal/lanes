@@ -38,7 +38,7 @@ export default (cfg: EconomyConfig) => {
     summary: "From one driver with a leased truck to a fleet, and the ways it goes wrong: leasing on, buying, borrowing, cash flow and failure, in the real world and in LANES.",
     level: "basics",
     body: [
-      p(`Trucking is one of the easiest businesses to start and one of the easiest to lose. A truck, a licence and an insurance policy put you on the board. Keeping cash in the bank while the bills arrive before the money does is the hard part. Most carriers that fail weren't losing money on their loads; they ran out of cash before they were paid for them.`),
+      p(`Trucking is one of the easiest businesses to start and one of the easiest to lose. A truck, a licence and an insurance policy put you on the board. Keeping cash in the bank while the bills arrive before the money does is the hard part. Many carriers that fail weren't losing money on their loads; they ran out of cash before they were paid for them.`),
       fromZero(
         [
           p(`Imagine opening a café where you buy the coffee beans today, sell the coffee tomorrow, and the customer pays you next month. You can sell a lot of coffee and still not make rent. That's trucking's cash-flow problem in one sentence.`),

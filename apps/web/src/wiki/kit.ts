@@ -1,4 +1,5 @@
 import type { EconomyConfig, Equipment } from "@lanes/config";
+import { COMMODITIES } from "@lanes/data";
 import { newEmissionState, openBookNow, reserveFactor, type World } from "@lanes/engine";
 import { guidePages } from "../guide.js";
 import type { SectionId } from "./sections.js";
@@ -231,6 +232,13 @@ export function enginePay(cfg: EconomyConfig): EnginePay {
   enginePays.set(cfg, pay);
   return pay;
 }
+
+// --- The game's own names and page constants --------------------------------------------------------------------------
+
+/** A commodity's name as the screens show it, by its id: COMMODITY_NAME.grocery "Packaged groceries" (packages/data). */
+export const COMMODITY_NAME: Readonly<Record<string, string>> = Object.fromEntries(COMMODITIES.map((c) => [c.id, c.name]));
+/** The demand dial's words on Company's market report: over DEMAND_BOOM_AT a boom, under DEMAND_SLUMP_AT a slump (demandwords.ts). */
+export { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../demandwords.js";
 
 // --- The Guide ---------------------------------------------------------------------------------------------------------
 

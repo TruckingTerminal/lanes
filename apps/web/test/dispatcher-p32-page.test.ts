@@ -328,7 +328,7 @@ describe("page batch P32, item B: an accepted tender released counts as refused"
     expect(cost.slashFd).toBeGreaterThan(0);
     const lines = tenderReleaseLines(w, c, l, claim)!;
     expect(lines).toBe(`${PENDING.tenderRelease(pct(cost.acceptance), fdFull(Math.round(cost.slashFd)), false)} ${PENDING.tenderNoShow}`);
-    expect(lines).toBe(`This load is a tender you accepted: releasing it counts as refusing it. The contract's acceptance falls to ${pct(cost.acceptance)}, and ${fdFull(Math.round(cost.slashFd))} FD of the performance stake goes to the shipper. Missing its pickup counts as refused too.`);
+    expect(lines).toBe(`This load is a tender you accepted: releasing it counts as refusing it. The contract's acceptance falls to ${pct(cost.acceptance)}, and ${fdFull(Math.round(cost.slashFd))} FD of the performance stake is gone for good. Missing its pickup counts as refused too.`);
     expect(releaseCard(w, c, l, claim, truck.id).risk).toContain(lines);
     const x = currentRelease(w, truck)!;
     expect(x.load).toBe(l);

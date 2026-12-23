@@ -145,7 +145,9 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Change", "Effect on break-even"],
         [
-          ["Diesel", `Fuel follows a real diesel index, held between ${pct(cfg.fuel.clamp[0])} and ${pct(cfg.fuel.clamp[1])} of the base price, give or take the market's rack spread of a few percent (${link("fuel", "Fuel")}). On the example load, on the lessor's truck, that's between ${perMile((leaseCosts - leaseFuel + leaseFuel * cfg.fuel.clamp[0]) / (loaded * leaseKept))} and ${perMile((leaseCosts - leaseFuel + leaseFuel * cfg.fuel.clamp[1]) / (loaded * leaseKept))}.`],
+          // Page batch P84 (re-cut): the page's world runs neutral feeds (game.ts newWorld), so diesel is the base price times the
+          // rack spread alone (economics.ts fuelPrice; step.ts: within ±stabilizers.rackSpreadBand).
+          ["Diesel", `Diesel moves only with the economy's ${term("rack-spread", "rack spread")}, the published dial that sets its price around its base: at most ${pct(cfg.stabilizers.rackSpreadBand)} either side of it (${link("fuel", "Fuel")}). On the example load, on the lessor's truck, that's between ${perMile((leaseCosts - leaseFuel + leaseFuel * (1 - cfg.stabilizers.rackSpreadBand)) / (loaded * leaseKept))} and ${perMile((leaseCosts - leaseFuel + leaseFuel * (1 + cfg.stabilizers.rackSpreadBand)) / (loaded * leaseKept))}.`],
           ["The driver", `A skilled driver gets up to ${pct(cfg.labor.driver.mpgRange / 2)} more miles a gallon than a typical one; a green one, up to that much fewer.`],
           ["Wear", "A worn tractor burns more fuel, costs more upkeep and breaks down more. A rebuild brings it back."],
           ["The trailer", "A reefer adds its cooling unit's fuel; reefer and flatbed freight pay drivers a little more a mile."],

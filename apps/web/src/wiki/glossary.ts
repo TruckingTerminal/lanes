@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { fd, pct } from "./kit.js";
+import { dutyDayWords } from "../guide/operations.js";
 
 /**
  * The wiki's glossary: one entry a term, its plain definition (one or two sentences, no links: it shows in a small box
@@ -19,6 +20,8 @@ export interface Term {
   /** The article that explains it, and a heading in it if one fits. */
   article: string;
   heading?: string;
+  /** A near term to read beside this one (its id): the glossary page links it, the definition's box names it. Page batch P84. */
+  seeAlso?: string;
 }
 
 /**
@@ -69,7 +72,8 @@ function firstTerms(cfg: EconomyConfig): Term[] {
     { id: "claim", word: "Claim", def: "What a carrier pays when a load goes wrong: late, a no-show, released, or spoiled. It is also a mark on the record.", article: "delivery-windows" },
     { id: "deadhead", word: "Deadhead", def: "Miles driven empty.", article: "lanes-and-empty-miles" },
     { id: "delivery-window", word: "Delivery window", def: "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it.", article: "delivery-windows" },
-    { id: "duty-day", word: "Duty day", def: "The 24 hours from when a truck first rolls; driving hours reset after it.", article: "hours-and-nights" },
+    // Page batch P84 (wiki item 2): the Guide's own words, which follow hos.restHours (guide/operations.ts dutyDayWords).
+    { id: "duty-day", word: "Duty day", def: `${dutyDayWords(cfg)}.`, article: "hours-and-nights" },
     { id: "fd", word: "FD", def: "Freight Dollars, the game's money.", article: "where-fd-goes" },
     { id: "fsc", word: "FSC", def: "Fuel surcharge, paid on top of the linehaul rate.", article: "how-freight-is-priced" },
     { id: "garaging", word: "Garaging", def: "Where a carrier is based, for insurance.", article: "insurance" },

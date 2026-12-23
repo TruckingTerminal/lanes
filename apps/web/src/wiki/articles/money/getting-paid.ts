@@ -46,7 +46,7 @@ export default (cfg: EconomyConfig) => {
       p(`Delivering a load earns its pay. Receiving the pay is a separate event, and on your own truck it can be weeks later. How you choose to be paid decides how much cash you have on hand, and in trucking, cash on hand is what keeps the wheels turning while the invoices catch up.`),
       fromZero(
         [
-          p(`In real trucking a carrier delivers, sends an <b>invoice</b> (the bill for the load) with the signed delivery receipt, and waits. Brokers and shippers commonly pay on ${term("net-terms", "net terms")}: thirty days or more after the invoice. Meanwhile the carrier has already paid for the fuel, the driver and the truck.`),
+          p(`In real trucking a carrier delivers, sends an <b>invoice</b> (the bill for the load) with the signed delivery receipt, and waits. Brokers and shippers commonly pay on ${term("net-terms", "net terms")}: 15 to 45 days after the invoice. Meanwhile the carrier has already paid for the fuel, the driver and the truck.`),
           p(`So carriers have ways to be paid sooner: a broker's ${term("quick-pay", "quick pay")}, where the broker pays in days for a small cut, or ${term("factoring")}, where a finance company buys the invoices outright and collects them itself. Many small carriers factor everything, because waiting a month is not something they can afford.`),
         ],
         "Delivered is not paid",

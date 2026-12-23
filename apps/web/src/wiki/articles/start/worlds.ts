@@ -12,6 +12,9 @@ export default (cfg: EconomyConfig) => {
   const realDaysPerMonth = (cfg.time.daysPerMonth * realDay) / 24;
   const realDaysPerYear = (cfg.time.daysPerSeason * realDay) / 24;
   const g = fromGuide(cfg, "worlds");
+  // population.humansOnly (game.ts openingPopulation): no company run by the game in the live world; a test world opens
+  // with standIns one-truck carriers run by the rule bots, standing in for other players.
+  const ho = cfg.population.humansOnly?.enabled === true ? cfg.population.humansOnly : null;
   return article({
     id: "worlds",
     section: "start",
@@ -29,7 +32,7 @@ export default (cfg: EconomyConfig) => {
       ),
       h2("The live world"),
       list([
-        `<b>One world for everyone.</b> Every company on the map, players and AI alike, is in the same market as you, after the same loads.`,
+        `<b>One world for everyone.</b> Every company on the map, ${ho ? "each one run by a player" : "players and AI alike"}, is in the same market as you, after the same loads.`,
         `<b>The real clock.</b> A game day passes every ${hours(realDay)} of real time. It never pauses, not for you and not for anyone.`,
         `<b>Nothing resets.</b> There are no saves and no undo. What you book is booked; what you buy is bought.`,
         `<b>Orders reach everyone at once.</b> Your action goes out to the world and takes effect a few moments later, at the same game minute on every screen.`,
@@ -59,7 +62,7 @@ export default (cfg: EconomyConfig) => {
       julia(`The market does not sleep, so I recommend that one of us does. You first.`),
       h2("Test worlds"),
       list([
-        `<b>Private.</b> Only you and the AI companies are in it. No other player sees it, and nothing in it touches the live world.`,
+        `<b>Private.</b> ${ho ? `Only you and ${num(ho.standIns)} one-truck carriers the game runs, standing in for other players, are in it.` : "Only you and the AI companies are in it."} No other player sees it, and nothing in it touches the live world.`,
         `<b>On this device.</b> It lives in your browser. Starting a new one replaces the old one; the game asks once before it does.`,
         `<b>Pause and speed.</b> The top bar has the speeds: Paused, Live pace, Day a minute, Day in 6 s and Day in 2 s. On a keyboard, Space pauses and the number keys pick a speed.`,
         `<b>Two starts.</b> The owner-operator start, as in the live world, or a small fleet of two used trucks of your own with more money, for practice at running several trucks.`,
@@ -72,7 +75,7 @@ export default (cfg: EconomyConfig) => {
         `Learning the screens without a clock pushing you.`,
         `Watching how your dispatcher behaves under rules you're unsure about.`,
       ]),
-      p(`What it can't tell you is what other players will do. The AI companies in a test world behave like the ones in the live world, but the live world has people in it, and people surprise you.`),
+      p(`What it can't tell you is what other players will do. ${ho ? "The stand-ins in a test world follow simple rules" : "The AI companies in a test world behave like the ones in the live world"}, but the live world has people in it, and people surprise you.`),
       h2("One world, the same everywhere"),
       p(`Each world is rebuilt from its own list of orders every time it loads, step by step, by the same rules. That's why your company looks the same on your phone and your laptop, and why the live world comes out the same on every player's screen. A page running older rules than the world won't run it rather than rewrite the past; reloading brings it up to date. ${link("one-fair-world", "One fair world")} explains how.`),
       p(`With the game open in two tabs or on two devices, one runs the company and the others watch. A watching tab can take over, and the other steps back to watching.`),

@@ -7,7 +7,7 @@ import { article, bars, example, fd, fromZero, gal, h2, h3, hours, inLanes, juli
  * tolls, highway share, terrain, a pass closure in winter), the pace (trips.ts moveTrucks: the route's speed, the driver,
  * the grades), the tolls paid with the miles (trips.ts payTripCosts), the road's crash risk (safety.ts roadRisk, winterNow),
  * the climb and the grades' breakdowns (trips.ts terrainBreakdownMult), and the rate (freight.ts tollPerMile,
- * terrainPerMile). The Guide's roads page says the load board flags two-lane loads; no screen does, so this doesn't.
+ * terrainPerMile). A load's two-lane share shows on its sheet (Board.tsx) and the table's opened row (Loads.tsx).
  */
 export default (cfg: EconomyConfig) => {
   const r = cfg.roads;

@@ -38,7 +38,7 @@ export default (cfg: EconomyConfig) => {
       fromZero(
         [
           p(`Most trucking companies in America are tiny. A great many are one person and one truck: an ${term("owner-operator")}, who owns the business and drives for it too. They find loads, haul them, send the paperwork and chase the money, often from the cab.`),
-          p(`To haul freight for others across state lines, a company needs its own operating authority: a federal registration that says it may. Brand-new authorities are watched closely, and many shippers and brokers won't hand a load to a company that registered last week. That's not personal. New companies fail often, and freight is valuable.`),
+          p(`To haul freight for others across state lines, a company needs its own operating authority (a federal registration that says it may), unless it ${term("lease-on", "leases on")} to a carrier: it signs its truck over to that carrier for a time and runs under that carrier's authority. Brand-new authorities are watched closely, and many shippers and brokers won't hand a load to a company that registered last week. That's not personal. New companies fail often, and freight is valuable.`),
         ],
         "The smallest trucking company there is",
       ),
@@ -61,8 +61,8 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>Its share.</b> ${pct(share)} of every load's pay goes to the lessor, the day the load is paid.`,
         `<b>Its repairs.</b> In return the lessor pays for breakdowns and covers the truck on its own insurance, and its condition stays steady however far you drive. The routine upkeep by the mile is still yours, as the fuel is.`,
-        `<b>The ${term("minimum-rent", "minimum rent")}.</b> If a game week's shares come to less than ${pct(lease.weeklyShareOfValue, 1)} of the truck's value (about ${fd(minRent)}), you pay the difference when the week closes. A truck that sits still still owes rent.`,
-        `<b>The ${term("lease-deposit", "deposit")}.</b> The lessor also holds back ${pct(lease.escrowShareOfPay)} of each load's pay until it holds ${pct(lease.depositShare)} of the truck's value, about ${fd(deposit)}. It isn't a cost. It's your money, parked${lease.depositToPurchase ? `, and it counts toward your first truck of your own when you buy one` : ""}.`,
+        `<b>The ${term("minimum-rent", "minimum rent")}.</b> If a game week's shares come to less than ${pct(lease.weeklyShareOfValue, 1)} of the lessor's value of the truck (about ${fd(minRent)}), you pay the difference when the week closes. A truck that sits still still owes rent.`,
+        `<b>The ${term("lease-deposit", "deposit")}.</b> The lessor also holds back ${pct(lease.escrowShareOfPay)} of each load's pay until it holds ${pct(lease.depositShare)} of the lessor's value of the truck, about ${fd(deposit)}. It isn't a cost. It's your money, parked${lease.depositToPurchase ? `, and it counts toward your first truck of your own when you buy one` : ""}.`,
       ]),
       example({
         title: `One day's load, paid on the lessor's truck`,

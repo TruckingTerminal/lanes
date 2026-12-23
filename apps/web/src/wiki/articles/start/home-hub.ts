@@ -32,7 +32,7 @@ export default (cfg: EconomyConfig) => {
       ),
       h2("What home does"),
       list([
-        `<b>Your trucks start there.</b> Your first truck waits there on day one, and new and leased trucks are delivered there later.`,
+        `<b>Your trucks start there.</b> Your first truck waits there on day one. ${cfg.assets.handOverAtTruck && cfg.businesses.enabled ? "A truck you buy or lease later is handed over where it waits: often home, but a truck from a player's dealership waits at that dealership's hub." : "A truck you buy or lease later is delivered there too."}`,
         `<b>A local edge.</b> Shippers within ${mi(radius)} of home favor your bids.`,
         `<b>Loads held for locals.</b> A share of nearby loads is offered to local carriers first.`,
         `<b>Yard rent.</b> A weekly charge for each truck past your first.`,

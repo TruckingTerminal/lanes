@@ -95,7 +95,7 @@ export default (cfg: EconomyConfig) => {
           : []),
         `<b>Million-mile trucks:</b> a truck gains a level every ${mi(wear.milesPerLevel)}, up to ${num(wear.maxLevel)}; every five levels adds ${pct(wear.fuelBonusPerFiveLevels)} fuel economy, up to ${pct(wear.maxFuelBonus)}.`,
       ]),
-      p(`The lessor's truck is kept at ${pct(wear.npcLeaseCondition)} condition and never wears further: the lessor services it.`),
+      p(`The lessor's truck is kept at ${pct(wear.npcLeaseCondition)} condition and never wears further, and the lessor pays its breakdown repairs; the upkeep by the mile is still yours.`),
       example({
         title: `A Workhorse after ${mi(DRIVEN)}, against new`,
         lines: [

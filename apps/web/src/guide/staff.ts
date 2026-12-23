@@ -1,8 +1,23 @@
 import type { EconomyConfig } from "@lanes/config";
-import { type GuidePage, n, p, pct, see, table, ul, h } from "./util.js";
+import { type GuidePage, n, p, pct, pctx, see, table, ul, h } from "./util.js";
 import { DISPATCHER } from "../copy.js";
 
 const S = "Staff";
+
+/**
+ * Page batch P84, item A12: the managers auto-staff hires and lets go (labor.ts autoStaff → autoManagers): the operations
+ * and maintenance managers the fleet needs (managersNeeded), with the cash in hand for them, and the weakest let go once
+ * the fleet no longer needs them, a hand-hired one too; with labor.managers.roles, the optional roles as the fleet grows
+ * (a sales rep only with contracts.direct), each let go when the fleet no longer calls for one. Its thresholds are engine
+ * constants, so they are said in words.
+ */
+function autoManagersWords(cfg: EconomyConfig): string {
+  const m = cfg.labor.managers;
+  if (!m.enabled) return "";
+  const optional = m.roles ? [...(cfg.contracts.direct.enabled ? ["a sales rep"] : []), "a security manager", "a chief executive"] : [];
+  const grows = optional.length ? `, and as the fleet grows ${optional.length === 1 ? optional[0] : `${optional.slice(0, -1).join(", ")} and ${optional[optional.length - 1]}`}` : "";
+  return ` Managers too: it hires the operations and maintenance managers your fleet needs${grows}, each when your cash can carry them, and lets go one the fleet is too small for, one you hired by hand included${optional.length ? `: ${optional.length === 1 ? optional[0] : `${optional.slice(0, -1).join(", ")} or ${optional[optional.length - 1]}`} hired early goes the next day` : ""}.`;
+}
 
 export function staffPages(cfg: EconomyConfig): GuidePage[] {
   const lab = cfg.labor;
@@ -50,12 +65,14 @@ export function staffPages(cfg: EconomyConfig): GuidePage[] {
       title: "Dispatchers",
       html:
         p(`You dispatch your first ${lab.owner.span} trucks yourself. Past that you need dispatchers, or some of your idle trucks sit out each round. ${lab.dispatcher.span[0] === lab.dispatcher.span[1] ? `Every dispatcher runs up to ${lab.dispatcher.span[0]} trucks; skill sets how well` : "A dispatcher's skill sets how many trucks they can run and how well"} (${see("dispatch", "You against your dispatcher")}):`) +
+        // Page batch P84, item A2: with dispatcher.limits on, a person's dispatcher prices with no error (guide/operations.ts),
+        // so the pricing error's column goes; off, it shows to a tenth of a percent.
         table(
-          ["Skill", "Runs", "Pricing error", "Reload priced in", "Season foresight", "Full-span pay"],
+          ["Skill", "Runs", ...(cfg.dispatcher.limits.enabled ? [] : ["Pricing error"]), "Reload priced in", "Season foresight", "Full-span pay"],
           [0, 0.5, 1].map((s) => [
             s === 0 ? "★" : s === 0.5 ? "★★★" : "★★★★★",
             `${Math.round(lab.dispatcher.span[0] + (lab.dispatcher.span[1] - lab.dispatcher.span[0]) * s)} trucks`,
-            `~${pct(lab.dispatcher.noise[0] + (lab.dispatcher.noise[1] - lab.dispatcher.noise[0]) * s)}`,
+            ...(cfg.dispatcher.limits.enabled ? [] : [`~${pctx(lab.dispatcher.noise[0] + (lab.dispatcher.noise[1] - lab.dispatcher.noise[0]) * s)}`]),
             `${(lab.dispatcher.reloadAware[0] + (lab.dispatcher.reloadAware[1] - lab.dispatcher.reloadAware[0]) * s).toFixed(2)}×`,
             `${Math.round(lab.dispatcher.foresightDays[1] * s)} days`,
             `${n(lab.dispatcher.payPerWeek[0] + (lab.dispatcher.payPerWeek[1] - lab.dispatcher.payPerWeek[0]) * s)} FD/wk`,
@@ -90,7 +107,7 @@ export function staffPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Auto-staff",
       html: p(
-        `${cfg.guard.autoStaffDefault ? "On by default." : "Off until you turn it on, on the Staff tab."} Each day it seats any idle driver on a truck that needs one, ${cfg.labor.busToTruck.enabled ? `sends a driver with no truck by bus to an empty one of yours within ${cfg.labor.busToTruck.maxDays} days' ride, ` : ""}hires the best-value driver in the pool for any remaining empty seat (asking pay against what their skill saves), hires a dispatcher when your fleet outgrows your team's span, and lets go a dispatcher you no longer need.${cfg.guard.hireCoverWeeks > 0 ? ` It hires only while your cash covers ${cfg.guard.hireCoverWeeks} weeks of the new wages.` : ""} It doesn't give raises, match offers, or poach: those are yours. ${cfg.guard.autoStaffDefault ? "Turn it off on the Staff tab to do it all by hand." : "Off, staffing is yours."}${cfg.labor.seatPaidDrivers ? " Even then, a hired driver with no truck takes an empty one where they stand each day, rather than sit on pay; a parked truck stays parked until you restart it." : ""}`,
+        `${cfg.guard.autoStaffDefault ? "On by default." : "Off until you turn it on, on the Staff tab."} Each day it seats any idle driver on a truck that needs one, ${cfg.labor.busToTruck.enabled ? `sends a driver with no truck by bus to an empty one of yours within ${cfg.labor.busToTruck.maxDays} days' ride, ` : ""}hires the best-value driver in the pool for any remaining empty seat (asking pay against what their skill saves), hires a dispatcher when your fleet outgrows your team's span, and lets go a dispatcher you no longer need.${cfg.guard.hireCoverWeeks > 0 ? ` It hires only while your cash covers ${cfg.guard.hireCoverWeeks} weeks of the new wages.` : ""}${autoManagersWords(cfg)} It doesn't give raises, match offers, or poach: those are yours. ${cfg.guard.autoStaffDefault ? "Turn it off on the Staff tab to do it all by hand." : "Off, staffing is yours."}${cfg.labor.seatPaidDrivers ? " Even then, a hired driver with no truck takes an empty one where they stand each day, rather than sit on pay; a parked truck stays parked until you restart it." : ""}`,
       ),
     },
   ];

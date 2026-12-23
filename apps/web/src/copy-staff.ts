@@ -27,6 +27,19 @@ export const STAFF = {
   runsUpTo: (n: number) => `Runs up to ${n} trucks`,
   runsOffice: "Runs the office",
   runsShop: "Runs the shop",
+  // Page batch P84, part 2 (f): the optional roles' cards (labor.managers.roles), each at its skill.
+  salesDoes: (each: number, premium: string) => `Brings shipper contract offers: room for ${each}, up to +${premium} on their rate`,
+  /** `full` is the trucks one covers at full strength on the staff ladder (security.span × ladder.fullUpTo); null off the ladder. */
+  securityDoes: (theft: string, premium: string, full: number | null) => `Up to ${theft} less theft and ${premium} off insurance${full !== null ? `, full strength up to ${full} trucks each` : ""}`,
+  ceoDoes: (boost: string) => `Lifts every manager's edge by up to ${boost}, and your dispatching a little`,
+  /**
+   * Fix round, item 4: with auto-staff on, labor.ts autoManagers lets go the weakest of a role the fleet is too small for, a
+   * hand hire included, a day at a time. The fleet sizes are the engine's own literals, so no figure is said.
+   */
+  /** Fix round, item 5: world.ts managerSkill reads only the best chief executive's skill, so a second adds a wage and no lift of its own. */
+  secondCeo: (name: string) => `You already have a chief executive, ${name}. Only the best one's skill counts, so two cost two wages for one lift.`,
+  autoStaffManagers: "Auto-staff is on, so it keeps your managers to what the fleet's size calls for: one you hire by hand ahead of that may be let go from the next day, the weakest first. Switch auto-staff off to keep a hand hire.",
+  optionalRoles: (roles: readonly string[]) => `${roles.length > 1 ? `${roles.slice(0, -1).join(", ")} and ${roles[roles.length - 1]}` : roles[0]} ${roles.length > 1 ? "are" : "is"} yours to choose: none is required, and each works at its skill.`,
   perWeek: (fd: string) => `~${fd} FD/wk`,
   skill: "Skill",
   driving: "Driving",
