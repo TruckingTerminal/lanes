@@ -5,6 +5,7 @@ import { creditScore } from "./credit.js";
 import type { EconomyConfig, Equipment } from "@lanes/config";
 import { COMMODITIES, destWeights as placeDestWeights, dexp, dpow, marketMix, originWeights, PLACE_OF_HUB, placeMiles as netPlaceMiles, placeMilesFast as netPlaceMilesFast, placeRoute as netPlaceRoute, type Lane, type Network } from "@lanes/data";
 import { dayOf } from "./clock.js";
+import { genesisShares } from "./ledger.js";
 import { EQUIPMENT, planFreight, planIndex, seasonality } from "./demand.js";
 import type { VettingTier, Company } from "./types.js";
 import { clamp, fscPerMile, fuelPrice } from "./economics.js";
@@ -181,7 +182,7 @@ export function clearsNear(w: World, load: Load): number {
 export function reserveFactor(w: World): number {
   const k = w.cfg.token.circular;
   if (!k.enabled) return 1;
-  const genesis = k.capFd * k.shares.reserve;
+  const genesis = k.capFd * genesisShares(k).reserve;
   return clamp(dpow(Math.max(0, w.ledger.reserve()) / genesis, k.reserveFactor.exponent), k.reserveFactor.clamp[0], k.reserveFactor.clamp[1]);
 }
 import type { Load } from "./types.js";

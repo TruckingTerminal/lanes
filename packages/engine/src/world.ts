@@ -137,6 +137,8 @@ export interface World {
   freightFollow?: import("./followTrucks.js").FreightFollowState;
   /** population.humansOnly: a test world's stand-ins (the agents' populate and admitStandIns); absent in the shared world and with the switch off. */
   standIns?: StandInsState;
+  /** token.exchange.allowance (allowance.ts): the haul odometers, the allowances and the haul pot's pay period, made on first use. */
+  allowance?: import("./allowance.js").AllowanceState;
   /** The public monthly report's tallies and closed months (econMonth.ts): state for the screens, read by no rule. */
   econ?: import("./econMonth.js").EconBook;
   /**

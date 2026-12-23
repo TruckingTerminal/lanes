@@ -57,7 +57,17 @@ const toCents = (fd: number) => Math.round(fd * 100);
  * reserve (every NPC counterparty's wallet) and the allocations. Faucets then draw on the reserve
  * (or their allocation) and sinks refill it; only these sinks still destroy FD.
  */
-export type CircularConfig = { enabled: boolean; capFd: number; shares: { reserve: number; pool: number; airdrop: number; dev?: number } };
+export type CircularConfig = { enabled: boolean; capFd: number; shares: { reserve: number; pool: number; airdrop: number; dev?: number }; teamToReserve?: boolean };
+
+/**
+ * The genesis shares of the cap: the reserve, the launch pool, the airdrop and the team (circular.shares). With
+ * circular.teamToReserve on, the team's share is the reserve's and the team has none.
+ */
+export function genesisShares(k: CircularConfig): { reserve: number; pool: number; airdrop: number; dev: number } {
+  const dev = k.shares.dev ?? 0;
+  if (k.teamToReserve === true) return { reserve: k.shares.reserve + dev, pool: k.shares.pool, airdrop: k.shares.airdrop, dev: 0 };
+  return { reserve: k.shares.reserve, pool: k.shares.pool, airdrop: k.shares.airdrop, dev };
+}
 export const RESERVE_ACCOUNT = "reserve";
 const ALLOCATION_OF: Record<string, string> = { "faucet:airdrop": "alloc:airdrop", "faucet:launch_liquidity": "alloc:pool", "faucet:auction": "alloc:treasury" };
 export const CIRCULAR_BURNS = new Set(["sink:season_close", "sink:buyback", "sink:exchange_fee", "sink:airdrop_forfeit", "sink:unstake_haircut", "sink:profit_tax_burn", "sink:asset_burn", "sink:lock_slash", "sink:expedite", "sink:trade_burn"]);
@@ -99,10 +109,11 @@ export class Ledger {
     if (!circular?.enabled) return;
     const cap = toCents(circular.capFd);
     const part = (share: number) => Math.round(cap * share);
-    const reserve = part(circular.shares.reserve);
-    const pool = part(circular.shares.pool);
-    const airdrop = part(circular.shares.airdrop);
-    const dev = part(circular.shares.dev ?? 0);
+    const shares = genesisShares(circular);
+    const reserve = part(shares.reserve);
+    const pool = part(shares.pool);
+    const airdrop = part(shares.airdrop);
+    const dev = part(shares.dev);
     this.balances.set("faucet:genesis", -cap);
     this.balances.set(RESERVE_ACCOUNT, reserve);
     this.balances.set("alloc:pool", pool);

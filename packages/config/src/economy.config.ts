@@ -1593,6 +1593,9 @@ export const economyConfig = {
       // later seasons, liquidity, bounties) so the vest below is a bounded share with an end, not the whole treasury. 0:
       // the vest sells from the treasury allocation, as before.
       shares: { reserve: 0.6, pool: 0.025, airdrop: 0.023, dev: 0 },
+      // The team's allocation goes to the reserve (engine ledger.ts genesisShares): on, `shares.dev` is part of the
+      // reserve's share at genesis, there is no team allocation and nothing vests (token.ts weeklyVest). Off: as above.
+      teamToReserve: false,
       reserveFactor: { exponent: 1, clamp: [0.5, 2] as const }, // rates × (reserve ÷ genesis reserve)^exponent, clamped
       // How much of the profit tax still burns under the cap; the rest refills the reserve. With none
       // burning (runs/v25-a) the price ended $0.0044 against $0.0084 open: the dial Jeff weighs
@@ -1757,6 +1760,16 @@ export const economyConfig = {
       // `perRefPct` more for every `refUsd` it is over, up to `maxPct` more. One big order pays for its size; the
       // orders it is split into pay the band's clock instead. Off until tested.
       sizeFee: { enabled: false, refUsd: 1_000, perRefPct: 0.05, maxPct: 0.5, days: 30 },
+      // The selling allowance (engine allowance.ts; off: sales pay as before). Each loaded mile a company's truck
+      // delivers adds `perMile` FD to what the company may sell at the normal fee, times the ramp (its haul odometer
+      // before the load over `rampMiles`, at most 1; the odometer counts loaded miles over the company's trucks in
+      // service) and, before the token launches, times `beforeLaunch`. A game company's sale through the bridge pays the
+      // normal fee on the part inside its allowance and at least `penaltyPct` on the rest, in place of the calendar's
+      // early-sale tax (bought FD included); what it sold inside the allowance comes off it. The penalty's part above the
+      // normal fee goes to the haul pot, which pays people's carriers for each loaded mile they deliver, at the pot's
+      // balance over the last period's loaded miles, the rate set every `payEveryDays` days. A brokerage sells on its
+      // carrier's allowance.
+      allowance: { enabled: false, perMile: 1, rampMiles: 100_000, beforeLaunch: 0, penaltyPct: 0.9, payEveryDays: 7 },
     },
     // The bridge (Jeff, 2026-11-01: no selling in the game, FD is its only currency; every withdrawal is treated as
     // a sale and pays the taxes and limits on the way out, the one place they can be enforced). A withdrawal waits

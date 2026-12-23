@@ -2,6 +2,7 @@ import { doneShares, logbookWeek, milestoneText, openBook, openLogbook } from ".
 import { launchHold, partnerOf } from "./brokerage.js";
 import { emptyReserve, reserveOn } from "./cashReserve.js";
 import { dpow } from "@lanes/data";
+import { allowanceHolder, allowanceOn, allowanceRate, allowanceSold, HAUL_POT } from "./allowance.js";
 import { startCeiling } from "./ceiling.js";
 import { dayOf } from "./clock.js";
 import { facilitiesOf } from "./demand.js";
@@ -300,10 +301,15 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
   const poolFee = launchFeeRate(w, k.sellFeePct);
   // FD the company bought and hasn't sold back pays only the normal fee (exchange.launchTax.boughtExempt). The
   // pool's own launch fee (exchange.launchFee) is the least any sale pays, bought FD included: a pool can't tell.
-  const exempt = path === "wallet" ? Infinity : k.launchTax.boughtExempt ? (c.boughtFdOpen ?? 0) : 0;
+  // token.exchange.allowance: a game company's sale pays the penalty beyond its allowance in place of the calendar's
+  // early-sale tax, bought FD included (allowance.ts).
+  const allow = path === "bridge" && allowanceOn(w);
+  const exempt = path === "wallet" ? Infinity : k.launchTax.boughtExempt && !allow ? (c.boughtFdOpen ?? 0) : 0;
+  const normalWith = (x: number, pf: number) =>
+    path === "wallet" ? Math.max(pf, k.sellFeePct) : Math.max(pf, Math.min(k.sellFeeMax, k.sellFeePct + frequencyFee(w, c) + k.sellFeePerImpact * (x / (pool + x))));
   const feeRateWith = (x: number, pf: number) => {
-    const normal = path === "wallet" ? Math.max(pf, k.sellFeePct) : Math.max(pf, Math.min(k.sellFeeMax, k.sellFeePct + frequencyFee(w, c) + k.sellFeePerImpact * (x / (pool + x))));
-    const rate = Math.max(launchTaxRate(w), normal);
+    const normal = normalWith(x, pf);
+    const rate = allow ? allowanceRate(w, c, x, normal) : Math.max(launchTaxRate(w), normal);
     if (exempt <= 0 || x <= 0) return rate;
     const taxed = Math.max(0, x - exempt);
     return (normal * (x - taxed) + rate * taxed) / x;
@@ -349,7 +355,14 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
   // A one-sided launch has no dollars on the bid side until buyers bring them: nothing to sell into yet.
   if (usd <= 0.01) return "no dollars on the bid side yet";
   const mode = from === companyAccount(c.id) ? "freeOnly" : undefined;
-  w.ledger.post(w.t, from, "sink:exchange_fee", fee, `swap:fee:${c.id}`, mode);
+  if (allow) {
+    // The fee's part above the normal fee is the penalty: it goes to the haul pot, the rest is burned as before.
+    const normalFee = Math.min(fee, Math.round(fd * normalWith(fd, poolFee) * 100) / 100);
+    const toPot = Math.round((fee - normalFee) * 100) / 100;
+    if (toPot > 0) w.ledger.post(w.t, from, HAUL_POT, toPot, `swap:penalty:${c.id}`, mode);
+    w.ledger.post(w.t, from, "sink:exchange_fee", Math.round((fee - toPot) * 100) / 100, `swap:fee:${c.id}`, mode);
+    allowanceSold(w, c, fd, toPot);
+  } else w.ledger.post(w.t, from, "sink:exchange_fee", fee, `swap:fee:${c.id}`, mode);
   if (poolFee > 0) w.token.launchFee.sellFd += Math.max(0, fee - fd * feeRateWith(fd, 0));
   w.ledger.post(w.t, from, EXCHANGE_ACCOUNT, net, `swap:sell:${c.id}`, mode);
   w.token.exchange.soldFd += net;
@@ -365,6 +378,49 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
     }
   }
   return fd;
+}
+
+/**
+ * The fee rate a sale of `fd` from the company's cash would pay now, changing nothing: the exchange's normal fee (the
+ * launch fee, the frequency and impact parts) with the calendar's early-sale tax, or with token.exchange.allowance on the
+ * penalty beyond the company's allowance. The band and the daily limits are left out; a wallet outside the game pays the
+ * pool's own fee.
+ */
+export function quoteSaleFee(w: World, c: Company, fd: number): number {
+  const k = w.cfg.token.exchange;
+  const pf = launchFeeRate(w, k.sellFeePct);
+  if (c.onChain) return Math.max(pf, k.sellFeePct);
+  const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
+  const normal = Math.max(pf, Math.min(k.sellFeeMax, k.sellFeePct + frequencyFee(w, c) + k.sellFeePerImpact * (fd / (pool + fd))));
+  const allow = allowanceOn(w);
+  const rate = allow ? allowanceRate(w, c, fd, normal) : Math.max(launchTaxRate(w), normal);
+  const exempt = k.launchTax.boughtExempt && !allow ? (c.boughtFdOpen ?? 0) : 0;
+  if (exempt <= 0 || fd <= 0) return rate;
+  const taxed = Math.max(0, fd - exempt);
+  return (normal * (fd - taxed) + rate * taxed) / fd;
+}
+
+/**
+ * A sale's quote and its parts (quoteSaleFee's), changing nothing: `rate`, the blended rate the whole sale pays;
+ * `normalRate`, the exchange's normal fee; `penaltyRate`, the rate on the part that doesn't pay the normal fee (beyond the
+ * allowance with token.exchange.allowance on, else the calendar's early-sale tax); `insideFd`, the part that pays the
+ * normal fee (inside the allowance; with it off, the bought FD exempt from the tax, or all of it when no tax applies).
+ */
+export function quoteSale(w: World, c: Company, fd: number): { rate: number; normalRate: number; penaltyRate: number; insideFd: number } {
+  const k = w.cfg.token.exchange;
+  const rate = quoteSaleFee(w, c, fd);
+  const pf = launchFeeRate(w, k.sellFeePct);
+  const x = Math.max(0, fd);
+  if (c.onChain) return { rate, normalRate: rate, penaltyRate: rate, insideFd: x };
+  const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
+  const normal = Math.max(pf, Math.min(k.sellFeeMax, k.sellFeePct + frequencyFee(w, c) + k.sellFeePerImpact * (x / (pool + x))));
+  if (allowanceOn(w)) {
+    const cleared = w.allowance?.cleared[allowanceHolder(c)] ?? 0;
+    return { rate, normalRate: normal, penaltyRate: Math.max(normal, k.allowance.penaltyPct), insideFd: Math.min(x, cleared) };
+  }
+  const tax = Math.max(launchTaxRate(w), normal);
+  const exempt = k.launchTax.boughtExempt ? (c.boughtFdOpen ?? 0) : 0;
+  return { rate, normalRate: normal, penaltyRate: tax, insideFd: tax > normal ? Math.min(x, exempt) : x };
 }
 
 /** Daily: withdrawals whose timer has run leave through the exchange's rules, as far as the day's limits allow; the rest waits. */
@@ -696,9 +752,13 @@ export function seasonAirdrop(w: World): void {
  * The dollars it brings are the developer's revenue; the sale is the sell pressure the runs must carry. Only
  * under the cap, where the treasury allocation exists.
  */
-/** The vest's source: the team's allocation when there is one (circular.shares.dev), else the treasury's. */
+/**
+ * The vest's source: the team's allocation when there is one (circular.shares.dev), else the treasury's. With
+ * circular.teamToReserve the team's allocation, which is then empty: nothing vests.
+ */
 export function vestAccount(w: World): string {
-  return (w.cfg.token.circular.shares.dev ?? 0) > 0 ? "alloc:dev" : "alloc:treasury";
+  const k = w.cfg.token.circular;
+  return k.teamToReserve === true || (k.shares.dev ?? 0) > 0 ? "alloc:dev" : "alloc:treasury";
 }
 
 /** A vest week in game days: a real week at the live clock (vest.realTime), else a game week. */
@@ -709,7 +769,7 @@ function vestWeekDays(w: World): number {
 
 export function weeklyVest(w: World): void {
   const v = w.cfg.token.treasury.vest;
-  if (!w.cfg.token.circular.enabled || v.perWeekShare <= 0 || w.token.launchDay === null) return;
+  if (!w.cfg.token.circular.enabled || w.cfg.token.circular.teamToReserve === true || v.perWeekShare <= 0 || w.token.launchDay === null) return;
   const weekDays = vestWeekDays(w);
   if (dayOf(w.t, w.cfg) - w.token.launchDay < v.cliffWeeks * weekDays) return;
   // The supply ceiling holds the scheduled payouts this week (ceiling.ts): the treasury keeps its FD.

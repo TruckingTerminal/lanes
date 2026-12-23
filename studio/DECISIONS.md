@@ -1,5 +1,13 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — work earns the right to sell, behind token.exchange.allowance (enabled false by default): each loaded
+  mile a company's truck delivers adds perMile 1 FD to what it may sell at the normal fee, ramped in over its first
+  100,000 haul-odometer miles; FD sold beyond that pays at least penaltyPct 0.9, in place of the calendar's early-sale
+  tax, the part above the normal fee to a haul pot paid out to people's carriers by the loaded mile, the rate set every 7
+  days. A brokerage sells on its carrier's allowance. And token.circular.teamToReserve (false by default): the team's
+  share goes to the Reserve at genesis (60% to 75% live) and nothing vests. With both off the ten-day digest is
+  unchanged.
+
 - 2026-12-22 — a closed city on the page, and the last ways a company run by the game could join. With freight.openMap
   on, the page never offers a city the map hasn't opened for what the engine refuses there: the city pane says so in
   place of Send to, with what opens a city; the business picker keeps it, marked, its Open and Build buttons shut and
