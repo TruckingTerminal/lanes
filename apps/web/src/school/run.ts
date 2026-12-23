@@ -2,7 +2,7 @@ import { GAME_CONFIG } from "../game.js";
 import { bumpData, isPhone, onWorldReset, S, toast, type SheetStop } from "../state.js";
 import type { Tab } from "../tabs.js";
 import { COURSES, lessonById } from "./catalog.js";
-import type { Ctx, Lesson, Step } from "./kit.js";
+import { refold, type Ctx, type Lesson, type Step } from "./kit.js";
 import { markOf, writeMark } from "./progress.js";
 import { SCHOOL } from "./words.js";
 
@@ -27,6 +27,16 @@ interface Origin {
   guidePage: string;
   person: { id: number | null; back: Tab | null };
   cityView: number | null;
+  /** The page state the kit's openers set (kit.ts go): each put back at Leave. */
+  limitsSheet?: number | null;
+  waysOut?: number | null;
+  ladder?: number | null;
+  intel?: typeof S.intel;
+  entry?: typeof S.entry;
+  selHub?: number | null;
+  ratesEq?: typeof S.ratesEq;
+  /** The company in view (the carrier, or the brokerage once there is one). */
+  inView?: "carrier" | "brokerage";
   /** Begun from the school's list: Leave goes back to it. */
   school: boolean;
 }
@@ -93,6 +103,14 @@ export function startLesson(id: string, fromSchool = R.list): boolean {
     guidePage: S.guidePage,
     person: { ...S.person },
     cityView: S.cityView,
+    limitsSheet: S.limitsSheet,
+    waysOut: S.waysOut,
+    ladder: S.ladder,
+    intel: { ...S.intel },
+    entry: { ...S.entry },
+    selHub: S.selHub,
+    ratesEq: S.ratesEq,
+    ...(S.game ? { inView: S.game.inView } : {}),
     school: fromSchool,
   };
   R.list = false;
@@ -176,9 +194,19 @@ export function pickAnswer(i: number): void {
   bumpData();
 }
 
-/** Puts the page back where the lesson found it. */
+/** Puts the page back where the lesson found it: what was open and selected, and the folds the lesson opened shut again. */
 function restore(o: Origin): void {
   Object.assign(S, { tab: o.tab, openLoad: o.openLoad, selTruck: o.selTruck, sheet: o.sheet, guidePage: o.guidePage, person: o.person, cityView: o.cityView });
+  // The kit's openers' state, where the lesson began with it read (a running lesson's origin from before has none).
+  if ("limitsSheet" in o) S.limitsSheet = o.limitsSheet ?? null;
+  if ("waysOut" in o) S.waysOut = o.waysOut ?? null;
+  if ("ladder" in o) S.ladder = o.ladder ?? null;
+  if (o.intel) S.intel = o.intel;
+  if (o.entry) S.entry = o.entry;
+  if ("selHub" in o) S.selHub = o.selHub ?? null;
+  if (o.ratesEq) S.ratesEq = o.ratesEq;
+  if (o.inView && S.game) S.game.inView = o.inView;
+  refold();
   R.list = o.school;
 }
 

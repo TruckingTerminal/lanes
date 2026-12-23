@@ -7,7 +7,7 @@ import { BackButton } from "../ui/Back.js";
 import { Btn } from "../ui/bits.js";
 import { Julia } from "../ui/Walkthrough.js";
 import { openWiki, wikiHas } from "../wikilink.js";
-import type { Ctx, Step, Target } from "./kit.js";
+import { unfoldIn, type Ctx, type Step, type Target } from "./kit.js";
 import { Picture, wordsOf } from "./Picture.js";
 import { ctxNow, leaveLesson, nextOpen, nextStep, pickAnswer, prevStep, running, setShowMe, showingMe, startAsked, stepMet, type Running } from "./run.js";
 import { SCHOOL } from "./words.js";
@@ -48,6 +48,8 @@ function covered(el: HTMLElement): boolean {
 type Box = { left: number; top: number; width: number; height: number };
 /** How long a step looks for its control after it opens before it says the control isn't there. */
 const LOOK_MS = 700;
+/** How long a step keeps opening its opener's folds as the screen draws (a fold drawn late, under a fold just opened). */
+const UNFOLD_MS = 1500;
 const PAD = 6;
 
 /** The lesson layer (ui/Shell.tsx): nothing while no lesson is under way; starts a lesson the address named. */
@@ -72,6 +74,8 @@ export function LessonLayer(): JSX.Element | null {
       setMissing(true);
       return;
     }
+    // The folds its opener names (kit.ts go.fold, go.desk...): opened as they are drawn; Leave shuts them (run.ts restore).
+    const folds = st && (st.kind === "show" || st.kind === "do") ? st.open?.unfold : undefined;
     let raf = 0;
     let scrolled = false;
     // Frames the box has held still since the scroll; once it settles, a control a pinned block covers goes to the top.
@@ -79,6 +83,7 @@ export function LessonLayer(): JSX.Element | null {
     let unhid = false;
     const t0 = performance.now();
     const loop = () => {
+      if (folds?.length && performance.now() - t0 < UNFOLD_MS) unfoldIn(folds, document.querySelectorAll<HTMLElement>("summary[data-help]"));
       const el = findTarget(target);
       if (el) {
         if (!scrolled) {

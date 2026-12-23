@@ -1,0 +1,439 @@
+import "./seed.js";
+import { writeFileSync } from "node:fs";
+import { h } from "preact";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { companyAccount, type Company, type Truck } from "@lanes/engine";
+import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { isHelpKey } from "../src/helplines.js";
+import { S } from "../src/state.js";
+import { COURSES } from "../src/school/catalog.js";
+import { did, go, place, refold, unfoldIn, type Check, type Ctx, type Opener, type Target } from "../src/school/kit.js";
+import { placeOf, places } from "../src/school/places.js";
+import { leaveLesson, running, startLesson } from "../src/school/run.js";
+import { MapView } from "../src/ui/MapRegion.js";
+import { Nav, RackBody } from "../src/ui/Rack.js";
+import { TopBar } from "../src/ui/TopBar.js";
+import { all, draw, MiniEl, settle, withMiniDom } from "./minidom.js";
+
+/**
+ * The writers' kit's table of places (school/places.ts): every row's opener, run in seeded test worlds at a phone's width
+ * and a laptop's, brings its key's control onto the page (in no fold left shut), or says it can't (returns false). And no
+ * lesson's show step names a key the table doesn't know without an opener of its own.
+ */
+
+// The icons paint on a canvas: here a canvas takes the paint and keeps none of it (as help-lines-world.test.ts).
+const ctx2d: unknown = new Proxy(
+  {},
+  {
+    get: (_t, k) =>
+      k === "measureText" ? () => ({ width: 0 }) : k === "getImageData" || k === "createImageData" ? () => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 }) : typeof k === "string" && /^create.*(Gradient|Pattern)$/.test(k) ? () => ({ addColorStop: () => undefined }) : () => undefined,
+    set: () => true,
+  },
+);
+const proto = MiniEl.prototype as unknown as Record<string, unknown>;
+proto.getContext = () => ctx2d;
+proto.toDataURL ??= () => "data:,";
+const glob = globalThis as Record<string, unknown>;
+for (const k of ["HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement"]) glob[k] ??= class {};
+// A pay card listens on the page itself for its keys (ui/panels/Rolling.tsx): here nothing is heard.
+glob.addEventListener ??= () => undefined;
+glob.removeEventListener ??= () => undefined;
+
+const mem = new Map<string, string>();
+beforeAll(() => {
+  const gl = globalThis as { localStorage?: unknown };
+  if (!gl.localStorage) gl.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+});
+
+// The page state an opener may move, put back after each row (the runner does the same at Leave: run.ts restore).
+const KEEP = ["game", "tab", "sheet", "openLoad", "selTruck", "person", "intel", "guidePage", "limitsSheet", "waysOut", "ladder", "entry", "selHub", "dealerFocus", "ratesEq", "delivered", "paidQueue", "payEach", "result", "cityView"] as const;
+const bag = S as unknown as Record<string, unknown>;
+const snap = (): Record<string, unknown> => Object.fromEntries(KEEP.map((k) => [k, k === "game" ? bag[k] : structuredClone(bag[k])]));
+const first = snap();
+afterEach(() => {
+  if (running()) leaveLesson();
+  refold();
+  Object.assign(S, first);
+});
+afterAll(() => Object.assign(S, first));
+
+// --- The worlds -----------------------------------------------------------------------------------------------------------
+
+interface World0 {
+  name: string;
+  g: TestGame;
+  /** Sets the world's page state up (the company in view, a pay card...), before each row. */
+  ready: () => void;
+  /** Puts back what `ready` changed in the world itself, after each row. */
+  leave?: () => void;
+}
+const LAX = "LAX";
+const cash = (g: TestGame, c: Company, fd: number) => g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), fd, "test");
+
+let worlds: World0[] = [];
+const late = { t: 0, launch: null as number | null, ladder: {} as Record<string, number | null> };
+const trouble = { truck: null as Truck | null, defects: 0, driver: 0, status: "active" as Company["authority"]["status"] };
+beforeAll(async () => {
+  // One test world, warmed as the page warms it (about ten days): a new company at Los Angeles joins it; the game's own
+  // companies have trucks, people and a history by then. A company of the game's is seen as the player's for the screens
+  // that need a fleet (the page reads it as any other). Before the join, the same world stands for the hub choice.
+  const g = await TestGame.create(undefined, undefined, 7_141);
+  const ownedBy = (c: Company) => g.w.trucksByCompany.get(c.id)?.length ?? 0;
+  const carriers = [...g.w.companies].filter((c) => c.role === "carrier");
+  const big = carriers.filter((c) => ownedBy(c) >= 3).sort((a, b) => ownedBy(b) - ownedBy(a))[0]!;
+  const small = carriers.find((c) => c !== big && ownedBy(c) === 1)!;
+  const broker = [...g.w.companies].find((c) => c.role === "broker")!;
+  const mine = g.join("Mesa Lantern Freight", "oo", LAX)!;
+  const view = (c: Company | null) => () => {
+    g.player = c;
+    g.inView = "carrier";
+    S.game = g as never;
+  };
+  const line = { load: 2_000, settlement: 0, fuel: 400, tolls: 20, driver: 0, upkeep: 60, lessor: 0, held: 0, draw: 0, detention: 0, detentionAt: { pickupH: 0, deliveryH: 0 }, yours: 1_520 };
+  const card = (c: Company, k: string) => ({ from: "Fresno", to: "Reno", lateH: 0, line, paid: "Paid on delivery.", hiredDriver: null, truckId: g.w.trucksByCompany.get(c.id)![0]!.id, key: k });
+  worlds = [
+    { name: "before a company", g, ready: () => (view(null)(), (S.entry = { ...S.entry, stage: "home", hub: null, rings: null })) },
+    { name: "a new company, first load locked", g, ready: () => (view(mine)(), (mine.firstHandBidDay = null)) },
+    { name: "a new company, unlocked", g, ready: () => (view(mine)(), (mine.firstHandBidDay = 0)) },
+    { name: "a fleet", g, ready: view(big) },
+    {
+      name: "a fleet, pay cards and a lost bid waiting",
+      g,
+      ready: () => {
+        view(big)();
+        S.delivered = card(big, "a") as never;
+        S.paidQueue = [card(big, "b"), card(big, "c"), card(big, "d")] as never;
+        S.result = { won: false, from: "Fresno", to: "Reno", rate: 2.4, winning: 2.3, be: 1.9, total: 1, seen: false, winnerId: small.id };
+      },
+    },
+    { name: "one truck, one pay card waiting", g, ready: () => (view(small)(), (S.delivered = card(small, "one") as never)) },
+    { name: "a company of one truck", g, ready: view(small) },
+    {
+      // A month on, the token live and the ladder's layers open (the news, the logbook, businesses, the brokerage): the
+      // world's clock and ladder moved for the row and put back after it.
+      name: "a fleet a month on, every layer open",
+      g,
+      ready: () => {
+        view(big)();
+        late.t = g.w.t;
+        late.launch = g.w.token.launchDay;
+        late.ladder = { ...g.w.ladder };
+        g.w.t += 21 * g.w.cfg.time.gameMinutesPerDay;
+        g.w.token.launchDay = 0;
+        for (const k of Object.keys(g.w.ladder) as (keyof typeof g.w.ladder)[]) g.w.ladder[k] ??= 0;
+      },
+      leave: () => {
+        g.w.t = late.t;
+        g.w.token.launchDay = late.launch;
+        Object.assign(g.w.ladder, late.ladder);
+      },
+    },
+    {
+      // Trouble: the authority revoked, a bid won (put back after the row).
+      name: "a fleet in trouble",
+      g,
+      ready: () => {
+        view(big)();
+        trouble.status = big.authority.status;
+        big.authority.status = "revoked";
+        S.result = { won: true, from: "Fresno", to: "Reno", rate: 2.4, winning: 2.4, be: 1.9, total: 1_400, seen: false };
+      },
+      leave: () => {
+        big.authority.status = trouble.status;
+      },
+    },
+    {
+      // A new company whose truck has lost its driver before the first load (More opens, its other screens still locked) and
+      // has defects to fix.
+      name: "a new company, its seat empty",
+      g,
+      ready: () => {
+        view(mine)();
+        mine.firstHandBidDay = null;
+        const t = g.w.trucksByCompany.get(mine.id)![0]!;
+        trouble.truck = t;
+        trouble.driver = t.driverId;
+        trouble.defects = t.defects;
+        t.driverId = 0;
+        t.defects = 2;
+      },
+      leave: () => {
+        trouble.truck!.driverId = trouble.driver;
+        trouble.truck!.defects = trouble.defects;
+      },
+    },
+    {
+      name: "a fleet with a brokerage of its own",
+      g,
+      ready: () => {
+        view(big)();
+        g.brokerage = broker;
+      },
+      leave: () => {
+        g.brokerage = undefined as never;
+        g.inView = "carrier";
+      },
+    },
+  ];
+  cash(g, mine, 400_000);
+  cash(g, big, 2_000_000);
+}, 300_000);
+
+const ctx = (): Ctx => ({ cfg: GAME_CONFIG, w: S.game?.w ?? null, c: S.game?.player ?? null, live: false });
+
+/** The page as the game draws it: the bar, the nav, the map, the panel (with its sheets). */
+function page(root: MiniEl): void {
+  (document as unknown as { body: MiniEl }).body = root;
+  draw(root, h("div", null, h(TopBar, null), h(MapView, null), h(RackBody, null), h(Nav, null)));
+}
+/** Whether an element shows: no closed fold above it (a fold's own summary shows while it is shut). */
+function shown(el: MiniEl): boolean {
+  for (let p = el.parentNode, child: MiniEl = el; p; child = p, p = p.parentNode) if (p.localName === "details" && !p.open && !(child.localName === "summary")) return false;
+  return true;
+}
+const onPage = (root: MiniEl, key: string): boolean => all(root).some((e) => e.getAttribute("data-help") === key && shown(e));
+
+/** The small window has no timers of its own: the page's clocks get the test's (they never fire before the row is done). */
+function timers(): void {
+  const win = window as unknown as Record<string, unknown>;
+  win.setInterval = setInterval;
+  win.clearInterval = clearInterval;
+}
+/** Runs an opener in the world in view and draws the page; null when it said no, else whether the key shows. */
+async function tryOpen(root: MiniEl, o: Opener, key: string): Promise<boolean | null> {
+  if (!o.open(ctx())) return null;
+  page(root);
+  await settle();
+  // The lesson layer opens the opener's folds as they are drawn (school/LessonCard.tsx): outer first, a redraw between.
+  for (let i = 0; i < 3; i++) {
+    if (!unfoldIn(o.unfold, all(root))) break;
+    page(root);
+    await settle();
+  }
+  return onPage(root, key);
+}
+
+const WIDTHS = [375, 1280] as const;
+/** The rows whose control some world showed, at either width (the walks below fill it). */
+const openSomewhere = new Set<string>();
+/** The rows whose place (the control, or its anchor) some world opened. */
+const openedSomewhere = new Set<string>();
+const REPORT = process.env.LANES_KIT_REPORT;
+
+describe("the kit's table of places", () => {
+  it("knows every key once, each a key of the help registry, its alternatives too", () => {
+    const keys = places().map((r) => r.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const r of places()) {
+      expect(isHelpKey(r.key), r.key).toBe(true);
+      for (const a of r.alt ?? []) expect(isHelpKey(a), `${r.key} alt ${a}`).toBe(true);
+      // A row with no opener says why.
+      if (!r.open) expect(!!r.why, r.key).toBe(true);
+    }
+    // The writers' table (school-kit-api.md), written from the rows when asked.
+    if (REPORT)
+      writeFileSync(
+        `${REPORT}-table.md`,
+        places()
+          .map((r) => `| \`${r.key}\` | ${r.open ? `\`${r.open.id}\`${r.open.unfold?.length ? ` (opens ${r.open.unfold.map((k) => `\`${k}\``).join(", ")})` : ""}` : "none"} | ${r.when ?? (r.why ? r.why : "always")}${r.anchor ? ` (the guard checks its place, \`${r.anchor}\`)` : ""}${RARE.has(r.key) ? " (no guard world has it)" : ""} | ${(r.alt ?? []).map((k) => `\`${k}\``).join(", ")} |`)
+          .join("\n"),
+      );
+  });
+
+  for (const width of WIDTHS)
+    it(`every opener, at ${width} px, brings its key's control onto the page or says it can't`, async () => {
+      const faults: string[] = [];
+      const seen = new Map<string, string[]>();
+      await withMiniDom(
+        async (root) => {
+          timers();
+          for (const wd of worlds)
+            for (const r of places()) {
+              Object.assign(S, first);
+              refold();
+              wd.ready();
+              let got: boolean | null;
+              let anchored = false;
+              try {
+                got = await tryOpen(root, go.to(r.key), r.key);
+                // A row whose control stands on a condition its screen keeps (its anchor): the place opened is enough.
+                anchored = got === false && !!r.anchor && onPage(root, r.anchor);
+              } finally {
+                wd.leave?.();
+              }
+              if (got) openSomewhere.add(r.key);
+              if (got || anchored) openedSomewhere.add(r.key);
+              seen.set(r.key, [...(seen.get(r.key) ?? []), `${wd.name}: ${got === null ? "-" : got ? "shown" : anchored ? "place" : "MISSING"}`]);
+              if (got === false && !anchored) faults.push(`${r.key} in "${wd.name}": its opener said yes, and the control isn't on the page`);
+            }
+        },
+        { width },
+      );
+      if (REPORT) writeFileSync(`${REPORT}-${width}.txt`, [...seen].map(([k, v]) => `${k}\t${v.join(" | ")}`).join("\n"));
+      expect(faults).toEqual([]);
+    }, 300_000);
+
+  it("every row's opener brings its control up in one world or another (none is shut everywhere by mistake)", () => {
+    const never = places()
+      .filter((r) => r.open && !openSomewhere.has(r.key) && !(r.anchor && openedSomewhere.has(r.key)) && !RARE.has(r.key))
+      .map((r) => r.key);
+    expect(never).toEqual([]);
+    // A row the guard's worlds don't show is listed as rare with its reason, and its place still opens somewhere where it has one.
+    for (const k of RARE.keys()) expect(placeOf(k), k).toBeTruthy();
+  });
+});
+
+/**
+ * Rows whose control the guard's worlds don't reach: each needs a state only play makes (a bid out, a loan, a truck sat for
+ * days, an offer from a rival...), and making it here would mean orders in the world. Their openers return false in every
+ * world above, as their condition says (the walks check that), and the writers' table gives the condition in words.
+ */
+const RARE = new Map<string, string>([
+  ["board.bidOut", "a bid by hand out"],
+  ["board.takeBack", "a bid by hand out"],
+  ["ways.runHome", "an idle truck away from home whose ways out include home"],
+  ["ways.book", "a truck sat idle for days"],
+  ["truck.rebuild", "an owned idle truck worn to the rebuild's line"],
+  ["truck.sell", "an owned idle or parked truck beside another"],
+  ["truck.returnLease", "a leased truck idle past its least term"],
+  ["truck.keepLoad", "a breakdown's ask on a booked load"],
+  ["truck.callOffHome", "days off ordered and not yet begun"],
+  ["pay.nextLoad", "a delivery whose truck has a next load in view"],
+  ["needs.letBid", "a truck idle a round after the first bid by hand, the dispatcher off"],
+  ["call.why", "a call the dispatcher puts to the player"],
+  ["call.book", "a call the dispatcher puts to the player"],
+  ["tender.accept", "a load tendered to the company"],
+  ["money.ahead", "cash heading under zero before invoices land"],
+  ["goals.row", "a carrier past its first three loads"],
+  ["needs.money", "cash short of the weekly bills"],
+  ["top.costChip", "a cost leaving in the last 1.6 s"],
+  ["cashnow.open", "an invoice waiting to be cashed"],
+  ["finance.borrow", "an owned truck with room to borrow on"],
+  ["finance.payOff", "a truck loan"],
+  ["finance.cure", "a truck loan in default"],
+  ["contract.sign", "a contract offered"],
+  ["staff.seatPick", "a hired driver with no seat and an open one"],
+  ["staff.coDrive", "a hired driver free to co-drive"],
+  ["staff.send", "a hired driver who can ride the bus to a truck"],
+  ["person.match", "an offer from another company to a hire"],
+  ["yard.hook", "an owned truck idle at the home yard with a spare trailer"],
+  ["yard.rent", "an owned idle truck"],
+  ["yard.offerLease", "an owned idle truck beside another"],
+  ["econ.read", "a month's economy report out"],
+  ["logbook.boost", "the token live with a logbook of the company's own"],
+]);
+
+describe("the lessons and the table", () => {
+  it("a show step with no opener of its own names a key the table knows", () => {
+    const faults: string[] = [];
+    const keysOf = (t: Target): string[] => (typeof t === "string" ? [t] : [...t]);
+    for (const c of COURSES)
+      for (const l of c.lessons)
+        l.steps.forEach((st, i) => {
+          const check = (t: Target, open: Opener | undefined) => {
+            if (open) return;
+            if (!keysOf(t).some((k) => placeOf(k))) faults.push(`${l.id} step ${i + 1}: ${keysOf(t).join(", ")} has no opener and no row in the table`);
+          };
+          if (st.kind === "show") check(st.target, st.open);
+          if (st.kind === "do") check(st.showMe.target, st.open);
+        });
+    expect(faults).toEqual([]);
+  });
+
+  it("a lesson that opens places puts them all back at Leave", async () => {
+    const wd = worlds.find((x) => x.name === "a fleet")!;
+    wd.ready();
+    S.tab = "money";
+    const before = snap();
+    await withMiniDom(async (root) => {
+      timers();
+      startLesson("first-bid");
+      for (const o of [go.desk("desk.moreRules"), go.intel("other"), go.ladder(), go.person(), go.limits(), go.waysOut(), go.rates(), go.menu()]) {
+        o.open(ctx());
+        page(root);
+        await settle();
+        unfoldIn(o.unfold, all(root));
+      }
+      expect(all(root).some((e) => e.localName === "details" && e.open)).toBe(true);
+      leaveLesson();
+      page(root);
+      await settle();
+      for (const k of ["tab", "openLoad", "selTruck", "person", "intel", "limitsSheet", "waysOut", "ladder", "ratesEq"] as const) expect(bag[k], k).toEqual(before[k]);
+    });
+  });
+});
+
+describe("the kit's checks", () => {
+  it("did.opened counts a place opened since the step began, or left and opened again", () => {
+    const wd = worlds.find((x) => x.name === "a fleet")!;
+    wd.ready();
+    S.tab = "money";
+    const x = ctx();
+    const ck = did.opened(place.tab("money"));
+    const s = ck.start(x);
+    expect(ck.done(x, s)).toBe(false);
+    S.tab = "fleet";
+    expect(ck.done(x, s)).toBe(false);
+    S.tab = "money";
+    expect(ck.done(x, s)).toBe(true);
+  });
+
+  it("did.any is done when either check is; did.all when both are", () => {
+    const x = ctx();
+    const yes = did.reach("yes", () => true);
+    const no = did.reach("no", () => false);
+    expect(did.any(no, yes).done(x, did.any(no, yes).start(x))).toBe(true);
+    expect(did.all(no, yes).done(x, did.all(no, yes).start(x))).toBe(false);
+  });
+
+  it("the checks read and never change: a world's digest is the same after each is started and asked", () => {
+    const wd = worlds.find((x) => x.name === "a fleet")!;
+    wd.ready();
+    const x = ctx();
+    const before = JSON.stringify([x.c!.orders, [...x.w!.manualBids], S.tab, S.openLoad]);
+    for (const ck of [did.truckHolds(), did.bidOrLoad(), did.payCard(), did.lensOn(), did.dispatcherOn(), did.floor(), did.emptyMiles(), did.seated(), did.reserve(), did.rival(), did.search(), did.orders("bid")] as Check<unknown>[]) {
+      const s = ck.start(x);
+      ck.done(x, s);
+    }
+    expect(JSON.stringify([x.c!.orders, [...x.w!.manualBids], S.tab, S.openLoad])).toBe(before);
+  });
+
+  it("did.floor and did.emptyMiles see the dispatcher's saved figures change", () => {
+    const wd = worlds.find((x) => x.name === "a fleet")!;
+    wd.ready();
+    const x = ctx();
+    const c = x.c!;
+    const orders = structuredClone(c.orders);
+    try {
+      const fl = did.floor();
+      const em = did.emptyMiles();
+      const a = fl.start(x);
+      const b = em.start(x);
+      c.orders = c.orders.filter((o) => o.kind !== "floor");
+      c.orders.push({ kind: "floor", breakEvenPlusPct: 0.123 });
+      for (const o of c.orders) if (o.kind === "bid") o.maxDeadheadMi += 17;
+      expect(fl.done(x, a)).toBe(true);
+      expect(em.done(x, b) || !c.orders.some((o) => o.kind === "bid")).toBe(true);
+    } finally {
+      c.orders = orders;
+    }
+  });
+});
+
+/** The keys a do step's check is for, by the outline's lesson: each has a check in the kit (the writers' table lists them). */
+export const DO_CHECKS: Record<string, () => unknown> = {
+  "book-now": () => did.truckHolds(),
+  payday: () => did.payCard(),
+  "the-reload": () => did.bidOrLoad(),
+  "rates-and-the-lens": () => did.lensOn(),
+  "switch-it-on": () => did.dispatcherOn(),
+  "floor-and-bid": () => did.floor(),
+  "empty-miles-and-reach": () => did.emptyMiles(),
+  "beat-it": () => did.bid(),
+  "the-next-three-days": () => did.opened(place.plan()),
+  "first-hire": () => did.seated(),
+  "the-money-tab": () => did.opened(place.tab("money")),
+  "the-reserve": () => did.reserve(),
+  "rivals-and-ranks": () => did.rival(),
+  "help-at-hand": () => did.search(),
+};
