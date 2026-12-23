@@ -105,7 +105,7 @@ export function More(): JSX.Element {
           <h3 class="label">{OFFICE.comingSoon}</h3>
           <div class="officesoon">
             {small.map((id) => (
-              <button key={id} type="button" class="osoon" {...help("more.soon", { arg: tabDef(id).label })} onClick={() => setTab(id)}>
+              <button key={id} type="button" class="osoon" data-tab={id} {...help("more.soon", { arg: tabDef(id).label })} onClick={() => setTab(id)}>
                 <TabIcon id={id} size={24} />
                 <span class="stack">
                   <span>{tabDef(id).label}</span>
@@ -211,7 +211,7 @@ function Tile({ id, i, line, lit, fresh, dim, why = null }: { id: Tab; i: number
   // Its help line: the screen's own; a tile the first load shuts, or one not open yet, says so instead.
   const key: HelpKey = why === "shut" ? "more.tileShut" : why === "soon" ? "more.soon" : (TILE_HELP[id] ?? "more.soon");
   return (
-    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} {...help(key, { arg: tabDef(id).label })} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-need={fresh ? `opened:${id}` : undefined}>
+    <button type="button" class={cls("otile", lit && "lit", dim && "dim")} style={{ "--i": i } as JSX.CSSProperties} {...help(key, { arg: tabDef(id).label })} onClick={() => (id === "intel" ? openIntel({}) : setTab(id))} data-tab={id} data-need={fresh ? `opened:${id}` : undefined}>
       <span class="otpic" aria-hidden="true">
         {win ? <Window name={win.name} fallback={win.fallback} still class="otwin" /> : null}
       </span>
@@ -223,6 +223,23 @@ function Tile({ id, i, line, lit, fresh, dim, why = null }: { id: Tab; i: number
       {line ? <span class="otline small">{line}</span> : null}
     </button>
   );
+}
+
+/**
+ * Back to More from a screen under it (Rack.tsx ScreenBack): focus on the tile the player came from, or More's heading where
+ * that tile is gone; only when focus has nowhere else to be (the screen that closed took it), as Back.tsx returnFocus.
+ */
+export function focusMoreTile(tab: Tab): void {
+  if (typeof document === "undefined") return;
+  const now = document.activeElement as HTMLElement | null;
+  if (now && now !== document.body && now.isConnected && !now.closest(".backbtn")) return;
+  const tile = [...document.querySelectorAll<HTMLElement>(`.office [data-tab="${tab}"], .officesoon [data-tab="${tab}"]`)].find((e) => e.getClientRects().length > 0);
+  const head = document.querySelector<HTMLElement>("nav.office")?.closest(".stack")?.querySelector<HTMLElement>(":scope > .panel-head h2") ?? null;
+  const to = tile ?? head;
+  if (!to) return;
+  if (to === head) to.tabIndex = -1;
+  to.focus({ preventScroll: true });
+  to.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Each office tile's help line (helplines.ts, help/world.ts). */

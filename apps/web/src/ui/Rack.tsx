@@ -17,7 +17,7 @@ import { NoteHead } from "./HelpDoor.js";
 import { personBack, personBackTo } from "./Person.js";
 import type { HelpKey } from "../helplines.js";
 import { ChooseHub, choosing } from "./ChooseHub.js";
-import { isNew, More, TabIcon, TeaserCard } from "./More.js";
+import { focusMoreTile, isNew, More, TabIcon, TeaserCard } from "./More.js";
 import { IuliiaPanel, ReportCard, StepMoment, tabTop } from "./Walkthrough.js";
 import { CaptionStrip } from "./CaptionStrip.js";
 import { Business } from "./panels/Business.js";
@@ -233,7 +233,17 @@ export function ScreenBack({ tab }: { tab: Tab }): JSX.Element {
   }
   if (tab === "staff" && S.person.id !== null) return <BackRow key={`person:${S.person.id}`} to={personBackTo()} onBack={personBack} />;
   if (tab === "intel" && S.intel.card !== null) return <BackRow key={`intel:${S.intel.card}`} to={S.intel.back ? tabLabel(S.intel.back, g.w, g.player) : tabLabel("intel", g.w, g.player)} onBack={intelBack} />;
-  return <BackRow key={`more:${tab}`} to="More" onBack={() => setTab("more")} />;
+  // Back to More puts focus on the screen's tile (More.tsx focusMoreTile), once More is drawn, before Back's own return.
+  return (
+    <BackRow
+      key={`more:${tab}`}
+      to="More"
+      onBack={() => {
+        setTab("more");
+        setTimeout(() => focusMoreTile(tab), 30);
+      }}
+    />
+  );
 }
 /** Help's front, as its Back names it. */
 const GUIDE_FRONT = "All help";

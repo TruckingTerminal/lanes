@@ -17,12 +17,13 @@ import { weekView } from "../neargoals.js";
 import { moodTerms, payForTarget } from "../people.js";
 import { reserveCard } from "../reserveui.js";
 import { defaultedLoans, loanCure } from "../ruleslines.js";
-import { leasePaidLines, returnLeaseOpens } from "../sitsui.js";
+import { leasePaidLines, returnLeaseOpens, sitWays, type SitWay } from "../sitsui.js";
 import { firstCallsFor, moveGroups, standingShown } from "../standingui.js";
 import { slotsLeft } from "../contractsui.js";
 import { isPhone, myTrucks, ownerOf, S, todaysTicker } from "../state.js";
 import { tabOpen, type Tab } from "../tabs.js";
 import { tabLocked } from "../tutorial.js";
+import { choosing } from "../ui/ChooseHub.js";
 import { cashNowOn } from "../ui/panels/CashNow.js";
 import { myTenders } from "../ui/panels/Contracts.js";
 import { callOffTap } from "../ui/panels/Fleet.js";
@@ -165,7 +166,23 @@ function build(): PlaceRow[] {
   const tile = (tab: Tab, extra?: (x: X) => boolean): PlaceRow => ({ key: `more.tile.${tab}` as HelpKey, open: go.more(), shows: (x) => free(x, tab) && (!extra || has(x, extra)), when: `the ${tab} screen open to the company (before: more.soon)`, alt: ["more.soon"] });
   const exits = (x: X, home: boolean): boolean => myTrucks().some((t) => t.status === "idle" && boardable(x.w, t) && exitsFor(x.w, x.c, t).slice(0, 4).some((e) => !!e.home === home));
   const reserve = (x: Ctx): boolean => has(x, (xc) => reserveCard(xc.w, xc.c) !== null);
-  const call = (x: Ctx): boolean => has(x, (xc) => xc.c.role === "carrier" && (callView(xc.w, xc.c, { shown: true })?.kind ?? "fold") !== "fold");
+  // Your call (ui/YourCall.tsx): its buttons stand while the call is unanswered (live), each on what the call offers.
+  const liveCall = (x: Ctx) => {
+    const xc = co(x);
+    if (!xc || !S.game?.player || xc.c.role !== "carrier") return null;
+    const v = callView(xc.w, xc.c, { shown: true });
+    return v?.kind === "live" ? v.live : null;
+  };
+  const call = (x: Ctx, on: (l: NonNullable<ReturnType<typeof liveCall>>) => boolean): boolean => {
+    const l = liveCall(x);
+    return !!l && on(l);
+  };
+  const CALLS: HelpKey[] = ["call.why", "call.book", "call.bid", "call.home", "call.leave"];
+  const callRow = (key: HelpKey, on: (l: NonNullable<ReturnType<typeof liveCall>>) => boolean, when: string): PlaceRow => ({ key, open: go.tab("fleet"), shows: (x) => call(x, on), anchor: "nav.fleet", when, alt: CALLS.filter((k) => k !== key) });
+  // A sat truck's ways out (ui/SitsUI.tsx SitWays on its sat card, the Truck tab): each way's button by its kind.
+  const sitWay = (x: Ctx, kind: SitWay["kind"]): boolean => has(x, (xc) => !!S.game?.player && limitsShown(xc.w) && satTrucks().some((t) => sitWays(xc.w, ownerOf(t), t).some((y) => y.kind === kind)));
+  const WAYS: HelpKey[] = ["ways.book", "ways.bid", "ways.order", "ways.run", "ways.runHome"];
+  const wayRow = (key: HelpKey, kind: SitWay["kind"], when: string): PlaceRow => ({ key, open: go.tab("fleet"), shows: (x) => sitWay(x, kind), when, alt: WAYS.filter((k) => k !== key) });
   return [
     // --- The board and a load's sheet --------------------------------------------------------------------------------------
     { key: "board.card", open: go.board(), shows: loadsWithCards, when: "a truck that can book and loads on its board" },
@@ -179,7 +196,7 @@ function build(): PlaceRow[] {
     { key: "board.resultOk", open: go.result(), shows: () => !!S.result?.won, when: "a bid won, its result on the board (a lost one: board.lostTo)", alt: ["board.lostTo"] },
     { key: "board.lostTo", open: go.result(), shows: () => !!S.result && !S.result.won && !!S.result.winnerId, when: "a bid lost to a company the result names", alt: ["board.resultOk"] },
     { key: "sheet.book", open: go.loadSheet(), when: "a load a free truck can take" },
-    { key: "sheet.up", open: go.loadSheet(), when: "a load a free truck can take" },
+    { key: "sheet.up", open: go.sheetWhere(loadIs.biddable), when: "a load a free truck can take, open to bids before its pickup closes (no other load in its place)" },
     { key: "sheet.route", open: go.loadSheet(), when: "a load a free truck can take" },
     { key: "sheet.shipper", open: go.loadSheet(), when: "a load a free truck can take" },
     { key: "sheet.more", open: go.loadSheet("sheet.more"), when: "a load a free truck can take (its More about this load fold, which go.to opens: the cargo and its value)" },
@@ -196,7 +213,9 @@ function build(): PlaceRow[] {
     { key: "sheet.poster", open: go.sheetWhere(loadIs.posted, "sheet.shipper"), alt: ["sheet.shipper"], when: "a load a free truck can take, posted by a company (inside the Shipper fold, which go.to opens)" },
     { key: "ways.run", open: go.waysOut(), shows: (x) => has(x, (xc) => exits(xc, false)), alt: ["ways.runHome"], when: "an idle truck with a run out of town" },
     { key: "ways.runHome", open: go.waysOut(), shows: (x) => has(x, (xc) => exits(xc, true)), alt: ["ways.run"], when: "an idle truck away from home with a run home" },
-    { key: "ways.book", open: go.tab("fleet"), shows: (x) => !!x.w && !!x.c && !!S.game?.player && limitsShown(x.w) && satTrucks().length > 0, when: "a truck that has sat idle a while (its card on the Truck tab offers the ways)", alt: ["ways.run", "ways.runHome"] },
+    wayRow("ways.book", "book", "a truck that has sat idle a while whose card on the Truck tab offers a load to book now"),
+    wayRow("ways.bid", "bid", "a truck that has sat idle a while whose card on the Truck tab offers a bid by hand"),
+    wayRow("ways.order", "order", "a truck that has sat idle a while whose card on the Truck tab offers a change to the dispatcher's orders"),
 
     // --- The truck and the plan ----------------------------------------------------------------------------------------------
     { key: "truck.row", open: go.truck(), shows: () => myTrucks().length > 1, when: "two trucks or more (one truck: its card is open, no row)", alt: ["truck.termsFold"] },
@@ -261,8 +280,11 @@ function build(): PlaceRow[] {
     desk("desk.nightStop"),
     desk("desk.didFold"),
     desk("desk.how"),
-    { key: "call.why", open: go.tab("fleet"), shows: call, anchor: "nav.fleet", when: "a call the dispatcher puts to you, on its slip (with a reason to read)" },
-    { key: "call.book", open: go.tab("fleet"), shows: call, anchor: "nav.fleet", when: "a call the dispatcher puts to you, with a load to book" },
+    callRow("call.why", (l) => l.d.why !== null, "a call the dispatcher puts to you, unanswered, its road a load it picked (the reason to read)"),
+    callRow("call.book", (l) => l.call.y.kind !== "home" && l.call.y.kind !== "bid" && !!l.row, "a call the dispatcher puts to you, unanswered, your road a load to book"),
+    callRow("call.bid", (l) => l.call.y.kind === "bid", "a call the dispatcher puts to you, unanswered, your road a bid by hand"),
+    callRow("call.home", (l) => l.call.y.kind === "home", "a call the dispatcher puts to you, unanswered, your road home for days off"),
+    callRow("call.leave", () => true, "a call the dispatcher puts to you, unanswered"),
     { key: "said.more", open: null, alt: ["now.chip"], why: "Julia's line under the map, when it has more to say: it comes and goes with her lines, so no opener can bring it up." },
     { key: "tender.accept", open: go.tab("fleet"), shows: (x) => !!x.c && myTenders(x.c).length > 0, when: "a load tendered to you" },
 
@@ -302,7 +324,16 @@ function build(): PlaceRow[] {
     { key: "company.policy.speed", open: go.fold("company", "company.fold.safety"), when: "inside the Safety fold, which go.to opens" },
     { key: "company.policy.maint", open: go.fold("company", "company.fold.safety"), when: "inside the Safety fold, which go.to opens" },
     { key: "company.trophy", open: go.tab("company"), when: "a carrier (its trophy wall)" },
-    { key: "top.authRevoked", open: go.map(), shows: (x) => x.c?.authority.status === "revoked", when: "the authority revoked (suspended: top.authSuspended)", alt: ["top.authSuspended"] },
+    {
+      // The top bar's mark (ui/TopBar.tsx): drawn for the player's company once its authority isn't active, revoked under this
+      // key, suspended under top.authSuspended.
+      key: "top.authRevoked",
+      open: go.map(),
+      shows: () => !!S.game?.player && !choosing() && S.game.player.authority.status !== "active",
+      anchor: "top.authSuspended",
+      when: "the authority revoked or suspended, as the top bar draws its mark (suspended: the mark is top.authSuspended)",
+      alt: ["top.authSuspended"],
+    },
     { key: "top.company", open: go.map(), shows: () => !isPhone() && !!S.game?.player && !S.game.brokerage, when: "a laptop, one company (a phone has no name in its bar; two: the switch names it)" },
 
     // --- Contracts and Standing ------------------------------------------------------------------------------------------------

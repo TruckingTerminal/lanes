@@ -145,6 +145,23 @@ const SCREENS: Screen[] = [
     note: null,
   },
   {
+    // Page batch P85b, item 3: the summary that stands in for four pay cards or more has the pay card's Close.
+    name: "The pay summary (four cards or more)",
+    show: async (root) => {
+      const { t } = await game();
+      const line = { load: 2_000, settlement: 0, fuel: 400, tolls: 20, driver: 0, upkeep: 60, lessor: 0, held: 0, draw: 0, detention: 0, detentionAt: { pickupH: 0, deliveryH: 0 }, yours: 1_520 };
+      const card = (key: string) => ({ from: "Fresno", to: "Reno", lateH: 0, line, paid: "Paid on delivery.", hiredDriver: null, truckId: t.id, key });
+      S.delivered = card("a");
+      S.paidQueue = [card("b"), card("c"), card("d")];
+      S.payEach = false;
+      draw(root, h(DeliveredCard, null));
+      await settle();
+      expect(byKey(root, "pay.each")).toBeTruthy();
+    },
+    back: "close",
+    note: null,
+  },
+  {
     name: "Let the dispatcher bid (limits sheet)",
     show: async (root) => {
       const { g } = await game();

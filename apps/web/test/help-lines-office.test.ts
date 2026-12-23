@@ -104,6 +104,14 @@ const SCREENS: Screen[] = [
         expect(text, k).toContain(PEOPLE.role[k]!);
         expect(text, k).toContain(roleDoes(g.w, k));
       }
+      // Page batch P85b, item 4: each candidate's card draws its role's line once (its standout, else under Terms).
+      const cards = all(root).filter((e) => e.localName === "article" && (e.getAttribute("class") ?? "").split(" ").includes("cand"));
+      expect(cards.length).toBeGreaterThan(0);
+      for (const card of cards)
+        for (const k of [...ROLES, "opsManager", "maintManager"] as const) {
+          const said = roleDoes(g.w, k);
+          expect(card.textContent.split(said).length - 1, `${k} on ${card.textContent.slice(0, 30)}`).toBeLessThanOrEqual(1);
+        }
       expect(g.act({ type: "set_auto_staff", on: false }).ok).toBe(true);
       expect(c.autoStaff).toBe(false);
       draw(root, underMore(h(Staff, null)));
@@ -327,7 +335,7 @@ const SCREENS: Screen[] = [
       draw(root, h(Book, null));
       expect(byKey(root, "broker.post")).toBeTruthy();
       clean(root, "the desk");
-      const tender = all(root).find((e) => e.getAttribute("data-help") === "broker.tender" && e.getAttribute("disabled") === null);
+      const tender = all(root).find((e) => e.getAttribute("data-help") === "broker.tender" && e.getAttribute("disabled") === null && e.getAttribute("aria-disabled") !== "true");
       if (tender) {
         press(tender);
         await settle();

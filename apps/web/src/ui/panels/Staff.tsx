@@ -593,13 +593,15 @@ function Roster(): JSX.Element {
     // QA item 8: "0/0" said nothing on a phone; the record in words. Client batch 8b item 25: a candidate's days out and
     // fatigue from the last job, which the hire carries.
     const record = driver ? `${driverRecord(s.violations, s.crashes)}${s.awayDays > 0 || s.fatigue >= 0.005 ? ` · ${PENDING.candidateTired(s.awayDays, pct(s.fatigue))}` : ""}` : s.kind === "dispatcher" ? STAFF.runsUpTo(spanOf(w, s)) : roleLine(s.kind);
+    // The line under the name (a dispatcher's reach, a manager's role); the Terms fold repeats no line the card already draws.
+    const whoLine = driver ? null : s.kind === "dispatcher" ? STAFF.runsUpTo(spanOf(w, s)) : kindLabel(s.kind);
     return (
       <article key={s.id} class="cand" style={{ "--i": String(i) }}>
         <div class="candtop">
           <Face file={staffFace(s)} still />
           <div class="crewwho">
             <b class="candname">{s.name}</b>
-            {driver ? null : <span class="muted small">{s.kind === "dispatcher" ? STAFF.runsUpTo(spanOf(w, s)) : kindLabel(s.kind)}</span>}
+            {whoLine ? <span class="muted small">{whoLine}</span> : null}
             <SkillBar label={STAFF.skill} share={s.skill} />
             {driver ? <SkillBar label={STAFF.fresh} share={1 - s.fatigue} /> : null}
           </div>
@@ -617,7 +619,7 @@ function Roster(): JSX.Element {
             </Btn>
             <details class="fold candterms">
               <summary {...help("staff.terms")}>{STAFF.terms}</summary>
-              <p class="small muted">{record}</p>
+              {record !== st.text && record !== whoLine ? <p class="small muted">{record}</p> : null}
               {driver ? (
                 <select id={`hire-${s.id}`} aria-label="Truck" {...help("staff.hireTruck")}>
                   <TruckOptions pick={openSeat} />

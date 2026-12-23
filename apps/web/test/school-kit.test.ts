@@ -7,7 +7,8 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { isHelpKey } from "../src/helplines.js";
 import { S } from "../src/state.js";
 import { COURSES } from "../src/school/catalog.js";
-import { clock, did, fig, go, keyAt, keyOf, moreTile, place, refold, unfoldIn, type Check, type Ctx, type Opener, type Target } from "../src/school/kit.js";
+import { clock, did, fig, go, keyAt, keyOf, loadIs, moreTile, place, refold, unfoldIn, type Check, type Ctx, type Opener, type Target } from "../src/school/kit.js";
+import { barPercents, Picture } from "../src/school/Picture.js";
 import { placeOf, places } from "../src/school/places.js";
 import { leaveLesson, running, startLesson } from "../src/school/run.js";
 import { MapView } from "../src/ui/MapRegion.js";
@@ -292,7 +293,9 @@ const RARE = new Map<string, string>([
   ["board.bidOut", "a bid by hand out"],
   ["board.takeBack", "a bid by hand out"],
   ["ways.runHome", "an idle truck away from home whose ways out include home"],
-  ["ways.book", "a truck sat idle for days"],
+  ["ways.book", "a truck sat idle for days, its card offering a load to book"],
+  ["ways.bid", "a truck sat idle for days, its card offering a bid by hand"],
+  ["ways.order", "a truck sat idle for days, its card offering a change to the orders"],
   ["truck.rebuild", "an owned idle truck worn to the rebuild's line"],
   ["truck.sell", "an owned idle or parked truck beside another"],
   ["truck.returnLease", "a leased truck idle past its least term"],
@@ -302,6 +305,9 @@ const RARE = new Map<string, string>([
   ["needs.letBid", "a truck idle a round after the first bid by hand, the dispatcher off"],
   ["call.why", "a call the dispatcher puts to the player"],
   ["call.book", "a call the dispatcher puts to the player"],
+  ["call.bid", "a call the dispatcher puts to the player, a bid by hand its road"],
+  ["call.home", "a call the dispatcher puts to the player, home its road"],
+  ["call.leave", "a call the dispatcher puts to the player"],
   ["tender.accept", "a load tendered to the company"],
   ["money.ahead", "cash heading under zero before invoices land"],
   ["goals.row", "a carrier past its first three loads"],
@@ -406,6 +412,76 @@ describe("the kit's figures, words and clock", () => {
       S.speed = speed;
       S.firstLoadPace = false;
     }
+  });
+});
+
+describe("the kit's round 4 (page batch P85b)", () => {
+  it("the bar picture's parts add to 100 (largest remainder), and say so on the card", async () => {
+    expect(barPercents([1, 1, 1])).toEqual([34, 33, 33]);
+    // Each part on its own rounds to 101 here (34 + 34 + 33): by largest remainder they add to 100.
+    expect([0.335, 0.335, 0.33].map((v) => Math.round(v * 100)).reduce((a, b) => a + b)).toBe(101);
+    expect(barPercents([0.335, 0.335, 0.33])).toEqual([34, 33, 33]);
+    expect(barPercents([2, 1])).toEqual([67, 33]);
+    expect(barPercents([5, 0, 0])).toEqual([100, 0, 0]);
+    expect(barPercents([0, 0])).toEqual([0, 0]);
+    for (const v of [[1, 2, 3, 4, 5, 6, 7], [0.1, 0.2, 0.7], [17, 17, 17, 17, 17, 15], [1e-9, 1, 1]]) expect(barPercents(v).reduce((a, b) => a + b), v.join()).toBe(100);
+    await withMiniDom((root) => {
+      draw(root, h(Picture, { pic: { kind: "bar", parts: [{ label: "A", value: 0.335 }, { label: "B", value: 0.335 }, { label: "C", value: 0.33 }] }, x: ctx() }));
+      const shown = all(root)
+        .filter((e) => e.localName === "span" && e.getAttribute("class") === "num")
+        .map((e) => Number(e.textContent.replace("%", "")));
+      expect(shown).toEqual([34, 33, 33]);
+    });
+  });
+
+  it("sheet.up opens only a load that can be bid on, with no other load in its place", () => {
+    const row = placeOf("sheet.up")!;
+    expect(row.open!.id).toBe(go.sheetWhere(loadIs.biddable).id);
+    expect(row.open!.id).not.toBe(go.loadSheet().id);
+    expect(row.alt).toBeUndefined();
+  });
+
+  it("the authority's mark: the row stands where the top bar draws it, revoked or suspended, and not while it is active", async () => {
+    const wd = worlds.find((x) => x.name === "a fleet")!;
+    await withMiniDom(
+      async (root) => {
+        timers();
+        for (const status of ["active", "suspended", "revoked"] as const) {
+          Object.assign(S, first);
+          wd.ready();
+          const c = S.game!.player!;
+          const was = c.authority.status;
+          c.authority.status = status;
+          try {
+            const got = await tryOpen(root, go.to("top.authRevoked"), status === "suspended" ? "top.authSuspended" : "top.authRevoked");
+            if (status === "active") expect(got, status).toBeNull();
+            else expect(got, status).toBe(true);
+          } finally {
+            c.authority.status = was;
+          }
+        }
+      },
+      { width: 1280 },
+    );
+    expect(placeOf("top.authRevoked")!.alt).toEqual(["top.authSuspended"]);
+  });
+
+  it("Your call's and a sat truck's ways: each key has its row, its condition and the others as its alternatives", () => {
+    for (const [keys, open] of [
+      [["call.why", "call.book", "call.bid", "call.home", "call.leave"], "tab:fleet"],
+      [["ways.book", "ways.bid", "ways.order"], "tab:fleet"],
+    ] as const)
+      for (const k of keys) {
+        const r = placeOf(k)!;
+        expect(r, k).toBeTruthy();
+        expect(r.open?.id, k).toBe(open);
+        expect(r.shows, k).toBeTypeOf("function");
+        expect(r.when, k).toBeTruthy();
+        for (const o of keys) if (o !== k) expect(r.alt, k).toContain(o);
+      }
+    // With no company, or no call and no sat truck, each says no.
+    const none = { ...ctx(), w: null, c: null };
+    for (const k of ["call.why", "call.bid", "call.home", "call.leave", "ways.book", "ways.bid", "ways.order"]) expect(placeOf(k)!.shows!(none), k).toBe(false);
   });
 });
 
