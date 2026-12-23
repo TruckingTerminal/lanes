@@ -2052,6 +2052,14 @@ export const economyConfig = {
       cashOutFeePct: 0,
       comebackUsd: 0,
     },
+    // Pro (pro.ts): who is Pro. A company a person founds is Pro on trial to the end of its first fee week, once per
+    // account; Pro is paid with the weekly fee (pay_fee with `pro`), `weekUsd` a week in FD at the day's price, all held by
+    // the studio and none burned, weeks paid ahead at the fee's prepay discount; it lapses at the end of the last week
+    // paid. In a test world (createWorld's `test`) the order set_pro switches it on or off. Only who is Pro: no Pro feature.
+    pro: {
+      enabled: false,
+      weekUsd: 5,
+    },
     // NPC freight grows with the carrier base, so newcomers don't just crowd the same
     // loads. On its own it sank the price (more freight, more FD profit sold); with
     // the tax stabilizer below, the sink grows with it.

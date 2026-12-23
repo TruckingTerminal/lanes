@@ -1,5 +1,14 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — who is Pro, behind token.pro (enabled, weekUsd; enabled false by default, weekUsd 5), and nothing more:
+  no rule reads it yet. A company a person founds is Pro on trial to the end of its first fee week, once per account
+  (World.proTrials lists the accounts, "player:<key>"); pay_fee with `pro` pays Pro with the weekly fee, a week at weekUsd
+  in FD at the day's price, all held by the studio and none burned, weeks ahead at the fee's prepay discount; Pro lapses
+  at the end of its last paid week (Company.pro: paidThrough, kind trial, paid or test, and a list of Pro-only orders
+  asleep, none yet). In a world made as a test world the order set_pro switches it on or off; any other world refuses
+  it. A person's brokerage goes by its carrier's Pro. With the switch off nothing is written and the ten-day digest is
+  unchanged.
+
 - 2026-12-22 — the fees a person's carrier pays, behind token.fees (enabled false by default; the values under it are
   the owner's): free to start, without authority (no FD sold, at most three trucks in service and tractors on order,
   whichever way they come); the authority fee, $25 with 5% a real month from the company's first day, is paid with the
