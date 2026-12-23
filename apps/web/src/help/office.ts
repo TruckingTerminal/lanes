@@ -63,7 +63,10 @@ export const HELP_OFFICE = {
   "staff.poachTerms": "Opens the terms: the truck they'd drive when they come over.",
   "staff.more": "Shows the rest of the list. I put the ones worth a first look up front.",
   "staff.fold.dispatch": "Opens dispatch: how many trucks your dispatchers can run, how well, and the auto-staff switch.",
-  "staff.autoStaff": "When on, empty seats get filled and a dispatcher is hired or let go as the fleet changes. One less thing to mind.",
+  // Page batch P85a, item 3: auto-staff keeps the managers to the fleet's size too (labor.ts autoManagers).
+  "staff.autoStaff": GAME_CONFIG.labor.managers.enabled
+    ? "When on, empty seats get filled, and a dispatcher and managers are hired or let go to fit the fleet. One less thing to mind."
+    : "When on, empty seats get filled and a dispatcher is hired or let go as the fleet changes. One less thing to mind.",
   "staff.fold.market": "Opens how hiring works: market pay, raises, managers and hiring people away from other companies.",
 
   // --- A person's page (ui/Person.tsx) -----------------------------------------------------------------------------
@@ -89,6 +92,8 @@ export const HELP_OFFICE = {
   "dealer.tier": "Switches to this tractor tier. Each has its own price, and its own fuel and upkeep a mile, shown below.",
   "dealer.trailer": "Switches to this trailer. A dry van, a reefer and a flatbed each haul their own kind of freight.",
   "dealer.fold.limits": "Opens your yard and truck limits: how many trucks you may run now, and what lifts the ceiling.",
+  // Page batch P85a, item 10: the line of what limits the fleet (ui/Caps.tsx CapsLine), on the Dealer, Truck and Finance.
+  "caps.line": "How many trucks you may run, and what sets that number. At it, no new truck can be ordered until the limit rises or a truck goes.",
   "dealer.fold.notes": "Opens how the dealer works: where new trucks come from, how long they take, and the used lot.",
   "dealer.fold.trailers": "Opens trailers sold on their own: spares for your yard, so a truck can swap trailers at home.",
   "dealer.fold.facilities": "Opens facilities: buildings that ship their own freight from a city. A bigger step than a truck.",

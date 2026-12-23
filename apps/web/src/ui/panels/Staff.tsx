@@ -1,7 +1,7 @@
 import { Fragment, type JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { askingPay, askOf, condition, crewed, fmtPay, holdsFd, marketPay, onTheBus, openBonusesOf, payFloor, dispatchProfile, poolOf, poolRide, pushesRules, seatBlock, severance, signOnBonus, spanOf, weeklyWage, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
-import { cls, dateLabel, fd, fdFull, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
+import { askingPay, askOf, condition, crewed, fmtPay, holdsFd, hubMiles, marketPay, onTheBus, openBonusesOf, payFloor, dispatchProfile, poolOf, poolRide, pushesRules, seatBlock, severance, signOnBonus, spanOf, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
+import { cls, dateLabel, fd, fdFull, grouped, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
 import { atHub, marketPayOf, moraleClass, moraleWord, staffPay, Stars, statusText } from "../../logic.js";
 import { act, me, myTrucks, openPerson, order, S, toast, truckNo, useData } from "../../state.js";
@@ -17,7 +17,7 @@ import { confirmAct } from "../Confirm.js";
 import { hire as hireLines, weeklyKept } from "../../confirmspecs.js";
 import { ANSWER, CONFIRM, NEEDS, TRUCK } from "../../copy.js";
 import { STAFF } from "../../copy-staff.js";
-import { MILES_PER_MONTH } from "../../finance.js";
+import { driverWeekMiles, MILES_PER_MONTH } from "../../finance.js";
 import { PENDING } from "../../copy-pending.js";
 import { FIXES } from "../../copy-fixes.js";
 import { moving } from "../../motion.js";
@@ -80,7 +80,7 @@ export function poachBonusOf(w: World, c: Company, s: StaffT, pay: number): { bo
   const othersFd = openBonusesOf(w, c, s);
   const h = holdsFd(w, c.id);
   const up = (x: number) => fdFull(Math.ceil(x - 0.005));
-  return { bonusFd, othersFd, holdsFd: h, short: h + 0.005 < bonusFd + othersFd, line: PENDING.poachBonus(s.name, up(bonusFd), othersFd >= 0.005 ? up(othersFd) : null, fdFull(Math.floor(Math.max(0, h) + 0.005))) };
+  return { bonusFd, othersFd, holdsFd: h, short: h + 0.005 < bonusFd + othersFd, line: PENDING.poachBonus(s.name, up(bonusFd), othersFd >= 0.005 ? up(othersFd) : null, fdFull(Math.floor(Math.max(0, h) + 0.005)), s.kind === "driver" ? PENDING.bonusBasis(w.cfg.labor.hiring.signOnWeeks, grouped(w.cfg.labor.hiring.milesPerWeek)) : null) };
 }
 
 /** A skill or mood bar: five segments, the stars' own steps, filled by a transform (Rolling.tsx ProgressBar). */
@@ -286,7 +286,7 @@ function Roster(): JSX.Element {
     const weekly = weekCost(s, pay);
     const kept = weeklyKept(w, me());
     if (kind === "hire") {
-      const lines = hireLines(s.name, weekly, kept, s.kind === "driver");
+      const lines = hireLines(s.name, weekly, kept, s.kind === "driver", grouped(driverWeekMiles(w.cfg)));
       // labor.busToTruck (§20): let go at another hub within the weeks, they ride here first, at this company's cost.
       const ride = v ? poolRide(w, s, w.trucks[Number(v) - 1] ?? null) : null;
       const rideLine = ride && s.lastHub !== undefined ? ` ${FIXES.hireRides(s.name, s.lastPlace !== undefined ? w.net.places[s.lastPlace]!.name : w.net.hubs[s.lastHub]!.name, FIXES.rideDays(ride.arriveDays), fd(ride.fareFd))}` : "";
@@ -342,6 +342,9 @@ function Roster(): JSX.Element {
   // panel, so a redraw changes nothing in the page unless the card's data did.
   // On days off as the engine reads it (standingOrders.ts resting): until the day the days off end. The day is kept after
   // they end until a day off at home clears it, so a driver back at work read "on home time".
+  // Page batch P85a, item 6: off the truck past the home radius of where they stepped off, as the engine reads it (labor.ts
+  // dailyLabor, labor.truckLessHomeByHub): each day away costs per diem.
+  const strayed = (s: StaffT): boolean => w.cfg.labor.truckLessHomeByHub === true && s.lastHub !== undefined && hubMiles(w, s.lastHub, c.homeHub) > w.cfg.map.nearbyRadiusMi;
   const offNow = (s: StaffT): boolean => s.homeUntilDay !== null && s.homeUntilDay > Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const PersonCard = ({ s }: { s: StaffT }) => {
     const t = s.truckId ? w.trucks[s.truckId - 1] : undefined;
@@ -361,7 +364,7 @@ function Roster(): JSX.Element {
       );
     // Client batch 8b item 27: a driver paid with no truck is said plainly, with the wage.
     // QA's 0.25.5 replay (item 3): not while they ride to a seat held for them; the row says where and when instead.
-    const idlePay = s.kind === "driver" && !s.truckId && !ridingToSeat(s) ? PENDING.paidNoTruck(fd(weeklyWage(w, s, s.pay))) : null;
+    const idlePay = s.kind === "driver" && !s.truckId && !ridingToSeat(s) ? PENDING.paidNoTruck(strayed(s) ? fd(w.cfg.labor.driver.perDiemFd) : null) : null;
     const m = moodOf(w, c, s, idlePay);
     // QA's 0.25.3 replay (R7): only the seats the engine would give (labor.ts seatBlock): not a truck at another hub, nor
     // while they ride the bus home.
@@ -390,7 +393,7 @@ function Roster(): JSX.Element {
           <div class="crewwho">
             <span class="crewname">
               <b>{s.name}</b>
-              <span class="crewcost">{s.kind === "driver" ? STAFF.perWeek(fd(weekCost(s, s.pay))) : staffPay(s, s.pay)}</span>
+              <span class="crewcost">{s.kind === "driver" ? STAFF.perWeek(fd(weekCost(s, s.pay)), grouped(driverWeekMiles(w.cfg))) : staffPay(s, s.pay)}</span>
             </span>
             <span class="crewdoing small">{doing}</span>
             <span class="crewbars">
@@ -465,7 +468,7 @@ function Roster(): JSX.Element {
               helpArg={s.name}
               onClick={(ev) =>
                 // QA's 0.25.3 replay: let go within the hiring month, the engine charges severance (labor.ts severance); the Confirm says it.
-                confirmAct({ verb: "Let go", item: s.name, costFd: severance(w, s) >= 0.5 ? severance(w, s) : null, ...(severance(w, s) >= 0.5 ? { costLine: (w.cfg.labor.hiring.severanceFromPeak === true && c.human && s.peakPay > s.pay + 1e-9 ? PENDING.letGoSeverancePeak : FIXES.letGoSeverance)(fd(severance(w, s)), w.cfg.labor.hiring.severanceWeeks, w.cfg.labor.hiring.severanceWithinDays) } : {}), does: PENDING.letGoDoes(s.name, s.truckId > 0), risk: PENDING.letGoRisk, go: PENDING.letGoGo(s.name), destructive: true, run: () => act({ type: "release_staff", staffId: s.id }, "Let go") }, ev)
+                confirmAct({ verb: "Let go", item: s.name, costFd: severance(w, s) >= 0.5 ? severance(w, s) : null, ...(severance(w, s) >= 0.5 ? { costLine: (w.cfg.labor.hiring.severanceFromPeak === true && c.human && s.peakPay > s.pay + 1e-9 ? PENDING.letGoSeverancePeak : FIXES.letGoSeverance)(fd(severance(w, s)), w.cfg.labor.hiring.severanceWeeks, w.cfg.labor.hiring.severanceWithinDays, s.kind === "driver" ? grouped(w.cfg.labor.hiring.milesPerWeek) : null) } : {}), does: PENDING.letGoDoes(s.name, s.truckId > 0), risk: PENDING.letGoRisk, go: PENDING.letGoGo(s.name), destructive: true, run: () => act({ type: "release_staff", staffId: s.id }, "Let go") }, ev)
               }
             >
               Let go
@@ -549,7 +552,7 @@ function Roster(): JSX.Element {
                   </div>
                   <div class="crewcost">
                     <b>{staffPay(s, ask)}</b>
-                    <span class="muted small">{STAFF.perWeek(fd(weekCost(s, ask)))}</span>
+                    <span class="muted small">{STAFF.perWeek(fd(weekCost(s, ask)), grouped(driverWeekMiles(w.cfg)))}</span>
                   </div>
                 </div>
                 <p class="small muted">{compareLine(s, ask)}</p>
@@ -603,7 +606,7 @@ function Roster(): JSX.Element {
         </div>
         <span class="candpay">
           <b>{staffPay(s, ask)}</b>
-          {driver ? <span class="muted small">{STAFF.perWeek(fd(weekCost(s, ask)))}</span> : null}
+          {driver ? <span class="muted small">{STAFF.perWeek(fd(weekCost(s, ask)), grouped(driverWeekMiles(w.cfg)))}</span> : null}
         </span>
         {st.text ? <span class={cls("small candstand", st.tone)}>{st.text}</span> : null}
         <span class="small muted">{compareLine(s, ask)}</span>
@@ -816,7 +819,7 @@ function Roster(): JSX.Element {
         />
         <p class="muted small">Your bids by hand aren't limited by any of this.</p>
         <label class="row switchrow">
-          <input type="checkbox" checked={c.autoStaff} {...help("staff.autoStaff")} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} /> Auto-staff: fill empty seats and hire or let go a dispatcher as the fleet changes
+          <input type="checkbox" checked={c.autoStaff} {...help("staff.autoStaff")} onChange={(ev) => act({ type: "set_auto_staff", on: (ev.currentTarget as HTMLInputElement).checked }, (ev.currentTarget as HTMLInputElement).checked ? "Auto-staff on" : "Auto-staff off")} /> {STAFF.autoStaffTick(w.cfg.labor.managers.enabled)}
         </label>
       </details>
       <details class="fold mfold">

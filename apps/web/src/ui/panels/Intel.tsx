@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BROKERAGE } from "../../copy.js";
 import { hasTwo } from "../../companies.js";
-import { partnerOf, VETTING_NAMES, type Company, type World } from "@lanes/engine";
+import { hubOpen, partnerOf, VETTING_NAMES, type Company, type World } from "@lanes/engine";
 import { INTEL } from "../../copy.js";
 import { COMPANY, onDay, RIVALS } from "../../copy-rivals.js";
 import { cls, fdFull, grouped, pct, shortDate } from "../../format.js";
@@ -389,7 +389,12 @@ function EveryCompany({ rows }: { rows: IntelRow[] }): JSX.Element {
             {me ? chip(f.myHub, INTEL.myHub, () => set({ myHub: !f.myHub, hub: null }), "intel.myHub") : null}
             <select aria-label={INTEL.hub} {...help("intel.hub")} value={f.hub ?? ""} onChange={(e) => set({ hub: (e.target as HTMLSelectElement).value || null, myHub: false })}>
               <option value="">{INTEL.anyHub}</option>
-              {[...w.net.hubs].sort((a, b) => a.name.localeCompare(b.name)).map((h) => (
+              {/* Page batch P85a, item 13: a city the open map hasn't opened yet (freight.openMap) is no company's home, so it is
+                  left out, unless a company is based there all the same. */}
+              {w.net.hubs
+                .filter((_, i) => hubOpen(w, i) || w.companies.some((x) => x.homeHub === i))
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name}
                 </option>

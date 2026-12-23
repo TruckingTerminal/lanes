@@ -110,7 +110,15 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
       title: "The used market",
       html:
         p(`List an idle owned truck at an asking price, a floor, and a weekly price cut; a buyer gets it today, where it stands. The seller gets ${pct(1 - cfg.usedMarket.feePct)} and the ${pct(cfg.usedMarket.feePct)} fee is gone for good.`) +
-        p(`A truck's value falls with mileage (to ${pct(cfg.depreciation.floorPct)} of new at ${n(cfg.depreciation.lifetimeMiles)} miles), ${pct(cfg.depreciation.perYear)} a year with age, and up to ${pct(cfg.depreciation.conditionWeight)} more for wear, all against what the same truck costs new today.`),
+        // Page batch P85a, item 9: the value model as the engine runs it (dealer.ts truckValue). Assets on: the tractor's own
+        // (wear.ts tractorMarketValue: its life used, the larger of its miles against assets.tractor.lifeMi and its rebuilds
+        // worn through, and its age, down to its scrap share of list, then wear; at list times the dealer's index), plus a
+        // trailer of the owner's, valued the same way and aging at half the rate (trailerMarketValue). Off: marketValue.
+        (cfg.assets.enabled
+          ? p(
+              `A tractor's value falls with the share of its life used, its miles against ${n(cfg.assets.tractor.lifeMi)} or how far it is through its ${cfg.assets.tractor.maxRebuilds} rebuilds, whichever is further on, and ${pct(cfg.depreciation.perYear)} a year with age, down to its scrap value of ${pct(cfg.assets.tractor.scrapShare)} of list; then up to ${pct(cfg.depreciation.conditionWeight)} more comes off for wear. All of it is against the tractor's list price as the dealer prices it today. A trailer of your own is valued the same way against its own life (${n(cfg.assets.trailer.lifeMi.van)} miles for a dry van, ${n(cfg.assets.trailer.lifeMi.reefer)} for a reefer, ${n(cfg.assets.trailer.lifeMi.flatbed)} for a flatbed), ages half as fast, and adds its value to the truck that pulls it.`,
+            )
+          : p(`A truck's value falls with mileage (to ${pct(cfg.depreciation.floorPct)} of new at ${n(cfg.depreciation.lifetimeMiles)} miles), ${pct(cfg.depreciation.perYear)} a year with age, and up to ${pct(cfg.depreciation.conditionWeight)} more for wear, all against what the same truck costs new today.`)),
     },
     {
       id: "finance",

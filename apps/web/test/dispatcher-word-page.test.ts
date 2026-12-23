@@ -99,7 +99,7 @@ describe("the toast nobody asked for", () => {
     expect(PENDING.loadGone(null)).toBe("That load is gone from the board: another carrier took it, or it closed. Nothing was booked.");
     const board = src("ui", "panels", "Board.tsx");
     expect(board).toContain("loadGoneLine(w, S.openLoad, null, c.id, false)");
-    expect(board).toContain("const said = S.openLoad !== sheetLeftOpen;");
+    expect(board).toContain("const said = S.openLoad !== sheetLeftOpen && !(S.openLoad !== null && resultFor(S.openLoad));");
     expect(board).toContain("sheetLeftOpen = S.openLoad;");
   });
 });

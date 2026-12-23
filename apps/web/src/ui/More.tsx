@@ -8,7 +8,8 @@ import { TABS, tabDef, tabOpen, teaserTabs, type Tab } from "../tabs.js";
 import { standingShown } from "../standingui.js";
 import { Btn, Panel } from "./bits.js";
 import { HelpNote, HelpQ } from "./HelpDoor.js";
-import { BROKERAGE } from "../copy.js";
+import { BROKERAGE, CLOSED } from "../copy.js";
+import { hubOpen } from "@lanes/engine";
 import { PENDING } from "../copy-pending.js";
 import { firstTruckLine } from "../figures.js";
 import { FirstTruckVerdictBlock } from "./FirstTruckCard.js";
@@ -169,7 +170,7 @@ export function openCityPage(hub: number): void {
 }
 
 /** Every city, home first, then by name, with its loads out now; a filter for a name. A tap opens its page. */
-function CityList(): JSX.Element {
+export function CityList(): JSX.Element {
   const g = S.game!;
   const w = g.w;
   const home = (g.carrier ?? g.player)?.homeHub ?? null;
@@ -188,7 +189,8 @@ function CityList(): JSX.Element {
             <li key={x.i}>
               <button type="button" class="linkrow cityrow" {...help("more.cityRow", { arg: x.name })} onClick={() => openCityPage(x.i)}>
                 <span>
-                  {x.name}
+                  {/* Page batch P85a, item 13: a city the open map hasn't opened yet (freight.openMap), in the business picker's words. */}
+                  {hubOpen(w, x.i) ? x.name : CLOSED.option(x.name)}
                   {x.i === home ? <span class="muted"> · {OFFICE.cityHome}</span> : null}
                 </span>
                 <span class="cblistsign">{OFFICE.cityLoads(openLoadsAt(x.i).length)}</span>

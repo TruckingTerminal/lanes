@@ -181,7 +181,9 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Standing orders",
       html:
-        p(`Set them under Dispatcher, on the Truck tab. They're the same rules the AI companies use.`) +
+        // Page batch P85a, item 12: with population.humansOnly the game runs no company in the shared world; a test world's
+        // stand-ins are the rule bots' carriers (game.ts openingPopulation).
+        p(`Set them under Dispatcher, on the Truck tab. ${cfg.population.humansOnly?.enabled === true ? "They're the same rules the stand-in carriers in a test world run on." : "They're the same rules the AI companies use."}`) +
         table(
           ["Rule", "What it does"],
           cfg.dispatcher.limits.enabled

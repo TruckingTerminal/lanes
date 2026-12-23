@@ -34,7 +34,7 @@ export default (cfg: EconomyConfig) => {
         ["Who", "What they do", "In LANES"],
         [
           [term("shipper", "Shipper"), "Has the goods and pays to have them moved.", "The towns and metros under each market, and any company that buys a facility."],
-          [term("broker", "Broker"), "Takes the shipper's load, finds a carrier for it, keeps the difference.", "AI brokers, and later players with a brokerage."],
+          [term("broker", "Broker"), "Takes the shipper's load, finds a carrier for it, keeps the difference.", cfg.population.humansOnly?.enabled === true ? "Players with a brokerage. The game runs none." : "AI brokers, and later players with a brokerage."],
           [term("carrier", "Carrier"), "Owns or leases the truck, hires the driver, hauls the load.", "You."],
         ],
       ),

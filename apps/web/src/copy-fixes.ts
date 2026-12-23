@@ -91,7 +91,8 @@ export const FIXES = {
   // The hire Confirm for a dispatcher or a manager: a weekly wage, not per mile.
   hireWeekly: (name: string, fd: string) => `Hires ${name}: a weekly wage, ${fd} FD a week.`,
   // The let-go Confirm within the hiring month: the engine's severance (labor.hiring).
-  letGoSeverance: (fd: string, weeks: number, days: number) => `${fd} FD of severance: ${weeks} weeks' pay, let go within ${days} days of hiring.`,
+  // Page batch P85a, item 7: a driver's weeks are worked from labor.hiring.milesPerWeek (labor.ts severance): `mi`, else null.
+  letGoSeverance: (fd: string, weeks: number, days: number, mi: string | null = null) => `${fd} FD of severance: ${weeks} weeks' pay${mi ? ` at ${mi} miles a week` : ""}, let go within ${days} days of hiring.`,
   // Engineering's placeholders for the writer: the director's ruling 17 (labor.dueHomePlan), a load booked ahead goes before
   // a due driver's days off. The board's chip when a booking would be held for days off that end after the pickup closes,
   // and the booking sheet's line, in "What you're agreeing to", when the driver comes due by the pickup's day.

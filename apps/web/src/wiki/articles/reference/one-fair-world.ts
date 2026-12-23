@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, flow, h2, h3, hours, inLanes, julia, link, list, p, term } from "../../kit.js";
+import { article, clock, flow, h2, h3, hours, inLanes, julia, link, list, num, p, term } from "../../kit.js";
 
 /** R10: one shared world, orders and how they land, and rulesets. */
 export default (cfg: EconomyConfig) => {
@@ -15,7 +15,8 @@ export default (cfg: EconomyConfig) => {
       p(`The live world of LANES is one world. Every player's trucks run on the same roads, bid on the same board and wait at the same docks. There is no private copy of the live market, no second server with better loads, and no way to rewind it. This page explains how that holds together, and what it means for you.`),
       h2("One market"),
       list([
-        `Every company, yours, other players' and the AI's, competes for the same freight on the same board, through the same rounds.`,
+        // Page batch P85a, item 12: population.humansOnly: no company of the game's in the shared world.
+        `Every company, ${cfg.population.humansOnly?.enabled === true ? "yours and other players'" : "yours, other players' and the AI's"}, competes for the same freight on the same board, through the same rounds.`,
         `A load booked by someone else is gone for you, the moment it's booked. A rate you win at is a rate the market learns from.`,
         `Rules that protect a person's company, such as the limits on your dispatcher, are named as such wherever they apply.${fairTurn ? ` One of them: when dispatchers look for Book now loads, people's trucks take their turns in one line, the truck that has waited longest for a load first (${link("the-owners-limits")}).` : ""}`,
       ]),
@@ -40,7 +41,7 @@ export default (cfg: EconomyConfig) => {
         `Nothing resets and nothing is undone. A sale is a sale; a load released is released. Big spends and presses that can't be taken back ask you to confirm first.`,
         `There are no saves. The world is its history: every order anyone has given, applied in order.`,
       ]),
-      p(`Test worlds are the opposite: your own private copy of the rules, with only you and the AI in it, which you can pause, speed up and start again (${link("worlds")}). Nothing in a test world touches the live one.`),
+      p(`Test worlds are the opposite: your own private copy of the rules, with only you and ${cfg.population.humansOnly?.enabled === true ? `${num(cfg.population.humansOnly.standIns)} one-truck carriers the game runs, standing in for other players,` : "the AI"} in it, which you can pause, speed up and start again (${link("worlds")}). Nothing in a test world touches the live one.`),
       h2("Rulesets"),
       p(`The rules a world runs on, every figure and every switch, are its ${term("ruleset")}. A world keeps the ruleset it was opened on, because replaying its history under different rules would change its past: a different breakdown here, a different winning bid there, and a different world by the end of the week.`),
       h3("When the rules change"),

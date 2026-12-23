@@ -8,6 +8,7 @@ import { act, clockMin, openIntel, S, selectTruck, setTab, truckNo, truckWords, 
 import { BROKERAGE, INTEL, POLICY, policyOthers } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { insuranceAtCheck } from "../../ledger.js";
+import { PENDING } from "../../copy-pending.js";
 import { netWorthFd } from "../../finance.js";
 import { brokeredLoads, closedMonths, monthReport, shownReport } from "../../books.js";
 import { deskToday } from "../../brokerdesk.js";
@@ -778,7 +779,9 @@ function InsuranceCard({ c }: { c: CompanyT }): JSX.Element {
           // QA item 8: the week's figure is the policy and, on what you own, physical-damage cover; say both, so it adds up.
           ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{ins.damage >= 0.5 ? `${fd(week)} FD a week: ${fd(ins.liability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(ins.damage)} physical damage on what you own` : `${fd(week)} FD a week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
           ["Priced from", `your record ×${p.risk.toFixed(2)} · ${hub.id} garaging ×${p.garaging.toFixed(2)} · market ×${p.market.toFixed(2)}`],
-          ["Insurance market", `index ×${w.insuranceMarket.index.toFixed(2)} · insurers paid out ${pct(lossRatio(w))} of premiums this year`],
+          // Page batch P85a, item 8: lossRatio's window, as the engine keeps it (insurance.ts monthlyInsurance): a month's
+          // claims and premiums each, the month running included, the oldest dropped past 12; a younger world, all of it.
+          ["Insurance market", `index ×${w.insuranceMarket.index.toFixed(2)} · ${PENDING.lossRatioLine(pct(lossRatio(w)), w.insuranceMarket.premiums.length)}`],
         ]}
       />
       {lessorCovers ? <p class="muted small">Your leased truck is on the lessor's policy, so you pay none of it until you own a truck.</p> : null}

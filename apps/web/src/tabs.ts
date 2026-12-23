@@ -108,7 +108,7 @@ export const TABS: readonly TabDef[] = [
     teaser: {
       what: "Drivers and dispatchers: who you hire, what you pay, who stays.",
       iuliia: "You'll need one at the second truck, or sooner if a seat is empty.",
-      opens: () => "at your second truck, or a truck without a driver",
+      opens: () => PENDING.staffOpens,
       open: (w, c) => !!c && (trucksOf(w, c).length >= 2 || trucksOf(w, c).some((t) => !crewed(t))),
       sticky: true,
     },

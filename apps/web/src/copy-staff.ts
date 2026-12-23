@@ -38,9 +38,13 @@ export const STAFF = {
    */
   /** Fix round, item 5: world.ts managerSkill reads only the best chief executive's skill, so a second adds a wage and no lift of its own. */
   secondCeo: (name: string) => `You already have a chief executive, ${name}. Only the best one's skill counts, so two cost two wages for one lift.`,
+  // Page batch P85a, item 3: the tick on Staff. Auto-staff also keeps the managers to the fleet's size, with
+  // labor.managers on (labor.ts autoStaff, autoManagers); the wiki's screens-more article quotes these words.
+  autoStaffTick: (managers: boolean) => (managers ? "Auto-staff: fill empty seats, and hire or let go a dispatcher and managers as the fleet changes" : "Auto-staff: fill empty seats and hire or let go a dispatcher as the fleet changes"),
   autoStaffManagers: "Auto-staff is on, so it keeps your managers to what the fleet's size calls for: one you hire by hand ahead of that may be let go from the next day, the weakest first. Switch auto-staff off to keep a hand hire.",
   optionalRoles: (roles: readonly string[]) => `${roles.length > 1 ? `${roles.slice(0, -1).join(", ")} and ${roles[roles.length - 1]}` : roles[0]} ${roles.length > 1 ? "are" : "is"} yours to choose: none is required, and each works at its skill.`,
-  perWeek: (fd: string) => `~${fd} FD/wk`,
+  // Page batch P85a, item 7: a driver's week, with the miles it is worked from (finance.ts driverWeekMiles).
+  perWeek: (fd: string, mi: string) => `~${fd} FD/wk at ${mi} mi`,
   skill: "Skill",
   driving: "Driving",
   dispatching: "Dispatching",

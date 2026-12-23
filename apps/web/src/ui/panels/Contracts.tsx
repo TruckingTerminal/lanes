@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { PassToBrokerage } from "./Brokerage.js";
 import { offerTierLine } from "../../standingui.js";
 import { OfferBadge } from "../Standing.js";
-import { activeContracts, companyAccount, crewed, handReachMi, localShare, MANUAL_BID_MAX_DEADHEAD_MI, offeredContracts, emptyMiles, type Company, type Contract, type Load } from "@lanes/engine";
+import { activeContracts, companyAccount, crewed, handReachMi, hubOpen, localShare, MANUAL_BID_MAX_DEADHEAD_MI, offeredContracts, emptyMiles, type Company, type Contract, type Load } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { cls, dateLabel, fd, fdFull, grouped, hhmm, pct, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { act, clockMin, myTrucks, S, setTab, truckNo } from "../../state.js";
@@ -15,6 +15,7 @@ import { PENDING } from "../../copy-pending.js";
 import { contractStanding } from "../../figures.js";
 import { CONTRACT_UX } from "../../copy-standing.js";
 import { boardToday, contractMiles, fleetFit, openTenders, slotsLeft, stakeFd, termDays, weekFd } from "../../contractsui.js";
+import { tabOpen } from "../../tabs.js";
 
 /** Contract tenders waiting for the player's company. */
 /** Contract tenders held for this company; never a first call, which holds the load the same way (QA's 0.25.3 replay: listed twice). */
@@ -91,7 +92,9 @@ function LaneMap({ k }: { k: Contract }): JSX.Element {
   const my = Math.min(ay, by) - Math.max(6, Math.hypot(bx - ax, by - ay) * 0.25);
   return (
     <svg class="klane" viewBox="0 0 120 64" aria-hidden="true">
+      {/* Page batch P85a, item 13: the open markets only (freight.openMap); no contract runs to a city not open yet. */}
       {w.net.hubs.map((_, i) => {
+        if (!hubOpen(w, i)) return null;
         const [x, y] = at(i);
         return <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r="1" class="kdot" />;
       })}
@@ -133,6 +136,16 @@ function ContractPay({ k }: { k: Contract }): JSX.Element {
   );
 }
 
+/**
+ * Page batch P85a, item 1: the words for a company with no sales rep to carry an offer. A rep is hired on Staff, which opens
+ * at the second truck or a truck without a driver (tabs.ts, its teaser's `open`): while it is shut, they say when it opens.
+ */
+const needRepLine = (c: Company): string => {
+  const w = S.game!.w;
+  const m = w.cfg.labor.managers.sales;
+  return CONTRACT_UX.needRep(m.contractsEach, fdFull(m.payPerWeek[0]), tabOpen("staff", w, c) ? null : PENDING.staffOpens);
+};
+
 /** An offer: the lane, what it pays against the board, what it asks of the fleet, and Sign (with its Confirm) or Decline. */
 function OfferCard({ c, k, i }: { c: Company; k: Contract; i: number }): JSX.Element {
   const w = S.game!.w;
@@ -164,13 +177,13 @@ function OfferCard({ c, k, i }: { c: Company; k: Contract; i: number }): JSX.Ele
         </span>
       ) : null}
       <div class="row kcardgo">
-        {full && slots.slots > 0 ? <span class="small muted grow">{CONTRACT_UX.full(slots.held)}</span> : full ? <span class="small muted grow">{CONTRACT_UX.needRep(w.cfg.labor.managers.sales.contractsEach, fdFull(w.cfg.labor.managers.sales.payPerWeek[0]))}</span> : shortFd > 0.5 ? <span class="small warn grow">{CONTRACT_UX.short(fdFull(shortFd))}</span> : <span class="grow" />}
+        {full && slots.slots > 0 ? <span class="small muted grow">{CONTRACT_UX.full(slots.held)}</span> : full ? <span class="small muted grow">{needRepLine(c)}</span> : shortFd > 0.5 ? <span class="small warn grow">{CONTRACT_UX.short(fdFull(shortFd))}</span> : <span class="grow" />}
         <Btn help="contract.decline" onClick={() => act({ type: "decline_contract", contractId: k.id }, CONTRACT_UX.declined)}>{CONTRACT_UX.decline}</Btn>
         <Btn
           primary
           disabled={full || shortFd > 0.5}
           help="contract.sign"
-          shut={full ? (slots.slots > 0 ? CONTRACT_UX.full(slots.held) : CONTRACT_UX.needRep(w.cfg.labor.managers.sales.contractsEach, fdFull(w.cfg.labor.managers.sales.payPerWeek[0]))) : shortFd > 0.5 ? CONTRACT_UX.short(fdFull(shortFd)) : null}
+          shut={full ? (slots.slots > 0 ? CONTRACT_UX.full(slots.held) : needRepLine(c)) : shortFd > 0.5 ? CONTRACT_UX.short(fdFull(shortFd)) : null}
           onClick={(ev) =>
             confirmAct(
               {
@@ -236,6 +249,7 @@ export function ContractsCard({ c }: { c: Company }): JSX.Element {
   const banned = c.localBanUntilDay > day;
   // Direct freight (contracts.direct): no offer comes without a sales rep on staff to carry it.
   const needRep = w.cfg.contracts.direct.enabled && slotsLeft(w, c).slots === 0;
+  const staffOpen = tabOpen("staff", w, c);
   const st = !offers.length && !active.length && !banned && !needRep ? contractStanding(w, c) : null;
   return (
     <>
@@ -255,8 +269,11 @@ export function ContractsCard({ c }: { c: Company }): JSX.Element {
       {!offers.length && !active.length && !banned ? (
         needRep ? (
           <p class="small shpnone row">
-            <span class="grow">{CONTRACT_UX.needRep(w.cfg.labor.managers.sales.contractsEach, fdFull(w.cfg.labor.managers.sales.payPerWeek[0]))}</span>
-            <Btn sm help="contract.staff" onClick={() => setTab("staff")}>{CONTRACT_UX.staff} ›</Btn>
+            <span class="grow">{needRepLine(c)}</span>
+            {/* Page batch P85a, item 1: never a press into a shut Staff; shut, it says when Staff opens. */}
+            <Btn sm help="contract.staff" disabled={!staffOpen} shut={staffOpen ? null : PENDING.staffShut} onClick={() => setTab("staff")}>
+              {CONTRACT_UX.staff} ›
+            </Btn>
           </p>
         ) : (
           <p class="small shpnone">{st ? PENDING.contractStanding(w.net.hubs[c.homeHub]!.name, st.expected.toFixed(1), st.fit, st.rank) : CONTRACT_UX.none}</p>
@@ -265,7 +282,7 @@ export function ContractsCard({ c }: { c: Company }): JSX.Element {
       <details class="fold cockfold khow">
         <summary {...help("contract.how")}>{CONTRACT_UX.how}</summary>
         <p class="muted small">
-          Local shippers at {w.net.hubs[c.homeHub]!.name} give carriers based nearby first call on {pct(share)} of their van loads right now (more when trucks pile up, less when they're scarce), and offer the reliable ones contract lanes: a weekly volume at a fixed rate for {w.cfg.contracts.termDays} days. The dispatcher takes offers unless you turn that off. Your tender acceptance: {pct(c.tenderAcceptance)}.
+          Local shippers at {w.net.hubs[c.homeHub]!.name} give carriers based nearby first call on {pct(share)} of their van loads right now (more when trucks pile up, less when they're scarce), and offer the reliable ones contract lanes: a weekly volume at a fixed rate for {w.cfg.contracts.termDays} days. {CONTRACT_UX.dispatcherTakes(c.orders.some((o) => o.kind === "contracts" && o.acceptOffers))} Your tender acceptance: {pct(c.tenderAcceptance)}.
         </p>
         {/* Page batch P32, item B: contracts.releaseCountsRefused, for a person's company. */}
         {w.cfg.contracts.releaseCountsRefused === true && c.human ? <p class="muted small">{PENDING.tenderReleaseRule}</p> : null}

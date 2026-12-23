@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { askingPay, askOf, crewed, marketPay, payFloor, poolOf, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
-import { cls, fd, fdFull, pct, shortDate, TRAILER_NAME } from "../format.js";
+import { cls, fd, fdFull, grouped, pct, shortDate, TRAILER_NAME } from "../format.js";
 import { GAME_CONFIG } from "../game.js";
 import { moraleClass, moraleWord, staffPay, Stars, statusText, truckDayCostFd } from "../logic.js";
 import { act, bumpData, me, openPerson as openPersonPage, S, selectTruck, setTab, truckNo, useData } from "../state.js";
@@ -14,7 +14,7 @@ import { Loop } from "./Loop.js";
 import { ProgressBar } from "./panels/Rolling.js";
 import { HoursGauge, SendHomeActions } from "./panels/Fleet.js";
 import { confirmAct } from "./Confirm.js";
-import { MILES_PER_MONTH } from "../finance.js";
+import { driverWeekMiles, MILES_PER_MONTH } from "../finance.js";
 import { PEOPLE } from "../copy-people.js";
 import { STAFF } from "../copy-staff.js";
 import { bookedBetween, colourOf, dispatcherBill, milesWith, moodTerms, nextStar, payForTarget, personLog, poachRaise, quitOdds, roadOf, weeksWith, workBetween, type MoodTerm } from "../people.js";
@@ -146,7 +146,7 @@ export function MoodCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   const raise = (pay: number, label: string, ev: MouseEvent) => {
     const week = weekPay(w, s, pay) - weekPay(w, s, s.pay);
     const after = moodTerms(w, c, { ...s, pay } as Staff).target;
-    confirmAct({ verb: PEOPLE.raiseVerb, item: PEOPLE.raiseItem(s.name), costFd: null, costLine: PEOPLE.raiseCost(fd(week)), does: PEOPLE.raiseDoes(s.name, moraleWord(after)), risk: null, go: label, run: () => act({ type: "set_staff_pay", staffId: s.id, pay }, PEOPLE.raised) }, ev);
+    confirmAct({ verb: PEOPLE.raiseVerb, item: PEOPLE.raiseItem(s.name), costFd: null, costLine: PEOPLE.raiseCost(fd(week), s.kind === "driver" ? grouped(driverWeekMiles(w.cfg)) : null), does: PEOPLE.raiseDoes(s.name, moraleWord(after)), risk: null, go: label, run: () => act({ type: "set_staff_pay", staffId: s.id, pay }, PEOPLE.raised) }, ev);
   };
   const cent = (x: number) => (s.kind === "driver" ? Math.ceil(x * 100 - 1e-6) / 100 : Math.ceil(x));
   if (s.offer && s.offer.companyId > 0) {
