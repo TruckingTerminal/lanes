@@ -94,7 +94,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { businessesOf, businessPriceFd, siteHub, sitePriceFd, type BusinessKind } from "@lanes/engine";
-import { companyName, hubOpen } from "@lanes/engine";
+import { companyName, hubDemandPerRound, hubOpen } from "@lanes/engine";
 import { brokerEntryOn, dueEntrants, openEntrant } from "@lanes/engine";
 import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, ownLoadBlock, partnerOf } from "@lanes/engine";
 import { reserveCapFd, reserveFd, reserveOn } from "@lanes/engine";
@@ -503,6 +503,7 @@ export function populate(w: World, o: PopulationOptions): void {
     const farmer = !o.standIns && adv.enabled && adv.farmerShare > 0 && rng.next() < adv.farmerShare;
     if (farmer) makeFarmer(profile, false);
     const home = o.homes && o.homes.length > 0 ? o.homes[i % o.homes.length]! : starterHub(w, rng);
+    const trailer = o.standIns ? standInTrailer(w) : "van";
     const c = formCompany(w, {
       name: companyName(w, "oo", home),
       role: "carrier",
@@ -512,6 +513,7 @@ export function populate(w: World, o: PopulationOptions): void {
       freePath: true,
       ownerSkill: ownerSkill(w, rng),
       authorityAgeDays: authorityAge(rng.int(0, 400), o.standIns === true),
+      ...(trailer !== "van" ? { trailer } : {}),
     });
     if (o.standIns) c.standIn = true; // brokerage.playerCarrierFloor holds it as a person's carrier
     profiles.set(c, profile);
@@ -672,6 +674,34 @@ function trucksBasedAt(w: World): number[] {
 }
 
 /**
+ * The trailer a new stand-in takes (population.humansOnly.standInTrailers): "van" with the setting at "van" (or absent).
+ * With "mix", the trailer whose share of the companies' trucks in service (not retired, parked or listed) is furthest
+ * under its share of the freight the open cities' shippers post today (demand.ts hubDemandPerRound, summed over the open
+ * hubs); ties go to the earlier of van, reefer, flatbed. With no truck in service yet, every trailer's share of the fleet
+ * is 0, so the first takes the trailer with the most freight. Draws nothing.
+ */
+export function standInTrailer(w: World): Equipment {
+  if (w.cfg.population.humansOnly?.standInTrailers !== "mix") return "van";
+  const day = dayOf(w.t, w.cfg);
+  const freight: Record<Equipment, number> = { van: 0, reefer: 0, flatbed: 0 };
+  const fleet: Record<Equipment, number> = { van: 0, reefer: 0, flatbed: 0 };
+  w.net.hubs.forEach((_, i) => {
+    if (!hubOpen(w, i)) return;
+    for (const eq of TRAILERS) freight[eq] += hubDemandPerRound(w, i, eq, day);
+  });
+  for (const t of w.trucks) if (t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed") fleet[t.trailer]++;
+  const posted = TRAILERS.reduce((n, eq) => n + freight[eq], 0);
+  const trucks = TRAILERS.reduce((n, eq) => n + fleet[eq], 0);
+  let best: Equipment = "van";
+  let gap = -Infinity;
+  for (const eq of TRAILERS) {
+    const under = (posted > 0 ? freight[eq] / posted : 0) - (trucks > 0 ? fleet[eq] / trucks : 0);
+    if (under > gap) [best, gap] = [eq, under];
+  }
+  return best;
+}
+
+/**
  * A test world's stand-ins (population.humansOnly), at the start of each game month: `standInsPerMonth` more one-truck
  * carriers run by the rule bots, each with a new authority, while fewer than `standInsCap` companies of the game have a truck, each at the open
  * starter hub with the fewest trucks based there (ties: the earlier starter). Its own figures are drawn from a stream
@@ -691,6 +721,7 @@ function admitStandIns(w: World, today: number): void {
     const rng = w.rng.agents.fork(`standIn:${w.companies.length + 1}`);
     const strategy = STRATEGIES[rng.int(0, STRATEGIES.length - 1)]!;
     const profile = carrierProfile(strategy, rng, true); // an honest carrier, as the opening's stand-ins
+    const trailer = standInTrailer(w);
     const c = formCompany(w, {
       name: companyName(w, "oo", home),
       role: "carrier",
@@ -700,6 +731,7 @@ function admitStandIns(w: World, today: number): void {
       freePath: true,
       ownerSkill: ownerSkill(w, rng),
       authorityAgeDays: authorityAge(rng.int(0, 400), true),
+      ...(trailer !== "van" ? { trailer } : {}),
     });
     c.standIn = true; // brokerage.playerCarrierFloor holds it as a person's carrier
     profiles.set(c, profile);
@@ -1155,9 +1187,9 @@ function loanFits(w: World, c: Company, priceFd: number, cashFd: number, truck: 
 }
 const listingCollateral = (w: World, l: Listing): Collateral => collateralOf(w, w.trucks[l.truckId - 1]!);
 /** The dearest listing a loan fits: by the budget off; collateral on, each listing judged on its own truck. */
-function listingOnLoan(w: World, c: Company, cashFd: number, runOut = false): Listing | null {
-  if (!collateralOn(w)) return bestListing(w, financedBudget(w, c, cashFd), c.id, runOut);
-  return bestListing(w, Infinity, c.id, runOut, (l) => loanFits(w, c, l.askFd, cashFd, listingCollateral(w, l)));
+function listingOnLoan(w: World, c: Company, cashFd: number, runOut = false, trailer?: Equipment): Listing | null {
+  if (!collateralOn(w)) return bestListing(w, financedBudget(w, c, cashFd), c.id, runOut, undefined, trailer);
+  return bestListing(w, Infinity, c.id, runOut, (l) => loanFits(w, c, l.askFd, cashFd, listingCollateral(w, l)), trailer);
 }
 /** Whether a loan on a truck at this price fits the cash: by the budget off; collateral on, on that truck's own terms. */
 const loanCovers = (w: World, c: Company, priceFd: number, cashFd: number, truck: Collateral, buying?: NewParts): boolean =>
@@ -1348,13 +1380,14 @@ function manageTrailers(w: World, c: Company, p: BotProfile, rng: Rng, today: nu
  * value and well under new, not worn out. Used trucks deliver today; new ones wait
  * for the dealer.
  */
-function bestListing(w: World, budget: number, buyerId: number, runOut = false, fits?: (l: Listing) => boolean): Listing | null {
+function bestListing(w: World, budget: number, buyerId: number, runOut = false, fits?: (l: Listing) => boolean, trailer?: Equipment): Listing | null {
   const today = dayOf(w.t, w.cfg);
   let best: { l: Listing; score: number } | null = null;
   for (const l of openListings(w)) {
     if (l.trailerId || l.askFd > budget || l.formerOwnerId === buyerId || l.sellerId === buyerId) continue; // trucks only: a trailer alone is no truck
     if (fits && !fits(l)) continue; // collateral on: a loan this truck can carry
     const t = w.trucks[l.truckId - 1]!;
+    if (trailer !== undefined && t.trailer !== trailer) continue; // a stand-in on standInTrailers "mix": its own trailer only
     if (condition(w.cfg, t) < 0.3) continue;
     // Assets: a tractor past its last rebuild is one to run out, not to grow on: only a first-truck buyer takes it (a fleet would sell it straight back).
     if (!runOut && !rebuildable(w.cfg, t)) continue;
@@ -1939,34 +1972,38 @@ export const ruleBotHook: DailyAgentHook = (w) => {
         }
         if (npcTruck) {
           // The free path: a decent used truck if one's affordable today, else a new
-          // Workhorse + dry van from the dealer (which keeps the NPC lease until it arrives).
+          // Workhorse and the lease's trailer from the dealer (which keeps the NPC lease until it arrives).
           if (ordersOf(w, c.id).length > 0) continue;
           // The lease deposit counts toward the first truck when it's released at purchase (freeEntry.leases.byValue.depositToPurchase).
           const cash = w.ledger.balance(acct) + depositCredit(w, c);
-          const used = npcTruck.status === "idle" ? bestListing(w, cash - p.firstTruckBuffer, c.id, true) : null;
+          // The lease's trailer: a dry van, or a stand-in's own on population.humansOnly.standInTrailers "mix", which its
+          // first owned truck keeps (a used one of that trailer only).
+          const trailer = npcTruck.trailer;
+          const keep = p.standIn === true && cfg.population.humansOnly?.standInTrailers === "mix" ? trailer : undefined;
+          const used = npcTruck.status === "idle" ? bestListing(w, cash - p.firstTruckBuffer, c.id, true, undefined, keep) : null;
           // Purchase loans: a used truck on credit, if the down payment and the loan's stake fit when the price doesn't.
           // The prudent owner's first loan must leave two months of its payments in hand past its buffer.
           const carries = (price: number, truck: Collateral, buying?: NewParts) => !p.prudent || canCarry(w, c, price, p.firstTruckBuffer, 8, truck, buying);
-          const usedOnLoanPick = used || npcTruck.status !== "idle" ? null : listingOnLoan(w, c, cash - p.firstTruckBuffer, true);
+          const usedOnLoanPick = used || npcTruck.status !== "idle" ? null : listingOnLoan(w, c, cash - p.firstTruckBuffer, true, keep);
           const usedOnLoan = usedOnLoanPick && carries(usedOnLoanPick.askFd, listingCollateral(w, usedOnLoanPick)) ? usedOnLoanPick : null;
-          // Assets: the cheapest new Workhorse and van, a dealership's in stock or the NPC dealer's.
-          const src = cfg.assets.enabled ? bestSource(w, c.id, "rig", "workhorse", "van") : null;
-          // The NPC used lot (usedMarket.npcLot): a worn Workhorse and van at its used value, cash or on credit.
-          const lot = !used && !usedOnLoan && cfg.usedMarket.npcLot.enabled && cfg.assets.enabled && w.usedLot.stock > 0 ? lotPrice(w, "workhorse", "van") * npcDealerMult(w) : null;
+          // Assets: the cheapest new Workhorse and the lease's trailer, a dealership's in stock or the NPC dealer's.
+          const src = cfg.assets.enabled ? bestSource(w, c.id, "rig", "workhorse", trailer) : null;
+          // The NPC used lot (usedMarket.npcLot): a worn Workhorse and the lease's trailer at its used value, cash or on credit.
+          const lot = !used && !usedOnLoan && cfg.usedMarket.npcLot.enabled && cfg.assets.enabled && w.usedLot.stock > 0 ? lotPrice(w, "workhorse", trailer) * npcDealerMult(w) : null;
           const lotCash = lot !== null && cash >= lot + p.firstTruckBuffer;
-          const lotCol = collateralOf(w, lotSpec(w, "van"));
+          const lotCol = collateralOf(w, lotSpec(w, trailer));
           const lotLoan = lot !== null && !lotCash && loanCovers(w, c, lot, cash - p.firstTruckBuffer, lotCol) && carries(lot, lotCol);
           if (used) applyAction(w, c.id, { type: "buy_listing", listingId: used.id });
           else if (usedOnLoan) applyAction(w, c.id, { type: "buy_listing", listingId: usedOnLoan.id, finance: true });
-          else if (lotCash || lotLoan) applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: true, used: true, finance: lotLoan || undefined });
-          else if (src?.dealershipId || availableSupply(w, "workhorse", "van", true) > 0) {
-            const price = src ? src.price : dealerPrice(w, { tier: "workhorse", trailer: "van" });
-            const parts = partsFrom(w, c, src, "rig", "workhorse", "van", price);
+          else if (lotCash || lotLoan) applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer, replaceNpcLease: true, used: true, finance: lotLoan || undefined });
+          else if (src?.dealershipId || availableSupply(w, "workhorse", trailer, true) > 0) {
+            const price = src ? src.price : dealerPrice(w, { tier: "workhorse", trailer });
+            const parts = partsFrom(w, c, src, "rig", "workhorse", trailer, price);
             const need = price + newTaxes(w, c, parts) + p.firstTruckBuffer;
             // Token mode: a paying player can buy the FD it's short instead of saving it up.
             const funded = cash >= need || (live && p.payToWin && buyFdFor(w, c, need - cash));
             const onLoan = !funded && loanCovers(w, c, price, cash - p.firstTruckBuffer, NEW_TRUCK, parts) && carries(price, NEW_TRUCK, parts);
-            if (funded || onLoan) applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: true, dealershipId: src?.dealershipId || undefined, finance: onLoan || undefined });
+            if (funded || onLoan) applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer, replaceNpcLease: true, dealershipId: src?.dealershipId || undefined, finance: onLoan || undefined });
           }
           continue; // no other investment until the first truck is owned
         }

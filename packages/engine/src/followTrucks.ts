@@ -28,12 +28,23 @@
  * working weights again and the multiplier falls at once to the wanted one where that is lower; from then on the caps
  * hold it. Only this multiplier reads the opening's count; the working weights and their other readers are unchanged.
  *
+ * byTrailer (freight.followTrucks.byTrailer, off by default): the day's NPC loads at the multiplier are split between the
+ * trailers by the trucks each pulls (followCountedByTrailer: the same count as the multiplier's, by the truck's trailer),
+ * each trailer's share at least `standingShare` (the others share the rest by their trucks; with no truck counted, each
+ * trailer's share at multiplier 1). A trailer's multiplier is the day's multiplier times its share of the loads over its
+ * share of loadsAtOne (loadsAtOneFor), so the loads at the multipliers add up to the day's multiplier times loadsAtOne,
+ * as without it. planFreight reads each trailer's (followFactor with the trailer).
+ *
  * State: World.freightFollow, made on the first daily step with the switch on. Nothing is drawn from any world stream.
  * With the switch off the factor is 1 at every open hub and nothing is written.
  */
+import type { Equipment } from "@lanes/config";
 import { dsin } from "@lanes/data";
 import { countedTrucks, hubOpen } from "./openMap.js";
+import { truckWeight } from "./workingTrucks.js";
 import type { World } from "./world.js";
+
+const TRAILERS: readonly Equipment[] = ["van", "reefer", "flatbed"];
 
 /** The world's state for the rule (World.freightFollow): the multiplier for the day to come and the figures it was set from. */
 export interface FreightFollowState {
@@ -43,14 +54,25 @@ export interface FreightFollowState {
   counted: number;
   base: number;
   target: number;
+  /** byTrailer: each trailer's multiplier for the day to come, and its share of the day's loads. Absent with it off. */
+  byTrailer?: Record<Equipment, number>;
+  trailerShare?: Record<Equipment, number>;
 }
 
 export const followTrucksOn = (w: World): boolean => w.cfg.freight.followTrucks?.enabled === true;
 
-/** NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else the multiplier (1 with the switch off or before it is first set). */
-export function followFactor(w: World, hubIdx: number): number {
+/** freight.followTrucks.byTrailer: whether the day's loads are split between the trailers by their trucks. */
+export const followByTrailerOn = (w: World): boolean => followTrucksOn(w) && w.cfg.freight.followTrucks.byTrailer?.enabled === true;
+
+/**
+ * NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else the multiplier (1 with the switch off or
+ * before it is first set); with byTrailer, the trailer's own multiplier where `eq` is given.
+ */
+export function followFactor(w: World, hubIdx: number, eq?: Equipment): number {
   if (!hubOpen(w, hubIdx)) return 0;
-  return followTrucksOn(w) && w.freightFollow ? w.freightFollow.mult : 1;
+  if (!followTrucksOn(w) || !w.freightFollow) return 1;
+  const by = w.freightFollow.byTrailer;
+  return eq !== undefined && by !== undefined && followByTrailerOn(w) ? by[eq] : w.freightFollow.mult;
 }
 
 /** NPC loads a day the open hubs would post at multiplier 1 (see the file's head). */
@@ -62,6 +84,19 @@ export function loadsAtOne(w: World): number {
   net.hubs.forEach((h, i) => {
     all += h.weight;
     if (hubOpen(w, i)) open += h.weight * (sh.van * h.imbalance.van + sh.reefer * h.imbalance.reefer + sh.flatbed * h.imbalance.flatbed);
+  });
+  return ((cfg.freight.baseLoadsPerRound * open) / all) * cfg.time.boardRoundHours.length * w.stab.volumeMult * w.demandScale;
+}
+
+/** byTrailer: the NPC loads a day of one trailer the open hubs would post at multiplier 1 (loadsAtOne's, for that trailer alone). */
+export function loadsAtOneFor(w: World, eq: Equipment): number {
+  const { cfg, net } = w;
+  const sh = cfg.freight.equipmentShare[eq];
+  let all = 0;
+  let open = 0;
+  net.hubs.forEach((h, i) => {
+    all += h.weight;
+    if (hubOpen(w, i)) open += h.weight * sh * h.imbalance[eq];
   });
   return ((cfg.freight.baseLoadsPerRound * open) / all) * cfg.time.boardRoundHours.length * w.stab.volumeMult * w.demandScale;
 }
@@ -102,6 +137,55 @@ export function followCounted(w: World, day: number): number {
   return n;
 }
 
+/** byTrailer: followCounted's trucks by the trailer each pulls (the opening's count, else the working weights). */
+export function followCountedByTrailer(w: World, day: number): Record<Equipment, number> {
+  const n: Record<Equipment, number> = { van: 0, reefer: 0, flatbed: 0 };
+  const opening = followOpening(w, day);
+  for (const t of w.trucks) {
+    if (t.companyId === 0 || t.status === "retired" || t.status === "parked" || t.status === "listed") continue;
+    n[t.trailer] += opening ? 1 : truckWeight(w, t);
+  }
+  return n;
+}
+
+/**
+ * byTrailer: each trailer's share of the day's loads from the trucks counted for it: its trucks' share, at least
+ * `standingShare` (held in [0, 1/3]); the trailers over it share what the others leave by their trucks. With no truck
+ * counted, each trailer's share of loadsAtOne.
+ */
+export function trailerShares(w: World, counted: Record<Equipment, number>): Record<Equipment, number> {
+  const k = w.cfg.freight.followTrucks.byTrailer;
+  const least = Math.max(0, Math.min(1 / 3, k?.standingShare ?? 0));
+  const total = TRAILERS.reduce((s, e) => s + counted[e], 0);
+  if (!(total > 0)) {
+    const base = TRAILERS.map((e) => loadsAtOneFor(w, e));
+    const sum = base.reduce((s, x) => s + x, 0);
+    return { van: sum > 0 ? base[0]! / sum : 1 / 3, reefer: sum > 0 ? base[1]! / sum : 1 / 3, flatbed: sum > 0 ? base[2]! / sum : 1 / 3 };
+  }
+  // The trailers under the least take it; the rest share what is left by their trucks. A trailer pushed under the least
+  // by that sharing takes it too (at most two passes: three trailers, the least at most a third).
+  const held = new Set<Equipment>();
+  for (let pass = 0; pass < TRAILERS.length; pass++) {
+    const free = TRAILERS.filter((e) => !held.has(e));
+    const left = 1 - least * held.size;
+    const trucks = free.reduce((s, e) => s + counted[e], 0);
+    let changed = false;
+    for (const e of free) {
+      if ((trucks > 0 ? (left * counted[e]) / trucks : left / free.length) < least) {
+        held.add(e);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  const free = TRAILERS.filter((e) => !held.has(e));
+  const left = 1 - least * held.size;
+  const trucks = free.reduce((s, e) => s + counted[e], 0);
+  const share = { van: least, reefer: least, flatbed: least };
+  for (const e of free) share[e] = trucks > 0 ? (left * counted[e]) / trucks : left / free.length;
+  return share;
+}
+
 /** Daily (step.ts): the multiplier for the day to come. */
 export function dailyFollowTrucks(w: World, day: number): void {
   if (!followTrucksOn(w)) return;
@@ -118,5 +202,17 @@ export function dailyFollowTrucks(w: World, day: number): void {
   const after = !opening && followOpeningDays(w) > 0 && day + 1 === followOpeningDays(w);
   const up = opening ? wanted : Math.min(s ? s.mult * (1 + k.growthCapPerMonth / dpm) : wanted, wanted);
   const m = !s ? wanted : after && wanted < s.mult ? wanted : Math.max(s.mult * (1 - k.fallCapPerMonth / dpm), up);
-  w.freightFollow = { mult: Math.max(floor, m), day, counted, base, target };
+  const mult = Math.max(floor, m);
+  w.freightFollow = { mult, day, counted, base, target };
+  if (followByTrailerOn(w)) {
+    // byTrailer: the day's loads at `mult` split between the trailers by their trucks.
+    const share = trailerShares(w, followCountedByTrailer(w, day));
+    const by: Record<Equipment, number> = { van: 0, reefer: 0, flatbed: 0 };
+    for (const e of TRAILERS) {
+      const one = loadsAtOneFor(w, e);
+      by[e] = one > 0 ? (mult * share[e] * base) / one : 0;
+    }
+    w.freightFollow.byTrailer = by;
+    w.freightFollow.trailerShare = share;
+  }
 }

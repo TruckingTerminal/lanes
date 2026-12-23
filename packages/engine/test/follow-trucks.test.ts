@@ -88,7 +88,7 @@ function day(w: World, d: number): void {
 
 describe("the config", () => {
   it("both rules are off in the base config, with their settings", () => {
-    expect(economyConfig.freight.followTrucks).toEqual({ enabled: false, perTruckDay: 1.2, band: [0.55, 1.25], cycleAmp: 0.3, cycleDays: 180, minLoadsDay: 40, growthCapPerMonth: 0.25, fallCapPerMonth: 0.25, opening: { enabled: false, days: 30 } });
+    expect(economyConfig.freight.followTrucks).toEqual({ enabled: false, perTruckDay: 1.2, band: [0.55, 1.25], cycleAmp: 0.3, cycleDays: 180, minLoadsDay: 40, growthCapPerMonth: 0.25, fallCapPerMonth: 0.25, opening: { enabled: false, days: 30 }, byTrailer: { enabled: false, standingShare: 0.05 } });
     expect(economyConfig.freight.openMap).toEqual({ enabled: false, start: ["DAL", "HOU", "MEM", "ATL"], trucksPerHub: 25, windowDays: 28 });
   });
 

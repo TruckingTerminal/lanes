@@ -42,7 +42,7 @@ export const monthName = (day: number): string => MONTHS[Math.min(11, Math.floor
  * What NPC shippers post at a hub for a trailer against its base freight (freight.followTrucks): the engine's follow
  * multiplier (followFactor; 0 at a closed hub), and 1 with the switch off. The one place the page reads it.
  */
-export const shippersPost = (w: World, hub: number, _eq: Equipment): number => (followTrucksOn(w) ? followFactor(w, hub) : 1);
+export const shippersPost = (w: World, hub: number, eq: Equipment): number => (followTrucksOn(w) ? followFactor(w, hub, eq) : 1);
 
 /**
  * The season line (studio/reviews/economy-first-board.md, "the measure"): the hub's open dry-van loads a starter would

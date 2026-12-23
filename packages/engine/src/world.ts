@@ -401,6 +401,11 @@ export interface NewCompany {
   grant?: boolean;
   /** The grant's faucet (default faucet:starting_grant): brokerRisk.entry's entrants draw theirs on the cap's budget (brokerEntry.ts). */
   grantFrom?: string;
+  /**
+   * The free path's trailer (default van): a test world's stand-in on population.humansOnly.standInTrailers "mix" takes
+   * the NPC lease with the lessor's trailer of this kind. Every other company's NPC lease is a Workhorse and dry van.
+   */
+  trailer?: Equipment;
 }
 
 export function newSafetyRecord(): Company["safety"] {
@@ -914,7 +919,8 @@ export function formCompany(w: World, c: NewCompany): Company {
     payPermits(w, company);
   }
   if (c.role === "carrier" && c.freePath) {
-    const starter = addTruck(w, company, "npc", "workhorse", "van");
+    // A stand-in on standInTrailers "mix" leases the lessor's trailer of its kind (addTruck holds every other NPC lease to a dry van).
+    const starter = c.trailer !== undefined && c.trailer !== "van" ? createTruck(w, company, "npc", "workhorse", c.trailer) : addTruck(w, company, "npc", "workhorse", "van");
     // A lease priced by value: the deposit is held back from the first settlements (trips.ts).
     if (w.cfg.freeEntry.leases.byValue.enabled) starter.depositDueFd = w.cfg.freeEntry.leases.byValue.depositShare * leaseValueFd(w.cfg, starter);
   }

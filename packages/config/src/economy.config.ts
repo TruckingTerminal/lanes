@@ -506,6 +506,12 @@ export const economyConfig = {
       growthCapPerMonth: 0.25,
       fallCapPerMonth: 0.25,
       ...({ opening: { enabled: false, days: 30 } } as { opening?: { enabled: boolean; days: number } }),
+      // byTrailer (off by default): the day's NPC loads at the multiplier, split between the trailers by the trucks each
+      // pulls (the same count as the multiplier's: the opening's or the working weights), each trailer's share at least
+      // `standingShare` (the others share the rest by their trucks), so a trailer nobody runs keeps that share of the
+      // freight. Each trailer's multiplier is the day's multiplier times its share of the loads over its share at
+      // multiplier 1; the day's total is as without it. Optional in the type, so a config written before it reads as off.
+      ...({ byTrailer: { enabled: false, standingShare: 0.05 } } as { byTrailer?: { enabled: boolean; standingShare: number } }),
     },
     // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
     // first day. A closed hub posts and receives no NPC or facility freight; no company is based there; nothing is bought
@@ -2903,8 +2909,12 @@ export const economyConfig = {
     // map's own). `firstBidEases`: a stand-in's first bid by hand (freeEntry.firstBidByHand) is priced on the floor its
     // dispatcher would use for the truck, eased with its hours without a load as bookNow.desperation eases it, and with
     // dispatcher.backhaul on takes the backhaul rule's load when none clears that floor; off, it bids only over its
-    // break-even. The shared world has no stand-ins, so none of these touch it.
-    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false },
+    // break-even. `standInTrailers`: "van", every stand-in's truck pulls a dry van (the free path's NPC lease); "mix", each
+    // stand-in, at the opening and later, takes the trailer whose share of the companies' trucks in service is furthest
+    // under its share of the freight the open cities' shippers post (demand.ts hubDemandPerRound, today), on the NPC lease
+    // with the lessor's trailer of that kind, and its first owned truck keeps that trailer. The shared world has no
+    // stand-ins, so none of these touch it.
+    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false, standInTrailers: "van" as "van" | "mix" },
   },
 
   // The hub card's season line (studio/reviews/economy-first-board.md): this block only feeds the hub card, never the sim.

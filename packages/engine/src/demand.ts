@@ -145,8 +145,10 @@ export function planFreight(w: World, day: number): FreightPlan {
   const vol = w.stab.emissionVolMult;
   const hubExpected = w.emission.hubExpectedToday;
   for (let i = 0; i < n; i++) {
-    const follow = followFactor(w, i); // freight.followTrucks and freight.openMap: 0 at a closed hub, else the multiplier (1 when off)
     for (let e = 0; e < EQUIPMENT.length; e++) {
+      // freight.followTrucks and freight.openMap: 0 at a closed hub, else the multiplier (1 when off); with
+      // followTrucks.byTrailer, the trailer's own.
+      const follow = followFactor(w, i, EQUIPMENT[e]);
       const k = planIndex(i, e);
       const demand = hubDemandPerRound(w, i, EQUIPMENT[e]!, day);
       const cap = w.cfg.facilities.maxPlayerShareOfHub * demand;
