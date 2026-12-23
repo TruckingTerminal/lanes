@@ -1,7 +1,7 @@
 import { dealerPrice, orderPrice, ordersOf, trailerValue, truckValue } from "./dealer.js";
 import { facilitiesOf } from "./demand.js";
 import { depositorValue } from "./finance.js";
-import { companyAccount } from "./ledger.js";
+import { companyAccount, genesisShares } from "./ledger.js";
 import { companyWealthFd, gini } from "./econMonth.js";
 import { balanceSinksFd, type DayMetrics } from "./metrics.js";
 import type { BrokerageLog, LaunchRecord, StandingStats } from "./types.js";
@@ -784,7 +784,7 @@ export function buildReport(w: World): RunReport {
       }
       starterHubs[id] = rows;
     }
-    const genesisReserveFd = cfg.token.circular.enabled ? cfg.token.circular.capFd * cfg.token.circular.shares.reserve : 0;
+    const genesisReserveFd = cfg.token.circular.enabled ? cfg.token.circular.capFd * genesisShares(cfg.token.circular).reserve : 0;
     return {
       enabled: k.enabled,
       refill: k.refill,

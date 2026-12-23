@@ -10,6 +10,7 @@ export * from "./clock.js";
 export * from "./workingTrucks.js";
 export * from "./openMap.js";
 export * from "./followTrucks.js";
+export * from "./allowance.js";
 export * from "./emission.js";
 export * from "./companyNames.js";
 export * from "./contracts.js";

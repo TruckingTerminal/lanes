@@ -13,6 +13,7 @@ import { clearBuyback } from "./buyback.js";
 import { chargeMinimumRent, monthlyCapacity } from "./capacity.js";
 import { ceilingOn, weeklyCeiling } from "./ceiling.js";
 import { sweepWorkingTrucks } from "./workingTrucks.js";
+import { dailyAllowance } from "./allowance.js";
 import { dailyOpenMap } from "./openMap.js";
 import { dailyFollowTrucks } from "./followTrucks.js";
 import { dailyEmission, dialMayMoveTo, volumeDialMayMoveTo } from "./emission.js";
@@ -185,6 +186,7 @@ function endOfDay(w: World, day: number, agents?: DailyAgentHook): void {
     launchToken(w);
     launchedToday = true;
   }
+  dailyAllowance(w, day); // token.exchange.allowance: the haul pot's pay period (off: nothing)
   if (tokenLive(w)) {
     dailyBridge(w);
     dailyBuyback(w);
