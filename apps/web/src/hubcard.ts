@@ -1,4 +1,4 @@
-import { dayOf, EQUIPMENT, followFactor, followTrucksOn, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadOdds, type World } from "@lanes/engine";
+import { dayOf, EQUIPMENT, followFactor, followTrucksOn, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadGrade, type World } from "@lanes/engine";
 import type { Equipment } from "@lanes/config";
 import { hubs as HUBS } from "@lanes/data";
 import { starterBreakEven } from "./breakeven.js";
@@ -194,7 +194,8 @@ export function hubFacts(w: World, hub: number): HubFacts {
   // thresholds as they were.
   const ratioWord = marketWord(ratio);
   const imb = h.imbalance.van;
-  const reload = reloadOdds(w, hub, "van");
+  // Page batch P90: the engine's word for the reload (freight.ts reloadGrade), the load sheet's and the map's.
+  const reload = reloadGrade(w, hub, "van");
   const crowd = homeCrowding(w)[hub] ?? 1;
   const k = w.cfg.homeBase;
   const metro = k.yardTier[0] + k.yardTier[1] * h.weight;
@@ -211,7 +212,7 @@ export function hubFacts(w: World, hub: number): HubFacts {
       HUB_CARD.posted(posted, posted ? (rateSum / posted).toFixed(2) : "–"),
       HUB_CARD.perTruck(ratio.toFixed(1), ratioWord),
       HUB_CARD.ships(imb >= 1.1 ? "more than" : imb <= 0.9 ? "less than" : "about what"),
-      HUB_CARD.reload(reload >= 1.25 ? "good" : reload >= 0.8 ? "fair" : "poor"),
+      HUB_CARD.reload(reload),
     ],
     whosHere: [HUB_CARD.carriers(crowd >= 1.25 ? "many" : crowd <= 0.8 ? "few" : "a fair share"), HUB_CARD.locals(pct(localShare(w, hub, "van")))],
     costs: [HUB_CARD.insurance(pct(Math.abs(ins)), Math.abs(ins) < 0.02 ? null : ins > 0 ? "above" : "below"), HUB_CARD.yard(fd(yard)), HUB_CARD.security(SECURITY.band(theft))],

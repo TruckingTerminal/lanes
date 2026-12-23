@@ -28,6 +28,8 @@ import { Btn, Card, Kv } from "../bits.js";
 import { BackRow } from "../Back.js";
 import { help } from "../../helplines.js";
 import { HotMark, LoadsTable } from "./Loads.js";
+import { HaulMark } from "../HaulMark.js";
+import { haulOf } from "../../haulwords.js";
 import { scrollBoxesOf } from "../Walkthrough.js";
 import { Fig } from "../Explain.js";
 import { PENDING } from "../../copy-pending.js";
@@ -549,6 +551,8 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
   // Where the load leaves the truck: a destination few loads leave, and where the company's trucks sat a day or more; neither on a load it can't take.
   const cold = !r.block && isCold(r.heat);
   const sat = r.block ? null : satShown(w, w.companies[truck.companyId - 1]!, l.dest);
+  // Page batch P90: the load's Headhaul or Backhaul mark, small in the row's foot (standingOrders.ts loadHaul).
+  const haul = r.block ? null : haulOf(w, l);
   return (
     <button type="button" class={cls("loadcard ticket stamped", r.block && "blocked", pick === "best" && "best")} style={{ "--i": Math.min(i, 8) } as JSX.CSSProperties} onClick={(ev) => openLoad(l.id, ev.currentTarget as Element)} {...help("board.card")}>
       {pick ? <span class="lcpick">{pick === "best" && pickDayFd !== null ? BIDRAIL.bestPick(profitSigned(pickDayFd)) : PENDING.nextPick[pick]}</span> : null}
@@ -564,9 +568,10 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
       <TripStrip w={w} r={r} />
       {/* A load this truck can't take: why, under its strip, unless the line over the list said it for every load. */}
       {r.block && !said ? <span class="small lcwhy">{r.block}</span> : null}
-      {l.hot > 0 || bidPays || r.heat >= 1.1 || cold || sat || win?.sameDay || pay !== null ? (
+      {l.hot > 0 || bidPays || r.heat >= 1.1 || cold || sat || win?.sameDay || pay !== null || haul !== null ? (
         <span class="chips lcfoot">
           {l.hot > 0 ? <HotMark /> : null}
+          {haul !== null ? <HaulMark w={w} l={l} compact /> : null}
           {bidPays ? <span class="chip muted">{BOARD.chipSuggest(money(r.profitSuggest!), r.suggest!.toFixed(2))}</span> : null}
           {/* Page batch P11, item 5: the market is small muted text, not a pill, so the one pill on a row is its profit. */}
           {r.heat >= 1.5 ? <span class="small muted marketnote">{BOARD.hotTo(name(l.dest))}</span> : r.heat >= 1.1 ? <span class="small muted marketnote">{BOARD.tightTo(name(l.dest))}</span> : null}
@@ -844,6 +849,16 @@ export function LeavesLine({ w, r, truck }: { w: World; r: BoardRow; truck: Truc
 }
 
 /** The load's sheet (S3): route, money, shipper, the fold, and Book now and the bid pinned at the bottom. */
+/** Page batch P90: the mark beside a Reload line, after a dot; nothing for a load that is neither. */
+export function HaulBeside({ w, l }: { w: World; l: Parameters<typeof haulOf>[1] }): JSX.Element | null {
+  return haulOf(w, l) === null ? null : (
+    <>
+      {" · "}
+      <HaulMark w={w} l={l} />
+    </>
+  );
+}
+
 function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   useData();
   const g = S.game!;
@@ -1100,7 +1115,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
             ...routeRows,
             [LOAD.miles, <Fig k="board.deadhead" label={LOAD.miles} ctx={fx}>{LOAD.milesValue(Math.round(l.miles).toLocaleString("en-US"), Math.round(r.dh))}</Fig>],
             [LOAD.driving, `${l.routeHours.toFixed(1)} h`],
-            [LOAD.reloadAt(w.net.hubs[l.dest]!.name), LOAD.reloadValue(reloadLabel(l.dest, l.equipment), Math.round(r.reloadMi))],
+            // Page batch P90: the load's Headhaul or Backhaul mark beside the reload (standingOrders.ts loadHaul).
+            [LOAD.reloadAt(w.net.hubs[l.dest]!.name), <>{LOAD.reloadValue(reloadLabel(l.dest, l.equipment), Math.round(r.reloadMi))}<HaulBeside w={w} l={l} /></>],
             // Page batch P11, item 5: the market beside the reload, each with its own number (marketLine).
             marketLine(w, l),
           ]}

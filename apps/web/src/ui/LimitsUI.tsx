@@ -18,7 +18,9 @@ import { truckNumber } from "../trucknos.js";
 import { Btn } from "./bits.js";
 import { BackButton } from "./Back.js";
 import { HelpNote, HelpQ } from "./HelpDoor.js";
-import { help } from "../helplines.js";
+import { help, type HelpKey } from "../helplines.js";
+import { HAUL } from "../copy-haul.js";
+import { backhaulShown, takeLine } from "../haulwords.js";
 import { recordSent } from "./panels/Dispatcher.js";
 import { WaysOutRows } from "./WaysOut.js";
 
@@ -127,10 +129,10 @@ function SheetBody(): JSX.Element {
           {/* Page batch P20, item 2: the first rules carry the order to book at Book now over this floor (switchOnOrders). */}
           {bookFirstShown(w) ? <p class="muted small limitsbookfirst">{PENDING.limitsBookFirst(w.cfg.bookNow.autoEveryHours, ownBookNowPlus(c), w.cfg.bookNow.desperation.idleHours, w.cfg.dispatcher.limits.lookAfterRound?.enabled === true)}</p> : null}
           <label class="row limitstick">
-            <input type="checkbox" id="limits-cheapout" {...help("desk.cheapOut")} checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
+            <input type="checkbox" id="limits-cheapout" {...help(cheapOutHelp(w))} checked={x.cheapOut} onChange={(e) => setX({ ...x, cheapOut: (e.currentTarget as HTMLInputElement).checked })} />
             <span>{PENDING.limitsCheapOut}</span>
           </label>
-          {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
+          <CheapOutNote w={w} truck={truck} />
         </div>
         <div class="row explainfoot">
           <span class="grow" />
@@ -173,6 +175,17 @@ export function emptyLine(w: World, c: Company): string {
 /** The empty miles the sheet saves (page batch P3, H4): the owner's own figure if they have one, else defaultEmptyMi. */
 export const sheetEmptyMi = (w: World, c: Company): number => ownEmptyMi(c.orders) ?? defaultEmptyMi(w);
 
+/**
+ * Page batch P90: the line under the cheap way out's tick. With dispatcher.backhaul on, what the backhaul rule does (its
+ * tick is the rule's for a person's company: standingOrders.ts backhaulOn); off, the most one load may lose, as before.
+ */
+function CheapOutNote({ w, truck }: { w: World; truck: Truck | undefined }): JSX.Element | null {
+  if (backhaulShown(w)) return <p class="muted small cheapoutrule">{HAUL.cheapOutRule}</p>;
+  return truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null;
+}
+/** The tick's help line: the backhaul rule's with dispatcher.backhaul on, else the cheap way out's. */
+export const cheapOutHelp = (w: World): HelpKey => (backhaulShown(w) ? "desk.cheapOutRule" : "desk.cheapOut");
+
 /** The dispatcher form's region choice and tick under More rules (Dispatcher.tsx), with the switch on for the world. */
 export function LimitsFields({ region, cheapOut, onRegion, only }: { region: number | null | undefined; cheapOut: boolean; onRegion?: () => void; only?: "region" | "cheapOut" }): JSX.Element {
   const w = S.game!.w;
@@ -214,10 +227,10 @@ export function LimitsFields({ region, cheapOut, onRegion, only }: { region: num
         <>
           <div class="row">
             <label class="label tap40">
-              <input type="checkbox" id="o-cheapout" defaultChecked={cheapOut} {...help("desk.cheapOut")} /> {PENDING.limitsCheapOut}
+              <input type="checkbox" id="o-cheapout" defaultChecked={cheapOut} {...help(cheapOutHelp(w))} /> {PENDING.limitsCheapOut}
             </label>
           </div>
-          {truck ? <p class="muted small">{PENDING.limitsCheapOutLoss(fdFull(cheapOutLossFd(w, truck)), fdFull(CHEAP_OUT_MILES))}</p> : null}
+          <CheapOutNote w={w} truck={truck} />
         </>
       )}
     </>
@@ -439,6 +452,10 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
   const held = nextHeldLine(w, x.row);
   const look = nextLookLine(w, c, t, x);
   const lookThis = look !== null && wouldBookOf(w, c, t)?.loadId === l.id;
+  // Page batch P90: a load the dispatcher takes by the backhaul rule (the look's or the bid's mark) or on the cash basis
+  // (dispatcher.limits.cashFloor): the one line on what it costs and gains (haulwords.ts takeLine).
+  const lookBook = lookThis ? wouldBookOf(w, c, t) : null;
+  const take = lookBook ? takeLine(w, c, t, l, lookBook.bookNow, lookBook.backhaul, lookBook.dhMi) : x.bid && !look ? takeLine(w, c, t, l, x.bid.rate, x.bid.backhaul) : null;
   const bid = () => {
     if (suggest === null) return;
     S.handBids.set(l.id, { rate: suggest, be: x.row.be, truckId: t.id, from: w.net.places[l.originPlace]!.name, to: w.net.places[l.destPlace]!.name });
@@ -477,6 +494,7 @@ export function NextLoadCard({ t, x }: { t: Truck; x: NextCard }): JSX.Element {
       {look ? <p class="small nextbidline nextlook">{look}</p> : null}
       {/* Page batch P14, item 3: a load the dispatcher bids on at the next round: its rate, the round and the profit if it wins. */}
       {x.bid && !look ? <p class="small nextbidline">{nextBidLine(w, x)}</p> : null}
+      {take ? <p class="small nexttake">{take}</p> : null}
       <div class={isPhone() ? "stack" : "row"}>
         {/* Page batch P11, item 1: Book now takes P9's second tap, the row with the card's own lane, empty miles and profit
             (sitsui.ts nextBookTap); the row's action is the one tap's book (page batch P28, item 1: the row itself says what it does to days off). Bid was one tap

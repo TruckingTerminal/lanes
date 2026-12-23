@@ -18,6 +18,8 @@ import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
 import { help } from "../../helplines.js";
+import { haulOf } from "../../haulwords.js";
+import { HaulMark } from "../HaulMark.js";
 import { Portrait } from "../Loop.js";
 import { handBidTap, nextBookTap } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
@@ -460,7 +462,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
               ["Driving", <>{r.hours.toFixed(1)} h{r.highway >= 0.05 ? <span class="warn"> · {pct(r.highway)} two-lane</span> : " · interstate"}</>],
               ["Tolls", r.tolls > 0 ? <span class="warn">{fd(r.tolls)} FD</span> : "none"],
               // Client batch 8b item 5: the sheet's name for the place (it read "Reload at ABE" here, Allentown there).
-              [LOAD.reloadAt(d.name), <><span class={reloadClass(l.dest, l.equipment)}>{reloadLabel(l.dest, l.equipment)}</span> · about {Math.round(r.reloadMi)} mi empty to the next load</>],
+              [LOAD.reloadAt(d.name), <><span class={reloadClass(l.dest, l.equipment)}>{reloadLabel(l.dest, l.equipment)}</span> · about {Math.round(r.reloadMi)} mi empty to the next load{haulOf(w, l) !== null ? <>{" · "}<HaulMark w={w} l={l} /></> : null}</>],
               // Page batch P11, item 5: the market beside the reload, each with its own number (marketLine).
               marketLine(w, l),
               ["Season", Math.abs(seasonSwing(l.origin, l.equipment)) < 0.05 ? "normal" : <SeasonNote hub={l.origin} eq={l.equipment} />],

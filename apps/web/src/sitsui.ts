@@ -67,6 +67,7 @@ import {
   type StandingOrder,
   type Truck,
   type World,
+  backhaulReading,
 } from "@lanes/engine";
 import { leaseBackCost, leaseBackWords } from "./leaseui.js";
 import type { Equipment } from "@lanes/config";
@@ -77,7 +78,9 @@ import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
 import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAILER_NAME, weekdayDate } from "./format.js";
 import { BIDRAIL } from "./copy-bid.js";
-import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf } from "./limitsui.js";
+import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf, wouldBookOf } from "./limitsui.js";
+import { HAUL } from "./copy-haul.js";
+import { backhaulShown, takeLine } from "./haulwords.js";
 import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
@@ -945,8 +948,17 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   // Page batch P20, item 3: with Book now first, the next look for Book now comes before the round's bids: where it books a
   // load for the truck (limitsui.ts lookLine, board.ts dispatcherWouldBook), the card says that first.
   const look = lookLine(w, c, t, false);
-  if (look) return look;
-  if (ans && ans.skip === null && ans.bids.length > 0) return promiseLine(w, c, t, ans, trailer);
+  if (look) {
+    // Page batch P90: a load taken by the backhaul rule or on the cash basis says what it costs and gains (haulwords.ts takeLine).
+    const b = wouldBookOf(w, c, t);
+    const bl = b ? w.loads.get(b.loadId) : undefined;
+    return withTake(look, b && bl ? takeLine(w, c, t, bl, b.bookNow, b.backhaul, b.dhMi) : null);
+  }
+  if (ans && ans.skip === null && ans.bids.length > 0) {
+    const b = ans.bids[0]!;
+    const bl = w.loads.get(b.loadId);
+    return withTake(promiseLine(w, c, t, ans, trailer), bl ? takeLine(w, c, t, bl, b.rate, b.backhaul, b.dhMi) : null);
+  }
   if (why.limit === "nothing" || !why.load) {
     // Loads in reach, every one held by the home rules (truckSits.ts WhySits.home): the truck is due home, not out of loads.
     // Page batch P20, item 8: in the lead days with labor.homeRun.leadNoFarther, the engine's test is "no farther from home".
@@ -1035,6 +1047,9 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   }
   return lead + shortLine(w, c, t, why, from, to);
 }
+
+/** Page batch P90: a card's line with the take line after it, where there is one. */
+const withTake = (line: string, take: string | null): string => (take ? `${line} ${take}` : line);
 
 /** Page batch P14, item 2: whether a truck's lost bid (lastLostBid's) had its rate set by the floor, from its log entry. */
 export function lostAtFloor(w: World, t: Truck, lost: { t: number; loadId: number }): boolean {
@@ -1323,6 +1338,13 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
     // only where its ceiling clears break-even plus the wait; the cheap way out likewise, with the wait added.
   } else if (l && why.limit === "margin" && floor && floor.breakEvenPlusPct > 0 && l.ceiling >= why.breakEven + (why.readyWaitPerMile ?? 0)) {
     out.push({ kind: "order", change: "floor", orders: withOrder(c.orders, { ...floor, breakEvenPlusPct: 0 }), label: PENDING.satFloor(PENDING.limitsMarginPlus(Math.round(floor.breakEvenPlusPct * 100))), done: PENDING.satFloorDone, note: PENDING.sitOrderNote });
+  } else if (l && why.limit === "breakEven" && floor?.cheapOut !== true && backhaulShown(w)) {
+    // Page batch P90: with dispatcher.backhaul on the tick is the backhaul rule's, offered where the best load ends in a
+    // market where the truck would wait less (standingOrders.ts backhaulReading's savedDays).
+    if ((backhaulReading(w, t, l)?.savedDays ?? 0) > 0) {
+      const ticked: FloorOrder = floor ? { ...floor, cheapOut: true } : { kind: "floor", breakEvenPlusPct: 0, cheapOut: true };
+      out.push({ kind: "order", change: "cheapOut", orders: withOrder(c.orders, ticked), label: HAUL.satCheapOut, done: HAUL.satCheapOutDone, note: PENDING.sitOrderNote });
+    }
   } else if (l && why.limit === "breakEven" && floor?.cheapOut !== true && l.ceiling >= why.breakEven * (1 - w.cfg.dispatcher.limits.cheapOutShare) + (why.readyWaitPerMile ?? 0)) {
     const ticked: FloorOrder = floor ? { ...floor, cheapOut: true } : { kind: "floor", breakEvenPlusPct: 0, cheapOut: true };
     out.push({ kind: "order", change: "cheapOut", orders: withOrder(c.orders, ticked), label: PENDING.satCheapOut(fdFull(cheapOutLossFd(w, t)), fdFull(CHEAP_OUT_MILES)), done: PENDING.satCheapOutDone, note: PENDING.sitOrderNote });

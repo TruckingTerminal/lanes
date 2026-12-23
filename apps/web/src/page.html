@@ -1897,6 +1897,10 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .lcfoot { gap: 0 10px; align-items: baseline; font-size: 12px; line-height: 1.4; }
 /* Page batch P85a, item 11: a hot load's mark (Loads.tsx HotMark), on the table, a card and the sheet. */
 .hotmark { color: var(--accent-warn); font-weight: 700; white-space: nowrap; }
+/* Page batch P90: a load's Headhaul or Backhaul mark (ui/HaulMark.tsx), beside the sheet's Reload line and in a row's foot. */
+.haulmark { font-weight: 700; white-space: nowrap; }
+.haulmark.backhaul { color: var(--accent); }
+.haulmark.headhaul { color: var(--text-secondary); }
 .loadcard.ticket .small, .resultticket .small { margin: 0; }
 .loadcard.sheethero { cursor: default; }
 .loadcard.sheethero:hover { border-color: var(--border); }

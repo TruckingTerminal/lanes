@@ -27,7 +27,8 @@ import {
   ordersWaitForHand,
   emptyMiles,
   placeToll,
-  reloadOdds,
+  reloadGrade,
+  type ReloadGrade,
   repositionNotice,
   resting,
   roundT,
@@ -1220,14 +1221,16 @@ export function carrierNow(): string {
   }
 }
 
-/** How easily a truck of this type reloads after delivering at a hub, against the national average. */
-export function reloadLabel(hub: number, eq: Equipment): string {
-  const r = reloadOdds(S.game!.w, hub, eq);
-  return r >= 1.25 ? "good" : r >= 0.8 ? "fair" : "poor";
+/**
+ * How easily a truck of this type reloads after delivering at a hub: the engine's word (freight.ts reloadGrade, page batch
+ * P90), which with freight.openMap measures a hub against the open hubs only.
+ */
+export function reloadLabel(hub: number, eq: Equipment): ReloadGrade {
+  return reloadGrade(S.game!.w, hub, eq);
 }
 export function reloadClass(hub: number, eq: Equipment): string {
-  const r = reloadOdds(S.game!.w, hub, eq);
-  return r >= 1.25 ? "good" : r >= 0.8 ? "" : "bad";
+  const g = reloadGrade(S.game!.w, hub, eq);
+  return g === "good" ? "good" : g === "fair" ? "" : "bad";
 }
 /** The origin's season for this trailer, when it's moving rates noticeably. */
 export function seasonSwing(hub: number, eq: Equipment): number {

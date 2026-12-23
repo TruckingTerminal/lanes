@@ -86,6 +86,8 @@ export const HELP_DESK = {
   "desk.moreRules": "Opens the rarer rules: the bid price, the region, empty runs and contract tenders.",
   "desk.bidPct": "Sets the dispatcher's bid against the mark named beside it. Higher earns more a load and wins fewer; lower wins more.",
   "desk.region": "How far from home the dispatcher may send your trucks. Close keeps them near home; anywhere keeps them busy.",
+  // Page batch P90: the same tick with dispatcher.backhaul on (ui/LimitsUI.tsx): the backhaul rule for a person's company.
+  "desk.cheapOutRule": "Lets a stuck truck take a cheaper load toward a busier town rather than sit. Never one that costs more than driving there empty.",
   "desk.cheapOut": "Lets the dispatcher take a small loss to get a truck out of a town where nothing pays, rather than leave it sitting.",
   "desk.runOrder": "Lets the dispatcher run an idle truck empty to a busier town after it sits a while. Unticked, it waits for you.",
   "desk.runRounds": "How many bidding rounds a truck sits with nothing before the dispatcher runs it empty somewhere busier.",
@@ -169,6 +171,10 @@ export const HELP_DESK = {
   // Page batch P85a, item 11: a hot load's mark (ui/panels/Loads.tsx HotMark). Its premium and deadline: freight.ts makeHot,
   // windows.ts; who may make it legally: standingOrders.ts canMakeHot (a team).
   "board.hot": "A rush load: it pays a premium for a tight deadline. A truck with a team, two drivers taking turns, can make it legally.",
+  // Page batch P90: a load's Headhaul or Backhaul mark (ui/HaulMark.tsx, standingOrders.ts loadHaul), on its board row and
+  // beside its sheet's Reload line. The mark compares the two markets' reload words, so it always agrees with the Reload line.
+  "load.backhaul": "Tends to pay less: it ends in a busier market than it starts in. Your ride back toward the good loads.",
+  "load.headhaul": "Tends to pay more: it ends in a quieter market than it starts in. Look at the way out of there before you take it.",
   "board.card": "Opens this load: the route, the money in full, the shipper, and Book now or a bid at the bottom.",
   "board.bidOut": "Opens the load you bid on, to change the bid or take it back before the round.",
   "board.takeBack": "Withdraws your bid before the round. No fee; the load stays on the board for anyone, you included.",

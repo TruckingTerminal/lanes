@@ -27,6 +27,7 @@ import { Loop } from "../Loop.js";
 import { nextRoundHour } from "../../logic.js";
 import { oddsWords } from "../../rolling.js";
 import { RoundLast } from "../RoundLine.js";
+import { basisLine } from "../../haulwords.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 /**
@@ -330,6 +331,8 @@ export function DispatcherCard(): JSX.Element {
   const homeDays = Number.isFinite(homeNow) ? Math.min(365, Math.max(1, Math.round(homeNow))) : f0.homeAfter;
   const spotLine = !spotOn ? DESK.spotOff(roundHoursWords(w)) : bookFirst ? DESK.spotFirst(w.cfg.bookNow.autoEveryHours, Number.isFinite(bnPctNow) ? bnPctNow : 0) : DESK.spotPlain(w.cfg.bookNow.autoEveryHours, Number.isFinite(bnPctNow) ? bnPctNow : 0);
   const floorBig = marginWords(Number.isFinite(floorNow) ? floorNow / 100 : 0);
+  const basisTruck = deskTruck ?? trucks[0];
+  const basis = basisTruck ? basisLine(w, c, basisTruck) : null;
   // Who sits at the desk: the first hired dispatcher, else the owner.
   const team = w.staffByCompany.get(c.id) ?? [];
   const hired = team.filter((s) => s.kind === "dispatcher" && !s.owner);
@@ -355,6 +358,8 @@ export function DispatcherCard(): JSX.Element {
       </div>
       <input type="range" class="deskslide" {...help("desk.floorSlide")} min="0" max={FLOOR_SLIDE} step="1" value={Math.max(0, Math.min(FLOOR_SLIDE, Number.isFinite(floorNow) ? floorNow : 0))} aria-label={DESK.picky} style={{ "--p": `${(Math.max(0, Math.min(FLOOR_SLIDE, Number.isFinite(floorNow) ? floorNow : 0)) / FLOOR_SLIDE) * 100}%` }} onInput={(e) => put("o-floor", Number((e.currentTarget as HTMLInputElement).value))} />
       {reach ? <p class="small deskfx" key={`f${reach.pays}:${reach.inReach}`}>{DESK.paysIt(reach.pays, reach.inReach, reach.floorRate === null ? null : reach.floorRate.toFixed(2))}</p> : null}
+      {/* Page batch P90 (dispatcher.limits.cashFloor): which break-even the truck's dispatcher prices on, and why. */}
+      {basis ? <p class="small muted deskbasis">{basis}</p> : null}
     </>
   );
   return (

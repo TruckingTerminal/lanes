@@ -60,6 +60,7 @@ import {
   type Truck,
   type World,
   type WouldBook,
+  type BackhaulMark,
 } from "@lanes/engine";
 import { actsApplied } from "./actsapplied.js";
 import { homeRunRule, hubAtHome } from "./ledger.js";
@@ -71,6 +72,7 @@ import { movesFor, orderMissAt, otherMarket, paysFrom } from "./exits.js";
 import { deliveryEtaMin, emptyRun } from "./rolling.js";
 import { afterHour } from "./books.js";
 import { truckNumber } from "./trucknos.js";
+import { backhaulLine, backhaulShown } from "./haulwords.js";
 import { riderLine } from "./busui.js";
 import { COCKPIT as COCKPIT_WORDS, DESK as COCKPIT_DESK } from "./copy-cockpit.js";
 import { formOf as formOfOrders } from "./dispatcherform.js";
@@ -150,7 +152,9 @@ const find = <K extends StandingOrder["kind"]>(orders: readonly StandingOrder[],
 export function sheetChoice(w: World, c: Company): LimitsChoice {
   const floor = find(c.orders, "floor");
   const bidding = c.orders.some((o) => o.kind === "bid");
-  const x: LimitsChoice = { regionMi: regionRadiusMi(w, c), margin: bidding && floor ? floor.breakEvenPlusPct : DEFAULT_MARGIN, cheapOut: floor?.cheapOut === true };
+  // Page batch P90: with dispatcher.backhaul on, the tick is the backhaul rule's and a new dispatcher's starts ticked; a
+  // company already bidding keeps its own tick.
+  const x: LimitsChoice = { regionMi: regionRadiusMi(w, c), margin: bidding && floor ? floor.breakEvenPlusPct : DEFAULT_MARGIN, cheapOut: bidding && floor ? floor.cheapOut === true : floor?.cheapOut === true || backhaulShown(w) };
   if (emptyRunShown(w)) x.emptyRun = c.orders.some((o) => o.kind === "reposition");
   return x;
 }
@@ -170,7 +174,9 @@ export const defaultEmptyMi = (w: World): number => w.cfg.dispatcher.limits.defa
  */
 export function firstOrders(w: World, emptyMi: number = defaultEmptyMi(w)): StandingOrder[] {
   if (!limitsShown(w)) return PLAYER_DISPATCHER_ORDERS;
-  return withBookFirst(w, PLAYER_DISPATCHER_ORDERS.map((o) => (o.kind === "bid" || o.kind === "bookNow" || o.kind === "contracts" ? { ...o, maxDeadheadMi: emptyMi } : o)));
+  // Page batch P90: with dispatcher.backhaul on, the floor's tick (the backhaul rule for a person's company) starts ticked.
+  const ticked = backhaulShown(w);
+  return withBookFirst(w, PLAYER_DISPATCHER_ORDERS.map((o) => (o.kind === "bid" || o.kind === "bookNow" || o.kind === "contracts" ? { ...o, maxDeadheadMi: emptyMi } : ticked && o.kind === "floor" ? { ...o, cheapOut: true } : o)));
 }
 
 /** Page batch P20, items 2 and 11: the rounds' hours from the config (time.boardRoundHours), "06:00 and 18:00". */
@@ -243,7 +249,8 @@ export function switchOnOrders(orders: readonly StandingOrder[], x: LimitsChoice
 export function defaultsOrders(w: World, c: Company): StandingOrder[] {
   const rest = c.orders.filter((o) => !DISPATCHER_ORDERS.has(o.kind));
   if (!limitsShown(w)) return [...firstOrders(w), ...rest];
-  const x: LimitsChoice = { regionMi: w.cfg.dispatcher.limits.defaultRegionMi ?? null, margin: DEFAULT_MARGIN, cheapOut: false };
+  // Page batch P90: the cheap way out ticked by default with dispatcher.backhaul on, as the sheet's own default.
+  const x: LimitsChoice = { regionMi: w.cfg.dispatcher.limits.defaultRegionMi ?? null, margin: DEFAULT_MARGIN, cheapOut: backhaulShown(w) };
   if (emptyRunShown(w)) x.emptyRun = false;
   // Page batch P20, item 1: with Book now first, the order to book between rounds at the floor (`rest` holds none).
   return switchOnOrders(rest, x, null, defaultEmptyMi(w), bookFirstShown(w));
@@ -364,6 +371,8 @@ export interface NextBid {
    * floor (WouldBid.readyWaitPerMile, a figure a loaded mile): the least it bids is `floor` plus it. Absent with none.
    */
   wait?: number;
+  /** Page batch P90 (dispatcher.backhaul): the mark of a bid the backhaul rule makes (WouldBid.backhaul). */
+  backhaul?: BackhaulMark;
 }
 
 /**
@@ -385,6 +394,7 @@ export function nextBidOf(w: World, c: Company, truck: Truck, row: BoardRow): Ne
   const near = c.orders.some((o) => o.kind === "bid" && o.price.mode === "clearsNear");
   const out: NextBid = { rate: b.rate, roundT: ans.roundT, profitFd: idle ? b.profitFd : profitOver(w, truck, b.rate, row.be, row.l.miles, row.l), floor: b.floor, near };
   if (b.readyWaitPerMile !== undefined && b.readyWaitPerMile > 0) out.wait = b.readyWaitPerMile; // dispatcher.limits.readyWaitFloor
+  if (b.backhaul) out.backhaul = b.backhaul; // dispatcher.backhaul
   if (bookNowFirstOn(w, c)) {
     out.first = true;
     if (b.raisedToBookNow === true) out.raised = true;
@@ -1402,6 +1412,9 @@ export const hubWithState = (w: World, hub: number): string => placeWithState(w,
  * item 3: what a bid was judged against (dispatcherLimits.ts Judged: the owner's figure, the hours with no load, the price
  * rule) is the entry's own; an entry without them reads in the plain words.
  */
+/** Page batch P90: a log line with the cheap way out's sentence after it, the line closed with a full stop first. */
+const withCheap = (line: string, cheap: string): string => (cheap ? `${line.replace(/[.\s]+$/, "")}.${cheap}` : line);
+
 export function didLine(w: World, c: Company, e: DispatchLogEntry): string | null {
   if (e.kind === "hand") return null;
   const t = w.trucks[e.truckId - 1];
@@ -1448,12 +1461,16 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // that the bid was over the floor (didOverFloorPlain). Page batch P22, item 4: an ask raised to the load's Book now
     // (the entry's raisedToBookNow) says the Book now set it (didOverFloorRaised).
     const overFloor = e.result === "lost" && e.atFloor === false && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
-    return PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty) + (underbid ? PENDING.didAtFloor : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
+    // Page batch P90: a won bid the backhaul rule took (the entry's mark), as a cheap way out with its figures.
+    const cheap = e.result === "won" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true) ?? "") : "";
+    return withCheap(PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty), cheap) + (underbid ? PENDING.didAtFloor : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
   }
   // Page batch P20, item 4: a booking at Book now with the Book now and the floor it cleared, from the entry.
   // Page batch P24, item 1: with the entry's wait for a load ready on a later day (readyWaitPerMile).
-  if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.floorRate !== undefined) return PENDING.didBookAtBookNow(when, no, lane(e), e.bookNow.toFixed(2), profit(e), e.floorRate.toFixed(2), waitShown(e.readyWaitPerMile));
-  if (e.kind === "book") return PENDING.didBook(when, no, lane(e), e.rate.toFixed(2), e.via === "tender", profit(e));
+  // Page batch P90: a booking the backhaul rule made (the entry's mark), as a cheap way out with its figures.
+  const cheapBook = e.kind === "book" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true) ?? "") : "";
+  if (e.kind === "book" && e.via === "bookNow" && e.bookNow !== undefined && e.floorRate !== undefined) return withCheap(PENDING.didBookAtBookNow(when, no, lane(e), e.bookNow.toFixed(2), profit(e), e.floorRate.toFixed(2), waitShown(e.readyWaitPerMile)), cheapBook);
+  if (e.kind === "book") return withCheap(PENDING.didBook(when, no, lane(e), e.rate.toFixed(2), e.via === "tender", profit(e)), cheapBook);
   if (e.kind === "notice") {
     const hub = hubWithState(w, e.hub);
     // Page batch P19, item 3: the home rule's run home for days off (via "home", labor.homeRun.noticeRounds), its own line,

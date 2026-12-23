@@ -409,7 +409,9 @@ describe("6: the board's market chip and the load sheet say which measure they r
     // Page batch P11, item 5: the thresholds in one function, the hub card's and the load sheet's.
     expect(src("hubcard.ts")).toContain('export const marketWord = (ratio: number): string => (ratio >= 1.5 ? "hot" : ratio >= 1.1 ? "tight" : ratio <= 0.7 ? "loose" : "balanced");');
     expect(src("hubcard.ts")).toContain("const ratioWord = marketWord(ratio);");
-    expect(src("hubcard.ts")).toContain('HUB_CARD.reload(reload >= 1.25 ? "good" : reload >= 0.8 ? "fair" : "poor")');
+    // Page batch P90: the reload's word is the engine's (freight.ts reloadGrade), as the load sheet's.
+    expect(src("hubcard.ts")).toContain('const reload = reloadGrade(w, hub, "van");');
+    expect(src("hubcard.ts")).toContain("HUB_CARD.reload(reload),");
   }, 120_000);
 });
 
