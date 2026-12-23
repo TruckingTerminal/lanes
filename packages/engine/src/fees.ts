@@ -11,28 +11,34 @@
  * `includedTrucks` at the most it had in service at a day's end that week (idle and parked trucks count). The bill falls
  * due at the week's end; prepaid credit pays it first.
  *
- * Unpaid means stop. While a bill is due and unpaid the company and its brokerage take no order but pay_fee and the orders
- * that bring it money to pay with (feeOrderRefusal, actions.ts), its trucks bid on, book and run empty to nothing
- * (board.ts), its contracts dispatch nothing (contracts.ts), its brokerage takes no tender (freight.ts), neither hires
- * (labor.ts) and no contract is offered to it again (contracts.ts repostContracts); loads already booked are delivered,
- * drivers due days off still go home, and the game's own bills run on. Its waiting bridge requests do not clear (token.ts
- * dailyBridge). Each week that falls due meanwhile is added to what is due, with its own due day. When
- * `liquidateAfterWeeks` bills in a row are unpaid, its authority is revoked and barred until it comes back (a bar the
- * safety rules had set is kept to the side) and the company liquidated (solvency.ts startLiquidation: its trucks fire-sold
- * on the lot at a falling price, its loans and leases settled as in any liquidation). With `repostContracts` its active
- * contracts end and each is offered again to another carrier at the origin market. From then until it comes back it and
- * its brokerage take no order but pay_fee. Once its liquidation is over, and every day after while it stays closed, what
- * it holds over the paper it owes is forfeited, its waiting bridge requests with it: `forfeitBurnShare` burned and the
- * rest to the haul pot (allowance.ts), which pays the companies that are paid up by the loaded mile. Spend-only FD
- * forfeited stays spend-only where the pot pays it.
+ * Unpaid means stop. While a bill is due and unpaid the company and its brokerage take no order but pay_fee, the orders
+ * that bring it its own money to pay with and the settings that move no money (feeOrderRefusal, actions.ts); its trucks
+ * bid on, book and run empty to nothing (board.ts), its contracts dispatch nothing (contracts.ts), its brokerage takes no
+ * tender (freight.ts), neither hires (labor.ts), no contract is offered to it again (contracts.ts repostContracts), its
+ * open lease offers are withdrawn and none is taken (playerLeases.ts), and its businesses and facilities serve only its
+ * own trucks (feeIdle); loads already booked are delivered, drivers due days off still go home, and the game's own bills
+ * run on. Its waiting bridge requests do not clear (token.ts dailyBridge). Each week that falls due meanwhile is added to
+ * what is due, with its own due day. When `liquidateAfterWeeks` bills in a row are unpaid, its authority is revoked and
+ * barred until it comes back (a bar the safety rules had set is kept to the side) and the company liquidated
+ * (solvency.ts startLiquidation: its trucks fire-sold on the lot at a falling price, its loans and leases settled as in
+ * any liquidation), and a brokerage of its owner's with it, its licence revoked and barred the same way. With
+ * `repostContracts` its active contracts end and each is offered again to another carrier at the origin market. From
+ * then until it comes back it and its brokerage take no order but pay_fee. Once the liquidation is over for both (its
+ * owned trucks and trailers sold, its tractors out on lease back, nothing of theirs on the lot or on order, no broker
+ * load open, and the wait done) the company is shut: its month's fuel tax is charged, and from then, every day while it
+ * stays closed, what each of the two holds over the paper it owes is forfeited, its waiting bridge requests with it:
+ * `forfeitBurnShare` burned and the rest to the haul pot (allowance.ts), which pays the companies that are paid up by the
+ * loaded mile. Spend-only FD forfeited stays spend-only where the pot pays it.
  *
- * A closed company comes back (pay_fee) once its liquidation is over by paying the weeks it left unpaid, each with interest
- * from its due day, and `comebackUsd`: its debts are written off as at any restart (solvency.ts refile), and it starts
- * again without authority, its authority fee and its weeks counted from that day. If a bar the safety rules set before
- * the liquidation still runs, the comeback ends the closure only: the authority stays revoked until that bar ends and the
- * usual refile restarts it; a company barred for good can't come back. A company the engine liquidates for its debts
- * starts again without authority when it restarts, its authority fee owed again at its next cash-out with interest from
- * that day, and a bill it left unpaid still due.
+ * A closed company comes back (pay_fee) once it is shut by paying the weeks it left unpaid, each with interest from its
+ * due day, and `comebackUsd`. Shut, it may buy FD for it (buy_fd); before the token launches, when there is no FD to buy,
+ * the comeback's order pays in dollars from the wallet, at the day's price, what its FD doesn't cover. A comeback is not a
+ * bankruptcy: nothing it owes is written off (solvency.ts refile with keepDebts), and it and its brokerage start again,
+ * the carrier without authority, its authority fee and its weeks counted from that day. If a bar the safety rules set
+ * before the liquidation still runs, the comeback ends the closure only: the authority stays revoked until that bar ends
+ * and the usual refile restarts it; a company barred for good can't come back, and its brokerage stays closed. A company
+ * the engine liquidates for its debts starts again without authority when it restarts, its authority fee owed again at
+ * its next cash-out with interest from that day, and a bill it left unpaid still due.
  *
  * Weeks may be paid ahead (pay_fee with `prepayWeeks`): whole weeks at today's bill, `prepay.discountPct` off when
  * `prepay.discountFromWeeks` or more are paid at once (else at the full price), up to `prepay.maxWeeks` weeks of credit, which is held at face value, drawn first at each bill, and never refunded.
@@ -49,11 +55,16 @@
  */
 import { dpow } from "@lanes/data";
 import { allowanceFiled, HAUL_POT } from "./allowance.js";
+import { capitalHeld, partnerOf } from "./brokerage.js";
+import { reserveFd, reserveOn } from "./cashReserve.js";
 import { dayOf } from "./clock.js";
 import { repostContracts } from "./contracts.js";
+import { settleFuelTax } from "./fuelTax.js";
 import { companyAccount } from "./ledger.js";
 import { PERMANENT_BAR } from "./safety.js";
-import { refile, startLiquidation } from "./solvency.js";
+import { cashNowRate } from "./receivables.js";
+import { liquidationHolds, refile, startLiquidation } from "./solvency.js";
+import { bridgeAccount } from "./token.js";
 import type { Action, Company, Listing } from "./types.js";
 import { detachTruck, type World } from "./world.js";
 
@@ -91,6 +102,9 @@ export interface FeeAccount {
   bills: [number, number][];
   /** The bar the authority had when the fee liquidation began (Company.authority.barredUntil; null: it wasn't revoked). */
   bar: number | null;
+  /** The owner's brokerage, wound up with it at its liquidation for fees, and the bar its licence had then (as `bar`). */
+  bro?: number;
+  broBar?: number | null;
   /** Paid so far: dollars, FD and the dollars the FD stood for, and weekly bills paid. */
   paidUsd: number;
   paidFd: number;
@@ -223,21 +237,93 @@ export function feeCeased(w: World, c: Company): boolean {
   return holding(w, c) !== null;
 }
 
-/** The orders that bring a stopped company (not a closed one) money to pay with: none moves FD out of it. */
-const FUNDING: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["wait", "reserve_withdraw", "cash_invoice", "cancel_withdrawal", "buy_fd"]);
+/**
+ * The orders that bring a stopped company (not a closed one) its own money to pay with, each into its own account: none
+ * moves FD out of it or starts work. Its Reserve, an invoice cashed, a cash-out taken back, FD bought, its pool deposits,
+ * its stake, its Equipment Finance deposit and the rest of its airdrop.
+ */
+const FUNDING: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["wait", "reserve_withdraw", "cash_invoice", "cancel_withdrawal", "buy_fd", "withdraw_pool", "unstake_fd", "withdraw_finance", "claim_airdrop_now"]);
+/** The settings a stopped company (not a closed one) may change: none moves money or adds a truck, and the stop keeps them from starting work. */
+const SETTINGS: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["set_compliance", "set_standing_orders", "set_auto_staff", "set_vetting", "set_night_stop", "standing_seen"]);
 
 /**
- * Why the fees refuse a company's order, or null (actions.ts). Stopped, it and its brokerage may pay, bring money in
- * (FUNDING; bid_auction while the token isn't live, the only way to buy FD then) and move capital from the brokerage to
- * the carrier that owes. Closed for fees, pay_fee only, until the comeback.
+ * Why the fees refuse a company's order, or null (actions.ts). Stopped, it and its brokerage may pay, bring their own
+ * money in (FUNDING; bid_auction while the token isn't live), move capital from the brokerage to the carrier that owes,
+ * and change the settings that move no money (SETTINGS). Closed for fees, pay_fee only until the comeback; once shut (and
+ * not barred for good) the carrier may also buy FD to pay it with.
  */
 export function feeOrderRefusal(w: World, c: Company, a: Action): string | null {
   const r = holding(w, c);
   if (!r || a.type === "pay_fee" || a.type === "set_pro") return null;
   const own = carrierOf(w, c) === c;
-  if (r.closed) return own ? "the company was liquidated for unpaid fees: pay them to come back once its liquidation is over" : "its carrier was liquidated for unpaid fees";
-  if (FUNDING.has(a.type) || (a.type === "bid_auction" && w.token.launchDay === null) || (a.type === "transfer_capital" && !own)) return null;
+  if (r.closed) {
+    if (own && a.type === "buy_fd" && feeClosed(w, c) && closedAccount(w, c) !== null) return null;
+    return own ? "the company was liquidated for unpaid fees: pay them to come back once its liquidation is over" : "its carrier was liquidated for unpaid fees";
+  }
+  if (FUNDING.has(a.type) || SETTINGS.has(a.type) || (a.type === "bid_auction" && w.token.launchDay === null) || (a.type === "transfer_capital" && !own)) return null;
   return own ? "a fee is due: pay it first" : "its carrier has a fee due";
+}
+
+/** What could come to a company's cash now, from each source a stop leaves open (feeMoneyFrom). */
+export interface FeeMoneyFrom {
+  /** Its Reserve withdrawn now, all of it: in its cash at the end of `day` (cashReserve.settleDays on). 0 with the Reserve off. */
+  reserve: { fd: number; day: number };
+  /** Withdrawn from the Reserve already and on its way: the sum, and the day's end the last of it lands. Null when none. */
+  reserveComing: { fd: number; day: number } | null;
+  /** Its invoices that may be cashed now, each less its cash-now fee (receivables.ts cashNowRate), and how many. */
+  invoices: { fd: number; count: number };
+  /** Its cash-outs waiting on the bridge, taken back now, less the burn for taking them back. */
+  cashOutsFd: number;
+  /** A carrier's: what its brokerage may move to it now, the moving fee paid on top from the brokerage's cash. */
+  brokerageFd: number;
+}
+
+/**
+ * What could come to a company's cash now, one figure per source a stop leaves open: the Reserve after its delay, its
+ * invoices cashed now less the fee, its cash-outs taken back less the burn, and (a carrier's) its brokerage's cash less
+ * the moving fee. A source the company's state refuses now (closed for fees, being wound up, under its stake) reads 0.
+ * Read only. Null with the fees off.
+ */
+export function feeMoneyFrom(w: World, c: Company): FeeMoneyFrom | null {
+  if (!feesOn(w)) return null;
+  const day = dayOf(w.t, w.cfg);
+  const open = (a: Action) => feeOrderRefusal(w, c, a) === null;
+  const out: FeeMoneyFrom = { reserve: { fd: 0, day: day + w.cfg.cashReserve.settleDays }, reserveComing: null, invoices: { fd: 0, count: 0 }, cashOutsFd: 0, brokerageFd: 0 };
+  if (reserveOn(w)) {
+    const fd = Math.floor(reserveFd(w, c.id) * 100) / 100;
+    if (fd > 0.005 && open({ type: "reserve_withdraw", fd })) out.reserve.fd = fd;
+    const coming = c.reserveOut ?? [];
+    if (coming.length > 0) out.reserveComing = { fd: cents(coming.reduce((a, x) => a + x.fd, 0)), day: Math.max(...coming.map((x) => x.day)) };
+  }
+  for (const r of w.receivables) {
+    if (r.holder !== c.id || !open({ type: "cash_invoice", receivableId: r.id })) continue;
+    const rate = cashNowRate(w, c, r);
+    if (typeof rate === "string") continue;
+    out.invoices.fd += r.amountFd * (1 - rate);
+    out.invoices.count++;
+  }
+  out.invoices.fd = cents(out.invoices.fd);
+  if (w.cfg.token.bridge.enabled && c.withdrawals.length > 0 && open({ type: "cancel_withdrawal" })) {
+    const held = w.ledger.balance(bridgeAccount(c.id));
+    out.cashOutsFd = cents(held - Math.floor(held * w.cfg.token.bridge.cancelBurn * 100) / 100);
+  }
+  const b = c.role === "carrier" ? partnerOf(w, c) : null;
+  if (b && b.role === "broker" && b.partnerId === c.id && capitalHeld(w, b) === null) {
+    const fd = Math.floor((w.ledger.balance(companyAccount(b.id)) / (1 + w.cfg.brokerage.transferFeePct)) * 100) / 100;
+    if (fd > 0.005 && feeOrderRefusal(w, b, { type: "transfer_capital", fd }) === null) out.brokerageFd = fd;
+  }
+  return out;
+}
+
+/**
+ * A business or facility whose owner (a person's company) is stopped or closed for fees serves only the owner's own
+ * trucks (`buyerId`): to anyone else it is as if it weren't there, so it earns nothing; its upkeep runs on. False with the
+ * fees off.
+ */
+export function feeIdle(w: World, ownerId: number, buyerId?: number): boolean {
+  if (!feesOn(w) || !(ownerId > 0) || ownerId === buyerId) return false;
+  const o = w.companies[ownerId - 1];
+  return o !== undefined && o.human === true && holding(w, o) !== null;
 }
 
 /** The company (or its brokerage's carrier) hasn't filed authority: it may not sell FD and runs at most includedTrucks trucks. */
@@ -548,37 +634,52 @@ function lotHolds(w: World, l: Listing): boolean {
   return seller !== undefined && seller.liquidatingSince === null && truck !== undefined && truck.companyId === 0;
 }
 
+/** `usd` dollars of fees taken from the company's wallet and split: burnShare buys FD back to burn, the rest is revenue. */
+function chargeUsd(w: World, c: Company, r: FeeAccount, usd: number): void {
+  c.usd.wallet -= usd;
+  c.usd.in += usd;
+  const buy = usd * w.cfg.token.fees.burnShare;
+  state(w).revenueUsd += usd - buy;
+  if (w.token.launchDay !== null) {
+    w.token.treasury.usd += buy;
+    w.token.treasury.buybackQueueUsd += buy;
+  } else w.token.treasury.seedEscrowUsd += buy;
+  r.paidUsd += usd;
+}
+
 /**
  * Takes `due` dollars of fees from the company in dollars or FD and splits it; the company's account counts it. In FD,
- * `reserveFd` more must stay in the account (what the same order pays next: Pro, pro.ts).
+ * `reserveFd` more must stay in the account (what the same order pays next: Pro, pro.ts). `withUsd` (a comeback before the
+ * token launches, when no FD can be bought): the FD the account doesn't hold is bought within the order at the day's
+ * price, paid from the wallet as a fee in dollars.
  */
-function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" | "fd", reserveFd = 0): string | null {
+function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" | "fd", reserveFd = 0, withUsd = false): string | null {
   const k = w.cfg.token.fees;
   if (pay === "usd") {
     if (due > c.usd.wallet + 1e-9) return "not enough dollars";
-    c.usd.wallet -= due;
-    c.usd.in += due;
-    const buy = due * k.burnShare;
-    state(w).revenueUsd += due - buy;
-    if (w.token.launchDay !== null) {
-      w.token.treasury.usd += buy;
-      w.token.treasury.buybackQueueUsd += buy;
-    } else w.token.treasury.seedEscrowUsd += buy;
-    r.paidUsd += due;
+    chargeUsd(w, c, r, due);
     return null;
   }
   const price = feePriceUsd(w);
   const fd = feeFdFor(w, due);
   if (!Number.isFinite(fd)) return "FD has no dollar price now";
   const acct = companyAccount(c.id);
-  if (w.ledger.balance(acct) < fd + reserveFd - 1e-9) return "not enough FD";
+  let inFd = fd;
+  let usd = 0;
+  if (w.ledger.balance(acct) < fd + reserveFd - 1e-9) {
+    if (!withUsd || (reserveFd > 0 && w.ledger.balance(acct) < reserveFd - 1e-9)) return "not enough FD";
+    inFd = Math.max(0, Math.floor((w.ledger.balance(acct) - reserveFd) * 100) / 100);
+    usd = Math.ceil((fd - inFd) * price * 100) / 100;
+    if (usd > c.usd.wallet + 1e-9) return "not enough FD or dollars";
+  }
   state(w).lastPriceUsd = price;
-  const burn = cents(fd * k.burnShare);
-  const held = cents(fd - burn);
+  const burn = cents(inFd * k.burnShare);
+  const held = cents(inFd - burn);
   if (burn > 0) w.ledger.post(w.t, acct, "sink:buyback", burn, `fee:burn:${c.id}`);
   if (held > 0) w.ledger.post(w.t, acct, FEES_HELD, held, `fee:held:${c.id}`);
-  r.paidFd += fd;
-  r.paidFdUsd += due;
+  r.paidFd += inFd;
+  r.paidFdUsd += usd > 0 ? Math.max(0, cents(due - usd)) : due;
+  if (usd > 0) chargeUsd(w, c, r, usd);
   return null;
 }
 
@@ -643,7 +744,7 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
   const authority = filing ? withInterest(w, [[k.authorityUsd, r.authFrom]], day) : null;
   const due = owed ? owed.usd + k.comebackUsd : authority ? authority.usd + weekDue : r.dueUsd;
   if (!(due > 0.005)) return "nothing is due";
-  const err = chargeFee(w, c, r, due, pay, reserveFd);
+  const err = chargeFee(w, c, r, due, pay, reserveFd, comeback && w.token.launchDay === null);
   if (err) return err;
   if (weekDue > 0 || (!filing && !comeback)) r.weeksPaid += Math.max(1, r.bills.length);
   r.dueExtraUsd = 0;
@@ -657,20 +758,21 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
     r.shut = false;
     const bar = r.bar;
     r.bar = null;
+    bringBack(w, r, day);
     if (bar !== null && day < bar) {
       // A bar the safety rules set still runs: the closure ends, and the authority stays revoked until that bar ends and
       // the usual refile restarts the company (safety.ts dailySafety), its weeks then counted from its restart.
       c.authority.barredUntil = bar;
       return null;
     }
-    // Back without authority: the bar lifted, a new authority and the debts written off (solvency.ts refile and restart);
-    // the authority fee and the weeks count from today.
+    // Back without authority: the bar lifted and a new authority, nothing it owes written off (solvency.ts refile with
+    // keepDebts); the authority fee and the weeks count from today.
     r.liq = false;
     r.auth = false;
     r.authFrom = day;
     r.next = day + 1 + feeWeekDays(w);
     c.authority.barredUntil = day;
-    refile(w, c);
+    refile(w, c, true);
     r.peak = trucksIn(w, c);
     return null;
   }
@@ -704,7 +806,11 @@ function feesDay(w: World, c: Company, day: number, k: World["cfg"]["token"]["fe
     if (!was) return;
     if (c.liquidatingSince !== null) was.liq = true;
     if (was.closed && !was.shut && c.liquidatingSince !== null) shutWhenDone(w, c, was, day);
-    if (was.closed && was.shut && !owesPaper(w, c)) forfeit(w, c);
+    if (was.closed && was.shut) {
+      if (!owesPaper(w, c)) forfeit(w, c);
+      const b = woundUp(w, was);
+      if (b && !owesPaper(w, b)) forfeit(w, b);
+    }
     return;
   }
   const r = account(w, c);
@@ -761,7 +867,11 @@ function feesDay(w: World, c: Company, day: number, k: World["cfg"]["token"]["fe
         r.weeksPaid++;
       }
     }
-    if (r.dueUsd > 0.005) r.bills = [[r.dueUsd, dueDay]];
+    if (r.dueUsd > 0.005) {
+      r.bills = [[r.dueUsd, dueDay]];
+      // The stop: its open lease offers are withdrawn, as a liquidation withdraws them.
+      for (const o of w.leaseOffers) if (o.status === "open" && o.lessorId === c.id) o.status = "withdrawn";
+    }
   }
 }
 
@@ -793,37 +903,96 @@ export function feeCloseNow(w: World, c: Company): string | null {
 
 /**
  * The authority revoked and barred until a comeback (payFee) for unpaid fees (no stake slashed), the contracts offered
- * again, and the liquidation started. An authority already revoked keeps its revocation; its bar is kept in the account
- * (FeeAccount.bar) and held for good meanwhile, so it can't end while the company is closed.
+ * again, and the liquidation started; and the same for the owner's brokerage, its licence revoked and barred and its
+ * liquidation started with the carrier's. An authority already revoked keeps its revocation; its bar is kept in the
+ * account (FeeAccount.bar, broBar) and held for good meanwhile, so it can't end while the company is closed.
  */
 function liquidateForFees(w: World, c: Company, r: FeeAccount, day: number, weeks: number): void {
-  const a = c.authority;
   if (w.cfg.token.fees.repostContracts) repostContracts(w, c);
+  r.bar = barForFees(c, day, `Authority revoked: the weekly fee went unpaid ${weeks} weeks in a row.`);
+  if (c.liquidatingSince === null) startLiquidation(w, c);
+  const b = brokerageOf(w, c);
+  if (!b) return;
+  r.bro = b.id;
+  r.broBar = barForFees(b, day, `Licence revoked: its carrier's weekly fee went unpaid ${weeks} weeks in a row.`);
+  if (b.liquidatingSince === null) startLiquidation(w, b);
+}
+
+/** Revokes a company's authority for unpaid fees and bars it until a comeback; returns the bar it had if it was revoked already (else null). */
+function barForFees(x: Company, day: number, text: string): number | null {
+  const a = x.authority;
+  let kept: number | null = null;
   if (a.status !== "revoked") {
     a.status = "revoked";
     a.revocations++;
     a.lastRevokedDay = day;
     a.suspendedUntil = null;
-    r.bar = null;
-    a.record.push({ day, text: `Authority revoked: the weekly fee went unpaid ${weeks} weeks in a row.` });
-  } else r.bar = a.barredUntil;
+    a.record.push({ day, text });
+  } else kept = a.barredUntil;
   a.barredUntil = PERMANENT_BAR; // until a comeback (payFee)
-  if (c.liquidatingSince === null) startLiquidation(w, c);
+  return kept;
 }
 
-/** A closed company's liquidation is over but for the free path's leased truck: the lease goes back, and it is shut. */
+/** A person's carrier's own brokerage, trading or not (not one that has left the market). */
+function brokerageOf(w: World, c: Company): Company | null {
+  const b = c.partnerId !== undefined ? w.companies[c.partnerId - 1] : undefined;
+  return b && b.role === "broker" && b.partnerId === c.id && b.retiredDay === undefined ? b : null;
+}
+
+/** The brokerage wound up with a carrier closed for fees, while it is. */
+function woundUp(w: World, r: FeeAccount): Company | null {
+  const b = r.bro !== undefined ? w.companies[r.bro - 1] : undefined;
+  return b && b.retiredDay === undefined ? b : null;
+}
+
+/** A liquidation for fees is over for `x`: nothing left that its liquidation sells, hands back or waits on, nothing of it on the lot, its stake back and the wait done. */
+function overForFees(w: World, x: Company, day: number): boolean {
+  if (x.liquidatingSince === null || liquidationHolds(w, x) || x.orders.length > 0 || x.stakedFd >= 0.01) return false;
+  if (day - x.liquidatingSince < w.cfg.insolvency.restartAfterDays) return false;
+  return !w.listings.some((l) => l.status === "open" && l.sellerId === x.id);
+}
+
+/**
+ * A closed company's liquidation is over, and its brokerage's with it, but for the free path's leased truck: the lease
+ * goes back, the month's fuel tax so far is charged, and it is shut. From then nothing but paper lands in its account.
+ */
 function shutWhenDone(w: World, c: Company, r: FeeAccount, day: number): void {
+  if (!overForFees(w, c, day)) return;
+  const b = woundUp(w, r);
+  if (b && b.liquidatingSince !== null && !overForFees(w, b, day)) return;
   const fleet = w.trucksByCompany.get(c.id) ?? [];
-  if (fleet.some((t) => t.lease !== "npc" && t.status !== "retired")) return;
-  if (c.orders.length > 0 || c.openBrokerLoads > 0 || w.orders.some((o) => o.companyId === c.id)) return;
-  if (day - (c.liquidatingSince ?? day) < w.cfg.insolvency.restartAfterDays) return;
   for (const t of fleet) if (t.lease === "npc" && t.status !== "retired" && t.status !== "idle" && t.status !== "parked") return;
   for (const t of [...fleet]) {
     if (t.lease !== "npc" || t.status === "retired") continue;
     detachTruck(w, t);
     t.status = "retired";
   }
+  settleFuelTax(w, c);
   r.shut = true;
+}
+
+/** Shut for fees: liquidated for unpaid fees, its liquidation over and not come back. False with the fees off. */
+export function feeShut(w: World, c: Company): boolean {
+  const r = feesOn(w) ? w.fees?.co[c.id] : undefined;
+  return r?.closed === true && r.shut;
+}
+
+/**
+ * At the comeback (payFee): the brokerage wound up with the carrier comes back with it, refiled with nothing it owes
+ * written off; a bar its licence had before runs on to its day, and the usual refile restarts it then.
+ */
+function bringBack(w: World, r: FeeAccount, day: number): void {
+  const b = woundUp(w, r);
+  const bar = r.broBar ?? null;
+  delete r.bro;
+  delete r.broBar;
+  if (!b || b.authority.status !== "revoked") return;
+  if (bar !== null && day < bar) {
+    b.authority.barredUntil = bar;
+    return;
+  }
+  b.authority.barredUntil = day;
+  refile(w, b, true);
 }
 
 /** The open paper a company owes (receivables.ts, paid from it at the due days). */

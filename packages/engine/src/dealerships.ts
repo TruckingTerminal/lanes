@@ -20,6 +20,7 @@ import { chargeNewEquipmentTax, newEquipmentTaxFd, newPartsOf, type NewParts } f
 import type { Business, Company, Truck, TruckOrder } from "./types.js";
 import { detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
+import { feeIdle } from "./fees.js";
 
 const TIERS: TractorTier[] = ["workhorse", "highwayPro", "flagship"];
 const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
@@ -30,9 +31,9 @@ export function dealershipsOpen(w: World): Business[] {
   return w.businesses.filter((b) => b.kind === "dealership" && b.ownerId > 0);
 }
 
-/** While a player dealership is open, the NPC dealer is only the backstop: its premium and its longer wait. */
+/** While a player dealership is open, the NPC dealer is only the backstop: its premium and its longer wait (token.fees: one whose owner is stopped doesn't count, feeIdle). */
 export function npcBackstop(w: World): boolean {
-  return w.cfg.assets.enabled && w.cfg.businesses.enabled && w.businesses.some((b) => b.kind === "dealership" && b.ownerId > 0);
+  return w.cfg.assets.enabled && w.cfg.businesses.enabled && w.businesses.some((b) => b.kind === "dealership" && b.ownerId > 0 && !feeIdle(w, b.ownerId));
 }
 
 export const npcDealerMult = (w: World): number => (npcBackstop(w) ? w.cfg.assets.factory.npcPremium : 1);
@@ -90,7 +91,7 @@ export function bestSource(w: World, buyerId: number, kind: TruckOrder["kind"], 
   let best: Source = { dealershipId: 0, price: listPrice(w, kind, tier, type) * npcDealerMult(w), days: npcDealerDays(w) };
   if (!w.cfg.assets.enabled) return best;
   for (const b of dealershipsOpen(w)) {
-    if (!hasStock(b, kind, tier, type)) continue;
+    if (!hasStock(b, kind, tier, type) || feeIdle(w, b.ownerId, buyerId)) continue;
     const price = dealershipPrice(w, b, buyerId, kind, tier, type);
     if (price < best.price) best = { dealershipId: b.id, price, days: w.cfg.businesses.kinds.dealership.deliveryDays };
   }
@@ -100,6 +101,7 @@ export function bestSource(w: World, buyerId: number, kind: TruckOrder["kind"], 
 /** Sells a unit out of a dealership's stock: the buyer pays the owner (and the sales tax). Returns a reason it can't, or null. */
 export function sellFromStock(w: World, buyer: Company, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): string | null {
   if (b.kind !== "dealership" || b.ownerId === 0) return "no such dealership";
+  if (feeIdle(w, b.ownerId, buyer.id)) return "that dealership isn't selling now"; // token.fees: its owner is stopped
   if (!hasStock(b, kind, tier, type)) return "out of stock";
   const price = dealershipPrice(w, b, buyer.id, kind, tier, type);
   const acct = companyAccount(buyer.id);
@@ -155,7 +157,8 @@ export function monthlyFactory(w: World): void {
   let onRoad = 0;
   for (const t of w.trucks) if (t.lease === "owned" && t.companyId && t.status !== "retired") onRoad++;
   const tractors = Math.max(f.minTractorsPerMonth, f.monthlyShareOfFleet * onRoad);
-  const open = w.cfg.businesses.enabled ? dealershipsOpen(w) : [];
+  // token.fees: a dealership whose owner is stopped takes no stock (feeIdle).
+  const open = w.cfg.businesses.enabled ? dealershipsOpen(w).filter((b) => !feeIdle(w, b.ownerId)) : [];
   const weightSum = open.reduce((s, b) => s + b.soldLastMonth + 1, 0);
   const built = { tractors: 0, trailers: 0 };
   const run = (part: "tractor" | "trailer", key: string, units: number, unitPrice: number) => {
@@ -228,6 +231,7 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   if (!w.cfg.assets.enabled) return "no dealerships";
   if (b.kind !== "dealership" || b.ownerId === 0) return "no such dealership";
   if (b.ownerId === seller.id) return "your own dealership: list it instead";
+  if (feeIdle(w, b.ownerId, seller.id)) return "the dealership can't take it today"; // token.fees: its owner is stopped
   if (truck.companyId !== seller.id || truck.lease !== "owned") return "not your truck";
   if (truck.status !== "idle" && truck.status !== "parked") return "the truck must be idle or parked at a hub";
   if (lotOf(w, b).length >= d.lotMax) return "the dealership's lot is full";
@@ -269,7 +273,7 @@ export function lotOf(w: World, b: Business): number[] {
 /** What a dealership pays to take this truck in trade today, or 0 if it can't. */
 export function tradeInOffer(w: World, b: Business, truck: Truck): number {
   const d = w.cfg.businesses.kinds.dealership;
-  if (b.kind !== "dealership" || b.ownerId === 0 || b.ownerId === truck.companyId || lotOf(w, b).length >= d.lotMax) return 0;
+  if (b.kind !== "dealership" || b.ownerId === 0 || b.ownerId === truck.companyId || feeIdle(w, b.ownerId) || lotOf(w, b).length >= d.lotMax) return 0;
   const offer = truckValue(w, truck) * d.tradeInShare;
   if (w.ledger.balance(companyAccount(b.ownerId)) < offer) return 0;
   const loan = activeLoanOn(w, truck.id);

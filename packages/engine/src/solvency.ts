@@ -384,9 +384,7 @@ export function processLiquidations(w: World): void {
       }
     }
     // Once the fleet is gone, a bankrupt still sits out a few weeks before the restart: going broke isn't a free reset.
-    const trailersLeft = w.cfg.assets.enabled && (trailersOf(w, c.id).some((tr) => tr.lease === "owned") || w.trucks.some((t) => t.lessorId === c.id && leasedOut(t) && t.status !== "retired"));
-    const done =
-      !fleet.some((t) => t.lease !== "npc") && !trailersLeft && ordersOf(w, c.id).length === 0 && c.openBrokerLoads === 0 && today - c.liquidatingSince >= insolvency.restartAfterDays;
+    const done = !liquidationHolds(w, c) && today - c.liquidatingSince >= insolvency.restartAfterDays;
     // A broker's bond stays behind its paper until the last invoice is paid (token.payment.factoring.contract).
     if (done && bondHeld(w, c) && paperOpen(w, c.id)) continue;
     if (done && bondHeld(w, c)) releaseStake(w, c);
@@ -402,11 +400,23 @@ export function processLiquidations(w: World): void {
 }
 
 /**
+ * What a liquidation still waits for before its end (processLiquidations): a truck that isn't the free path's NPC lease,
+ * with assets on an owned trailer (listed ones included) or a tractor out on lease and not retired, a truck on order, or
+ * a broker load still open.
+ */
+export function liquidationHolds(w: World, c: Company): boolean {
+  const fleet = w.trucksByCompany.get(c.id)!;
+  const trailersLeft = w.cfg.assets.enabled && (trailersOf(w, c.id).some((tr) => tr.lease === "owned") || w.trucks.some((t) => t.lessorId === c.id && leasedOut(t) && t.status !== "retired"));
+  return fleet.some((t) => t.lease !== "npc") || trailersLeft || ordersOf(w, c.id).length !== 0 || c.openBrokerLoads !== 0;
+}
+
+/**
  * New authority after a revocation and its bar: a new MC with no age, an empty
  * safety record (the account's history stays on `authority`, where vetting sees
- * it), and whatever was still owed discharged.
+ * it), and whatever was still owed discharged. `keepDebts` (token.fees, a comeback after a liquidation for unpaid fees):
+ * the same, but nothing owed is discharged (restart).
  */
-export function refile(w: World, c: Company): void {
+export function refile(w: World, c: Company, keepDebts = false): void {
   const day = dayOf(w.t, w.cfg);
   c.authority.status = "active";
   c.authority.since = day;
@@ -418,14 +428,20 @@ export function refile(w: World, c: Company): void {
   c.safety = newSafetyRecord();
   if (threePartsOn(w)) setThreeParts(w, c);
   c.policy = { hos: "legal", speed: "legal", maintenance: "full" };
-  c.judgmentFd = 0;
+  if (!keepDebts) c.judgmentFd = 0;
   c.claims = [];
   for (const t of w.trucksByCompany.get(c.id)!) freshPaperwork(t);
   signPolicy(w, c);
-  if (c.liquidatingSince !== null) restart(w, c);
+  if (c.liquidatingSince !== null) restart(w, c, keepDebts);
 }
 
-export function restart(w: World, c: Company): void {
+/**
+ * The fresh start after a liquidation: what it still owes is settled and written off, and it starts over on the free
+ * path. `keepDebts` (token.fees, a comeback after a liquidation for unpaid fees, which is not a bankruptcy): nothing it
+ * owes is settled, called back or written off: its balance, the spend-only FD it owes, what it holds back for its
+ * creditors and its judgments stay as they are, and the ordinary insolvency rules read them from then on.
+ */
+export function restart(w: World, c: Company, keepDebts = false): void {
   // A bot the population dial retired never restarts: held on the free-path restart it kept its liquidation mark, and a
   // refile when its revoked authority's bar ran out restarted it with the free path's NPC truck, whose lease, idle fuel,
   // permits and fuel tax it then paid for years (the red team's leak, 2026-11-08, its last form).
@@ -436,33 +452,35 @@ export function restart(w: World, c: Company): void {
   // company is paid nothing for it; and a deposit its NPC lease still holds pays its debts too. All before what it held
   // back is settled and the rest written off.
   let paperToFactorFd = 0;
-  if (fully) {
+  if (fully && !keepDebts) {
     settleOwnSidePaperHeld(w, c);
     paperToFactorFd = cents(handPaperToFactor(w, c));
     const held = npcLeaseOf(w, c);
     if (held && held.depositFd > 0.005) refundLeaseDeposit(w, held);
   }
-  // insolvency.paysFromHoldings: what it held back is paid as far as it can be, and the rest lost, before the write-off.
-  settleOwed(w, c);
-  // insolvency.capitalCallBack: then capital moved to the owner's other company is called back, up to what it still owes,
-  // so none of it reaches the bills settleOwed has closed.
-  const call = callBackCapital(w, c);
   const acct = companyAccount(c.id);
-  const owed = -w.ledger.balance(acct);
-  // The spend-only FD it owes is discharged with the rest (before the write-off, which is free FD and would pay it).
-  w.ledger.forgiveLockDebt(acct);
-  // Unpaid debt is FD that was spent but never earned: writing it off is a faucet, tagged so it shows.
-  if (owed > 0) w.ledger.post(w.t, "faucet:bankruptcy_writeoff", acct, owed, `writeoff:${c.id}`);
-  if (call && call.calledFd > 0) {
-    const ev = { kind: "capitalCalledBack" as const, woundUpId: c.id, otherId: call.other.id, calledFd: call.calledFd, writtenOffFd: owed > 0 ? cents(owed) : 0 };
-    w.listener?.({ ...ev, companyId: c.id });
-    w.listener?.({ ...ev, companyId: call.other.id });
+  if (!keepDebts) {
+    // insolvency.paysFromHoldings: what it held back is paid as far as it can be, and the rest lost, before the write-off.
+    settleOwed(w, c);
+    // insolvency.capitalCallBack: then capital moved to the owner's other company is called back, up to what it still
+    // owes, so none of it reaches the bills settleOwed has closed.
+    const call = callBackCapital(w, c);
+    const owed = -w.ledger.balance(acct);
+    // The spend-only FD it owes is discharged with the rest (before the write-off, which is free FD and would pay it).
+    w.ledger.forgiveLockDebt(acct);
+    // Unpaid debt is FD that was spent but never earned: writing it off is a faucet, tagged so it shows.
+    if (owed > 0) w.ledger.post(w.t, "faucet:bankruptcy_writeoff", acct, owed, `writeoff:${c.id}`);
+    if (call && call.calledFd > 0) {
+      const ev = { kind: "capitalCalledBack" as const, woundUpId: c.id, otherId: call.other.id, calledFd: call.calledFd, writtenOffFd: owed > 0 ? cents(owed) : 0 };
+      w.listener?.({ ...ev, companyId: c.id });
+      w.listener?.({ ...ev, companyId: call.other.id });
+    }
   }
   const waitedDays = c.liquidatingSince === null ? 0 : dayOf(w.t, w.cfg) - c.liquidatingSince;
   c.liquidatingSince = null;
   c.weeksInDebt = 0;
-  // Judgments are discharged in the bankruptcy, like any other debt.
-  c.judgmentFd = 0;
+  // Judgments are discharged in the bankruptcy, like any other debt (a comeback keeps them).
+  if (!keepDebts) c.judgmentFd = 0;
   // What it still holds that was spend-only stays spend-only: a bankruptcy is no way to free locked FD (the red team,
   // 2026-11-03: unlocking it here let a stake of airdrop FD come back free through a liquidation).
   c.freePathLockedFd = Math.min(c.freePathLockedFd, w.ledger.locked(acct));

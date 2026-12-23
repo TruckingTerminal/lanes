@@ -122,13 +122,13 @@ describe("paying", () => {
     const w = world(ON);
     const c = person(w, "a");
     endDays(w, 0, 1);
-    expect(proPriceUsd(w, 3)).toBe(14.25);
-    const four = world(applyLevers(ON, { "token.fees.prepay.discountFromWeeks": 4 }));
-    expect([proPriceUsd(four), proPriceUsd(four, 3), proPriceUsd(four, 4)]).toEqual([5, 15, 19]); // the fee's threshold
+    expect([proPriceUsd(w), proPriceUsd(w, 3), proPriceUsd(w, 4)]).toEqual([5, 15, 19]); // the fee's threshold, four weeks
+    const one = world(applyLevers(ON, { "token.fees.prepay.discountFromWeeks": 1 }));
+    expect([proPriceUsd(one), proPriceUsd(one, 3)]).toEqual([5, 14.25]); // a week as it falls due has no discount
     const before = cash(w, c);
-    expect(pay(w, c, { prepayWeeks: 3 })).toEqual({ ok: true });
-    expect(before - cash(w, c)).toBeCloseTo(2 * feeFdFor(w, 14.25), 6); // the fee's three weeks and Pro's
-    expect(proStatus(w, c)!.paidThrough).toBe((28 + 3 * 28) * DAY); // after the trial's week
+    expect(pay(w, c, { prepayWeeks: 4 })).toEqual({ ok: true });
+    expect(before - cash(w, c)).toBeCloseTo(2 * feeFdFor(w, 19), 6); // the fee's four weeks and Pro's
+    expect(proStatus(w, c)!.paidThrough).toBe((28 + 4 * 28) * DAY); // after the trial's week
     expect(pay(w, c, { prepayWeeks: 9 })).toEqual({ ok: false, reason: "at most 12 weeks ahead" });
     expect(pay(w, c, {}, "usd")).toEqual({ ok: false, reason: "Pro is paid in FD" });
     // A lapse (the fee kept paid): paying again starts from today's week, the one ending at day 224.

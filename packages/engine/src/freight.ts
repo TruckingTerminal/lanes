@@ -6,7 +6,7 @@ import type { EconomyConfig, Equipment } from "@lanes/config";
 import { COMMODITIES, destWeights as placeDestWeights, dexp, dpow, marketMix, originWeights, PLACE_OF_HUB, placeMiles as netPlaceMiles, placeMilesFast as netPlaceMilesFast, placeRoute as netPlaceRoute, type Lane, type Network } from "@lanes/data";
 import { dayOf } from "./clock.js";
 import { genesisShares } from "./ledger.js";
-import { feeCeased } from "./fees.js";
+import { feeCeased, feeIdle } from "./fees.js";
 import { EQUIPMENT, planFreight, planIndex, seasonality } from "./demand.js";
 import type { VettingTier, Company } from "./types.js";
 import { clamp, fscPerMile, fuelPrice } from "./economics.js";
@@ -599,6 +599,7 @@ export function generateRoundFreight(w: World): RoundFreight {
   w.facilities.forEach((f, k) => {
     const lanes = net.lanesFrom[f.hub]!;
     if (lanes.length === 0 || f.ownerId === 0) return;
+    if (feeIdle(w, f.ownerId)) return; // token.fees: a facility whose owner is stopped posts nothing
     if (!hubOpen(w, f.hub)) return; // freight.openMap: a facility at a closed hub posts nothing
     const weights = openDestWeights(w, f.hub, destWeights(cfg, net, f.hub, f.equipment)); // freight.openMap: none to a closed hub (off: the weights)
     if (noOpenDest(w, weights)) return; // freight.openMap: no open market among this one's lanes

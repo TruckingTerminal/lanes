@@ -25,6 +25,7 @@ import { legMile, legRoute, nearestStopOnLeg, siteHub, siteOf, sitePriceFd } fro
 import type { Business, BusinessKind, Company, Truck } from "./types.js";
 import type { World } from "./world.js";
 import { emptyStock, releaseDealershipStock } from "./dealerships.js";
+import { feeIdle } from "./fees.js";
 
 export type ServiceKind = "maintenance" | "repairs" | "rebuild";
 export type HubBusinessKind = Exclude<BusinessKind, "truckStop">;
@@ -193,14 +194,17 @@ export function weeklyBusinesses(w: World): void {
   }
 }
 
-export const fuelStationAt = (w: World, hub: number): Business | null => (w.cfg.businesses.enabled ? (businessesAt(w, hub, "fuelStation")[0] ?? null) : null);
+/** The hub's fuel station, the first open to the buyer (token.fees: one whose owner is stopped serves only its owner, feeIdle). */
+export const fuelStationAt = (w: World, hub: number, buyerId?: number): Business | null =>
+  w.cfg.businesses.enabled ? (businessesAt(w, hub, "fuelStation").find((b) => !feeIdle(w, b.ownerId, buyerId)) ?? null) : null;
 
-/** The cheapest player shop at the hub that beats the NPC shop, or the owner's own. */
+/** The cheapest player shop at the hub that beats the NPC shop, or the owner's own (token.fees: none whose owner is stopped, feeIdle). */
 export function shopAt(w: World, hub: number, companyId: number): Business | null {
   if (!w.cfg.businesses.enabled) return null;
   let best: Business | null = null;
   for (const b of businessesAt(w, hub, "shop")) {
     if (b.ownerId === companyId) return b;
+    if (feeIdle(w, b.ownerId, companyId)) continue;
     if (b.markup <= 1 + 1e-9 && (!best || b.markup < best.markup)) best = b;
   }
   return best;
@@ -252,7 +256,7 @@ export function payFuelWith(w: World, c: Company, seller: Business | null, fuelF
 
 /** Fuel bought at a hub (the hub's station if there is one, else the pump). */
 export function payFuel(w: World, c: Company, hub: number, fuelFd: number, ref: string): void {
-  payFuelWith(w, c, fuelStationAt(w, hub), fuelFd, ref);
+  payFuelWith(w, c, fuelStationAt(w, hub, c.id), fuelFd, ref);
 }
 
 /**
@@ -273,7 +277,7 @@ export function payLegFuel(w: World, c: Company, truck: Truck, fuelFd: number, d
   payFuel(w, c, truck.hub, perMile * (before + Math.min(legMiles, k.fuelRule.blockMi)), ref);
   for (let mile = k.fuelRule.blockMi; mile < legMiles; mile += k.fuelRule.blockMi) {
     const block = Math.min(k.fuelRule.blockMi, legMiles - mile);
-    const stop = nearestStopOnLeg(w, route, mile, k.fuelRule.stopRangeMi);
+    const stop = nearestStopOnLeg(w, route, mile, k.fuelRule.stopRangeMi, c.id);
     payFuelWith(w, c, stop?.business ?? null, perMile * block, ref);
   }
 }
@@ -298,7 +302,7 @@ export function roadService(w: World, truck: Truck, c: Company, listFd: number):
     if (!b || distMi > r.rangeMi) return;
     if (!best || cost(b, distMi) < cost(best.b, best.distMi)) best = { b, distMi };
   };
-  const stop = nearestStopOnLeg(w, route, mile, r.rangeMi);
+  const stop = nearestStopOnLeg(w, route, mile, r.rangeMi, c.id);
   if (stop) consider(stop.business, stop.distMi);
   consider(shopAt(w, truck.hub, c.id), mile);
   consider(shopAt(w, truck.targetHub, c.id), Math.max(0, truck.legMiles - mile));

@@ -25,6 +25,7 @@ import { layerBlock } from "./ladder.js";
 import { logbookCount } from "./logbook.js";
 import { writeOffRig } from "./assets.js";
 import { dayOf } from "./clock.js";
+import { feeIdle } from "./fees.js";
 import { truckValue } from "./dealer.js";
 import { securityTheftMult } from "./labor.js";
 import { companyAccount } from "./ledger.js";
@@ -341,7 +342,7 @@ function releaseStake(w: World, job: CrewJob): void {
 /** The Back Lot (robbery.backLot): a fence or chop shop to buy what a crew took, at the truck's hub first, with the cash to pay. */
 function buyerFor(w: World, kind: "fence" | "chopShop", hub: number, needFd: number, hirerId: number): Business | null {
   if (!w.cfg.robbery.backLot.enabled || !w.cfg.businesses.enabled) return null;
-  const open = w.businesses.filter((b) => b.kind === kind && b.ownerId > 0 && b.ownerId !== hirerId && w.ledger.balance(companyAccount(b.ownerId)) >= needFd);
+  const open = w.businesses.filter((b) => b.kind === kind && b.ownerId > 0 && b.ownerId !== hirerId && !feeIdle(w, b.ownerId) && w.ledger.balance(companyAccount(b.ownerId)) >= needFd);
   return open.find((b) => b.hub === hub) ?? open[0] ?? null;
 }
 
@@ -507,11 +508,12 @@ export function dailyRobbery(w: World): void {
   if (w.robbery.resales.length > 0) {
     const kept: RobberyState["resales"] = [];
     for (const r of w.robbery.resales) {
-      if (day < r.day) {
+      const b = w.businesses[r.businessId - 1];
+      // token.fees: a resale waits while its owner is stopped (feeIdle).
+      if (day < r.day || (b !== undefined && feeIdle(w, b.ownerId))) {
         kept.push(r);
         continue;
       }
-      const b = w.businesses[r.businessId - 1];
       if (b && b.ownerId > 0 && r.fd > 0.005) {
         w.ledger.post(w.t, r.kind === "fence" ? "faucet:fence_resale" : "faucet:chop_parts", companyAccount(b.ownerId), r.fd, `resale:${r.kind}:${b.id}`);
         b.netFd += r.fd;

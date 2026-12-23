@@ -123,8 +123,10 @@ export function noteDelivery(w: World, c: Company, truck: Truck, load: Load, spo
   if (pay < 0.01) return;
   w.ledger.post(w.t, HAUL_POT, companyAccount(c.id), pay, `haul:${c.id}:${load.id}`);
   if (fees) {
+    // The spend-only share of the payout: locked where the payee holds that much free FD, and the rest owed as spend-only
+    // FD, locked from the next free FD it receives (ledger.ts lockOrOwe).
     const locked = forfeitPotLock(w, pay, pot);
-    if (locked > 0) w.ledger.lock(companyAccount(c.id), locked);
+    if (locked > 0) w.ledger.lockOrOwe(companyAccount(c.id), locked);
   }
   s.totals.paidFd += pay;
   const d = ((s.drawn ??= {})[c.id] ??= [0, 0, s.period.start]);

@@ -193,6 +193,21 @@ export function formBrokerage(w: World, carrier: Company, name: string, capitalF
 }
 
 /**
+ * Why a company's capital may not leave it now (transferCapital), whatever the amount: it is being wound up, in its grace
+ * under its stake, a brokerage under its bond with paper open, or in debt (overdue). Null when it may.
+ */
+export function capitalHeld(w: World, from: Company): string | null {
+  if (from.liquidatingSince !== null) return "the company is being wound up";
+  // Under its stake: no transfer out during the grace, nor while a brokerage has paper open under its bond. Past the
+  // grace with no paper (a brokerage winding down, its bond gone at the launch reset or drawn), its cash may go home.
+  const paper = from.role === "broker" && (from.openBrokerLoads > 0 || w.receivables.some((r) => r.payer === from.id));
+  if (from.tierGraceDay !== null && (dayOf(w.t, w.cfg) < from.tierGraceDay || paper || from.role !== "broker")) return "the company is under its stake";
+  if (from.role === "broker" && !brokerLicensed(w, from) && paper) return "the brokerage is under its bond with paper open";
+  if (from.weeksInDebt > 0) return "the company has paper overdue";
+  return null;
+}
+
+/**
  * The owner's capital transfer to its other company: equity, never revenue (no operating result, Miles, logbook, tax or
  * credit sees it), for the fee to the reserve. Refused out of a company being wound up, in its grace under its stake,
  * a brokerage under its bond with paper open, one in debt (overdue), or one the transfer and its fee would leave
@@ -202,13 +217,8 @@ export function transferCapital(w: World, from: Company, to: Company, fd: number
   if (!w.cfg.brokerage.enabled) return "brokerages aren't open to players";
   if (from.partnerId !== to.id || to.partnerId !== from.id) return refuse(w, "only between an owner's own two companies");
   if (!(fd > 0.005)) return "bad amount";
-  if (from.liquidatingSince !== null) return refuse(w, "the company is being wound up");
-  // Under its stake: no transfer out during the grace, nor while a brokerage has paper open under its bond. Past the
-  // grace with no paper (a brokerage winding down, its bond gone at the launch reset or drawn), its cash may go home.
-  const paper = from.role === "broker" && (from.openBrokerLoads > 0 || w.receivables.some((r) => r.payer === from.id));
-  if (from.tierGraceDay !== null && (dayOf(w.t, w.cfg) < from.tierGraceDay || paper || from.role !== "broker")) return refuse(w, "the company is under its stake");
-  if (from.role === "broker" && !brokerLicensed(w, from) && paper) return refuse(w, "the brokerage is under its bond with paper open");
-  if (from.weeksInDebt > 0) return refuse(w, "the company has paper overdue");
+  const held = capitalHeld(w, from);
+  if (held !== null) return refuse(w, held);
   const fee = fd * w.cfg.brokerage.transferFeePct;
   if (w.ledger.balance(companyAccount(from.id)) < fd + fee) return refuse(w, "that would leave the company negative");
   const log = brokerageLog(w);

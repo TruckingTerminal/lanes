@@ -18,7 +18,7 @@ import { limitsOn } from "./dispatcherLimits.js";
 import { MetricsRecorder } from "./metrics.js";
 import { leaseValueFd } from "./wear.js";
 import { noteHeldFrom } from "./newEquipmentTax.js";
-import { openFeeAccount } from "./fees.js";
+import { feeShut, openFeeAccount } from "./fees.js";
 import { startProTrial } from "./pro.js";
 
 export interface WorldOptions {
@@ -1001,6 +1001,7 @@ export function payPermits(w: World, company: Company): void {
   if (company.role === "holder") return;
   // A player's brokerage wound down (brokerage.ts): its licence lapsed with its stake, and isn't renewed.
   if (company.role === "broker" && w.cfg.brokerage.enabled && company.partnerId !== undefined && company.stakedFd < 0.01) return;
+  if (feeShut(w, company)) return; // token.fees: a company shut for unpaid fees renews nothing until it comes back
   const { permits } = w.cfg;
   const fee = company.role === "carrier" ? permits.carrierAuthorityFd : permits.brokerLicenseRenewalFd;
   w.ledger.post(w.t, companyAccount(company.id), "sink:permits", fee, `permit:${company.id}`);

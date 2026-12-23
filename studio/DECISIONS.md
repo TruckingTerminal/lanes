@@ -1,5 +1,30 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — the fees, round 2 (behind token.fees, still off; with it off the ten-day digest is unchanged).
+  A company closed for unpaid fees is shut, and what it holds forfeited, only once its liquidation is over and
+  insolvency.restartAfterDays have passed since it began: every truck and trailer it owns sold (its own on the lot, a
+  rig with its trailer, and the tractors it leased out once they are back), nothing on order and no broker load open;
+  until then it keeps its money. Its month's fuel tax so far is charged at the shut, and nothing after (no fuel tax, no
+  permit renewed).
+- 2026-12-22 — the owner's brokerage is wound up with its carrier at a closure for fees: its licence revoked and barred
+  until the comeback, its liquidation run with the carrier's, its open loads ended as a liquidation ends them, and
+  what it holds forfeited once both are over. The comeback brings it back with its carrier (its old bar, if the
+  safety rules had set one, runs on to its day); a carrier barred for good leaves it closed, what it holds forfeited.
+- 2026-12-22 — a comeback can be paid: once shut, the carrier may buy FD to pay it (what it doesn't spend on the
+  comeback that day is forfeited at the day's end); before the token's launch the comeback's pay_fee pays in dollars,
+  at the day's price, what its FD doesn't cover (the burn share to the launch escrow, the rest the studio's revenue).
+  A comeback is not a bankruptcy: nothing is written off, and the balance, what it holds back for its creditors, the
+  spend-only FD it owes and its judgments stay, for the ordinary insolvency rules to read.
+- 2026-12-22 — the stop, finished: a stopped lessor's open lease offers are withdrawn and none of its offers is taken
+  while it is stopped or closed; a stopped or closed owner's shop, fuel station, dealership, facility and parking serve
+  only its own trucks, so they earn nothing, while their upkeep runs on; a stopped company may also take its own money
+  back from a pool, its stake, its Equipment Finance deposit and the rest of its airdrop, and change the settings that
+  move no money (compliance, standing orders, auto-staff, vetting, the night stop, standing seen).
+- 2026-12-22 — the haul pot's spend-only share to a payee in the red: what can't be locked at the payout is owed as
+  spend-only FD and locked from the next free FD the payee receives.
+- 2026-12-22 — token.fees.prepay.discountFromWeeks is 4: four weeks or more paid at once take the 5% off; fewer pay
+  full price (Pro's weeks ahead follow it).
+
 - 2026-12-22 — who is Pro, behind token.pro (enabled, weekUsd; enabled false by default, weekUsd 5), and nothing more:
   no rule reads it yet. A company a person founds is Pro on trial to the end of its first fee week, once per account
   (World.proTrials lists the accounts, "player:<key>"); pay_fee with `pro` pays Pro with the weekly fee, a week at weekUsd

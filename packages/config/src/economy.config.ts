@@ -2027,10 +2027,11 @@ export const economyConfig = {
     // at the most it had in service that week, idle and parked ones included; prepaid credit pays first. A bill due and
     // unpaid stops the company and its brokerage: they deliver what they have booked, pay and bring money in, and later
     // weeks add to the bill. When `liquidateAfterWeeks` bills in a row are unpaid its authority is revoked and it is
-    // liquidated, its contracts offered to other carriers (`repostContracts`) and what it holds forfeited,
-    // `forfeitBurnShare` burned and the rest to the haul pot; once that is over it may come back by paying the weeks it
-    // left unpaid, with interest, and `comebackUsd`. A week or month under a day counts as one. Weeks may be paid ahead (`prepay`),
-    // `discountPct` off when `discountFromWeeks` or more are paid at once (1: always). Paid in FD at the day's price or
+    // liquidated with its owner's brokerage, its contracts offered to other carriers (`repostContracts`) and what each
+    // holds forfeited, `forfeitBurnShare` burned and the rest to the haul pot; once that is over it may come back, its
+    // debts kept, by paying the weeks it left unpaid, with interest, and `comebackUsd`. A week or month under a day counts
+    // as one. Weeks may be paid ahead (`prepay`), `discountPct` off when `discountFromWeeks` or more are paid at once (1:
+    // any payment ahead; 4: four weeks or more). Paid in FD at the day's price or
     // in dollars (`payIn`): `burnShare` of FD paid is burned and the rest held by the studio, never sold; `burnShare` of
     // dollars paid buys FD back to burn and the rest is the studio's revenue. `cashOutFeePct` of a person's cash-out
     // dollars is the studio's revenue too (0: none).
@@ -2048,7 +2049,7 @@ export const economyConfig = {
       burnShare: 0.5,
       forfeitBurnShare: 0.5,
       repostContracts: true,
-      prepay: { enabled: true, discountPct: 5, discountFromWeeks: 1, maxWeeks: 12 },
+      prepay: { enabled: true, discountPct: 5, discountFromWeeks: 4, maxWeeks: 12 },
       cashOutFeePct: 0,
       comebackUsd: 0,
     },

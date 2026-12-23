@@ -259,6 +259,18 @@ export class Ledger {
     return cents / 100;
   }
 
+  /**
+   * Makes `fd` of a company account spend-only: what its free balance holds now, and the rest owed as spend-only FD
+   * (lockDebtCents), so the free FD it receives next is locked until that is paid. Returns what it locked now.
+   */
+  lockOrOwe(account: string, fd: number): number {
+    const want = toCents(fd);
+    if (!(want > 0) || !carriesLock(account)) return 0;
+    const now = toCents(this.lock(account, fd));
+    if (want > now) this.lockDebtCents.set(account, (this.lockDebtCents.get(account) ?? 0) + want - now);
+    return now / 100;
+  }
+
   /** Frees up to `fd` of an account's locked balance; returns what it unlocked. */
   unlock(account: string, fd: number): number {
     const locked = this.lockedCents.get(account) ?? 0;

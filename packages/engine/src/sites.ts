@@ -16,6 +16,7 @@ import { lockCost, stakeDiscount } from "./staking.js";
 import { reeferUnit } from "./equipment.js";
 import { nightTheft, theftRiskAt, townNear, truckLatLon } from "./risk.js";
 import { noteTicket } from "./dispatcherLimits.js";
+import { feeIdle } from "./fees.js";
 import type { Business, Truck, TruckStopSite } from "./types.js";
 import { companyById, placeRoute, type World } from "./world.js";
 
@@ -174,15 +175,15 @@ export const legRoute = (w: World, truck: Truck): Route | null => placeRoute(w, 
 /** How far along its leg a truck is, in miles. */
 export const legMile = (truck: Truck): number => Math.max(0, truck.legMiles - truck.remainingMi);
 
-/** The nearest built truck stop to a mile of a route, within range. */
-export function nearestStopOnLeg(w: World, route: Route, mile: number, rangeMi: number): { business: Business; site: TruckStopSite; distMi: number } | null {
+/** The nearest built truck stop to a mile of a route, within range, open to the buyer (token.fees: feeIdle). */
+export function nearestStopOnLeg(w: World, route: Route, mile: number, rangeMi: number, buyerId?: number): { business: Business; site: TruckStopSite; distMi: number } | null {
   let best: { business: Business; site: TruckStopSite; distMi: number } | null = null;
   for (const s of sitesAlong(w, route)) {
     const distMi = Math.abs(s.mile - mile);
     if (distMi > rangeMi) continue;
     const site = w.sites[s.site - 1]!;
     const business = siteBusiness(w, site);
-    if (!business) continue;
+    if (!business || feeIdle(w, business.ownerId, buyerId)) continue;
     if (!best || distMi < best.distMi) best = { business, site, distMi };
   }
   return best;
@@ -213,7 +214,8 @@ export function planNight(w: World, truck: Truck, route: Route, mile: number, re
     if (s.mile > mile + reachMi) break;
     if (hasRoom(w.sites[s.site - 1]!)) {
       last = s;
-      if (wary && siteBusiness(w, w.sites[s.site - 1]!)) lastStop = s;
+      const stop = wary ? siteBusiness(w, w.sites[s.site - 1]!) : null;
+      if (stop && !feeIdle(w, stop.ownerId, truck.companyId)) lastStop = s;
     }
   }
   if (lastStop) last = lastStop;
@@ -248,7 +250,9 @@ export function parkForTheNight(w: World, truck: Truck, site: TruckStopSite | nu
   if (!truck.companyId || !truck.driverId) return;
   const { cfg } = w;
   const c = companyById(w, truck.companyId);
-  const stop = site ? siteBusiness(w, site) : null;
+  // token.fees: a truck stop whose owner is stopped serves only its owner's trucks; to the rest it is a rest area (feeIdle).
+  const built = site ? siteBusiness(w, site) : null;
+  const stop = built && !feeIdle(w, built.ownerId, c.id) ? built : null;
   if (site) {
     if (truck.restSite && truck.restSite !== site.id) leaveParking(w, truck); // never two spaces at once
     if (truck.restSite !== site.id) site.parked++;
