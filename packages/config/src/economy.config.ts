@@ -2020,6 +2020,38 @@ export const economyConfig = {
     // usdWalletMult scales the dollars newcomers arrive with: the demand lever the runs sweep, since the
     // sim can't know how much real buying shows up (the report prints the buying that holds the price).
     newCompanies: { perWeek: 2, hypeSensitivity: 2, hypeRange: [0.25, 3] as const, lookbackDays: 28, usdWalletMult: 1 },
+    // The fees a person's carrier pays (engine fees.ts; off: none). Free to start: a company hauls without authority to
+    // cash out (it may not sell FD and runs at most `includedTrucks` trucks) until it files, which costs `authorityUsd`
+    // grown by `interestPctMonth` a real month (`monthDays` game days) from its first day, with any week due. Every
+    // `weekDays` game days from its first day it owes `weekUsd`, and `extraTruckUsd` for each truck over `includedTrucks`
+    // at the most it had in service that week, idle and parked ones included; prepaid credit pays first. A bill due and
+    // unpaid stops the company and its brokerage: they deliver what they have booked, pay and bring money in, and later
+    // weeks add to the bill. When `liquidateAfterWeeks` bills in a row are unpaid its authority is revoked and it is
+    // liquidated, its contracts offered to other carriers (`repostContracts`) and what it holds forfeited,
+    // `forfeitBurnShare` burned and the rest to the haul pot; once that is over it may come back by paying the weeks it
+    // left unpaid, with interest, and `comebackUsd`. A week or month under a day counts as one. Weeks may be paid ahead (`prepay`),
+    // `discountPct` off when `discountFromWeeks` or more are paid at once (1: always). Paid in FD at the day's price or
+    // in dollars (`payIn`): `burnShare` of FD paid is burned and the rest held by the studio, never sold; `burnShare` of
+    // dollars paid buys FD back to burn and the rest is the studio's revenue. `cashOutFeePct` of a person's cash-out
+    // dollars is the studio's revenue too (0: none).
+    fees: {
+      enabled: false,
+      authorityUsd: 25,
+      interestPctMonth: 5,
+      monthDays: 120,
+      weekUsd: 5,
+      weekDays: 28,
+      includedTrucks: 3,
+      extraTruckUsd: 0.5,
+      liquidateAfterWeeks: 2,
+      payIn: "fd" as "fd" | "usd" | "either",
+      burnShare: 0.5,
+      forfeitBurnShare: 0.5,
+      repostContracts: true,
+      prepay: { enabled: true, discountPct: 5, discountFromWeeks: 1, maxWeeks: 12 },
+      cashOutFeePct: 0,
+      comebackUsd: 0,
+    },
     // NPC freight grows with the carrier base, so newcomers don't just crowd the same
     // loads. On its own it sank the price (more freight, more FD profit sold); with
     // the tax stabilizer below, the sink grows with it.

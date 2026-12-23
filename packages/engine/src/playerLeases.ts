@@ -13,6 +13,7 @@ import { fitTrailer, unhook } from "./trailers.js";
 import type { Company, LeaseOffer, Truck } from "./types.js";
 import { freshPaperwork, staffById, syncTruck, unseatDriver, type World } from "./world.js";
 import { tractorOrdersOf, truckValue } from "./dealer.js";
+import { feeTruckRefusal } from "./fees.js";
 import { truckCap } from "./staking.js";
 import { chargeSettlement } from "./settlement.js";
 import { holdsFd, payCompany } from "./solvency.js";
@@ -125,7 +126,9 @@ export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | nu
   if (lessee.role !== "carrier") return "only carriers run trucks";
   if (lessee.liquidatingSince !== null) return "in liquidation";
   const fleet = w.trucksByCompany.get(lessee.id)!;
-  if (fleet.length + tractorOrdersOf(w, lessee.id).length >= truckCap(w, lessee)) return "company truck cap";
+  const feeLimit = feeTruckRefusal(w, lessee); // token.fees: the limit before filing (off: none)
+  if (feeLimit) return feeLimit;
+  if (fleet.length + tractorOrdersOf(w, lessee.id).length >= truckCap(w, lessee, false)) return "company truck cap";
   const truck = w.trucks[o.truckId - 1]!;
   if (truck.companyId !== o.lessorId || truck.status !== "parked") return "that truck isn't available";
   if (cashBacked(w, lessee)) {

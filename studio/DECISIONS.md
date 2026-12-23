@@ -1,5 +1,20 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — the fees a person's carrier pays, behind token.fees (enabled false by default; the values under it are
+  the owner's): free to start, without authority (no FD sold, at most three trucks in service and tractors on order,
+  whichever way they come); the authority fee, $25 with 5% a real month from the company's first day, is paid with the
+  first cash-out; $5 a real week (28 game days) from the first week, billed at the week's end for up to three trucks and
+  $0.50 each beyond at the most in service that week, idle ones included, prepaid weeks (up to 12, 5% off) drawn first.
+  A bill due and unpaid stops the company and its brokerage: they deliver what they booked and may pay and bring money
+  in (the Reserve, an invoice cashed, a cash-out taken back, FD bought, capital from the brokerage to the carrier),
+  nothing else; cash-outs wait, and each week that falls due meanwhile is added to the bill. Two bills unpaid in a row
+  revoke its authority and liquidate it: trucks fire-sold on the lot, leases back, contracts offered to other carriers,
+  and what is left forfeited, half burned and half to the haul pot for the carriers paid up. It and its brokerage take
+  no order until it comes back, which it may once the liquidation is over by paying the weeks it left unpaid with
+  interest; a bar the safety rules had set runs on to its day. Paid in FD at the day's price (half burned, half held by
+  the studio, never sold) or in dollars (payIn). Existing companies when the switch goes on start their weeks and
+  interest that day. With the switch off the ten-day digest is unchanged.
+
 - 2026-12-22 — work earns the right to sell, behind token.exchange.allowance (enabled false by default): each loaded
   mile a company's truck delivers adds perMile 1 FD to what it may sell at the normal fee, ramped in over its first
   100,000 haul-odometer miles; FD sold beyond that pays at least penaltyPct 0.9, in place of the calendar's early-sale

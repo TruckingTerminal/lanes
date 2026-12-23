@@ -16,9 +16,15 @@
  * period's end over the loaded miles people's carriers delivered in it (0 with none), and each delivery is paid that rate
  * a loaded mile, never more than the pot holds, to the cent rounded down.
  *
+ * With the fees on (token.fees, fees.ts) the pot also takes what companies closed for unpaid fees forfeit, and runs even
+ * with the allowance off; it pays only carriers paid up that day (fees.ts feePaidUp), and counts only their miles; a
+ * payout carries its share of the pot's spend-only FD, locked again at the payee. A company that hasn't filed authority
+ * may not sell: the allowance its loads add is held, and counts from the day it files.
+ *
  * The state (World.allowance) is made the first time the rule uses it and travels in the world's checkpoint. Nothing is
  * drawn from a world stream. With the switch off nothing is written and every sale pays as before.
  */
+import { feeFree, feePaidUp, feesOn, forfeitPotLock } from "./fees.js";
 import { companyAccount } from "./ledger.js";
 import type { Company, Load, Truck } from "./types.js";
 import type { World } from "./world.js";
@@ -32,6 +38,8 @@ export interface AllowanceState {
   odo: Record<number, number>;
   /** The FD each company may sell at the normal fee now, by company id. */
   cleared: Record<number, number>;
+  /** token.fees: the allowance a company's loads added before it filed authority, by company id; it counts from the filing. */
+  held?: Record<number, number>;
   /** The pay period: its first day (-1 before the first), the loaded miles people's carriers delivered in it, and the rate in force (FD a loaded mile). */
   period: { start: number; miles: number; rate: number };
   /** Totals: allowance granted and used, FD paid into the pot by sales, and FD the pot paid out. */
@@ -41,6 +49,8 @@ export interface AllowanceState {
 }
 
 export const allowanceOn = (w: World): boolean => w.cfg.token.exchange.allowance?.enabled === true;
+/** The haul pot pays out: with the allowance on, or the fees (their forfeits). */
+const potOn = (w: World): boolean => allowanceOn(w) || feesOn(w);
 
 const state = (w: World): AllowanceState =>
   (w.allowance ??= { odo: {}, cleared: {}, period: { start: -1, miles: 0, rate: 0 }, totals: { grantedFd: 0, usedFd: 0, penaltyFd: 0, paidFd: 0 } });
@@ -54,6 +64,12 @@ export function allowanceHolder(c: Company): number {
 export function allowanceFd(w: World, c: Company): number {
   if (!allowanceOn(w)) return 0;
   return w.allowance?.cleared[allowanceHolder(c)] ?? 0;
+}
+
+/** token.fees: the allowance the company's loads added before it filed authority, counted from the filing. */
+export function allowanceHeldFd(w: World, c: Company): number {
+  if (!allowanceOn(w)) return 0;
+  return w.allowance?.held?.[allowanceHolder(c)] ?? 0;
 }
 
 /** The company's haul odometer in loaded miles (a brokerage: its carrier's). 0 with the switch off or before its first load. */
@@ -81,25 +97,35 @@ export function haulPot(w: World): { fd: number; ratePerMile: number; periodStar
  * spoiled (no freight pay, nothing added). Only the company's own truck counts.
  */
 export function noteDelivery(w: World, c: Company, truck: Truck, load: Load, spoiled: boolean): void {
-  if (!allowanceOn(w) || spoiled || truck.companyId !== c.id) return;
+  if (!potOn(w) || spoiled || truck.companyId !== c.id) return;
   const s = state(w);
-  const k = w.cfg.token.exchange.allowance;
-  let trucks = 0;
-  for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.status !== "retired") trucks++;
-  const before = s.odo[c.id] ?? 0;
-  s.odo[c.id] = before + load.miles / Math.max(1, trucks);
-  const ramp = k.rampMiles > 0 ? Math.min(1, before / k.rampMiles) : 1;
-  const add = load.miles * k.perMile * ramp * (w.token.launchDay !== null ? 1 : k.beforeLaunch);
-  if (add > 0) {
-    s.cleared[c.id] = (s.cleared[c.id] ?? 0) + add;
-    s.totals.grantedFd += add;
+  if (allowanceOn(w)) {
+    const k = w.cfg.token.exchange.allowance;
+    let trucks = 0;
+    for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.status !== "retired") trucks++;
+    const before = s.odo[c.id] ?? 0;
+    s.odo[c.id] = before + load.miles / Math.max(1, trucks);
+    const ramp = k.rampMiles > 0 ? Math.min(1, before / k.rampMiles) : 1;
+    const add = load.miles * k.perMile * ramp * (w.token.launchDay !== null ? 1 : k.beforeLaunch);
+    if (add > 0 && feeFree(w, c)) {
+      (s.held ??= {})[c.id] = (s.held[c.id] ?? 0) + add;
+    } else if (add > 0) {
+      s.cleared[c.id] = (s.cleared[c.id] ?? 0) + add;
+      s.totals.grantedFd += add;
+    }
   }
   if (!c.human || c.role !== "carrier") return;
+  const fees = feesOn(w);
+  if (fees && !feePaidUp(w, c)) return;
   s.period.miles += load.miles;
   const pot = w.ledger.balance(HAUL_POT);
   const pay = Math.floor(Math.min(s.period.rate * load.miles, pot) * 100) / 100;
   if (pay < 0.01) return;
   w.ledger.post(w.t, HAUL_POT, companyAccount(c.id), pay, `haul:${c.id}:${load.id}`);
+  if (fees) {
+    const locked = forfeitPotLock(w, pay, pot);
+    if (locked > 0) w.ledger.lock(companyAccount(c.id), locked);
+  }
   s.totals.paidFd += pay;
   const d = ((s.drawn ??= {})[c.id] ??= [0, 0, s.period.start]);
   if (d[2] !== s.period.start) {
@@ -112,15 +138,25 @@ export function noteDelivery(w: World, c: Company, truck: Truck, load: Load, spo
 
 /** What a company's carrier (a brokerage: its carrier) drew from the haul pot: in all, and in the pay period now (from `periodStart`). Null with the pot off. */
 export function haulPotDrawn(w: World, c: Company): { totalFd: number; periodFd: number; periodStart: number } | null {
-  if (!allowanceOn(w)) return null;
+  if (!potOn(w)) return null;
   const start = w.allowance?.period.start ?? -1;
   const d = w.allowance?.drawn?.[allowanceHolder(c)];
   return { totalFd: d?.[0] ?? 0, periodFd: d && d[2] === start ? d[1] : 0, periodStart: start };
 }
 
+/** token.fees: the company filed authority; the allowance its loads added meanwhile counts from now. */
+export function allowanceFiled(w: World, c: Company): void {
+  const s = w.allowance;
+  const held = s?.held?.[c.id] ?? 0;
+  if (!s || !(held > 0)) return;
+  delete s.held![c.id];
+  s.cleared[c.id] = (s.cleared[c.id] ?? 0) + held;
+  s.totals.grantedFd += held;
+}
+
 /** Daily (step.ts, before the bridge clears): the pay period's turn, when it ends today. */
 export function dailyAllowance(w: World, day: number): void {
-  if (!allowanceOn(w)) return;
+  if (!potOn(w)) return;
   const k = w.cfg.token.exchange.allowance;
   const s = state(w);
   if (s.period.start < 0) s.period.start = day;

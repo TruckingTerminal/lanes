@@ -5,6 +5,7 @@ import { chargeSettlement } from "./settlement.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { activeLoanOn, closeLoanFromPoolProceeds, loansOwedOn, POOL_ACCOUNT, settleLoanFromSale, writeOffLoan } from "./finance.js";
 import { companyAccount } from "./ledger.js";
+import { feeTruckRefusal, feesOn } from "./fees.js";
 import type { Listing, Trailer, Truck } from "./types.js";
 import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
 import { dealerPrice } from "./dealer.js";
@@ -71,6 +72,7 @@ export function listTruck(w: World, sellerId: number, truck: Truck, askFd: numbe
     floorFd,
     stepFd,
     status: "open",
+    ...(feesOn(w) ? { startAskFd: Math.max(askFd, floorFd) } : {}), // token.fees: the lot getter's starting ask (fees.ts lotListings)
   };
   truck.status = "listed";
   w.listings.push(listing);
@@ -95,6 +97,7 @@ export function listTrailer(w: World, sellerId: number, tr: Trailer, askFd: numb
     floorFd,
     stepFd,
     status: "open",
+    ...(feesOn(w) ? { startAskFd: Math.max(askFd, floorFd) } : {}), // token.fees: the lot getter's starting ask (fees.ts lotListings)
   };
   tr.status = "listed";
   w.listings.push(listing);
@@ -128,7 +131,9 @@ export function listingBlock(w: World, buyerId: number, listingId: number, extra
   if (l.trailerId) return null;
   const fleet = w.trucksByCompany.get(buyerId)!;
   const npc = fleet.find((t) => t.lease === "npc");
-  if (!npc && fleet.length >= truckCap(w, buyer)) return "company truck cap";
+  const feeLimit = feeTruckRefusal(w, buyer, npc !== undefined); // token.fees: the limit before filing (off: none)
+  if (feeLimit) return feeLimit;
+  if (!npc && fleet.length >= truckCap(w, buyer, false)) return "company truck cap";
   if (npc && npc.status !== "idle") return "NPC-leased truck is on a trip";
   const truck = truckById(w, l.truckId);
   // Assets: the rig's own trailer comes with it, so it needs room in the yard.

@@ -1,6 +1,7 @@
 import type { Equipment, TractorTier } from "@lanes/config";
 import { dayOf } from "./clock.js";
 import { ordersOf } from "./dealer.js";
+import { feeTruckRefusal } from "./fees.js";
 import { truckCap } from "./staking.js";
 import { companyAccount } from "./ledger.js";
 import { weeklyMinimumRentFd } from "./economics.js";
@@ -29,7 +30,9 @@ export function leaseTruck(w: World, c: Company, trailer: Equipment): string | n
   if (c.liquidatingSince !== null) return "in liquidation";
   const fleet = w.trucksByCompany.get(c.id)!;
   if (!fleet.some((t) => ownsTruck(w, t))) return "extra leases need an owned truck first"; // assets.leasedInNotOwned
-  if (fleet.length + ordersOf(w, c.id).length >= truckCap(w, c)) return "company truck cap";
+  const feeLimit = feeTruckRefusal(w, c); // token.fees: the limit before filing (off: none)
+  if (feeLimit) return feeLimit;
+  if (fleet.length + ordersOf(w, c.id).length >= truckCap(w, c, false)) return "company truck cap";
   if (lessorTrucksOf(w, c.id).length >= rules.maxPerCompany) return "company lease cap";
   if (w.lessor.out >= w.lessor.fleet) return "the lessor has nothing left to lease";
   // A lease priced by value: the deposit up front, refunded when the truck goes back.

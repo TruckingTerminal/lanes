@@ -9,6 +9,7 @@ import { applyAction } from "./actions.js";
 import { opsCap } from "./labor.js";
 import { dayOf } from "./clock.js";
 import { companyAccount } from "./ledger.js";
+import { feeTruckLimit } from "./fees.js";
 import { yardTrucks } from "./items.js";
 import { bondHeld, brokerApFd, callBond } from "./receivables.js";
 import type { Company, StakeLock } from "./types.js";
@@ -81,13 +82,16 @@ export function lockStats(w: World) {
 }
 
 /** Trucks the company may run at its stake (the config cap without staking), and within what its yard holds (items.ts). */
-export function truckCap(w: World, c: Company): number {
+export function truckCap(w: World, c: Company, withFeeLimit = true): number {
   const k = w.cfg.token.staking;
   const yard = w.cfg.token.catalogue.enabled ? yardTrucks(w, c) : w.cfg.company.maxTrucks;
-  if (!k.enabled || locksOn(w)) return Math.min(w.cfg.company.maxTrucks, yard); // locks on: truck prices are the entry fee
+  // token.fees: includedTrucks until the company files authority (off: no limit). The orders that add a truck check it
+  // first in its own words (fees.ts feeTruckRefusal) and pass withFeeLimit false.
+  const fee = withFeeLimit ? feeTruckLimit(w, c) : Infinity;
+  if (!k.enabled || locksOn(w)) return Math.min(w.cfg.company.maxTrucks, yard, fee); // locks on: truck prices are the entry fee
   let cap = 0;
   for (const [trucks, stake] of k.truckTiers) if (c.stakedFd + 1e-9 >= stake) cap = Math.max(cap, trucks);
-  return Math.min(cap, w.cfg.company.maxTrucks, yard);
+  return Math.min(cap, w.cfg.company.maxTrucks, yard, fee);
 }
 
 /** The discount locked FD earns on fuel, maintenance, rebuilds, insurance and board fees: the highest tier reached. */
