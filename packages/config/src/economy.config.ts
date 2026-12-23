@@ -488,6 +488,14 @@ export const economyConfig = {
     // the loads posted can be under minLoadsDay when those later factors are under 1; a city that opens adds its share to
     // `base` and its loads at once, the multiplier unchanged; and a move of the stabilizer's volume dial or the
     // player-base scale (both inside `base`) reaches the loads at once and is worked back at the caps' pace.
+    // opening (a new world's first `days` game days): the multiplier for each of those days counts every company truck in
+    // service as 1, from its first day, in place of its working weight, and climbs to the wanted multiplier at once (no
+    // growth cap; the fall cap and the floor as above). On the first day after them it counts the working weights again
+    // and falls at once to the wanted multiplier where that is lower, so a truck that never hauls lifts nothing past
+    // them; from then on the caps hold it as above. `days` is workingTrucks.days, so the trucks of the world's first day
+    // have a full record of their work when it ends. Only this multiplier reads the count: the working weights and every
+    // other reader of them (the hubs' load-to-truck ratio, the map's window, contracts) are as without it. Optional in the
+    // type, so a config written before it reads as off.
     followTrucks: {
       enabled: false,
       perTruckDay: 1.2,
@@ -497,6 +505,7 @@ export const economyConfig = {
       minLoadsDay: 40,
       growthCapPerMonth: 0.25,
       fallCapPerMonth: 0.25,
+      ...({ opening: { enabled: false, days: 30 } } as { opening?: { enabled: boolean; days: number } }),
     },
     // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
     // first day. A closed hub posts and receives no NPC or facility freight; no company is based there; nothing is bought

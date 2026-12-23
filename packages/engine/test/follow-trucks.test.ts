@@ -18,7 +18,10 @@ import {
   dispatchRecordOf,
   encodeWorld,
   facilityOutlook,
+  followCounted,
   followFactor,
+  followOpening,
+  followOpeningDays,
   followPhase,
   followTarget,
   formCompany,
@@ -26,6 +29,7 @@ import {
   hubOpen,
   loadsAtOne,
   mapTrucksPerHub,
+  noteHaul,
   openDestWeights,
   openHubs,
   placeOfHub,
@@ -84,7 +88,7 @@ function day(w: World, d: number): void {
 
 describe("the config", () => {
   it("both rules are off in the base config, with their settings", () => {
-    expect(economyConfig.freight.followTrucks).toEqual({ enabled: false, perTruckDay: 1.2, band: [0.55, 1.25], cycleAmp: 0.3, cycleDays: 180, minLoadsDay: 40, growthCapPerMonth: 0.25, fallCapPerMonth: 0.25 });
+    expect(economyConfig.freight.followTrucks).toEqual({ enabled: false, perTruckDay: 1.2, band: [0.55, 1.25], cycleAmp: 0.3, cycleDays: 180, minLoadsDay: 40, growthCapPerMonth: 0.25, fallCapPerMonth: 0.25, opening: { enabled: false, days: 30 } });
     expect(economyConfig.freight.openMap).toEqual({ enabled: false, start: ["DAL", "HOU", "MEM", "ATL"], trucksPerHub: 25, windowDays: 28 });
   });
 
@@ -218,6 +222,129 @@ describe("freight follows the trucks", () => {
     expect(w.openMap).toBeUndefined();
     for (let i = 0; i < H; i++) expect(followFactor(w, i)).toBe(1);
   });
+});
+
+describe("a new world's opening (freight.followTrucks.opening)", () => {
+  const OPEN = applyLevers(ALL, { "freight.followTrucks.opening.enabled": true });
+  const N = OPEN.freight.followTrucks.opening!.days;
+  const dpm = LIVE.time.daysPerMonth;
+  /** `n` vans that have hauled nothing yet, and `k` that each delivered a full bar of loaded miles today. */
+  function trucks(w: World, n: number, k = 0): Company {
+    const c = company(w, "Opening");
+    fleet(w, c, n + k);
+    const all = w.trucksByCompany.get(c.id)!;
+    for (const t of all.slice(n)) noteHaul(w, t, ALL.freight.workingTrucks.barMiles);
+    return c;
+  }
+
+  it("is off in the base config and the live levers, lasts workingTrucks.days, and is set by its path", () => {
+    expect(economyConfig.freight.followTrucks.opening).toEqual({ enabled: false, days: economyConfig.freight.workingTrucks.days });
+    expect(withLiveLevers().freight.followTrucks.opening?.enabled).toBe(false);
+    expect(followOpeningDays(world(ALL))).toBe(0);
+    expect(followOpeningDays(world(OPEN))).toBe(N);
+    // With the multiplier itself off the opening is too.
+    expect(followOpeningDays(world(applyLevers(OPEN, { "freight.followTrucks.enabled": false })))).toBe(0);
+    expect([followOpening(world(OPEN), 0), followOpening(world(OPEN), N - 2), followOpening(world(OPEN), N - 1)]).toEqual([true, true, false]);
+  });
+
+  it("each opening day counts every company truck in service as 1 from its first day, where the working weights count 0", () => {
+    for (const on of [false, true]) {
+      const w = world(on ? OPEN : ALL);
+      const c = trucks(w, 60);
+      const [a, b] = w.trucksByCompany.get(c.id)!;
+      a!.status = "parked";
+      b!.status = "retired";
+      const npc = addTruck(w, c, "owned", "workhorse", "van");
+      npc.companyId = 0;
+      day(w, 0);
+      expect(countedTrucks(w)).toBe(0); // the working weights: nothing hauled yet
+      expect(w.freightFollow!.counted).toBe(on ? 58 : 0);
+      expect(followCounted(w, 0)).toBe(on ? 58 : 0);
+      const s = w.freightFollow!;
+      // Off: the floor, minLoadsDay a day; on: the wanted multiplier for 58 trucks.
+      expect(s.mult).toBeCloseTo(on ? (s.target * 58) / s.base : F.minLoadsDay / s.base, 12);
+    }
+  });
+
+  it("climbs to the wanted multiplier at once while the opening runs; the fall cap still holds it", () => {
+    const w = world(OPEN);
+    const c = trucks(w, 100);
+    day(w, 0);
+    const m0 = w.freightFollow!.mult;
+    fleet(w, c, 150); // two and a half times the trucks: no growth cap
+    day(w, 1);
+    const s = w.freightFollow!;
+    expect(s.counted).toBe(250);
+    expect(s.mult).toBeCloseTo((s.target * 250) / s.base, 12);
+    expect(s.mult / m0).toBeGreaterThan(2);
+    for (const t of w.trucksByCompany.get(c.id)!.slice(0, 200)) t.status = "retired"; // four fifths gone: the fall cap
+    day(w, 2);
+    expect(w.freightFollow!.mult).toBeCloseTo(s.mult * (1 - F.fallCapPerMonth / dpm), 12);
+  });
+
+  it("on the first day after it the count is the working weights and the multiplier falls at once to the wanted one; then the caps hold it", () => {
+    for (const on of [false, true]) {
+      const w = world(on ? OPEN : ALL);
+      const c = trucks(w, 100, 50); // 100 that never haul, 50 that do
+      const hauled = w.trucksByCompany.get(c.id)!.slice(100);
+      for (let d = 0; d < N - 1; d++) {
+        for (const t of hauled) noteHaul(w, t, ALL.freight.workingTrucks.barMiles);
+        day(w, d);
+      }
+      const last = w.freightFollow!.mult;
+      expect(w.freightFollow!.counted).toBe(on ? 150 : 50);
+      for (const t of hauled) noteHaul(w, t, ALL.freight.workingTrucks.barMiles);
+      day(w, N - 1);
+      const s = w.freightFollow!;
+      expect(s.counted).toBe(50);
+      const wanted = (s.target * 50) / s.base;
+      if (on) expect(s.mult).toBeCloseTo(wanted, 12); // what the 100 that never hauled lifted is gone at once
+      else expect(s.mult).toBeCloseTo(Math.max(last * (1 - F.fallCapPerMonth / dpm), Math.min(last * (1 + F.growthCapPerMonth / dpm), wanted)), 12);
+      // From then on the growth cap holds it, as without the opening.
+      fleet(w, c, 200);
+      for (const t of w.trucksByCompany.get(c.id)!.slice(150)) noteHaul(w, t, ALL.freight.workingTrucks.barMiles);
+      day(w, N);
+      expect(w.freightFollow!.counted).toBe(250);
+      expect(w.freightFollow!.mult).toBeCloseTo(s.mult * (1 + F.growthCapPerMonth / dpm), 12);
+    }
+  });
+
+  it("only the multiplier reads the opening's count: the working weights and the map's window are as without it", () => {
+    const cfg = (on: boolean) => applyLevers(ALL, { "freight.followTrucks.opening.enabled": on, "freight.openMap.trucksPerHub": 10 });
+    const run = (on: boolean) => {
+      const w = world(cfg(on));
+      trucks(w, 44); // 11 a start hub's worth, none hauling: over 10 only if counted by service
+      const seen: number[][] = [];
+      for (let d = 0; d < M.windowDays + 2; d++) {
+        day(w, d);
+        seen.push([countedTrucks(w), w.openMap!.open.filter(Boolean).length, w.openMap!.hist.length]);
+      }
+      return { seen, weights: w.workTrucks!.weight, mult: w.freightFollow!.mult };
+    };
+    const off = run(false);
+    const on = run(true);
+    expect(on.seen).toEqual(off.seen);
+    expect(on.weights).toEqual(off.weights);
+    expect(off.seen.at(-1)![1]).toBe(M.start.length); // no city opened on trucks that never hauled
+  });
+
+  it("a world restored during the opening steps on as the straight run", () => {
+    const cfg = applyLevers(OPEN, { "freight.openMap.trucksPerHub": 3, "freight.openMap.windowDays": 3 });
+    const w = createWorld({ cfg, net, feeds: neutralFeeds, seed: 20_261_223 });
+    populate(w, { freeOwnerOperators: 16, fleets: 2, brokers: 0, homes: M.start });
+    for (let h = 0; h < 3 * 24; h++) stepHour(w, ruleBotHook);
+    const enc = (x: World) => encodeWorld(x, botState(x));
+    const { w: r, extras } = decodeWorld(enc(w), { cfg: w.cfg, net: w.net, feeds: w.feeds });
+    restoreBotState(r, extras as BotState);
+    for (let d = 1; d <= 2; d++) {
+      for (let h = 0; h < 24; h++) {
+        stepHour(w, ruleBotHook);
+        stepHour(r, ruleBotHook);
+      }
+      expect(enc(r)).toBe(enc(w));
+    }
+    expect(w.freightFollow!.counted).toBe(followCounted(w, w.freightFollow!.day));
+  }, 120_000);
 });
 
 describe("the map opens city by city", () => {

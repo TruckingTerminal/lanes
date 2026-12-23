@@ -22,6 +22,12 @@
  * lever, ...) can put the loads under minLoadsDay, a city that opens adds its loads to `base` at once, and a move of the
  * volume dial or the player-base scale reaches the loads at once and is worked back at the caps' pace.
  *
+ * opening (freight.followTrucks.opening, off by default): for each of a world's first `days` game days the counted
+ * trucks are every company truck in service, each counting 1 from its first day (followCounted), and the multiplier takes
+ * the wanted one with no growth cap (the fall cap and the floor as above). On the first day after them the count is the
+ * working weights again and the multiplier falls at once to the wanted one where that is lower; from then on the caps
+ * hold it. Only this multiplier reads the opening's count; the working weights and their other readers are unchanged.
+ *
  * State: World.freightFollow, made on the first daily step with the switch on. Nothing is drawn from any world stream.
  * With the switch off the factor is 1 at every open hub and nothing is written.
  */
@@ -73,17 +79,44 @@ export function followTarget(w: World, day: number): number {
   return Math.max(k.band[0], Math.min(k.band[1], k.perTruckDay * swing));
 }
 
+/**
+ * freight.followTrucks.opening: the opening's length in game days (0 with it off). Its days are the world's days 0 to
+ * days - 1; the multiplier set at the end of `day` is for day + 1.
+ */
+export function followOpeningDays(w: World): number {
+  const o = w.cfg.freight.followTrucks?.opening;
+  return followTrucksOn(w) && o?.enabled === true ? Math.max(0, o.days) : 0;
+}
+
+/** Whether the multiplier for the day after `day` is an opening day's (freight.followTrucks.opening). */
+export const followOpening = (w: World, day: number): boolean => day + 1 < followOpeningDays(w);
+
+/**
+ * The trucks the multiplier for the day after `day` counts: during the opening every company truck in service, each 1
+ * (none retired, parked, listed or of no company); otherwise countedTrucks, by the working weights.
+ */
+export function followCounted(w: World, day: number): number {
+  if (!followOpening(w, day)) return countedTrucks(w);
+  let n = 0;
+  for (const t of w.trucks) if (t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed") n++;
+  return n;
+}
+
 /** Daily (step.ts): the multiplier for the day to come. */
 export function dailyFollowTrucks(w: World, day: number): void {
   if (!followTrucksOn(w)) return;
   const k = w.cfg.freight.followTrucks;
-  const counted = countedTrucks(w);
+  const counted = followCounted(w, day);
   const base = loadsAtOne(w);
   const target = followTarget(w, day);
   const floor = base > 0 ? k.minLoadsDay / base : 0;
   const wanted = base > 0 ? (target * counted) / base : 0;
   const dpm = w.cfg.time.daysPerMonth;
   const s = w.freightFollow;
-  const m = s ? Math.max(s.mult * (1 - k.fallCapPerMonth / dpm), Math.min(s.mult * (1 + k.growthCapPerMonth / dpm), wanted)) : wanted;
+  // opening: no growth cap while it runs; on its first day after, down to the wanted one at once where that is lower.
+  const opening = followOpening(w, day);
+  const after = !opening && followOpeningDays(w) > 0 && day + 1 === followOpeningDays(w);
+  const up = opening ? wanted : Math.min(s ? s.mult * (1 + k.growthCapPerMonth / dpm) : wanted, wanted);
+  const m = !s ? wanted : after && wanted < s.mult ? wanted : Math.max(s.mult * (1 - k.fallCapPerMonth / dpm), up);
   w.freightFollow = { mult: Math.max(floor, m), day, counted, base, target };
 }
