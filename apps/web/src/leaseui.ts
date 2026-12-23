@@ -20,6 +20,14 @@ const WEEKS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 const weeksOfRent = (n: number): string => (n === 1 ? "a week's rent" : `${WEEKS[n] ?? n} weeks' rent`);
 
 /** Offering: the most a week's rent may be for this tractor (offerLease), in whole FD, with its value and the share. */
+/**
+ * Page batch P85a, item 5: the minimum term an offer to lease a truck out asks, in weeks. The engine keeps the order's own
+ * figure on the offer (playerLeases.ts offerLease: LeaseOffer.minWeeks, held to 1..assets.playerLeases.maxMinWeeks) and
+ * holds the lessee to it (takeLease: leaseMinUntilDay); the order and its words both read this one figure.
+ */
+const OFFER_MIN_WEEKS = 4;
+export const offerMinWeeks = (w: World): number => Math.max(1, Math.min(OFFER_MIN_WEEKS, w.cfg.assets.playerLeases.maxMinWeeks));
+
 export function leaseRentCap(w: World, c: Company, t: Truck): { capFd: number; valueFd: number; line: string } | null {
   if (!binds(w, c)) return null;
   const k = w.cfg.assets.playerLeases;

@@ -47,7 +47,8 @@ export const PEOPLE = {
   raiseDoes: (name: string, word: string) => `Raises ${name}'s pay. Their mood heads for ${word} over the next weeks.`,
   raiseVerb: "Raise pay",
   raiseItem: (name: string) => name,
-  raiseCost: (week: string) => `+${week} FD a week`,
+  // Page batch P85a, item 7: a driver's week with its miles (finance.ts driverWeekMiles), else null.
+  raiseCost: (week: string, mi: string | null = null) => `+${week} FD a week${mi ? ` at ${mi} miles` : ""}`,
   raised: "Pay raised",
   matchTo: (pay: string) => `Match ${pay}`,
   keepTo: (pay: string) => `Pay ${pay} to keep them`,

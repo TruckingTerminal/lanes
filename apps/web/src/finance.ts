@@ -46,6 +46,12 @@ import { fd, fdFull, shortDate } from "./format.js";
 
 /** UX's proposed `ui.finance.milesPerMonth`: a month's driving for one truck. A client constant until the economy signs it off. */
 export const MILES_PER_MONTH = 12_000;
+/**
+ * Page batch P85a, item 7: the miles a week a driver's shown weekly pay is worked from (a month's MILES_PER_MONTH over the
+ * month's weeks), said beside it, so it doesn't read against severance and the sign-on bonus, which the engine works from
+ * labor.hiring.milesPerWeek (labor.ts severance, signOnBonus).
+ */
+export const driverWeekMiles = (cfg: { time: { daysPerMonth: number } }): number => Math.round((MILES_PER_MONTH * 7) / cfg.time.daysPerMonth);
 /** The share of those miles driven loaded (the rest empty to the next pickup), for the same arithmetic. */
 const LOADED_SHARE = 0.85;
 

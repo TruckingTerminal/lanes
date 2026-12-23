@@ -45,7 +45,8 @@ export const CONFIRM = {
   sellRisk: "It earns nothing while it's listed and parked.",
   /** UX's line 1 for a hire (player2-ux.md section 1): the wage, a week. */
   hireCost: (fd: string) => `${fd} FD a week`,
-  hire: (name: string, fd: string) => `Hires ${name}: paid by the mile, about ${fd} FD a week.`,
+  // Page batch P85a, item 7: with the miles the week is worked from (finance.ts driverWeekMiles).
+  hire: (name: string, fd: string, mi: string) => `Hires ${name}: paid by the mile, about ${fd} FD a week at ${mi} miles.`,
   hireRisk: (fd: string) => `That's more than your company kept last week: ${fd} FD.`,
   /** UX's line 1 for a contract (player2-ux.md section 1). */
   contractCost: (n: number, rate: string, days: number) => `${n} loads a week at ${rate}/mi for ${days} days`,
@@ -467,6 +468,8 @@ export const BOARD = {
 
 export const LOAD = {
   back: "Loads",
+  // Page batch P85a, item 11: a hot load's mark (Load.hot > 0), on the laptop's table, the phone's cards and the sheet.
+  hot: "Hot load",
   route: "Route",
   pickUp: "Pick up",
   deliverBy: "Deliver by",
@@ -1179,7 +1182,9 @@ export const IULIIA_SAY: Record<string, readonly string[]> = {
   "load:withdraw": ["Withdrawn. Changing your mind before the round is allowed. After is called a lesson."],
   "result:won": ["Won. Good price, or good luck? Compare it with what it usually clears near.", "Won. Enjoy it for one minute, then plan the reload."],
   "result:lost": ["Lost. If they went under your break-even, let them have it.", "Lost by cents. Next round, read \"usually clears near\" first."],
-  "result:nobody": ["Nobody bid. The shipper will raise the rate before you lower yours."],
+  // Page batch P85a, item 4: said when a bid by hand didn't win and nobody else did (board.ts lostBid, winningRate null):
+  // the player did bid, so not "Nobody bid".
+  "result:nobody": ["Nobody took it this round. The shipper will raise the rate before you lower yours."],
   // Money.
   "money:first": ["The ledger never lies. It only waits for you to read it.", "Cash first, then what's owed, then what you wish were owed.", "Read this page weekly, like an executive, with tea."],
   "money:invoice": ["Your first invoice. It lands on its due day; plan as if it might not."],

@@ -53,7 +53,7 @@ const SUMMARY: Record<string, string> = {
   booknow: "What a book-now price is, how a poster sets it, and when to take it instead of bidding.",
   fuel: "How the diesel price is set, how your fuel bill is worked out, and what the fuel surcharge pays back.",
   seasons: "How each market's freight season builds, peaks, falls and goes quiet over the year.",
-  brokers: "How AI brokers take freight on contract and repost it, and what that means for the rate you see.",
+  brokers: "How brokers take freight on contract and repost it, and what that means for the rate you see.",
   reload: "Why freight into some markets pays well and freight out pays badly, and how easily a truck finds its next load.",
   board: "How the load board works: book a load at its posted price at once, or bid for more and wait for the round.",
   cycle: "How national freight demand runs in booms and busts, and what keeps the money in the game steady.",

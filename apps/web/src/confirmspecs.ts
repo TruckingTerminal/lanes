@@ -142,7 +142,7 @@ export function sellsFor(bookFd: number): string {
 }
 
 /** A hire: a driver by the mile, a dispatcher or manager on a weekly wage (QA's 0.25.3 replay: "paid by the mile" for a dispatcher). */
-export const hire = (name: string, weeklyFd: number, keptFd: number, perMile = true): Lines => ({ does: perMile ? CONFIRM.hire(name, fdFull(weeklyFd)) : FIXES.hireWeekly(name, fdFull(weeklyFd)), risk: CONFIRM.hireRisk(fdFull(keptFd)) });
+export const hire = (name: string, weeklyFd: number, keptFd: number, perMile = true, weekMi = ""): Lines => ({ does: perMile ? CONFIRM.hire(name, fdFull(weeklyFd), weekMi) : FIXES.hireWeekly(name, fdFull(weeklyFd)), risk: CONFIRM.hireRisk(fdFull(keptFd)) });
 
 /**
  * What the company kept in a week lately: last month's result over its weeks, else its result so far over its weeks

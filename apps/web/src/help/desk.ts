@@ -166,6 +166,9 @@ export const HELP_DESK = {
   "board.newLoads": "Lets in the loads that came while you looked. They wait here so the list never jumps under your finger.",
   "board.widen": "Clears your filters, to show every load the truck can reach.",
   "board.more": "Shows more loads further down the list.",
+  // Page batch P85a, item 11: a hot load's mark (ui/panels/Loads.tsx HotMark). Its premium and deadline: freight.ts makeHot,
+  // windows.ts; who may make it legally: standingOrders.ts canMakeHot (a team).
+  "board.hot": "A rush load: it pays a premium for a tight deadline. A truck with a team, two drivers taking turns, can make it legally.",
   "board.card": "Opens this load: the route, the money in full, the shipper, and Book now or a bid at the bottom.",
   "board.bidOut": "Opens the load you bid on, to change the bid or take it back before the round.",
   "board.takeBack": "Withdraws your bid before the round. No fee; the load stays on the board for anyone, you included.",

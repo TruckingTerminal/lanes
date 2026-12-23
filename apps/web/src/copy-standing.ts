@@ -264,7 +264,18 @@ export const CONTRACT_UX = {
   how: "How contracts work",
   short: (fd: string) => `${fd} FD more for the stake`,
   // Page batch P84, part 2 (f): a sales rep is hired on Staff, under Managers (labor.ts offerStaff).
-  needRep: (each: number, pay: string) => `Contract offers need a sales rep on staff: hire one on Staff, under Managers. Each carries ${each}, from ${pay} FD a week.`,
+  // Page batch P85a, item 1: while Staff is shut (tabs.ts, its teaser's `open`), it says when Staff opens (`opens`).
+  needRep: (each: number, pay: string, opens: string | null = null) =>
+    opens === null
+      ? `Contract offers need a sales rep on staff: hire one on Staff, under Managers. Each carries ${each}, from ${pay} FD a week.`
+      : `Contract offers need a sales rep on staff, hired on Staff, under Managers. Staff opens ${opens}. Each rep carries ${each}, from ${pay} FD a week.`,
   staff: "Staff",
+  // Page batch P85a, item 2: whether the company's dispatcher signs offers itself (its contracts order's acceptOffers,
+  // contracts.ts weeklyContracts). A person's starts with it off (game.ts PLAYER_DISPATCHER_ORDERS); the tick is the
+  // Contracts box under More rules on the Truck tab's dispatcher card (ui/panels/Dispatcher.tsx).
+  dispatcherTakes: (on: boolean) =>
+    on
+      ? "Your dispatcher signs offers that fit as they come. To sign them yourself, untick Contracts under More rules on the Your dispatcher card, on the Truck tab."
+      : "Your dispatcher signs no offer for you: you sign each one here. To let it, tick Contracts under More rules on the Your dispatcher card, on the Truck tab.",
   none: "Contract offers go each week to local carriers with a good record, and first to those a market's shippers rank Core.",
 };

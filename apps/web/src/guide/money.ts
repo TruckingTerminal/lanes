@@ -93,7 +93,10 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
           ? [`As the wind-up starts, the lease's deposit comes back into cash and invoices owed to you by shippers, or by your own other company, are paid at once: both go to your debts. Invoices other companies owe you are paid on their due day.`]
           : []),
         `A judgment bigger than the company can pay winds it up the same way.`,
-        ...(cfg.insolvency.windUpNpcFleets === true ? [`An AI fleet that goes broke closes for good. It doesn't start over.`] : []),
+        // Page batch P85a, item 12: insolvency.windUpNpcFleets winds up the opening's NPC fleets (population.ts npcFleet); with
+        // population.humansOnly the game opens none (game.ts openingPopulation: fleets 0; a test world's stand-ins are
+        // one-truck owner-operators), so there is no such fleet to say anything of.
+        ...(cfg.insolvency.windUpNpcFleets === true && cfg.population.humansOnly?.enabled !== true ? [`An AI fleet that goes broke closes for good. It doesn't start over.`] : []),
         cfg.insolvency.windUpSettlesFully === true
           ? `Then you start over on the NPC lease with whatever cash is left, no grant. Invoices other companies still owe you, not yet due, go to the factor and pay you nothing. ${cfg.insolvency.paysFromHoldings === true ? "Bills you held back for others are paid as far as your cash goes and the rest is lost to them; what others held back for you is lost. " : ""}The rest of your debts are written off, the lease's deposit starts again from nothing, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`
           : `Then you start over on the NPC lease with whatever is left, no grant. Debts are written off, your reputation starts fresh, and any airdrop not yet unlocked is forfeited.`,

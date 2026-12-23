@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { layerOpen, managersOf } from "@lanes/engine";
 import { CAPS } from "../copy.js";
+import { help } from "../helplines.js";
 import { fleetCaps } from "../figures.js";
 import { layerDay } from "../tabs.js";
 import { me, S, useData } from "../state.js";
@@ -27,5 +28,5 @@ export function CapsLine(): JSX.Element | null {
   ]
     .filter(Boolean)
     .join(" ");
-  return <p class={k.running >= k.cap ? "small warn" : "muted small"}>{CAPS.line(k.cap, CAPS.binding[k.binding.kind](k.binding.n), others)}</p>;
+  return <p class={k.running >= k.cap ? "small warn capsline" : "muted small capsline"} {...help("caps.line")}>{CAPS.line(k.cap, CAPS.binding[k.binding.kind](k.binding.n), others)}</p>;
 }

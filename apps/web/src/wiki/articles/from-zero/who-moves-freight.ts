@@ -10,6 +10,10 @@ export default (cfg: EconomyConfig) => {
   const deposit = L.byValue.depositShare * starterValue;
   const brokered = cfg.freight.npcBrokerOnlyShare;
   const entry = cfg.brokerRisk.entry;
+  // Page batch P85a, item 12: with population.humansOnly the game runs no company in the shared world, and a test world
+  // holds only its one-truck stand-in carriers (game.ts openingPopulation: no fleets, no brokers; broker entry founds none).
+  const ho = cfg.population.humansOnly?.enabled === true;
+  const standIns = cfg.population.humansOnly.standIns;
   const [dLo, dHi] = cfg.labor.driver.payPerMile;
   const [sLo, sHi] = cfg.labor.dispatcher.span;
   // The worked example: one load on the lessor's truck, at the lane's base rate.
@@ -42,8 +46,8 @@ export default (cfg: EconomyConfig) => {
         [
           [term("shipper", "Shipper"), "Owns the goods and pays to have them moved.", "The towns and metros under each market (computer-run), and later any company that buys a facility."],
           [term("receiver", "Receiver"), "Takes delivery at the other end and signs for the goods.", "The town at the load's far end. It keeps dock hours and signs off the delivery."],
-          [term("broker", "Broker"), "Takes the shipper's load and finds a carrier for it, keeping the difference.", "AI brokers, and later players who open a brokerage."],
-          [term("carrier", "Carrier"), "The trucking company: runs the trucks, hires the drivers, hauls the loads.", "You, the AI carriers and every other player."],
+          [term("broker", "Broker"), "Takes the shipper's load and finds a carrier for it, keeping the difference.", ho ? "Players who open a brokerage. The game runs none." : "AI brokers, and later players who open a brokerage."],
+          [term("carrier", "Carrier"), "The trucking company: runs the trucks, hires the drivers, hauls the loads.", ho ? `You and every other player; in a test world, ${num(standIns)} one-truck stand-ins the game runs.` : "You, the AI carriers and every other player."],
           [term("owner-operator", "Owner-operator"), "A driver who runs their own one-truck business.", "How every player starts."],
           [term("lessor", "Lessor"), "Rents trucks to carriers and drivers.", "The NPC lessor that lends you your first truck."],
           [term("dispatcher", "Dispatcher"), "Finds the next load for each truck and plans its days.", "You, at first. Later, hired dispatchers."],
@@ -64,8 +68,10 @@ export default (cfg: EconomyConfig) => {
       p(`In LANES the shippers and receivers are the towns and metros under each market, run by the game. A load shows the shipper's town and the receiver's town, and the truck drives the real roads between them. The game decides what each town makes and buys, and when, so freight follows the map and the calendar. Later in a company's life it can buy a facility and become a shipper itself (${link("facilities", "becoming a shipper")}).`),
       h2("Brokers"),
       p(`A ${term("broker")} owns no trucks. It holds the shipper's relationship and a phone book of carriers. The shipper pays the broker; the broker pays the carrier; the broker keeps what's in between. In the United States a broker needs its own operating licence and has to post a bond, a guarantee that carriers get paid even if the broker doesn't.`),
-      p(`In LANES, about ${pct(brokered)} of the freight the computer-run shippers post goes through AI brokers first. A broker takes it at a contract rate that trails the open market by about ${days(cfg.brokerRisk.contractLagDays)}, then reposts it on the board for carriers. When the market spikes, brokers can end up paying carriers more than their contracts bring in; when it slides, the contracts pad their margin. Now and then a shipper doesn't pay its broker (about ${pct(cfg.brokerRisk.defaultRate)} of brokered loads in a normal market, more in a slump). The broker still pays its carrier.`),
-      ...(entry?.enabled
+      p(`In LANES, about ${pct(brokered)} of the freight the computer-run shippers post goes through ${ho ? "the brokerages players run" : "AI brokers"} first${ho ? ", and with none to take it, it stays on the board as the shipper's own" : ""}. A broker takes it at a contract rate that trails the open market by about ${days(cfg.brokerRisk.contractLagDays)}, then reposts it on the board for carriers. When the market spikes, brokers can end up paying carriers more than their contracts bring in; when it slides, the contracts pad their margin. Now and then a shipper doesn't pay its broker (about ${pct(cfg.brokerRisk.defaultRate)} of brokered loads in a normal market, more in a slump). The broker still pays its carrier.`),
+      ...(entry?.enabled && ho
+        ? [p(`The game founds no brokerage of its own: every broker on the board is a player's. Players can open a brokerage of their own once that part of the game opens (${link("your-brokerage", "your brokerage")}).`)]
+        : entry?.enabled
         ? [p(`The brokers' market renews itself. When brokered freight per broker runs well over its early level and the brokers' margins are healthy, a new AI brokerage is founded, and it opens ${days(entry.lagDays)} later. Its loads say "New broker" for its first ${days(entry.newLabelDays)}. Players can open a brokerage of their own once that part of the game opens (${link("your-brokerage", "your brokerage")}).`)]
         : []),
       p(`Brokers choose which carriers they'll load. A new company is not on every broker's list on day one: ${link("vetting", "vetting")} explains who loads whom.`),
@@ -90,8 +96,8 @@ export default (cfg: EconomyConfig) => {
       p(`At the start of LANES you are both. You drive the one truck and you dispatch it, by hand or with standing rules your dispatcher follows. Your own pay as a driver is a draw of ${perMile(cfg.labor.owner.driverPayPerMile)}, counted in every cost so you never bid your own labor away. As you grow you hire drivers (the market pays them from about ${perMile(dLo)} for a rookie to ${perMile(dHi)} for the best, before the wage index moves it) and, past ${num(cfg.labor.owner.span)} trucks, dispatchers, each able to run ${sLo === sHi ? `up to ${num(sLo)}` : `${num(sLo)} to ${num(sHi)}`} trucks. ${link("drivers-and-dispatchers", "Drivers and dispatchers")} has their side of the story.`),
       h2("Who else is out there"),
       list([
-        `<b>AI carriers</b> bid against you for the same loads, from one-truck operators to fleets.`,
-        `<b>AI brokers</b> post about ${pct(brokered)} of the computer-run shippers' freight, as above.`,
+        ho ? `<b>Stand-ins</b>: in a test world, ${num(standIns)} one-truck carriers the game runs bid against you, standing in for other players. The shared world has none.` : `<b>AI carriers</b> bid against you for the same loads, from one-truck operators to fleets.`,
+        ho ? `<b>Players' brokerages</b> are offered about ${pct(brokered)} of the computer-run shippers' freight first, as above.` : `<b>AI brokers</b> post about ${pct(brokered)} of the computer-run shippers' freight, as above.`,
         `<b>The lessor</b>, the <b>dealer</b> and its <b>used lot</b>, the <b>lender</b> behind purchase loans, the <b>insurer</b> and the <b>factor</b> that buys invoices: the businesses that keep the market's lights on.`,
         `<b>Other players</b>, every one of them in the same shared world.`,
       ]),

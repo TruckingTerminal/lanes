@@ -23,7 +23,7 @@ import {
 } from "@lanes/engine";
 import { dateLabel, fd, pct, TRAILER_NAME, fdFull } from "../../format.js";
 import { act, me, myTrucks, order, ownerOf, S, setTab, toast, truckNo, useData } from "../../state.js";
-import { leaseBackCost, leaseBackShortLine, leaseRentCap } from "../../leaseui.js";
+import { leaseBackCost, leaseBackShortLine, leaseRentCap, offerMinWeeks } from "../../leaseui.js";
 import { Btn, Card, Kv, Num } from "../bits.js";
 import { help } from "../../helplines.js";
 import { confirmAct } from "../Confirm.js";
@@ -166,12 +166,14 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
             help="yard.offerLease"
             shut={held}
             disabled={held !== null}
-            onClick={() =>
-              void order({ type: "offer_lease", truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: 4 }, "Offered for lease: 4 weeks minimum").then((r) => {
+            onClick={() => {
+              // Page batch P85a, item 5: the term the order asks, said from the order itself (leaseui.ts offerMinWeeks).
+              const a = { type: "offer_lease" as const, truckId: t.id, weeklyFd: num(`lease-${t.id}`), minWeeks: offerMinWeeks(w) };
+              void order(a, PENDING.leaseOffered(a.minWeeks)).then((r) => {
                 setLeaseNote(r.ok ? null : r.reason);
-                if (r.ok) toast("Offered for lease: 4 weeks minimum");
-              })
-            }
+                if (r.ok) toast(PENDING.leaseOffered(a.minWeeks));
+              });
+            }}
           >
             Offer for lease /wk
           </Btn>
