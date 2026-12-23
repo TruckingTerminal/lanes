@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, table, term, timeline } from "../../kit.js";
+import { article, enginePay, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, table, term, timeline } from "../../kit.js";
 
 /**
  * F2, getting paid (outline: E receivables; C token.payment; P Finance, CashNow; G paid). receivables.ts bill as the live
@@ -16,9 +16,10 @@ export default (cfg: EconomyConfig) => {
   const fee = cfg.token.settlementFee;
   const lease = cfg.costs.npcLeaseShareOfGross;
   const realH = cfg.time.realHoursPerGameDayLive;
-  // The example's load: a day's legal drive at the nominal pace and the base rate.
+  // The example's load: a day's legal drive at the nominal pace, at an even market's reference in a new world, as the
+  // engine prices it (kit.ts enginePay).
   const miles = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
-  const pay = miles * cfg.rates.baseRatePerMile;
+  const pay = miles * enginePay(cfg).board({ miles }).ref;
   const rateAt = (n: number): number => {
     const pts = c.rateByTrucks;
     if (n <= pts[0]![0]) return pts[0]![1];
@@ -116,7 +117,7 @@ export default (cfg: EconomyConfig) => {
       p(`Waiting costs nothing on a shipper's own freight: the shippers the world runs pay every invoice in full on its day.`),
 
       h2("A load, four ways"),
-      p(`One load, a day's drive (${num(miles)} miles) at the base rate, on a truck you own:`),
+      p(`One load, a day's drive (${num(miles)} miles) out of an even market in a new world, on a truck you own:`),
       example({
         title: `${fd(pay)} of pay`,
         lines: [

@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, example, fd, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, steps, table, term, timeline } from "../../kit.js";
+import { article, clock, enginePay, example, fd, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, steps, table, term, timeline } from "../../kit.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** A minute counted from a Monday's midnight, as "Tuesday 07:00". */
@@ -34,7 +34,9 @@ export default (cfg: EconomyConfig) => {
   const deliverMin = closeMin + (transitH + goodsH) * 60;
   const lastStart = closeMin - k.urgencyRounds * (1440 / rounds.length);
   const miles = driveH * cfg.hos.avgMph;
-  const pay = miles * cfg.rates.baseRatePerMile;
+  // Its pay: an even market's reference in a new world, as the engine prices it (kit.ts enginePay).
+  const rate = enginePay(cfg).board({ miles }).ref;
+  const pay = miles * rate;
 
   return article({
     id: "delivery-windows",
@@ -99,9 +101,9 @@ export default (cfg: EconomyConfig) => {
       h2("What a broken promise costs"),
       p(`Every claim is a share of the load's pay as you booked it, paid to whoever posted the load (a release's goes nowhere: the load is simply back on the board). Each one is also a mark on your record, which lowers your reputation and your ${term("standing")} with that market.${k.claimsInFull ? ` A claim is paid in full like any bill, even if it takes your cash below zero.` : ""}`),
       example({
-        title: `Claims on the example load, at the base rate`,
+        title: `Claims on the example load, out of an even market in a new world`,
         lines: [
-          { say: `${mi(miles)} at ${num(cfg.rates.baseRatePerMile, 2)} FD a mile`, fig: fd(pay) },
+          { say: `${mi(miles)} at ${num(rate, 2)} FD a mile`, fig: fd(pay) },
           { say: `Released before its last ${num(lastDays)} days (${pct(k.cancelClaimShare.early)})`, fig: fd(pay * k.cancelClaimShare.early) },
           { say: `Released in its last ${num(lastDays)} days (${pct(k.cancelClaimShare.urgent)})`, fig: fd(pay * k.cancelClaimShare.urgent) },
           { say: `A no-show (${pct(k.noShowClaimShare)})`, fig: fd(pay * k.noShowClaimShare) },

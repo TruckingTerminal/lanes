@@ -1,13 +1,15 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, example, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, stack, steps, table, term, timeline } from "../../kit.js";
+import { article, clock, enginePay, example, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, stack, steps, table, term, timeline } from "../../kit.js";
 
 /** M3: bidding: the score, the round, the ceiling, hand bids, the bid rail and the results. */
 export default (cfg: EconomyConfig) => {
   const b = cfg.board;
   const sw = b.scoreWeights;
   const [r1, r2] = cfg.time.boardRoundHours;
-  const ref = cfg.rates.baseRatePerMile;
-  const ceiling = ref * cfg.rates.npcCeilingMarkup;
+  // The example load: a day's drive out of an even market, priced as the engine prices it in a new world (kit.ts enginePay).
+  const load = enginePay(cfg).board({ miles: cfg.hos.drivingHoursPerDay * cfg.hos.avgMph });
+  const ref = load.ref;
+  const ceiling = load.ceiling;
   const hb = cfg.homeBase;
   // A new company's reputation (reputation.ts): every part clean, no experience yet; a seasoned rival's: clean, experienced.
   const three = cfg.reputation.threeParts;
@@ -70,7 +72,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: "Two bids on one load",
         lines: [
-          { say: `Ceiling on the load`, fig: perMile(ceiling) },
+          { say: `Ceiling on the load: a day's drive out of an even market, in a new world`, fig: perMile(ceiling) },
           { say: `<b>You</b>: bid ${perMile(youRate)}, new company (reputation ${num(newRep, 3)}), ${mi(youDh)} away, near home`, fig: "" },
           { say: `Price · reputation · empty miles · home`, fig: `${pts(you.price)} + ${pts(you.rep)} + ${pts(you.dh)} + ${pts(you.home)}` },
           { say: `Your score`, fig: pts(total(you)), op: "=" },

@@ -1,4 +1,5 @@
-import type { EconomyConfig } from "@lanes/config";
+import type { EconomyConfig, Equipment } from "@lanes/config";
+import { newEmissionState, openBookNow, reserveFactor, type World } from "@lanes/engine";
 import { guidePages } from "../guide.js";
 import type { SectionId } from "./sections.js";
 
@@ -161,6 +162,74 @@ export const days = (x: number): string => `${num(x)} day${Math.round(x) === 1 ?
 export const gal = (x: number, digits = 0): string => `${num(x, digits)} gal`;
 /** An hour of the day on the game's 24-hour clock: clock(6) "06:00"; clock(13.5) "13:30". */
 export const clock = (h: number): string => `${String(Math.floor(h) % 24).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+
+// --- What the engine pays ----------------------------------------------------------------------------------------------
+
+/** What the engine pays a loaded mile, at the settings a player meets, in a new world: enginePay(cfg) gives these. */
+export interface EnginePay {
+  /**
+   * The rate level a new world opens with: the three dials freight.ts generateRoundFreight multiplies every NPC
+   * reference by (its `rf`), each at a new world's start. The reserve factor as the engine's reserveFactor reads it with
+   * the Reserve at its genesis allocation; the balance dial at rateStabilizer.start (world.ts); the emission cap's rate
+   * lever as newEmissionState opens it. The dials move as the world runs.
+   */
+  level: number;
+  /**
+   * A shipper's own load on the board (freight.ts refRate, newLoad, openBookNow): the reference, the ceiling and Book now
+   * as it opens. `ratio`, the origin's loads a truck (1, an even market); `reload`, the destination's reload factor (1, an
+   * average city). Fuel at its base price (no surcharge); the weather, the season and the lane's tolls, hills, theft and
+   * exit at their middle. `base`, the reference before the dials.
+   */
+  board(o: { miles: number; ratio?: number; eq?: Equipment; reload?: number }): { base: number; ref: number; ceiling: number; bookNow: number };
+  /**
+   * A shipper's contract (contracts.ts contractRate): the lane's base, the emission cap's rate lever (the reserve factor
+   * and the balance dial don't reach it), the trailing contract level (`level`: 1 when the market it trails was even),
+   * the trailer, the destination's reload and contracts.rateVsIndex. A sales rep's premium is the offer's, on top.
+   */
+  contract(o: { miles: number; level?: number; eq?: Equipment; reload?: number }): number;
+  /**
+   * The loads a truck at which the board's reference reaches a contract signed when the market was even: under it the
+   * contract pays more, over it the board does (any lane and trailer: both carry the same base, trailer and reload). Null
+   * when the ratio's clamp keeps one above the other at every ratio.
+   */
+  boardMeetsContractAt: number | null;
+}
+
+const enginePays = new WeakMap<EconomyConfig, EnginePay>();
+
+/** What the engine pays, in a new world (EnginePay). Every rate, pay or revenue figure in an article comes from here. */
+export function enginePay(cfg: EconomyConfig): EnginePay {
+  const known = enginePays.get(cfg);
+  if (known) return known;
+  const circ = cfg.token.circular;
+  const genesis = { cfg, ledger: { reserve: () => circ.capFd * circ.shares.reserve } } as unknown as World;
+  const balance = circ.enabled && circ.rateStabilizer.enabled ? circ.rateStabilizer.start : 1;
+  const emission = newEmissionState(cfg, 0).rateMult;
+  const level = reserveFactor(genesis) * balance * emission;
+  const win = cfg.windows;
+  const ex = win?.enabled ? win.ratioExponent : cfg.rates.ratioExponent;
+  const [lo, top] = cfg.rates.ratioClamp;
+  const hi = win?.enabled ? (win.ratioClampTop ?? top) : top;
+  const lift = (ratio: number) => Math.pow(Math.min(hi, Math.max(lo, ratio)), ex);
+  // A lane's base rate a loaded mile (data lanes.ts): the base rate plus the short-haul bonus spread over the miles.
+  const lane = (miles: number) => cfg.rates.baseRatePerMile + cfg.rates.shortHaulBonus / miles;
+  const contractLevel = emission * cfg.contracts.rateVsIndex;
+  const meets = Math.pow(contractLevel / level, 1 / ex);
+  const pay: EnginePay = {
+    level,
+    board(o) {
+      const ratio = o.ratio ?? 1;
+      const base = lane(o.miles) * lift(ratio) * cfg.rates.equipmentPremium[o.eq ?? "van"] * (o.reload ?? 1);
+      const ref = base * level;
+      const ceiling = ref * cfg.rates.npcCeilingMarkup;
+      return { base, ref, ceiling, bookNow: openBookNow({ cfg } as unknown as World, ref, ceiling, ratio) };
+    },
+    contract: (o) => lane(o.miles) * contractLevel * (o.level ?? 1) * cfg.rates.equipmentPremium[o.eq ?? "van"] * (o.reload ?? 1),
+    boardMeetsContractAt: meets >= lo && meets <= hi ? meets : null,
+  };
+  enginePays.set(cfg, pay);
+  return pay;
+}
 
 // --- The Guide ---------------------------------------------------------------------------------------------------------
 

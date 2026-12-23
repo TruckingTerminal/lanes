@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+import { article, bars, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** Z3. Rate per mile, linehaul, surcharge, accessorials, spot and contract, tightness; and how LANES builds a posted rate. */
 export default (cfg: EconomyConfig) => {
@@ -11,26 +11,23 @@ export default (cfg: EconomyConfig) => {
   const [ratioLo, baseTop] = r.ratioClamp;
   const ratioHi = win.enabled ? (win.ratioClampTop ?? baseTop) : baseTop;
   const tight = (ratio: number) => Math.pow(Math.min(ratioHi, Math.max(ratioLo, ratio)), ex);
-  const bookShare = (ratio: number) => {
-    const pts = cfg.bookNow.openAtRatio;
-    if (ratio <= pts[0]![0]) return pts[0]![1];
-    for (let i = 1; i < pts.length; i++) {
-      const [r0, s0] = pts[i - 1]!;
-      const [r1, s1] = pts[i]!;
-      if (ratio <= r1) return s0 + ((s1 - s0) * (ratio - r0)) / (r1 - r0);
-    }
-    return pts[pts.length - 1]![1];
-  };
-  // The example: a dry van load out of a balanced market, everything else neutral.
+  // The example: a dry van load out of a balanced market, everything else neutral, priced as the engine prices it in a
+  // new world (kit.ts enginePay: the dials at their start).
   const MI = 500;
+  const level = enginePay(cfg).level;
   const lane = r.baseRatePerMile + r.shortHaulBonus / MI;
-  const ref1 = lane * tight(1);
-  const ceil1 = ref1 * r.npcCeilingMarkup;
-  const book1 = Math.min(ceil1, ref1 * bookShare(1));
+  const even = enginePay(cfg).board({ miles: MI });
+  const ref1 = even.ref;
+  const ceil1 = even.ceiling;
+  const book1 = even.bookNow;
   const TIGHT = 2;
-  const ref2 = lane * tight(TIGHT);
-  const book2 = Math.min(ref2 * r.npcCeilingMarkup, ref2 * bookShare(TIGHT));
-  const reefer = ref1 * r.equipmentPremium.reefer;
+  const tightPay = enginePay(cfg).board({ miles: MI, ratio: TIGHT });
+  const ref2 = tightPay.ref;
+  const book2 = tightPay.bookNow;
+  const reefer = enginePay(cfg).board({ miles: MI, eq: "reefer" }).ref;
+  // A contract signed when the market was even, against the board (kit.ts enginePay).
+  const contract = enginePay(cfg).contract({ miles: MI });
+  const meets = enginePay(cfg).boardMeetsContractAt;
   // A surcharge with diesel a tenth over its base.
   const diesel = cfg.fuel.baseFd * 1.1;
   const fsc = (cfg.fuel.surchargePassThrough * (diesel - cfg.fuel.baseFd)) / cfg.fuel.surchargeMpg;
@@ -68,19 +65,20 @@ export default (cfg: EconomyConfig) => {
       p(`Big shippers sign carriers and brokers to ${term("contract-rate", "contract rates")} on their regular lanes: a fixed price for a season or a year, in exchange for reliable trucks. The rest of the freight, and any contract load a carrier turns down, goes to the ${term("spot-market")}, priced load by load. Contract rates are calm and slow. Spot rates are lively: above the contract when trucks are scarce, below it when trucks are everywhere. Carriers live on a mix of the two.`),
       p(`In LANES the board is the spot market. Contracts exist too: shippers in your home market offer them to local carriers with a good record, at the market's trailing contract level, and brokers take the shippers' freight at contract rates that trail the open market by about ${num(cfg.brokerRisk.contractLagDays)} game days (${link("contracts-and-tenders", "contracts and tenders")}).`),
       h3("Contracts in LANES"),
-      p(`A contract here is a weekly volume of ${num(cfg.contracts.loadsPerWeek[0])} to ${num(cfg.contracts.loadsPerWeek[1])} loads on one lane at a fixed rate for ${num(cfg.contracts.termDays)} game days. Its rate is the market's trailing contract level, the same level brokers get, so it sits below spot in a hot season and above it in a slump. Each load arrives as a ${term("tender")} held for you for ${num(cfg.contracts.tenderHours)} hours; take it or let it go to the board. ${cfg.contracts.direct.enabled ? `Offers come only to a company with a sales rep on staff, and each rep carries ${num(cfg.labor.managers.sales.contractsEach)} contracts.` : `A company holds ${num(cfg.contracts.maxPerCompany)} at a time.`} The trade is the old one: steady freight at a steady price, against the chance of a spike.`),
+      p(`A contract here is a weekly volume of ${num(cfg.contracts.loadsPerWeek[0])} to ${num(cfg.contracts.loadsPerWeek[1])} loads on one lane at a fixed rate for ${num(cfg.contracts.termDays)} game days. Its rate is the market's trailing contract level, the same level brokers get. ${contract > ref1 + 0.005 ? `The contract doesn't carry the world's rate level, so in a new world a contract signed in an even market pays ${perMile(contract)} on the ${mi(MI)} load above, where the board's reference pays ${perMile(ref1)}${meets !== null ? `; the board passes it once the market tightens past about ${num(meets, 2)} loads a truck` : ""}.` : contract < ref1 - 0.005 ? `In a new world a contract signed in an even market pays ${perMile(contract)} on the ${mi(MI)} load above, under the board's reference of ${perMile(ref1)}.` : `In an even market it pays what the board's reference does; the board runs above it when the market tightens and below it in a slump.`} Each load arrives as a ${term("tender")} held for you for ${num(cfg.contracts.tenderHours)} hours; take it or let it go to the board. ${cfg.contracts.direct.enabled ? `Offers come only to a company with a sales rep on staff, and each rep carries ${num(cfg.labor.managers.sales.contractsEach)} contracts.` : `A company holds ${num(cfg.contracts.maxPerCompany)} at a time.`} The trade is the old one: steady freight at a steady price, against the chance of a spike.`),
       h2("Tightness: trucks against loads"),
       p(`The biggest single force on a spot rate is how many loads there are against how many trucks want them nearby. Load boards publish this as the ${term("load-to-truck-ratio", "load-to-truck ratio")}. Many loads and few trucks: the market is tight, and shippers pay up to get covered. Few loads and many trucks: the market is loose, and carriers undercut each other to get moving.`),
       p(`LANES counts it within ${mi(cfg.map.nearbyRadiusMi)} of each market, for each kind of trailer, every round. Trucks that sat idle because they wouldn't take that round's rates don't count as supply${win.enabled ? ", and freight that went unhauled lately counts as extra demand" : ""}. The ratio's effect is softened, not straight: the rate moves with the ratio to the power ${num(ex, 2)}, and the ratio is held between ${num(ratioLo, 1)} and ${num(ratioHi, 1)}.`),
       bars(
-        ratios.map((x) => ({ label: `Ratio ${num(x, 1)}`, value: lane * tight(x), tone: x === 1 ? ("accent" as const) : x > 1 ? ("good" as const) : ("warn" as const), text: perMile(lane * tight(x)) })),
-        { caption: `The reference rate on a ${mi(MI)} dry van load as the market tightens, everything else even.` },
+        ratios.map((x) => ({ label: `Ratio ${num(x, 1)}`, value: enginePay(cfg).board({ miles: MI, ratio: x }).ref, tone: x === 1 ? ("accent" as const) : x > 1 ? ("good" as const) : ("warn" as const), text: perMile(enginePay(cfg).board({ miles: MI, ratio: x }).ref) })),
+        { caption: `The reference rate on a ${mi(MI)} dry van load as the market tightens, everything else even, in a new world.` },
       ),
       h2("How LANES builds a posted rate"),
       p(`Every load a computer-run shipper posts starts from a <b>reference rate</b>. Here is its recipe, in order:`),
       list([
         `<b>The lane's base:</b> ${perMile(r.baseRatePerMile)} for a dry van, plus ${fd(r.shortHaulBonus)} spread over the load's miles, so a short load pays more a mile.`,
         `<b>× tightness</b> at the origin, as above.`,
+        `<b>× the world's rate level:</b> three dials the whole market shares, which move slowly as the world runs: one follows the game's reserve of FD, one weighs what the game pays out against what it takes back, one paces new FD. ${level === 1 ? "A new world opens with them at ×1." : `A new world opens at ×${num(level, 2)}.`}`,
         `<b>× weather</b> at the origin that day.`,
         `<b>× trailer:</b> a ${term("reefer")} ×${num(r.equipmentPremium.reefer, 2)}, a ${term("flatbed")} ×${num(r.equipmentPremium.flatbed, 2)}.`,
         `<b>× season</b> at the origin (${link("seasons-and-cycles", "seasons and cycles")}).`,
@@ -94,8 +92,9 @@ export default (cfg: EconomyConfig) => {
         lines: [
           { say: `The lane's base: ${perMile(r.baseRatePerMile)} + ${fd(r.shortHaulBonus)} ÷ ${mi(MI)}`, fig: perMile(lane) },
           { say: `× tightness at a ratio of 1`, fig: `×${num(tight(1), 2)}`, op: "×" },
+          ...(level !== 1 ? [{ say: `× the rate level of a new world`, fig: `×${num(level, 2)}`, op: "×" as const }] : []),
           { say: "The reference rate", fig: perMile(ref1), op: "=" },
-          { say: `Book now opens at ${pct(bookShare(1))} of it`, fig: perMile(book1) },
+          { say: `Book now opens at ${pct(book1 / ref1)} of it`, fig: perMile(book1) },
           { say: `The ceiling, ×${num(r.npcCeilingMarkup, 2)}`, fig: perMile(ceil1) },
         ],
         result: { say: `Book now on the whole load`, fig: fd(book1 * MI), op: "=" },

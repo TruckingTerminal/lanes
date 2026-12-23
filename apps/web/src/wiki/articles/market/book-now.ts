@@ -1,12 +1,13 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, num, p, pct, perMile, table, term } from "../../kit.js";
+import { article, clock, enginePay, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** M2: Book now: how the posted price is set, how it climbs, and when to take it. */
 export default (cfg: EconomyConfig) => {
   const bn = cfg.bookNow;
   const [r1, r2] = cfg.time.boardRoundHours;
-  const ref = cfg.rates.baseRatePerMile;
-  const ceiling = ref * cfg.rates.npcCeilingMarkup;
+  // A day's drive, priced as the engine prices it in a new world (kit.ts enginePay), at each of Book now's readings.
+  const dayMi = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
+  const ceiling = enginePay(cfg).board({ miles: dayMi }).ceiling;
   const pts = bn.openAtRatio;
   const w = cfg.windows;
   const d = bn.desperation;
@@ -28,13 +29,13 @@ export default (cfg: EconomyConfig) => {
       h2("How a poster sets it"),
       p(`A load's pay starts from its reference rate, what the lane pays right now (${link("how-rates-are-set", "How rates are set")} explains it). The poster opens Book now at a share of that, set by how many loads there are for each truck at the pickup's market, its ${term("load-to-truck-ratio")}:`),
       table(
-        ["Loads per truck at the origin", "Book now opens at", `On a reference of ${perMile(ref)}`],
-        pts.map(([ratio, share]) => [num(ratio, 1), `${pct(share)} of the reference`, perMile(Math.min(ceiling, ref * share))]),
+        ["Loads per truck at the origin", "Book now opens at", `On a ${mi(dayMi)} dry van load, in a new world`],
+        pts.map(([ratio, share]) => [num(ratio, 1), `${pct(share)} of the reference`, perMile(enginePay(cfg).board({ miles: dayMi, ratio }).bookNow)]),
         "Between those readings it's in proportion; past the last it stays there. Never above the load's ceiling.",
       ),
       p(`Where trucks pile up, the poster has its pick and opens low. Where trucks are scarce, it opens high, sometimes above the reference.`),
       h3("The ceiling"),
-      p(`Every load also has a ${term("ceiling")}: the most its poster will pay per mile. A shipper posting its own freight sets it at ${pct(cfg.rates.npcCeilingMarkup - 1)} over the reference (${perMile(ceiling)} here). A broker's ceiling is what the shipper pays the broker, less the broker's margin. Book now never goes above the ceiling, and no bid over it is taken.`),
+      p(`Every load also has a ${term("ceiling")}: the most its poster will pay per mile. A shipper posting its own freight sets it at ${pct(cfg.rates.npcCeilingMarkup - 1)} over the reference (${perMile(ceiling)} on that load out of an even market, in a new world). A broker's ceiling is what the shipper pays the broker, less the broker's margin. Book now never goes above the ceiling, and no bid over it is taken.`),
       h2("How it climbs"),
       p(`A load's Book now rises as its pickup window closes. A poster with nobody on its load gets nervous near the end and pays more to see it moved, and its ceiling rises with it.`),
       p(`Waiting for that rise is a trade, not a plan: a better price against the chance that another carrier books the load first, or that its pickup closes with nobody on it and the load is gone.`),

@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, example, fd, flow, fromZero, gal, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term, timeline } from "../../kit.js";
+import { article, clock, enginePay, example, fd, flow, fromZero, gal, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term, timeline } from "../../kit.js";
 
 /** G5: the walkthrough's path from an empty truck to a first load delivered, paid and followed by the reload. */
 export default (cfg: EconomyConfig) => {
@@ -15,7 +15,8 @@ export default (cfg: EconomyConfig) => {
   const restStops = Math.max(0, Math.ceil(driveH / hos.drivingHoursPerDay) - 1);
   const [loadLo, loadHi] = cfg.dwell.loadMinutes;
   const [unLo, unHi] = cfg.dwell.unloadMinutes;
-  const rate = cfg.rates.baseRatePerMile;
+  // What it pays: an even market's reference in a new world, as the engine prices it (kit.ts enginePay).
+  const rate = enginePay(cfg).board({ miles: loaded }).ref;
   const pay = loaded * rate;
   const lessorCut = pay * share;
   const feeCut = pay * fee;
@@ -115,7 +116,7 @@ export default (cfg: EconomyConfig) => {
       h2("7. Paid"),
       p(`On the lessor's truck you're paid the day you deliver: the lessor collects from the shipper and settles with you at once. What lands is the pay less the lessor's share${fee > 0 ? ", the settlement fee" : ""} and, until your deposit is whole, the part held toward your own truck.`),
       example({
-        title: `The example load, at the base rate of ${perMile(rate)}`,
+        title: `The example load, at an even market's rate in a new world, ${perMile(rate)}`,
         lines: [
           { say: `Pay: ${mi(loaded)} loaded`, fig: fd(pay) },
           { say: `The lessor's share, ${pct(share)}`, fig: fd(lessorCut), op: "−" },

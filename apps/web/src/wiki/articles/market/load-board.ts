@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, clock, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+import { article, bars, clock, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** M1: the load board: cards, the table, filters, sorts, the load's sheet and the loads a truck can't take yet. */
 export default (cfg: EconomyConfig) => {
@@ -7,10 +7,11 @@ export default (cfg: EconomyConfig) => {
   const b = cfg.board;
   const v = cfg.fraud.vetting;
   const fee = cfg.token.settlementFee?.enabled ? cfg.token.settlementFee.share : 0;
-  // A worked load: a day's driving loaded at the base rate, with the empty run at the score's zero point.
+  // A worked load: a day's driving loaded out of an even market, priced as the engine prices it in a new world (kit.ts
+  // enginePay), with the empty run at the score's zero point.
   const loaded = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
   const empty = b.deadheadScaleMi;
-  const rate = cfg.rates.baseRatePerMile;
+  const rate = enginePay(cfg).board({ miles: loaded }).ref;
   const pay = loaded * rate;
   const allIn = pay / (loaded + empty);
   const near = cfg.board.reloadDeadheadMi;
@@ -55,7 +56,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `One load, two ways to read its rate`,
         lines: [
-          { say: `Pay: ${mi(loaded)} loaded at ${perMile(rate)}`, fig: fd(pay) },
+          { say: `Pay: ${mi(loaded)} loaded at ${perMile(rate)}, an even market's rate in a new world`, fig: fd(pay) },
           { say: `Miles driven, with ${mi(empty)} empty first`, fig: mi(loaded + empty), op: "÷" },
         ],
         result: { say: "All-in rate per mile driven", fig: perMile(allIn), op: "=" },

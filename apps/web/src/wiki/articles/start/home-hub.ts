@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
+import { article, bars, enginePay, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /** G4: the home hub: the choice, the local edge, local-first loads, crowding, yard rent, garaging and naming. */
 export default (cfg: EconomyConfig) => {
@@ -10,7 +10,8 @@ export default (cfg: EconomyConfig) => {
   const edgeMin = hb.preference * hb.preferenceClamp[0];
   const w = cfg.board.scoreWeights;
   // What the edge is worth in price: the score's price term is weight × (ceiling − rate) ÷ ceiling.
-  const ceiling = cfg.rates.baseRatePerMile * cfg.rates.npcCeilingMarkup;
+  // A shipper's load out of an even market, a day's drive long, in a new world (kit.ts enginePay).
+  const ceiling = enginePay(cfg).board({ miles: cfg.hos.drivingHoursPerDay * cfg.hos.avgMph }).ceiling;
   const worth = (e: number) => (e / w.price) * ceiling;
   const lv = cfg.leverage;
   const [crowdLo, crowdHi] = hb.yardCrowdClamp;
@@ -46,7 +47,7 @@ export default (cfg: EconomyConfig) => {
           { label: "Fair share", value: worth(edge), tone: "accent", text: perMile(worth(edge)) },
           { label: "Few carriers", value: worth(edgeMax), tone: "good", text: perMile(worth(edgeMax)) },
         ],
-        { caption: `The local edge as price, on a load whose ceiling is ${perMile(ceiling)}.` },
+        { caption: `The local edge as price, on a load whose ceiling is ${perMile(ceiling)}: a day's drive out of an even market in a new world.` },
       ),
       p(`The edge only helps on loads that start near home. Out on the road, everyone is a visitor.`),
       h3("Loads held for locals"),

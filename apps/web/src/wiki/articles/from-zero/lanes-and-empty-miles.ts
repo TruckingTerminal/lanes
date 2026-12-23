@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, example, fd, flow, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, term } from "../../kit.js";
+import { article, bars, enginePay, example, fd, flow, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, term } from "../../kit.js";
 
 /** Z6. Lanes, deadhead, headhaul and backhaul, markets out of balance, the load-to-truck ratio; and reload odds in LANES. */
 export default (cfg: EconomyConfig) => {
@@ -17,7 +17,6 @@ export default (cfg: EconomyConfig) => {
   const dayMi = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
   // Two loads out of the same balanced market, the same length: one into a market trucks pile up in, one into a busy one.
   const MI = 600;
-  const lane = r.baseRatePerMile + r.shortHaulBonus / MI;
   const reloadMult = (odds: number) => Math.min(r.reloadClamp[1], Math.max(r.reloadClamp[0], Math.pow(odds, -r.reloadExponent)));
   const exitPerMile = (dh: number) => (r.exitDeadheadShare * r.deadheadFdPerMile * (r.exitDeadheadMaxShareOfMiles === null ? dh : Math.min(dh, r.exitDeadheadMaxShareOfMiles * MI))) / MI;
   const POOR = 0.6;
@@ -29,8 +28,10 @@ export default (cfg: EconomyConfig) => {
   const stuckA = Math.min(1, Math.max(0, 1 - POOR));
   const localA = b.reloadDeadheadMi / POOR;
   const expectedA = Math.min(b.reloadDeadheadClamp[1], Math.max(b.reloadDeadheadClamp[0], (1 - stuckA) * localA + stuckA * Math.max(localA, OUT)));
-  const rateA = lane * reloadMult(POOR) + exitPerMile(expectedA);
-  const rateB = lane * reloadMult(GOOD) + exitPerMile(afterGood);
+  // Each load as the engine prices it in a new world (kit.ts enginePay: the dials at their start), out of an even market;
+  // the exit charge is added after the dials, as freight.ts refRate adds it.
+  const rateA = enginePay(cfg).board({ miles: MI, reload: reloadMult(POOR) }).ref + exitPerMile(expectedA);
+  const rateB = enginePay(cfg).board({ miles: MI, reload: reloadMult(GOOD) }).ref + exitPerMile(afterGood);
   const keptA = MI * rateA - MI * loadedMile - OUT * emptyMile;
   const keptB = MI * rateB - MI * loadedMile - afterGood * emptyMile;
   const daysA = (MI + OUT) / dayMi;
@@ -92,7 +93,7 @@ export default (cfg: EconomyConfig) => {
           { say: `B's costs: ${mi(MI)} loaded, then about ${mi(afterGood)} to its next pickup`, fig: fd(MI * loadedMile + afterGood * emptyMile), op: "−" },
           { say: `<b>B</b> leaves`, fig: fd(keptB), op: "=" },
         ],
-        note: `On a day's driving of about ${mi(dayMi)}, A takes ${num(daysA, 1)} days to finish and reload, B ${num(daysB, 1)}: A leaves ${fd(perDayA)} a driving day, B ${fd(perDayB)}. ${perDayB > perDayA ? `A pays more on paper; B pays more for the time.` : `Here the shipper's extra pay more than covers A's way out.`} Both start empty from the pickup; base fuel, even seasons.`,
+        note: `On a day's driving of about ${mi(dayMi)}, A takes ${num(daysA, 1)} days to finish and reload, B ${num(daysB, 1)}: A leaves ${fd(perDayA)} a driving day, B ${fd(perDayB)}. ${perDayB > perDayA ? `A pays more on paper; B pays more for the time.` : `Here the shipper's extra pay more than covers A's way out.`} Both start empty from the pickup, out of an even market in a new world; base fuel, even seasons.`,
       }),
       bars(
         [

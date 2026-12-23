@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, days, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term, timeline } from "../../kit.js";
+import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term, timeline } from "../../kit.js";
 
 /** Z14: how a trucking company starts, grows and fails, and the same road in LANES. */
 export default (cfg: EconomyConfig) => {
@@ -17,7 +17,9 @@ export default (cfg: EconomyConfig) => {
   const deposit = bv.depositShare * leaseValue;
   const weekMin = bv.weeklyShareOfValue * leaseValue; // the free path's truck: the share of its value alone (economics.ts weeklyMinimumRentFd)
   const dayMiles = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
-  const dayPay = dayMiles * cfg.rates.baseRatePerMile;
+  // A day's load: an even market's reference in a new world, as the engine prices it (kit.ts enginePay).
+  const dayRate = enginePay(cfg).board({ miles: dayMiles }).ref;
+  const dayPay = dayMiles * dayRate;
   const lessorCut = dayPay * lessor;
   const heldBack = dayPay * bv.escrowShareOfPay;
   const loadsToFill = Math.ceil(deposit / heldBack);
@@ -76,7 +78,7 @@ export default (cfg: EconomyConfig) => {
                 { say: `The truck as the lease values it: ${pct(bv.starterValueShare)} of a new Workhorse and dry van at ${fd(rigList)}`, fig: fd(leaseValue) },
                 { say: `The deposit the lessor will hold, ${pct(bv.depositShare)} of that`, fig: fd(deposit) },
                 { say: `The least a week's shares must come to`, fig: fd(weekMin) },
-                { say: `A day's load: ${mi(dayMiles)} at ${perMile(cfg.rates.baseRatePerMile)}`, fig: fd(dayPay) },
+                { say: `A day's load in an even market, in a new world: ${mi(dayMiles)} at ${perMile(dayRate)}`, fig: fd(dayPay) },
                 { say: `The lessor's share of it`, fig: fd(lessorCut), op: "−" },
                 { say: `Held back toward the deposit`, fig: fd(heldBack), op: "−" },
               ],

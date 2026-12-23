@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, days, example, fd, flow, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, p, pct, stack, steps, table, term, timeline } from "../../kit.js";
+import { article, clock, days, enginePay, example, fd, flow, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, p, pct, stack, steps, table, term, timeline } from "../../kit.js";
 
 /** G1: the owner-operator start, the grant, the authority, the lease and the first goals, as a new company meets them. */
 export default (cfg: EconomyConfig) => {
@@ -17,7 +17,8 @@ export default (cfg: EconomyConfig) => {
   const realDay = cfg.time.realHoursPerGameDayLive;
   const dayMiles = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
   // One example load: a day's driving at the base rate, paid on the lessor's truck at delivery.
-  const pay = dayMiles * cfg.rates.baseRatePerMile;
+  // What a day's load pays: an even market's reference in a new world, as the engine prices it (kit.ts enginePay).
+  const pay = dayMiles * enginePay(cfg).board({ miles: dayMiles }).ref;
   const lessorCut = pay * share;
   const feeCut = pay * fee;
   const hold = Math.min(deposit, pay * lease.escrowShareOfPay);
@@ -66,7 +67,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `One day's load, paid on the lessor's truck`,
         lines: [
-          { say: `${mi(dayMiles)} at the base rate`, fig: fd(pay) },
+          { say: `${mi(dayMiles)} at an even market's rate in a new world`, fig: fd(pay) },
           { say: `The lessor's share, ${pct(share)}`, fig: fd(lessorCut), op: "−" },
           ...(fee > 0 ? [{ say: `The ${term("settlement-fee", "settlement fee")}, ${pct(fee)}`, fig: fd(feeCut), op: "−" as const }] : []),
           { say: `Held toward the deposit, ${pct(lease.escrowShareOfPay)}`, fig: fd(hold), op: "−" },

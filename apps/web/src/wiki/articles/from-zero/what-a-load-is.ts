@@ -1,40 +1,13 @@
 import type { EconomyConfig } from "@lanes/config";
-import {
-  article,
-  bars,
-  clock,
-  days,
-  example,
-  fd,
-  flow,
-  fromGuide,
-  fromZero,
-  gal,
-  h2,
-  h3,
-  hours,
-  inLanes,
-  julia,
-  link,
-  list,
-  mi,
-  mph,
-  num,
-  p,
-  pct,
-  perMile,
-  stack,
-  steps,
-  table,
-  term,
-  timeline,
-} from "../../kit.js";
+import { article, bars, clock, days, enginePay, example, fd, flow, fromGuide, fromZero, gal, h2, h3, hours, inLanes, julia, link, list, mi, mph, num, p, pct, perMile, stack, steps, table, term, timeline } from "../../kit.js";
 
 /** The writers' example: it uses every helper in kit.ts. Rewrite it freely; keep it using them all, or move the uses. */
 export default (cfg: EconomyConfig) => {
-  // One day's driving at the nominal pace, at the lane's base rate, on the first truck (the lessor's Workhorse).
+  // One day's driving at the nominal pace, on the first truck (the lessor's Workhorse).
   const miles = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
-  const pay = miles * cfg.rates.baseRatePerMile;
+  // What it pays: an even market's reference in a new world, as the engine prices it (kit.ts enginePay).
+  const rate = enginePay(cfg).board({ miles }).ref;
+  const pay = miles * rate;
   const lessor = pay * cfg.costs.npcLeaseShareOfGross;
   const gallons = miles / cfg.tractors.workhorse.mpg;
   const fuel = gallons * cfg.fuel.baseFd;
@@ -98,7 +71,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `One day's load on the lessor's truck`,
         lines: [
-          { say: `${mi(miles)} at the base rate of ${perMile(cfg.rates.baseRatePerMile)}`, fig: fd(pay) },
+          { say: `${mi(miles)} at an even market's rate in a new world, ${perMile(rate)}`, fig: fd(pay) },
           { say: `The ${term("lessor")}'s share, ${pct(cfg.costs.npcLeaseShareOfGross)}`, fig: fd(lessor), op: "−" },
           { say: `Fuel: ${gal(gallons, 1)} at ${fd(cfg.fuel.baseFd, 2)} a gallon`, fig: fd(fuel), op: "−" },
         ],

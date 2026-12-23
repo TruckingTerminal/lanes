@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, days, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** Z1. The cast of the freight business, real and in LANES. */
 export default (cfg: EconomyConfig) => {
@@ -14,7 +14,9 @@ export default (cfg: EconomyConfig) => {
   const [sLo, sHi] = cfg.labor.dispatcher.span;
   // The worked example: one load on the lessor's truck, at the lane's base rate.
   const MI = 500;
-  const pay = MI * (cfg.rates.baseRatePerMile + cfg.rates.shortHaulBonus / MI);
+  // What the load pays: an even market's reference in a new world, as the engine prices it (kit.ts enginePay).
+  const rate = enginePay(cfg).board({ miles: MI }).ref;
+  const pay = MI * rate;
   const feeFd = pay * fee;
   const lessorFd = pay * share;
   const held = L.byValue.enabled ? Math.min(deposit, pay * L.byValue.escrowShareOfPay) : 0;
@@ -75,7 +77,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `One ${mi(MI)} load on the lessor's truck`,
         lines: [
-          { say: `The load pays, at the lane's base rate of ${perMile(cfg.rates.baseRatePerMile + cfg.rates.shortHaulBonus / MI)}`, fig: fd(pay) },
+          { say: `The load pays, at an even market's reference rate in a new world, ${perMile(rate)}`, fig: fd(pay) },
           ...(fee > 0 ? [{ say: `The ${term("settlement-fee")}, ${pct(fee)}`, fig: fd(feeFd), op: "−" as const }] : []),
           { say: `The lessor's share, ${pct(share)}`, fig: fd(lessorFd), op: "−" },
           ...(held > 0 ? [{ say: `Held toward the deposit (still yours)`, fig: fd(held), op: "−" as const }] : []),

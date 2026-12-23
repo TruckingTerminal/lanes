@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
+import { article, bars, enginePay, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
 
 /**
  * M5, places and commodities (outline: E freight, C commodities, freight, data places; P Board; G commodities). The Guide's
@@ -16,9 +16,11 @@ export default (cfg: EconomyConfig) => {
   const eq = cfg.freight.equipmentShare;
   const m = cfg.fraud.cargoMultiple;
   const spoil = cfg.commodities.spoilClaimShare;
-  // One day's drive at the nominal pace, at the base rate: the example load's pay (as what-a-load-is.ts counts it).
+  // One day's drive at the nominal pace: the example load's pay.
   const dayMi = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
-  const pay = dayMi * cfg.rates.baseRatePerMile;
+  // Its reference as the engine prices it in a new world (kit.ts enginePay), the bill freight.ts finish counts the cargo value from.
+  const rate = enginePay(cfg).board({ miles: dayMi, eq: "reefer" }).ref;
+  const pay = dayMi * rate;
   const brokered = pay * m.reefer;
   const direct = pay * m.npcDirect;
   // risk.ts highValueMult: 1 + highValuePremium × (attraction − 1), attraction = value / attractBaseFd within attractRange.
@@ -81,7 +83,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: "A reefer load that spoils",
         lines: [
-          { say: `A day's drive, ${mi(dayMi)}, at the base rate of ${num(cfg.rates.baseRatePerMile, 2)} FD a mile`, fig: fd(pay) },
+          { say: `A day's drive, ${mi(dayMi)}, at a reefer's rate out of an even market in a new world, ${num(rate, 2)} FD a mile`, fig: fd(pay) },
           { say: `Cargo value if a shipper posted it directly (× ${num(m.npcDirect, 1)})`, fig: fd(direct) },
           { say: `Cargo claim on spoiling, ${pct(spoil)} of that`, fig: fd(direct * spoil), op: "=" },
           { say: `Cargo value if an AI broker posted it (× ${num(m.reefer)})`, fig: fd(brokered) },

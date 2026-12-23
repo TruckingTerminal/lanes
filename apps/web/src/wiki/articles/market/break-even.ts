@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, example, fd, fromZero, gal, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, stack, table, term } from "../../kit.js";
+import { article, enginePay, example, fd, fromZero, gal, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, stack, table, term } from "../../kit.js";
 
 /**
  * M4: break-even: what it counts, the share of pay a company keeps, the run after, the rent credit and the profit chip.
@@ -44,8 +44,10 @@ export default (cfg: EconomyConfig) => {
   const ownCosts = ownFuel + wages + ownMaint + ownIns + ownRepairs;
   const ownKept = 1 - fee;
   const ownBe = ownCosts / (loaded * ownKept);
-  // The chip at a Book now opening in a tight market.
-  const rate = cfg.rates.baseRatePerMile * cfg.bookNow.openAtRatio[cfg.bookNow.openAtRatio.length - 1]![1];
+  // The chip at a Book now opening in a tight market (the last of Book now's readings), as the engine prices it in a new
+  // world (kit.ts enginePay).
+  const tightAt = cfg.bookNow.openAtRatio[cfg.bookNow.openAtRatio.length - 1]![0];
+  const rate = enginePay(cfg).board({ miles: loaded, ratio: tightAt }).bookNow;
   const leaseProfit = (rate - leaseBe) * loaded * leaseKept;
   const ownProfit = (rate - ownBe) * loaded * ownKept;
   const minRent = cfg.freeEntry.leases.byValue.weeklyShareOfValue * cfg.freeEntry.leases.byValue.starterValueShare * (cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van);
@@ -126,7 +128,7 @@ export default (cfg: EconomyConfig) => {
       h2("The profit chip", "the-profit-chip"),
       p(`The big figure on a card is the ${term("profit-chip", "profit chip")}: what the load leaves your company at its Book now. It's the rate over break-even, times the loaded miles, times the share of pay you keep:`),
       example({
-        title: `The same load at a Book now of ${perMile(rate)}`,
+        title: `The same load at a Book now of ${perMile(rate)}, out of a market at ${num(tightAt, 1)} loads a truck in a new world`,
         lines: [
           { say: `The lessor's truck: (${perMile(rate)} − ${perMile(leaseBe)}) × ${mi(loaded)} × ${pct(leaseKept)}`, fig: fd(leaseProfit) },
           { say: `Your own truck: (${perMile(rate)} − ${perMile(ownBe)}) × ${mi(loaded)} × ${pct(ownKept)}`, fig: fd(ownProfit) },
