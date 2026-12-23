@@ -1,5 +1,5 @@
 import type { Equipment } from "@lanes/config";
-import { crewed, dispatchProfile, hubHours, hubMiles, legalDrivingMin, operatingTrucks, planIndex, profitAt, resting, transitMinutes, trueBreakEven, EQUIPMENT, type Company, type Load, type Truck, type TruckSpec, type World } from "@lanes/engine";
+import { crewed, dispatchProfile, hubHours, hubMiles, hubOpen, legalDrivingMin, operatingTrucks, planIndex, profitAt, resting, transitMinutes, trueBreakEven, EQUIPMENT, type Company, type Load, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { motion } from "./motion.js";
 import { bumpData, isPhone, myTrucks, S } from "./state.js";
 import { emptyRun, type EmptyRun } from "./rolling.js";
@@ -171,9 +171,13 @@ export function truckInView(): Truck | undefined {
 
 /**
  * Why a truck can't be sent empty now, or null when it can: as the Truck card offers Send to (idle and not resting, or
- * turned while running empty), with a driver in the seat (actions.ts reposition_truck).
+ * turned while running empty), with a driver in the seat (actions.ts reposition_truck). With `hub`, the city it would be
+ * sent to: "closed" first while the map hasn't opened it (freight.openMap), since no truck runs empty there.
  */
-export function sendWhy(w: World, t: Truck): "noDriver" | "resting" | "busy" | null {
+export function sendWhy(w: World, t: Truck): "noDriver" | "resting" | "busy" | null;
+export function sendWhy(w: World, t: Truck, hub: number): "closed" | "noDriver" | "resting" | "busy" | null;
+export function sendWhy(w: World, t: Truck, hub?: number): "closed" | "noDriver" | "resting" | "busy" | null {
+  if (hub !== undefined && !hubOpen(w, hub)) return "closed";
   const moves = t.status === "idle" || (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty);
   if (!moves) return "busy";
   if (!crewed(t)) return "noDriver";
@@ -234,8 +238,8 @@ export const pickPerDay = (m: Market, runFd: number, runDays: number): number =>
 
 let pickMemo: { w: World | null; hour: number; at: Map<string, Pick[]> } = { w: null, hour: -1, at: new Map() };
 /**
- * The three markets best for a truck from where it is free, for its own trailer: of the markets within REACH_MI with a load
- * it may book, the most profit a day with the empty run in it (pickPerDay). Where the truck stands counts with no run. With
+ * The three markets best for a truck from where it is free, for its own trailer: of the open markets (freight.openMap)
+ * within REACH_MI with a load it may book, the most profit a day with the empty run in it (pickPerDay). Where the truck stands counts with no run. With
  * no truck, read from home with the run left out. Kept for the game hour and the truck's state.
  */
 export function bestMarkets(w: World, c: Company, t: Truck | undefined, eq: Equipment, many = 3): Pick[] {
@@ -249,7 +253,7 @@ export function bestMarkets(w: World, c: Company, t: Truck | undefined, eq: Equi
   const perDayH = hoursPerDayOf(w, t);
   const dayMin = w.cfg.time.gameMinutesPerDay;
   const scored = all
-    .filter((m) => m.day !== null && (m.i === from || hubMiles(w, from, m.i) <= REACH_MI))
+    .filter((m) => m.day !== null && hubOpen(w, m.i) && (m.i === from || hubMiles(w, from, m.i) <= REACH_MI))
     .map((m): Pick => {
       const here = m.i === from;
       const run = t && !here ? emptyRun(w, t, from, m.i) : null;

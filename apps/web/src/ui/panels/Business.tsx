@@ -1,10 +1,10 @@
 import type { JSX } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { assetPriceUsd, businessesOf, companyAccount, dayOf, hubTheftRisk, inCloseWindow, itemPriceFd, lotOf, openAssetSales, priceIndex, siteBusiness, sitePriceFd, tokenLive, trailersOf, yardTrucks, type Business as Biz, type BusinessKind, type Company, type HubBusinessKind, type Truck, type TruckStopSite, type World } from "@lanes/engine";
+import { assetPriceUsd, businessesOf, companyAccount, dayOf, hubOpen, hubTheftRisk, inCloseWindow, itemPriceFd, lotOf, openAssetSales, priceIndex, siteBusiness, siteHub, sitePriceFd, tokenLive, trailersOf, yardTrucks, type Business as Biz, type BusinessKind, type Company, type HubBusinessKind, type Truck, type TruckStopSite, type World } from "@lanes/engine";
 import { cls, fd, fdFull, pct, TIER_NAME, usd } from "../../format.js";
 import { act, bumpData, me, myTrucks, S, truckNo, useData } from "../../state.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
-import { CONFIRM, SECURITY } from "../../copy.js";
+import { CLOSED, CONFIRM, SECURITY } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { item as itemLines } from "../../confirmspecs.js";
 import { inFirstMonth } from "../../figures.js";
@@ -24,19 +24,8 @@ const KIND_NAME: Record<BusinessKind, string> = PLACE.kind;
 /** The painting each kind of place is shown by. */
 const KIND_WINDOW: Record<BusinessKind, string> = { shop: "plan-repair", fuelStation: "plan-restarea", truckStop: "truckstop", dealership: "dealer", fence: "blt-fence", chopShop: "blt-chop-in" };
 
-/** The market a site is nearest, by the same measure as its label. */
-function nearestHub(w: World, s: { lat: number; lon: number }): number {
-  let best = 0;
-  let bd = Infinity;
-  w.net.hubs.forEach((h, i) => {
-    const d = (h.lat - s.lat) ** 2 + ((h.lon - s.lon) * 0.8) ** 2;
-    if (d < bd) {
-      bd = d;
-      best = i;
-    }
-  });
-  return best;
-}
+/** The market a site is nearest (the engine's siteHub): its label's city, and the city whose rules it keeps. */
+const nearestHub = siteHub;
 
 /** A site's road and the market it is nearest, for a label. */
 export function siteLabel(s: TruckStopSite): string {
@@ -304,7 +293,12 @@ function ModLine({ r, t, c, cash }: { r: ModRow; t: Truck; c: Company; cash: num
   );
 }
 
-/** The businesses as places: what each costs, what it earns from, how many stand in the city picked and how many are people's. */
+/**
+ * The businesses as places: what each costs, what it earns from, how many stand in the city picked and how many are people's.
+ * A city the map hasn't opened yet (freight.openMap) stays in the picker, marked, so its sites can still be looked at;
+ * nothing opens there, in town or on the interstates near it, so its Open and Build buttons are shut and say why, with
+ * what opens a city.
+ */
 function PlacesCard({ c }: { c: Company }): JSX.Element {
   const w = S.game!.w;
   const biz = w.cfg.businesses;
@@ -323,6 +317,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
     return () => clearTimeout(id);
   }, [S.selSite]);
   const hub = w.net.hubs[city]!;
+  const closed = !hubOpen(w, city);
   const hubs = useMemo(() => w.net.hubs.map((h, i) => ({ h, i })).sort((a, b) => a.h.name.localeCompare(b.h.name)), [w.net.hubs.length]);
   const near = useMemo(() => w.sites.map((s) => nearestHub(w, s)), [w.sites.length]);
   const assetDollars = usdOpen(w, c) && w.cfg.token.catalogue.usdWindow.assets.enabled;
@@ -353,18 +348,23 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
         <select value={String(city)} {...help("business.city")} onChange={(ev) => setCity(Number((ev.currentTarget as HTMLSelectElement).value))}>
           {hubs.map(({ h, i }) => (
             <option key={h.id} value={String(i)}>
-              {h.name}
+              {hubOpen(w, i) ? h.name : CLOSED.option(h.name)}
             </option>
           ))}
         </select>
       </label>
+      {closed ? (
+        <p class="small muted placeclosed">
+          {CLOSED.noBusiness(hub.name)} {CLOSED.opens}
+        </p>
+      ) : null}
       <div class="biztiles">
         {kinds.map((k) => {
           const spec = K[k];
           const cost = businessCost(w, k);
           const n = businessCount(w, city, k, isHuman, c.id);
           const short = cost.totalFd - cash;
-          const why = lock ?? (n.room === 0 ? PLACE.full(hub.name) : short > 0 ? PLACE.short(fdFull(short)) : null);
+          const why = lock ?? (closed ? CLOSED.shut : n.room === 0 ? PLACE.full(hub.name) : short > 0 ? PLACE.short(fdFull(short)) : null);
           return (
             <div class="biztile" key={k}>
               <Window name={KIND_WINDOW[k]} fallback="yard" still class="bizwin" />
@@ -387,7 +387,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
                     disabled={why !== null}
                     help={k === "fence" || k === "chopShop" ? "business.openNow" : "business.open"}
                     helpArg={hub.name}
-                    shut={why}
+                    shut={closed && lock === null ? CLOSED.shutWhy(hub.name) : why}
                     onClick={(ev) =>
                       k === "fence" || k === "chopShop"
                         ? act({ type: "buy_business", kind: k, hubId: hub.id }, `${KIND_NAME[k]} open at ${hub.name}`)
@@ -396,7 +396,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
                   >
                     {why ?? PLACE.openAt(hub.name)}
                   </Btn>
-                  {assetDollars && n.room > 0 ? (
+                  {assetDollars && n.room > 0 && !closed ? (
                     <Btn sm disabled={lock !== null || cash < spec.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.openUsd" helpArg={hub.name} shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: k, hubId: hub.id, pay: "usd" }, `${KIND_NAME[k]} open at ${hub.name}, paid in dollars`)}>
                       {PENDING.orUsd(usd(assetPriceUsd(w, cost.priceFd)))} (the bond in FD)
                     </Btn>
@@ -433,6 +433,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
   );
 }
 
+/** A site and what it takes to build there; near a city the map hasn't opened (freight.openMap) its Build is shut and says why. */
 function SiteRow({ s, focus, lock, cash, dollars }: { s: TruckStopSite; focus: boolean; lock: string | null; cash: number; dollars: boolean }): JSX.Element {
   const w = S.game!.w;
   const c = me();
@@ -441,6 +442,9 @@ function SiteRow({ s, focus, lock, cash, dollars }: { s: TruckStopSite; focus: b
   const cost = businessCost(w, "truckStop", sitePriceFd(w, s));
   const owner = stop ? w.companies[stop.ownerId - 1] : null;
   const short = cost.totalFd - cash;
+  const city = siteHub(w, s);
+  const closed = !hubOpen(w, city);
+  const why = lock ?? (closed ? CLOSED.shut : short > 0 ? PLACE.short(fdFull(short)) : null);
   return (
     <div class={cls("siterow", focus && "sel")} id={focus ? "site-sel" : undefined}>
       <div class="sitehead">
@@ -453,10 +457,10 @@ function SiteRow({ s, focus, lock, cash, dollars }: { s: TruckStopSite; focus: b
       </p>
       {!stop && s.open ? (
         <div class="row">
-          <Btn sm primary={focus} disabled={lock !== null || short > 0} help="business.build" shut={lock ?? `${SHUT.cash} ${PLACE.short(fdFull(short))}.`} onClick={(ev) => confirmAct({ verb: "Build", item: "a truck stop", costFd: cost.totalFd, does: CONFIRM.business("truck stop", siteLabel(s), fd(k.bondFd)), risk: CONFIRM.upkeepRisk(fd(k.upkeepPerWeekFd)), run: () => act({ type: "buy_business", kind: "truckStop", siteId: s.id }, "Truck stop open: fuel, a shop and parking") }, ev)}>
-            {lock ?? (short > 0 ? PLACE.short(fdFull(short)) : PLACE.build(fd(cost.totalFd)))}
+          <Btn sm primary={focus} disabled={why !== null} help="business.build" shut={lock ?? (closed ? CLOSED.shutWhy(w.net.hubs[city]!.name) : `${SHUT.cash} ${PLACE.short(fdFull(short))}.`)} onClick={(ev) => confirmAct({ verb: "Build", item: "a truck stop", costFd: cost.totalFd, does: CONFIRM.business("truck stop", siteLabel(s), fd(k.bondFd)), risk: CONFIRM.upkeepRisk(fd(k.upkeepPerWeekFd)), run: () => act({ type: "buy_business", kind: "truckStop", siteId: s.id }, "Truck stop open: fuel, a shop and parking") }, ev)}>
+            {why ?? PLACE.build(fd(cost.totalFd))}
           </Btn>
-          {dollars ? (
+          {dollars && !closed ? (
             <Btn sm disabled={lock !== null || cash < k.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.buildUsd" shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: "truckStop", siteId: s.id, pay: "usd" }, "Truck stop open, paid in dollars: fuel, a shop and parking")}>
               {PENDING.orUsd(usd(assetPriceUsd(w, cost.priceFd)))} (the bond in FD)
             </Btn>

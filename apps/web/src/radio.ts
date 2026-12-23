@@ -379,12 +379,17 @@ function hear(w: World, h: Omit<Heard, "t">): void {
   if (r.heard.length > HEARD_CAP) r.heard.splice(0, r.heard.length - HEARD_CAP);
 }
 
-/** A truck at or leaving the city, of a trading company of the world's own other than `not`, picked by the hour so it holds for the hour. */
+/**
+ * A truck at or leaving the city, of a trading company of the world's own other than `not`, picked by the hour so it holds
+ * for the hour. In a world of people's companies (population.humansOnly) any trading company's truck there: a test world's
+ * stand-ins, people's trucks in the shared world; a person's truck signs without its company's name (handle).
+ */
 function voiceAt(w: World, hub: number, not: number | null, salt: number): number | null {
+  const anyone = w.cfg.population.humansOnly.enabled;
   const ids = (radioOf(w).voices.get(hub) ?? []).filter((id) => {
     const t = w.trucks[id - 1];
     const c = t ? w.companies[t.companyId - 1] : undefined;
-    return !!c && !c.human && c.id !== not && !closedCo(c);
+    return !!c && (anyone || !c.human) && c.id !== not && !closedCo(c);
   });
   return ids.length ? ids[(salt >>> 0) % ids.length]! : null;
 }
@@ -616,11 +621,13 @@ export function shortName(name: string): string {
   return w.slice(0, w[1] === "&" ? 3 : 2).join(" ");
 }
 
-/** The handle a truck signs with: its company's name, or with more than one truck the short name and the truck's number. */
+/** The handle a truck signs with: its company's name, or with more than one truck the short name and the truck's number; a person's company's truck signs "A trucker". */
 export function handle(w: World, truckId: number): string {
   const t = w.trucks[truckId - 1];
   const c = t ? w.companies[t.companyId - 1] : undefined;
   if (!t || !c) return "";
+  // A person's truck lends its voice to a line that isn't its company's news (voiceAt): it signs without the name.
+  if (c.human) return RADIO_WORDS.anyone;
   const fleet = (w.trucksByCompany.get(c.id) ?? []).filter((x) => x.status !== "retired").length;
   if (fleet <= 1) return onAir(c.name);
   const no = truckNumber(w, t);
@@ -747,6 +754,8 @@ export const RADIO_WORDS = {
   foldTitle: (n: number) => (n ? `On the CB: the last ${n === 1 ? "line" : `${n} lines`}` : "On the CB"),
   foldEmpty: "Nothing on the CB yet. Lines come from what happens on the road.",
   off: "The CB radio is off (the menu, beside Sound).",
+  /** The signature of a line said by a truck of a company a person runs: never its company's name. */
+  anyone: "A trucker",
 };
 
 /** Which company is the player's in a world on screen: main.tsx gives it (the company in view's carrier, null while a world loads). */

@@ -367,11 +367,32 @@ export const NAMING = {
   opening: "Opening your authority…",
   /** A hub that can't be a home (the engine lets only the starter hubs be one, game.ts joinCompany). */
   notStarter: (hub: string) => `${hub} is a fine place to deliver to, not yet a place to live. The ringed cities are.`,
-  /** A starter hub the map hasn't opened yet (freight.openMap), with the starters that are open. */
+  /** A starter hub the map hasn't opened yet (freight.openMap), with the starters that are open (none: the ringed ones). */
   closedStarter: (hub: string, open: string[]) =>
-    `${hub} isn't open yet. The map opens one city at a time, the next once the trucks crowd the open ones. You can start in ${open.length > 1 ? `${open.slice(0, -1).join(", ")} or ${open.at(-1)}` : open[0]} today.`,
+    `${hub} isn't open yet. The map opens one city at a time, the next once the trucks crowd the open ones. ${open.length ? `You can start in ${open.length > 1 ? `${open.slice(0, -1).join(", ")} or ${open.at(-1)}` : open[0]} today.` : "Start in one of the ringed cities for now."}`,
   /** Any other hub the map hasn't opened yet: no freight in or out. */
   closedCity: (hub: string) => `${hub} isn't open yet: no freight in or out until the map gets here. Deliver to the open cities for now.`,
+};
+
+/**
+ * A city the map hasn't opened yet (freight.openMap) where a screen would send a truck or buy something: shown as closed
+ * with Julia's one line on what opens a city (the city pane, the business picker), or left out of a list of places (the
+ * Truck card's Send to, the ways out, the dealer's facility sites, the best markets), the list then saying so.
+ */
+export const CLOSED = {
+  /** What opens a city, in her words: the engine's rule (openMap.ts dailyOpenMap), plainly. */
+  opens: "The map opens the next city once the trucks fill the open ones.",
+  /** The city pane's run line, in place of Send to. */
+  noRun: (hub: string) => `${hub} isn't open yet, so no truck runs there.`,
+  /** The business picker's option for a closed city. */
+  option: (hub: string) => `${hub} (not open yet)`,
+  /** A business's Open or a site's Build button at or near a closed city: its label, and why it is shut. */
+  shut: "Not open yet",
+  shutWhy: (hub: string) => `${hub} isn't open yet, so nothing opens there. The map opens the next city once the trucks fill the open ones.`,
+  /** The business card at a closed city: nothing can be bought or built there. */
+  noBusiness: (hub: string) => `${hub} isn't open yet, so nothing opens there, in town or on the interstate nearby.`,
+  /** Under a list that leaves the closed cities out (the dealer's facility sites). */
+  openOnly: "Open cities only.",
 };
 
 export const ARRIVAL = {
@@ -777,7 +798,18 @@ export const POLICY = {
   },
   /** Engineering's, for the confirm card's "does": the options being switched on, in the page's own option names. */
   does: (parts: string[]) => `Sets ${parts.join(", ")}.`,
+  /** Under the choices: where they show, and who else picks from them (policyOthers). */
+  record: "What inspectors find, and what a crash turns up, goes on the record above.",
+  others: {
+    /** A world with companies the game runs: the rule bots, or a test world's stand-ins. */
+    game: "The AI companies choose from the same options.",
+    /** A world of people's companies with none run by the game (the shared world under population.humansOnly). */
+    people: "Every other company here is a person's, choosing from the same options.",
+  },
 };
+/** Who else picks from the safety options: the game's companies, or in a world of people's companies with no stand-ins, people. */
+export const policyOthers = (w: { cfg: { population: { humansOnly: { enabled: boolean } } }; standIns?: unknown }): string =>
+  w.cfg.population.humansOnly.enabled && !w.standIns ? POLICY.others.people : POLICY.others.game;
 export const SAFETY_NEWS = {
   auditDue: (date: string) => `An auditor reviews your record on ${date}.`,
   /** The audit's why (the writer's: alerts are the record's current ones). */

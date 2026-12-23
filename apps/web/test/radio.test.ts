@@ -1,10 +1,11 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
+import { applyLevers } from "@lanes/config";
 import { dayOf, hubMiles, type Company, type GameEvent, type World } from "@lanes/engine";
-import { TestGame } from "../src/game.js";
+import { GAME_CONFIG, joinCompany, newWorld, TestGame } from "../src/game.js";
 import { markets, quarterOf } from "../src/marketlens.js";
 import { frontPage } from "../src/news.js";
-import { BARE_WORDS, POOR_WORDS, shortName, hearEvent, heardLines, listenHour, MARKET_HOURS, MAX_CHARS, onAir, sayNext, saidLines, scoreOf, setRadioPlayer, SHORT_WORDS, THEIR_WORDS, WORDS, wordsFor, type ChooseOpts, type Heard, type Said, type Topic } from "../src/radio.js";
+import { BARE_WORDS, handle, POOR_WORDS, RADIO_WORDS, shortName, hearEvent, heardLines, listenHour, MARKET_HOURS, MAX_CHARS, onAir, sayNext, saidLines, scoreOf, setRadioPlayer, SHORT_WORDS, THEIR_WORDS, WORDS, wordsFor, type ChooseOpts, type Heard, type Said, type Topic } from "../src/radio.js";
 
 /** Says every line heard so far, as the map would one after another, in view or not. */
 function sayAll(w: World, extra: Partial<ChooseOpts> = {}): Said[] {
@@ -213,6 +214,58 @@ describe("the CB radio", () => {
     expect(scoreOf(base, { ...o, lastTopic: "haul" })).toBeLessThan(scoreOf(base, o));
     expect(scoreOf({ ...base, t: 900 }, o)).toBeLessThan(scoreOf(base, o));
   });
+});
+
+describe("the CB radio in a world of people's companies", () => {
+  const ON = applyLevers(GAME_CONFIG, {
+    "population.humansOnly.enabled": true,
+    "population.dial.enabled": false,
+    "freight.workingTrucks.enabled": true,
+    "freight.followTrucks.enabled": true,
+    "freight.openMap.enabled": true,
+  });
+
+  it("a person's truck there says the line, signed without its company's name; the line's words are as they are", () => {
+    const w = newWorld(91_305, ON, "shared");
+    expect(w.companies.length).toBe(0);
+    const dal = w.net.hubs.findIndex((h) => h.id === "DAL");
+    const me = joinCompany(w, "u-me", "Radio Freight", "DAL")!;
+    const them = joinCompany(w, "u-them", "Long Road Haulers", "HOU")!;
+    const there = joinCompany(w, "u-there", "Quiet Listener Lines", "DAL")!;
+    const truck = w.trucksByCompany.get(them.id)![0]!;
+    const voice = w.trucksByCompany.get(there.id)![0]!;
+    expect(handle(w, voice.id)).toBe(RADIO_WORDS.anyone);
+    listenHour(w, me);
+    const origin = w.net.hubs.findIndex((_, i) => hubMiles(w, i, dal) > 900);
+    const ev = (loadId: number) => ({ kind: "delivered", companyId: them.id, truckId: truck.id, loadId, origin, dest: dal }) as unknown as GameEvent;
+    hearEvent(w, me, ev(9_999_981));
+    const heard = heardLines(w).find((h) => h.key === "haul:9999981")!;
+    expect(heard.voice).toBe(voice.id);
+    const said = sayAll(w).find((x) => x.key === "haul:9999981")!;
+    expect(said.sign).toBe(RADIO_WORDS.anyone);
+    // The line names the company whose news it is, as it does today, in one of the words kept for that.
+    expect(THEIR_WORDS.haul!.map((f) => f(heard.v))).toContain(said.text);
+    expect(said.text).toContain(onAir(them.name));
+    for (const x of saidLines(w)) {
+      expect(`${x.text} ${x.sign}`).not.toContain(onAir(there.name));
+      expect(`${x.text} ${x.sign}`).not.toContain(onAir(me.name));
+    }
+    // The same world with the switch off: only trucks of the game's own companies speak, and there are none.
+    w.cfg = applyLevers(w.cfg, { "population.humansOnly.enabled": false });
+    hearEvent(w, me, ev(9_999_982));
+    expect(heardLines(w).some((h) => h.key === "haul:9999982")).toBe(false);
+  });
+
+  it("a test world's stand-ins speak in their own names, as the game's companies do", async () => {
+    const g = await TestGame.create(undefined, undefined, 91_306, ON);
+    const w = g.w;
+    const c = g.join("Radio Freight", "oo", "DAL")!;
+    for (let h = 0; h < 3; h++) g.stepHour();
+    listenHour(w, c);
+    const standIn = w.companies.find((x) => !x.human && (w.trucksByCompany.get(x.id) ?? []).length > 0)!;
+    const t = w.trucksByCompany.get(standIn.id)![0]!;
+    expect(handle(w, t.id)).toBe(onAir(standIn.name));
+  }, 120_000);
 });
 
 describe("the news front page", () => {

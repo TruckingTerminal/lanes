@@ -4,7 +4,7 @@ import { recentStamp, Stamp } from "../Stamp.js";
 import { MENUS } from "../../copy-menus.js";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import { condition, crewed, dutyResetAt, homeOrderOf, hubMiles, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Load, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { condition, crewed, dutyResetAt, homeOrderOf, hubMiles, hubOpen, ordersOf, rebuildable, rebuildCost, resting, truckValue, type Company, type Load, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, plural, shortDate, TIER_NAME, TRAILER_NAME, hhmm, realUntil } from "../../format.js";
 import { DISPATCHER, HOURS, MOVE, NEEDS, TRUCK } from "../../copy.js";
 import { GAME_CONFIG } from "../../game.js";
@@ -821,9 +821,10 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
           <span class="muted small"> {sellsFor(truckValue(w, t))}</span>
         </>
       ));
+  // Send to's list: the nearest cities the map has opened (freight.openMap: no truck runs empty to a closed one).
   const nearby = w.net.hubs
     .map((h, i) => ({ h, i, mi: hubMiles(w, t.hub, i) }))
-    .filter((x) => x.i !== t.hub)
+    .filter((x) => x.i !== t.hub && hubOpen(w, x.i))
     .sort((a, b) => a.mi - b.mi)
     .slice(0, 14);
   const stop = (ev: MouseEvent) => ev.stopPropagation();

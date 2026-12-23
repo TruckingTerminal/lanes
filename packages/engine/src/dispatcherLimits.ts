@@ -609,12 +609,12 @@ export type StopCause = "breakdown" | "weather" | "inspection" | "outOfService" 
  * Why the empty-run order (the reposition order with repositionPays), due this round, plans no run (dispatcher.limits.record,
  * ruling 5 rule 3), for the first of the company's reposition orders whose idle rounds are up: a load in the truck's reach
  * pays it where it stands ("paysHere"); the order's hub is the one the truck stands at ("atHub"; "atStarter" for the
- * nearest starter hub's order at a starter hub), or names no hub of the network ("noHub"); no hub within the order's miles
- * (`withinMi`) other than its own ("nothing"); or the hub it names (`hub`: its named hub, the nearest starter hub, or for
- * the open-loads order the nearest hub within its miles) failed the run test (truckSits.ts payingMoves.fails: "region",
- * "loads", "cash").
+ * nearest starter hub's order at a starter hub), or names no hub of the network ("noHub"); the hub it names is not open
+ * yet ("closed", freight.openMap); no hub within the order's miles (`withinMi`) other than its own ("nothing"); or the hub
+ * it names (`hub`: its named hub, the nearest starter hub, or for the open-loads order the nearest hub within its miles)
+ * failed the run test (truckSits.ts payingMoves.fails: "region", "loads", "cash").
  */
-export type NoRunWhy = "paysHere" | "atStarter" | "atHub" | "noHub" | "nothing" | "region" | "loads" | "cash";
+export type NoRunWhy = "paysHere" | "atStarter" | "atHub" | "noHub" | "closed" | "nothing" | "region" | "loads" | "cash";
 
 /**
  * dispatcher.limits.record: entries of the record kept beside the dispatcher's log, read by no rule (dispatchRecordOf):

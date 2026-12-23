@@ -21,7 +21,7 @@ import { payCompany } from "./solvency.js";
 import { contractAccount } from "./receivables.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { inCloseWindow } from "./season.js";
-import { legMile, legRoute, nearestStopOnLeg, siteOf, sitePriceFd } from "./sites.js";
+import { legMile, legRoute, nearestStopOnLeg, siteHub, siteOf, sitePriceFd } from "./sites.js";
 import type { Business, BusinessKind, Company, Truck } from "./types.js";
 import type { World } from "./world.js";
 import { emptyStock, releaseDealershipStock } from "./dealerships.js";
@@ -108,7 +108,7 @@ export function buyBusiness(w: World, c: Company, kind: HubBusinessKind, hubId: 
   return null;
 }
 
-/** A truck stop at an open site, at the site's traffic-scaled price. */
+/** A truck stop at an open site, at the site's traffic-scaled price; never near a closed hub (freight.openMap, siteHub). */
 export function buyTruckStop(w: World, c: Company, siteId: number, usd?: "usd"): string | null {
   const bad = canBuy(w, c);
   if (bad) return bad;
@@ -116,6 +116,8 @@ export function buyTruckStop(w: World, c: Company, siteId: number, usd?: "usd"):
   if (!site) return "unknown site";
   if (!site.open) return "this site isn't for sale yet";
   if (site.businessId !== 0) return "a truck stop stands here already";
+  const shut = closedHubRefusal(w, w.net.hubs[siteHub(w, site)]!.id); // freight.openMap: nothing is built near a closed hub
+  if (shut) return shut;
   const spec = w.cfg.businesses.kinds.truckStop;
   const price = sitePriceFd(w, site);
   const ref = `business:truckStop:${c.id}`;

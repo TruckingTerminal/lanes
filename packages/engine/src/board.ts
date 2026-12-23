@@ -1018,9 +1018,9 @@ function starterTargets(w: World): readonly number[] {
 /**
  * dispatcher.limits.record (ruling 5 rule 3): why the first reposition order whose idle rounds are up names no hub that
  * passes the run test, read as orderTarget reads it: at a starter hub already ("atStarter"); its named hub is where the
- * truck stands ("atHub") or names none ("noHub"); for the open-loads order, no hub within its miles ("nothing") or the
- * nearest of them (hub miles, the lowest index on a tie) and the test it failed; else its hub and the test it failed
- * (truckSits.ts payingMoves.fails). Reads only.
+ * truck stands ("atHub"), names none ("noHub") or is not open yet ("closed", freight.openMap); for the open-loads order,
+ * no hub within its miles ("nothing") or the nearest of them (hub miles, the lowest index on a tie) and the test it
+ * failed; else its hub and the test it failed (truckSits.ts payingMoves.fails). Reads only.
  */
 function orderMiss(w: World, company: Company, truck: Truck, pays: PayingMoves): NoRun {
   const order = firstDue(company, truck);
@@ -1043,7 +1043,8 @@ function orderMiss(w: World, company: Company, truck: Truck, pays: PayingMoves):
   }
   const hubId = o.to.hubId;
   const target = w.net.hubs.findIndex((h) => h.id === hubId);
-  return target < 0 ? { why: "noHub", order } : failed(target);
+  if (target < 0) return { why: "noHub", order };
+  return target !== truck.hub && !hubOpen(w, target) ? { why: "closed", order, hub: target } : failed(target);
 }
 
 /** dispatcher.limits.record: a round the empty-run order was due and planned no run, kept in the company's record. */

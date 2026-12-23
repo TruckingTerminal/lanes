@@ -9,9 +9,12 @@
  * - no contract or dedicated lane from or to it is offered, taken (contracts.ts acceptOffer), tendered (freight.ts) or
  *   renewed (contracts.ts weeklyContracts);
  * - no company is based there: the page's join reads closedHubRefusal, and the agents draw homes from open starters;
- * - nothing is bought there (actions.ts buy_facility, businesses.ts buyBusiness);
- * - no truck runs empty there: by hand (actions.ts reposition_truck), by a reposition order or on a stuck truck's way
- *   out (board.ts, freight.ts bestExitHub).
+ * - nothing is bought there (actions.ts buy_facility, businesses.ts buyBusiness), nor a truck stop built on a site
+ *   nearest it (businesses.ts buyTruckStop, sites.ts siteHub), and a new facility's outlook there is nothing (demand.ts
+ *   facilityOutlook);
+ * - no truck runs empty there: by hand (actions.ts reposition_truck), by a reposition order (an order that names it is
+ *   recorded as missing it for "closed", board.ts orderMiss) or on a stuck truck's way out (board.ts, freight.ts
+ *   bestExitHub).
  *
  * Once a game day (step.ts endOfDay, after the working trucks' sweep, before the day's metrics close) the counted trucks
  * over the open hubs join a window. When the window holds `windowDays` days and its mean is over `trucksPerHub`, the
@@ -57,12 +60,24 @@ export function hubIdOpen(w: World, hubId: string): boolean {
   return i < 0 || hubOpen(w, i);
 }
 
-/** The plain words a start at a closed hub is refused with; null when the hub is open (or the switch is off). */
+/** How many open hubs a refusal names: the nearest by road, so the words stay short however many are open. */
+const REFUSAL_NAMES = 3;
+
+/**
+ * The plain words anything at a closed hub is refused with (a start, an empty run, a purchase, a contract), naming the
+ * open hubs nearest it by road (at most three, nearest first; ties: the earlier hub); null when the hub is open (or the
+ * switch is off).
+ */
 export function closedHubRefusal(w: World, hubId: string): string | null {
   const i = w.net.hubs.findIndex((h) => h.id === hubId);
   if (i < 0 || hubOpen(w, i)) return null;
-  const names = openHubs(w).map((j) => w.net.hubs[j]!.name);
-  return `${w.net.hubs[i]!.name} isn't open yet: the map opens one city at a time, the next once the trucks fill the open ones. Open now: ${names.join(", ")}.`;
+  const H = w.net.hubs.length;
+  const near = openHubs(w)
+    .sort((a, b) => w.net.miles[i * H + a]! - w.net.miles[i * H + b]! || a - b)
+    .slice(0, REFUSAL_NAMES)
+    .map((j) => w.net.hubs[j]!.name);
+  const list = near.length > 1 ? `${near.slice(0, -1).join(", ")} and ${near.at(-1)}` : (near[0] ?? "");
+  return `${w.net.hubs[i]!.name} isn't open yet: the map opens one city at a time, the next once the trucks fill the open ones. Open nearest: ${list}.`;
 }
 
 /** A destination's weights (one per lane of the origin, net.lanesFrom order) with closed hubs at 0; the array itself with the switch off. */
@@ -87,7 +102,16 @@ export function countedTrucks(w: World): number {
   return n;
 }
 
-/** Daily (step.ts): the window's day, and an opening when the window's mean is over trucksPerHub. */
+/**
+ * The mean of counted trucks per open hub the map opens over: trucksPerHub, or in a test world (one with stand-ins)
+ * population.humansOnly.testTrucksPerHub when that is set.
+ */
+export function mapTrucksPerHub(w: World): number {
+  const t = w.standIns ? w.cfg.population.humansOnly?.testTrucksPerHub : null;
+  return t !== null && t !== undefined ? t : w.cfg.freight.openMap.trucksPerHub;
+}
+
+/** Daily (step.ts): the window's day, and an opening when the window's mean is over trucksPerHub (mapTrucksPerHub). */
 export function dailyOpenMap(w: World, day: number): void {
   if (!openMapOn(w)) return;
   const k = w.cfg.freight.openMap;
@@ -97,7 +121,7 @@ export function dailyOpenMap(w: World, day: number): void {
   s.hist.push(countedTrucks(w) / Math.max(1, n));
   while (s.hist.length > k.windowDays) s.hist.shift();
   const mean = s.hist.reduce((a, b) => a + b, 0) / s.hist.length;
-  if (s.hist.length < k.windowDays || !(mean > k.trucksPerHub) || n >= open.length) return;
+  if (s.hist.length < k.windowDays || !(mean > mapTrucksPerHub(w)) || n >= open.length) return;
   // The closed hub nearest by road to any open one; ties: the larger weight, then the earlier hub.
   const H = w.net.hubs.length;
   let best = -1;

@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Equipment, FacilityType } from "@lanes/config";
-import { assetPriceUsd, companyAccount, condition, dealerBacklog, deliveryDays, expectedRepairPerMile, facilityOutlook, fuelPrice, lessorTrucksOf, NEW_TRUCK, ordersOf, tokenLive, tripCost, truckCap, truckValue, type TruckSpec, type World } from "@lanes/engine";
+import { assetPriceUsd, companyAccount, condition, dealerBacklog, deliveryDays, expectedRepairPerMile, facilityOutlook, fuelPrice, hubOpen, openHubs, lessorTrucksOf, NEW_TRUCK, ordersOf, tokenLive, tripCost, truckCap, truckValue, type TruckSpec, type World } from "@lanes/engine";
 import { facilityUrl } from "../../art.js";
 import { cls, FAC_NAME, fd, fdFull, hhmm, pct, TIER_NAME, TRAILER_NAME, usd } from "../../format.js";
 import { act, bumpData, isPhone, markKey, me, myTrucks, order, S, useData } from "../../state.js";
@@ -12,7 +12,7 @@ import { Fig } from "../Explain.js";
 import { BuyItem, buyRoom, DealerNotes, floorItems, OfferAct, payWay, TIERS, TrailerShop, TYPES, type Floor, type FloorItem, type PayMode } from "./Showroom.js";
 import { confirmAct } from "../Confirm.js";
 import { leaseDepositNow, leaseTruck, leaseWeeklyMin } from "../../confirmspecs.js";
-import { ANSWER, CONFIRM, DEALER } from "../../copy.js";
+import { ANSWER, CLOSED, CONFIRM, DEALER } from "../../copy.js";
 import { buyingNew, firstTruckLine, fleetCaps, inFirstMonth } from "../../figures.js";
 import { PENDING } from "../../copy-pending.js";
 import { CapsLine } from "../Caps.js";
@@ -187,6 +187,8 @@ export function Dealer(): JSX.Element {
     setLeaseAnswer(r.ok ? { text: r.at === null ? ANSWER.lease(`Workhorse with a ${TRAILER_NAME[tr].toLowerCase()}`, w.net.hubs[c.homeHub]!.name, fdFull(leaseDepositNow(w, tr))) : `Sent · in effect ${hhmm(r.at)}`, bad: false } : { text: r.reason, bad: true });
   };
   const facTypes: FacilityType[] = ["warehouse", "coldStorage", "factory"];
+  // freight.openMap: a city still closed is left out of the facility sites, and the list says so.
+  const someClosed = openHubs(w).length < w.net.hubs.length;
   const caps = fleetCaps(w, c);
   const { onLease } = buyRoom(w, c);
   // The figures and the way to pay for the truck in view, by its money alone (a block is said under its button).
@@ -346,8 +348,10 @@ export function Dealer(): JSX.Element {
         <summary {...help("dealer.fold.facilities")}>{SHOW.facilities}</summary>
         {facTypes.map((type) => {
           const spec = w.cfg.facilities.types[type];
+          // The three best sites among the cities the map has opened (freight.openMap: nothing is bought at a closed one).
           const best = w.net.hubs
-            .map((h, i) => ({ h, o: facilityOutlook(w, type, i, today) }))
+            .map((h, i) => ({ h, i, o: facilityOutlook(w, type, i, today) }))
+            .filter((x) => hubOpen(w, x.i))
             .sort((a, b) => b.o.loadsPerRound - a.o.loadsPerRound)
             .slice(0, 3);
           return (
@@ -362,6 +366,7 @@ export function Dealer(): JSX.Element {
                 </div>
               </div>
               <p class="muted small">Ships its own freight from its hub; you earn the goods margin and shipper Miles.</p>
+              {someClosed ? <p class="muted small facclosed">{CLOSED.openOnly} {CLOSED.opens}</p> : null}
               <div class="row">
                 {best.map((b) => (
                   <Btn key={b.h.id} disabled={!(cash >= spec.priceFd && w.facilitySupply[type] > 0)} help="dealer.facility" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={(ev) => confirmAct({ verb: "Open", item: `a ${FAC_NAME[type].toLowerCase()} at ${b.h.name}`, costFd: spec.priceFd, does: CONFIRM.facility(FAC_NAME[type].toLowerCase(), b.h.name), risk: CONFIRM.upkeepRisk(fd(spec.upkeepPerWeekFd)), run: () => act({ type: "buy_facility", facility: type, hubId: b.h.id }, `${FAC_NAME[type]} open at ${b.h.name}`) }, ev)}>

@@ -135,6 +135,8 @@ export interface World {
   openMap?: import("./openMap.js").OpenMapState;
   /** freight.followTrucks (followTrucks.ts): the multiplier on NPC shippers' expected loads and its figures, made on the first daily step. */
   freightFollow?: import("./followTrucks.js").FreightFollowState;
+  /** population.humansOnly: a test world's stand-ins (the agents' populate and admitStandIns); absent in the shared world and with the switch off. */
+  standIns?: StandInsState;
   /** The public monthly report's tallies and closed months (econMonth.ts): state for the screens, read by no rule. */
   econ?: import("./econMonth.js").EconBook;
   /**
@@ -1288,3 +1290,9 @@ export function truckById(w: World, id: number): Truck {
 
 /** The staff name pools, for companyNames.ts: the world's company owners come from the same towns as its drivers. */
 export { FIRST as STAFF_FIRST_NAMES, LAST as STAFF_LAST_NAMES };
+
+/** A test world's stand-ins (population.humansOnly): how many have arrived after the opening, and on which game days. */
+export interface StandInsState {
+  arrived: number;
+  days: number[];
+}

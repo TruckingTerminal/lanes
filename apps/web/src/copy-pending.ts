@@ -1780,12 +1780,14 @@ export const PENDING = withGrammar({
   // Why the empty-run order planned no run (dispatcherLimits.ts NoRunWhy, board.ts orderMiss), `past` for a round gone by:
   // `hub`, the market it read (its named market, the nearest starter market, or the nearest within its miles); `mi`, the
   // open-loads order's miles (null for an order that names a market); `share`, the cash cap in words.
-  runWhy: (why: "paysHere" | "atStarter" | "atHub" | "noHub" | "nothing" | "region" | "loads" | "cash", hub: string | null, mi: string | null, share: string | null, past: boolean): string => {
+  runWhy: (why: "paysHere" | "atStarter" | "atHub" | "noHub" | "closed" | "nothing" | "region" | "loads" | "cash", hub: string | null, mi: string | null, share: string | null, past: boolean): string => {
     const is = past ? "was" : "is";
     if (why === "paysHere") return past ? "a load within its reach paid it where it stood" : "a load within its reach pays it where it stands, so the order keeps it here";
     if (why === "atStarter") return `the truck ${past ? "stood" : "stands"} at a starter market already`;
     if (why === "atHub") return `the truck ${past ? "stood" : "stands"} at ${hub ?? "the market it names"} already`;
     if (why === "noHub") return `the market it names ${is} not on the map`;
+    // freight.openMap: the market it names hasn't opened yet; the map opens the next once the trucks fill the open ones.
+    if (why === "closed") return `${hub ?? "the market it names"} ${is} not open yet: the map opens the next city once the trucks fill the open ones`;
     if (why === "nothing") return mi ? `no other market ${is} within ${mi} mi` : `no other market ${is} in its reach`;
     // The market read: for the open-loads order, the nearest within its miles, none of which would do.
     const at = hub === null ? "the market it names " : mi ? `none within ${mi} mi would do; the nearest, ${hub}, ` : `${hub} `;

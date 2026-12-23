@@ -1,4 +1,4 @@
-import { hubMiles, payingMoves, placeOfHub, sitsNow, type Company, type NoRunWhy, type PayingMoves, type Truck, type World } from "@lanes/engine";
+import { hubMiles, hubOpen, openMapOn, payingMoves, placeOfHub, sitsNow, type Company, type NoRunWhy, type PayingMoves, type Truck, type World } from "@lanes/engine";
 import { actsApplied } from "./actsapplied.js";
 import { boardRows } from "./board.js";
 import { emptyRun } from "./rolling.js";
@@ -7,8 +7,9 @@ import { emptyRun } from "./rolling.js";
  * A stranded truck's ways out (the director, 2026-11-09, on the cautious diary's Palm Coast): an idle truck with nothing
  * in reach it may take that pays. Each exit is an empty run, priced as the Truck card prices it (rolling.ts emptyRun),
  * with the loads that would pay from where it ends (paysFrom): home (where a company is local, so its locals-first freight is
- * open), and the hubs within EXIT_WITHIN_MI where at least one load pays. Cheapest first. Pure: What now? (nextstep.ts),
- * the Truck card and the ways-out sheet read the same list.
+ * open), and the hubs within EXIT_WITHIN_MI where at least one load pays, open ones only (freight.openMap: no truck runs
+ * empty to a closed one). Cheapest first. Pure: What now? (nextstep.ts), the Truck card and the ways-out sheet read the
+ * same list.
  */
 export interface Exit {
   hub: number;
@@ -94,7 +95,7 @@ export function exitsFor(w: World, c: Company, t: Truck): Exit[] {
   if (t.hub !== c.homeHub) exit(c.homeHub, true, paysFrom(w, c, t, c.homeHub));
   const near = w.net.hubs
     .map((_, i) => i)
-    .filter((i) => i !== t.hub && i !== c.homeHub && hubMiles(w, t.hub, i) <= EXIT_WITHIN_MI)
+    .filter((i) => i !== t.hub && i !== c.homeHub && hubMiles(w, t.hub, i) <= EXIT_WITHIN_MI && hubOpen(w, i))
     .sort((a, b) => hubMiles(w, t.hub, a) - hubMiles(w, t.hub, b) || a - b)
     .slice(0, EXIT_HUBS);
   for (const i of near) {
@@ -106,10 +107,14 @@ export function exitsFor(w: World, c: Company, t: Truck): Exit[] {
   return out;
 }
 
+/** The starter hubs a reposition order may name (board.ts starterTargets): the open ones with freight.openMap on, else every one. */
+const starterTargets = (w: World): readonly number[] => (openMapOn(w) ? w.net.starterIdx.filter((i) => hubOpen(w, i)) : w.net.starterIdx);
+
 /**
  * The hub the reposition order would pick at the next round as things stand (board.ts orderTarget, which the engine does not
  * export): the first reposition order whose idle rounds are up at that round (the round counts one more idle round first,
- * board.ts runBoardRound) and whose hub passes the run test. Page batch P16, item 2 (limitsui.ts noticeFate).
+ * board.ts runBoardRound) and whose hub is open (freight.openMap) and passes the run test. Page batch P16, item 2
+ * (limitsui.ts noticeFate).
  */
 // Page batch P18, item 9: `ahead`, the idle rounds the round adds first (1 before the round; 0 read at the round's own minute,
 // after it ran).
@@ -118,14 +123,15 @@ export function otherMarket(w: World, c: Company, t: Truck, m: PayingMoves, ahea
     if (o.kind !== "reposition" || t.idleRounds + ahead < o.afterIdleRounds) continue;
     let target: number | null;
     if (o.to === "nearestStarterHub") {
-      if (w.net.starterIdx.includes(t.hub)) continue;
-      target = w.net.starterIdx.reduce((best, s) => (hubMiles(w, t.hub, s) < hubMiles(w, t.hub, best) ? s : best));
+      const starters = starterTargets(w);
+      if (starters.includes(t.hub) || starters.length === 0) continue;
+      target = starters.reduce((best, s) => (hubMiles(w, t.hub, s) < hubMiles(w, t.hub, best) ? s : best));
     } else if ("openLoadsWithinMi" in o.to) target = m.best(o.to.openLoadsWithinMi);
     else {
       const id = o.to.hubId;
       target = w.net.hubs.findIndex((h) => h.id === id);
     }
-    if (target === null || target < 0 || target === t.hub || m.fails(target) !== null) continue;
+    if (target === null || target < 0 || target === t.hub || !hubOpen(w, target) || m.fails(target) !== null) continue;
     return target;
   }
   return null;
@@ -134,17 +140,19 @@ export function otherMarket(w: World, c: Company, t: Truck, m: PayingMoves, ahea
 /**
  * Page batch P19, item 3: why the first reposition order whose idle rounds are up at the next round (the round counts one
  * more idle round first, `ahead`) names no hub that passes the run test, read as board.ts orderMiss reads it (the engine
- * does not export it): at a starter hub already ("atStarter"); its named hub is where the truck stands ("atHub") or names
- * none ("noHub"); for the open-loads order, no hub within its miles ("nothing") or the nearest of them (hub miles, the lowest
- * index on a tie) and the test it failed; else its hub and the test it failed (truckSits.ts payingMoves.fails).
+ * does not export it): at a starter hub already ("atStarter", the open starters with freight.openMap on); its named hub is
+ * where the truck stands ("atHub"), names none ("noHub") or is not open yet ("closed"); for the open-loads order, no hub
+ * within its miles ("nothing") or the nearest of them (hub miles, the lowest index on a tie) and the test it failed; else
+ * its hub and the test it failed (truckSits.ts payingMoves.fails).
  */
 export function orderMissAt(w: World, c: Company, t: Truck, m: PayingMoves, ahead = 1): { why: NoRunWhy; hub?: number; withinMi?: number } {
   const o = c.orders.find((x) => x.kind === "reposition" && t.idleRounds + ahead >= x.afterIdleRounds);
   if (!o || o.kind !== "reposition") return { why: "nothing" };
   const failed = (hub: number): { why: NoRunWhy; hub: number } => ({ why: hub === t.hub ? "atHub" : (m.fails(hub) ?? "loads"), hub });
   if (o.to === "nearestStarterHub") {
-    if (w.net.starterIdx.includes(t.hub)) return { why: "atStarter" };
-    return failed(w.net.starterIdx.reduce((best, s) => (hubMiles(w, t.hub, s) < hubMiles(w, t.hub, best) ? s : best)));
+    const starters = starterTargets(w);
+    if (starters.includes(t.hub) || starters.length === 0) return { why: "atStarter" };
+    return failed(starters.reduce((best, s) => (hubMiles(w, t.hub, s) < hubMiles(w, t.hub, best) ? s : best)));
   }
   if ("openLoadsWithinMi" in o.to) {
     const withinMi = o.to.openLoadsWithinMi;
@@ -157,5 +165,6 @@ export function orderMissAt(w: World, c: Company, t: Truck, m: PayingMoves, ahea
   }
   const hubId = o.to.hubId;
   const target = w.net.hubs.findIndex((h) => h.id === hubId);
-  return target < 0 ? { why: "noHub" } : failed(target);
+  if (target < 0) return { why: "noHub" };
+  return target !== t.hub && !hubOpen(w, target) ? { why: "closed", hub: target } : failed(target);
 }

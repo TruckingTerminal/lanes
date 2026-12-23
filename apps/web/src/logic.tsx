@@ -20,6 +20,7 @@ import {
   yardPerTruck,
   driverFatigue,
   hubMiles,
+  hubOpen,
   marketPay,
   needsHome,
   operatingTrucks,
@@ -1002,7 +1003,7 @@ export function idleWhy(t: Truck): IdleWhy {
   if (loads.length === 0) {
     const best = w.net.hubs
       .map((h, i) => ({ h, i, mi: hubMiles(w, t.hub, i), n: openLoadsAt(i).filter((l) => l.equipment === t.trailer).length }))
-      .filter((x) => x.i !== t.hub && x.n > 0 && x.mi <= 800)
+      .filter((x) => x.i !== t.hub && x.n > 0 && x.mi <= 800 && hubOpen(w, x.i)) // freight.openMap: never a closed city
       .sort((a, b) => b.n - b.mi / 200 - (a.n - a.mi / 200))[0];
     return {
       why: `${TRUCK.noLoadsInRange(trailer, maxDh, hubName)}${best ? ` The nearest freight worth the run is ${plural(best.n, "load")} at ${best.h.name}, ${best.mi} mi away.` : ""}`,

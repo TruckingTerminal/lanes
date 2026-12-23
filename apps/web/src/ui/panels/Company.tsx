@@ -5,7 +5,7 @@ import { activeContracts, creditBand, creditScore, fuelPrice, homeCrowding, home
 import { cls, dateLabel, fd, fdFull, monthName, pct, shortDate, signedPct, TRAILER_NAME } from "../../format.js";
 import { H } from "../../handlers.js";
 import { act, clockMin, openIntel, S, selectTruck, setTab, truckNo, truckWords, useData } from "../../state.js";
-import { BROKERAGE, INTEL, POLICY } from "../../copy.js";
+import { BROKERAGE, INTEL, POLICY, policyOthers } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { insuranceAtCheck } from "../../ledger.js";
 import { netWorthFd } from "../../finance.js";
@@ -741,7 +741,9 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
           Set policy
         </Btn>
       </div>
-      <p class="muted small">What inspectors find, and what a crash turns up, goes on the record above. The AI companies choose from the same options.</p>
+      <p class="muted small">
+        {POLICY.record} {policyOthers(w)}
+      </p>
     </Card>
   );
 }

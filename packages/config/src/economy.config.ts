@@ -500,8 +500,8 @@ export const economyConfig = {
     },
     // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
     // first day. A closed hub posts and receives no NPC or facility freight; no company is based there; nothing is bought
-    // there; no truck runs empty there; no contract or dedicated lane from or to it is offered, taken, tendered or
-    // renewed. Once a game day the counted trucks over the open hubs join a window; when the window holds windowDays days
+    // there, nor a truck stop built on a site nearest it; no truck runs empty there; no contract or dedicated lane from or
+    // to it is offered, taken, tendered or renewed. Once a game day the counted trucks over the open hubs join a window; when the window holds windowDays days
     // and its mean is over trucksPerHub, the closed hub nearest by road to an open one opens and the window starts again.
     // A hub never closes.
     openMap: { enabled: false, start: ["DAL", "HOU", "MEM", "ATL"] as readonly string[], trucksPerHub: 25, windowDays: 28 },
@@ -2775,9 +2775,15 @@ export const economyConfig = {
     // The companies a world opens with (apps/web game.ts newWorld). Off: every world opens with the rule bots' population.
     // On: the shared world opens with no company run by the game, and a private test world with `standIns` one-truck
     // carriers run by the rule bots, spread evenly over the hubs a company may start at on the first day; and no company
-    // run by the game joins later: not the newcomers (token.newCompanies), the join wave, the population dial's entrants
-    // or the sybil clusters (adversaries), whatever their own switches say.
-    humansOnly: { enabled: false, standIns: 20 },
+    // run by the game joins later, except a test world's stand-ins (below): not the newcomers (token.newCompanies), the
+    // join wave, the population dial's entrants, the sybil clusters or the speculators' wallets (adversaries), a brokerage
+    // founded by broker entry (brokerRisk.entry) or one a carrier bot forms (brokerage.bots), whatever their own switches
+    // say. Every stand-in is an honest carrier: it runs legal hours, speed and maintenance, never re-posts a load it won
+    // and never steals. In a test world, `standInsPerMonth` more stand-ins arrive as each game month begins while fewer
+    // than `standInsCap` companies of the game have a truck, each at the open starter hub with the fewest companies'
+    // trucks based there; `testTrucksPerHub`, when set, is the map's trucksPerHub in a test world (freight.openMap; null:
+    // the map's own). The shared world has no stand-ins, so none of these touch it.
+    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null },
   },
 
   // The hub card's season line (studio/reviews/economy-first-board.md): this block only feeds the hub card, never the sim.

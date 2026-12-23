@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, dsin, hubs, neutralFeeds } from "@lanes/data";
-import { botState, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
+import { botState, chooseFacility, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import {
   acceptOffer,
   addTruck,
@@ -15,7 +15,9 @@ import {
   dailyFollowTrucks,
   dailyOpenMap,
   decodeWorld,
+  dispatchRecordOf,
   encodeWorld,
+  facilityOutlook,
   followFactor,
   followPhase,
   followTarget,
@@ -23,11 +25,15 @@ import {
   hubMiles,
   hubOpen,
   loadsAtOne,
+  mapTrucksPerHub,
   openDestWeights,
   openHubs,
   placeOfHub,
   planFreight,
   planIndex,
+  runBoardRound,
+  seatDriver,
+  siteHub,
   stepHour,
   sweepWorkingTrucks,
   weeklyContracts,
@@ -266,6 +272,22 @@ describe("the map opens city by city", () => {
     expect(w.openMap!.open.filter(Boolean).length).toBe(M.start.length + 8);
   });
 
+  it("a test world (one with stand-ins) opens on population.humansOnly.testTrucksPerHub when set; the shared world on the map's own", () => {
+    const cfg = applyLevers(MAP, { "population.humansOnly.testTrucksPerHub": 3 });
+    const shared = world(cfg);
+    const test = world(cfg);
+    test.standIns = { arrived: 0, days: [] };
+    expect([mapTrucksPerHub(shared), mapTrucksPerHub(test)]).toEqual([M.trucksPerHub, 3]);
+    expect(mapTrucksPerHub(Object.assign(world(MAP), { standIns: { arrived: 0, days: [] } }))).toBe(M.trucksPerHub);
+    // Four trucks a hub over the window: the test world opens a hub, the shared world doesn't.
+    for (const w of [shared, test]) fleet(w, company(w, "Thistle"), 16);
+    for (let d = 0; d < M.windowDays; d++) {
+      day(shared, d);
+      day(test, d);
+    }
+    expect([openHubs(shared).length, openHubs(test).length]).toEqual([4, 5]);
+  });
+
   it("counts the people's and the game's trucks over the open hubs", () => {
     const w = world(MAP);
     fleet(w, company(w, "Kauri", false, "HOU"), 101); // a company run by the game: 101 over four hubs is 25.25
@@ -278,7 +300,7 @@ describe("the map opens city by city", () => {
     const w = world(applyLevers(BOTH, { "contracts.direct.enabled": false, "contracts.maxPerCompany": 10, "standing.enabled": false }), 20_261_109);
     populate(w, { freeOwnerOperators: 40, fleets: 8, brokers: 6, homes: M.start });
     expect(closedHubRefusal(w, "DAL")).toBeNull();
-    expect(closedHubRefusal(w, "LAX")).toMatch(/^Los Angeles isn't open yet: .* Open now: Dallas, Houston, Atlanta, Memphis\.$/);
+    expect(closedHubRefusal(w, "LAX")).toMatch(/^Los Angeles isn't open yet: .* Open nearest: Dallas, Houston and Memphis\.$/);
     for (let h = 0; h < 4 * 24; h++) stepHour(w, ruleBotHook);
     expect(w.freightFollow!.mult).toBeGreaterThan(0);
     const loads = [...w.loads.values()];
@@ -345,6 +367,24 @@ describe("a closed hub refuses everything", () => {
     expect(w.facilities.length).toBe(0);
     expect(applyAction(w, c.id, { type: "buy_business", kind: "shop", hubId: "LAX" })).toEqual({ ok: false, reason: closedHubRefusal(w, "LAX") });
     expect(notForMap(applyAction(w, c.id, { type: "buy_facility", facility: "warehouse", hubId: "DAL" }))).not.toMatch(/isn't open yet/);
+  });
+
+  it("nor a truck stop on the interstate near it: a site keeps the rules of the city nearest it", () => {
+    const w = shut();
+    const c = van(w);
+    rich(w, c);
+    const site = (open: boolean) => w.sites.find((s) => s.businessId === 0 && hubOpen(w, siteHub(w, s)) === open)!;
+    const far = site(false);
+    const near = site(true);
+    far.open = near.open = true;
+    const city = net.hubs[siteHub(w, far)]!.id;
+    expect(applyAction(w, c.id, { type: "buy_business", kind: "truckStop", siteId: far.id })).toEqual({ ok: false, reason: closedHubRefusal(w, city) });
+    expect(far.businessId).toBe(0);
+    expect(applyAction(w, c.id, { type: "buy_business", kind: "truckStop", siteId: near.id })).toEqual({ ok: true });
+    // The same site with the map off: built on.
+    w.cfg = applyLevers(w.cfg, { "freight.openMap.enabled": false });
+    expect(applyAction(w, c.id, { type: "buy_business", kind: "truckStop", siteId: far.id })).toEqual({ ok: true });
+    expect(far.businessId).toBeGreaterThan(0);
   });
 
   it("a facility there (as a world switched on with one might hold) ships nothing", () => {
@@ -437,6 +477,100 @@ describe("a closed hub refuses everything", () => {
     expect(k.status).not.toBe("active");
     expect(w.contracts.slice(n).filter((x) => x.carrierId === c.id && x.origin === k.origin && x.dest === k.dest)).toEqual([]);
   }, 60_000);
+});
+
+describe("a closed hub, the words and the choices", () => {
+  it("the refusal names the open hubs nearest it by road, at most three, nearest first", () => {
+    const w = world(MAP);
+    dailyOpenMap(w, 0);
+    const nearest = (from: number, n: number) =>
+      openHubs(w)
+        .sort((a, b) => hubMiles(w, from, a) - hubMiles(w, from, b) || a - b)
+        .slice(0, n)
+        .map((j) => net.hubs[j]!.name);
+    const [a, b, c] = nearest(idx("LAX"), 3);
+    expect(closedHubRefusal(w, "LAX")).toBe(`Los Angeles isn't open yet: the map opens one city at a time, the next once the trucks fill the open ones. Open nearest: ${a}, ${b} and ${c}.`);
+    // Late in a world, twenty more open: still the three nearest.
+    for (const i of [...Array(H).keys()].filter((i) => !hubOpen(w, i)).slice(0, 20)) w.openMap!.open[i] = true;
+    expect(openHubs(w).length).toBe(M.start.length + 20);
+    const shut = [...Array(H).keys()].find((i) => !hubOpen(w, i))!;
+    const [x, y, z] = nearest(shut, 3);
+    expect(closedHubRefusal(w, net.hubs[shut]!.id)!.endsWith(`Open nearest: ${x}, ${y} and ${z}.`)).toBe(true);
+    // One open hub: its name alone.
+    for (let i = 0; i < H; i++) w.openMap!.open[i] = i === idx("DAL");
+    expect(closedHubRefusal(w, "LAX")).toMatch(/Open nearest: Dallas\.$/);
+  });
+
+  it("the bots pick facility sites among the open hubs: nothing is in the outlook at a closed one", () => {
+    const m = world(applyLevers(MAP, { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false }), 43);
+    populate(m, { freeOwnerOperators: 12, fleets: 0, brokers: 0, homes: M.start });
+    // Two days of a board, so the fill rates a site's payback reads are the board's.
+    for (let h = 0; h < 2 * 24; h++) stepHour(m, ruleBotHook);
+    for (let i = 0; i < H; i++) if (!hubOpen(m, i)) expect(facilityOutlook(m, "warehouse", i, 0).loadsPerRound).toBe(0);
+    const pick = chooseFacility(m, 1e9, 1e9);
+    expect(pick).not.toBeNull();
+    expect(hubOpen(m, pick!.hub), net.hubs[pick!.hub]!.id).toBe(true);
+    // The hub the choice names, closed: a choice blind to the map still names it; the bots' choice moves to an open hub.
+    const blind = () => {
+      const rules = m.cfg;
+      m.cfg = applyLevers(rules, { "freight.openMap.enabled": false });
+      try {
+        return chooseFacility(m, 1e9, 1e9)!;
+      } finally {
+        m.cfg = rules;
+      }
+    };
+    expect(blind().hub).toBe(pick!.hub);
+    m.openMap!.open[pick!.hub] = false;
+    expect(blind().hub).toBe(pick!.hub);
+    const moved = chooseFacility(m, 1e9, 1e9)!;
+    expect(moved.hub).not.toBe(pick!.hub);
+    expect(hubOpen(m, moved.hub), net.hubs[moved.hub]!.id).toBe(true);
+    m.openMap!.open[pick!.hub] = true;
+    // Rich bots over a few days: whatever facility or business they buy is at or near an open hub.
+    for (const c of m.companies) m.ledger.post(m.t, "faucet:starting_grant", companyAccount(c.id), 5_000_000, "test");
+    for (let h = 0; h < 3 * 24; h++) stepHour(m, ruleBotHook);
+    for (const f of m.facilities) expect(hubOpen(m, f.hub), net.hubs[f.hub]!.id).toBe(true);
+    for (const b of m.businesses) expect(hubOpen(m, b.kind === "truckStop" ? siteHub(m, m.sites[b.site - 1]!) : b.hub), b.kind).toBe(true);
+  }, 60_000);
+
+  it("a reposition order that names a closed hub runs nowhere, and the record keeps the round as closed", () => {
+    const HOUR = 60;
+    const cfg = (map: boolean) =>
+      applyLevers(ROOM, {
+        "freight.openMap.enabled": map,
+        "unlockLadder.enabled": false,
+        "unlockLadder.beta.enabled": false,
+        "breakdowns.per1000MiNew": 0,
+        "dispatcher.limits.enabled": true,
+        "dispatcher.limits.defaultRegionMi": null,
+        "dispatcher.limits.record.enabled": true,
+      });
+    /** The record's last no-run round for an owner-operator at Dallas whose empty-run order names `to`, after two rounds with no load. */
+    const missed = (map: boolean, to: string) => {
+      const w = createWorld({ cfg: cfg(map), net, feeds: neutralFeeds, seed: 7 });
+      w.loads.clear();
+      w.t = 2 * DAY + 6 * HOUR;
+      const c = formCompany(w, { name: "Named Run", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human: true });
+      c.orders = [{ kind: "bid", maxDeadheadMi: 300, price: { mode: "breakEvenPlus", pct: 0.1 } }, { kind: "reposition", afterIdleRounds: 1, to: { hubId: to } }];
+      c.firstHandBidDay = 0;
+      w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), 400_000, "test");
+      const t = addTruck(w, c, "owned", "workhorse", "van");
+      seatDriver(w, w.staffByCompany.get(c.id)!.find((s) => s.owner)!, t);
+      t.idleSinceT = w.t;
+      for (let r = 0; r < 2; r++) {
+        for (const l of [...w.loads.values()]) if (l.status === "open") w.loads.delete(l.id);
+        w.t += 12 * HOUR;
+        runBoardRound(w);
+      }
+      expect(t.status).toBe("idle");
+      return dispatchRecordOf(w, c.id).filter((e) => e.kind === "noRun").at(-1);
+    };
+    expect(missed(true, "LAX")).toMatchObject({ kind: "noRun", order: 1, why: "closed", hub: idx("LAX") });
+    // An open hub it names, and the same closed one with the map off: the run test's own reason.
+    expect(missed(true, "HOU")).toMatchObject({ why: "loads", hub: idx("HOU") });
+    expect(missed(false, "LAX")).toMatchObject({ why: "loads", hub: idx("LAX") });
+  });
 });
 
 describe("the switches off", () => {

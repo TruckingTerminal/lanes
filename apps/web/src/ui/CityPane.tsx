@@ -19,7 +19,7 @@ import { runTap } from "../sitsui.js";
 import { cityRec, companyLog } from "../records.js";
 import { intelRows } from "../intel.js";
 import { PENDING } from "../copy-pending.js";
-import { MOVE } from "../copy.js";
+import { CLOSED, MOVE } from "../copy.js";
 import { Bar, Btn, Card } from "./bits.js";
 import { seasonNow, Sky } from "./Loop.js";
 import { BAND_LABEL, bandOf, CityPicture } from "./CityPicture.js";
@@ -322,7 +322,10 @@ export function LoadsHere({ hub }: { hub: number }): JSX.Element {
   );
 }
 
-/** The truck in view and this city: here, on its way, or elsewhere with the run here priced and Send to (Rates' own press). */
+/**
+ * The truck in view and this city: here, on its way, or elsewhere with the run here priced and Send to (Rates' own press).
+ * A city the map hasn't opened yet (freight.openMap) offers no run: it says so, with what opens a city.
+ */
 export function RunHere({ hub }: { hub: number }): JSX.Element | null {
   const w = S.game!.w;
   const t = truckInView();
@@ -331,7 +334,8 @@ export function RunHere({ hub }: { hub: number }): JSX.Element | null {
   if (t.status === "repositioning" && t.targetHub === hub) return <p class="small cityrun">{CITY.onWay(no)}</p>;
   if (t.hub === hub && t.status === "idle") return <p class="small cityrun">{CITY.isHere(no)}</p>;
   if (freeHub(w, t) === hub) return <p class="small cityrun">{CITY.freeHere(no)}</p>;
-  const why = sendWhy(w, t);
+  const why = sendWhy(w, t, hub);
+  if (why === "closed") return <p class="small muted cityrun cityclosed">{CLOSED.noRun(w.net.hubs[hub]!.name)} {CLOSED.opens}</p>;
   const at = w.net.places[t.place]?.name ?? w.net.hubs[t.hub]!.name;
   // A truck running empty is turned from where it is on the leg (the engine prices that run); it is named by where it is bound.
   const who = t.status === "repositioning" ? CITY.bound(no, w.net.hubs[t.targetHub]!.name) : CITY.at(no, at);

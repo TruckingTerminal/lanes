@@ -164,9 +164,13 @@ export function planFreight(w: World, day: number): FreightPlan {
   return { npcExpected, facilityExpected };
 }
 
-/** What a new facility of this type would ship per round at this hub today, given the facilities already there. */
+/**
+ * What a new facility of this type would ship per round at this hub today, given the facilities already there; nothing at
+ * a closed hub (freight.openMap: a facility there ships nothing, planFreight).
+ */
 export function facilityOutlook(w: World, type: FacilityType, hubIdx: number, day: number): { equipment: Equipment; loadsPerRound: number } {
   const equipment = facilityEquipment(w, type, hubIdx);
+  if (!hubOpen(w, hubIdx)) return { equipment, loadsPerRound: 0 };
   const nominal = facilityNominalOutput(w, type, hubIdx, equipment, day);
   const cap = w.cfg.facilities.maxPlayerShareOfHub * hubDemandPerRound(w, hubIdx, equipment, day);
   let existing = 0;

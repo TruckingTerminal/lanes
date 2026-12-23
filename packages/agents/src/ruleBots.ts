@@ -93,7 +93,7 @@ import {
   type StandingOrder,
   type World,
 } from "@lanes/engine";
-import { businessesOf, businessPriceFd, sitePriceFd, type BusinessKind } from "@lanes/engine";
+import { businessesOf, businessPriceFd, siteHub, sitePriceFd, type BusinessKind } from "@lanes/engine";
 import { companyName, hubOpen } from "@lanes/engine";
 import { brokerEntryOn, dueEntrants, openEntrant } from "@lanes/engine";
 import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, ownLoadBlock, partnerOf } from "@lanes/engine";
@@ -121,6 +121,8 @@ export interface PopulationOptions {
   brokers: number;
   /** The free owner-operators' homes, taken in turn from this list (hub ids); absent: drawn from the starter hubs by size. */
   homes?: readonly string[];
+  /** The free owner-operators are a test world's stand-ins (population.humansOnly): honest carriers, and more arrive each month (admitStandIns). */
+  standIns?: boolean;
 }
 
 /** How a carrier bot prices bids; `value` moves with its win rate. */
@@ -197,7 +199,8 @@ interface BotProfile {
    * How legal it runs (safety.ts): clean; a corner-cutter that fakes logs for hot
    * loads and skips maintenance when cash is short; or an outlaw that runs illegal
    * hours on everything, double brokers, and steals when it's going under. Cutters
-   * and outlaws straighten up once a review rates them badly.
+   * and outlaws straighten up once a review rates them badly. A test world's stand-in (population.humansOnly) is always
+   * clean: in a world of people's companies no company the game runs breaks a rule.
    */
   conduct: "clean" | "cutter" | "outlaw";
   /** Gives unhappy staff a raise to market (greedy bots don't, and lose them). */
@@ -234,8 +237,9 @@ function conductOf(rng: Rng): BotProfile["conduct"] {
   return r < CONDUCT_MIX.clean ? "clean" : r < CONDUCT_MIX.clean + CONDUCT_MIX.cutter ? "cutter" : "outlaw";
 }
 
-function carrierProfile(strategy: Strategy, rng: Rng): BotProfile {
-  const p = carrierProfileFor(strategy, rng);
+/** A carrier bot's persona; `honest` (a test world's stand-in, population.humansOnly): clean, whatever its conduct draw says. */
+function carrierProfile(strategy: Strategy, rng: Rng, honest = false): BotProfile {
+  const p = carrierProfileFor(strategy, rng, honest);
   // Outlaws double broker some of what they win; most still pay the hauler. The order goes on only while they're cheating.
   if (p.conduct === "outlaw") p.rebroker = { kind: "rebroker", share: 0.1, keepPct: 0.15, pays: rng.next() < 0.8 };
   // Book-now between rounds: the greedy hold out for a margin, the careful take a sure thing.
@@ -249,8 +253,10 @@ function carrierProfile(strategy: Strategy, rng: Rng): BotProfile {
   return p;
 }
 
-function carrierProfileFor(strategy: Strategy, rng: Rng): BotProfile {
-  const base = { lastStats: { truckRounds: 0, wins: 0 }, opSnapshots: [], conduct: conductOf(rng), paysMarket: strategy !== "greedy", rebroker: null, cheating: false, noUnpark: new Map<number, number>(), farmer: false, sybil: false, bountied: new Set<number>(), quitDay: Infinity, quit: false };
+function carrierProfileFor(strategy: Strategy, rng: Rng, honest: boolean): BotProfile {
+  // The conduct draw is made either way.
+  const drawn = conductOf(rng);
+  const base = { lastStats: { truckRounds: 0, wins: 0 }, opSnapshots: [], conduct: honest ? ("clean" as const) : drawn, paysMarket: strategy !== "greedy", rebroker: null, cheating: false, noUnpark: new Map<number, number>(), farmer: false, sybil: false, bountied: new Set<number>(), quitDay: Infinity, quit: false };
   switch (strategy) {
     case "greedy":
       return {
@@ -468,11 +474,13 @@ export function populate(w: World, o: PopulationOptions): void {
   const strategyOf = () => STRATEGIES[n++ % STRATEGIES.length]!;
 
   const adv = w.cfg.adversaries;
+  if (o.standIns) w.standIns = { arrived: 0, days: [] };
   for (let i = 0; i < o.freeOwnerOperators; i++) {
     const strategy = strategyOf();
-    const profile = carrierProfile(strategy, rng);
+    // A test world's stand-ins are honest carriers (population.humansOnly): clean, whatever the adversaries' draw.
+    const profile = carrierProfile(strategy, rng, o.standIns === true);
     // A farmer (config adversaries): drawn only when the adversaries are on, so the base world is unchanged.
-    const farmer = adv.enabled && adv.farmerShare > 0 && rng.next() < adv.farmerShare;
+    const farmer = !o.standIns && adv.enabled && adv.farmerShare > 0 && rng.next() < adv.farmerShare;
     if (farmer) makeFarmer(profile, false);
     const home = o.homes && o.homes.length > 0 ? o.homes[i % o.homes.length]! : starterHub(w, rng);
     const c = formCompany(w, {
@@ -579,8 +587,10 @@ export function populate(w: World, o: PopulationOptions): void {
 }
 
 /**
- * Whether companies run by the game may join a world: the newcomers, the join wave, the population dial's entrants and
- * the sybil clusters. Not in a world of people's companies (population.humansOnly), whatever the other switches say.
+ * Whether companies run by the game may join a world: the newcomers, the join wave, the population dial's entrants, the
+ * sybil clusters, the speculators' wallets, the brokerages founded by broker entry (brokerRisk.entry) and the brokerages
+ * the carrier bots form (brokerage.bots). Not in a world of people's companies (population.humansOnly), whatever the other
+ * switches say; there a test world's stand-ins are the only companies the game runs (admitStandIns).
  */
 const gameJoins = (w: World): boolean => w.cfg.population.humansOnly?.enabled !== true;
 
@@ -627,6 +637,54 @@ function admitNewcomers(w: World): void {
     profiles.set(c, profile);
     c.usd.wallet = WALLETS.newcomer(rng) * w.cfg.token.newCompanies.usdWalletMult; // the demand lever
     setConduct(w, c, profile);
+  }
+}
+
+/** Every company's trucks not retired (parked and listed ones too) based at each hub (the company's home), by hub index. */
+function trucksBasedAt(w: World): number[] {
+  const n = w.net.hubs.map(() => 0);
+  for (const c of w.companies) {
+    if (c.id === 0) continue;
+    for (const t of w.trucksByCompany.get(c.id) ?? []) if (t.status !== "retired") n[c.homeHub]!++;
+  }
+  return n;
+}
+
+/**
+ * A test world's stand-ins (population.humansOnly), at the start of each game month: `standInsPerMonth` more one-truck
+ * carriers run by the rule bots while fewer than `standInsCap` companies of the game have a truck, each at the open
+ * starter hub with the fewest trucks based there (ties: the earlier starter). Its own figures are drawn from a stream
+ * forked for the company it becomes; its owner's name and traits come from the labor stream, as every company's do.
+ */
+function admitStandIns(w: World, today: number): void {
+  const k = w.cfg.population.humansOnly;
+  const s = w.standIns;
+  if (!s || k?.enabled !== true || k.standInsPerMonth <= 0 || today <= 0 || today % w.cfg.time.daysPerMonth !== 0) return;
+  const working = w.companies.filter((c) => c.id !== 0 && !c.human && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.status !== "retired")).length;
+  const n = Math.max(0, Math.min(k.standInsPerMonth, k.standInsCap - working));
+  const homes = w.net.starterIdx.filter((i) => hubOpen(w, i));
+  for (let j = 0; j < n && homes.length > 0; j++) {
+    const based = trucksBasedAt(w);
+    const hub = homes.reduce((a, b) => (based[b]! < based[a]! ? b : a));
+    const home = w.net.hubs[hub]!.id;
+    const rng = w.rng.agents.fork(`standIn:${w.companies.length + 1}`);
+    const strategy = STRATEGIES[rng.int(0, STRATEGIES.length - 1)]!;
+    const profile = carrierProfile(strategy, rng, true); // an honest carrier, as the opening's stand-ins
+    const c = formCompany(w, {
+      name: companyName(w, "oo", home),
+      role: "carrier",
+      homeHubId: home,
+      strategy: `oo:${strategy}`,
+      orders: carrierOrders(profile),
+      freePath: true,
+      ownerSkill: ownerSkill(w, rng),
+      authorityAgeDays: rng.int(0, 400),
+    });
+    profiles.set(c, profile);
+    c.usd.wallet = WALLETS.oo(rng);
+    setConduct(w, c, profile);
+    s.arrived++;
+    s.days.push(today);
   }
 }
 
@@ -1653,6 +1711,7 @@ export function chooseFacility(w: World, budget: number, maxPaybackWeeks: number
     const spec = cfg.facilities.types[type];
     if (w.facilitySupply[type] <= 0 || spec.priceFd > budget) continue;
     for (let hub = 0; hub < w.net.hubs.length; hub++) {
+      if (!hubOpen(w, hub)) continue; // freight.openMap: nothing is bought at a closed hub
       if (facilityBlocked(w, hub)) continue; // windows batch 8: a bot closed one here at a loss lately
       const o = outlookFor(w, cache, type, hub);
       const ref = (cfg.rates.baseRatePerMile + cfg.rates.shortHaulBonus / TYPICAL_LANE_MI) * cfg.rates.equipmentPremium[o.equipment];
@@ -1708,15 +1767,17 @@ export const ruleBotHook: DailyAgentHook = (w) => {
   if (live && dayOf(w.t, cfg) % 7 === 0 && gameJoins(w)) admitNewcomers(w);
   // The join wave (population.wave, a batch scenario) and the population dial (population.dial; its entrants only).
   if (cfg.population.wave.enabled && gameJoins(w)) admitWave(w, dayOf(w.t, cfg));
+  admitStandIns(w, dayOf(w.t, cfg)); // a test world's stand-ins arriving (population.humansOnly)
   if (dialOn(w) && dayOf(w.t, cfg) % 7 === 0) runDial(w, dayOf(w.t, cfg));
-  if (brokerEntryOn(w)) openBrokerEntrants(w); // brokerRisk.entry: the brokerages founded lagDays ago open
+  if (brokerEntryOn(w) && gameJoins(w)) openBrokerEntrants(w); // brokerRisk.entry: the brokerages founded lagDays ago open
   // Adversaries (config adversaries): the speculators' wallets come with the launch, then trade daily. With the
-  // opening auction on (token.launch.auction) they come the day before it, and the crowd and the whale bid.
-  if (!live && cfg.adversaries.enabled && cfg.token.enabled && cfg.token.launch.auction.enabled && !holdersOf.has(w) && dayOf(w.t, cfg) + 2 >= Math.round(cfg.token.betaYears * cfg.time.daysPerSeason)) {
+  // opening auction on (token.launch.auction) they come the day before it, and the crowd and the whale bid. None in a
+  // world of people's companies (gameJoins).
+  if (!live && cfg.adversaries.enabled && gameJoins(w) && cfg.token.enabled && cfg.token.launch.auction.enabled && !holdersOf.has(w) && dayOf(w.t, cfg) + 2 >= Math.round(cfg.token.betaYears * cfg.time.daysPerSeason)) {
     spawnHolders(w, rng);
     bidHolders(w);
   }
-  if (live && cfg.adversaries.enabled) {
+  if (live && cfg.adversaries.enabled && gameJoins(w)) {
     if (!holdersOf.has(w)) spawnHolders(w, rng);
     runHolders(w);
   }
@@ -2036,7 +2097,8 @@ function runBrokerages(w: World, today: number): void {
     if (!p || p.farmer || !(c.strategy.startsWith("oo:") || c.strategy.startsWith("fleet:"))) continue;
     const b = partnerOf(w, c);
     if (!b) {
-      if (c.liquidatingSince !== null || canFormBrokerage(w, c)) continue;
+      // population.humansOnly: a brokerage is a new company, so a stand-in forms none (gameJoins).
+      if (!gameJoins(w) || c.liquidatingSince !== null || canFormBrokerage(w, c)) continue;
       const spare = w.ledger.balance(companyAccount(c.id)) - reserve(w, c, p);
       if (spare < need || today < cfg.brokerage.bots.fromDay) continue;
       if (!chosenForBrokerage(w, c)) {
@@ -2167,9 +2229,9 @@ function maybeBuyBusiness(w: World, c: Company, p: BotProfile, rng: Rng, today: 
       if (sale && applyAction(w, c.id, { type: "buy_asset_sale", saleId: sale.id }).ok) return;
     }
     if (kind === "truckStop") {
-      // The busiest site for sale the bot can afford, with the cash well clear of it.
+      // The busiest site for sale the bot can afford, with the cash well clear of it, near an open hub (freight.openMap).
       const site = w.sites
-        .filter((s) => s.open && s.businessId === 0 && cash >= (sitePriceFd(w, s) + spec.bondFd) * 1.5)
+        .filter((s) => s.open && s.businessId === 0 && cash >= (sitePriceFd(w, s) + spec.bondFd) * 1.5 && hubOpen(w, siteHub(w, s)))
         .sort((a, b) => b.traffic - a.traffic || a.id - b.id)[0];
       if (!site) continue;
       if (!applyAction(w, c.id, { type: "buy_business", kind, siteId: site.id }).ok) continue;

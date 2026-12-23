@@ -95,6 +95,26 @@ export function monthlySites(w: World): void {
 
 export const siteOf = (w: World, id: number): TruckStopSite | null => w.sites[id - 1] ?? null;
 
+/**
+ * The market a site is nearest, as the crow flies with a degree of longitude counted at 0.8 of a degree of latitude: the
+ * city its label names (the page's "I-40 near Little Rock"), and the city whose rules it keeps (freight.openMap: nothing
+ * is built near a city the map hasn't opened).
+ */
+export function siteHub(w: World, s: { lat: number; lon: number }): number {
+  let best = 0;
+  let bd = Infinity;
+  w.net.hubs.forEach((h, i) => {
+    const a = h.lat - s.lat;
+    const b = (h.lon - s.lon) * 0.8;
+    const d = a * a + b * b;
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
 /** The truck stop built at a site, if it is open for business. */
 export function siteBusiness(w: World, site: TruckStopSite): Business | null {
   const b = site.businessId ? w.businesses[site.businessId - 1] : undefined;

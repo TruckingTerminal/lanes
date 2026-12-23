@@ -55,14 +55,15 @@ export type WorldKind = "shared" | "test";
 /**
  * The companies a world opens with (config population.humansOnly). Off: the rule bots' population (POPULATION). On: none
  * in the shared world; in a test world `standIns` one-truck carriers run by the rule bots, their homes taken in turn from
- * the hubs a company may start at on the world's first day (the starter hubs that are open, freight.openMap).
+ * the hubs a company may start at on the world's first day (the starter hubs that are open, freight.openMap); more arrive
+ * each month (population.humansOnly.standInsPerMonth, the agents' admitStandIns).
  */
 export function openingPopulation(w: World, kind: WorldKind): PopulationOptions {
   const k = w.cfg.population.humansOnly;
   if (k?.enabled !== true) return POPULATION;
   if (kind === "shared") return { freeOwnerOperators: 0, fleets: 0, brokers: 0 };
   const homes = w.net.starterIdx.filter((i) => hubOpen(w, i)).map((i) => w.net.hubs[i]!.id);
-  return { freeOwnerOperators: k.standIns, fleets: 0, brokers: 0, homes };
+  return { freeOwnerOperators: k.standIns, fleets: 0, brokers: 0, homes, standIns: true };
 }
 /** Play dollars for the token market (this build has no real money). */
 export const PLAYER_WALLET_USD = 100;

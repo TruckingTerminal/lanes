@@ -1,5 +1,30 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-22 — a closed city on the page, and the last ways a company run by the game could join. With freight.openMap
+  on, the page never offers a city the map hasn't opened for what the engine refuses there: the city pane says so in
+  place of Send to, with what opens a city; the business picker keeps it, marked, its Open and Build buttons shut and
+  saying why; the Truck card's Send to, the ways out, the best markets and the dealer's facility sites leave it out.
+  Nothing is built on the interstate near a closed city either: a truck stop site keeps the rules of the city nearest
+  it, the one its label names. A new facility's outlook at a closed city is nothing, and the rule bots choose facility
+  and truck stop sites at and near open ones. An empty-run order that names a closed city keeps its round in the record
+  as "closed", and the page reads the dispatcher's targets as the engine does. A refusal names the three open cities
+  nearest by road, not every open one. population.humansOnly also stops the speculators' wallets, the brokerages broker
+  entry founds and the brokerages carrier bots form, so in a world of people's companies a test world's stand-ins are
+  the only companies the game runs, and every stand-in is an honest carrier: legal hours, speed and maintenance, never a
+  load re-posted, never a theft. In such a world the CB radio's lines are said by any company's truck at the city, a
+  test world's stand-ins or people's trucks in the shared one; a person's truck signs as "A trucker", never with its
+  company's name, and every line keeps its words. The Company page's safety card says who else chooses from its
+  options as each world has it: the AI companies, or in the shared world every other company a person's. With the
+  switches off the ten-day digest is unchanged.
+
+- 2026-12-22 — a test world's stand-ins keep arriving. population.humansOnly gains standInsPerMonth (0), standInsCap
+  (20) and testTrucksPerHub (null): in a test world, standInsPerMonth more one-truck stand-ins run by the rule bots
+  arrive as each game month begins while fewer than standInsCap companies of the game have a truck, each at the open
+  starter hub with the fewest trucks based there and each from its own stream forked from the world's, so the same seed
+  makes the same stand-ins; testTrucksPerHub, when set, is the map's trucksPerHub in a test world. The state
+  (World.standIns) is made only in a test world; the shared world has none. With the switches off the ten-day digest is
+  unchanged.
+
 - 2026-12-22 — a world of people's companies, three rules and a way to open one, all off by default.
   freight.followTrucks: once a day one national multiplier on NPC shippers' expected loads is set (1 before the first
   day's end). Its target is perTruckDay 1.2 loads a day for each counted truck, swung 30% by a 180-day cycle and held
@@ -15,8 +40,9 @@
   offered, taken, tendered or renewed. Once the counted trucks over the open cities average more than 25 over 28 days,
   the closed city nearest by road to an open one opens.
   population.humansOnly: the shared world opens with no company run by the game, a test world with 20 one-truck
-  stand-ins run by the rule bots, spread over the open starter cities; no company run by the game joins later, by the
-  newcomers, the join wave, the population dial's entrants or the sybil clusters, whatever their own switches say.
+  stand-ins run by the rule bots, spread over the open starter cities; no company run by the game joins later, except a
+  test world's stand-ins, by the newcomers, the join wave, the population dial's entrants, the sybil clusters, the
+  speculators' wallets, broker entry or a carrier bot's brokerage, whatever their own switches say.
   The trucks counted are every company truck in service by its working weight (freight.workingTrucks), the stand-ins'
   included. Nothing is drawn from a world stream; the state (World.openMap, World.freightFollow) travels in the world's
   checkpoint. With the switches off the ten-day digest is unchanged.
