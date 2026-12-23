@@ -192,7 +192,7 @@ import { aiBroker, brokerKey, brokerUncovered, drawLeadDays, facilityKey, lostMe
 import type { World } from "./world.js";
 import { noteBrokerTender } from "./brokerEntry.js";
 import { truckWeight } from "./workingTrucks.js";
-import { hubOpen, noOpenDest, openDestWeights } from "./openMap.js";
+import { hubOpen, noOpenDest, openDestWeights, openMapOn } from "./openMap.js";
 
 /** Destination weights per origin hub and equipment; static, so cached per network. */
 const destWeightCache = new WeakMap<Network, Map<string, number[]>>();
@@ -729,6 +729,37 @@ export function reloadOdds(w: World, hub: number, eq: Equipment): number {
   const e = EQUIPMENT.indexOf(eq);
   const live = w.reloadIndex[planIndex(hub, e)]! / Math.max(0.01, w.reloadMean[e]!);
   return w.net.hubs[hub]!.imbalance[eq] * live;
+}
+
+/**
+ * The odds reloadGrade reads: reloadOdds, except that with freight.openMap on the hub's index is measured against the mean
+ * of the open hubs' indexes for the trailer. A closed hub posts no freight, so its index sits at the ratio clamp's floor,
+ * and the mean over every hub (w.reloadMean) would put each open market over it. Reads only.
+ */
+export function gradeOdds(w: World, hub: number, eq: Equipment): number {
+  if (!openMapOn(w)) return reloadOdds(w, hub, eq);
+  const e = EQUIPMENT.indexOf(eq);
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < w.net.hubs.length; i++) {
+    if (!hubOpen(w, i)) continue;
+    sum += w.reloadIndex[planIndex(i, e)]!;
+    n++;
+  }
+  const mean = n > 0 ? sum / n : w.reloadMean[e]!;
+  return w.net.hubs[hub]!.imbalance[eq] * (w.reloadIndex[planIndex(hub, e)]! / Math.max(0.01, mean));
+}
+
+/**
+ * The reload's word at a hub for a trailer, from gradeOdds: "good" at RELOAD_GOOD_AT or over, "fair" at RELOAD_FAIR_AT or
+ * over, else "poor". The screens' words for reload odds (not config). Reads only.
+ */
+export const RELOAD_GOOD_AT = 1.25;
+export const RELOAD_FAIR_AT = 0.8;
+export type ReloadGrade = "good" | "fair" | "poor";
+export function reloadGrade(w: World, hub: number, eq: Equipment): ReloadGrade {
+  const r = gradeOdds(w, hub, eq);
+  return r >= RELOAD_GOOD_AT ? "good" : r >= RELOAD_FAIR_AT ? "fair" : "poor";
 }
 
 /**

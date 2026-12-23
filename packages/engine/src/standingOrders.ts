@@ -1325,6 +1325,27 @@ export function lookaheadValue(w: World, team: DispatchProfile, dest: number, eq
   return value;
 }
 
+/** A hub's reload index for a trailer (World.reloadIndex: its live load-to-truck ratio), 1 where none is kept. */
+const reloadIndexOf = (w: World, hub: number, eq: Load["equipment"]): number => w.reloadIndex[hub * EQUIPMENT.length + EQUIPMENT.indexOf(eq)] ?? 1;
+
+/**
+ * Whether a load ends in a better market than it starts in: its destination's reload index for the load's trailer at least
+ * bookNow.desperation.betterBy times its origin's, the test floorRate reads. Reads only.
+ */
+export function endsBetter(w: World, load: Pick<Load, "origin" | "dest" | "equipment">): boolean {
+  return reloadIndexOf(w, load.dest, load.equipment) >= reloadIndexOf(w, load.origin, load.equipment) * w.cfg.bookNow.desperation.betterBy;
+}
+
+/**
+ * For the page: whether a load is a headhaul, a backhaul or neither, from the markets' own reload indexes for its trailer
+ * (World.reloadIndex, each market's live load-to-truck ratio): "backhaul" when it ends in a better market than it starts in
+ * (endsBetter), "headhaul" when it starts in the better market by the same test, else "neither". Reads only.
+ */
+export function loadHaul(w: World, load: Pick<Load, "origin" | "dest" | "equipment">): "headhaul" | "backhaul" | "neither" {
+  if (endsBetter(w, load)) return "backhaul";
+  return endsBetter(w, { origin: load.dest, dest: load.origin, equipment: load.equipment }) ? "headhaul" : "neither";
+}
+
 /**
  * The least a truck will take on this load: its floor, relaxed by desperation, and
  * below break-even when a desperate truck can reach a better market on it, by `below` × desperation at most
