@@ -400,8 +400,8 @@ describe("D1: the floor order's tick", () => {
         expect(faults(root)).toEqual([]);
       });
     }
-    expect(HAUL.cheapOutRule).toMatch(/toward a town where it will wait less, at the load's full posted price/);
-    expect(HAUL.cheapOutRule).toMatch(/never one that costs more than driving there empty/);
+    expect(HAUL.cheapOutRule).toMatch(/toward a town where it will wait less\. It asks the most that load will pay/);
+    expect(HAUL.cheapOutRule).toMatch(/never takes one that costs more than driving there empty/);
     expect(helpOf("desk.cheapOutRule").length).toBeLessThanOrEqual(HELP_MAX);
   });
 });

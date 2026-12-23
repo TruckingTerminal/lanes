@@ -23,7 +23,7 @@ export const HAUL = {
   // --- The backhaul rule (dispatcher.backhaul) -------------------------------------------------------------------------
   /** The floor order's tick, with the rule on: what it does, in place of the 12% line (limitsCheapOutLoss). */
   cheapOutRule:
-    "When nothing in reach pays this truck's floor, the dispatcher takes a load toward a town where it will wait less, at the load's full posted price, and never one that costs more than driving there empty.",
+    "When nothing in reach pays this truck's floor, the dispatcher takes a load toward a town where it will wait less. It asks the most that load will pay, and never takes one that costs more than driving there empty.",
   /** The sitting truck's offer to tick it, and its toast, with the rule on (in place of satCheapOut and satCheapOutDone). */
   satCheapOut: "Allow Cheap way out · a load toward a town where this truck waits less",
   satCheapOutDone: "Cheap way out on: when nothing pays the floor, your dispatcher takes a load toward a busier town",
