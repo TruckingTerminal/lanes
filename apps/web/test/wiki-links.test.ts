@@ -1,4 +1,6 @@
 import "./seed.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { h } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { helpLine } from "../src/helplines.js";
@@ -120,5 +122,53 @@ describe("Help and the wiki", () => {
       expect(all(root).some((e) => e.getAttribute("data-help") === "guide.docs")).toBe(true);
       expect(faults(root)).toEqual([]);
     });
+  });
+});
+
+/**
+ * Pack W6B's control tables (w6b-shared.ts controls): each control is named the way its screen names it. A row's first
+ * cell is ui(an imported value), said(words, the file that types them) with what varies in plain words after, or a
+ * lower-case description with no quotes. ui() never takes a typed string; said()'s words are found verbatim in its file.
+ */
+const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+function w6bLabelFaults(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}${e.name}/`) : e.name.endsWith(".ts") ? [`${dir}${e.name}`] : []));
+  const files = walk(`${SRC}wiki/`).filter((f) => !f.endsWith("w6b-shared.ts") && readFileSync(f, "utf8").includes("w6b-shared.js"));
+  if (!files.length) out.push("no file uses w6b-shared.ts");
+  for (const f of files) {
+    const s = readFileSync(f, "utf8");
+    const at = f.slice(SRC.length);
+    for (const m of s.matchAll(/\bui\(\s*["'`]/g)) out.push(`${at}: ui() given a typed string at ${m.index}`);
+    for (const m of s.matchAll(/\bsaid\(([^)]*)\)/g)) {
+      const x = /^\s*"((?:[^"\\]|\\.)*)"\s*,\s*"([^"]+)"\s*$/.exec(m[1]!);
+      if (!x) {
+        out.push(`${at}: said(${m[1]}) is not said("words", "file")`);
+        continue;
+      }
+      const words = JSON.parse(`"${x[1]}"`) as string;
+      let file = "";
+      try {
+        file = readFileSync(`${SRC}${x[2]}`, "utf8");
+      } catch {
+        out.push(`${at}: said("${words}") names ${x[2]}, which isn't there`);
+        continue;
+      }
+      if (!file.includes(words)) out.push(`${at}: "${words}" is not in ${x[2]}`);
+    }
+    for (const m of s.matchAll(/^[ \t]*\[[ \t]*(.+?),[ \t]*"[a-z][\w.]*"(?:,[ \t]*"[^"]*")?[ \t]*\],?$/gm)) {
+      const cell = m[1]!;
+      if (/^(ui|said)\(/.test(cell) || /^`\$\{(ui|said)\(/.test(cell)) continue;
+      if (/^["`][a-z]/.test(cell) && !/["“”]/.test(cell.slice(1, -1).replace(/\$\{[^}]*\}/g, ""))) continue;
+      out.push(`${at}: a control typed by hand: ${cell}`);
+    }
+  }
+  return out;
+}
+
+describe("pack W6B's control tables", () => {
+  it("name each control from the game's own words, or describe it in lower case", () => {
+    expect(w6bLabelFaults()).toEqual([]);
   });
 });

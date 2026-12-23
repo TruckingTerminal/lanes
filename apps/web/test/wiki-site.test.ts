@@ -181,22 +181,22 @@ describe("the writers' packs", () => {
     vi.doMock("../src/wiki/articles/index.js", async () => {
       const real = await vi.importActual<typeof import("../src/wiki/articles/index.js")>("../src/wiki/articles/index.js");
       const kit = await vi.importActual<typeof import("../src/wiki/kit.js")>("../src/wiki/kit.js");
-      const rates = () =>
-        kit.article({ id: "how-rates-are-set", section: "market", title: "How rates are set", summary: "Where a lane's pay comes from.", level: "game", body: [kit.p(`See ${kit.link("price-a-bid")} and ${kit.link("fuel", "fuel")}.`)] });
-      const pack = { default: [rates] };
+      const buying = () =>
+        kit.article({ id: "buying-new", section: "growth", title: "Buying new", summary: "What a new truck costs and how it comes.", level: "game", body: [kit.p(`See ${kit.link("taxes-and-fees")} and ${kit.link("fuel", "fuel")}.`)] });
+      const pack = { default: [buying] };
       return { ...real, PACKS: [...real.PACKS, pack], writtenSources: () => [...real.writtenSources(), ...real.packArticles(pack)] };
     });
     const site = await import("../src/wiki/site.js");
     const built = site.buildWiki();
     expect(built.problems).toEqual([]);
-    const page = built.pages.find((p) => p.article.id === "how-rates-are-set")!;
+    const page = built.pages.find((p) => p.article.id === "buying-new")!;
     expect(page.standIn).toBe(false);
-    expect(page.html).toContain('<span class="soon" title="Still to be written">Price a bid</span>');
+    expect(page.html).toContain('<span class="soon" title="Still to be written">Taxes and fees</span>');
     expect(page.html).toContain('<a href="fuel.html">fuel</a>');
-    expect(built.pending).toContain("how-rates-are-set → price-a-bid");
-    expect(built.moved.get("rates")).toBe("how-rates-are-set");
+    expect(built.pending).toContain("buying-new → taxes-and-fees");
+    expect(built.moved.get("buying")).toBe("buying-new");
     const { files } = site.renderWiki({ themes });
-    expect(files["rates.html"]).toContain('location.replace("how-rates-are-set.html"+location.hash)');
+    expect(files["buying.html"]).toContain('location.replace("buying-new.html"+location.hash)');
     vi.doUnmock("../src/wiki/articles/index.js");
   });
 

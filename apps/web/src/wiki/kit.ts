@@ -177,10 +177,11 @@ export interface EnginePay {
   /**
    * A shipper's own load on the board (freight.ts refRate, newLoad, openBookNow): the reference, the ceiling and Book now
    * as it opens. `ratio`, the origin's loads a truck (1, an even market); `reload`, the destination's reload factor (1, an
-   * average city). Fuel at its base price (no surcharge); the weather, the season and the lane's tolls, hills, theft and
-   * exit at their middle. `base`, the reference before the dials.
+   * average city); `season`, the origin's season factor (1, the year's middle); `exit`, the way-out charge a loaded mile
+   * (0), added after the dials as refRate adds it. Fuel at its base price (no surcharge); the weather and the lane's tolls,
+   * hills and theft at their middle. `base`, the reference before the dials and the way out.
    */
-  board(o: { miles: number; ratio?: number; eq?: Equipment; reload?: number }): { base: number; ref: number; ceiling: number; bookNow: number };
+  board(o: { miles: number; ratio?: number; eq?: Equipment; reload?: number; season?: number; exit?: number }): { base: number; ref: number; ceiling: number; bookNow: number };
   /**
    * A shipper's contract (contracts.ts contractRate): the lane's base, the emission cap's rate lever (the reserve factor
    * and the balance dial don't reach it), the trailing contract level (`level`: 1 when the market it trails was even),
@@ -219,8 +220,8 @@ export function enginePay(cfg: EconomyConfig): EnginePay {
     level,
     board(o) {
       const ratio = o.ratio ?? 1;
-      const base = lane(o.miles) * lift(ratio) * cfg.rates.equipmentPremium[o.eq ?? "van"] * (o.reload ?? 1);
-      const ref = base * level;
+      const base = lane(o.miles) * lift(ratio) * cfg.rates.equipmentPremium[o.eq ?? "van"] * (o.season ?? 1) * (o.reload ?? 1);
+      const ref = base * level + (o.exit ?? 0);
       const ceiling = ref * cfg.rates.npcCeilingMarkup;
       return { base, ref, ceiling, bookNow: openBookNow({ cfg } as unknown as World, ref, ceiling, ratio) };
     },
