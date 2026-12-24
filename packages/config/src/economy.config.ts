@@ -516,16 +516,20 @@ export const economyConfig = {
       // a config written before it reads as off.
       ...({ byTrailer: { enabled: false, standingShare: 0.05 } } as { byTrailer?: { enabled: boolean; standingShare: number } }),
       // capacityFollows (optional in the type; false): the NPC capacity each hub adds to the load-to-truck ratio
-      // (npc.trucksPerHubWeight x the hub's weight x the trailer's share; engine freight.ts generateRoundFreight) is
-      // multiplied by the multiplier the NPC loads take (engine followTrucks.ts followMult: the trailer's own with
-      // byTrailer). The ratio's NPC part then no longer moves with that multiplier: not with the count of trucks, and not
-      // with the day's target either (perTruckDay, the cycle's swing and the band move the loads posted and not the
-      // ratio), while the stabilizer's volume dial and the player-base scale, which the multiplier makes up for in the
-      // loads, do move it. Idle company trucks and people's posted loads are not scaled. The ratio's floor of one truck
-      // near a hub (freight.ts) is unchanged: where the capacity near a hub is under one truck (a small multiplier, a
-      // trailer with a small share) the ratio reads the loads near, and so the multiplier again. Every reader of the
+      // (npc.trucksPerHubWeight x the hub's weight x the trailer's share; engine freight.ts loadTruckRatios), and the
+      // ratio's floor in place of one truck near a hub, are multiplied by s = the multiplier the NPC loads take (engine
+      // followTrucks.ts followMult: the trailer's own with byTrailer; the day's for the hub's all-trailer ratio) x the
+      // stabilizer's volume dial x the player-base scale x perTruckDay / the target the round's loads follow (engine
+      // followTrucks.ts npcCapacityScale). The NPC loads posted are the loads at multiplier 1 (dial and scale at 1) times
+      // those same factors but the last, so the ratio's NPC part reads the loads at multiplier 1 over the capacity, times
+      // the target over perTruckDay: the designed level, with the cycle's swing and the band on it, whatever the count of
+      // trucks, the multiplier's caps and floor (minLoadsDay), the opening, the open map, the dial, the scale or a
+      // trailer's standing share. It holds as an average: the board also carries loads posted in earlier rounds (at the
+      // multiplier and dials of their day) and the lost-freight memory, so a step in the multiplier reaches the ratio as
+      // the board turns over, while the capacity moves at once. Idle company trucks, a facility's loads and people's
+      // posted loads are not scaled (a facility's share of demand is taken before the multiplier). Every reader of the
       // ratio reads the changed one (the reference, book-now's opening, the reload index and the waits, the contract
-      // index). False: the capacity as it is, whatever the multiplier.
+      // index). False: the capacity and the floor of one truck as they are, whatever the multiplier.
       ...({ capacityFollows: false } as { capacityFollows?: boolean }),
     },
     // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
@@ -2620,9 +2624,14 @@ export const economyConfig = {
       // stops whenever the truck takes a load as its job (engine trips.ts startJob: a booking or a won bid that starts at
       // once, and a load booked ahead that the truck takes as a delivery, an empty run, a repair, a release or a no-show
       // ends, or as its days off end), and is not held over an empty move or a repair while a load is booked ahead for the
-      // truck (dispatcherLimits.ts carryNoLoadClock); so the dispatcher's plan for a truck's next load while it holds one
-      // (windows.ts dispatchPlan) reads its hours from when it will be free. False: a booking (board.ts assign), a delivery
-      // and a change of fleet stop it, and an empty move or a repair holds it whatever is booked ahead.
+      // truck (dispatcherLimits.ts carryNoLoadClock; board.ts moveEmpty holds the same test, though no truck with a load
+      // booked ahead reaches it); so the dispatcher's plan for a truck's next load while it holds one (windows.ts
+      // dispatchPlan) reads its hours from when it will be free. A truck
+      // that loses its load after the take (cargo stolen, risk.ts stealCargo and fraud.ts stealLoad; a crash, safety.ts
+      // crash) starts the clock at the loss (dispatcherLimits.ts noLoadClockAtLoss), as at a release or a no-show. False: a
+      // booking (board.ts assign), a delivery and a change of fleet stop it, an empty move or a repair holds it whatever is
+      // booked ahead, and a lost load leaves it as the take left it. population.humansOnly.standInNoLoadClock is for use
+      // only with this on (a config test holds the base config and the live levers to it).
       ...({ noLoadClockStopsAtTake: false } as { noLoadClockStopsAtTake?: boolean }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
@@ -2870,6 +2879,14 @@ export const economyConfig = {
     // its dispatcher), only at a pay at or over the band's floor × the lane's market rate (brokerage.ts ownFloor), as
     // ownCarrierFloor holds a carrier to on its own brokerage's loads. Off (and absent): no floor on such a load.
     ...({ playerCarrierFloor: false } as { playerCarrierFloor?: boolean }),
+    // refusePostUnderFloor (optional in the type; false), with playerCarrierFloor on: a person's brokerage's post of a
+    // held tender at a ceiling under the lane's floor other people's carriers are held to (brokerage.ts postFloor) is
+    // refused when the owner posts it by hand, with its own reason; and at the hold's end the standing order declines a
+    // tender whose shipper's whole rate is under that floor (it goes on as the shipper's own freight), counted in the
+    // brokerage log (holds.declinedUnderFloor). A tender the order would post at its margin under the floor while the
+    // shipper's rate is over it is posted as before, as is a load the carrier passed (it can't be declined). Off (and
+    // absent): such a post goes through.
+    ...({ refusePostUnderFloor: false } as { refusePostUnderFloor?: boolean }),
     // bidAtLaneFloor: where a dispatcher's bid on such a load (another person's brokerage's, held by playerCarrierFloor,
     // or the carrier's own brokerage's, held by ownCarrierFloor) would ask under the lane's floor, for a person's company
     // or a test world's stand-in (Company.standIn), it bids that floor rounded up to the cent (brokerage.ts centUp
@@ -2879,8 +2896,12 @@ export const economyConfig = {
     ...({ bidAtLaneFloor: false } as { bidAtLaneFloor?: boolean }),
     // laneRateSkipsPlayerLoads: the lane's and the origin market's trailing cleared rates (brokerage.ts laneRate, which
     // the band, ownFloor and the lane's floor read) take no clear on a load a person's brokerage posted (a person's
-    // company, Company.human), whoever hauls it (engine brokerage.ts onAssign). Off (and absent): every clear but one
-    // between a person's own two companies, as before.
+    // company, Company.human), whoever hauls it (engine brokerage.ts onAssign); the lane's and the market's clearing
+    // rates "clears near" reads (engine freight.ts noteClear, clearsNear) take neither such a clear nor one between a
+    // person's own two companies (brokerage.ts clearSkipsPrices; the clears' timing shares, freight.ts clearsWhen, take
+    // every clear); and laneRate, where neither the lane nor the market has its clears, gives the load's own reference
+    // (Load.refRate with its hot premium) in place of its ceiling. Off (and absent): laneRate's rates take every clear but
+    // one between a person's own two companies, "clears near" takes every clear, and laneRate falls back to the ceiling.
     ...({ laneRateSkipsPlayerLoads: false } as { laneRateSkipsPlayerLoads?: boolean }),
     // Batch scenario (ruleBots.ts), not a rule: the share of carrier bots that form a brokerage when they can, and
     // where their brokerage prices a tender to its own carrier inside the band (0 the floor, 1 the ceiling; null: its
@@ -2974,7 +2995,9 @@ export const economyConfig = {
     // (engine solvency.ts restart); false, only a company whose wind-up settles fully (a person's) does. `standInNoLoadClock`
     // (optional in the type; false): a stand-in's hours without a load are read on a person's no-load clock (engine
     // dispatcherLimits.ts noLoadClockOn: carried over empty moves, started again when home time ends), where the
-    // dispatcher's limits or reach are on; false, on its idle clock, which starts again at every arrival. `standInsCapStrict`
+    // dispatcher's limits or reach are on; false, on its idle clock, which starts again at every arrival. For use only
+    // with dispatcher.limits.noLoadClockStopsAtTake on: without it a clock carried while a load is booked ahead runs on
+    // after the truck takes that load (a config test holds the base config and the live levers to the pair). `standInsCapStrict`
     // (optional in the type; false): the month's arrivals count toward `standInsCap` every company of the game that may
     // have a truck again (one on order, one in liquidation, a stand-in that leases again, a bot that buys its way in), so
     // the companies with a truck never pass the cap; false, only those with a truck today.

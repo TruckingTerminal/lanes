@@ -80,14 +80,21 @@ function clearsTable(w: World): NonNullable<World["clears"]> {
   return w.clears;
 }
 
-/** Every cleared spot load (board.ts assign; not contract tenders): the lane's and the origin market's trailing clearing rate. */
-export function noteClear(w: World, load: Load, rate: number): void {
+/**
+ * Every cleared spot load (board.ts assign; not contract tenders): the lane's and the origin market's trailing clearing
+ * rate. brokerage.laneRateSkipsPlayerLoads: a clear on a load a person's brokerage posted, or one between a person's own
+ * two companies (brokerage.ts clearSkipsPrices, by the carrier `carrierId`), joins neither rate; the timing shares below
+ * take every clear.
+ */
+export function noteClear(w: World, load: Load, rate: number, carrierId = 0): void {
   if (load.contractId) return;
   const c = clearsTable(w);
   const half = clearsHalfLifeMin(w);
-  const x = c.ratio ? rate / clearsBase(load) : rate;
-  trackClears(c.lane, `${load.laneId}:${load.equipment}`, x, w.t, half);
-  trackClears(c.hub, `${load.origin}:${load.equipment}`, x, w.t, half);
+  if (!clearSkipsPrices(w, load, carrierId)) {
+    const x = c.ratio ? rate / clearsBase(load) : rate;
+    trackClears(c.lane, `${load.laneId}:${load.equipment}`, x, w.t, half);
+    trackClears(c.hub, `${load.origin}:${load.equipment}`, x, w.t, half);
+  }
   // Delivery windows (economy-windows-clearsnear-2026-11-13.md): when it cleared, beside the rate. Windows on only; no
   // bot reads it.
   if (windowsOn(w)) {
@@ -187,13 +194,13 @@ export function reserveFactor(w: World): number {
   return clamp(dpow(Math.max(0, w.ledger.reserve()) / genesis, k.reserveFactor.exponent), k.reserveFactor.clamp[0], k.reserveFactor.clamp[1]);
 }
 import type { Load } from "./types.js";
-import { startHold } from "./brokerage.js";
+import { clearSkipsPrices, startHold } from "./brokerage.js";
 import { aiBroker, brokerKey, brokerUncovered, drawLeadDays, facilityKey, lostMemory, noteNpcPosted, openWindow, readyToday, sameDayMult, tally, windowHoursOf, windowsOn } from "./windows.js";
 import type { World } from "./world.js";
 import { noteBrokerTender } from "./brokerEntry.js";
 import { truckWeight } from "./workingTrucks.js";
 import { hubOpen, noOpenDest, openDestWeights, openMapOn } from "./openMap.js";
-import { capacityFollowsOn, followMult } from "./followTrucks.js";
+import { capacityFollowsOn, npcCapacityScale } from "./followTrucks.js";
 
 /** Destination weights per origin hub and equipment; static, so cached per network. */
 const destWeightCache = new WeakMap<Network, Map<string, number[]>>();
@@ -219,6 +226,65 @@ function destWeights(cfg: EconomyConfig, net: Network, origin: number, eq: Equip
 export interface RoundFreight {
   loads: Load[];
   facilityLoads: number;
+}
+
+/**
+ * The load-to-truck ratio within each hub's nearby radius, per trailer type (generateRoundFreight's step 2; writes
+ * nothing): Miami can be swamped with idle vans while its reefer market is tight in produce season. `loadsAt` is the
+ * loads at each hub and trailer (planIndex), `loadsBase` the same without the lost-load memory (windows on; else null).
+ * The trucks are each hub's NPC capacity (npc.trucksPerHubWeight x the hub's weight x the trailer's share) plus the idle
+ * company trucks there not priced out this round: they won't haul at these rates, and counting them would push rates
+ * lower still. Each ratio is held under at least one truck near the hub, inside rates.ratioClamp (its top
+ * windows.ratioClampTop while windows are on; the memory-free ratio under rates.ratioClamp).
+ * freight.followTrucks.capacityFollows: each hub's NPC capacity, and the floor in place of one truck, take
+ * npcCapacityScale (the trailer's own for a trailer's ratio, the day's for the hub's), so the ratio's NPC part reads the
+ * designed level with the cycle's swing on it and not the count of trucks; the idle company trucks and the loads
+ * planFreight does not scale (people's facilities and posted loads, the lost-load memory's weight) are as they are.
+ */
+export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Float64Array | null): { ratio: Float64Array; ratioEq: Float64Array; ratioEqBase: Float64Array | null } {
+  const { cfg, net } = w;
+  const n = net.hubs.length;
+  const E = EQUIPMENT.length;
+  const capScale = capacityFollowsOn(w) ? EQUIPMENT.map((e) => npcCapacityScale(w, e)) : null;
+  const capScaleAll = capScale ? npcCapacityScale(w) : 1;
+  const trucksAt = new Float64Array(n * E);
+  for (let i = 0; i < n; i++) {
+    for (let e = 0; e < E; e++) {
+      const cap = cfg.npc.trucksPerHubWeight * net.hubs[i]!.weight * cfg.freight.equipmentShare[EQUIPMENT[e]!];
+      trucksAt[planIndex(i, e)] = capScale ? cap * capScale[e]! : cap;
+    }
+  }
+  for (const truck of w.trucks) {
+    if (truck.status === "idle" && truck.pricedOutRound !== w.round) trucksAt[planIndex(truck.hub, EQUIPMENT.indexOf(truck.trailer))]! += truckWeight(w, truck); // freight.workingTrucks: 1 when off
+  }
+  const [lo, hiRates] = cfg.rates.ratioClamp;
+  // Batch 5: while windows are on, the ratio's top is windows.ratioClampTop (the memory's lift reaches further); this one
+  // clamp is what every reader of the ratio sees (economy.config.ts windows.ratioClampTop lists them).
+  const hi = loadsBase ? (cfg.windows!.ratioClampTop ?? hiRates) : hiRates;
+  const ratio = new Float64Array(n);
+  const ratioEq = new Float64Array(n * E);
+  const ratioEqBase = loadsBase ? new Float64Array(n * E) : null;
+  for (let i = 0; i < n; i++) {
+    let loads = 0;
+    let trucks = 0;
+    for (let e = 0; e < E; e++) {
+      let l = 0;
+      let lb = 0;
+      let t = 0;
+      for (const j of net.nearby[i]!) {
+        l += loadsAt[planIndex(j, e)]!;
+        if (loadsBase) lb += loadsBase[planIndex(j, e)]!;
+        t += trucksAt[planIndex(j, e)]!;
+      }
+      const least = capScale ? capScale[e]! : 1;
+      ratioEq[planIndex(i, e)] = clamp(l / Math.max(least, t), lo, hi);
+      if (ratioEqBase) ratioEqBase[planIndex(i, e)] = clamp(lb / Math.max(least, t), lo, hiRates);
+      loads += l;
+      trucks += t;
+    }
+    ratio[i] = clamp(loads / Math.max(capScaleAll, trucks), lo, hi);
+  }
+  return { ratio, ratioEq, ratioEqBase };
 }
 
 /**
@@ -266,49 +332,8 @@ export function generateRoundFreight(w: World): RoundFreight {
     for (let k = 0; k < n * E; k++) loadsAt[k]! += weight * lost[k]!;
   }
 
-  // 2. Load-to-truck ratio within the nearby radius, per trailer type: Miami can be
-  // swamped with idle vans while its reefer market is tight in produce season. Idle
-  // trucks that were priced out this round don't count as capacity: they won't haul
-  // at these rates, and counting them would push rates lower still.
-  // freight.followTrucks.capacityFollows: each hub's NPC capacity takes the multiplier its NPC loads take (followMult),
-  // so the ratio reads the same at the same loads per truck whatever the size of the world; off, as it is.
-  const capFollows = capacityFollowsOn(w);
-  const trucksAt = new Float64Array(n * E);
-  for (let i = 0; i < n; i++) {
-    for (let e = 0; e < E; e++) {
-      const cap = cfg.npc.trucksPerHubWeight * net.hubs[i]!.weight * cfg.freight.equipmentShare[EQUIPMENT[e]!];
-      trucksAt[planIndex(i, e)] = capFollows ? cap * followMult(w, EQUIPMENT[e]) : cap;
-    }
-  }
-  for (const truck of w.trucks) {
-    if (truck.status === "idle" && truck.pricedOutRound !== w.round) trucksAt[planIndex(truck.hub, EQUIPMENT.indexOf(truck.trailer))]! += truckWeight(w, truck); // freight.workingTrucks: 1 when off
-  }
-  const [lo, hiRates] = cfg.rates.ratioClamp;
-  // Batch 5: while windows are on, the ratio's top is windows.ratioClampTop (the memory's lift reaches further); this one
-  // clamp is what every reader of the ratio sees (economy.config.ts windows.ratioClampTop lists them).
-  const hi = loadsBase ? (cfg.windows!.ratioClampTop ?? hiRates) : hiRates;
-  const ratio = new Float64Array(n);
-  const ratioEq = new Float64Array(n * E);
-  const ratioEqBase = loadsBase ? new Float64Array(n * E) : null;
-  for (let i = 0; i < n; i++) {
-    let loads = 0;
-    let trucks = 0;
-    for (let e = 0; e < E; e++) {
-      let l = 0;
-      let lb = 0;
-      let t = 0;
-      for (const j of net.nearby[i]!) {
-        l += loadsAt[planIndex(j, e)]!;
-        if (loadsBase) lb += loadsBase[planIndex(j, e)]!;
-        t += trucksAt[planIndex(j, e)]!;
-      }
-      ratioEq[planIndex(i, e)] = clamp(l / Math.max(1, t), lo, hi);
-      if (ratioEqBase) ratioEqBase[planIndex(i, e)] = clamp(lb / Math.max(1, t), lo, hiRates);
-      loads += l;
-      trucks += t;
-    }
-    ratio[i] = clamp(loads / Math.max(1, trucks), lo, hi);
-  }
+  // 2. Load-to-truck ratio within the nearby radius, per trailer type (loadTruckRatios).
+  const { ratio, ratioEq, ratioEqBase } = loadTruckRatios(w, loadsAt, loadsBase);
   w.lastRatio = ratio;
   w.lastRatioEq = ratioEq;
   if (ratioEqBase) w.lastRatioEqBase = ratioEqBase; // windows batch 9: the bots' memory lift (windows.ts memoryLift)

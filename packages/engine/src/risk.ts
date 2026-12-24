@@ -12,7 +12,7 @@ import { clamp } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { payClaim } from "./pools.js";
 import { loseLoad } from "./safety.js";
-import { noteStop } from "./dispatcherLimits.js";
+import { noLoadClockAtLoss, noteStop } from "./dispatcherLimits.js";
 import type { Company, Load, Truck } from "./types.js";
 import type { World } from "./world.js";
 
@@ -163,6 +163,7 @@ export function stealCargo(w: World, truck: Truck, c: Company, load: Load, waive
   if (rest > 0.01 && k.claimsMoveMarket) recordClaim(w, rest);
   loseLoad(w, load, "burglary");
   truck.loadId = null;
+  noLoadClockAtLoss(w, truck); // dispatcher.limits.noLoadClockStopsAtTake: the idle clock starts at the loss
   truck.status = "repositioning";
   truck.breakdownMin += k.reportHours * 60;
   noteStop(w, truck, "police", townNear); // dispatcher.limits.record: the stop's cause (a person's company the switch binds)

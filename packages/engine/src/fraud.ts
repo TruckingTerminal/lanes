@@ -2,6 +2,7 @@ import { layerBlock } from "./ladder.js";
 import { logbookCount } from "./logbook.js";
 import { convictionForfeit } from "./token.js";
 import { dayOf } from "./clock.js";
+import { noLoadClockAtLoss } from "./dispatcherLimits.js";
 import { fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { payCompany } from "./solvency.js";
@@ -203,6 +204,7 @@ export function stealLoad(w: World, c: Company, truck: Truck): string | null {
   loseLoad(w, load, "theft");
   // The truck runs on empty to where it was going, past the same scales.
   truck.loadId = null;
+  noLoadClockAtLoss(w, truck); // dispatcher.limits.noLoadClockStopsAtTake: the idle clock starts at the loss
   truck.status = "repositioning";
   truck.legKey = legKeyOf(w, truck);
   c.claims.push({ day: today(w), until: today(w) + t.claimDays, kind: "theft" });

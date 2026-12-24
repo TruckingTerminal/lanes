@@ -243,7 +243,7 @@ function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false, ha
   if (personsHand && cfg.windows?.claimsOnBookNow === true && bid.rate < load.bookNow) load.claimRate = load.bookNow;
   else if (load.claimRate !== undefined) delete load.claimRate;
   if (load.firstCall) firstCallTaken(w, load, bid.companyId); // standing.ts: a first call booked or won by its carrier
-  noteClear(w, load, learned); // what loads really clear at (freight.ts clearsNear)
+  noteClear(w, load, learned, bid.companyId); // what loads really clear at (freight.ts clearsNear)
   econCleared(w, load, bid.rate, bid.companyId); // the monthly report's rate index by trailer (econMonth.ts)
   if (cfg.brokerage.enabled) onAssign(w, load, bid.companyId, learned); // player brokerages: the rate flag, a passed load covered
   // Delivery windows (batch 2): won for a truck still on a job, it's booked ahead: nothing moves on it until the truck takes

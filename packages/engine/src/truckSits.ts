@@ -487,8 +487,9 @@ export interface WhySits {
  * region. The best held by break-even when its ceiling is under the card's break-even, by the margin when under the
  * truck's floor (with dispatcher.limits.readyWaitFloor's wait added for a load ready on a later day: `readyWaitPerMile`).
  * dispatcher.backhaul: the floor is the rule's least where it is lower (truckFloor) only while the bid loop, reading the
- * truck for the round (standingOrders.ts loopBidsOrdinary, the loop's own read), bids on no other load at the ordinary
- * floor, as the loop bids on the rule's loads only then. `hold`: the owner's first load by hand comes before every limit.
+ * truck for the round (standingOrders.ts loopBidsOrdinary, the loop's own read), bids on no load at the ordinary floor
+ * (the best one included, as where board.refuseOverCeiling is off it may bid that one over its ceiling), as the loop bids
+ * on the rule's loads only then. `hold`: the owner's first load by hand comes before every limit.
  * `later`: the loads in reach it could take on a later ready day, counted apart (the figures above read
  * only loads ready today). Read for `at` as takeable and payingMoves read it (SitsAt; the next round by default): "today"
  * is `at`'s day and, for a company dispatcher.limits.readyAheadDays binds, that many days past it, and with
@@ -550,10 +551,11 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
   const wait = waitHere(w, c, truck, best.load, team, at);
   // dispatcher.backhaul: the bid loop bids on a load under the ordinary floor that the rule takes only when it bids on no
   // load at the ordinary floor; while it does (the loop's own read, loopBidsOrdinary), the best load is read against the
-  // ordinary floor (the loop's answer for it is "floor", with the rule's price noted).
+  // ordinary floor (the loop's answer for it is "floor", with the rule's price noted, or, where the loop may bid over a
+  // ceiling, its bid on this load at the ordinary floor).
   if (inRegion && best.load.ceiling >= floor + wait) {
     const ordinary = truckFloor(w, c, truck, best.load, best.be, undefined, false);
-    if (ordinary > floor && best.load.ceiling < ordinary + wait && loopBidsOrdinary(w, c, truck, at, best.load.id)) floor = ordinary;
+    if (ordinary > floor && best.load.ceiling < ordinary + wait && loopBidsOrdinary(w, c, truck, at)) floor = ordinary;
   }
   // Under the floor (with the wait): under break-even, or over it and under the margin. A floor eased under break-even
   // (dispatcher.limits.readersFloor, the cheap way out) leaves a load between the floor and break-even paying.

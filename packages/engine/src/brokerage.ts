@@ -322,15 +322,69 @@ const LANE_ALPHA = 1 / 40;
 /**
  * The lane's market rate per mile: its trailing cleared rate (every booking since the rule went on, sealed bids,
  * book-nows and tenders alike, as onAssign keeps it), or its origin market's for this trailer while the lane has too few
- * clears, or the load's own board ceiling before either has any.
+ * clears, or the load's own board ceiling before either has any. brokerage.laneRateSkipsPlayerLoads: before either has
+ * any, the load's own reference (Load.refRate, its hot premium in it: the game's price for it) in place of its ceiling.
  */
 export function laneRate(w: World, load: Load): number {
-  const log = brokerageLog(w);
-  const lane = log.laneRates[load.laneId];
+  return laneRateIn(w, brokerageLog(w), load);
+}
+
+/** laneRate on the log given (none: no clears yet), reading only. */
+function laneRateIn(w: World, log: BrokerageLog | undefined, load: Load): number {
+  const lane = log?.laneRates[load.laneId];
   if (lane && lane[1] >= LANE_MIN_CLEARS) return lane[0];
-  const hub = log.hubRates[`${load.origin}:${load.equipment}`];
+  const hub = log?.hubRates[`${load.origin}:${load.equipment}`];
   if (hub && hub[1] >= LANE_MIN_CLEARS) return hub[0];
-  return load.ceiling;
+  return skipsPlayerLoadsOn(w) ? load.refRate * (load.hot || 1) : load.ceiling;
+}
+
+/** brokerage.refusePostUnderFloor: whether it is on (it reads the floor brokerage.playerCarrierFloor holds carriers to). */
+const refusePostUnderFloorOn = (w: World): boolean => w.cfg.brokerage.refusePostUnderFloor === true && w.cfg.brokerage.playerCarrierFloor === true;
+
+/** postFloor's answer: the lane's floor a mile, as the refusal names it (to the cent, up), the ceiling read, and whether that ceiling sits under the floor. */
+export interface PostFloor {
+  floor: number;
+  ceiling: number;
+  under: boolean;
+}
+
+/**
+ * For the page's posting card (brokerage.playerCarrierFloor): for a tender a person's brokerage holds (Load.hold, its
+ * own) or is offered (Load.tenderedTo), the lane's floor a mile that other people's carriers, and test worlds'
+ * stand-ins, are held to on the load once it is posted (ownFloor, rounded up to the cent as playerLoadBlock's refusal
+ * names it), read with the load's ceiling at `ceiling`; and whether that ceiling sits under the floor (unrounded), so
+ * that no such carrier may take the load at its ceiling. `ceiling` by default: for a held tender, what postHeld posts at
+ * the brokerage's standing order's margin (no more than the margin the tender was drawn at); for an offered one, the
+ * load's ceiling. Null with the switch off, for a company not a person's brokerage, or a load not its tender. Reads only
+ * (no clears yet: laneRate's fallback, without starting the brokerage log).
+ */
+export function postFloor(w: World, broker: Company, load: Load, ceiling?: number): PostFloor | null {
+  if (w.cfg.brokerage.playerCarrierFloor !== true || broker.role !== "broker" || !broker.human || load.status !== "open") return null;
+  const held = load.hold?.brokerId === broker.id;
+  if (!held && load.tenderedTo !== broker.id) return null;
+  let c = ceiling;
+  if (c === undefined) {
+    if (held) {
+      const asked = Math.min(0.9, Math.max(0, brokerOrderOf(broker)?.marginPct ?? w.cfg.brokerage.defaultMarginPct));
+      c = load.shipperRate * (1 - (load.hold!.marginPct !== undefined ? Math.min(asked, load.hold!.marginPct) : asked));
+    } else c = load.ceiling;
+  }
+  const floor = laneRateIn(w, w.brokerageLog, { ...load, ceiling: c }) * w.cfg.brokerage.band[0];
+  return { floor: centUp(floor), ceiling: c, under: c < floor - 1e-9 };
+}
+
+/** brokerage.laneRateSkipsPlayerLoads: whether the switch is on. */
+const skipsPlayerLoadsOn = (w: World): boolean => w.cfg.brokerage.laneRateSkipsPlayerLoads === true;
+
+/**
+ * brokerage.laneRateSkipsPlayerLoads: whether a clear on `load` by the carrier `carrierId` stays out of the price tables:
+ * the lane's and the origin market's trailing cleared rates (laneRate's, kept by onAssign) and the lane's and the market's
+ * clearing rates "clears near" reads (freight.ts noteClear; not its timing shares). Such a clear is one on a load a
+ * person's brokerage posted (playerPosted) or one between a person's own two companies (samePerson). False with the
+ * switch off.
+ */
+export function clearSkipsPrices(w: World, load: Load, carrierId: number): boolean {
+  return skipsPlayerLoadsOn(w) && (playerPosted(w, load) || (load.brokerId !== null && samePerson(w, load.brokerId, carrierId)));
 }
 
 function trackClear(table: Record<string, [number, number]>, key: string, rate: number): void {
@@ -516,6 +570,11 @@ export function postHeld(w: World, broker: Company, load: Load, marginPct?: numb
   if (!load.hold || load.hold.brokerId !== broker.id || load.status !== "open") return "that tender isn't held for you";
   const asked = Math.min(0.9, Math.max(0, marginPct ?? brokerOrderOf(broker)?.marginPct ?? w.cfg.brokerage.defaultMarginPct));
   const m = load.hold.marginPct !== undefined ? Math.min(asked, load.hold.marginPct) : asked;
+  // brokerage.refusePostUnderFloor: the owner's post at a ceiling under the lane's floor (postFloor) is refused.
+  if (byHand && refusePostUnderFloorOn(w)) {
+    const pf = postFloor(w, broker, load, load.shipperRate * (1 - m));
+    if (pf?.under) return `Posted at this margin the load pays under the lane's floor, ${pf.floor.toFixed(2)}/mi, so no other player's carrier could take it. Post at a lower margin, or decline it.`;
+  }
   load.ceiling = load.shipperRate * (1 - m);
   load.bookNow = Math.min(load.bookNow, load.ceiling);
   endHold(w, load);
@@ -564,7 +623,12 @@ export function holdsAtEnd(w: World): void {
         if (tenderOwn(w, b, load, Math.min(hi, Math.max(lo, load.shipperRate * (1 - order.marginPct)))) === null) continue;
       }
     }
-    if (order) postHeld(w, b, load, order.marginPct, false);
+    // brokerage.refusePostUnderFloor: the order passes over a tender the shipper's whole rate leaves under the lane's floor
+    // (postFloor at no margin): declined, it goes on as the shipper's own freight.
+    if (order && h.declinable && refusePostUnderFloorOn(w) && postFloor(w, b, load, load.shipperRate)?.under) {
+      declineHeld(w, b, load);
+      brokerageLog(w).holds.declinedUnderFloor = (brokerageLog(w).holds.declinedUnderFloor ?? 0) + 1;
+    } else if (order) postHeld(w, b, load, order.marginPct, false);
     else if (h.declinable) declineHeld(w, b, load);
     else {
       postHeld(w, b, load, w.cfg.brokerage.defaultMarginPct, false);
@@ -609,8 +673,8 @@ export function onAssign(w: World, load: Load, carrierId: number, rate: number):
     log.clearsRateOverRef += r;
   }
   // The lane's trailing level, after the comparison (a clear is measured against the market before it joined it).
-  // brokerage.laneRateSkipsPlayerLoads: no clear on a load a person's brokerage posted.
-  if (!(load.brokerId !== null && samePerson(w, load.brokerId, carrierId)) && !(w.cfg.brokerage.laneRateSkipsPlayerLoads === true && playerPosted(w, load))) {
+  // brokerage.laneRateSkipsPlayerLoads: no clear on a load a person's brokerage posted (clearSkipsPrices).
+  if (!(load.brokerId !== null && samePerson(w, load.brokerId, carrierId)) && !clearSkipsPrices(w, load, carrierId)) {
     trackClear(log.laneRates, String(load.laneId), rate);
     trackClear(log.hubRates, `${load.origin}:${load.equipment}`, rate);
   }

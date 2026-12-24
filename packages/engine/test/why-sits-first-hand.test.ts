@@ -54,6 +54,16 @@ describe("whySits: the owner's first load by hand", () => {
     expect(why.limit).toBeNull();
   });
 
+  it("before it, with nothing in reach: the hold beside the limit \"nothing\"", () => {
+    const { w, c, truck, l } = scene();
+    w.loads.delete(l.id);
+    expect(ordersWaitForHand(w, c)).toBe(true);
+    const why = whySits(w, truck);
+    expect(why.load).toBeNull();
+    expect(why.limit).toBe("nothing");
+    expect(why.hold).toBe("firstByHand");
+  });
+
   it("after a booking by hand, no hold", () => {
     const { w, c, truck, l } = scene();
     const other = { ...l, id: w.nextLoadId++ };

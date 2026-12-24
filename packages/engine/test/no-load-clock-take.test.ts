@@ -6,6 +6,7 @@ import { populate, ruleBotHook } from "@lanes/agents";
 import {
   applyAction,
   clockStopsAtTakeOn,
+  crash,
   createWorld,
   dayOf,
   desperationParts,
@@ -15,6 +16,7 @@ import {
   noShow,
   setRuleTap,
   sitSince,
+  stealCargo,
   stepHour,
   type Company,
   type Load,
@@ -27,7 +29,9 @@ import {
  * dispatcher.limits.noLoadClockStopsAtTake: the idle clock ("no load for") stops whenever the truck takes a load as its
  * job (trips.ts startJob), whichever way the load came, and is not carried over an empty move or a repair while a load is
  * booked ahead for the truck (dispatcherLimits.ts carryNoLoadClock, board.ts moveEmpty). Off, a load booked ahead and
- * taken as a move, a repair, a release or a no-show ends keeps the clock the move or the stop set.
+ * taken as a move, a repair, a release or a no-show ends keeps the clock the move or the stop set. And a truck that loses
+ * its load after the take (cargo stolen, risk.ts stealCargo; the load stolen by its carrier, fraud.ts stealLoad; a crash,
+ * safety.ts crash) starts the clock at that moment (dispatcherLimits.ts noLoadClockAtLoss), as at a no-show.
  */
 const LIVE = gameRunWorld();
 const net = buildNetwork(hubs, LIVE);
@@ -183,6 +187,27 @@ describe("dispatcher.limits.noLoadClockStopsAtTake", () => {
     }
   });
 
+  it("a load booked past a hired driver's days off, taken as they end (trips.ts departHeld): on, the clock stops at the take; off, a clock held while it waited is kept", () => {
+    for (const on of [false, true]) {
+      const { w, c, truck } = scene(on);
+      const d = w.staff[truck.driverId - 1]!;
+      d.owner = false; // labor.homeTimeHolds holds a hired driver's days off
+      d.homeUntilDay = dayOf(w.t, w.cfg) + 2;
+      const l = load(w, DAL);
+      l.readyT = d.homeUntilDay * w.cfg.time.gameMinutesPerDay + 6 * HOUR; // ready after the days off
+      l.latestPickupT = l.readyT + 24 * HOUR;
+      l.latestDeliveryT = l.latestPickupT + 4 * 24 * HOUR;
+      book(w, c, truck, l);
+      expect([truck.status, truck.nextLoadId]).toEqual(["idle", l.id]);
+      expect(truck.sitSinceT).toBeUndefined(); // the booking stops it (board.ts assign), either way
+      const held = truck.idleSinceT;
+      truck.sitSinceT = held; // a clock held while the load waits (as a repair's end carries it with the switch off)
+      stepUntil(w, () => truck.loadId === l.id, 24 * 4);
+      expect(dayOf(w.t, w.cfg)).toBeGreaterThanOrEqual(d.homeUntilDay ?? 0);
+      expect(truck.sitSinceT).toBe(on ? undefined : held);
+    }
+  });
+
   it("a booking that starts at once stops the clock either way, and a delivery starts it again", () => {
     for (const on of [false, true]) {
       const { w, c, truck } = scene(on);
@@ -193,6 +218,64 @@ describe("dispatcher.limits.noLoadClockStopsAtTake", () => {
       expect(truck.sitSinceT).toBeUndefined();
       stepUntil(w, () => truck.loadId === null && truck.status === "idle", 200);
       expect(sitSince(truck)).toBe(truck.idleSinceT);
+    }
+  });
+
+  /** The scene's truck with a Dallas load taken at once, stepped until it is `status` (its clock stopped by the take). */
+  function hauling(on: boolean, status: "toPickup" | "loaded", more: Record<string, unknown> = {}) {
+    const sc = scene(on, false, more);
+    const l = load(sc.w, status === "toPickup" ? HOU : DAL);
+    book(sc.w, sc.c, sc.truck, l);
+    expect(sc.truck.loadId).toBe(l.id);
+    if (status === "loaded") stepUntil(sc.w, () => sc.truck.status === "loaded");
+    expect(sc.truck.status).toBe(status);
+    expect(sc.truck.sitSinceT).toBeUndefined();
+    return { ...sc, l };
+  }
+
+  it("cargo stolen from the truck (risk.ts stealCargo): on, the clock starts at the theft; off, it stays stopped", () => {
+    for (const on of [false, true]) {
+      const { w, c, truck, l } = hauling(on, "loaded");
+      stepHour(w);
+      const at = w.t;
+      stealCargo(w, truck, c, l);
+      expect(truck.loadId).toBeNull();
+      expect(truck.sitSinceT).toBe(on ? at : undefined);
+    }
+  });
+
+  it("the load stolen by its own carrier (fraud.ts stealLoad): on, the clock starts at the theft; off, it stays stopped", () => {
+    for (const on of [false, true]) {
+      const { w, c, truck } = hauling(on, "loaded", { "fraud.theft.byCarrier": true });
+      stepHour(w);
+      const at = w.t;
+      expect(applyAction(w, c.id, { type: "steal_load", truckId: truck.id })).toMatchObject({ ok: true });
+      expect(truck.loadId).toBeNull();
+      expect(truck.sitSinceT).toBe(on ? at : undefined);
+    }
+  });
+
+  it("a crash with the load aboard or on the way to its pickup (safety.ts crash): on, the clock starts at the crash; off, it stays stopped", () => {
+    for (const on of [false, true]) {
+      for (const status of ["loaded", "toPickup"] as const) {
+        const { w, c, truck, l } = hauling(on, status);
+        const at = w.t;
+        crash(w, truck, c);
+        expect(truck.loadId).toBeNull();
+        expect(w.loads.get(l.id)?.status ?? "gone").not.toBe("assigned");
+        expect(truck.sitSinceT).toBe(on ? at : undefined);
+      }
+    }
+  });
+
+  it("a crash with no load: the clock is left as it was, on or off", () => {
+    for (const on of [false, true]) {
+      const { w, c, truck } = scene(on);
+      truck.sitSinceT = truck.idleSinceT;
+      const before = truck.sitSinceT;
+      stepHour(w);
+      crash(w, truck, c);
+      expect(truck.sitSinceT).toBe(before);
     }
   });
 

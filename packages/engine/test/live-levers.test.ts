@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, LIVE_LEVERS, withLiveLevers } from "@lanes/config";
+import { applyLevers, economyConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
 
 /**
  * The live levers (live.ts) are set by path (applyLevers). A lever that names a switch's object, not its `enabled`,
@@ -19,6 +19,23 @@ describe("the live levers", () => {
     const cfg = applyLevers(economyConfig, { "labor.busHome": true });
     expect((cfg.labor.busHome as unknown as { enabled?: boolean }).enabled).toBeUndefined();
     expect(applyLevers(economyConfig, { "labor.busHome.enabled": true }).labor.busHome?.enabled).toBe(true);
+  });
+});
+
+describe("population.humansOnly.standInNoLoadClock goes with dispatcher.limits.noLoadClockStopsAtTake", () => {
+  /** A config with the stand-ins' no-load clock on and the clock's stop at the take off. */
+  const unpaired = (cfg: EconomyConfig): boolean => cfg.population.humansOnly.standInNoLoadClock === true && cfg.dispatcher.limits.noLoadClockStopsAtTake !== true;
+
+  it("neither the base config nor the live levers have the first on with the second off", () => {
+    expect(unpaired(economyConfig)).toBe(false);
+    expect(unpaired(withLiveLevers())).toBe(false);
+    const lever = (path: string) => (path in LIVE_LEVERS ? LIVE_LEVERS[path] : at(economyConfig, path));
+    expect(lever("population.humansOnly.standInNoLoadClock") === true && lever("dispatcher.limits.noLoadClockStopsAtTake") !== true).toBe(false);
+  });
+
+  it("the check catches the first on alone", () => {
+    expect(unpaired(applyLevers(economyConfig, { "population.humansOnly.standInNoLoadClock": true }))).toBe(true);
+    expect(unpaired(applyLevers(economyConfig, { "population.humansOnly.standInNoLoadClock": true, "dispatcher.limits.noLoadClockStopsAtTake": true }))).toBe(false);
   });
 });
 

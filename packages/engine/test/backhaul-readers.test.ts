@@ -23,6 +23,7 @@ import {
   formCompany,
   hourlyLabor,
   isRoundBoundary,
+  loopBidsOrdinary,
   moveTrucks,
   ownLoadBlock,
   payingMoves,
@@ -372,6 +373,25 @@ describe("a load the rule takes under the ordinary floor, beside a load over it"
     expect(why.limit).toBeNull();
     expect(why.floor).toBeCloseTo(fx.rule, 9);
     expect(payingMoves(w, c, truck).here()).toBe(true);
+  });
+
+  it("alone, where the loop may bid over a ceiling (board.refuseOverCeiling off): the loop bids it at the ordinary floor, not by the rule, and whySits reads it against the ordinary floor", () => {
+    const { w, c, truck, X, fx, wait } = scene(true, applyLevers(LIVE, { "board.refuseOverCeiling": false, "board.overCeilingMax": 1.5 }));
+    const ans = dispatcherWouldBid(w, c, truck)!;
+    expect(ans.bids.map((b) => b.loadId)).toEqual([X.id]);
+    expect(ans.bids[0]!.backhaul).toBeUndefined();
+    expect(ans.bids[0]!.rate).toBeGreaterThan(X.ceiling);
+    const v = answerClocks(w, c, truck, roundT(w, w.round + 1))!;
+    expect(loopBidsOrdinary(v.w, c, v.truck, sitsAtNextRound(w))).toBe(true);
+    const why = whySits(w, truck);
+    expect(why.load?.id).toBe(X.id);
+    expect(why.floor).toBeCloseTo(fx.ordinary, 9);
+    expect(why.limit === "margin" || why.limit === "breakEven").toBe(true);
+    expect(why.shortPerMile).toBeCloseTo(fx.ordinary + wait - X.ceiling, 9);
+    // With the live levers (over a ceiling refused) the same load alone is the rule's: no ordinary bid.
+    const live = scene(true);
+    const lv = answerClocks(live.w, live.c, live.truck, roundT(live.w, live.w.round + 1))!;
+    expect(loopBidsOrdinary(lv.w, live.c, lv.truck, sitsAtNextRound(live.w))).toBe(false);
   });
 
   /**

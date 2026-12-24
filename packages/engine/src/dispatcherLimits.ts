@@ -242,10 +242,22 @@ export function sitSince(truck: Truck, _c?: Company): number {
 
 /**
  * dispatcher.limits.noLoadClockStopsAtTake: the idle clock stops whenever the truck takes a load as its job (trips.ts
- * startJob), and is not carried while a load is booked ahead for the truck (carryNoLoadClock; board.ts moveEmpty holds
- * the same test, though maybeReposition holds a truck with a load booked ahead before any move).
+ * startJob), is not carried while a load is booked ahead for the truck (carryNoLoadClock; board.ts moveEmpty holds the
+ * same test, though maybeReposition holds a truck with a load booked ahead before any move), and starts again where a
+ * load is lost after the take (noLoadClockAtLoss).
  */
 export const clockStopsAtTakeOn = (w: World): boolean => w.cfg.dispatcher.limits.noLoadClockStopsAtTake === true;
+
+/**
+ * dispatcher.limits.noLoadClockStopsAtTake: a truck that loses the load it took (cargo stolen on the way, risk.ts
+ * stealCargo and fraud.ts; a crash, safety.ts, the load lost or put back on the board) has no load from that minute: the
+ * idle clock starts there, as at a release or a no-show, for a truck whose company the clock runs for. Off: nothing.
+ */
+export function noLoadClockAtLoss(w: World, truck: Truck): void {
+  if (!clockStopsAtTakeOn(w) || truck.companyId === 0) return;
+  const c = w.companies[truck.companyId - 1];
+  if (c && noLoadClockOn(w, c)) truck.sitSinceT = w.t;
+}
 
 /**
  * The idle clock carried over an empty move, for a truck whose company the clock runs for: kept from the move's start

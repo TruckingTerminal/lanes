@@ -70,7 +70,7 @@ export const followByTrailerOn = (w: World): boolean => followTrucksOn(w) && w.c
 /**
  * The multiplier on NPC shippers' loads, the open map aside: 1 with the switch off or before it is first set; with
  * byTrailer, the trailer's own multiplier where `eq` is given. With followTrucks.capacityFollows, the hubs' NPC capacity in
- * the load-to-truck ratio takes it too (freight.ts generateRoundFreight).
+ * the load-to-truck ratio reads it (npcCapacityScale).
  */
 export function followMult(w: World, eq?: Equipment): number {
   if (!followTrucksOn(w) || !w.freightFollow) return 1;
@@ -78,8 +78,26 @@ export function followMult(w: World, eq?: Equipment): number {
   return eq !== undefined && by !== undefined && followByTrailerOn(w) ? by[eq] : w.freightFollow.mult;
 }
 
-/** freight.followTrucks.capacityFollows: whether the hubs' NPC capacity in the load-to-truck ratio takes followMult. */
+/** freight.followTrucks.capacityFollows: whether the hubs' NPC capacity in the load-to-truck ratio is scaled (npcCapacityScale). */
 export const capacityFollowsOn = (w: World): boolean => followTrucksOn(w) && w.cfg.freight.followTrucks.capacityFollows === true;
+
+/**
+ * freight.followTrucks.capacityFollows: the scale on each hub's NPC capacity in the load-to-truck ratio
+ * (npc.trucksPerHubWeight x the hub's weight x the trailer's share; freight.ts loadTruckRatios), and the ratio's floor in
+ * place of one truck: followMult (the trailer's own with byTrailer where `eq` is given, the day's without it) x the
+ * stabilizer's volume dial x the player-base scale x perTruckDay / the target the round's loads follow (the target the
+ * multiplier was last set from, FreightFollowState.target; before the first set, today's followTarget). planFreight posts
+ * each hub's NPC loads at its loads with the multiplier, the dial and the scale at 1, times all three, so the ratio's NPC
+ * part reads those loads over the unscaled capacity, times the target over perTruckDay: the designed level with the
+ * cycle's swing on it, whatever the count of trucks, the caps on the multiplier, the opening, the open map, the dial or
+ * the scale. 1 with the switch off.
+ */
+export function npcCapacityScale(w: World, eq?: Equipment): number {
+  if (!capacityFollowsOn(w)) return 1;
+  const target = w.freightFollow?.target ?? followTarget(w, dayOfFollow(w));
+  const swing = target > 0 ? w.cfg.freight.followTrucks.perTruckDay / target : 1;
+  return followMult(w, eq) * w.stab.volumeMult * w.demandScale * swing;
+}
 
 /** NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else followMult. */
 export function followFactor(w: World, hubIdx: number, eq?: Equipment): number {

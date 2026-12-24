@@ -19,7 +19,7 @@ import { condition } from "./wear.js";
 import { payTripCosts } from "./trips.js";
 import { companyById, detachTruck, hubRoute, staffById, syncFleet, type World, placeRoute } from "./world.js";
 import { setThreeParts, threePartsOn } from "./reputation.js";
-import { clearStop, noteStop } from "./dispatcherLimits.js";
+import { clearStop, noLoadClockAtLoss, noteStop } from "./dispatcherLimits.js";
 import { townNear } from "./risk.js";
 
 /**
@@ -413,6 +413,7 @@ export function crash(w: World, t: Truck, c: Company): void {
     lines.push("The load was lost.");
   }
   t.loadId = null;
+  if (load) noLoadClockAtLoss(w, t); // dispatcher.limits.noLoadClockStopsAtTake: the idle clock starts at the loss
   // Where it stops: the end of the leg it had mostly covered.
   if (t.legMiles > 0 && t.remainingMi < t.legMiles / 2) {
     t.hub = t.targetHub;

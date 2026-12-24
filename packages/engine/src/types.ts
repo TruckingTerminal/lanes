@@ -1140,7 +1140,8 @@ export interface BrokerageLog {
   hubRates: Record<string, [number, number]>;
   /** The launch reset (brokerage.ts launchHold): beta bond kept behind open paper, what that paper drew from it, what burned once it was paid, and the days it took. */
   /** Tenders held for player brokerages: how many, and how each hold ended. */
-  holds: { held: number; postedByOrder: number; postedByHand: number; declined: number; toOwn: number; passedPosted: number };
+  /** declinedUnderFloor: brokerage.refusePostUnderFloor's declines by the standing order (absent until the first). */
+  holds: { held: number; postedByOrder: number; postedByHand: number; declined: number; toOwn: number; passedPosted: number; declinedUnderFloor?: number };
   launchHeldFd: number;
   launchDrawnFd: number;
   launchLateBurnFd: number;
