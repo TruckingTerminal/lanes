@@ -20,6 +20,7 @@ import { draftDiffers } from "../src/ui/panels/Dispatcher.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
 import { truckPlan, whenAt } from "../src/windowsui.js";
 import { truckNumber } from "../src/trucknos.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P7 of the dispatcher's set, after the ninth preview: 1 the pay card's lessor rows (the whole share, and the
@@ -39,7 +40,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P7 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

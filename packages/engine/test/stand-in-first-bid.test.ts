@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { botState, populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -33,7 +34,7 @@ import { placeLegMiles } from "../src/world.js";
  * would use for the truck, eased with the truck's hours without a load, and takes the backhaul rule's load where
  * dispatcher.backhaul is on; off, and for the game's own bots, it bids only over its break-even.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const BASE: EconomyConfig = applyLevers(LIVE, {
   "breakdowns.per1000MiNew": 0,
   "labor.dispatcher.noise": [0, 0], // the dispatcher reads its break-even without noise, so the test knows the figure

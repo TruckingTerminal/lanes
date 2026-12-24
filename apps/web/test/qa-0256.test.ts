@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { EconomyConfig } from "@lanes/config";
 import { aroundTheClock, canMake, dayOf, dockRule, freeOf, type Load, type Truck, type World } from "@lanes/engine";
 import { FIXES } from "../src/copy-fixes.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { agreement, shutDockOpens, whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** QA's 0.25.6 pass (qa-0256-2026-11-16.md): the sheet's "delivers about" at a Friday-evening dock, and the card at a shut one. */
 const D = 24 * 60;
@@ -16,7 +17,7 @@ const next = (w: World, wd: number): number => {
 };
 
 async function scene() {
-  const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+  const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
   const c = g.join("Friday Freight", "oo", "LAX")!;
   const w = g.w;
   const truck = w.trucksByCompany.get(c.id)![0]!;

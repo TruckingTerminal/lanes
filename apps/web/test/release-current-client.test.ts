@@ -4,16 +4,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { mayTake, placeMiles, vettingBlock, type Load } from "@lanes/engine";
 import { FIXES } from "../src/copy-fixes.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { claimsAt, currentRelease, releaseCurrentCard, urgentFrom } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The director's sprint §1 on the page (windows.releaseCurrent): the release on the truck card's Now line, its Confirm, and
  * the claim the Confirm names as the engine takes it.
  */
-const withWindows = (o: Record<string, unknown>) => ({ ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, ...o } });
+const withWindows = (o: Record<string, unknown>) => ({ ...GAME_RUN, windows: { ...GAME_RUN.windows, ...o } });
 
-async function heading(cfg: typeof GAME_CONFIG) {
+async function heading(cfg: typeof GAME_RUN) {
   const g = await TestGame.create(undefined, undefined, 41, cfg);
   const c = g.join("Release Freight", "oo", "CMH")!;
   const w = g.w;

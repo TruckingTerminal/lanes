@@ -3,15 +3,16 @@ import { describe, expect, it } from "vitest";
 import { dayOf, hubMiles, onTimeBy } from "@lanes/engine";
 import { WINDOWS } from "../src/copy-windows.js";
 import { MENUS } from "../src/copy-menus.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { atHomeMarket, homeMarketLine, homeNoDrive, whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The director's three 0.25.1 rulings on the page (director-0250-rulings-2026-11-13.md): the late chips on "Deliver by"
  * (windows.oneDeadline), home is the home market (labor.homeAtOnce), and the due-home words with the dispatcher off
  * (labor.homeNeedsDispatcher). Each switch on and off.
  */
-const WIN = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, enabled: true } };
+const WIN = { ...GAME_RUN, windows: { ...GAME_RUN.windows, enabled: true } };
 const ON = { ...WIN, windows: { ...WIN.windows, oneDeadline: true }, labor: { ...WIN.labor, homeAtOnce: true, homeNeedsDispatcher: true } };
 const OFF = { ...WIN, windows: { ...WIN.windows, oneDeadline: false }, labor: { ...WIN.labor, homeAtOnce: false, homeNeedsDispatcher: false } };
 

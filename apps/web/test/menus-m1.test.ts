@@ -1,12 +1,13 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { dockWaits } from "../src/board.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Batch M1, the player's pass on the menus (play-2026-11-14-menus.md): what can be checked without a page. */
 describe("batch M1", () => {
   it("item 9: the dock line reads the dock at the load's ready time, never before it", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Dock Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;

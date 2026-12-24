@@ -7,13 +7,14 @@ import { applyLevers } from "@lanes/config";
 import { cycleLimitMin, dutyResetAt, ticketsOf, type Company, type Truck } from "@lanes/engine";
 import { boardRows } from "../src/board.js";
 import { PENDING, fitsSix } from "../src/copy-pending.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { attentionItems, needs } from "../src/logic.js";
 import { deliveryEtaMin, etaMin, restingUntil, rollFrom, shoulderNeedOf, weekHeldUntil } from "../src/rolling.js";
 import { S } from "../src/state.js";
 import { walkSteps } from "../src/walkthrough.js";
 import { whenAt } from "../src/windowsui.js";
 import { cardShift, topUnder } from "../src/ui/Walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P26 (2026-12-12): Julia's card taller than its view keeps its button in view; the strip's ETA through a rest
@@ -48,7 +49,7 @@ const withGame = async <T,>(g: TestGame, run: () => T | Promise<T>): Promise<T> 
 
 /** A person's owner-operator company at LAX, its first load booked by hand: the longest the board offers it. */
 async function onTheRoad(seed: number): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P26 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" })
@@ -211,7 +212,7 @@ describe("P26 item 4: the shoulder ticket's card, built as QA's world had it", (
       for (const site of w.sites) site.spaces = 0;
       w.cfg = applyLevers(w.cfg, { "businesses.parking.patrolOdds": 1 });
       // Julia's walk under way as the truck sets out.
-      expect(walkSteps(GAME_CONFIG).some((s) => !s.done(w, c))).toBe(true);
+      expect(walkSteps(GAME_RUN).some((s) => !s.done(w, c))).toBe(true);
       stepUntil(g, () => ticketsOf(w, c.id).length > 0, 24 * 10);
       // A pay card open.
       S.delivered = { truckId: truck.id } as never;

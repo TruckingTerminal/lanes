@@ -3,7 +3,7 @@ import { Fragment, h, type ComponentChild } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers } from "@lanes/config";
 import { companyAccount, launchToken, type Company } from "@lanes/engine";
-import { GAME_CONFIG, newWorld, TestGame } from "../src/game.js";
+import { newWorld, TestGame } from "../src/game.js";
 import { noteLot } from "../src/lotview.js";
 import { feed, S } from "../src/state.js";
 import { BackRow } from "../src/ui/Back.js";
@@ -14,6 +14,7 @@ import { Dealer } from "../src/ui/panels/Dealer.js";
 import { RackBody } from "../src/ui/Rack.js";
 import { TopBar } from "../src/ui/TopBar.js";
 import { all, draw, MiniEl, paperCanvas, press, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * With the fees off (token.fees and token.exchange.allowance), nothing of the fees is drawn on any main screen: no band,
@@ -22,7 +23,7 @@ import { all, draw, MiniEl, paperCanvas, press, settle, withMiniDom } from "./mi
  * fee screens (their classes, their section ids, their help lines).
  */
 
-const OFF = applyLevers(GAME_CONFIG, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false, "token.bridge.enabled": true });
+const OFF = applyLevers(GAME_RUN, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false, "token.bridge.enabled": true });
 
 /** The marks of the fee screens: a class of theirs, a section id, or a help line of theirs. */
 function feeBits(root: MiniEl): string[] {
@@ -164,9 +165,9 @@ describe("the fees off: nothing of them on any main screen", () => {
 
 describe("the page's newWorld marks a private test world (World.test, which set_pro needs)", () => {
   it("only a test world, and only with Pro on", () => {
-    const pro = applyLevers(GAME_CONFIG, { "token.pro.enabled": true });
+    const pro = applyLevers(GAME_RUN, { "token.pro.enabled": true });
     expect(newWorld(7, pro, "test").test).toBe(true);
     expect(newWorld(7, pro, "shared").test).toBeUndefined();
-    expect(newWorld(7, applyLevers(GAME_CONFIG, { "token.pro.enabled": false }), "test").test).toBeUndefined();
+    expect(newWorld(7, applyLevers(GAME_RUN, { "token.pro.enabled": false }), "test").test).toBeUndefined();
   }, 120_000);
 });

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { companyAccount, depositCredit, depositReserve, exitAccount, offerLease, reserveHeldFd, stakeAccount, stakeFd, takeLease, trailerValue, truckValue, unstakeFd, withdrawReserve, type Company, type Truck, type World } from "@lanes/engine";
 import { netWorthFd } from "../src/finance.js";
 import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P29: the Company card's net worth (finance.ts netWorthFd). A tractor leased in from another company counts
@@ -20,7 +21,7 @@ const cardBefore = (w: World, c: Company): number => w.ledger.balance(companyAcc
 const hooked = (w: World, t: Truck): number => (t.trailerId ? trailerValue(w, w.trailers[t.trailerId - 1]!) : 0);
 
 async function newcomer(cashFd = 0): Promise<{ w: World; c: Company }> {
-  const g = await TestGame.create(undefined, undefined, 2912);
+  const g = await TestGame.create(undefined, undefined, 2912, GAME_RUN);
   const c = g.join("Net Worth Freight", "oo", "LAX")!;
   if (cashFd) g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), cashFd, "test");
   return { w: g.w, c };

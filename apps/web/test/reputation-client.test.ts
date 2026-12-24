@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { repDelivered, repFailed, type Load } from "@lanes/engine";
 import { FIXES } from "../src/copy-fixes.js";
 import { pct } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { reputationLine, reputationRows } from "../src/reputationui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Reputation in three parts on the page (reputation.threeParts): the one-line form and the explain sheet's rows. */
-const ON = { ...GAME_CONFIG, reputation: { ...GAME_CONFIG.reputation, threeParts: { ...GAME_CONFIG.reputation.threeParts, enabled: true } } };
+const ON = { ...GAME_RUN, reputation: { ...GAME_RUN.reputation, threeParts: { ...GAME_RUN.reputation.threeParts, enabled: true } } };
 /** Off by its own key: on in the live levers from 0.25.4. */
-const OFF = { ...GAME_CONFIG, reputation: { ...GAME_CONFIG.reputation, threeParts: { ...GAME_CONFIG.reputation.threeParts, enabled: false } } };
+const OFF = { ...GAME_RUN, reputation: { ...GAME_RUN.reputation, threeParts: { ...GAME_RUN.reputation.threeParts, enabled: false } } };
 
 describe("reputation in three parts on the page", () => {
   it("the one-line form: the safety record, the service failures in order, the loads toward the cap", async () => {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -49,7 +50,7 @@ import { hubMiles, placeLegMiles, placeMiles, seatDriver } from "../src/world.js
  * plan for a stopped truck (trips.ts nightPlanOf); an inspection's stop begins at the minute the truck stops
  * (safety.ts inspect, safetyTick); and the fleet's answer for the looks (board.ts fleetWouldBook).
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");

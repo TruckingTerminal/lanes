@@ -9,8 +9,9 @@ import { cashDipAhead } from "../src/figures.js";
 import { tradeIn } from "../src/confirmspecs.js";
 import { FIXES } from "../src/copy-fixes.js";
 import { fdFull, pct } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { pickWindow, type KitJson } from "../src/menuart.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The producer's client fixes of 2026-11-15: the trade-in's Confirm (UX next-screens §3.1) and a night painting left
@@ -18,7 +19,7 @@ import { pickWindow, type KitJson } from "../src/menuart.js";
  */
 describe("the trade-in asks first", () => {
   it("says the dealership, its town, the offer, what goes with the truck, and that it can't be undone", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Trade Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -85,7 +86,7 @@ describe("QA's M4 and the player's long runs (client)", () => {
   });
 
   it("the long runs, 8: a company-wide fine (the compliance review) is no truck's, and every fine kind has its cause", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Audit Freight", "oo", "CMH")!;
     fine(g.w, c, 24_201, `review:${c.id}`);
     const e = moneyEvents(g.w, c, 0, 0).find((x) => x.kind === "fine")!;
@@ -96,7 +97,7 @@ describe("QA's M4 and the player's long runs (client)", () => {
   }, 120_000);
 
   it("the long runs, 5: a brokerage's forecast walks its dated books: square books, no warning; short ones, the day and the low", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     g.join("Forecast Freight", "oo", "CMH");
     const w = g.w;
     const b = w.companies.find((x) => x.role === "broker")!;

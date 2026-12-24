@@ -3,7 +3,7 @@ import { h } from "preact";
 import { describe, expect, it, vi } from "vitest";
 import { companyAccount, condition, crewed, hubMiles, placeOfHub } from "@lanes/engine";
 import { closedMonths, monthReport, shownReport, type MonthBooks } from "../src/books.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { needs, REBUILD_DUE, stuckTrucks } from "../src/logic.js";
 import { S } from "../src/state.js";
 import { firstTruckOpen, tabOpen } from "../src/tabs.js";
@@ -11,6 +11,7 @@ import { awayIsHere, type Away } from "../src/returncard.js";
 import { stepScope } from "../src/walkthrough.js";
 import { dismissMilestone, MilestoneLine, milestoneScope } from "../src/ui/Milestones.js";
 import { standingLine } from "../src/ui/Walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** QA's item 8 replays (qa-item8-2026-11-08.md): each failure that a test can hold, pinned. */
 
@@ -22,7 +23,7 @@ const allSeen = (sc: string, except: string[] = []) =>
 
 describe("the caption's precedence (QA item 8, failures 1 and 7)", () => {
   it("a standing line has its seconds, then a due milestone takes the caption, and the line comes back after it", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Precedence Freight", "oo", "LAX")!;
     const today = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
     c.firstOwnedTruckDay = today; // the first truck's at line is due…
@@ -40,7 +41,7 @@ describe("the caption's precedence (QA item 8, failures 1 and 7)", () => {
       expect(standingLine(sc, "tut:open", line)).toBe(line);
       expect(S.milestone).toBeNull();
       // Then the due milestone takes its turn, and holds by its button (R10).
-      now += GAME_CONFIG.ui.iuliia.showSeconds * 1000 + 1;
+      now += GAME_RUN.ui.iuliia.showSeconds * 1000 + 1;
       const ms = standingLine(sc, "tut:open", line);
       expect(ms).not.toBe(line);
       expect(S.milestone).toMatchObject({ key: "ownTruck", phase: "at" });
@@ -58,7 +59,7 @@ describe("the caption's precedence (QA item 8, failures 1 and 7)", () => {
   }, 60_000);
 
   it("a held line before its date retires once the date comes, and the at line follows", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Before Freight", "oo", "LAX")!;
     const perDay = g.w.cfg.time.gameMinutesPerDay;
     const today = Math.floor(g.w.t / perDay);
@@ -88,7 +89,7 @@ describe("the caption's precedence (QA item 8, failures 1 and 7)", () => {
 
 describe("the Dealer opens when Julia points at it (QA item 8, failure 2)", () => {
   it("opens on day 28 for a company that hears the line, not before; the line before it has no button while it's locked", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Dealer Freight", "oo", "LAX")!;
     const perDay = g.w.cfg.time.gameMinutesPerDay;
     const ladder = g.w.cfg.unlockLadder;
@@ -127,7 +128,7 @@ describe("the Dealer opens when Julia points at it (QA item 8, failure 2)", () =
 
 describe("Needs you counts only what can be done now (QA item 8, failures 6, 8, 9, 10)", () => {
   it("a rebuild is an item only when due and affordable, and ranks after the rest; a driverless truck isn't stuck", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Badge Freight", "fleet", "LAX")!;
     S.game = g;
     try {
@@ -160,7 +161,7 @@ describe("Needs you counts only what can be done now (QA item 8, failures 6, 8, 
   }, 60_000);
 
   it("the badge's Send home goes through R6's card past the share of cash", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Tired Freight", "oo", "LAX")!;
     S.game = g;
     S.tab = "fleet";
@@ -222,7 +223,7 @@ describe("the month report's rows add up as shown (QA item 8, failure 13)", () =
   });
 
   it("holds on a real month: the books' first close for a fleet", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Shown Freight", "fleet", "DAL")!;
     for (let h = 0; h < 34 * 24 && closedMonths(g.w, c).length < 1; h++) g.stepHour();
     const r = shownReport(monthReport(closedMonths(g.w, c)[0]!));
@@ -234,7 +235,7 @@ describe("the month report's rows add up as shown (QA item 8, failure 13)", () =
 
 describe("the return card is its own world's (QA item 8, failure 16)", () => {
   it("shows only for the world and company it was kept for", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Return Freight", "oo", "LAX")!;
     const here: Away = { scope: stepScope(g.w, c), live: false, delivered: 0, inFd: 0, outFd: 0, late: 0, tickets: 0, month: null, breakdowns: 0, backT: g.w.t };
     expect(awayIsHere(here, g.w, c)).toBe(true);

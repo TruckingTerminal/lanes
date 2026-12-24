@@ -42,6 +42,7 @@ import { ReachLine } from "../src/ui/SitsUI.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
 import { DISPATCHER } from "../src/copy.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * A truck that sits, and the first board, on the page (the page batch C2, the director's rulings of 2026-12-07, and the
@@ -58,7 +59,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, rentCredit: { enabled: true, sh
 
 /** `cfg`: off027() for a test of the page as it was before ruleset 0.27.0 turned the dispatcher's switches on live. */
 async function game(seed = 4_242, cfg?: EconomyConfig): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed, cfg);
+  const g = await TestGame.create(undefined, undefined, seed, cfg ?? GAME_RUN);
   const c = g.join("Sits Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -76,7 +77,7 @@ const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(
 
 describe("with every switch off the page is as before", () => {
   it("nothing new draws or moves", async () => {
-    const { g, c, truck } = await game(4_242, off027());
+    const { g, c, truck } = await game(4_242, off027(GAME_RUN));
     const w = g.w;
     expect(w.cfg.dispatcher.limits.enabled).toBe(false);
     expect(w.cfg.dispatcher.limits.rentCredit.enabled).toBe(false);
@@ -178,7 +179,7 @@ describe("one money figure: your pay beside every profit (ruling 1 of 2026-12-08
 describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
   it("the sheet's line under break-even and the truck card's line read the engine's credit and week", async () => {
     // The credit alone first, the limits off: the page as it was before 0.27.0 switched them on together.
-    const { g, c, truck } = await game(4_242, off027());
+    const { g, c, truck } = await game(4_242, off027(GAME_RUN));
     withLimits(g, { rentCredit: { enabled: true, share: 1 } });
     const r = rowsOf(g, c, truck)[0]!;
     const credit = rentCreditFd(g.w, truck, r.l)!;
@@ -311,7 +312,7 @@ describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
 describe("reach (ruling 2, dispatcher.limits.reach)", () => {
   it("the truck card's idle line and the form's line read the engine's limit", async () => {
     // The reach alone first, the limits off: the page as it was before 0.27.0 switched them on together.
-    const { g, c, truck } = await game(4_242, off027());
+    const { g, c, truck } = await game(4_242, off027(GAME_RUN));
     withLimits(g, { reach: { enabled: true, perDay: 1, capMult: 2 } });
     // The dispatcher's first rules, set straight on the company so the sitting clock reads the truck's idle time alone.
     c.orders = PLAYER_DISPATCHER_ORDERS.map((o) => ({ ...o }));
@@ -531,7 +532,7 @@ describe("everything on together keeps the config the page's", () => {
     expect(GAME_CONFIG.dispatcher.limits.reach.capMult).toBe(5);
     expect(GAME_CONFIG.dispatcher.limits.reach.capMi).toBe(800);
     // And off in the page's tests of the page as it was.
-    const off = off027();
+    const off = off027(GAME_RUN);
     expect([off.dispatcher.limits.enabled, off.dispatcher.limits.rentCredit.enabled, off.dispatcher.limits.reach.enabled]).toEqual([false, false, false]);
   });
 });

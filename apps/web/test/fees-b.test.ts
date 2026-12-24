@@ -5,12 +5,13 @@ import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { applyAction, companyAccount, dailyFees, EXCHANGE_ACCOUNT, feeFdFor, feeFileUsd, feePriceUsd, HAUL_POT, haulPotDrawn, launchToken, type Action, type Company, type World } from "@lanes/engine";
 import { fdCents, perFd, perMile, SALE, usdCents } from "../src/copy-sale.js";
 import { fdFull, pct } from "../src/format.js";
-import { GAME_CONFIG, joinCompany, newWorld } from "../src/game.js";
+import { joinCompany, newWorld } from "../src/game.js";
 import { allowance, cashOutsHeld, filing, mustFile, pot, quote, saleShut } from "../src/saleview.js";
 import { S } from "../src/state.js";
 import { FdSale, FileAuthority, PotLine } from "../src/ui/FdSale.js";
 import { closeFees, feesPageOpen } from "../src/ui/FeeNotice.js";
 import { all, draw, type MiniEl, press, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Selling FD under the fees (part B, ui/FdSale.tsx, saleview.ts): filing authority before the first sale, the allowance and
@@ -18,8 +19,8 @@ import { all, draw, type MiniEl, press, settle, withMiniDom } from "./minidom.js
  * drawn with a test world; with the switches off the part draws nothing of its own.
  */
 
-const ON = applyLevers(GAME_CONFIG, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
-const OFF = applyLevers(GAME_CONFIG, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false, "token.bridge.enabled": true });
+const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
+const OFF = applyLevers(GAME_RUN, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false, "token.bridge.enabled": true });
 
 type Fake = { kind: "test"; w: World; player: Company; carrier: Company; broken: null; sent: Action[]; act(a: Action): { ok: boolean; reason?: string } };
 

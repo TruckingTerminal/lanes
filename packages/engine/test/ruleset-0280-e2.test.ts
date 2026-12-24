@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -38,7 +39,7 @@ import { hubMiles, placeLegMiles, seatDriver } from "../src/world.js";
  * (businesses.parking.townByDefault, and the read-only night plan), and ruling 3, the way home (labor.homeRun: callOff,
  * leadNoFarther, noticeRounds, noIdleFuelOnDaysOff). Each rule with its switch on and off.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");

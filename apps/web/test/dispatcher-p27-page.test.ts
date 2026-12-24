@@ -11,6 +11,7 @@ import { jobNoCardLine, nextLookBefore, nextThree, wouldBidOf } from "../src/lim
 import { cycleMinAt, drivingLeftMin, restingUntil, weekHeldUntil } from "../src/rolling.js";
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P27 (2026-12-12): the truck's hours as the engine gives them at this minute (the week back at the restart's
@@ -44,7 +45,7 @@ const withGame = async <T,>(g: TestGame, run: () => T | Promise<T>): Promise<T> 
 
 /** A person's owner-operator company at LAX, its first load booked by hand: the longest the board offers, or one near `mi`. */
 async function onTheRoad(seed: number, mi?: number): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P27 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   const rows = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block);

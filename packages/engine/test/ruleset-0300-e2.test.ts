@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -39,7 +40,7 @@ import {
  * the sales tax, at the NPC dealer and from a dealership's stock, in cash or in the purchase loan; a company's first new truck and a
  * scrap credit waive it. Nothing used owes it, and with the switch off every world is as before.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 
 // The live levers (the tax, its first-truck waiver and its scrap credits on), no breakdowns, the unlock ladder off.

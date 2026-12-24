@@ -7,23 +7,24 @@ import { BROKERAGE } from "../src/copy.js";
 import { DESK } from "../src/copy-broker.js";
 import { OFFICE } from "../src/copy-office.js";
 import { fdFull } from "../src/format.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { carrierNow } from "../src/logic.js";
 import { OFFICE_TABS, tileLine } from "../src/office.js";
 import { S, setTab } from "../src/state.js";
 import { TAB_OWNER } from "../src/tabowner.js";
 import { NAV, BROKER_NAV } from "../src/tabs.js";
+import { BROKERAGE_BOTH, GAME_RUN } from "./gamerun.js";
 
 /**
  * A player with a carrier and a brokerage (specs/brokerage-ux.md section 1): each screen reads the company it belongs to,
  * whichever was in view when it was opened, and More says each company's own figures.
  */
 async function both(): Promise<TestGame> {
-  const k = GAME_CONFIG.brokerage as { enabled: boolean };
+  const k = BROKERAGE_BOTH;
   const was = k.enabled;
   k.enabled = true;
   try {
-    const g = await TestGame.create(undefined, undefined, 41);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Two Hats Freight", "fleet", "DAL")!;
     g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
     if (g.w.ladder) g.w.ladder.brokerage = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
@@ -38,7 +39,7 @@ async function both(): Promise<TestGame> {
 
 describe("two companies: each screen reads its own", () => {
   it("a screen that is one company's brings it into view; the rest leave the view alone", async () => {
-    const k = GAME_CONFIG.brokerage as { enabled: boolean };
+    const k = BROKERAGE_BOTH;
     const was = k.enabled;
     const game = S.game;
     k.enabled = true;

@@ -7,19 +7,22 @@ import { botConduct, botState, ruleBotHook } from "@lanes/agents";
 import { boardRows } from "../src/board.js";
 import { POLICY, policyOthers } from "../src/copy.js";
 import { cutExtras, restoreCutExtras, type CutExtras } from "../src/cuts.js";
-import { GAME_CONFIG, joinCompany, newWorld, openingPopulation, POPULATION, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { joinCompany, newWorld, openingPopulation, POPULATION, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { hubFacts, rankStarters, seasonLine, starterHubs } from "../src/hubcard.js";
 import { S } from "../src/state.js";
 import { CityStampCard, LoadsHere, RunHere, WhoIsHere, YearPicture } from "../src/ui/CityPane.js";
 import { Company } from "../src/ui/panels/Company.js";
 import { draw, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The world a game opens with (population.humansOnly) and a page over a map that opens city by city (freight.openMap):
  * the shared world opens with no company run by the game, a test world with its stand-ins, and a closed city reads
  * plainly in every pane and list.
  */
-const ON = applyLevers(GAME_CONFIG, {
+// On GAME_RUN (gamerun.ts), the live config before 2026-12-23, so each switch here is as these tests set it; the live
+// config's own world of people's companies is held in people-world.test.ts.
+const ON = applyLevers(GAME_RUN, {
   "population.humansOnly.enabled": true,
   "population.dial.enabled": false,
   "freight.workingTrucks.enabled": true,
@@ -27,7 +30,7 @@ const ON = applyLevers(GAME_CONFIG, {
   "freight.openMap.enabled": true,
 });
 /** The game's rules with these four off. */
-const OFF = applyLevers(GAME_CONFIG, {
+const OFF = applyLevers(GAME_RUN, {
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,

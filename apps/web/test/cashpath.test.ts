@@ -4,11 +4,12 @@ import { cashDipAhead, cashPath, nextWeeklyCheckDay } from "../src/figures.js";
 import { loanRows } from "../src/finance.js";
 import { weekBillsFull } from "../src/ledger.js";
 import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The cash path ahead (figures.ts cashPath): what Finance draws and the net-30 warning reads. */
 describe("the cash path ahead", () => {
   const start = async () => {
-    const g = await TestGame.create(undefined, undefined, 2912);
+    const g = await TestGame.create(undefined, undefined, 2912, GAME_RUN);
     const c = g.join("Cash Path Freight", "fleet", "LAX")!;
     const w = g.w;
     const acct = companyAccount(c.id);

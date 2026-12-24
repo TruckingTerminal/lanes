@@ -13,6 +13,7 @@ import { firstTruckAffordable, firstTruckOpen, tabOpen } from "../src/tabs.js";
 import { stepKey, walkSteps } from "../src/walkthrough.js";
 import { GAME_CONFIG } from "../src/game.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The five player diaries of 0.24.0 (play-2026-11-09-*.md) and the director's calls on them (DECISIONS.md 2026-11-09). */
 
@@ -50,7 +51,7 @@ describe("a replaced world starts clean (diaries item 1)", () => {
 
 describe("the Dealer opens when the first truck is affordable (diaries item 2)", () => {
   it("opens the moment the gap closes whatever the step, a skipped step counts as passed, and once open it stays", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Dealer Freight", "oo", "LAX")!;
     S.game = g;
     try {
@@ -60,7 +61,7 @@ describe("the Dealer opens when the first truck is affordable (diaries item 2)",
       expect(firstTruckOpen(w, c)).toBe(false);
       expect(tabOpen("market", w, c)).toBe(false);
       // Skipping every step before the first-truck step: a skipped step never keeps a tab closed.
-      const steps = walkSteps(GAME_CONFIG);
+      const steps = walkSteps(GAME_RUN);
       const own = steps.findIndex((s) => s.id === "own");
       expect(firstTruckOpen(w, c, steps.slice(0, own).map((s) => s.id))).toBe(true);
       // As the skip marks read from the browser's record (walkthrough.ts skippedSteps).
@@ -86,7 +87,7 @@ describe("the Dealer opens when the first truck is affordable (diaries item 2)",
 
 describe("a stranded truck's ways out (diaries item 3)", () => {
   it("What now? names the cheapest way out, never the step, when nothing in reach it may take pays", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Stranded Freight", "oo", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)![0]!;
@@ -97,7 +98,7 @@ describe("a stranded truck's ways out (diaries item 3)", () => {
       l.ceiling = 0.05;
     }
     expect(boardRows(w, c, truck, { dest: "any", maxDh: 300, query: "" }).some((r) => !r.block && r.profitBook > 0)).toBe(false);
-    const a = nextAction(GAME_CONFIG, w, c);
+    const a = nextAction(GAME_RUN, w, c);
     expect(a).toMatchObject({ rule: 2, kind: "stranded", truckId: truck.id }); // client batch 8a: the director's tier 2
     const exits = exitsFor(w, c, truck);
     expect(exits.length).toBeGreaterThan(0);
@@ -107,7 +108,7 @@ describe("a stranded truck's ways out (diaries item 3)", () => {
   }, 60_000);
 
   it("prices an empty run from the truck's own town, the miles the engine drives", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Run Freight", "oo", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)![0]!;
@@ -121,7 +122,7 @@ describe("a stranded truck's ways out (diaries item 3)", () => {
 describe("one cash figure (diaries item 5)", () => {
   it("the pair carries the owner's draw it counts in cash, as the pay card says it", async () => {
     // The pair's hold and draw exist only with dispatcher.limits off: the page as it was before 0.27.0 turned it on live.
-    const g = await TestGame.create(undefined, undefined, undefined, off027());
+    const g = await TestGame.create(undefined, undefined, undefined, off027(GAME_RUN));
     const c = g.join("Cash Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     // The starter is leased: the lessor's share comes off the margin (client batch 8b item 52, board.ts profitOver), and the
@@ -140,7 +141,7 @@ describe("one cash figure (diaries item 5)", () => {
 
 describe("the net-30 warning (diaries item 7)", () => {
   it("says cash goes under zero before the invoices due land, and nothing without invoices", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Net Freight", "fleet", "LAX")!;
     const w = g.w;
     const acct = companyAccount(c.id);
@@ -159,7 +160,7 @@ describe("the net-30 warning (diaries item 7)", () => {
 
 describe("the hub list says the country's mood once (diaries item 8)", () => {
   it("a row carries the hub's own line; the mood is apart", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const w = g.w;
     const hub = w.net.hubs.findIndex((h) => h.id === "DAL");
     const f = hubFacts(w, hub);

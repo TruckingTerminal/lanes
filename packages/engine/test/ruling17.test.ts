@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate } from "@lanes/agents";
 import { applyAction, canMake, createWorld, dayOf, formCompany, hubMiles, isRoundBoundary, mayTake, placeMiles, reachRefusal, stepHour, vettingBlock, type Company, type Load, type Truck, type World } from "@lanes/engine";
@@ -9,7 +10,7 @@ import { applyAction, canMake, createWorld, dayOf, formCompany, hubMiles, isRoun
  * labor.dueHomePlan: a load booked ahead goes before a due driver's days off, which start once home with nothing booked; and
  * canMake counts the days off a booking would be held for (rule H) as time the truck isn't free.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 const on = (): EconomyConfig => ({ ...LIVE, windows: { ...LIVE.windows, enabled: true }, docks: { ...LIVE.docks, enabled: false }, labor: { ...LIVE.labor, dueHomePlan: { ...LIVE.labor.dueHomePlan, enabled: true } } }) as EconomyConfig;

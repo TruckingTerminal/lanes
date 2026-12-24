@@ -4,11 +4,12 @@ import { boardRows } from "../src/board.js";
 import { TestGame } from "../src/game.js";
 import { needs, rankNeeds, truckDayCostFd, type Need } from "../src/logic.js";
 import { S } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** R9 (player2-ux.md section 3): the red count is only what the player can act on, each with its button, ranked. */
 describe("the badge means needs you (R9)", () => {
   it("gives every item a button and an icon, never counts a tab just opened, and ranks what costs a day first", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Needs Freight", "fleet", "LAX")!;
     S.game = g;
     try {

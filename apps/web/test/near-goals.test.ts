@@ -15,6 +15,7 @@ import { bookedBetween } from "../src/people.js";
 import { pickRival, rivalGapLine, spotOf } from "../src/ranks.js";
 import { companyLog } from "../src/records.js";
 import { wallReachMi } from "../src/sitsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 const DAY = 1440;
 const WEEK = 7 * DAY;
@@ -22,7 +23,7 @@ const up50 = (x: number): number => Math.ceil(x / 50) * 50;
 
 /** A one-truck company that books its first load by hand and then lets the dispatcher work, as the page's first hour goes. */
 async function start(seed: number, hub: string) {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   g.onEvent((e) => hearRecords(g.w, e));
   const c = g.join("Week Three Freight", "oo", hub)!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
@@ -247,7 +248,7 @@ describe("this week's three", () => {
 
       if (seed === 12345) {
         // Another device replays the log and gets the same picks, the same done minutes and the same history.
-        const r = await TestGame.restore(JSON.parse(JSON.stringify(g.log)) as TestLog, undefined, null, hearRecords);
+        const r = await TestGame.restore(JSON.parse(JSON.stringify(g.log)) as TestLog, undefined, null, hearRecords, GAME_RUN);
         const again = coOf(r.w, r.player!.id)!;
         const mine = coOf(w, c.id)!;
         expect(again.week).toBe(mine.week);

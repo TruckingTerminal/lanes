@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -31,7 +32,7 @@ import {
  * (brokerRisk.entry; the economy's sizes, economy-broker-entry-2026-11-15.md) and a failed NPC fleet wound up instead of
  * restarted (insolvency.windUpNpcFleets). Both off by default and not in the live levers.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 /** Entry on, with short windows for the tests: the reference over the rule's weeks 1–2, flow over 1 week, margin over 2. */

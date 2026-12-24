@@ -25,7 +25,7 @@ import { formOf, ordersFrom } from "../src/dispatcherform.js";
 import { fdFull, profitSigned } from "../src/format.js";
 import { CHIP } from "../src/copy.js";
 import { emptyRun } from "../src/rolling.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { cheapOutLossFd, didLines, floorAtRound, DID_LINES, insteadLine, limitsShown, nextMarkLine, nextThree, noticeLine, sheetChoice, switchOnOrders, TOWARD_HOME_MI, type NextCard } from "../src/limitsui.js";
 import { letDispatcherBid } from "../src/logic.js";
 import { S } from "../src/state.js";
@@ -35,17 +35,18 @@ import { placeMiles, placeOfHub, placeToll, roundT } from "@lanes/engine";
 import { PLACE_OF_HUB } from "@lanes/data";
 import { newOwnerDispatch, STARTER_TRUCK, starterBreakEven, trueBreakEven } from "../src/breakeven.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The dispatcher inside the owner's limits on the page (dispatcher.limits.enabled; the page batch C1): the switch-on
  * sheet's orders, the truck card's three next loads, what the dispatcher did, the notice before an empty move and the
  * month report's split. Everything new shows only with the switch on for the world; with it off the page is as before.
  */
-const ON: EconomyConfig = { ...GAME_CONFIG, dispatcher: { ...GAME_CONFIG.dispatcher, limits: { ...GAME_CONFIG.dispatcher.limits, enabled: true } } };
+const ON: EconomyConfig = { ...GAME_RUN, dispatcher: { ...GAME_RUN.dispatcher, limits: { ...GAME_RUN.dispatcher.limits, enabled: true } } };
 
 /** Off: the page as it was before ruleset 0.27.0 turned the dispatcher's switches on live (off027). */
 async function game(on: boolean, seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed, on ? ON : off027());
+  const g = await TestGame.create(undefined, undefined, seed, on ? ON : off027(GAME_RUN));
   const c = g.join("Limits Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

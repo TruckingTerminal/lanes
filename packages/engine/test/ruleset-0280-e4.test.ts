@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -45,7 +46,7 @@ import { hubMiles, seatDriver } from "../src/world.js";
  * dispatcher.limits.record, an idle truck's clocks at the minute they answer for (SitsAt.t, standingOrders.ts
  * answerClocks), as dispatcherWouldBid and dispatcherWouldBook do.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 const HOUR = 60;

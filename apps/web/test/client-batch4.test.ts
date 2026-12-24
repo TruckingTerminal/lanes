@@ -6,22 +6,22 @@ import { PENDING } from "../src/copy-pending.js";
 import { bestLoad, firstTruckLine, repairsPer, WORN_BELOW } from "../src/figures.js";
 import { TestGame } from "../src/game.js";
 import { nextAction } from "../src/nextstep.js";
-import { GAME_CONFIG } from "../src/game.js";
 import { nextThree } from "../src/limitsui.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 4 (2026-11-09): QA's replay of client pass 2, the writer's notes and windows batch 2's leftover. */
 
 describe("client batch 4", () => {
   it("What now? carries the sheet's own call; the books file the windows' claims; the Dealer names what it prices", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Batch Four Freight", "oo", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)![0]!;
 
     // (1) Rule 3's line follows board.ts suggestBid for the very load it names: "Bid on" only with a suggestion.
     // The live page (dispatcher.limits, live since 0.27.0; page batch P1, D6): the load is the truck card's first Next load.
-    const live = nextAction(GAME_CONFIG, w, c);
+    const live = nextAction(GAME_RUN, w, c);
     if (live.kind === "idle") {
       const row = nextThree(w, c, truck)[0]!.row;
       expect(row.l.id).toBe(live.loadId);
@@ -30,7 +30,7 @@ describe("client batch 4", () => {
     // The page as it was before 0.27.0, the limits off: the best load on the board.
     const cfg = w.cfg;
     w.cfg = off027(cfg);
-    const a = nextAction(GAME_CONFIG, w, c);
+    const a = nextAction(GAME_RUN, w, c);
     if (a.kind === "idle") {
       const row = bestLoad(w, c, truck)!;
       expect(row.l.id).toBe(a.loadId);

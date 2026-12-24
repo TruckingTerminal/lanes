@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, COMMODITIES, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { createWorld, dailyStaking, stepHour, type GameEvent, type Load, type World } from "@lanes/engine";
@@ -8,7 +9,7 @@ import { createWorld, dailyStaking, stepHour, type GameEvent, type Load, type Wo
  * The director's sprint notices: the spoil notice reads from "Deliver by" while windows.spoilAfterDeadline runs the clock
  * from it (§10's words), and a brokerage under its licence stake is told its new loads stop at once.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const withWindows = (o: Record<string, unknown>) => ({ ...LIVE, windows: { ...LIVE.windows, ...o } }) as EconomyConfig;
 function world(cfg: EconomyConfig, hours: number, seed: number): World {

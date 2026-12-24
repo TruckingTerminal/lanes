@@ -7,18 +7,19 @@ import { S } from "../src/state.js";
 import { checkMissedMoments, closeHero, heroNow } from "../src/ui/HeroMoment.js";
 import { STANDING, STANDING_UX } from "../src/copy-standing.js";
 import { weekdayDate } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { cardsUx, ladderFoot, standingListed, standingScreen, stepShown } from "../src/standingui.js";
 import { shortDate } from "../src/format.js";
 import { awayStanding, momentPerk, reviewWhen, stampLine, troubleOpen, cardUx, claimCosts, firstCallFor, firstCallsFor, ladderRows, milestoneAt, milestoneLost, offerTierLine, perkChips, perksOnLoad, sheetLine, standingLines, standingList, standingMoves, standingShown, standingWords, wonLine } from "../src/standingui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Standing with a market's shippers on the page (standingui.ts, copy-standing.ts; the director's card in
  * director-standing-final.md): the card's lines, the perks where they apply, the words for the engine's events, and the
  * month report's tier changes. Switch on and off.
  */
-const ON = { ...GAME_CONFIG, standing: { ...GAME_CONFIG.standing, enabled: true } };
-const WEEK = 7 * GAME_CONFIG.time.gameMinutesPerDay;
+const ON = { ...GAME_RUN, standing: { ...GAME_RUN.standing, enabled: true } };
+const WEEK = 7 * GAME_RUN.time.gameMinutesPerDay;
 
 async function started(cfg: typeof ON = ON) {
   const g = await TestGame.create(undefined, undefined, 41, cfg);
@@ -133,7 +134,7 @@ describe("standing on the page", () => {
   }, 120_000);
 
   it("shows nothing with the switch off", async () => {
-    const { w, c } = await started({ ...GAME_CONFIG, standing: { ...GAME_CONFIG.standing, enabled: false } });
+    const { w, c } = await started({ ...GAME_RUN, standing: { ...GAME_RUN.standing, enabled: false } });
     const l = fake(w, c.homeHub);
     c.standing = { [c.homeHub]: { tier: 10, days: [], lastLoadT: w.t, trend: [], log: [] } };
     expect(standingLines(w, c, c.homeHub)).toBeNull();
@@ -251,7 +252,7 @@ describe("the tier-reached moments (UX next-screens §1.6)", () => {
     // No dock time by market in the engine, and no lane before it's offered: the perk alone, never an estimate.
     expect(momentPerk(w, c, hub, 3)).toBe(`Your trucks go to the front of the line at ${m} docks.`);
     expect(momentPerk(w, c, hub, 10)).toBe(`A lane of your own out of ${m}.`);
-    w.t += 31 * GAME_CONFIG.time.gameMinutesPerDay;
+    w.t += 31 * GAME_RUN.time.gameMinutesPerDay;
     expect(momentPerk(w, c, hub, 5)).toBe(`Your ${m} invoices now pay in 15 days, not 30.`);
   }, 120_000);
 

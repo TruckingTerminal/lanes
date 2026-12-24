@@ -4,9 +4,9 @@
 // sits at home and never bids) reads the board right after every round, the way a player does between rounds: the
 // open loads out of its hub, which of them it may take (the vetting gate, hot loads, local-first, broker credit),
 // and whether the ceiling clears its true break-even by the usual margin (the default dispatcher's +25%).
-//   npx tsx apps/sim/src/firstBoard.ts --seeds 1,4,8 --days 14 --warm 0 --hubs CHI,DAL,PHX,MEM [--set path=value ...]
+//   npx tsx apps/sim/src/firstBoard.ts --seeds 1,4,8 --days 14 --warm 0 --hubs CHI,DAL,PHX,MEM [--profile bots|live] [--set path=value ...]
 import { parseArgs } from "node:util";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { economyConfig, gameRunConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -44,6 +44,8 @@ const { values } = parseArgs({
     margin: { type: "string", default: "0.25" },
     // Print this many of the loads a probe may take at its first reading, with the numbers behind the margin.
     sample: { type: "string", default: "0" },
+    // "bots" (the default): the rule bots' world over every hub; "live": the live levers as they stand.
+    profile: { type: "string", default: "bots" },
     set: { type: "string", multiple: true, default: [] },
   },
 });
@@ -70,7 +72,10 @@ function applyOverrides(base: EconomyConfig, sets: string[]): EconomyConfig {
   return out as unknown as EconomyConfig;
 }
 
-const cfg = applyOverrides(withLiveLevers(economyConfig), values.set ?? []);
+// The rule bots' world over every hub (config GAME_RUN_LEVERS, as the live levers ran before 2026-12-23); --profile live the
+// live levers as they stand.
+if (!["bots", "live"].includes(values.profile!)) throw new Error(`--profile ${values.profile}: expected bots or live`);
+const cfg = applyOverrides(values.profile === "live" ? withLiveLevers(economyConfig) : gameRunConfig(withLiveLevers(economyConfig)), values.set ?? []);
 const net = buildNetwork(hubs, cfg);
 const seeds = values.seeds!.split(",").map(Number);
 const days = Number(values.days);
@@ -184,7 +189,7 @@ const median = (xs: number[]) => {
 };
 const pct = (x: number) => `${(100 * x).toFixed(0)}%`;
 const n1 = (x: number) => x.toFixed(1);
-console.log(`LANES first board · config ${economyConfig.version} · live profile${values.set!.length ? ` · ${values.set!.join(" ")}` : ""} · seeds ${seeds.join(",")} · ${days} days after ${warm} warm · margin +${pct(margin)} · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+console.log(`LANES first board · config ${economyConfig.version} · ${values.profile} profile${values.set!.length ? ` · ${values.set!.join(" ")}` : ""} · seeds ${seeds.join(",")} · ${days} days after ${warm} warm · margin +${pct(margin)} · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 console.log("");
 console.log(`| Hub | rounds | open loads at hub | van | may take | locked: vetting / hot / held / credit | +${pct(margin)} loads a round | rounds with one at +${pct(margin)} (by seed) | at +5% | median best margin | rounds book-now > 0 | median best book-now (FD) | rounds with one at +${pct(margin)} within 150 mi |`);
 console.log("|---|---|---|---|---|---|---|---|---|---|---|---|---|");

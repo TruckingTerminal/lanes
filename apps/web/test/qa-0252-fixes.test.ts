@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FIXES } from "../src/copy-fixes.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { S, truckWords } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** QA's full 0.25.2 replay (qa-0252-2026-11-15.md), fails 2 to 5, folded into the release Confirm's patch. */
 const src = (...p: string[]) => readFileSync(join(__dirname, "..", "src", ...p), "utf8");
@@ -27,7 +28,7 @@ describe("QA's 0.25.2 replay, fails 2 to 5", () => {
   });
 
   it("5: the authority record and its pill name a truck by the player's number, not the engine's id", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Record Freight", "oo", "CMH")!;
     const t = g.w.trucksByCompany.get(c.id)![0]!;
     S.game = g as never;

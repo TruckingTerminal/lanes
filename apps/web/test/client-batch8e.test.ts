@@ -4,24 +4,25 @@ import { hubs, PLACE_OF_HUB } from "@lanes/data";
 import { askOf, companyAccount, condition, payFloor, poolOf } from "@lanes/engine";
 import { PENDING } from "../src/copy-pending.js";
 import { firstTruckLine } from "../src/figures.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { checkAttention, checkIdleAlerts } from "../src/logic.js";
 import { dropKeyed, feed, pushKeyed, S } from "../src/state.js";
 import { stepDo, walkSteps } from "../src/walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 8e: QA's 8d replay (producer-client-list-2026-11-10.md, section N, items 71 to 77). */
 describe("client batch 8e", () => {
   it("item 71: a hub's own town is called by the hub's name", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     hubs.forEach((h, i) => expect(g.w.net.places[PLACE_OF_HUB[i]!]!.name).toBe(h.name));
   }, 60_000);
 
   it("items 72 and 73: the haul step fits a booking; step 3 asks to turn the dispatcher on while it's off", async () => {
-    const steps = walkSteps(GAME_CONFIG);
+    const steps = walkSteps(GAME_RUN);
     const text = JSON.stringify(steps.map((s) => [s.say, s.do]));
     expect(text).not.toContain("You won one.");
     expect(text).toContain("It's yours. Now the slow part");
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Orders Freight", "oo", "LAX")!;
     const step = steps.find((s) => s.id === "orders")!;
     c.orders = c.orders.filter((o) => o.kind !== "bid");
@@ -31,7 +32,7 @@ describe("client batch 8e", () => {
   }, 60_000);
 
   it("item 75: a listing carries the card only while it can be bought today, and its sale is said for a day", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Steady Freight", "oo", "LAX")!;
     const w = g.w;
     const own = w.trucksByCompany.get(c.id)![0]!.trailer;
@@ -70,7 +71,7 @@ describe("client batch 8e", () => {
   }, 120_000);
 
   it("item 77: a truck's idle line goes once it's back on the road", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Idle Freight", "oo", "LAX")!;
     const t = g.w.trucksByCompany.get(c.id)![0]!;
     S.game = g as never;
@@ -97,7 +98,7 @@ describe("client batch 8e", () => {
   }, 60_000);
 
   it("item 77: the no-driver line leaves the day's feed once the driver is hired", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Hiring Freight", "fleet", "LAX")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)!.find((x) => !x.driverId)!;

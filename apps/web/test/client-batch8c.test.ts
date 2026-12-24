@@ -6,6 +6,7 @@ import { PENDING } from "../src/copy-pending.js";
 import { PENDING_RULES } from "../src/copy-pending-rules.js";
 import { firstTruckLine } from "../src/figures.js";
 import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 8c: the director's calls on QA's 0.24.1 replay (director-qa-0241-2026-11-12.md), items 68 to 70. */
 
@@ -15,7 +16,7 @@ describe("client batch 8c", () => {
   });
 
   it("item 69: a lost bid names what beat it, from the clearing's own terms, and nothing when the winner bid lower", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const me = g.join("Lost Freight", "oo", "LAX")!;
     const w = g.w;
     const mine = w.trucksByCompany.get(me.id)![0]!;
@@ -54,7 +55,7 @@ describe("client batch 8c", () => {
   }, 60_000);
 
   it("item 70: 'Not yet' says where the player stands and what each load does, with a progress share and the watch", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Sound Freight", "oo", "LAX")!;
     const w = g.w;
     const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);

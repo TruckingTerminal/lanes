@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, companyAccount, createWorld, formCompany, isRoundBoundary, stepHour, type World } from "@lanes/engine";
@@ -9,7 +10,7 @@ import { applyAction, companyAccount, createWorld, formCompany, isRoundBoundary,
  * Delivery windows batch 5 (studio/reviews/economy-delivery-windows-batch4.md §3; DECISIONS.md 2026-11-10): the windows top
  * on the ratio clamp, and a facility's goods priced from the ratio without the lost-load memory.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const ON: EconomyConfig = { ...LIVE, windows: { ...LIVE.windows, enabled: true } };
 // Windows off by its own key: on in the live levers since 0.25.0.
 const OFF: EconomyConfig = { ...LIVE, windows: { ...LIVE.windows, enabled: false } };

@@ -15,6 +15,7 @@ import { KEEP_DAYS, readSits, sitsAt, spellsOf } from "../src/sitlog.js";
 import { S } from "../src/state.js";
 import { CitySat } from "../src/ui/CityPane.js";
 import { LeavesLine, LoadCard } from "../src/ui/panels/Board.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Where a load leaves you: the company's own spells of sitting (sitlog.ts, read hour by hour and kept with a copy of the
@@ -31,7 +32,7 @@ function textOf(x: ComponentChildren): string {
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 7_301, hub = "DAL"): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Leaves Freight", "oo", hub)!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -132,7 +133,7 @@ describe("2: a replay gives the same spells", () => {
     g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
     for (let h = 0; h < 24 * 8; h++) g.stepHour();
     expect(spellsOf(g.w, c)!.spells.length).toBeGreaterThan(0);
-    const r = await TestGame.restore(JSON.parse(JSON.stringify(g.log)));
+    const r = await TestGame.restore(JSON.parse(JSON.stringify(g.log)), undefined, undefined, undefined, GAME_RUN);
     const of = (x: TestGame) => JSON.stringify([...(notesState(x.w).find(([k]) => k === "sitlog")![1] as Map<number, { open: Map<number, unknown>; spells: unknown[] }>)].map(([k, v]) => [k, [...v.open], v.spells]));
     expect(r.w.t).toBe(g.w.t);
     expect(of(r)).toBe(of(g));

@@ -4,6 +4,7 @@ import { bidsFromStandingOrders, dispatchLogOf, dispatchProfile, emptyMiles, ind
 import { boardRows, profitOver } from "../src/board.js";
 import { trueBreakEven } from "../src/breakeven.js";
 import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The dispatcher's limits, rule 1 (dispatcher.limits.enabled): a human company's dispatcher prices on the load card's
@@ -11,7 +12,7 @@ import { TestGame } from "../src/game.js";
  */
 describe("the card's break-even is the dispatcher's (dispatcher.limits)", () => {
   it("the page's break-even is the engine's figure, to the last bit", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Card Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     const prof = dispatchProfile(g.w, c, operatingTrucks(g.w, c.id));
@@ -28,7 +29,7 @@ describe("the card's break-even is the dispatcher's (dispatcher.limits)", () => 
   });
 
   it("with the switch on, every bid the dispatcher logs carries the board card's break-even for that load", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Card Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     expect(c.human).toBe(true);
@@ -50,7 +51,7 @@ describe("the card's break-even is the dispatcher's (dispatcher.limits)", () => 
  */
 describe("the page's break-even and profit are the engine's with the rent credit on", () => {
   it("every board row's break-even and profit at book-now are the engine's, to the last bit, and the credit moves them", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Card Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     expect(c.human).toBe(true);

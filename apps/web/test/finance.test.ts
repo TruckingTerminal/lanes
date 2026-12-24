@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { factoringRate } from "@lanes/engine";
 import { TestGame } from "../src/game.js";
 import { hasLeasedTrucks, loanRows, monthOfCosts, ownsATruck, rateLadder, rateToday } from "../src/finance.js";
+import { GAME_RUN } from "./gamerun.js";
 
 describe("Finance's figures", () => {
   it("reads a new company as on the lessor's truck, with a month of costs, the contract's rate and a ladder to the cap", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Finance Freight", "oo", "LAX")!;
     const before = JSON.stringify(c);
     expect(ownsATruck(g.w, c)).toBe(false);
@@ -25,10 +26,10 @@ describe("Finance's figures", () => {
   }, 60_000);
 
   it("stores the owner's look picked at first entry, and keeps the man's when none was picked", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Look Freight", "oo", "LAX", "f")!;
     expect(g.w.staffByCompany.get(c.id)!.find((s) => s.owner)!.look).toBe("f");
-    const h = await TestGame.create();
+    const h = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const d = h.join("Plain Freight", "oo", "LAX")!;
     expect(h.w.staffByCompany.get(d.id)!.find((s) => s.owner)!.look).toBe("m");
   }, 120_000);

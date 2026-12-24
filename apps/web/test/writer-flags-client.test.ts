@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { applyAction, companyAccount, windUpFd, type Company, type World } from "@lanes/engine";
 import { FIXES } from "../src/copy-fixes.js";
 import { breakdown } from "../src/explain.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The writer's §15 item 4: the debt countdown's explain rows read cash and the Reserve together with countReserve on. */
 const toCash = (w: World, c: Company, fd: number) => {
@@ -14,7 +15,7 @@ const toCash = (w: World, c: Company, fd: number) => {
 
 describe("the debt countdown's explain rows", () => {
   it("with countReserve on: cash, the Reserve and what's settling, and the two together; off, cash alone", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Reserve Freight", "oo", "CMH")!;
     const w = g.w;
     expect(w.cfg.insolvency.countReserve).toBe(true); // live since 0.25.5
@@ -26,7 +27,7 @@ describe("the debt countdown's explain rows", () => {
     expect(windUpFd(w, c)).toBeCloseTo(7_000, 6);
     expect(rows[1]!.value).toBe("10,000 FD"); // the explain sheet's own figures, with their unit
     expect(rows[2]!.value).toBe("7,000 FD");
-    const off = await TestGame.create(undefined, undefined, 41, { ...GAME_CONFIG, insolvency: { ...GAME_CONFIG.insolvency, countReserve: false } });
+    const off = await TestGame.create(undefined, undefined, 41, { ...GAME_RUN, insolvency: { ...GAME_RUN.insolvency, countReserve: false } });
     const c2 = off.join("Reserve Freight", "oo", "CMH")!;
     const labels = breakdown(off.w, c2, "guide.debtCountdown", {} as never)!.rows.map((r) => r.label);
     expect(labels).not.toContain(FIXES.explainReserveRow);

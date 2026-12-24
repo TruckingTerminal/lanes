@@ -14,6 +14,7 @@ import { stepDo, stepText, walkSteps } from "../src/walkthrough.js";
 import { S } from "../src/state.js";
 import { gapNotes, milestoneHeld, MilestoneLine, milestoneScope, dismissMilestone } from "../src/ui/Milestones.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Keys the writer's table names that no first-month screen shows yet, each with why. The test fails if one appears. */
 const NOT_ON_A_SCREEN: Record<string, string> = {
@@ -50,7 +51,7 @@ describe("help on every figure (explain.ts)", () => {
   });
 
   it("the break-even's parts add up to the board's break-even, and the profit chip's to its profit", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Explain Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     const rows = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block).slice(0, 5);
@@ -63,7 +64,7 @@ describe("help on every figure (explain.ts)", () => {
       expect(p.total.value).toBe(`${r.profitBook < 0 ? "−" : ""}${Math.round(Math.abs(r.profitBook)).toLocaleString("en-US")} FD`);
     }
     // The truck's worth: rows from the price new to the figure on the Fleet card.
-    const g2 = await TestGame.create();
+    const g2 = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const fleet = g2.join("Value Freight", "fleet", "DAL")!;
     const owned = g2.w.trucksByCompany.get(fleet.id)!.find((t) => t.lease === "owned")!;
     const v = breakdown(g2.w, fleet, "truck.value", { truckId: owned.id })!;
@@ -76,13 +77,13 @@ describe("help on every figure (explain.ts)", () => {
 
   it("counts the settlement fee in the break-even and the profit chip as the board does, and names it (0.25.0)", async () => {
     const num = (s: string) => Number(s.replace("−", "-").replace(/[^0-9.-]/g, ""));
-    const FEE_OFF = { ...GAME_CONFIG, token: { ...GAME_CONFIG.token, settlementFee: { ...GAME_CONFIG.token.settlementFee, enabled: false } } };
-    for (const cfg of [GAME_CONFIG, FEE_OFF]) {
+    const FEE_OFF = { ...GAME_RUN, token: { ...GAME_RUN.token, settlementFee: { ...GAME_RUN.token.settlementFee, enabled: false } } };
+    for (const cfg of [GAME_RUN, FEE_OFF]) {
       const g = await TestGame.create(undefined, undefined, 7, cfg);
       const c = g.join("Fee Freight", "oo", "LAX")!;
       const truck = g.w.trucksByCompany.get(c.id)![0]!;
       const fee = settlementShare(g.w.cfg);
-      expect(fee).toBe(cfg === GAME_CONFIG ? 0.01 : 0);
+      expect(fee).toBe(cfg === GAME_RUN ? 0.01 : 0);
       const rows = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block).slice(0, 5);
       expect(rows.length).toBeGreaterThan(0);
       for (const r of rows) {
@@ -105,12 +106,12 @@ describe("help on every figure (explain.ts)", () => {
 
 describe("the walkthrough's board step", () => {
   it("ticks for a fleet whose dispatcher books from the start, once a truck has a load (QA's guidance replay)", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Fleet Freight", "fleet", "LAX")!;
     // With the bump the dispatcher waits for the player (guard.dispatcherDefaultOn off): switch it on as "Let the
     // dispatcher bid" does, the player's rules plus the company's others, before any hand bid.
     if (!c.orders.some((o) => o.kind === "bid")) expect(g.act({ type: "set_standing_orders", orders: [...PLAYER_DISPATCHER_ORDERS, ...c.orders] }).ok).toBe(true);
-    const board = walkSteps(GAME_CONFIG).find((s) => s.id === "board")!;
+    const board = walkSteps(GAME_RUN).find((s) => s.id === "board")!;
     expect(board.done(g.w, c)).toBe(false);
     for (let h = 0; h < 48 && !board.done(g.w, c); h++) g.stepHour();
     expect(c.firstHandBidDay).toBeNull();
@@ -120,8 +121,8 @@ describe("the walkthrough's board step", () => {
 
 describe("the walkthrough's words for a fleet that owns its trucks", () => {
   it("drops the lessor from the paid step when the company has no lessor's truck (QA)", async () => {
-    const paid = walkSteps(GAME_CONFIG).find((s) => s.id === "paid")!;
-    const g = await TestGame.create();
+    const paid = walkSteps(GAME_RUN).find((s) => s.id === "paid")!;
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const fleet = g.join("Owner Freight", "fleet", "LAX")!;
     // No lessor pays it, takes a share or holds anything back toward a truck.
     const wrong = /lessor sees|lessor's share|the hold/;
@@ -135,7 +136,7 @@ describe("the walkthrough's words for a fleet that owns its trucks", () => {
 
 describe("milestone lines queue", () => {
   it("says two due on one day one after the other, each its seconds, each marked seen as it shows (QA)", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Queue Freight", "fleet", "LAX")!;
     const perDay = g.w.cfg.time.gameMinutesPerDay;
     const today = Math.floor(g.w.t / perDay);
@@ -159,7 +160,7 @@ describe("milestone lines queue", () => {
       expect(S.onboard.seen).not.toContain(`${sc}|ms:hiredWeek:before`);
       // Its seconds pass. It carries a button, so it stays (R10: a line with a button holds until it's answered, dismissed
       // or its tab is left); dismissed, the next due follows at once, without waiting out the quiet time.
-      now += GAME_CONFIG.ui.iuliia.showSeconds * 1000 + 1;
+      now += GAME_RUN.ui.iuliia.showSeconds * 1000 + 1;
       expect(MilestoneLine()).not.toBeNull();
       expect(S.milestone).toMatchObject({ key: "ownTruck", phase: "at", held: true });
       dismissMilestone();
@@ -168,12 +169,12 @@ describe("milestone lines queue", () => {
       await Promise.resolve();
       expect(S.onboard.seen).toContain(`${sc}|ms:hiredWeek:before`);
       // A new world in the same browser (QA's replays): the last world's record doesn't silence this one's lines.
-      const g2 = await TestGame.create();
+      const g2 = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
       const c2 = g2.join("Queue Freight", "fleet", "LAX")!;
       c2.firstOwnedTruckDay = Math.floor(g2.w.t / perDay);
       S.game = g2;
       S.milestone = null;
-      now += GAME_CONFIG.ui.iuliia.showSeconds * 1000 + 61_000;
+      now += GAME_RUN.ui.iuliia.showSeconds * 1000 + 61_000;
       expect(MilestoneLine()).not.toBeNull();
       expect(S.milestone).toMatchObject({ key: "ownTruck", phase: "at" });
     } finally {
@@ -191,12 +192,12 @@ describe("a milestone line's hold", () => {
     S.tab = "fleet";
     S.milestone = { key: "ownTruck", phase: "at", tab: "fleet", at: performance.now() };
     expect(milestoneHeld()).toBe(true);
-    S.milestone.at = performance.now() - GAME_CONFIG.ui.iuliia.showSeconds * 1000 - 1;
+    S.milestone.at = performance.now() - GAME_RUN.ui.iuliia.showSeconds * 1000 - 1;
     expect(milestoneHeld()).toBe(false);
     S.milestone = { key: "ownTruck", phase: "at", tab: "money", at: performance.now() };
     expect(milestoneHeld()).toBe(false);
     // R10: a line with a button holds past its seconds, until answered, dismissed or its tab is left.
-    S.milestone = { key: "ownTruck", phase: "at", tab: "fleet", at: performance.now() - GAME_CONFIG.ui.iuliia.showSeconds * 1000 - 1, held: true };
+    S.milestone = { key: "ownTruck", phase: "at", tab: "fleet", at: performance.now() - GAME_RUN.ui.iuliia.showSeconds * 1000 - 1, held: true };
     expect(milestoneHeld()).toBe(true);
     S.tab = "money";
     expect(milestoneHeld()).toBe(false);
@@ -207,7 +208,7 @@ describe("a milestone line's hold", () => {
 
 describe("milestones (milestones.ts)", () => {
   it("derived from the world: the month close's before line inside the window, the at line once it's past, each once", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Milestone Freight", "oo", "LAX")!;
     const perDay = g.w.cfg.time.gameMinutesPerDay;
     const win = g.w.cfg.guide.milestoneWindowDays;
@@ -236,7 +237,7 @@ describe("milestones (milestones.ts)", () => {
   }, 60_000);
 
   it("the first payday speaks before, then on its day only; the debt check warns ahead", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Payday Freight", "oo", "LAX")!;
     const perDay = g.w.cfg.time.gameMinutesPerDay;
     const only = (key: string) => (k: string) => !k.startsWith(`ms:${key}:`);
@@ -258,7 +259,7 @@ describe("milestones (milestones.ts)", () => {
   }, 60_000);
 
   it("a missed before line is dropped, never shown late; the debt run dates from its first check", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Late Freight", "oo", "LAX")!;
     const perDay = g.w.cfg.time.gameMinutesPerDay;
     g.w.t = (c.createdDay + 31) * perDay;
@@ -276,12 +277,12 @@ describe("milestones (milestones.ts)", () => {
 
 describe("cash it now's figures (explain.ts)", () => {
   it("break down to the engine's rate: the fee, and what lands today", async () => {
-    const pay = GAME_CONFIG.token.payment as { enabled: boolean; cashNow: { enabled: boolean } };
+    const pay = GAME_RUN.token.payment as { enabled: boolean; cashNow: { enabled: boolean } };
     const was = [pay.enabled, pay.cashNow.enabled];
     pay.enabled = true;
     pay.cashNow.enabled = true;
     try {
-      const g = await TestGame.create();
+      const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
       const c = g.join("Cash Freight", "fleet", "LAX")!;
       const today = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
       const r = { id: 999_101, payer: 0, faucet: "faucet:test", payeeId: c.id, amountFd: 2_380, dueDay: today + 19, holder: c.id };
@@ -303,13 +304,13 @@ describe("cash it now's figures (explain.ts)", () => {
 describe("the hold toward your own truck (the director's row 2)", () => {
   it("the chip holds back what the settlement holds, says what lands, and Money's explain totals it", async () => {
     // The chip's hold exists only with dispatcher.limits off: the page as it was before 0.27.0 turned it on live.
-    const g = await TestGame.create(undefined, undefined, undefined, off027());
+    const g = await TestGame.create(undefined, undefined, undefined, off027(GAME_RUN));
     const c = g.join("Hold Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     expect(truck.lease).toBe("npc");
     expect(truck.depositDueFd).toBeGreaterThan(0);
     const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).find((r) => !r.block && r.profitBook > 0)!;
-    expect(row.heldBook).toBeCloseTo(Math.min(truck.depositDueFd - truck.depositFd, row.total * GAME_CONFIG.freeEntry.leases.byValue.escrowShareOfPay), 6);
+    expect(row.heldBook).toBeCloseTo(Math.min(truck.depositDueFd - truck.depositFd, row.total * GAME_RUN.freeEntry.leases.byValue.escrowShareOfPay), 6);
     // R14's one arithmetic: the pair the chip, Book now and What now? read.
     const pair = chipPair(g.w, truck, row.profitBook, row.total);
     expect(pair).toEqual({ profit: row.profitBook, cash: row.profitBook - row.heldBook, held: row.heldBook });
@@ -334,7 +335,7 @@ describe("the hold toward your own truck (the director's row 2)", () => {
   }, 120_000);
 
   it("once the deposit is whole nothing more is held, and the chip says all of it lands", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Whole Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     truck.depositFd = truck.depositDueFd;
@@ -347,7 +348,7 @@ describe("the hold toward your own truck (the director's row 2)", () => {
 
 describe("the next-truck gap says what moved it (row 4)", () => {
   it("names a change of route, until the player opens its explanation; the first week's close no longer moves it", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Gap Freight", "oo", "LAX")!;
     S.gapSeen = null;
     expect(gapNotes(g.w, c, "lot")).toEqual([]);
@@ -362,7 +363,7 @@ describe("the next-truck gap says what moved it (row 4)", () => {
 
 describe("the explain foot answers about its own figure (guidance-ux.md section 3)", () => {
   it("break-even names the nearest paying load; a healthy cushion and a truck's worth say why there's nothing to press", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Foot Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     const be = figureAct(g.w, c, "truck.breakEven", { truckId: truck.id });

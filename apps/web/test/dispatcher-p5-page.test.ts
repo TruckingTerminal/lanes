@@ -17,6 +17,7 @@ import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { emptyLine, noRunLine } from "../src/ui/LimitsUI.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P5 of the dispatcher's set, after the sixth preview: B1 the idle card's named load at Book now when it pays
@@ -32,7 +33,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P5 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

@@ -8,15 +8,16 @@ import { FIXES } from "../src/copy-fixes.js";
 import { PENDING } from "../src/copy-pending.js";
 import { STANDING_UX } from "../src/copy-standing.js";
 import { fdFull } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { freeDriverFor } from "../src/nextstep.js";
 import { S, toast, toastGone, toastHeld, toastsShown } from "../src/state.js";
 import { cardUx, wonLine } from "../src/standingui.js";
 import { myTenders } from "../src/ui/panels/Contracts.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** QA's 0.25.3 replay (qa-0253-2026-11-15.md): the page's words and offers, fix soon 2 to 6 and the lower items. */
 async function player() {
-  const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+  const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
   const c = g.join("Replay Freight", "oo", "CMH")!;
   const t = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, w: g.w, c, t };

@@ -2,10 +2,11 @@ import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { applyLevers } from "@lanes/config";
 import { dayOf, hubMiles, type Company, type GameEvent, type World } from "@lanes/engine";
-import { GAME_CONFIG, joinCompany, newWorld, TestGame } from "../src/game.js";
+import { joinCompany, newWorld, TestGame } from "../src/game.js";
 import { markets, quarterOf } from "../src/marketlens.js";
 import { frontPage } from "../src/news.js";
 import { BARE_WORDS, handle, POOR_WORDS, RADIO_WORDS, shortName, hearEvent, heardLines, listenHour, MARKET_HOURS, MAX_CHARS, onAir, sayNext, saidLines, scoreOf, setRadioPlayer, SHORT_WORDS, THEIR_WORDS, WORDS, wordsFor, type ChooseOpts, type Heard, type Said, type Topic } from "../src/radio.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Says every line heard so far, as the map would one after another, in view or not. */
 function sayAll(w: World, extra: Partial<ChooseOpts> = {}): Said[] {
@@ -30,7 +31,7 @@ function fingerprint(w: World): string {
 }
 
 async function world(seed: number, listen: boolean): Promise<{ g: TestGame; c: Company }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Radio Freight", "fleet", "DAL")!;
   if (listen) {
     setRadioPlayer((w) => (w === g.w ? c : null));
@@ -217,7 +218,7 @@ describe("the CB radio", () => {
 });
 
 describe("the CB radio in a world of people's companies", () => {
-  const ON = applyLevers(GAME_CONFIG, {
+  const ON = applyLevers(GAME_RUN, {
     "population.humansOnly.enabled": true,
     "population.dial.enabled": false,
     "freight.workingTrucks.enabled": true,
@@ -270,7 +271,7 @@ describe("the CB radio in a world of people's companies", () => {
 
 describe("the news front page", () => {
   it("heads with the biggest change of the last whole day, three stories with their days, and copes with a first day and zeros", async () => {
-    const g = await TestGame.create(undefined, undefined, 91_303);
+    const g = await TestGame.create(undefined, undefined, 91_303, GAME_RUN);
     g.join("Paper Freight", "fleet", "DAL");
     const w = g.w;
     for (let h = 0; h < 30; h++) g.stepHour();

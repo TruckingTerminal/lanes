@@ -11,9 +11,10 @@ import { trueBreakEven } from "../src/breakeven.js";
 import { firstLoadLocked } from "../src/tutorial.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 async function world() {
-  const g = await TestGame.create();
+  const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
   const c = g.join("Board Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -73,7 +74,7 @@ describe("the board", () => {
   }, 60_000);
 
   it("filters to one poster's loads (Intel's 'Their loads on the board'), and Intel lists a company joined this hour", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const before = intelRows(g.w).length;
     const c = g.join("Poster Freight", "oo", "LAX")!;
     // The rows cache keys on the company count too, so the new company is listed within the same game hour.
@@ -119,18 +120,17 @@ describe("the board", () => {
 describe("the walkthrough's first bid", () => {
   it("ticks step 2 on the player's own bid or booking, or, for a fleet whose dispatcher books from the start, on its first load", async () => {
     const { walkSteps } = await import("../src/walkthrough.js");
-    const { GAME_CONFIG } = await import("../src/game.js");
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     // A small fleet's dispatcher runs from the start (the first bid by hand is a one-truck rule), so the step can't wait
     // for a bid by hand that may never come (QA's guidance replay): its first load ticks it.
     const c = g.join("Fleet Freight", "fleet", "DAL")!;
-    const board = walkSteps(GAME_CONFIG).find((s) => s.id === "board")!;
+    const board = walkSteps(GAME_RUN).find((s) => s.id === "board")!;
     expect(board.done(g.w, c)).toBe(false);
     for (let h = 0; h < 24 * 4 && c.bidStats.wins === 0; h++) g.stepHour();
     expect(c.firstHandBidDay).toBeNull();
     expect(board.done(g.w, c)).toBe(c.bidStats.wins > 0 || c.delivered > 0);
     // A one-truck company still waits for the player's own bid or booking.
-    const g1 = await TestGame.create();
+    const g1 = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const solo = g1.join("Solo Freight", "oo", "DAL")!;
     for (let h = 0; h < 24; h++) g1.stepHour();
     expect(board.done(g1.w, solo)).toBe(false);
@@ -247,7 +247,7 @@ const bookPairCash = (r: { profitBook: number; heldBook: number; draw: number })
 
 describe("a hand bid that loses is reported (the trucker's lost bid)", () => {
   it("a hand bid whose load another carrier takes sets the result card, and the Loads item lights", async () => {
-    const g = await TestGame.create(undefined, undefined, 31_337);
+    const g = await TestGame.create(undefined, undefined, 31_337, GAME_RUN);
     const c = g.join("Lost Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     S.game = g as never;
@@ -280,8 +280,7 @@ describe("detention and lateness at a closed dock (the trucker's weekend)", () =
   it("a closed-dock wait past the free time pays its hours, capped per stop; lateness counts from arrival", async () => {
     // With detention.fromOpening off by its own key: the arithmetic of a paid wait. The director's §26 (live since 0.25.6)
     // pays nothing for a night at a shut dock: the case below.
-    const { GAME_CONFIG } = await import("../src/game.js");
-    const g = await TestGame.create(undefined, undefined, 20_261_104, { ...GAME_CONFIG, detention: { ...GAME_CONFIG.detention, fromOpening: false } });
+    const g = await TestGame.create(undefined, undefined, 20_261_104, { ...GAME_RUN, detention: { ...GAME_RUN.detention, fromOpening: false } });
     const k = g.w.cfg.detention;
     expect(k.enabled && g.w.cfg.docks.lateFromArrival).toBe(true);
     for (let h = 0; h < 24 * 5; h++) g.stepHour();
@@ -296,7 +295,7 @@ describe("detention and lateness at a closed dock (the trucker's weekend)", () =
   }, 180_000);
 
   it("the director's §26, live since 0.25.6: a wait at a shut dock is the carrier's, and pays nothing", async () => {
-    const g = await TestGame.create(undefined, undefined, 20_261_104);
+    const g = await TestGame.create(undefined, undefined, 20_261_104, GAME_RUN);
     expect(g.w.cfg.detention.enabled && g.w.cfg.detention.fromOpening).toBe(true);
     for (let h = 0; h < 24 * 5; h++) g.stepHour();
     expect([...g.w.loads.values()].filter((l) => l.detention && l.detention.fd > 0)).toEqual([]);

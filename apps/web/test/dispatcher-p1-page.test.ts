@@ -8,7 +8,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { hoursLabel } from "../src/format.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { floorAtRound, floorNowPct, insteadLine, limitsShown, nextThree, sheetChoice, slotOpen, switchOnOrders, RUN_AFTER_ROUNDS } from "../src/limitsui.js";
 import { nextAction } from "../src/nextstep.js";
 import { deliveredCash, payLine, wholeLine } from "../src/rolling.js";
@@ -18,6 +18,7 @@ import { truckNumber } from "../src/trucknos.js";
 import { canStopRuns, stopEmptyRuns } from "../src/ui/LimitsUI.js";
 import { bidByHand } from "../src/ui/SitsUI.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P1 of the dispatcher's set: the hand bid from a sat card opens its own load at the truck's reach now (B1); the
@@ -33,7 +34,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P1 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -135,7 +136,7 @@ describe("B2 and B3: the reach button gives the owner's new figure, its toast th
     expect(src("ui", "SitsUI.tsx")).toContain("<small class=\"btnnote\">{x.note}</small>");
     expect(REACH_STEP_MI).toBe(50);
     // B4: a truck not yet a day without a load reads when the reach starts to widen, from the config.
-    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_CONFIG.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_CONFIG.bookNow.desperation.idleHours} hours, it looks 150 mi farther a day, added by the hour, up to 300 mi.`);
+    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_RUN.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_RUN.bookNow.desperation.idleHours} hours, it looks 150 mi farther a day, added by the hour, up to 300 mi.`);
     delete truck.sitSinceT;
   }, 120_000);
 });
@@ -235,7 +236,7 @@ describe("D2 and D3: one name for each set-aside; the delivery's cash", () => {
 describe("D6: What now? names the first Next card's load", () => {
   it("with the truck's Next load cards showing, the idle step's load is the first card's; with the limits off, the best at book-now", async () => {
     const { g, c, truck } = await game();
-    const off = nextAction(GAME_CONFIG, g.w, c);
+    const off = nextAction(GAME_RUN, g.w, c);
     withLimits(g, ALL_ON);
     await withGame(g, () => {
       expect(limitsShown(g.w)).toBe(true);

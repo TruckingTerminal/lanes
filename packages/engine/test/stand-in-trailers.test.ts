@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
+import { applyLevers, withLiveLevers, economyConfig, type EconomyConfig, type Equipment } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook, standInTrailer } from "@lanes/agents";
 import { companyAccount, createWorld, dayOf, hubDemandPerRound, hubOpen, stepHour, type World } from "@lanes/engine";
@@ -9,7 +10,7 @@ import { companyAccount, createWorld, dayOf, hubDemandPerRound, hubOpen, stepHou
  * trailer whose share of the trucks in service is furthest under its share of the open cities' freight, on the NPC lease
  * with the lessor's trailer of that kind, and its first owned truck keeps it.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const GAME: EconomyConfig = { ...LIVE, seasonClose: { ...LIVE.seasonClose, enabled: false }, token: { ...LIVE.token, enabled: true } };
 const VAN = applyLevers(GAME, {
   "population.humansOnly.enabled": true,
@@ -61,8 +62,9 @@ function run(w: World, days: number, money = false): void {
 }
 
 describe("the setting", () => {
-  it("is van in the base config and the live levers", () => {
+  it("is van in the base config and mix in the live levers since 2026-12-23", () => {
     expect(economyConfig.population.humansOnly.standInTrailers).toBe("van");
+    expect(withLiveLevers().population.humansOnly.standInTrailers).toBe("mix");
     expect(LIVE.population.humansOnly.standInTrailers).toBe("van");
   });
 

@@ -47,6 +47,7 @@ import { feed, S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { outsideLines } from "../src/ui/LimitsUI.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P6 of the dispatcher's set, step A, after the eighth preview: A1 the idle card's best load in reach in FD, not a
@@ -64,7 +65,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P6 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -400,7 +401,7 @@ describe("B1: the idle card's promise is the engine's own", () => {
     let none = 0;
     const misses: string[] = [];
     for (const [seed, hub] of [[4_242, "LAX"], [11, "DAL"], [23, "MIA"]] as const) {
-      const g = await TestGame.create(undefined, undefined, seed);
+      const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
       const c = g.join(`Page P6 B1 ${seed}`, "oo", hub)!;
       const truck = g.w.trucksByCompany.get(c.id)![0]!;
       withLimits(g, { enabled: true });

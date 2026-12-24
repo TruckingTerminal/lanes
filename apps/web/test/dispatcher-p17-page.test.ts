@@ -24,6 +24,7 @@ import { orderedLine } from "../src/ui/panels/Fleet.js";
 import { stepArrives } from "../src/ui/Walkthrough.js";
 import { stepText, walkSteps } from "../src/walkthrough.js";
 import { nowNext, whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P17 of the dispatcher's set (2026-12-11): 1 what "Leave it" promises against what the round can then do; 2 the
@@ -58,7 +59,7 @@ const lines44 = (s: string): number => {
 };
 
 async function game(seed = 7_171): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P17 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

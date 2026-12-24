@@ -1,11 +1,13 @@
-// Season check: runs the live game's world for a year and prints the rates loads actually
-// cleared at, by origin and month, plus Miami inbound vs outbound van.
+// Season check: runs the game's world of rule bots (the page's config in a world of the game's companies, config
+// GAME_RUN_LEVERS) for a year and prints the rates loads actually cleared at, by origin and month, plus Miami inbound vs
+// outbound van.
 //   npx tsx apps/sim/src/seasons.ts [seed]
+import { gameRunConfig } from "@lanes/config";
 import { ruleBotHook } from "@lanes/agents";
 import { stepHour } from "@lanes/engine";
-import { newWorld } from "../../web/src/game.js";
+import { GAME_CONFIG, newWorld } from "../../web/src/game.js";
 
-const w = newWorld(Number(process.argv[2] ?? 7));
+const w = newWorld(Number(process.argv[2] ?? 7), gameRunConfig(GAME_CONFIG));
 const idx = (id: string) => w.net.hubs.findIndex((h) => h.id === id);
 type Key = string;
 const sum = new Map<Key, { rate: number; n: number }>();

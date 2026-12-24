@@ -4,12 +4,13 @@ import { lotDeliveryDays, marketMood } from "@lanes/engine";
 import { gapToTruck, truckPlace } from "../src/figures.js";
 import { TestGame } from "../src/game.js";
 import { hubFacts, moodLine, seasonLine } from "../src/hubcard.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 6 (2026-11-10): QA's replay of client batch 5 on e017980. */
 
 describe("client batch 6", () => {
   it("names a truck's place one way: the town, with its market where they differ (the Dealer's card and its lists)", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const w = g.w;
     const away = w.net.places.findIndex((p) => p.name !== w.net.hubs[p.market]!.name);
     const atHub = w.net.places.findIndex((p) => p.name === w.net.hubs[p.market]!.name);
@@ -21,7 +22,7 @@ describe("client batch 6", () => {
   }, 120_000);
 
   it("dates the used lot's rig by the engine's own wait for the buyer: a starter replacing its lease queues at the NPC dealer", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Batch Six Freight", "oo", "LAX")!;
     const w = g.w;
     if (!(w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0)) return;
@@ -35,7 +36,7 @@ describe("client batch 6", () => {
   }, 120_000);
 
   it("lets a hub's own line lead and says the country's apart, as rates", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const w = g.w;
     const k = w.cfg.rates.news;
     // A boom: the last week's cleared rate 30% over the four weeks before.

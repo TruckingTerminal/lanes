@@ -44,6 +44,7 @@ import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { stopRunsTap } from "../src/ui/LimitsUI.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P19 of the dispatcher's set (2026-12-12): the page reads the engine's own answers and record. 1 the round's and
@@ -76,7 +77,7 @@ const lines44 = (s: string): number => {
 };
 
 async function game(seed = 7_191): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P19 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -514,7 +515,7 @@ function bookFirst(g: TestGame, c: Company, truck: Truck): boolean {
 
 describe("P19 item 5: the reload test", () => {
   it("a month with one owner-operator: at three points the log, the truck card and Needs you read the same after a reload", async () => {
-    const g = await TestGame.create(undefined, undefined, 7_199);
+    const g = await TestGame.create(undefined, undefined, 7_199, GAME_RUN);
     const c = g.join("Page P19 Reload", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     // The owner's first booking by hand (freeEntry.firstBidByHand), then the dispatcher switched on from the sheet with the
@@ -532,7 +533,7 @@ describe("P19 item 5: the reload test", () => {
       while (g.w.t < start + day * D) g.stepHour();
       const before = await shownOf(g);
       // The page's own save (TestLog, replayed by TestGame.restore) and the live page's cut: neither carries page memory.
-      const replayed = await TestGame.restore(JSON.parse(JSON.stringify(g.log)));
+      const replayed = await TestGame.restore(JSON.parse(JSON.stringify(g.log)), undefined, undefined, undefined, GAME_RUN);
       expect(replayed.w.t).toBe(g.w.t);
       gone += sameAfterReload(before, await shownOf(replayed)).gone;
       gone += sameAfterReload(before, await shownOf(fromCut(g))).gone;
@@ -556,7 +557,7 @@ describe("P19 item 5: the reload test", () => {
   }, 600_000);
 
   it("with the record off, a reload reads the same too (the plain words), by the live page's cut", async () => {
-    const g = await TestGame.create(undefined, undefined, 7_198);
+    const g = await TestGame.create(undefined, undefined, 7_198, GAME_RUN);
     recordOff(g);
     const c = g.join("Page P19 Plain", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;

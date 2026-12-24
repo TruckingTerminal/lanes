@@ -1,8 +1,9 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { COMMODITIES } from "@lanes/data";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { boardWindow, brokerageWindow, FACILITY, facilityWindow, truckWindow } from "../src/screenwindows.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The menu system, step 6 (studio/specs/menu-system.md §3; UX's picks §3.1): which window each screen shows. */
 
@@ -27,7 +28,7 @@ describe("the per-screen windows (UX §3.1)", () => {
   });
 
   it("the truck card's window follows what the truck is doing, and only the road and the yard carry the rig", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Window Freight", "oo", "LAX")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;

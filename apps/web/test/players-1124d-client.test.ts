@@ -15,6 +15,7 @@ import { keyOwnedByField, Switch } from "../src/ui/fields.js";
 import { ratioShown, ratioTop } from "../src/ui/panels/Rates.js";
 import { liftLine } from "../src/ui/Walkthrough.js";
 import { costsFigures } from "../src/walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The player round of 2026-11-24, third page batch: what QA saw on the test page. */
 
@@ -53,7 +54,7 @@ describe("item 1: each switch has a short name of its own; its long text describ
 
 describe("item 2: a bid by hand is said with when its round clears, whatever step the guide is on", () => {
   it("Julia's lock line says the bid without her first Truck beat passed; it stays once-only and off while locked", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Bid Line Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -129,7 +130,7 @@ describe("item 4: the pay card adds up line by line, and the board's estimate is
   });
 
   it("the estimate is the chip's arithmetic at the rate the load cleared, from the break-even it was booked at", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Chip Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -152,7 +153,7 @@ describe("item 4: the pay card adds up line by line, and the board's estimate is
 
 describe("item 5: the first-truck card names one goal", () => {
   it("with FD held toward the truck, 'Not yet' gives the bar's own figure", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Goal Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)!.find((x) => x.lease === "npc")!;
@@ -192,7 +193,7 @@ describe("item 7: Rates says a figure at the ratio's top is at least it", () => 
     expect(ratioShown(5.996, 6)).toBe("6+");
     expect(ratioShown(5.99, 6)).toBe("5.99");
     expect(ratioShown(2.5, 2.5)).toBe("2.5+");
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const w = g.w;
     expect(ratioTop(w)).toBe(windowsOn(w) ? (w.cfg.windows?.ratioClampTop ?? w.cfg.rates.ratioClamp[1]) : w.cfg.rates.ratioClamp[1]);
     const r = src("ui", "panels", "Rates.tsx");
@@ -272,7 +273,7 @@ describe("QA's pass on the third batch: one set of whole figures, and a skill th
     const bare = wholeLine({ ...line, fuel: 0, upkeep: 0, yours: line.yours + 118.3 + 38.4 });
     expect(bare.load - bare.lessor - bare.settlement - bare.held).toBe(bare.yours);
     // The sheet's total is the row's own figure, whatever the multiplication of the whole figures would round to.
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Whole Line Freight", "oo", "CMH")!;
     const sheet = breakdown(g.w, c, "pay.lessorShare", { fd: w.load, total: w.lessor })!;
     expect(sheet.total!.value).toBe("206 FD");

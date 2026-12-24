@@ -11,6 +11,7 @@ import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { lookWait, nextMarkLine, nextThree, waitShown, wouldBidOf } from "../src/limitsui.js";
 import { S } from "../src/state.js";
 import { beatArrives, topUnder } from "../src/ui/Walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P25 (2026-12-12): Julia's first board beat opens with her card's top under the sheet's header, as the beats
@@ -62,7 +63,7 @@ function rules(pct: number): StandingOrder[] {
 
 /** A person's company at LAX with the rules above, the clock two hours after the round in hand, the board cleared. */
 async function sitting(seed: number, pct = 0.3): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P25 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   c.firstHandBidDay = 0;

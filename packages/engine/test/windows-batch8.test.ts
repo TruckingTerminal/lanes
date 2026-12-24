@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, blockFacilityHub, companyAccount, createWorld, dayOf, EQUIPMENT, facilityBlocked, isRoundBoundary, planIndex, stepHour, type Load, type World } from "@lanes/engine";
@@ -10,7 +11,7 @@ import { applyAction, blockFacilityHub, companyAccount, createWorld, dayOf, EQUI
  * memory-free contract index), and a bot facility closed at a loss blocks bot facilities at its hub for
  * windows.facilityBlockWeeks.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const noLadder = (c: EconomyConfig): EconomyConfig => ({ ...c, unlockLadder: { ...c.unlockLadder, enabled: false, beta: { ...c.unlockLadder.beta, enabled: false } } });
 /** A config of its own (the windows block copied), so one world's exponent can change without the other's. */

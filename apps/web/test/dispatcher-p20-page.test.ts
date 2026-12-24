@@ -18,6 +18,7 @@ import { callOffTap } from "../src/ui/panels/Fleet.js";
 import { tonightLine } from "../src/ui/panels/Rolling.js";
 import { homeMarketLine, whenAt } from "../src/windowsui.js";
 import { fdFull, profitSigned } from "../src/format.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P20 of the dispatcher's set (2026-12-12): the page says what the dispatcher does under the next ruleset (Book now
@@ -53,7 +54,7 @@ const lines44 = (s: string): number => {
 const noEmDash = (s: string): void => expect(s).not.toContain("—");
 
 async function game(seed = 7_201): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P20 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

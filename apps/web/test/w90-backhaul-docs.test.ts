@@ -26,6 +26,7 @@ import { glossary } from "../src/wiki/glossary.js";
 import { planned } from "../src/wiki/outline.js";
 import { buildWiki } from "../src/wiki/site.js";
 import { exitCharge, slowTown, waitDayCosts } from "../src/wiki/slowtown.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Docs batch W90: the way out of a slow town. The worked example (wiki/slowtown.ts) and the Reload word's thresholds are
@@ -33,9 +34,9 @@ import { exitCharge, slowTown, waitDayCosts } from "../src/wiki/slowtown.js";
  * dispatcher.limits.cashFloor); the coverage manifest names the article and the lesson.
  */
 
-/** The game's config with values set by their paths, on a copy. */
-function withCfg(set: Record<string, unknown>): EconomyConfig {
-  const c = structuredClone(GAME_CONFIG) as unknown as Record<string, unknown>;
+/** The game's config (or `base`) with values set by their paths, on a copy. */
+function withCfg(set: Record<string, unknown>, base: EconomyConfig = GAME_CONFIG): EconomyConfig {
+  const c = structuredClone(base) as unknown as Record<string, unknown>;
   for (const [path, v] of Object.entries(set)) {
     const keys = path.split(".");
     let at = c;
@@ -100,10 +101,11 @@ describe("the way out of a slow town", () => {
 
   it("the example's two copied engine lines agree with what the engine posts: the exit charge on a load, a waiting day's costs", () => {
     // The exit charge: the same world with and without it posts the same loads, and on a load picked up at its market's
-    // hub, with no high-value or same-day premium, the reference differs by the exit charge alone (freight.ts refRate).
-    const net = buildNetwork(hubs, GAME_CONFIG);
-    const noExit = withCfg({ "rates.exitDeadheadShare": 0 });
-    const wa = createWorld({ cfg: GAME_CONFIG, net, feeds: neutralFeeds, seed: 9 });
+    // hub, with no high-value or same-day premium, the reference differs by the exit charge alone (freight.ts refRate). On a
+    // world of the game's companies (gamerun.ts), every hub posting freight, as these ran before 2026-12-23.
+    const net = buildNetwork(hubs, GAME_RUN);
+    const noExit = withCfg({ "rates.exitDeadheadShare": 0 }, GAME_RUN);
+    const wa = createWorld({ cfg: GAME_RUN, net, feeds: neutralFeeds, seed: 9 });
     const wb = createWorld({ cfg: noExit, net, feeds: neutralFeeds, seed: 9 });
     const a = generateRoundFreight(wa).loads;
     const b = new Map(generateRoundFreight(wb).loads.map((l) => [l.id, l]));
@@ -111,7 +113,7 @@ describe("the way out of a slow town", () => {
     for (const l of a) {
       const m = b.get(l.id);
       if (!m || m.laneId !== l.laneId || m.equipment !== l.equipment || m.originPlace !== l.originPlace || m.commodity !== l.commodity) continue;
-      if (l.originPlace !== placeOfHub(l.origin) || highValueMult(GAME_CONFIG, l.commodity) !== 1 || l.sameDay) continue;
+      if (l.originPlace !== placeOfHub(l.origin) || highValueMult(GAME_RUN, l.commodity) !== 1 || l.sameDay) continue;
       const lane = net.lanes[l.laneId]!;
       const { exit } = exitCharge(wa, lane.dest, l.equipment, lane.miles);
       expect(l.refRate - m.refRate, `load ${l.id}`).toBeCloseTo(exit, 9);
@@ -120,7 +122,7 @@ describe("the way out of a slow town", () => {
     expect(held).toBeGreaterThan(10);
 
     // A waiting day: a truck standing idle away from home, its owner at the wheel, no orders.
-    const w = createWorld({ cfg: GAME_CONFIG, net, feeds: neutralFeeds, seed: 11, keepLedgerEntries: true });
+    const w = createWorld({ cfg: GAME_RUN, net, feeds: neutralFeeds, seed: 11, keepLedgerEntries: true });
     const home = net.hubs.findIndex((_, i) => hubOpen(w, i));
     const away = net.hubs.findIndex((_, i) => i !== home && hubOpen(w, i));
     const c = formCompany(w, { name: "Waiting", role: "carrier", homeHubId: net.hubs[home]!.id, strategy: "test", orders: [], freePath: true, human: true });
@@ -130,7 +132,7 @@ describe("the way out of a slow town", () => {
     const fuel = fuelPrice(w);
     for (let h = 0; h < 24 * 3; h++) stepHour(w);
     const posts = (sink: string) => w.ledger.entries.filter((e) => e.to === sink && e.from === companyAccount(c.id));
-    const day = waitDayCosts(GAME_CONFIG, fuel);
+    const day = waitDayCosts(GAME_RUN, fuel);
     const idle = posts("sink:idle_fuel");
     const perDiem = posts("sink:per_diem");
     expect(truck.status).toBe("idle");

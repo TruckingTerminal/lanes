@@ -37,6 +37,7 @@ import { holdWords, nightFirstShown, nightStop } from "../src/rolling.js";
 import { floorWords, sitFigure } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P23 (2026-12-12): the page's side of the independent review. The look's answer is read for the fleet (board.ts
@@ -90,7 +91,7 @@ function rules(floor: Extract<StandingOrder, { kind: "floor" }>, more: StandingO
 
 /** A person's company at LAX with the rules above, the clock two hours after the round in hand, the board cleared. */
 async function sitting(seed: number, more: StandingOrder[] = [], clock = true): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P23 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   c.firstHandBidDay = 0;

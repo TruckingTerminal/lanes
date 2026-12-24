@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, companyAccount, createWorld, dailyDrivers, dayOf, hubMiles, onTheBus, seatDriver, stepHour, unseatDriver, type World } from "@lanes/engine";
@@ -9,7 +10,7 @@ import { applyAction, companyAccount, createWorld, dailyDrivers, dayOf, hubMiles
  * economy-bus-home-2026-11-15.md): a driver with no truck away from home rides home, and only with
  * labor.truckLessHomeByHub on.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 // The bus off unless a test turns it on (on in the live levers from 0.25.3).

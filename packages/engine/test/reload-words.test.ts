@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, withLiveLevers } from "@lanes/config";
+import { applyLevers } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { createWorld, encodeWorld, endsBetter, gradeOdds, loadHaul, reloadGrade, reloadOdds, RELOAD_FAIR_AT, RELOAD_GOOD_AT, type World } from "../src/index.js";
 
@@ -7,7 +8,7 @@ import { createWorld, encodeWorld, endsBetter, gradeOdds, loadHaul, reloadGrade,
  * The market's words for the page: a hub's reload grade (reloadGrade, from gradeOdds) and a load's haul (loadHaul). Readers
  * only: nothing in a world's steps calls them.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");

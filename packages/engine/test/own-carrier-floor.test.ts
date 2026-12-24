@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { addTruck, applyAction, brokerageLog, companyAccount, createWorld, formCompany, isRoundBoundary, ownBand, ownFloor, partnerOf, stepHour, type Company, type Load, type Truck, type World } from "../src/index.js";
@@ -12,7 +13,7 @@ import { seatDriver } from "../src/world.js";
  * market rate, not lowered to the load's ceiling), and never a load it passed to that brokerage. Other carriers' bids
  * and bookings on the same load are untouched. Off, every one of them goes through as before.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const cfgWith = (on: boolean): EconomyConfig => ({
   ...LIVE,

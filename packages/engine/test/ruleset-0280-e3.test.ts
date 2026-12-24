@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -47,7 +48,7 @@ import { roundT } from "../src/standing.js";
  * dispatcher.limits.record: each rule with the switch on and off; a bots-only world equal on and off; and two checks of
  * part 2 (the night's plan against the night a live world gives).
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");

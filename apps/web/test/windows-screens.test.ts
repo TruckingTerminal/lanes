@@ -4,16 +4,17 @@ import { canMake, npcKey, tally, vettingBlock, type Load, type World } from "@la
 import { boardRows } from "../src/board.js";
 import { WINDOWS } from "../src/copy-windows.js";
 import { hhmm } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { settleHandBids } from "../src/logic.js";
 import { nextAction } from "../src/nextstep.js";
 import { S } from "../src/state.js";
 import { aheadable, agreement, askFigures, askLines, brokerageClosing, claimCause, claimsAt, hubLosses, nowNext, readyAt, spanLabel, spoilAt, whenAt, windowLine, windowStates } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch W: the delivery windows' screens (director-windows-screens-2026-11-13.md), on a world with windows on. */
-const WIN = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, enabled: true } };
+const WIN = { ...GAME_RUN, windows: { ...GAME_RUN.windows, enabled: true } };
 /** Windows off by its own key: on in the live levers since 0.25.0. */
-const OFF = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, enabled: false } };
+const OFF = { ...GAME_RUN, windows: { ...GAME_RUN.windows, enabled: false } };
 const any = { dest: "any", maxDh: 300, query: "" };
 const windowed = (w: World) => [...w.loads.values()].filter((l): l is Load & { latestPickupT: number; latestDeliveryT: number } => l.status === "open" && l.latestPickupT !== undefined && l.latestDeliveryT !== undefined);
 

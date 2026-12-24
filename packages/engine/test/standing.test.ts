@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -46,7 +47,7 @@ import {
  * Standing with a market's shippers, ten tiers (standing.ts; the director's director-standing-10.md and
  * director-standing-final.md, the economy's economy-standing.md), behind standing.enabled.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const ON = { ...LIVE, standing: { ...LIVE.standing, enabled: true } } as EconomyConfig;
 /** Off by its own key: on in the live levers from 0.25.3. */

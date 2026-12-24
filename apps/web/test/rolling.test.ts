@@ -4,10 +4,11 @@ import type { GameEvent } from "@lanes/engine";
 import { boardRows } from "../src/board.js";
 import { TestGame } from "../src/game.js";
 import { deliveryEtaMin, drivingLeftMin, etaMin, nightStop, payLine, type TruckBefore } from "../src/rolling.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** A test world with your one truck booked on the first load it can take, rolling. */
 async function rolling() {
-  const g = await TestGame.create();
+  const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
   const c = g.join("Rolling Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).find((r) => !r.block && r.l.miles > 600);
@@ -35,7 +36,7 @@ describe("the truck on the road", () => {
   }, 120_000);
 
   it("gives one delivery ETA from the booking on: after the pickup, never before now, and the rolling ETA once loaded", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Rolling Freight", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).find((r) => !r.block && r.dh > 20 && r.l.miles > 600);

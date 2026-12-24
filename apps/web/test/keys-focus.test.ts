@@ -12,6 +12,7 @@ import { focusMoreTile } from "../src/ui/More.js";
 import { DeliveredCard } from "../src/ui/panels/Rolling.js";
 import { backs, byKey } from "./helpguard.js";
 import { all, draw, type MiniEl, press, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P85b, part A: the keyboard and the focus. A shut button with a reason stays in the keyboard's reach and its
@@ -155,7 +156,7 @@ describe("the pay summary's Close and Esc", () => {
   });
 
   it("the summary has one Close at its head; it and Esc close the summary and every card it stands for", async () => {
-    const game = await TestGame.create(undefined, undefined, 5_353);
+    const game = await TestGame.create(undefined, undefined, 5_353, GAME_RUN);
     const c = game.join("Mesa Lantern Freight", "oo", "LAX")!;
     const t = game.w.trucksByCompany.get(c.id)![0]!;
     const mem = new Map<string, string>();

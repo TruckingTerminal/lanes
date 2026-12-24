@@ -6,6 +6,7 @@ import { TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
 import { emptyRun } from "../src/rolling.js";
 import { bestMarkets, freeHub, lensOn, marketEq, markets, movers, pickPerDay, quarterOf, rankMarkets, REACH_MI, sendWhy, stillThere, toggleLens, trendOf, trendReady, worthOf, type Market } from "../src/marketlens.js";
+import { GAME_RUN } from "./gamerun.js";
 
 const src = (...p: string[]) => readFileSync(new URL(`../src/${p.join("/")}`, import.meta.url), "utf8");
 /** markets() is kept for the game hour: a test that sets figures by hand moves the clock on an hour to read them afresh. */
@@ -54,7 +55,7 @@ describe("the market's bands and moves", () => {
   });
 
   it("prices each market's best three loads for the truck, a quarter of them hot in every trailer, and says no move until the world has a week of rounds", async () => {
-    const g = await TestGame.create(undefined, undefined, 81_101);
+    const g = await TestGame.create(undefined, undefined, 81_101, GAME_RUN);
     const c = g.join("Lens Freight", "fleet", "DAL")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -115,7 +116,7 @@ describe("the three best markets for a truck", () => {
   });
 
   it("from where an idle truck stands: markets within reach with a load to book, the run priced as the Truck card prices it", async () => {
-    const g = await TestGame.create(undefined, undefined, 81_102);
+    const g = await TestGame.create(undefined, undefined, 81_102, GAME_RUN);
     const c = g.join("Pick Freight", "fleet", "DAL")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -143,7 +144,7 @@ describe("the three best markets for a truck", () => {
   }, 120_000);
 
   it("a truck on a job is read from where it is free, with no send; one with no driver can't be sent; no truck reads from home", async () => {
-    const g = await TestGame.create(undefined, undefined, 81_103);
+    const g = await TestGame.create(undefined, undefined, 81_103, GAME_RUN);
     const c = g.join("Busy Freight", "fleet", "DAL")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -173,7 +174,7 @@ describe("the three best markets for a truck", () => {
 
 describe("the lens and the truck in view", () => {
   it("is on while Rates is open unless turned off there, and pinned on or off by its button elsewhere; it reads the truck in view's trailer", async () => {
-    const g = await TestGame.create(undefined, undefined, 81_104);
+    const g = await TestGame.create(undefined, undefined, 81_104, GAME_RUN);
     const c = g.join("View Freight", "fleet", "DAL")!;
     S.game = g as never;
     try {

@@ -2,13 +2,14 @@ import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { hubMiles, placeMiles, placeOfHub, placeOrder } from "@lanes/engine";
 import { FIXES } from "../src/copy-fixes.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { nextAction } from "../src/nextstep.js";
 import { S } from "../src/state.js";
 import { handOverAt } from "../src/ui/panels/Showroom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The director's sprint §6 on the page (assets.handOverAtTruck): the Confirm says where the truck is; What now? offers the run. */
-const ON = { ...GAME_CONFIG, assets: { ...GAME_CONFIG.assets, handOverAtTruck: true } };
+const ON = { ...GAME_RUN, assets: { ...GAME_RUN.assets, handOverAtTruck: true } };
 
 describe("the bought truck's hand-over on the page", () => {
   it("before buying, the Confirm says where the truck waits and how far it is from the truck that goes to it", async () => {
@@ -23,7 +24,7 @@ describe("the bought truck's hand-over on the page", () => {
       const line = handOverAt(w, c, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: t.lease === "npc" })!;
       // QA's 0.25.4 replay: the town it waits in and the miles from the truck's own town.
       expect(line).toBe(FIXES.handOverAt(w.net.places[placeOfHub(c.homeHub)]!.name, Math.round(placeMiles(w, placeOfHub(far), placeOfHub(c.homeHub))), 1));
-      const off = { ...GAME_CONFIG, assets: { ...GAME_CONFIG.assets, handOverAtTruck: false } }; // on in the live levers from 0.25.3
+      const off = { ...GAME_RUN, assets: { ...GAME_RUN.assets, handOverAtTruck: false } }; // on in the live levers from 0.25.3
       expect(handOverAt({ ...w, cfg: off } as never, c, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: true })).toBeNull();
     } finally {
       S.game = null;

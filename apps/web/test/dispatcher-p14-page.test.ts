@@ -10,7 +10,7 @@ import { closedMonths, monthReport, noteDelivered, shownReport, type MonthReport
 import { MONTH } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, profitSigned, weekdayDate } from "../src/format.js";
-import { DEFAULT_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { fuelTaxSoFar, perDiemRule, weekCosts } from "../src/ledger.js";
 import { cashShareWords, didLine, insteadLine, nextBidLine, nextThree, wouldBidOf, type NextCard } from "../src/limitsui.js";
 import { costChipWord } from "../src/moneymotion.js";
@@ -21,6 +21,7 @@ import { truckNumber } from "../src/trucknos.js";
 import { monthBridge } from "../src/ui/MonthReport.js";
 import { ordersWait, reloadAhead, stepText, walkProgress, walkSteps } from "../src/walkthrough.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P14 of the dispatcher's set (2026-12-10): 1 the month card adds up from the pay cards to Kept; 2 a losing bid
@@ -38,7 +39,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 5_353): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P14 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -576,7 +577,7 @@ describe("8: Julia's Next keeps her words in view", () => {
     expect(walk).toContain('document.querySelectorAll<HTMLElement>(".topbar, .side > .rackbar")');
     expect(walk.match(/walkTop\(\(ev\.currentTarget as Element \| null\)\?\.closest\("\.walk\.moment"\) \?\? null\)/g)?.length).toBe(2);
     const { g, c } = await game();
-    const orders = stepText(walkSteps(GAME_CONFIG).find((s) => s.id === "orders")!, g.w, c).say.join(" ");
+    const orders = stepText(walkSteps(GAME_RUN).find((s) => s.id === "orders")!, g.w, c).say.join(" ");
     expect(orders).toContain("Your dispatcher follows them for every truck you don't handle yourself. Scroll down the Truck tab to Your dispatcher.");
     expect(orders).not.toContain("at the bottom of the Truck tab");
   }, 120_000);
@@ -613,10 +614,10 @@ describe("10: with the dispatcher off, the reload shows once", () => {
     let said = false;
     const waits = (s: { id: string }) => s.id === "orders" && (ordersWait(w, c, false) || reloadAhead(w, c, said));
     expect(reloadAhead(w, c, false)).toBe(true);
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits).step?.id).toBe("reload");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits).step?.id).toBe("reload");
     // Said (Next, or skipped): orders again, and the reload does not come back.
     said = true;
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits).step?.id).toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits).step?.id).toBe("orders");
     said = false;
     // The dispatcher on: orders is done, the reload stands as before (P13).
     expect(g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS }).ok).toBe(true);

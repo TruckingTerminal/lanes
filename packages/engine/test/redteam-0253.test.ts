@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate } from "@lanes/agents";
 import { applyAction, autoStaff, createWorld, dailyDrivers, dayOf, formCompany, hubMiles, isRoundBoundary, mayTake, placeMiles, placeOfHub, stepHour, unseatDriver, vettingBlock, type Load, type World } from "@lanes/engine";
 
 /** The red team's pass on ruleset 0.25.3 (redteam-sprint-2026-11-15.md, the 0.25.3 section): findings 1, 3, 4, 5 and 6. */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 const BUS = { ...LIVE, labor: { ...LIVE.labor, truckLessHomeByHub: true, busHome: { ...LIVE.labor.busHome, enabled: true } } } as EconomyConfig;

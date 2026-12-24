@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
+import { applyLevers, withLiveLevers, economyConfig, type EconomyConfig, type Equipment } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -26,7 +27,7 @@ import {
  * stand-in with no truck and none on order takes the free path's lease again on that trailer (capacity.ts leaseAgain),
  * else winds down and leaves the market.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const GAME: EconomyConfig = { ...LIVE, seasonClose: { ...LIVE.seasonClose, enabled: false }, token: { ...LIVE.token, enabled: true } };
 const MIX = applyLevers(GAME, {
   "population.humansOnly.enabled": true,
@@ -108,8 +109,9 @@ describe("the free path's lease trailer and the restart", () => {
 });
 
 describe("population.humansOnly.standInLeasesAgain: the setting and leaseAgain", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config and on in the live levers since 2026-12-23; it can be set by its config path", () => {
     expect(economyConfig.population.humansOnly.standInLeasesAgain).toBe(false);
+    expect(withLiveLevers().population.humansOnly.standInLeasesAgain ?? false).toBe(true);
     expect(LIVE.population.humansOnly.standInLeasesAgain ?? false).toBe(false);
     expect(AGAIN.population.humansOnly.standInLeasesAgain).toBe(true);
   });

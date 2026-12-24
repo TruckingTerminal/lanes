@@ -37,6 +37,7 @@ import { emptyLine, NextLoadCard } from "../src/ui/LimitsUI.js";
 import { ProfitChip } from "../src/ui/ProfitChip.js";
 import { wayGo } from "../src/ui/SitsUI.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P9 of the dispatcher's set, after the first-time player's pass on the shipped build (2026-12-09), all about a
@@ -55,7 +56,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_949): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P9 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, COMMODITIES, hubs, neutralFeeds } from "@lanes/data";
 import { populate } from "@lanes/agents";
 import { createWorld, isRoundBoundary, stepHour, transitMinutes, windowHoursOf, type Load, type World } from "@lanes/engine";
@@ -8,7 +9,7 @@ import { createWorld, isRoundBoundary, stepHour, transitMinutes, windowHoursOf, 
  * The director's sprint §18 (windows.windowScale; economy-deadline-gate-2026-11-15.md): "Deliver by" at a multiple of every
  * commodity's windowHours, to the hour, where a load's deadline and appointment are set. The table stays as it is.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const scaled = (scale: number, windows = true): EconomyConfig => ({ ...LIVE, windows: { ...LIVE.windows, enabled: windows, windowScale: scale } });
 

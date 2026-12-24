@@ -28,6 +28,7 @@ import { didLine, insteadLine, lookAfterShown, lookLine, nextBidLine, nextLookLi
 import { payingInReach, sitFigure } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { homeMarketLine } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P24 (2026-12-12): the words for engine part 7. A load ready on a later day clears the truck's floor plus the
@@ -85,7 +86,7 @@ function rules(pct: number): StandingOrder[] {
 
 /** A person's company at LAX with the rules above, the clock two hours after the round in hand, the board cleared. */
 async function sitting(seed: number, pct = 0.3): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P24 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   c.firstHandBidDay = 0;
@@ -302,7 +303,7 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
 
 describe("P24 item 2: the look for Book now runs again once the round's new loads post", () => {
   it("the guide and the hints say it from the switch, within six lines; off, the words as before", async () => {
-    const g = await TestGame.create(undefined, undefined, 24_201);
+    const g = await TestGame.create(undefined, undefined, 24_201, GAME_RUN);
     const cfg = g.w.cfg;
     expect(cfg.dispatcher.limits.lookAfterRound?.enabled).toBe(true);
     const every = cfg.bookNow.autoEveryHours;
@@ -390,7 +391,7 @@ describe("P24 item 3: no idle fuel on a whole day off", () => {
   });
 
   it("the truck card's line says it only where the engine waives today's idle fuel (labor.ts offAtHomeTrucks)", async () => {
-    const g = await TestGame.create(undefined, undefined, 24_301);
+    const g = await TestGame.create(undefined, undefined, 24_301, GAME_RUN);
     const c = g.join("Page P24 Home", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     const w = g.w;

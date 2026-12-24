@@ -13,7 +13,7 @@ import { MENUS } from "../src/copy-menus.js";
 import { PENDING } from "../src/copy-pending.js";
 import { fdFull, profitSigned, weekdayDate } from "../src/format.js";
 import { ledgerFd } from "../src/ledger.js";
-import { GAME_CONFIG, hubState, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { hubState, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { didLines, hubWithState, noBidLine, placeWithState } from "../src/limitsui.js";
 import { costChipText, costChipWord, mergeCost, MERGE_MS } from "../src/moneymotion.js";
 import { emptyRun } from "../src/rolling.js";
@@ -44,6 +44,7 @@ import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { ordersWait, stepText, walkProgress, walkSteps } from "../src/walkthrough.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P13 of the dispatcher's set (2026-12-10): 1 a red load says what it does to cash; 2 Julia inside a pay card;
@@ -61,7 +62,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 5_353): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P13 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -402,7 +403,7 @@ describe("7: Julia after the first delivery", () => {
   it("the designed order: the dispatcher's step after the first delivery, the reload after the second", async () => {
     const { g, c, truck } = await game();
     const w = g.w;
-    const ids = walkSteps(GAME_CONFIG).map((s) => s.id);
+    const ids = walkSteps(GAME_RUN).map((s) => s.id);
     expect(ids.indexOf("orders")).toBeLessThan(ids.indexOf("paid"));
     expect(ids.indexOf("paid")).toBeLessThan(ids.indexOf("reload"));
     const waits = (s: { id: string }) => s.id === "orders" && ordersWait(w, c, false);
@@ -410,16 +411,16 @@ describe("7: Julia after the first delivery", () => {
     c.firstHandBidDay = 0;
     c.delivered = 1;
     expect(truck.status).toBe("idle");
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits).step?.id).toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits).step?.id).toBe("orders");
     // Two delivered, the dispatcher on: the reload, with the truck idle and nothing picked.
     c.delivered = 2;
     expect(g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS }).ok).toBe(true);
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits).step?.id).toBe("reload");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits).step?.id).toBe("reload");
   }, 120_000);
 
   it("the two strings", async () => {
     const { g, c } = await game();
-    const steps = walkSteps(GAME_CONFIG);
+    const steps = walkSteps(GAME_RUN);
     const costs = stepText(steps.find((s) => s.id === "costs")!, g.w, c).say.join(" ");
     expect(costs).toContain("The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.");
     expect(costs).not.toContain("twenty days");
@@ -533,7 +534,7 @@ describe("12: a town's state", () => {
     const at = (id: string) => w.net.hubs.findIndex((h) => h.id === id);
     expect(hubWithState(w, at("EWR"))).toBe("Newark, NJ");
     expect(placeWithState(w, placeOfHub(at("EWR")))).toBe("Newark, NJ");
-    const raw = buildNetwork(hubs, GAME_CONFIG);
+    const raw = buildNetwork(hubs, GAME_RUN);
     const changed: string[] = [];
     hubs.forEach((h, i) => {
       const p = PLACE_OF_HUB[i]!;
@@ -569,7 +570,7 @@ describe("12: a town's state", () => {
     });
     // The rule that reads a state (data flows.ts seasonMult, through marketMix and originWeights) gives the same answer for the
     // Newark hub's market every month and for every trailer, from buildNetwork alone and from newWorld's net.
-    const raw = buildNetwork(hubs, GAME_CONFIG);
+    const raw = buildNetwork(hubs, GAME_RUN);
     const market = w.net.economy.places[p]!.market;
     for (let month = 0; month < 12; month++) {
       for (const eq of EQUIPMENT) {

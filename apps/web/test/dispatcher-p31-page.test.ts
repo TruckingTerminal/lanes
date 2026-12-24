@@ -48,6 +48,7 @@ import { S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { cureTap } from "../src/ui/panels/Finance.js";
 import { poachBonusOf } from "../src/ui/panels/Staff.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P31: a truck loan in default has a week to be restored (equipmentFinance.purchase.cure), said where a default
@@ -66,7 +67,7 @@ const setCash = (w: World, c: Company, fd: number): void => {
 const n = (id: number): number => id;
 
 async function world(seed = 3101): Promise<{ g: TestGame; w: World; c: Company; events: GameEvent[] }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Week Bills Freight", "oo", "LAX")!;
   const events: GameEvent[] = [];
   g.onEvent((e) => events.push(e));

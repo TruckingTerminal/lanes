@@ -13,6 +13,7 @@ import { creditWhole, homeMinimumDue, leaseLine, leaseMinimumLine, leaseWeekPaid
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
 import { fdFull } from "../src/format.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P22 (2026-12-12): what a QA worker's browser check at 375 px found wrong in the P21 build. The Leave-it line
@@ -26,7 +27,7 @@ const noEmDash = (s: string): void => expect(s).not.toContain("—");
 const D = 24 * 60;
 
 async function game(seed = 7_221): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P22 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

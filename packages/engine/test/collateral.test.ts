@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { companyAccount, createWorld, financeBlock, financedCashNeed, formCompany, NEW_TRUCK, purchaseTerms, stepHour, type World } from "@lanes/engine";
@@ -10,7 +11,7 @@ import { companyAccount, createWorld, financeBlock, financedCashNeed, formCompan
  * Jeff's yes, DECISIONS.md 2026-11-09): the down payment by age, miles and a new business, the cap, the decline past
  * 10 years or 700k miles, the term by the 7th birthday, the rate by age. On the live profile.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const ON: EconomyConfig = { ...LIVE, equipmentFinance: { ...LIVE.equipmentFinance, purchase: { ...LIVE.equipmentFinance.purchase, collateral: { ...LIVE.equipmentFinance.purchase.collateral, enabled: true } } } };
 // Off by its own key (0.24.1 switched it on in the live levers): the live profile with the lender not reading the truck.
 const OFF: EconomyConfig = { ...LIVE, equipmentFinance: { ...LIVE.equipmentFinance, purchase: { ...LIVE.equipmentFinance.purchase, collateral: { ...LIVE.equipmentFinance.purchase.collateral, enabled: false } } } };

@@ -3,17 +3,18 @@ import { describe, expect, it } from "vitest";
 import { companyAccount, type Company, type Load, type World } from "@lanes/engine";
 import { bidCeiling, bidRange, clampToCeiling } from "../src/board.js";
 import { firstTruckLine, gapToTruck, listingWhy, weeklyGross } from "../src/figures.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { nextAction } from "../src/nextstep.js";
 import { walkProgress } from "../src/walkthrough.js";
 import { milestones } from "../src/milestones.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 7 (2026-11-10): QA's replay of client batches 6 and 6b on 9f46d1f (qa-client6-2026-11-10.md). */
 
 const today = (w: World) => Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
 /** A starter with the cash for any truck, the used lot priced (every listing asks ten times its price). */
 async function starter(): Promise<{ g: TestGame; w: World; c: Company } | null> {
-  const g = await TestGame.create();
+  const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
   const c = g.join("Batch Seven Freight", "oo", "LAX")!;
   const w = g.w;
   if (!(w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0)) return null;
@@ -38,9 +39,9 @@ describe("client batch 7", () => {
     const { g, w, c } = s;
     for (const l of w.listings) if (l.status === "open") l.askFd *= 10;
     expect(g.act({ type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: true, used: true }).ok).toBe(true);
-    const own = walkProgress(GAME_CONFIG, w, c);
+    const own = walkProgress(GAME_RUN, w, c);
     expect(own.step?.id).not.toBe("own");
-    const a = nextAction(GAME_CONFIG, w, c);
+    const a = nextAction(GAME_RUN, w, c);
     expect(a.rule).not.toBe(6); // client batch 8a: the step is tier 6
     // The log says the order as an order, on its day; "Your own truck" waits for the hand-over.
     const keys = milestones(w, c).map((m) => m.key);

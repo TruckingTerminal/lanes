@@ -19,6 +19,7 @@ import { S } from "../src/state.js";
 import { emptyLine } from "../src/ui/LimitsUI.js";
 import { homePress, setTapConfirm } from "../src/ui/SitsUI.js";
 import { walkSteps } from "../src/walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P10 of the dispatcher's set (2026-12-10): 1 the truck card's home buttons take P9's second tap; 2 the
@@ -37,7 +38,7 @@ const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(
 const count = (s: string, x: string): number => s.split(x).length - 1;
 
 async function game(seed = 5_050): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P10 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -297,7 +298,7 @@ describe("4: Julia's \"The reload\" leaves once a load is picked", () => {
   it("gone with a load or the next one booked, and from the third delivery for good", async () => {
     const { g, c, truck } = await game();
     const w = g.w;
-    const step = walkSteps(GAME_CONFIG).find((s) => s.id === "reload")!;
+    const step = walkSteps(GAME_RUN).find((s) => s.id === "reload")!;
     expect(step.title).toBe("The reload");
     c.delivered = 2;
     truck.loadId = null;
@@ -360,7 +361,13 @@ describe("5: one name for each of the dispatcher's rules, and the guide's table 
     // Rows the form never shows with the live rules go; the new rows' words, with the config's figure.
     for (const gone of ["Bid at break-even plus %", "Bid at % of the ceiling", "Max empty miles", "Bring drivers home", "Book loads between rounds<"]) expect(html).not.toContain(`<td>${gone}`);
     expect(html).toContain(PENDING.guideBidClears(0));
-    expect(html).toContain(`for up to ${Math.round(GAME_CONFIG.dispatcher.limits.cheapOutShare * 100)}% under break-even.`);
+    // The cheap way out's row with the live rules (2026-12-23): dispatcher.backhaul on, so the box switches on the backhaul rule.
+    expect(GAME_CONFIG.dispatcher.backhaul?.enabled).toBe(true);
+    expect(html).toContain("take a cheap load toward a market where it should wait less");
+    expect(html).not.toContain(`for up to ${Math.round(GAME_CONFIG.dispatcher.limits.cheapOutShare * 100)}% under break-even.`);
+    // With the backhaul rule off (the rules before 2026-12-23), the cheap way out under break-even, with the config's figure.
+    const before = operationsPages(GAME_RUN).find((p) => p.id === "orders")!.html;
+    expect(before).toContain(`for up to ${Math.round(GAME_RUN.dispatcher.limits.cheapOutShare * 100)}% under break-even.`);
     expect(html).toContain(PENDING.guideContracts);
     expect(html).not.toContain("\u2014");
   });

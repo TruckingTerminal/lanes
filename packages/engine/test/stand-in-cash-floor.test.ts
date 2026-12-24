@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, withLiveLevers, economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -36,7 +37,7 @@ import { placeLegMiles } from "../src/world.js";
  * clock its desperation reads (an AI company's idle clock, Truck.idleSinceT); off, a stand-in prices on the card's
  * break-even as every AI company does.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");
@@ -112,8 +113,9 @@ function setUp(cashFloor: boolean, standIns: boolean, standIn = true, idleFor = 
 const bidsOn = (w: World, c: Company, L: Load) => bidsFromStandingOrders(w, c, indexOpenLoads(w)).some((b) => b.loadId === L.id);
 
 describe("population.humansOnly.standInCashFloor: the setting", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config and on in the live levers since 2026-12-23; it can be set by its config path", () => {
     expect(economyConfig.population.humansOnly.standInCashFloor).toBe(false);
+    expect(withLiveLevers().population.humansOnly.standInCashFloor ?? false).toBe(true);
     expect(LIVE.population.humansOnly.standInCashFloor ?? false).toBe(false);
     expect(applyLevers(LIVE, { "population.humansOnly.standInCashFloor": true }).population.humansOnly.standInCashFloor).toBe(true);
   });

@@ -19,6 +19,7 @@ import { DispatcherCard } from "../src/ui/panels/Dispatcher.js";
 import { Staff } from "../src/ui/panels/Staff.js";
 import { at, feesConfig, feesWorld, type FeesWorld } from "./fees-a-world.js";
 import { all, draw, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P88: the fee words said once and true to the engine (a bill paid by a press or credit only, a week ahead on
@@ -151,7 +152,7 @@ describe("the top bar on a phone", () => {
 
 describe("the recorder", () => {
   it("keeps a row for every day from the join, with no day missing", async () => {
-    const g = await TestGame.create(undefined, undefined, 71);
+    const g = await TestGame.create(undefined, undefined, 71, GAME_RUN);
     g.onEvent((e) => hearRecords(g.w, e));
     for (let hr = 0; hr < 13; hr++) g.stepHour();
     const D = g.w.cfg.time.gameMinutesPerDay;

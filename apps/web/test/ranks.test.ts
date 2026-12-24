@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dayOf, type Company, type World } from "@lanes/engine";
 import { TestGame } from "../src/game.js";
 import { gapLine, nearHome, perLoad, pickRival, rankIf, rivalNow, sinceYesterday, spotOf, stretch, table, type Kept } from "../src/ranks.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The tables are kept for the game hour: a test that sets figures by hand moves the page's clock on an hour to read them afresh. */
 const nextHour = (w: World) => (w.t += 60);
@@ -10,7 +11,7 @@ const carriers = (w: World, me: Company) => w.companies.filter((x) => x.role ===
 
 describe("Ranks", () => {
   it("places carriers only, leaves closed companies out, shares a place on a tie, and says yesterday's place from the day's Miles", async () => {
-    const g = await TestGame.create(undefined, undefined, 71_234);
+    const g = await TestGame.create(undefined, undefined, 71_234, GAME_RUN);
     const c = g.join("Rank Freight", "fleet", "DAL")!;
     const w = g.w;
     const others = carriers(w, c);
@@ -56,7 +57,7 @@ describe("Ranks", () => {
   }, 120_000);
 
   it("says the gap to the next one up in the player's own loads, and a company with nothing yet what one load would do", async () => {
-    const g = await TestGame.create(undefined, undefined, 71_235);
+    const g = await TestGame.create(undefined, undefined, 71_235, GAME_RUN);
     const c = g.join("Gap Freight", "fleet", "DAL")!;
     const w = g.w;
     const others = carriers(w, c);
@@ -86,7 +87,7 @@ describe("Ranks", () => {
   }, 120_000);
 
   it("picks the same rival for the same table, near home first, and keeps it until passed or far ahead", async () => {
-    const g = await TestGame.create(undefined, undefined, 71_236);
+    const g = await TestGame.create(undefined, undefined, 71_236, GAME_RUN);
     const c = g.join("Rival Freight", "fleet", "DAL")!;
     const w = g.w;
     const others = carriers(w, c);

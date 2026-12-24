@@ -13,6 +13,7 @@ import { easedYours, insteadLine, nextMark, placeWithState, readyWait, wouldBidO
 import { cardRoundHH, laterNamed, sitFigure } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P4b of the dispatcher's set, after engine part 6: (1) the home region read on towns (region.ts), (2) the
@@ -28,7 +29,7 @@ const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(
 
 /** A company at Los Angeles with the limits on, its floor at `pct` over break-even and its region at `regionMi`. */
 async function sitting(pct: number, regionMi: number | null): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, 4_343);
+  const g = await TestGame.create(undefined, undefined, 4_343, GAME_RUN);
   const c = g.join("Page P4b Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   withLimits(g, ON);

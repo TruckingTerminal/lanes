@@ -19,6 +19,7 @@ import { planned } from "../src/wiki/outline.js";
 import { setWikiBase } from "../src/wikilink.js";
 import { byKey, guardScreens, type Screen } from "./helpguard.js";
 import { all, draw, type MiniEl } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The school (school/): the lessons' guards, the screens' help lines and ways back, progress kept two ways, and the
@@ -86,7 +87,7 @@ function lessonFaults(l: Lesson, c: Course, xs: readonly Ctx[]): string[] {
 let world: { g: TestGame; c: Company } | null = null;
 async function testWorld(): Promise<{ g: TestGame; c: Company }> {
   if (!world) {
-    const g = await TestGame.create(undefined, undefined, 7_141);
+    const g = await TestGame.create(undefined, undefined, 7_141, GAME_RUN);
     world = { g, c: g.join("Mesa Lantern Freight", "oo", "LAX")! };
   }
   return world;
@@ -108,7 +109,8 @@ afterEach(() => {
 describe("the school's lessons", () => {
   it("every lesson passes its guards, with a world and with none", async () => {
     const { g, c } = await testWorld();
-    const xs: Ctx[] = [NO_WORLD, { cfg: GAME_CONFIG, w: g.w, c, live: false }, { cfg: GAME_CONFIG, w: g.w, c, live: true }];
+    // The rules of a world of the game's companies (gamerun.ts), with no world and with one of its worlds.
+    const xs: Ctx[] = [{ ...NO_WORLD, cfg: GAME_RUN }, { cfg: GAME_RUN, w: g.w, c, live: false }, { cfg: GAME_RUN, w: g.w, c, live: true }];
     const faults = COURSES.flatMap((co) => co.lessons.flatMap((l) => lessonFaults(l, co, xs)));
     expect(faults).toEqual([]);
   });

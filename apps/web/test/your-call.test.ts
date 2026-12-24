@@ -18,6 +18,7 @@ import { bookableNow, homeDaysOf, homeTap, noLoadHours } from "../src/sitsui.js"
 import { S } from "../src/state.js";
 import { atHomeMarket, whenAt } from "../src/windowsui.js";
 import { answerCall, callId, callView, chooseCall, deviceMem, dominates, freshMem, homeCallStands, keepMem, liveOf, oddsWords, pauseForCall, type CallView, type LiveCall } from "../src/yourcall.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Your call: one decision a round window on the Truck tab, beside what the dispatcher will do. A month of test worlds hour by
@@ -50,7 +51,7 @@ function withPage(g: TestGame): () => void {
 
 /** A new world, the player's carrier at Los Angeles with the player's dispatcher, its first load booked by hand. */
 async function started(seed: number, orders: StandingOrder[] = PLAYER_DISPATCHER_ORDERS): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Call Freight", "oo", "LAX")!;
   expect(g.act({ type: "set_standing_orders", orders }).ok).toBe(true);
   for (let h = 0; h < 6; h++) g.stepHour();

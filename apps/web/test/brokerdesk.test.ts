@@ -1,14 +1,15 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { brokerBooks, companyAccount, postedBondFd } from "@lanes/engine";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, spreadOf, ticketOf } from "../src/brokerdesk.js";
 import { clearsNearSource } from "../src/board.js";
 import { DESK } from "../src/copy-broker.js";
+import { BROKERAGE_BOTH, GAME_RUN } from "./gamerun.js";
 
 /** Flips `brokerage.enabled` for one test (the config is read-only to the game; tests may vary it). */
 async function withBrokerage<T>(fn: () => Promise<T>): Promise<T> {
-  const k = GAME_CONFIG.brokerage as { enabled: boolean };
+  const k = BROKERAGE_BOTH;
   const was = k.enabled;
   k.enabled = true;
   try {
@@ -21,7 +22,7 @@ async function withBrokerage<T>(fn: () => Promise<T>): Promise<T> {
 describe("the broker's desk (brokerdesk.ts)", () => {
   it("counts each load once as covered at the engine's spread, keeps lost loads at the fall-off charge, and reads the money as the engine does", () =>
     withBrokerage(async () => {
-      const g = await TestGame.create(undefined, undefined, 41);
+      const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
       const c = g.join("Desk Freight", "fleet", "DAL")!;
       if (g.w.ladder) g.w.ladder.brokerage = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
       g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), 120_000, "test");

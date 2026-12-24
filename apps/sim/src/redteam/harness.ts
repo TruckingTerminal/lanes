@@ -2,7 +2,7 @@
  * Red team harness (studio/roles/redteam.md). Builders and measurements shared by the economy
  * exploits and the fuzzer. Reads everything, changes nothing on main; this folder is the red team's.
  *
- * The live world and the sim's default profile both run `withLiveLevers(economyConfig)`. These helpers
+ * The live world and the sim's `live` profile both run `withLiveLevers(economyConfig)`. These helpers
  * build that world, let an attacker drive a company it owns through `applyAction` the way a modified
  * client would, and read the ledger's own invariants so a run can say whether FD left the world that
  * the rules did not mean to give.

@@ -5,12 +5,13 @@ import { cheapestNewRig } from "../src/finance.js";
 import { firstTruckLine, gapToTruck } from "../src/figures.js";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { marketPages } from "../src/guide/market.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 5 (2026-11-09): QA's replay of client batch 4 on 68083bb. */
 
 describe("client batch 5", () => {
   it("prices the cheapest truck the hold covers when it covers several, and says so", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Batch Five Freight", "oo", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)![0]!;

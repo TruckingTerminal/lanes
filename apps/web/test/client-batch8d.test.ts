@@ -6,6 +6,7 @@ import { formOf, ordersFrom } from "../src/dispatcherform.js";
 import { firstTruckLine } from "../src/figures.js";
 import { DEFAULT_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { intelRows } from "../src/intel.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 8d: QA's 8b replay (qa-8b-2026-11-13.md), its two fails and the smaller findings. */
 const byKind = (os: readonly StandingOrder[]) => [...os].sort((a, b) => a.kind.localeCompare(b.kind));
@@ -28,7 +29,7 @@ describe("client batch 8d", () => {
   });
 
   it("fail 1: a hire for a parked truck goes in once the truck is back on the road, as the page now sends it", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Parked Freight", "fleet", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)!.find((t) => !t.driverId)!;
@@ -42,14 +43,14 @@ describe("client batch 8d", () => {
   }, 120_000);
 
   it("item 4: the lender's surplus on a seized truck is the truck's value back, not a loan", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Seized Freight", "oo", "LAX")!;
     expect(lineOf(g.w, c, "faucet:npc_finance", "seized:3", true)).toBe("sold");
     expect(lineOf(g.w, c, "faucet:npc_finance", "loan:3", true)).toBe("loansIn");
   }, 60_000);
 
   it("item 5: no 'Not yet' count from under four weeks of history", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Young Freight", "oo", "LAX")!;
     const w = g.w;
     const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
@@ -65,7 +66,7 @@ describe("client batch 8d", () => {
   }, 60_000);
 
   it("item 9: Intel counts every truck the company has, a parked one too", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Two Truck Freight", "fleet", "LAX")!;
     const t = g.w.trucksByCompany.get(c.id)!.find((x) => x.status === "idle")!;
     expect(g.act({ type: "park_truck", truckId: t.id }).ok).toBe(true);

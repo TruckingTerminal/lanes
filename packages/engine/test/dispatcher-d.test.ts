@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { economyConfig, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
   addTruck,
@@ -53,7 +54,7 @@ import { hubMiles, seatDriver } from "../src/world.js";
  * whose entries keep what their lines need; one test for a load the dispatcher could take; and the page's selectors.
  * Every rule is behind dispatcher.limits switches, off in the base.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");

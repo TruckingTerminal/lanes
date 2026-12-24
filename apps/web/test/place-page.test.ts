@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { companyAccount, contractAccount, itemPriceFd, salesTaxOn } from "@lanes/engine";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { item, itemSaving } from "../src/confirmspecs.js";
 import { afterTrucks } from "../src/nexttruck.js";
 import { modRows, yardOptions, yardStep } from "../src/yardstep.js";
 import { PLACE } from "../src/copy-place.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The Business screen as the company's place (ui/panels/Business.tsx): the yard's next step reads the engine's own charge,
@@ -18,7 +19,7 @@ const src = (...p: string[]) => readFileSync(join(__dirname, "..", "src", ...p),
 
 describe("the yard's next step", () => {
   it("costs what the engine takes from cash: the small yard, then the large one with the small one's bond counted", async () => {
-    const g = await TestGame.create(undefined, undefined, 7, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 7, GAME_RUN);
     const c = g.join("Place Freight", "oo", "CHI")!;
     const w = g.w;
     const acct = companyAccount(c.id);
@@ -49,7 +50,7 @@ describe("the yard's next step", () => {
   }, 120_000);
 
   it("says only what is missing, and Money's goal reads the same figure", async () => {
-    const g = await TestGame.create(undefined, undefined, 8, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 8, GAME_RUN);
     const c = g.join("Short Freight", "oo", "CHI")!;
     const w = g.w;
     const s = yardStep(w, c)!;
@@ -66,7 +67,7 @@ describe("the yard's next step", () => {
 
 describe("the upgrades", () => {
   it("pay back in the same weeks the Confirm says, at the price with its tax", async () => {
-    const g = await TestGame.create(undefined, undefined, 9, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 9, GAME_RUN);
     const c = g.join("Mod Freight", "oo", "CHI")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -88,7 +89,7 @@ describe("the upgrades", () => {
 
 describe("the miles an upgrade is judged on", () => {
   it("are the truck's own off its odometer once it has run two weeks, not the run under way", async () => {
-    const g = await TestGame.create(undefined, undefined, 11, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 11, GAME_RUN);
     const c = g.join("Miles Freight", "oo", "DAL")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;

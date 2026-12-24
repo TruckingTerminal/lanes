@@ -22,6 +22,7 @@ import { monthBridge, monthSpan, openingLine, taxesNote } from "../src/ui/MonthR
 import { scrollBoxesOf, type ScrollNode } from "../src/ui/Walkthrough.js";
 import { costsFigures } from "../src/walkthrough.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P15 of the dispatcher's set (2026-12-10): 1 "Leave it" says what the round holds; 2 "kept" means one thing; 3 the
@@ -42,7 +43,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 5_353): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P15 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

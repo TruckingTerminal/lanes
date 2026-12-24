@@ -7,6 +7,7 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { shortOf } from "../src/ui/Confirm.js";
 import { claimLine } from "../src/ui/MonthReport.js";
 import { releaseCard, releaseCostFd } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * QA's 0.25.2 replay (qa-0252-2026-11-15.md), the publish blocker: under windows.claimsInFull the engine takes a release's
@@ -15,7 +16,7 @@ import { releaseCard, releaseCostFd } from "../src/windowsui.js";
  * company into debt, and stays on. With the switch off, as before. And a release's claim goes to no one.
  */
 async function at91(claimsInFull: boolean) {
-  const cfg = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, claimsInFull } };
+  const cfg = { ...GAME_RUN, windows: { ...GAME_RUN.windows, claimsInFull } };
   const g = await TestGame.create(undefined, undefined, 41, cfg);
   const c = g.join("Release Freight", "oo", "CMH")!;
   const w = g.w;

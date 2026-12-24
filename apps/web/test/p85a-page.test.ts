@@ -36,6 +36,7 @@ import placesAndCommodities from "../src/wiki/articles/market/places-and-commodi
 import { hubWithState } from "../src/limitsui.js";
 import { faults } from "./helpguard.js";
 import { all, draw, type MiniEl, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P85a: words that sent a player the wrong way, figures typed or worked from the wrong window, the hot load on
@@ -56,7 +57,7 @@ let c: Company;
 let t: Truck;
 
 beforeAll(async () => {
-  g = await TestGame.create(undefined, undefined, 8_585);
+  g = await TestGame.create(undefined, undefined, 8_585, GAME_RUN);
   c = g.join("Mesa Lantern Freight", "oo", "LAX")!;
   t = g.w.trucksByCompany.get(c.id)![0]!;
   const gl = globalThis as Record<string, unknown>;
@@ -211,23 +212,29 @@ describe("C: the phone", () => {
 });
 
 describe("D: a world of people's companies, and a map that opens city by city", () => {
-  const HO = on(GAME_CONFIG, { "population.humansOnly.enabled": true });
+  // A world of the game's companies with population.humansOnly switched on alone (gamerun.ts): the live config since
+  // 2026-12-23 is a world of people's companies.
+  const HO = on(GAME_RUN, { "population.humansOnly.enabled": true });
   it("12. with population.humansOnly the Guide, the wiki and the glossary name no AI company or broker of the game's", () => {
     const AI = /\bAI (compan|broker|carrier|fleet)|AI brokerage|the AI\b(?! column)/;
     const guide = html(HO);
     expect(guide).not.toMatch(AI);
-    expect(html(GAME_CONFIG)).toMatch(/AI compan/);
+    expect(html(GAME_CONFIG)).not.toMatch(AI);
+    expect(html(GAME_RUN)).toMatch(/AI compan/);
     const made = [whoMovesFreight, whatALoadIs, theScreen, loadBoard, oneFairWorld, placesAndCommodities];
     for (const make of made) {
       const a = make(HO);
       expect(a.body, a.id).not.toMatch(AI);
     }
     for (const make of made.slice(0, 5)) {
-      const a = make(GAME_CONFIG);
+      const live = make(GAME_CONFIG);
+      expect(live.body, live.id).not.toMatch(AI);
+      const a = make(GAME_RUN);
       expect(a.body, a.id).toMatch(/\bAI\b/);
     }
     expect(glossary(HO).find((x) => x.id === "test-world")!.def).toContain(`${HO.population.humansOnly.standIns} one-truck carriers`);
-    expect(glossary(GAME_CONFIG).find((x) => x.id === "test-world")!.def).toContain("the AI companies");
+    expect(glossary(GAME_CONFIG).find((x) => x.id === "test-world")!.def).toContain(`${GAME_CONFIG.population.humansOnly.standIns} one-truck carriers`);
+    expect(glossary(GAME_RUN).find((x) => x.id === "test-world")!.def).toContain("the AI companies");
   });
 
   it("13. a closed city: marked in More's city list, left out of the Loads table's destinations and Intel's cities and the contract's map", async () => {

@@ -23,6 +23,7 @@ import { truckNumber } from "../src/trucknos.js";
 import { spentName } from "../src/ui/MonthReport.js";
 import { outOfView, STEP_CARD, tabOpenScroll } from "../src/ui/Walkthrough.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P16 of the dispatcher's set (2026-12-11): 1 "Leave it" for a truck on a job; 2 an empty run announced as the
@@ -45,7 +46,7 @@ const src = (...p: string[]): string => readFileSync(join(here, "..", "src", ...
 const engineSrc = (f: string): string => readFileSync(join(here, "..", "..", "..", "packages", "engine", "src", f), "utf8");
 
 async function game(seed = 5_353): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P16 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

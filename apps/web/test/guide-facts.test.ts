@@ -19,6 +19,7 @@ import { CONTRACT_UX } from "../src/copy-standing.js";
 import { HELP_DESK } from "../src/help/desk.js";
 import { busyMonths, produceCalendar } from "../src/produceseasons.js";
 import { roadmapPages } from "../src/guide/roadmap.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P84: the Guide says what the game does. Each figure a fix prints is held to the engine's or the config's
@@ -59,7 +60,11 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     const [green, best] = C.labor.dispatcher.noise;
     expect(best).toBe(0.005);
     const html = page("dispatch");
-    expect(html).toContain(`about ${pctx(green)} when green and ${pctx(best)} at its best`);
+    // A world of people's companies at the live config (2026-12-23): the stand-ins in a test world are the AI's error.
+    expect(C.population.humansOnly?.enabled).toBe(true);
+    expect(html).toContain(`The stand-in carriers in a test world misjudge their costs by about ${pctx(green)} when green and ${pctx(best)} at their best`);
+    // A world of the game's companies (the live config before 2026-12-23): an AI company's.
+    expect(page("dispatch", GAME_RUN)).toContain(`about ${pctx(green)} when green and ${pctx(best)} at its best`);
     expect(pctx(best)).toBe("0.5%");
     expect(html).toContain("they read your costs exactly");
     expect(page("dispatchers")).not.toContain("Pricing error");
@@ -176,15 +181,20 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     const html = page("brokers", on);
     expect(html).not.toContain("AI broker");
     expect(html).toContain("the brokerages players run");
-    expect(page("brokers")).toContain("AI brokers");
+    // The live config since 2026-12-23 is a world of people's companies; a world of the game's companies has the AI brokers.
+    expect(page("brokers")).toBe(html);
+    expect(page("brokers", GAME_RUN)).toContain("AI brokers");
   });
 
   it("the road ahead: the yard on day one is the home yard; new territory follows freight.openMap", () => {
-    const html = roadmapPages(C)[0]!.html;
+    // The live config has freight.openMap on since 2026-12-23; with it off (the live config before), new territory.
+    const html = roadmapPages(GAME_RUN)[0]!.html;
     expect(html).toContain("your yard at home");
     expect(html).toContain("and more yard space");
     expect(html).toContain("new territory when the hubs are crowded");
     const on = { ...C, freight: { ...C.freight, openMap: { ...C.freight.openMap!, enabled: true } } };
+    expect(roadmapPages(C)[0]!.html).toBe(roadmapPages(on)[0]!.html);
+    for (const x of ["your yard at home", "and more yard space"]) expect(roadmapPages(C)[0]!.html).toContain(x);
     const opened = roadmapPages(on)[0]!.html;
     expect(opened).toContain(`the world starts at ${C.freight.openMap!.start.length} cities`);
     expect(opened).not.toContain("new territory");

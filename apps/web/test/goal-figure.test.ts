@@ -8,11 +8,12 @@ import { goalGap, goalMove, goalMoveLine, nextGoal, truckChoices } from "../src/
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { THEIR_WORDS, WORDS } from "../src/radio.js";
 import { RANKS } from "../src/ui/panels/Ranks.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** One figure for what a truck takes in cash today, read the same by Money, the Dealer, the first-truck line and the gap. */
 describe("the next truck's figure", () => {
   const start = async (seed = 12345) => {
-    const g = await TestGame.create(undefined, undefined, seed);
+    const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
     const c = g.join("Goal Figure Freight", "oo", "DAL")!;
     g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
     return { g, c };
@@ -90,7 +91,7 @@ describe("the next truck's figure", () => {
 /** Loads paid on delivery: the cash path and its warning read a signed factoring contract. */
 describe("paid on delivery", () => {
   it("with factoring signed on owned trucks, the path counts their pay as it lands", async () => {
-    const g = await TestGame.create(undefined, undefined, 2912);
+    const g = await TestGame.create(undefined, undefined, 2912, GAME_RUN);
     const c = g.join("Factor Freight", "fleet", "LAX")!;
     g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
     for (let h = 0; h < 24 * 8; h++) g.stepHour();

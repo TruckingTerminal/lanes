@@ -18,6 +18,7 @@ import { losingWhat, payingInReach, reachIdleLine, REACH_STEP_MI, setAsides, she
 import { S, truckNo } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The page's side of the dispatcher's batch D (the director's rulings 2, 3, 5, 6 and 7 of 2026-12-08): the log read from
@@ -34,7 +35,7 @@ const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(
 
 /** `cfg`: off027() for a test of the page as it was before ruleset 0.27.0 turned the dispatcher's switches on live. */
 async function game(seed = 4_242, cfg?: EconomyConfig): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed, cfg);
+  const g = await TestGame.create(undefined, undefined, seed, cfg ?? GAME_RUN);
   const c = g.join("Page Two Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -66,7 +67,7 @@ const inOrder = (ways: SitWay[]): void => {
 
 describe("with the limits off the page is as before", () => {
   it("the old clock, no ways out, no new form fields, the empty miles capped at 150", async () => {
-    const { g, c, truck } = await game(4_242, off027());
+    const { g, c, truck } = await game(4_242, off027(GAME_RUN));
     await withGame(g, () => {
       expect(emptyRunShown(g.w)).toBe(false);
       truck.idleSinceT = g.w.t - 30 * 60;

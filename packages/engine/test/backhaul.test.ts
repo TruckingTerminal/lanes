@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
 import { botState, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import {
@@ -62,7 +63,7 @@ import { placeLegMiles, seatDriver } from "../src/world.js";
  * only when none clears it, and only one that saves waiting; R3, its least; R4, its price; R5, picking among such loads;
  * R6, the empty run, the run guard, who and the cash floor; R7, what the page reads; and the log.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");
@@ -179,8 +180,9 @@ const bidOn = (w: World, c: Company, t: Truck, L: Load) => dispatcherWouldBid(w,
 const waitAt = (w: World, c: Company, hub: number) => expectedWaitDays(w, hub, "van", c);
 
 describe("dispatcher.backhaul: the switch and who it binds", () => {
-  it("is off in the base config and in the live levers, with minCashShare 0.5 and waitWeight 1; it can be set by its config path", () => {
+  it("is off in the base config, with minCashShare 0.5 and waitWeight 1, and on in the live levers since 2026-12-23 with waitWeight 2; it can be set by its config path", () => {
     expect(economyConfig.dispatcher.backhaul).toEqual({ enabled: false, minCashShare: 0.5, waitWeight: 1 });
+    expect(withLiveLevers().dispatcher.backhaul).toEqual({ enabled: true, minCashShare: 0.5, waitWeight: 2 });
     expect(LIVE.dispatcher.backhaul?.enabled).toBe(false);
     const on = applyLevers(LIVE, { "dispatcher.backhaul.enabled": true, "dispatcher.backhaul.waitWeight": 2 });
     expect(on.dispatcher.backhaul).toEqual({ enabled: true, minCashShare: 0.5, waitWeight: 2 });

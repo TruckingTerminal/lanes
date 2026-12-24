@@ -45,6 +45,7 @@ import { truckNumber } from "../src/trucknos.js";
 import { reachChip, whenAt } from "../src/windowsui.js";
 import { exitLine } from "../src/ui/WaysOut.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P2 of the dispatcher's set: the page reads what engine batch F added, so each figure a player is told is one
@@ -66,7 +67,7 @@ const OFF: Partial<Limits> = { enabled: false, repositionPays: false };
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P2 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

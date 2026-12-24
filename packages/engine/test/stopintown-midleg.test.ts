@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { createWorld, nightInTown, stepHour, truckLatLon, type World } from "@lanes/engine";
@@ -9,7 +10,7 @@ import { createWorld, nightInTown, stepHour, truckLatLon, type World } from "@la
  * 2026-11-13): a day whose hours run out mid-leg with no site ends in the town nearest the truck's point, or the nearest
  * one not ahead of it, the miles there and back counted as driven.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const parking = (midLeg: boolean): EconomyConfig => ({ ...LIVE, businesses: { ...LIVE.businesses, parking: { ...LIVE.businesses.parking, stopInTownMidLeg: midLeg } } });
 /**

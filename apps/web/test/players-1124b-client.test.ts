@@ -13,6 +13,7 @@ import { needs } from "../src/logic.js";
 import { buyRisks, capRefusal, debtStop, defaultedLoans, dispatchTrade, heldHire, heldHireLines, homeFirst, loanTakeLine, stakeOutcome, teamWith, truckDefault } from "../src/ruleslines.js";
 import { S } from "../src/state.js";
 import { repoLine } from "../src/ui/HeroMoment.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The player round of 2026-11-24, second page batch: screens that hid a rule the engine runs, said from the world. */
 
@@ -34,7 +35,7 @@ function loanOn(w: World, c: Company, truckId: number, principalFd: number, stak
 
 describe("item 1: a loan in default is listed, never 'No loans', and the truck says so", () => {
   it("lists it with when the lender takes the truck, on Finance and on the truck's card", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Default Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -63,7 +64,7 @@ describe("item 1: a loan in default is listed, never 'No loans', and the truck s
 
 describe("item 2: the repossession sheet carries its own figures", () => {
   async function seize(principalShare: number) {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Seized Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -112,7 +113,7 @@ describe("item 2: the repossession sheet carries its own figures", () => {
 
 describe("item 3: a hire auto-staff held is said once, with the truck, the figures and the way", () => {
   it("the engine's held driver hire shows on Needs you's seat row, Staff and the truck's card", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Held Freight", "fleet", "LAX")!;
     S.game = g;
     try {
@@ -150,7 +151,7 @@ describe("item 3: a hire auto-staff held is said once, with the truck, the figur
 
 describe("items 5 to 8: the sheets say the rule before the tap", () => {
   it("item 5: a truck no driver is free for says the empty seat and when payments start; none when it replaces the lease", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Buy Freight", "oo", "CMH")!;
     const w = g.w;
     expect(buyRisks(w, c, true, false)[0]).toBe(PENDING.buyNoDriver(weekdayDate(nextWeeklyCheckDay(w))));
@@ -164,7 +165,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
   }, 120_000);
 
   it("item 6: a dispatcher's trade in figures matches what the hire then does", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Dispatch Freight", "fleet", "LAX")!;
     const w = g.w;
     const op = operatingTrucks(w, c.id);
@@ -190,7 +191,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
   }, 120_000);
 
   it("item 7: a driver past the home rule goes home first, for the rule's days, and the truck rolls after", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Home Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -203,7 +204,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
   }, 120_000);
 
   it("item 8: a stake says what it opens, what it doesn't by itself, and how it comes back", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Stake Freight", "oo", "CMH")!;
     const w = g.w;
     const k = w.cfg.token.staking;
@@ -223,7 +224,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
 
 describe("item 9, item 10 and question 11", () => {
   it("item 9: the way out says what the check needs, and the figures add up", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Debt Freight", "oo", "CMH")!;
     const w = g.w;
     expect(debtStop(w, c)).toBeNull();
@@ -248,7 +249,7 @@ describe("item 9, item 10 and question 11", () => {
   });
 
   it("question 11: the truck cap's refusal names the cap that binds", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Cap Freight", "oo", "CMH")!;
     expect(capRefusal(g.w, c, "company truck cap")).toMatch(/^No room for another truck: /);
     expect(capRefusal(g.w, c, "insufficient FD")).toBe("insufficient FD");

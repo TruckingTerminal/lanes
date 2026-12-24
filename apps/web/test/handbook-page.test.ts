@@ -15,6 +15,7 @@ import { HelpNote, HelpQ } from "../src/ui/HelpDoor.js";
 import { SCREEN_NOTES, TAB_NOTE } from "../src/help/screens.js";
 import type { Tab } from "../src/tabs.js";
 import { all, draw, paperCanvas, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 const src = (...p: string[]) => readFileSync(new URL(`../src/${p.join("/")}`, import.meta.url), "utf8");
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -157,9 +158,10 @@ async function noteDrawn(id: "fleet" | "guide", link: boolean): Promise<void> {
   });
 }
 
+// A world of the game's companies (gamerun.ts), as these ran before the world of people's companies.
 describe("from a test world: the lock, the doors and a month of figures", () => {
   it("before the first load: the ? and Julia's word with no way into the guide, and a shut door says when it opens; after, the guide's page and the doors open", async () => {
-    const g = await TestGame.create(undefined, undefined, 7_313);
+    const g = await TestGame.create(undefined, undefined, 7_313, GAME_RUN);
     const c = g.join("Handbook Freight", "oo", "EWR")!;
     await withGame(g, async () => {
       expect(firstLoadLocked(g.w, c)).toBe(true);
@@ -187,7 +189,7 @@ describe("from a test world: the lock, the doors and a month of figures", () => 
   });
 
   it("over a simulated month every figure reads: no NaN, no undefined, no Infinity, no throw", async () => {
-    const g = await TestGame.create(undefined, undefined, 7_317);
+    const g = await TestGame.create(undefined, undefined, 7_317, GAME_RUN);
     const c = g.join("Handbook Month", "oo", "LAX")!;
     const truck = g.w.trucksByCompany.get(c.id)![0]!;
     await withGame(g, () => {

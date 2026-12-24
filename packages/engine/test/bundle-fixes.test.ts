@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -31,7 +32,7 @@ import {
  * The red team's bundle pass on 0.25.0 (redteam-bundle-0250-2026-11-13.md): its blocker and must-fixes, each behind the
  * bundle's own switches, on a world with them on.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const bundle = (over: Partial<EconomyConfig["labor"]> = {}): EconomyConfig => ({
   ...LIVE,

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { h } from "preact";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { companyAccount, type Company, type Truck } from "@lanes/engine";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { isHelpKey } from "../src/helplines.js";
 import { S } from "../src/state.js";
 import { COURSES } from "../src/school/catalog.js";
@@ -15,6 +15,7 @@ import { MapView } from "../src/ui/MapRegion.js";
 import { Nav, RackBody } from "../src/ui/Rack.js";
 import { TopBar } from "../src/ui/TopBar.js";
 import { all, draw, MiniEl, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The writers' kit's table of places (school/places.ts): every row's opener, run in seeded test worlds at a phone's width
@@ -78,7 +79,7 @@ beforeAll(async () => {
   // One test world, warmed as the page warms it (about ten days): a new company at Los Angeles joins it; the game's own
   // companies have trucks, people and a history by then. A company of the game's is seen as the player's for the screens
   // that need a fleet (the page reads it as any other). Before the join, the same world stands for the hub choice.
-  const g = await TestGame.create(undefined, undefined, 7_141);
+  const g = await TestGame.create(undefined, undefined, 7_141, GAME_RUN);
   const ownedBy = (c: Company) => g.w.trucksByCompany.get(c.id)?.length ?? 0;
   const carriers = [...g.w.companies].filter((c) => c.role === "carrier");
   const big = carriers.filter((c) => ownedBy(c) >= 3).sort((a, b) => ownedBy(b) - ownedBy(a))[0]!;
@@ -180,7 +181,7 @@ beforeAll(async () => {
   cash(g, big, 2_000_000);
 }, 300_000);
 
-const ctx = (): Ctx => ({ cfg: GAME_CONFIG, w: S.game?.w ?? null, c: S.game?.player ?? null, live: false });
+const ctx = (): Ctx => ({ cfg: GAME_RUN, w: S.game?.w ?? null, c: S.game?.player ?? null, live: false });
 
 /** The page as the game draws it: the bar, the nav, the map, the panel (with its sheets). */
 function page(root: MiniEl): void {

@@ -13,6 +13,7 @@ import { statusText, wallLine } from "../src/logic.js";
 import { bookGo, cutDaysOffWords, handBidTap, loadGoneLine, nextBookTap, runYoursLine } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { daysOffClockWords, homeMarketLine, whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P28 (2026-12-12): around days off. One confirm for a hand booking or bid that cuts an owner's days off, the load
@@ -64,7 +65,7 @@ const ORDERS: StandingOrder[] = [
 
 /** A person's owner-operator at LAX with the dispatcher on and the player's rules. */
 async function company(seed: number): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P28 Freight", "oo", "LAX")!;
   c.firstHandBidDay = 0;
   expect(g.act({ type: "set_standing_orders", orders: ORDERS }).ok).toBe(true);

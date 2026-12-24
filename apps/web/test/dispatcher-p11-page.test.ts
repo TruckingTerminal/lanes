@@ -39,6 +39,7 @@ import { act, S } from "../src/state.js";
 import { truckNumber } from "../src/trucknos.js";
 import { setTapConfirm } from "../src/ui/SitsUI.js";
 import { haulSubject, ordersWait, walkProgress, walkSteps } from "../src/walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P11 of the dispatcher's set (2026-12-10): 1 every button that commits a truck or spends cash takes P9's second
@@ -57,7 +58,7 @@ const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(
 const count = (s: string, x: string): number => s.split(x).length - 1;
 
 async function game(seed = 5_353): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P11 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -458,7 +459,7 @@ describe("4: the night tick's name leads, and the shoulder line points to it", (
     const form = src("ui", "panels", "Dispatcher.tsx");
     expect(form).toContain('<span class="nightstopname">{PENDING.nightStopSwitchName}</span>');
     expect(form).toContain('name={PENDING.nightStopSwitchName} describedBy="nightstop-switch-label"');
-    const cfg = { ...GAME_CONFIG, businesses: { ...GAME_CONFIG.businesses, enabled: true, parking: { ...GAME_CONFIG.businesses.parking, stopInTown: true } } };
+    const cfg = { ...GAME_RUN, businesses: { ...GAME_RUN.businesses, enabled: true, parking: { ...GAME_RUN.businesses.parking, stopInTown: true } } };
     const html = operationsPages(cfg).find((p) => p.id === "orders")!.html;
     expect(html).toContain(`<td>${PENDING.nightStopSwitchName}</td>`);
     // Page batch P15, item 8(b): the card, its tab and the switch's place under the fold.
@@ -542,17 +543,17 @@ describe("7: Julia shows a step while its subject is in front of the player", ()
     const waits = (card: boolean) => (s: { id: string }) => s.id === "orders" && ordersWait(w, c, card);
     // Before: the truck idle, no card: the step is current.
     expect(truck.status).toBe("idle");
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits(false)).step?.id).toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits(false)).step?.id).toBe("orders");
     // Its moment passes: the truck on the road (the drive is "The truck rolls"'s), or the pay card open ("Getting paid"'s).
     expect(g.act({ type: "reposition_truck", truckId: truck.id, hubId: "PHX" }).ok).toBe(true);
     expect(ordersWait(w, c, false)).toBe(true);
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits(false)).step?.id).not.toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits(false)).step?.id).not.toBe("orders");
     truck.status = "idle";
     expect(ordersWait(w, c, true)).toBe(true);
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits(true)).step?.id).not.toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits(true)).step?.id).not.toBe("orders");
     // After: idle again, the card closed: back, not done.
     expect(ordersWait(w, c, false)).toBe(false);
-    expect(walkProgress(GAME_CONFIG, w, c, [], undefined, waits(false)).step?.id).toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], undefined, waits(false)).step?.id).toBe("orders");
   }, 120_000);
 
   it("\"The truck rolls\" needs a truck on a job, not a delivery alone; \"Getting paid\" waits for the card", async () => {
@@ -571,7 +572,7 @@ describe("7: Julia shows a step while its subject is in front of the player", ()
     expect(ui).toContain('if (!queued && step!.id === "paid" && !seen("say:paid") && S.delivered === null) return her() ?? stepNext(step!.id) ?? bare(step!.mood);');
     expect(ui).toContain("!skips.includes(x.id) && subjectHere(x)");
     expect(ui).toContain("if (step.id === \"haul\") return haulSubject(g.w, c);");
-    expect(walkSteps(GAME_CONFIG).map((s) => s.id).slice(0, 4)).toEqual(["welcome", "board", "orders", "haul"]);
+    expect(walkSteps(GAME_RUN).map((s) => s.id).slice(0, 4)).toEqual(["welcome", "board", "orders", "haul"]);
   }, 120_000);
 
   it("the closing line names the board's own mark", () => {

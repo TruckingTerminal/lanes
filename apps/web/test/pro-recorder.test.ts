@@ -6,7 +6,7 @@ import { hubs } from "@lanes/data";
 import { describe, expect, it, vi } from "vitest";
 import { notesState } from "../src/books.js";
 import { memoryCuts } from "../src/cuts.js";
-import { GAME_CONFIG, isTestWorld, PLAYER_DISPATCHER_ORDERS, RULESET, TestGame, type TestLog } from "../src/game.js";
+import { isTestWorld, PLAYER_DISPATCHER_ORDERS, RULESET, TestGame, type TestLog } from "../src/game.js";
 import { hearRecords } from "../src/hear.js";
 import { LiveWorld, MS_PER_GAME_HOUR, type WorldMeta } from "../src/live.js";
 import { MemoryDb } from "../src/memdb.js";
@@ -14,6 +14,7 @@ import { loadsBetween } from "../src/payday.js";
 import { cashLine, cellOf, cityFigures, haulFigures, lotGone, recordedFrom, winRates } from "../src/pro/readers.js";
 import { HOW, R1, R1_F, R2, R2_F, R3, R3_F, R4, R5, R5_F, R6_F, R8, R8_F, recordHour, recorderOf, recorderSizes, takenAsTender } from "../src/pro/recorder.js";
 import { startFor, takeCopy, writeCopy } from "../src/testcuts.js";
+import { GAME_RUN, withGameRun } from "./gamerun.js";
 
 /**
  * The recorder (pro/recorder.ts) in a test world: what it keeps as the world plays, that it agrees with the world and with
@@ -25,7 +26,7 @@ const recText = (w: World): string => text(notesState(w).find(([k]) => k === "pr
 const DAY = 1440;
 
 async function playedWorld(seed = 77, days = 16): Promise<{ g: TestGame; c: Company; won: number[]; store: ReturnType<typeof memoryCuts>; hand: { booked: boolean; bid: boolean } }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Recorded Freight", "fleet", "DAL")!;
   const t2 = g.w.trucksByCompany.get(c.id)!.find((x) => !x.driverId)!;
   const s = poolOf(g.w, "driver")[0]!;
@@ -137,14 +138,15 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
     expect(winRates(o, today + 1, 30).all.bids).toBe(bids.length);
   }, 240_000);
 
-  it("holds the same records played, replayed from the first day and opened from a copy", async () => {
+  // A copy opens on the page's own config (testcuts.ts startFor, newWorld's default): here a world of the game's companies.
+  it("holds the same records played, replayed from the first day and opened from a copy", () => withGameRun(async () => {
     const { g, store } = await playedWorld(91, 14);
     const log = JSON.parse(JSON.stringify(g.log)) as TestLog;
-    const fromFirst = await TestGame.restore(JSON.parse(JSON.stringify(log)) as TestLog, undefined, null, hearRecords);
+    const fromFirst = await TestGame.restore(JSON.parse(JSON.stringify(log)) as TestLog, undefined, null, hearRecords, GAME_RUN);
     expect(recText(fromFirst.w)).toBe(recText(g.w));
     const from = await startFor(store, log);
     expect(from).not.toBeNull();
-    const fromCopy = await TestGame.restore(log, undefined, from, hearRecords);
+    const fromCopy = await TestGame.restore(log, undefined, from, hearRecords, GAME_RUN);
     expect(recText(fromCopy.w)).toBe(recText(g.w));
     // And they go on alike: a day more on each, each page hearing its own world's events as the page does after a restore.
     fromCopy.onEvent((e) => hearRecords(fromCopy.w, e));
@@ -153,7 +155,7 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
       fromCopy.stepHour();
     }
     expect(recText(fromCopy.w)).toBe(recText(g.w));
-  }, 240_000);
+  }), 240_000);
 
   it("counts the days before it began as a gap, never as zeros", async () => {
     const { g, c } = await playedWorld(5, 6);
@@ -176,8 +178,8 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
 
   it("changes nothing in the world", async () => {
     // Two worlds alike: one played by the page (its hour's readers and the events heard), one by the engine alone.
-    const a = await TestGame.create(undefined, undefined, 33);
-    const b = await TestGame.create(undefined, undefined, 33);
+    const a = await TestGame.create(undefined, undefined, 33, GAME_RUN);
+    const b = await TestGame.create(undefined, undefined, 33, GAME_RUN);
     for (const g of [a, b]) {
       g.join("Same Freight", "oo", "LAX");
       g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
@@ -193,7 +195,7 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
   }, 240_000);
 
   it("begins at the join: hours run before it keep nothing, and a replay from the first day holds what play held", async () => {
-    const g = await TestGame.create(undefined, undefined, 58);
+    const g = await TestGame.create(undefined, undefined, 58, GAME_RUN);
     g.onEvent((e) => hearRecords(g.w, e));
     // The clock runs with no company of the player's: a day and a half.
     for (let h = 0; h < 36; h++) g.stepHour();
@@ -207,12 +209,12 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
     expect(r.r1Days[0]!.day).toBe(Math.floor(joinT / DAY));
     expect([...r.own.keys()]).toEqual([c.id]);
     const log = JSON.parse(JSON.stringify(g.log)) as TestLog;
-    const again = await TestGame.restore(log, undefined, null, hearRecords);
+    const again = await TestGame.restore(log, undefined, null, hearRecords, GAME_RUN);
     expect(recText(again.w)).toBe(recText(g.w));
   }, 240_000);
 
   it("keeps only what the board and the lot showed: a load counted once it shows, a listing gone at its last ask", async () => {
-    const g = await TestGame.create(undefined, undefined, 64);
+    const g = await TestGame.create(undefined, undefined, 64, GAME_RUN);
     const w = g.w;
     // A listing already gone from the lot before the records begin is never kept.
     const truckOf = (pred: (c: Company) => boolean) => w.trucks.find((t) => t.companyId > 0 && t.status !== "retired" && pred(w.companies[t.companyId - 1]!))!;
@@ -266,9 +268,9 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
   it("keeps tenders out of the market's records, taken through the engine: a rival's contract tender, a brokerage's tender to its own carrier, a rival's first call", async () => {
     // A world where a new carrier may form its brokerage at once.
     const cfg: EconomyConfig = {
-      ...GAME_CONFIG,
-      unlockLadder: { ...GAME_CONFIG.unlockLadder, enabled: false, beta: { ...GAME_CONFIG.unlockLadder.beta, enabled: false } },
-      brokerage: { ...GAME_CONFIG.brokerage, enabled: true, minCarrierAgeDays: 0 },
+      ...GAME_RUN,
+      unlockLadder: { ...GAME_RUN.unlockLadder, enabled: false, beta: { ...GAME_RUN.unlockLadder.beta, enabled: false } },
+      brokerage: { ...GAME_RUN.brokerage, enabled: true, minCarrierAgeDays: 0 },
     };
     const g = await TestGame.create(undefined, undefined, 71, cfg);
     const w = g.w;
@@ -364,7 +366,8 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
 
 
 describe("the recorder in the shared world (pro/recorder.ts)", () => {
-  it("keeps nothing there: no note, no rows, no bytes in the page's own copy; a test world still records", async () => {
+  // The shared world opens on the page's own config (newWorld's default), here a world of the game's companies (gamerun.ts).
+  it("keeps nothing there: no note, no rows, no bytes in the page's own copy; a test world still records", () => withGameRun(async () => {
     // The shared world as a page plays it: events heard, the hour's readers run, a local copy kept at each day's end.
     let clock = 6 * MS_PER_GAME_HOUR;
     const db = new MemoryDb(() => clock);
@@ -406,7 +409,7 @@ describe("the recorder in the shared world (pro/recorder.ts)", () => {
     for (const cut of store.cuts.values()) expect(cut.text).not.toContain("pro.recorder");
 
     // A test world played the same days records as before.
-    const g = await TestGame.create(undefined, undefined, 4242);
+    const g = await TestGame.create(undefined, undefined, 4242, GAME_RUN);
     g.join("Test Freight", "oo", "DAL");
     g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
     g.onEvent((e) => hearRecords(g.w, e));
@@ -419,5 +422,5 @@ describe("the recorder in the shared world (pro/recorder.ts)", () => {
     const sizes = recorderSizes(g.w);
     expect(sizes.find((x) => x.name === "R2 clears")!.rows).toBeGreaterThan(0);
     expect(sizes.reduce((n, x) => n + x.bytes, 0)).toBeGreaterThan(0);
-  }, 240_000);
+  }), 240_000);
 });

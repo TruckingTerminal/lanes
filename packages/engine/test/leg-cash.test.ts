@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
   addTruck,
@@ -31,7 +32,7 @@ import { emptyMiles, placeRoute, placeToll, seatDriver } from "../src/world.js";
  * the ledger moves for a load booked through the order path and an empty run, for an owner-driven truck, a hired driver's
  * and a leased one; and labor.owner.drawOwnShare: a team's draw is the owner's own share of its pay.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const COST_SINKS = ["sink:fuel", "sink:idle_fuel", "sink:reefer_fuel", "sink:driver_wages", "sink:maintenance", "sink:parts", "sink:tolls", "sink:sales_tax", "sink:repairs", "sink:road_service"];
@@ -104,9 +105,11 @@ function pickLoad(w: World, c: Company, truck: Truck, maxDh: number, maxMi: numb
 }
 
 describe("dispatcher.limits.legCash: the reader against the ledger", () => {
-  it("is off in the base config and in the live levers, and set by its path", () => {
+  it("is off in the base config and on in the live levers since 2026-12-23, and set by its path", () => {
+    expect(withLiveLevers().dispatcher.limits.legCash?.enabled ?? false).toBe(true);
     expect(LIVE.dispatcher.limits.legCash?.enabled ?? false).toBe(false);
     expect(cfgWith().dispatcher.limits.legCash?.enabled).toBe(true);
+    expect(withLiveLevers().labor.owner.drawOwnShare?.enabled ?? false).toBe(true);
     expect(LIVE.labor.owner.drawOwnShare?.enabled ?? false).toBe(false);
   });
 

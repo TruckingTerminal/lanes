@@ -5,7 +5,7 @@ import { bidRange, clampToCeiling, overCeiling, rateShown, suggestBid } from "..
 import { DISPATCHER } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { dealerUsed, firstTruckLine } from "../src/figures.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { idleWhy, letDispatcherBid } from "../src/logic.js";
 import { nextAction } from "../src/nextstep.js";
 import { nextWeeklyCheckDay } from "../src/figures.js";
@@ -18,12 +18,13 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { off027 } from "./off027.js";
+import { BROKERAGE_BOTH, GAME_RUN } from "./gamerun.js";
 
 /** Client batch 8a (the producer's client list of 2026-11-10, studio side notes producer-client-list-2026-11-10.md). */
 
 const today = (w: World) => Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
 async function starter(cashFd = 0): Promise<{ g: TestGame; w: World; c: Company }> {
-  const g = await TestGame.create();
+  const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
   const c = g.join("Batch Eight Freight", "oo", "LAX")!;
   if (cashFd) g.w.ledger.post(g.w.t, "faucet:starting_grant", companyAccount(c.id), cashFd, "test");
   return { g, w: g.w, c };
@@ -66,7 +67,7 @@ describe("client batch 8a: the small items", () => {
 
 describe("client batch 8a: on a world", () => {
   it("items 1 and 19: a truck's number is given once and never changes when another truck leaves", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Numbered Freight", "fleet", "DAL")!;
     const w = g.w;
     numberTrucks(w);
@@ -115,19 +116,19 @@ describe("client batch 8a: on a world", () => {
 
   it("item 58: the dispatcher's step follows the first hand-booked load, and steps wait until they can be done", async () => {
     const { w, c } = await starter();
-    const steps = walkSteps(GAME_CONFIG);
+    const steps = walkSteps(GAME_RUN);
     expect(steps.map((s) => s.id).slice(0, 4)).toEqual(["welcome", "board", "orders", "haul"]);
     expect(steps.find((s) => s.id === "orders")!.title).toBe("Set your dispatcher before you go");
     // Before a hand booking the dispatcher waits, so its step can't be done yet.
-    expect(walkProgress(GAME_CONFIG, w, c).step?.id).toBe("board");
+    expect(walkProgress(GAME_RUN, w, c).step?.id).toBe("board");
     // The first hand booking: the dispatcher (on from the join) has its step that day, done the day after or once off.
     c.firstHandBidDay = today(w);
-    expect(walkProgress(GAME_CONFIG, w, c).step?.id).toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c).step?.id).toBe("orders");
     // Never the condition bar on a lessor-maintained truck, never a second driver with one truck.
     expect(steps.find((s) => s.id === "maintenance")!.can!(w, c)).toBe(false);
     expect(steps.find((s) => s.id === "driver")!.can!(w, c)).toBe(false);
     // A shut page holds its step, and the next one that can is current.
-    expect(walkProgress(GAME_CONFIG, w, c, [], (tab) => tab !== "fleet").step?.id).not.toBe("orders");
+    expect(walkProgress(GAME_RUN, w, c, [], (tab) => tab !== "fleet").step?.id).not.toBe("orders");
   }, 120_000);
 
   it("item 59: the debt line names the nearest clock, and a lost bid's follow-up expires at the next round", async () => {
@@ -135,17 +136,17 @@ describe("client batch 8a: on a world", () => {
     const truck = w.trucksByCompany.get(c.id)![0]!;
     // A purchase loan a payment from default: tier 1, the lender's day named.
     w.purchaseLoans.push({ id: 999, borrowerId: c.id, orderId: 0, truckId: truck.id, originalFd: 52_000, principalFd: 40_000, weeklyRate: 0.003, termWeeks: 104, stakeFd: 0, missed: 1, status: "active" });
-    const a = nextAction(GAME_CONFIG, w, c);
+    const a = nextAction(GAME_RUN, w, c);
     expect(a).toMatchObject({ rule: 1, kind: "loanDefault", truckId: truck.id, day: nextWeeklyCheckDay(w), missed: 1, of: w.cfg.equipmentFinance.purchase.missedToDefault });
     w.purchaseLoans.pop();
     // A lost bid from an earlier round says nothing now.
     const lost = { loadId: -1, truckId: truck.id, profitAtWinningFd: 0, round: w.round - 1 };
-    expect(nextAction(GAME_CONFIG, w, c, lost)).not.toMatchObject({ kind: "lost" });
+    expect(nextAction(GAME_RUN, w, c, lost)).not.toMatchObject({ kind: "lost" });
     // A tender is a load to book (tier 5): an idle truck that could earn (tier 2) comes first.
     const load = [...w.loads.values()].find((l) => l.status === "open")!;
     load.tenderedTo = c.id;
     load.tenderUntil = w.t + 600;
-    const now = nextAction(GAME_CONFIG, w, c);
+    const now = nextAction(GAME_RUN, w, c);
     expect(now.rule).toBeLessThanOrEqual(5);
     if (now.kind !== "idle" && now.kind !== "stranded") expect(now).toMatchObject({ rule: 5, kind: "tender" });
   }, 120_000);
@@ -161,13 +162,13 @@ describe("client batch 8a: on a world", () => {
 
 describe("client batch 8a item 29: the carrier's trucks read the carrier, with the brokerage in view", () => {
   it("explains and fixes a carrier truck's idle from the carrier's orders, not the brokerage's", async () => {
-    const k = GAME_CONFIG.brokerage as { enabled: boolean };
+    const k = BROKERAGE_BOTH;
     const was = k.enabled;
     k.enabled = true;
     vi.stubGlobal("window", { setTimeout: () => 0 });
     try {
       // "Let the dispatcher bid" sets the orders at once only with dispatcher.limits off: the page as it was before 0.27.0.
-      const g = await TestGame.create(undefined, undefined, undefined, off027());
+      const g = await TestGame.create(undefined, undefined, undefined, off027(GAME_RUN));
       const c = g.join("Red River Lines", "fleet", "DAL")!;
       if (g.w.ladder) g.w.ladder.brokerage = today(g.w);
       g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), 120_000, "test");
@@ -189,7 +190,7 @@ describe("client batch 8a item 29: the carrier's trucks read the carrier, with t
       expect(JSON.stringify(g.brokerage!.orders)).toBe(brokerOrders);
       // The live page (the limits on): the same tap opens the switch-on sheet and changes no order by itself; the sheet
       // reads and saves the carrier's orders (LimitsUI.tsx SheetBody: carrierCo, act(..., "carrier")).
-      g.w.cfg = { ...g.w.cfg, dispatcher: { ...g.w.cfg.dispatcher, limits: GAME_CONFIG.dispatcher.limits } };
+      g.w.cfg = { ...g.w.cfg, dispatcher: { ...g.w.cfg.dispatcher, limits: GAME_RUN.dispatcher.limits } };
       expect(g.act({ type: "set_standing_orders", orders: [] }, "carrier").ok).toBe(true);
       letDispatcherBid();
       expect(S.limitsSheet).not.toBeNull();

@@ -7,6 +7,7 @@ import { RULESET } from "../src/game.js";
 import { BUDGET, LiveWorld, MS_PER_GAME_HOUR, parseActs, type DbLike, type WorldMeta } from "../src/live.js";
 import { MemoryDb } from "../src/memdb.js";
 import { archived, DAY, enc, G, kept1, MIN, oneWorld, ownHash, rhOf, Stage, started, starters } from "./shared-stage.js";
+import { withGameRun } from "./gamerun.js";
 
 /**
  * The checkpoint's step 3b, part B (live.ts, keeper.ts, cuts.ts), all of it with the shared checkpoint on: the budget (which
@@ -258,7 +259,8 @@ describe("the shared checkpoint (step 3b): reading the archives", () => {
     st.close(stopped);
   }, 240_000);
 
-  it("a page from the seed takes the archives six at a time as its replay reaches them, and holds no record of one once it has passed it", async () => {
+  // Its joins name every starter hub: the shared world on a world of the game's companies, every hub open (gamerun.ts).
+  it("a page from the seed takes the archives six at a time as its replay reaches them, and holds no record of one once it has passed it", () => withGameRun(async () => {
     const days = 8;
     const meta: WorldMeta = { v: 1, seed: 4242, epochMs: 0, msPerGameHour: MS_PER_GAME_HOUR, ruleset: RULESET };
     const world = `${meta.seed}:${meta.epochMs}:${meta.ruleset}`;
@@ -289,7 +291,7 @@ describe("the shared checkpoint (step 3b): reading the archives", () => {
     const held = lw as unknown as { queue: unknown[]; logs: Map<string, Map<number, unknown>>; arcs?: unknown };
     expect([held.queue.length, [...held.logs.values()].reduce((n, log) => n + log.size, 0), held.arcs]).toEqual([0, 0, undefined]);
     lw.close();
-  }, 120_000);
+  }), 120_000);
 
   it("an archive's documents are named by its text, and its further parts by its packing: the same text packed otherwise, already in the store, is read and not written again; this page's own packing written beside it, the archive reads whole; another text for the same minutes shares no document with it", async () => {
     const s = await started({ ownerOptions: { keep: { arcPartChars: 60 } } });

@@ -11,6 +11,7 @@ import { insteadLine, lookLine, nextBidLine, nextBidOf, nextLookLine, nextMarkLi
 import { handBidTap, sitFigure } from "../src/sitsui.js";
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P21 (2026-12-12): the page reads the first look for Book now that books, from the next through the next
@@ -60,7 +61,7 @@ const withGame = async <T,>(g: TestGame, run: () => T | Promise<T>): Promise<T> 
  * are looks between now and the next round, and the truck idle two hours, so its floor eases over them.
  */
 async function sitting(seed = 7_301, margin = 0, bidPct = 0.05): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P21 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   c.firstHandBidDay = 0;

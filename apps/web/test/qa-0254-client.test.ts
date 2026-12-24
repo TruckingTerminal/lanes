@@ -7,16 +7,17 @@ import { FIXES } from "../src/copy-fixes.js";
 import { RESERVE } from "../src/copy-reserve.js";
 import { WINDOWS } from "../src/copy-windows.js";
 import { pct } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
 import { reputationExplain, reputationRows, wholePoints } from "../src/reputationui.js";
 import { depositSheet, reserveCard } from "../src/reserveui.js";
 import { nextReviewDay, reviewWhen } from "../src/standingui.js";
 import { releaseCard, releaseCurrentCard } from "../src/windowsui.js";
 import { handOverAt } from "../src/ui/panels/Showroom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** QA's 0.25.4 replay (qa-0254-2026-11-15.md): the reputation sheet under three parts, and the lower items. */
-const DAY = GAME_CONFIG.time.gameMinutesPerDay;
+const DAY = GAME_RUN.time.gameMinutesPerDay;
 const toCash = (w: World, c: Company, fd: number) => {
   const have = w.ledger.balance(companyAccount(c.id));
   if (have < fd) w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), fd - have, "test");
@@ -24,7 +25,7 @@ const toCash = (w: World, c: Company, fd: number) => {
 };
 
 async function fresh() {
-  const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+  const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
   const c = g.join("Replay Freight", "oo", "CMH")!;
   return { g, w: g.w, c };
 }

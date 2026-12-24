@@ -17,6 +17,7 @@ import { freshHold, heldView, nameOf, NameField } from "../src/ui/fields.js";
 import { raiseForField } from "../src/ui/panels/Dispatcher.js";
 import { costsStepDo } from "../src/walkthrough.js";
 import { deadlineShutLine } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The player round of 2026-11-24, second page batch, part 2: board, forms and figures. */
 
@@ -147,7 +148,7 @@ describe("items 5 and 6: the name box's count, and the switches' names", () => {
 
 describe("items 7, 8 and 9 from a test world", () => {
   it("item 7: a deadline while the receiver is shut says when it opens, and that waiting at the gate is on time", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     g.join("Gate Freight", "oo", "CMH");
     const w = g.w;
     const D = w.cfg.time.gameMinutesPerDay;
@@ -165,7 +166,7 @@ describe("items 7, 8 and 9 from a test world", () => {
   }, 120_000);
 
   it("item 8: the costs step has something to compare in the first month, and the month report after", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Costs Freight", "oo", "CMH")!;
     const w = g.w;
     let m = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
@@ -186,7 +187,7 @@ describe("items 7, 8 and 9 from a test world", () => {
   }, 120_000);
 
   it("item 9: 'Yours.' only for a load booked or won; a bid in waits for its round, and a lost one says neither", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Bid Freight", "oo", "CMH")!;
     const w = g.w;
     const trucks = w.trucksByCompany.get(c.id)!;
@@ -222,7 +223,7 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
   });
 
   it("(b, c) the first-truck figure is what's still to find; the bar's share is of the whole, the hold counted on both sides", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Truck Freight", "oo", "CMH")!;
     const w = g.w;
     const f = firstTruckLine(w, c);
@@ -236,7 +237,7 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
   }, 120_000);
 
   it("(d) Help's first week gives the starting money and the authority's fee, as the statement does", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const cfg = g.w.cfg;
     const page = guidePages(cfg).find((p) => p.id === "start")!;
     expect(page.html).toContain(`${fdFull(cfg.company.startingGrantFd)} FD of starting money`);
@@ -245,7 +246,7 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
   }, 120_000);
 
   it("(e) the days-off warning counts the days left as the truck's card does", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Home Freight", "oo", "CMH")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;

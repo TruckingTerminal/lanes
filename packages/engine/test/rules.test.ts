@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -27,7 +28,7 @@ import {
  * (labor.sendHomeToWork), turning a truck running empty (labor.turnWhileEmpty), one reach for a bid and Book now
  * (board.bidReachFromTown), and a night in town (businesses.parking.stopInTown). On the live profile.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 const on = (patch: (c: EconomyConfig) => EconomyConfig): EconomyConfig => patch(LIVE);

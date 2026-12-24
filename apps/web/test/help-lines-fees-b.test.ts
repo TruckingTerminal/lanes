@@ -6,7 +6,7 @@ import { h } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { applyAction, companyAccount, EXCHANGE_ACCOUNT, launchToken, type Company, type World } from "@lanes/engine";
-import { GAME_CONFIG, joinCompany, newWorld, TestGame } from "../src/game.js";
+import { joinCompany, newWorld, TestGame } from "../src/game.js";
 import { HELP_DESK } from "../src/help/desk.js";
 import { HELP_OFFICE } from "../src/help/office.js";
 import { HELP_SALE } from "../src/help/sale.js";
@@ -16,6 +16,7 @@ import { Money } from "../src/ui/panels/Money.js";
 import { FdSale, FileAuthority, PotLine } from "../src/ui/FdSale.js";
 import { byKey, guardScreens, type Screen } from "./helpguard.js";
 import { all, draw, type MiniEl, press, settle } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The help-line guard for selling FD under the fees (part B, ui/FdSale.tsx): the Money tab with the fees on, and the sale
@@ -23,7 +24,7 @@ import { all, draw, type MiniEl, press, settle } from "./minidom.js";
  * back of its own (Money has none either).
  */
 
-const ON = applyLevers(GAME_CONFIG, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
+const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
 
 const saved = { game: S.game };
 const HTML_CLASSES = ["HTMLElement", "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "HTMLButtonElement"];

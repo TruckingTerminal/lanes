@@ -20,6 +20,7 @@ import { Kv } from "../src/ui/bits.js";
 import { Fig } from "../src/ui/Explain.js";
 import { ProfitCard, profitOfCard } from "../src/ui/panels/Rolling.js";
 import { setOff027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P8 of the dispatcher's set, after the first-time player's pass on the shipped build (2026-12-09): 1 the pay
@@ -35,7 +36,7 @@ const ALL_ON: Partial<Limits> = { enabled: true, repositionPays: true, rentCredi
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P8 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

@@ -15,6 +15,7 @@ import { boardSaidAt, boardSaidLine, bookedSitOf, cashTerms, dispatcherSaidAt, r
 import { payLine, wholeLine } from "../src/rolling.js";
 import { S } from "../src/state.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P3 of the dispatcher's set: H1 the hand reach is the truck's own (handReachMi) wherever the page reads it;
@@ -35,7 +36,7 @@ const OFF: Partial<Limits> = { enabled: false, repositionPays: false };
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 4_242): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P3 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

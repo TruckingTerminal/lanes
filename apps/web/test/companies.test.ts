@@ -5,10 +5,11 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { myTrucks, S } from "../src/state.js";
 import { needs } from "../src/logic.js";
 import { BROKER_NAV, NAV, navOf } from "../src/tabs.js";
+import { BROKERAGE_BOTH, GAME_RUN } from "./gamerun.js";
 
 /** Flips `brokerage.enabled` for one test (the config is read-only to the game; tests may vary it). */
 function withBrokerage<T>(on: boolean, fn: () => T): T {
-  const k = GAME_CONFIG.brokerage as { enabled: boolean };
+  const k = BROKERAGE_BOTH;
   const was = k.enabled;
   k.enabled = on;
   try {
@@ -20,7 +21,7 @@ function withBrokerage<T>(on: boolean, fn: () => T): T {
 
 describe("two companies under one login (companies.ts)", () => {
   it("keeps one company and the carrier's bar while the switch is off, or until a brokerage exists", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Pair Freight", "oo", "LAX")!;
     expect(g.carrier).toBe(c);
     expect(g.player).toBe(c);
@@ -38,7 +39,7 @@ describe("two companies under one login (companies.ts)", () => {
   }, 60_000);
 
   it("switches between the two, each with its own bar; switching changes nothing in the world", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Pair Freight", "oo", "LAX")!;
     const broker = g.w.companies.find((x) => x.role === "broker")!;
     g.brokerage = broker;
@@ -59,7 +60,7 @@ describe("two companies under one login (companies.ts)", () => {
   }, 60_000);
 
   it("counts both companies' needs and says whose each is; the map's own trucks stay the carrier's", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Pair Freight", "fleet", "LAX")!;
     // Past the first load (tutorial.ts's lock): before it, the empty seat isn't an item yet (QA item 8).
     c.firstHandBidDay = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);

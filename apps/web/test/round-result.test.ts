@@ -10,6 +10,7 @@ import { placeWithState, roundHH } from "../src/limitsui.js";
 import { rivalLately } from "../src/ranks.js";
 import { lastRound, noteRound, roundLine, takerLine, takers, wonSplit, type BidEntry, type RoundResult } from "../src/roundresult.js";
 import { S } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The round (roundresult.ts): what the dispatcher's bids at the last board round did, the carriers that took its loads, the
@@ -40,7 +41,7 @@ const withGame = async <T,>(g: TestGame, run: () => T | Promise<T>): Promise<T> 
 
 /** A new company with the dispatcher on, its first load counted as booked by hand. */
 async function dispatching(seed: number, start: "oo" | "fleet" = "fleet"): Promise<{ g: TestGame; c: Company }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Round Test Haul", start, "ATL")!;
   c.firstHandBidDay = 0;
   const orders: StandingOrder[] = PLAYER_DISPATCHER_ORDERS.map((o) => ({ ...o }));

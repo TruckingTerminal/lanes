@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, dsin, hubs, neutralFeeds } from "@lanes/data";
 import { botState, chooseFacility, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import {
@@ -50,8 +51,11 @@ import {
  * NPC shippers post in step with the trucks at work (freight.followTrucks; followTrucks.ts) and the map opens city by city
  * (freight.openMap; openMap.ts). With both switches off, every hub is open, the factor is 1 and nothing is written.
  */
-/** The live set with these rules off, so each test turns on the ones it reads. */
-const LIVE = applyLevers(withLiveLevers(), {
+/**
+ * The live set with these rules off, so each test turns on the ones it reads: the world of the game's companies, as the live
+ * levers ran before 2026-12-23 (game-run-world.ts), so a rule's sizes are the base config's.
+ */
+const LIVE = applyLevers(gameRunWorld(), {
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,
@@ -237,9 +241,9 @@ describe("a new world's opening (freight.followTrucks.opening)", () => {
     return c;
   }
 
-  it("is off in the base config and the live levers, lasts workingTrucks.days, and is set by its path", () => {
+  it("is off in the base config and on in the live levers since 2026-12-23, lasts workingTrucks.days, and is set by its path", () => {
     expect(economyConfig.freight.followTrucks.opening).toEqual({ enabled: false, days: economyConfig.freight.workingTrucks.days });
-    expect(withLiveLevers().freight.followTrucks.opening?.enabled).toBe(false);
+    expect(withLiveLevers().freight.followTrucks.opening?.enabled).toBe(true);
     expect(followOpeningDays(world(ALL))).toBe(0);
     expect(followOpeningDays(world(OPEN))).toBe(N);
     // With the multiplier itself off the opening is too.

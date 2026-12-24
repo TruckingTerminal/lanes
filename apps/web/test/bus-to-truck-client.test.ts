@@ -5,14 +5,15 @@ import { nearestRider, riderLine, sendTargets } from "../src/busui.js";
 import { FIXES } from "../src/copy-fixes.js";
 import { fdFull, weekdayDate } from "../src/format.js";
 import { PENDING } from "../src/copy-pending.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The bus to a truck on the page (labor.busToTruck; the director's sprint §19): the card's Send, Staff's targets, who's on the way. */
-const ON = { ...GAME_CONFIG, labor: { ...GAME_CONFIG.labor, busToTruck: { ...GAME_CONFIG.labor.busToTruck, enabled: true } } };
+const ON = { ...GAME_RUN, labor: { ...GAME_RUN.labor, busToTruck: { ...GAME_RUN.labor.busToTruck, enabled: true } } };
 // Off by its own key: on in the live levers since 0.25.5.
-const OFF = { ...GAME_CONFIG, labor: { ...GAME_CONFIG.labor, busToTruck: { ...GAME_CONFIG.labor.busToTruck, enabled: false } } };
+const OFF = { ...GAME_RUN, labor: { ...GAME_RUN.labor, busToTruck: { ...GAME_RUN.labor.busToTruck, enabled: false } } };
 
-async function stranded(cfg: typeof GAME_CONFIG) {
+async function stranded(cfg: typeof GAME_RUN) {
   const g = await TestGame.create(undefined, undefined, 41, cfg);
   const c = g.join("Bus Freight", "oo", "CMH")!;
   const w = g.w;

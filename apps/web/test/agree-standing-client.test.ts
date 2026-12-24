@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { standingLoad, type Load } from "@lanes/engine";
 import { boardRows } from "../src/board.js";
 import { STANDING_UX } from "../src/copy-standing.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { aheadable, agreement, agreeShown, spoilAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * QA's 0.25.4 re-check at 64b33d6: the load sheet's release line lost its standing cost. The sheet found the release line
@@ -15,7 +16,7 @@ const any = { dest: "any", maxDh: 300, query: "" };
 
 describe("the load sheet's agreement lines, by kind", () => {
   it("a truck booking ahead: the release line carries its standing cost and key after a spoil line; the spoil line neither", async () => {
-    const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+    const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
     const c = g.join("Ahead Freight", "oo", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)![0]!;

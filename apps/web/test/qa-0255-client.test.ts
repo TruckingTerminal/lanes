@@ -6,9 +6,10 @@ import { heldFor, hubMiles, placeOfHub, unseatDriver } from "@lanes/engine";
 import { busRowLine, ridingToSeat, seatHeld } from "../src/busui.js";
 import { FIXES } from "../src/copy-fixes.js";
 import { weekdayDate } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { attentionItems, needs } from "../src/logic.js";
 import { S } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * QA's 0.25.5 replay (qa-0255-2026-11-15.md, fix soon 1–3): a seat held for a rider on the bus to it is offered nowhere
@@ -16,7 +17,7 @@ import { S } from "../src/state.js";
  * rider's Staff row says where they're riding and when they arrive.
  */
 async function riding() {
-  const g = await TestGame.create(undefined, undefined, 41, GAME_CONFIG);
+  const g = await TestGame.create(undefined, undefined, 41, GAME_RUN);
   const c = g.join("Rider Freight", "oo", "CMH")!;
   const w = g.w;
   const t = w.trucksByCompany.get(c.id)![0]!;

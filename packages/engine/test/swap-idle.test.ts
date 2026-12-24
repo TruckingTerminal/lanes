@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, companyAccount, createWorld, dayOf, formCompany, hookedTrailer, hubMiles, stepHour, type World } from "@lanes/engine";
@@ -9,7 +10,7 @@ import { applyAction, companyAccount, createWorld, dayOf, formCompany, hookedTra
  * A lease-replacing truck handed over on time (assets.swapAtNextIdle; the producer, 2026-11-10, from engineering's probe
  * of client batch 6b): once due, it takes over the moment the leased truck next goes idle, not only at a day's close.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const net = buildNetwork(hubs, LIVE);
 // The §6 hand-over (assets.handOverAtTruck, on in the live levers from 0.25.3) waits for the leased truck at the dealer's
 // hub; this file is the swap at the next idle on its own, so it's off here (handover's tests have it on).

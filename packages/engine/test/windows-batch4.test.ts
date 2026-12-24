@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate } from "@lanes/agents";
 import {
@@ -27,7 +28,7 @@ import {
  * Jeff's yes, DECISIONS.md 2026-11-09): unserved NPC demand prices the next posting, the same-day premium, and release
  * on a breakdown as the player set it up. On the live profile with windows on. The off identity is windows.test.ts test 1.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const ON: EconomyConfig = { ...LIVE, windows: { ...LIVE.windows, enabled: true } };
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;

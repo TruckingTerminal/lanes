@@ -2,10 +2,11 @@ import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { TestGame } from "../src/game.js";
 import { payLine } from "../src/rolling.js";
+import { GAME_RUN } from "./gamerun.js";
 
 describe("the settlement fee on the pay card (token.settlementFee)", () => {
   it("its own row, and the rows still add up to what reached the company", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Fee Freight", "oo", "LAX")!;
     const w = g.w;
     (w as unknown as { cfg: typeof w.cfg }).cfg = { ...w.cfg, token: { ...w.cfg.token, settlementFee: { enabled: true, share: 0.01 } } };

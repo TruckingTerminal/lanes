@@ -1,7 +1,8 @@
 import type { EconomyConfig } from "@lanes/config";
 import type { Company, World } from "@lanes/engine";
-import { GAME_CONFIG, newWorld, RULESET, TestGame } from "../src/game.js";
+import { newWorld, RULESET, TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * A test world for the fee screens (fees-a.test.ts, help-lines-fees-a.test.ts): the base rules with the fees, the allowance
@@ -10,7 +11,7 @@ import { S } from "../src/state.js";
  * test needn't run weeks of game time to reach one.
  */
 export function feesConfig(on: boolean, prepay: Partial<{ discountFromWeeks: number }> = {}, payIn: "fd" | "usd" | "either" = "fd"): EconomyConfig {
-  const b = GAME_CONFIG;
+  const b = GAME_RUN;
   const t = b.token;
   return {
     ...b,

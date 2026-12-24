@@ -1,4 +1,4 @@
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { economyConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook, type PopulationOptions } from "@lanes/agents";
 import { noteActApplied } from "./actsapplied.js";
@@ -40,6 +40,16 @@ export const GAME_CONFIG: EconomyConfig = {
  * differs from the world's refuses to run it rather than rewrite the past.
  */
 export const RULESET = `lanes-live-1/${economyConfig.version}`;
+
+/**
+ * The live levers this page runs (config/live.ts), as a stamp a test world's log keeps beside its ruleset: a log played
+ * under other levers reads as from older rules (state.ts readTest), as a log under another ruleset does.
+ */
+export const LEVERS: string = (() => {
+  let h = 0x811c9dc5;
+  for (const ch of JSON.stringify(LIVE_LEVERS)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0");
+})();
 
 /**
  * The rings' fallback and tie-break (Jeff, 2026-11-02: the rings are the best freight at the time of year the player
@@ -179,6 +189,8 @@ export interface TestLog {
   v: 1;
   /** The rules it was played under; a log from older rules can't replay. */
   ruleset?: string;
+  /** The live levers it was played under (LEVERS); absent in logs from before the stamp. */
+  levers?: string;
   seed: number;
   name: string;
   start: StartKind;
@@ -296,7 +308,7 @@ export class TestGame {
   static async create(onProgress?: (share: number) => void, onHour?: (w: World) => void, seed = Math.floor(Math.random() * 1e9), cfg?: EconomyConfig): Promise<TestGame> {
     const w = newWorld(seed, cfg, "test");
     await warmUp(w, WARM_HOURS, onProgress, onHour);
-    return new TestGame({ v: 1, ruleset: RULESET, seed, name: "", start: "oo", hub: "", t: w.t, acts: [] }, w);
+    return new TestGame({ v: 1, ruleset: RULESET, levers: LEVERS, seed, name: "", start: "oo", hub: "", t: w.t, acts: [] }, w);
   }
 
   /** Your company joins at this minute, at the hub you chose; the log keeps when, so the world replays the same. */
@@ -314,9 +326,9 @@ export class TestGame {
    * this browser's own copy of the world partway (testcuts.ts): the world as it stood after the log's first `n` orders, which
    * the caller has checked are the saved log's own, with the game's own pointers given back by id; the rest is replayed.
    * `hear` gets the replay's events (the page's records that are kept from events, not read from the world: hear.ts);
-   * nothing else hears them.
+   * nothing else hears them. `cfg`: the rules (tests only, as create's).
    */
-  static async restore(log: TestLog, onProgress?: (share: number) => void, from?: TestStart | null, hear?: (w: World, e: GameEvent) => void): Promise<TestGame> {
+  static async restore(log: TestLog, onProgress?: (share: number) => void, from?: TestStart | null, hear?: (w: World, e: GameEvent) => void, cfg: EconomyConfig = GAME_CONFIG): Promise<TestGame> {
     let g: TestGame;
     let next = 0;
     if (from) {
@@ -330,7 +342,7 @@ export class TestGame {
       g.refusedOnRestore = from.refused;
       next = from.n;
     } else {
-      const w = newWorld(log.seed, GAME_CONFIG, "test");
+      const w = newWorld(log.seed, cfg, "test");
       if (log.warm) await warmUp(w, log.warm);
       // A fresh log the replay writes into, as play would; the saved one is only read.
       g = new TestGame({ ...log, warm: undefined, t: w.t, acts: [] }, w);

@@ -5,14 +5,15 @@ import { blockReason, boardRows } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { WINDOWS } from "../src/copy-windows.js";
 import { grammar } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { nightStop, restingUntil } from "../src/rolling.js";
 import { feed, push, pushKeyed, tickerInView, todaysTicker } from "../src/state.js";
 import { agreement, boardable, bookBar, busyNextLine, reachChip, readyAt, releaseCard, whenAt, windowLine } from "../src/windowsui.js";
 import { breakdown } from "../src/explain.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch X: QA's 0.25.0 replay (qa-0250-2026-11-13.md, "Fails and findings"), the client's half. */
-const WIN = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, enabled: true } };
+const WIN = { ...GAME_RUN, windows: { ...GAME_RUN.windows, enabled: true } };
 const any = { dest: "any", maxDh: 300, query: "" };
 const DATED = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d{1,2} \d\d:\d\d$/;
 const windowed = (w: World) => [...w.loads.values()].filter((l): l is Load & { latestPickupT: number; latestDeliveryT: number } => l.status === "open" && l.latestPickupT !== undefined && l.latestDeliveryT !== undefined);
@@ -95,7 +96,7 @@ describe("client batch X: QA's 0.25.0 replay", () => {
   }, 120_000);
 
   it("fail 5: with the mid-leg town on and chosen, tonight's line says the rule, never the shoulder outright", async () => {
-    const b = GAME_CONFIG.businesses;
+    const b = GAME_RUN.businesses;
     // Page batch P20, item 7: the rule's line as it stood (businesses.parking.townByDefault off); with it on the strip reads
     // the engine's plan (trips.ts nightPlanOf), dispatcher-p20-page's.
     const MID = { ...WIN, businesses: { ...b, enabled: true, parking: { ...b.parking, stopInTown: true, stopInTownMidLeg: true, townByDefault: false } } };

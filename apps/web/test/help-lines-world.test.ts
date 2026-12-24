@@ -3,7 +3,7 @@ import { h } from "preact";
 import { afterEach, describe, expect } from "vitest";
 import { applyLevers } from "@lanes/config";
 import { hubOpen } from "@lanes/engine";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
 import { stepScope } from "../src/walkthrough.js";
 import { ChooseHub, ringedHubs } from "../src/ui/ChooseHub.js";
@@ -20,6 +20,7 @@ import { Caption } from "../src/ui/Walkthrough.js";
 import { WhatNowAnswer, WhatNowChip } from "../src/ui/WhatNow.js";
 import { backs, byKey, guardScreens, type Screen } from "./helpguard.js";
 import { all, draw, MiniEl, press, settle } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The help-line guard for the shell, the map, the city, the overlays, Julia's screens and the world screens (helpguard.ts). A screen stands in TODO by name until
@@ -53,13 +54,13 @@ let before: Promise<TestGame> | null = null;
 let after: Promise<TestGame> | null = null;
 /** A test world before its company: the hub choice. */
 async function choosing(): Promise<TestGame> {
-  const g = await (before ??= TestGame.create(undefined, undefined, 5_151));
+  const g = await (before ??= TestGame.create(undefined, undefined, 5_151, GAME_RUN));
   S.game = g as never;
   S.entry = { ...S.entry, stage: "home", hub: null, rings: null };
   return g;
 }
 /** A world with the map opening one city at a time (freight.openMap), before its company and with one: closed cities in both. */
-const OPEN_MAP = applyLevers(GAME_CONFIG, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, "freight.openMap.enabled": true });
+const OPEN_MAP = applyLevers(GAME_RUN, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, "freight.openMap.enabled": true });
 let openBefore: Promise<TestGame> | null = null;
 let openAfter: Promise<TestGame> | null = null;
 async function openMapChoosing(): Promise<TestGame> {
@@ -77,7 +78,7 @@ async function openMapPlaying(): Promise<TestGame> {
 }
 /** A company at Los Angeles; unless `locked`, its first load's lock lifted so every tab opens. */
 async function playing(locked = false): Promise<TestGame> {
-  const g = await (after ??= TestGame.create(undefined, undefined, 5_151).then((x) => (x.join("Mesa Lantern Freight", "oo", "LAX"), x)));
+  const g = await (after ??= TestGame.create(undefined, undefined, 5_151, GAME_RUN).then((x) => (x.join("Mesa Lantern Freight", "oo", "LAX"), x)));
   g.player!.firstHandBidDay = locked ? null : 0;
   S.game = g as never;
   S.tab = "fleet";

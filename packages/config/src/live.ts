@@ -158,7 +158,8 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // demand no longer scales with the carrier count (the dial moves carriers instead). The lock discounts wait for a
   // four-year batch.
   "token.payment.factoring.contract.enabled": true,
-  "population.dial.enabled": true,
+  // The population dial stands down in a world of people's companies (2026-12-23; population.humansOnly, below).
+  "population.dial.enabled": false,
   "token.demandScalesWithCarriers": false,
   // The used lot (2026-11-03, ruleset 0.20.2-phase0.35; Jeff: "restart once later" with the lot): sixty rigs a week and
   // a lot of a hundred and twenty, so a lessor at step 9 finds a rig on arrival and a good owner-operator owns one by
@@ -494,6 +495,80 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "costs.newEquipmentTax.financed": true,
   "costs.newEquipmentTax.firstNewFree": true,
   "costs.newEquipmentTax.scrapCredit.enabled": true,
+  // A world of people's companies (2026-12-23), for new worlds. The shared world opens with no company run by the game. A
+  // test world opens with 60 one-truck stand-ins over the open starter cities, and 10 more arrive as each game month begins
+  // while fewer than 400 have a truck; its map opens the next city at 15 trucks a city, not the shared world's 25. A
+  // stand-in's first bid by hand is priced on the floor its dispatcher would use, eased with its hours without a load. Each
+  // stand-in takes the trailer whose share of the trucks in service is furthest under its share of the freight posted, on
+  // the NPC lease with that trailer, and keeps it on its first owned truck. With the cash floor on, a stand-in's dispatcher
+  // puts its truck on the cash basis as a person's company's does. A stand-in left with no truck takes the NPC lease again
+  // on its trailer, or winds down where the engine refuses it (population.humansOnly).
+  "population.humansOnly.enabled": true,
+  "population.humansOnly.standIns": 60,
+  "population.humansOnly.standInsPerMonth": 10,
+  "population.humansOnly.standInsCap": 400,
+  "population.humansOnly.testTrucksPerHub": 15,
+  "population.humansOnly.firstBidEases": true,
+  "population.humansOnly.standInTrailers": "mix",
+  "population.humansOnly.standInCashFloor": true,
+  "population.humansOnly.standInLeasesAgain": true,
+  // A truck counts as capacity by its work (2026-12-23; freight.workingTrucks).
+  "freight.workingTrucks.enabled": true,
+  // NPC shippers' loads follow the trucks counted (2026-12-23; freight.followTrucks): 0.9 loads a day for each counted
+  // truck, the target held between 0.4125 and 0.9375. In a new world's first 30 days every company truck in service counts
+  // 1 and the multiplier climbs to the wanted one at once (the opening). The loads are not split by trailer
+  // (freight.followTrucks.byTrailer stays off).
+  "freight.followTrucks.enabled": true,
+  "freight.followTrucks.opening.enabled": true,
+  "freight.followTrucks.perTruckDay": 0.9,
+  "freight.followTrucks.band": [0.4125, 0.9375],
+  // The map opens at four cities and adds the nearest by road as the trucks fill it (2026-12-23; freight.openMap).
+  "freight.openMap.enabled": true,
+  // The dispatcher on cash (2026-12-23). A truck its owner drives that has had no load for the desperation's idle hours is
+  // priced on the load's cash cost, not the card's break-even (dispatcher.limits.cashFloor). That cash cost is read as the
+  // ledger posts it, the nights' idling and a reefer's unit included (dispatcher.limits.legCash).
+  "dispatcher.limits.cashFloor.enabled": true,
+  "dispatcher.limits.legCash.enabled": true,
+  // The backhaul rule (2026-12-23; dispatcher.backhaul): a truck with no load takes a cheap load toward a market where it
+  // waits less rather than sit or run there empty. It binds every AI company, the stand-ins too, and a person's company
+  // whose floor order has the cheap way out ticked. The days a load saves weigh twice the desperation's figure for a day.
+  "dispatcher.backhaul.enabled": true,
+  "dispatcher.backhaul.waitWeight": 2,
+  // With the owner in one seat of a team, the owner's draw is the owner's own share of the team's pay, and the other
+  // driver's share leaves the company as wages (2026-12-23; labor.owner.drawOwnShare).
+  "labor.owner.drawOwnShare.enabled": true,
+};
+
+/**
+ * A world of the game's companies, as the live levers ran before the world of people's companies (2026-12-23): each lever
+ * that switch set, at its value before it (the population dial on, population.humansOnly, freight.workingTrucks,
+ * freight.followTrucks and freight.openMap off at their base sizes, the dispatcher's cash floor, leg cash and backhaul rule
+ * off, the owner's draw in a team as before). Applied over the live levers it gives the rules exactly as they were, for the
+ * tests and the sim tools of a world of rule bots spread over every hub (the engine's game-run-world.ts, the page's
+ * gamerun.ts, the sim's `bots` profile). No world the page runs reads it.
+ */
+export const GAME_RUN_LEVERS: Record<string, unknown> = {
+  "population.dial.enabled": true,
+  "population.humansOnly.enabled": false,
+  "population.humansOnly.standIns": 20,
+  "population.humansOnly.standInsPerMonth": 0,
+  "population.humansOnly.standInsCap": 20,
+  "population.humansOnly.testTrucksPerHub": null,
+  "population.humansOnly.firstBidEases": false,
+  "population.humansOnly.standInTrailers": "van",
+  "population.humansOnly.standInCashFloor": false,
+  "population.humansOnly.standInLeasesAgain": false,
+  "freight.workingTrucks.enabled": false,
+  "freight.followTrucks.enabled": false,
+  "freight.followTrucks.opening.enabled": false,
+  "freight.followTrucks.perTruckDay": 1.2,
+  "freight.followTrucks.band": [0.55, 1.25],
+  "freight.openMap.enabled": false,
+  "dispatcher.limits.cashFloor.enabled": false,
+  "dispatcher.limits.legCash.enabled": false,
+  "dispatcher.backhaul.enabled": false,
+  "dispatcher.backhaul.waitWeight": 1,
+  "labor.owner.drawOwnShare.enabled": false,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */
@@ -514,3 +589,6 @@ export function applyLevers(base: EconomyConfig, levers: Record<string, unknown>
 }
 
 export const withLiveLevers = (base: EconomyConfig = economyConfig): EconomyConfig => applyLevers(base, LIVE_LEVERS);
+
+/** A config (the live set by default) with a world of the game's companies (GAME_RUN_LEVERS). */
+export const gameRunConfig = (cfg: EconomyConfig = withLiveLevers()): EconomyConfig => applyLevers(cfg, GAME_RUN_LEVERS);

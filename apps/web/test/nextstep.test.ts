@@ -13,7 +13,7 @@ import { dateLabel, fdFull, shortDate, weekdayDate } from "../src/format.js";
 import { RESERVE } from "../src/copy-reserve.js";
 import { emptyRun, paidLine } from "../src/rolling.js";
 import { cushion, debtCountdown, fleetCaps, gapToTruck, nextEvent, nextWeeklyCheckDay } from "../src/figures.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { nextAction } from "../src/nextstep.js";
 import { RETURN_HOURS, returnFor, saveVisit } from "../src/returncard.js";
 import { leaseMinFor, weekBills, weekCosts } from "../src/ledger.js";
@@ -21,9 +21,10 @@ import { cashPlan } from "../src/cashout.js";
 import { borrowable } from "../src/finance.js";
 import { skippedSteps, stepKey, walkProgress, walkSteps } from "../src/walkthrough.js";
 import { off027 } from "./off027.js";
+import { GAME_RUN } from "./gamerun.js";
 
 async function fresh() {
-  const g = await TestGame.create();
+  const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
   const c = g.join("Next Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -33,7 +34,7 @@ describe("What now? (nextAction), rule by rule", () => {
   // Client batch 8a item 59: the rules are the director's tiers (nextstep.ts NextAction).
   it("tier 2: an idle truck with a paying load in reach, ahead of the walkthrough's step", async () => {
     const { g, c, truck } = await fresh();
-    const a = nextAction(GAME_CONFIG, g.w, c);
+    const a = nextAction(GAME_RUN, g.w, c);
     expect(a.rule).toBe(2);
     if (a.kind !== "idle") throw new Error(a.kind);
     expect(a.truckId).toBe(truck.id);
@@ -44,7 +45,7 @@ describe("What now? (nextAction), rule by rule", () => {
     const { g, c, truck } = await fresh();
     const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).find((r) => !r.block)!;
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: row.l.id }).ok).toBe(true);
-    const a = nextAction(GAME_CONFIG, g.w, c);
+    const a = nextAction(GAME_RUN, g.w, c);
     expect(a.rule).toBe(6);
   }, 60_000);
 
@@ -53,21 +54,21 @@ describe("What now? (nextAction), rule by rule", () => {
     truck.driverId = 0;
     // Client batch 8a items 47 and 59: Staff opens for a truck with no driver even before the first load, and the empty
     // seat is money bleeding (tier 2), ahead of a tender (a load to book, tier 5).
-    expect(nextAction(GAME_CONFIG, g.w, c)).toMatchObject({ rule: 2, kind: "driver", truckId: truck.id });
+    expect(nextAction(GAME_RUN, g.w, c)).toMatchObject({ rule: 2, kind: "driver", truckId: truck.id });
     const load = [...g.w.loads.values()].find((l) => l.status === "open")!;
     load.tenderedTo = c.id;
     load.tenderUntil = g.w.t + 600;
-    expect(nextAction(GAME_CONFIG, g.w, c)).toMatchObject({ rule: 2, kind: "driver", truckId: truck.id });
+    expect(nextAction(GAME_RUN, g.w, c)).toMatchObject({ rule: 2, kind: "driver", truckId: truck.id });
     truck.driverId = c.id; // a seat filled again (any staff id): the tender is next once nothing bleeds
     truck.status = "loaded";
-    expect(nextAction(GAME_CONFIG, g.w, c)).toMatchObject({ rule: 5, kind: "tender", loadId: load.id });
+    expect(nextAction(GAME_RUN, g.w, c)).toMatchObject({ rule: 5, kind: "tender", loadId: load.id });
   }, 60_000);
 
   it("rule 1: danger outranks everything, with the countdown and a real lever", async () => {
     const { g, c } = await fresh();
     const bal = g.w.ledger.balance(companyAccount(c.id));
     g.w.ledger.post(g.w.t, companyAccount(c.id), "sink:test", bal + g.w.cfg.insolvency.debtLimitFd + 1_000, "test");
-    const a = nextAction(GAME_CONFIG, g.w, c);
+    const a = nextAction(GAME_RUN, g.w, c);
     if (a.kind !== "danger") throw new Error(a.kind);
     expect(a.debt.under).toBe(true);
     expect(a.debt.nextDay).toBe(nextWeeklyCheckDay(g.w));
@@ -78,19 +79,19 @@ describe("What now? (nextAction), rule by rule", () => {
     const { g, c, truck } = await fresh();
     const rows = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).filter((r) => !r.block);
     const lostLoad = rows[0]!.l;
-    const a = nextAction(GAME_CONFIG, g.w, c, { loadId: lostLoad.id, truckId: truck.id, profitAtWinningFd: 0 });
+    const a = nextAction(GAME_RUN, g.w, c, { loadId: lostLoad.id, truckId: truck.id, profitAtWinningFd: 0 });
     if (a.kind !== "lost") throw new Error(a.kind);
     expect(a.truckId).toBe(truck.id);
     expect(a.loadId).not.toBe(lostLoad.id);
     expect(a.profitFd).toBeGreaterThan(0);
     // Nothing beside it would have left as much as the lost load at the winning rate: the truck's own answer as usual.
-    expect(nextAction(GAME_CONFIG, g.w, c, { loadId: lostLoad.id, truckId: truck.id, profitAtWinningFd: 1e9 }).kind).toBe("idle");
+    expect(nextAction(GAME_RUN, g.w, c, { loadId: lostLoad.id, truckId: truck.id, profitAtWinningFd: 1e9 }).kind).toBe("idle");
     // The follow-up expires at the next round's clear.
-    expect(nextAction(GAME_CONFIG, g.w, c, { loadId: lostLoad.id, truckId: truck.id, profitAtWinningFd: 0, round: g.w.round - 1 }).kind).not.toBe("lost");
+    expect(nextAction(GAME_RUN, g.w, c, { loadId: lostLoad.id, truckId: truck.id, profitAtWinningFd: 0, round: g.w.round - 1 }).kind).not.toBe("lost");
   }, 60_000);
 
   it("rule 1: invoices due before the deciding check come before selling a truck (QA's guidance replay)", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Owed Freight", "fleet", "LAX")!;
     // Both trucks busy: no load to book, so the levers are collect, then sell.
     for (const t of g.w.trucksByCompany.get(c.id)!) g.w.manualBids.set(t.id, { loadId: 0, rate: 0 } as never);
@@ -98,28 +99,28 @@ describe("What now? (nextAction), rule by rule", () => {
     const short = 10_000;
     g.w.ledger.post(g.w.t, acct, "sink:test", g.w.ledger.balance(acct) + g.w.cfg.insolvency.debtLimitFd + short, "test");
     c.weeksInDebt = 1;
-    const before = nextAction(GAME_CONFIG, g.w, c);
+    const before = nextAction(GAME_RUN, g.w, c);
     if (before.kind !== "danger") throw new Error(before.kind);
     expect(before.lever?.kind).toBe("sell");
     // An invoice dated before the check that would wind the company up, covering the shortfall: collect, not sell.
     const deciding = before.debt.nextDay + 7 * (before.debt.of - before.debt.n - 1);
     g.w.receivables.push({ id: 999_001, payer: 0, faucet: "faucet:test", payeeId: c.id, amountFd: short + 500, dueDay: deciding, holder: c.id });
-    const after = nextAction(GAME_CONFIG, g.w, c);
+    const after = nextAction(GAME_RUN, g.w, c);
     if (after.kind !== "danger") throw new Error(after.kind);
     expect(after.lever).toMatchObject({ kind: "collect", byDay: deciding });
     // Due after that check, it can't save the company: selling stays the lever.
     g.w.receivables.at(-1)!.dueDay = deciding + 1;
-    const late = nextAction(GAME_CONFIG, g.w, c);
+    const late = nextAction(GAME_RUN, g.w, c);
     expect(late.kind === "danger" && late.lever?.kind).toBe("sell");
   }, 60_000);
 
   it("rule 1 with cash now on: the freshest invoices under a contract, the fewest at spot, enough for the line and the next check's bills, before any load", async () => {
-    const pay = GAME_CONFIG.token.payment as { enabled: boolean; cashNow: { enabled: boolean } };
+    const pay = GAME_RUN.token.payment as { enabled: boolean; cashNow: { enabled: boolean } };
     const was = [pay.enabled, pay.cashNow.enabled];
     pay.enabled = true;
     pay.cashNow.enabled = true;
     try {
-      const g = await TestGame.create();
+      const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
       const c = g.join("Cash Freight", "fleet", "LAX")!;
       for (const t of g.w.trucksByCompany.get(c.id)!) g.w.manualBids.set(t.id, { loadId: 0, rate: 0 });
       const acct = companyAccount(c.id);
@@ -130,7 +131,7 @@ describe("What now? (nextAction), rule by rule", () => {
       inv(999_202, 6_000, 20); // middle
       inv(999_203, 4_000, 29); // freshest
       // At spot: the fewest that clear the 3,000 shortfall: the 6,000 alone.
-      const spot = nextAction(GAME_CONFIG, g.w, c);
+      const spot = nextAction(GAME_RUN, g.w, c);
       if (spot.kind !== "danger" || spot.lever?.kind !== "cash") throw new Error(spot.kind);
       expect(spot.lever.invoiceIds).toEqual([999_202]);
       expect(spot.lever.contract).toBe(false);
@@ -138,17 +139,17 @@ describe("What now? (nextAction), rule by rule", () => {
       expect(windUpFd(g.w, c) + spot.lever.landsFd).toBeGreaterThanOrEqual(weekBills(g.w, c).fd);
       // Under a contract: the freshest first. The 4,000 clears the line but not the check's bills, so the next one goes with it.
       c.factoring = { until: today + 90, stakeFd: 0, rate: 0.059, trucks: 2, renew: false, log: 0 };
-      const contract = nextAction(GAME_CONFIG, g.w, c);
+      const contract = nextAction(GAME_RUN, g.w, c);
       if (contract.kind !== "danger" || contract.lever?.kind !== "cash") throw new Error(contract.kind);
       expect(contract.lever.invoiceIds).toEqual([999_203, 999_202]);
       expect(contract.lever.landsFd + contract.lever.feeFd).toBeCloseTo(10_000, 6);
       c.factoring = null;
       // A truck free with a load that pays: what is owed already still comes first, as it lands today. Owed nothing, the load.
       g.w.manualBids.clear();
-      const free = nextAction(GAME_CONFIG, g.w, c);
+      const free = nextAction(GAME_RUN, g.w, c);
       expect(free.kind === "danger" && free.lever?.kind).toBe("cash");
       const held = g.w.receivables.splice(0);
-      const none = nextAction(GAME_CONFIG, g.w, c);
+      const none = nextAction(GAME_RUN, g.w, c);
       expect(cashPlan(g.w, c)).toBeNull();
       expect(none.kind === "danger" && none.lever?.kind).toBe("book");
       g.w.receivables.push(...held);
@@ -159,7 +160,7 @@ describe("What now? (nextAction), rule by rule", () => {
       g.w.ledger.post(g.w.t, acct, "sink:test", 3_000, "test");
       // Switch off: back to waiting for the dated invoices.
       pay.cashNow.enabled = false;
-      const off = nextAction(GAME_CONFIG, g.w, c);
+      const off = nextAction(GAME_RUN, g.w, c);
       expect(off.kind === "danger" && off.lever?.kind).not.toBe("cash");
     } finally {
       [pay.enabled, pay.cashNow.enabled] = was as [boolean, boolean];
@@ -167,11 +168,11 @@ describe("What now? (nextAction), rule by rule", () => {
   }, 60_000);
 
   it("rule 1 back above the line with checks counted: hold until the check, never sell", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Hold Freight", "fleet", "LAX")!;
     for (const t of g.w.trucksByCompany.get(c.id)!) g.w.manualBids.set(t.id, { loadId: 0, rate: 0 });
     c.weeksInDebt = 3;
-    const a = nextAction(GAME_CONFIG, g.w, c);
+    const a = nextAction(GAME_RUN, g.w, c);
     if (a.kind !== "danger") throw new Error(a.kind);
     expect(a.debt.under).toBe(false);
     expect(a.lever).toEqual({ kind: "hold", day: a.debt.nextDay });
@@ -180,7 +181,7 @@ describe("What now? (nextAction), rule by rule", () => {
   it("rule 0: being wound up answers with the restart's day", async () => {
     const { g, c } = await fresh();
     c.liquidatingSince = 10;
-    expect(nextAction(GAME_CONFIG, g.w, c)).toEqual({ rule: 0, kind: "liquidating", restartDay: 10 + g.w.cfg.insolvency.restartAfterDays });
+    expect(nextAction(GAME_RUN, g.w, c)).toEqual({ rule: 0, kind: "liquidating", restartDay: 10 + g.w.cfg.insolvency.restartAfterDays });
   }, 60_000);
 
   it("rules 5 and 6's figures: the cushion, the gap to the next truck, the countdown and the next event", async () => {
@@ -203,22 +204,22 @@ describe("the walkthrough's soft ways out (the director's R2)", () => {
     const { g, c, truck } = await fresh();
     const row = boardRows(g.w, c, truck, { dest: "any", maxDh: 300, query: "" }).find((r) => !r.block)!;
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: row.l.id }).ok).toBe(true);
-    const before = walkProgress(GAME_CONFIG, g.w, c);
-    const a = nextAction(GAME_CONFIG, g.w, c);
+    const before = walkProgress(GAME_RUN, g.w, c);
+    const a = nextAction(GAME_RUN, g.w, c);
     expect(a).toMatchObject({ rule: 6, index: before.index });
-    const id = walkSteps(GAME_CONFIG)[before.index]!.id;
-    const after = walkProgress(GAME_CONFIG, g.w, c, [id]);
+    const id = walkSteps(GAME_RUN)[before.index]!.id;
+    const after = walkProgress(GAME_RUN, g.w, c, [id]);
     expect(after.index).toBe(before.index); // the next step doesn't run ahead of its event
     expect(after.skipped).toBe(true);
     expect(after.done).toBe(before.done); // skipped isn't done
-    expect(nextAction(GAME_CONFIG, g.w, c, null, [id])).not.toMatchObject({ rule: 6, index: before.index });
+    expect(nextAction(GAME_RUN, g.w, c, null, [id])).not.toMatchObject({ rule: 6, index: before.index });
     // Marks are this company's: another world's skip in the same browser doesn't count.
     expect(skippedSteps([stepKey(g.w, c, "say:paid"), stepKey(g.w, c, `skip:${id}`), `other:1:0|skip:paid`], g.w, c)).toEqual([id]);
   }, 60_000);
 
   it("the dispatcher's step: done once it bids; with the dispatcher on from the join, done for a player who switched it off (R2)", async () => {
     const { g, c } = await fresh();
-    const orders = walkSteps(GAME_CONFIG).find((s) => s.id === "orders")!;
+    const orders = walkSteps(GAME_RUN).find((s) => s.id === "orders")!;
     expect(orders.done(g.w, c)).toBe(false);
     c.firstHandBidDay = 0;
     c.orders = c.orders.filter((o) => o.kind !== "bid");
@@ -305,15 +306,15 @@ describe("the confirm card (R6)", () => {
 describe("R1: the dispatcher waits for the player's choice (guard.dispatcherDefaultOn)", () => {
   it("on, a player's company joins bidding as today; off, it joins with no bid order and keeps its home time", async () => {
     // Both ways, whatever the live levers set (the bump turns it off, adf635c); the key is put back as it was.
-    const k = GAME_CONFIG.guard as { dispatcherDefaultOn: boolean };
+    const k = GAME_RUN.guard as { dispatcherDefaultOn: boolean };
     const was = k.dispatcherDefaultOn;
     try {
       k.dispatcherDefaultOn = true;
-      const on = await TestGame.create();
+      const on = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
       const a = on.join("On Freight", "oo", "LAX")!;
       expect(a.orders.some((o) => o.kind === "bid")).toBe(true);
       k.dispatcherDefaultOn = false;
-      const off = await TestGame.create();
+      const off = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
       const b = off.join("Off Freight", "fleet", "LAX")!;
       expect(b.orders.some((o) => o.kind === "bid")).toBe(false);
       expect(b.orders.some((o) => o.kind === "homeTime")).toBe(true);
@@ -359,7 +360,7 @@ describe("what limits the fleet (R19)", () => {
 
 describe("R7: one figure from one source; only what the lender gives", () => {
   it("the lease minimum is the week's bill per truck, and Borrow offers no more than the engine's limits", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Door Freight", "fleet", "LAX")!;
     const trucks = g.w.trucksByCompany.get(c.id)!;
     expect(trucks.reduce((s, t) => s + leaseMinFor(g.w, t), 0)).toBeCloseTo(weekCosts(g.w, c).leaseMinimum, 6);
@@ -405,7 +406,7 @@ describe("the return card (R21)", () => {
 
 describe("R7: a hire-away offer's answer lands on Staff from the engine's notice", () => {
   it("turns 'stayed' and 'joined' notices into the writer's lines", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Poach Freight", "fleet", "LAX")!;
     const w = g.w;
     S.game = g as never;
@@ -426,7 +427,7 @@ describe("R7: a hire-away offer's answer lands on Staff from the engine's notice
 
 describe("R18: the road to revocation is a Needs-you item at every step", () => {
   it("an alert, the audit's date and a bad rating each become an item that opens the safety card", async () => {
-    const g = await TestGame.create(undefined, undefined, 4242);
+    const g = await TestGame.create(undefined, undefined, 4242, GAME_RUN);
     const c = g.join("Rated Freight", "oo", "LAX")!;
     const w = g.w;
     const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
@@ -446,7 +447,7 @@ describe("R18: the road to revocation is a Needs-you item at every step", () => 
 
 describe("the five diaries: a driver's notice and the debt line read the engine", () => {
   it("a driver on notice is a Needs-you item with Raise pay; the debt line quotes the weekly check's own count", async () => {
-    const g = await TestGame.create(undefined, undefined, 1104);
+    const g = await TestGame.create(undefined, undefined, 1104, GAME_RUN);
     const c = g.join("Notice Freight", "fleet", "LAX")!;
     const w = g.w;
     S.game = g as never;

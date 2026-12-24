@@ -2,15 +2,16 @@ import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { companyAccount, type Company, type World } from "@lanes/engine";
 import { firstTruckLine, gapToTruck, waitCostFd, weeklyGross } from "../src/figures.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { nextAction } from "../src/nextstep.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 6b (2026-11-10): the director's ruling on a truck that doesn't deliver today (DECISIONS.md 2026-11-10). */
 
 const today = (w: World) => Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
 /** A starter with the cash for any truck, the used lot priced: every listing asks ten times its price (still for sale). */
 async function lotPriced(): Promise<{ g: TestGame; w: World; c: Company } | null> {
-  const g = await TestGame.create();
+  const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
   const c = g.join("Batch Six B Freight", "oo", "LAX")!;
   const w = g.w;
   if (!(w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0)) return null;
@@ -63,7 +64,7 @@ describe("client batch 6b: order today, delivered later", () => {
     const f = firstTruckLine(w, c)!;
     expect(f.ordered).toBe(true);
     expect(f.figure).toMatch(new RegExp(`^Your truck is ready .+, in ${o.dueDay - today(w)} days; until then the leased one runs$`));
-    const a = nextAction(GAME_CONFIG, w, c);
+    const a = nextAction(GAME_RUN, w, c);
     // What now?'s rule 5 says the wait, unless something needs the player first (rules 1–4).
     if (a.rule === 7) expect(a).toEqual({ rule: 7, kind: "ordered", days: o.dueDay - today(w) }); // client batch 8a: tier 7
   }, 120_000);

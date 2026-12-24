@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -27,7 +28,7 @@ import {
  * Item 4 batch 1, delivery windows: windows and loss (windows.ts; engineering-item4-delivery-windows.md, tests 1, 2, 6, 7
  * and 8). On the live profile, as the live world runs.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const ON: EconomyConfig = { ...LIVE, windows: { ...LIVE.windows, enabled: true } };
 // Windows off by its own key: on in the live levers since 0.25.0. And windowScale at 1 (0.25 in the live levers since
 // 0.25.5): it scales the appointment with windows off too (freight.ts), so the world before windows has the table's hours.

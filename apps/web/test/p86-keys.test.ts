@@ -10,6 +10,7 @@ import { S } from "../src/state.js";
 import { focusOpenedScreen } from "../src/ui/More.js";
 import { DeliveredCard } from "../src/ui/panels/Rolling.js";
 import { draw, type MiniEl, settle, withMiniDom } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P86, part B: where focus lands. The school's Back puts focus on what opened the school if it still stands,
@@ -154,7 +155,7 @@ describe("B3: a Confirm card over a pay card", () => {
   });
 
   it("takes the Esc first: the pay card stays; with no Confirm, Esc closes the pay card", async () => {
-    const game = await TestGame.create(undefined, undefined, 8_688);
+    const game = await TestGame.create(undefined, undefined, 8_688, GAME_RUN);
     const c = game.join("Esc First Freight", "oo", "LAX")!;
     const t = game.w.trucksByCompany.get(c.id)![0]!;
     const mem = new Map<string, string>();

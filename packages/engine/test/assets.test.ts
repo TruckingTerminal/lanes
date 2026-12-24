@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -340,7 +341,8 @@ describe("assets: tractors and trailers apart", () => {
 
   it("replays exactly from the seed with every asset rule on and the bots running it: scrapping, rentals, dealerships, leases", () => {
     // The beta open (not beta one's ladder): this test is about every asset path, dealerships from the first day included.
-    const live = applyLevers(withLiveLevers(economyConfig), { "assets.enabled": true, "assets.trailerTheftPerNight": 0.002, "unlockLadder.beta.enabled": false });
+    // A world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts).
+    const live = applyLevers(gameRunWorld(withLiveLevers(economyConfig)), { "assets.enabled": true, "assets.trailerTheftPerNight": 0.002, "unlockLadder.beta.enabled": false });
     const run = () => {
       const w = createWorld({ cfg: live, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed: 77 }) }, seed: 77 });
       populate(w, { freeOwnerOperators: 25, fleets: 6, brokers: 3 });

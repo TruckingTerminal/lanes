@@ -6,21 +6,22 @@ import { applyAction, companyAccount, dailyReserve, dayOf, weeklyReserve, type C
 import { RESERVE } from "../src/copy-reserve.js";
 import { debtCountdown } from "../src/figures.js";
 import { fdFull, weekday, weekdayDate } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
 import { depositLines, depositSheet, reserveCard, reserveDebtLine, reserveNeed, reservePhase, weekCostsFd, withdrawSheet } from "../src/reserveui.js";
 import { reserveLanded } from "../src/ui/ReserveCard.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** The Reserve on Money (UX next-screens §3.8) and the director's §15 on the page: every figure the engine's own. */
-const COUNTS = { ...GAME_CONFIG, insolvency: { ...GAME_CONFIG.insolvency, countReserve: true } };
+const COUNTS = { ...GAME_RUN, insolvency: { ...GAME_RUN.insolvency, countReserve: true } };
 // Cash alone by its own key: countReserve is on in the live levers since 0.25.5.
-const CASH = { ...GAME_CONFIG, insolvency: { ...GAME_CONFIG.insolvency, countReserve: false } };
+const CASH = { ...GAME_RUN, insolvency: { ...GAME_RUN.insolvency, countReserve: false } };
 const fund = (w: World, c: Company, fd: number) => w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), fd, "test");
 const take = (w: World, c: Company, fd: number) => w.ledger.post(w.t, companyAccount(c.id), "sink:test", fd, "test");
 const cash = (w: World, c: Company) => w.ledger.balance(companyAccount(c.id));
 const toCash = (w: World, c: Company, fd: number) => (cash(w, c) < fd ? fund(w, c, fd - cash(w, c)) : take(w, c, cash(w, c) - fd));
 
-async function saver(cfg: typeof GAME_CONFIG = GAME_CONFIG) {
+async function saver(cfg: typeof GAME_RUN = GAME_RUN) {
   const g = await TestGame.create(undefined, undefined, 41, cfg);
   const c = g.join("Saver Freight", "oo", "CMH")!;
   return { g, w: g.w, c };
@@ -30,7 +31,7 @@ describe("the Reserve card (UX next-screens §3.8)", () => {
   it("keeps FD from the weekly holding cost in the live world, and from the close in a world with seasons", async () => {
     const { w } = await saver();
     expect(reservePhase(w)).toBe("holding");
-    const seasons = await saver({ ...GAME_CONFIG, seasonClose: { ...GAME_CONFIG.seasonClose, enabled: true, burn: true } });
+    const seasons = await saver({ ...GAME_RUN, seasonClose: { ...GAME_RUN.seasonClose, enabled: true, burn: true } });
     expect(reservePhase(seasons.w)).toBe("close");
   }, 120_000);
 
@@ -120,7 +121,7 @@ describe("the Reserve card (UX next-screens §3.8)", () => {
 });
 
 describe("the director's §15 on the page (insolvency.countReserve)", () => {
-  async function short(cfg: typeof GAME_CONFIG, cashFd: number) {
+  async function short(cfg: typeof GAME_RUN, cashFd: number) {
     const x = await saver(cfg);
     toCash(x.w, x.c, 10_000);
     expect(applyAction(x.w, x.c.id, { type: "reserve_deposit", fd: 10_000 })).toEqual({ ok: true });

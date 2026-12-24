@@ -7,6 +7,7 @@ import { TestGame } from "../src/game.js";
 import { pauseForIdle, stuckTrucks } from "../src/logic.js";
 import { FEED } from "../src/copy.js";
 import { S, SPEEDS, toast, toastGone, toastRich, toastsShown } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Time and the top bar, from two test players: the phone's speed is a picker, Pause lands on the press, toasts stand under
@@ -115,7 +116,7 @@ describe("the speed: a picker, and Pause on the press", () => {
 
 describe("a truck that sits pauses the fast clock once", () => {
   async function sitting(speed: number): Promise<{ g: TestGame; steps: () => boolean }> {
-    const g = await TestGame.create(undefined, undefined, 5_151);
+    const g = await TestGame.create(undefined, undefined, 5_151, GAME_RUN);
     g.join("Clock Test Freight", "oo", "LAX");
     S.game = g as never;
     S.speed = speed;

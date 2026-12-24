@@ -44,6 +44,7 @@ import { windUpParts } from "../src/reserveui.js";
 import { defaultedLoans, loanTakeLine } from "../src/ruleslines.js";
 import { payFloorWords, poachBonusOf } from "../src/ui/panels/Staff.js";
 import { claimRateLine, claimsAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P30: the page says and shows the rules of the next ruleset's engine parts 2 to 7, from the engine's own
@@ -60,7 +61,7 @@ const setCash = (w: World, c: Company, fd: number): void => {
 };
 
 async function world(seed = 3012): Promise<{ g: TestGame; w: World; c: Company; events: GameEvent[] }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Held Back Freight", "oo", "LAX")!;
   const events: GameEvent[] = [];
   g.onEvent((e) => events.push(e));

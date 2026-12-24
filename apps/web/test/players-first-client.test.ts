@@ -6,15 +6,16 @@ import { companyAccount, dayOf, formationCostFd, noteBrokerTender, type EconMont
 import { brokerageCostFd, brokerageSheetFd, brokeragePathLine, brokerMarketIuliia, brokerMarketLine, brokerOpening, reportBrokersLine } from "../src/brokersignal.js";
 import { FIXES } from "../src/copy-fixes.js";
 import { fdFull, shortDate } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The director's players-first ruling on the page (director-broker-players-2026-11-15.md; brokerRisk.entry.playersFirst):
  * §2, the brokers' market on the brokerage screen and in the monthly report, and What now?'s opportunity; §3, the path.
  */
 const on = (p: Partial<{ yields: boolean; signal: boolean; hint: boolean; path: boolean }>) => ({
-  ...GAME_CONFIG,
-  brokerRisk: { ...GAME_CONFIG.brokerRisk, entry: { ...GAME_CONFIG.brokerRisk.entry, enabled: true, playersFirst: { ...GAME_CONFIG.brokerRisk.entry.playersFirst, ...p } } },
+  ...GAME_RUN,
+  brokerRisk: { ...GAME_RUN.brokerRisk, entry: { ...GAME_RUN.brokerRisk.entry, enabled: true, playersFirst: { ...GAME_RUN.brokerRisk.entry.playersFirst, ...p } } },
 });
 const toCash = (w: World, id: number, fd: number) => {
   const have = w.ledger.balance(companyAccount(id));

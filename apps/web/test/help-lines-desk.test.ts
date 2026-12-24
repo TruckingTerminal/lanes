@@ -25,6 +25,7 @@ import { ConfirmRow } from "../src/ui/SitsUI.js";
 import { WaysOutCard } from "../src/ui/WaysOut.js";
 import { byKey, checkNote, guardScreens, type Screen } from "./helpguard.js";
 import { all, draw, type MiniEl, press, settle } from "./minidom.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The help-line guard for the Truck, Loads and Money screens and their sheets (helpguard.ts). A screen stands in TODO by name until
@@ -39,7 +40,7 @@ import { all, draw, type MiniEl, press, settle } from "./minidom.js";
 let world: { g: TestGame; c: Company; t: Truck } | null = null;
 async function game(): Promise<{ g: TestGame; c: Company; t: Truck }> {
   if (!world) {
-    const g = await TestGame.create(undefined, undefined, 5_353);
+    const g = await TestGame.create(undefined, undefined, 5_353, GAME_RUN);
     const c = g.join("Mesa Lantern Freight", "oo", "LAX")!;
     world = { g, c, t: g.w.trucksByCompany.get(c.id)![0]! };
   }

@@ -5,18 +5,19 @@ import { PENDING } from "../src/copy-pending.js";
 import { exitsFor, paysFrom } from "../src/exits.js";
 import { firstTruckLine, gapToTruck } from "../src/figures.js";
 import { fdFull } from "../src/format.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { freshOnboard } from "../src/onboard.js";
 import { markKey, markVisited, S, visited } from "../src/state.js";
 import { firstTruckAffordable } from "../src/tabs.js";
 import { reloadTarget } from "../src/version.js";
 import { stepKey } from "../src/walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client pass 2 (2026-11-09): QA's replay of the diaries' batch and the writer's pass. */
 
 describe("client pass 2 on one world", () => {
   it("keeps the seen and visited marks per world, gives one first-truck figure, and counts a hub's loads once", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Pass Two Freight", "oo", "LAX")!;
     const w = g.w;
     S.game = g;
@@ -51,7 +52,7 @@ describe("client pass 2 on one world", () => {
       f = firstTruckLine(w, c)!;
       if (f.open !== null) expect(f.why.some((x) => x.includes("I'd keep in hand"))).toBe(true);
       expect(gapToTruck(w, c).gapFd).toBe(gap.gapFd);
-      expect(gapToTruck(w, c).holdFd).toBe(GAME_CONFIG.guide.gapCushionWeeks * 1_000);
+      expect(gapToTruck(w, c).holdFd).toBe(GAME_RUN.guide.gapCushionWeeks * 1_000);
       // The Dealer opens on the same figure: short, closed; the cash met, open and "You can buy today".
       w.t += 1;
       expect(firstTruckAffordable(w, c)).toBe(gap.gapFd <= 0);

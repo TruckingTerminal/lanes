@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import { REPORT } from "../src/copy-report.js";
 import { econReport } from "../src/econreport.js";
 import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** "The freight economy" on Intel (econreport.ts): the director's order, aggregates only, frozen at the close. */
 describe("the public monthly report", () => {
   it("is out once a month closes, in the director's order, with no company named", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Report Freight", "oo", "LAX")!;
     const w = g.w;
     while ((w.econ?.months.length ?? 0) < 1) g.stepHour();

@@ -10,7 +10,7 @@ import { MONTH } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { DH_CAP_LIMITS, formOf, ordersFrom } from "../src/dispatcherform.js";
 import { fdFull, profitSigned, TRAILER_NAME } from "../src/format.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { operationsPages } from "../src/guide/operations.js";
 import { hubWithState, placeWithState, wouldBidOf } from "../src/limitsui.js";
 import { costChipWord } from "../src/moneymotion.js";
@@ -42,6 +42,7 @@ import { savedToast, typedNum } from "../src/ui/panels/Dispatcher.js";
 import { setTapConfirm } from "../src/ui/SitsUI.js";
 import { reloadWhere, stepText, walkSteps } from "../src/walkthrough.js";
 import { whenAt } from "../src/windowsui.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P12 of the dispatcher's set (2026-12-10): 1 the load sheet's Book now asks once; 2 "Send to" fits a phone; 3 a
@@ -59,7 +60,7 @@ const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(
 const count = (s: string, x: string): number => s.split(x).length - 1;
 
 async function game(seed = 5_353): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P12 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };
@@ -402,7 +403,7 @@ describe("4: a typed 0 in the empty miles is 0", () => {
     expect(PENDING.satLooks("180")).toBe("Your dispatcher looks 180 mi out now.");
     expect(PENDING.limitsEmptyMi("180")).toBe("It sends a truck up to 180 mi empty to a pickup. You can change that in the dispatcher's form.");
     // The guide's row.
-    const cfg = { ...GAME_CONFIG, dispatcher: { ...GAME_CONFIG.dispatcher, limits: { ...GAME_CONFIG.dispatcher.limits, ...ALL_ON } } } as typeof GAME_CONFIG;
+    const cfg = { ...GAME_RUN, dispatcher: { ...GAME_RUN.dispatcher, limits: { ...GAME_RUN.dispatcher.limits, ...ALL_ON } } } as typeof GAME_RUN;
     const html = operationsPages(cfg).find((p) => p.id === "orders")!.html;
     expect(html).toContain("At 0 it takes only loads that start where the truck stands, and never looks farther.");
     expect(src("ui", "panels", "Dispatcher.tsx")).toContain('reachSheetLine(w, typedNum(text("o-dh",');
@@ -502,7 +503,7 @@ describe("9: Julia", () => {
   it("\"The reload\" names where the truck is, or home", async () => {
     const { g, c, truck } = await game();
     const w = g.w;
-    const step = walkSteps(GAME_CONFIG, w.net.hubs[c.homeHub]!.name).find((s) => s.id === "reload")!;
+    const step = walkSteps(GAME_RUN, w.net.hubs[c.homeHub]!.name).find((s) => s.id === "reload")!;
     const home = w.net.places[placeOfHub(c.homeHub)]!.name;
     expect(reloadWhere(w, c)).toEqual({ town: home, mi: null });
     expect(stepText(step, w, c).brief).toBe(`Empty trailer at home in ${home}. Nearest load first: an empty mile pays nothing and costs fuel.`);
@@ -521,7 +522,7 @@ describe("9: Julia", () => {
     expect(PENDING.walkReloadOpen("White Oak", "100")).toBe("Your truck is empty at White Oak, 100 mi from home, with a driver asking what's next.");
     expect(PENDING.walkReloadOpen("Columbus", null)).toBe("Your truck is empty at home in Columbus, with a driver asking what's next.");
     // Other steps keep their words.
-    const board = walkSteps(GAME_CONFIG).find((s) => s.id === "board")!;
+    const board = walkSteps(GAME_RUN).find((s) => s.id === "board")!;
     expect(stepText(board, w, c).brief).toBe(board.brief);
   }, 120_000);
 

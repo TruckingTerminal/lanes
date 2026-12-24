@@ -10,6 +10,7 @@ import { bidRange, boardRows, profitOver } from "../src/board.js";
 import { BIDRAIL } from "../src/copy-bid.js";
 import { TestGame } from "../src/game.js";
 import { S } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * The bid (the load sheet's rail, its odds line, the bids out, the round's result): the rail's ends and where it opens, its
@@ -18,7 +19,7 @@ import { S } from "../src/state.js";
 const src = (...p: string[]): string => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", ...p), "utf8");
 
 async function game(seed = 7_117): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Rail Test Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

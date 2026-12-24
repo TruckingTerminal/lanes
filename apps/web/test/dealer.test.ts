@@ -5,13 +5,13 @@ import { buyPlan, cheapestNewRig, firstTruckRoute } from "../src/finance.js";
 import { stepDo, walkSteps } from "../src/walkthrough.js";
 import { firstTruckLine } from "../src/figures.js";
 import { PENDING } from "../src/copy-pending.js";
-import { GAME_CONFIG } from "../src/game.js";
 import { boardRows } from "../src/board.js";
 import { TestGame } from "../src/game.js";
+import { GAME_RUN } from "./gamerun.js";
 
 describe("the Dealer's refusals", () => {
   it("leaves the lease deposit where it was when a purchase is refused (QA's Dealer replay)", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Deposit Freight", "oo", "LAX")!;
     const npc = g.w.trucksByCompany.get(c.id)![0]!;
     // The lease holds a deposit, and the truck is out on a load.
@@ -36,7 +36,7 @@ describe("the Dealer's refusals", () => {
   }, 60_000);
 
   it("puts the cash out of pocket on the loan sheet at the engine's need less the deposit it releases", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Sheet Freight", "oo", "LAX")!;
     const npc = g.w.trucksByCompany.get(c.id)![0]!;
     npc.depositFd = 12_000;
@@ -48,9 +48,9 @@ describe("the Dealer's refusals", () => {
   }, 60_000);
 
   it("has step 9 read the Dealer's own figures, counting only routes the company can take now (QA's step-9 replay)", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Gap Freight", "oo", "LAX")!;
-    const own = walkSteps(GAME_CONFIG).find((s) => s.id === "own")!;
+    const own = walkSteps(GAME_RUN).find((s) => s.id === "own")!;
     const npc = g.w.trucksByCompany.get(c.id)![0]!;
     g.w.usedLot.stock = 0;
     for (const l of g.w.listings) if (l.status === "open") l.status = "withdrawn" as typeof l.status;

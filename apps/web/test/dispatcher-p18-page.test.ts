@@ -16,6 +16,7 @@ import { sitFigure } from "../src/sitsui.js";
 import { truckNumber } from "../src/trucknos.js";
 import { daysOffClock, daysOffClockWords, reachChip, whenAt } from "../src/windowsui.js";
 import { S } from "../src/state.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /**
  * Page batch P18 of the dispatcher's set (2026-12-11): 1 the round's answer read at the round's hour; 2 Defaults puts back
@@ -45,7 +46,7 @@ export const lines44 = (s: string): number => {
 };
 
 async function game(seed = 7_181): Promise<{ g: TestGame; c: Company; truck: Truck }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+  const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
   const c = g.join("Page P18 Freight", "oo", "LAX")!;
   const truck = g.w.trucksByCompany.get(c.id)![0]!;
   return { g, c, truck };

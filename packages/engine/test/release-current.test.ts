@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
+import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate } from "@lanes/agents";
 import { afterBreakdown, applyAction, companyAccount, createWorld, formCompany, isRoundBoundary, mayTake, placeMiles, stepHour, urgent, vettingBlock, type Load, type World } from "@lanes/engine";
@@ -8,7 +9,7 @@ import { afterBreakdown, applyAction, companyAccount, createWorld, formCompany, 
  * The director's sprint §1 (windows.releaseCurrent, off by default): the load a truck is heading to may be released
  * until it's picked up, at a load booked ahead's shares, and the truck stops at the next town.
  */
-const LIVE = withLiveLevers();
+const LIVE = gameRunWorld(); // a world of the game's companies, as the live levers ran before 2026-12-23 (game-run-world.ts)
 const ON: EconomyConfig = { ...LIVE, windows: { ...LIVE.windows, enabled: true, releaseCurrent: true } };
 const OFF: EconomyConfig = { ...LIVE, windows: { ...LIVE.windows, enabled: true, releaseCurrent: false } };
 const net = buildNetwork(hubs, LIVE);

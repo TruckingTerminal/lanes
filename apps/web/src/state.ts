@@ -1,7 +1,7 @@
 import type { Equipment } from "@lanes/config";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { type Action, type Company, type Truck } from "@lanes/engine";
-import { RULESET, TestGame, type TestLog } from "./game.js";
+import { LEVERS, RULESET, TestGame, type TestLog } from "./game.js";
 import type { DbLike, LiveWorld } from "./live.js";
 import type { AssetsLike } from "./keeper.js";
 import { fd, grammar, hhmm, realUntil, TIER_NAME, TRAILER_NAME, FAC_NAME, usd } from "./format.js";
@@ -710,13 +710,13 @@ export function markPersisted(t: TestGame, saved?: TestLog): void {
   persistedActs = saved ? t.log.acts.length : -1;
   keyWas = saved ? { t: saved.t, n: saved.acts.length } : null;
 }
-/** The stored test world, or "stale" when it was played under rules this build no longer runs. */
+/** The stored test world, or "stale" when it was played under rules (the ruleset or the live levers) this build no longer runs. */
 export function readTest(): TestLog | "stale" | null {
   try {
     const raw = localStorage.getItem(TEST_KEY);
     const log = raw ? (JSON.parse(raw) as TestLog) : null;
     if (!log || log.v !== 1 || !Number.isInteger(log.seed) || !Array.isArray(log.acts)) return null;
-    return log.ruleset === RULESET ? log : "stale";
+    return log.ruleset === RULESET && log.levers === LEVERS ? log : "stale";
   } catch {
     return null;
   }

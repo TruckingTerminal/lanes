@@ -8,7 +8,7 @@ import { monthReport, shownReport, type MonthBooks } from "../src/books.js";
 import { PENDING } from "../src/copy-pending.js";
 import { expediteLines, waitSentence } from "../src/expediteui.js";
 import { calendarDate, monthName, shortDate } from "../src/format.js";
-import { GAME_CONFIG, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
+import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { monthKept, ranked, type IntelRow } from "../src/intel.js";
 import { blankName } from "../src/ui/ChooseHub.js";
 import { fitName, FUNDING_MAX_CHARS, FundingField } from "../src/ui/panels/Brokerage.js";
@@ -18,6 +18,7 @@ import { emptyRun, payLine, wholeLine } from "../src/rolling.js";
 import { profitOfCard } from "../src/ui/panels/Rolling.js";
 import { off027 } from "./off027.js";
 import { walkSteps } from "../src/walkthrough.js";
+import { GAME_RUN } from "./gamerun.js";
 
 /** Client batch 8b (the producer's client list of 2026-11-10, the items not in 8a, and the early-delivery fee's screens). */
 
@@ -96,14 +97,14 @@ describe("client batch 8b", () => {
   it("item 52: What now?'s profit lands within 8% of the pay card's Profit on the probe seeds", async () => {
     const seen: Record<string, number | string>[] = [];
     for (const seed of [11, 12, 13, 14, 15]) {
-      const g = await TestGame.create(undefined, undefined, seed);
+      const g = await TestGame.create(undefined, undefined, seed, GAME_RUN);
       const c = g.join("Probe Freight", "oo", "LAX")!;
       const w = g.w;
       expect(w.cfg.dispatcher.limits.enabled).toBe(true);
       const t = w.trucksByCompany.get(c.id)![0]!;
       c.firstHandBidDay = 0;
       // The load What now? names and the profit it gives (WhatNow.tsx idleReason: the plain profit line with the limits on).
-      const a = nextAction(GAME_CONFIG, w, c);
+      const a = nextAction(GAME_RUN, w, c);
       expect(a).toMatchObject({ kind: "idle", truckId: t.id });
       if (a.kind !== "idle") continue;
       const l = w.loads.get(a.loadId)!;
@@ -141,7 +142,7 @@ describe("client batch 8b", () => {
 
   it("item 52, as before 0.27.0: What now?'s cash now lands within 8% of the delivery's pay on the probe seeds", async () => {
     for (const seed of [11, 12, 13, 14, 15]) {
-      const g = await TestGame.create(undefined, undefined, seed, off027());
+      const g = await TestGame.create(undefined, undefined, seed, off027(GAME_RUN));
       const c = g.join("Probe Freight", "oo", "LAX")!;
       const w = g.w;
       const t = w.trucksByCompany.get(c.id)![0]!;
@@ -184,7 +185,7 @@ describe("client batch 8b: the early-delivery fee's lines (section D, the direct
   });
 
   it("says the payments first, then what the trucks kept if this one does the same, the fee last and the verdict on the freight", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Fee Freight", "fleet", "DAL")!;
     const s = waitSentence(g.w, c, parts({}));
     expect(s.indexOf("in payments")).toBeLessThan(s.indexOf("kept about"));
@@ -193,7 +194,7 @@ describe("client batch 8b: the early-delivery fee's lines (section D, the direct
     expect(s).not.toContain("13,200"); // never summed
     // The other three cases: that's all she can count, and why.
     expect(waitSentence(g.w, c, parts({ keptCase: "noTruckSeated", keptFd: 0 }))).toContain(PENDING.waitNoneSeated); // item 65
-    expect(waitSentence(g.w, c, parts({ keptCase: "books", keptFd: 0 }))).toContain(PENDING.waitBooks(GAME_CONFIG.assets.expedite.keptMinHistoryWeeks));
+    expect(waitSentence(g.w, c, parts({ keptCase: "books", keptFd: 0 }))).toContain(PENDING.waitBooks(GAME_RUN.assets.expedite.keptMinHistoryWeeks));
     const t = g.w.trucksByCompany.get(c.id)![1]!;
     t.driverId = 0;
     expect(waitSentence(g.w, c, parts({ keptCase: "emptyTruck", keptFd: 0, emptyTruckNo: 2 }))).toContain(PENDING.waitEmptyTruck(2));
@@ -223,16 +224,16 @@ describe("QA's 0.24.1 replay (qa-0241-8a-2026-11-12.md), folded into 8b", () => 
   it("fail 2: the lot's order note and the walkthrough's first-truck step say the rules as they run", () => {
     expect(PENDING.lotOrderNote("Mar 28", true, true, 1)).toContain("handed over when leased truck 1 next stands idle");
     expect(PENDING.lotOrderNote("Mar 28", true, false, 1)).toContain("at the first day's end");
-    const own = walkSteps(GAME_CONFIG).find((x) => x.id === "own")!;
+    const own = walkSteps(GAME_RUN).find((x) => x.id === "own")!;
     const text = [own.brief, ...own.say, own.do].join(" ");
     expect(text).not.toMatch(/Buy the used one first|like new/);
-    const days = GAME_CONFIG.usedMarket.npcLot.deliveryDays;
+    const days = GAME_RUN.usedMarket.npcLot.deliveryDays;
     if (days !== null) expect(text).toContain(`ready ${days} days after you order it`);
-    if (GAME_CONFIG.equipmentFinance.purchase.collateral.enabled) expect(text).toContain("The lender reads the truck");
+    if (GAME_RUN.equipmentFinance.purchase.collateral.enabled) expect(text).toContain("The lender reads the truck");
   });
 
   it("fail 3: listing takes the driver off and the sheet says so; What now? sees the parked truck; off sale seats him back", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Sale Freight", "fleet", "LAX")!;
     const w = g.w;
     const truck = w.trucksByCompany.get(c.id)!.find((t) => !t.driverId)!;
@@ -249,7 +250,7 @@ describe("QA's 0.24.1 replay (qa-0241-8a-2026-11-12.md), folded into 8b", () => 
     expect(truck.status).toBe("parked");
     // The owner's truck parked too, so nothing else stands in front at tier 2.
     w.trucksByCompany.get(c.id)!.find((t) => t.id !== truck.id)!.status = "parked";
-    expect(nextAction(GAME_CONFIG, w, c)).toMatchObject({ rule: 2, kind: "driver", truckId: truck.id, parked: true, freeId: s.id });
+    expect(nextAction(GAME_RUN, w, c)).toMatchObject({ rule: 2, kind: "driver", truckId: truck.id, parked: true, freeId: s.id });
     // Off sale's seat back, as the page sends it (logic.ts seatBack): the driver in, then the truck on the road.
     // Its own driver first, by the crew the page listed it with; another free one at the hub only when he's gone.
     expect(freeDriverFor(w, c, truck, [s.id])?.id).toBe(s.id);
@@ -260,7 +261,7 @@ describe("QA's 0.24.1 replay (qa-0241-8a-2026-11-12.md), folded into 8b", () => 
   }, 120_000);
 
   it("item 5: an idle truck due home gets the home warning at its idle answer's rank", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Home Freight", "oo", "LAX")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
@@ -269,11 +270,11 @@ describe("QA's 0.24.1 replay (qa-0241-8a-2026-11-12.md), folded into 8b", () => 
     t.hub = away;
     t.place = placeOfHub(away);
     w.staff[t.driverId - 1]!.awayDays = 18;
-    expect(nextAction(GAME_CONFIG, w, c)).toMatchObject({ rule: 2, kind: "homeDue", truckId: t.id, days: 3 });
+    expect(nextAction(GAME_RUN, w, c)).toMatchObject({ rule: 2, kind: "homeDue", truckId: t.id, days: 3 });
   }, 60_000);
 
   it("item 8: a truck running empty is priced from its point on the leg, as the engine turns it", async () => {
-    const g = await TestGame.create();
+    const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Turn Freight", "oo", "DAL")!;
     const w = g.w;
     const t = w.trucksByCompany.get(c.id)![0]!;
