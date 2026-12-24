@@ -80,6 +80,7 @@ import { fdFull, hoursLabel, pct, profitNotRed, profitSigned, roundsToZero, TRAI
 import { BIDRAIL } from "./copy-bid.js";
 import { bidsNow, nextMoveHome, cashShareWords, cheapOutLossFd, CHEAP_OUT_MILES, emptyRunShown, homeRunPlan, hubWithState, limitsShown, lookLine, lookOnCash, nextThree, readyWait, placeWithState, reachAtRound, regionChoices, roundView, regionWords, rentWeekSaid, roundHH, runCounted, waitShown, wontWords, wouldBidOf, wouldBookOf } from "./limitsui.js";
 import { HAUL } from "./copy-haul.js";
+import { FIRST_LOAD } from "./copy-cockpit.js";
 import { backhaulShown, takeLine, underCause } from "./haulwords.js";
 import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
@@ -935,8 +936,25 @@ export function payingInReach(w: World, c: Company, t: Truck): number {
  * lost bid since the clock started (dispatcherLimits.ts lastLostBid), else when the dispatcher bids next. Null with the
  * limits off.
  */
+// Page batch P92, item 1: while the company's dispatcher waits for the owner's first load by hand (firstLoadHold), the card
+// leads with that (FIRST_LOAD.sitLead), then the reason as sitReason reads it without the home rule's run home, which
+// waits for the same first load (board.ts maybeReposition).
 export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   if (!limitsShown(w)) return null;
+  if (!firstLoadHold(w, t)) return sitReason(w, t, roundAt, true);
+  const rest = sitReason(w, t, roundAt, false);
+  return rest ? `${FIRST_LOAD.sitLead} ${rest}` : FIRST_LOAD.sitLead;
+}
+
+/**
+ * Page batch P92, item 1: whether the truck's company's dispatcher waits for the owner's first load by hand (truckSits.ts
+ * WhySits.hold "firstByHand": freeEntry.firstBidByHand, read for a truck with a reach), so it bids on nothing and books
+ * nothing for the truck until then.
+ */
+export const firstLoadHold = (w: World, t: Truck): boolean => whyOf(w, t).hold === "firstByHand";
+
+/** sitFigure's reason, in the engine's order; `homeRunFirst`: whether the home rule's run home is said first. */
+function sitReason(w: World, t: Truck, roundAt: number | undefined, homeRunFirst: boolean): string | null {
   const why = whyOf(w, t);
   const c = w.companies[t.companyId - 1]!;
   const trailer = TRAILER_NAME[t.trailer].toLowerCase();
@@ -945,7 +963,7 @@ export function sitFigure(w: World, t: Truck, roundAt?: number): string | null {
   const ans = wouldBidOf(w, c, t, roundAt);
   // Page batch P18, item 3: days off ordered and the truck idle outside the home radius: when the home rule runs it home
   // empty (limitsui.ts homeRunPlan), never that it sits.
-  const homeRun = homeRunPlan(w, c, t);
+  const homeRun = homeRunFirst ? homeRunPlan(w, c, t) : null;
   if (homeRun && !homeRun.job) return PENDING.sitHomeRun(whenAt(w, homeRun.runT), homeRun.mi, homeRun.fd);
   // Page batch P20, item 3: with Book now first, the next look for Book now comes before the round's bids: where it books a
   // load for the truck (limitsui.ts lookLine, board.ts dispatcherWouldBook), the card says that first.
@@ -1333,6 +1351,9 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   const floor = c.orders.find((o): o is FloorOrder => o.kind === "floor");
   if (bids) {
     // The dispatcher bids at the next round: no order change is the way out.
+  } else if (firstLoadHold(w, t)) {
+    // Page batch P92, item 1: the dispatcher waits for the owner's first load by hand, so no order change moves the truck
+    // until then; the card's first button is the board (ui/SitsUI.tsx SitWays).
   } else if (l && why.limit === "region") {
     const r0 = regionRadiusMi(w, c);
     const r = r0 === null ? undefined : regionChoices(w).find((x) => (x === null || x > r0) && placeEndsInRegionAt(w, c, t.place, l.destPlace, x));

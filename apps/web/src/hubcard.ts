@@ -1,4 +1,4 @@
-import { dayOf, EQUIPMENT, followFactor, followTrucksOn, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadGrade, type World } from "@lanes/engine";
+import { dayOf, EQUIPMENT, followByTrailerOn, followFactor, followTrucksOn, marketMood, garagingOf, homeCrowding, hubOpen, hubTheftRisk, localShare, planIndex, reloadGrade, type Company, type World } from "@lanes/engine";
 import type { Equipment } from "@lanes/config";
 import { hubs as HUBS } from "@lanes/data";
 import { starterBreakEven } from "./breakeven.js";
@@ -7,7 +7,8 @@ import { FIRST_HUBS } from "./game.js";
 import { HUB_CARD, SEASON, STARTERS, SECURITY } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
-import { fd, pct } from "./format.js";
+import { fd, pct, TRAILER_NAME } from "./format.js";
+import { HUB_TRAILER } from "./copy-cockpit.js";
 
 /**
  * A hub as the first entry shows it (specs/first-ten-minutes.md, S1, "The hub card"): every figure is one the engine
@@ -21,6 +22,12 @@ export interface HubFacts {
   young: string | null;
   /** The hub's own season line (seasonLine): its freight against its trucks. It leads, in a list's row and on the hub's page. */
   season: string;
+  /**
+   * Page batch P92, item 3: with freight.followTrucks.byTrailer on and a trailer other than the van read (cardTrailers), the
+   * season line for each trailer, labelled with its name (HUB_TRAILER.season), van first; `season` is then these joined.
+   * Absent where the card reads the van alone.
+   */
+  seasons?: string[];
   /**
    * The country's reading on its own line (moodLine), null while steady. Client batch 6 (QA): it sat in one paragraph with
    * the hub's line and read as a contradiction ("booming across the country" over "a little thin"); it reads rates, not freight.
@@ -51,28 +58,31 @@ export const shippersPost = (w: World, hub: number, eq: Equipment): number => (f
  * as it always was). It reads the board as it stands this round (the engine keeps no past boards to average over), so
  * near a cut point it can move round to round.
  */
-const measured = new WeakMap<World, { t: number; byHub: Map<number, number> }>();
-export function seasonMeasure(w: World, hub: number): number {
+// Page batch P92, item 3: `eq`, the trailer read (the van by default): its open loads, a starter with that trailer
+// (breakeven.ts starterBreakEven) and its own base freight and shippersPost. The van's is kept under the hub alone.
+const measured = new WeakMap<World, { t: number; byHub: Map<number | string, number> }>();
+const measureKey = (hub: number, eq: Equipment): number | string => (eq === "van" ? hub : `${hub}:${eq}`);
+export function seasonMeasure(w: World, hub: number, eq: Equipment = "van"): number {
   // Once per hub per game minute: the All hubs list reads every hub on every redraw.
   let memo = measured.get(w);
   if (!memo || memo.t !== w.t) measured.set(w, (memo = { t: w.t, byHub: new Map() }));
-  const hit = memo.byHub.get(hub);
+  const hit = memo.byHub.get(measureKey(hub, eq));
   if (hit !== undefined) return hit;
-  const x = measure(w, hub);
-  memo.byHub.set(hub, x);
+  const x = measure(w, hub, eq);
+  memo.byHub.set(measureKey(hub, eq), x);
   return x;
 }
-function measure(w: World, hub: number): number {
+function measure(w: World, hub: number, eq: Equipment): number {
   const m = w.cfg.ui.season.margin;
   let good = 0;
   for (const l of w.loads.values()) {
-    if (l.status !== "open" || l.equipment !== "van" || l.origin !== hub) continue;
-    if (l.ceiling / starterBreakEven(w, hub, l) - 1 >= m) good++;
+    if (l.status !== "open" || l.equipment !== eq || l.origin !== hub) continue;
+    if (l.ceiling / starterBreakEven(w, hub, l, eq) - 1 >= m) good++;
   }
   const f = w.cfg.freight;
   const totalWeight = w.net.hubs.reduce((a, h) => a + h.weight, 0);
   const h = w.net.hubs[hub]!;
-  const base = (f.baseLoadsPerRound * h.weight) / totalWeight * f.equipmentShare.van * h.imbalance.van * shippersPost(w, hub, "van");
+  const base = (f.baseLoadsPerRound * h.weight) / totalWeight * f.equipmentShare[eq] * h.imbalance[eq] * shippersPost(w, hub, eq);
   return base > 0 ? good / base : 0;
 }
 /**
@@ -80,18 +90,20 @@ function measure(w: World, hub: number): number {
  * round to round near a cut point. Kept in memory as the page sees rounds pass; it starts again on a reload.
  */
 const ROUNDS_KEPT = 4;
-const history = new WeakMap<World, Map<number, { round: number; value: number }[]>>();
+const history = new WeakMap<World, Map<number | string, { round: number; value: number }[]>>();
 keepNote("hubcard", history);
-export function seasonReading(w: World, hub: number): number {
+// Page batch P92, item 3: `eq` as seasonMeasure's; each trailer's readings are kept apart, the van's under the hub alone.
+export function seasonReading(w: World, hub: number, eq: Equipment = "van"): number {
   let byHub = history.get(w);
   if (!byHub) history.set(w, (byHub = new Map()));
-  const list = byHub.get(hub) ?? [];
+  const key = measureKey(hub, eq);
+  const list = byHub.get(key) ?? [];
   const round = Math.floor(w.t / (12 * 60));
-  const value = seasonMeasure(w, hub);
+  const value = seasonMeasure(w, hub, eq);
   if (list.length && list[list.length - 1]!.round === round) list[list.length - 1]!.value = value;
   else list.push({ round, value });
   while (list.length > ROUNDS_KEPT) list.shift();
-  byHub.set(hub, list);
+  byHub.set(key, list);
   return list.reduce((a, x) => a + x.value, 0) / list.length;
 }
 /** How many rounds' readings the rolling mean has for a hub so far. */
@@ -125,9 +137,10 @@ export const allThin = (w: World, hubs: readonly number[]): boolean => hubs.leng
 /** Whether every one of these hubs reads good or better (from ui.season.fineFrom): Julia's three, when each has freight to speak of. */
 export const allFine = (w: World, hubs: readonly number[]): boolean => hubs.length > 0 && hubs.every((i) => seasonReading(w, i) >= w.cfg.ui.season.fineFrom);
 
-export function seasonLine(w: World, hub: number): string {
+// Page batch P92, item 3: `eq` as seasonMeasure's.
+export function seasonLine(w: World, hub: number, eq: Equipment = "van"): string {
   const k = w.cfg.ui.season;
-  const x = seasonReading(w, hub);
+  const x = seasonReading(w, hub, eq);
   const month = monthName(dayOf(w.t, w.cfg));
   if (x < k.thinUnder) return SEASON.thin(month);
   if (x < k.fineFrom) return SEASON.littleThin(month);
@@ -179,8 +192,30 @@ export function marketLine(w: World, l: { dest: number; equipment: (typeof EQUIP
   return [PENDING.marketAt(w.net.hubs[l.dest]!.name), PENDING.marketValue(marketWord(ratio), ratio.toFixed(1))];
 }
 
-export function hubFacts(w: World, hub: number): HubFacts {
+/**
+ * Page batch P92, item 3: the trailers the hub card reads its season line for. With freight.followTrucks.byTrailer on, each
+ * trailer the company `c` runs (its trucks' trailers, retired trucks aside), in EQUIPMENT's order, van first; for a company
+ * with no truck, the trailer it would start with (Company.leaseTrailer, else the van); with no company, the van. With the
+ * switch off, the van.
+ */
+export function cardTrailers(w: World, c: Company | null): Equipment[] {
+  if (!followByTrailerOn(w) || !c) return ["van"];
+  const fleet = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired");
+  const runs = new Set<Equipment>(fleet.length ? fleet.map((t) => t.trailer) : [c.leaseTrailer ?? "van"]);
+  return EQUIPMENT.filter((e) => runs.has(e));
+}
+
+/** Page batch P92, item 3: the season line for each trailer read (cardTrailers), labelled; null where that is the van alone. */
+function seasonsFor(w: World, hub: number, c: Company | null): string[] | null {
+  const eqs = cardTrailers(w, c);
+  if (eqs.every((e) => e === "van")) return null;
+  return eqs.map((e) => HUB_TRAILER.season(TRAILER_NAME[e], seasonLine(w, hub, e)));
+}
+
+// Page batch P92, item 3: `c`, the company whose trailers the season line reads (cardTrailers); none by default.
+export function hubFacts(w: World, hub: number, c: Company | null = null): HubFacts {
   const h = w.net.hubs[hub]!;
+  const seasons = seasonsFor(w, hub, c);
   const van = EQUIPMENT.indexOf("van");
   let posted = 0;
   let rateSum = 0;
@@ -205,7 +240,8 @@ export function hubFacts(w: World, hub: number): HubFacts {
   return {
     name: h.name,
     character: STARTERS[h.id]?.character ?? null,
-    season: seasonLine(w, hub),
+    season: seasons ? seasons.join(" ") : seasonLine(w, hub),
+    ...(seasons ? { seasons } : {}),
     country: moodLine(w),
     young: youngMarketLine(w),
     freight: [

@@ -17,6 +17,7 @@ import {
   lendNowFd,
   contractOn,
   depositCredit,
+  leaseDepositFd,
   exitAccount,
   factoringLog,
   factoringRate,
@@ -37,7 +38,8 @@ import {
   type World,
 } from "@lanes/engine";
 import { newEquipmentTaxLive, newEquipmentTaxOn, newPartsOf, sourceParts, stockParts, type Action, type NewEquipmentTax, type NewParts, type Source } from "@lanes/engine";
-import { fd, fdFull, shortDate } from "./format.js";
+import { fd, fdFull, pct, shortDate } from "./format.js";
+import { HELD_BESIDE } from "./copy-cockpit.js";
 
 /**
  * Finance's figures (specs/finance.md), read from the rules without touching the world. The month of running one truck
@@ -78,6 +80,24 @@ export function monthOfCosts(w: World, c: Company): number {
 
 /** The lease deposit that counts toward the first truck. */
 export const leaseDeposit = (w: World, c: Company): number => depositCredit(w, c);
+
+/**
+ * Page batch P92, item 2: what is held toward the company's leased truck so far (solvency.ts leaseDepositFd: the deposit its
+ * NPC-leased truck holds), and the most the lease holds (that truck's Truck.depositDueFd), null where it sets none. Null
+ * while what is held rounds to no whole FD. The cash beside it is the ledger's balance alone (ui/TopBar.tsx, ui/panels/Money.tsx).
+ */
+export function heldTowardTruck(w: World, c: Company): { heldFd: number; dueFd: number | null } | null {
+  const held = leaseDepositFd(w, c);
+  if (!(Math.round(held) > 0)) return null;
+  const due = (w.trucksByCompany.get(c.id) ?? []).find((t) => t.lease === "npc")?.depositDueFd ?? 0;
+  return { heldFd: held, dueFd: Math.round(due) > 0 ? due : null };
+}
+
+/**
+ * Page batch P92, item 2: the help lines' word for it (HELD_BESIDE.how): the share of each leased settlement the lease holds
+ * (freeEntry.leases.byValue.escrowShareOfPay) and the most it holds, where the lease sets one.
+ */
+export const heldHow = (w: World, x: { dueFd: number | null }): string => HELD_BESIDE.how(pct(w.cfg.freeEntry.leases.byValue.escrowShareOfPay), x.dueFd === null ? null : fdFull(x.dueFd));
 
 /** The trailer hooked to a truck, at its value (truckValue counts it with the tractor); 0 without assets or a trailer. */
 const hookedTrailerFd = (w: World, t: Truck): number => {

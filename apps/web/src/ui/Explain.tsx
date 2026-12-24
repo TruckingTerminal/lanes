@@ -16,7 +16,7 @@ import { Julia } from "./Walkthrough.js";
 import { askWhatNow, openLoadOf } from "./WhatNow.js";
 import { figureAct } from "../figureact.js";
 import { BackButton } from "./Back.js";
-import { help } from "../helplines.js";
+import { help, type HelpKey } from "../helplines.js";
 
 /**
  * Help on every figure (specs/guidance.md section 2, guidance-ux.md section 3). A covered figure is a `Fig`: a dotted
@@ -24,9 +24,10 @@ import { help } from "../helplines.js";
  * screen; first the page's foot is padded by its height and the figure scrolled to the top, so the sheet never covers it
  * (U1), and the figure keeps an accent outline while it's open. Plain throughout: no joke in any of it.
  */
-export function Fig({ k, ctx = {}, label, children }: { k: string; ctx?: FigureCtx; label: string; children: ComponentChildren }): JSX.Element {
+// Page batch P92, item 2: `helpKey` and `helpArg`, a figure's own help line in place of explain.fig's (Money's held figure).
+export function Fig({ k, ctx = {}, label, children, helpKey, helpArg }: { k: string; ctx?: FigureCtx; label: string; children: ComponentChildren; helpKey?: HelpKey; helpArg?: string }): JSX.Element {
   return (
-    <button type="button" class="fig" data-explain={k} {...help("explain.fig", { arg: label })} onClick={(e) => openExplain(k, ctx, label, (e.currentTarget as HTMLElement).textContent ?? "", e.currentTarget as HTMLElement)}>
+    <button type="button" class="fig" data-explain={k} {...(helpKey ? help(helpKey, { arg: helpArg }) : help("explain.fig", { arg: label }))} onClick={(e) => openExplain(k, ctx, label, (e.currentTarget as HTMLElement).textContent ?? "", e.currentTarget as HTMLElement)}>
       {children}
     </button>
   );

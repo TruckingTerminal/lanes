@@ -134,7 +134,8 @@ function HubRow({ hub }: { hub: number }): JSX.Element {
       </button>
     );
   }
-  const f = hubFacts(w, hub);
+  // Page batch P92, item 3: the season line for the trailers the company in view runs (hubcard.ts cardTrailers).
+  const f = hubFacts(w, hub, S.game!.player);
   return (
     <button type="button" class="hubrow" {...help("hub.row", { arg: f.name })} onClick={() => go("card", hub)}>
       <b>{f.name}</b>
@@ -241,7 +242,8 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
       </div>
     );
   }
-  const f = hubFacts(w, hub);
+  // Page batch P92, item 3: the season line for the trailers the company in view runs (hubcard.ts cardTrailers).
+  const f = hubFacts(w, hub, S.game!.player);
   const group = (title: string, lines: string[]) => (
     <Card title={title}>
       {lines.map((l) => (
@@ -255,7 +257,15 @@ function HubCard({ hub }: { hub: number }): JSX.Element {
     <div class="stack hubcard-full">
       <NoteHead id="hub.card" title={f.name} level={2} />
       {f.character ? <p>{f.character}</p> : null}
-      <p class="muted">{f.season}</p>
+      {f.seasons ? (
+        f.seasons.map((l) => (
+          <p class="muted" key={l}>
+            {l}
+          </p>
+        ))
+      ) : (
+        <p class="muted">{f.season}</p>
+      )}
       {/* The country's reading on its own line, after the hub's own (client batch 6). */}
       {f.country ? <p class="muted small">{f.country}</p> : null}
       {f.young ? <p class="muted small">{f.young}</p> : null}

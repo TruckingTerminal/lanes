@@ -52,6 +52,7 @@ import { boardRows, profitOver, vetWall } from "./board.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { ARRIVAL, BROKERAGE, CASHNOW, DEBT, DISPATCHER, FEED, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
+import { FIRST_LOAD } from "./copy-cockpit.js";
 import { cashDipAhead, debtCountdown } from "./figures.js";
 import { RESERVE } from "./copy-reserve.js";
 import { reserveCloseNeed, reserveDebtLine, reserveNeed } from "./reserveui.js";
@@ -82,7 +83,7 @@ import { WINDOWS } from "./copy-windows.js";
 import { play } from "./sound.js";
 import { firstOrders, limitsShown, nextLookHH, nextThree, noticeFate, placeWithState, roundHH, wouldBidOf, wouldBookOf } from "./limitsui.js";
 import { askStopRuns, canStopRuns, openLimitsSheet, stopRunsTap } from "./ui/LimitsUI.js";
-import { afterHomeTap, bookableNow, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
+import { afterHomeTap, bookableNow, firstLoadHold, fixTap, homeDaysOf, homeTap, noLoadHours, runTap, satDue, SIT_FIGURE_HOURS, sitFigure, tenderTap, wallReachMi, type TapAsk } from "./sitsui.js";
 import { SitWays, TwoTap } from "./ui/SitsUI.js";
 import { pushResult } from "./bidresults.js";
 
@@ -733,12 +734,17 @@ function needsInView(fleet: boolean): Need[] {
     out.push({ key: `tired:${t.id}`, text: NEEDS.tired(d.owner ? "You" : d.name, d.awayDays), tab: "fleet", target: `[data-need="tired:${t.id}"]`, button: idle ? NEEDS.sendHome : NEEDS.sendHomeWhenIdle, run: (ev) => (idle ? sendHomePriced(t, ev) : act({ type: "send_home", truckId: t.id }, TRUCK.goingHomeToast, "truck:sendHome")), icon: "staff", tap: needTap(t, idle ? homeTap(w, c, t, "days", days) : afterHomeTap(w, c, t, "days", days)) });
   }
   // dispatcher.limits (ruling 3): a truck that has sat two days goes first, its line the sat card's title.
-  for (const t of fleet ? wallTrucks() : [])
-    out.push({ key: `wall:${t.id}`, text: satTruck(t) ? satTitle(t) : wallLine(t), tab: "fleet", target: `[data-need="wall:${t.id}"]`, button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
+  // Page batch P92, item 1: while the dispatcher waits for the owner's first load by hand (firstLoadNeed), the row says so
+  // and its button opens the load board for the truck.
+  for (const t of fleet ? wallTrucks() : []) {
+    const hold = firstLoadNeed(w, t);
+    out.push({ key: `wall:${t.id}`, text: hold?.text ?? (satTruck(t) ? satTitle(t) : wallLine(t)), tab: "fleet", target: `[data-need="wall:${t.id}"]`, button: hold?.button ?? NEEDS.waysOut, run: hold?.run ?? (() => waysOut(t)), icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
+  }
   const stuck = fleet ? stuckTrucks() : [];
   for (const t of trucks.filter((x) => stuck.includes(x))) {
-    const fix = idleFix(t);
-    out.push({ key: `idle:${t.id}`, text: satTruck(t) ? satTitle(t) : limitsShown(w) ? idleTitle(t) : NEEDS.idle(truckName(t), truckWhere(t), idleLabel(t)), tab: "fleet", target: `[data-need="idle:${t.id}"]`, button: fix.button, run: fix.run, icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
+    const hold = firstLoadNeed(w, t);
+    const fix = hold ?? idleFix(t);
+    out.push({ key: `idle:${t.id}`, text: satTruck(t) ? satTitle(t) : limitsShown(w) ? idleTitle(t) : NEEDS.idle(truckName(t), truckWhere(t), idleLabel(t)), tab: "fleet", target: `[data-need="idle:${t.id}"]`, button: fix.button, run: fix.run, icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}), ...(hold ? { text: hold.text } : {}) });
   }
   // Page batch P1, C2: a truck with a notice posted gets "Stop empty runs" beside its line's own button; a truck with a
   // notice and no line of its own here gets one, naming where and when it runs.
@@ -813,6 +819,16 @@ export function sendHomePriced(t: Truck, ev?: MouseEvent): void {
 
 /** labor.sendHomeWhileMoving: send_home on a moving truck sets the standing intent (off until the bump). */
 const sendHomeWhileMoving = (w: World): boolean => w.cfg.labor.sendHomeWhileMoving;
+
+/**
+ * Page batch P92, item 1: Needs you's row for a truck whose company's dispatcher waits for the owner's first load by hand
+ * (sitsui.ts firstLoadHold, read only where the company's own test, ordersWaitForHand, holds): the truck, where it waits and
+ * the desk's words (FIRST_LOAD.need), and the idle card's button to the load board for the truck (idleFix's). Null otherwise.
+ */
+function firstLoadNeed(w: World, t: Truck): { text: string; button: string; run: () => void } | null {
+  if (!ordersWaitForHand(w, ownerOf(t)) || !firstLoadHold(w, t)) return null;
+  return { text: FIRST_LOAD.need(truckName(t), placeWithState(w, t.place)), button: ARRIVAL.showBoard, run: () => goLoads(t.id) };
+}
 
 /** The one move for a truck stuck idle, as a button: the first fix its idle diagnosis gives. */
 function idleFix(t: Truck): { button: string; run: () => void } {

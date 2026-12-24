@@ -23,6 +23,8 @@ export const HELP_WORLD = {
   "top.speed.two": (s: string) => `${s}: the fastest there is. Months fly by; handy for seeing where a plan ends up.`,
   "top.speedPick": (s: string) => `The practice world's speed, now ${s}. Opens every speed by name, Pause first and biggest.`,
   "top.costChip": "Money just went out, and this says what for. Tap to open Money and see every line of it.",
+  // Page batch P92, item 2: what is held toward the leased truck, under the cash; its word is finance.ts heldHow.
+  "top.held": (how: string) => `Opens Money. Your own money, held toward your truck: ${how}. Not a fee.`,
 
   // --- The nav tabs and the phone's sheet (ui/Rack.tsx, ui/Shell.tsx) ------------------------------------------------
   "nav.fleet": (t: string) => `Opens ${t}: your trucks, your drivers and what each one is up to right now. Home base.`,

@@ -8,7 +8,10 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { companyAccount, type Company } from "@lanes/engine";
 import { cls, fdFull, hhmm, shortDate, weekday } from "../format.js";
-import { BROKERAGE, FIRST_ENTRY, NEEDS } from "../copy.js";
+import { BROKERAGE, CHIP, FIRST_ENTRY, NEEDS } from "../copy.js";
+import { HELD_BESIDE } from "../copy-cockpit.js";
+import { PAYDAY } from "../copy-payday.js";
+import { heldHow, heldTowardTruck } from "../finance.js";
 import { PENDING } from "../copy-pending.js";
 import { hasTwo, kindInView, switchCompany, type CompanyKind } from "../companies.js";
 import { H } from "../handlers.js";
@@ -46,6 +49,9 @@ export function TopBar(): JSX.Element {
   const w = g.w;
   const c = g.player;
   const bal = c ? w.ledger.balance(companyAccount(c.id)) : 0;
+  // Page batch P92, item 2: what is held toward the company's leased truck, under the cash while any is held (finance.ts
+  // heldTowardTruck); the cash figure itself is unchanged.
+  const held = c ? heldTowardTruck(w, c) : null;
   const needs = waiting();
   // Before a company (S1): the date, the clock and the next round, and nothing that belongs to a company yet.
   if (choosing()) {
@@ -71,9 +77,16 @@ export function TopBar(): JSX.Element {
       ) : null}
       <Clock />
       {c ? (
-        <span class="cashwrap">
+        <span class={held ? "cashwrap withheld" : "cashwrap"}>
           {/* The figure has a fixed box (rule 4.1) and swaps in place; the glow happens behind it, the chip under it. */}
           <span class={cls("cash num", bal < 0 && "bad")} style={{ minWidth: "9ch" }}>{fdFull(bal)}<span class={cls(Math.abs(bal) >= 1e6 && "laptop-only")}> FD</span></span>
+          {held ? (
+            // The profit chip's short words on a phone, the pay card's on a laptop; a tap opens Money.
+            <button type="button" class="cashheld num" aria-label={HELD_BESIDE.aria(CHIP.heldRow, fdFull(held.heldFd))} {...help("top.held", { arg: heldHow(w, held) })} onClick={() => setTab("money")}>
+              <span class="phone-only">{CHIP.held(fdFull(held.heldFd))}</span>
+              <span class="laptop-only">{PAYDAY.held(`${fdFull(held.heldFd)} FD`)}</span>
+            </button>
+          ) : null}
           <CostChip />
         </span>
       ) : choosing() ? null : <Badge>Watching</Badge>}

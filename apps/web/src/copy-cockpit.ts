@@ -102,3 +102,29 @@ export const PLAN = {
   /** The marks inside a block, under the line of the one tapped. */
   key: "Stripes are rest, dots a wait at a dock, slants empty miles.",
 };
+
+/**
+ * Page batch P92, item 1: while the company's dispatcher waits for the owner's first load by hand (truckSits.ts WhySits.hold,
+ * freeEntry.firstBidByHand), the sat and wall cards' lead (sitsui.ts sitFigure) and Needs you's row for the truck (logic.tsx
+ * needsInView), in the desk's own words for it (DESK.firstByHand). Its button is the idle card's (copy.ts ARRIVAL.showBoard).
+ */
+export const FIRST_LOAD = {
+  sitLead: "Your first load is your call: your dispatcher waits for you to book or bid on it yourself, then takes it from there. It's only polite.",
+  need: (truck: string, where: string) => `${truck} waits at ${where} · ${DESK.firstByHand}`,
+};
+
+/**
+ * Page batch P92, item 2: what is held toward the company's leased truck, beside its cash (ui/TopBar.tsx, ui/panels/Money.tsx),
+ * in the pay card's and the profit chip's words (copy-payday.ts PAYDAY.held, copy.ts CHIP.held and CHIP.heldRow).
+ */
+export const HELD_BESIDE = {
+  /** The share of each settlement it takes, and the most it holds where the lease sets one: the help lines' word. */
+  how: (share: string, upTo: string | null) => `${share} of each leased settlement${upTo ? `, until it holds ${upTo} FD` : ""}`,
+  /** The figure's name for a screen reader. */
+  aria: (row: string, fd: string) => `${row}: ${fd} FD`,
+};
+
+/** Page batch P92, item 3: the hub card's season line for one trailer, with the switch freight.followTrucks.byTrailer on. */
+export const HUB_TRAILER = {
+  season: (trailer: string, line: string) => `${trailer}: ${line}`,
+};

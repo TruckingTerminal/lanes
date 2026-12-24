@@ -1,3 +1,4 @@
+import type { Equipment } from "@lanes/config";
 import { PLACE_OF_HUB } from "@lanes/data";
 import { placeMiles, placeToll, trueBreakEven as engineTrueBreakEven, type Load, type TruckSpec, type World } from "@lanes/engine";
 
@@ -27,9 +28,13 @@ export function newOwnerDispatch(w: World): { foresightDays: number; reloadWeigh
  */
 export const STARTER_TRUCK: TruckSpec = { tier: "workhorse", trailer: "van", lease: "npc", odometer: 0, milesSinceRebuild: 0, insuranceMult: 0 };
 
-/** A starter's break-even on a load, the truck standing at the hub. */
-export function starterBreakEven(w: World, hub: number, load: Load): number {
+/**
+ * A starter's break-even on a load, the truck standing at the hub. Page batch P92, item 3: `trailer`, the starter's trailer
+ * (STARTER_TRUCK with that trailer; the dry van by default).
+ */
+export function starterBreakEven(w: World, hub: number, load: Load, trailer: Equipment = "van"): number {
   const at = PLACE_OF_HUB[hub]!;
   const d = newOwnerDispatch(w);
-  return trueBreakEven(w, STARTER_TRUCK, load, placeMiles(w, at, load.originPlace), placeToll(w, at, load.originPlace), d.foresightDays, d.reloadWeight);
+  const truck = trailer === STARTER_TRUCK.trailer ? STARTER_TRUCK : { ...STARTER_TRUCK, trailer };
+  return trueBreakEven(w, truck, load, placeMiles(w, at, load.originPlace), placeToll(w, at, load.originPlace), d.foresightDays, d.reloadWeight);
 }

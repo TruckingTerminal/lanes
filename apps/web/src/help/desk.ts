@@ -221,6 +221,8 @@ export const HELP_DESK = {
   "money.reserveShort": "Withdraws what your cash is short from the Reserve. It lands in cash the next day.",
   "money.lastMonth": "Opens last month's report: what came in, what went out, and what was left.",
   "money.cashFold": "Opens your cash in detail: its trend, what's held toward your own truck, the Reserve and your cushion.",
+  // Page batch P92, item 2: the same figure under the cash on Money; its word is finance.ts heldHow.
+  "money.heldBeside": (how: string) => `Opens how it's worked out. Your own money, held toward your truck: ${how}. Not a fee.`,
   "money.reserveLink": "Opens the Reserve below: money set aside, apart from your everyday cash.",
   "money.owedFold": "Opens what you're owed: each invoice, the day it pays, and the choice to cash it early for a fee.",
   "money.weekFold": "Opens this week's bills, row by row, with the day the weekly check charges them.",

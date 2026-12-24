@@ -16,7 +16,8 @@ import { GUIDE_LABEL } from "../../copy.js";
 import { iuliiaFirst } from "../../iuliia.js";
 import { GAME_CONFIG } from "../../game.js";
 import { act, bumpData, feed, markKey, me, S, setTab, truckNo, useData } from "../../state.js";
-import { loanRows } from "../../finance.js";
+import { heldHow, heldTowardTruck, loanRows } from "../../finance.js";
+import { PAYDAY } from "../../copy-payday.js";
 import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
 import { help } from "../../helplines.js";
@@ -356,6 +357,9 @@ export function Money(): JSX.Element {
   const cashHist = feed().history.map((h) => h.cash);
   // The hold toward the player's own truck (row 2): its total under Cash, with a note on the first visit that shows it.
   const held = depositCredit(w, c);
+  // Page batch P92, item 2: what is held toward the leased truck so far, under the cash while any is held (finance.ts
+  // heldTowardTruck); the cash figure itself is unchanged.
+  const beside = heldTowardTruck(w, c);
   // The Reserve (UX next-screens §3.8): open as a card when it holds FD, something is settling or cash is over the free
   // line; otherwise a fold at the foot. The director's §15: the debt line reads what the engine's check reads.
   const rv = reserveCard(w, c);
@@ -455,6 +459,13 @@ export function Money(): JSX.Element {
         <p class={cls("bigcash", bal < 0 && "bad")}>
           <Fig k="money.cash" label={MONEY.cash}>{fdFull(bal)} FD</Fig>
         </p>
+        {beside ? (
+          <p class="small cashheldline">
+            <Fig k="truck.leaseDeposit" label={MONEY.held} helpKey="money.heldBeside" helpArg={heldHow(w, beside)}>
+              {PAYDAY.held(`${fdFull(beside.heldFd)} FD`)}
+            </Fig>
+          </p>
+        ) : null}
         <p class="small duenext">{due.fd >= 0.5 ? MONEY_NOW.due(fdFull(due.fd), due.what, weekdayDate(due.day)) : MONEY_NOW.nothingDue(weekdayDate(bills.day))}</p>
         {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} /> : null}
         <PotLine c={c} />
