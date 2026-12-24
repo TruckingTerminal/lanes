@@ -19,7 +19,9 @@ export const FLOOR_AND_BID = lesson({
   minutes: 4,
   wiki: "standing-orders",
   steps: [
-    say("The floor is the most important number on your dispatcher's card. Too high and your trucks sit while the bills come in; too low and they run hard for very little. Your dispatcher never takes a load under it, whatever happens.", { mood: "wave" }),
+    // dispatcher.backhaul: with the cheap way out ticked, the backhaul rule may take a load under the truck's floor
+    // (standingOrders.ts backhaulOn, backhaulFloorOf); without the rule the cheap way out only eases the floor itself.
+    say((x) => `The floor is the most important number on your dispatcher's card. Too high and your trucks sit while the bills come in; too low and they run hard for very little. ${x.cfg.dispatcher.backhaul?.enabled === true ? "Your dispatcher takes no load under it, unless you allow the cheap way out." : "Your dispatcher never takes a load under it, whatever happens."}`, { mood: "wave" }),
     show("desk.floor", "How picky: this figure is your floor, as a margin over break-even. Break-even is this truck's cost to haul a load, the empty miles to its pickup counted. At +10, a load must pay a tenth more than it costs.", {
       open: go.to("desk.floor"),
       notHere: (x) => `The floor lives on your dispatcher's card, under your trucks on the Truck tab. It isn't drawn yet.${desk(x)} Until then the card shows only its switch.`,
@@ -31,7 +33,7 @@ export const FLOOR_AND_BID = lesson({
     say(
       (x) => {
         const k = x.cfg.bookNow.desperation;
-        return `A floor that never moved would strand a truck in a quiet town. So it eases: with no load, the margin shrinks and is gone after ${k.idleHours} hours. A driver over ${k.awayAfterDays} days from home eases it too. At home it eases only ${k.atHomeMult === 0.5 ? "half" : fig.pct(k.atHomeMult)} as far. ${x.cfg.dispatcher.limits.enabled ? (x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays ? "It stops at break-even, or at a load's cash cost for a truck you drive, unless you allow the cheap way out." : "It stops at break-even, unless you allow the cheap way out.") : "A truck headed for a busier market may go a little under break-even."}`;
+        return `A fixed floor strands trucks in quiet towns, so it eases. With no load, the margin is gone after ${k.idleHours} hours; a driver over ${k.awayAfterDays} days from home eases it too; at home it eases ${k.atHomeMult === 0.5 ? "half" : fig.pct(k.atHomeMult)} as far. ${x.cfg.dispatcher.limits.enabled ? (x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays ? "It stops at break-even, or a load's cash cost for a truck you drive, unless you allow the cheap way out." : "It stops at break-even, unless you allow the cheap way out.") : "A truck headed for a busier market may go a little under break-even."}`;
       },
       {
         picture: timeline(

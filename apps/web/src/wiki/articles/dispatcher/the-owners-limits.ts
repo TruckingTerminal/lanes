@@ -90,7 +90,7 @@ export default (cfg: EconomyConfig) => {
         : p(`In a world where these limits are switched off, a person's dispatcher prices loads by its own reading, with a dispatcher's usual small mistakes, and none of the rules below apply.`),
       h2("The rules at a glance"),
       steps([
-        `<b>Price on the card's break-even, never under your floor.</b> The dispatcher uses exactly the ${term("break-even")} the load card shows, and adds your margin on top.`,
+        `<b>Price on the card's break-even, never under your floor.</b> The dispatcher uses exactly the ${term("break-even")} the load card shows, and adds your margin on top.${cashFloor && drawStays ? ` A truck you drive yourself that has sat moves to the load's cash cost (the cash floor, below).` : ""}${bhOn ? ` The cheap way out, if you tick it, is the one way under the floor (below).` : ""}`,
         `<b>Reach.</b> It sends a truck empty to a pickup only as far as you allow, a little further the longer the truck has had no load.`,
         `<b>Home region.</b> It takes a load only if the load ends inside your ${term("home-region", "home region")}, or nearer home than where the truck starts.`,
         `<b>You first.</b> While you have a bid of your own on a truck, the dispatcher leaves that truck alone.`,

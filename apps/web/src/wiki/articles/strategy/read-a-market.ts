@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
+import { mapTrucksSaid } from "../../../copy.js";
 import { article, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, steps, table, term } from "../../kit.js";
 
 /**
@@ -99,7 +100,7 @@ export default (cfg: EconomyConfig) => {
         ? p(`How much freight the shippers post follows the trucks at work in the world. The target is ${num(ft.perTruckDay, 1)} loads a day for each truck counted, swung ${pct(ft.cycleAmp)} either way over a ${num(ft.cycleDays)}-day cycle but never past ${num(ft.band[1], 2)}, so it runs from ${num(ftLo, 2)} to ${num(ftHi, 2)}. The shippers move toward it slowly, by roughly ${pct(ft.growthCapPerMonth)} a month at most, and however few trucks there are, they post at least about ${num(ft.minLoadsDay)} loads a day across the open cities before the seasons. More trucks working means more freight, but not at once.`)
         : "",
       om.enabled
-        ? p(`Not every city is open. The world opens with ${om.start.length} cities, ${om.start.map((id) => hubs.find((h) => h.id === id)?.name ?? id).join(", ")}; a closed city posts no shipper freight, receives none, and takes no new company. When the open cities average more than ${num(om.trucksPerHub)} trucks at work over ${num(om.windowDays)} days, the nearest closed city by road opens, and its loads arrive at once.`)
+        ? p(`Not every city is open. The world opens with ${om.start.length} cities, ${om.start.map((id) => hubs.find((h) => h.id === id)?.name ?? id).join(", ")}; a closed city posts no shipper freight, receives none, and takes no new company. When the open cities average more than ${mapTrucksSaid(cfg, "trucks at work")} over ${num(om.windowDays)} days, the nearest closed city by road opens, and its loads arrive at once.`)
         : "",
 
       h2("Putting it together", "together"),

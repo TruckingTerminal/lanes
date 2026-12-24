@@ -92,6 +92,16 @@ async function testWorld(): Promise<{ g: TestGame; c: Company }> {
   }
   return world;
 }
+/** A test world on the live config (a world of people's companies), a company joined at a starter the map has opened. */
+let liveWorld: { g: TestGame; c: Company } | null = null;
+async function testWorldLive(): Promise<{ g: TestGame; c: Company }> {
+  if (!liveWorld) {
+    const g = await TestGame.create(undefined, undefined, 7_142, GAME_CONFIG);
+    const home = GAME_CONFIG.freight.openMap.start[0]!;
+    liveWorld = { g, c: g.join("Mesa Lantern Freight", "oo", home)! };
+  }
+  return liveWorld;
+}
 const NO_WORLD: Ctx = { cfg: GAME_CONFIG, w: null, c: null, live: false };
 
 const mem = new Map<string, string>();
@@ -109,8 +119,18 @@ afterEach(() => {
 describe("the school's lessons", () => {
   it("every lesson passes its guards, with a world and with none", async () => {
     const { g, c } = await testWorld();
-    // The rules of a world of the game's companies (gamerun.ts), with no world and with one of its worlds.
-    const xs: Ctx[] = [{ ...NO_WORLD, cfg: GAME_RUN }, { cfg: GAME_RUN, w: g.w, c, live: false }, { cfg: GAME_RUN, w: g.w, c, live: true }];
+    const live = await testWorldLive();
+    expect(live.c, "a company joins at an open starter on the live config").toBeTruthy();
+    // The rules of a world of the game's companies (gamerun.ts), with no world and with one of its worlds; and the live
+    // config (a world of people's companies), with no world and with one of its test worlds.
+    const xs: Ctx[] = [
+      { ...NO_WORLD, cfg: GAME_RUN },
+      { cfg: GAME_RUN, w: g.w, c, live: false },
+      { cfg: GAME_RUN, w: g.w, c, live: true },
+      NO_WORLD,
+      { cfg: GAME_CONFIG, w: live.g.w, c: live.c, live: false },
+      { cfg: GAME_CONFIG, w: live.g.w, c: live.c, live: true },
+    ];
     const faults = COURSES.flatMap((co) => co.lessons.flatMap((l) => lessonFaults(l, co, xs)));
     expect(faults).toEqual([]);
   });

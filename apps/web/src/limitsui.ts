@@ -1438,9 +1438,15 @@ export const hubWithState = (w: World, hub: number): string => placeWithState(w,
 
 /**
  * Page batch P91: for a log line's cash figure, "part" where the truck's lease holds a share of each load's pay toward the
- * owner's own truck now (board.ts leaseHold); the entry keeps no held figure, so the line names none. Null otherwise.
+ * owner's own truck now (board.ts leaseHold) and the entry keeps no held figure. Null otherwise.
  */
 const heldNow = (w: World, t: Truck | undefined): "part" | null => (t && leaseHold(w, t, 1) > 0 ? "part" : null);
+/**
+ * What a log line names as held toward the owner's own truck on a load the backhaul rule took: the mark's own figure
+ * (BackhaulMark.heldFd, what the lease held of that load's pay at the rate taken), in whole FD, where the mark carries one;
+ * else, for a mark written before it was kept, heldNow's "part".
+ */
+const heldOfMark = (w: World, t: Truck | undefined, m: BackhaulMark): number | "part" | null => (m.heldFd !== undefined ? Math.round(m.heldFd) : heldNow(w, t));
 
 /**
  * One line of the log in words, or null for the owner's own booking (not the dispatcher's). The director's ruling 2 of
@@ -1505,15 +1511,15 @@ export function didLine(w: World, c: Company, e: DispatchLogEntry): string | nul
     // (the entry's raisedToBookNow) says the Book now set it (didOverFloorRaised).
     const overFloor = e.result === "lost" && e.atFloor === false && e.lostTo !== undefined && e.lostTo.rate < e.rate - 0.005;
     // Page batch P90: a won bid the backhaul rule took (the entry's mark), as a cheap way out with its figures.
-    // Page batch P91: with "part of its pay held toward your own truck" where the truck's lease holds a share (heldNow).
-    const cheap = e.result === "won" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true, heldNow(w, t)) ?? "") : "";
+    // Page batch P91: with what of its pay is held toward your own truck: the mark's figure where it keeps one, else "part" (heldOfMark).
+    const cheap = e.result === "won" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true, heldOfMark(w, t, e.backhaul)) ?? "") : "";
     // Page batch P91: a lost bid the rule priced at its least (atFloor on a marked entry) says so, never "your floor".
     return withCheap(PENDING.didBid(when, no, lane(e), e.rate.toFixed(2), result, empty), cheap) + (underbid ? (e.backhaul && backhaulShown(w) ? HAUL.didAtLeast : PENDING.didAtFloor) : overFloor ? (e.raisedToBookNow === true ? PENDING.didOverFloorRaised : e.price ? PENDING.didOverFloor(e.price.mode === "clearsNear") : PENDING.didOverFloorPlain) : "");
   }
   // Page batch P20, item 4: a booking at Book now with the Book now and the floor it cleared, from the entry.
   // Page batch P24, item 1: with the entry's wait for a load ready on a later day (readyWaitPerMile).
   // Page batch P90: a booking the backhaul rule made (the entry's mark), as a cheap way out with its figures.
-  const cheapBook = e.kind === "book" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true, heldNow(w, t)) ?? "") : "";
+  const cheapBook = e.kind === "book" && e.backhaul ? (backhaulLine(w, e.backhaul, e.rate, true, heldOfMark(w, t, e.backhaul)) ?? "") : "";
   // Page batch P91: a booking the rule made (its mark) was under the truck's own floor for the load, the mark's ordinary
   // floor, never "clearing your floor" at the rule's least (the entry's floorRate); a Book now at or over that floor (a
   // Book now order's margin or the wait held it) names no figure.

@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, days, fd, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, steps, table, term } from "../../kit.js";
+import { article, days, fd, fromZero, h2, h3, hours, inLanes, julia, link, list, num, p, pct, steps, table, term } from "../../kit.js";
 
 /**
  * S1: where a careful owner does better than the dispatcher, inside the rules. The dispatcher's sight is its team's
@@ -33,6 +33,12 @@ export default (cfg: EconomyConfig) => {
     return v;
   };
   const lim = cfg.dispatcher.limits.enabled;
+  // dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, is priced on the load's cash cost
+  // once it has had no load for bookNow.desperation.idleHours (standingOrders.ts dispatcherFloorBasis). dispatcher.backhaul:
+  // with the cheap way out ticked, a truck with no load in hand or booked, when no load in reach clears its floor, may take
+  // one under it toward a market where it should wait less (standingOrders.ts backhaulOn, backhaulFloorOf).
+  const cashFloor = lim && cfg.dispatcher.limits.cashFloor?.enabled === true && cfg.labor.owner.drawStays;
+  const bhOn = cfg.dispatcher.backhaul?.enabled === true;
   const humansOnly = cfg.population.humansOnly.enabled;
   const m = cfg.labor.managers;
   const [pay0, pay1] = D.payPerWeek;
@@ -58,7 +64,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>It never misses a round.</b> Every round, every day, and the looks between them. You can't match that awake.`,
         lim
-          ? `<b>Its arithmetic is exact.</b> It prices on the same ${term("break-even")} the load card shows. No mistakes, no rounding in its favour or yours.`
+          ? `<b>Its arithmetic is exact.</b> It prices on the same ${term("break-even")} the load card shows${cashFloor ? `, or, for a truck you drive yourself that has had no load for ${hours(cfg.bookNow.desperation.idleHours)}, on the load's cash cost (${link("the-owners-limits", "the cash floor", "cash-floor")})` : ""}. No mistakes, no rounding in its favour or yours.`
           : `<b>Its arithmetic is close.</b> It prices on its own read of each load's costs, with a dispatcher's small mistakes.`,
         `<b>It keeps your limits.</b> Every one, every time (${link("the-owners-limits")}).`,
         `<b>It writes everything down.</b> The log tells you what happened while you were away.`,
@@ -83,7 +89,7 @@ export default (cfg: EconomyConfig) => {
       p(`Your limits are walls to the dispatcher. That's what makes it safe to leave alone, and it's also what costs it money now and then:`),
       list([
         `A load that ends just outside your home region, into a market about to get busy: passed over.`,
-        `A load that pays a little under your floor but leaves the truck exactly where you want it tomorrow: passed over.`,
+        `A load that pays a little under your floor but leaves the truck exactly where you want it tomorrow: passed over${bhOn ? `, unless you've ticked the cheap way out, nothing in reach pays the floor and the load ends where the truck should wait less for the next one` : ""}.`,
         `A pickup a few miles past its reach: not even seen.`,
       ]),
       p(`You can take any of those by hand; your own bookings answer to no limit. The call slip exists to put exactly this choice in front of you: a load past a limit that pays clearly more than what the dispatcher will do (${link("the-dispatcher-at-work", "Your call", "your-call")}).`),
@@ -93,7 +99,7 @@ export default (cfg: EconomyConfig) => {
       p(`You can. A careful owner spreads trucks over markets, plans a route of loads that ends at home when the driver is due, and moves a truck toward a city before its season turns.`),
 
       h2("Book or bid", "book-or-bid"),
-      p(`At a round the dispatcher bids by your bid rule, never under your floor, on the loads it ranks best${cfg.dispatcher.limits.bookNowFirst?.enabled ? `, never under Book now` : ""}. Whether a load is worth the certainty of booking it now, or worth the chance of earning more at the round, is a judgement about that load and that truck, and the dispatcher's only rule is the order you gave it. You can look at who else is near the pickup, how many loads are posted, and how badly this truck needs this load (${link("price-a-bid")}).`),
+      p(`At a round the dispatcher bids by your bid rule, never under your floor${bhOn ? ` (bar the cheap way out, if you tick it)` : ""}, on the loads it ranks best${cfg.dispatcher.limits.bookNowFirst?.enabled ? `, never under Book now` : ""}. Whether a load is worth the certainty of booking it now, or worth the chance of earning more at the round, is a judgement about that load and that truck, and the dispatcher's only rule is the order you gave it. You can look at who else is near the pickup, how many loads are posted, and how badly this truck needs this load (${link("price-a-bid")}).`),
 
       h2("The span", "the-span"),
       p(`You are your own first dispatcher, with a ${term("span")} of ${num(span)} trucks. Past that, unless you hire, some trucks are passed over at each round by chance. A hired dispatcher costs ${fd(pay0)} to ${fd(pay1)} a week for a full span, billed for the trucks it actually runs (${link("dispatchers")}). Or work those trucks by hand: your hand is never skipped.`),

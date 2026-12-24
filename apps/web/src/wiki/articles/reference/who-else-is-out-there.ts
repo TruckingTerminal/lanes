@@ -1,7 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { POPULATION } from "../../../game.js";
-import { standInsArrive } from "../../../copy.js";
+import { mapTrucksSaid, standInsArrive } from "../../../copy.js";
 import { article, days, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
 
@@ -97,7 +97,7 @@ export default (cfg: EconomyConfig) => {
     ? [
         h2("Where they are"),
         p(
-          `Not every city is open. The world starts with ${joinList(openCities)}. A closed city ships and receives no freight from the game's shippers, offers no contracts, and nobody is based or buys anything there. When the open cities average more than ${num(om.trucksPerHub)} ${sw.workingTrucks ? "trucks at work" : "trucks"} each for ${days(om.windowDays)}, the closed city nearest by road opens. ${link("the-map-opens-city-by-city")} explains the order.`,
+          `Not every city is open. The world starts with ${joinList(openCities)}. A closed city ships and receives no freight from the game's shippers, offers no contracts, and nobody is based or buys anything there. When the open cities average more than ${mapTrucksSaid(cfg, sw.workingTrucks ? "trucks at work" : "trucks")} each for ${days(om.windowDays)}, the closed city nearest by road opens. ${link("the-map-opens-city-by-city")} explains the order.`,
         ),
       ]
     : [

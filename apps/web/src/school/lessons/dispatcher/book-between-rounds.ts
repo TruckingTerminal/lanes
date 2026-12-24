@@ -8,6 +8,8 @@ import { ask, fig, flow, go, lesson, right, say, show, wrong, type Ctx } from ".
  */
 const first = (x: Ctx): boolean => x.cfg.dispatcher.limits.enabled && x.cfg.dispatcher.limits.bookNowFirst?.enabled === true;
 const rounds = (x: Ctx): string => x.cfg.time.boardRoundHours.map((h) => fig.hour(h)).join(" and ");
+/** dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, moves to a floor on the load's cash cost once it has sat (standingOrders.ts dispatcherFloorBasis). */
+const cashOn = (x: Ctx): boolean => x.cfg.dispatcher.limits.enabled && x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays;
 const desk = (x: Ctx): string => (x.cfg.freeEntry.firstBidByHand ? " A one-truck company's card opens up after its first load by hand." : "");
 
 export const BOOK_BETWEEN_ROUNDS = lesson({
@@ -33,7 +35,7 @@ export const BOOK_BETWEEN_ROUNDS = lesson({
     }),
     say(
       (x) =>
-        `Both ride on your floor, and the floor eases as a truck goes without a load: away from home, to break-even after ${x.cfg.bookNow.desperation.idleHours} hours. So a Book now load the dispatcher passed at breakfast may book by supper, all on its own. That's the order doing its job, not a change of heart.`,
+        `Both ride on your floor, and the floor eases as a truck goes without a load: away from home, to break-even after ${x.cfg.bookNow.desperation.idleHours} hours${cashOn(x) ? ", or a load's cash cost for a truck you drive" : ""}. So a Book now load passed at breakfast may book by supper, on its own. That's the order working, not a change of heart.`,
     ),
     say((x) => (first(x) ? "Let it bid starts you with this ticked, at zero over your floor. And one promise either way: the dispatcher never bids under a load's Book now price. If a load pays that much on the spot, asking less at the round would only hand money away." : "Ticked or not, the round's bids stay as they were. This order only adds bookings between rounds."), { mood: "laugh" }),
     ask("Your bids keep losing to carriers who booked the load before the round. What helps most?", [

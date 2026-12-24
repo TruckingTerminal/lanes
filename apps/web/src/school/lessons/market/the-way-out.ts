@@ -99,7 +99,7 @@ export const THE_WAY_OUT = lesson({
     ),
     say((x) =>
       cashOn(x)
-        ? `One more rule in this world: a truck you drive yourself, once it has had no load for ${fig.n(x.cfg.bookNow.desperation.idleHours)} hours, is priced on the load's cash cost: fuel${x.cfg.costs.fuelTax.enabled ? " and its tax" : ""}, upkeep, repairs and tolls. Your own pay and the week's insurance are left out, so it takes any load that adds cash. Once it books, it's back on the card's break-even.`
+        ? `One more rule here: a truck you drive yourself, after ${fig.n(x.cfg.bookNow.desperation.idleHours)} hours with no load, is priced on the load's cash cost: fuel${x.cfg.costs.fuelTax.enabled ? " and its tax" : ""}, upkeep, repairs and tolls. Your own pay and the week's insurance are left out, so it takes any load that adds cash. Once it books, it's back on the card's break-even.`
         : "Your dispatcher prices every truck on the load card's break-even: fuel, the driver's pay, upkeep, insurance's share, repairs and tolls, over the miles to the pickup, the load and part of the empty run after. That's why a backhaul can look like a loss on the card and still put cash in the bank.",
     ),
     say(

@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { mapTrucksSaid } from "../../../copy.js";
 import { article, days, fd, h2, h3, inLanes, julia, link, list, num, p, table, term, timeline } from "../../kit.js";
 
 /** The open cities' names, for the starting cities freight.openMap names (ids otherwise). */
@@ -87,7 +88,7 @@ export default (cfg: EconomyConfig) => {
         ? [
             h3("Cities that open with the trucks"),
             p(
-              `The map opens too, one city at a time, starting with ${and(om.start.map((id) => CITY[id] ?? id))}. A new city opens once the trucks in the open ones have averaged more than ${num(om.trucksPerHub)} each for ${days(om.windowDays)}, and it stays open. Until then it posts no freight and nothing can be bought there. ${link("the-map-opens-city-by-city", "The map opens city by city")} explains.`,
+              `The map opens too, one city at a time, starting with ${and(om.start.map((id) => CITY[id] ?? id))}. A new city opens once the trucks in the open ones have averaged more than ${mapTrucksSaid(cfg, "trucks")} each for ${days(om.windowDays)}, and it stays open. Until then it posts no freight and nothing can be bought there. ${link("the-map-opens-city-by-city", "The map opens city by city")} explains.`,
             ),
           ]
         : []),

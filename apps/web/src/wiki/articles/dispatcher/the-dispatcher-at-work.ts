@@ -17,6 +17,12 @@ export default (cfg: EconomyConfig) => {
   const bestWin = lim.enabled && lim.bestWin;
   const humansOnly = cfg.population.humansOnly.enabled;
   const ahead = lim.readyAheadDays ?? 0;
+  // dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, is priced on the load's cash cost
+  // once it has had no load for bookNow.desperation.idleHours (standingOrders.ts dispatcherFloorBasis, basisFloor).
+  // dispatcher.backhaul: with the cheap way out ticked, a truck with no load may take one under its floor toward a market
+  // where it waits less, bid at the ceiling or its usual ask (standingOrders.ts backhaulOn, backhaulFloorOf).
+  const cashFloor = lim.enabled && lim.cashFloor?.enabled === true && cfg.labor.owner.drawStays;
+  const bhOn = cfg.dispatcher.backhaul?.enabled === true;
 
   // The day's marks: a look every `step` hours, the rounds; the look before each round's bids falls on the round's minute.
   const marks: Mark[] = [];
@@ -73,7 +79,7 @@ export default (cfg: EconomyConfig) => {
       p(`At each round, for every truck that is free or has no next load booked:`),
       steps([
         `It skips a truck you hold with a bid of your own, a truck whose driver is home on days off, and any truck its team can't cover this round (below).`,
-        `It prices every load in reach by your bid rule (to start, <b>Bid at what loads usually clear near, plus …</b>), never under your floor, the card's break-even plus your margin${first ? `, and never under the load's Book now` : ""}. It drops a load whose price would be over its ${term("ceiling")}, and any load outside your limits.`,
+        `It prices every load in reach by your bid rule (to start, <b>Bid at what loads usually clear near, plus …</b>), never under your floor, the card's break-even plus your margin${first ? `, and never under the load's Book now` : ""}.${cashFloor ? ` A truck you drive yourself that has had no load for ${hours(cfg.bookNow.desperation.idleHours)} moves to a floor on the load's cash cost (${link("the-owners-limits", "the cash floor", "cash-floor")}).` : ""}${bhOn ? ` With the ${link("the-owners-limits", "cheap way out", "cheap-way-out")} ticked, a truck with no load and nothing in reach that pays its floor may bid under it on a load toward a market where it waits less.` : ""} It drops a load whose price would be over its ${term("ceiling")}, and any load outside your limits.`,
         `It ranks what's left by profit, plus what the destination's market is worth for the loads after it.`,
         `It bids on the best, up to ${num(cfg.board.maxBidsPerTruckPerRound)} loads a truck.`,
         bestWin ? `The board awards the bids. When a truck would win several, it gets the one its dispatcher ranked first.` : `The board awards the bids.`,

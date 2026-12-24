@@ -4,6 +4,11 @@ import { article, bars, days, example, fd, fromZero, h2, h3, inLanes, julia, lin
 /** Z4. Invoices, net terms, quick pay, factoring and cash flow; and how LANES pays a carrier. */
 export default (cfg: EconomyConfig) => {
   const k = cfg.token.payment;
+  // population.humansOnly: no brokerage is run by the game (game.ts openingPopulation: brokers 0; agents ruleBots.ts
+  // gameJoins), so every broker is a player's, whose paper is paid from its cash, then its bond (receivables.ts
+  // settleBrokerPaper); the shippers are the game's.
+  const humansOnly = cfg.population.humansOnly.enabled;
+  const brokerPays = humansOnly ? ` Every broker here is a player's brokerage, which pays from its own cash, then its bond.` : "";
   const terms = k.termsDays;
   const fc = k.factoring.contract;
   const [lo, hi] = [fc.rateByTrucks[0]!, fc.rateByTrucks[fc.rateByTrucks.length - 1]!];
@@ -38,7 +43,7 @@ export default (cfg: EconomyConfig) => {
       ),
       h2("Invoices and net terms"),
       p(`When a load is delivered the carrier sends an ${term("invoice")} with the proof of delivery. The shipper or broker pays on ${k.enabled ? term("net-terms", "terms") : "terms"}: "net thirty" means within thirty days of the invoice; some pay sooner, some later, and some slower than they promised. Until it's paid, the money is a <b>receivable</b>: owed to you, real, and not spendable.`),
-      p(`In LANES, on a truck you own, the shipper or broker pays ${days(terms)} after delivery. The game raises the invoice the moment the load is delivered, and the computer-run shippers and brokers pay it on its day without fail.${cfg.standing.enabled ? ` A market that rates you highly enough (tier ${num(q.netTier)} of its ${term("standing")}) pays its own freight in ${days(q.netDays)} instead.` : ""} On the ${term("lessor")}'s truck there's no wait at all${k.lessorPaysOnDelivery ? ": the lessor pays you on delivery and collects the invoice itself. That's part of what its share buys" : ""}.`),
+      p(`In LANES, on a truck you own, the shipper or broker pays ${days(terms)} after delivery. The game raises the invoice the moment the load is delivered, and the ${humansOnly ? "game's shippers" : "computer-run shippers and brokers"} pay it on its day without fail.${brokerPays}${cfg.standing.enabled ? ` A market that rates you highly enough (tier ${num(q.netTier)} of its ${term("standing")}) pays its own freight in ${days(q.netDays)} instead.` : ""} On the ${term("lessor")}'s truck there's no wait at all${k.lessorPaysOnDelivery ? ": the lessor pays you on delivery and collects the invoice itself. That's part of what its share buys" : ""}.`),
       timeline(
         [
           { at: 0, label: "Load delivered" },
@@ -121,7 +126,9 @@ export default (cfg: EconomyConfig) => {
       h2("In LANES"),
       list([
         `<b>Kept:</b> invoices on delivery, net terms, quick pay at a fee, factoring by contract with better rates for bigger fleets, and the cash gap a new owner has to carry.`,
-        `<b>Simplified:</b> the computer-run shippers and brokers pay in full on the due day; nobody disputes an invoice or pays it slow.`,
+        humansOnly
+          ? `<b>Simplified:</b> the game's shippers pay in full on the due day, and nobody disputes an invoice.`
+          : `<b>Simplified:</b> the computer-run shippers and brokers pay in full on the due day; nobody disputes an invoice or pays it slow.`,
         `<b>Read next:</b> ${link("what-a-truck-costs", "what a truck costs")}, then ${link("getting-paid", "getting paid")} for every option on the screen.`,
       ]),
     ],

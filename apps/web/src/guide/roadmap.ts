@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { mapTrucksSaid } from "../copy.js";
 import { type GuidePage, p, ul } from "./util.js";
 
 const S = "The road ahead";
@@ -23,7 +24,7 @@ export function roadmapPages(cfg: EconomyConfig): GuidePage[] {
           // Page batch P84, part 2 (c): freight.openMap opens the closed cities as the open ones fill (engine openMap.ts).
           ...(cfg.freight.openMap?.enabled === true
             ? [
-                `<b>The map opens city by city:</b> the world starts at ${cfg.freight.openMap.start.length} cities, and once the open ones average more than ${cfg.freight.openMap.trucksPerHub} trucks for ${cfg.freight.openMap.windowDays} days, the nearest closed city opens.`,
+                `<b>The map opens city by city:</b> the world starts at ${cfg.freight.openMap.start.length} cities, and once the open ones average more than ${mapTrucksSaid(cfg, "trucks")} for ${cfg.freight.openMap.windowDays} days, the nearest closed city opens.`,
                 `<b>Later:</b> the authoritative server and accounts by email, the Monthly Economic Report.`,
               ]
             : [`<b>Later:</b> the authoritative server and accounts by email, the Monthly Economic Report, new territory when the hubs are crowded.`]),

@@ -15,6 +15,10 @@ export default (cfg: EconomyConfig) => {
   const worth = (e: number) => (e / w.price) * ceiling;
   const lv = cfg.leverage;
   const [crowdLo, crowdHi] = hb.yardCrowdClamp;
+  // freight.openMap: only an open starter can be home (game.ts joinCompany, closedHubRefusal); All hubs lists the open
+  // starters, then the other open cities busiest first, then the closed ones (ui/ChooseHub.tsx AllHubs), and a closed
+  // starter's card names the starters open today (copy.ts NAMING.startOpen).
+  const openMap = cfg.freight.openMap?.enabled === true;
   return article({
     id: "home-hub",
     section: "start",
@@ -97,9 +101,11 @@ export default (cfg: EconomyConfig) => {
       p(`The security reading, quiet, watch or risky, is about how often cargo goes missing around that city. ${link("cargo-theft-today", "Cargo theft today")} explains it.`),
       h2("Choosing, step by step"),
       steps([
-        `Julia rings three cities: the starter cities with the best freight for a new carrier right now. Tap one to land there, or tap <b>All hubs</b> to see every city, starters first and the busiest after.`,
+        `Julia rings three cities: the starter cities with the best freight for a new carrier right now. Tap one to land there, or tap <b>All hubs</b> to see every city, starters first and the busiest after${openMap ? ", and the cities not open yet last" : ""}.`,
         `Open a card and read it. <b>See the board</b> shows that city's loads right now, read-only.`,
-        `Only starter cities can be home; any other city's card says it's a fine place to deliver to, not yet a place to live. On a starter's card, tap <b>Start here</b>.`,
+        openMap
+          ? `Only a starter city the map has opened can be home. A city not open yet says so on its card, and a starter among them names the starters open today; any other city's card says it's a fine place to deliver to, not yet a place to live. On an open starter's card, tap <b>Start here</b>.`
+          : `Only starter cities can be home; any other city's card says it's a fine place to deliver to, not yet a place to live. On a starter's card, tap <b>Start here</b>.`,
         `Name the company. The box shows Julia's suggestion in grey; type your own or leave it. Pick your face, then <b>Start at</b> your city. Nothing is final until that last tap.`,
       ]),
       inLanes({ screen: "Choose your home", control: "a ringed city › Start here" }, [p(`Every press on these screens has its help line, and every step has a Back to the one before. <b>About</b> your city, under the name box, goes back to its card if you want one more look.`)]),

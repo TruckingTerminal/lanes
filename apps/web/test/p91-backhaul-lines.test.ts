@@ -303,6 +303,28 @@ describe("3: where the lease holds part of a load's pay toward the owner's own t
     expect(didLine(w, c, bookEntry(w, L, 2.06, m))).toBe(owned.replace("adding +125 FD to cash", `adding +125 FD to cash${HAUL.heldPart}`));
     expect(HAUL.heldPart).toBe(" (part of its pay is held toward your own truck, still yours)");
   });
+
+  it("docs batch W91: where the mark keeps what the lease held (BackhaulMark.heldFd), the log gives the figure in the cards' words, whatever the truck holds now", () => {
+    const { w, c, truck, L } = setUp(true, false);
+    S.game = session(w, c);
+    const plain = didLine(w, c, bookEntry(w, L, 2.06, mark({})))!;
+    const held = mark({ heldFd: 40.4 });
+    const fig = HAUL.heldFig(fdFull(40), profitSigned(125 - 40));
+    expect(fig).toBe(" (40 of its pay is held toward your own truck, still yours, leaving +85 FD for your account)");
+    // An owned truck now: the figure is the one the mark kept, from the load's pay when the rule took it.
+    expect(didLine(w, c, bookEntry(w, L, 2.06, held))).toBe(plain.replace("adding +125 FD to cash", `adding +125 FD to cash${fig}`));
+    holdsToward(truck);
+    expect(didLine(w, c, bookEntry(w, L, 2.06, held))).toBe(plain.replace("adding +125 FD to cash", `adding +125 FD to cash${fig}`));
+    expect(didLine(w, c, bookEntry(w, L, 2.06, held))).not.toContain(HAUL.heldPart);
+    // A won bid the rule priced says the same.
+    const won = didLine(w, c, bidEntry(w, L, 2.06, held, "won", 2.2))!;
+    expect(won).toContain(`adding +125 FD to cash${fig}`);
+    // A mark that took cash: the figure follows "takes", what it leaves read from the cash figure.
+    const takes = didLine(w, c, bookEntry(w, L, 2.06, mark({ cashFd: -60, heldFd: 40 })))!;
+    expect(takes).toContain(HAUL.heldFig(fdFull(40), profitSigned(-60 - 40)));
+    // With the rule off the log line has no cheap way out, so no held clause either.
+    expect(switchedOff(w, () => didLine(w, c, bookEntry(w, L, 2.06, held)))).not.toContain("held toward");
+  });
 });
 
 // --- 4. The cause in the floor's bracket ---------------------------------------------------------------------------------

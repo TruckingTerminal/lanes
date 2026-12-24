@@ -46,9 +46,9 @@ export const SCREEN_NOTES = {
   },
   "hub.all": {
     name: "Every city",
-    what: "Every city on the map: my starter cities first, then the rest, busiest first.",
+    what: "Every city on the map: my starter cities open today first, then the rest, busiest first.",
     does: "Tap a city to read its card: the freight that leaves it, who's based there and what it costs to run from it.",
-    first: "Stay with the starter cities. Only they can be your company's home; the rest come later.",
+    first: "Stay with the starter cities open today. Only they can be your company's home; the rest come later.",
   },
   "hub.card": {
     name: "A city's card",

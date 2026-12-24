@@ -135,7 +135,7 @@ export default (cfg: EconomyConfig) => {
       h2("More rules"),
       p(`A second fold with the rarer rules.`),
       h3("The bid price"),
-      p(`<b>Bid at what loads usually clear near, plus … %.</b> At a round the dispatcher bids near the rate loads like this one have recently been won at, plus this percentage. It never bids under your floor; where loads clear under the floor, it bids the floor, or nothing if the load can't pay it. It never bids over a load's ceiling. A higher figure earns more a load and wins fewer (${link("bidding")}).`),
+      p(`<b>Bid at what loads usually clear near, plus … %.</b> At a round the dispatcher bids near the rate loads like this one have recently been won at, plus this percentage. It never bids under your floor${bhOn ? " (bar the cheap way out, below)" : ""}; where loads clear under the floor, it bids the floor, or nothing if the load can't pay it. It never bids over a load's ceiling. A higher figure earns more a load and wins fewer (${link("bidding")}).`),
       h3("Home region"),
       p(`<b>Home region.</b> How far from home the dispatcher may send your trucks: a distance from your home city, or anywhere. The dispatcher takes only loads that end inside the region, or nearer home than where the truck stands, so a truck outside it works its way back. Close keeps trucks near home, where drivers rest and you know the lanes; anywhere keeps them busy. ${lim.defaultRegionMi === null ? "A new company starts with anywhere." : ""}`),
       h3("Cheap way out"),

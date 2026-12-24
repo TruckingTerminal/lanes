@@ -304,8 +304,8 @@ export const FIRST_ENTRY = {
   /** Her chevron's label, open and shut. */
   moreOpen: "Show all she says",
   moreShut: "Show less",
-  home: "The rings mark where a new carrier finds freight right now. You may start at any starter city; any city shows its freight.",
-  homeThin: "The rings mark the starter cities with the best freight right now, thin as it is. You may start at any starter city open today; any city shows its freight.",
+  home: "The rings mark where a new carrier finds freight right now. You may start at any starter city open today; any open city shows its freight.",
+  homeThin: "The rings mark the starter cities with the best freight right now, thin as it is. You may start at any starter city open today; any open city shows its freight.",
   allHubs: "All hubs",
   allHubsHeader: "All hubs · busiest first",
 };
@@ -849,6 +849,28 @@ export function standInsSaid(cfg: StandInRules, phrase: string): string {
 export function standInsArrive(cfg: StandInRules): string {
   const g = standInsGrowth(cfg);
   return g ? ` ${g.perMonth} more arrive each game month, up to ${g.cap}.` : "";
+}
+
+/** What sets the trucks a city the map opens its next city at (engine openMap.ts mapTrucksPerHub). */
+type MapRules = { freight: { openMap: { trucksPerHub: number } }; population: { humansOnly: { enabled: boolean; testTrucksPerHub: number | null } } };
+/**
+ * The trucks a city, on average, the open cities must hold before the map opens the next (freight.openMap): the shared
+ * world's figure (trucksPerHub), and a test world's (population.humansOnly.testTrucksPerHub) where it is set and differs;
+ * null for a test world that reads the shared figure.
+ */
+export function mapTrucksPerHub(cfg: MapRules): { shared: number; test: number | null } {
+  const k = cfg.population.humansOnly;
+  const shared = cfg.freight.openMap.trucksPerHub;
+  const test = k.enabled && k.testTrucksPerHub !== null && k.testTrucksPerHub !== shared ? k.testTrucksPerHub : null;
+  return { shared, test };
+}
+/**
+ * mapTrucksPerHub in a sentence: the shared world's figure, then `unit` ("trucks", or "" where the sentence names them),
+ * and a test world's figure in brackets where it has its own: "25 trucks (15 in a test world)".
+ */
+export function mapTrucksSaid(cfg: MapRules, unit = ""): string {
+  const m = mapTrucksPerHub(cfg);
+  return `${whole(m.shared)}${unit ? ` ${unit}` : ""}${m.test !== null ? ` (${whole(m.test)} in a test world)` : ""}`;
 }
 
 export const policyOthers = (w: { cfg: StandInRules & { population: { humansOnly: { enabled: boolean } } }; standIns?: unknown; companies?: readonly { human: boolean }[] }): string => {

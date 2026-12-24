@@ -41,7 +41,12 @@ export default (cfg: EconomyConfig) => {
       p(`Waiting for that rise is a trade, not a plan: a better price against the chance that another carrier books the load first, or that its pickup closes with nobody on it and the load is gone.`),
       ...(w.enabled
         ? [
-            p(`Two limits on the climb. A broker pays the raise from its own margin, so it lifts its ceiling only as far as hauling the load still beats losing it. And a load a player posts keeps the price its owner set; only computer-run posters walk.`),
+            // windows.ts urgencyStep: a player poster's pay (a person's company or a player's brokerage, byPlayer) never
+            // walks. With population.humansOnly no brokerage is run by the game (game.ts openingPopulation), so the only
+            // posters whose price walks are the game's own shippers.
+            cfg.population.humansOnly.enabled
+              ? p(`One limit on the climb: a load a player posts, or a player's brokerage, keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.`)
+              : p(`Two limits on the climb. A broker pays the raise from its own margin, so it lifts its ceiling only as far as hauling the load still beats losing it. And a load a player posts keeps the price its owner set; only computer-run posters walk.`),
             p(`A load still untaken when its pickup closes is lost for good, never reposted. When a shipper's freight goes unhauled in a market, the rates posted there next go up.`),
           ]
         : []),

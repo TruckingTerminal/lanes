@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { standInsSaid } from "../../../copy.js";
+import { mapTrucksSaid, standInsSaid } from "../../../copy.js";
 import { article, bars, enginePay, example, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, term } from "../../kit.js";
 
 /** M8: How rates are set: the reference rate and everything that moves it. Engine: freight.ts generateRoundFreight. */
@@ -153,7 +153,7 @@ export default (cfg: EconomyConfig) => {
           : ""
       }${
         openMap
-          ? ` Not every city is open yet. The map opens at ${f.openMap.start.map(hubName).join(", ")}; a closed city posts and receives no freight. When the open cities average more than ${num(f.openMap.trucksPerHub)} trucks each for ${num(f.openMap.windowDays)} days, the closed city nearest by road opens, and its loads join the board at once.`
+          ? ` Not every city is open yet. The map opens at ${f.openMap.start.map(hubName).join(", ")}; a closed city posts and receives no freight. When the open cities average more than ${mapTrucksSaid(cfg, "trucks")} each for ${num(f.openMap.windowDays)} days, the closed city nearest by road opens, and its loads join the board at once.`
           : ""
       }`),
       inLanes({ screen: "Loads", control: "the load's sheet" }, [

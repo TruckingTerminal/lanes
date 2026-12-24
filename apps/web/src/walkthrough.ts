@@ -100,7 +100,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "Choose your home",
       tab: "fleet",
       mood: "wave",
-      brief: "The rings mark where a new carrier finds freight right now. You may start at any starter city; any city shows its freight.",
+      brief: "The rings mark where a new carrier finds freight right now. You may start at any starter city open today; any open city shows its freight.",
       say: [
         `Good morning. I'm Julia. I've run operations for fleets a few hundred trucks bigger than this one, and now I run you, which the clipboard says is one leased Workhorse with a dry van. The lessor keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load and does the maintenance; the rest is yours, and so is the driving, since the driver is you. A company of one. Lean. I approve.`,
         `The clock is real: one game day every ${cfg.time.realHoursPerGameDayLive} hours of your life, and the market does not sleep. Neither did I, in the nineties; it was that kind of decade. The map is everyone's trucks; the ringed cities are good homes. My grandmother said a person who doesn't know where home is will drive past it twice. She meant my uncle. It applies to fleets.`,

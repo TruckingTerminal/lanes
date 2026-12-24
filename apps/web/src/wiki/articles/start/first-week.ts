@@ -51,7 +51,7 @@ export default (cfg: EconomyConfig) => {
           ["Cash in hand", fd(inHand), "What you can spend on day one."],
           ["One truck", "Workhorse + dry van", `Leased from the ${term("lessor")}, who keeps ${pct(share)} of every load's pay.`],
           ["One driver", "You", "Your pay stays in the company: you're the owner."],
-          ["A home city", "Your pick", `One of the starter cities. ${link("home-hub", "Choosing your home")} explains the choice.`],
+          ["A home city", "Your pick", `One of the starter cities${cfg.freight.openMap?.enabled === true ? " the map has opened" : ""}. ${link("home-hub", "Choosing your home")} explains the choice.`],
         ],
         "The owner-operator start, the only start in the live world.",
       ),

@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { mapTrucksSaid } from "../../../copy.js";
 import { article, days, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
 
 /** The open cities' names, for the starting cities freight.openMap names (ids otherwise). */
@@ -40,7 +41,7 @@ export default (cfg: EconomyConfig) => {
     : `Other players buy businesses, and so do the companies the game runs. A shop, a station or a dealership across the street may belong to either. Each tile on the Business screen says how many already stand in that city, of the most allowed.`;
 
   const closed = om.enabled
-    ? `The world opens one city at a time, starting with ${and(om.start.map((id) => CITY[id] ?? id))}. A shop, a fuel station, a truck stop or a dealership can't be bought in a city that isn't open yet: the game refuses and names the cities that are. A city opens once the trucks in the open ones have averaged more than ${num(om.trucksPerHub)} each for ${days(om.windowDays)}, and it stays open. ${link("the-map-opens-city-by-city", "The map opens city by city")} explains.`
+    ? `The world opens one city at a time, starting with ${and(om.start.map((id) => CITY[id] ?? id))}. A shop, a fuel station, a truck stop or a dealership can't be bought in a city that isn't open yet: the game refuses and names the cities that are. A city opens once the trucks in the open ones have averaged more than ${mapTrucksSaid(cfg, "trucks")} each for ${days(om.windowDays)}, and it stays open. ${link("the-map-opens-city-by-city", "The map opens city by city")} explains.`
     : "";
 
   return article({

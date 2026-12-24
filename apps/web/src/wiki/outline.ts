@@ -38,6 +38,10 @@ export const OUTLINE: Planned[] = [
   { code: "G3", id: "the-screen", section: "start", guide: "screen" },
   { code: "G4", id: "home-hub", section: "start", guide: "home" },
   { code: "G5", id: "first-load", section: "start" },
+  // Today's rules since the world of people's companies (ruleset 0.31.0): who a world holds (population.humansOnly) and how
+  // its map opens (freight.openMap), filed where a reader looks for how a world works, not under "Later, not now".
+  { code: "G6", id: "a-world-of-players", section: "start" },
+  { code: "G7", id: "the-map-opens-city-by-city", section: "start" },
   { code: "M1", id: "load-board", section: "market", guide: "board" },
   { code: "M2", id: "book-now", section: "market", guide: "booknow" },
   { code: "M3", id: "bidding", section: "market", guide: "board" },
@@ -146,8 +150,6 @@ export const OUTLINE: Planned[] = [
   { code: "X1", id: "the-weekly-fee-and-authority-fee", section: "later" },
   { code: "X2", id: "when-a-fee-goes-unpaid", section: "later" },
   { code: "X3", id: "prepaying", section: "later" },
-  { code: "X4", id: "the-map-opens-city-by-city", section: "later" },
-  { code: "X5", id: "a-world-of-players", section: "later" },
   { code: "X6", id: "lanes-pro", section: "later" },
 ];
 

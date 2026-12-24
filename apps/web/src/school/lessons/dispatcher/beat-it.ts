@@ -14,6 +14,9 @@ const sight = (x: Ctx): { days: number; loads: number } => {
   return { days: Math.round(lerp(D.foresightDays, s)), loads: Math.max(1, Math.round(lerp(D.lookaheadLoads, s))) };
 };
 
+/** dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, moves to a floor on the load's cash cost once it has sat (standingOrders.ts dispatcherFloorBasis). */
+const cashOn = (x: Ctx): boolean => x.cfg.dispatcher.limits.enabled && x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays;
+
 export const BEAT_IT = lesson({
   id: "beat-it",
   course: "dispatcher",
@@ -26,8 +29,12 @@ export const BEAT_IT = lesson({
     say(
       (x) => {
         const s = sight(x);
-        const sums = x.cfg.dispatcher.limits.enabled ? "Its sums are exact: it prices on the load card's own break-even." : "It prices on its own read of each load's costs, small mistakes and all.";
-        return `${sums} Its eye is short, though. At the start it reads the season about ${s.days} days ahead, and weighs where a load ends ${s.loads === 1 ? "one load" : `${s.loads} loads`} on. A city card's year picture shows you every month, and you can plan three loads as a route.`;
+        const sums = x.cfg.dispatcher.limits.enabled
+          ? cashOn(x)
+            ? `Its sums are exact: the card's break-even, or the cash cost once a truck you drive has sat ${x.cfg.bookNow.desperation.idleHours} hours.`
+            : "Its sums are exact: it prices on the load card's own break-even."
+          : "It prices on its own read of each load's costs, small mistakes and all.";
+        return `${sums} Its eye is short. At the start it reads the season about ${s.days} days ahead, and weighs where a load ends ${s.loads === 1 ? "one load" : `${s.loads} loads`} on. A city card's year picture shows every month; you can plan three loads as a route.`;
       },
     ),
     say((x) => `And it works one truck at a time, inside walls. Two trucks may both book into the same busy city. A load ${x.cfg.dispatcher.limits.enabled ? "a few miles outside your region, or a little under your floor," : "a little under your floor"} it passes over even when it leaves the truck exactly where you want it. You can take any of those by hand.`, {

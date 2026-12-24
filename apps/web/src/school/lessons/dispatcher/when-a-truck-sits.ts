@@ -1,4 +1,4 @@
-import { ask, fig, go, lesson, right, say, show, worked, wrong } from "../../kit.js";
+import { ask, fig, go, lesson, right, say, show, worked, wrong, type Ctx } from "../../kit.js";
 
 /**
  * 3.8: a truck that sits (W: O8, when-a-truck-sits). What sitting costs (costs.idleFuelGalPerDay × fuel.baseFd at each day's
@@ -6,6 +6,9 @@ import { ask, fig, go, lesson, right, say, show, worked, wrong } from "../../kit
  * sat truck's card (ui/SitsUI.tsx: ways.book, ways.run, ways.runHome) and the ways-out card (ui/WaysOut.tsx), and the truck's
  * own Send to (truck.sendTo). The reach widens and the floor eases as it sits (lessons 3.2, 3.3).
  */
+/** dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, moves to a floor on the load's cash cost once it has sat (standingOrders.ts dispatcherFloorBasis), not the card's break-even. */
+const cashOn = (x: Ctx): boolean => x.cfg.dispatcher.limits.enabled && x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays;
+
 export const WHEN_A_TRUCK_SITS = lesson({
   id: "when-a-truck-sits",
   course: "dispatcher",
@@ -39,7 +42,7 @@ export const WHEN_A_TRUCK_SITS = lesson({
       open: go.to("truck.sendTo"),
       notHere: "Send to sits on an idle truck's card, among its other buttons. No truck of yours is idle and free to go now. When one is, this step finds it.",
     }),
-    say("Meanwhile the rules bend on their own: the longer a truck sits, the farther its dispatcher looks and the less it asks, down to break-even. A truck that has sat three days needs a far better load to catch up, so decide on day one.", { mood: "idle" }),
+    say((x) => `Meanwhile the rules bend on their own: the longer a truck sits, the farther its dispatcher looks and the less it asks, down to break-even${cashOn(x) ? ", or a load's cash cost for a truck you drive" : ""}. A truck that has sat three days needs a far better load to catch up, so decide on day one.`, { mood: "idle" }),
     ask("A truck has sat a day, and its card says the best load pays under your floor. Which fix fits?", [
       right("Book that load by hand, or lower the floor a step.", "Yes. The load is there; only your floor stands in the way. Your own booking passes no rule, and a lower floor lets the dispatcher take it."),
       wrong("Raise the empty miles.", "That's the fix for nothing in reach. Here the loads are in reach; they pay under your floor."),

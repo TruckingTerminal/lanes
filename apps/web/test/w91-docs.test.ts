@@ -1,0 +1,200 @@
+import "./seed.js";
+import { describe, expect, it } from "vitest";
+import type { EconomyConfig } from "@lanes/config";
+import { hubs } from "@lanes/data";
+import { FIRST_ENTRY, mapTrucksPerHub, mapTrucksSaid } from "../src/copy.js";
+import { GAME_CONFIG } from "../src/game.js";
+import { guidePages } from "../src/guide.js";
+import { HELP_WORLD } from "../src/help/world.js";
+import { SCREEN_NOTES } from "../src/help/screens.js";
+import { helpTopics } from "../src/helptopics.js";
+import { lessonById } from "../src/school/catalog.js";
+import type { Ctx, Lesson, Words } from "../src/school/kit.js";
+import { COVERAGE } from "../src/wiki/coverage.js";
+import { glossary } from "../src/wiki/glossary.js";
+import { planned } from "../src/wiki/outline.js";
+import { sectionFuture } from "../src/wiki/sections.js";
+import { buildWiki } from "../src/wiki/site.js";
+import { GAME_RUN } from "./gamerun.js";
+
+/**
+ * Docs batch W91: the wiki, the Guide, the help and the School follow the world of people's companies (the live config,
+ * GAME_CONFIG) and keep saying the world of the game's companies (GAME_RUN) as before: the population dial, who pays and
+ * whose price walks, the open starters and the figure the map opens its next city at in each kind of world, the two
+ * articles filed with today's rules, and the dispatcher's floor with the cash floor and the cheap way out.
+ */
+
+const LIVE = GAME_CONFIG;
+const wikis = new Map<EconomyConfig, ReturnType<typeof buildWiki>>();
+const wiki = (cfg: EconomyConfig) => wikis.get(cfg) ?? (wikis.set(cfg, buildWiki(cfg)), wikis.get(cfg)!);
+/** An article's text, its tags dropped. */
+function articleText(cfg: EconomyConfig, id: string): string {
+  const page = wiki(cfg).pages.find((p) => p.article.id === id);
+  if (!page) throw new Error(`no article ${id}`);
+  return page.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
+const summary = (cfg: EconomyConfig, id: string): string => wiki(cfg).pages.find((p) => p.article.id === id)!.article.summary;
+const guideText = (cfg: EconomyConfig, id: string): string => guidePages(cfg).find((g) => g.id === id)!.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+/** A lesson's words, every step's text and answers, read in a context. */
+function lessonText(l: Lesson, x: Ctx): string {
+  const w = (v: Words | undefined): string => (v === undefined ? "" : typeof v === "string" ? v : v(x));
+  return l.steps
+    .map((s) => {
+      if (s.kind === "check") return [w(s.ask), ...s.answers.map((a) => `${w(a.text)} ${w(a.reply)}`)].join(" ");
+      return w(s.say);
+    })
+    .join(" ");
+}
+const ctx = (cfg: EconomyConfig): Ctx => ({ cfg, w: null, c: null, live: false });
+
+describe("the switch as the live config has it", () => {
+  it("is the world of people's companies, and GAME_RUN the world before it", () => {
+    expect([LIVE.population.dial.enabled, LIVE.population.humansOnly.enabled, LIVE.freight.openMap.enabled, LIVE.dispatcher.backhaul?.enabled, LIVE.dispatcher.limits.cashFloor?.enabled]).toEqual([false, true, true, true, true]);
+    expect([GAME_RUN.population.dial.enabled, GAME_RUN.population.humansOnly.enabled, GAME_RUN.freight.openMap.enabled, GAME_RUN.dispatcher.backhaul?.enabled, GAME_RUN.dispatcher.limits.cashFloor?.enabled]).toEqual([true, false, false, false, false]);
+  });
+});
+
+describe("the population dial", () => {
+  it("Booms and busts says the dial is off with the live config, and as before with it on", () => {
+    expect(summary(LIVE, "booms-and-busts")).toContain("and the freight that follows the trucks at work.");
+    const live = articleText(LIVE, "booms-and-busts");
+    expect(live).toContain("is switched off in this world");
+    expect(live).not.toContain("can wind down in a long glut");
+    expect(live).toContain("keep their own books, as you do; no dial retires them.");
+    expect(live).toContain("What moves instead is the freight");
+    expect(summary(GAME_RUN, "booms-and-busts")).toContain("the dial that keeps trucks and freight in proportion");
+    const run = articleText(GAME_RUN, "booms-and-busts");
+    expect(run).toContain(`From day ${GAME_RUN.population.dial.startDay}`);
+    expect(run).not.toContain("is switched off in this world");
+  });
+
+  it("the glossary's Population dial says it is switched off where it is", () => {
+    const def = (cfg: EconomyConfig) => glossary(cfg).find((t) => t.id === "population-dial")!.def;
+    expect(def(LIVE)).toContain("switched off in this world");
+    expect(def(GAME_RUN)).not.toContain("switched off");
+    expect(def(GAME_RUN)).toContain("keeps the number of carriers the game runs in proportion");
+  });
+});
+
+describe("who pays, and whose price walks", () => {
+  it("How carriers get paid names the game's shippers and the players' brokerages with the live config", () => {
+    const live = articleText(LIVE, "how-carriers-get-paid");
+    expect(live).not.toContain("computer-run shippers and brokers");
+    expect(live).toContain("the game's shippers pay it on its day without fail. Every broker here is a player's brokerage, which pays from its own cash, then its bond.");
+    expect(live).toContain("Simplified: the game's shippers pay in full on the due day, and nobody disputes an invoice.");
+    const run = articleText(GAME_RUN, "how-carriers-get-paid");
+    expect(run).toContain("computer-run shippers and brokers");
+    expect(run).toContain(" pay it on its day without fail.");
+    expect(run).not.toContain("Every broker here is a player's brokerage");
+  });
+
+  it("Book now says only the game's own shippers walk with the live config", () => {
+    const live = articleText(LIVE, "book-now");
+    expect(live).toContain("One limit on the climb: a load a player posts, or a player's brokerage, keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.");
+    expect(live).not.toContain("computer-run posters");
+    expect(articleText(GAME_RUN, "book-now")).toContain("only computer-run posters walk.");
+  });
+});
+
+describe("the map that opens city by city", () => {
+  it("the figure: the shared world's, and a test world's where it has its own", () => {
+    expect(mapTrucksPerHub(LIVE)).toEqual({ shared: LIVE.freight.openMap.trucksPerHub, test: LIVE.population.humansOnly.testTrucksPerHub });
+    expect(mapTrucksPerHub(LIVE).test).not.toBeNull();
+    expect(mapTrucksPerHub(GAME_RUN).test).toBeNull();
+    expect(mapTrucksSaid(LIVE, "trucks")).toBe(`${LIVE.freight.openMap.trucksPerHub} trucks (${LIVE.population.humansOnly.testTrucksPerHub} in a test world)`);
+    expect(mapTrucksSaid(GAME_RUN, "trucks")).toBe(`${GAME_RUN.freight.openMap.trucksPerHub} trucks`);
+  });
+
+  it("every article that says the figure says both with the live config", () => {
+    const both = `(${LIVE.population.humansOnly.testTrucksPerHub} in a test world)`;
+    for (const id of ["who-else-is-out-there", "how-rates-are-set", "the-unlock-ladder", "facilities", "businesses", "read-a-market"]) expect(articleText(LIVE, id), id).toContain(both);
+    expect(articleText(LIVE, "numbers")).toContain(`The same, in a test world ${LIVE.population.humansOnly.testTrucksPerHub}`);
+    expect(guideText(LIVE, "roadmap")).toContain(`more than ${mapTrucksSaid(LIVE, "trucks")} for`);
+  });
+
+  it("home is an open starter: the wiki, the Guide, the help and Julia's line say so", () => {
+    const home = articleText(LIVE, "home-hub");
+    expect(home).toContain("Only a starter city the map has opened can be home.");
+    expect(home).toContain("and the cities not open yet last");
+    expect(articleText(GAME_RUN, "home-hub")).toContain("Only starter cities can be home;");
+    expect(articleText(LIVE, "first-week")).toContain("One of the starter cities the map has opened.");
+    const starters = hubs.filter((h) => h.isStarter);
+    const open = starters.filter((h) => LIVE.freight.openMap.start.includes(h.id));
+    const busiest = open.reduce((a, b) => (b.weight > a.weight ? b : a));
+    const growth = guideText(LIVE, "home");
+    expect(growth).toContain(`one of the starter hubs the map has opened (${open.slice(0, -1).map((h) => h.name).join(", ")} and ${open.at(-1)!.name} on the world's first day`);
+    expect(growth).toContain(`${busiest.name} has the most freight of the starters open on the world's first day`);
+    expect(LIVE.freight.openMap.start).not.toContain("CHI");
+    const run = guideText(GAME_RUN, "home");
+    expect(run).toContain(`one of the ${starters.length} starter hubs`);
+    const chicago = starters.find((h) => h.id === "CHI")!;
+    expect(run).toContain(`${chicago.name} has the most freight`);
+    expect(run).toContain(", and it can also have the most competition.");
+    expect(run).not.toContain("of the starters open on the world's first day");
+    expect(SCREEN_NOTES["hub.all"].first).toContain("Stay with the starter cities open today.");
+    expect(SCREEN_NOTES["hub.all"].what).toContain("my starter cities open today first");
+    expect(HELP_WORLD["hub.all"]).toContain("the starter cities open today first");
+    expect(FIRST_ENTRY.home).toContain("any starter city open today; any open city shows its freight.");
+  });
+
+  it("the two articles are filed with today's rules, not under Later, and the coverage names them", () => {
+    for (const id of ["the-map-opens-city-by-city", "a-world-of-players"]) {
+      const o = planned(id)!;
+      expect(o, id).toBeDefined();
+      expect(o.section, id).not.toBe("later");
+      expect(sectionFuture(o.section), id).toBe(false);
+    }
+    const named = new Set(COVERAGE.flatMap((c) => c.articles));
+    expect(named.has("the-map-opens-city-by-city")).toBe(true);
+    expect(named.has("a-world-of-players")).toBe(true);
+  });
+});
+
+describe("the dispatcher's floor", () => {
+  it("the wiki says the cash floor and the cheap way out with the live config, and as before with GAME_RUN", () => {
+    const at = articleText(LIVE, "the-dispatcher-at-work");
+    expect(at).toContain("moves to a floor on the load's cash cost");
+    expect(at).toContain("may bid under it on a load toward a market where it waits less");
+    const atRun = articleText(GAME_RUN, "the-dispatcher-at-work");
+    expect(atRun).not.toContain("cash cost");
+    expect(atRun).not.toContain("may bid under it");
+    expect(articleText(LIVE, "price-a-bid")).toContain("Your dispatcher never goes under it, except by the cheap way out, if you tick it");
+    expect(articleText(LIVE, "price-a-bid")).toContain("the same figured on the load's cash cost, where that's lower");
+    expect(articleText(GAME_RUN, "price-a-bid")).toContain("Your dispatcher never goes under it");
+    expect(articleText(GAME_RUN, "price-a-bid")).not.toContain("except by the cheap way out");
+    const out = articleText(LIVE, "out-dispatch-your-dispatcher");
+    expect(out).toContain("passed over, unless you've ticked the cheap way out");
+    expect(out).toContain("never under your floor (bar the cheap way out, if you tick it)");
+    expect(out).toContain("on the load's cash cost");
+    expect(articleText(GAME_RUN, "out-dispatch-your-dispatcher")).not.toContain("cheap way out, if you tick it");
+    expect(articleText(LIVE, "you-vs-your-dispatcher")).toContain("it prices from the load's cash cost instead");
+    expect(articleText(GAME_RUN, "you-vs-your-dispatcher")).not.toContain("cash cost");
+    expect(articleText(LIVE, "the-owners-limits")).toContain("The cheap way out, if you tick it, is the one way under the floor");
+    expect(articleText(LIVE, "standing-orders")).toContain("It never bids under your floor (bar the cheap way out, below);");
+  });
+
+  it("the help topic never tells a player never to go under break-even; diesel follows the page's dial, not real prices", () => {
+    const steps = (cfg: EconomyConfig) => helpTopics(cfg).flatMap((t) => t.steps.map((s) => s.text));
+    for (const cfg of [LIVE, GAME_RUN]) {
+      expect(steps(cfg)).toContain("Break-even is the rate a mile that just covers the trip. Under it, the load loses money on paper.");
+      expect(steps(cfg).join(" ")).not.toContain(["Never go", "under it"].join(" "));
+      expect(steps(cfg).join(" ")).not.toContain("real prices");
+      expect(steps(cfg)).toContain(`Diesel moves only on a published dial, at most ${Math.round(cfg.stabilizers.rackStepPerMonth * 100)}% a month. Each load's surcharge passes most of a rise on.`);
+    }
+  });
+
+  it("the School's lessons say the cash floor with the live config, and as before with GAME_RUN", () => {
+    const say = (id: string, cfg: EconomyConfig) => lessonText(lessonById(id)!, ctx(cfg));
+    expect(say("when-a-truck-sits", LIVE)).toContain("down to break-even, or a load's cash cost for a truck you drive.");
+    expect(say("when-a-truck-sits", GAME_RUN)).toContain("the less it asks, down to break-even");
+    expect(say("when-a-truck-sits", GAME_RUN)).not.toContain("cash cost");
+    expect(say("book-between-rounds", LIVE)).toContain(`to break-even after ${LIVE.bookNow.desperation.idleHours} hours, or a load's cash cost for a truck you drive.`);
+    expect(say("book-between-rounds", GAME_RUN)).toContain(`to break-even after ${GAME_RUN.bookNow.desperation.idleHours} hours. So`);
+    expect(say("beat-it", LIVE)).toContain(`Its sums are exact: the card's break-even, or the cash cost once a truck you drive has sat ${LIVE.bookNow.desperation.idleHours} hours.`);
+    expect(say("beat-it", GAME_RUN)).toContain("Its sums are exact: it prices on the load card's own break-even.");
+    expect(say("floor-and-bid", LIVE)).toContain("Your dispatcher takes no load under it, unless you allow the cheap way out.");
+    expect(say("floor-and-bid", GAME_RUN)).not.toContain("takes no load under it, unless");
+    expect(say("floor-and-bid", LIVE)).toContain("It stops at break-even, or a load's cash cost for a truck you drive, unless you allow the cheap way out.");
+    expect(say("the-way-out", LIVE)).toContain(`One more rule here: a truck you drive yourself, after ${LIVE.bookNow.desperation.idleHours} hours with no load, is priced on the load's cash cost`);
+  });
+});

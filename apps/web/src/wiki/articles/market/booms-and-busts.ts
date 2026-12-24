@@ -52,7 +52,9 @@ export default (cfg: EconomyConfig) => {
     id: "booms-and-busts",
     section: "market",
     title: "Booms and busts",
-    summary: "The country's freight demand rises and falls on a slow wave: what moves with it, the published dials that keep the economy in balance, and the dial that keeps trucks and freight in proportion.",
+    // The last clause follows what keeps trucks and freight in proportion in this world: the population dial
+    // (population.dial), else the freight that follows the trucks (freight.followTrucks), else nothing does.
+    summary: `The country's freight demand rises and falls on a slow wave: what moves with it, the published dials that keep the economy in balance, and ${dial.enabled ? "the dial that keeps trucks and freight in proportion" : follow ? "the freight that follows the trucks at work" : "why no dial sets the number of carriers here"}.`,
     level: "game",
     body: [
       p(`Seasons come back every year on the calendar. Booms and busts don't keep a calendar. The country's freight demand rises and falls on its own slow wave, every market at once, and every carrier feels it.`),
@@ -107,7 +109,9 @@ export default (cfg: EconomyConfig) => {
       ...(humansOnly
         ? [
             h2("The population dial"),
-            p(`Every carrier in the shared world is a person's company, so the number of trucks chasing freight is the number players run. The game's ${term("population-dial", "population dial")}, which elsewhere adds or retires computer-run carriers to keep trucks and freight in proportion, has nothing to act on here: in a boom, it's players who decide whether to grow; in a slump, whether to hold on. In a private test world, the ${standInsSaid(cfg, "computer-run stand-in carriers")} can wind down in a long glut${dial.enabled ? `, when the country's loads a day for each truck average under ${num(dial.band[0], 2)} over ${num(dial.windowDays)} days` : ""}${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.`),
+            // population.dial: off in a world of people's companies (live.ts); with it on it acts only on the game's own
+            // rule-bot carriers (population.ts dialBot), and the shared world has none.
+            p(`Every carrier in the shared world is a person's company, so the number of trucks chasing freight is the number players run. ${dial.enabled ? `The game's ${term("population-dial", "population dial")}, which adds or retires carriers the game runs to keep trucks and freight in proportion, has nothing to act on there` : `The game's ${term("population-dial", "population dial")}, which can add or retire carriers the game runs to keep trucks and freight in proportion, is switched off in this world`}: in a boom, it's players who decide whether to grow; in a slump, whether to hold on.${follow ? ` What moves instead is the freight: shippers post in step with the trucks at work (above).` : ""} ${dial.enabled ? `In a private test world, the ${standInsSaid(cfg, "stand-in companies")} can wind down in a long glut, when the country's loads a day for each truck average under ${num(dial.band[0], 2)} over ${num(dial.windowDays)} days${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.` : `In a private test world, the ${standInsSaid(cfg, "stand-in companies")} keep their own books, as you do; no dial retires them${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.`}`),
           ]
         : [
             h2("The population dial"),

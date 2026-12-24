@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, days, fd, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, table, term } from "../../kit.js";
+import { article, clock, days, fd, fromZero, h2, h3, hours, inLanes, julia, link, list, num, p, pct, table, term } from "../../kit.js";
 
 /**
  * D1, you and your dispatcher (outline: E labor, standingOrders; C labor.dispatcher). Written to the engine as it runs for
@@ -12,6 +12,9 @@ const lerp = (r: readonly [number, number], s: number): number => r[0] + (r[1] -
 export default (cfg: EconomyConfig) => {
   const d = cfg.labor.dispatcher;
   const o = cfg.labor.owner;
+  // dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, is priced on the load's cash cost
+  // once it has had no load for bookNow.desperation.idleHours (standingOrders.ts dispatcherFloorBasis).
+  const cashFloor = cfg.dispatcher.limits.enabled && cfg.dispatcher.limits.cashFloor?.enabled === true && o.drawStays;
   const at = (s: number) => ({
     reload: cfg.board.reloadWeight * lerp(d.reloadAware, s),
     foresight: Math.round(lerp(d.foresightDays, s)),
@@ -56,7 +59,7 @@ export default (cfg: EconomyConfig) => {
       p(`It starts switched off. ${cfg.freeEntry.firstBidByHand ? "A one-truck company's first load is always yours to choose; after that the switch is yours to flip." : "The switch is yours to flip."}`),
 
       h2("What skill changes"),
-      p(`Your dispatcher prices every load from your true ${term("break-even")}, the same figure your load sheet shows, with no guesswork in the costs. What skill changes is how it sees <i>where a load leaves the truck</i>:`),
+      p(`Your dispatcher prices every load from your true ${term("break-even")}, the same figure your load sheet shows, with no guesswork in the costs${cashFloor ? `; a truck you drive yourself that has had no load for ${hours(cfg.bookNow.desperation.idleHours)} it prices from the load's cash cost instead (${link("the-owners-limits", "the cash floor", "cash-floor")})` : ""}. What skill changes is how it sees <i>where a load leaves the truck</i>:`),
       table(
         ["", "Starting skill", "Best skill", "What it means"],
         [

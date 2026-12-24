@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, bars, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
+import { article, bars, enginePay, example, fd, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /**
  * S3: pricing a bid, from break-even to the ceiling. The clearing's score (standingOrders.ts scoreBid: board.scoreWeights
@@ -12,6 +12,11 @@ import { article, bars, enginePay, example, fd, fromZero, h2, h3, inLanes, julia
 export default (cfg: EconomyConfig) => {
   // The break-even article's two trucks (M4), a day's driving loaded, the board's usual empty runs.
   const ops = cfg.equipmentOps;
+  // dispatcher.limits.cashFloor (standingOrders.ts dispatcherFloorBasis) and dispatcher.backhaul's cheap way out
+  // (backhaulOn, backhaulFloorOf): the two ways the dispatcher's floor leaves the card's break-even plus your margin.
+  const lim = cfg.dispatcher.limits;
+  const cashFloor = lim.enabled && lim.cashFloor?.enabled === true && cfg.labor.owner.drawStays;
+  const bhOn = cfg.dispatcher.backhaul?.enabled === true;
   const fee = cfg.token.settlementFee?.enabled ? cfg.token.settlementFee.share : 0;
   const loaded = cfg.hos.drivingHoursPerDay * cfg.hos.avgMph;
   const [ra0, ra1] = cfg.labor.dispatcher.reloadAware;
@@ -76,7 +81,7 @@ export default (cfg: EconomyConfig) => {
       h2("The ladder", "the-ladder"),
       list([
         `<b>Your ${term("break-even")}</b>: what this load costs this truck, the empty miles before and after included (${link("break-even")}).`,
-        `<b>Your floor</b>: break-even plus the margin you want. Your dispatcher never goes under it (${link("the-owners-limits")}).`,
+        `<b>Your floor</b>: break-even plus the margin you want${cashFloor ? `, or, for a truck you drive yourself that has had no load for ${hours(cfg.bookNow.desperation.idleHours)}, the same figured on the load's cash cost, where that's lower` : ""}. Your dispatcher never goes under it${bhOn ? `, except by the cheap way out, if you tick it` : ""} (${link("the-owners-limits")}).`,
         `<b>Book now</b>: the price at which the load is yours this minute, no round, no rivals. It opens near the reference rate, higher in a tight market, and is never above the ceiling (${link("book-now")}).`,
         `<b>The ${term("ceiling")}</b>: the most the poster will pay. On a shipper's own load it is ${pct(cfg.rates.npcCeilingMarkup - 1)} over the reference; a broker's sits lower, by the broker's cut.${refuse ? ` A bid over it is refused.` : overMax > 1 ? ` A bid over it scores very badly, and over ${num(overMax, 2)} times it is refused.` : ""}`,
       ]),

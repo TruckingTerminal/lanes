@@ -185,7 +185,12 @@ export const COVERAGE: Cover[] = [
   engine("overhead", "the-weekly-bill"),
   engine("playerLeases", "player-leases"),
   engine("pools", "insurance"),
-  engine("population", ["booms-and-busts", "who-else-is-out-there"]),
+  engine("population", ["booms-and-busts", "who-else-is-out-there", "a-world-of-players"]),
+  // Today's rules since the world of people's companies (ruleset 0.31.0): the map that opens city by city and the freight
+  // that follows the trucks at work.
+  engine("openMap", ["the-map-opens-city-by-city", "who-else-is-out-there"]),
+  engine("followTrucks", ["booms-and-busts", "who-else-is-out-there"]),
+  engine("workingTrucks", "who-else-is-out-there"),
   engine("purchaseLoans", "credit-and-loans"),
   engine("receivables", "getting-paid"),
   engine("region", "the-owners-limits"),
@@ -307,7 +312,7 @@ export const COVERAGE: Cover[] = [
   config("cashReserve", "holding-cost-and-reserve"),
   config("brokerage", "your-brokerage"),
   config("fraud", ["vetting", "double-brokering-and-stolen-loads"]),
-  config("population", "booms-and-busts"),
+  config("population", ["booms-and-busts", "a-world-of-players"]),
   config("guide", ["reading-money", "your-first-truck"]),
   config("ui", ["the-screen", "reading-the-market"]),
 ];

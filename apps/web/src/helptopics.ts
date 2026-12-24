@@ -88,7 +88,7 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
         { text: BIDRAIL.tradeBid(`the round at ${hh(r1)} or ${hh(r2)}`) },
         { text: `A bid's score is ${pct(sw.price)} price, ${pct(sw.reputation)} your record and ${pct(sw.deadhead)} the empty miles to the pickup.` },
         {
-          text: "Break-even is the rate a mile that just covers the trip. Never go under it.",
+          text: "Break-even is the rate a mile that just covers the trip. Under it, the load loses money on paper.",
           fig: (w, c) => {
             const r = pickedLoad(w, c);
             return r ? `Your break-even on it: ${r.be.toFixed(2)} a mile` : null;
@@ -333,7 +333,9 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
         { text: "Into a city with freight to spare, a load pays less but reloads easily." },
         { text: "Each city has its own season. Be there before the rates show it." },
         {
-          text: "Diesel follows real prices. Each load's surcharge passes most of a jump on.",
+          // The page's diesel feed is neutral (game.ts newWorld, @lanes/data neutralFeeds), so the price moves only with the
+          // rack spread (economics.ts fuelPrice; stabilizers.rackStepPerMonth, step.ts monthlyStabilizers).
+          text: `Diesel moves only on a published dial, at most ${pct(cfg.stabilizers.rackStepPerMonth)} a month. Each load's surcharge passes most of a rise on.`,
           fig: (w) => `Diesel now: ${fuelPrice(w).toFixed(2)} FD a gallon`,
         },
         { text: "Economy shows boom or slump. Trucks bought in a boom often arrive as it ends.", go: "economy" },

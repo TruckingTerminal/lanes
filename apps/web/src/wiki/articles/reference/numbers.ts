@@ -1,5 +1,6 @@
 import type { EconomyConfig, Equipment, TractorTier } from "@lanes/config";
 import { scaleDiscountFor, type World } from "@lanes/engine";
+import { mapTrucksPerHub } from "../../../copy.js";
 import { TIER_NAME, TRAILER_NAME } from "../../../format.js";
 import { article, clock, days, enginePay, example, fd, gal, h2, h3, hours, julia, link, mi, mph, num, p, pct, perMile, table, term } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
@@ -455,7 +456,8 @@ export default (cfg: EconomyConfig) => {
                 ...(sw.openMap
                   ? [
                       ["Cities open at the start", num(cfg.freight.openMap.start.length)],
-                      ["Trucks a city, on average, before the next opens", num(cfg.freight.openMap.trucksPerHub)],
+                      ["Trucks a city, on average, before the next opens", num(mapTrucksPerHub(cfg).shared)],
+                      ...(mapTrucksPerHub(cfg).test !== null ? [["The same, in a test world", num(mapTrucksPerHub(cfg).test!)]] : []),
                       ["For this long", days(cfg.freight.openMap.windowDays)],
                     ]
                   : []),

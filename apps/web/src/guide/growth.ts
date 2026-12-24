@@ -31,16 +31,23 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
   const ef = cfg.equipmentFinance;
   const hb = cfg.homeBase;
   const starters = hubs.filter((x) => x.isStarter);
+  // freight.openMap: a company starts only at an open starter (game.ts joinCompany, closedHubRefusal); the ones open on the
+  // world's first day are the map's `start` hubs that are starters. The busiest of those by freight size (Hub.weight; the
+  // first listed on a tie), or of every starter with the map off.
+  const om = cfg.freight.openMap;
+  const openAtStart = om?.enabled === true ? starters.filter((x) => om.start.includes(x.id)) : starters;
+  const busiest = openAtStart.reduce((a, b) => (b.weight > a.weight ? b : a), openAtStart[0]!);
+  const names = (xs: readonly { name: string }[]) => (xs.length > 1 ? `${xs.slice(0, -1).map((x) => x.name).join(", ")} and ${xs.at(-1)!.name}` : (xs[0]?.name ?? ""));
   return [
     {
       id: "home",
       section: S,
       title: "Choosing a home hub",
       html:
-        p(`You pick a home hub when you start: one of the ${starters.length} starter hubs. Your trucks start there, new and leased trucks are delivered there${cfg.assets.handOverAtTruck && cfg.businesses.enabled ? " (one bought at a player's dealership waits at that dealership's hub)" : ""}, and it sets three costs and one edge.`) +
+        p(`You pick a home hub when you start: ${om?.enabled === true ? `one of the starter hubs the map has opened (${names(openAtStart)} on the world's first day, the others as the map opens them)` : `one of the ${starters.length} starter hubs`}. Your trucks start there, new and leased trucks are delivered there${cfg.assets.handOverAtTruck && cfg.businesses.enabled ? " (one bought at a player's dealership waits at that dealership's hub)" : ""}, and it sets three costs and one edge.`) +
         ul([
           `<b>Local edge:</b> shippers favor carriers with a yard nearby. Loads from within ${cfg.map.nearbyRadiusMi} miles of your home score ${(hb.preference * 100).toFixed(0)} points higher (out of 100) when your hub has its fair share of carriers, up to ${(hb.preference * hb.preferenceClamp[1] * 100).toFixed(0)} when it's wide open and as little as ${(hb.preference * hb.preferenceClamp[0] * 100).toFixed(0)} when it's crowded.`,
-          `<b>Crowding</b> is the carriers based at a hub against its fair share of all carriers by freight volume. Chicago has the most freight, and it can also have the most competition.`,
+          `<b>Crowding</b> is the carriers based at a hub against its fair share of all carriers by freight volume. ${busiest.name} has the most freight${om?.enabled === true ? " of the starters open on the world's first day" : ""}, and it can also have the most competition.`,
           `<b>Yard rent:</b> ${hb.yardPerTruckWeek} FD a week for each truck past your first × the metro factor (${hb.yardTier[0]} + ${hb.yardTier[1]} × the hub's freight size) × crowding (within ×${hb.yardCrowdClamp[0]}–${hb.yardCrowdClamp[1]}). Parked trucks pay it too.`,
           `<b>Insurance garaging:</b> premiums follow each state's lawsuit climate. See ${see("insurance", "Insurance")}.`,
         ]) +
