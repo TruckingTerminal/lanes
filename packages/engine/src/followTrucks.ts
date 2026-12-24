@@ -33,7 +33,10 @@
  * each trailer's share at least `standingShare` (the others share the rest by their trucks; with no truck counted, each
  * trailer's share at multiplier 1). A trailer's multiplier is the day's multiplier times its share of the loads over its
  * share of loadsAtOne (loadsAtOneFor), so the loads at the multipliers add up to the day's multiplier times loadsAtOne,
- * as without it. planFreight reads each trailer's (followFactor with the trailer).
+ * as without it: the total is unchanged in this reference measure. planFreight reads each trailer's (followFactor with
+ * the trailer); the loads it plans can differ a little from the total without it, as the factors that multiply on top
+ * (each trailer's seasons, the sector, weather and the cycle feed) differ by trailer. followTrailers reads each trailer's
+ * figures for the day.
  *
  * State: World.freightFollow, made on the first daily step with the switch on. Nothing is drawn from any world stream.
  * With the switch off the factor is 1 at every open hub and nothing is written.
@@ -65,15 +68,54 @@ export const followTrucksOn = (w: World): boolean => w.cfg.freight.followTrucks?
 export const followByTrailerOn = (w: World): boolean => followTrucksOn(w) && w.cfg.freight.followTrucks.byTrailer?.enabled === true;
 
 /**
- * NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else the multiplier (1 with the switch off or
- * before it is first set); with byTrailer, the trailer's own multiplier where `eq` is given.
+ * The multiplier on NPC shippers' loads, the open map aside: 1 with the switch off or before it is first set; with
+ * byTrailer, the trailer's own multiplier where `eq` is given. With followTrucks.capacityFollows, the hubs' NPC capacity in
+ * the load-to-truck ratio takes it too (freight.ts generateRoundFreight).
  */
-export function followFactor(w: World, hubIdx: number, eq?: Equipment): number {
-  if (!hubOpen(w, hubIdx)) return 0;
+export function followMult(w: World, eq?: Equipment): number {
   if (!followTrucksOn(w) || !w.freightFollow) return 1;
   const by = w.freightFollow.byTrailer;
   return eq !== undefined && by !== undefined && followByTrailerOn(w) ? by[eq] : w.freightFollow.mult;
 }
+
+/** freight.followTrucks.capacityFollows: whether the hubs' NPC capacity in the load-to-truck ratio takes followMult. */
+export const capacityFollowsOn = (w: World): boolean => followTrucksOn(w) && w.cfg.freight.followTrucks.capacityFollows === true;
+
+/** NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else followMult. */
+export function followFactor(w: World, hubIdx: number, eq?: Equipment): number {
+  if (!hubOpen(w, hubIdx)) return 0;
+  return followMult(w, eq);
+}
+
+/**
+ * One trailer's part of the day's NPC loads with byTrailer on (followTrailers): its share of the day's loads in the
+ * reference measure (`share`), its multiplier (`mult`, followFactor's for the trailer), its loads a day at multiplier 1
+ * (`atOne`, loadsAtOneFor as the world stands) and the trucks counted for it (`counted`, followCountedByTrailer's as the
+ * world stands: the opening's count or the working weights).
+ */
+export interface TrailerFollow {
+  share: number;
+  mult: number;
+  atOne: number;
+  counted: number;
+}
+
+/**
+ * For the page: each trailer's share of the day's NPC loads and its multiplier as the day's step set them
+ * (FreightFollowState byTrailer and trailerShare), beside its loads at multiplier 1 and its trucks counted as the world
+ * stands. So `mult` × `atOne` is the loads a day planned for the trailer before seasons, the sector, weather, the cycle
+ * feed and the emission's volume lever. Null with freight.followTrucks.byTrailer off or before the multiplier is first set.
+ */
+export function followTrailers(w: World): Record<Equipment, TrailerFollow> | null {
+  const s = w.freightFollow;
+  if (!followByTrailerOn(w) || !s?.byTrailer || !s.trailerShare) return null;
+  const counted = followCountedByTrailer(w, dayOfFollow(w));
+  const one = (e: Equipment): TrailerFollow => ({ share: s.trailerShare![e], mult: s.byTrailer![e], atOne: loadsAtOneFor(w, e), counted: counted[e] });
+  return { van: one("van"), reefer: one("reefer"), flatbed: one("flatbed") };
+}
+
+/** The day followCountedByTrailer is read for now: the day whose end sets the next multiplier. */
+const dayOfFollow = (w: World): number => Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
 
 /** NPC loads a day the open hubs would post at multiplier 1 (see the file's head). */
 export function loadsAtOne(w: World): number {

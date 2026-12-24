@@ -193,6 +193,7 @@ import type { World } from "./world.js";
 import { noteBrokerTender } from "./brokerEntry.js";
 import { truckWeight } from "./workingTrucks.js";
 import { hubOpen, noOpenDest, openDestWeights, openMapOn } from "./openMap.js";
+import { capacityFollowsOn, followMult } from "./followTrucks.js";
 
 /** Destination weights per origin hub and equipment; static, so cached per network. */
 const destWeightCache = new WeakMap<Network, Map<string, number[]>>();
@@ -269,9 +270,15 @@ export function generateRoundFreight(w: World): RoundFreight {
   // swamped with idle vans while its reefer market is tight in produce season. Idle
   // trucks that were priced out this round don't count as capacity: they won't haul
   // at these rates, and counting them would push rates lower still.
+  // freight.followTrucks.capacityFollows: each hub's NPC capacity takes the multiplier its NPC loads take (followMult),
+  // so the ratio reads the same at the same loads per truck whatever the size of the world; off, as it is.
+  const capFollows = capacityFollowsOn(w);
   const trucksAt = new Float64Array(n * E);
   for (let i = 0; i < n; i++) {
-    for (let e = 0; e < E; e++) trucksAt[planIndex(i, e)] = cfg.npc.trucksPerHubWeight * net.hubs[i]!.weight * cfg.freight.equipmentShare[EQUIPMENT[e]!];
+    for (let e = 0; e < E; e++) {
+      const cap = cfg.npc.trucksPerHubWeight * net.hubs[i]!.weight * cfg.freight.equipmentShare[EQUIPMENT[e]!];
+      trucksAt[planIndex(i, e)] = capFollows ? cap * followMult(w, EQUIPMENT[e]) : cap;
+    }
   }
   for (const truck of w.trucks) {
     if (truck.status === "idle" && truck.pricedOutRound !== w.round) trucksAt[planIndex(truck.hub, EQUIPMENT.indexOf(truck.trailer))]! += truckWeight(w, truck); // freight.workingTrucks: 1 when off

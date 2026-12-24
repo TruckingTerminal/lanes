@@ -5,7 +5,7 @@ import { fuelPrice, ownerDrawFd } from "./economics.js";
 import { clearsNear } from "./freight.js";
 import { dispatchProfile, type DispatchProfile } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { answerClocks, backhaulFloorOf, backhaulOn, basisFloor, cashBreakEven, cashFloorOn, desperation, desperationAt, dispatcherMayTake, homePlan, homeTakes, nextRoundView, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
+import { answerClocks, backhaulFloorOf, backhaulOn, basisFloor, cashBreakEven, cashFloorOn, desperation, desperationAt, dispatcherMayTake, homePlan, homeTakes, loopBidsOrdinary, nextRoundView, ordersWaitForHand, profitAt, readyWaitPerMile, scanMarkets, trueBreakEven, vetAllowed, type HomePlan } from "./standingOrders.js";
 import type { RoundView } from "./contracts.js";
 import { emptyRunCost } from "./trips.js";
 import type { Company, Load, StandingOrder, Truck } from "./types.js";
@@ -470,6 +470,12 @@ export interface WhySits {
    * home rules as for the others): how many, and the earliest game minute one is ready. Absent with none.
    */
   later?: { count: number; readyT: number };
+  /**
+   * "firstByHand": the company's orders wait for the owner's first load by hand (standingOrders.ts ordersWaitForHand,
+   * freeEntry.firstBidByHand), so the dispatcher bids on nothing and books nothing until then, whatever the figures above
+   * say; it comes before every limit. Absent otherwise.
+   */
+  hold?: "firstByHand";
 }
 
 /**
@@ -480,8 +486,9 @@ export interface WhySits {
  * ceiling among those that end inside the home region (with the limits on), else the best of the rest, held by the
  * region. The best held by break-even when its ceiling is under the card's break-even, by the margin when under the
  * truck's floor (with dispatcher.limits.readyWaitFloor's wait added for a load ready on a later day: `readyWaitPerMile`).
- * dispatcher.backhaul: the floor is the rule's least where it is lower (truckFloor) only while no other load the bid loop
- * prices for the truck (inside the home region) clears the ordinary floor, as the loop bids on the rule's loads only then.
+ * dispatcher.backhaul: the floor is the rule's least where it is lower (truckFloor) only while the bid loop, reading the
+ * truck for the round (standingOrders.ts loopBidsOrdinary, the loop's own read), bids on no other load at the ordinary
+ * floor, as the loop bids on the rule's loads only then. `hold`: the owner's first load by hand comes before every limit.
  * `later`: the loads in reach it could take on a later ready day, counted apart (the figures above read
  * only loads ready today). Read for `at` as takeable and payingMoves read it (SitsAt; the next round by default): "today"
  * is `at`'s day and, for a company dispatcher.limits.readyAheadDays binds, that many days past it, and with
@@ -494,13 +501,12 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
   const { w, truck } = sitsView(w0, c, truck0, at);
   const lim = reachLimit(w, c, truck);
   if (!lim) return none;
+  // freeEntry.firstBidByHand: the orders wait for the owner's first load by hand (WhySits.hold).
+  const hold = ordersWaitForHand(w, c) ? { hold: "firstByHand" as const } : {};
   const team = teamOf(w, c);
   const fuel = fuelPrice(w);
   let inRegion: { load: Load; profit: number; be: number } | null = null;
   let any: { load: Load; profit: number; be: number } | null = null;
-  // The loads the bid loop prices for the truck (takeable, the home rules' and inside the home region), for the backhaul
-  // rule's test below.
-  const priced: { load: Load; be: number }[] = [];
   const readyDay = readyDayOf(w, c, truck, at);
   const byOrigin = openByOrigin(w, truck.trailer, readyDay);
   const free = windowsOn(w) ? freeOf(w, truck) : undefined;
@@ -518,10 +524,7 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
       const x = { load: l, profit: profitAt(w, truck, l.ceiling, be, l.miles, l), be };
       const better = (b: typeof x | null) => !b || x.profit > b.profit || (x.profit === b.profit && l.id < b.load.id);
       if (better(any)) any = x;
-      if (!limitsOn(w, c) || placeEndsInRegion(w, c, truck.place, l.destPlace)) {
-        priced.push({ load: l, be });
-        if (better(inRegion)) inRegion = x;
-      }
+      if ((!limitsOn(w, c) || placeEndsInRegion(w, c, truck.place, l.destPlace)) && better(inRegion)) inRegion = x;
     }
   }
   // The loads in reach that open on a later day, judged as the dispatcher will judge them then.
@@ -538,25 +541,25 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
   }
   const best = inRegion ?? any;
   if (!best) {
-    const out: WhySits = home ? { ...none, home } : { ...none };
+    const out: WhySits = home ? { ...none, home, ...hold } : { ...none, ...hold };
     if (later) out.later = later;
     return out;
   }
   let floor = truckFloor(w, c, truck, best.load, best.be);
   // dispatcher.limits.readyWaitFloor: a load ready on a later day must clear the floor plus the wait for it.
   const wait = waitHere(w, c, truck, best.load, team, at);
-  // dispatcher.backhaul: the bid loop bids on a load under the ordinary floor that the rule takes only when no load it
-  // prices clears that floor; while one does, the best load is read against the ordinary floor (the loop's answer for it is
-  // "floor", with the rule's price noted).
+  // dispatcher.backhaul: the bid loop bids on a load under the ordinary floor that the rule takes only when it bids on no
+  // load at the ordinary floor; while it does (the loop's own read, loopBidsOrdinary), the best load is read against the
+  // ordinary floor (the loop's answer for it is "floor", with the rule's price noted).
   if (inRegion && best.load.ceiling >= floor + wait) {
     const ordinary = truckFloor(w, c, truck, best.load, best.be, undefined, false);
-    if (ordinary > floor && best.load.ceiling < ordinary + wait && priced.some((p) => p.load !== best.load && p.load.ceiling >= truckFloor(w, c, truck, p.load, p.be, undefined, false) + waitHere(w, c, truck, p.load, team, at))) floor = ordinary;
+    if (ordinary > floor && best.load.ceiling < ordinary + wait && loopBidsOrdinary(w, c, truck, at, best.load.id)) floor = ordinary;
   }
   // Under the floor (with the wait): under break-even, or over it and under the margin. A floor eased under break-even
   // (dispatcher.limits.readersFloor, the cheap way out) leaves a load between the floor and break-even paying.
   const limit: SitLimit | null = !inRegion ? "region" : best.load.ceiling >= floor + wait ? null : best.load.ceiling < best.be ? "breakEven" : "margin";
   const shortPerMile = limit === "breakEven" || limit === "margin" ? floor + wait - best.load.ceiling : 0;
-  const out: WhySits = { load: best.load, profitAtCeilingFd: best.profit, clearsNear: clearsNear(w, best.load), breakEven: best.be, floor, limit, shortPerMile };
+  const out: WhySits = { load: best.load, profitAtCeilingFd: best.profit, clearsNear: clearsNear(w, best.load), breakEven: best.be, floor, limit, shortPerMile, ...hold };
   if (wait > 0) out.readyWaitPerMile = wait;
   if (home) out.home = home;
   if (later) out.later = later;

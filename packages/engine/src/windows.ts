@@ -460,6 +460,9 @@ export class Run {
    * hours stands until then; the week's once hos.restartHours have passed since it last drove (`cycleFrom`, the truck's
    * cycleLastT; trips.ts drivingMinutesLeft). The shift's night already charged (Truck.restShiftT) holds until the run's
    * truck opens a new duty day, as parkForTheNight charges one night a shift, driven or not; a fresh day opens a new shift.
+   * It drives each day to the end of its hours: the ledger's day can end earlier, at the last site with room the hours
+   * reach (sites.ts planNight, with truck-stop sites on), which this does not read, so where that costs a night the run's
+   * nights fall short of the ledger's.
    */
   private ledger = false;
   private offFrom: number | null = null;

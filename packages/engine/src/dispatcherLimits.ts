@@ -241,18 +241,28 @@ export function sitSince(truck: Truck, _c?: Company): number {
 }
 
 /**
+ * dispatcher.limits.noLoadClockStopsAtTake: the idle clock stops whenever the truck takes a load as its job (trips.ts
+ * startJob), and is not carried while a load is booked ahead for the truck (carryNoLoadClock; board.ts moveEmpty holds
+ * the same test, though maybeReposition holds a truck with a load booked ahead before any move).
+ */
+export const clockStopsAtTakeOn = (w: World): boolean => w.cfg.dispatcher.limits.noLoadClockStopsAtTake === true;
+
+/**
  * The idle clock carried over an empty move, for a truck whose company the clock runs for: kept from the move's start
  * until the truck next gets a load. Called as the owner's empty move starts or turns (actions.ts reposition_truck), as a
- * repair ends (trips.ts), and as every empty move ends (trips.ts arriveEmpty); board.ts moveEmpty carries the clock
- * the same way inline as the dispatcher's move starts. It reads the truck's current load only (`loadId`), not a load
- * booked ahead (`nextLoadId`), so it also holds the clock for a truck booked ahead, whose clock noLoadFor reads as none.
+ * repair ends (trips.ts, `over` "repair"), and as every empty move ends (trips.ts arriveEmpty); board.ts moveEmpty
+ * carries the clock the same way inline as the dispatcher's move starts. It reads the truck's current load (`loadId`);
+ * with dispatcher.limits.noLoadClockStopsAtTake it also leaves alone a truck with a load booked ahead (`nextLoadId`),
+ * whose clock stopped at the booking (board.ts assign), and otherwise holds the clock for it as well. The world's tap
+ * (ruleTap.ts) is told a stand-in's clock carried over an empty move, not over a repair.
  */
-export function carryNoLoadClock(w: World, truck: Truck): void {
+export function carryNoLoadClock(w: World, truck: Truck, over: "move" | "repair" = "move"): void {
   if (truck.sitSinceT !== undefined || truck.loadId !== null || truck.companyId === 0) return;
+  if (truck.nextLoadId !== undefined && clockStopsAtTakeOn(w)) return;
   const c = w.companies[truck.companyId - 1];
   if (c && noLoadClockOn(w, c)) {
     truck.sitSinceT = truck.idleSinceT;
-    if (!c.human) tapRule(w, { rule: "standInClock", t: w.t, companyId: c.id, truckId: truck.id });
+    if (!c.human && over === "move") tapRule(w, { rule: "standInClock", t: w.t, companyId: c.id, truckId: truck.id });
   }
 }
 

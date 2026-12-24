@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -8,6 +8,7 @@ import {
   autoBook,
   backhaulFloorOf,
   backhaulOn,
+  brokerageLog,
   cardBreakEvenAt,
   cashFloorOn,
   companyAccount,
@@ -23,6 +24,7 @@ import {
   hourlyLabor,
   isRoundBoundary,
   moveTrucks,
+  ownLoadBlock,
   payingMoves,
   placeToll,
   roundT,
@@ -247,8 +249,8 @@ function setIndex(w: World, hub: number, v: number): void {
 }
 
 /** A person's owner-operator at Dallas on CHEAP_RULES, its board empty, the clock at day 3, 05:30, Dallas slow for vans and every other market quick. */
-function setUp(): { w: World; c: Company; truck: Truck } {
-  const w = createWorld({ cfg: LIVE, net, feeds: neutralFeeds, seed: 7 });
+function setUp(cfg: EconomyConfig = LIVE): { w: World; c: Company; truck: Truck } {
+  const w = createWorld({ cfg, net, feeds: neutralFeeds, seed: 7 });
   w.loads.clear();
   w.t = 3 * DAY + 5 * HOUR + 30;
   for (let i = 0; i < net.hubs.length; i++) setIndex(w, i, 2);
@@ -266,14 +268,14 @@ function setUp(): { w: World; c: Company; truck: Truck } {
   return { w, c, truck };
 }
 
-/** An open van load from Dallas to `dest`, ready at `readyT` (with a pickup window of two days and a week to deliver), ceiling and Book now at `rate`. */
-function load(w: World, dest: number, rate: number, readyT: number): Load {
-  const fromPlace = PLACE_OF_HUB[DAL]!;
+/** An open van load from `origin` (Dallas by default) to `dest`, ready at `readyT` (with a pickup window of two days and a week to deliver), ceiling and Book now at `rate`. */
+function load(w: World, dest: number, rate: number, readyT: number, origin = DAL): Load {
+  const fromPlace = PLACE_OF_HUB[origin]!;
   const toPlace = PLACE_OF_HUB[dest]!;
   const miles = Math.round(placeLegMiles(w, fromPlace, toPlace));
-  const lane = net.lanes.find((l) => l.origin === DAL && l.dest === dest)!;
+  const lane = net.lanes.find((l) => l.origin === origin && l.dest === dest)!;
   const l: Load = {
-    id: w.nextLoadId++, laneId: lane.id, origin: DAL, dest, miles, equipment: "van",
+    id: w.nextLoadId++, laneId: lane.id, origin, dest, miles, equipment: "van",
     brokerId: null, shipperId: null, facilityId: null, saleValue: 0, shipperRate: 6, spotShipperRate: 6, refRate: 2.5, ceiling: rate, bookNow: rate,
     postedRound: w.round, roundsUnfilled: 0, status: "open", carrierId: null, truckId: null, clearedRate: 0, dueT: 0,
     hot: 0, vet: 0, cargoValue: 0, doubleBroker: null,
@@ -303,8 +305,8 @@ describe("a load the rule takes under the ordinary floor, beside a load over it"
    * time added to each), long enough to be the best by profit at its ceiling; and, unless `alone`, a short load to a
    * nearby market, ready now, over the ordinary floor.
    */
-  function scene(alone: boolean) {
-    const { w, c, truck } = setUp();
+  function scene(alone: boolean, cfg: EconomyConfig = LIVE) {
+    const { w, c, truck } = setUp(cfg);
     expect(backhaulOn(w, c)).toBe(true);
     const tomorrow = (dayOf(w.t, w.cfg) + 1) * DAY + 10 * HOUR;
     const X = load(w, HOU, 10, tomorrow);
@@ -370,6 +372,75 @@ describe("a load the rule takes under the ordinary floor, beside a load over it"
     expect(why.limit).toBeNull();
     expect(why.floor).toBeCloseTo(fx.rule, 9);
     expect(payingMoves(w, c, truck).here()).toBe(true);
+  });
+
+  /**
+   * The rule's load X beside a short load Y over the ordinary floor at its ceiling that another person's brokerage posted,
+   * the lane's floor between the dispatcher's ask (the ordinary floor) and Y's ceiling: the loop's ask is under the lane's
+   * floor (ownLoadBlock), so with brokerage.bidAtLaneFloor off it passes Y ("ownFloor"), and on it bids Y at the floor.
+   */
+  function brokeredScene(bidAtLaneFloor: boolean) {
+    const s = scene(true, applyLevers(LIVE, { "brokerage.bidAtLaneFloor": bidAtLaneFloor }));
+    const { w, c, truck } = s;
+    expect(w.cfg.brokerage.playerCarrierFloor).toBe(true);
+    const near = net.lanes.filter((l) => l.origin === DAL && l.dest !== HOU && l.miles < 230).sort((a, b) => a.miles - b.miles)[0]!;
+    const Y = load(w, near.dest, 10, w.t - HOUR);
+    const b = formCompany(w, { name: "Brokerage", role: "broker", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human: true });
+    c.minBrokerCredit = 0;
+    Y.brokerId = b.id;
+    Y.refRate = 0.5; // what loads like it clear near reads low: the dispatcher's ask is its floor
+    const fy = floors(w, c, truck, Y);
+    Y.ceiling = fy.ordinary + 0.05;
+    Y.bookNow = fy.ordinary - 0.2;
+    brokerageLog(w).laneRates[Y.laneId] = [(fy.ordinary + 0.03) / w.cfg.brokerage.band[0], 10];
+    expect(ownLoadBlock(w, c, Y, Y.ceiling)).toBeNull();
+    expect(ownLoadBlock(w, c, Y, fy.ordinary)).not.toBeNull();
+    return { ...s, Y };
+  }
+
+  it("beside a load another person's brokerage posted whose lane floor the loop's ask falls under: the loop passes it and bids by the rule, and whySits says the rule's load pays at the rule's least", () => {
+    const { w, c, truck, X, Y, fx } = brokeredScene(false);
+    const ans = dispatcherWouldBid(w, c, truck)!;
+    expect(ans.wont.get(Y.id)).toEqual({ kind: "ownFloor" });
+    expect(ans.bids.map((b) => b.loadId)).toEqual([X.id]);
+    expect(ans.bids[0]!.backhaul).toBeDefined();
+    const why = whySits(w, truck);
+    expect(why.load?.id).toBe(X.id);
+    expect(why.limit).toBeNull();
+    expect(why.floor).toBeCloseTo(fx.rule, 9);
+    expect(bidMisses(w, c, truck, ans, "brokered")).toEqual([]);
+  });
+
+  it("the same with brokerage.bidAtLaneFloor on: the loop bids that load at the lane's floor, and whySits reads the rule's load against the ordinary floor", () => {
+    const { w, c, truck, X, Y, fx } = brokeredScene(true);
+    const ans = dispatcherWouldBid(w, c, truck)!;
+    expect(ans.bids.map((b) => [b.loadId, b.laneFloor === true, b.backhaul === undefined])).toEqual([[Y.id, true, true]]);
+    expect(ans.wont.get(X.id)?.kind).toBe("floor");
+    const why = whySits(w, truck);
+    expect(why.load?.id).toBe(X.id);
+    expect(why.limit === "margin" || why.limit === "breakEven").toBe(true);
+    expect(why.floor).toBeCloseTo(fx.ordinary, 9);
+    expect(bidMisses(w, c, truck, ans, "brokered, at the floor")).toEqual([]);
+  });
+
+  it("beside a load past the bid order's reach and inside Book now's: the loop bids by the rule, and whySits says the rule's load pays at the rule's least", () => {
+    const { w, c, truck, X, fx } = scene(true);
+    c.orders = CHEAP_RULES().map((o) => (o.kind === "bid" ? { ...o, maxDeadheadMi: 60 } : o.kind === "bookNow" ? { ...o, maxDeadheadMi: 300 } : o));
+    const other = net.lanes
+      .filter((l) => l.origin !== DAL && l.dest !== HOU && l.dest !== DAL)
+      .map((l) => ({ l, mi: placeLegMiles(w, PLACE_OF_HUB[DAL]!, PLACE_OF_HUB[l.origin]!) }))
+      .filter((x) => x.mi > 90 && x.mi < 250 && x.l.miles < 400)
+      .sort((a, b) => a.mi - b.mi)[0]!;
+    const Y = load(w, other.l.dest, 10, w.t - HOUR, other.l.origin);
+    Y.ceiling = Y.bookNow = floors(w, c, truck, Y).ordinary + 0.3;
+    const ans = dispatcherWouldBid(w, c, truck)!;
+    expect(ans.bids.map((b) => b.loadId)).toEqual([X.id]);
+    expect(ans.bids[0]!.backhaul).toBeDefined();
+    expect(ans.wont.has(Y.id)).toBe(false);
+    const why = whySits(w, truck);
+    expect(why.load?.id).toBe(X.id);
+    expect(why.limit).toBeNull();
+    expect(why.floor).toBeCloseTo(fx.rule, 9);
   });
 
   it("the round takes as the answer says: the load over the ordinary floor; the rule's stays on the board", () => {

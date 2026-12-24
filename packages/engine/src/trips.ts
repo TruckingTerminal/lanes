@@ -19,7 +19,7 @@ import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
 import { noteHaul } from "./workingTrucks.js";
 import { noteDelivery } from "./allowance.js";
 import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } from "./economics.js";
-import { carryNoLoadClock, clearStop, noLoadClockOn, noteStop, rentCreditOn } from "./dispatcherLimits.js";
+import { carryNoLoadClock, clearStop, clockStopsAtTakeOn, noLoadClockOn, noteStop, rentCreditOn } from "./dispatcherLimits.js";
 import { noteEmissionCommitment, npcPayKind } from "./emission.js";
 import { settleDoubleBroker } from "./fraud.js";
 import { chargeSettlement } from "./settlement.js";
@@ -84,6 +84,8 @@ export function startJob(w: World, truck: Truck, load: Load, deadheadMi: number)
   if (load.latestDeliveryT !== undefined) load.dueT = Math.min(load.dueT, load.latestDeliveryT);
   truck.loadId = load.id;
   truck.idleRounds = 0;
+  // dispatcher.limits.noLoadClockStopsAtTake: the idle clock stops as the truck takes the load, whichever way it came.
+  if (truck.sitSinceT !== undefined && clockStopsAtTakeOn(w)) delete truck.sitSinceT;
   // labor.homeRun.ownerOutEndsDaysOff: an owner-operator on days off who sets out on a job is no longer on days off.
   if (truck.companyId) ownerBackOut(w, w.companies[truck.companyId - 1]!, truck);
   if (deadheadMi === 0) {
@@ -311,7 +313,7 @@ export function moveTrucks(w: World): void {
           truck.repairUntilT = null;
           truck.idleRounds = 0;
           truck.idleSinceDay = dayOf(w.t, cfg);
-          carryNoLoadClock(w, truck); // the idle clock runs on over the shop, unless the truck holds a load
+          carryNoLoadClock(w, truck, "repair"); // the idle clock runs on over the shop, unless the truck holds a load
           truck.idleSinceT = w.t;
           if (truck.nextLoadId !== undefined) takeNextLoad(w, truck); // delivery windows: the load booked ahead
         }
@@ -995,7 +997,9 @@ const hasClocks = (t: LegTruck): t is Truck => typeof (t as Partial<Truck>).shif
  * loaded drive). `nights`: the run's nights (Run.nights) on both legs; `loadedNights`: those on the haul. `gateMin`, for
  * appointment freight with docks on and a reefer: the wait at the receiver docks.ts deliveryWait gives at the run's
  * arrival, against the slot startJob would set from now (jobSchedule, docks.ts slotAt), or the load's own where the truck
- * holds it. Reads only.
+ * holds it. The run does not read the early stop the ledger's day can make at the last site with room on the way
+ * (sites.ts planNight, with truck-stop sites on): where that stop costs the truck a night, `nights` reads short of the
+ * nights the ledger charges (sites.ts parkForTheNight). Reads only.
  */
 export function loadStops(w: World, truck: Truck, load: Load, dhMi: number): LegStops {
   const run = Run.start(w, truck, false, true, legClockOn(w));

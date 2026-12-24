@@ -571,9 +571,9 @@ const heldMemo = new WeakMap<World, Map<number, number>>();
 
 /**
  * Runs `fn`, a pass that takes no load and gives none up while it runs (a company's bids for a round, an answer, one
- * truck's look before its booking, the tender pass before its bookings, a reader), with backhaulHeldFd read once a company
- * for its length. A pass inside another shares the outer's figures. Changes no answer: the sum moves only as a load is
- * taken, delivered or released, which no such pass does.
+ * truck's look before its booking, the tender pass before its bookings, and loopBidsOrdinary's read of the loop for
+ * whySits), with backhaulHeldFd read once a company for its length. A pass inside another shares the outer's figures.
+ * Changes no answer: the sum moves only as a load is taken, delivered or released, which no such pass does.
  */
 export function heldPass<T>(w: World, fn: () => T): T {
   if (heldMemo.has(w)) return fn();
@@ -1550,6 +1550,24 @@ export function dispatcherWouldBid(w: World, c: Company, truck: Truck, roundAt: 
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
   const at = answerClocks(w, c, truck, roundAt);
   return at ? heldPass(at.w, () => wouldBidOn(at.w, c, at.truck, roundAt, w)) : heldPass(w, () => wouldBidOn(w, c, truck, roundAt, w));
+}
+
+/**
+ * For truckSits.ts whySits: whether the bid loop, reading the truck as it reads it for a round (readTruck, the loop's own
+ * tests: the board on `at`'s view and day, its pickups given up by `at.closeT` where that is given, the truck's reach, the
+ * home rules, the region, the price and the own-carrier floor at the ask), would bid on a load other than `except` at its
+ * ordinary floor (a bid not by the backhaul rule). The loop bids on the loads the backhaul rule takes only where it has no
+ * such bid. Reads the world and the truck given (a reader passes its own view of them), and reads the truck as if no hand
+ * bid were in for it (the round's loop passes over a truck with one, BidSkip "handBid"); the bids the rule makes for the
+ * company's other trucks are not read.
+ */
+export function loopBidsOrdinary(w: World, c: Company, truck: Truck, at: { view: RoundView; closeT: number | null; day: number }, except?: number): boolean {
+  return heldPass(w, () => {
+    const ctx = bidCtx(w, c, indexOpenLoads(w, at.day), at.closeT !== null ? { view: at.view, closeT: at.closeT } : undefined);
+    if (typeof ctx === "string") return false;
+    const r = readTruck(w, c, ctx, truck, undefined, null);
+    return r.skip === null && r.candidates.some((x) => x.bid.backhaul === undefined && x.bid.loadId !== except);
+  });
 }
 
 /**

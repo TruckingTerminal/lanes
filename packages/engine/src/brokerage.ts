@@ -321,8 +321,8 @@ const LANE_ALPHA = 1 / 40;
 
 /**
  * The lane's market rate per mile: its trailing cleared rate (every booking since the rule went on, sealed bids,
- * book-nows and tenders alike), or its origin market's for this trailer while the lane has too few clears, or the
- * load's own board ceiling before either has any.
+ * book-nows and tenders alike, as onAssign keeps it), or its origin market's for this trailer while the lane has too few
+ * clears, or the load's own board ceiling before either has any.
  */
 export function laneRate(w: World, load: Load): number {
   const log = brokerageLog(w);
@@ -591,7 +591,16 @@ export function markPairs(w: World): void {
   }
 }
 
-/** A booking cleared (board.ts assign): the rate flag's figures, and a passed load counted covered. */
+/** Whether a person's brokerage (a person's company, Company.human) posted the load. */
+export function playerPosted(w: World, load: Load): boolean {
+  return load.brokerId !== null && w.companies[load.brokerId - 1]?.human === true;
+}
+
+/**
+ * A booking cleared (board.ts assign): the rate flag's figures, the lane's and the origin market's trailing cleared rates
+ * (laneRate: but for a clear between a person's own two companies, and with brokerage.laneRateSkipsPlayerLoads one on a
+ * load a person's brokerage posted, playerPosted), and a passed load counted covered.
+ */
 export function onAssign(w: World, load: Load, carrierId: number, rate: number): void {
   const log = brokerageLog(w);
   const r = rate / laneRate(w, load);
@@ -600,7 +609,8 @@ export function onAssign(w: World, load: Load, carrierId: number, rate: number):
     log.clearsRateOverRef += r;
   }
   // The lane's trailing level, after the comparison (a clear is measured against the market before it joined it).
-  if (!(load.brokerId !== null && samePerson(w, load.brokerId, carrierId))) {
+  // brokerage.laneRateSkipsPlayerLoads: no clear on a load a person's brokerage posted.
+  if (!(load.brokerId !== null && samePerson(w, load.brokerId, carrierId)) && !(w.cfg.brokerage.laneRateSkipsPlayerLoads === true && playerPosted(w, load))) {
     trackClear(log.laneRates, String(load.laneId), rate);
     trackClear(log.hubRates, `${load.origin}:${load.equipment}`, rate);
   }

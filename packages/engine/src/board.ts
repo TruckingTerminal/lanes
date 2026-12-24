@@ -12,7 +12,7 @@ import { companyAccount } from "./ledger.js";
 import { payCompany } from "./solvency.js";
 import { answerClocks, bidsFromStandingOrders, heldPass, boardKey, readyKey, canMakeHot, dispatcherMayTake, dockWaitCost, indexOpenLoads, scoreBid, desperation, estimateBreakEven, resting, needsHome, handOverWaiting, homePlan, homeTakes, hardCap, basisFloor, cashBreakEven, cashFloorOn, lookaheadValue, ordersWaitForHand, planWaitCost, planReadyWait, pricedAt, scanMarkets, trueBreakEven, vetAllowed, backhaulFloorOf, backhaulHolds, backhaulMarkOf, backhaulOn, backhaulRank, backhaulRiskFd, bidReachOf, freeOfLoads, noteBackhaulTaken, type BoardIndex } from "./standingOrders.js";
 import { tapRule } from "./ruleTap.js";
-import { bookNowFirstOn, cashLimitsOn, lookAfterRoundOn, lookLine, waitLine, waitSinceAt, fairTurnOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
+import { bookNowFirstOn, cashLimitsOn, clockStopsAtTakeOn, lookAfterRoundOn, lookLine, waitLine, waitSinceAt, fairTurnOn, cheapOutBelow, dropNotice, figures, homeRunNoticeRounds, laneOf, limitsOn, logDispatch, logRecord, noLoadClockOn, noLoadFor, noticeFigures, orderEmptyMi, reachMi, reachMult, readyAheadDaysOf, recordOn, repositionPaysOn, settleLoggedBids, withdrawNotice, type Judged, type LostBidWhy, type NoRunWhy, type NoticeCause } from "./dispatcherLimits.js";
 import { cardBreakEvenAt, payingMoves, sitsAtNextRound, sitsAtRoundInHand, teamOf, type PayingMoves, type SitsAt } from "./truckSits.js";
 import { firstCallLost, firstCallRound, firstCallTaken, roundT } from "./standing.js";
 import type { DispatchProfile } from "./labor.js";
@@ -1173,7 +1173,8 @@ function orderTarget(w: World, company: Company, truck: Truck, pays: PayingMoves
 /** The dispatcher's empty run to a hub: the reposition order's, or the stuck run's. */
 function moveEmpty(w: World, company: Company, truck: Truck, target: number): void {
   // The idle clock runs on over the empty move (its idle clock starts again on arrival; dispatcherLimits.ts noLoadFor).
-  if (truck.sitSinceT === undefined && noLoadClockOn(w, company)) {
+  // The test on a load booked ahead is carryNoLoadClock's own (maybeReposition holds such a truck before any move).
+  if (truck.sitSinceT === undefined && noLoadClockOn(w, company) && !(truck.nextLoadId !== undefined && clockStopsAtTakeOn(w))) {
     truck.sitSinceT = truck.idleSinceT;
     if (!company.human) tapRule(w, { rule: "standInClock", t: w.t, companyId: company.id, truckId: truck.id });
   }

@@ -112,16 +112,35 @@ describe("population.humansOnly.standInRestartDeposit: a stand-in's restart", ()
 
 describe("population.humansOnly.standInRestartDeposit: a world of rule bots", () => {
   const sha = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
-  function botsWorld(cfg: EconomyConfig): string {
+  /**
+   * A world of rule bots, three of its free owner-operators wound up on its first hour (their trucks taken), stepped past
+   * their restart on a new NPC lease: the hash of the whole world, and how many restarted.
+   */
+  function botsWorld(cfg: EconomyConfig): { hash: string; restarted: number } {
     const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed: 7 }) }, seed: 7 });
     populate(w, { freeOwnerOperators: 24, fleets: 3, brokers: 2 });
-    for (let h = 0; h < 10 * 24; h++) stepHour(w, ruleBotHook);
+    const wound = w.companies.filter((c) => c.role === "carrier" && !c.human && c.standIn !== true && fleetOf(w, c).length === 1).slice(0, 3);
+    expect(wound.length).toBe(3);
+    for (const c of wound) {
+      for (const t of [...fleetOf(w, c)]) {
+        detachTruck(w, t);
+        t.status = "retired";
+      }
+      startLiquidation(w, c);
+    }
+    const days = w.cfg.insolvency.restartAfterDays + 6;
+    for (let h = 0; h < days * 24; h++) stepHour(w, ruleBotHook);
+    const restarted = wound.filter((c) => c.liquidatingSince === null && npcOf(w, c) !== undefined).length;
     const ledger = w.companies.map((c) => [c.id, w.ledger.balance(companyAccount(c.id)), c.delivered, c.onTime, c.bankruptcies]);
-    return sha(JSON.stringify({ t: w.t, next: w.nextLoadId, ledger, loads: [...w.loads.values()], trucks: w.trucks, rng: w.rng }));
+    return { hash: sha(JSON.stringify({ t: w.t, next: w.nextLoadId, ledger, loads: [...w.loads.values()], trucks: w.trucks, rng: w.rng })), restarted };
   }
 
-  it("steps ten days the same with the setting on as off", () => {
-    const base = { ...LIVE, seasonClose: { ...LIVE.seasonClose, enabled: false } };
-    expect(botsWorld(applyLevers(base, { "population.humansOnly.standInRestartDeposit": true }))).toBe(botsWorld(base));
+  it("steps the same with the setting on as off, through the restarts of three bots that are no stand-ins", () => {
+    const base = applyLevers({ ...LIVE, seasonClose: { ...LIVE.seasonClose, enabled: false } }, { "freeEntry.leases.byValue.enabled": true });
+    const off = botsWorld(base);
+    const on = botsWorld(applyLevers(base, { "population.humansOnly.standInRestartDeposit": true }));
+    expect(off.restarted).toBe(3);
+    expect(on.restarted).toBe(3);
+    expect(on.hash).toBe(off.hash);
   }, 180_000);
 });

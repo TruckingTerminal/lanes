@@ -510,8 +510,23 @@ export const economyConfig = {
       // pulls (the same count as the multiplier's: the opening's or the working weights), each trailer's share at least
       // `standingShare` (the others share the rest by their trucks), so a trailer nobody runs keeps that share of the
       // freight. Each trailer's multiplier is the day's multiplier times its share of the loads over its share at
-      // multiplier 1; the day's total is as without it. Optional in the type, so a config written before it reads as off.
+      // multiplier 1; the day's total is unchanged in the reference measure (each trailer's loads at multiplier 1, engine
+      // followTrucks.ts loadsAtOneFor), while the loads planned can differ a little, as each trailer's seasons and the
+      // factors after the multiplier differ (engine followTrailers reads each trailer's figures). Optional in the type, so
+      // a config written before it reads as off.
       ...({ byTrailer: { enabled: false, standingShare: 0.05 } } as { byTrailer?: { enabled: boolean; standingShare: number } }),
+      // capacityFollows (optional in the type; false): the NPC capacity each hub adds to the load-to-truck ratio
+      // (npc.trucksPerHubWeight x the hub's weight x the trailer's share; engine freight.ts generateRoundFreight) is
+      // multiplied by the multiplier the NPC loads take (engine followTrucks.ts followMult: the trailer's own with
+      // byTrailer). The ratio's NPC part then no longer moves with that multiplier: not with the count of trucks, and not
+      // with the day's target either (perTruckDay, the cycle's swing and the band move the loads posted and not the
+      // ratio), while the stabilizer's volume dial and the player-base scale, which the multiplier makes up for in the
+      // loads, do move it. Idle company trucks and people's posted loads are not scaled. The ratio's floor of one truck
+      // near a hub (freight.ts) is unchanged: where the capacity near a hub is under one truck (a small multiplier, a
+      // trailer with a small share) the ratio reads the loads near, and so the multiplier again. Every reader of the
+      // ratio reads the changed one (the reference, book-now's opening, the reload index and the waits, the contract
+      // index). False: the capacity as it is, whatever the multiplier.
+      ...({ capacityFollows: false } as { capacityFollows?: boolean }),
     },
     // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
     // first day. A closed hub posts and receives no NPC or facility freight; no company is based there; nothing is bought
@@ -2601,6 +2616,14 @@ export const economyConfig = {
       // truck's shift holds for the whole shift, as sites.ts parkForTheNight charges one night a shift (windows.ts Run.start's
       // `ledger`). False: a single stop as long as a rest gives the hours back, and a drive starts a new shift's night.
       ...({ legCash: { enabled: false, offDutyClock: false } } as { legCash?: { enabled: boolean; offDutyClock?: boolean } }),
+      // noLoadClockStopsAtTake (optional in the type; false): the idle clock ("no load for", for the companies it runs for)
+      // stops whenever the truck takes a load as its job (engine trips.ts startJob: a booking or a won bid that starts at
+      // once, and a load booked ahead that the truck takes as a delivery, an empty run, a repair, a release or a no-show
+      // ends, or as its days off end), and is not held over an empty move or a repair while a load is booked ahead for the
+      // truck (dispatcherLimits.ts carryNoLoadClock); so the dispatcher's plan for a truck's next load while it holds one
+      // (windows.ts dispatchPlan) reads its hours from when it will be free. False: a booking (board.ts assign), a delivery
+      // and a change of fleet stop it, and an empty move or a repair holds it whatever is booked ahead.
+      ...({ noLoadClockStopsAtTake: false } as { noLoadClockStopsAtTake?: boolean }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },
@@ -2632,6 +2655,10 @@ export const economyConfig = {
     // start in a market of the run only where the truck stands at the run's end (its last load's destination); false, in
     // whatever market of the run the truck stands (engine standingOrders.ts runAllows).
     ...({ backhaulRunLastHub: false } as { backhaulRunLastHub?: boolean }),
+    // backhaulRunEndsOnFleetChange (optional in the type; false): a truck's run of the backhaul rule's loads (Truck.
+    // backhaulRun) ends as the truck changes fleet (engine world.ts attachTruck, a listed truck bought;
+    // playerLeases.ts moveFleet, a player lease taken or ended); false, the run goes with the truck to its new fleet.
+    ...({ backhaulRunEndsOnFleetChange: false } as { backhaulRunEndsOnFleetChange?: boolean }),
   },
 
   // Design proposal (Jeff, 2026-10-28): safety and compliance. Owners choose how
@@ -2850,6 +2877,11 @@ export const economyConfig = {
     // laneFloorBid: the bid loop's ordinary bids and the backhaul rule's). A load the carrier passed to its brokerage
     // still never comes back to it. Off (and absent): the load is passed, as before.
     ...({ bidAtLaneFloor: false } as { bidAtLaneFloor?: boolean }),
+    // laneRateSkipsPlayerLoads: the lane's and the origin market's trailing cleared rates (brokerage.ts laneRate, which
+    // the band, ownFloor and the lane's floor read) take no clear on a load a person's brokerage posted (a person's
+    // company, Company.human), whoever hauls it (engine brokerage.ts onAssign). Off (and absent): every clear but one
+    // between a person's own two companies, as before.
+    ...({ laneRateSkipsPlayerLoads: false } as { laneRateSkipsPlayerLoads?: boolean }),
     // Batch scenario (ruleBots.ts), not a rule: the share of carrier bots that form a brokerage when they can, and
     // where their brokerage prices a tender to its own carrier inside the band (0 the floor, 1 the ceiling; null: its
     // posted book-now, held inside the band).

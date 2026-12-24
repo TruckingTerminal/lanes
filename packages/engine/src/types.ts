@@ -1014,7 +1014,9 @@ export interface Truck {
    * pickup and destination markets, and any market it stood in when it took a later one) and the shortest of their
    * destinations' expected waits for a load (freight.ts expectedWaitDays, days) as each was read when the load was taken
    * (`waitDays`). The next such load must end in a market not in `hubs` whose wait is under `waitDays`, and be picked up
-   * where the truck stands or in a market not in `hubs`; a load taken any other way ends the run. Absent otherwise.
+   * where the truck stands or in a market not in `hubs`; a load taken any other way ends the run, and with
+   * dispatcher.backhaulRunEndsOnFleetChange so does a change of fleet (world.ts attachTruck, playerLeases.ts moveFleet).
+   * Absent otherwise.
    */
   backhaulRun?: { hubs: number[]; waitDays: number };
   /** Drivers (labor.ts): the driver, and a co-driver for a team (0 = none). */

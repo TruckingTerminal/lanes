@@ -1219,6 +1219,7 @@ export function attachTruck(w: World, truck: Truck, companyId: number): void {
   truck.idleSinceT = w.t;
   if (truck.sitSinceT !== undefined) delete truck.sitSinceT; // the idle clock starts on its first day in the fleet
   if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its old company's
+  if (truck.backhaulRun !== undefined && w.cfg.dispatcher.backhaulRunEndsOnFleetChange === true) delete truck.backhaulRun; // the run was its old company's
   truck.targetHub = truck.hub;
   truck.place = PLACE_OF_HUB[truck.hub]!;
   truck.targetPlace = truck.place;

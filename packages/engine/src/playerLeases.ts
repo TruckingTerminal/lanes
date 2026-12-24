@@ -58,6 +58,8 @@ function moveFleet(w: World, truck: Truck, to: Company): void {
   truck.companyId = to.id;
   w.trucksByCompany.get(to.id)!.push(truck);
   if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its company's: it goes with the change of fleet
+  // dispatcher.backhaulRunEndsOnFleetChange: so does a run of the backhaul rule's loads (Truck.backhaulRun).
+  if (truck.backhaulRun !== undefined && w.cfg.dispatcher.backhaulRunEndsOnFleetChange === true) delete truck.backhaulRun;
 }
 
 /**

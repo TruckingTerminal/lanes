@@ -134,7 +134,7 @@ describe("brokerage.bidAtLaneFloor: the setting", () => {
   });
 });
 
-describe("brokerage.bidAtLaneFloor: a truck on the cash basis, its ask under the lane's floor on a person's brokerage's load", () => {
+describe("brokerage.bidAtLaneFloor: a person's company's dispatcher, or a test world's stand-in's, its ask under the floor of a load the lane's floor holds it to", () => {
   for (const who of ["person", "standIn"] as const) {
     it(`${who}: off, the load is passed ("ownFloor"); on, the dispatcher bids the floor rounded up to the cent and wins the round at it`, () => {
       for (const on of [false, true]) {
@@ -167,6 +167,33 @@ describe("brokerage.bidAtLaneFloor: a truck on the cash basis, its ask under the
     });
   }
 
+  it("off the cash basis (its ask on the card's break-even) the same: off, the load is passed; on, it bids the floor rounded up to the cent", () => {
+    for (const on of [false, true]) {
+      const { w, c, truck, L, floor } = setUp(on, "person", 0.3, 0.5, {}, "card");
+      truck.idleSinceT = w.t;
+      expect(cashFloorOn(w, c, truck)).toBe(false);
+      const ans = dispatcherWouldBid(w, c, truck, w.t)!;
+      if (on) expect(ans.bids).toMatchObject([{ loadId: L.id, rate: centUp(floor), laneFloor: true }]);
+      else expect(ans.wont.get(L.id)).toEqual({ kind: "ownFloor" });
+      expect(bidOn(w, c, L)?.rate ?? null).toBe(on ? centUp(floor) : null);
+    }
+  });
+
+  it("the carrier's own brokerage's load (brokerage.ownCarrierFloor): a person's carrier bids the floor with it on; an AI carrier with a brokerage of its own passes it, on or off", () => {
+    for (const who of ["person", "bot"] as const) {
+      for (const on of [false, true]) {
+        const { w, c, L, floor } = setUp(on, who, 0.3, 0.5, { "brokerage.ownCarrierFloor": true, "brokerage.playerCarrierFloor": false }, "card");
+        const b = w.companies[L.brokerId! - 1]!;
+        b.human = who === "person";
+        b.partnerId = c.id;
+        c.partnerId = b.id;
+        expect(ownLoadBlock(w, c, L, floor - 0.1)).not.toBeNull();
+        expect(ownLoadBlock(w, c, L, centUp(floor))).toBeNull();
+        expect(bidOn(w, c, L)?.rate ?? null).toBe(on && who === "person" ? centUp(floor) : null);
+      }
+    }
+  });
+
   it("a ceiling under the floor rounded up: no bid, on or off", () => {
     for (const on of [false, true]) {
       const { w, c, L, floor } = setUp(on, "person", 0.6, 0);
@@ -182,7 +209,7 @@ describe("brokerage.bidAtLaneFloor: a truck on the cash basis, its ask under the
     expect(bidOn(on.w, on.c, on.L)!.rate).toBe(bidOn(off.w, off.c, off.L)!.rate);
   });
 
-  it("an AI carrier that is no stand-in is not held to the floor and bids as before with it on", () => {
+  it("an AI carrier that is no stand-in is not held to the floor on a person's brokerage's load and bids as before with it on", () => {
     const off = setUp(false, "bot", 0.3, 0.5, {}, "card");
     const on = setUp(true, "bot", 0.3, 0.5, {}, "card");
     expect(bidOn(on.w, on.c, on.L)!.rate).toBeLessThan(on.floor);
