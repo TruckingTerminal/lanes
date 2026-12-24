@@ -464,7 +464,7 @@ export default (cfg: EconomyConfig) => {
                 ...(sw.followTrucks ? [["Loads a day the shippers aim at, for each truck", num(cfg.freight.followTrucks.perTruckDay, 1)]] : []),
               ],
             ),
-            p(`See ${link("who-else-is-out-there")}.`),
+            p(`See ${link("who-else-is-out-there")}, ${link("the-map-opens-city-by-city")} and ${link("a-world-of-players")}.`),
           ]
         : []),
 

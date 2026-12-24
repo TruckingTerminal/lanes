@@ -38,6 +38,16 @@ export default (cfg: EconomyConfig) => {
   const backhaul = cfg.dispatcher.backhaul?.enabled === true;
   const leasesAgain = ho.standInLeasesAgain === true;
   const warmDays = Math.floor(WARM_HOURS / 24);
+  // The owner's hand at the desk (labor.owner): a person's company starts at humanSkill (world.ts formCompany's default;
+  // game.ts joinCompany passes none); a stand-in's is drawn between botSkill's two ends (agents ruleBots.ts ownerSkill).
+  // Both learn the same way toward the same potential (labor.ts creditDispatch, weeklyLabor).
+  const ow = cfg.labor.owner;
+  const botMean = (ow.botSkill[0] + ow.botSkill[1]) / 2;
+  const skillDiffers = ow.botSkill[0] !== ow.humanSkill || ow.botSkill[1] !== ow.humanSkill;
+  const skillWord = botMean > ow.humanSkill ? "a better hand than" : botMean < ow.humanSkill ? "a weaker hand than" : "as good a hand as";
+  // The dispatcher's rules that bind a stand-in's dispatcher as they bind a person's (the owner's limits bind only a
+  // person's company: dispatcherLimits.ts limitsOn).
+  const bindIt = [...(standInCash ? ["the cash floor"] : []), ...(backhaul ? ["the backhaul rule"] : [])];
   /** A figure with the decimals it needs, at most four: 0.9, 0.4125. */
   const dec = (x: number) => num(x, (x.toFixed(4).replace(/0+$/, "").split(".")[1] ?? "").length);
 
@@ -50,6 +60,11 @@ export default (cfg: EconomyConfig) => {
   const monthUp = (1 + ft.growthCapPerMonth / md) ** md - 1;
   const monthDown = 1 - (1 - ft.fallCapPerMonth / md) ** md;
   const openingDays = ft.opening?.enabled === true ? ft.opening.days : 0;
+  // A bar's figure, short enough to sit beside the longest bar at a phone's width (the caption says they are loads a day).
+  const perDay = (x: number) => {
+    const r = Math.round(x * 10) / 10;
+    return `${num(r, Number.isInteger(r) ? 0 : 1)} a day`;
+  };
   const loadsFor = (trucks: number) => Math.max(ft.minLoadsDay, mid * trucks);
   const floorTrucks = ft.minLoadsDay / mid;
   const testTrucks = ho.standIns + 1;
@@ -71,21 +86,33 @@ export default (cfg: EconomyConfig) => {
     people && anyStandIns
       ? [
           h2("The stand-ins"),
-          p(`A stand-in is a one-truck carrier run by a ${term("rule-bot")}, a simple program that bids, books and hauls by the same rules as you. Here is exactly what a test world gets.`),
+          p(`A stand-in is a one-truck carrier run by a ${term("rule-bot")}, a simple program that bids, books and hauls under the game's rules, as you do.${lim.enabled ? ` Its dispatcher isn't held to the owner's limits yours works inside, such as a home region and the floor on the card's break-even (${link("the-owners-limits")})${bindIt.length ? `; of the dispatcher's rules, only ${bindIt.join(" and ")}, below, apply to it` : ""}.` : ""} Here is what a test world gets.`),
           h3("How many, and where"),
           list([
             `<b>At the opening:</b> ${num(ho.standIns)}, their homes taken in turn among the ${num(homes.length)} ${openMap ? "starter cities open on the first day" : "starter cities"}${evenSpread && homes.length > 0 ? `, ${num(ho.standIns / homes.length)} to each` : ""}.`,
             ho.standInsPerMonth > 0
-              ? `<b>Each game month:</b> ${num(ho.standInsPerMonth)} more arrive as the month begins, every ${days(md)}, while fewer than ${num(ho.standInsCap)} of them have a truck. Each makes its home at the open starter city with the fewest trucks based there${openMap ? ", so a starter that has just opened fills first" : ""}.`
+              ? `<b>Each game month:</b> ${num(ho.standInsPerMonth)} more arrive as the month begins, every ${days(md)}, but never more than it takes to bring them to ${num(ho.standInsCap)} with a truck. Each makes its home at the open starter city with the fewest trucks based there${openMap ? ", so a starter that has just opened fills first" : ""}.`
               : `<b>Later:</b> none arrive after the opening.`,
             `<b>Before you:</b> a new test world runs its first ${hours(WARM_HOURS)} (${days(warmDays)} and a few hours) before you arrive, so the stand-ins are already working when you get there.`,
           ]),
           h3("What each one starts with"),
-          p(`The same start you get: the ${term("lessor")}'s truck with no money down, a starting grant of ${fd(cfg.company.startingGrantFd)}, and a brand-new authority with no history. ${
-            mix
-              ? `The one difference is the trailer. Each stand-in, when it's founded, compares each trailer's share of the freight the open cities' shippers are posting that day with its share of the trucks in service, and takes the one furthest behind: a ${term("dry-van", "dry van")}, a ${term("reefer")} or a ${term("flatbed")}. The very first one, with no trucks to compare, takes the trailer with the most freight. It keeps that trailer for good, on its first truck of its own too.`
-              : `Every one pulls a ${term("dry-van", "dry van")}.`
-          }`),
+          p(`In what the game hands over, its start is yours: the ${term("lessor")}'s truck, a starting grant of ${fd(cfg.company.startingGrantFd)}, and a brand-new authority with no history.${mix || skillDiffers ? ` ${mix && skillDiffers ? "Two things differ" : "One thing differs"}:` : ""}`),
+          ...(mix || skillDiffers
+            ? [
+                list([
+                  ...(mix
+                    ? [
+                        `<b>The trailer.</b> Each stand-in, when it's founded, compares each trailer's share of the freight the open cities' shippers are posting that day with its share of the trucks in service, and takes the one furthest behind: a ${term("dry-van", "dry van")}, a ${term("reefer")} or a ${term("flatbed")}. The very first one, with no trucks to compare, takes the trailer with the most freight. It keeps that trailer for good, on its first truck of its own too.`,
+                      ]
+                    : []),
+                  ...(skillDiffers
+                    ? [
+                        `<b>Its owner's hand at the desk.</b> A brand-new owner's desk, yours included, starts at a skill of ${pct(ow.humanSkill)}. A stand-in's owner is drawn anywhere from ${pct(ow.botSkill[0])} to ${pct(ow.botSkill[1])}, so on average its desk starts out ${skillWord} a newcomer's. Both learn the same way, from the loads their desks book, toward the same top of ${pct(ow.potential)}. ${link("you-vs-your-dispatcher")} says what that skill changes, how yours grows, and when your own hand on the board can do better than any desk.`,
+                      ]
+                    : []),
+                ]),
+              ]
+            : [p(`Every one pulls a ${term("dry-van", "dry van")}.`)]),
           p(`A stand-in stays a one-truck carrier for good. It never buys, leases or orders a second truck and never starts a brokerage. When it can afford a truck of its own, that truck replaces the lease, as yours would (${link("leasing")}).`),
           h3("How it plays"),
           list([
@@ -110,7 +137,7 @@ export default (cfg: EconomyConfig) => {
         p(`With no companies of the game's own to add or retire, the game moves the other side instead: the freight. ${dial.enabled ? `` : `The ${term("population-dial", "population dial")} is switched off in this world (${link("booms-and-busts")}). `}Once a game day it counts the trucks${working ? " at work" : ""} and sets the game's shippers to post about this many loads a day:`),
         list([
           `<b>The aim:</b> ${dec(ft.perTruckDay)} loads a day for each truck counted, across the open cities, shared out by each city's size.`,
-          `<b>The band:</b> never under ${dec(ft.band[0])} or over ${dec(ft.band[1])} loads a truck a day.`,
+          `<b>The band:</b> the aim a truck a day is held between ${dec(ft.band[0])} and ${dec(ft.band[1])} loads.`,
           `<b>The slow wave:</b> the aim swings up to ${pct(ft.cycleAmp)} either way over ${days(ft.cycleDays)}, starting at its own point in each world. Inside the band that's ${dec(lo)} to ${dec(hi)} loads a truck a day${crestCut ? ": the band cuts off the wave's crest" : ""}.`,
           `<b>The pace:</b> the shippers move toward the aim a little each day, at most about ${pct(monthUp)} up or ${pct(monthDown)} down over a game month, so new trucks thin the board for a while before the freight catches up.`,
           `<b>The floor:</b> however few trucks there are, the shippers aim at no fewer than ${num(ft.minLoadsDay)} loads a day.`,
@@ -139,10 +166,10 @@ export default (cfg: EconomyConfig) => {
         p(`The size of the board follows the size of the world. Here is what the aim comes to at the wave's middle (${dec(mid)} loads a truck a day), before the seasons and the weather:`),
         bars(
           [
-            { label: `${num(Math.ceil(floorTrucks / 2))} trucks`, value: loadsFor(Math.ceil(floorTrucks / 2)), tone: "warn", text: `${num(loadsFor(Math.ceil(floorTrucks / 2)), 1)} loads a day (the floor)` },
-            ...(people && anyStandIns ? [{ label: `${num(testTrucks)} trucks`, value: loadsFor(testTrucks), tone: "accent" as const, text: `${num(loadsFor(testTrucks), 1)} loads a day` }] : []),
-            ...(sharedLine !== null ? [{ label: `${num(sharedLine)} trucks`, value: loadsFor(sharedLine), tone: "good" as const, text: `${num(loadsFor(sharedLine), 1)} loads a day` }] : []),
-            ...(sharedLine !== null ? [{ label: `${num(sharedLine * 2)} trucks`, value: loadsFor(sharedLine * 2), tone: "good" as const, text: `${num(loadsFor(sharedLine * 2), 1)} loads a day` }] : []),
+            { label: `${num(Math.ceil(floorTrucks / 2))} trucks`, value: loadsFor(Math.ceil(floorTrucks / 2)), tone: "warn", text: `${perDay(loadsFor(Math.ceil(floorTrucks / 2)))}, the floor` },
+            ...(people && anyStandIns ? [{ label: `${num(testTrucks)} trucks`, value: loadsFor(testTrucks), tone: "accent" as const, text: perDay(loadsFor(testTrucks)) }] : []),
+            ...(sharedLine !== null ? [{ label: `${num(sharedLine)} trucks`, value: loadsFor(sharedLine), tone: "good" as const, text: perDay(loadsFor(sharedLine)) }] : []),
+            ...(sharedLine !== null ? [{ label: `${num(sharedLine * 2)} trucks`, value: loadsFor(sharedLine * 2), tone: "good" as const, text: perDay(loadsFor(sharedLine * 2)) }] : []),
           ],
           { caption: `Loads a day the game's shippers aim at across the open cities, by the trucks counted. Under about ${num(floorTrucks)} trucks the floor of ${num(ft.minLoadsDay)} holds.` },
         ),
@@ -151,18 +178,17 @@ export default (cfg: EconomyConfig) => {
               example({
                 title: "A new test world",
                 lines: [
-                  { say: "Stand-in trucks at the opening", fig: num(ho.standIns) },
-                  { say: "Your truck", fig: num(1), op: "+" },
+                  { say: "Stand-in trucks at the opening, plus yours", fig: num(testTrucks) },
                   { say: "Loads a truck a day, at the wave's middle", fig: dec(mid), op: "×" },
                 ],
                 result: { say: "Loads a day the shippers aim at", fig: num(loadsFor(testTrucks), 1), op: "=" },
-                note: `${ho.standInsPerMonth > 0 ? `When the month's ${num(ho.standInsPerMonth)} new stand-ins are working, the aim grows by about ${num(ho.standInsPerMonth * mid, 1)} loads a day. ` : ""}That's the whole country's freight from the game's shippers, spread over the open cities by their size, before the seasons and the weather move it.`,
+                note: `${ho.standInsPerMonth > 0 ? `When the month's ${num(ho.standInsPerMonth)} new stand-ins are working, the aim grows by about ${num(ho.standInsPerMonth * mid, 1)} loads a day, reached at the monthly pace. ` : ""}That's the whole country's freight from the game's shippers, spread over the open cities by their size, before the seasons and the weather move it.`,
               }),
             ]
           : []),
         list([
           `<b>A few trucks, a short board.</b> A young world has few loads on offer, and few trucks bidding for them. Rates are still set city by city, by the loads and the idle trucks near each (${link("how-rates-are-set")}).`,
-          `<b>Another company is two things.</b> Its truck bids against yours wherever it works. Its truck also adds about ${dec(mid)} loads a day to the country's freight${working ? ", once it's hauling" : ""}, shared over every open city by size. The freight goes everywhere; the competition goes where its truck goes.`,
+          `<b>Another company is two things.</b> Its truck bids against yours wherever it works. Once the world is past the floor of ${num(ft.minLoadsDay)} loads a day, its truck also adds about ${dec(mid)} loads a day to the country's freight${working ? " while it's hauling" : ""}, arriving at the monthly pace and shared over every open city by size; under the floor it adds competition and no freight. The freight goes everywhere; the competition goes where its truck goes.`,
           working
             ? `<b>Trucks that sit draw less freight.</b> A company whose trucks stand idle counts for less every day they stand, and the freight shrinks to match, for everyone.`
             : `<b>Parked trucks draw nothing.</b> A parked truck isn't counted, so the freight doesn't follow it.`,
@@ -194,7 +220,7 @@ export default (cfg: EconomyConfig) => {
         ? [
             julia(
               follow
-                ? `A rival is just freight that hasn't been hauled yet. Mostly. Keep your truck busy and let the others worry about you.`
+                ? `A new rival is competition today and, once the world is busy enough, a little more freight later. Keep your truck busy and let the others worry about you.`
                 : `Every company you meet here is a person's. Treat their bids like weather: you can't change it, you can only dress for it.`,
             ),
           ]

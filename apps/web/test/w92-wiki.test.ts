@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { addTruck, createWorld, dailyOpenMap, formCompany } from "@lanes/engine";
-import { CLOSED, mapTrucksPerHub } from "../src/copy.js";
+import { CLOSED, mapTrucksPerHub, NAMING } from "../src/copy.js";
 import { GAME_CONFIG } from "../src/game.js";
+import { glossary } from "../src/wiki/glossary.js";
 import { buildWiki } from "../src/wiki/site.js";
 import { openingOrder } from "../src/wiki/openorder.js";
+import { STARTER_MARK } from "../src/wiki/articles/start/the-map-opens-city-by-city.js";
 import { GAME_RUN } from "./gamerun.js";
 
 /**
@@ -64,6 +66,31 @@ describe("W92: the map opens city by city", () => {
     expect(t).toContain(`more than ${(om.start.length * fig.test!).toLocaleString("en-US")}`);
     expect(t).toContain(CLOSED.shut);
     expect(t).toContain(CLOSED.option(openingOrder(LIVE)[0]!.name));
+    expect(t).toContain("the average over those days is over the line");
+    expect(t).toContain("A truck new to its company counts nothing until its first load in hand.");
+    expect(t).toContain("an interstate site nearer to it than to any other city");
+  });
+
+  it("live: a closed starter's card is quoted as the screen builds it (the network's starter list, open ones)", () => {
+    const net = buildNetwork(hubs, LIVE);
+    // ui/ChooseHub.tsx openStarterNames: w.net.starterIdx, the open ones, by name.
+    const names = net.starterIdx.filter((i) => LIVE.freight.openMap.start.includes(net.hubs[i]!.id)).map((i) => net.hubs[i]!.name);
+    const line = NAMING.startOpen(names);
+    expect(text(LIVE, "the-map-opens-city-by-city")).toContain(`on the first day it reads "${line}"`);
+    expect(text(LIVE, "the-map-opens-city-by-city")).toContain("Choose your home hub");
+  });
+
+  it("live: a new test world's first city and the stand-ins' pace, from the config", () => {
+    const ho = LIVE.population.humansOnly;
+    const om = LIVE.freight.openMap;
+    const t = text(LIVE, "the-map-opens-city-by-city");
+    const test = mapTrucksPerHub(LIVE).test!;
+    expect(ho.standIns / om.start.length).toBe(test); // at the line, not over it
+    expect(t).toContain(`That's at the test world's line of ${test} a city, not over it`);
+    expect(t).toContain(`Before the first month's arrivals the world holds at most ${ho.standIns + 1} trucks, yours included, against more than ${test * om.start.length} needed`);
+    const months = Math.max(test / ho.standInsPerMonth, om.windowDays / LIVE.time.daysPerMonth);
+    expect(months).toBe(1.5);
+    expect(t).toContain(`from their arrivals alone the map can open at best about one city every ${months} game months, until they reach their cap of ${ho.standInsCap}`);
   });
 
   it("live: the order table is every closed city once, in the order the engine opens them", () => {
@@ -87,10 +114,20 @@ describe("W92: the map opens city by city", () => {
     const html = page(LIVE, "the-map-opens-city-by-city").html;
     let at = 0;
     for (const o of order) {
-      const k = html.indexOf(`<td>${o.name}</td>`, at);
+      const k = html.indexOf(`<td>${o.name}${o.starter ? `&nbsp;${STARTER_MARK}` : ""}</td>`, at);
       expect(k, o.name).toBeGreaterThan(at);
       at = k;
     }
+  });
+
+  it("live: the order table fits a phone's column: four columns, starters marked in their cell, bare miles", () => {
+    const body = page(LIVE, "the-map-opens-city-by-city").article.body;
+    const table = body.split("<table>").find((x) => x.includes("Nearest open city then"))!;
+    expect(table.match(/<th /g)!.length).toBe(4);
+    const order = openingOrder(LIVE);
+    expect(table.split(`&nbsp;${STARTER_MARK}</td>`).length - 1).toBe(order.filter((o) => o.starter).length);
+    for (const o of order) expect(table).toContain(`<td>${o.from}</td><td>${o.miles.toLocaleString("en-US")}</td>`);
+    expect(table).toContain(`${STARTER_MARK} marks a starter city.`);
   });
 
   it("before the switch: every city open, the rule said to be off, no order table", () => {
@@ -111,10 +148,17 @@ describe("W92: a world of players", () => {
     expect(t).toContain("The shared world holds only people's companies.");
     const homes = LIVE.freight.openMap.start.filter((id) => hubs.find((h) => h.id === id)!.isStarter).length;
     expect(t).toContain(`At the opening: ${ho.standIns}, their homes taken in turn among the ${homes} starter cities open on the first day, ${ho.standIns / homes} to each.`);
-    expect(t).toContain(`${ho.standInsPerMonth} more arrive as the month begins, every ${LIVE.time.daysPerMonth} days, while fewer than ${ho.standInsCap} of them have a truck.`);
+    expect(t).toContain(`${ho.standInsPerMonth} more arrive as the month begins, every ${LIVE.time.daysPerMonth} days, but never more than it takes to bring them to ${ho.standInsCap} with a truck.`);
     expect(t).toContain(`a starting grant of ${LIVE.company.startingGrantFd.toLocaleString("en-US")} FD`);
     expect(ho.standInTrailers).toBe("mix");
     expect(t).toContain("takes the one furthest behind");
+    expect(t).toContain("Two things differ:");
+    const ow = LIVE.labor.owner;
+    expect(t).toContain(`starts at a skill of ${Math.round(ow.humanSkill * 100)}%. A stand-in's owner is drawn anywhere from ${Math.round(ow.botSkill[0] * 100)}% to ${Math.round(ow.botSkill[1] * 100)}%, so on average its desk starts out a better hand than a newcomer's.`);
+    expect(t).toContain(`toward the same top of ${Math.round(ow.potential * 100)}%`);
+    expect(page(LIVE, "a-world-of-players").article.body).toContain("you-vs-your-dispatcher");
+    expect(t).toContain("Its dispatcher isn't held to the owner's limits yours works inside");
+    expect(t).toContain("only the cash floor and the backhaul rule, below, apply to it");
     expect(t).toContain("On the cash floor.");
     expect(t).toContain("The way out of a slow town.");
     expect(t).toContain(`at least ${LIVE.insolvency.restartAfterDays} days have passed since the wind-up began`);
@@ -127,7 +171,14 @@ describe("W92: a world of players", () => {
     expect(LIVE.population.dial.enabled).toBe(false);
     expect(t).toContain("The population dial is switched off in this world");
     expect(t).toContain(`The aim: ${ft.perTruckDay} loads a day for each truck counted`);
-    expect(t).toContain(`never under ${ft.band[0]} or over ${ft.band[1]} loads a truck a day`);
+    expect(t).toContain(`the aim a truck a day is held between ${ft.band[0]} and ${ft.band[1]} loads`);
+    expect(t).toContain(`Once the world is past the floor of ${ft.minLoadsDay} loads a day, its truck also adds about ${ft.perTruckDay} loads a day`);
+    expect(t).toContain("under the floor it adds competition and no freight");
+    // The bars' figures, short enough for a phone: "N a day", the floor's marked.
+    const svg = page(LIVE, "a-world-of-players").article.body;
+    expect(svg).toContain(`${ft.minLoadsDay} a day, the floor`);
+    expect(svg).toContain(`${Math.round(ft.perTruckDay * (LIVE.population.humansOnly.standIns + 1) * 10) / 10} a day`);
+
     expect(t).toContain(`over ${ft.cycleDays} days`);
     expect(t).toContain(`for a world's first ${ft.opening!.days} days, every truck counts as one`);
     expect(t).toContain(`no fewer than ${ft.minLoadsDay} loads a day`);
@@ -143,5 +194,13 @@ describe("W92: a world of players", () => {
     expect(t).toContain("The rules hold a switch for freight that follows the trucks, off here");
     expect(t).not.toContain("At the opening:");
     expect(t).not.toContain("The aim:");
+  });
+});
+
+describe("W92b: the two joins", () => {
+  it("the stand-in term leads to A world of players; the numbers' world size names both articles", () => {
+    for (const cfg of [LIVE, GAME_RUN]) expect(glossary(cfg).find((x) => x.id === "stand-in")!.article).toBe("a-world-of-players");
+    const nums = page(LIVE, "numbers").article.body;
+    expect(nums).toMatch(/the-map-opens-city-by-city[\s\S]*a-world-of-players/);
   });
 });

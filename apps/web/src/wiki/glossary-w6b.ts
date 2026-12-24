@@ -29,6 +29,6 @@ export const glossaryW6b = (cfg: EconomyConfig): Term[] => [
     id: "stand-in",
     word: "Stand-in",
     def: `A one-truck carrier run by a rule bot in a private test world, so the board has competition when the shared world has only people's companies. ${cfg.population.humansOnly.enabled ? `A test world opens with ${num(cfg.population.humansOnly.standIns)}.${standInsArrive(cfg)}` : `Planned for a world of people's companies only, where a test world would open with ${num(cfg.population.humansOnly.standIns)}; today's test worlds open with the game's own companies instead.`}`,
-    article: "who-else-is-out-there",
+    article: "a-world-of-players",
   },
 ];
