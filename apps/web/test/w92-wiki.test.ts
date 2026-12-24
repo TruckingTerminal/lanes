@@ -87,7 +87,8 @@ describe("W92: the map opens city by city", () => {
     const test = mapTrucksPerHub(LIVE).test!;
     expect(ho.standIns / om.start.length).toBe(test); // at the line, not over it
     expect(t).toContain(`That's at the test world's line of ${test} a city, not over it`);
-    expect(t).toContain(`Before the first month's arrivals the world holds at most ${ho.standIns + 1} trucks, yours included, against more than ${test * om.start.length} needed`);
+    expect(t).toContain("In practice the first city waits for the first month's arrivals.");
+    expect(t).not.toContain("against more than");
     const months = Math.max(test / ho.standInsPerMonth, om.windowDays / LIVE.time.daysPerMonth);
     expect(months).toBe(1.5);
     expect(t).toContain(`from their arrivals alone the map can open at best about one city every ${months} game months, until they reach their cap of ${ho.standInsCap}`);
@@ -152,7 +153,7 @@ describe("W92: a world of players", () => {
     expect(t).toContain(`a starting grant of ${LIVE.company.startingGrantFd.toLocaleString("en-US")} FD`);
     expect(ho.standInTrailers).toBe("mix");
     expect(t).toContain("takes the one furthest behind");
-    expect(t).toContain("Two things differ:");
+    expect(t).toContain("Two differences shape its work:");
     const ow = LIVE.labor.owner;
     expect(t).toContain(`starts at a skill of ${Math.round(ow.humanSkill * 100)}%. A stand-in's owner is drawn anywhere from ${Math.round(ow.botSkill[0] * 100)}% to ${Math.round(ow.botSkill[1] * 100)}%, so on average its desk starts out a better hand than a newcomer's.`);
     expect(t).toContain(`toward the same top of ${Math.round(ow.potential * 100)}%`);

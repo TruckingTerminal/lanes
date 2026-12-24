@@ -96,7 +96,7 @@ export default (cfg: EconomyConfig) => {
             `<b>Before you:</b> a new test world runs its first ${hours(WARM_HOURS)} (${days(warmDays)} and a few hours) before you arrive, so the stand-ins are already working when you get there.`,
           ]),
           h3("What each one starts with"),
-          p(`In what the game hands over, its start is yours: the ${term("lessor")}'s truck, a starting grant of ${fd(cfg.company.startingGrantFd)}, and a brand-new authority with no history.${mix || skillDiffers ? ` ${mix && skillDiffers ? "Two things differ" : "One thing differs"}:` : ""}`),
+          p(`In what the game hands over, its start is yours: the ${term("lessor")}'s truck, a starting grant of ${fd(cfg.company.startingGrantFd)}, and a brand-new authority with no history.${mix || skillDiffers ? ` ${mix && skillDiffers ? "Two differences shape its work" : "One difference shapes its work"}:` : ""}`),
           ...(mix || skillDiffers
             ? [
                 list([
@@ -188,7 +188,7 @@ export default (cfg: EconomyConfig) => {
           : []),
         list([
           `<b>A few trucks, a short board.</b> A young world has few loads on offer, and few trucks bidding for them. Rates are still set city by city, by the loads and the idle trucks near each (${link("how-rates-are-set")}).`,
-          `<b>Another company is two things.</b> Its truck bids against yours wherever it works. Once the world is past the floor of ${num(ft.minLoadsDay)} loads a day, its truck also adds about ${dec(mid)} loads a day to the country's freight${working ? " while it's hauling" : ""}, arriving at the monthly pace and shared over every open city by size; under the floor it adds competition and no freight. The freight goes everywhere; the competition goes where its truck goes.`,
+          `<b>Another company is two things.</b> Its truck bids against yours wherever it works. Once the world is past the floor of ${num(ft.minLoadsDay)} loads a day, its truck also adds about ${dec(mid)} loads a day to the country's freight${working ? " while it works" : ""}, arriving at the monthly pace and shared over every open city by size; under the floor it adds competition and no freight. The freight goes everywhere; the competition goes where its truck goes.`,
           working
             ? `<b>Trucks that sit draw less freight.</b> A company whose trucks stand idle counts for less every day they stand, and the freight shrinks to match, for everyone.`
             : `<b>Parked trucks draw nothing.</b> A parked truck isn't counted, so the freight doesn't follow it.`,

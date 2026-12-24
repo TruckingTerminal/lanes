@@ -75,9 +75,7 @@ export default (cfg: EconomyConfig) => {
     .filter((n) => n >= om.start.length && n < hubs.length)
     .sort((a, b) => a - b);
   const standInsPerCity = testWorld && fig.test !== null && om.start.length > 0 ? ho.standIns / om.start.length : null;
-  // A new test world before the first month's arrivals: at most the stand-ins and your truck, against more than the line
-  // times the open cities, averaged over the window (openMap.ts dailyOpenMap).
-  const beforeArrivals = ho.standIns + 1;
+  // The trucks counted that a new test world's first opening needs more than: the line times the cities open at the start.
   const firstNeed = fig.test !== null ? fig.test * om.start.length : 0;
   // From the stand-ins' arrivals alone (agents ruleBots.ts admitStandIns: standInsPerMonth each game month, up to the cap),
   // each further city needs the test world's line more trucks counted: at best one city every line ÷ arrivals months.
@@ -137,7 +135,7 @@ export default (cfg: EconomyConfig) => {
                 { say: "Cities open on the first day", fig: num(om.start.length), op: "÷" },
               ],
               result: { say: "Trucks a city before yours", fig: num(standInsPerCity, Number.isInteger(standInsPerCity) ? 0 : 1), op: "=" },
-              note: `That's at the test world's line of ${num(fig.test!)} a city, not over it, and the average over the last ${days(om.windowDays)} has to be over it.${working ? " New trucks count nothing until their first load, so the count starts low and climbs as the stand-ins find work." : ""} ${ho.standInsPerMonth > 0 ? (beforeArrivals <= firstNeed ? `Before the first month's arrivals the world holds at most ${num(beforeArrivals)} trucks, yours included, against more than ${num(firstNeed)} needed, so the first city waits for those arrivals.` : `Before the first month's arrivals the world holds at most ${num(beforeArrivals)} trucks, yours included, against more than ${num(firstNeed)} needed on average, so the first city opens before then only if nearly every truck works from its first days; otherwise it waits for those arrivals.`) : `Your truck pushes the figure up${working ? "; trucks that sit pull it down" : ""}.`} After that, when each city opens depends on how hard everyone works, so it differs from world to world.`,
+              note: `That's at the test world's line of ${num(fig.test!)} a city, not over it, and the average over the last ${days(om.windowDays)} has to be over it.${working ? " New trucks count nothing until their first load, so the count starts low and climbs as the stand-ins find work." : ""} ${ho.standInsPerMonth > 0 ? (ho.standIns <= firstNeed ? `In practice the first city waits for the first month's arrivals.` : `The stand-ins start over the line, so the first city can open before the first month's arrivals, once enough of them are working.`) : `Your truck pushes the figure up${working ? "; trucks that sit pull it down" : ""}.`} After that, when each city opens depends on how hard everyone works, so it differs from world to world.`,
             }),
           ]
         : []),
