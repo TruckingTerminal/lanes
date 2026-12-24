@@ -38,7 +38,7 @@ import { fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { driverFatigue } from "./labor.js";
 import { drivingLimitMin, legalDrivingMin, reopenLoad } from "./safety.js";
-import { standingHit } from "./standing.js";
+import { dockPriorityMin, standingHit } from "./standing.js";
 import { reserveHeldFd } from "./cashReserve.js";
 import { cycleLimitMin, dutyResetAt, legKeyOf, standAtTown } from "./trips.js";
 import { limitsOn, noLoadClockOn } from "./dispatcherLimits.js";
@@ -453,12 +453,25 @@ export class Run {
   nights = 0;
   /** The truck's night for its shift already charged, until the run drives, stops as long as a rest or stands once. */
   private charged = false;
+  /**
+   * dispatcher.limits.legCash.offDutyClock (the leg reader's run, Run.start's `ledger`): the hours read as the truck's own
+   * clocks give them back. The day's hours come back once hos.restHours have passed since the run last drove (`offFrom`,
+   * the truck's offDutySinceT before it drives; trips.ts dutyResetAt), across every stop and wait together, and a run out of
+   * hours stands until then; the week's once hos.restartHours have passed since it last drove (`cycleFrom`, the truck's
+   * cycleLastT; trips.ts drivingMinutesLeft). The shift's night already charged (Truck.restShiftT) holds until the run's
+   * truck opens a new duty day, as parkForTheNight charges one night a shift, driven or not; a fresh day opens a new shift.
+   */
+  private ledger = false;
+  private offFrom: number | null = null;
+  private cycleFrom: number | null = null;
+  /** Run.ledger: the truck's company, whose place in a market's standing takes minutes off its dwells (standing.ts dockPriority). */
+  private companyId = 0;
 
   /**
    * From now: the day's hours left read without opening a new duty day (dutyResetAt), a fresh day once it has reset.
    * `fromArrival`: windows.marginFromArrival for this plan (the page's sheet asks for it whatever the switch).
    */
-  static start(w: World, truck: Truck, fromArrival: boolean = w.cfg.windows?.marginFromArrival === true, usual = false): Run {
+  static start(w: World, truck: Truck, fromArrival: boolean = w.cfg.windows?.marginFromArrival === true, usual = false, ledger = false): Run {
     const limit = legalDrivingMin(w, truck);
     const reset = dutyResetAt(w, truck);
     const fresh = reset === null || w.t >= reset;
@@ -478,6 +491,14 @@ export class Run {
     const restartT = spent ? truck.cycleLastT! + hos.restartHours * MINUTES_PER_HOUR : null;
     const run = new Run(w, limit, 1 / Math.max(0.5, skill * tired), w.t, fresh ? limit : Math.max(0, limit - truck.shiftDrivenMin), fresh ? 0 : truck.shiftDrivenMin, cycleLeft, cycleFull, fromArrival, usual, known, restartT, spent ? (fresh ? w.t : reset) : null);
     run.charged = truck.restShiftT !== null && truck.restShiftT === truck.shiftStartT;
+    if (ledger) {
+      // dispatcher.limits.legCash.offDutyClock: the truck's own clocks (Run.ledger).
+      run.ledger = true;
+      run.charged = !fresh && run.charged;
+      run.offFrom = fresh || truck.shiftStartT === null ? null : Math.max(truck.offDutySinceT ?? truck.shiftStartT, truck.shiftStartT);
+      run.cycleFrom = truck.cycleLastT ?? null;
+      run.companyId = truck.companyId;
+    }
     return run;
   }
 
@@ -506,6 +527,10 @@ export class Run {
     const run = new Run(this.w, this.limit, this.pace, this.t, this.left, this.shift, this.cycleLeft, this.cycleFull, this.fromArrival, this.usual, this.reset, this.restartT, this.resetsFrom);
     run.nights = this.nights;
     run.charged = this.charged;
+    run.ledger = this.ledger;
+    run.offFrom = this.offFrom;
+    run.cycleFrom = this.cycleFrom;
+    run.companyId = this.companyId;
     return run;
   }
 
@@ -538,6 +563,15 @@ export class Run {
     this.reset = null;
   }
 
+  /** Run.ledger: a new duty day, the day's hours back and a new shift (no night charged in it); the off-duty clock waits for the next drive. */
+  private dayBack(): void {
+    this.left = this.limit;
+    this.shift = 0;
+    this.charged = false;
+    this.offFrom = null;
+    this.reset = null;
+  }
+
   private get restart(): number {
     return this.w.cfg.hos.restartHours * MINUTES_PER_HOUR;
   }
@@ -551,12 +585,16 @@ export class Run {
   stop(min: number): void {
     if (!(min > 0)) return;
     this.t += min;
-    if (min >= this.rest) {
+    if (this.ledger && this.w.cfg.hos.restHours > 0) {
+      // Run.ledger: the hours since the run last drove, every stop and wait together.
+      if (this.offFrom !== null && this.t - this.offFrom >= this.rest) this.dayBack();
+      if (this.cycleFrom !== null && this.t - this.cycleFrom >= this.restart) this.cycleLeft = this.cycleFull;
+    } else if (min >= this.rest) {
       this.left = this.limit;
       this.shift = 0;
       this.charged = false;
     }
-    if (min >= this.restart) this.cycleLeft = this.cycleFull;
+    if ((!this.ledger || this.w.cfg.hos.restHours <= 0) && min >= this.restart) this.cycleLeft = this.cycleFull;
     this.resetReached(); // windows.restUntilReset: a stop that reaches the known reset
     // And a stop that reaches the known restart: the truck is asked as it sets out from the stop.
     if (this.restartT !== null && this.t >= this.restartT) this.weekBackAt(this.t);
@@ -580,6 +618,25 @@ export class Run {
         this.weekBackAt(this.t);
         continue;
       }
+      if (this.cycleLeft <= 1e-9 && this.ledger && hos.restHours > 0 && this.cycleFrom !== null) {
+        // Run.ledger, the week spent on the way: the truck stands until it is next asked at or after hos.restartHours past
+        // its last drive (Run.weekBack: each hour's start and each duty reset, the resets every hos.restHours from that
+        // drive). A duty day opened by a reset while it stood is the same stop (sites.ts parkForTheNight's sameStop), so the
+        // shift it sets out in has its night charged, unless that day opens as it sets out.
+        const from = this.t;
+        const firstReset = (this.offFrom ?? from) + this.rest;
+        const back = Run.weekBack(this.w, this.cycleFrom + this.restart, firstReset).t;
+        this.t = Math.max(this.t, back);
+        this.night(from);
+        const sinceFirst = this.t - firstReset;
+        const atReset = sinceFirst >= -1e-9 && Math.abs(sinceFirst - Math.round(sinceFirst / this.rest) * this.rest) < 1e-6;
+        this.charged = !atReset && firstReset < this.t;
+        this.cycleLeft = this.cycleFull;
+        this.left = this.limit;
+        this.shift = 0;
+        this.offFrom = null;
+        continue;
+      }
       if (this.cycleLeft <= 1e-9) {
         // The week's hours are spent: a restart, which gives the day's hours back too.
         const from = this.t;
@@ -588,6 +645,7 @@ export class Run {
         this.cycleLeft = this.cycleFull;
         this.left = this.limit;
         this.shift = 0;
+        if (this.ledger) this.offFrom = null;
         continue;
       }
       if (this.left <= 1e-9) {
@@ -595,11 +653,13 @@ export class Run {
         // moveTrucks: off duty until dutyResetAt, rolling on from there); else a whole rest from here.
         const from = this.t;
         if (this.reset !== null) this.t = Math.max(this.t, this.reset);
+        else if (this.ledger && this.offFrom !== null && this.w.cfg.hos.restHours > 0) this.t = Math.max(this.t, this.offFrom + this.rest); // Run.ledger: dutyResetAt
         else this.t += this.rest;
         this.night(from);
         this.left = this.limit;
         this.shift = 0;
         this.reset = null;
+        if (this.ledger) this.offFrom = null;
         continue;
       }
       let d = Math.min(need, this.left, this.cycleLeft);
@@ -618,7 +678,11 @@ export class Run {
         this.reset = null;
         this.restartT = null;
         this.resetsFrom = null;
-        this.charged = false;
+        // Run.ledger: the shift's night stays charged until a new duty day; the clocks count from this drive's end.
+        if (this.ledger) {
+          this.offFrom = this.t;
+          this.cycleFrom = this.t;
+        } else this.charged = false;
       }
       if (breakDue) this.t += hos.breakMinutes;
       else if (ends) this.left = 0;
@@ -679,13 +743,20 @@ export class Run {
 
   loadDwell(l: Load): number {
     const ops = this.w.cfg.equipmentOps;
-    if (this.usual) return mid(this.w.cfg.dwell.loadMinutes) + (ops.enabled && l.equipment === "flatbed" ? mid(ops.flatbedSecureMinutes) : 0);
+    if (this.usual) return this.ahead(mid(this.w.cfg.dwell.loadMinutes), l.origin) + (ops.enabled && l.equipment === "flatbed" ? mid(ops.flatbedSecureMinutes) : 0);
     return this.w.cfg.dwell.loadMinutes[1] + (ops.enabled && l.equipment === "flatbed" ? ops.flatbedSecureMinutes[1] : 0);
+  }
+
+  /** Run.ledger: a dwell less what the company's standing at `hub` takes off it now, as trips.ts startLoading and startUnloading do. */
+  private ahead(dwell: number, hub: number): number {
+    if (!this.ledger) return dwell;
+    const off = dockPriorityMin(this.w, this.companyId, hub);
+    return off > 0 ? Math.max(0, dwell - off) : dwell;
   }
 
   unloadDwell(l: Load): number {
     const ops = this.w.cfg.equipmentOps;
-    if (this.usual) return mid(this.w.cfg.dwell.unloadMinutes) + (ops.enabled && l.equipment === "flatbed" ? mid(ops.flatbedUntarpMinutes) : 0);
+    if (this.usual) return this.ahead(mid(this.w.cfg.dwell.unloadMinutes), l.dest) + (ops.enabled && l.equipment === "flatbed" ? mid(ops.flatbedUntarpMinutes) : 0);
     return this.w.cfg.dwell.unloadMinutes[1] + (ops.enabled && l.equipment === "flatbed" ? ops.flatbedUntarpMinutes[1] : 0);
   }
 

@@ -2595,8 +2595,12 @@ export const economyConfig = {
       // receiver's gate, with their fuel tax (trips.ts loadStops, emptyRunStops: the truck's hours run forward as windows.ts
       // Run plans them). With it, cashCostsFd (so cashBreakEven, loadCash and the backhaul rule) and
       // trips.ts emptyRunCost's cashFd read it; off, as before. Optional in the type, so a config written before it reads
-      // as off.
-      ...({ legCash: { enabled: false } } as { legCash?: { enabled: boolean } }),
+      // as off. `offDutyClock` (optional in the type; false): the reader's run of the truck's hours gives the day's hours back
+      // once hos.restHours have passed since the truck last drove, across every stop and wait together (a dock's wait and the
+      // loading), as trips.ts dutyResetAt does, and the week's once hos.restartHours have; and a night already charged in the
+      // truck's shift holds for the whole shift, as sites.ts parkForTheNight charges one night a shift (windows.ts Run.start's
+      // `ledger`). False: a single stop as long as a rest gives the hours back, and a drive starts a new shift's night.
+      ...({ legCash: { enabled: false, offDutyClock: false } } as { legCash?: { enabled: boolean; offDutyClock?: boolean } }),
       // The live levers differ since 0.27.0: paysShare 0, cashShare 0.2 and maxMi 800.
       emptyRun: { paysShare: 1, cashShare: 0.1 as number | null, maxMi: 400 },
     },
@@ -2624,6 +2628,10 @@ export const economyConfig = {
     // The owner's own bookings and hand bids are never limited. Optional in the type, so a config written before it reads
     // as off.
     ...({ backhaul: { enabled: false, minCashShare: 0.5, waitWeight: 1 } } as { backhaul?: { enabled: boolean; minCashShare: number; waitWeight: number } }),
+    // backhaulRunLastHub (optional in the type; false): with the backhaul rule on, a load of a run of the rule's loads may
+    // start in a market of the run only where the truck stands at the run's end (its last load's destination); false, in
+    // whatever market of the run the truck stands (engine standingOrders.ts runAllows).
+    ...({ backhaulRunLastHub: false } as { backhaulRunLastHub?: boolean }),
   },
 
   // Design proposal (Jeff, 2026-10-28): safety and compliance. Owners choose how
@@ -2835,6 +2843,13 @@ export const economyConfig = {
     // its dispatcher), only at a pay at or over the band's floor × the lane's market rate (brokerage.ts ownFloor), as
     // ownCarrierFloor holds a carrier to on its own brokerage's loads. Off (and absent): no floor on such a load.
     ...({ playerCarrierFloor: false } as { playerCarrierFloor?: boolean }),
+    // bidAtLaneFloor: where a dispatcher's bid on such a load (another person's brokerage's, held by playerCarrierFloor,
+    // or the carrier's own brokerage's, held by ownCarrierFloor) would ask under the lane's floor, for a person's company
+    // or a test world's stand-in (Company.standIn), it bids that floor rounded up to the cent (brokerage.ts centUp
+    // ownFloor) where the most a bid may be allows it, in place of passing the load (engine standingOrders.ts
+    // laneFloorBid: the bid loop's ordinary bids and the backhaul rule's). A load the carrier passed to its brokerage
+    // still never comes back to it. Off (and absent): the load is passed, as before.
+    ...({ bidAtLaneFloor: false } as { bidAtLaneFloor?: boolean }),
     // Batch scenario (ruleBots.ts), not a rule: the share of carrier bots that form a brokerage when they can, and
     // where their brokerage prices a tender to its own carrier inside the band (0 the floor, 1 the ceiling; null: its
     // posted book-now, held inside the band).
@@ -2922,8 +2937,16 @@ export const economyConfig = {
     // prices on the card's break-even as every AI company does. `standInLeasesAgain` (optional in the type; false): a stand-in
     // with no truck and none on order (as its loan's truck seized leaves it) takes the free path's NPC lease again on its
     // trailer (Company.leaseTrailer), where the engine allows it (capacity.ts leaseAgain), else winds down and leaves the
-    // market; false, it stays with no truck.
-    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false, standInTrailers: "van" as "van" | "mix", ...({ standInCashFloor: false, standInLeasesAgain: false } as { standInCashFloor?: boolean; standInLeasesAgain?: boolean }) },
+    // market; false, it stays with no truck. `standInRestartDeposit` (optional in the type; false): a stand-in restarting
+    // after a wind-up on a new NPC lease has the lease's deposit held back from pay as a newcomer's and leaseAgain's are
+    // (engine solvency.ts restart); false, only a company whose wind-up settles fully (a person's) does. `standInNoLoadClock`
+    // (optional in the type; false): a stand-in's hours without a load are read on a person's no-load clock (engine
+    // dispatcherLimits.ts noLoadClockOn: carried over empty moves, started again when home time ends), where the
+    // dispatcher's limits or reach are on; false, on its idle clock, which starts again at every arrival. `standInsCapStrict`
+    // (optional in the type; false): the month's arrivals count toward `standInsCap` every company of the game that may
+    // have a truck again (one on order, one in liquidation, a stand-in that leases again, a bot that buys its way in), so
+    // the companies with a truck never pass the cap; false, only those with a truck today.
+    humansOnly: { enabled: false, standIns: 20, standInsPerMonth: 0, standInsCap: 20, testTrucksPerHub: null as number | null, firstBidEases: false, standInTrailers: "van" as "van" | "mix", ...({ standInCashFloor: false, standInLeasesAgain: false, standInRestartDeposit: false, standInNoLoadClock: false, standInsCapStrict: false } as { standInCashFloor?: boolean; standInLeasesAgain?: boolean; standInRestartDeposit?: boolean; standInNoLoadClock?: boolean; standInsCapStrict?: boolean }) },
   },
 
   // The hub card's season line (studio/reviews/economy-first-board.md): this block only feeds the hub card, never the sim.

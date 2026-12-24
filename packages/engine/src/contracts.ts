@@ -8,7 +8,7 @@ import { clamp, fmtInt, fscPerMile, fuelPrice } from "./economics.js";
 import { laneDestWeights, reloadFactor } from "./freight.js";
 import { dispatchProfile, salesContracts, salesRatePremium } from "./labor.js";
 import { companyAccount } from "./ledger.js";
-import { backhaulFloorOf, backhaulMarkOf, backhaulOn, backhaulRiskFd, basisFloor, cashBreakEven, cashFloorOn, desperation, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
+import { backhaulFloorOf, backhaulMarkOf, backhaulOn, backhaulRiskFd, basisFloor, heldPass, cashBreakEven, cashFloorOn, desperation, pricedAt, resting, trueBreakEven } from "./standingOrders.js";
 import { cheapOutBelow, figures, laneOf, limitsOn, logDispatch, orderEmptyMi, passedThisRound } from "./dispatcherLimits.js";
 import { busiestLane, declineFirstCall, scorecard, standingIndex, standingOn, standingStats } from "./standing.js";
 import { canMake, windowsOn } from "./windows.js";
@@ -626,6 +626,10 @@ export function acceptTender(w: World, company: Company, load: Load, truck: Truc
  * rule's cash bound allows, after what the rule's loads in hand take (backhaulHeldFd).
  */
 export function autoTenders(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] {
+  return heldPass(w, () => tendersOf(w)); // the held sum read once for the pass, which books nothing (standingOrders.ts heldPass)
+}
+
+function tendersOf(w: World): { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] {
   const out: { company: Company; load: Load; truck: Truck; rate: number; dh: number; breakEven?: number; backhaul?: BackhaulMark }[] = [];
   const risk = new Map<number, number>();
   const taken = new Set<number>();

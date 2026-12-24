@@ -10,7 +10,8 @@ import { clearsNear, expectedReloadDeadheadMi, expectedWaitDays, reloadGrade, ty
 import { companyAccount } from "./ledger.js";
 import { emptyRunCost, leaseHoldFd, loadLegCash } from "./trips.js";
 import { vettingBlock } from "./fraud.js";
-import { ownLoadBlock } from "./brokerage.js";
+import { centUp, ownFloor, ownLoadBlock } from "./brokerage.js";
+import { tapRule } from "./ruleTap.js";
 import { homeEdge } from "./home.js";
 import { dispatchProfile, standingAtHome, type DispatchProfile } from "./labor.js";
 import type { BackhaulMark, Bid, Company, Load, StandingOrder, Truck } from "./types.js";
@@ -289,6 +290,25 @@ export function scoreBid(w: World, ceiling: number, rate: number, reputation: nu
 /** The most a poster will pay in the round: its ceiling, or in a pinch overCeilingMax × that. */
 export const hardCap = (w: World, load: Load) => load.ceiling * w.cfg.board.overCeilingMax;
 
+/** The most a bid may be on a load: the ceiling with board.refuseOverCeiling on (and never over the hard cap), else the poster's hard cap. */
+const mostBid = (w: World, load: Load): number => (w.cfg.board.refuseOverCeiling ? Math.min(load.ceiling, hardCap(w, load)) : hardCap(w, load));
+
+/**
+ * brokerage.bidAtLaneFloor: the rate a dispatcher bids on a load whose floor (brokerage.ts ownLoadBlock: another person's
+ * brokerage's load, or the carrier's own brokerage's) refuses its ask `rate`: the lane's floor rounded up to the cent
+ * (centUp ownFloor), where the most a bid may be (mostBid) is at or over it and the floor takes it. Null with the switch
+ * off, for a company that is neither a person's nor a test world's stand-in (Company.standIn), where the ask is not refused,
+ * or where the floor is over the most a bid may be or refuses the load at any rate (a load the carrier passed to its
+ * brokerage). Reads only.
+ */
+export function laneFloorBid(w: World, c: Company, load: Load, rate: number): number | null {
+  if (w.cfg.brokerage.bidAtLaneFloor !== true || !(c.human || c.standIn === true)) return null;
+  if (ownLoadBlock(w, c, load, rate) === null) return null;
+  const floor = centUp(ownFloor(w, load));
+  if (!(floor > rate) || floor > mostBid(w, load) + 1e-9 || ownLoadBlock(w, c, load, floor) !== null) return null;
+  return floor;
+}
+
 /**
  * The first bid by hand (freeEntry.firstBidByHand; sprint 1): a one-truck company's standing orders wait until its
  * owner has placed a bid or booked a load by hand, and its truck waits at home. A fleet of two or more runs its
@@ -490,7 +510,7 @@ export function backhaulFloorOf(w: World, c: Company, at: Truck, load: Load, dhM
   const waitHereDays = expectedWaitDays(w, at.hub, load.equipment, c);
   const waitThereDays = expectedWaitDays(w, load.dest, load.equipment, c);
   const savedDays = waitHereDays - waitThereDays;
-  if (!(savedDays > 0) || !runAllows(at, load, waitThereDays)) return null;
+  if (!(savedDays > 0) || !runAllows(w, at, load, waitThereDays)) return null;
   const k = w.cfg.bookNow.desperation;
   const atHome = hubMiles(w, c.homeHub, at.hub) <= w.cfg.map.nearbyRadiusMi;
   const worthFd = savedDays * k.opportunityFdPerDay * w.cfg.dispatcher.backhaul!.waitWeight * (atHome ? k.atHomeMult : 1);
@@ -531,6 +551,9 @@ export const backhaulRiskFd = (mark: BackhaulMark | undefined): number => (mark 
  */
 export function backhaulHeldFd(w: World, c: Company): number {
   if (w.cfg.dispatcher.backhaul?.enabled !== true) return 0;
+  const memo = heldMemo.get(w);
+  const hit = memo?.get(c.id);
+  if (hit !== undefined) return hit;
   let fd = 0;
   for (const t of w.trucksByCompany?.get(c.id) ?? []) {
     for (const id of [t.loadId, t.nextLoadId]) {
@@ -539,17 +562,43 @@ export function backhaulHeldFd(w: World, c: Company): number {
       if (l?.backhaulRiskFd !== undefined && l.truckId === t.id && (l.status === "assigned" || l.status === "inTransit")) fd += l.backhaulRiskFd;
     }
   }
+  memo?.set(c.id, fd);
   return fd;
+}
+
+/** backhaulHeldFd's figures for the pass in hand (heldPass), by company; kept beside the world, not in it. */
+const heldMemo = new WeakMap<World, Map<number, number>>();
+
+/**
+ * Runs `fn`, a pass that takes no load and gives none up while it runs (a company's bids for a round, an answer, one
+ * truck's look before its booking, the tender pass before its bookings, a reader), with backhaulHeldFd read once a company
+ * for its length. A pass inside another shares the outer's figures. Changes no answer: the sum moves only as a load is
+ * taken, delivered or released, which no such pass does.
+ */
+export function heldPass<T>(w: World, fn: () => T): T {
+  if (heldMemo.has(w)) return fn();
+  heldMemo.set(w, new Map());
+  try {
+    return fn();
+  } finally {
+    heldMemo.delete(w);
+  }
 }
 
 /**
  * dispatcher.backhaul: whether the truck's run of loads taken by the rule (Truck.backhaulRun) lets a load be its next: the
  * destination not a market of the run, the pickup where the truck stands (as planned, `at`) or in a market not of the run,
- * and its wait (`waitThereDays`) under the shortest wait read along the run.
+ * and its wait (`waitThereDays`) under the shortest wait read along the run. dispatcher.backhaulRunLastHub: a pickup where
+ * the truck stands counts only where that is the run's end (the last load's destination, the run's last market).
  */
-function runAllows(at: Truck, load: Load, waitThereDays: number): boolean {
+function runAllows(w: World, at: Truck, load: Load, waitThereDays: number): boolean {
   const run = at.backhaulRun;
-  return !run || (!run.hubs.includes(load.dest) && (load.origin === at.hub || !run.hubs.includes(load.origin)) && waitThereDays < run.waitDays);
+  if (!run) return true;
+  const here = load.origin === at.hub && (w.cfg.dispatcher.backhaulRunLastHub !== true || at.hub === run.hubs[run.hubs.length - 1]);
+  const allows = !run.hubs.includes(load.dest) && (here || !run.hubs.includes(load.origin)) && waitThereDays < run.waitDays;
+  // The tap (measurement): a pickup where the truck stands that the guard took before backhaulRunLastHub.
+  if (!allows && load.origin === at.hub && !here && !run.hubs.includes(load.dest) && waitThereDays < run.waitDays) tapRule(w, { rule: "runLastHub", t: w.t, companyId: at.companyId, truckId: at.id, loadId: load.id });
+  return allows;
 }
 
 /**
@@ -1007,7 +1056,9 @@ export function scanMarkets(w: World, at: Truck, maxDh: number): number[] {
  * "floor": the floor is over the most a bid may be (`floorRate`, the truck's floor as desperation leaves it;
  * dispatcher.limits.readyWaitFloor: `readyWaitPerMile`, over 0 for a load ready on a later day, the wait the least adds
  * to the floor, so the least the dispatcher may bid is `floorRate` plus it; `mostRate`, the ceiling, or the poster's hard
- * cap with board.refuseOverCeiling off); "overCeiling": a bid order
+ * cap with board.refuseOverCeiling off; dispatcher.backhaul: `backhaul`, where the rule priced the load under that floor
+ * (`rate`, its bid; `least`, the rule's least without the wait, and the bound that set it) and the truck bids on it only
+ * when no load it prices clears the ordinary floor, which one did); "overCeiling": a bid order
  * would ask over the ceiling with board.refuseOverCeiling on, though the floor is under it (never with
  * board.overCeilingMax at 1); "ownFloor": the own-carrier floor at the rate it would bid (brokerage.ts ownLoadBlock);
  * "pastBids": it ranks past the truck's bids for the round (board.maxBidsPerTruckPerRound; `rank`, its place).
@@ -1019,7 +1070,7 @@ export type NoBidWhy =
   | { kind: "cantMake" }
   | { kind: "region" }
   | { kind: "order" }
-  | { kind: "floor"; mostRate: number; floorRate: number; readyWaitPerMile?: number }
+  | { kind: "floor"; mostRate: number; floorRate: number; readyWaitPerMile?: number; backhaul?: { rate: number; least: number; bound: BackhaulMark["bound"] } }
   | { kind: "overCeiling" }
   | { kind: "ownFloor" }
   | { kind: "pastBids"; rank: number };
@@ -1065,6 +1116,8 @@ export interface WouldBid {
   readyWaitPerMile?: number;
   /** dispatcher.backhaul: a bid on a load under the truck's ordinary floor that the rule lets it take, and what it was measured against (`floor` is the rule's least). */
   backhaul?: BackhaulMark;
+  /** brokerage.bidAtLaneFloor: the ask fell under the lane's floor on a brokerage's load, and the rate is that floor rounded up to the cent (laneFloorBid). */
+  laneFloor?: true;
 }
 
 /**
@@ -1150,6 +1203,8 @@ interface Candidate {
   dhMi: number;
   /** bookNowFirst: the ask was raised to the load's Book now (priceLoad). */
   raised: boolean;
+  /** brokerage.bidAtLaneFloor: the ask was raised to the lane's floor (laneFloorBid). */
+  laneFloor?: true;
   /** The bid order that priced it (dispatcher.limits.record: its price rule on the log's entry). */
   by: Extract<StandingOrder, { kind: "bid" }>;
 }
@@ -1288,21 +1343,25 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
             const ordinary = basisFloor(w, load, card, cashBe, floor, desperate, 0);
             const least = Math.min(ordinary, bh.floorRate);
             const p = priceBackhaul(w, load, dh, bidOrders, cashBe ?? card, ordinary + wait, least + wait, desperate, mult, capMi, first);
-            if (p && ownLoadBlock(w, company, load, p.rate) === null) {
+            // brokerage.bidAtLaneFloor: an ask the lane's floor refuses is raised to that floor where the load allows it.
+            const up = p && ownLoadBlock(w, company, load, p.rate) !== null ? laneFloorBid(w, company, load, p.rate) : null;
+            const rate = p && (up ?? (ownLoadBlock(w, company, load, p.rate) === null ? p.rate : null));
+            if (p && rate) {
               cheap.push({
                 order: lim ? company.orders.indexOf(p.order) : -1,
-                atFloor: p.rate === least + wait,
+                atFloor: rate === least + wait,
                 breakEven: cashBe ?? card,
                 least,
                 wait,
                 miles: load.miles,
                 dhMi: dh,
                 raised: p.raised,
+                ...(up !== null ? { laneFloor: true as const } : {}),
                 by: p.order,
-                profit: backhaulRank(w, at, load, p.rate, bh.cashBe, bh.savedDays, planWaitCost(w, at, load, dh, team, plan, readyWait)),
+                profit: backhaulRank(w, at, load, rate, bh.cashBe, bh.savedDays, planWaitCost(w, at, load, dh, team, plan, readyWait)),
                 bid: withMark(
-                  { loadId: load.id, truckId: truck.id, companyId: company.id, rate: p.rate, deadheadMi: est, score: scoreBid(w, load.ceiling, p.rate, company.reputation, est, homeEdge(w, company, load.origin)), tiebreak: 0 },
-                  backhaulMarkOf(w, at, load, p.rate, card, ordinary, bh),
+                  { loadId: load.id, truckId: truck.id, companyId: company.id, rate, deadheadMi: est, score: scoreBid(w, load.ceiling, rate, company.reputation, est, homeEdge(w, company, load.origin)), tiebreak: 0 },
+                  backhaulMarkOf(w, at, load, rate, card, ordinary, bh),
                 ),
               });
             }
@@ -1310,28 +1369,37 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
         }
         continue;
       }
-      if (ownLoadBlock(w, company, load, priced.rate) !== null) {
-        wont?.set(load.id, { kind: "ownFloor" });
-        continue; // brokerage.ownCarrierFloor
+      let rate = priced.rate;
+      let laneFloor = false;
+      if (ownLoadBlock(w, company, load, rate) !== null) {
+        // brokerage.bidAtLaneFloor: an ask the lane's floor refuses is raised to that floor where the load allows it.
+        const up = laneFloorBid(w, company, load, rate);
+        if (up === null) {
+          wont?.set(load.id, { kind: "ownFloor" });
+          continue; // brokerage.ownCarrierFloor
+        }
+        rate = up;
+        laneFloor = true;
       }
       candidates.push({
         order: lim ? company.orders.indexOf(priced.order) : -1,
-        atFloor: priced.atFloor,
+        atFloor: priced.atFloor && !laneFloor,
         breakEven: priced.breakEven,
         least: wait > 0 ? basisFloor(w, load, cashBe === undefined ? priced.breakEven : cardBe!, cashBe, floor, desperate, low) : priced.least,
         wait,
         miles: load.miles,
         dhMi: dh,
         raised: priced.raised,
+        ...(laneFloor ? { laneFloor: true as const } : {}),
         by: priced.order,
-        profit: (priced.rate - priced.breakEven) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait),
+        profit: (rate - priced.breakEven) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait),
         bid: {
           loadId: load.id,
           truckId: truck.id,
           companyId: company.id,
-          rate: priced.rate,
+          rate,
           deadheadMi: est,
-          score: scoreBid(w, load.ceiling, priced.rate, company.reputation, est, homeEdge(w, company, load.origin)),
+          score: scoreBid(w, load.ceiling, rate, company.reputation, est, homeEdge(w, company, load.origin)),
           tiebreak: 0,
         },
       });
@@ -1343,6 +1411,12 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
     candidates.push(...cheap);
     for (const c of cheap) wont?.delete(c.bid.loadId);
     if (passed && cheap.some((c) => c.bid.loadId === passed!.load.id)) passed = null;
+  } else if (cheap && wont) {
+    // A load clears the ordinary floor, so the rule's loads wait: each keeps its "floor" answer, with the rule's price.
+    for (const c of cheap) {
+      const e = wont.get(c.bid.loadId);
+      if (e?.kind === "floor") wont.set(c.bid.loadId, { ...e, backhaul: { rate: c.bid.rate, least: c.least, bound: c.bid.backhaul!.bound } });
+    }
   }
   candidates.sort((a, b) => b.profit - a.profit || a.bid.loadId - b.bid.loadId);
   if (wont) {
@@ -1385,6 +1459,10 @@ function priceMiss(w: World, load: Load, dh: number, bidOrders: Extract<Standing
  * `handTrucks` (dispatcher.limits, rule 4): trucks with a hand bid in this round, which a human company's dispatcher leaves alone.
  */
 export function bidsFromStandingOrders(w: World, company: Company, idx: BoardIndex, handTrucks?: ReadonlySet<number>): Bid[] {
+  return heldPass(w, () => bidsOf(w, company, idx, handTrucks)); // the held sum read once for the pass (heldPass)
+}
+
+function bidsOf(w: World, company: Company, idx: BoardIndex, handTrucks?: ReadonlySet<number>): Bid[] {
   const ctx = bidCtx(w, company, idx);
   if (typeof ctx === "string") return [];
   const out: Bid[] = [];
@@ -1419,6 +1497,7 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
       if (ranked) c.bid.rank = rank++;
       out.push(c.bid);
       risk = Math.max(risk, backhaulRiskFd(c.bid.backhaul));
+      if (c.laneFloor) tapRule(w, { rule: "laneFloorBid", t: w.t, companyId: company.id, truckId: truck.id, loadId: c.bid.loadId });
       // Rule 6: the log, every bid; its result once the round clears (dispatcherLimits.ts settleLoggedBids).
       if (lim) {
         const l = w.loads.get(c.bid.loadId)!;
@@ -1428,7 +1507,8 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
         const judged = rec ? judgedOf(w, company, ctx, truck, r.plan, r.desperate, r.reach, c.by) : {};
         const wait = c.wait > 0 ? { readyWaitPerMile: c.wait } : {}; // dispatcher.limits.readyWaitFloor
         const backhaul = c.bid.backhaul ? { backhaul: c.bid.backhaul } : {}; // dispatcher.backhaul: the mark of a load the rule bids on
-        logDispatch(w, company, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: c.bid.loadId, order: c.order, atFloor: c.atFloor, result: "pending", dhMi: c.dhMi, ...vs, ...wait, ...judged, ...backhaul, ...figures(c.bid.rate, c.breakEven, c.miles, pricedAt(w, truck, c.bid.rate, c.breakEven, c.miles, l)), ...laneOf(l) });
+        const lane = c.laneFloor ? { laneFloor: true as const } : {}; // brokerage.bidAtLaneFloor: the ask was raised to the lane's floor
+        logDispatch(w, company, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: c.bid.loadId, order: c.order, atFloor: c.atFloor, result: "pending", dhMi: c.dhMi, ...vs, ...wait, ...judged, ...backhaul, ...lane, ...figures(c.bid.rate, c.breakEven, c.miles, pricedAt(w, truck, c.bid.rate, c.breakEven, c.miles, l)), ...laneOf(l) });
       }
     }
     ctx.riskFd += risk;
@@ -1469,7 +1549,7 @@ export function bidsFromStandingOrders(w: World, company: Company, idx: BoardInd
 export function dispatcherWouldBid(w: World, c: Company, truck: Truck, roundAt: number = roundT(w, w.round + 1)): DispatcherWouldBid | null {
   if (!limitsOn(w, c) || truck.companyId !== c.id) return null;
   const at = answerClocks(w, c, truck, roundAt);
-  return at ? wouldBidOn(at.w, c, at.truck, roundAt, w) : wouldBidOn(w, c, truck, roundAt, w);
+  return at ? heldPass(at.w, () => wouldBidOn(at.w, c, at.truck, roundAt, w)) : heldPass(w, () => wouldBidOn(w, c, truck, roundAt, w));
 }
 
 /**
@@ -1518,6 +1598,7 @@ function wouldBidOn(w: World, c: Company, truck: Truck, roundAt: number, base: W
     const bid: WouldBid = { loadId: x.bid.loadId, rate: x.bid.rate, rank, dhMi: x.dhMi, breakEven: x.breakEven, floor: x.least, profitFd: pricedAt(w, truck, x.bid.rate, x.breakEven, x.miles, l).profitFd };
     if (x.wait > 0) bid.readyWaitPerMile = x.wait; // dispatcher.limits.readyWaitFloor
     if (x.bid.backhaul) bid.backhaul = x.bid.backhaul; // dispatcher.backhaul
+    if (x.laneFloor) bid.laneFloor = true; // brokerage.bidAtLaneFloor
     // A tender to another carrier that lapses as the round opens: the loop bids on the load, and the board does not show
     // it to this company until then.
     if (l.tenderedTo !== 0 && l.tenderedTo !== c.id) bid.offBoard = true;

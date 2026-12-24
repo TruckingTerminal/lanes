@@ -26,6 +26,7 @@ import { lockFreePathPay, payLeaseShare } from "./trips.js";
 import { companyById, createTruck, freshPaperwork, newSafetyRecord, refundLeaseDeposit, type World } from "./world.js";
 import { leaseValueFd } from "./wear.js";
 import { repRefile, repRestart, safetyPart, setThreeParts, threePartsOn } from "./reputation.js";
+import { tapRule } from "./ruleTap.js";
 
 /**
  * Without seasons the holding cost replaces the year-end burn; with seasons it's
@@ -496,7 +497,16 @@ export function restart(w: World, c: Company, keepDebts = false): void {
   if (c.failed !== undefined) c.failed = 0;
   repRestart(w, c); // reputation.threeParts: experience starts over; the dated service failures stay (the red team's R2)
   const fleet = w.trucksByCompany.get(c.id)!;
-  if (c.role === "carrier" && !fleet.some((t) => t.lease === "npc")) createTruck(w, c, "npc", "workhorse", c.leaseTrailer ?? "van");
+  const leased = c.role === "carrier" && !fleet.some((t) => t.lease === "npc") ? createTruck(w, c, "npc", "workhorse", c.leaseTrailer ?? "van") : null;
+  // population.humansOnly.standInRestartDeposit: a stand-in's new NPC lease holds its deposit back from pay as a newcomer's
+  // and a lease taken again do (world.ts formCompany, capacity.ts leaseAgain).
+  if (leased && !fully && w.cfg.population.humansOnly?.standInRestartDeposit === true && c.standIn === true && !c.human) {
+    const byValue = w.cfg.freeEntry.leases.byValue;
+    if (byValue.enabled) {
+      leased.depositDueFd = byValue.depositShare * leaseValueFd(w.cfg, leased);
+      tapRule(w, { rule: "restartDeposit", t: w.t, companyId: c.id, truckId: leased.id, n: leased.depositDueFd });
+    }
+  }
   if (fully) {
     // insolvency.windUpSettlesFully: the NPC lease's deposit starts again from nothing, held back from pay as for a
     // newcomer (world.ts formCompany; trips.ts payLeaseShare).

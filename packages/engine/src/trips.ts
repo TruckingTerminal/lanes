@@ -998,7 +998,7 @@ const hasClocks = (t: LegTruck): t is Truck => typeof (t as Partial<Truck>).shif
  * holds it. Reads only.
  */
 export function loadStops(w: World, truck: Truck, load: Load, dhMi: number): LegStops {
-  const run = Run.start(w, truck, false, true);
+  const run = Run.start(w, truck, false, true, legClockOn(w));
   if (dhMi > 0 && truck.place !== load.originPlace) run.leg(truck.place, load.originPlace);
   const empty = run.nights;
   const { arrive } = run.haul(load);
@@ -1016,9 +1016,16 @@ export function loadStops(w: World, truck: Truck, load: Load, dhMi: number): Leg
   return { nights: run.nights, loadedNights, gateMin };
 }
 
+/**
+ * dispatcher.limits.legCash.offDutyClock: the leg reader's run (loadStops, emptyRunStops) reads the truck's hours as its own
+ * clocks give them back (windows.ts Run.start's `ledger`): the day's after hos.restHours since it last drove, across every
+ * stop and wait together, and one night a shift.
+ */
+const legClockOn = (w: World): boolean => w.cfg.dispatcher.limits.legCash?.offDutyClock === true;
+
 /** The nights an empty run of `mi` miles over `hours` of the road stands for, from the truck's hours now (Run.nights). Reads only. */
 export function emptyRunStops(w: World, truck: Truck, hours: number, mi: number): LegStops {
-  const run = Run.start(w, truck, false, true);
+  const run = Run.start(w, truck, false, true, legClockOn(w));
   run.drive(hours * MINUTES_PER_HOUR, mi);
   return { nights: run.nights, loadedNights: 0, gateMin: 0 };
 }

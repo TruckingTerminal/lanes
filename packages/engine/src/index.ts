@@ -37,6 +37,7 @@ export * from "./safety.js";
 export * from "./season.js";
 export * from "./solvency.js";
 export * from "./standingOrders.js";
+export * from "./ruleTap.js";
 export * from "./dispatcherLimits.js";
 export * from "./truckSits.js";
 export * from "./region.js";

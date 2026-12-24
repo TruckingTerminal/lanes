@@ -95,7 +95,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { businessesOf, businessPriceFd, siteHub, sitePriceFd, type BusinessKind } from "@lanes/engine";
-import { companyName, hubDemandPerRound, hubOpen } from "@lanes/engine";
+import { companyName, hubDemandPerRound, hubOpen, tapRule } from "@lanes/engine";
 import { brokerEntryOn, dueEntrants, openEntrant } from "@lanes/engine";
 import { brokerageLog, canFormBrokerage, formationCostFd, layerBlock, markPairs, ownBand, ownLoadBlock, partnerOf } from "@lanes/engine";
 import { reserveCapFd, reserveFd, reserveOn } from "@lanes/engine";
@@ -703,8 +703,21 @@ export function standInTrailer(w: World): Equipment {
 }
 
 /**
+ * population.humansOnly.standInsCapStrict: a company of the game with no truck today that may have one again: one with a
+ * truck on order, one in liquidation (a restart leases it the free path's truck), or, not retired and not winding down, a
+ * stand-in that takes the lease again (standInLeasesAgain) or a bot that buys its way in (its profile's buyIn).
+ */
+function mayHaveTruckAgain(w: World, c: Company): boolean {
+  if (c.role !== "carrier" || c.retiredDay !== undefined) return false;
+  if (ordersOf(w, c.id).length > 0 || c.liquidatingSince !== null) return true;
+  if (c.windingDownDay !== undefined) return false;
+  return (c.standIn === true && w.cfg.population.humansOnly?.standInLeasesAgain === true) || profiles.get(c)?.buyIn === true;
+}
+
+/**
  * A test world's stand-ins (population.humansOnly), at the start of each game month: `standInsPerMonth` more one-truck
- * carriers run by the rule bots, each with a new authority, while fewer than `standInsCap` companies of the game have a truck, each at the open
+ * carriers run by the rule bots, each with a new authority, while fewer than `standInsCap` companies of the game have a truck
+ * (with standInsCapStrict, or may have one again: mayHaveTruckAgain), each at the open
  * starter hub with the fewest trucks based there (ties: the earlier starter). Its own figures are drawn from a stream
  * forked for the company it becomes; its owner's name and traits come from the labor stream, as every company's do.
  */
@@ -712,8 +725,14 @@ function admitStandIns(w: World, today: number): void {
   const k = w.cfg.population.humansOnly;
   const s = w.standIns;
   if (!s || k?.enabled !== true || k.standInsPerMonth <= 0 || today <= 0 || today % w.cfg.time.daysPerMonth !== 0) return;
-  const working = w.companies.filter((c) => c.id !== 0 && !c.human && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.status !== "retired")).length;
+  const working = w.companies.filter((c) => c.id !== 0 && !c.human && ((w.trucksByCompany.get(c.id) ?? []).some((t) => t.status !== "retired") || (k.standInsCapStrict === true && mayHaveTruckAgain(w, c)))).length;
   const n = Math.max(0, Math.min(k.standInsPerMonth, k.standInsCap - working));
+  if (k.standInsCapStrict === true) {
+    // The tap (measurement): the arrivals the count of companies with a truck today alone would have admitted besides.
+    const withTruck = w.companies.filter((c) => c.id !== 0 && !c.human && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.status !== "retired")).length;
+    const held = Math.max(0, Math.min(k.standInsPerMonth, k.standInsCap - withTruck)) - n;
+    if (held > 0) tapRule(w, { rule: "standInsCap", t: w.t, companyId: 0, n: held });
+  }
   const homes = w.net.starterIdx.filter((i) => hubOpen(w, i));
   for (let j = 0; j < n && homes.length > 0; j++) {
     const based = trucksBasedAt(w);

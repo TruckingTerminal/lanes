@@ -1,6 +1,7 @@
 import type { Action, BackhaulMark, Company, Load, StandingOrder, Truck } from "./types.js";
 import type { NotDispatchers } from "./standingOrders.js";
 import type { World } from "./world.js";
+import { tapRule } from "./ruleTap.js";
 
 /**
  * The dispatcher's limits (config dispatcher.limits; the dispatcher's ruleset, the director's Q1). With the switch on, the
@@ -223,8 +224,12 @@ export const rentCreditOn = (w: World, c: Company): boolean => w.cfg.dispatcher.
 /** repositionPays: the switch on with the limits, a human company. */
 export const repositionPaysOn = (w: World, c: Company): boolean => limitsOn(w, c) && w.cfg.dispatcher.limits.repositionPays;
 
-/** The idle clock ("no load for") runs for this company's trucks: a human company, with the limits or the reach on. */
-export const noLoadClockOn = (w: World, c: Company): boolean => c.human && (w.cfg.dispatcher.limits.enabled || w.cfg.dispatcher.limits.reach.enabled);
+/**
+ * The idle clock ("no load for") runs for this company's trucks: a human company, with the limits or the reach on; and
+ * with population.humansOnly.standInNoLoadClock, a test world's stand-in (Company.standIn) as well.
+ */
+export const noLoadClockOn = (w: World, c: Company): boolean =>
+  (c.human || (w.cfg.population.humansOnly?.standInNoLoadClock === true && c.standIn === true)) && (w.cfg.dispatcher.limits.enabled || w.cfg.dispatcher.limits.reach.enabled);
 
 /**
  * The idle clock's start, the game minute from which a truck has had no load: the latest of its last delivery, the end of
@@ -245,7 +250,10 @@ export function sitSince(truck: Truck, _c?: Company): number {
 export function carryNoLoadClock(w: World, truck: Truck): void {
   if (truck.sitSinceT !== undefined || truck.loadId !== null || truck.companyId === 0) return;
   const c = w.companies[truck.companyId - 1];
-  if (c && noLoadClockOn(w, c)) truck.sitSinceT = truck.idleSinceT;
+  if (c && noLoadClockOn(w, c)) {
+    truck.sitSinceT = truck.idleSinceT;
+    if (!c.human) tapRule(w, { rule: "standInClock", t: w.t, companyId: c.id, truckId: truck.id });
+  }
 }
 
 /**
@@ -527,8 +535,10 @@ export type DispatchLogEntry =
    * (types.ts BackhaulMark: the ordinary floor, the rule's least and the bound that set it, the days saved, the empty run
    * to the destination it was measured against, the load's cash result at the rate); won, the load was taken by the rule.
    * `floorRate` is then the rule's least. Absent otherwise.
+   * brokerage.bidAtLaneFloor: `laneFloor` where the ask fell under the lane's floor on a brokerage's load the floor holds
+   * the carrier to and the bid is that floor rounded up to the cent (standingOrders.ts laneFloorBid). Absent otherwise.
    */
-  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true; readyWaitPerMile?: number; backhaul?: BackhaulMark } & Priced & Lane & Judged)
+  | ({ kind: "bid"; t: number; round: number; truckId: number; loadId: number; order: number; atFloor: boolean; result: "pending" | "won" | "lost"; lostTo?: { companyId: number; rate: number; name?: string; why?: LostBidWhy | null }; dhMi?: number; bookNow?: number; floorRate?: number; raisedToBookNow?: true; readyWaitPerMile?: number; backhaul?: BackhaulMark; laneFloor?: true } & Priced & Lane & Judged)
   /**
    * A booking at book-now, or a contract or own-brokerage tender taken under the contracts order. With
    * dispatcher.limits.bookNowFirst (ruling 1 rule 8), a booking at book-now also gives the Book now it booked at

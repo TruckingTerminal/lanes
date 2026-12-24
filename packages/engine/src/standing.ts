@@ -234,12 +234,18 @@ export function standingHit(w: World, c: Company, load: Load, cause: "noShow" | 
 
 /** trips.ts startLoading and startUnloading: minutes off the dwell at one of a market's docks, for a carrier at the dock tier there. */
 export function dockPriority(w: World, companyId: number, hub: number): number {
-  if (!standingOn(w) || companyId === 0) return 0;
-  const k = w.cfg.standing.perks;
-  if (tierAt(w, companyById(w, companyId), hub) < k.dockTier) return 0;
+  if (!atDockTier(w, companyId, hub)) return 0;
   standingStats(w).dockStops++;
-  return k.dockMinutes;
+  return w.cfg.standing.perks.dockMinutes;
 }
+
+/** The minutes dockPriority takes off a dwell at `hub` for the company now, read without counting the stop. */
+export function dockPriorityMin(w: World, companyId: number, hub: number): number {
+  return atDockTier(w, companyId, hub) ? w.cfg.standing.perks.dockMinutes : 0;
+}
+
+const atDockTier = (w: World, companyId: number, hub: number): boolean =>
+  standingOn(w) && companyId !== 0 && tierAt(w, companyById(w, companyId), hub) >= w.cfg.standing.perks.dockTier;
 
 /** trips.ts collectUpstream: the days a market's paper falls due in, for a carrier at the net tier there; undefined, the usual terms. */
 export function standingTerms(w: World, c: Company, load: Load): number | undefined {
