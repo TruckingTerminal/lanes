@@ -52,7 +52,7 @@ export default (cfg: EconomyConfig) => {
         : []),
       // With population.humansOnly every brokerage is a player's (game.ts openingPopulation), which sets its own price; the
       // posters that open low where trucks pile up and pay up near the end are the game's own shippers (windows.ts).
-      julia(cfg.population.humansOnly.enabled ? `Shippers fish. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.` : `Brokers fish. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.`),
+      julia(cfg.population.humansOnly.enabled ? `Shippers fish, the way brokers always have. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.` : `Brokers fish. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.`),
       h2("Book now or bid?"),
       p(`The trade is simple to say: Book now is certain and now; a bid asks for more and waits. The details decide it.`),
       table(

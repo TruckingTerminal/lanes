@@ -252,7 +252,7 @@ describe("docs batch W91b: the tail", () => {
   });
 
   it("Book now's Julia line names the shippers where every broker is a player's, the brokers where the game runs them", () => {
-    expect(articleText(LIVE, "book-now")).toContain("Shippers fish. They open low where they can and pay up when nobody bites.");
+    expect(articleText(LIVE, "book-now")).toContain("Shippers fish, the way brokers always have. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.");
     expect(articleText(LIVE, "book-now")).not.toContain("Brokers fish.");
     expect(articleText(GAME_RUN, "book-now")).toContain("Brokers fish. They open low where they can and pay up when nobody bites.");
   });
