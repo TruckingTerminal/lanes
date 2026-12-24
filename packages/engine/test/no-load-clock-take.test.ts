@@ -44,11 +44,11 @@ const SAT = 30; // hours the truck sat before each scene
 const cfgWith = (on: boolean, more: Record<string, unknown> = {}): EconomyConfig =>
   applyLevers(LIVE, { "dispatcher.limits.noLoadClockStopsAtTake": on, "breakdowns.per1000MiNew": 0, ...more });
 
-/** A person's free-path carrier at Dallas (or a stand-in), no orders, its truck idle for SAT hours. */
-function scene(on: boolean, standIn = false, more: Record<string, unknown> = {}): { w: World; c: Company; truck: Truck } {
+/** A person's free-path carrier at Dallas (or a stand-in, or with `ai` a company of the game's), no orders, its truck idle for SAT hours. */
+function scene(on: boolean, standIn = false, more: Record<string, unknown> = {}, ai = false): { w: World; c: Company; truck: Truck } {
   const w = createWorld({ cfg: cfgWith(on, more), net, feeds: neutralFeeds, seed: 5 });
   w.loads.clear();
-  const c = formCompany(w, { name: "Carrier", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: true, human: !standIn });
+  const c = formCompany(w, { name: "Carrier", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: true, human: !standIn && !ai });
   if (standIn) c.standIn = true;
   c.orders = [];
   c.firstHandBidDay = 0;
@@ -222,8 +222,8 @@ describe("dispatcher.limits.noLoadClockStopsAtTake", () => {
   });
 
   /** The scene's truck with a Dallas load taken at once, stepped until it is `status` (its clock stopped by the take). */
-  function hauling(on: boolean, status: "toPickup" | "loaded", more: Record<string, unknown> = {}) {
-    const sc = scene(on, false, more);
+  function hauling(on: boolean, status: "toPickup" | "loaded", more: Record<string, unknown> = {}, standIn = false, ai = false) {
+    const sc = scene(on, standIn, more, ai);
     const l = load(sc.w, status === "toPickup" ? HOU : DAL);
     book(sc.w, sc.c, sc.truck, l);
     expect(sc.truck.loadId).toBe(l.id);
@@ -264,6 +264,22 @@ describe("dispatcher.limits.noLoadClockStopsAtTake", () => {
         expect(truck.loadId).toBeNull();
         expect(w.loads.get(l.id)?.status ?? "gone").not.toBe("assigned");
         expect(truck.sitSinceT).toBe(on ? at : undefined);
+      }
+    }
+  });
+
+  it("a load lost on a truck whose company the clock does not run for (the game's own company, a stand-in off the no-load clock): the clock stays stopped, on or off", () => {
+    for (const on of [false, true]) {
+      for (const who of ["ai", "standIn"] as const) {
+        for (const loss of ["theft", "crash"] as const) {
+          const { w, c, truck, l } = hauling(on, "loaded", {}, who === "standIn", who === "ai");
+          expect(c.human).toBe(false);
+          stepHour(w);
+          if (loss === "theft") stealCargo(w, truck, c, l);
+          else crash(w, truck, c);
+          expect(truck.loadId).toBeNull();
+          expect(truck.sitSinceT).toBeUndefined();
+        }
       }
     }
   });

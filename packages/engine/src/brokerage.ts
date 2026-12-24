@@ -573,7 +573,7 @@ export function postHeld(w: World, broker: Company, load: Load, marginPct?: numb
   // brokerage.refusePostUnderFloor: the owner's post at a ceiling under the lane's floor (postFloor) is refused.
   if (byHand && refusePostUnderFloorOn(w)) {
     const pf = postFloor(w, broker, load, load.shipperRate * (1 - m));
-    if (pf?.under) return `Posted at this margin the load pays under the lane's floor, ${pf.floor.toFixed(2)}/mi, so no other player's carrier could take it. Post at a lower margin, or decline it.`;
+    if (pf?.under) return underFloorReason(w, broker, load, pf);
   }
   load.ceiling = load.shipperRate * (1 - m);
   load.bookNow = Math.min(load.bookNow, load.ceiling);
@@ -585,6 +585,23 @@ export function postHeld(w: World, broker: Company, load: Load, marginPct?: numb
   else h.postedByOrder++;
   noteBrokerAtWork(w, broker); // brokerRisk.entry: at work (brokerEntry.ts)
   return null;
+}
+
+/**
+ * brokerage.refusePostUnderFloor: the reason a hand post under the lane's floor is refused (`pf`, postFloor at the
+ * post's ceiling). Where the shipper's whole rate is under the floor too, no margin clears it: a tender can be declined;
+ * a load the carrier passed can't be, and it posts when the hold ends (holdsAtEnd). Otherwise a lower margin clears it,
+ * and a tender can also be declined.
+ */
+function underFloorReason(w: World, broker: Company, load: Load, pf: PostFloor): string {
+  const whole = postFloor(w, broker, load, load.shipperRate);
+  const passed = load.hold?.declinable !== true;
+  if (whole?.under) {
+    const head = `Even with no margin the shipper's rate pays under the lane's floor, ${whole.floor.toFixed(2)}/mi, so no other player's carrier could take it.`;
+    return passed ? `${head} A load your carrier passed can't be declined: it posts when the hold ends.` : `${head} Decline it.`;
+  }
+  const head = `Posted at this margin the load pays under the lane's floor, ${pf.floor.toFixed(2)}/mi, so no other player's carrier could take it.`;
+  return passed ? `${head} Post at a lower margin; a load your carrier passed can't be declined.` : `${head} Post at a lower margin, or decline it.`;
 }
 
 /** Declines a held tender: it goes on as the shipper's own spot freight on the open board, as when no broker takes one. */

@@ -86,17 +86,21 @@ export const capacityFollowsOn = (w: World): boolean => followTrucksOn(w) && w.c
  * (npc.trucksPerHubWeight x the hub's weight x the trailer's share; freight.ts loadTruckRatios), and the ratio's floor in
  * place of one truck: followMult (the trailer's own with byTrailer where `eq` is given, the day's without it) x the
  * stabilizer's volume dial x the player-base scale x perTruckDay / the target the round's loads follow (the target the
- * multiplier was last set from, FreightFollowState.target; before the first set, today's followTarget). planFreight posts
- * each hub's NPC loads at its loads with the multiplier, the dial and the scale at 1, times all three, so the ratio's NPC
- * part reads those loads over the unscaled capacity, times the target over perTruckDay: the designed level with the
- * cycle's swing on it, whatever the count of trucks, the caps on the multiplier, the opening, the open map, the dial or
- * the scale. 1 with the switch off.
+ * multiplier was last set from, FreightFollowState.target; before the first set, today's followTarget; a target of 0
+ * takes no swing). planFreight posts each hub's NPC loads at its loads with the multiplier, the dial and the scale at 1,
+ * times all three, so this round's NPC loads near a hub over the scaled capacity read those loads over the unscaled
+ * capacity, times the target over perTruckDay: the designed level with the cycle's swing on it, whatever the count of
+ * trucks, the caps on the multiplier, the opening, the open map, the dial or the scale. 1 with the switch off. 0 where
+ * the product is not a positive finite number: the trailer's multiplier is 0 (a standing share of 0 with none of its
+ * trucks counted, or no loads at multiplier 1 for it) or the day's is (minLoadsDay 0 with no truck counted), so no NPC
+ * loads are posted there and there is nothing to scale; the ratio's floor there is one truck, as with the switch off.
  */
 export function npcCapacityScale(w: World, eq?: Equipment): number {
   if (!capacityFollowsOn(w)) return 1;
   const target = w.freightFollow?.target ?? followTarget(w, dayOfFollow(w));
   const swing = target > 0 ? w.cfg.freight.followTrucks.perTruckDay / target : 1;
-  return followMult(w, eq) * w.stab.volumeMult * w.demandScale * swing;
+  const s = followMult(w, eq) * w.stab.volumeMult * w.demandScale * swing;
+  return s > 0 && Number.isFinite(s) ? s : 0;
 }
 
 /** NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else followMult. */

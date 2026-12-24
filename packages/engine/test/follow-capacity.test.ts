@@ -20,6 +20,7 @@ import {
   npcCapacityScale,
   planFreight,
   planIndex,
+  stepHour,
   sweepWorkingTrucks,
   type World,
 } from "@lanes/engine";
@@ -27,12 +28,15 @@ import {
 /**
  * freight.followTrucks.capacityFollows: each hub's NPC capacity in the load-to-truck ratio, and the ratio's floor in
  * place of one truck, take npcCapacityScale: the NPC loads' multiplier (followMult, the trailer's own with byTrailer) x
- * the stabilizer's volume dial x the player-base scale x perTruckDay / the target the round's loads follow. So the
- * ratio's NPC part reads the loads the hubs near post at multiplier 1 with the dial and the scale at 1, over the
- * capacity near, times the target over perTruckDay (the designed level with the cycle's swing on it), whatever the count
- * of trucks, the caps on the multiplier, its floor, the opening, the open map, the dial, the scale or a trailer's standing
- * share. And the readers: followMult (followFactor without the open map) and followTrailers (each trailer's share,
- * multiplier, loads at multiplier 1 and trucks counted).
+ * the stabilizer's volume dial x the player-base scale x perTruckDay / the target the round's loads follow. So a round's
+ * NPC loads near a hub over the capacity read the loads the hubs near post at multiplier 1 with the dial and the scale at
+ * 1, over the capacity near, times the target over perTruckDay (the designed level with the cycle's swing on it),
+ * whatever the count of trucks, the caps on the multiplier, its floor, the opening, the open map, the dial, the scale or a
+ * trailer's standing share. The ratios read here have ROUNDS rounds of those loads on the board and nothing else: the
+ * board's stock from earlier rounds, the lost-load memory, a facility's loads and contract tenders are not scaled, and
+ * where freight goes unhauled the stock and the memory hold a running world's ratio above that level. Where the scale is 0
+ * (nothing to scale) the floor is one truck. And the readers: followMult (followFactor without the open map) and
+ * followTrailers (each trailer's share, multiplier, loads at multiplier 1 and trucks counted).
  */
 const LIVE = applyLevers(withLiveLevers(), {
   "population.humansOnly.enabled": false,
@@ -240,7 +244,7 @@ describe("npcCapacityScale", () => {
   });
 });
 
-describe("freight.followTrucks.capacityFollows: the ratio reads the designed level", () => {
+describe("freight.followTrucks.capacityFollows: ROUNDS rounds of the NPC loads planFreight expects over the capacity read the designed level", () => {
   it("across sizes (44, 100, 400 and 2000 vans): the ratio is the designed level, and the reference's ratio term with it; off, it grows with the size", () => {
     const sizes = [44, 100, 400, 2000];
     const ws = sizes.map((vans) => followed(on(FOLLOW), { vans }));
@@ -288,7 +292,7 @@ describe("freight.followTrucks.capacityFollows: the ratio reads the designed lev
     expectDesigned(w);
   });
 
-  it("at the minLoadsDay floor (1, 5 and 20 vans): the multiplier on its floor, the ratio at the designed level", () => {
+  it("at the minLoadsDay floor (1, 5 and 20 vans): the multiplier on its floor, the expected loads over the capacity at the designed level", () => {
     for (const vans of [1, 5, 20]) {
       const w = followed(on(FOLLOW), { vans });
       expect(w.freightFollow!.mult).toBeCloseTo(w.cfg.freight.followTrucks.minLoadsDay / w.freightFollow!.base, 12);
@@ -431,6 +435,133 @@ describe("freight.followTrucks.capacityFollows: the round's ratio (generateRound
     for (const i of awayFromFleet) {
       const l = net.nearby[i]!.reduce((a, j) => a + loads[planIndex(j, 0)]!, 0);
       expect(r[planIndex(i, 0)]!).toBe(Math.min(hi, Math.max(lo, l / Math.max(1, capNear(w.cfg, i, "van")))));
+    }
+  });
+});
+
+describe("freight.followTrucks.capacityFollows: a scale of 0 or not finite, and the floor in place of one truck", () => {
+  const [LO, HI_RATES] = LIVE.rates.ratioClamp;
+  const HI = LIVE.windows!.ratioClampTop ?? HI_RATES;
+  const clampTo = (x: number, hi = HI): number => Math.min(hi, Math.max(LO, x));
+  const near = (a: ArrayLike<number>, i: number, e: number): number => net.nearby[i]!.reduce((s, j) => s + a[planIndex(j, e)]!, 0);
+  const finite = (a: ArrayLike<number> | null | undefined): boolean => a !== null && a !== undefined && Array.from(a).every((x) => Number.isFinite(x));
+
+  /** The ratios with `stock` loads at every hub of every trailer on top of what planFreight expects (the memory-free loads the same). */
+  function ratiosWithStock(w: World, stock: number) {
+    const loads = planFreight(w, dayOfW(w)).npcExpected.map((x) => x + stock);
+    return { loads, ...loadTruckRatios(w, loads, Float64Array.from(loads)) };
+  }
+
+  /** Every trailer's ratio, its memory-free ratio and the hub's ratio finite and inside the clamp; `e`'s cells over a floor of one truck (no capacity of it near, no idle truck of it there). */
+  function expectFloorOne(w: World, e: number, stock: number) {
+    const { loads, ratio, ratioEq, ratioEqBase } = ratiosWithStock(w, stock);
+    expect(finite(ratio) && finite(ratioEq) && finite(ratioEqBase)).toBe(true);
+    for (const i of awayFromFleet) {
+      const k = planIndex(i, e);
+      expect(ratioEq[k]!).toBe(clampTo(near(loads, i, e) / 1));
+      expect(ratioEqBase![k]!).toBe(clampTo(near(loads, i, e) / 1, HI_RATES));
+    }
+    const empty = ratiosWithStock(w, 0); // a trailer with no loads near and no truck: 0 over one truck, the clamp's bottom
+    expect(finite(empty.ratioEq) && finite(empty.ratio)).toBe(true);
+    for (const i of awayFromFleet) if (near(empty.loads, i, e) === 0) expect(empty.ratioEq[planIndex(i, e)]!).toBe(LO);
+  }
+
+  it("a standing share of 0 with none of a trailer's trucks counted: its scale is 0, and its ratio reads its loads near over one truck", () => {
+    const w = followed(on(applyLevers(BY, { "freight.followTrucks.byTrailer.standingShare": 0 })), { vans: 300 });
+    expect(w.freightFollow!.byTrailer!.reefer).toBe(0);
+    expect(npcCapacityScale(w, "reefer")).toBe(0);
+    expect(npcCapacityScale(w, "van")).toBeGreaterThan(0);
+    expectFloorOne(w, 1, 0.25);
+  });
+
+  it("no loads at multiplier 1 for a trailer (its share of the freight 0): its scale is 0, and its ratio reads its loads near over one truck", () => {
+    const cfg = on(applyLevers(BY, { "freight.equipmentShare.van": 0.78, "freight.equipmentShare.flatbed": 0 }));
+    const w = followed(cfg, { vans: 300 });
+    expect(loadsAtOneFor(w, "flatbed")).toBe(0);
+    expect(npcCapacityScale(w, "flatbed")).toBe(0);
+    expectFloorOne(w, 2, 0.25);
+  });
+
+  it("minLoadsDay 0 with no truck counted: the multiplier and every scale are 0, and every ratio, the hub's included, reads its loads near over one truck", () => {
+    const w = followed(on(applyLevers(FOLLOW, { "freight.followTrucks.minLoadsDay": 0 })), { vans: 0 });
+    expect(w.freightFollow!.mult).toBe(0);
+    expect(npcCapacityScale(w)).toBe(0);
+    for (const e of TRAILERS) expect(npcCapacityScale(w, e)).toBe(0);
+    for (const e of [0, 1, 2]) expectFloorOne(w, e, 0.25);
+    const { loads, ratio } = ratiosWithStock(w, 0.25);
+    for (let i = 0; i < net.hubs.length; i++) expect(ratio[i]!).toBe(clampTo((near(loads, i, 0) + near(loads, i, 1) + near(loads, i, 2)) / 1));
+  });
+
+  it("a target of 0 (the band's bottom at 0): no swing, so the scale is the multiplier x the dial x the scale, over 0 and finite", () => {
+    const w = followed(on(applyLevers(FOLLOW, { "freight.followTrucks.band": [0, 0] })), { vans: 30 });
+    expect(w.freightFollow!.target).toBe(0);
+    w.stab.volumeMult = 1.1;
+    w.demandScale = 1.5;
+    expect(followMult(w)).toBeGreaterThan(0);
+    expect(npcCapacityScale(w)).toBeCloseTo(followMult(w) * 1.1 * 1.5, 12);
+    const { ratio, ratioEq, ratioEqBase } = ratiosWithStock(w, 0.25);
+    expect(finite(ratio) && finite(ratioEq) && finite(ratioEqBase)).toBe(true);
+  });
+
+  it("a product that is not a finite number (the dial at Infinity, or not a number): the scale is 0 and the ratios are finite", () => {
+    for (const dial of [Number.POSITIVE_INFINITY, Number.NaN]) {
+      const w = followed(on(FOLLOW), { vans: 30 });
+      w.stab.volumeMult = dial;
+      expect(npcCapacityScale(w)).toBe(0);
+      const loads = new Float64Array(net.hubs.length * TRAILERS.length).fill(0.5);
+      const r = loadTruckRatios(w, loads, Float64Array.from(loads));
+      expect(finite(r.ratio) && finite(r.ratioEq) && finite(r.ratioEqBase)).toBe(true);
+    }
+  });
+
+  it("where the scaled capacity near is under the scale, the floor binds: the trailer's ratio, its memory-free ratio and the hub's ratio read the loads near over the scale", () => {
+    const w = followed(on(applyLevers(FOLLOW, { "npc.trucksPerHubWeight": 0.02 })), { vans: 20 });
+    const s = npcCapacityScale(w, "van");
+    expect(npcCapacityScale(w)).toBe(s); // byTrailer off: one scale
+    expect(s).toBeGreaterThan(0);
+    expect(Math.abs(s - 1)).toBeGreaterThan(0.1);
+    const sizes = net.hubs.map((_, i) => net.nearby[i]!.length).sort((a, b) => a - b);
+    const c = s / sizes[sizes.length >> 1]!; // the loads at each hub: about the scale over the hubs near
+    const loads = new Float64Array(net.hubs.length * TRAILERS.length).fill(c);
+    const base = loads.map((x) => 0.7 * x);
+    const { ratio, ratioEq, ratioEqBase } = loadTruckRatios(w, loads, base);
+    let eqIn = 0;
+    let baseIn = 0;
+    let hubIn = 0;
+    for (const i of awayFromFleet) {
+      let t = 0;
+      for (const e of [0, 1, 2]) {
+        const te = capNear(w.cfg, i, TRAILERS[e]!) * s;
+        expect(te).toBeLessThan(s);
+        t += te;
+        const k = planIndex(i, e);
+        expect(ratioEq[k]!).toBeCloseTo(clampTo(near(loads, i, e) / s), 12);
+        expect(ratioEqBase![k]!).toBeCloseTo(clampTo(near(base, i, e) / s, HI_RATES), 12);
+        if (ratioEq[k]! > LO && ratioEq[k]! < HI) eqIn++;
+        if (ratioEqBase![k]! > LO && ratioEqBase![k]! < HI_RATES) baseIn++;
+      }
+      expect(t).toBeLessThan(s);
+      expect(ratio[i]!).toBeCloseTo(clampTo((near(loads, i, 0) + near(loads, i, 1) + near(loads, i, 2)) / s), 12);
+      if (ratio[i]! > LO && ratio[i]! < HI) hubIn++;
+    }
+    expect(Math.min(eqIn, baseIn, hubIn)).toBeGreaterThan(3);
+  });
+
+  it("worlds stepped hour by hour with each scale of 0 or no swing: every ratio, reload index and contract index stays finite", () => {
+    const cases: [EconomyConfig, number][] = [
+      [on(applyLevers(BY, { "freight.followTrucks.byTrailer.standingShare": 0 })), 6],
+      [on(applyLevers(BY, { "freight.equipmentShare.van": 0.78, "freight.equipmentShare.flatbed": 0 })), 6],
+      [on(applyLevers(FOLLOW, { "freight.followTrucks.minLoadsDay": 0 })), 0],
+      [on(applyLevers(FOLLOW, { "freight.followTrucks.band": [0, 0] })), 6],
+    ];
+    for (const [cfg, vans] of cases) {
+      const w = world(cfg, 11);
+      const c = formCompany(w, { name: "Fleet", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human: true });
+      for (let k = 0; k < vans; k++) createTruck(w, c, "owned", "workhorse", "van");
+      while (dayOfW(w) < 4) stepHour(w);
+      expect(w.freightFollow).toBeDefined();
+      for (const a of [w.lastRatio, w.lastRatioEq, w.lastRatioEqBase, w.reloadIndex, w.reloadMean, w.reloadIndexBase, w.reloadMeanBase, w.contractIndex, w.contractIndexBase]) expect(finite(a)).toBe(true);
+      for (const l of w.loads.values()) expect(Number.isFinite(l.refRate) && Number.isFinite(l.ceiling)).toBe(true);
     }
   });
 });

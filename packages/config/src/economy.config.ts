@@ -520,16 +520,19 @@ export const economyConfig = {
       // ratio's floor in place of one truck near a hub, are multiplied by s = the multiplier the NPC loads take (engine
       // followTrucks.ts followMult: the trailer's own with byTrailer; the day's for the hub's all-trailer ratio) x the
       // stabilizer's volume dial x the player-base scale x perTruckDay / the target the round's loads follow (engine
-      // followTrucks.ts npcCapacityScale). The NPC loads posted are the loads at multiplier 1 (dial and scale at 1) times
-      // those same factors but the last, so the ratio's NPC part reads the loads at multiplier 1 over the capacity, times
+      // followTrucks.ts npcCapacityScale). This round's NPC loads (the counts planFreight draws, the tenders handed to a
+      // broker among them) are the loads at multiplier 1 (dial and scale at 1) times those same factors but the last, so
+      // this round's NPC loads near a hub over the scaled capacity read the loads at multiplier 1 over the capacity, times
       // the target over perTruckDay: the designed level, with the cycle's swing and the band on it, whatever the count of
       // trucks, the multiplier's caps and floor (minLoadsDay), the opening, the open map, the dial, the scale or a
-      // trailer's standing share. It holds as an average: the board also carries loads posted in earlier rounds (at the
-      // multiplier and dials of their day) and the lost-freight memory, so a step in the multiplier reaches the ratio as
-      // the board turns over, while the capacity moves at once. Idle company trucks, a facility's loads and people's
-      // posted loads are not scaled (a facility's share of demand is taken before the multiplier). Every reader of the
-      // ratio reads the changed one (the reference, book-now's opening, the reload index and the waits, the contract
-      // index). False: the capacity and the floor of one truck as they are, whatever the multiplier.
+      // trailer's standing share. The rest of the ratio's loads are not scaled: the open loads on the board from earlier
+      // rounds, the lost-freight memory (times windows.lostMemoryWeight), a facility's loads (its share of demand is taken
+      // before the multiplier) and contract tenders; nor are idle company trucks. Wherever freight goes unhauled (more
+      // loads posted near a hub than its trucks take, as on the minLoadsDay floor or on a trailer's standing share) the
+      // board's stock and the memory hold the ratio above the designed level, up to the clamp's top. Where s is 0 (the
+      // multiplier at 0, so no NPC loads there) the floor is one truck, as off. Every reader of the ratio reads the
+      // changed one (the reference, book-now's opening, the reload index and the waits, the contract index). False: the
+      // capacity and the floor of one truck as they are, whatever the multiplier.
       ...({ capacityFollows: false } as { capacityFollows?: boolean }),
     },
     // The map opens city by city (engine openMap.ts; off: every hub is open). The `start` hubs are open from the world's
@@ -2881,7 +2884,9 @@ export const economyConfig = {
     ...({ playerCarrierFloor: false } as { playerCarrierFloor?: boolean }),
     // refusePostUnderFloor (optional in the type; false), with playerCarrierFloor on: a person's brokerage's post of a
     // held tender at a ceiling under the lane's floor other people's carriers are held to (brokerage.ts postFloor) is
-    // refused when the owner posts it by hand, with its own reason; and at the hold's end the standing order declines a
+    // refused when the owner posts it by hand, with a reason that says which case it is (the shipper's whole rate under
+    // the floor, so no margin clears it, or only the margin asked; a tender that can be declined, or a load the carrier
+    // passed, which can't be and posts when the hold ends); and at the hold's end the standing order declines a
     // tender whose shipper's whole rate is under that floor (it goes on as the shipper's own freight), counted in the
     // brokerage log (holds.declinedUnderFloor). A tender the order would post at its margin under the floor while the
     // shipper's rate is over it is posted as before, as is a load the carrier passed (it can't be declined). Off (and

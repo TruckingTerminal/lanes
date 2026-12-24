@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { gameRunWorld } from "./game-run-world.js";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
-import { applyAction, brokerageLog, centUp, companyAccount, createWorld, formCompany, holdsAtEnd, laneRate, ownLoadBlock, postFloor, postHeld, type Company, type Load, type World } from "../src/index.js";
+import { applyAction, brokerageLog, centUp, companyAccount, createWorld, declineHeld, formCompany, holdsAtEnd, laneRate, ownLoadBlock, postFloor, postHeld, type Company, type Load, type World } from "../src/index.js";
 
 /**
  * brokerage.ts postFloor, for the page's posting card: for a tender a person's brokerage holds or is offered, the lane's
@@ -168,5 +168,91 @@ describe("brokerage.refusePostUnderFloor", () => {
     const l = held(w, b);
     brokerageLog(w).laneRates[l.laneId] = [4.0, 10];
     expect(applyAction(w, b.id, { type: "post_tender", loadId: l.id, marginPct: 0.1 })).toEqual({ ok: true });
+  });
+});
+
+describe("brokerage.refusePostUnderFloor: the refusal's reason and the hold's end", () => {
+  /** The owner's hand post of `l` at `marginPct`: the refusal's reason, or null where it posted. */
+  const post = (w: World, b: Company, l: Load, marginPct = 0.1): string | null => {
+    const r = applyAction(w, b.id, { type: "post_tender", loadId: l.id, marginPct });
+    return r.ok ? null : (r as { reason: string }).reason;
+  };
+
+  it("the shipper's whole rate under the floor: a tender is told to decline it; a load the carrier passed, that it can't be declined and posts when the hold ends", () => {
+    for (const passed of [false, true]) {
+      const w = world(true, true);
+      const b = company(w, "Brokerage", "broker", true);
+      const l = held(w, b);
+      l.hold!.declinable = !passed;
+      brokerageLog(w).laneRates[l.laneId] = [4.0, 10]; // the floor over the shipper's 3
+      expect(postFloor(w, b, l, l.shipperRate)!.under).toBe(true);
+      const why = post(w, b, l)!;
+      expect(why).toContain(`Even with no margin the shipper's rate pays under the lane's floor, ${centUp(4.0 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
+      expect(why).not.toContain("lower margin");
+      expect(why.includes("Decline it.")).toBe(!passed);
+      expect(why.includes("can't be declined: it posts when the hold ends")).toBe(passed);
+      expect(post(w, b, l, 0)).toBe(why); // no margin clears it
+      expect(l.hold?.brokerId).toBe(b.id);
+      expect(declineHeld(w, b, l) === null).toBe(!passed); // as the reason says
+    }
+  });
+
+  it("only the margin asked under the floor: told to post at a lower margin, which goes through, and to decline it only where it can be", () => {
+    for (const passed of [false, true]) {
+      const w = world(true, true);
+      const b = company(w, "Brokerage", "broker", true);
+      const l = held(w, b);
+      l.hold!.declinable = !passed;
+      brokerageLog(w).laneRates[l.laneId] = [3.4, 10];
+      expect(postFloor(w, b, l, l.shipperRate)!.under).toBe(false);
+      expect(postFloor(w, b, l, l.shipperRate * 0.9)!.under).toBe(true);
+      const why = post(w, b, l)!;
+      expect(why).toContain(`Posted at this margin the load pays under the lane's floor, ${centUp(3.4 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
+      expect(why).toContain("Post at a lower margin");
+      expect(why.includes("or decline it.")).toBe(!passed);
+      expect(why.includes("can't be declined")).toBe(passed);
+      expect(post(w, b, l, 0.03)).toBeNull(); // 2.91 a mile clears the floor
+      expect(l.hold).toBeUndefined();
+      expect(l.ceiling).toBeCloseTo(3 * 0.97, 12);
+    }
+  });
+
+  it("a load the carrier passed, its shipper's whole rate under the floor, at the hold's end: posted, with the standing order at its margin and without at the default margin, on or off", () => {
+    for (const refuse of [false, true]) {
+      for (const withOrder of [false, true]) {
+        const w = world(true, refuse);
+        const b = company(w, "Brokerage", "broker", true);
+        if (!withOrder) b.orders = [];
+        const l = held(w, b);
+        l.hold!.declinable = false;
+        brokerageLog(w).laneRates[l.laneId] = [4.0, 10];
+        expect(postFloor(w, b, l, l.shipperRate)!.under).toBe(true);
+        w.t = l.hold!.until;
+        holdsAtEnd(w);
+        expect(l.hold).toBeUndefined();
+        expect(l.brokerId).toBe(b.id); // posted, not declined
+        expect(l.ceiling).toBeCloseTo(3 * (1 - (withOrder ? 0.1 : w.cfg.brokerage.defaultMarginPct)), 12);
+        expect(brokerageLog(w).holds.declinedUnderFloor ?? 0).toBe(0);
+        expect(brokerageLog(w).holds.passedPosted).toBe(withOrder ? 0 : 1);
+      }
+    }
+  });
+
+  it("a tender whose shipper's whole rate clears the floor while the order's margin does not, at the hold's end: posted at the order's margin under the floor, on or off", () => {
+    for (const refuse of [false, true]) {
+      const w = world(true, refuse);
+      const b = company(w, "Brokerage", "broker", true);
+      const l = held(w, b);
+      brokerageLog(w).laneRates[l.laneId] = [3.4, 10];
+      expect(postFloor(w, b, l, l.shipperRate)!.under).toBe(false);
+      expect(postFloor(w, b, l)!.under).toBe(true); // at the order's margin (held to the 10% it was drawn at)
+      w.t = l.hold!.until;
+      holdsAtEnd(w);
+      expect(l.hold).toBeUndefined();
+      expect(l.brokerId).toBe(b.id);
+      expect(l.ceiling).toBeCloseTo(3 * 0.9, 12);
+      expect(brokerageLog(w).holds.declinedUnderFloor ?? 0).toBe(0);
+      expect(brokerageLog(w).holds.declined).toBe(0);
+    }
   });
 });

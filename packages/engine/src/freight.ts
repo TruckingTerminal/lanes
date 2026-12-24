@@ -237,9 +237,13 @@ export interface RoundFreight {
  * lower still. Each ratio is held under at least one truck near the hub, inside rates.ratioClamp (its top
  * windows.ratioClampTop while windows are on; the memory-free ratio under rates.ratioClamp).
  * freight.followTrucks.capacityFollows: each hub's NPC capacity, and the floor in place of one truck, take
- * npcCapacityScale (the trailer's own for a trailer's ratio, the day's for the hub's), so the ratio's NPC part reads the
- * designed level with the cycle's swing on it and not the count of trucks; the idle company trucks and the loads
- * planFreight does not scale (people's facilities and posted loads, the lost-load memory's weight) are as they are.
+ * npcCapacityScale (the trailer's own for a trailer's ratio, the day's for the hub's), so this round's NPC loads near a
+ * hub (the counts planFreight draws, the tenders handed to a broker among them) over the capacity read the designed level
+ * with the cycle's swing on it, not the count of trucks. The rest of the loads are not scaled: the open loads on the
+ * board from earlier rounds, the lost-load memory (times windows.lostMemoryWeight), a facility's loads and contract
+ * tenders; wherever freight goes unhauled the stock and the memory hold the ratio above the designed level, up to the
+ * clamp's top. Nor are the idle company trucks. Where the scale is 0 (npcCapacityScale: nothing to scale) the floor is
+ * one truck, as with the switch off.
  */
 export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Float64Array | null): { ratio: Float64Array; ratioEq: Float64Array; ratioEqBase: Float64Array | null } {
   const { cfg, net } = w;
@@ -247,6 +251,8 @@ export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Floa
   const E = EQUIPMENT.length;
   const capScale = capacityFollowsOn(w) ? EQUIPMENT.map((e) => npcCapacityScale(w, e)) : null;
   const capScaleAll = capScale ? npcCapacityScale(w) : 1;
+  /** The floor in place of one truck: the scale, or one truck where the scale is 0. */
+  const floorOf = (s: number): number => (s > 0 ? s : 1);
   const trucksAt = new Float64Array(n * E);
   for (let i = 0; i < n; i++) {
     for (let e = 0; e < E; e++) {
@@ -276,13 +282,13 @@ export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Floa
         if (loadsBase) lb += loadsBase[planIndex(j, e)]!;
         t += trucksAt[planIndex(j, e)]!;
       }
-      const least = capScale ? capScale[e]! : 1;
+      const least = capScale ? floorOf(capScale[e]!) : 1;
       ratioEq[planIndex(i, e)] = clamp(l / Math.max(least, t), lo, hi);
       if (ratioEqBase) ratioEqBase[planIndex(i, e)] = clamp(lb / Math.max(least, t), lo, hiRates);
       loads += l;
       trucks += t;
     }
-    ratio[i] = clamp(loads / Math.max(capScaleAll, trucks), lo, hi);
+    ratio[i] = clamp(loads / Math.max(floorOf(capScaleAll), trucks), lo, hi);
   }
   return { ratio, ratioEq, ratioEqBase };
 }
