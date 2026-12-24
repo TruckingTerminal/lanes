@@ -71,7 +71,7 @@ export const FLOOR_AND_BID = lesson({
     ),
     ask("Your trucks keep sitting, and the card under the floor says no loads in reach pay it. What do you try first?", [
       right("Lower the floor a step.", "Yes. The market is under your floor today. A step down lets the dispatcher work, and you can raise it again when rates climb."),
-      wrong("Raise the bid price under More rules.", "That asks more at a round, so it wins less often, and it still never bids under the floor. The floor is what's holding the trucks."),
+      wrong("Raise the bid price under More rules.", (x) => `That asks more at a round, so it wins less often, and it still ${x.cfg.dispatcher.backhaul?.enabled === true ? "bids under the floor only by the cheap way out" : "never bids under the floor"}. The floor is what's holding the trucks.`),
       wrong("Switch the dispatcher off and wait.", "Then nobody bids while you're away, and the trucks sit on. The floor eases by itself, but only after hours of nothing."),
     ]),
   ],

@@ -1,8 +1,11 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
 import type { EconomyConfig } from "@lanes/config";
-import { hubs } from "@lanes/data";
-import { FIRST_ENTRY, mapTrucksPerHub, mapTrucksSaid } from "../src/copy.js";
+import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
+import { createWorld, EQUIPMENT, hubDemandPerRound } from "@lanes/engine";
+import { FIRST_ENTRY, mapTrucksPerHub, mapTrucksSaid, POLICY, policyOthers } from "../src/copy.js";
+import { HAUL } from "../src/copy-haul.js";
+import { PENDING } from "../src/copy-pending.js";
 import { GAME_CONFIG } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
 import { HELP_WORLD } from "../src/help/world.js";
@@ -14,6 +17,7 @@ import { COVERAGE } from "../src/wiki/coverage.js";
 import { glossary } from "../src/wiki/glossary.js";
 import { planned } from "../src/wiki/outline.js";
 import { sectionFuture } from "../src/wiki/sections.js";
+import { floorRelaxesLimitsLine } from "../src/ui/panels/Dispatcher.js";
 import { buildWiki } from "../src/wiki/site.js";
 import { GAME_RUN } from "./gamerun.js";
 
@@ -46,6 +50,17 @@ function lessonText(l: Lesson, x: Ctx): string {
     .join(" ");
 }
 const ctx = (cfg: EconomyConfig): Ctx => ({ cfg, w: null, c: null, live: false });
+/** Of `among`, the hub whose shippers post the most freight over a year, by the engine's own figure (demand.ts hubDemandPerRound). */
+function busiestByEngine<T extends { id: string }>(cfg: EconomyConfig, among: readonly T[]): T {
+  const w = createWorld({ cfg, net: buildNetwork(hubs, cfg), feeds: neutralFeeds, seed: 1 });
+  const year = (id: string): number => {
+    const i = w.net.hubs.findIndex((h) => h.id === id);
+    let sum = 0;
+    for (let day = 0; day < 365; day++) for (const eq of EQUIPMENT) sum += hubDemandPerRound(w, i, eq, day);
+    return sum;
+  };
+  return among.reduce((a, b) => (year(b.id) > year(a.id) ? b : a));
+}
 
 describe("the switch as the live config has it", () => {
   it("is the world of people's companies, and GAME_RUN the world before it", () => {
@@ -90,7 +105,7 @@ describe("who pays, and whose price walks", () => {
 
   it("Book now says only the game's own shippers walk with the live config", () => {
     const live = articleText(LIVE, "book-now");
-    expect(live).toContain("One limit on the climb: a load a player posts, or a player's brokerage, keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.");
+    expect(live).toContain("One limit on the climb: a load a player or a player's brokerage posts keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.");
     expect(live).not.toContain("computer-run posters");
     expect(articleText(GAME_RUN, "book-now")).toContain("only computer-run posters walk.");
   });
@@ -119,16 +134,20 @@ describe("the map that opens city by city", () => {
     expect(articleText(GAME_RUN, "home-hub")).toContain("Only starter cities can be home;");
     expect(articleText(LIVE, "first-week")).toContain("One of the starter cities the map has opened.");
     const starters = hubs.filter((h) => h.isStarter);
-    const open = starters.filter((h) => LIVE.freight.openMap.start.includes(h.id));
-    const busiest = open.reduce((a, b) => (b.weight > a.weight ? b : a));
+    // The opening cities in the config's order, as the wiki names them; the busiest by the engine's own freight over a year.
+    const open = LIVE.freight.openMap.start.flatMap((id) => starters.filter((h) => h.id === id));
+    expect(open.length).toBe(LIVE.freight.openMap.start.length);
+    const busiest = busiestByEngine(LIVE, open);
+    expect(articleText(LIVE, "the-unlock-ladder")).toContain(`starting with ${open.slice(0, -1).map((h) => h.name).join(", ")} and ${open.at(-1)!.name}`);
     const growth = guideText(LIVE, "home");
     expect(growth).toContain(`one of the starter hubs the map has opened (${open.slice(0, -1).map((h) => h.name).join(", ")} and ${open.at(-1)!.name} on the world's first day`);
     expect(growth).toContain(`${busiest.name} has the most freight of the starters open on the world's first day`);
     expect(LIVE.freight.openMap.start).not.toContain("CHI");
     const run = guideText(GAME_RUN, "home");
     expect(run).toContain(`one of the ${starters.length} starter hubs`);
-    const chicago = starters.find((h) => h.id === "CHI")!;
-    expect(run).toContain(`${chicago.name} has the most freight`);
+    const top = busiestByEngine(GAME_RUN, starters);
+    expect(top.id).toBe("LAX");
+    expect(run).toContain(`${top.name} has the most freight`);
     expect(run).toContain(", and it can also have the most competition.");
     expect(run).not.toContain("of the starters open on the world's first day");
     expect(SCREEN_NOTES["hub.all"].first).toContain("Stay with the starter cities open today.");
@@ -154,7 +173,7 @@ describe("the dispatcher's floor", () => {
   it("the wiki says the cash floor and the cheap way out with the live config, and as before with GAME_RUN", () => {
     const at = articleText(LIVE, "the-dispatcher-at-work");
     expect(at).toContain("moves to a floor on the load's cash cost");
-    expect(at).toContain("may bid under it on a load toward a market where it waits less");
+    expect(at).toContain("a truck with no load in hand and none booked ahead, and nothing in reach that pays its floor, may bid under it on a load toward a market where it waits less");
     const atRun = articleText(GAME_RUN, "the-dispatcher-at-work");
     expect(atRun).not.toContain("cash cost");
     expect(atRun).not.toContain("may bid under it");
@@ -163,7 +182,7 @@ describe("the dispatcher's floor", () => {
     expect(articleText(GAME_RUN, "price-a-bid")).toContain("Your dispatcher never goes under it");
     expect(articleText(GAME_RUN, "price-a-bid")).not.toContain("except by the cheap way out");
     const out = articleText(LIVE, "out-dispatch-your-dispatcher");
-    expect(out).toContain("passed over, unless you've ticked the cheap way out");
+    expect(out).toContain("passed over, unless you've ticked the cheap way out, the truck is free (no load in hand and none booked ahead), nothing in reach pays the floor and the load ends where the truck should wait less for the next one.");
     expect(out).toContain("never under your floor (bar the cheap way out, if you tick it)");
     expect(out).toContain("on the load's cash cost");
     expect(articleText(GAME_RUN, "out-dispatch-your-dispatcher")).not.toContain("cheap way out, if you tick it");
@@ -179,7 +198,7 @@ describe("the dispatcher's floor", () => {
       expect(steps(cfg)).toContain("Break-even is the rate a mile that just covers the trip. Under it, the load loses money on paper.");
       expect(steps(cfg).join(" ")).not.toContain(["Never go", "under it"].join(" "));
       expect(steps(cfg).join(" ")).not.toContain("real prices");
-      expect(steps(cfg)).toContain(`Diesel moves only on a published dial, at most ${Math.round(cfg.stabilizers.rackStepPerMonth * 100)}% a month. Each load's surcharge passes most of a rise on.`);
+      expect(steps(cfg)).toContain(`Diesel's price moves slowly here: at most ${Math.round(cfg.stabilizers.rackStepPerMonth * 100)}% a month. Each load's surcharge passes most of a rise on.`);
     }
   });
 
@@ -196,5 +215,45 @@ describe("the dispatcher's floor", () => {
     expect(say("floor-and-bid", GAME_RUN)).not.toContain("takes no load under it, unless");
     expect(say("floor-and-bid", LIVE)).toContain("It stops at break-even, or a load's cash cost for a truck you drive, unless you allow the cheap way out.");
     expect(say("the-way-out", LIVE)).toContain(`One more rule here: a truck you drive yourself, after ${LIVE.bookNow.desperation.idleHours} hours with no load, is priced on the load's cash cost`);
+  });
+});
+
+describe("docs batch W91b: the tail", () => {
+  it("the safety card's line names the stand-in companies in a test world, the game's companies with the switch off", () => {
+    expect(POLICY.others.standIns).toBe("The stand-in companies choose from the same options, and all of them keep to the law.");
+    const cfg = (on: boolean) => ({ population: { humansOnly: { enabled: on, standIns: 60, standInsPerMonth: 10, standInsCap: 400 } } });
+    expect(policyOthers({ cfg: cfg(true), standIns: {}, companies: [{ human: true }, { human: false }] })).toBe(POLICY.others.standIns);
+    expect(policyOthers({ cfg: cfg(true), companies: [{ human: true }] })).toBe(POLICY.others.people);
+    expect(policyOthers({ cfg: cfg(false), standIns: {}, companies: [{ human: true }, { human: false }] })).toBe(POLICY.others.game);
+  });
+
+  it("the desk's floor line says the cash floor in the basis line's words where it is on, and as before where it is off", () => {
+    const k = LIVE.bookNow.desperation;
+    const live = floorRelaxesLimitsLine(LIVE);
+    expect(live).toContain(`A truck you drive yourself goes further: after ${k.idleHours} hours with no load it takes any load that adds cash, with fuel, tolls and wear covered and your own pay left out. Otherwise it never goes under break-even unless you tick Cheap way out.`);
+    expect(HAUL.basisSat(null, "1 day")).toContain("takes any load that adds cash: fuel, tolls and wear covered, your own pay left out.");
+    const run = floorRelaxesLimitsLine(GAME_RUN);
+    expect(run).not.toContain("adds cash");
+    expect(run.endsWith(["At home it eases only halfway.", "It never goes under break-even unless you tick Cheap way out."].join(" "))).toBe(true);
+    expect(run).toBe(PENDING.floorRelaxesLimits(k.idleHours, k.awayAfterDays, k.awayAfterDays + k.awayDays));
+  });
+
+  it("the lessons and the wiki say the cheap way out where the backhaul rule is on, and as before where it is off", () => {
+    const say = (id: string, cfg: EconomyConfig) => lessonText(lessonById(id)!, ctx(cfg));
+    expect(say("beat-it", LIVE)).toContain("Under your floor it goes only by the cheap way out, if you allow it. Those you can take by hand.");
+    expect(say("beat-it", LIVE)).not.toContain("or a little under your floor,");
+    expect(say("beat-it", GAME_RUN)).toContain("or a little under your floor, it passes over even when it leaves the truck exactly where you want it.");
+    expect(say("floor-and-bid", LIVE)).toContain("and it still bids under the floor only by the cheap way out. The floor is what's holding the trucks.");
+    const runReply = say("floor-and-bid", GAME_RUN);
+    expect(runReply).toContain(`it still ${"never bids under the floor"}. The floor is what's holding the trucks.`);
+    expect(runReply).not.toContain("only by the cheap way out");
+    expect(articleText(LIVE, "you-vs-your-dispatcher")).toContain("never books a load under your floor in a moment of hope; the one way under it is the cheap way out, and only if you tick it.");
+    expect(articleText(GAME_RUN, "you-vs-your-dispatcher")).toContain(`never books a load under your floor in a moment of hope${"."}`);
+  });
+
+  it("Book now's Julia line names the shippers where every broker is a player's, the brokers where the game runs them", () => {
+    expect(articleText(LIVE, "book-now")).toContain("Shippers fish. They open low where they can and pay up when nobody bites.");
+    expect(articleText(LIVE, "book-now")).not.toContain("Brokers fish.");
+    expect(articleText(GAME_RUN, "book-now")).toContain("Brokers fish. They open low where they can and pay up when nobody bites.");
   });
 });

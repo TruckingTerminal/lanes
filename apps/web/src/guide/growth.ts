@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { garagingFactor, hubs } from "@lanes/data";
+import { EQUIPMENT } from "@lanes/engine";
 import { type GuidePage, h, n, p, pct, see, table, ul } from "./util.js";
 
 const S = "Growing the company";
@@ -32,11 +33,14 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
   const hb = cfg.homeBase;
   const starters = hubs.filter((x) => x.isStarter);
   // freight.openMap: a company starts only at an open starter (game.ts joinCompany, closedHubRefusal); the ones open on the
-  // world's first day are the map's `start` hubs that are starters. The busiest of those by freight size (Hub.weight; the
-  // first listed on a tie), or of every starter with the map off.
+  // world's first day are the map's `start` hubs that are starters, in the config's order (as the wiki names them). The
+  // busiest of those, or of every starter with the map off, by the engine's freight a round (demand.ts hubDemandPerRound)
+  // before the day's season, sector, weather and dials: the hub's weight times each trailer's share of the freight times
+  // the hub's outbound strength for that trailer.
   const om = cfg.freight.openMap;
-  const openAtStart = om?.enabled === true ? starters.filter((x) => om.start.includes(x.id)) : starters;
-  const busiest = openAtStart.reduce((a, b) => (b.weight > a.weight ? b : a), openAtStart[0]!);
+  const openAtStart = om?.enabled === true ? om.start.flatMap((id) => starters.filter((x) => x.id === id)) : starters;
+  const freight = (x: (typeof starters)[number]): number => x.weight * EQUIPMENT.reduce((s, eq) => s + cfg.freight.equipmentShare[eq] * x.imbalance[eq], 0);
+  const busiest = openAtStart.reduce((a, b) => (freight(b) > freight(a) ? b : a), openAtStart[0]!);
   const names = (xs: readonly { name: string }[]) => (xs.length > 1 ? `${xs.slice(0, -1).map((x) => x.name).join(", ")} and ${xs.at(-1)!.name}` : (xs[0]?.name ?? ""));
   return [
     {

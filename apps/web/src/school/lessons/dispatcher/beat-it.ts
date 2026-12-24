@@ -37,7 +37,12 @@ export const BEAT_IT = lesson({
         return `${sums} Its eye is short. At the start it reads the season about ${s.days} days ahead, and weighs where a load ends ${s.loads === 1 ? "one load" : `${s.loads} loads`} on. A city card's year picture shows every month; you can plan three loads as a route.`;
       },
     ),
-    say((x) => `And it works one truck at a time, inside walls. Two trucks may both book into the same busy city. A load ${x.cfg.dispatcher.limits.enabled ? "a few miles outside your region, or a little under your floor," : "a little under your floor"} it passes over even when it leaves the truck exactly where you want it. You can take any of those by hand.`, {
+    // dispatcher.backhaul: with the cheap way out ticked, a free truck may take a load under its floor toward a market where it
+    // waits less (engine standingOrders.ts backhaulOn, backhaulFloorOf); otherwise a load under the floor is passed over.
+    say((x) =>
+      x.cfg.dispatcher.backhaul?.enabled === true
+        ? `And it works one truck at a time, inside walls: two trucks may book into the same busy city. A load a few miles outside your region it passes over, even one ending exactly where you want the truck. Under your floor it goes only by the cheap way out, if you allow it. Those you can take by hand.`
+        : `And it works one truck at a time, inside walls. Two trucks may both book into the same busy city. A load ${x.cfg.dispatcher.limits.enabled ? "a few miles outside your region, or a little under your floor," : "a little under your floor"} it passes over even when it leaves the truck exactly where you want it. You can take any of those by hand.`, {
       mood: "point",
       picture: worked(
         [

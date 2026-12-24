@@ -98,7 +98,7 @@ export default (cfg: EconomyConfig) => {
         `<b>Judgement on the bid.</b> The desk bids near what loads usually clear at. You can read a quiet board and ask more, or bid low on a load into a hot market.`,
         `<b>Odd loads.</b> A load with an awkward ready time or a tight window may be a fine fit for your plan and a poor one by the rules.`,
       ]),
-      p(`And the desk is better at others: it never sleeps, never misses a round, and never books a load under your floor in a moment of hope.`),
+      p(`And the desk is better at others: it never sleeps, never misses a round, and never books a load under your floor in a moment of hope${cfg.dispatcher.backhaul?.enabled === true ? `; the one way under it is the cheap way out, and only if you tick it` : ""}.`),
       julia(`The best arrangement I've seen: the dispatcher does the steady work, and you step in for the loads worth your attention. You don't have to choose.`),
 
       h2("Where it is in the game"),

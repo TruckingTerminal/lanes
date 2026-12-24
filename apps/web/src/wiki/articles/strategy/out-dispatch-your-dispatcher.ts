@@ -89,7 +89,7 @@ export default (cfg: EconomyConfig) => {
       p(`Your limits are walls to the dispatcher. That's what makes it safe to leave alone, and it's also what costs it money now and then:`),
       list([
         `A load that ends just outside your home region, into a market about to get busy: passed over.`,
-        `A load that pays a little under your floor but leaves the truck exactly where you want it tomorrow: passed over${bhOn ? `, unless you've ticked the cheap way out, nothing in reach pays the floor and the load ends where the truck should wait less for the next one` : ""}.`,
+        `A load that pays a little under your floor but leaves the truck exactly where you want it tomorrow: passed over${bhOn ? `, unless you've ticked the cheap way out, the truck is free (no load in hand and none booked ahead), nothing in reach pays the floor and the load ends where the truck should wait less for the next one` : ""}.`,
         `A pickup a few miles past its reach: not even seen.`,
       ]),
       p(`You can take any of those by hand; your own bookings answer to no limit. The call slip exists to put exactly this choice in front of you: a load past a limit that pays clearly more than what the dispatcher will do (${link("the-dispatcher-at-work", "Your call", "your-call")}).`),

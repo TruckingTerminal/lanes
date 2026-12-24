@@ -45,12 +45,14 @@ export default (cfg: EconomyConfig) => {
             // walks. With population.humansOnly no brokerage is run by the game (game.ts openingPopulation), so the only
             // posters whose price walks are the game's own shippers.
             cfg.population.humansOnly.enabled
-              ? p(`One limit on the climb: a load a player posts, or a player's brokerage, keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.`)
+              ? p(`One limit on the climb: a load a player or a player's brokerage posts keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.`)
               : p(`Two limits on the climb. A broker pays the raise from its own margin, so it lifts its ceiling only as far as hauling the load still beats losing it. And a load a player posts keeps the price its owner set; only computer-run posters walk.`),
             p(`A load still untaken when its pickup closes is lost for good, never reposted. When a shipper's freight goes unhauled in a market, the rates posted there next go up.`),
           ]
         : []),
-      julia(`Brokers fish. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.`),
+      // With population.humansOnly every brokerage is a player's (game.ts openingPopulation), which sets its own price; the
+      // posters that open low where trucks pile up and pay up near the end are the game's own shippers (windows.ts).
+      julia(cfg.population.humansOnly.enabled ? `Shippers fish. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.` : `Brokers fish. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.`),
       h2("Book now or bid?"),
       p(`The trade is simple to say: Book now is certain and now; a bid asks for more and waits. The details decide it.`),
       table(

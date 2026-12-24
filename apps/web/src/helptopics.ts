@@ -334,8 +334,9 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
         { text: "Each city has its own season. Be there before the rates show it." },
         {
           // The page's diesel feed is neutral (game.ts newWorld, @lanes/data neutralFeeds), so the price moves only with the
-          // rack spread (economics.ts fuelPrice; stabilizers.rackStepPerMonth, step.ts monthlyStabilizers).
-          text: `Diesel moves only on a published dial, at most ${pct(cfg.stabilizers.rackStepPerMonth)} a month. Each load's surcharge passes most of a rise on.`,
+          // rack spread, at most stabilizers.rackStepPerMonth of the base price a month (economics.ts fuelPrice; step.ts
+          // monthlyStabilizers).
+          text: `Diesel's price moves slowly here: at most ${pct(cfg.stabilizers.rackStepPerMonth)} a month. Each load's surcharge passes most of a rise on.`,
           fig: (w) => `Diesel now: ${fuelPrice(w).toFixed(2)} FD a gallon`,
         },
         { text: "Economy shows boom or slump. Trucks bought in a boom often arrive as it ends.", go: "economy" },

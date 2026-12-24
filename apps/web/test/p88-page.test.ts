@@ -169,10 +169,10 @@ describe("the recorder", () => {
 
 describe("who else picks the safety options", () => {
   const cfg = (on: boolean, standIns: number, perMonth: number) => ({ population: { humansOnly: { enabled: on, standIns, standInsPerMonth: perMonth, standInsCap: 40 } } });
-  it("nobody, in a test world no stand-in ever comes to; the game's companies where any comes; people without stand-ins", () => {
+  it("nobody, in a test world no stand-in ever comes to; the stand-ins where any comes; people without stand-ins; the game's companies with the switch off", () => {
     expect(policyOthers({ cfg: cfg(true, 0, 0), standIns: {}, companies: [{ human: true }] })).toBe(POLICY.others.none);
-    expect(policyOthers({ cfg: cfg(true, 0, 2), standIns: {}, companies: [{ human: true }] })).toBe(POLICY.others.game);
-    expect(policyOthers({ cfg: cfg(true, 3, 0), standIns: {}, companies: [{ human: true }, { human: false }] })).toBe(POLICY.others.game);
+    expect(policyOthers({ cfg: cfg(true, 0, 2), standIns: {}, companies: [{ human: true }] })).toBe(POLICY.others.standIns);
+    expect(policyOthers({ cfg: cfg(true, 3, 0), standIns: {}, companies: [{ human: true }, { human: false }] })).toBe(POLICY.others.standIns);
     expect(policyOthers({ cfg: cfg(true, 0, 0), companies: [{ human: true }] })).toBe(POLICY.others.people);
     expect(policyOthers({ cfg: cfg(false, 0, 0), standIns: {}, companies: [{ human: true }] })).toBe(POLICY.others.game);
   });

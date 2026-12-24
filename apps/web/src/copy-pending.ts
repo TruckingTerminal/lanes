@@ -1300,8 +1300,11 @@ export const PENDING = withGrammar({
   // The dispatcher's form under More rules (Dispatcher.tsx): the region's label.
   limitsRegionLabel: "Home region",
   // Under the floor in the form, with the switch on (in place of floorRelaxes): it eases to break-even, never under it
-  // unless the cheap way out is ticked.
-  floorRelaxesLimits: (idleH: number, awayFrom: number, awayTo: number) => `It eases as the truck needs to move: down to break-even after ${idleH} hours with no load, or as its driver's days from home run from ${awayFrom} to ${awayTo}. At home it eases only halfway. It never goes under break-even unless you tick Cheap way out.`,
+  // unless the cheap way out is ticked. `cash` (dispatcher.limits.cashFloor, a truck its owner drives with the owner's pay
+  // kept by the company): after the same hours such a truck takes any load that adds cash, in the desk's basis line's
+  // words (copy-haul.ts HAUL.basisSat).
+  floorRelaxesLimits: (idleH: number, awayFrom: number, awayTo: number, cash = false) =>
+    `It eases as the truck needs to move: down to break-even after ${idleH} hours with no load, or as its driver's days from home run from ${awayFrom} to ${awayTo}. At home it eases only halfway. ${cash ? `A truck you drive yourself goes further: after ${idleH} hours with no load it takes any load that adds cash, with fuel, tolls and wear covered and your own pay left out. Otherwise it never goes under break-even unless you tick Cheap way out.` : "It never goes under break-even unless you tick Cheap way out."}`,
   limitsWhereWithin: (mi: string, home: string) => `within ${mi} mi of ${home}, or nearer home`,
   limitsWhereAnywhere: "anywhere",
   // In nextLoadsInstead's "loads that end …" for a truck whose driver is due home (limitsui.ts insteadLine).

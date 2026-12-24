@@ -819,15 +819,20 @@ export const POLICY = {
   /** Under the choices: where they show, and who else picks from them (policyOthers). */
   record: "What inspectors find, and what a crash turns up, goes on the record above.",
   others: {
-    /** A world with companies the game runs: the rule bots, or a test world's stand-ins. */
+    /** A world of the game's companies (population.humansOnly off): the rule bots, in a shared world or a test world. */
     game: "The AI companies choose from the same options.",
+    /**
+     * A test world under population.humansOnly with stand-ins in it or coming: each stand-in is an honest carrier, on legal
+     * hours, legal speed and full maintenance whatever its conduct draw (agents ruleBots.ts, the stand-in's persona).
+     */
+    standIns: "The stand-in companies choose from the same options, and all of them keep to the law.",
     /** A world of people's companies with none run by the game (the shared world under population.humansOnly). */
     people: "Every other company here is a person's, choosing from the same options.",
     /** A test world under population.humansOnly that opens with no stand-ins and adds none: no other company picks from them. */
     none: "No stand-ins come to this test world and the game runs no company here, so nobody else picks from these.",
   },
 };
-/** Who else picks from the safety options: the game's companies, or in a world of people's companies with no stand-ins, people; in a test world none ever come to, nobody. */
+/** Who else picks from the safety options: the game's companies; in a world of people's companies, people where there are no stand-ins (the shared world), the stand-ins in a test world, and nobody in a test world none ever come to. */
 type StandInRules = { population: { humansOnly: { standIns: number; standInsPerMonth: number; standInsCap: number } } };
 const whole = (x: number): string => Math.round(x).toLocaleString("en-US");
 /** How a test world's stand-ins grow (population.humansOnly): how many arrive each game month and the most the game runs; null while none arrive. */
@@ -879,7 +884,7 @@ export const policyOthers = (w: { cfg: StandInRules & { population: { humansOnly
   if (!w.standIns) return POLICY.others.people;
   // A test world whose stand-ins never come (none at the opening, none a month) and none in it now: no one else picks.
   const none = k.standIns <= 0 && k.standInsPerMonth <= 0 && !(w.companies ?? []).some((c) => !c.human);
-  return none ? POLICY.others.none : POLICY.others.game;
+  return none ? POLICY.others.none : POLICY.others.standIns;
 };
 export const SAFETY_NEWS = {
   auditDue: (date: string) => `An auditor reviews your record on ${date}.`,

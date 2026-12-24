@@ -586,10 +586,15 @@ function lastDid(w: World, c: Company): string | null {
   return line ? line.replace(/\s*\([^)]*\)/g, "") : null;
 }
 
-/** dispatcher.limits: the floor eases to break-even and no further, unless the cheap way out is ticked (rules 1 and 2). */
-function floorRelaxesLimitsLine(cfg: EconomyConfig): string {
+/**
+ * dispatcher.limits: the floor eases to break-even and no further, unless the cheap way out is ticked (rules 1 and 2);
+ * with dispatcher.limits.cashFloor on and the owner's pay kept by the company (labor.owner.drawStays), a truck its owner
+ * drives moves to the load's cash cost after the same hours (engine standingOrders.ts dispatcherFloorBasis).
+ */
+export function floorRelaxesLimitsLine(cfg: EconomyConfig): string {
   const k = cfg.bookNow.desperation;
-  return PENDING.floorRelaxesLimits(k.idleHours, k.awayAfterDays, k.awayAfterDays + k.awayDays);
+  const cash = cfg.dispatcher.limits.cashFloor?.enabled === true && cfg.labor.owner.drawStays;
+  return PENDING.floorRelaxesLimits(k.idleHours, k.awayAfterDays, k.awayAfterDays + k.awayDays, cash);
 }
 
 /** The dispatcher's floor as the engine applies it (bookNow.desperation): how it eases, from the config's own figures. */

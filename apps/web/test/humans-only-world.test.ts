@@ -162,10 +162,11 @@ describe("a test world's stand-ins keep every rule", () => {
 describe("the page's words on who else is in the world", () => {
   it("the safety card's line under the choices reads true in each world", () => {
     expect(policyOthers(newWorld(31, ON, "shared"))).toBe(POLICY.others.people);
-    expect(policyOthers(newWorld(31, ON, "test"))).toBe(POLICY.others.game);
+    expect(policyOthers(newWorld(31, ON, "test"))).toBe(POLICY.others.standIns);
     expect(policyOthers(newWorld(31, OFF, "shared"))).toBe(POLICY.others.game);
     expect(policyOthers(newWorld(31, OFF, "test"))).toBe(POLICY.others.game);
     expect(POLICY.others.game).toBe("The AI companies choose from the same options.");
+    expect(POLICY.others.standIns).toBe("The stand-in companies choose from the same options, and all of them keep to the law.");
   }, 120_000);
 
   /** The Company page as a test world's page draws it: its words, the safety card's line among them. */
@@ -183,12 +184,13 @@ describe("the page's words on who else is in the world", () => {
     }
   }
 
-  it("the safety card says it as the Company page draws it: the game's companies in a test world, people's in a world without stand-ins", async () => {
+  it("the safety card says it as the Company page draws it: the stand-in companies in a test world, people's in a world without stand-ins", async () => {
     const g = await TestGame.create(undefined, undefined, 4_212, ON);
     expect(g.join("Record Card Freight", "oo", "DAL")).not.toBeNull();
     const text = await companyPage(g);
-    expect(text).toContain(`${POLICY.record} ${POLICY.others.game}`);
+    expect(text).toContain(`${POLICY.record} ${POLICY.others.standIns}`);
     expect(text).not.toContain(POLICY.others.people);
+    expect(text).not.toContain(POLICY.others.game);
     // World.standIns is made only in a test world (game.ts openingPopulation); without it the card reads a world of
     // people's companies, as the shared world's does.
     const standIns = g.w.standIns;
@@ -200,17 +202,17 @@ describe("the page's words on who else is in the world", () => {
     }
   }, 120_000);
 
-  it("a test world opened with no stand-ins shows the game's line, and its stand-ins arrive as the month begins", async () => {
+  it("a test world opened with no stand-ins shows the stand-ins' line, and its stand-ins arrive as the month begins", async () => {
     const cfg = applyLevers(ON, { "population.humansOnly.standIns": 0, "population.humansOnly.standInsPerMonth": 10, "population.humansOnly.standInsCap": 400 });
     const g = await TestGame.create(undefined, undefined, 4_213, cfg);
     expect(g.w.companies).toEqual([]);
     expect(g.w.standIns).toEqual({ arrived: 0, days: [] });
     expect(g.join("Alone Freight", "oo", "DAL")).not.toBeNull();
-    expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.game}`);
+    expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.standIns}`);
     while (dayOf(g.w.t, g.w.cfg) < 30) g.stepHour();
     expect(g.w.standIns!.arrived).toBe(10);
     expect(g.w.companies.filter((c) => !c.human).length).toBe(10);
-    expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.game}`);
+    expect(await companyPage(g)).toContain(`${POLICY.record} ${POLICY.others.standIns}`);
   }, 180_000);
 });
 
