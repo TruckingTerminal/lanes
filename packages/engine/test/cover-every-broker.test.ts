@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
+import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 import { aiBroker, applyAction, brokerKey, brokerUncovered, companyAccount, createWorld, dayOf, factoringLog, formCompany, giveUp, isRoundBoundary, partnerOf, stepHour, uncoveredHubsFor, type Company, type Load, type World } from "@lanes/engine";
 
 /**
@@ -14,8 +15,8 @@ const LIVE = withLiveLevers();
 const net = buildNetwork(hubs, LIVE);
 const noLadder = (c: EconomyConfig): EconomyConfig => ({ ...c, unlockLadder: { ...c.unlockLadder, enabled: false, beta: { ...c.unlockLadder.beta, enabled: false } } });
 /** Windows on with players' brokerages (the bond, the factoring contract), as windows-batch7.test.ts runs them. */
-const cfgWith = (every: boolean): EconomyConfig => {
-  const on = noLadder({ ...LIVE, windows: { ...LIVE.windows, enabled: true, coverEveryBroker: every } });
+const cfgWith = (every: boolean, base: EconomyConfig = LIVE): EconomyConfig => {
+  const on = noLadder({ ...base, windows: { ...base.windows, enabled: true, coverEveryBroker: every } });
   return {
     ...on,
     brokerage: { ...on.brokerage, enabled: true },
@@ -39,8 +40,8 @@ const sumOver = (w: World, kind: "taken" | "lost") =>
     .reduce((s, [, list]) => s + list.reduce((t, e) => t + e[kind], 0), 0);
 
 /** A world a day in with a person's brokerage at a cheap margin, so it wins most tenders, one round on. */
-function withBrokerage(every: boolean, seed: number): { w: World; b: Company } {
-  const w = createWorld({ cfg: cfgWith(every), net, feeds: neutralFeeds, seed });
+function withBrokerage(every: boolean, seed: number, base: EconomyConfig = LIVE): { w: World; b: Company } {
+  const w = createWorld({ cfg: cfgWith(every, base), net: base === LIVE ? net : buildNetwork(hubs, base), feeds: neutralFeeds, seed });
   populate(w, { freeOwnerOperators: 10, fleets: 2, brokers: 6 });
   for (let h = 0; h < 24; h++) stepHour(w, ruleBotHook); // a day of the AI brokers' freight first
   const c = formCompany(w, { name: "Owner Freight", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false });
@@ -121,7 +122,8 @@ describe("the cover rule holds every broker (windows.coverEveryBroker)", () => {
   }, 240_000);
 
   it("the tally stays the AI brokers': a person's brokerage reads it and never feeds it", () => {
-    const { w, b } = withBrokerage(true, 11);
+    // The live set as it ran before 2026-12-25, whose freight gives the brokerage a tender this round (live-before-2026-12-25.ts).
+    const { w, b } = withBrokerage(true, 11, liveBefore20261225());
     // Only the person's brokerage takes tenders this round.
     for (const c of w.companies) if (c.role === "broker" && c.id !== b.id) c.orders = [];
     const takenBefore = sumOver(w, "taken");

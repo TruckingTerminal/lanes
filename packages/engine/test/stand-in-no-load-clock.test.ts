@@ -51,9 +51,10 @@ function runEmpty(w: World, c: Company): number {
 }
 
 describe("population.humansOnly.standInNoLoadClock", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config, on in the live levers and off in a world of the game's companies; it can be set by its config path", () => {
     expect(economyConfig.population.humansOnly.standInNoLoadClock ?? false).toBe(false);
-    expect(withLiveLevers().population.humansOnly.standInNoLoadClock ?? false).toBe(false);
+    expect(withLiveLevers().population.humansOnly.standInNoLoadClock).toBe(true);
+    expect(LIVE.population.humansOnly.standInNoLoadClock).toBe(false);
     expect(cfgWith(true).population.humansOnly.standInNoLoadClock).toBe(true);
   });
 

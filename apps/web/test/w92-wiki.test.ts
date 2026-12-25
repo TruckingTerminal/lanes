@@ -170,9 +170,12 @@ describe("W92: a world of players", () => {
     const ft = LIVE.freight.followTrucks;
     const t = text(LIVE, "a-world-of-players");
     expect(LIVE.population.dial.enabled).toBe(false);
+    // The article prints the band to four decimals at most.
+    const upTo4 = (x: number) => String(Number(x.toFixed(4)));
+    expect([ft.perTruckDay, ft.minLoadsDay, ...ft.band.map(upTo4)]).toEqual([0.8, 20, "0.3667", "0.8333"]);
     expect(t).toContain("The population dial is switched off in this world");
     expect(t).toContain(`The aim: ${ft.perTruckDay} loads a day for each truck counted`);
-    expect(t).toContain(`the aim a truck a day is held between ${ft.band[0]} and ${ft.band[1]} loads`);
+    expect(t).toContain(`the aim a truck a day is held between ${upTo4(ft.band[0])} and ${upTo4(ft.band[1])} loads`);
     expect(t).toContain(`Once the world is past the floor of ${ft.minLoadsDay} loads a day, its truck also adds about ${ft.perTruckDay} loads a day`);
     expect(t).toContain("under the floor it adds competition and no freight");
     // The bars' figures, short enough for a phone: "N a day", the floor's marked.

@@ -6,9 +6,12 @@ import { clearsWhen, createWorld, noteClear, stepHour, type Load, type World } f
 import { WINDOWS } from "../src/copy-windows.js";
 import { GAME_CONFIG } from "../src/game.js";
 import { clearsTiming } from "../src/windowsui.js";
+import { LIVE_BEFORE } from "./gamerun.js";
 
 /** When loads clear, beside "usually clears near" (economy-windows-clearsnear-2026-11-13.md, its tests 1 to 4). */
 const WIN = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, enabled: true } };
+/** The same on the live set as it ran before 2026-12-25 (gamerun.ts), with its loads: one hub posts vans on several lanes. */
+const WIN_BEFORE = { ...LIVE_BEFORE, windows: { ...LIVE_BEFORE.windows, enabled: true } };
 /** Windows off by its own key: on in the live levers since 0.25.0. */
 const OFF = { ...GAME_CONFIG, windows: { ...GAME_CONFIG.windows, enabled: false } };
 function world(cfg = WIN): World {
@@ -51,7 +54,7 @@ describe("when loads clear, under windows", () => {
   }, 60_000);
 
   it("a lane under five of weight reads its hub's shares; a hub under five shows no clause", () => {
-    const w = world();
+    const w = world(WIN_BEFORE);
     w.clearsWhen = undefined;
     const { a, b } = pick(w);
     for (let i = 0; i < 6; i++) clear(w, b, true, false); // the hub's weight from another lane

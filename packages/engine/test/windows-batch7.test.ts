@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, brokerKey, dockRule, brokerUncovered, companyAccount, createWorld, dayOf, formCompany, isRoundBoundary, lostMemory, lostShare, npcKey, partnerOf, postHeld, posterKind, readyAt, stepHour, type Load, type World } from "@lanes/engine";
@@ -19,9 +19,11 @@ const toNextRound = (w: World) => {
   do stepHour(w, ruleBotHook);
   while (!isRoundBoundary(w.t, w.cfg));
 };
+/** The lost-load memory counted whole in the ratio (0 in the live levers since 2026-12-25: the ratio leaves it out). */
+const MEMORY = applyLevers(ON, { "windows.lostMemoryWeight": 1 });
 /** A windows world three days in, at a round. */
-function world(seed: number): World {
-  const w = createWorld({ cfg: ON, net, feeds: neutralFeeds, seed });
+function world(seed: number, cfg: EconomyConfig = ON): World {
+  const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
   populate(w, { freeOwnerOperators: 20, fleets: 4, brokers: 6 });
   for (let h = 0; h < 3 * 24; h++) stepHour(w, ruleBotHook);
   toNextRound(w);
@@ -46,9 +48,9 @@ const BROKERS: EconomyConfig = {
 };
 
 describe("delivery windows batch 7", () => {
-  it("prices a brokered tender from the memory-free contract index: the lost-load memory lifts the board's reference, not the shipper's contract", () => {
-    const a = world(7);
-    const b = world(7);
+  it("prices a brokered tender from the memory-free contract index: the lost-load memory, counted in the ratio (windows.lostMemoryWeight 1), lifts the board's reference, not the shipper's contract", () => {
+    const a = world(7, MEMORY);
+    const b = world(7, MEMORY);
     expect(b.contractIndexBase).toBeDefined();
     expect([...b.contractIndexBase!]).toEqual([...a.contractIndexBase!]);
     // b remembers 40 lost loads at every hub and trailer; a remembers what it lost.
@@ -74,6 +76,38 @@ describe("delivery windows batch 7", () => {
     expect([...b.contractIndexBase!]).toEqual([...a.contractIndexBase!]);
     a.ledger.assertBalanced();
     b.ledger.assertBalanced();
+  }, 120_000);
+
+  it("windows.lostMemoryWeight: at 0 a load lost at a hub leaves the load-to-truck ratio that prices the next loads, and those loads' rates, as they are without the loss; at 1 the loss lifts the ratio", () => {
+    expect(LIVE.windows.lostMemoryWeight).toBe(0);
+    for (const weight of [0, 1]) {
+      const cfg = applyLevers(ON, { "windows.lostMemoryWeight": weight });
+      const a = world(7, cfg);
+      const b = world(7, cfg);
+      // The same world twice, b with 40 more loads lost at every hub and trailer in its memory.
+      b.lostMem ??= { t: b.t, v: new Array<number>(b.net.hubs.length * 3).fill(0) };
+      const v = lostMemory(b)!;
+      for (let k = 0; k < v.length; k++) v[k]! += 40;
+      const fa = nextRound(a);
+      const fb = nextRound(b);
+      expect(lostMemory(b)!.every((x, k) => x > (lostMemory(a)?.[k] ?? 0))).toBe(true);
+      expect(fa.length).toBeGreaterThan(0);
+      const without = [...a.lastRatioEq!];
+      const withLoss = [...b.lastRatioEq!];
+      if (weight === 0) {
+        expect(withLoss).toEqual(without);
+        expect([...b.lastRatio]).toEqual([...a.lastRatio]);
+        expect(fb.map((l) => [l.id, l.refRate, l.ceiling, l.bookNow])).toEqual(fa.map((l) => [l.id, l.refRate, l.ceiling, l.bookNow]));
+      } else {
+        // Every ratio under the clamp's top without the loss is higher with it; one at the top stays there.
+        const top = cfg.windows.ratioClampTop;
+        expect(without.filter((x) => x < top).length).toBeGreaterThan(0);
+        for (let k = 0; k < without.length; k++) {
+          if (without[k]! < top) expect(withLoss[k]!).toBeGreaterThan(without[k]!);
+          else expect(withLoss[k]!).toBe(without[k]!);
+        }
+      }
+    }
   }, 120_000);
 
   it("opens a tender held for a player's brokerage at its release, not at its posting, so the hold doesn't eat its pickup hours", () => {

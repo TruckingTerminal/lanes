@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { economyConfig as cfg, withLiveLevers, type EconomyConfig } from "@lanes/config";
-import { hubs, neutralFeeds, syntheticCassCycle } from "@lanes/data";
+import { buildNetwork, hubs, neutralFeeds, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
   addTruck,
@@ -1446,8 +1446,9 @@ describe("the population dial (Jeff, 2026-11-02): the ratio held in a band by th
 
   it("adds no faucet: with the dial on and the ratio inside its band the world, reserve and all, runs exactly as with it off", () => {
     const live = withLiveLevers(calm);
+    const liveNet = buildNetwork(hubs, live); // the network carries the lanes' base rates
     const runWith = (c: EconomyConfig) => {
-      const w = createWorld({ cfg: c, net, feeds: neutralFeeds, seed: 74 });
+      const w = createWorld({ cfg: c, net: liveNet, feeds: neutralFeeds, seed: 74 });
       populate(w, { freeOwnerOperators: 40, fleets: 8, brokers: 2 });
       runDays(w, 30, ruleBotHook);
       return w;

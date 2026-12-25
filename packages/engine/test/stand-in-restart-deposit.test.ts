@@ -53,9 +53,10 @@ function windUpAndRestart(w: World, c: Company): void {
 }
 
 describe("population.humansOnly.standInRestartDeposit: the setting", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config, on in the live levers and off in a world of the game's companies; it can be set by its config path", () => {
     expect(economyConfig.population.humansOnly.standInRestartDeposit ?? false).toBe(false);
-    expect(withLiveLevers().population.humansOnly.standInRestartDeposit ?? false).toBe(false);
+    expect(withLiveLevers().population.humansOnly.standInRestartDeposit).toBe(true);
+    expect(LIVE.population.humansOnly.standInRestartDeposit).toBe(false);
     expect(cfgWith(true).population.humansOnly.standInRestartDeposit).toBe(true);
   });
 });

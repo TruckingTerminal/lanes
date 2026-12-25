@@ -38,10 +38,13 @@ import {
  * (nothing to scale) the floor is one truck. And the readers: followMult (followFactor without the open map) and
  * followTrailers (each trailer's share, multiplier, loads at multiplier 1 and trucks counted).
  */
+/** The live set with the follow rules, the open map and the people's companies off, so each test turns on the ones it reads. */
 const LIVE = applyLevers(withLiveLevers(), {
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,
+  "freight.followTrucks.byTrailer.enabled": false,
+  "freight.followTrucks.capacityFollows": false,
   "freight.openMap.enabled": false,
 });
 const net = buildNetwork(hubs, LIVE);
@@ -174,9 +177,10 @@ function expectDesigned(w: World): void {
 }
 
 describe("freight.followTrucks.capacityFollows: the config", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path; it needs followTrucks", () => {
+  it("is off in the base config and on in the live levers; it can be set by its config path; it needs followTrucks", () => {
     expect(economyConfig.freight.followTrucks.capacityFollows ?? false).toBe(false);
-    expect(withLiveLevers().freight.followTrucks.capacityFollows ?? false).toBe(false);
+    expect(withLiveLevers().freight.followTrucks.capacityFollows).toBe(true);
+    expect(FOLLOW.freight.followTrucks.capacityFollows).toBe(false);
     expect(on(FOLLOW).freight.followTrucks.capacityFollows).toBe(true);
     expect(capacityFollowsOn(world(on(FOLLOW)))).toBe(true);
     expect(capacityFollowsOn(world(on(ROOM)))).toBe(false);
@@ -515,7 +519,9 @@ describe("freight.followTrucks.capacityFollows: a scale of 0 or not finite, and 
   });
 
   it("where the scaled capacity near is under the scale, the floor binds: the trailer's ratio, its memory-free ratio and the hub's ratio read the loads near over the scale", () => {
-    const w = followed(on(applyLevers(FOLLOW, { "npc.trucksPerHubWeight": 0.02 })), { vans: 20 });
+    // The ratio's top at 6 (the live levers' 2.5 holds the hub's ratio, three trailers' loads over one floor, at the clamp).
+    const w = followed(on(applyLevers(FOLLOW, { "npc.trucksPerHubWeight": 0.02, "windows.ratioClampTop": 6 })), { vans: 20 });
+    const [, top] = clampOf(w);
     const s = npcCapacityScale(w, "van");
     expect(npcCapacityScale(w)).toBe(s); // byTrailer off: one scale
     expect(s).toBeGreaterThan(0);
@@ -535,14 +541,14 @@ describe("freight.followTrucks.capacityFollows: a scale of 0 or not finite, and 
         expect(te).toBeLessThan(s);
         t += te;
         const k = planIndex(i, e);
-        expect(ratioEq[k]!).toBeCloseTo(clampTo(near(loads, i, e) / s), 12);
+        expect(ratioEq[k]!).toBeCloseTo(clampTo(near(loads, i, e) / s, top), 12);
         expect(ratioEqBase![k]!).toBeCloseTo(clampTo(near(base, i, e) / s, HI_RATES), 12);
-        if (ratioEq[k]! > LO && ratioEq[k]! < HI) eqIn++;
+        if (ratioEq[k]! > LO && ratioEq[k]! < top) eqIn++;
         if (ratioEqBase![k]! > LO && ratioEqBase![k]! < HI_RATES) baseIn++;
       }
       expect(t).toBeLessThan(s);
-      expect(ratio[i]!).toBeCloseTo(clampTo((near(loads, i, 0) + near(loads, i, 1) + near(loads, i, 2)) / s), 12);
-      if (ratio[i]! > LO && ratio[i]! < HI) hubIn++;
+      expect(ratio[i]!).toBeCloseTo(clampTo((near(loads, i, 0) + near(loads, i, 1) + near(loads, i, 2)) / s, top), 12);
+      if (ratio[i]! > LO && ratio[i]! < top) hubIn++;
     }
     expect(Math.min(eqIn, baseIn, hubIn)).toBeGreaterThan(3);
   });

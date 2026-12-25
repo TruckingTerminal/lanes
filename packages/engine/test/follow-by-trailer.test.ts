@@ -26,10 +26,13 @@ import {
  * trucks each pulls, each trailer keeping at least standingShare; the day's total is as without it. Off: nothing written,
  * one multiplier for every trailer.
  */
+/** The live set with the follow rules, the open map and the people's companies off, so each test turns on the ones it reads. */
 const LIVE = applyLevers(withLiveLevers(), {
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,
+  "freight.followTrucks.byTrailer.enabled": false,
+  "freight.followTrucks.capacityFollows": false,
   "freight.openMap.enabled": false,
 });
 const net = buildNetwork(hubs, LIVE);
@@ -56,9 +59,10 @@ function day(w: World, d: number): void {
 const sum = (r: Record<Equipment, number>) => r.van + r.reefer + r.flatbed;
 
 describe("the config", () => {
-  it("is off in the base config and the live levers, with a standing share of 5%", () => {
+  it("is off in the base config and on in the live levers, with a standing share of 5%", () => {
     expect(economyConfig.freight.followTrucks.byTrailer).toEqual({ enabled: false, standingShare: 0.05 });
-    expect(withLiveLevers().freight.followTrucks.byTrailer?.enabled).toBe(false);
+    expect(withLiveLevers().freight.followTrucks.byTrailer).toEqual({ enabled: true, standingShare: 0.05 });
+    expect(FOLLOW.freight.followTrucks.byTrailer?.enabled).toBe(false);
   });
 });
 

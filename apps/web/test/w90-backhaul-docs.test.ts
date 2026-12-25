@@ -26,7 +26,7 @@ import { glossary } from "../src/wiki/glossary.js";
 import { planned } from "../src/wiki/outline.js";
 import { buildWiki } from "../src/wiki/site.js";
 import { exitCharge, slowTown, waitDayCosts } from "../src/wiki/slowtown.js";
-import { GAME_RUN } from "./gamerun.js";
+import { GAME_RUN, LIVE_BEFORE } from "./gamerun.js";
 
 /**
  * Docs batch W90: the way out of a slow town. The worked example (wiki/slowtown.ts) and the Reload word's thresholds are
@@ -83,7 +83,7 @@ describe("the way out of a slow town", () => {
     expect(glossaryHaul(GAME_CONFIG).backhaul).toContain("Reload word is better");
   });
 
-  it("the worked example is the engine's: the load out carries its exit charge, the truck sits on the card's floor, and the three ways add up", () => {
+  it("the worked example is the engine's: the load out carries its exit charge, its ceiling clears the card's floor on the live set and is under it on the live set as it ran before 2026-12-25, and the three ways add up", () => {
     for (const cfg of [GAME_CONFIG, BH_ON, CASH_ON]) {
       const T = slowTown(cfg);
       expect(T.into.bookNow).toBeGreaterThan(T.out.bookNow);
@@ -95,8 +95,19 @@ describe("the way out of a slow town", () => {
       expect(T.ways.empty.cashFd).toBeCloseTo(-T.emptyRunFd, 9);
     }
     const T = slowTown(GAME_CONFIG);
-    expect(T.out.ceiling).toBeLessThan(T.floors.card);
+    expect(T.out.ceiling).toBeGreaterThan(T.floors.card);
     expect(T.addsFd).toBeGreaterThan(0);
+    const was = slowTown(LIVE_BEFORE);
+    expect(was.out.ceiling).toBeLessThan(was.floors.card);
+    expect(was.addsFd).toBeGreaterThan(0);
+    // What the article says of the two: a truck that has sat a day bids at the round, or it sits.
+    const bids = "clears it, so a truck that has sat a day bids on it at the board round";
+    const sits = "is under it. On that floor alone, the truck sits.";
+    const plain = (cfg: EconomyConfig) => articleText(cfg, "headhauls-and-backhauls").replace(/ ([.,])/g, "$1");
+    expect(plain(GAME_CONFIG)).toContain(`${T.out.ceiling.toFixed(2)} FD/mi, ${bids}`);
+    expect(plain(GAME_CONFIG)).not.toContain(sits);
+    expect(plain(LIVE_BEFORE)).toContain(`${was.out.ceiling.toFixed(2)} FD/mi, ${sits}`);
+    expect(plain(LIVE_BEFORE)).not.toContain(bids);
   });
 
   it("the example's two copied engine lines agree with what the engine posts: the exit charge on a load, a waiting day's costs", () => {

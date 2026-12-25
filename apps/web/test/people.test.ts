@@ -1,10 +1,12 @@
 import "./seed.js";
 import { askOf, marketPay, payFloor, poolOf, type Company, type GameEvent, type Staff, type World } from "@lanes/engine";
+import type { EconomyConfig } from "@lanes/config";
 import { describe, expect, it } from "vitest";
 import type { ComponentChildren, VNode } from "preact";
 import { PLAYER_DISPATCHER_ORDERS, TestGame, type TestLog } from "../src/game.js";
 import { hearRecords } from "../src/hear.js";
 import { S } from "../src/state.js";
+import { LIVE_BEFORE } from "./gamerun.js";
 import { colourOf, moodTerms, nextStar, notePersonBreakdown, notePersonLoad, notePersonNotice, personLog, roadOf, workBetween } from "../src/people.js";
 import { DriverOfWeek, Hero, JobsCard, LeaveCard, MoodCard, NowCard, RecordCard, WeekCard } from "../src/ui/Person.js";
 
@@ -33,8 +35,8 @@ export function pagesOf(w: World, c: Company): { s: Staff; text: string }[] {
 }
 
 /** A company with a driver paid over market on truck 2, one at the pay floor on truck 1 and its owner off the road, its dispatcher bidding. */
-export async function threeDrivers(seed: number): Promise<{ g: TestGame; c: Company }> {
-  const g = await TestGame.create(undefined, undefined, seed);
+export async function threeDrivers(seed: number, cfg?: EconomyConfig): Promise<{ g: TestGame; c: Company }> {
+  const g = await TestGame.create(undefined, undefined, seed, cfg);
   const c = g.join("People Freight", "fleet", "DAL")!;
   const trucks = g.w.trucksByCompany.get(c.id)!;
   const t2 = trucks.find((x) => !x.driverId)!;
@@ -83,7 +85,8 @@ describe("people's own pages (W7d)", () => {
   });
 
   it("reads a month of three drivers: mood as the engine steps it, the record, the road and every line", async () => {
-    const { g, c } = await threeDrivers(7_117);
+    // On the live set as it ran before 2026-12-25 (gamerun.ts), where the company trades the whole 35 days.
+    const { g, c } = await threeDrivers(7_117, LIVE_BEFORE);
     const hired = () => (g.w.staffByCompany.get(c.id) ?? []).filter((s) => !s.owner && s.kind === "driver");
     expect(hired().length).toBe(2);
     const adjust = g.w.cfg.labor.morale.adjust;

@@ -127,9 +127,10 @@ function setUp(on: boolean, who: "person" | "standIn" | "bot", over = 0.6, room 
 const bidOn = (w: World, c: Company, L: Load) => bidsFromStandingOrders(w, c, indexOpenLoads(w)).find((b) => b.loadId === L.id) ?? null;
 
 describe("brokerage.bidAtLaneFloor: the setting", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config, on in the live levers and off in a world of the game's companies; it can be set by its config path", () => {
     expect(economyConfig.brokerage.bidAtLaneFloor ?? false).toBe(false);
-    expect(withLiveLevers().brokerage.bidAtLaneFloor ?? false).toBe(false);
+    expect(withLiveLevers().brokerage.bidAtLaneFloor).toBe(true);
+    expect(LIVE.brokerage.bidAtLaneFloor).toBe(false);
     expect(applyLevers(LIVE, { "brokerage.bidAtLaneFloor": true }).brokerage.bidAtLaneFloor).toBe(true);
   });
 });

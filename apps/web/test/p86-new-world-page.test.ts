@@ -104,7 +104,7 @@ function baseMeasure(w: World, hub: number): number {
 }
 
 describe("A1: the season measure and Julia's three", () => {
-  it("reads a hub's freight against what its shippers post now; with freight.followTrucks off, exactly as before", async () => {
+  it("reads a hub's van freight against the vans' loads its shippers post now; with freight.followTrucks off, exactly as before", async () => {
     const off = await TestGame.create(undefined, undefined, 8_686, applyLevers(ON, { "freight.followTrucks.enabled": false }));
     for (let i = 0; i < off.w.net.hubs.length; i++) {
       expect(shippersPost(off.w, i, "van")).toBe(1);
@@ -113,13 +113,13 @@ describe("A1: the season measure and Julia's three", () => {
     const w = pre.w;
     let scaled = 0;
     for (let i = 0; i < w.net.hubs.length; i++) {
-      expect(shippersPost(w, i, "van")).toBe(followFactor(w, i));
+      expect(shippersPost(w, i, "van")).toBe(followFactor(w, i, "van"));
       if (!hubOpen(w, i)) {
         expect(shippersPost(w, i, "van")).toBe(0);
         expect(seasonMeasure(w, i)).toBe(0);
         continue;
       }
-      const k = followFactor(w, i);
+      const k = followFactor(w, i, "van");
       expect(k).toBeGreaterThan(0);
       if (k !== 1) scaled++;
       expect(seasonMeasure(w, i)).toBeCloseTo(baseMeasure(w, i) / k, 9);

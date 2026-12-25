@@ -23,6 +23,7 @@ import {
   type World,
 } from "../src/index.js";
 import { placeLegMiles, seatDriver } from "../src/world.js";
+import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 
 /**
  * The next ruleset's engine, part 8: canMake's clock (windows.ts Run.start) knows a resting truck's duty reset
@@ -39,12 +40,13 @@ const DAY = LIVE.time.gameMinutesPerDay;
 const HOUR = 60;
 
 // The live levers with the limits on, the region anywhere, no breakdowns, the unlock ladder off.
-const CFG: EconomyConfig = {
-  ...LIVE,
-  breakdowns: { ...LIVE.breakdowns, per1000MiNew: 0 },
-  unlockLadder: { ...LIVE.unlockLadder, enabled: false, beta: { ...LIVE.unlockLadder.beta, enabled: false } },
-  dispatcher: { ...LIVE.dispatcher, limits: { ...LIVE.dispatcher.limits, enabled: true, defaultRegionMi: null } },
-};
+const sceneCfg = (base: EconomyConfig): EconomyConfig => ({
+  ...base,
+  breakdowns: { ...base.breakdowns, per1000MiNew: 0 },
+  unlockLadder: { ...base.unlockLadder, enabled: false, beta: { ...base.unlockLadder.beta, enabled: false } },
+  dispatcher: { ...base.dispatcher, limits: { ...base.dispatcher.limits, enabled: true, defaultRegionMi: null } },
+});
+const CFG = sceneCfg(LIVE);
 const OFF = applyLevers(CFG, { "windows.restUntilReset": false });
 const BOOK: StandingOrder = { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 250 };
 
@@ -70,8 +72,8 @@ function load(w: World, from: number, to: number, over: Partial<Load> = {}): Loa
  * A person's company at Dallas whose one van, the owner at the wheel, is booked by hand on Dallas to Atlanta (835 road
  * miles: a day's hours, a rest of hos.restHours mid-leg, then the rest of the leg). Day 2, 06:00.
  */
-function onTheRoad(cfg: EconomyConfig, human = true): { w: World; c: Company; truck: Truck; job: Load } {
-  const w = createWorld({ cfg, net, feeds: neutralFeeds, seed: 7 });
+function onTheRoad(cfg: EconomyConfig, human = true, on = net): { w: World; c: Company; truck: Truck; job: Load } {
+  const w = createWorld({ cfg, net: on, feeds: neutralFeeds, seed: 7 });
   w.loads.clear();
   w.t = 2 * DAY + 6 * HOUR;
   const c = formCompany(w, { name: human ? "Mine" : "Bot", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human });
@@ -167,8 +169,12 @@ describe("windows.restUntilReset: the run knows a resting truck's reset", () => 
   });
 
   it("the dispatcher plans the truck at the look where its usual free time first comes within planAheadHoursHuman, during the rest, switch on; off, not in the rest", () => {
-    const hours = CFG.windows.planAheadHoursHuman * HOUR;
-    const on = onTheRoad(CFG);
+    // The live set as it ran before 2026-12-25 (live-before-2026-12-25.ts): at its price level no load the rounds post pays
+    // enough for the look to book it ahead, which would end the plan before the rest does.
+    const cfg = sceneCfg(liveBefore20261225());
+    const was = buildNetwork(hubs, cfg); // the network carries the lanes' base rates
+    const hours = cfg.windows.planAheadHoursHuman * HOUR;
+    const on = onTheRoad(cfg, true, was);
     toTheRest(on.w, on.truck);
     const rows = throughTheRest(on.w, on.truck);
     const first = rows.findIndex((r) => r.planned);
@@ -177,7 +183,7 @@ describe("windows.restUntilReset: the run knows a resting truck's reset", () => 
     expect(rows[first - 1]!.usualT - rows[first - 1]!.t).toBeGreaterThan(hours);
     for (const r of rows.slice(first)) expect(r.planned).toBe(true);
 
-    const off = onTheRoad(OFF);
+    const off = onTheRoad(applyLevers(cfg, { "windows.restUntilReset": false }), true, was);
     toTheRest(off.w, off.truck);
     expect(throughTheRest(off.w, off.truck).some((r) => r.planned)).toBe(false);
   });

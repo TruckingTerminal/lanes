@@ -91,9 +91,10 @@ function plannedIdleHours(w: World, c: Company, truck: Truck): number | null {
 }
 
 describe("dispatcher.limits.noLoadClockStopsAtTake", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config, on in the live levers and off in a world of the game's companies; it can be set by its config path", () => {
     expect(economyConfig.dispatcher.limits.noLoadClockStopsAtTake ?? false).toBe(false);
-    expect(withLiveLevers().dispatcher.limits.noLoadClockStopsAtTake ?? false).toBe(false);
+    expect(withLiveLevers().dispatcher.limits.noLoadClockStopsAtTake).toBe(true);
+    expect(LIVE.dispatcher.limits.noLoadClockStopsAtTake).toBe(false);
     expect(cfgWith(true).dispatcher.limits.noLoadClockStopsAtTake).toBe(true);
     expect(LIVE.windows?.enabled).toBe(true);
     expect(LIVE.windows?.releaseCurrent).toBe(true);

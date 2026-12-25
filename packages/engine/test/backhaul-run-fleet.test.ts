@@ -38,9 +38,10 @@ function scene(on: boolean): { w: World; a: Company; b: Company; truck: Truck } 
 }
 
 describe("dispatcher.backhaulRunEndsOnFleetChange", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config, on in the live levers and off in a world of the game's companies; it can be set by its config path", () => {
     expect(economyConfig.dispatcher.backhaulRunEndsOnFleetChange ?? false).toBe(false);
-    expect(withLiveLevers().dispatcher.backhaulRunEndsOnFleetChange ?? false).toBe(false);
+    expect(withLiveLevers().dispatcher.backhaulRunEndsOnFleetChange).toBe(true);
+    expect(LIVE.dispatcher.backhaulRunEndsOnFleetChange).toBe(false);
     expect(cfgWith(true).dispatcher.backhaulRunEndsOnFleetChange).toBe(true);
   });
 

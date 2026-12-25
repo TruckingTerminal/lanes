@@ -1,4 +1,5 @@
-import { GAME_RUN_LEVERS, gameRunConfig, LIVE_LEVERS, type EconomyConfig } from "@lanes/config";
+import { applyLevers, GAME_RUN_LEVERS, gameRunConfig, LIVE_LEVERS, type EconomyConfig } from "@lanes/config";
+import { BEFORE_2026_12_25 } from "../../../packages/engine/test/live-before-2026-12-25.js";
 import { GAME_CONFIG } from "../src/game.js";
 
 /**
@@ -17,26 +18,44 @@ export const gameRun = (cfg: EconomyConfig = GAME_CONFIG): EconomyConfig => game
 export const GAME_RUN: EconomyConfig = gameRun();
 
 /**
- * Runs `fn` with the page's own config (GAME_CONFIG, which a shared world and the page's readers read) in a world of the
- * game's companies, and puts it back after, as the page's tests may vary that config. For a test of a screen or a world
- * that reads GAME_CONFIG itself, as it ran before the world of people's companies.
+ * The page's config with the live set as it ran before 2026-12-25 (packages/engine/test/live-before-2026-12-25.ts): the
+ * price level, the loads and the rules of the levers that changed that day at their values before, every other lever live.
+ * For the page's tests of other things that read a world at that price level and those loads.
  */
-export async function withGameRun<T>(fn: () => Promise<T> | T): Promise<T> {
+export const LIVE_BEFORE: EconomyConfig = applyLevers(GAME_CONFIG, BEFORE_2026_12_25);
+
+/** Sets these levers in the page's own config (GAME_CONFIG) in place, and returns what puts back the values it had. */
+export function setPageLevers(levers: Record<string, unknown>): () => void {
   const node = (path: string): { n: Record<string, unknown>; k: string } => {
     const keys = path.split(".");
     let n = GAME_CONFIG as unknown as Record<string, unknown>;
     for (const k of keys.slice(0, -1)) n = n[k] as Record<string, unknown>;
     return { n, k: keys[keys.length - 1]! };
   };
-  const was = Object.keys(GAME_RUN_LEVERS).map((p) => ({ ...node(p), v: node(p).n[node(p).k] }));
-  for (const [p, v] of Object.entries(GAME_RUN_LEVERS)) {
+  const was = Object.keys(levers).map((p) => ({ ...node(p), v: node(p).n[node(p).k] }));
+  for (const [p, v] of Object.entries(levers)) {
     const { n, k } = node(p);
     n[k] = v;
   }
+  return () => {
+    for (const { n, k, v } of was) n[k] = v;
+  };
+}
+
+/** Sets the page's own config to the live set as it ran before 2026-12-25 (LIVE_BEFORE), and returns what puts it back. */
+export const setPageLiveBefore = (): (() => void) => setPageLevers(BEFORE_2026_12_25);
+
+/**
+ * Runs `fn` with the page's own config (GAME_CONFIG, which a shared world and the page's readers read) in a world of the
+ * game's companies, and puts it back after, as the page's tests may vary that config. For a test of a screen or a world
+ * that reads GAME_CONFIG itself, as it ran before the world of people's companies.
+ */
+export async function withGameRun<T>(fn: () => Promise<T> | T): Promise<T> {
+  const back = setPageLevers(GAME_RUN_LEVERS);
   try {
     return await fn();
   } finally {
-    for (const { n, k, v } of was) n[k] = v;
+    back();
   }
 }
 

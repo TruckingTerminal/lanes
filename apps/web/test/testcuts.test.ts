@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { notesState } from "../src/books.js";
 import { cutExtras, localExtras, memoryCuts, restoreCutExtras, type Cut, type CutStore, type LocalExtras } from "../src/cuts.js";
 import { GAME_CONFIG, newWorld, PLAYER_DISPATCHER_ORDERS, TestGame, type TestLog } from "../src/game.js";
+import { setPageLiveBefore } from "./gamerun.js";
 import { logIdentity, startFor, takeCopy, TEST_COPIES_KEPT, writeCopy } from "../src/testcuts.js";
 // Every module that keeps a note or adds an hour hook, as the page loads them all (notes.test.ts lists them).
 import "../src/bidrail.js";
@@ -32,6 +33,9 @@ const stepDays = (g: TestGame, days: number) => {
   for (let h = 0; h < days * 24; h++) g.stepHour();
 };
 
+// The live set as it ran before 2026-12-25 (gamerun.ts), in the page's own config, which every world and restore here reads:
+// on its loads the first open load at an idle truck's hub, which the world below bids on, is within reach of a hand bid.
+const backToLive = setPageLiveBefore();
 // The test's own reach for a full history in a few game days: cash for a second truck and a brokerage, the brokerage open
 // from the first day and contracts offered without a sales rep. Read alike by the world played and every restore.
 const cfg = GAME_CONFIG as unknown as { company: { startingGrantFd: number }; unlockLadder: { layers: { brokerage: { afterDays: number } } }; contracts: { direct: { enabled: boolean } } };
@@ -106,6 +110,7 @@ afterAll(() => {
   cfg.company.startingGrantFd = was.grant;
   cfg.unlockLadder.layers.brokerage.afterDays = was.brokerage;
   cfg.contracts.direct.enabled = was.direct;
+  backToLive();
 });
 
 /** A restore of `l` from where startFor says, in `s`. */

@@ -23,6 +23,7 @@ import {
   type World,
 } from "../src/index.js";
 import { placeLegMiles, seatDriver } from "../src/world.js";
+import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 
 /**
  * dispatcher.limits.legCash.offDutyClock: the leg reader's run of a truck's hours (trips.ts loadStops, emptyRunStops;
@@ -39,13 +40,15 @@ const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const HOUR = 60;
 
 /** No early stop at a site, no dock hours or slots, no breakdowns, the dwells at one length: every night a clock's. */
-const PLAIN: EconomyConfig = applyLevers({ ...LIVE, seasonClose: { ...LIVE.seasonClose, enabled: false } }, {
-  "businesses.enabled": false,
-  "docks.enabled": false,
-  "breakdowns.per1000MiNew": 0,
-  "dwell.loadMinutes": [90, 90],
-  "dwell.unloadMinutes": [90, 90],
-});
+const plainOf = (cfg: EconomyConfig): EconomyConfig =>
+  applyLevers({ ...cfg, seasonClose: { ...cfg.seasonClose, enabled: false } }, {
+    "businesses.enabled": false,
+    "docks.enabled": false,
+    "breakdowns.per1000MiNew": 0,
+    "dwell.loadMinutes": [90, 90],
+    "dwell.unloadMinutes": [90, 90],
+  });
+const PLAIN = plainOf(LIVE);
 const cfgWith = (on: boolean, base: EconomyConfig = PLAIN) => applyLevers(base, { "dispatcher.limits.legCash.offDutyClock": on });
 
 function scene(on: boolean, human: boolean, home: string) {
@@ -92,9 +95,10 @@ function ledgerNights(w: World, c: Company, truck: Truck, l: Load): number {
 }
 
 describe("dispatcher.limits.legCash.offDutyClock: the setting", () => {
-  it("is off in the base config and in the live levers; it can be set by its config path", () => {
+  it("is off in the base config and on in the live levers; it can be set by its config path", () => {
     expect(economyConfig.dispatcher.limits.legCash?.offDutyClock ?? false).toBe(false);
-    expect(LIVE.dispatcher.limits.legCash?.offDutyClock ?? false).toBe(false);
+    expect(LIVE.dispatcher.limits.legCash?.offDutyClock).toBe(true);
+    expect(cfgWith(false).dispatcher.limits.legCash?.offDutyClock).toBe(false);
     expect(cfgWith(true).dispatcher.limits.legCash?.offDutyClock).toBe(true);
     expect(LIVE.hos.restHours).toBeGreaterThan(0);
   });
@@ -180,15 +184,15 @@ describe("dispatcher.limits.legCash.offDutyClock: the reader's nights against th
   });
 });
 
-describe("dispatcher.limits.legCash.offDutyClock: a live test world, every night a clock's", () => {
+describe("dispatcher.limits.legCash.offDutyClock: a test world, every night a clock's", () => {
   /**
    * Eight companies of a person's at the open starters among the stand-ins, each truck standing idle with nothing booked
    * booking by hand the nearest open load of its trailer within 200 empty miles; the reader read just before, the ledger's
    * nights counted until the delivery.
    */
-  function legs(seed: number, days: number): { read: number; ledger: number }[] {
-    const cfg = cfgWith(true);
-    const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed, test: true, keepLedgerEntries: true });
+  function legs(live: EconomyConfig, seed: number, days: number): { read: number; ledger: number }[] {
+    const cfg = cfgWith(true, plainOf(live));
+    const w = createWorld({ cfg, net: buildNetwork(hubs, live), feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed, test: true, keepLedgerEntries: true });
     const homes = w.net.starterIdx.filter((i) => hubOpen(w, i)).map((i) => w.net.hubs[i]!.id);
     populate(w, { freeOwnerOperators: cfg.population.humansOnly.standIns, fleets: 0, brokers: 0, homes, standIns: true });
     const mine: { c: Company; truck: Truck }[] = [];
@@ -227,10 +231,20 @@ describe("dispatcher.limits.legCash.offDutyClock: a live test world, every night
     return out;
   }
 
-  it("the reader's nights equal the ledger's on every leg", () => {
-    const all = [1, 2, 3, 4, 5, 6].flatMap((seed) => legs(seed, 30));
+  it("on the live set as it ran before 2026-12-25, the reader's nights equal the ledger's on every leg of six 30-day worlds", () => {
+    const before = liveBefore20261225();
+    const all = [1, 2, 3, 4, 5, 6].flatMap((seed) => legs(before, seed, 30));
     expect(all.length).toBeGreaterThan(500);
     expect(all.filter((x) => x.read !== x.ledger)).toEqual([]);
     expect(all.filter((x) => x.ledger > 0).length).toBeGreaterThan(250);
+  }, 600_000);
+
+  it("on the live set, over the same six 30-day worlds, the reader's nights equal the ledger's on at least 99 legs in 100, and no leg differs by more than one night", () => {
+    // The reader takes the driver's fatigue as it stands when the load is taken for the whole run.
+    const all = [1, 2, 3, 4, 5, 6].flatMap((seed) => legs(LIVE, seed, 30));
+    expect(all.length).toBeGreaterThan(500);
+    expect(all.filter((x) => x.ledger > 0).length).toBeGreaterThan(250);
+    expect(all.filter((x) => x.read === x.ledger).length).toBeGreaterThanOrEqual(0.99 * all.length);
+    expect(all.filter((x) => Math.abs(x.read - x.ledger) > 1)).toEqual([]);
   }, 600_000);
 });

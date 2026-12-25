@@ -24,7 +24,7 @@ import { all, draw, withMiniDom } from "./minidom.js";
  * with freight.followTrucks.capacityFollows the baseline of trucks moves with the freight posted; and the ratio's ends are
  * printed from the config. Each line is read with the switches as the game has them, and with them moved.
  */
-const OFF = applyLevers(GAME_CONFIG, { "windows.lostMemoryWeight": 1, "freight.followTrucks.capacityFollows": false });
+const OFF = applyLevers(GAME_CONFIG, { "windows.lostMemoryWeight": 1, "windows.ratioClampTop": 6, "freight.followTrucks.capacityFollows": false });
 const LOST = applyLevers(OFF, { "windows.lostMemoryWeight": 0 });
 const FOLLOWS = applyLevers(OFF, { "freight.followTrucks.capacityFollows": true });
 const ON = applyLevers(OFF, { "windows.lostMemoryWeight": 0, "windows.ratioClampTop": 2.5, "freight.followTrucks.capacityFollows": true });

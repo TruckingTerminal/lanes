@@ -26,8 +26,10 @@ describe("a test world of people's companies, on the live config", () => {
     expect(GAME_CONFIG.population.dial.enabled).toBe(false);
     expect([GAME_CONFIG.freight.workingTrucks.enabled, GAME_CONFIG.freight.followTrucks.enabled, GAME_CONFIG.freight.openMap!.enabled]).toEqual([true, true, true]);
     expect(GAME_CONFIG.freight.followTrucks.opening).toMatchObject({ enabled: true });
-    expect([GAME_CONFIG.freight.followTrucks.perTruckDay, GAME_CONFIG.freight.followTrucks.band]).toEqual([0.9, [0.4125, 0.9375]]);
-    expect(GAME_CONFIG.freight.followTrucks.byTrailer?.enabled ?? false).toBe(false);
+    expect([GAME_CONFIG.freight.followTrucks.perTruckDay, GAME_CONFIG.freight.followTrucks.band]).toEqual([0.8, [0.36667, 0.83333]]);
+    expect([GAME_CONFIG.freight.followTrucks.minLoadsDay, GAME_CONFIG.freight.followTrucks.growthCapPerMonth]).toEqual([20, 1]);
+    expect([GAME_CONFIG.freight.followTrucks.byTrailer?.enabled, GAME_CONFIG.freight.followTrucks.capacityFollows]).toEqual([true, true]);
+    expect([k.standInRestartDeposit, k.standInsCapStrict, k.standInNoLoadClock]).toEqual([true, true, true]);
     expect([GAME_CONFIG.dispatcher.limits.cashFloor?.enabled, GAME_CONFIG.dispatcher.limits.legCash?.enabled]).toEqual([true, true]);
     expect(GAME_CONFIG.dispatcher.backhaul).toMatchObject({ enabled: true, waitWeight: 2 });
     expect(GAME_CONFIG.labor.owner.drawOwnShare?.enabled).toBe(true);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
+import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 import { applyAction, createWorld, dayOf, placeMiles, resting, startHomeTime, stepHour, type Truck, type World } from "@lanes/engine";
 
 /**
@@ -11,9 +12,9 @@ import { applyAction, createWorld, dayOf, placeMiles, resting, startHomeTime, st
  */
 const LIVE = withLiveLevers();
 const net = buildNetwork(hubs, LIVE);
-const cfgOf = (full: boolean, extra: Partial<EconomyConfig> = {}): EconomyConfig => ({ ...LIVE, ...extra, labor: { ...LIVE.labor, daysOffFull: full, ...(extra.labor ?? {}) } });
-function world(cfg: EconomyConfig): World {
-  const w = createWorld({ cfg, net, feeds: neutralFeeds, seed: 13 });
+const cfgOf = (full: boolean, extra: Partial<EconomyConfig> = {}, base: EconomyConfig = LIVE): EconomyConfig => ({ ...base, ...extra, labor: { ...base.labor, daysOffFull: full, ...(extra.labor ?? {}) } });
+function world(cfg: EconomyConfig, on = net): World {
+  const w = createWorld({ cfg, net: on, feeds: neutralFeeds, seed: 13 });
   populate(w, { freeOwnerOperators: 20, fleets: 6, brokers: 2 });
   for (let h = 0; h < 30; h++) stepHour(w, ruleBotHook);
   return w;
@@ -70,8 +71,10 @@ describe("the days off kept whole (labor.daysOffFull)", () => {
   }, 120_000);
 
   it("on, rule H's hold sets out only once the days off are over", () => {
-    const cfg = cfgOf(true, { windows: { ...LIVE.windows, enabled: true }, labor: { ...LIVE.labor, daysOffFull: true, homeTimeHolds: true } });
-    const w = world(cfg);
+    // The live set as it ran before 2026-12-25, whose board holds the load this test books (live-before-2026-12-25.ts).
+    const base = liveBefore20261225();
+    const cfg = cfgOf(true, { windows: { ...base.windows, enabled: true }, labor: { ...base.labor, daysOffFull: true, homeTimeHolds: true } }, base);
+    const w = world(cfg, buildNetwork(hubs, base)); // the network carries the lanes' base rates
     const { t, d } = sendHome(w);
     d.owner = false;
     const back = d.homeUntilDay! * w.cfg.time.gameMinutesPerDay;
