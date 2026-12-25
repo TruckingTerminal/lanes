@@ -222,11 +222,12 @@ describe("the words", () => {
     const on = at({ "brokerage.playerCarrierFloor": true, "brokerage.refusePostUnderFloor": true });
     for (const s of REFUSED) expect(article(on)).toContain(s);
     expect(article(on)).toContain(`${pct(on.brokerage.band[0])} of the lane's recent market rate`);
-    expect(lesson(on)).toContain("Under the lane's floor a post is refused; the card marks where.");
+    expect(lesson(on)).toContain("never fatter, never under the lane's floor. Leave it");
     for (const off of [at({ "brokerage.playerCarrierFloor": true, "brokerage.refusePostUnderFloor": false }), at({ "brokerage.playerCarrierFloor": false, "brokerage.refusePostUnderFloor": true })]) {
       expect(article(off)).not.toContain("is refused, because");
       expect(article(off)).toContain("does: it posts at its margin, or offers the load to your carrier first if you've told it to");
-      expect(lesson(off)).not.toContain("a post is refused");
+      expect(lesson(off)).not.toContain("never under the lane's floor");
+      expect(lesson(off)).toContain("never fatter. Leave it");
     }
   }, 60_000);
 });

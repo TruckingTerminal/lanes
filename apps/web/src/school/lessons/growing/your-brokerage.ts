@@ -45,7 +45,7 @@ export const YOUR_BROKERAGE = lesson({
     show(
       "broker.post",
       (x) =>
-        `A shipper's tender, its offer of a load, waits ${x.cfg.contracts.tenderHours} hours under Offered to you. Post sends it to the board at your margin: the most any carrier is paid is the shipper's rate less your margin. You may post thinner than you were picked at, never fatter.${x.cfg.brokerage.refusePostUnderFloor && x.cfg.brokerage.playerCarrierFloor ? " Under the lane's floor a post is refused; the card marks where." : ""} Leave it, and your standing order decides.`,
+        `A shipper's tender, its offer of a load, waits ${x.cfg.contracts.tenderHours} hours under Offered to you. Post sends it to the board at your margin: the most any carrier is paid is the shipper's rate less your margin. You may post thinner than you were picked at, never fatter${x.cfg.brokerage.refusePostUnderFloor && x.cfg.brokerage.playerCarrierFloor ? ", never under the lane's floor" : ""}. Leave it, and your standing order decides.`,
       {
         open: go.to("broker.post"),
         notHere: (x) => noneYet(x, "Post stands on a load offered to your brokerage, on its Book, while a tender waits there."),
