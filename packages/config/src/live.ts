@@ -571,12 +571,16 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "population.humansOnly.standInRestartDeposit": true,
   "population.humansOnly.standInsCapStrict": true,
   "population.humansOnly.standInNoLoadClock": true,
+  // Freight districts (2026-12-25): a market's freight starts and ends where the businesses that ship and receive it
+  // stand: a city's sections and its districts by direction, its suburbs and the towns around it, 8,600 places in all
+  // (freight.districts; data districts.ts). What a market ships and receives is unchanged.
+  "freight.districts.enabled": true,
 };
 
 /**
- * The 18 levers the live set first took on 2026-12-25, each at its value before that day, the base config's: the follow
+ * The 19 levers the live set first took on 2026-12-25, each at its value before that day, the base config's: the follow
  * rule's least loads and growth cap, its split by trailer and the capacity in the ratio; the price level; the brokered
- * loads' floor rules; the dispatcher's clocks and backhaul run; the stand-ins' rules.
+ * loads' floor rules; the dispatcher's clocks and backhaul run; the stand-ins' rules; the places freight runs between.
  */
 export const LEVERS_BEFORE_2026_12_25: Record<string, unknown> = {
   "freight.followTrucks.minLoadsDay": 40,
@@ -597,6 +601,7 @@ export const LEVERS_BEFORE_2026_12_25: Record<string, unknown> = {
   "population.humansOnly.standInRestartDeposit": false,
   "population.humansOnly.standInsCapStrict": false,
   "population.humansOnly.standInNoLoadClock": false,
+  "freight.districts.enabled": false,
 };
 
 /**

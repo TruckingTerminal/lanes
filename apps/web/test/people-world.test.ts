@@ -5,6 +5,7 @@ import { companyAccount, encodeWorld, hubOpen } from "@lanes/engine";
 import { GAME_CONFIG, LEVERS, PLAYER_DISPATCHER_ORDERS, RULESET, TestGame, type TestLog } from "../src/game.js";
 import { rankStarters } from "../src/hubcard.js";
 import { readTest } from "../src/state.js";
+import { GAME_RUN, LIVE_BEFORE } from "./gamerun.js";
 
 /**
  * The live config since 2026-12-23 is a world of people's companies (config/live.ts): a test world opens with the
@@ -33,6 +34,8 @@ describe("a test world of people's companies, on the live config", () => {
     expect([GAME_CONFIG.dispatcher.limits.cashFloor?.enabled, GAME_CONFIG.dispatcher.limits.legCash?.enabled]).toEqual([true, true]);
     expect(GAME_CONFIG.dispatcher.backhaul).toMatchObject({ enabled: true, waitWeight: 2 });
     expect(GAME_CONFIG.labor.owner.drawOwnShare?.enabled).toBe(true);
+    // Freight districts, off in the page's tests of a world of the game's companies and of the live set before 2026-12-25.
+    expect([GAME_CONFIG, GAME_RUN, LIVE_BEFORE].map((c) => c.freight.districts?.enabled)).toEqual([true, false, false]);
     // Every one of these paths is a live lever, and the earlier world's values are kept for the tests (GAME_RUN_LEVERS).
     for (const p of Object.keys(GAME_RUN_LEVERS)) expect(p in LIVE_LEVERS, p).toBe(true);
   });
@@ -40,6 +43,7 @@ describe("a test world of people's companies, on the live config", () => {
   it("is made, runs thirty game days with a company of the player's and its dispatcher, and replays from its log the same", async () => {
     const g = await TestGame.create(undefined, undefined, 2_312);
     expect(g.log.levers).toBe(LEVERS);
+    expect(g.w.net.places.length).toBe(8_600);
     // The stand-ins only: no company the rule bots' population would bring.
     expect(g.w.companies.length).toBeGreaterThanOrEqual(GAME_CONFIG.population.humansOnly.standIns);
     expect(g.w.companies.every((c) => c.standIn === true)).toBe(true);

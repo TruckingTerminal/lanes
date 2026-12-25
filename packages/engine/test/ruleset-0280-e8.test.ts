@@ -48,6 +48,11 @@ const sceneCfg = (base: EconomyConfig): EconomyConfig => ({
 });
 const CFG = sceneCfg(LIVE);
 const OFF = applyLevers(CFG, { "windows.restUntilReset": false });
+// The live set as it ran before 2026-12-25 (live-before-2026-12-25.ts), with a network of its own: its price level and the
+// towns of places.ts. There the truck drives 553 miles before its rest; on the live set, whose sites stand at other miles of
+// the same road, 323.
+const BEFORE = sceneCfg(liveBefore20261225());
+const netBefore = buildNetwork(hubs, BEFORE);
 const BOOK: StandingOrder = { kind: "bookNow", breakEvenPlusPct: 0, maxDeadheadMi: 250 };
 
 /** A van load between two hubs' own towns, open, ready now, its pickup open a day and its "Deliver by" six days on. */
@@ -120,8 +125,14 @@ describe("windows.restUntilReset: the run knows a resting truck's reset", () => 
     expect(OFF.windows.restUntilReset).toBe(false);
   });
 
-  it("through the rest the usual and the latest free times stand at one minute, switch on; off, they move later hour by hour; when the rest ends they stand where they stood", () => {
-    const on = onTheRoad(CFG);
+  // On the live set the truck, 323 miles on at its rest, makes its fuel stop (every fuel.stopEveryMi) in the hour after it,
+  // with over fuel.stopEveryMi still to go: the run counts its stops from the miles left (Run.drive), so it counts the one
+  // just made as still to come, and the times stand one stop later. Before, no stop falls in that hour.
+  it.each([
+    ["the live set", CFG, net, CFG.fuel.stopMinutes],
+    ["the live set before 2026-12-25", BEFORE, netBefore, 0],
+  ] as const)("%s: through the rest the usual and the latest free times stand at one minute, switch on; off, they move later hour by hour; when the rest ends they stand where they stood, a fuel stop made in that hour apart", (_, cfg, roads, stop) => {
+    const on = onTheRoad(cfg, true, roads);
     toTheRest(on.w, on.truck);
     const rows = throughTheRest(on.w, on.truck);
     expect(rows.length).toBeGreaterThanOrEqual(5);
@@ -129,14 +140,16 @@ describe("windows.restUntilReset: the run knows a resting truck's reset", () => 
       expect(r.usualT).toBeCloseTo(rows[0]!.usualT, 6);
       expect(r.latestT).toBeCloseTo(rows[0]!.latestT, 6);
     }
-    // The rest over, the truck on the road again: the times as they stood.
+    // The rest over, the truck on the road again: the times as they stood, and the fuel stop where one was made.
+    const sinceFuel = on.truck.fuelMi!;
     stepHour(on.w);
+    expect(on.truck.fuelMi! < sinceFuel).toBe(stop > 0);
     expect(on.truck.status).toBe("loaded");
     const after = freeTimesOf(on.w, on.truck)!;
-    expect(Math.abs(after.usualT - rows[0]!.usualT)).toBeLessThanOrEqual(1);
-    expect(Math.abs(after.latestT - rows[0]!.latestT)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.usualT - rows[0]!.usualT - stop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.latestT - rows[0]!.latestT - stop)).toBeLessThanOrEqual(1);
 
-    const off = onTheRoad(OFF);
+    const off = onTheRoad(applyLevers(cfg, { "windows.restUntilReset": false }), true, roads);
     toTheRest(off.w, off.truck);
     const late = throughTheRest(off.w, off.truck);
     expect(late.length).toBe(rows.length);
@@ -169,12 +182,10 @@ describe("windows.restUntilReset: the run knows a resting truck's reset", () => 
   });
 
   it("the dispatcher plans the truck at the look where its usual free time first comes within planAheadHoursHuman, during the rest, switch on; off, not in the rest", () => {
-    // The live set as it ran before 2026-12-25 (live-before-2026-12-25.ts): at its price level no load the rounds post pays
-    // enough for the look to book it ahead, which would end the plan before the rest does.
-    const cfg = sceneCfg(liveBefore20261225());
-    const was = buildNetwork(hubs, cfg); // the network carries the lanes' base rates
-    const hours = cfg.windows.planAheadHoursHuman * HOUR;
-    const on = onTheRoad(cfg, true, was);
+    // The live set before 2026-12-25: at its price level no load the rounds post pays enough for the look to book it ahead,
+    // which would end the plan before the rest does.
+    const hours = BEFORE.windows.planAheadHoursHuman * HOUR;
+    const on = onTheRoad(BEFORE, true, netBefore);
     toTheRest(on.w, on.truck);
     const rows = throughTheRest(on.w, on.truck);
     const first = rows.findIndex((r) => r.planned);
@@ -183,13 +194,16 @@ describe("windows.restUntilReset: the run knows a resting truck's reset", () => 
     expect(rows[first - 1]!.usualT - rows[first - 1]!.t).toBeGreaterThan(hours);
     for (const r of rows.slice(first)) expect(r.planned).toBe(true);
 
-    const off = onTheRoad(applyLevers(cfg, { "windows.restUntilReset": false }), true, was);
+    const off = onTheRoad(applyLevers(BEFORE, { "windows.restUntilReset": false }), true, netBefore);
     toTheRest(off.w, off.truck);
     expect(throughTheRest(off.w, off.truck).some((r) => r.planned)).toBe(false);
   });
 
   it("the look's booking for the truck falls at the minute fleetWouldBook named an hour or more before, during the rest", () => {
-    const { w, c, truck } = onTheRoad(CFG);
+    // The live set before 2026-12-25: its truck rests far enough on that the look falls in the rest. On the live set it rests
+    // sooner, and its free time comes within the look's hours only once it drives again (ruleset-0280-e9.test.ts has this
+    // test on the live set, through a restart).
+    const { w, c, truck } = onTheRoad(BEFORE, true, netBefore);
     toTheRest(w, truck);
     // At Atlanta, where the truck will be free: a long load at a high Book now, ready from the usual free time on.
     const said = freeTimesOf(w, truck)!;

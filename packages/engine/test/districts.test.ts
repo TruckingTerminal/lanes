@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { populate, ruleBotHook } from "@lanes/agents";
-import { applyLevers, economyConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, gameRunConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import {
   buildEconomy,
   buildNetwork,
@@ -27,6 +27,7 @@ import {
 } from "@lanes/data";
 import { companyAccount, createWorld, stepHour, type Load, type World } from "@lanes/engine";
 import { dockHoursAt } from "../src/docks.js";
+import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 
 /**
  * freight.districts: the second places dataset (data districts.ts) and its economy (data flows.ts buildDistrictEconomy).
@@ -34,9 +35,9 @@ import { dockHoursAt } from "../src/docks.js";
  * towns and the big cities' districts by direction after them, and a market's freight is split over its places by the
  * businesses and the people there, its totals as they are off.
  */
-const LIVE = withLiveLevers();
-const ON = applyLevers(LIVE, { "freight.districts.enabled": true });
-const off = buildNetwork(hubs, LIVE);
+const ON = withLiveLevers();
+const OFF = applyLevers(ON, { "freight.districts.enabled": false });
+const off = buildNetwork(hubs, OFF);
 const on = buildNetwork(hubs, ON);
 const towns = loadPlaces();
 const M = hubs.length;
@@ -48,11 +49,15 @@ const index = (id: string) => {
 };
 
 describe("freight.districts off", () => {
-  it("is the default, is not a live lever, and a config without the key reads as off", () => {
+  it("is the default; the live levers turn it on, the live set before them and a world of the game's companies have it off, and a config without the key reads as off", () => {
     expect(economyConfig.freight.districts?.enabled).toBe(false);
-    expect(Object.keys(LIVE_LEVERS).filter((k) => k.startsWith("freight.districts"))).toEqual([]);
-    const { districts: _, ...freight } = LIVE.freight;
-    const without = { ...LIVE, freight } as EconomyConfig;
+    expect(Object.entries(LIVE_LEVERS).filter(([k]) => k.startsWith("freight.districts"))).toEqual([["freight.districts.enabled", true]]);
+    expect(ON.freight.districts?.enabled).toBe(true);
+    expect(OFF.freight.districts?.enabled).toBe(false);
+    expect(liveBefore20261225().freight.districts?.enabled).toBe(false);
+    expect(gameRunConfig().freight.districts?.enabled).toBe(false);
+    const { districts: _, ...freight } = OFF.freight;
+    const without = { ...OFF, freight } as EconomyConfig;
     expect(buildNetwork(hubs, without).places).toEqual(off.places);
   });
 
@@ -369,10 +374,10 @@ describe("freight.districts' route store and docks", () => {
     expect(count(own)).toBe(569);
     own.forEach((f, p) => { if (f) expect(flags[p], on.places[p]!.id).toBe(true); });
     // Off, a share beside the switch is not read.
-    const was = openAt(LIVE, off);
+    const was = openAt(OFF, off);
     expect(count(was)).toBe(137);
-    expect(openAt(applyLevers(LIVE, { "freight.districts": { enabled: false, aroundTheClockShare: 0.43 } }), off)).toEqual(was);
-    expect(openAt({ ...LIVE, freight: { ...LIVE.freight, districts: undefined } } as EconomyConfig, off)).toEqual(was);
+    expect(openAt(applyLevers(OFF, { "freight.districts": { enabled: false, aroundTheClockShare: 0.43 } }), off)).toEqual(was);
+    expect(openAt({ ...OFF, freight: { ...OFF.freight, districts: undefined } } as EconomyConfig, off)).toEqual(was);
     for (const xs of [flags, own]) expect(xs[index("TX-HoustonNW")] && xs[index("AZ-Tolleson")]).toBe(true);
   });
 });
