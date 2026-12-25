@@ -86,13 +86,13 @@ export function destMatch(w: World, l: Load, text: string): boolean {
   const st = p.state.toUpperCase();
   const stateOf = (term: string): boolean => term === st.toLowerCase() || STATE_NAMES[st] === term || (/^z\d$/.test(term) && (ZONES[term.toUpperCase()] ?? []).includes(st));
   // A section of a city is found by its own name and by each city above it (placewords.ts searchNames), any other place by its name.
-  const names = searchNames(w.net, l.destPlace).map((x) => x.toLowerCase());
-  const cityOf = (term: string): boolean => term.length >= 3 && (names.some((x) => x.startsWith(term)) || h.name.toLowerCase().startsWith(term) || h.id.toLowerCase() === term);
+  const cityOf = (term: string, word = false): boolean => term.length >= 3 && (searchNames(w.net, l.destPlace, word).some((x) => x.toLowerCase().startsWith(term)) || h.name.toLowerCase().startsWith(term) || h.id.toLowerCase() === term);
   if (stateOf(q)) return true;
   const m = /^(.+?)[,\s]+([a-z]{2}|z\d)$/.exec(q);
   // "Tampa, FL" needs both; a city that merely ends in two letters ("Santa Fe") falls through to the terms below.
   if (m && stateOf(m[2]!)) return cityOf(m[1]!);
-  return q.split(/[,\s]+/).some((t) => stateOf(t) || cityOf(t));
+  const terms = q.split(/[,\s]+/);
+  return terms.some((t) => stateOf(t) || cityOf(t, terms.length > 1));
 }
 
 /** The company that posted a load: its broker, else its shipper (null for an NPC shipper's load). */

@@ -7,7 +7,7 @@ import { PENDING } from "../copy-pending.js";
 import { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../demandwords.js";
 import { produceCalendar } from "../produceseasons.js";
 import { lostFreightLifts } from "../rateset.js";
-import { placeCount } from "../network.js";
+import { districtLine, placeCount } from "../network.js";
 import { DISTRICT } from "../copy-district.js";
 
 const S = "The market";
@@ -225,7 +225,7 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
       title: "Places, commodities and appointments",
       html:
         p(`Freight ships between <b>places</b>: ${cfg.freight.districts?.enabled === true ? DISTRICT.guidePlaces(placeCount(cfg).toLocaleString("en-US")) : `${placeCount(cfg)} towns and metros`} under the ${HUB_COUNT} markets, each with what it makes and what it buys. A load shows its shipper's town and its receiver's town; its market (the board it trades on, the rate it's priced from) is the shipper's. Trucks drive the real roads between the two, so a load out of Homestead or Miles City takes you there.`) +
-        (cfg.freight.districts?.enabled === true ? p(DISTRICT.guideFreight) : "") +
+        (cfg.freight.districts?.enabled === true ? p(districtLine(cfg, DISTRICT.guideFreight)) : "") +
         (cfg.windows.enabled
           ? p(`Every load is a <b>commodity</b>, and the commodity sets the trailer, ${cfg.docks.enabled ? "the kind of dock it loads and unloads at, " : ""}${goodsWorth(cfg)}how long its delivery deadline runs past the pickup's close, and whether it spoils:`) +
             table(

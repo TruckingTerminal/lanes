@@ -1,5 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { article, bars, clock, days, enginePay, example, fd, flow, fromGuide, fromZero, gal, h2, h3, hours, inLanes, julia, link, list, mi, mph, num, p, pct, perMile, stack, steps, table, term, timeline } from "../../kit.js";
+import { DISTRICT } from "../../../copy-district.js";
+import { districtLine } from "../../../network.js";
 
 /** The writers' example: it uses every helper in kit.ts. Rewrite it freely; keep it using them all, or move the uses. */
 export default (cfg: EconomyConfig) => {
@@ -14,6 +16,8 @@ export default (cfg: EconomyConfig) => {
   const left = pay - lessor - fuel;
   const [r1] = cfg.time.boardRoundHours;
   const terms = cfg.token.payment.termsDays;
+  // freight.districts: a load starts and ends at a big city's districts, its suburbs and the towns around it.
+  const districts = cfg.freight.districts?.enabled === true;
   return article({
     id: "what-a-load-is",
     section: "from-zero",
@@ -33,7 +37,7 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Who", "What they do", "In LANES"],
         [
-          [term("shipper", "Shipper"), "Has the goods and pays to have them moved.", "The towns and metros under each market, and any company that buys a facility."],
+          [term("shipper", "Shipper"), "Has the goods and pays to have them moved.", districts ? DISTRICT.loadShipper : "The towns and metros under each market, and any company that buys a facility."],
           [term("broker", "Broker"), "Takes the shipper's load, finds a carrier for it, keeps the difference.", cfg.population.humansOnly?.enabled === true ? "Players with a brokerage. The game runs none." : "AI brokers, and later players with a brokerage."],
           [term("carrier", "Carrier"), "Owns or leases the truck, hires the driver, hauls the load.", "You."],
         ],
@@ -57,6 +61,7 @@ export default (cfg: EconomyConfig) => {
         `It delivers on time, or pays for being late.`,
         `The carrier is paid: on the lessor's truck the same day, on its own truck ${days(terms)} later.`,
       ]),
+      ...(districts ? [p(districtLine(cfg, DISTRICT.loadWhere))] : []),
       timeline(
         [
           { at: 0, label: "Posted and booked" },

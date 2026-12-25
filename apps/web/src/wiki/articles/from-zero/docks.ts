@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
-import { article, clock, COMMODITY_NAME, days, example, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, p, table, term, timeline } from "../../kit.js";
+import { article, clock, COMMODITY_NAME, days, example, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, p, pct, table, term, timeline } from "../../kit.js";
+import { alwaysOpenShare } from "../../../network.js";
 
 /** Z9: docks, appointments, first come, dwell and detention, for someone who has never backed up to one. */
 export default (cfg: EconomyConfig) => {
@@ -7,6 +8,7 @@ export default (cfg: EconomyConfig) => {
   const a = k.appointment;
   const fc = k.hours.fcfs;
   const dl = k.hours.daylight;
+  const always = alwaysOpenShare(cfg);
   const ops = cfg.equipmentOps;
   const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   /** "Monday to Friday" from a dock's day list (0 = Monday, as the calendar counts from time.weekdayOfDay0). */
@@ -86,7 +88,7 @@ export default (cfg: EconomyConfig) => {
           [
             "<b>First come</b>",
             `Other dry-van freight.`,
-            `${clock(fc.open)}–${clock(fc.close)}, ${dayRun(fc.days)}. The busiest places (the biggest by dry-van freight, together about half of all first-come stops) never close.`,
+            `${clock(fc.open)}–${clock(fc.close)}, ${dayRun(fc.days)}. The busiest places (the biggest by dry-van freight, together about ${always === 0.5 ? "half" : pct(always)} of all first-come stops) never close.`,
           ],
           ["<b>Daylight</b>", `Flatbed freight.`, `${clock(dl.open)}–${clock(dl.close)}, ${dayRun(dl.days)}.`],
         ],

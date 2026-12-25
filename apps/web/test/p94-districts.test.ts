@@ -2,6 +2,7 @@ import "./seed.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyLevers } from "@lanes/config";
 import { hubs, loadPlaces, PLACE_OF_HUB } from "@lanes/data";
+import { DISTRICT_TOWN_CITY } from "../../../packages/data/src/districts.js";
 import type { Company, Load, Truck } from "@lanes/engine";
 import { h } from "preact";
 import { boardRows, destMatch } from "../src/board.js";
@@ -14,7 +15,7 @@ import { placeWithState } from "../src/limitsui.js";
 import { fitProjection } from "../src/map.js";
 import { MAP_H, MAP_W } from "../src/mapart.js";
 import { mapSpots, mapTowns, nearestSpot, townFloor, underCity } from "../src/mapplaces.js";
-import { networkOf, placeCount } from "../src/network.js";
+import { districtLine, networkOf, placeCount } from "../src/network.js";
 import { cityName, cityOfName, laneEnds, peopleOf, placeLabel, placeName, sectionOf } from "../src/placewords.js";
 import { haulSpec, monthSpec, placeNamed } from "../src/postcard.js";
 import { nearestPlace } from "../src/rolling.js";
@@ -70,8 +71,10 @@ describe("a place's name", () => {
     expect(cityName(n, newCity)).toBe("Chicago");
     expect(placeLabel(n, at("Brooklyn", "NY"))).toBe("New York City (Brooklyn), NY");
     expect(placeLabel(n, at("Astoria", "NY"))).toBe("Queens (Astoria), NY");
-    // Every town the network without sections has keeps its label at its index.
-    off.w.net.places.forEach((_, i) => expect(placeLabel(n, i)).toBe(placeLabel(off.w.net, i)));
+    // Every town the network without sections has keeps its label at its index, but the few that are sections of a city.
+    const part = new Map(DISTRICT_TOWN_CITY);
+    expect(part.size).toBe(5);
+    off.w.net.places.forEach((p, i) => expect(placeLabel(n, i)).toBe(part.has(i) ? `${n.economy.places[part.get(i)!]!.name} (${p.name}), ${p.state}` : placeLabel(off.w.net, i)));
     let sections = 0;
     let added = 0;
     n.places.forEach((p, i) => {
@@ -276,11 +279,13 @@ describe("the map's places", () => {
         expect(pics, rows.at(-1)).toBeLessThanOrEqual(was + 8);
       }
       const spots = [...s.towns.map((q) => ({ ...q, dot: false })), ...s.dots.map((q) => ({ ...q, dot: true }))];
-      const near = spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => (a.dot || b.dot) && Math.hypot(a.x - b.x, a.y - b.y) < 24 / k));
+      // 24 CSS pixels between two dots and from a dot to a town; a section or a district of a city, from 6x, 10 from a town's middle.
+      const part = (q: { i: number; dot: boolean }): boolean => k >= 6 && q.dot && net().places[q.i]!.city !== undefined;
+      const near = spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => (a.dot || b.dot) && Math.hypot(a.x - b.x, a.y - b.y) < ((!a.dot && part(b)) || (!b.dot && part(a)) ? 10 : 24) / k));
       expect(near).toEqual([]);
       for (const q of s.dots) {
-        expect(net().places[q.i]!.pop).toBeGreaterThanOrEqual(townFloor(k));
-        expect(hubXY.every(([x, y]) => Math.hypot(x - q.x, y - q.y) >= 16)).toBe(true);
+        if (!part({ ...q, dot: true })) expect(net().places[q.i]!.pop).toBeGreaterThanOrEqual(townFloor(k));
+        expect(hubXY.every(([x, y]) => Math.hypot(x - q.x, y - q.y) >= (part({ ...q, dot: true }) ? 10 / k : 16))).toBe(true);
       }
       expect(new Set(spots.map((q) => q.i)).size).toBe(spots.length);
     }
@@ -306,7 +311,7 @@ describe("the words", () => {
   it("with the switch off: the count and the words as they read without it", () => {
     expect(placeCount(OFF)).toBe(loadPlaces().length);
     expect(guide(OFF)).toContain(`<b>places</b>: ${loadPlaces().length} ${TOWNS} under`);
-    expect(guide(OFF)).not.toContain(DISTRICT.guideFreight);
+    expect(guide(OFF)).not.toContain("Freight starts where the plants");
     expect(article(OFF)).toContain(`Under them sit thousands of places: ${TOWNS}, each with`);
     expect(article(OFF)).not.toContain("city districts");
   });
@@ -315,11 +320,11 @@ describe("the words", () => {
     const n = net().places.length;
     expect([placeCount(ON), networkOf(ON).places.length]).toEqual([n, n]);
     expect(guide(ON)).toContain(`<b>places</b>: ${n.toLocaleString("en-US")} towns, suburbs and city districts under`);
-    expect(guide(ON)).toContain(DISTRICT.guideFreight);
+    expect(guide(ON)).toContain(districtLine(ON, DISTRICT.guideFreight));
     expect(article(ON)).toContain(DISTRICT.wikiPlaces);
-    expect(article(ON)).toContain(DISTRICT.wikiFreight(n.toLocaleString("en-US")));
+    expect(article(ON)).toContain(districtLine(ON, (at, side) => DISTRICT.wikiFreight(n.toLocaleString("en-US"), at, side)));
     // The place the words name as an example reads so on the board.
-    expect(DISTRICT.guideFreight).toContain(placeLabel(net(), at("New City", "IL")));
+    expect(districtLine(ON, DISTRICT.guideFreight)).toContain(placeLabel(net(), at("New City", "IL")));
     expect(networkOf(OFF).places.length).toBe(loadPlaces().length);
   });
 
@@ -328,7 +333,8 @@ describe("the words", () => {
     const names = n.places.map((_, i) => sectionOf(n, i)).filter((s) => s !== null);
     const long = names.reduce((a, s) => (s.section.length > a.length ? s.section : a), "");
     const city = names.reduce((a, s) => (s.city.length > a.length ? s.city : a), "");
-    for (const line of [DISTRICT.partOf(city), DISTRICT.ends(long, long)!, DISTRICT.ends(long, null)!, DISTRICT.ends(null, long)!, DISTRICT.inMarket(`${city} (${long})`, city)]) expect(line.length).toBeLessThanOrEqual(HELP_MAX);
+    const at = DISTRICT.inSection(long);
+    for (const line of [DISTRICT.partOf(city), DISTRICT.ends(at, at)!, DISTRICT.ends(at, null)!, DISTRICT.ends(null, at)!, DISTRICT.inMarket(`${city} (${long})`, city)]) expect(line.length).toBeLessThanOrEqual(HELP_MAX);
     expect(DISTRICT.ends(null, null)).toBeNull();
   });
 });

@@ -53,7 +53,7 @@ import { LEAVES } from "../../copy-leaves.js";
 import { isCold, satShown, satWords } from "../../leaves.js";
 import { hubWithState } from "../../limitsui.js";
 import { DISTRICT } from "../../copy-district.js";
-import { cityName, cityOfName, placeLabel, sectionOf } from "../../placewords.js";
+import { cityName, cityOfName, partIn, partShort, placeLabel } from "../../placewords.js";
 
 /**
  * The board (specs/first-ten-minutes.md, S2–S5): load cards with the profit chip, three sorts and a filter, blocked
@@ -380,7 +380,7 @@ export function Loads(): JSX.Element {
 function BoardHead({ trucks, truck, place, n, aside, children }: { trucks: Truck[]; truck: Truck; place: number; n: number; aside: ComponentChildren; children: ComponentChildren }): JSX.Element {
   const w = S.game!.w;
   const net = w.net;
-  const part = sectionOf(net, place)?.section;
+  const part = partShort(net, place);
   return (
     <div class="boardhead">
       <div class="truckchips" role="group" aria-label="Truck">
@@ -403,7 +403,7 @@ function BoardHead({ trucks, truck, place, n, aside, children }: { trucks: Truck
       </div>
       <div class="row boardctl">
         <span class="boardfrom">
-          {/* One line, cut at its end: a section of a city by its city alone, its own name before the count under it. */}
+          {/* One line, cut at its end: a section of a city by its city alone, its own name (a district as a side of it) before the count under it. */}
           <b>{BIDRAIL.from(cityName(net, place))}</b>
           <span class="ptitle">
             <span class="small muted">{part ? `${part} · ` : ""}{BIDRAIL.count(n)}</span>
@@ -543,11 +543,11 @@ function ProfitFigure({ r }: { r: BoardRow }): JSX.Element {
 
 /**
  * Under a card's lane, whose one line has room for the cities alone: which part of a city the load is picked up in or
- * delivered to, where either end is a section of one (placewords.ts sectionOf); nothing for a lane between other places.
+ * delivered to, where either end is a section of one (placewords.ts partIn); nothing for a lane between other places.
  */
 function SectionsLine({ l }: { l: Load }): JSX.Element | null {
   const net = S.game!.w.net;
-  const line = DISTRICT.ends(sectionOf(net, l.originPlace)?.section ?? null, sectionOf(net, l.destPlace)?.section ?? null);
+  const line = DISTRICT.ends(partIn(net, l.originPlace), partIn(net, l.destPlace));
   return line ? <span class="small muted">{line}</span> : null;
 }
 

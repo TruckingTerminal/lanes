@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { article, clock, fd, fromZero, gal, h2, h3, hours, inLanes, julia, link, list, num, p, pct, table, term } from "../../kit.js";
+import { alwaysOpenShare } from "../../../network.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** A minute counted from a Monday's midnight, as "Wednesday 18:00". */
@@ -61,7 +62,7 @@ export default (cfg: EconomyConfig) => {
         ["Kind", "Who uses it", "When it works"],
         [
           [`<b>Appointment</b>`, `Every ${term("reefer")} load, and dry van groceries, beverages and parcels bound for the same distribution centres.`, `Loads at any hour. Unloads by ${term("slot")}.`],
-          [`<b>First come</b>`, `The rest of the ${term("dry-van")} freight.`, `${clock(d.hours.fcfs.open)} to ${clock(d.hours.fcfs.close)}, ${dayList(d.hours.fcfs.days)}. The busiest dry-van places never close: together they take about ${pct(d.fcfsAroundTheClockShare)} of the first-come stops.`],
+          [`<b>First come</b>`, `The rest of the ${term("dry-van")} freight.`, `${clock(d.hours.fcfs.open)} to ${clock(d.hours.fcfs.close)}, ${dayList(d.hours.fcfs.days)}. The busiest dry-van places never close: together they take about ${pct(alwaysOpenShare(cfg))} of the first-come stops.`],
           [`<b>Daylight</b>`, `Every ${term("flatbed")} load.`, `${clock(d.hours.daylight.open)} to ${clock(d.hours.daylight.close)}, ${dayList(d.hours.daylight.days)}.`],
         ],
       ),

@@ -16,7 +16,7 @@ import { WINDOWS } from "../../copy-windows.js";
 import { FIXES } from "../../copy-fixes.js";
 import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
-import { cityName, placeLabel, searchNames, sectionOf } from "../../placewords.js";
+import { cityName, partShort, placeLabel, searchNames } from "../../placewords.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
 import { help } from "../../helplines.js";
 import { haulOf } from "../../haulwords.js";
@@ -243,8 +243,8 @@ function poster(l: Load): { name: string; kind: string; rep: number | null; onTi
 
 /** Under a lane's end in the table: which part of the city it is in, for a section of a city; nothing for any other place. */
 function SectionUnder({ p }: { p: number }): JSX.Element | null {
-  const s = sectionOf(S.game!.w.net, p);
-  return s ? <span class="lane muted">{s.section}</span> : null;
+  const part = partShort(S.game!.w.net, p);
+  return part ? <span class="lane muted">{part}</span> : null;
 }
 
 function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: boolean; pendingRate: number | undefined }): JSX.Element {

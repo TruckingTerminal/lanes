@@ -1,6 +1,6 @@
 import { moving } from "./motion.js";
 import type { Equipment } from "@lanes/config";
-import { hubMiles, hubRoute, type Truck } from "@lanes/engine";
+import { hubMiles, hubRoute, type Load, type Truck } from "@lanes/engine";
 import { icon, PAL } from "./art.js";
 import { drawText, textWidth } from "./font.js";
 import { isHuman } from "./game.js";
@@ -14,8 +14,8 @@ import { rankStarters } from "./hubcard.js";
 import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
 import { drivingLeftMin } from "./rolling.js";
 import { signedPct, TRAILER_NAME } from "./format.js";
-import { mapSpots, mapTowns, nearestSpot, townFloor, underCity } from "./mapplaces.js";
-import { cityName } from "./placewords.js";
+import { mapSpots, mapTowns, nearestDot, nearestSpot, townFloor, underCity } from "./mapplaces.js";
+import { cityName, hasSections, placeLabel } from "./placewords.js";
 import { SECURITY } from "./copy.js";
 import { BAND_WORD, drawLens, lensOn, marketEq, viewMarkets } from "./marketlens.js";
 
@@ -543,6 +543,9 @@ function placeXY(i: number): [number, number] | null {
   return p ? art!.project(p.lon, p.lat) : null;
 }
 
+/** Where a posting's pin stands: its market's city; with freight.districts on, the place itself, as its other marks do. */
+const pinXY = (l: Load): [number, number] => (hasSections(S.game!.w.net) ? placeXY(l.originPlace) : null) ?? art!.hubXY[l.origin]!;
+
 /** Distance from (x, y) to the segment a–b, in map pixels. */
 function segDist(x: number, y: number, a: [number, number], b: [number, number]): number {
   const dx = b[0] - a[0];
@@ -818,16 +821,6 @@ function paintMap(now: number): void {
         ctx.drawImage(img, Math.round(X - tw / 2), Math.round(Y - th * 0.6), Math.round(tw), Math.round(th));
       }
       ctx.imageSmoothingEnabled = false;
-      // freight.districts: the places no picture stands for, each a small dot with room around it (mapplaces.ts mapSpots).
-      const dot = 4 * edge;
-      for (const s of mapSpots(w.net, art!.hubXY, art!.project, k, dpr)?.dots ?? []) {
-        const [X, Y] = toScreen(s.x, s.y);
-        if (!visible(X, Y)) continue;
-        ctx.fillStyle = PAL.ink0;
-        ctx.fillRect(Math.round(X - dot / 2) - edge, Math.round(Y - dot / 2) - edge, dot + 2 * edge, dot + 2 * edge);
-        ctx.fillStyle = PAL.mist;
-        ctx.fillRect(Math.round(X - dot / 2), Math.round(Y - dot / 2), dot, dot);
-      }
     }
     // Level 1 already paints each city with its landmarks; the sprites take over from 4×, where its pixels would double.
     if (sprites && k >= CITY_SCALE) {
@@ -844,6 +837,19 @@ function paintMap(now: number): void {
         ctx.drawImage(sp.img, sx, sy, sp.fw, sp.fh, Math.round(X - cw / 2), Math.round(Y - ch * 0.6), Math.round(cw), Math.round(ch));
       });
       ctx.imageSmoothingEnabled = false;
+    }
+    // freight.districts: the places no picture stands for, each a small dot with room around it, and a big city's sections and
+    // districts where they stand, over its picture (mapplaces.ts mapSpots).
+    if (k >= 4) {
+      const dot = 4 * edge;
+      for (const s of mapSpots(w.net, art!.hubXY, art!.project, k, dpr)?.dots ?? []) {
+        const [X, Y] = toScreen(s.x, s.y);
+        if (!visible(X, Y)) continue;
+        ctx.fillStyle = PAL.ink0;
+        ctx.fillRect(Math.round(X - dot / 2) - edge, Math.round(Y - dot / 2) - edge, dot + 2 * edge, dot + 2 * edge);
+        ctx.fillStyle = PAL.mist;
+        ctx.fillRect(Math.round(X - dot / 2), Math.round(Y - dot / 2), dot, dot);
+      }
     }
     if (sprites) {
       if (season !== "summer") tintSprites(ctx, season, W, H);
@@ -1170,7 +1176,7 @@ function paintMap(now: number): void {
   if (brokerage) {
     for (const l of w.loads.values()) {
       if (l.status !== "open" || l.brokerId !== brokerage.id) continue;
-      const [X, Y] = toScreen(...art.hubXY[l.origin]!);
+      const [X, Y] = toScreen(...pinXY(l));
       if (!visible(X, Y)) continue;
       // A pin: an amber head on an ink stem, standing on the origin, so it reads apart from the trucks' dots.
       const x = Math.round(X), y = Math.round(Y);
@@ -1596,6 +1602,12 @@ function nearestHub(x: number, y: number, max = Math.max(14 / zoom(), 12, (22 * 
   });
   return best;
 }
+/** The dot of a place under the pointer, if any (mapplaces.ts nearestDot); none without freight.districts. */
+function dotAt(x: number, y: number): number | null {
+  const dpr = window.devicePixelRatio || 1;
+  const at = mapSpots(S.game!.w.net, art!.hubXY, art!.project, zf, dpr);
+  return at && nearestDot(at, art!.hubXY, x, y, zf, dpr);
+}
 /** The truck-stop site under the pointer, if any: only one the map draws (siteShown). */
 function nearestSite(x: number, y: number): number | null {
   const w = S.game!.w;
@@ -1627,7 +1639,7 @@ function pinAt(ev: { clientX: number; clientY: number }): number | null {
   let bd = 9 * u;
   for (const l of g.w.loads.values()) {
     if (l.status !== "open" || l.brokerId !== g.brokerage.id) continue;
-    const [X, Y] = toScreen(...art!.hubXY[l.origin]!);
+    const [X, Y] = toScreen(...pinXY(l));
     const d = Math.hypot(X - cx, Y - 10 * u - cy);
     if (d < bd) {
       bd = d;
@@ -1675,8 +1687,10 @@ function selectOnMap(ev: { clientX: number; clientY: number }): void {
     // A hub or a town opens the board, which is the carrier's: with the brokerage in view, switch back first.
     const toCarrier = () => S.game && kindInView(S.game) === "brokerage" && switchCompany("carrier");
     const h = plate ?? nearestHub(x, y);
+    // freight.districts: a dot drawn over a city's picture is the place it marks, before the city.
+    const dot = plate === null ? dotAt(x, y) : null;
     S.selHub = h;
-    if (h !== null) {
+    if (h !== null && dot === null) {
       toCarrier();
       setTab("loads");
       S.cityView = h;
@@ -1685,11 +1699,11 @@ function selectOnMap(ev: { clientX: number; clientY: number }): void {
       // The towns are drawn from 4×: a tap on one opens the market it trades on, as that town.
       const pl = S.game!.w.net.places;
       const minPop = townFloor(zf);
-      let bt: number | null = null;
+      let bt: number | null = dot;
       let bd = Math.max(10 / zoom(), 7);
       // freight.districts: the nearest of the places drawn, a town's picture or a dot.
       const at = mapSpots(S.game!.w.net, art!.hubXY, art!.project, zf, window.devicePixelRatio || 1);
-      if (at) bt = nearestSpot(at, x, y, bd);
+      if (at) bt ??= nearestSpot(at, x, y, bd);
       else for (let i = 0; i < pl.length; i++) {
         const p = pl[i]!;
         if (p.pop < minPop) continue;
@@ -1734,6 +1748,16 @@ function showHubTip(ev: { clientX: number; clientY: number }): void {
     const b = s.businessId ? w.businesses[s.businessId - 1] : undefined;
     const road = w.net.roads.edges[s.edge]?.label ?? "Interstate";
     tip.textContent = `${road} · rest area, ${s.spaces} spaces (${s.parked} taken)${b && b.ownerId > 0 ? ` · truck stop, parking ${Math.round(b.parkingFd)} FD a night` : s.open ? " · for sale" : ""}${s.theftRisk > 1.05 ? ` · ${SECURITY.tip(SECURITY.band(s.theftRisk))}` : ""}`;
+    tip.hidden = false;
+    const r = wrap.getBoundingClientRect();
+    tip.style.left = `${Math.min(r.width - 260, Math.max(4, ev.clientX - r.left + 12))}px`;
+    tip.style.top = `${Math.max(4, ev.clientY - r.top - 34)}px`;
+    return;
+  }
+  // freight.districts: a dot's name, as its page heads it.
+  const dot = dotAt(x, y);
+  if (dot !== null) {
+    tip.textContent = placeLabel(S.game!.w.net, dot);
     tip.hidden = false;
     const r = wrap.getBoundingClientRect();
     tip.style.left = `${Math.min(r.width - 260, Math.max(4, ev.clientX - r.left + 12))}px`;

@@ -1,6 +1,8 @@
 import type { EconomyConfig } from "@lanes/config";
 import { standInsSaid } from "../../../copy.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+import { DISTRICT } from "../../../copy-district.js";
+import { districtLine } from "../../../network.js";
 
 /** Z1. The cast of the freight business, real and in LANES. */
 export default (cfg: EconomyConfig) => {
@@ -14,6 +16,8 @@ export default (cfg: EconomyConfig) => {
   // Page batch P85a, item 12: with population.humansOnly the game runs no company in the shared world, and a test world
   // holds only its one-truck stand-in carriers (game.ts openingPopulation: no fleets, no brokers; broker entry founds none).
   const ho = cfg.population.humansOnly?.enabled === true;
+  // freight.districts: a load starts and ends at a big city's districts, its suburbs and the towns around it.
+  const districts = cfg.freight.districts?.enabled === true;
   const [dLo, dHi] = cfg.labor.driver.payPerMile;
   const [sLo, sHi] = cfg.labor.dispatcher.span;
   // The worked example: one load on the lessor's truck, at the lane's base rate.
@@ -44,8 +48,8 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Who", "What they do in the real world", "In LANES"],
         [
-          [term("shipper", "Shipper"), "Owns the goods and pays to have them moved.", "The towns and metros under each market (computer-run), and later any company that buys a facility."],
-          [term("receiver", "Receiver"), "Takes delivery at the other end and signs for the goods.", "The town at the load's far end. It keeps dock hours and signs off the delivery."],
+          [term("shipper", "Shipper"), "Owns the goods and pays to have them moved.", districts ? DISTRICT.castShipper : "The towns and metros under each market (computer-run), and later any company that buys a facility."],
+          [term("receiver", "Receiver"), "Takes delivery at the other end and signs for the goods.", districts ? DISTRICT.castReceiver : "The town at the load's far end. It keeps dock hours and signs off the delivery."],
           [term("broker", "Broker"), "Takes the shipper's load and finds a carrier for it, keeping the difference.", ho ? "Players who open a brokerage. The game runs none." : "AI brokers, and later players who open a brokerage."],
           [term("carrier", "Carrier"), "The trucking company: runs the trucks, hires the drivers, hauls the loads.", ho ? `You and every other player; in a test world, ${standInsSaid(cfg, "one-truck stand-ins the game runs")}.` : "You, the AI carriers and every other player."],
           [term("owner-operator", "Owner-operator"), "A driver who runs their own one-truck business.", "How every player starts."],
@@ -65,7 +69,7 @@ export default (cfg: EconomyConfig) => {
       ),
       h2("Shippers and receivers"),
       p(`The ${term("shipper")} is where a ${term("load")} starts: a factory, a farm, a port, a warehouse. The ${term("receiver")} is where it ends: a store's distribution center, another factory, a cold store. Shippers pay; receivers mostly just want it on time and in one piece. A shipper with a lot of freight often signs a carrier or a broker to a rate for months at a time and calls on them load by load. Anything left over goes to the open market.`),
-      p(`In LANES the shippers and receivers are the towns and metros under each market, run by the game. A load shows the shipper's town and the receiver's town, and the truck drives the real roads between them. The game decides what each town makes and buys, and when, so freight follows the map and the calendar. Later in a company's life it can buy a facility and become a shipper itself (${link("facilities", "becoming a shipper")}).`),
+      p(`In LANES the shippers and receivers are the ${districts ? DISTRICT.castPlaces : "towns and metros"} under each market, run by the game.${districts ? ` ${districtLine(cfg, DISTRICT.castWhere)}` : ""} A load shows the shipper's town and the receiver's town, and the truck drives the real roads between them. The game decides what each town makes and buys, and when, so freight follows the map and the calendar. Later in a company's life it can buy a facility and become a shipper itself (${link("facilities", "becoming a shipper")}).`),
       h2("Brokers"),
       p(`A ${term("broker")} owns no trucks. It holds the shipper's relationship and a phone book of carriers. The shipper pays the broker; the broker pays the carrier; the broker keeps what's in between. In the United States a broker needs its own operating licence and has to post a bond, a guarantee that carriers get paid even if the broker doesn't.`),
       p(`In LANES, about ${pct(brokered)} of the freight the computer-run shippers post goes through ${ho ? "the brokerages players run" : "AI brokers"} first${ho ? ", and with none to take it, it stays on the board as the shipper's own" : ""}. A broker takes it at a contract rate that trails the open market by about ${days(cfg.brokerRisk.contractLagDays)}, then reposts it on the board for carriers. When the market spikes, brokers can end up paying carriers more than their contracts bring in; when it slides, the contracts pad their margin. Now and then a shipper doesn't pay its broker (about ${pct(cfg.brokerRisk.defaultRate)} of brokered loads in a normal market, more in a slump). The broker still pays its carrier.`),
@@ -121,7 +125,7 @@ export default (cfg: EconomyConfig) => {
       h2("In LANES"),
       list([
         `<b>Kept:</b> shippers, receivers, brokers and carriers in their real roles; brokers posting a share of freight and paying carriers even when a shipper doesn't pay them; owner-operators who drive and dispatch at once.`,
-        `<b>Simplified:</b> shippers and receivers are towns run by the game, not companies you call; leasing on to another carrier is replaced by the lessor's truck under your own authority.`,
+        `<b>Simplified:</b> shippers and receivers are ${districts ? DISTRICT.castSimplified : "towns"} run by the game, not companies you call; leasing on to another carrier is replaced by the lessor's truck under your own authority.`,
         `<b>Read next:</b> ${link("life-of-a-load", "the life of a load")}, then ${link("how-freight-is-priced", "how freight is priced")}.`,
       ]),
     ],
