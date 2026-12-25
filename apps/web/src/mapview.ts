@@ -840,15 +840,24 @@ function paintMap(now: number): void {
     }
     // freight.districts: the places no picture stands for, each a small dot with room around it, and a big city's sections and
     // districts where they stand, over its picture (mapplaces.ts mapSpots).
+    // A part of a city is a larger mark, a ring in the gold of the city's own label around a dark middle, so it shows over the
+    // city's picture and reads apart from a lit window and a truck's dot; any other place keeps the small pale dot.
     if (k >= 4) {
-      const dot = 4 * edge;
       for (const s of mapSpots(w.net, art!.hubXY, art!.project, k, dpr)?.dots ?? []) {
         const [X, Y] = toScreen(s.x, s.y);
         if (!visible(X, Y)) continue;
+        const part = w.net.places[s.i]?.city !== undefined;
+        const dot = (part ? 8 : 4) * edge;
+        const x0 = Math.round(X - dot / 2);
+        const y0 = Math.round(Y - dot / 2);
         ctx.fillStyle = PAL.ink0;
-        ctx.fillRect(Math.round(X - dot / 2) - edge, Math.round(Y - dot / 2) - edge, dot + 2 * edge, dot + 2 * edge);
-        ctx.fillStyle = PAL.mist;
-        ctx.fillRect(Math.round(X - dot / 2), Math.round(Y - dot / 2), dot, dot);
+        ctx.fillRect(x0 - edge, y0 - edge, dot + 2 * edge, dot + 2 * edge);
+        ctx.fillStyle = part ? PAL.gold : PAL.mist;
+        ctx.fillRect(x0, y0, dot, dot);
+        if (part) {
+          ctx.fillStyle = PAL.ink0;
+          ctx.fillRect(x0 + 2 * edge, y0 + 2 * edge, dot - 4 * edge, dot - 4 * edge);
+        }
       }
     }
     if (sprites) {
