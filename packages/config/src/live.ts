@@ -571,6 +571,8 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "population.humansOnly.standInRestartDeposit": true,
   "population.humansOnly.standInsCapStrict": true,
   "population.humansOnly.standInNoLoadClock": true,
+  // DRY RUN ONLY: a market's freight over its districts, suburbs and towns (freight.districts).
+  "freight.districts.enabled": true,
 };
 
 /**
@@ -597,6 +599,7 @@ export const LEVERS_BEFORE_2026_12_25: Record<string, unknown> = {
   "population.humansOnly.standInRestartDeposit": false,
   "population.humansOnly.standInsCapStrict": false,
   "population.humansOnly.standInNoLoadClock": false,
+  "freight.districts.enabled": false,
 };
 
 /**
