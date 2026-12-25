@@ -103,46 +103,69 @@ function growInt(a: Int32Array, atLeast = 1): Int32Array {
   return out;
 }
 
-/** A binary heap of (key, node) pairs; ties break on the node so the order is the same everywhere. */
+/** A binary heap of (key, node) pairs in flat arrays; ties break on the node so the order is the same everywhere. */
 class MinHeap {
-  private readonly h: [number, number][] = [];
-  get size(): number {
-    return this.h.length;
-  }
-  private less(x: [number, number], y: [number, number]): boolean {
-    return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]);
-  }
-  push(x: [number, number]): void {
-    const h = this.h;
-    h.push(x);
-    let i = h.length - 1;
+  private keys: Float64Array = new Float64Array(1_024);
+  private nodes: Int32Array = new Int32Array(1_024);
+  size = 0;
+  push(key: number, node: number): void {
+    if (this.size === this.keys.length) {
+      this.keys = grow(this.keys);
+      this.nodes = growInt(this.nodes);
+    }
+    const { keys, nodes } = this;
+    let i = this.size++;
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (!this.less(h[i]!, h[p]!)) break;
-      [h[p], h[i]] = [h[i]!, h[p]!];
+      const k = keys[p]!;
+      if (!(key < k || (key === k && node < nodes[p]!))) break;
+      keys[i] = k;
+      nodes[i] = nodes[p]!;
       i = p;
     }
+    keys[i] = key;
+    nodes[i] = node;
   }
-  pop(): [number, number] {
-    const h = this.h;
-    const top = h[0]!;
-    const last = h.pop()!;
-    if (h.length) {
-      h[0] = last;
-      let i = 0;
-      for (;;) {
-        const l = 2 * i + 1;
-        const r = l + 1;
-        let m = i;
-        if (l < h.length && this.less(h[l]!, h[m]!)) m = l;
-        if (r < h.length && this.less(h[r]!, h[m]!)) m = r;
-        if (m === i) break;
-        [h[m], h[i]] = [h[i]!, h[m]!];
-        i = m;
-      }
+  /** Takes the lowest pair off and returns its node. */
+  pop(): number {
+    const { keys, nodes } = this;
+    const top = nodes[0]!;
+    const n = --this.size;
+    const key = keys[n]!;
+    const node = nodes[n]!;
+    let i = 0;
+    for (;;) {
+      let m = 2 * i + 1;
+      if (m >= n) break;
+      const r = m + 1;
+      if (r < n && (keys[r]! < keys[m]! || (keys[r]! === keys[m]! && nodes[r]! < nodes[m]!))) m = r;
+      const k = keys[m]!;
+      if (!(k < key || (k === key && nodes[m]! < node))) break;
+      keys[i] = k;
+      nodes[i] = nodes[m]!;
+      i = m;
     }
+    keys[i] = key;
+    nodes[i] = node;
     return top;
   }
+}
+
+/** astar's working arrays, one set a network: a node's numbers count only where `seen` carries this search's own mark. */
+interface Scratch {
+  mark: number;
+  seen: Int32Array;
+  closed: Int32Array;
+  cost: Float64Array;
+  /** The heuristic from each node seen to the search's end. */
+  left: Float64Array;
+  prev: Int32Array;
+  heap: MinHeap;
+  /** The roads at each node, one after another: node n's are at[n] to at[n + 1], each its edge, its far node and its cost. */
+  at: Int32Array;
+  edge: Int32Array;
+  far: Int32Array;
+  edgeCost: Float64Array;
 }
 
 /**
@@ -188,6 +211,8 @@ export class RoadNetwork {
   private readonly fromTerminal = new Map<number, { cost: Float64Array; prev: Int32Array }>();
   /** Searches from places are kept for a while only; the hubs' stay. */
   private readonly recent: number[] = [];
+  /** Built by the first astar after the last split. */
+  private scratch: Scratch | null = null;
 
   constructor(private readonly routing: RoadRouting) {
     const n = ROAD_GEOM.length / 2;
@@ -516,6 +541,7 @@ export class RoadNetwork {
     this.routes.clear();
     this.fromTerminal.clear();
     this.recent.length = 0;
+    this.scratch = null;
     return v;
   }
 
@@ -590,13 +616,13 @@ export class RoadNetwork {
   /**
    * A* from one node to another, the heuristic a straight-line time at interstate speed
    * (never more than the road takes). Explores a band between the two instead of the whole
-   * country, so a route from a place costs a fraction of a full search.
+   * country, so a route from a place costs a fraction of a full search. Returns each node's road back along the way
+   * (null if there is no way); the array is the search's own and good until the next one.
    */
   private astar(src: number, dst: number): Int32Array | null {
-    const n = this.adj.length;
-    const cost = new Float64Array(n).fill(Infinity);
-    const prev = new Int32Array(n).fill(-1);
-    const closed = new Uint8Array(n);
+    const x = (this.scratch ??= this.newScratch());
+    const mark = ++x.mark;
+    const { seen, closed, cost, left, prev, heap, at, edge, far, edgeCost } = x;
     const mph = this.routing.mph[0];
     const dLat = this.nodeLat[dst]!;
     const dLon = this.nodeLon[dst]!;
@@ -605,27 +631,49 @@ export class RoadNetwork {
       const dx = (this.nodeLon[v]! - dLon) * 69 * dcos((((this.nodeLat[v]! + dLat) / 2) * Math.PI) / 180);
       return Math.sqrt(dx * dx + dy * dy) / mph;
     };
+    seen[src] = mark;
     cost[src] = 0;
-    const heap = new MinHeap();
-    heap.push([h(src), src]);
+    prev[src] = -1;
+    heap.size = 0;
+    heap.push((left[src] = h(src)), src);
     while (heap.size) {
-      const [, u] = heap.pop();
+      const u = heap.pop();
       if (u === dst) return prev;
-      if (closed[u]) continue;
-      closed[u] = 1;
-      for (const ei of this.adj[u]!) {
-        const e = this.edges[ei]!;
-        const v = e.a === u ? e.b : e.a;
-        if (closed[v]) continue;
-        const nd = cost[u]! + this.edgeCost(e);
-        if (nd < cost[v]!) {
-          cost[v] = nd;
-          prev[v] = ei;
-          heap.push([nd + h(v), v]);
-        }
+      if (closed[u] === mark) continue;
+      closed[u] = mark;
+      const du = cost[u]!;
+      for (let i = at[u]!, end = at[u + 1]!; i < end; i++) {
+        const v = far[i]!;
+        if (closed[v] === mark) continue;
+        const nd = du + edgeCost[i]!;
+        if (seen[v] !== mark) {
+          seen[v] = mark;
+          left[v] = h(v);
+        } else if (!(nd < cost[v]!)) continue;
+        cost[v] = nd;
+        prev[v] = edge[i]!;
+        heap.push(nd + left[v]!, v);
       }
     }
     return null;
+  }
+
+  private newScratch(): Scratch {
+    const n = this.adj.length;
+    const at = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) at[i + 1] = at[i]! + this.adj[i]!.length;
+    const edge = new Int32Array(at[n]!);
+    const far = new Int32Array(at[n]!);
+    const edgeCost = new Float64Array(at[n]!);
+    for (let i = 0, k = 0; i < n; i++) {
+      for (const ei of this.adj[i]!) {
+        const e = this.edges[ei]!;
+        edge[k] = ei;
+        far[k] = e.a === i ? e.b : e.a;
+        edgeCost[k++] = this.edgeCost(e);
+      }
+    }
+    return { mark: 0, seen: new Int32Array(n), closed: new Int32Array(n), cost: new Float64Array(n), left: new Float64Array(n), prev: new Int32Array(n), heap: new MinHeap(), at, edge, far, edgeCost };
   }
 
   /** The route between two terminals: hubs (0–59) or places (null if the road network doesn't connect them). */

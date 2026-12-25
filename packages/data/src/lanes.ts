@@ -60,6 +60,8 @@ export interface Network {
   /** placeRoute's cache: at most `placeRoutesMax` pairs (PLACE_ROUTES_MAX unless set), the oldest dropped first. */
   placeRoutes: Map<number, Route | null>;
   placeRoutesMax?: number;
+  /** With freight.districts: placeRoute keeps a long haul as its legs (LongHaul). */
+  longHaulsAsLegs?: true;
 }
 
 /**
@@ -68,6 +70,13 @@ export interface Network {
  * before). Routes are pure: a pair dropped is routed again to the same route.
  */
 export const PLACE_ROUTES_MAX = 16_384;
+
+/**
+ * With freight.districts, whose loads run between about twice as many pairs of places: placeRoute keeps twice as
+ * many, and a long haul's route keeps the legs it is joined from (which other pairs share) in place of a copy of their
+ * roads (LongHaul). A shared world fills it to about 35 MB, against about 24 MB at PLACE_ROUTES_MAX.
+ */
+export const DISTRICT_PLACE_ROUTES_MAX = 32_768;
 
 /** Within this distance two places are routed directly; beyond it the route runs hub to hub between them. */
 const DIRECT_MI = 300;
@@ -99,6 +108,42 @@ function joinRoutes(parts: Route[]): Route {
   cum[n] = run;
   return { miles, hours, tollFd, highwayMi, edges, cum };
 }
+
+/** A long haul's route as its totals and its legs; the road itself is joined from them each time it is read. */
+class LongHaul implements Route {
+  readonly miles: number;
+  readonly hours: number;
+  readonly tollFd: number;
+  readonly highwayMi: number;
+  constructor(private readonly legs: Route[]) {
+    let miles = 0;
+    let hours = 0;
+    let tollFd = 0;
+    let highwayMi = 0;
+    for (const p of legs) {
+      miles += p.miles;
+      hours += p.hours;
+      tollFd += p.tollFd;
+      highwayMi += p.highwayMi;
+    }
+    this.miles = miles;
+    this.hours = hours;
+    this.tollFd = tollFd;
+    this.highwayMi = highwayMi;
+  }
+  get edges(): Int32Array {
+    return this.joined().edges;
+  }
+  get cum(): Float64Array {
+    return this.joined().cum;
+  }
+  private joined(): Route {
+    if (LAST_JOINED.of !== this) Object.assign(LAST_JOINED, { of: this, route: joinRoutes(this.legs) });
+    return LAST_JOINED.route!;
+  }
+}
+/** The last long haul whose road was read: a reader takes its edges and its miles one after the other. */
+const LAST_JOINED: { of: LongHaul | null; route: Route | null } = { of: null, route: null };
 
 /**
  * The road route between two places (null if unconnected). Nearby pairs are routed
@@ -135,7 +180,7 @@ export function placeRoute(net: Network, a: number, b: number): Route | null {
         }
       }
     }
-    route = best ? joinRoutes(best) : net.roads.route(ta, tb);
+    route = best ? (net.longHaulsAsLegs ? new LongHaul(best) : joinRoutes(best)) : net.roads.route(ta, tb);
   }
   net.placeRoutes.set(key, route);
   const max = net.placeRoutesMax ?? PLACE_ROUTES_MAX;
@@ -238,5 +283,10 @@ export function buildNetwork(hubs: Hub[], cfg: EconomyConfig): Network {
       .slice(0, 3)
       .map((x) => x.i),
   );
-  return { hubs, lanes, miles, lanesFrom, nearby, starterIdx, roads, routes, places, placeTerminal, economy, placeHubs, placeRoutes: new Map() };
+  const net: Network = { hubs, lanes, miles, lanesFrom, nearby, starterIdx, roads, routes, places, placeTerminal, economy, placeHubs, placeRoutes: new Map() };
+  if (districts) {
+    net.placeRoutesMax = DISTRICT_PLACE_ROUTES_MAX;
+    net.longHaulsAsLegs = true;
+  }
+  return net;
 }

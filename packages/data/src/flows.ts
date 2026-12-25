@@ -1,7 +1,7 @@
 import type { Equipment } from "@lanes/config";
 import { COMMODITIES, COMMODITY_INDEX, SEASON_MONTHS, type CommodityId } from "./commodities.js";
 import { BASE_PRODUCTION, CONSUMPTION_PER_100K, PLACE_PRODUCTION, PRODUCE_SEASON_OF_STATE, PRODUCE_SEASONS, STATE_CONSUMPTION, STATE_PRODUCTION } from "./economy.js";
-import { DISTRICT_JOBS, DISTRICT_ROWS, DISTRICT_TOWN_PEOPLE } from "./districts.js";
+import { DISTRICT_JOBS, DISTRICT_ROWS, DISTRICT_TOWN_CITY, DISTRICT_TOWN_PEOPLE } from "./districts.js";
 import { FREIGHT_BUSINESSES, PEOPLE_RECEIVE } from "./freightBusinesses.js";
 import { PLACE_ROWS } from "./places.js";
 
@@ -18,7 +18,7 @@ export interface Place {
   /** Where the place joins the road network (the nearest road that actually goes somewhere). */
   atLat: number;
   atLon: number;
-  /** With freight.districts, for a section of a city: its city's place index. */
+  /** With freight.districts, for a section or a district of a city: its city's place index (a borough's section: the borough's). */
   city?: number;
 }
 
@@ -45,10 +45,12 @@ export function loadPlaces(): Place[] {
 
 /**
  * freight.districts' places (districts.ts): loadPlaces' own at the same indices, so PLACE_OF_HUB and a place index mean
- * the same in both, each with its own people only; then the suburbs, city sections and freight towns.
+ * the same in both, each with its own people only; then the suburbs, city sections, freight towns and the big cities'
+ * districts by direction ("Northwest", its city in `city`).
  */
 export function loadDistricts(): Place[] {
-  const towns = loadPlaces().map((p, i) => ({ ...p, pop: DISTRICT_TOWN_PEOPLE[i]! }));
+  const towns: Place[] = loadPlaces().map((p, i) => ({ ...p, pop: DISTRICT_TOWN_PEOPLE[i]! }));
+  for (const [town, city] of DISTRICT_TOWN_CITY) towns[town]!.city = city;
   const rows = DISTRICT_ROWS.map((r): Place => {
     const p: Place = { id: r[0], name: r[1], state: r[2], lat: r[3], lon: r[4], pop: r[5], market: r[6], atLat: r[7], atLon: r[8] };
     if (r[9] !== undefined) p.city = r[9];
@@ -115,9 +117,12 @@ export function districtJobs(): Float64Array {
  * freight.districts' economy over loadDistricts' places: every market ships and receives what buildEconomy gives it over
  * loadPlaces' towns, commodity by commodity and month by month, and only the places inside the market change. A market's
  * freight in a commodity is split over its places by the businesses that ship it, and by the people and the businesses
- * that receive it (freightBusinesses.ts). What the fields, ranches, mines and forests ship (LAND_BASED: a state's and a
- * town's own part in economy.ts, which doesn't scale with people) stays at the towns that ship it in buildEconomy. A
- * commodity a market has no buyers for in buildEconomy gets receivers all the same, at a total of NO_BUYERS.
+ * that receive it (freightBusinesses.ts). Two parts of what is shipped stay at the towns that ship them in buildEconomy:
+ * a town's own part in economy.ts (PLACE_PRODUCTION: Gary's steel, Savannah's import boxes), and what the fields, ranches,
+ * mines and forests of a state ship (LAND_BASED, which doesn't scale with people). A city with sections or districts keeps
+ * its own part among them, by the businesses there that ship it: Los Angeles's boxes at San Pedro and Wilmington too, and
+ * not all at the city's one point; land-based freight, which follows no business, at its own row. A commodity a market has
+ * no buyers for in buildEconomy gets receivers all the same, at a total of NO_BUYERS.
  */
 export function buildDistrictEconomy(places: Place[], marketCount: number): Economy {
   const C = COMMODITY_COUNT;
@@ -127,15 +132,18 @@ export function buildDistrictEconomy(places: Place[], marketCount: number): Econ
   const base = buildEconomy(towns, marketCount);
   const production = new Float64Array(P * C);
   const consumption = new Float64Array(P * C);
-  // Each market's freight to split: all of it, but for a land-based commodity the part that scales with people.
+  // Each market's freight to split: all of it but the towns' own parts, and for a land-based commodity the part that
+  // scales with people.
   const ships = new Float64Array(marketCount * C);
   const receives = new Float64Array(marketCount * C);
   towns.forEach((t, p) => {
     const size = Math.max(t.pop, 1_000) / 100_000;
+    const extra = PLACE_PRODUCTION[t.id] ?? {};
     for (let c = 0; c < C; c++) {
       const id = COMMODITIES[c]!.id;
       const all = base.production[p * C + c]!;
-      const split = LAND_BASED.has(id) ? (BASE_PRODUCTION[id] ?? 0) * size : all;
+      const own = (extra[id] ?? 0) * Math.max(size, 0.5);
+      const split = LAND_BASED.has(id) ? (BASE_PRODUCTION[id] ?? 0) * size : own > 0 ? Math.max(0, all - own) : all;
       production[p * C + c] = all - split;
       ships[t.market * C + c]! += split;
       receives[t.market * C + c]! += base.consumption[p * C + c]!;
@@ -160,6 +168,25 @@ export function buildDistrictEconomy(places: Place[], marketCount: number): Econ
   for (const [id, share] of Object.entries(PEOPLE_RECEIVE)) {
     const c = COMMODITY_INDEX[id as CommodityId];
     for (let p = 0; p < P; p++) into[p * C + c]! += (share * places[p]!.pop) / people;
+  }
+  // A city's own part over its own row, its sections and its districts.
+  const parts = new Map<number, number[]>();
+  places.forEach((p, i) => {
+    let city = i;
+    while (places[city]!.city !== undefined) city = places[city]!.city!;
+    if (city !== i && PLACE_PRODUCTION[places[city]!.id]) parts.set(city, [...(parts.get(city) ?? [city]), i]);
+  });
+  for (const [city, list] of parts) {
+    for (const id of Object.keys(PLACE_PRODUCTION[places[city]!.id]!) as CommodityId[]) {
+      if (LAND_BASED.has(id)) continue;
+      const c = COMMODITY_INDEX[id];
+      const own = production[city * C + c]!;
+      let sum = 0;
+      for (const p of list) sum += out[p * C + c]!;
+      if (!(sum > 0)) continue;
+      production[city * C + c] = 0;
+      for (const p of list) production[p * C + c]! += (own * out[p * C + c]!) / sum;
+    }
   }
   const byMarket: number[][] = Array.from({ length: marketCount }, () => []);
   places.forEach((p, i) => byMarket[p.market]!.push(i));
@@ -193,6 +220,12 @@ export function seasonMult(c: number, place: Place, month: number): number {
   return SEASON_MONTHS[k.season][month]!;
 }
 
+/** seasonMult where it is one number for every place this month: every commodity but produce, whose season is its region's. */
+const seasonEverywhere = (c: number, month: number): number | null => {
+  const k = COMMODITIES[c]!;
+  return k.id === "produce" ? null : SEASON_MONTHS[k.season][month]!;
+};
+
 /** Commodities that ride in this trailer type. */
 export const commoditiesFor = (eq: Equipment): number[] => COMMODITIES.flatMap((k, i) => (k.equipment === eq ? [i] : []));
 
@@ -202,9 +235,12 @@ export const commoditiesFor = (eq: Equipment): number[] => COMMODITIES.flatMap((
  */
 export function marketMix(eco: Economy, market: number, eq: Equipment, month: number): { commodity: number; weight: number }[] {
   const out: { commodity: number; weight: number }[] = [];
+  const { production, places } = eco;
+  const list = eco.byMarket[market] ?? [];
   for (const c of commoditiesFor(eq)) {
+    const season = seasonEverywhere(c, month);
     let w = 0;
-    for (const p of eco.byMarket[market] ?? []) w += eco.production[p * COMMODITY_COUNT + c]! * seasonMult(c, eco.places[p]!, month);
+    for (const p of list) w += production[p * COMMODITY_COUNT + c]! * (season ?? seasonMult(c, places[p]!, month));
     if (w > 0) out.push({ commodity: c, weight: w });
   }
   return out;
@@ -212,12 +248,24 @@ export function marketMix(eco: Economy, market: number, eq: Equipment, month: nu
 
 /** Weights over a market's places for shipping commodity c this month. */
 export function originWeights(eco: Economy, market: number, c: number, month: number): { place: number; weight: number }[] {
-  return (eco.byMarket[market] ?? []).map((p) => ({ place: p, weight: eco.production[p * COMMODITY_COUNT + c]! * seasonMult(c, eco.places[p]!, month) })).filter((x) => x.weight > 0);
+  const { production, places } = eco;
+  const season = seasonEverywhere(c, month);
+  const out: { place: number; weight: number }[] = [];
+  for (const p of eco.byMarket[market] ?? []) {
+    const weight = production[p * COMMODITY_COUNT + c]! * (season ?? seasonMult(c, places[p]!, month));
+    if (weight > 0) out.push({ place: p, weight });
+  }
+  return out;
 }
 
 /** Weights over a market's places for receiving commodity c (population and industry). */
 export function destWeights(eco: Economy, market: number, c: number): { place: number; weight: number }[] {
-  return (eco.byMarket[market] ?? []).map((p) => ({ place: p, weight: eco.consumption[p * COMMODITY_COUNT + c]! })).filter((x) => x.weight > 0);
+  const out: { place: number; weight: number }[] = [];
+  for (const p of eco.byMarket[market] ?? []) {
+    const weight = eco.consumption[p * COMMODITY_COUNT + c]!;
+    if (weight > 0) out.push({ place: p, weight });
+  }
+  return out;
 }
 
 export { COMMODITIES, COMMODITY_INDEX };
