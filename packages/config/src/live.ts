@@ -514,14 +514,20 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "population.humansOnly.standInLeasesAgain": true,
   // A truck counts as capacity by its work (2026-12-23; freight.workingTrucks).
   "freight.workingTrucks.enabled": true,
-  // NPC shippers' loads follow the trucks counted (2026-12-23; freight.followTrucks): 0.9 loads a day for each counted
-  // truck, the target held between 0.4125 and 0.9375. In a new world's first 30 days every company truck in service counts
-  // 1 and the multiplier climbs to the wanted one at once (the opening). The loads are not split by trailer
-  // (freight.followTrucks.byTrailer stays off).
+  // NPC shippers' loads follow the trucks counted (2026-12-23; freight.followTrucks; these sizes since 2026-12-25): 0.8
+  // loads a day for each counted truck, the target held between 0.36667 and 0.83333 and at 20 loads a day or more, and
+  // growing by as much as its own size in a month. In a new world's first 30 days every company truck in service counts 1
+  // and the multiplier climbs to the wanted one at once (the opening). The loads are split by trailer, each trailer's
+  // loads following its own trucks (freight.followTrucks.byTrailer), and each hub's NPC capacity in the load-to-truck
+  // ratio follows the loads posted (freight.followTrucks.capacityFollows).
   "freight.followTrucks.enabled": true,
   "freight.followTrucks.opening.enabled": true,
-  "freight.followTrucks.perTruckDay": 0.9,
-  "freight.followTrucks.band": [0.4125, 0.9375],
+  "freight.followTrucks.perTruckDay": 0.8,
+  "freight.followTrucks.band": [0.36667, 0.83333],
+  "freight.followTrucks.minLoadsDay": 20,
+  "freight.followTrucks.growthCapPerMonth": 1,
+  "freight.followTrucks.byTrailer.enabled": true,
+  "freight.followTrucks.capacityFollows": true,
   // The map opens at four cities and adds the nearest by road as the trucks fill it (2026-12-23; freight.openMap).
   "freight.openMap.enabled": true,
   // The dispatcher on cash (2026-12-23). A truck its owner drives that has had no load for the desperation's idle hours is
@@ -537,14 +543,45 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // With the owner in one seat of a team, the owner's draw is the owner's own share of the team's pay, and the other
   // driver's share leaves the company as wages (2026-12-23; labor.owner.drawOwnShare).
   "labor.owner.drawOwnShare.enabled": true,
+  // The price level (2026-12-25). A load lost at a hub takes no part in the load-to-truck ratio that prices the next loads
+  // (windows.lostMemoryWeight 0), the ratio is held to 2.5 at the top (windows.ratioClampTop), and the base rate is 3.675 FD
+  // a mile with a short-haul bonus of 180 FD (rates.baseRatePerMile, rates.shortHaulBonus).
+  "windows.lostMemoryWeight": 0,
+  "windows.ratioClampTop": 2.5,
+  "rates.baseRatePerMile": 3.675,
+  "rates.shortHaulBonus": 180,
+  // Brokered loads and the lane's floor (2026-12-25). A dispatcher's bid that the lane's floor holds bids at that floor
+  // (brokerage.bidAtLaneFloor), the lane's and the market's cleared rates take no clear on a load a person's brokerage
+  // posted (brokerage.laneRateSkipsPlayerLoads), and a person's brokerage's post by hand under the lane's floor is refused
+  // (brokerage.refusePostUnderFloor).
+  "brokerage.bidAtLaneFloor": true,
+  "brokerage.laneRateSkipsPlayerLoads": true,
+  "brokerage.refusePostUnderFloor": true,
+  // The dispatcher's clocks and the backhaul run (2026-12-25). The leg reader gives the day's and the week's hours back
+  // after a rest (dispatcher.limits.legCash.offDutyClock), the idle clock stops when a truck takes a load
+  // (dispatcher.limits.noLoadClockStopsAtTake), and a backhaul run takes a pickup only at its last market and ends when the
+  // truck changes fleet (dispatcher.backhaulRunLastHub, dispatcher.backhaulRunEndsOnFleetChange).
+  "dispatcher.limits.legCash.offDutyClock": true,
+  "dispatcher.limits.noLoadClockStopsAtTake": true,
+  "dispatcher.backhaulRunLastHub": true,
+  "dispatcher.backhaulRunEndsOnFleetChange": true,
+  // A test world's stand-ins (2026-12-25): one that restarts holds its new lease's deposit back from pay
+  // (standInRestartDeposit), the month's arrivals count every company that may have a truck again (standInsCapStrict), and
+  // their hours without a load run on the no-load clock (standInNoLoadClock, with noLoadClockStopsAtTake above).
+  "population.humansOnly.standInRestartDeposit": true,
+  "population.humansOnly.standInsCapStrict": true,
+  "population.humansOnly.standInNoLoadClock": true,
 };
 
 /**
  * A world of the game's companies, as the live levers ran before the world of people's companies (2026-12-23): each lever
  * that switch set, at its value before it (the population dial on, population.humansOnly, freight.workingTrucks,
  * freight.followTrucks and freight.openMap off at their base sizes, the dispatcher's cash floor, leg cash and backhaul rule
- * off, the owner's draw in a team as before). Applied over the live levers it gives the rules exactly as they were, for the
- * tests and the sim tools of a world of rule bots spread over every hub (the engine's game-run-world.ts, the page's
+ * off, the owner's draw in a team as before), and each lever the live set took on 2026-12-25 at its value before that day
+ * (the loads' sizes and split by trailer, the capacity in the ratio, the price level, the brokered loads' floor rules, the
+ * dispatcher's clocks and backhaul run, the stand-ins' rules). Applied over the live levers it gives the rules exactly as
+ * they were, for the tests and the sim tools of a world of rule bots spread over every hub (the engine's
+ * game-run-world.ts, the page's
  * gamerun.ts, the sim's `bots` profile). No world the page runs reads it.
  */
 export const GAME_RUN_LEVERS: Record<string, unknown> = {
@@ -569,6 +606,24 @@ export const GAME_RUN_LEVERS: Record<string, unknown> = {
   "dispatcher.backhaul.enabled": false,
   "dispatcher.backhaul.waitWeight": 1,
   "labor.owner.drawOwnShare.enabled": false,
+  "freight.followTrucks.minLoadsDay": 40,
+  "freight.followTrucks.growthCapPerMonth": 0.25,
+  "freight.followTrucks.byTrailer.enabled": false,
+  "freight.followTrucks.capacityFollows": false,
+  "windows.lostMemoryWeight": 1,
+  "windows.ratioClampTop": 6,
+  "rates.baseRatePerMile": 2.45,
+  "rates.shortHaulBonus": 120,
+  "brokerage.bidAtLaneFloor": false,
+  "brokerage.laneRateSkipsPlayerLoads": false,
+  "brokerage.refusePostUnderFloor": false,
+  "dispatcher.limits.legCash.offDutyClock": false,
+  "dispatcher.limits.noLoadClockStopsAtTake": false,
+  "dispatcher.backhaulRunLastHub": false,
+  "dispatcher.backhaulRunEndsOnFleetChange": false,
+  "population.humansOnly.standInRestartDeposit": false,
+  "population.humansOnly.standInsCapStrict": false,
+  "population.humansOnly.standInNoLoadClock": false,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */
