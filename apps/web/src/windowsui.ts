@@ -7,6 +7,7 @@ import { PENDING } from "./copy-pending.js";
 import { fdFull, hhmm, pct, shortDate, weekday } from "./format.js";
 import { deliveryEtaMin, etaMin } from "./rolling.js";
 import { lostFreightLifts } from "./rateset.js";
+import { cityName, placeLabel, placeName } from "./placewords.js";
 import { claimCosts, releaseStanding } from "./standingui.js";
 
 /**
@@ -16,12 +17,9 @@ import { claimCosts, releaseStanding } from "./standingui.js";
  * windows.enabled off, so today's screens are unchanged.
  */
 
-const place = (w: World, i: number): string => w.net.places[i]!.name;
+const place = (w: World, i: number): string => placeName(w.net, i);
 /** Page batch P17, item 9: a place with its state, as the board gives it (limitsui.ts placeWithState, which imports this file). */
-const placeSt = (w: World, i: number): string => {
-  const x = w.net.places[i]!;
-  return x.state ? `${x.name}, ${x.state}` : x.name;
-};
+const placeSt = (w: World, i: number): string => placeLabel(w.net, i);
 /** Hours and minutes as the sheet says a margin: "16 h", "3 h 20 min", "40 min". */
 export function spanLabel(min: number): string {
   const m = Math.max(0, Math.round(min));
@@ -585,7 +583,7 @@ export function dockShutLine(w: World, l: Load): string | null {
   const h = dockHoursAt(w, l, "pickup");
   if (!h) return null;
   const D = w.cfg.time.gameMinutesPerDay;
-  const town = w.net.places[l.originPlace]!.name;
+  const town = cityName(w.net, l.originPlace); // "Chicago's dock": a section by its city alone, its own name being on the line above
   const when = (t: number) => `${weekday(Math.floor(t / D))} ${hhmm(t)}`;
   if (l.windowShift === "clip") return FIXES.dockShuts(town, when(l.latestPickupT), when(nextOpen(w, l.latestPickupT + 1, h)));
   const loading = Math.floor(l.readyT / D);
@@ -607,7 +605,7 @@ function dockShutLineMove(w: World, l: Load): string | null {
   const h = dockHoursAt(w, l, "pickup");
   if (!h) return null;
   const D = w.cfg.time.gameMinutesPerDay;
-  const town = w.net.places[l.originPlace]!.name;
+  const town = cityName(w.net, l.originPlace);
   const when = (t: number) => `${weekday(Math.floor(t / D))} ${hhmm(t)}`;
   if (l.windowShift === "move") return FIXES.dockShutsReady(town, when(lastOpenEnd(w, h, l.readyT - 1)), when(l.readyT));
   const opens = nextOpen(w, l.latestPickupT, h);

@@ -1614,8 +1614,7 @@ export function queuedJob(w: World, c: Company, t: Truck): { lane: string | null
   const l = id === undefined ? undefined : w.loads.get(id);
   if (!l) return { lane: null, end: null, mi: null };
   // Page batch P17, item 9: the lane with states, as the board gave it; the end town (`end`) stays as its line names it.
-  const st = (p: number): string => (w.net.places[p]!.state ? `${w.net.places[p]!.name}, ${w.net.places[p]!.state}` : w.net.places[p]!.name);
-  const lane = `${st(l.originPlace)} → ${st(l.destPlace)}`;
+  const lane = `${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`;
   if (l.dest === c.homeHub) return { lane, end: null, mi: null };
   return { lane, end: w.net.places[l.destPlace]!.name, mi: fdFull(placeLegMiles(w, l.destPlace, placeOfHub(c.homeHub))) };
 }

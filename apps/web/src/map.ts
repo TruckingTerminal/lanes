@@ -215,7 +215,7 @@ export function cityClassOf(h: Hub): number {
   return h.weight >= 2.2 ? 3 : h.weight >= 1.4 ? 2 : h.weight >= 0.8 ? 1 : 0;
 }
 
-export function buildMap(hubs: Hub[], roads: RoadNetwork | undefined, W: number, H: number, places?: { lat: number; lon: number; pop: number }[]): MapArt {
+export function buildMap(hubs: Hub[], roads: RoadNetwork | undefined, W: number, H: number, places?: readonly { lat: number; lon: number; pop: number }[]): MapArt {
   const proj = fitProjection(W, H);
   const { project, unproject } = proj;
   const cv = document.createElement("canvas");

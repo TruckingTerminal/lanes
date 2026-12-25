@@ -55,7 +55,7 @@ export type Screen = { kind: "title"; menu: TitleMenu } | { kind: "loading"; tit
  * A delivery's pay card (ui/panels/Rolling.tsx): the lane, the hours late, the pay line and how it was paid; `truckId`, the
  * truck that delivered it, for its next load; `key`, the card's own id, for its stamp and count-up.
  */
-export type PaidCard = { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null; limits?: { minimum: boolean; said: import("./sitsui.js").BoardSaid | null; fee: { kind: "quick" | "factor"; fd: number } | null; when: string | null }; truckId?: number; key?: string };
+export type PaidCard = import("./placewords.js").LaneEnds & { from: string; to: string; lateH: number; line: PayLine; paid: string; hiredDriver: string | null; estimate?: { fd: number; repairs: boolean } | null; limits?: { minimum: boolean; said: import("./sitsui.js").BoardSaid | null; fee: { kind: "quick" | "factor"; fd: number } | null; when: string | null }; truckId?: number; key?: string };
 
 export const S = {
   platform: { db: null, uid: null, owner: false, local: false } as Platform,

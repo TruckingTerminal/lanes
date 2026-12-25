@@ -2,6 +2,7 @@ import { rentCreditOn, type GameEvent, type World } from "@lanes/engine";
 import { noteDelivered } from "./books.js";
 import { limitsShown } from "./limitsui.js";
 import { noteLoadProfit, noteSettled, truckBefore } from "./payday.js";
+import { laneEnds } from "./placewords.js";
 import { notePersonBreakdown, notePersonLoad, notePersonNotice } from "./people.js";
 import { lessorRowsOf, payLine, payProfit, payTermsAt, wholeLine } from "./rolling.js";
 import { bookedBy } from "./sitsui.js";
@@ -52,6 +53,6 @@ export function hearRecords(w: World, e: GameEvent): void {
     profitFd = payProfit(card);
     noteDelivered(w, c.id, by === "you" ? "owner" : "dispatcher", profitFd, { rentFd: card.rent ?? 0, drawFd: card.draw, rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });
   }
-  noteLoadProfit(w, c.id, { day, from, to, grossFd: e.grossFd, profitFd });
+  noteLoadProfit(w, c.id, { day, from, to, grossFd: e.grossFd, profitFd, ...laneEnds(w.net, load) });
   notePersonLoad(w, c, truck.id, { from, to, mi: load.miles, profitFd, onTime: e.onTime, by });
 }

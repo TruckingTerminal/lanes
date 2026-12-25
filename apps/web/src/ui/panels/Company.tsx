@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
 import { activeContracts, creditBand, creditScore, fuelPrice, homeCrowding, homeEdge, lossRatio, offeredContracts, operatingTrucks, PERMANENT_BAR, ratingLabel, resting, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, monthName, pct, shortDate, signedPct, TRAILER_NAME } from "../../format.js";
+import { cityName } from "../../placewords.js";
 import { H } from "../../handlers.js";
 import { act, clockMin, openIntel, S, selectTruck, setTab, truckNo, truckWords, useData } from "../../state.js";
 import { BROKERAGE, INTEL, POLICY, policyOthers } from "../../copy.js";
@@ -342,7 +343,7 @@ function whereWords(w: World, c: CompanyT, t: Truck): string {
 }
 /** The same in a word or two, for the bay's plate: an arrow and the town it runs to, or the town it stands in. */
 function whereShort(w: World, c: CompanyT, t: Truck): string {
-  const name = (i: number) => w.net.places[i]?.name ?? "";
+  const name = (i: number) => (w.net.places[i] ? cityName(w.net, i) : ""); // one line, cut at its end; the bay's title says all of whereWords
   if ((t.breakdownMin ?? 0) > 0) return "broken down";
   if (t.status === "loaded" || t.status === "toPickup" || t.status === "repositioning") return `→ ${name(t.targetPlace)}`;
   if (t.status === "unloading") return name(t.targetPlace);

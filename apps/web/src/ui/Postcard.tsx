@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { haulSpec, postcardFile, type PostcardSpec } from "../postcard.js";
+import { cityOfName } from "../placewords.js";
 import { isPhone, ownerOf, S, type PaidCard } from "../state.js";
 import { KitIcon } from "./KitIcon.js";
 import { BackButton } from "./Back.js";
@@ -241,5 +242,5 @@ export function PayPostcard({ d, profit }: { d: PaidCard; profit: number }): JSX
     const c = g ? (t ? ownerOf(t) : g.player) : null;
     return g && c ? haulSpec(g.w, c, d, profit) : null;
   };
-  return <PostcardButton make={make} name={`lanes-${d.to.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`} />;
+  return <PostcardButton make={make} name={`lanes-${cityOfName(d.to).toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`} />;
 }

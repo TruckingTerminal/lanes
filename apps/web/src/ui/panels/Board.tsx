@@ -8,7 +8,7 @@ import { MENUS } from "../../copy-menus.js";
 import type { ComponentChildren, JSX } from "preact";
 import { marketLine } from "../../hubcard.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Truck, type World } from "@lanes/engine";
+import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipFd, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, vetPoster, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning } from "../ProfitChip.js";
@@ -52,6 +52,8 @@ import { dropResults, nextResult, resultsWaiting } from "../../bidresults.js";
 import { LEAVES } from "../../copy-leaves.js";
 import { isCold, satShown, satWords } from "../../leaves.js";
 import { hubWithState } from "../../limitsui.js";
+import { DISTRICT } from "../../copy-district.js";
+import { cityName, cityOfName, placeLabel, sectionOf } from "../../placewords.js";
 
 /**
  * The board (specs/first-ten-minutes.md, S2–S5): load cards with the profit chip, three sorts and a filter, blocked
@@ -260,7 +262,7 @@ export function Loads(): JSX.Element {
       <BidsOut />
       {/* The board's head in two rows (under 200 px on a phone): each truck a chip with its picture and when it's free;
           then where the loads are from, how many, the round's clock, sort and filter. The cards say the figure is the profit. */}
-      <BoardHead trucks={trucks} truck={truck} hub={hub} n={takeable} aside={viewToggle}>
+      <BoardHead trucks={trucks} truck={truck} place={busyFree ? busyFree.place : truck.place} n={takeable} aside={viewToggle}>
         <label class="sortpick">
           <span class="small muted">{BOARD.sortLabel}</span>
           <select value={sort} {...help("board.sort")} onChange={(ev) => setSort((ev.currentTarget as HTMLSelectElement).value as BoardSort)}>
@@ -375,8 +377,10 @@ export function Loads(): JSX.Element {
  * The board's head: each truck as a chip, its picture and when it's free (a truck that can't book says why, and is shut);
  * then the place the loads are read from, how many it has, the round's clock, and the sort and filter given as children.
  */
-function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]; truck: Truck; hub: string; n: number; aside: ComponentChildren; children: ComponentChildren }): JSX.Element {
+function BoardHead({ trucks, truck, place, n, aside, children }: { trucks: Truck[]; truck: Truck; place: number; n: number; aside: ComponentChildren; children: ComponentChildren }): JSX.Element {
   const w = S.game!.w;
+  const net = w.net;
+  const part = sectionOf(net, place)?.section;
   return (
     <div class="boardhead">
       <div class="truckchips" role="group" aria-label="Truck">
@@ -399,9 +403,10 @@ function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]
       </div>
       <div class="row boardctl">
         <span class="boardfrom">
-          <b>{BIDRAIL.from(hub)}</b>
+          {/* One line, cut at its end: a section of a city by its city alone, its own name before the count under it. */}
+          <b>{BIDRAIL.from(cityName(net, place))}</b>
           <span class="ptitle">
-            <span class="small muted">{BIDRAIL.count(n)}</span>
+            <span class="small muted">{part ? `${part} · ` : ""}{BIDRAIL.count(n)}</span>
             <HelpQ id="loads" />
           </span>
         </span>
@@ -417,8 +422,7 @@ function BoardHead({ trucks, truck, hub, n, aside, children }: { trucks: Truck[]
 const statusWord = (t: Truck): string => BIDRAIL.status[t.status] ?? t.status;
 
 const place = (i: number): string => {
-  const p = S.game!.w.net.places[i]!;
-  return `${p.name}, ${p.state}`;
+  return placeLabel(S.game!.w.net, i);
 };
 const money = (x: number): string => fdFull(Math.abs(x));
 /** The busy line's ETA: the delivery's, as the Truck card reads it (rolling.ts), never the deliver-by (QA row 18). */
@@ -537,6 +541,16 @@ function ProfitFigure({ r }: { r: BoardRow }): JSX.Element {
   );
 }
 
+/**
+ * Under a card's lane, whose one line has room for the cities alone: which part of a city the load is picked up in or
+ * delivered to, where either end is a section of one (placewords.ts sectionOf); nothing for a lane between other places.
+ */
+function SectionsLine({ l }: { l: Load }): JSX.Element | null {
+  const net = S.game!.w.net;
+  const line = DISTRICT.ends(sectionOf(net, l.originPlace)?.section ?? null, sectionOf(net, l.destPlace)?.section ?? null);
+  return line ? <span class="small muted">{line}</span> : null;
+}
+
 export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0, said = false }: { r: BoardRow; truck: Truck; name: (i: number) => string; pick?: NextPick | null; pickDayFd?: number | null; i?: number; said?: boolean }): JSX.Element {
   const { l } = r;
   const w = S.game!.w;
@@ -544,8 +558,6 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
   const win = windowLine(w, l);
   const pay = r.block ? null : rowYourPay(w, r);
   if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!))));
-  const op = w.net.places[l.originPlace]!;
-  const dp = w.net.places[l.destPlace]!;
   // A red load that a bid above Book now would make pay: the bid's figure, small (board.ts suggestBid).
   const bidPays = !r.block && r.profitBook < 0 && r.suggest !== null && r.profitSuggest !== null && r.profitSuggest > 0;
   // Where the load leaves the truck: a destination few loads leave, and where the company's trucks sat a day or more; neither on a load it can't take.
@@ -560,8 +572,9 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
         {r.block ? <span class="lcfig lcunit">{BIDRAIL.cantTake}</span> : <ProfitFigure r={r} />}
         <span class="lcroute">
           <span class="l1">
-            {op.name} <span class="accent">→</span> {dp.name}
+            {cityName(w.net, l.originPlace)} <span class="accent">→</span> {cityName(w.net, l.destPlace)}
           </span>
+          <SectionsLine l={l} />
           <span class="small muted">{BOARD.cardMiles(grouped(Math.round(l.miles)), Math.round(r.dh), rateShown(l, l.bookNow))}</span>
         </span>
       </span>
@@ -643,8 +656,9 @@ function BookedTicket({ r }: { r: BoardRow }): JSX.Element {
           <ProfitFigure r={r} />
           <span class="lcroute">
             <span class="l1">
-              {w.net.places[l.originPlace]!.name} <span class="accent">→</span> {w.net.places[l.destPlace]!.name}
+              {cityName(w.net, l.originPlace)} <span class="accent">→</span> {cityName(w.net, l.destPlace)}
             </span>
+            <SectionsLine l={l} />
             <span class="small muted">{BOARD.cardMiles(grouped(Math.round(l.miles)), Math.round(r.dh), rateShown(l, l.bookNow))}</span>
           </span>
         </span>
@@ -706,8 +720,9 @@ function BidsOut(): JSX.Element | null {
                 {r ? <BidFigure r={r} rate={b.rate} truck={t} /> : null}
                 <span class="lcroute">
                   <span class="l1">
-                    {w.net.places[l.originPlace]!.name} <span class="accent">→</span> {w.net.places[l.destPlace]!.name}
+                    {cityName(w.net, l.originPlace)} <span class="accent">→</span> {cityName(w.net, l.destPlace)}
                   </span>
+                  <SectionsLine l={l} />
                   <span class="small muted">{BIDRAIL.outRow(b.rate.toFixed(2), truckNo(t.id))}</span>
                 </span>
               </span>
@@ -761,7 +776,7 @@ function ResultCard({ onBidAgain }: { onBidAgain?: () => void }): JSX.Element | 
       <div class="resultticket">
         <span class="lcroute">
           <span class="l1">
-            {res.from} <span class="accent">→</span> {res.to}
+            {cityOfName(res.from)} <span class="accent">→</span> {cityOfName(res.to)}
           </span>
           <span class="small muted">{res.won ? `${fdFull(res.total)} FD · ${res.rate.toFixed(2)}/mi` : `${res.rate.toFixed(2)}/mi`}</span>
         </span>

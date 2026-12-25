@@ -14,6 +14,8 @@ import { rankStarters } from "./hubcard.js";
 import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
 import { drivingLeftMin } from "./rolling.js";
 import { signedPct, TRAILER_NAME } from "./format.js";
+import { mapSpots, mapTowns, nearestSpot, townFloor, underCity } from "./mapplaces.js";
+import { cityName } from "./placewords.js";
 import { SECURITY } from "./copy.js";
 import { BAND_WORD, drawLens, lensOn, marketEq, viewMarkets } from "./marketlens.js";
 
@@ -185,7 +187,7 @@ function buildArt(W: number, H: number, devW: number, devH: number): void {
   const old = art;
   const center = old ? toWorld(midX(), side ? viewH() / 2 : cv.height / 2) : null;
   const t0 = performance.now();
-  art = buildMap(g.w.net.hubs, g.w.net.roads, W, H, g.w.net.places);
+  art = buildMap(g.w.net.hubs, g.w.net.roads, W, H, mapTowns(g.w.net));
   lightsCv = null;
   routeSites = null;
   headings.clear();
@@ -658,7 +660,7 @@ function drawLights(ctx: CanvasRenderingContext2D, sky: Sky, W: number, H: numbe
   if (!art || !S.game || sky.maxDark < 0.03) return;
   if (!lightsCv) {
     const t0 = performance.now();
-    lightsCv = buildLights(art.W, art.H, art.project, art.hubXY, art.cityClass, S.game.w.net.roads, S.game.w.net.places);
+    lightsCv = buildLights(art.W, art.H, art.project, art.hubXY, art.cityClass, S.game.w.net.roads, mapTowns(S.game.w.net));
     console.info(`map lights painted in ${Math.round(performance.now() - t0)} ms`);
   }
   // Close in, the soft glow spreads over the painted streets: it thins as the zoom comes in.
@@ -797,15 +799,15 @@ function paintMap(now: number): void {
     if (sprites) ctx = sprites.getContext("2d")!;
     if (k >= 4) {
       const ts = k / TOWN_SCALE;
-      const minPop = k >= 8 ? 10_000 : k >= 6 ? 30_000 : 80_000;
+      const minPop = townFloor(k);
       ctx.imageSmoothingEnabled = !Number.isInteger(ts);
-      for (const p of w.net.places) {
+      for (const p of mapTowns(w.net)) {
         if (p.pop < minPop) continue;
         const [px, py] = art!.project(p.lon, p.lat);
         const [X, Y] = toScreen(px, py);
         if (X < -80 * ts || Y < -80 * ts || X > W + 80 * ts || Y > H + 80 * ts) continue;
         // The hub's own sprite stands for its metro: no town sprites under it.
-        if (art!.hubXY.some(([hx, hy]) => Math.abs(hx - px) < 34 && Math.abs(hy - py) < 30)) continue;
+        if (underCity(art!.hubXY, px, py)) continue;
         const rx = Math.round(px);
         const ry = Math.round(py);
         const nearWater = [-4, 0, 4].some((dx) => [-4, 0, 4].some((dy) => art!.kindAt(rx + dx, ry + dy) === 0 || art!.kindAt(rx + dx, ry + dy) === 3));
@@ -816,6 +818,16 @@ function paintMap(now: number): void {
         ctx.drawImage(img, Math.round(X - tw / 2), Math.round(Y - th * 0.6), Math.round(tw), Math.round(th));
       }
       ctx.imageSmoothingEnabled = false;
+      // freight.districts: the places no picture stands for, each a small dot with room around it (mapplaces.ts mapSpots).
+      const dot = 4 * edge;
+      for (const s of mapSpots(w.net, art!.hubXY, art!.project, k, dpr)?.dots ?? []) {
+        const [X, Y] = toScreen(s.x, s.y);
+        if (!visible(X, Y)) continue;
+        ctx.fillStyle = PAL.ink0;
+        ctx.fillRect(Math.round(X - dot / 2) - edge, Math.round(Y - dot / 2) - edge, dot + 2 * edge, dot + 2 * edge);
+        ctx.fillStyle = PAL.mist;
+        ctx.fillRect(Math.round(X - dot / 2), Math.round(Y - dot / 2), dot, dot);
+      }
     }
     // Level 1 already paints each city with its landmarks; the sprites take over from 4×, where its pixels would double.
     if (sprites && k >= CITY_SCALE) {
@@ -1119,7 +1131,7 @@ function paintMap(now: number): void {
         if (lane && o && d) {
           stroke([o, ...lane, d], [2, 3], PAL.gold, 0.6, lw);
           const [X, Y, r] = marker(d, false);
-          tags.push(() => tag(`DELIVER · ${w.net.places[ld.destPlace]!.name.toUpperCase()}`, X, Y, r, PAL.gold));
+          tags.push(() => tag(`DELIVER · ${cityName(w.net, ld.destPlace).toUpperCase()}`, X, Y, r, PAL.gold));
         }
       }
       ctx.lineCap = "round";
@@ -1148,7 +1160,7 @@ function paintMap(now: number): void {
       if (dest) {
         const [X, Y, r] = marker(dest, true);
         const verb = rt.status === "toPickup" ? "PICK UP · " : rt.status === "loaded" ? "DELIVER · " : "→ ";
-        tags.unshift(() => tag(verb + w.net.places[rt.targetPlace]!.name.toUpperCase(), X, Y, r, PAL.gold));
+        tags.unshift(() => tag(verb + cityName(w.net, rt.targetPlace).toUpperCase(), X, Y, r, PAL.gold));
       }
     }
   }
@@ -1672,10 +1684,13 @@ function selectOnMap(ev: { clientX: number; clientY: number }): void {
     } else if (zf >= 4) {
       // The towns are drawn from 4×: a tap on one opens the market it trades on, as that town.
       const pl = S.game!.w.net.places;
-      const minPop = zf >= 8 ? 10_000 : zf >= 6 ? 30_000 : 80_000;
+      const minPop = townFloor(zf);
       let bt: number | null = null;
       let bd = Math.max(10 / zoom(), 7);
-      for (let i = 0; i < pl.length; i++) {
+      // freight.districts: the nearest of the places drawn, a town's picture or a dot.
+      const at = mapSpots(S.game!.w.net, art!.hubXY, art!.project, zf, window.devicePixelRatio || 1);
+      if (at) bt = nearestSpot(at, x, y, bd);
+      else for (let i = 0; i < pl.length; i++) {
         const p = pl[i]!;
         if (p.pop < minPop) continue;
         const [px, py] = art!.project(p.lon, p.lat);

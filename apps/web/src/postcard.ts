@@ -5,6 +5,7 @@ import { fitProjection, type Projection } from "./map.js";
 import { ASSETS, drawRain, hasAsset, MAP_H, MAP_W, mapLevel, seasonOf, tileSprite, vfxSprite } from "./mapart.js";
 import { atlasUrl, kitData } from "./menuart.js";
 import { shortDate } from "./format.js";
+import { cityOfName, type LaneEnds } from "./placewords.js";
 import { bandOf, gradeForBand, type Band } from "./ui/CityPicture.js";
 import { weatherAt, type WeatherKind } from "./weather.js";
 
@@ -80,7 +81,8 @@ const FOOT_Y = CARD_H - FOOT_H;
 const byName = new WeakMap<World, Map<string, number[]>>();
 /**
  * A place by its name (the pay card and the month's loads keep names): the one at `prefer` when it bears the name, else
- * the largest of that name; null when none does.
+ * the largest of that name; null when none does. With freight.districts on, more names stand twice, some with the same
+ * state and market, so the cards keep the lane's own places (placewords.ts laneEnds) and `prefer` is that place.
  */
 export function placeNamed(w: World, name: string, prefer?: number): number | null {
   let m = byName.get(w);
@@ -114,15 +116,15 @@ export function rigOf(w: World, c: Company, truckId?: number): Equipment {
 }
 
 /** A delivery's card from what the pay card holds: its lane by name, the minute in its key (`load@minute`), its truck. */
-export function haulSpec(w: World, c: Company, card: { from: string; to: string; lateH: number; truckId?: number; key?: string }, profitFd: number): PostcardSpec {
+export function haulSpec(w: World, c: Company, card: LaneEnds & { from: string; to: string; lateH: number; truckId?: number; key?: string }, profitFd: number): PostcardSpec {
   const t = card.truckId !== undefined ? w.trucks[card.truckId - 1] : undefined;
   const at = Number(card.key?.split("@")[1]);
   const minute = Number.isFinite(at) ? at : w.t;
-  const to = placeNamed(w, card.to, t?.place);
-  const from = placeNamed(w, card.from);
+  const to = placeNamed(w, card.to, card.toPlace ?? t?.place);
+  const from = placeNamed(w, card.from, card.fromPlace);
   const lanes = from !== null && to !== null ? [{ from, to }] : [];
   const hub = to !== null ? w.net.places[to]!.market : c.homeHub;
-  return { kind: "haul", company: c.name, eq: rigOf(w, c, card.truckId), hub, minute, lanes, profitFd, from: card.from, to: card.to, miles: lanes.length ? laneMiles(w, lanes[0]!) : null, onTime: card.lateH <= 0, day: Math.floor(minute / 1440) };
+  return { kind: "haul", company: c.name, eq: rigOf(w, c, card.truckId), hub, minute, lanes, profitFd, from: cityOfName(card.from), to: cityOfName(card.to), miles: lanes.length ? laneMiles(w, lanes[0]!) : null, onTime: card.lateH <= 0, day: Math.floor(minute / 1440) };
 }
 
 /** The golden hour (the paintings' own light) of a day, for the cards that have no hour of their own. */
@@ -141,12 +143,12 @@ export function recordSpec(w: World, c: Company, r: { name: string; value: strin
 }
 
 /** A month's card: its loads' lanes, where the page saw them (payday.ts), over the home city on the month's last day. */
-export function monthSpec(w: World, c: Company, m: { month: string; profitFd: number; kept: boolean; loads: number; onTimePct: number | null; miles: number; closedDay: number; lanes: { from: string; to: string }[] }): PostcardSpec {
+export function monthSpec(w: World, c: Company, m: { month: string; profitFd: number; kept: boolean; loads: number; onTimePct: number | null; miles: number; closedDay: number; lanes: (LaneEnds & { from: string; to: string })[] }): PostcardSpec {
   const seen = new Set<string>();
   const lanes: Lane[] = [];
   for (const l of m.lanes) {
-    const from = placeNamed(w, l.from);
-    const to = placeNamed(w, l.to);
+    const from = placeNamed(w, l.from, l.fromPlace);
+    const to = placeNamed(w, l.to, l.toPlace);
     if (from === null || to === null || seen.has(`${from}:${to}`)) continue;
     seen.add(`${from}:${to}`);
     lanes.push({ from, to });
