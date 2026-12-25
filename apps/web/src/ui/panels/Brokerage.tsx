@@ -24,7 +24,7 @@ import { brokerageClosing, spanLabel } from "../../windowsui.js";
 import { help, type HelpKey } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { BackButton } from "../Back.js";
-import { START_MARGIN, deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, freeNear, ticketOf, vetShutsAll } from "../../brokerdesk.js";
+import { START_MARGIN, deskHaulers, deskMoney, deskFloor, deskResults, deskToday, fallOffOf, freeNear, orderDeclines, ticketOf, vetShutsAll } from "../../brokerdesk.js";
 
 /**
  * A player's brokerage (specs/brokerage-rule.md, brokerage-ux.md draft 2, the writer's brokerage-strings.md), on the
@@ -664,26 +664,31 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
  * The rail: carriers' pay per mile, low at the left; a tick where the shipper's pay ends it, the shaded run from your pay
  * to that tick your margin, and a white tick for what trucks ask (the board's "clears near"). With `onMargin` your pay is
  * a thumb over its own stretch: a margin from 0 at the shipper's tick to `maxPct` at its left end (the most this tender
- * posts at, brokerage.ts postHeld).
+ * posts at, brokerage.ts postHeld). `floorPerMi`, on a tender: the lane's floor (brokerdesk.ts deskFloor), its figure beside
+ * your pay, a red tick on the rail where it falls inside it and the stretch under it shaded; `low`: your pay is under it.
  */
-function Rail({ shipPerMi, askPerMi, postPerMi, maxPct, marginPct, onMargin, loss }: { shipPerMi: number; askPerMi: number; postPerMi: number; maxPct?: number; marginPct?: number; onMargin?: (m: number) => void; loss?: boolean }): JSX.Element {
+function Rail({ shipPerMi, askPerMi, postPerMi, maxPct, marginPct, onMargin, loss, floorPerMi, low }: { shipPerMi: number; askPerMi: number; postPerMi: number; maxPct?: number; marginPct?: number; onMargin?: (m: number) => void; loss?: boolean; floorPerMi?: number; low?: boolean }): JSX.Element {
   const thumbLo = onMargin && maxPct !== undefined ? shipPerMi * (1 - maxPct) : postPerMi;
   // A live thumb keeps at least two fifths of the rail: an ask far under it is drawn at the rail's left end.
-  const low = Math.max(Math.min(thumbLo, askPerMi, postPerMi), onMargin ? thumbLo - 1.5 * (shipPerMi - thumbLo) : -Infinity);
-  const high = Math.max(shipPerMi, askPerMi);
-  const pad = Math.max(0.02, (high - low) * 0.08);
-  const lo = low - pad;
-  const hi = high + (askPerMi > shipPerMi ? pad : 0);
+  const least = Math.max(Math.min(thumbLo, askPerMi, postPerMi), onMargin ? thumbLo - 1.5 * (shipPerMi - thumbLo) : -Infinity);
+  const high = Math.max(shipPerMi, askPerMi, floorPerMi ?? 0);
+  const pad = Math.max(0.02, (high - least) * 0.08);
+  const lo = least - pad;
+  const hi = high + (high > shipPerMi ? pad : 0);
+  // A floor under the whole rail has no place on it: its figure stands in the key alone.
+  const floorIn = floorPerMi !== undefined && floorPerMi > lo;
   const at = (perMi: number) => Math.max(0, Math.min(1, (perMi - lo) / Math.max(0.0001, hi - lo)));
   const under = postPerMi < askPerMi - 0.005;
-  const style = { "--p": at(postPerMi).toFixed(4), "--a": at(askPerMi).toFixed(4), "--s": at(shipPerMi).toFixed(4), "--l": at(thumbLo).toFixed(4) } as JSX.CSSProperties;
+  const style = { "--p": at(postPerMi).toFixed(4), "--a": at(askPerMi).toFixed(4), "--s": at(shipPerMi).toFixed(4), "--l": at(thumbLo).toFixed(4), ...(floorIn ? { "--f": at(floorPerMi!).toFixed(4) } : {}) } as JSX.CSSProperties;
   return (
-    <div class={cls("brail", under && "under", loss && "loss", onMargin && "live")} style={style}>
+    <div class={cls("brail", under && "under", loss && "loss", onMargin && "live", low && "low")} style={style}>
       <div class="brailbox">
         <span class="brailtrack" />
+        {floorIn ? <span class="brailbelow" /> : null}
         <span class="brailmargin" />
         <span class="brailship" />
         <span class="brailask" />
+        {floorIn ? <span class="brailfloor" /> : null}
         {onMargin ? (
           <input
             type="range"
@@ -693,15 +698,16 @@ function Rail({ shipPerMi, askPerMi, postPerMi, maxPct, marginPct, onMargin, los
             step={1}
             value={Math.round((marginPct ?? 0) * 100)}
             aria-label={DESK.marginLabel(pct(marginPct ?? 0))}
-            {...help("broker.rail")}
+            {...help("broker.rail", { arg: floorIn ? DESK.railFloor : null })}
             onInput={(e) => onMargin(Math.max(0, Math.min(maxPct ?? 0, Number((e.currentTarget as HTMLInputElement).value) / 100)))}
           />
         ) : (
           <span class="brailpin" />
         )}
       </div>
-      <div class="brailkey small">
+      <div class={cls("brailkey small", floorPerMi !== undefined && "four")}>
         <span>{DESK.yours(rate(postPerMi))}</span>
+        {floorPerMi !== undefined ? <span class="floorat">{DESK.floor(rate(floorPerMi))}</span> : null}
         <span class="muted">{DESK.ask(rate(askPerMi))}</span>
         <span class="muted">{DESK.ship(rate(shipPerMi))}</span>
       </div>
@@ -766,7 +772,8 @@ function PostedTicket({ load, i, children }: { load: Load; i: number; children?:
 /**
  * A held tender (brokerage.ts startHold) as a ticket: the spread at the margin under the thumb, the rail, and Post it,
  * Tender to the carrier or Decline. The thumb goes no further than the margin the tender was drawn at (postHeld). A load
- * the carrier passed shows its chip and Post only (it can't be declined, nor go back).
+ * the carrier passed shows its chip and Post only (it can't be declined, nor go back). With brokerage.playerCarrierFloor on
+ * it shows the lane's floor beside the pay, and says where a post at this margin falls under it before Post is pressed.
  */
 function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Company | null; passedFrom: Company | null; i: number }): JSX.Element {
   const w = S.game!.w;
@@ -779,13 +786,20 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
   const t = ticketOf(w, load, margin);
   const passed = load.passedBy !== undefined && passedFrom !== null && load.passedBy === passedFrom.id;
   const ownFirst = !!(o && o.kind === "broker" && o.ownFirst && passedFrom && !passed);
-  const ifNot = o && o.kind === "broker" ? (ownFirst ? BROKERAGE.ifNotOwn(passedFrom!.name) : BROKERAGE.ifNotPost(pct(o.marginPct))) : load.hold!.declinable ? BROKERAGE.ifNotDecline : BROKERAGE.ifNotPost(pct(w.cfg.brokerage.defaultMarginPct));
+  const floor = deskFloor(w, c, load, margin);
+  const declines = orderDeclines(w, c, load);
+  const ifNot = o && o.kind === "broker" ? (ownFirst ? BROKERAGE.ifNotOwn(passedFrom!.name) : declines ? BROKERAGE.ifNotDeclineFloor : BROKERAGE.ifNotPost(pct(o.marginPct))) : load.hold!.declinable ? BROKERAGE.ifNotDecline : BROKERAGE.ifNotPost(pct(w.cfg.brokerage.defaultMarginPct));
   // S2: Tender is greyed with the reason when the carrier can't take it now; the offer-first order says when it would skip.
   const cant = partner && !passed ? carrierCantTake(w, partner, load) : null;
   const skips = ownFirst && !ownFirstFinds(w, passedFrom!, load);
   const act = async (a: Parameters<typeof order>[0], ok: string) => {
     const r = await order(a, ok, "brokerage");
     if (!r.ok) setNote(r.reason);
+  };
+  // A refusal names the margin it was asked at, so it goes once the margin moves.
+  const slide = (m: number) => {
+    setMargin(m);
+    setNote(null);
   };
   const left = load.hold!.until - w.t;
   return (
@@ -797,10 +811,14 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
         <TenderSheet load={load} carrier={partner} onDone={() => setTendering(false)} />
       ) : (
         <>
-          <Rail shipPerMi={t.shipPerMi} askPerMi={t.askPerMi} postPerMi={t.postPerMi} maxPct={maxPct} marginPct={margin} onMargin={setMargin} loss={t.fd < 0} />
-          {t.postPerMi < t.askPerMi - 0.005 ? <p class="small warn">{DESK.under}</p> : null}
+          <Rail shipPerMi={t.shipPerMi} askPerMi={t.askPerMi} postPerMi={t.postPerMi} maxPct={maxPct} marginPct={margin} onMargin={slide} loss={t.fd < 0} floorPerMi={floor?.floor} low={floor?.under} />
+          {floor?.under ? (
+            <p class="small bad underfloor">{floor.whole ? DESK.underFloorWhole(rate(floor.floor), floor.refused, load.hold!.declinable) : DESK.underFloor(rate(floor.floor), floor.clears ? pct(floor.clears) : null, floor.refused)}</p>
+          ) : t.postPerMi < t.askPerMi - 0.005 ? (
+            <p class="small warn">{DESK.under}</p>
+          ) : null}
           <div class="row btacts">
-            <Btn act="post_tender" sm primary help="broker.post" onClick={() => void act({ type: "post_tender", loadId: load.id, marginPct: margin }, BROKERAGE.postIt)}>
+            <Btn act="post_tender" sm primary help="broker.post" helpArg={floor?.under && floor.refused ? rate(floor.floor) : null} onClick={() => void act({ type: "post_tender", loadId: load.id, marginPct: margin }, BROKERAGE.postIt)}>
               {DESK.postAt(pct(margin))}
             </Btn>
             {partner && !passed ? (
@@ -823,7 +841,7 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
           {BROKERAGE.boardFee(fd(t.feeFd))} · {DESK.fallOff(fd(fallOffOf(w, load)))}
         </p>
         <p class="muted small">{ifNot}</p>
-        {skips ? <p class="muted small">{BROKERAGE.ownFirstSkips(passedFrom!.name, TRAILER_NAME[load.equipment].toLowerCase(), w.net.hubs[load.origin]!.name)}</p> : null}
+        {skips ? <p class="muted small">{(declines ? BROKERAGE.ownFirstSkipsFloor : BROKERAGE.ownFirstSkips)(passedFrom!.name, TRAILER_NAME[load.equipment].toLowerCase(), w.net.hubs[load.origin]!.name)}</p> : null}
       </details>
       {note ? <p class="bad small">{note}</p> : null}
     </div>

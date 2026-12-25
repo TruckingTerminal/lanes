@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { standInsSaid } from "../../../copy.js";
+import { lostFreightLifts } from "../../../rateset.js";
 import { article, fromZero, h2, h3, inLanes, julia, link, list, p, table, term } from "../../kit.js";
 
 /** K2: Intel: what every company can see of every other, the list, a company's page, and where loads went unhauled. */
@@ -8,6 +9,7 @@ export default (cfg: EconomyConfig) => {
   const windows = cfg.windows.enabled;
   const seasons = cfg.seasonClose.enabled;
   const om = cfg.freight.openMap;
+  const lostLifts = lostFreightLifts(cfg);
 
   const who = humansOnly
     ? `In the shared world every company on the list is another player's: the game runs none there, so every row carries the Player chip. In a test world the list is you and the ${standInsSaid(cfg, "stand-in carriers")}, marked AI.`
@@ -74,7 +76,7 @@ export default (cfg: EconomyConfig) => {
         ? [
             h2("Lost loads this week", "lost-loads"),
             p(
-              `A fold on Intel lists the cities where the game's shippers lost the most loads this week: loads nobody booked before their pickup closed. Beside each, how much that has lifted the rates the shippers there post next. Freight that went unhauled is freight a carrier could have had; ${link("how-rates-are-set", "How rates are set")} explains the lift.`,
+              `A fold on Intel lists the cities where the game's shippers lost the most loads this week: loads nobody booked before their pickup closed. ${lostLifts ? `Beside each, how much that has lifted the rates the shippers there post next. Freight that went unhauled is freight a carrier could have had; ${link("how-rates-are-set", "How rates are set")} explains the lift.` : `Freight that went unhauled is freight a carrier could have had. It doesn't lift what's posted there next: a lost load stops counting once it's gone, and pay follows the loads waiting and the trucks free near the city right now (${link("how-rates-are-set", "How rates are set")}).`}`,
             ),
             ...(om.enabled ? [p(`Only open cities post freight, so only open cities appear. ${link("the-map-opens-city-by-city", "The map opens city by city")}.`)] : []),
           ]
@@ -88,7 +90,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>Check a broker before you haul for it.</b> Credit band, bonded or not, and how long its authority has stood.`,
         `<b>Check what shippers and brokers see of you.</b> A safety alert or a surcharge shows on your page to everyone.`,
-        `<b>Watch the lost-loads fold.</b> A city losing freight is a city where carriers are short, and rates are on the way up.`,
+        `<b>Watch the lost-loads fold.</b> A city losing freight is a city where carriers are short${lostLifts || !windows ? ", and rates are on the way up" : `. The loads already gone don't lift its rates, so read what's waiting there now before you send a truck`}.`,
         `<b>Size up a market's competition.</b> Filter to a hub to see who's based there and how big they are.`,
       ]),
       h2("Common mistakes"),

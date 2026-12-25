@@ -68,6 +68,8 @@ export const WINDOWS = withGrammar({
   brokerageClosing: (from: string, to: string, closes: string, fd: string) => `Your ${from} → ${to} load has no carrier, and its pickup closes at ${closes}. If no carrier takes it by then, it's lost and you pay a ${fd} FD fall-off charge.`,
   brokerageLost: (closes: string, fd: string) => `Lost: no carrier took it by ${closes}. You paid a ${fd} FD fall-off charge.`,
   shipperUnsold: (from: string, to: string, fd: string) => `Not hauled: ${from} → ${to}. Your goods went unsold (${fd} FD of goods).`,
+  /** The fold's help line's end (help "intel.lost"): whether lost loads lift the rates posted there next (rateset.ts lostFreightLifts). */
+  hubLostHelp: (lifts: boolean) => (lifts ? ", and how that nudged the rates there." : ". Once gone they stop counting: pay follows the loads and the trucks there now."),
   hubLost: (hub: string, n: number, rateUp: string | null) => `${hub} lost ${n} ${n === 1 ? "load" : "loads"} this week${rateUp ? `; rates there are up ${rateUp}` : ""}.`,
   hubLostTitle: "Lost loads this week",
   monthClaims: "Claims",

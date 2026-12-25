@@ -199,8 +199,16 @@ export const HELP_OFFICE = {
   "broker.warnMoney": "Opens Money, where the brokerage's cash and bond are, to sort this out.",
   "broker.warnClosing": "Brings that load into view on the board, so you can act before its window shuts.",
   "broker.warnDecline": "Declines this offer: no truck near would take it at its posting. It goes back to the shipper.",
-  "broker.rail": "Slide to set your margin on this load. Leftward pays the carrier more and keeps less; the white tick is what trucks ask.",
-  "broker.post": "Posts this load to the board at the margin shown. Carriers bid on it in the next round.",
+  // `floor`: the lane's floor's mark on the rail (copy-broker.ts railFloor), while the desk shows one.
+  "broker.rail": (floor: string) =>
+    floor
+      ? `Slide to set your margin on this load. Rightward pays the carrier more; the white tick is what trucks ask, ${floor}.`
+      : "Slide to set your margin on this load. Rightward pays the carrier more and keeps less; the white tick is what trucks ask.",
+  // `floor`: the lane's floor a mile, where a post at this margin is refused for paying under it.
+  "broker.post": (floor: string) =>
+    floor
+      ? `Under the lane's floor of ${floor}/mi at this margin, so the post is turned back. Press it and I'll say what helps.`
+      : "Posts this load to the board at the margin shown. Carriers bid on it in the next round.",
   "broker.decline": "Declines this offer. It goes back to the shipper and leaves your desk.",
   "broker.details": "Opens the details: the board's fee, what a lost load would cost, and what happens if you do nothing.",
   "broker.tenderRate": "Slide to set what your carrier is paid per mile, inside the lane's allowed band. Your margin moves with it.",

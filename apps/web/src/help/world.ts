@@ -217,7 +217,8 @@ export const HELP_WORLD = {
   "guide.see": "Opens that page of the guide, right here. One thing leads to another.",
 
   // --- Intel and a company's page (ui/panels/Intel.tsx) -------------------------------------------------------------
-  "intel.lost": "Where loads sat until nobody took them, city by city, and how that nudged the rates there.",
+  // `then`: what lost loads do to the rates there (copy-windows.ts hubLostHelp, by windows.lostMemoryWeight).
+  "intel.lost": (then: string) => `Where loads sat until nobody took them, city by city${then || "."}`,
   "intel.econ": "The world's public monthly report: rates, loads and costs, all companies together. No one's secrets.",
   "intel.howOthers": "Shows your own company as everyone else sees it: the page they get when they tap your name.",
   "intel.open": (co: string) => `Opens ${co}'s page: who they are, what they run and how they're doing.`,

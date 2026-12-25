@@ -1,3 +1,4 @@
+import { lostFreightLifts } from "../../../rateset.js";
 import { ask, go, lesson, right, say, show, worked, wrong } from "../../kit.js";
 
 /**
@@ -31,7 +32,7 @@ export const INTEL_AND_YOUR_PAGE = lesson({
       mood: "point",
     }),
     say("Money shows only as last month's record: what came in, the loads and the share on time. A company whose first month hasn't closed has none yet. Before you haul for a broker, its page gives its credit band, whether it's bonded (money staked to back its payments) and how long it has held its authority, its licence to trade."),
-    show("intel.lost", "Lost loads lists the cities where shippers lost the most loads this week: loads nobody booked before their pickup closed, and how much that lifted the rates posted there next. A city losing freight is a city short of trucks.", {
+    show("intel.lost", (x) => `Lost loads lists the cities where shippers lost the most loads this week: loads nobody booked before their pickup closed${lostFreightLifts(x.cfg) ? ", and how much that lifted the rates posted there next" : ""}. A city losing freight is a city short of trucks.${lostFreightLifts(x.cfg) ? "" : " It pays by what's waiting there now, though; loads already gone stop counting."}`, {
       open: go.to("intel.lost"),
       notHere: "This would be Intel's Lost loads: the cities where loads sat until nobody took them. There are none lately, or Intel isn't open yet: it opens once your first load is booked or bid on.",
     }),

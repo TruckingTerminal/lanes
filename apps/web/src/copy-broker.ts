@@ -41,6 +41,18 @@ export const DESK = withGrammar({
   ask: (rate: string) => `Trucks ask ~${rate}`,
   yours: (rate: string) => `You pay ${rate}`,
   ship: (rate: string) => `Shipper ${rate}`,
+  // The lane's floor on a tender (brokerdesk.ts deskFloor; brokerage.playerCarrierFloor): the figure beside the rate, and
+  // the line under the rail where the post would pay under it. `refused`: a post by hand there is refused
+  // (brokerage.refusePostUnderFloor). `clears`: the widest whole-percent margin that clears it, null for none at all.
+  floor: (rate: string) => `Lane's floor ${rate}`,
+  railFloor: "the red one the lane's floor",
+  underFloor: (floor: string, clears: string | null, refused: boolean) =>
+    `At this margin it pays under the lane's floor of ${floor}/mi, so ${refused ? "it can't be posted yet" : "no other player's carrier may take it"}. ${clears === null ? "Only no margin at all clears it." : `A margin of ${clears} or less clears it.`}`,
+  underFloorWhole: (floor: string, refused: boolean, declinable: boolean) => {
+    const head = `Even at no margin it's under the lane's floor of ${floor}/mi`;
+    if (declinable) return refused ? `${head}, so it can't be posted. Decline it, and it goes on as the shipper's own.` : `${head}, so no other player's carrier may take it. Better to decline it.`;
+    return refused ? `${head}. Your carrier passed it, so it can't be declined: it posts when the hold ends.` : `${head}: no other player's carrier may take it, and a passed load can't be declined.`;
+  },
   near: (n: number) => (n === 0 ? "No truck free near the pickup" : `${n} trucks free near the pickup`),
   decideIn: (h: string) => `Decide in ${h}`,
   lostIn: (h: string) => `Lost in ${h}`,

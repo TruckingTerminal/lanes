@@ -6,6 +6,7 @@ import { FIXES } from "./copy-fixes.js";
 import { PENDING } from "./copy-pending.js";
 import { fdFull, hhmm, pct, shortDate, weekday } from "./format.js";
 import { deliveryEtaMin, etaMin } from "./rolling.js";
+import { lostFreightLifts } from "./rateset.js";
 import { claimCosts, releaseStanding } from "./standingui.js";
 
 /**
@@ -472,12 +473,14 @@ export function claimCause(w: World, ref: string, fd: number): string | null {
 /**
  * The market's lost loads by hub over the trailing week (§5, the 11-09 line on Intel): the NPC shippers' loads lost at
  * their close (windows.ts lostShare, the hub's tally), with how far the lost-load memory lifts its rates (memoryLift,
- * the mean over the three trailers). The most lost first.
+ * the mean over the three trailers), none where lost freight doesn't count (rateset.ts lostFreightLifts). The most lost
+ * first.
  */
 export function hubLosses(w: World, top = 5): { hub: number; lost: number; liftPct: string | null }[] {
   if (!windowsOn(w)) return [];
+  const lifts = lostFreightLifts(w.cfg);
   const out = w.net.hubs.map((_, hub) => {
-    const lift = (["van", "reefer", "flatbed"] as const).reduce((s, eq) => s + memoryLift(w, hub, eq), 0) / 3 - 1;
+    const lift = !lifts ? 0 : (["van", "reefer", "flatbed"] as const).reduce((s, eq) => s + memoryLift(w, hub, eq), 0) / 3 - 1;
     return { hub, lost: lostShare(w, npcKey(hub)).lost, liftPct: lift >= 0.005 ? `${Math.round(lift * 100)}%` : null };
   });
   return out.filter((x) => x.lost > 0).sort((a, b) => b.lost - a.lost || a.hub - b.hub).slice(0, top);

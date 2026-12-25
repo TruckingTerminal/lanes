@@ -7,6 +7,7 @@ import { type GuidePage, h, n, p, pct, pctx, see, table, ul } from "./util.js";
 import { PENDING } from "../copy-pending.js";
 import { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../demandwords.js";
 import { produceCalendar } from "../produceseasons.js";
+import { lostFreightLifts } from "../rateset.js";
 
 const S = "The market";
 
@@ -173,7 +174,7 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
           `Bids clear best score first. A truck wins at most one load a round, and a load goes to one truck.`,
           cfg.board.refuseOverCeiling ? PENDING.guideCeilingRefused : `A bid above the ceiling, up to ${cfg.board.overCeilingMax} times it, wins only if nobody bids within the ceiling, cheapest first: in a hot market the poster pays over its ceiling rather than leave the load.`,
           cfg.windows.enabled
-            ? `A load nobody takes keeps its price while its pickup is more than ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days off. In those last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days its book-now rises as the pickup window closes, and its ceiling with it (a player's posted load keeps its price). A load still untaken when its pickup closes is lost, never reposted (${see("hours", "delivery windows")}). NPC freight lost in a market lifts the rates posted there next.`
+            ? `A load nobody takes keeps its price while its pickup is more than ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days off. In those last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days its book-now rises as the pickup window closes, and its ceiling with it (a player's posted load keeps its price). A load still untaken when its pickup closes is lost, never reposted (${see("hours", "delivery windows")}). ${lostFreightLifts(cfg) ? "NPC freight lost in a market lifts the rates posted there next." : "Once it's gone it stops counting: the rates posted there next follow the loads waiting and the trucks free nearby."}`
             : `A load nobody takes rolls to the next round with its ceiling up ${pct(b.rolloverCeilingStep)} and its appointment moved back a round. Nobody but a carrier ever hauls it: it rolls until a truck takes it or, after ${b.giveUpAfterRounds} rounds, the shipper gives up and the freight is lost. Open loads piling up where trucks are scarce lift that market's load-to-truck ratio, and so every new rate posted there.`,
         ]) +
         h("Bidding by hand") +

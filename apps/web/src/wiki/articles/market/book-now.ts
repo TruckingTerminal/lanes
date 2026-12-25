@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { lostFreightLifts } from "../../../rateset.js";
 import { article, clock, enginePay, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** M2: Book now: how the posted price is set, how it climbs, and when to take it. */
@@ -47,7 +48,7 @@ export default (cfg: EconomyConfig) => {
             cfg.population.humansOnly.enabled
               ? p(`One limit on the climb: a load a player or a player's brokerage posts keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.`)
               : p(`Two limits on the climb. A broker pays the raise from its own margin, so it lifts its ceiling only as far as hauling the load still beats losing it. And a load a player posts keeps the price its owner set; only computer-run posters walk.`),
-            p(`A load still untaken when its pickup closes is lost for good, never reposted. When a shipper's freight goes unhauled in a market, the rates posted there next go up.`),
+            p(`A load still untaken when its pickup closes is lost for good, never reposted. ${lostFreightLifts(cfg) ? `When a shipper's freight goes unhauled in a market, the rates posted there next go up.` : `It stops counting then, too: the rates posted there next follow the loads waiting and the trucks free near the city, not the load that's gone.`}`),
           ]
         : []),
       // With population.humansOnly every brokerage is a player's (game.ts openingPopulation), which sets its own price; the

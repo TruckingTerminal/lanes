@@ -4,8 +4,10 @@ import { COMPANY, RIVALS } from "../../../copy-rivals.js";
 import { FIXES } from "../../../copy-fixes.js";
 import { OFFICE } from "../../../copy-office.js";
 import { STAFF } from "../../../copy-staff.js";
+import { WINDOWS } from "../../../copy-windows.js";
 import { STANDING_UX } from "../../../copy-standing.js";
 import { TIER_NAME } from "../../../format.js";
+import { lostFreightLifts } from "../../../rateset.js";
 import { article, fd, h2, h3, inLanes, julia, link, list, num, p, table, type Html } from "../../kit.js";
 import { controls, lineOf, said, screenFirst, screenIntro, ui } from "../../w6b-shared.js";
 
@@ -108,7 +110,7 @@ export default (cfg: EconomyConfig) => {
         [ui(INTEL.theirLoads), "intel.theirLoads", "the company"],
         [`${said("Same owner as", "copy.ts")} and the other company`, "intel.partner", "the other company"],
         [ui(INTEL.pastSeasons), "intel.past"],
-        [`${said("Lost loads this week", "copy-rivals.ts")}, with the market and how many`, "intel.lost"],
+        [`${said("Lost loads this week", "copy-rivals.ts")}, with the market and how many`, "intel.lost", WINDOWS.hubLostHelp(lostFreightLifts(cfg))],
         [ui(RIVALS.econFold), "intel.econ"],
       ]),
       h2("Standing"),

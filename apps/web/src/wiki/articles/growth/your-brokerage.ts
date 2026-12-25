@@ -57,6 +57,10 @@ export default (cfg: EconomyConfig) => {
       : `A player's carrier never takes a load another player's brokerage posted for less than the lane's floor: ${pct(bandLo)} of the lane's recent market rate.`
     : "";
 
+  // brokerage.refusePostUnderFloor (it reads playerCarrierFloor's floor): a post by hand under the lane's floor is refused,
+  // and the standing order declines a tender whose shipper's whole rate is under it (brokerage.ts postHeld, holdsAtEnd).
+  const refuseUnder = k.playerCarrierFloor === true && k.refusePostUnderFloor === true;
+
   return article({
     id: "your-brokerage",
     section: "growth",
@@ -133,12 +137,12 @@ export default (cfg: EconomyConfig) => {
         `A tender picked for your brokerage doesn't go straight to the board. It waits for you for ${hours(tenderH)}, on the Book under "Offered to you", with what the shipper pays and what you'd post it at. You have three choices:`,
       ),
       list([
-        `<b>Post it</b> to the board, at your margin. The load's ${term("ceiling", "ceiling")}, the most any carrier is paid, is the shipper's rate less your margin. You can post at a thinner margin than the one you were picked at, never a fatter one.`,
+        `<b>Post it</b> to the board, at your margin. The load's ${term("ceiling", "ceiling")}, the most any carrier is paid, is the shipper's rate less your margin. You can post at a thinner margin than the one you were picked at, never a fatter one.${refuseUnder ? ` A post that would pay under the lane's floor, ${pct(bandLo)} of the lane's recent market rate, is refused, because no other player's carrier may take a load there. The card shows the floor beside your pay and marks a margin that falls under it, and a refusal says why and what you can do: a lower margin where one clears the floor, or, where none does, declining a tender that can be declined.` : ""}`,
         `<b>Offer it to your own carrier</b>, at a pay inside the lane's band (below).`,
         `<b>Decline it.</b> It goes to the open board as the shipper's own freight.`,
       ]),
       p(
-        `If you don't decide in time, your ${term("standing-orders", "standing order")} does: it posts at its margin, or offers the load to your carrier first if you've told it to and one of your trucks with the right trailer stands idle and crewed at the pickup city.`,
+        `If you don't decide in time, your ${term("standing-orders", "standing order")} does: ${refuseUnder ? `it posts at its margin, or, where the shipper's whole rate is under the lane's floor, declines the tender. A load your carrier passed can't be declined, so that one posts. Before either, it offers the load to your carrier` : `it posts at its margin, or offers the load to your carrier first`} if you've told it to and one of your trucks with the right trailer stands idle and crewed at the pickup city.`,
       ),
       h2("On the board"),
       p(`${haulers} Your vetting decides which:`),

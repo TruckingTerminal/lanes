@@ -1,4 +1,4 @@
-import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, vettingBlock, type Company, type Load, type World } from "@lanes/engine";
+import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, postFloor, vettingBlock, type Company, type Load, type World } from "@lanes/engine";
 import { afterHour, keepNote } from "./books.js";
 import { clearsNearSource } from "./board.js";
 
@@ -181,6 +181,44 @@ export function ticketOf(w: World, l: Load, marginPct?: number): { shipFd: numbe
   const postPerMi = marginPct !== undefined ? l.shipperRate * (1 - marginPct) : l.ceiling;
   const feeFd = w.cfg.board.posterFeePct * shipFd;
   return { shipFd, shipPerMi: l.shipperRate, askPerMi: clearsNearSource(w, l).rate, postPerMi, feeFd, fd: shipFd - postPerMi * l.miles - feeFd };
+}
+
+/** A tender on the desk against the lane's floor (deskFloor). */
+export interface DeskFloor {
+  /** The lane's floor a mile, to the cent. */
+  floor: number;
+  /** The post at this margin pays under it. */
+  under: boolean;
+  /** Even the shipper's whole rate is under it, so no margin clears it. */
+  whole: boolean;
+  /** Where only the margin is too wide: the widest whole percent that clears it, as a share; else null. */
+  clears: number | null;
+  /** The engine refuses a post by hand under it (brokerage.refusePostUnderFloor). */
+  refused: boolean;
+}
+
+/**
+ * The lane's floor on a tender the brokerage is offered or holds, for a post at `marginPct` (the engine's own reader,
+ * brokerage.ts postFloor): the least another player's carrier may be paid on it. Null with brokerage.playerCarrierFloor off.
+ */
+export function deskFloor(w: World, b: Company, l: Load, marginPct: number): DeskFloor | null {
+  const at = (m: number) => postFloor(w, b, l, l.shipperRate * (1 - m));
+  const now = at(marginPct);
+  if (!now) return null;
+  const whole = at(0)!.under;
+  let clears: number | null = null;
+  if (now.under && !whole) for (let p = Math.floor(marginPct * 100 + 1e-9); clears === null && p >= 0; p--) if (!at(p / 100)!.under) clears = p / 100;
+  return { floor: now.floor, under: now.under, whole, clears, refused: w.cfg.brokerage.refusePostUnderFloor === true };
+}
+
+/**
+ * Whether the standing order would decline this tender at the end of its hold, its shipper's whole rate being under the
+ * lane's floor as it stands (brokerage.ts holdsAtEnd, brokerage.refusePostUnderFloor). A load the carrier passed posts.
+ */
+export function orderDeclines(w: World, b: Company, l: Load): boolean {
+  if (l.hold?.declinable !== true || !b.orders.some((o) => o.kind === "broker")) return false;
+  const f = deskFloor(w, b, l, 0);
+  return f !== null && f.refused && f.whole;
 }
 
 /**

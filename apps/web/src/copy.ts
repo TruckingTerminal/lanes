@@ -1717,6 +1717,8 @@ export const BROKERAGE = {
   ifNotOwn: (carrier: string) => `If you don't decide: your standing order offers it to ${carrier} first.`,
   // Page batch P84, item A13: a declined or lapsed tender goes on the open board as the shipper's own load (brokerage.ts declineHeld).
   ifNotDecline: "If you don't decide: it goes on the open board as the shipper's own load.",
+  // The standing order at the hold's end, where the shipper's whole rate is under the lane's floor (brokerdesk.ts orderDeclines).
+  ifNotDeclineFloor: "If you don't decide: your standing order declines it while the shipper's whole rate is under the lane's floor. It goes on the open board as the shipper's own load.",
   fromChip: (carrier: string) => `Passed by ${carrier}`,
   ownFirst: (carrier: string) => `Offer to ${carrier} first`,
   posted: (rate: string, hh: string, wait: string) => `Posted at ${rate}/mi · clears ${hh} · in ${wait}`,
@@ -1842,6 +1844,7 @@ export const BROKERAGE = {
   refuseNoTruck: (carrier: string) => `${carrier} has no free truck in reach of the pickup.`,
   /** The writer's (brokerage-strings.md), after QA's hold replay; ownFirstSkips names what the order's rule checks, a truck at the pickup's hub. */
   ownFirstSkips: (carrier: string, trailer: string, hub: string) => `${carrier} has no free ${trailer} at ${hub}, so your standing order would post it.`,
+  ownFirstSkipsFloor: (carrier: string, trailer: string, hub: string) => `${carrier} has no free ${trailer} at ${hub}, and the shipper's whole rate is under the lane's floor, so your standing order would decline it.`,
   ownFirstRate: (carrier: string) => `It goes to ${carrier} at your posting rate, within the lane's band. ${carrier} may still decline.`,
   saved: "Standing order saved.",
   licenceFromIt: (licence: string) => `Licence · ${licence} FD · paid out of the amount you move`,

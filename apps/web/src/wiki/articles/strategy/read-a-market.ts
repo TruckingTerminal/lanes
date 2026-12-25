@@ -1,11 +1,13 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { mapTrucksSaid } from "../../../copy.js";
+import { baselineFollows, lostFreightLifts, ratioEnd } from "../../../rateset.js";
 import { article, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, steps, table, term } from "../../kit.js";
 
 /**
  * S2: reading a market. The ratio (freight.ts step 2: loads over trucks within map.nearbyRadiusMi, by trailer, the trucks
- * a background count npc.trucksPerHubWeight × hub weight × trailer share plus the idle trucks not priced out, at
+ * a background count npc.trucksPerHubWeight × hub weight × trailer share, scaled with the freight posted under
+ * freight.followTrucks.capacityFollows, plus the idle trucks not priced out, at
  * truckWeight with freight.workingTrucks; clamped to rates.ratioClamp, its top windows.ratioClampTop with windows on), the
  * rate it gives (ratio ^ the exponent), Book now's opening (bookNow.openAtRatio), the reload odds and the rate into a
  * destination (reloadOdds, reloadFactor), the season (demand.ts seasonality), local-first (contracts.ts localShare), who
@@ -15,6 +17,8 @@ import { article, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct,
 export default (cfg: EconomyConfig) => {
   const radius = cfg.map.nearbyRadiusMi;
   const win = cfg.windows?.enabled === true;
+  const lostLifts = lostFreightLifts(cfg);
+  const baseMoves = baselineFollows(cfg);
   const exp = win ? cfg.windows!.ratioExponent : cfg.rates.ratioExponent;
   const lo = cfg.rates.ratioClamp[0];
   const top = win ? (cfg.windows!.ratioClampTop ?? cfg.rates.ratioClamp[1]) : cfg.rates.ratioClamp[1];
@@ -56,10 +60,10 @@ export default (cfg: EconomyConfig) => {
       h2("Loads for each truck", "the-ratio"),
       p(`For each city and each kind of trailer, LANES counts the loads and the trucks within ${mi(radius)} and divides one by the other.`),
       list([
-        `<b>Loads</b>: the freight posted this round, the open loads ready today${win ? `, and the freight lately lost there because no truck came, which keeps a short market reading short` : ""}.`,
-        `<b>Trucks</b>: a steady background count sized to the city, plus every idle truck there${wt.enabled ? `, each counted by its work: a truck with a load in hand counts in full, any other by its loaded miles in the last ${num(wt.days)} days against ${mi(wt.barMiles)}` : ""}. A truck that passed over every load in reach because none paid it isn't counted: it isn't really available at today's rates.`,
+        `<b>Loads</b>: the freight posted this round${lostLifts ? `, the open loads ready today, and the freight lately lost there because no truck came, which keeps a short market reading short` : win ? ` and the open loads ready today` : `, the open loads ready today`}.${win && !lostLifts ? ` A load lost because no truck came stops counting once it's gone.` : ""}`,
+        `<b>Trucks</b>: ${baseMoves ? "a background count sized to the city and scaled with the freight the trucks at work bring" : "a steady background count sized to the city"}, plus every idle truck there${wt.enabled ? `, each counted by its work: a truck with a load in hand counts in full, any other by its loaded miles in the last ${num(wt.days)} days against ${mi(wt.barMiles)}` : ""}. A truck that passed over every load in reach because none paid it isn't counted: it isn't really available at today's rates.`,
       ]),
-      p(`The ratio is held between ${num(lo, 1)} and ${num(top, 0)}. It moves the posted rates by the ratio to the power ${num(exp, 2)}, so doubling the ratio lifts rates by about ${pct(Math.pow(2, exp) - 1)}, not double. It also sets where Book now opens, and how many loads the city's shippers hold back for local carriers first.`),
+      p(`The ratio is held between ${ratioEnd(lo)} and ${ratioEnd(top)}. It moves the posted rates by the ratio to the power ${num(exp, 2)}, so doubling the ratio lifts rates by about ${pct(Math.pow(2, exp) - 1)}, not double. It also sets where Book now opens, and how many loads the city's shippers hold back for local carriers first.`),
       table(
         ["Loads a truck", "Rate against a balanced market", "Book now opens at, of the reference rate", "Held for local carriers first"],
         rows,
@@ -97,7 +101,7 @@ export default (cfg: EconomyConfig) => {
         ? p(`In a world of people's companies the freight comes from the shippers the game runs, posted straight on the board${cfg.freight.npcBrokerOnlyShare > 0 ? `, or tendered first to a person's brokerage where one takes it` : ""}, and from facilities people own. Every truck counted against it is a person's${cfg.population.humansOnly.standIns > 0 ? ` (or, in a test world, a stand-in's)` : ""}.`)
         : p(`The freight comes from the shippers the game runs, from facilities people own, and from brokers. About ${pct(cfg.freight.npcBrokerOnlyShare)} of the shippers' loads go first to a broker's desk, and appear on the board under the broker's name.`),
       ft.enabled
-        ? p(`How much freight the shippers post follows the trucks at work in the world. The target is ${num(ft.perTruckDay, 1)} loads a day for each truck counted, swung ${pct(ft.cycleAmp)} either way over a ${num(ft.cycleDays)}-day cycle but never past ${num(ft.band[1], 2)}, so it runs from ${num(ftLo, 2)} to ${num(ftHi, 2)}. The shippers move toward it slowly, by roughly ${pct(ft.growthCapPerMonth)} a month at most, and however few trucks there are, they post at least about ${num(ft.minLoadsDay)} loads a day across the open cities before the seasons. More trucks working means more freight, but not at once.`)
+        ? p(`How much freight the shippers post follows the trucks at work in the world. The target is ${num(ft.perTruckDay, 1)} loads a day for each truck counted, swung ${pct(ft.cycleAmp)} either way over a ${num(ft.cycleDays)}-day cycle but never past ${num(ft.band[1], 2)}, so it runs from ${num(ftLo, 2)} to ${num(ftHi, 2)}. The shippers move toward it slowly, by roughly ${pct(ft.growthCapPerMonth)} a month at most, and however few trucks there are, they post at least about ${num(ft.minLoadsDay)} loads a day across the open cities before the seasons. More trucks working means more freight, but not at once.${baseMoves ? ` The background count of trucks moves with it, so freight that grows this way doesn't lift a city's rates by itself; the cycle's swing still does.` : ""}`)
         : "",
       om.enabled
         ? p(`Not every city is open. The world opens with ${om.start.length} cities, ${om.start.map((id) => hubs.find((h) => h.id === id)?.name ?? id).join(", ")}; a closed city posts no shipper freight, receives none, and takes no new company. When the open cities average more than ${mapTrucksSaid(cfg, "trucks at work")} over ${num(om.windowDays)} days, the nearest closed city by road opens, and its loads arrive at once.`)

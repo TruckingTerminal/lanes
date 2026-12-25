@@ -928,6 +928,8 @@ html[data-motion="full"] .rankroad .rankrow { animation: cock-in 200ms var(--eas
 .brail.loss .brailmargin { background: var(--accent-danger); }
 .brailship { position: absolute; top: 6px; left: calc(var(--s) * 100%); width: 2px; height: 16px; margin-left: -1px; background: var(--text-secondary); }
 .brailask { position: absolute; top: 3px; left: calc(var(--a) * 100%); width: 3px; height: 22px; margin-left: -1px; border-radius: 1px; background: var(--text-primary); }
+.brailbelow { position: absolute; left: -11px; width: calc(var(--f) * 100% + 11px); top: 12px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent-danger) 55%, transparent); }
+.brailfloor { position: absolute; top: 5px; left: calc(var(--f) * 100%); width: 3px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--accent-danger); }
 .brailpin { position: absolute; top: 6px; left: calc(var(--p) * 100%); width: 16px; height: 16px; margin-left: -8px; border: 2px solid var(--bg-panel); border-radius: 50%; background: var(--accent); }
 .brail.under .brailpin { background: var(--accent-warn); }
 .brail input[type="range"] { position: absolute; top: -8px; left: calc(var(--l) * 100% - 11px); width: calc((var(--s) - var(--l)) * 100% + 22px); height: 44px; margin: 0; padding: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-y; }
@@ -937,10 +939,15 @@ html[data-motion="full"] .rankroad .rankrow { animation: cock-in 200ms var(--eas
 .brail input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 3px solid var(--bg-panel); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .brail.under input[type="range"]::-webkit-slider-thumb { background: var(--accent-warn); box-shadow: 0 0 0 2px var(--accent-warn); }
 .brail.under input[type="range"]::-moz-range-thumb { background: var(--accent-warn); box-shadow: 0 0 0 2px var(--accent-warn); }
+.brail.low input[type="range"]::-webkit-slider-thumb { background: var(--accent-danger); box-shadow: 0 0 0 2px var(--accent-danger); }
+.brail.low input[type="range"]::-moz-range-thumb { background: var(--accent-danger); box-shadow: 0 0 0 2px var(--accent-danger); }
 .brailkey { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-mono); font-size: 11px; }
 .brailkey > :first-child { color: var(--accent); }
 .brailkey > :last-child { text-align: right; }
 .brail.under .brailkey > :first-child, .brailkey.under > :first-child { color: var(--accent-warn); }
+.brailkey.four { flex-wrap: wrap; gap: 2px 8px; }
+.brailkey .floorat { color: var(--text-secondary); }
+.brail.low .brailkey > :first-child, .brail.low .brailkey .floorat { color: var(--accent-danger); }
 .bchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .bchip { display: grid; justify-items: center; gap: 1px; min-width: 64px; padding: 5px 8px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--bg-input); }
 .bchip b { font-size: 14px; }

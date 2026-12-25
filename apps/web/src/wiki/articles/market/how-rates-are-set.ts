@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { mapTrucksSaid, standInsSaid } from "../../../copy.js";
+import { baselineFollows, lostFreightLifts, ratioEnd } from "../../../rateset.js";
 import { article, bars, enginePay, example, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, term } from "../../kit.js";
 
 /** M8: How rates are set: the reference rate and everything that moves it. Engine: freight.ts generateRoundFreight. */
@@ -16,6 +17,10 @@ export default (cfg: EconomyConfig) => {
   const openMap = f.openMap?.enabled === true;
   const working = f.workingTrucks?.enabled === true;
   const follow = f.followTrucks?.enabled === true;
+  // Whether lost freight still counts in the ratio (windows.lostMemoryWeight), and whether the baseline of trucks moves
+  // with the freight posted (freight.followTrucks.capacityFollows).
+  const lostLifts = lostFreightLifts(cfg);
+  const baseMoves = baselineFollows(cfg);
 
   // The worked example's lane and market: illustrations, not game figures.
   const miles = 500;
@@ -101,8 +106,8 @@ export default (cfg: EconomyConfig) => {
       ]),
       julia(`Notice what's missing: your costs. The market doesn't care what your truck burns. It pays what freight is worth today, and your job is to know whether that's enough.`),
       h2("Loads per truck: the big one"),
-      p(`For each market and each trailer type, the game counts the open loads ready to go today within ${mi(cfg.map.nearbyRadiusMi)} of it and the trucks that could take them, and divides. The trucks are a baseline every market has, sized to the market, plus the companies' trucks sitting idle there.${working ? ` An idle truck counts by how much it has worked lately: a full truck if it has a load in hand, otherwise its loaded miles over the last ${num(f.workingTrucks.days)} days against ${mi(f.workingTrucks.barMiles)}, never more than one. A truck that has stood still for a month adds nothing to the count.` : ""}`),
-      p(`${windowsOn ? `Freight that went unhauled lately counts too. A load lost at its pickup's close stays in the count as if it were still open, fading by half every ${num(win.lostMemoryHalfLifeDays)} days, so a market that has been losing freight reads as short of trucks and its next loads post higher. ` : ""}The reading is held between ${num(lo, 1)} and ${num(hi, 0)} loads a truck.`),
+      p(`For each market and each trailer type, the game counts the open loads ready to go today within ${mi(cfg.map.nearbyRadiusMi)} of it and the trucks that could take them, and divides. The trucks are a baseline every market has, sized to the market${baseMoves ? " and scaled with the freight the trucks at work bring" : ""}, plus the companies' trucks sitting idle there.${working ? ` An idle truck counts by how much it has worked lately: a full truck if it has a load in hand, otherwise its loaded miles over the last ${num(f.workingTrucks.days)} days against ${mi(f.workingTrucks.barMiles)}, never more than one. A truck that has stood still for a month adds nothing to the count.` : ""}`),
+      p(`${lostLifts ? `Freight that went unhauled lately counts too. A load lost at its pickup's close stays in the count as if it were still open, fading by half every ${num(win.lostMemoryHalfLifeDays)} days, so a market that has been losing freight reads as short of trucks and its next loads post higher. ` : windowsOn ? `A load counts only while it's on the board: one lost at its pickup's close stops counting once it's gone. Pay follows the loads waiting and the trucks free near the city right now. ` : ""}The reading is held between ${ratioEnd(lo)} and ${ratioEnd(hi)} loads a truck.`),
       p(`The rate moves with the ratio to the power ${num(ex, 2)}, so it moves less than the ratio does. Twice the loads per truck is about ${pct(2 ** ex - 1)} more on the rate, not double:`),
       bars(
         readings.map((x) => ({ label: `${num(x, 1)} loads a truck`, value: x ** ex, tone: x === 1 ? ("accent" as const) : x > 1 ? ("good" as const) : ("warn" as const), text: `×${num(x ** ex, 2)}` })),
@@ -111,7 +116,7 @@ export default (cfg: EconomyConfig) => {
       h3(humansOnly ? "Who adds trucks to the count" : "Whose trucks those are"),
       p(
         humansOnly
-          ? `Every company in the shared world is a person's. The baseline doesn't change with who's playing, so the companies' trucks in the count are all players'. In a private test world, ${standInsSaid(cfg, "one-truck stand-in carriers run by the computer")} share the map with you and count like anyone else.`
+          ? `Every company in the shared world is a person's. ${baseMoves ? "The baseline is nobody's trucks: it grows and shrinks with the freight posted for all the trucks at work, wherever they are, so" : "The baseline doesn't change with who's playing, so"} the companies' trucks in the count are all players'. In a private test world, ${standInsSaid(cfg, "one-truck stand-in carriers run by the computer")} share the map with you and count like anyone else.`
           : `The companies' trucks in the count are everyone's: yours, other players', and the carriers the computer runs. A market where a lot of trucks sit idle reads loose, whoever owns them.`,
       ),
       h2("The trailer, the season and the destination"),
@@ -149,7 +154,7 @@ export default (cfg: EconomyConfig) => {
       h2(openMap || follow ? "How much freight there is" : "Where the loads come from"),
       p(`The rate reads the ratio; the ratio reads how many loads shippers post. Each market posts by its size, its trailer mix, whether it ships more than it receives, its season and the country's freight demand (${link("booms-and-busts", "Booms and busts")}).${
         follow
-          ? ` Shippers here also post in step with the trucks at work: once a game day the game sets one national multiplier aiming at about ${num(f.followTrucks.perTruckDay, 1)} loads a day for each working truck, swung up and down by a ${num(f.followTrucks.cycleDays)}-day cycle, and moving toward that aim by at most about ${pct(followUp)} a month up or ${pct(followDown)} down. More trucks at work bring more freight, slowly.`
+          ? ` Shippers here also post in step with the trucks at work: once a game day the game sets one national multiplier aiming at about ${num(f.followTrucks.perTruckDay, 1)} loads a day for each working truck, swung up and down by a ${num(f.followTrucks.cycleDays)}-day cycle, and moving toward that aim by at most about ${pct(followUp)} a month up or ${pct(followDown)} down. More trucks at work bring more freight, slowly.${baseMoves ? " The baseline of trucks in the count grows and shrinks along with it, the cycle's swing left out, so freight that grows because more trucks are working doesn't lift rates by itself. The cycle still moves them." : ""}`
           : ""
       }${
         openMap
@@ -164,7 +169,9 @@ export default (cfg: EconomyConfig) => {
         `Rates are set where the load starts. A good lane is one out of a tight market, not one into a pretty city.`,
         `Destinations matter twice: once in the rate, and again when your truck has to find its next load there.`,
         `A market goes loose when trucks pile up there.`,
-        `A market that loses freight posts higher next time. Rates respond to unhauled loads within days.`,
+        lostLifts || !windowsOn
+          ? `A market that loses freight posts higher next time. Rates respond to unhauled loads within days.`
+          : `A market that has lost freight doesn't post higher for it. Look at the loads waiting there now and the trucks free near them: that's what sets the pay.`,
       ]),
       h2("Common mistakes"),
       list([

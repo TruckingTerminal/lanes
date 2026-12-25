@@ -20,6 +20,7 @@ import { Fig } from "../Explain.js";
 import { PENDING } from "../../copy-pending.js";
 import { EconomyReport } from "../EconomyReport.js";
 import { WINDOWS } from "../../copy-windows.js";
+import { lostFreightLifts } from "../../rateset.js";
 import { hubLosses } from "../../windowsui.js";
 import { Stamp } from "../Stamp.js";
 import { faceOf } from "./Ranks.js";
@@ -47,7 +48,7 @@ export function Intel(): JSX.Element {
       <Rivals />
       {lost.length ? (
         <details class="cockfold">
-          <summary {...help("intel.lost")}>{RIVALS.lostFold(w.net.hubs[lost[0]!.hub]!.name, lost[0]!.lost)}</summary>
+          <summary {...help("intel.lost", { arg: WINDOWS.hubLostHelp(lostFreightLifts(w.cfg)) })}>{RIVALS.lostFold(w.net.hubs[lost[0]!.hub]!.name, lost[0]!.lost)}</summary>
           {lost.map((x) => (
             <p key={x.hub} class="small">
               {WINDOWS.hubLost(w.net.hubs[x.hub]!.name, x.lost, x.liftPct)}

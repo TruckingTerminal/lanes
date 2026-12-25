@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { lostFreightLifts } from "../../../rateset.js";
 import { article, clock, days, example, fd, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, p, pct, steps, table, term, timeline } from "../../kit.js";
 
 /** Z2. A load from the order to the payment, in the real world and in LANES. */
@@ -91,7 +92,7 @@ export default (cfg: EconomyConfig) => {
                 [`Released in the last ${days(urgentDays)} before the pickup closes`, pct(win.cancelClaimShare.urgent), fd(PAY * win.cancelClaimShare.urgent)],
               ],
             ),
-            p(`Each is a mark on your record as well, and a market remembers it (${link("standing")}). A load nobody books by its pickup's close is lost: no haul, no pay, and the market where it was posted pays a little more next time, because trucks were short there.`),
+            p(`Each is a mark on your record as well, and a market remembers it (${link("standing")}). A load nobody books by its pickup's close is lost: no haul, no pay, ${lostFreightLifts(cfg) ? "and the market where it was posted pays a little more next time, because trucks were short there" : "and it stops counting. What the market pays next follows the loads still waiting and the trucks free near the city"}.`),
           ]
         : []),
       h3("Spoiled freight"),

@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { lostFreightLifts, ratioEnd } from "../../../rateset.js";
 import { article, days, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, steps, table, term } from "../../kit.js";
 
 // The page's own thresholds (not config): marketlens.ts and Rates.tsx, copy.ts SECURITY, CityPane.tsx.
@@ -55,7 +56,7 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Column", "What it says"],
         [
-          ["Loads/truck", `Last round's ${term("load-to-truck-ratio")} for the trailer. "${num(ratioTop)}+" means the top of the reading.`],
+          ["Loads/truck", `Last round's ${term("load-to-truck-ratio")} for the trailer. "${ratioEnd(ratioTop)}+" means the top of the reading.`],
           [
             "Hot, Fair, Slow",
             openMap
@@ -95,7 +96,7 @@ export default (cfg: EconomyConfig) => {
       h2("The quick read"),
       p(`Under More › Company, the Market fold is the market in six lines: the country's freight demand and its word (${link("booms-and-busts", "Booms and busts")}), yesterday's average rate, diesel, your hub's loads per truck, loads cleared yesterday against loads posted, and how many companies are being wound up. Under it, "Seasons now" names the hottest and coldest markets for each trailer against their own year. When the country's rates move sharply over a week, the feed says so.`),
       h2("Lost loads"),
-      p(`A load nobody takes before its pickup closes is lost for good; it never comes back to the board. Lost loads are a signal: a market losing freight is short of trucks.${win.enabled ? ` The game counts them too. A shipper's load lost in a market stays in that market's loads-per-truck reading as if it were still open, fading by half every ${days(win.lostMemoryHalfLifeDays)}, so the loads posted there next price higher.` : ""} "Loads left unhauled" in the report, and "Loads cleared yesterday" against loads posted under More › Company › Market, show how much freight is going begging.`),
+      p(`A load nobody takes before its pickup closes is lost for good; it never comes back to the board. Lost loads are a signal: a market losing freight is short of trucks.${lostFreightLifts(cfg) ? ` The game counts them too. A shipper's load lost in a market stays in that market's loads-per-truck reading as if it were still open, fading by half every ${days(win.lostMemoryHalfLifeDays)}, so the loads posted there next price higher.` : win.enabled ? ` The rates don't count them, though: once a load is lost it leaves the loads-per-truck reading, and what's posted there next is priced from the loads waiting and the trucks free near the city right now.` : ""} "Loads left unhauled" in the report, and "Loads cleared yesterday" against loads posted under More › Company › Market, show how much freight is going begging.`),
       example({
         title: "Two markets, ranked",
         lines: [
