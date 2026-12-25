@@ -542,6 +542,15 @@ export const economyConfig = {
     // and its mean is over trucksPerHub, the closed hub nearest by road to an open one opens and the window starts again.
     // A hub never closes.
     openMap: { enabled: false, start: ["DAL", "HOU", "MEM", "ATL"] as readonly string[], trucksPerHub: 25, windowDays: 28 },
+    // Where inside a market a load starts and ends (data flows.ts buildDistrictEconomy; off: the 4,786 towns of places.ts,
+    // a suburb folded into the bigger town beside it and a city one point). On, the network is built over the second places
+    // dataset (data districts.ts): the same towns at the same indices, then the suburbs, the big cities' sections and the
+    // small towns with plants and warehouses, each a place of its own; a market's freight starts where the businesses that
+    // ship it stand and ends where the people and the businesses that receive it are (data freightBusinesses.ts). What a
+    // market ships and receives, by commodity and month, is the same on and off. Read once, where the network is built
+    // (data lanes.ts buildNetwork): a world keeps the places of the network it was made with. Optional in the type, so a
+    // config written before it reads as off.
+    ...({ districts: { enabled: false } } as { districts?: { enabled: boolean } }),
   },
 
   // §Rates, demand and the scaled fuel engine

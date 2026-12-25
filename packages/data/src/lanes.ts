@@ -1,6 +1,6 @@
-import { buildEconomy, loadPlaces, type Economy, type Place } from "./flows.js";
+import { buildDistrictEconomy, buildEconomy, loadDistricts, loadPlaces, type Economy, type Place } from "./flows.js";
 import { routeTerrain } from "./terrain.js";
-import { PLACE_OF_HUB } from "./places.js";
+import { PLACE_OF_HUB, PLACE_ROWS } from "./places.js";
 import type { EconomyConfig } from "@lanes/config";
 import { dasin, dcos, dsin } from "./dmath.js";
 import type { Hub } from "./hubs.js";
@@ -171,14 +171,18 @@ export function buildNetwork(hubs: Hub[], cfg: EconomyConfig): Network {
 
   // Places first: each one splits the road nearest it so routes run through the town. The hubs'
   // own places share the hubs' terminals. A place's market comes with the data (build-places.mjs
-  // routes each one to the hub it reaches soonest by road).
-  const places = loadPlaces();
+  // routes each one to the hub it reaches soonest by road). freight.districts: the second dataset (districts.ts), whose
+  // first places are the same ones at the same indices, so PLACE_OF_HUB holds for both; the places after them split
+  // their road by the way, so the routes between the hubs and the towns stay as they are without them.
+  const districts = cfg.freight.districts?.enabled === true;
+  const places = districts ? loadDistricts() : loadPlaces();
+  const towns = districts ? PLACE_ROWS.length : places.length;
   const placeTerminal = new Int32Array(places.length);
   const hubPlace = new Map<number, number>(PLACE_OF_HUB.map((p, h) => [p, h]));
   for (let p = 0; p < places.length; p++) {
     const h = hubPlace.get(p);
     const place = places[p]!;
-    placeTerminal[p] = h !== undefined ? h : roads.addTerminal(place.lat, place.lon, { lat: place.atLat, lon: place.atLon });
+    placeTerminal[p] = h !== undefined ? h : roads.addTerminal(place.lat, place.lon, { lat: place.atLat, lon: place.atLon }, p >= towns);
   }
 
   const routes: (Route | null)[] = new Array<Route | null>(n * n).fill(null);
@@ -226,7 +230,7 @@ export function buildNetwork(hubs: Hub[], cfg: EconomyConfig): Network {
 
   const starterIdx = hubs.flatMap((h, i) => (h.isStarter ? [i] : []));
 
-  const economy = buildEconomy(places, n);
+  const economy = districts ? buildDistrictEconomy(places, n) : buildEconomy(places, n);
   const placeHubs = places.map((p) =>
     hubs
       .map((h, i) => ({ i, gc: greatCircleMiles(p, h) }))

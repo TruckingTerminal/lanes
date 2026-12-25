@@ -63,6 +63,8 @@ export interface RoadEdge {
   /** Index of the first point and the point count in the geometry arrays. */
   g0: number;
   gn: number;
+  /** A stretch of highway past a place added by the way (addTerminal's `byTheWay`): the highway's stop is counted on the stretch before. */
+  noStop?: true;
 }
 
 /** A route between two hubs: edges in order (each signed: +i forward, −(i+1) reversed) and its totals. */
@@ -419,12 +421,13 @@ export class RoadNetwork {
    * Attaches a place to the road at the point nearest it (or nearest `at`, the point the place
    * data chose), splitting that road there so the town becomes a node routes pass through (a town
    * on US-93 is on US-93, not at the next junction seventy miles on), with a local-road stub for
-   * the rest. Returns the terminal index.
+   * the rest. Returns the terminal index. `byTheWay` (freight.districts' added places): the road split there keeps its one
+   * highway stop (RoadRouting.highwayStopHours) over its two halves, so a route past the place takes the hours it took.
    */
-  addTerminal(lat: number, lon: number, at: { lat: number; lon: number } = { lat, lon }): number {
+  addTerminal(lat: number, lon: number, at: { lat: number; lon: number } = { lat, lon }, byTheWay = false): number {
     const spot = this.nearestPoints(at.lat, at.lon, 40)[0] ?? this.vertexSpot(this.nearestPoint(at.lat, at.lon));
     const e = this.edges[spot.edge]!;
-    const node = spot.along <= 0.05 ? e.a : spot.along >= e.miles - 0.05 ? e.b : this.splitEdge(spot);
+    const node = spot.along <= 0.05 ? e.a : spot.along >= e.miles - 0.05 ? e.b : this.splitEdge(spot, byTheWay);
     const dy = (spot.lat - lat) * 69.0;
     const dx = (spot.lon - lon) * 69.0 * dcos((lat * Math.PI) / 180);
     const stub = Math.sqrt(dx * dx + dy * dy) * 1.2; // local roads wander
@@ -433,7 +436,7 @@ export class RoadNetwork {
   }
 
   /** Splits an edge at a spot inside it into two, returning the new node there. Clears every cached route. */
-  private splitEdge(s: RoadSpot): number {
+  private splitEdge(s: RoadSpot, byTheWay: boolean): number {
     const ei = s.edge;
     const e = this.edges[ei]!;
     const k = s.point;
@@ -489,6 +492,7 @@ export class RoadNetwork {
     }
     this.geomCount += n2;
     const e2: RoadEdge = { a: v, b: e.b, miles: e.miles - milesAt, cls: e.cls, tollPerMile: e.tollPerMile, label: e.label, g0: g2, gn: n2 };
+    if (byTheWay || e.noStop) e2.noStop = true;
     this.edges.push(e2);
     // The first half keeps the edge's index, ending at the split point.
     const oldB = e.b;
@@ -517,7 +521,7 @@ export class RoadNetwork {
 
   private edgeCost(e: RoadEdge): number {
     const r = this.routing;
-    return e.miles / r.mph[e.cls] + (e.cls === 1 ? r.highwayStopHours : 0) + (e.tollPerMile * e.miles) / r.timeValueFdPerHour;
+    return e.miles / r.mph[e.cls] + (e.cls === 1 && !e.noStop ? r.highwayStopHours : 0) + (e.tollPerMile * e.miles) / r.timeValueFdPerHour;
   }
 
   /** Dijkstra from a terminal's node. A binary heap keyed on (cost, node) keeps the order the same everywhere. */
@@ -668,7 +672,7 @@ export class RoadNetwork {
       cum[i] = run;
       run += e.miles;
       miles += e.miles;
-      hours += e.miles / this.routing.mph[e.cls] + (e.cls === 1 ? this.routing.highwayStopHours : 0);
+      hours += e.miles / this.routing.mph[e.cls] + (e.cls === 1 && !e.noStop ? this.routing.highwayStopHours : 0);
       tollFd += e.tollPerMile * e.miles;
       if (e.cls === 1) highwayMi += e.miles;
     }
