@@ -356,19 +356,24 @@ describe("freight.districts' route store and docks", () => {
     expect(n.placeRoutes.has(500)).toBe(false);
   });
 
-  it("keeps docks open round the clock at the biggest places up to its own share, and at the docks' share without one", () => {
-    const share = ON.freight.districts!.aroundTheClockShare!;
-    expect(share).toBe(0.43);
+  it("keeps docks open round the clock at the biggest places up to the docks' own share, and up to its own where the lever is set", () => {
+    expect(ON.freight.districts).toEqual({ enabled: true });
     const van = COMMODITIES.findIndex((c) => c.equipment === "van" && !ON.docks.appointmentCommodities.includes(c.id));
     const openAt = (cfg: EconomyConfig, net: typeof on) => net.places.map((_, p) => dockHoursAt({ cfg, net } as unknown as World, { commodity: van, equipment: "van", originPlace: p, destPlace: p } as unknown as Load, "pickup") === null);
-    const flags = openAt(ON, on);
-    const own = openAt({ ...ON, freight: { ...ON.freight, districts: { enabled: true } } }, on);
     const count = (xs: boolean[]) => xs.filter(Boolean).length;
-    expect(count(own)).toBeGreaterThan(count(flags));
-    flags.forEach((f, p) => { if (f) expect(own[p], on.places[p]!.id).toBe(true); });
-    // Off, the share beside the switch is not read.
-    expect(count(openAt(LIVE, off))).toBe(count(openAt({ ...LIVE, freight: { ...LIVE.freight, districts: undefined } } as EconomyConfig, off)));
-    expect(flags[index("TX-HoustonNW")] && flags[index("AZ-Tolleson")]).toBe(true);
+    const flags = openAt(ON, on);
+    expect(count(flags)).toBe(790);
+    expect(openAt(applyLevers(ON, { "freight.districts": { enabled: true, aroundTheClockShare: ON.docks.fcfsAroundTheClockShare } }), on)).toEqual(flags);
+    // The lever set: its own share, the smaller one's places all among the bigger one's.
+    const own = openAt(applyLevers(ON, { "freight.districts": { enabled: true, aroundTheClockShare: 0.43 } }), on);
+    expect(count(own)).toBe(569);
+    own.forEach((f, p) => { if (f) expect(flags[p], on.places[p]!.id).toBe(true); });
+    // Off, a share beside the switch is not read.
+    const was = openAt(LIVE, off);
+    expect(count(was)).toBe(137);
+    expect(openAt(applyLevers(LIVE, { "freight.districts": { enabled: false, aroundTheClockShare: 0.43 } }), off)).toEqual(was);
+    expect(openAt({ ...LIVE, freight: { ...LIVE.freight, districts: undefined } } as EconomyConfig, off)).toEqual(was);
+    for (const xs of [flags, own]) expect(xs[index("TX-HoustonNW")] && xs[index("AZ-Tolleson")]).toBe(true);
   });
 });
 

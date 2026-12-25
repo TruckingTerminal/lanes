@@ -2,7 +2,7 @@ import "./seed.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { COMMODITIES, COMMODITY_COUNT, hubs, loadPlaces, PLACE_OF_HUB } from "@lanes/data";
-import { aroundTheClock, type Company, type Truck } from "@lanes/engine";
+import { aroundTheClock, type Company, type Truck, type World } from "@lanes/engine";
 import { h } from "preact";
 import { boardRows, destMatch } from "../src/board.js";
 import { DISTRICT } from "../src/copy-district.js";
@@ -255,29 +255,34 @@ describe("a postcard's lane", () => {
 describe("the docks' share", () => {
   const page = (cfg: EconomyConfig, id: string): string => buildWiki(cfg).pages.find((p) => p.article.id === id)!.html;
   /** The share of the country's first-come stops at the places whose docks the engine holds open. */
-  const held = (g: TestGame): number => {
-    const { economy: e } = g.w.net;
-    const k = COMMODITIES.flatMap((x, i) => (x.equipment === "van" && !g.w.cfg.docks.appointmentCommodities.includes(x.id) ? [i] : []));
+  const held = (w: World): number => {
+    const { economy: e } = w.net;
+    const k = COMMODITIES.flatMap((x, i) => (x.equipment === "van" && !w.cfg.docks.appointmentCommodities.includes(x.id) ? [i] : []));
     const n = e.places.length;
     const sum = (t: Float64Array, only: (p: number) => boolean): number => {
       let s = 0;
       for (let p = 0; p < n; p++) if (only(p)) for (const x of k) s += t[p * COMMODITY_COUNT + x]!;
       return s;
     };
-    const open = (p: number): boolean => aroundTheClock(g.w, p);
+    const open = (p: number): boolean => aroundTheClock(w, p);
     return (sum(e.production, open) / sum(e.production, () => true) + sum(e.consumption, open) / sum(e.consumption, () => true)) / 2;
   };
 
-  it("is the one the engine holds docks open by, with the switch off and on", () => {
-    expect([alwaysOpenShare(OFF), alwaysOpenShare(ON)]).toEqual([OFF.docks.fcfsAroundTheClockShare, ON.freight.districts!.aroundTheClockShare]);
-    expect(alwaysOpenShare(OFF)).not.toBe(alwaysOpenShare(ON));
-    for (const g of [off, on]) expect(Math.abs(held(g) - alwaysOpenShare(g.w.cfg))).toBeLessThan(0.02);
-    // A config written before the districts' own share reads the docks'.
-    expect(alwaysOpenShare({ ...ON, freight: { ...ON.freight, districts: { enabled: true } } } as EconomyConfig)).toBe(ON.docks.fcfsAroundTheClockShare);
+  /** The districts with a share of their own. */
+  const OWN = applyLevers(ON, { "freight.districts": { enabled: true, aroundTheClockShare: 0.43 } });
+
+  it("is the one the engine holds docks open by: the docks' own with the switch off and on, the districts' where the lever is set", () => {
+    expect([alwaysOpenShare(OFF), alwaysOpenShare(ON)]).toEqual([OFF.docks.fcfsAroundTheClockShare, ON.docks.fcfsAroundTheClockShare]);
+    expect(ON.freight.districts!.aroundTheClockShare).toBeUndefined();
+    expect(alwaysOpenShare(OWN)).toBe(0.43);
+    expect(alwaysOpenShare(OWN)).not.toBe(alwaysOpenShare(ON));
+    for (const w of [off.w, on.w, { ...on.w, cfg: OWN }]) expect(Math.abs(held(w) - alwaysOpenShare(w.cfg))).toBeLessThan(0.02);
+    // Off, a share beside the switch is not read.
+    expect(alwaysOpenShare(applyLevers(OFF, { "freight.districts": { enabled: false, aroundTheClockShare: 0.43 } }))).toBe(OFF.docks.fcfsAroundTheClockShare);
   });
 
-  it("both wiki pages on docks give it", () => {
-    for (const [cfg, words, share] of [[OFF, "half", "50%"], [ON, "43%", "43%"]] as const) {
+  it("both wiki pages on docks give it, the same with the switch off and on", () => {
+    for (const [cfg, words, share] of [[OFF, "half", "50%"], [ON, "half", "50%"], [OWN, "43%", "43%"]] as const) {
       expect(page(cfg, "docks")).toContain(`together about ${words} of all first-come stops) never close.`);
       expect(page(cfg, "docks-and-detention")).toContain(`never close: together they take about ${share} of the first-come stops.`);
     }

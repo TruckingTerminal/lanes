@@ -549,11 +549,9 @@ export const economyConfig = {
     // freight starts where the businesses that ship it stand and ends where the people and the businesses that receive it
     // are (data freightBusinesses.ts). What a market ships and receives, by commodity and month, is the same on and off. Read once, where the network is built
     // (data lanes.ts buildNetwork): a world keeps the places of the network it was made with. Optional in the type, so a
-    // config written before it reads as off. aroundTheClockShare stands in for docks.fcfsAroundTheClockShare while it is on
-    // (engine docks.ts aroundTheClock): with a city's docks counted apart, the biggest places of the four cities the map
-    // opens with hold more of their loads, and at 0.43 about as many loads there as with it off (57 in 100 ends of a dry-van
-    // load) meet a dock that never closes. Without it the docks' own share holds.
-    ...({ districts: { enabled: false, aroundTheClockShare: 0.43 } } as { districts?: { enabled: boolean; aroundTheClockShare?: number } }),
+    // config written before it reads as off. aroundTheClockShare, where set, stands in for docks.fcfsAroundTheClockShare
+    // while it is on (engine docks.ts aroundTheClock); unset, as here, the docks' own share holds on and off.
+    ...({ districts: { enabled: false } } as { districts?: { enabled: boolean; aroundTheClockShare?: number } }),
   },
 
   // §Rates, demand and the scaled fuel engine
