@@ -2,6 +2,7 @@ import { cycleLimitMin, drivingLimitMin, dutyResetAt, legalDrivingMin, ordersWai
 import { DELIVERED, DISPATCHER, MOVE } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { whenAt } from "./windowsui.js";
+import { placeLabel, placeName } from "./placewords.js";
 import { calendarDate, hoursLabel, shortDate } from "./format.js";
 import { ledgerFd } from "./ledger.js";
 
@@ -315,16 +316,16 @@ function siteMile(w: World, route: NonNullable<ReturnType<typeof legRoute>>, sit
 
 /** The nearest named place to a point, for "near Amarillo". */
 export function nearestPlace(w: World, lat: number, lon: number): string {
-  let best = "";
+  let best = -1;
   let bd = Infinity;
-  for (const p of w.net.places) {
+  w.net.places.forEach((p, i) => {
     const d = (p.lat - lat) ** 2 + ((p.lon - lon) * Math.cos((lat * Math.PI) / 180)) ** 2;
     if (d < bd) {
       bd = d;
-      best = p.name;
+      best = i;
     }
-  }
-  return best;
+  });
+  return best < 0 ? "" : placeName(w.net, best);
 }
 
 /** What the truck looked like on the screen's last look before a delivery: its empty miles on the trip and its deposit. */
@@ -592,11 +593,8 @@ export function holdOf(w: World, t: Truck): NonNullable<Truck["stop"]> | null {
   if (!(t.breakdownMin > 0)) return null;
   return stopOf(w, t);
 }
-/** A town with its state, as limitsui.ts placeWithState gives it (not imported: limitsui.ts imports this file). */
-const townOf = (w: World, p: number): string => {
-  const x = w.net.places[p]!;
-  return x.state ? `${x.name}, ${x.state}` : x.name;
-};
+/** A town with its state, as limitsui.ts placeWithState gives it. */
+const townOf = (w: World, p: number): string => placeLabel(w.net, p);
 const stopHours = (t: Truck): number => Math.max(1, Math.ceil(t.breakdownMin / 60));
 /** The truck card's words for a stop: its cause, its town and when it is expected to move; without a cause, the hours left. */
 export function holdWords(w: World, t: Truck): string | null {

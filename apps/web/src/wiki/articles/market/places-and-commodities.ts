@@ -1,5 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { article, bars, enginePay, example, fd, fromGuide, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
+import { DISTRICT } from "../../../copy-district.js";
+import { placeCount } from "../../../network.js";
 
 /**
  * M5, places and commodities (outline: E freight, C commodities, freight, data places; P Board; G commodities). The Guide's
@@ -9,6 +11,8 @@ import { article, bars, enginePay, example, fd, fromGuide, fromZero, h2, h3, inL
 export default (cfg: EconomyConfig) => {
   const g = fromGuide(cfg, "commodities");
   const guideHtml = g.html;
+  // freight.districts: each market's freight over its towns, suburbs and city districts, the count of places read from the network.
+  const districts = cfg.freight.districts?.enabled === true;
   const kinds = (g.html.match(/<tr><td>/g) ?? []).length;
   const eq = cfg.freight.equipmentShare;
   const m = cfg.fraud.cargoMultiple;
@@ -43,7 +47,8 @@ export default (cfg: EconomyConfig) => {
       ),
 
       h2("Places and markets"),
-      p(`The map has a few dozen markets, each a ${term("hub")} with its own load board. Under them sit thousands of places: towns and metros, each with what it makes and what it buys. A place belongs to the market reached soonest from it by road, so a farm town an hour from a hub trades on that hub's board.`),
+      p(`The map has a few dozen markets, each a ${term("hub")} with its own load board. Under them sit thousands of places: ${districts ? DISTRICT.wikiPlaces : "towns and metros"}, each with what it makes and what it buys. A place belongs to the market reached soonest from it by road, so a farm town an hour from a hub trades on that hub's board.`),
+      ...(districts ? [p(DISTRICT.wikiFreight(num(placeCount(cfg))))] : []),
       list([
         `<b>A load's market is its shipper's.</b> The board it is posted on and the rate it is priced from are the pickup town's market. The receiver's market matters later, for what the truck finds there next.`,
         `<b>Trucks drive to the town, not the hub.</b> A load out of a small town forty miles from its hub means forty miles more to get there. Its empty miles on the card are counted to that town by road.`,

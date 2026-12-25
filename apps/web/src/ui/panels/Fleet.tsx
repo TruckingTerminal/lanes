@@ -1038,7 +1038,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
           <summary class="cockrow" {...helpAttrs("truck.row", { arg: String(truckNo(t.id)) })}>
             <b class="cockrowno">Truck {truckNo(t.id)}</b>
             <span class="cockrowline small">
-              <StatusLine t={t} />
+              <StatusLine t={t} short />
             </span>
             {t.legMiles > 0 && (t.status === "loaded" || t.status === "toPickup" || t.status === "repositioning") ? <ProgressBar share={1 - t.remainingMi / t.legMiles} /> : null}
           </summary>

@@ -22,6 +22,7 @@ import { ReplayButton } from "./Replay.js";
 import { awaySpec, filmOf } from "../replay.js";
 import { owedTo } from "../books.js";
 import { help } from "../helplines.js";
+import { placeLabel } from "../placewords.js";
 
 /**
  * The return card (the director's R21, player5-ux.md section 2; the writer's copy-player5.md): after a long absence,
@@ -29,10 +30,7 @@ import { help } from "../helplines.js";
  * was away, a month that closed, and What now?'s top action. It goes when that action runs, on OK, or when the player
  * leaves the Truck tab (R10's rule for a line with a button); never on a timer.
  */
-const placeName = (w: World, p: number): string => {
-  const pl = w.net.places[p]!;
-  return pl.state ? `${pl.name}, ${pl.state}` : pl.name;
-};
+const placeName = (w: World, p: number): string => placeLabel(w.net, p);
 const when = (t: number): string => `${shortDate(Math.floor(t / 1440))} ${hhmm(t)}`;
 
 /** Where one truck is and what it's doing, in the writer's words; `who` names it in a fleet ("Truck 2"). */

@@ -7,6 +7,8 @@ import { closedHubRefusal, EQUIPMENT, handReachMi, hubOpen, planIndex, seasonali
 import { ASSETS, hasAsset, LOOP_FPS, townKindAt, type TownKind } from "../mapart.js";
 import { bumpData, carrierCo, clockMin, isPhone, myTrucks, openIntel, ownerOf, S, setTab, truckNo, useData } from "../state.js";
 import { cls, fdFull, hhmm, pct, shortDate, signedPct, TRAILER_NAME } from "../format.js";
+import { DISTRICT } from "../copy-district.js";
+import { peopleOf, placeName, sectionOf } from "../placewords.js";
 import { isHuman } from "../game.js";
 import { openLoadsAt, reloadLabel } from "../logic.js";
 import { weatherAt, weatherLabel } from "../weather.js";
@@ -115,6 +117,10 @@ export function CityPane(): JSX.Element | null {
   const w = g.w;
   const hub = w.net.hubs[i]!;
   const town = S.townView !== null ? w.net.places[S.townView] : null;
+  // A town's page: its name (a section of a city with the city first), its people (a city's with its sections') and, for a
+  // section, the city it is part of (placewords.ts).
+  const at = S.townView ?? 0;
+  const part = town ? sectionOf(w.net, at) : null;
   const season = seasonNow();
   const minute = clockMin();
   const day = Math.floor(minute / 1440);
@@ -167,7 +173,7 @@ export function CityPane(): JSX.Element | null {
     // A fresh press on the backdrop closes the pane (the press that opened it ends as a click on the
     // backdrop, since the pane renders between its pointerup and its click, so clicks don't count).
     <div class="cityview" onPointerDown={closeCity}>
-      <div ref={box} key={`${i}:${S.townView ?? ""}`} class={cls("citybox", `season-${season}`, town ? "town" : "")} role="dialog" aria-label={town ? town.name : hub.name} onPointerDown={(ev) => ev.stopPropagation()}>
+      <div ref={box} key={`${i}:${S.townView ?? ""}`} class={cls("citybox", `season-${season}`, town ? "town" : "")} role="dialog" aria-label={town ? placeName(w.net, at) : hub.name} onPointerDown={(ev) => ev.stopPropagation()}>
         {town ? (
           <div class="cityhero townhero" {...headMoves}>
             <span class="cityhandle" aria-hidden="true" />
@@ -176,12 +182,12 @@ export function CityPane(): JSX.Element | null {
             <div class="cityname">
               <div class="ptitle">
                 <h2>
-                  {town.name}, {town.state}
+                  {placeName(w.net, at)}, {town.state}
                 </h2>
                 <HelpQ id="city" />
               </div>
               <span class="citymeta">
-                {CITY.pop(town.pop.toLocaleString("en-US"))} · {weatherLabel(wx)}
+                {CITY.pop(peopleOf(w.net, at).toLocaleString("en-US"))}{part ? ` · ${DISTRICT.partOf(part.city)}` : ""} · {weatherLabel(wx)}
               </span>
               {band}
             </div>

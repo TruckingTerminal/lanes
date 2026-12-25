@@ -7,6 +7,8 @@ import { buyPlan, cheapestNewRig, loanRows, MILES_PER_MONTH } from "./finance.js
 import { fuelTaxSoFar, invoices, weekBillsFull, weekCosts } from "./ledger.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber } from "./trucknos.js";
+import { DISTRICT } from "./copy-district.js";
+import { placeName, sectionOf } from "./placewords.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 
@@ -467,9 +469,11 @@ export function repairsPer(w: World, spec: TruckSpec): number {
  * Where a truck stands, one wording for the Dealer's card and the lists it's found in (client batch 6, QA: the card said
  * the town and the used list the hub, so the card's truck couldn't be found): the town, with its market where they differ.
  */
-export function truckPlace(w: World, place: number): string {
+export function truckPlace(w: World, place: number, hub = w.net.places[place]!.market): string {
   const p = w.net.places[place]!;
-  const market = w.net.hubs[p.market]!.name;
+  const market = w.net.hubs[hub]!.name;
+  const s = sectionOf(w.net, place);
+  if (s) return s.city === market ? placeName(w.net, place) : DISTRICT.inMarket(placeName(w.net, place), market);
   return p.name === market ? p.name : PENDING.townInMarket(p.name, market);
 }
 

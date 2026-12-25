@@ -74,6 +74,7 @@ import { movesFor, orderMissAt, otherMarket, paysFrom } from "./exits.js";
 import { deliveryEtaMin, emptyRun } from "./rolling.js";
 import { afterHour } from "./books.js";
 import { truckNumber } from "./trucknos.js";
+import { placeLabel } from "./placewords.js";
 import { HAUL } from "./copy-haul.js";
 import { backhaulLine, backhaulShown, cashFloorShown, heldAt, heldClause, shownUnder, underCause } from "./haulwords.js";
 import { riderLine } from "./busui.js";
@@ -855,11 +856,8 @@ export function bookedNextLine(w: World, t: Truck): string | null {
 /** Whether the truck's next slot is open for the list: crewed, and free to book (windowsui.ts boardable). */
 export const slotOpen = (w: World, t: Truck): boolean => crewed(t) && boardable(w, t);
 
-/** A place with its state: "Cedar Rapids, IA". */
-export const placeWithState = (w: World, p: number): string => {
-  const x = w.net.places[p]!;
-  return x.state ? `${x.name}, ${x.state}` : x.name;
-};
+/** A place with its state: "Cedar Rapids, IA"; a section of a city with its city first, "Chicago (New City), IL" (placewords.ts). */
+export const placeWithState = (w: World, p: number): string => placeLabel(w.net, p);
 
 /**
  * Page batch P15, item 10: under the form's "Head for home after", what it does, from the engine's rules and the company's

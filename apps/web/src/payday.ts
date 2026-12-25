@@ -1,6 +1,7 @@
 import type { Company, Truck, World } from "@lanes/engine";
 import { afterHour, keepNote } from "./books.js";
 import type { LastSettled, TruckBefore } from "./rolling.js";
+import type { LaneEnds } from "./placewords.js";
 
 /**
  * What the page keeps of each delivery, by company (hear.ts notes it as the engine settles the load, in play and in every
@@ -8,7 +9,7 @@ import type { LastSettled, TruckBefore } from "./rolling.js";
  * average load; the last one's pay line, for the guide's costs step; and each truck as the hour before its delivery left it.
  * Kept per world, beside the books, and with a browser's own copy of it.
  */
-export type LoadProfit = { day: number; from: string; to: string; grossFd: number; profitFd: number };
+export type LoadProfit = { day: number; from: string; to: string; grossFd: number; profitFd: number } & LaneEnds;
 const LOADS = new WeakMap<World, Map<number, LoadProfit[]>>();
 keepNote("payday", LOADS);
 

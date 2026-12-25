@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import type { Truck, World } from "@lanes/engine";
 import { PLAN } from "../../copy-cockpit.js";
 import { cls } from "../../format.js";
+import { cityName } from "../../placewords.js";
 import { blockLine, gapLine, planMidnights, planX, truckPlan, type PlanRow } from "../../dayplan.js";
 import { goLoads } from "../../logic.js";
 import { focusTruck } from "../../mapview.js";
@@ -81,6 +82,7 @@ const pctOf = (x: number): string => `${(x * 100).toFixed(2)}%`;
 function PlanLine({ w, row, i, strip, days, pick, setPick }: { w: World; row: PlanRow; i: number; strip: boolean; days: number[]; pick: string | null; setPick: (k: string | null) => void }): JSX.Element {
   const no = truckNo(row.truckId);
   const place = (p: number) => w.net.places[p]!.name;
+  const short = (p: number) => cityName(w.net, p); // on the track, one line: a section of a city by its city alone
   const gapX = planX(w, row.free.t);
   const gapKey = `gap:${row.truckId}`;
   const showGap = row.off === null && gapX < 0.97;
@@ -112,9 +114,9 @@ function PlanLine({ w, row, i, strip, days, pick, setPick }: { w: World; row: Pl
         {row.rests.map(([a, b], j) => (planX(w, a) < 1 && b > w.t ? <span key={`r${j}`} class="dplanrest" style={span(w, a, b)} /> : null))}
         {row.blocks.map((b, j) =>
           // The name at a block's end stands over the nights off and the waits, on the block's own colour.
-          planX(w, b.a) < 1 && fitsName(place(b.place), planX(w, b.b) - planX(w, b.a)) ? (
+          planX(w, b.a) < 1 && fitsName(short(b.place), planX(w, b.b) - planX(w, b.a)) ? (
             <span key={`n${j}`} class={`dplanend k-${b.kind}`} style={{ right: pctOf(1 - planX(w, b.b)) }} aria-hidden="true">
-              {place(b.place)}
+              {short(b.place)}
             </span>
           ) : null,
         )}
@@ -127,7 +129,7 @@ function PlanLine({ w, row, i, strip, days, pick, setPick }: { w: World; row: Pl
             aria-label={row.fillable ? PLAN.findLoads(place(row.free.place)) : gapLine(w, row)}
             {...help(row.fillable ? "plan.gapFill" : "plan.gap")}
           >
-            <span>{1 - gapX >= 0.3 ? `${PLAN.open} · ${place(row.free.place)}` : PLAN.open}</span>
+            <span>{1 - gapX >= 0.3 ? `${PLAN.open} · ${short(row.free.place)}` : PLAN.open}</span>
           </button>
         ) : null}
       </span>

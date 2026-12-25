@@ -3,6 +3,7 @@ import { activeLoanOn, hookedTrailer, condition, dayOf, settlementShare, leaseVa
 import type { Equipment, TractorTier } from "@lanes/config";
 import { CONFIRM } from "./copy.js";
 import { FIXES } from "./copy-fixes.js";
+import { truckPlace } from "./figures.js";
 import { MILES_PER_MONTH } from "./finance.js";
 import { milesAWeek } from "./truckmiles.js";
 import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
@@ -34,8 +35,7 @@ export function usedTruck(w: World, c: Company, t: TruckSpec & { tier: TractorTi
   const mi = Math.round(hubMiles(w, c.homeHub, at)).toLocaleString("en-US");
   // QA's 0.25.3 replay: the truck's own town, as the listing says it ("Sherman (Dallas market)"), not the market's hub.
   const hub = w.net.hubs[at]!.name;
-  const town = place !== undefined ? w.net.places[place]!.name : hub;
-  return { does: `${base.does} ${CONFIRM.usedAway(town === hub ? hub : PENDING.townInMarket(town, hub), mi)}`, risk: `${base.risk} ${CONFIRM.usedAwayRisk}` };
+  return { does: `${base.does} ${CONFIRM.usedAway(place !== undefined ? truckPlace(w, place, at) : hub, mi)}`, risk: `${base.risk} ${CONFIRM.usedAwayRisk}` };
 }
 
 export const newTruck = (w: World, tier: TractorTier, trailer: Equipment, days: number): Lines => ({ does: CONFIRM.newTruck(make(tier, trailer), shortDate(dayOf(w.t, w.cfg) + days)), risk: CONFIRM.newRisk });

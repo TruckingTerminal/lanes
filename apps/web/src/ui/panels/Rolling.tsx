@@ -6,6 +6,7 @@ import type { Company, Truck, World } from "@lanes/engine";
 import { DELIVERED, DISPATCHER, ROLLING } from "../../copy.js";
 import { PENDING } from "../../copy-pending.js";
 import { cls, fdFull, pct, profitNotRed, profitSigned } from "../../format.js";
+import { cityOfName } from "../../placewords.js";
 import { whenAt } from "../../windowsui.js";
 import { GAME_CONFIG } from "../../game.js";
 import { etaMin, lessorRowsOf, nearestPlace, nightFirstShown, nightStop, oddsWords, payProfit, shoulderPointerShown, wholeLine, type NightStop, type PayLine } from "../../rolling.js";
@@ -226,7 +227,7 @@ function PaySummary(): JSX.Element {
             const p = payFigures(d).profit;
             return (
               <button type="button" class="paysumrow" key={d.key ?? i} onClick={() => openPayCard(i)} {...help("pay.row")}>
-                <span class="paysumlane">{PAYDAY.lane(d.from, d.to)}</span>
+                <span class="paysumlane">{PAYDAY.lane(cityOfName(d.from), cityOfName(d.to))}</span>
                 <b class={profitNotRed(p) ? "good" : "bad"}>{profitSigned(p)}</b>
                 <span aria-hidden="true">›</span>
               </button>

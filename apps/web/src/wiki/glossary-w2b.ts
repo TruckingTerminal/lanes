@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import type { Term } from "./glossary.js";
 import { pct } from "./kit.js";
+import { DISTRICT } from "../copy-district.js";
 
 /**
  * Pack W2B's glossary terms (articles M5, M6, M7, O1, O2, D1, D2, F2), in glossary.ts's shape: the words these articles
@@ -13,7 +14,7 @@ export function glossaryW2b(cfg: EconomyConfig): Term[] {
   const fc = k.factoring.contract;
   return [
     { id: "commodity", word: "Commodity", def: "What a load is made of, from fresh produce to steel. It sets the trailer, the kind of dock, the deadline's slack and whether the load spoils.", article: "places-and-commodities" },
-    { id: "place", word: "Place", def: "A town or metro on the map where freight starts or ends. Each place belongs to one market, the hub whose board its loads trade on.", article: "places-and-commodities" },
+    { id: "place", word: "Place", def: cfg.freight.districts?.enabled === true ? DISTRICT.glossaryPlace : "A town or metro on the map where freight starts or ends. Each place belongs to one market, the hub whose board its loads trade on.", article: "places-and-commodities" },
     { id: "ready", word: "Ready", def: "When a load can first be loaded at its shipper. Arrive earlier and the truck waits at the dock, unpaid.", article: "delivery-windows" },
     { id: "pick-up-by", word: "Pick up by", def: "When a load's pickup closes. A truck not at the shipper by then is a no-show; a load nobody booked by then is lost.", article: "delivery-windows", seeAlso: "pickup-window" },
     { id: "deliver-by", word: "Deliver by", def: "A load's one deadline: at the receiver by then is on time, after it is late, with a claim and a mark on the record.", article: "delivery-windows" },

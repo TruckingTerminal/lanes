@@ -4,6 +4,7 @@ import { cardsUx, firstCallsFor, standingShown } from "./standingui.js";
 import { passFirstCall } from "./ui/Standing.js";
 import { STANDING_UX } from "./copy-standing.js";
 import { hhmm as hhmmOf } from "./format.js";
+import { cityName, placeName } from "./placewords.js";
 import type { ComponentChildren } from "preact";
 import type { Equipment } from "@lanes/config";
 import {
@@ -1073,20 +1074,23 @@ export function seatBack(truckId: number, staffId: number, ok: string, coDriverI
  * QA's 0.24.1 replay, item 9: home time is taken anywhere within the home radius (labor.ts standingAtHome,
  * map.nearbyRadiusMi); away from the home hub the line says it's near home.
  */
-function homeTimeWhere(t: Truck): string {
+function homeTimeWhere(t: Truck, short = false): string {
   const w = S.game!.w;
   const home = w.companies[t.companyId - 1]!.homeHub;
-  const at = w.net.places[t.place]!.name;
+  const at = placeSaid(w, t.place, short);
   return t.hub === home ? `Home time at ${at}` : PENDING.homeTimeNear(w.net.hubs[home]!.name, at);
 }
 
-/** Plain-text status, for tooltips and the ticker. */
-export function statusText(t: Truck): string {
+/** A place's name in a status line; `short`, for a line cut at its end: a section of a city by its city alone. */
+const placeSaid = (w: World, p: number, short: boolean): string => (short ? cityName(w.net, p) : placeName(w.net, p));
+
+/** Plain-text status, for tooltips and the ticker; `short`, for a line cut at its end (placeSaid). */
+export function statusText(t: Truck, short = false): string {
   const w = S.game!.w;
-  const name = (i: number) => w.net.places[i]!.name;
+  const name = (i: number) => placeSaid(w, i, short);
   switch (t.status) {
     case "idle":
-      return resting(w, t) ? homeTimeWhere(t) : `Idle at ${name(t.place)} for ${idleLabel(t)}`;
+      return resting(w, t) ? homeTimeWhere(t, short) : `Idle at ${name(t.place)} for ${idleLabel(t)}`;
     case "toPickup":
       return `Heading empty to ${name(t.targetPlace)} for a pickup · ${Math.round(t.remainingMi)} mi`;
     case "loading": {
@@ -1118,10 +1122,10 @@ export function statusText(t: Truck): string {
   }
 }
 
-/** The status line on a fleet card, with the idle clock coloured as it ages. */
-export function StatusLine({ t }: { t: Truck }): ComponentChildren {
+/** The status line on a fleet card, with the idle clock coloured as it ages; `short` in a row cut at its end (placeSaid). */
+export function StatusLine({ t, short = false }: { t: Truck; short?: boolean }): ComponentChildren {
   const w = S.game!.w;
-  const name = (i: number) => w.net.places[i]!.name;
+  const name = (i: number) => placeSaid(w, i, short);
   switch (t.status) {
     case "idle": {
       const bid = w.manualBids.get(t.id);
@@ -1134,10 +1138,10 @@ export function StatusLine({ t }: { t: Truck }): ComponentChildren {
         const left = d.homeUntilDay! - Math.floor(clockMin() / 1440) - (d.drivenMinToday > 0 ? 1 : 0);
         // Page batch P18, item 8: the days off by the engine's clock (windowsui.ts daysOffClockWords).
         const clock = daysOffClockWords(w, ownerOf(t), t);
-        if (clock) return <>{homeTimeWhere(t)}: {clock}</>;
+        if (clock) return <>{homeTimeWhere(t, short)}: {clock}</>;
         return (
           <>
-            {homeTimeWhere(t)}: {plural(Math.max(1, left), "day")} off{d.drivenMinToday > 0 ? ", starting tomorrow" : " left"}
+            {homeTimeWhere(t, short)}: {plural(Math.max(1, left), "day")} off{d.drivenMinToday > 0 ? ", starting tomorrow" : " left"}
           </>
         );
       }
@@ -1163,7 +1167,7 @@ export function StatusLine({ t }: { t: Truck }): ComponentChildren {
     case "parked":
       return <>Parked at {name(t.place)} (off the road; an owned truck unused {w.cfg.costs.idleFeeAfterDays}+ days pays {w.cfg.costs.idleFeePerDay} FD/day)</>;
     default:
-      return <>{statusText(t)}</>;
+      return <>{statusText(t, short)}</>;
   }
 }
 
@@ -1220,9 +1224,9 @@ function carrierLine(g: NonNullable<typeof S.game>, c: Company): string {
   if (!t) return "No trucks on the road";
   const name = `Truck ${truckNo(t.id)}`;
   // Under the first-bid rule the dispatcher waits for your first bid, and the truck waits at home (copy spec, S6).
-  if (t.status === "idle" && ordersWaitForHand(g.w, c)) return `${name} · Waiting at ${g.w.net.places[t.place]!.name} · round ${nextRoundHour()}`;
-  if (t.status === "idle" && !resting(g.w, t)) return `${name} · Idle at ${g.w.net.places[t.place]!.name} · round ${nextRoundHour()}`;
-  return `${name} · ${statusText(t)}`;
+  if (t.status === "idle" && ordersWaitForHand(g.w, c)) return `${name} · Waiting at ${cityName(g.w.net, t.place)} · round ${nextRoundHour()}`;
+  if (t.status === "idle" && !resting(g.w, t)) return `${name} · Idle at ${cityName(g.w.net, t.place)} · round ${nextRoundHour()}`;
+  return `${name} · ${statusText(t, true)}`;
 }
 
 /** The carrier's state line whichever company is in view (the company switch's row): read in its view, as needs() reads each. */

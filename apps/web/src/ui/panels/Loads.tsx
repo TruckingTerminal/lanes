@@ -16,6 +16,7 @@ import { WINDOWS } from "../../copy-windows.js";
 import { FIXES } from "../../copy-fixes.js";
 import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
+import { cityName, placeLabel, searchNames, sectionOf } from "../../placewords.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
 import { help } from "../../helplines.js";
 import { haulOf } from "../../haulwords.js";
@@ -99,7 +100,7 @@ export function LoadsTable(): JSX.Element {
         </div>
         <div class="field">
           <span class="label">Origin</span>
-          <input type="text" readOnly {...help("table.origin")} value={truck ? `${w.net.places[truck.place]!.name}, ${w.net.places[truck.place]!.state}` : "—"} />
+          <input type="text" readOnly {...help("table.origin")} value={truck ? placeLabel(w.net, truck.place) : "—"} />
         </div>
         <div class="field">
           <span class="label">Empty miles, max</span>
@@ -156,7 +157,7 @@ export function LoadsTable(): JSX.Element {
     const op = w.net.places[l.originPlace]!;
     const dp = w.net.places[l.destPlace]!;
     const k = COMMODITIES[l.commodity]!;
-    if (q && ![k.name, op.name, op.state, dp.name, dp.state].some((s) => s.toLowerCase().includes(q))) continue;
+    if (q && ![k.name, ...searchNames(w.net, l.originPlace), op.state, ...searchNames(w.net, l.destPlace), dp.state].some((s) => s.toLowerCase().includes(q))) continue;
     const reloadMi = expectedReloadDeadheadMi(w, l.dest, l.equipment, prof.foresightDays); // as the sheet's (board.ts): one figure
     const lane = w.net.lanes[l.laneId]!;
     const tolls = placeToll(w, truck.place, l.originPlace) + l.routeTollFd;
@@ -240,6 +241,12 @@ function poster(l: Load): { name: string; kind: string; rep: number | null; onTi
   return { name: c.name, kind: l.brokerId !== null ? (newBrokerLine(w, c) ?? "Broker") : "Player shipper", rep: c.reputation, onTime: c.delivered ? pct(c.onTime / c.delivered) : "—" };
 }
 
+/** Under a lane's end in the table: which part of the city it is in, for a section of a city; nothing for any other place. */
+function SectionUnder({ p }: { p: number }): JSX.Element | null {
+  const s = sectionOf(S.game!.w.net, p);
+  return s ? <span class="lane muted">{s.section}</span> : null;
+}
+
 function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: boolean; pendingRate: number | undefined }): JSX.Element {
   const w = S.game!.w;
   const { l } = r;
@@ -283,12 +290,15 @@ function LoadRow({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; mine: 
             }}
             {...help("table.row")}
           >
+            {/* The lane's line never wraps: a section of a city goes by its city there, its own name on a line under it. */}
             <span class="lane">
-              ● {op.name}, {op.state}
+              ● {cityName(w.net, l.originPlace)}, {op.state}
             </span>
+            <SectionUnder p={l.originPlace} />
             <span class="lane">
-              ○ {dp.name}, {dp.state}
+              ○ {cityName(w.net, l.destPlace)}, {dp.state}
             </span>
+            <SectionUnder p={l.destPlace} />
           </button>
         </td>
         <td class="num">{r.dh}</td>

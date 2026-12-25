@@ -358,7 +358,7 @@ function Roster(): JSX.Element {
       ) : s.kind !== "driver" ? (
         roleLine(s.kind)
       ) : t ? (
-        `Truck ${truckNo(t.id)}${t.coDriverId === s.id ? " (co-driver)" : ""} · ${offNow(s) ? STAFF.homeTime : statusText(t)}`
+        `Truck ${truckNo(t.id)}${t.coDriverId === s.id ? " (co-driver)" : ""} · ${offNow(s) ? STAFF.homeTime : statusText(t, true)}`
       ) : onTheBus(s) ? (
         <span class="warn">{busRowLine(w, s)}</span>
       ) : (
@@ -493,7 +493,7 @@ function Roster(): JSX.Element {
           <span class="crewname">
             <b>{STAFF.you}</b>
           </span>
-          <span class="crewdoing small">{ownerTruck ? `Truck ${truckNo(ownerTruck.id)} · ${statusText(ownerTruck)}` : STAFF.notDriving}</span>
+          <span class="crewdoing small">{ownerTruck ? `Truck ${truckNo(ownerTruck.id)} · ${statusText(ownerTruck, true)}` : STAFF.notDriving}</span>
           <span class="crewbars">
             <SkillBar label={STAFF.driving} share={owner?.skill ?? 0} />
             <SkillBar label={STAFF.dispatching} share={c.ownerDispatch.skill} />

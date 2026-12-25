@@ -15,6 +15,7 @@ import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, 
 import { installTheme } from "./art.js";
 import { truckSheet, whenAssetsReady } from "./assets.js";
 import { fd, fdFull, hhmm, realUntil, shortDate } from "./format.js";
+import { laneEnds } from "./placewords.js";
 import { DELIVERED, FEED, LOADING, MARKET, MONTH, ROUND } from "./copy.js";
 import { iuliiaOnChange, iuliiaSay, iuliiaSayText } from "./iuliia.js";
 import { milestoneAt, standingListed, standingWords } from "./standingui.js";
@@ -239,7 +240,7 @@ function onEvent(s: Session, e: GameEvent): void {
           })()
         : undefined;
       S.bookedSit.delete(load.id);
-      const card: PaidCard = { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], lateH: e.onTime ? 0 : Math.max(0, Math.ceil(((w.cfg.docks.lateFromArrival && load.arrivedT !== undefined ? load.arrivedT : w.t) - onTimeBy(w, load)) / 60)), line, paid, hiredDriver: driver && !driver.owner ? driver.name : null, estimate, ...(limits ? { limits } : {}), truckId: truck.id, key: `${e.loadId}@${w.t}` };
+      const card: PaidCard = { from: ends(e.loadId, e.origin, e.dest)[0], to: ends(e.loadId, e.origin, e.dest)[1], ...laneEnds(w.net, load), lateH: e.onTime ? 0 : Math.max(0, Math.ceil(((w.cfg.docks.lateFromArrival && load.arrivedT !== undefined ? load.arrivedT : w.t) - onTimeBy(w, load)) / 60)), line, paid, hiredDriver: driver && !driver.owner ? driver.name : null, estimate, ...(limits ? { limits } : {}), truckId: truck.id, key: `${e.loadId}@${w.t}` };
       // A card that lands while another is open waits behind it (ui/panels/Rolling.tsx PayQueue), so none is lost.
       if (S.delivered) {
         S.paidQueue.push(card);

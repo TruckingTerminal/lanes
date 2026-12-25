@@ -3,6 +3,8 @@ import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } fr
 import { populate, ruleBotHook, type PopulationOptions } from "@lanes/agents";
 import { noteActApplied } from "./actsapplied.js";
 import { booksAfterHour, watchBooks } from "./books.js";
+import { notePlaces } from "./network.js";
+import { placeName } from "./placewords.js";
 import {
   addTruck,
   applyAction,
@@ -141,6 +143,12 @@ export function newWorld(seed: number, cfg: EconomyConfig = GAME_CONFIG, kind: W
     const p = PLACE_OF_HUB[i];
     if (p !== undefined && places[p] && places[p]!.name !== h.name) places[p] = { ...places[p]!, name: h.name, state: hubState(built.economy.places, h) };
   });
+  // freight.districts: a section of a city goes by its city first, "Chicago (New City)" (placewords.ts), on the same copy, so
+  // every screen and every notice of the engine that names the place says it. The data's own name stays in net.economy.places.
+  built.places.forEach((p, i) => {
+    if (p.city !== undefined) places[i] = { ...p, name: placeName(built, i) };
+  });
+  notePlaces(cfg, built);
   const net = { ...built, places };
   // token.pro: a private test world is made as one (World.test, which set_pro needs); the engine sets it only with Pro on.
   const w = createWorld({ cfg, net, feeds: { ...neutralFeeds, cycle: syntheticCassCycle({ seed }) }, seed, test: kind === "test" });

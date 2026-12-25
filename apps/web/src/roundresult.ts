@@ -2,6 +2,7 @@ import { dayOf, dispatchLogOf, type Company, type DispatchLogEntry, type World }
 import { ROUNDLINE } from "./copy-round.js";
 import { profitSigned, roundsToZero, shortDate } from "./format.js";
 import { placeWithState, roundHH } from "./limitsui.js";
+import { cityName } from "./placewords.js";
 import { play } from "./sound.js";
 import { S, toastRich, type Session } from "./state.js";
 
@@ -130,14 +131,14 @@ export function takers(w: World, c: Company): Taker[] {
 /** A lane from the entry's places: with states ("Savannah, GA → Hartford, CT"), or `short`, the place names alone. */
 function laneOf(w: World, e: BidEntry, short: boolean): string {
   if (e.fromPlace === undefined || e.toPlace === undefined) return "a load";
-  const at = (p: number): string => (short ? w.net.places[p]!.name : placeWithState(w, p));
+  const at = (p: number): string => (short ? cityName(w.net, p) : placeWithState(w, p));
   return `${at(e.fromPlace)} → ${at(e.toPlace)}`;
 }
 
 /**
  * The round's one line on the dispatcher's summary, from `r` (lastRound): every bid won; a load another carrier took (the
  * one with the most profit at stake), with both rates as the log keeps them; or a load no carrier took. `short`: the
- * lanes by their place names alone, for a line that runs past two lines.
+ * lanes by their place names alone (a section of a city by its city), for a line that runs past two lines.
  */
 export function roundLine(w: World, r: RoundResult, short = false): string {
   const hh = roundHH(w, r.t);

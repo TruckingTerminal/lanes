@@ -6,6 +6,7 @@ import { grammar, grouped, shortDate } from "./format.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { truckNumber } from "./trucknos.js";
+import { searchNames } from "./placewords.js";
 import { bookBar, reachChip, reachFor, whenAt } from "./windowsui.js";
 
 /**
@@ -84,7 +85,9 @@ export function destMatch(w: World, l: Load, text: string): boolean {
   const h = w.net.hubs[l.dest]!;
   const st = p.state.toUpperCase();
   const stateOf = (term: string): boolean => term === st.toLowerCase() || STATE_NAMES[st] === term || (/^z\d$/.test(term) && (ZONES[term.toUpperCase()] ?? []).includes(st));
-  const cityOf = (term: string): boolean => term.length >= 3 && (p.name.toLowerCase().startsWith(term) || h.name.toLowerCase().startsWith(term) || h.id.toLowerCase() === term);
+  // A section of a city is found by its own name and by each city above it (placewords.ts searchNames), any other place by its name.
+  const names = searchNames(w.net, l.destPlace).map((x) => x.toLowerCase());
+  const cityOf = (term: string): boolean => term.length >= 3 && (names.some((x) => x.startsWith(term)) || h.name.toLowerCase().startsWith(term) || h.id.toLowerCase() === term);
   if (stateOf(q)) return true;
   const m = /^(.+?)[,\s]+([a-z]{2}|z\d)$/.exec(q);
   // "Tampa, FL" needs both; a city that merely ends in two letters ("Santa Fe") falls through to the terms below.
@@ -545,7 +548,7 @@ export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): B
     if (q) {
       const op = w.net.places[l.originPlace]!;
       const dp = w.net.places[l.destPlace]!;
-      if (![COMMODITIES[l.commodity]!.name, op.name, op.state, dp.name, dp.state].some((s) => s.toLowerCase().includes(q))) continue;
+      if (![COMMODITIES[l.commodity]!.name, ...searchNames(w.net, l.originPlace), op.state, ...searchNames(w.net, l.destPlace), dp.state].some((s) => s.toLowerCase().includes(q))) continue;
     }
     const tolls = placeToll(w, from, l.originPlace);
     const be = trueBreakEven(w, truck, l, dh, tolls, prof.foresightDays, prof.reloadWeight);
