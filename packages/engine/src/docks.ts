@@ -28,12 +28,13 @@ export function dockRule(w: World, load: Load): DockRule {
 /**
  * The places whose first-come docks never close: the biggest by first-come freight (what they ship and
  * what they take in, each as a share of the national total), until they cover `fcfsAroundTheClockShare`
- * of all first-come stops. Computed once per economy and share.
+ * of all first-come stops (with freight.districts on, its own aroundTheClockShare). Computed once per economy and share.
  */
 const roundTheClock = new WeakMap<Economy, Map<string, Uint8Array>>();
 export function aroundTheClock(w: World, place: number): boolean {
   const k = w.cfg.docks;
-  const share = k.fcfsAroundTheClockShare;
+  const districts = w.cfg.freight.districts;
+  const share = (districts?.enabled === true ? districts.aroundTheClockShare : undefined) ?? k.fcfsAroundTheClockShare;
   if (!(share > 0)) return false;
   const eco = w.net.economy;
   let byKey = roundTheClock.get(eco);

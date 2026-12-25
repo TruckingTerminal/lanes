@@ -7,6 +7,7 @@ import {
   COMMODITIES,
   COMMODITY_COUNT,
   destWeights,
+  DISTRICT_PLACE_ROUTES_MAX,
   districtJobs,
   FREIGHT_BUSINESSES,
   greatCircleMiles,
@@ -18,16 +19,20 @@ import {
   originWeights,
   PEOPLE_RECEIVE,
   PLACE_OF_HUB,
+  PLACE_PRODUCTION,
   placeRoute,
+  type CommodityId,
   type Economy,
+  type Place,
 } from "@lanes/data";
-import { companyAccount, createWorld, stepHour, type World } from "@lanes/engine";
+import { companyAccount, createWorld, stepHour, type Load, type World } from "@lanes/engine";
+import { dockHoursAt } from "../src/docks.js";
 
 /**
  * freight.districts: the second places dataset (data districts.ts) and its economy (data flows.ts buildDistrictEconomy).
- * Off, the network is places.ts's. On, the same towns stand at the same indices with the suburbs, city sections and
- * freight towns after them, and a market's freight is split over its places by the businesses and the people there, its
- * totals as they are off.
+ * Off, the network is places.ts's. On, the same towns stand at the same indices with the suburbs, city sections, freight
+ * towns and the big cities' districts by direction after them, and a market's freight is split over its places by the
+ * businesses and the people there, its totals as they are off.
  */
 const LIVE = withLiveLevers();
 const ON = applyLevers(LIVE, { "freight.districts.enabled": true });
@@ -64,7 +69,7 @@ describe("freight.districts' places", () => {
     expect(on.places.length).toBeGreaterThan(towns.length + 2_000);
     towns.forEach((t, i) => {
       const { pop: _a, ...was } = t;
-      const { pop: _b, ...is } = on.places[i]!;
+      const { pop: _b, city: _c, ...is } = on.places[i]!; // its city, where it is a section: below
       expect(is).toEqual(was);
     });
     expect(on.lanes.length).toBe(off.lanes.length);
@@ -114,7 +119,7 @@ describe("freight.districts' places", () => {
     const seen = new Map<string, number>();
     const twice: string[] = [];
     on.places.forEach((p, i) => {
-      const k = `${p.name}|${p.state}|${p.market}`;
+      const k = `${p.name}|${p.state}|${p.market}${isDistrict(p, i) ? `|${p.city}` : ""}`; // Dallas and Fort Worth each have a Northwest
       const j = seen.get(k);
       if (j !== undefined) {
         twice.push(`${p.name}, ${p.state}`);
@@ -194,13 +199,176 @@ describe("freight.districts' economy", () => {
   });
 
   it("puts freight where the warehouses and the ports are", () => {
-    const total = (id: string, side: "production" | "consumption") => {
+    const imports = COMMODITIES.findIndex((c) => c.id === "imports");
+    const total = (id: string, side: "production" | "consumption", but = -1) => {
       const p = index(id);
       const m = on.places[p]!.market;
-      const of = (q: number) => on.economy[side].subarray(q * COMMODITY_COUNT, (q + 1) * COMMODITY_COUNT).reduce((a, x) => a + x, 0);
+      const of = (q: number) => on.economy[side].subarray(q * COMMODITY_COUNT, (q + 1) * COMMODITY_COUNT).reduce((a, x, c) => (c === but ? a : a + x), 0);
       return of(p) / on.economy.byMarket[m]!.reduce((a, q) => a + of(q), 0);
     };
-    for (const id of ["IL-ElkGroveVill", "IL-Romeoville", "TX-Coppell", "CA-Carson"]) expect(total(id, "production"), id).toBeGreaterThan(0.01);
+    for (const id of ["IL-ElkGroveVill", "IL-Romeoville", "TX-Coppell"]) expect(total(id, "production"), id).toBeGreaterThan(0.01);
+    // Beside the port of Los Angeles, whose boxes stay in the city: of what else the market ships.
+    expect(total("CA-Carson", "production", imports)).toBeGreaterThan(0.01);
+    for (const id of ["CA-SanPedro", "CA-Wilmington"]) expect(total(id, "production"), id).toBeGreaterThan(0.02);
+  });
+});
+
+/** The places a big city's freight is at where it has no section: districts named by their direction from the city's point. */
+const DIRECTIONS: Record<string, string> = { North: "N", Northeast: "NE", East: "E", Southeast: "SE", South: "S", Southwest: "SW", West: "W", Northwest: "NW" };
+const isDistrict = (p: Place, i: number) => i >= towns.length && p.city !== undefined && p.name in DIRECTIONS;
+const districts = on.places.flatMap((p, i) => (isDistrict(p, i) ? [{ p, i }] : []));
+/** The city at the end of the chain (a section's borough's city), or the place itself. */
+const cityOf = (i: number): number => {
+  while (on.places[i]!.city !== undefined) i = on.places[i]!.city!;
+  return i;
+};
+const freightOf = (eco: Economy, side: "production" | "consumption", p: number) => eco[side].subarray(p * COMMODITY_COUNT, (p + 1) * COMMODITY_COUNT).reduce((a, x) => a + x, 0);
+const shareOf = (eco: Economy, side: "production" | "consumption", p: number) => freightOf(eco, side, p) / eco.byMarket[eco.places[p]!.market]!.reduce((a, q) => a + freightOf(eco, side, q), 0);
+
+describe("freight.districts' big cities", () => {
+  it("makes districts by direction: each with its city, a name of the eight, the city's market, a road and freight", () => {
+    expect(districts.length).toBeGreaterThan(400);
+    const seen = new Set<string>();
+    for (const { p, i } of districts) {
+      const city = on.places[p.city!]!;
+      expect(city.city, p.id).toBeUndefined(); // a district is a city's own, not a section's
+      expect([p.state, p.market], p.id).toEqual([city.state, city.market]);
+      expect(p.id.replace(/2$/, "").endsWith(DIRECTIONS[p.name]!), p.id).toBe(true);
+      expect(greatCircleMiles(p, city), p.id).toBeLessThan(15.1);
+      expect(seen.has(`${p.city}|${p.name}`), p.id).toBe(false); // one of each at most
+      seen.add(`${p.city}|${p.name}`);
+      expect(placeRoute(on, i, p.city!), p.id).not.toBeNull();
+      expect(freightOf(on.economy, "production", i) + freightOf(on.economy, "consumption", i), p.id).toBeGreaterThan(0);
+    }
+  });
+
+  it("puts each district in the direction it is named for", () => {
+    const names = Object.keys(DIRECTIONS);
+    for (const { p } of districts) {
+      const city = on.places[p.city!]!;
+      const turn = (Math.atan2((p.lon - city.lon) * Math.cos((city.lat * Math.PI) / 180), p.lat - city.lat) / (Math.PI / 4) + 8) % 8;
+      const off = Math.abs(turn - names.indexOf(p.name));
+      expect(Math.min(off, 8 - off), p.id).toBeLessThan(0.75);
+    }
+  });
+
+  it("leaves an enclave and a suburb the freight addressed to it, and a big city's to the city", () => {
+    const at = (name: string, state: string) => on.places.findIndex((p) => p.name === name && p.state === state);
+    const spring = at("Spring Valley", "TX");
+    if (spring >= 0) for (const side of ["production", "consumption"] as const) expect(shareOf(on.economy, side, spring), side).toBeLessThan(0.002);
+    const under: [string, string, number][] = [["Southaven", "MS", 0.05], ["Yulee", "FL", 0.01], ["Upper Arlington", "OH", 0.005], ["Bellaire", "TX", 0.005]];
+    for (const [name, state, most] of under) {
+      const p = at(name, state);
+      expect(p, name).toBeGreaterThanOrEqual(0);
+      for (const side of ["production", "consumption"] as const) expect(shareOf(on.economy, side, p), `${name} ${side}`).toBeLessThan(most);
+    }
+    // The warehouse towns keep theirs.
+    for (const [name, state, least] of [["Tolleson", "AZ", 0.05], ["Commerce", "CA", 0.01], ["Groveport", "OH", 0.05], ["Haslet", "TX", 0.02]] as const) expect(shareOf(on.economy, "production", at(name, state)), name).toBeGreaterThan(least);
+  });
+
+  it("names a section's city, and never a city of its own as a section", () => {
+    const byId = (id: string) => on.places[index(id)]!;
+    expect(on.places[byId("CA-SanPedro").city!]!.name).toBe("Los Angeles");
+    expect(byId("NY-Eastchester").city).toBeUndefined();
+    expect(on.places.filter((p) => p.name === "Tuckahoe" && p.city !== undefined)).toEqual([]);
+    // A hub's own place is a city's, and a place with a city is in that city's state.
+    for (const p of PLACE_OF_HUB) expect(on.places[p]!.city).toBeUndefined();
+    on.places.forEach((p, i) => {
+      if (p.city !== undefined) expect(on.places[cityOf(i)]!.state, p.id).toBe(p.state);
+    });
+    expect(towns.flatMap((t, i) => (on.places[i]!.city === undefined ? [] : [`${t.name}, ${on.places[on.places[i]!.city!]!.name}`])).sort()).toEqual([
+      "Broad Ripple, Indianapolis",
+      "Gwynn Oak, Baltimore",
+      "Hyde Park, Boston",
+      "North Stamford, Stamford",
+      "Valencia, Santa Clarita",
+    ]);
+  });
+
+  it("counts a city's people once over the city, its sections and its districts", () => {
+    const whole = new Map<number, number>();
+    on.places.forEach((p, i) => whole.set(cityOf(i), (whole.get(cityOf(i)) ?? 0) + p.pop));
+    // Round counts of the cities (GeoNames), with the small towns beside them that are no place of their own.
+    for (const [id, people] of [["TX-Houston", 2_314_157], ["CA-LosAngeles", 3_820_914], ["IL-Chicago", 2_664_452], ["DC-Washington", 689_545], ["AZ-Phoenix", 1_650_070], ["TN-Memphis", 633_104]] as const) {
+      const n = whole.get(index(id))!;
+      expect(n / people, `${id} ${n}`).toBeGreaterThan(0.95);
+      expect(n / people, `${id} ${n}`).toBeLessThan(1.1);
+    }
+    // All places together: places.ts's rows hold 303,410,293, many of a county seat's people twice; here no one twice.
+    const all = on.places.reduce((a, p) => a + p.pop, 0);
+    expect(all).toBeGreaterThan(225_000_000);
+    expect(all).toBeLessThan(240_000_000);
+  });
+});
+
+/** What fields, ranches, mines and forests ship, which doesn't scale with a town's people (data flows.ts). */
+const LAND_BASED = new Set<CommodityId>(["produce", "dairy", "meat", "hay", "potatoes", "trees", "feed", "oilfield", "lumber"]);
+
+describe("freight.districts and the towns' own freight", () => {
+  it("keeps what economy.ts writes for a town at the town, for every commodity; a city with sections ships it from among them", () => {
+    const parts = new Map<number, number[]>();
+    on.places.forEach((_, i) => parts.set(cityOf(i), [...(parts.get(cityOf(i)) ?? []), i]));
+    let own = 0;
+    for (const [id, mix] of Object.entries(PLACE_PRODUCTION)) {
+      const p = index(id);
+      const size = Math.max(0.5, Math.max(towns[p]!.pop, 1_000) / 100_000); // as buildEconomy: a land-based one doesn't scale
+      for (const [c, x] of Object.entries(mix) as [CommodityId, number][]) {
+        const k = COMMODITIES.findIndex((y) => y.id === c);
+        const shipped = (parts.get(p) ?? [p]).reduce((a, q) => a + on.economy.production[q * COMMODITY_COUNT + k]!, 0);
+        expect(shipped, `${id} ${c}`).toBeGreaterThanOrEqual(x * (LAND_BASED.has(c) ? 1 : size) * (1 - 1e-6));
+        own++;
+      }
+    }
+    expect(own).toBeGreaterThan(200);
+    // A town without sections or districts ships its own part itself, and Gary more steel than any place of its market.
+    const steel = COMMODITIES.findIndex((y) => y.id === "steel");
+    const gary = index("IN-Gary");
+    const market = on.economy.byMarket[on.places[gary]!.market]!;
+    expect(Math.max(...market.map((q) => on.economy.production[q * COMMODITY_COUNT + steel]!))).toBe(on.economy.production[gary * COMMODITY_COUNT + steel]!);
+  });
+});
+
+describe("freight.districts' route store and docks", () => {
+  it("keeps twice as many pairs, a long haul as its legs, and gives the road a copy would", () => {
+    expect(DISTRICT_PLACE_ROUTES_MAX).toBe(32_768);
+    expect(on.placeRoutesMax).toBe(DISTRICT_PLACE_ROUTES_MAX);
+    expect(on.longHaulsAsLegs).toBe(true);
+    expect(off.placeRoutesMax).toBeUndefined();
+    expect(off.longHaulsAsLegs).toBeUndefined();
+    const copies = { ...on, placeRoutes: new Map(), longHaulsAsLegs: undefined };
+    const read = (r: ReturnType<typeof placeRoute>) => r && { miles: r.miles, hours: r.hours, tollFd: r.tollFd, highwayMi: r.highwayMi, edges: [...r.edges], cum: [...r.cum] };
+    for (let k = 0; k < 60; k++) {
+      const [a, b] = [(k * 1_237) % on.places.length, (k * 3_571 + 4_800) % on.places.length];
+      expect(read(placeRoute(on, a, b)), `${a} to ${b}`).toEqual(read(placeRoute(copies, a, b)));
+    }
+    // Two read turn by turn each give their own road.
+    const [x, y] = [placeRoute(on, index("TX-HoustonNW"), index("IL-Joliet"))!, placeRoute(on, index("CA-SanPedro"), index("TN-Memphis"))!];
+    const was = [...x.edges];
+    expect(y.edges.length).toBeGreaterThan(0);
+    expect([...x.edges]).toEqual(was);
+    expect(x.cum.length).toBe(x.edges.length + 1);
+  });
+
+  it("drops the oldest pair past its size, like the towns' store", () => {
+    const n = { ...on, placeRoutes: new Map(), placeRoutesMax: 3 };
+    for (let b = 1; b <= 8; b++) placeRoute(n, 0, b * 500);
+    expect(n.placeRoutes.size).toBe(3);
+    expect(n.placeRoutes.has(500)).toBe(false);
+  });
+
+  it("keeps docks open round the clock at the biggest places up to its own share, and at the docks' share without one", () => {
+    const share = ON.freight.districts!.aroundTheClockShare!;
+    expect(share).toBe(0.43);
+    const van = COMMODITIES.findIndex((c) => c.equipment === "van" && !ON.docks.appointmentCommodities.includes(c.id));
+    const openAt = (cfg: EconomyConfig, net: typeof on) => net.places.map((_, p) => dockHoursAt({ cfg, net } as unknown as World, { commodity: van, equipment: "van", originPlace: p, destPlace: p } as unknown as Load, "pickup") === null);
+    const flags = openAt(ON, on);
+    const own = openAt({ ...ON, freight: { ...ON.freight, districts: { enabled: true } } }, on);
+    const count = (xs: boolean[]) => xs.filter(Boolean).length;
+    expect(count(own)).toBeGreaterThan(count(flags));
+    flags.forEach((f, p) => { if (f) expect(own[p], on.places[p]!.id).toBe(true); });
+    // Off, the share beside the switch is not read.
+    expect(count(openAt(LIVE, off))).toBe(count(openAt({ ...LIVE, freight: { ...LIVE.freight, districts: undefined } } as EconomyConfig, off)));
+    expect(flags[index("TX-HoustonNW")] && flags[index("AZ-Tolleson")]).toBe(true);
   });
 });
 
