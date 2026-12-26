@@ -1,5 +1,13 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-25 — the balance dial is held level for the first beta season. Jeff's decision, of the three settings put
+  to him (held level all season, a floor at 80%, as designed): "Let's go for your picks", the producer's pick being
+  held level. With the emission cap on, the dial (`token.circular.rateStabilizer`) now moves nowhere
+  (`token.emission.dialOneWay` false in the live levers; engine emission.ts dialMayMoveTo): it no longer lowers what
+  shippers pay by up to 5% at a 30-day close, as it could from 2026-11-09. The cap's own levers stay the control:
+  posted volume first, to x0.5, then rates, to x0.8. The live set before that day and a world of the game's
+  companies keep the one-way dial (`LEVERS_BEFORE_2026_12_25`). Ruleset 0.31.3-phase0.58. One setting, his to change
+  for a later season.
 - 2026-12-22 — a test world's stand-ins stand in for people's companies from the first day to the last. Every stand-in,
   at the opening or arriving later, starts with a new authority, as a person's company does: no person's company holds
   an authority older than the day it joined. At the opening the age is still drawn and set aside, so a stand-in's other

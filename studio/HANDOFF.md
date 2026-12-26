@@ -39,10 +39,10 @@ or `/private/tmp/claude-501/…` are the old laptop's; the repo is wherever you 
 Append a dated line to the state log saying the studio now runs on the Mac Studio (use `date`, mark it REAL CLOCK).
 
 ## 4. Verify the world (read-only; change nothing)
-1. The public test page: `curl -s https://truckingterminal.github.io/lanes-play/ | grep -c "0.31.2-phase0.57"` should
+1. The public test page: `curl -s https://truckingterminal.github.io/lanes-play/ | grep -c "0.31.3-phase0.58"` should
    print 1 (the build that CI deployed from `main`). `gh run list --limit 3` shows the deploys. The live profile's
    ten-day digest, `npx tsx apps/sim/src/determinism.ts` (behind the test gate), reads `002c42f67897866e` at
-   0.31.2-phase0.57 on the Mac Studio's Node, and with `--game-run` (a world of the game's companies, on the levers as
+   0.31.3-phase0.58 on the Mac Studio's Node, and with `--game-run` (a world of the game's companies, on the levers as
    they stood before 2026-12-25) `bf999621f193a14c`, which the live profile read at 0.30.0-phase0.54; CI's Node reads
    other values, so no test pins them. At 0.30.0 the live profile with the levers of
    `costs.newEquipmentTax` off read 0.29.0's `7eb6fc5389daed73`, as at 0.28.0-phase0.52 and 0.27.0-phase0.51 (AI
