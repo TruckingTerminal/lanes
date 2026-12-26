@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { h } from "preact";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
-import { companyAccount, depositReserve, feeBillPay, feeCloseNow, feeClosureForfeit, feeComebackPay, feeCreditCover, feeMoneyFrom, feeNextDraw, feeWeekBill, feeWindUpFunds, PERMANENT_BAR, reserveAccount, stakeAccount, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
+import { companyAccount, depositReserve, feeBillPay, feeCloseNow, feeClosureForfeit, feeComebackDay, feeComebackPay, feeCreditCover, feeMoneyFrom, feeNextDraw, feeWeekBill, feeWindUpFunds, PERMANENT_BAR, reserveAccount, stakeAccount, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
 import { FEES, PAID_CASH, PAID_HOW } from "../src/copy-fees.js";
 import { perFd, SALE } from "../src/copy-sale.js";
 import { paidOnDelivery } from "../src/figures.js";
@@ -857,6 +857,25 @@ describe("each line says what the engine does", () => {
     expect(windingHolds(x.w, x.c).leased).toBe(false);
   });
 
+  it("the step on coming back names the engine's soonest day: the day after the wind-up's wait, counted from the closing", () => {
+    const x = feesWorld(feesConfig(true));
+    expect(feeCloseNow(x.w, x.c)).toBe(null);
+    const closed = x.c.liquidatingSince!;
+    const days = x.w.cfg.insolvency.restartAfterDays + 1;
+    const said = feeComebackDay(x.w, x.c)!;
+    expect(said.now).toBe(false);
+    expect(said.day - closed).toBe(days);
+    expect(FEES.stepBack(days, x.w.cfg.token.fees.includedTrucks, null)).toContain(`once its wind-up is over, ${days} game days after it closed at the soonest`);
+    // The clock agrees: stepped by the hour, the way back opens on that day and on none before it.
+    const dayNow = (): number => Math.floor(x.w.t / x.w.cfg.time.gameMinutesPerDay);
+    let opened: number | null = null;
+    for (let h = 0; h < (days + 3) * 24 && opened === null; h++) {
+      x.g.stepHour();
+      if (feeComebackDay(x.w, x.c)?.now === true) opened = dayNow();
+    }
+    expect(opened).toBe(closed + days);
+  });
+
   it("credit held already: the band asks for what is left to pay as more credit", async () => {
     at(x, "coming", { credit: 2 });
     switchTo(false);
@@ -982,7 +1001,7 @@ describe("the records a comeback keeps", () => {
           const t = await page(root);
           expect(t.includes("records start fresh")).toBe(!on);
           expect(t.includes(`failures on its record still count, and for ${three.refileLookbackDays} game days its old safety record counts too`)).toBe(on);
-          expect(t).toContain(FEES.stepBack(x.w.cfg.insolvency.restartAfterDays, x.w.cfg.token.fees.includedTrucks, oldSafetyDays(x.w)));
+          expect(t).toContain(FEES.stepBack(x.w.cfg.insolvency.restartAfterDays + 1, x.w.cfg.token.fees.includedTrucks, oldSafetyDays(x.w)));
         });
       }
     } finally {

@@ -453,7 +453,7 @@ function Steps({ v }: { v: FeeView }): JSX.Element {
         <li>{FEES.stepDue(k.weekDays, cash)}</li>
         <li>{FEES.stepStop(cash)}</li>
         <li>{FEES.stepClose(k.weekDays, k.liquidateAfterWeeks, ...forfeitShares())}</li>
-        <li>{FEES.stepBack(w.cfg.insolvency.restartAfterDays, k.includedTrucks, oldSafetyDays(w))}</li>
+        <li>{FEES.stepBack(w.cfg.insolvency.restartAfterDays + 1, k.includedTrucks, oldSafetyDays(w))}</li>
       </ol>
       {now ? <p class="small feestepnow">{now}</p> : null}
     </Card>
