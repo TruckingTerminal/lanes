@@ -79,8 +79,10 @@ describe("what a close takes, said before it happens", () => {
     const sheet = sheetWords(v, x.c.name, false).folds.find((d) => d.title === FEES.foldClose)!.lines;
     for (const l of closeLines(v)) expect(sheet).toContain(l);
     expect(closeLines(v)).toContain(FEES.closeWould(fdc(f.withFleetFd.scrapFd), fdc(f.withFleetFd.firstPriceFd), f.hasFleet));
-    expect(FEES.closeForfeit("50%", "50%")).toMatch(/50% burned for good, 50% to the haulers' pot/);
-    expect(FEES.closeForfeit("50%", "50%")).toContain("waiting cash-outs");
+    for (const spendOnly of [true, false]) {
+      expect(FEES.closeForfeit("50%", "50%", spendOnly)).toMatch(/50% burned for good, 50% to the haulers' pot/);
+      expect(FEES.closeForfeit("50%", "50%", spendOnly)).toContain("waiting cash-outs");
+    }
     expect(FEES.stoppedCloses("Thu Mar 8", "25 days")).toContain("next week's bill falls due");
   });
 

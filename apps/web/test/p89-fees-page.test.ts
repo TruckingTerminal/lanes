@@ -15,7 +15,7 @@ import { Btn, feeShutFor } from "../src/ui/bits.js";
 import { FdSale } from "../src/ui/FdSale.js";
 import { Money } from "../src/ui/panels/Money.js";
 import { weekdayDate } from "../src/format.js";
-import { backPay, billCovered, billPay, brokerageAt, coverWords, fdc, fdPay, feeRefusal, feeView, feeWordsGone, moneySources, needsMoney, noticeState, oldSafetyDays, REVOKED_OPEN, usdc, waitWords, WIND_UP_SHUT, windingHolds, windUpRefuses } from "../src/feeview.js";
+import { airdropSpendOnly, backPay, billCovered, billPay, brokerageAt, closeVetDays, coverWords, fdc, fdPay, feeRefusal, feeView, feeWordsGone, moneySources, needsMoney, noticeState, oldSafetyDays, REVOKED_OPEN, usdc, waitWords, WIND_UP_SHUT, windingHolds, windUpRefuses } from "../src/feeview.js";
 import { DISPATCHER, GUIDE_LABEL, NOW } from "../src/copy.js";
 import { HELP } from "../src/helplines.js";
 import { saysWhy } from "../src/helptip.js";
@@ -405,7 +405,7 @@ describe("what a closure would take", () => {
       const t = await page(root);
       const fleet = f.carrier.fleet.trucks + f.carrier.fleet.trailers + f.carrier.fleet.onOrder > 0;
       expect(t).toContain(FEES.closeWould(fdc(f.withFleetFd.scrapFd), fdc(f.withFleetFd.firstPriceFd), fleet));
-      expect(t).toContain(FEES.closeForfeit(`${share * 100}%`, `${(1 - share) * 100}%`));
+      expect(t).toContain(FEES.closeForfeit(`${share * 100}%`, `${(1 - share) * 100}%`, airdropSpendOnly(x.w)));
     });
   });
 
@@ -865,7 +865,7 @@ describe("each line says what the engine does", () => {
     const said = feeComebackDay(x.w, x.c)!;
     expect(said.now).toBe(false);
     expect(said.day - closed).toBe(days);
-    expect(FEES.stepBack(days, x.w.cfg.token.fees.includedTrucks, null)).toContain(`once its wind-up is over, ${days} game days after it closed at the soonest`);
+    expect(FEES.stepBack(days, x.w.cfg.token.fees.includedTrucks, null, closeVetDays(x.w))).toContain(`once its wind-up is over, ${days} game days after it closed at the soonest`);
     // The clock agrees: stepped by the hour, the way back opens on that day and on none before it.
     const dayNow = (): number => Math.floor(x.w.t / x.w.cfg.time.gameMinutesPerDay);
     let opened: number | null = null;
@@ -974,9 +974,9 @@ describe("each line says what the engine does", () => {
   });
 
   it("what a close takes and leaves, and what comes back: lending-pool deposits stay, and invoices are named as such", () => {
-    for (const s of [FEES.closeForfeit("50%", "50%"), FEES.backWith(true, 365)]) expect(s).toMatch(/[Dd]eposits in the lending pools and the dollars in your wallet/);
+    for (const s of [FEES.closeForfeit("50%", "50%", true), FEES.closeForfeit("50%", "50%", false), FEES.backWith(true, 365)]) expect(s).toMatch(/[Dd]eposits in the lending pools and the dollars in your wallet/);
     expect(FEES.backWith(true, 365)).toContain("no cash but what was kept back");
-    for (const s of [FEES.closeForfeit("50%", "50%"), FEES.closeKept("7"), FEES.closedForfeited("50%", "50%"), FEES.backPaper("7"), FEES.backAskPaper("7")]) {
+    for (const s of [FEES.closeForfeit("50%", "50%", true), FEES.closeForfeit("50%", "50%", false), FEES.closeKept("7"), FEES.closedForfeited("50%", "50%"), FEES.backPaper("7"), FEES.backAskPaper("7")]) {
       expect(s).toContain("invoices");
       expect(s).not.toContain("paper");
     }
@@ -1001,7 +1001,7 @@ describe("the records a comeback keeps", () => {
           const t = await page(root);
           expect(t.includes("records start fresh")).toBe(!on);
           expect(t.includes(`failures on its record still count, and for ${three.refileLookbackDays} game days its old safety record counts too`)).toBe(on);
-          expect(t).toContain(FEES.stepBack(x.w.cfg.insolvency.restartAfterDays + 1, x.w.cfg.token.fees.includedTrucks, oldSafetyDays(x.w)));
+          expect(t).toContain(FEES.stepBack(x.w.cfg.insolvency.restartAfterDays + 1, x.w.cfg.token.fees.includedTrucks, oldSafetyDays(x.w), closeVetDays(x.w)));
         });
       }
     } finally {

@@ -36,7 +36,7 @@ import { biggestCost, goalDrift, goalMove, goalMoveLine, nearerGoal, nextGoal, p
 import { Rig } from "../Loop.js";
 import { openTruckRow } from "../FirstTruckCard.js";
 import { NearGoals } from "../NearGoals.js";
-import { FdSale, FeeFileLine, PotLine } from "../FdSale.js";
+import { exchangeWords, FdSale, FeeFileLine, PotLine } from "../FdSale.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -438,7 +438,7 @@ export function Money(): JSX.Element {
             <Btn act="claim_airdrop_now" help="money.claimAirdrop" onClick={() => act({ type: "claim_airdrop_now" }, "Airdrop claimed at half")}>Claim the rest now at half</Btn>
           </div>
         ) : null}
-        <p class="muted small">Buying pays 1% to the treasury; selling burns 5% of the FD. Half the treasury's revenue buys FD back and burns it.</p>
+        <p class="muted small">{exchangeWords(w)}</p>
       </Card>
     );
   }

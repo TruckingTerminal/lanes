@@ -12,15 +12,21 @@
  *   company's cash, all of it or nothing. PAID_HOW: with the switch off, or where no bill is taken from cash: by credit paid
  *   ahead, or by a press.
  * - AHEAD_ON_TODAY: a week paid ahead is priced on today's trucks (prepayFee) while the bill counts the week's most.
- * - CLOSE_TAKES and CLOSE_FORFEIT: what a closure does (solvency.ts startLiquidation, fees.ts forfeit at the shut).
+ * - CASH_OFF: what the owner's switch off means for a bill credit doesn't cover (fees.ts feesDay, payFee): unpaid at its
+ *   midnight, the company stopped until the press, and nothing to pay before that midnight but weeks ahead.
+ * - CLOSE_TAKES and CLOSE_FORFEIT: what a closure does (solvency.ts startLiquidation, fees.ts forfeit at the shut). An
+ *   airdrop is no part of the forfeit's split (token.ts forfeitAirdrop): `spendOnly`, it was paid at once as FD that can be
+ *   spent and not sold, and what is unspent of it burns; else the rest of it is never paid.
  */
 export const PAID_HOW = "Only credit paid ahead pays a bill by itself; the company's cash pays it only when you press Pay.";
 export const AHEAD_ON_TODAY = "The bill counts the week's most trucks; trucks added later leave some to pay.";
 export const PAID_CASH = "Credit paid ahead pays a bill first, and the company's cash pays the rest by itself, all of it or nothing.";
+const CASH_OFF =
+  "a bill your credit doesn't cover goes unpaid at the midnight it falls due, and the company stops at once until you press Pay. Nothing can be paid on it before that midnight, so the only way to keep running is to pay ahead before then, enough to cover it.";
 const CLOSE_TAKES =
   "At the close its authority is revoked, its own trucks and trailers are sold off on the used lot at falling prices (those still unsold go for scrap), leased trucks go back, its staff are let go, its contracts pass to other carriers, and its businesses, facilities and yard are lost.";
-const CLOSE_FORFEIT = (burn: string, pot: string): string =>
-  `Its Reserve, stake, lease and Equipment Finance deposits and bonds and what its trucks sell for go into its cash, the loans on them are paid from it, and when that wind-up ends everything over the invoices it still has to pay is forfeited, waiting cash-outs and the rest of any airdrop too: ${burn} burned for good, ${pot} to the haulers' pot that pays paid-up carriers. Coming back returns none of it. Deposits in the lending pools and the dollars in your wallet stay yours.`;
+const CLOSE_FORFEIT = (burn: string, pot: string, spendOnly: boolean): string =>
+  `Its Reserve, stake, lease and Equipment Finance deposits and bonds and what its trucks sell for go into its cash, the loans on them are paid from it, and when that wind-up ends everything over the invoices it still has to pay is forfeited, waiting cash-outs too: ${burn} burned for good, ${pot} to the haulers' pot that pays paid-up carriers. ${spendOnly ? "Any airdrop FD it may spend but not yet sell is no part of that: what's unspent of it is burned at the close, all of it." : "The rest of any airdrop is never paid."} Coming back returns none of it. Deposits in the lending pools and the dollars in your wallet stay yours.`;
 /** What a wind-up still waits for before a closed company may come back: its trucks sold or scrapped, its brokerage's loads delivered, or both. */
 const waitsFor = (trucks: boolean, loads: boolean): string => [...(trucks ? ["its trucks are sold or go for scrap"] : []), ...(loads ? ["its brokerage's loads are delivered"] : [])].join(" and ");
 /**
@@ -57,6 +63,8 @@ export const FEES = {
   closeKept: (fd: string) => `${fd} FD of what it holds would be kept back first, for the invoices it still has to pay.`,
   closeBroker: (name: string, fd: string) => `${fd} FD of it would be ${name}'s, which closes with it.`,
   closeAirdrop: (fd: string) => `The rest of its airdrop, ${fd} FD, would never be paid.`,
+  /** Its airdrop's spend-only FD still unspent (feeClosureForfeit's airdropBurnFd): burned at the close, outside the forfeit. */
+  closeAirdropBurn: (fd: string) => `Apart from that, the ${fd} FD of its airdrop that it may spend but not yet sell would be burned, all of it.`,
   // --- The notice under the top bar (ui/FeeNotice.tsx) --------------------------------------------------------------
   comingHead: "Weekly fee coming up",
   /** `held`: some credit is held already, and `usd` is what it leaves to pay. */
@@ -304,8 +312,8 @@ export const FEES = {
   cashOn: "On: when a bill falls due your credit pays first and the company's cash the rest, all of it or nothing.",
   /** While nothing is wrong (never beside a stop). */
   cashOnAside: "One less date for either of us to remember.",
-  cashWhyOff: "Switch it off when that cash is meant for something else first, a truck say. Each bill then waits for your press, and one left unpaid stops the company. It buys you time, not a free week: paid in FD, the press takes this same cash first.",
-  cashOff: "Off: only credit paid ahead pays a bill by itself. Anything more waits for your press; paid in FD, the press takes the company's cash first. A bill left unpaid stops the company.",
+  cashWhyOff: `Switch it off when that cash is meant for something else first, a truck say. With it off, ${CASH_OFF} Either way, paid in FD, the press takes this same cash first.`,
+  cashOff: `Off: ${CASH_OFF} Either way, paid in FD, the press takes the company's cash first.`,
   cashOffNext: "Switched on, what credit leaves of the next bill is taken from the company's cash as it falls due, if the cash covers all of it after that day's costs.",
   cashOffStopped: "Switched on now, it takes effect at the coming midnight: the fee that's due is taken then if the cash still holds all of it after today's costs.",
   cashFd: "It takes FD only. The dollars in your wallet are never touched by it.",
@@ -445,10 +453,14 @@ export const FEES = {
   stepDue: (week: number, cash: boolean) => `The bill falls due at the end of each week, every ${week} game days from your first day. Credit pays it first, and ${cash ? "the company's cash pays the rest by itself, all of it or nothing" : "the rest waits for your press"}.`,
   stepStop: (cash: boolean) =>
     `Unpaid, the company stops: no new loads, contracts, hires or purchases, and cash-outs wait. Bringing your own money in stays open, booked loads still deliver, and the bills and the weekly debt checks run on. Pay it any time: your FD first, then your wallet's dollars${cash ? "; or the first midnight the cash holds all of it after the day's costs takes it" : ""}.`,
-  stepClose: (week: number, weeks: number, burn: string, pot: string) =>
-    `If the next week's bill falls due ${week} game days later with the first still unpaid, that's ${weeks} in a row, and the company closes. ${CLOSE_TAKES} ${CLOSE_FORFEIT(burn, pot)}`,
-  stepBack: (days: number, n: number, safetyDays: number | null) =>
-    `A closed company can come back once its wind-up is over, ${days} game days after it closed at the soonest, by paying the weeks it left, with interest. The close stays on its record as a revoked authority, which brokers see when they vet. It comes back unfiled (up to ${n} trucks until it files again), and it keeps what it owes. ${recordsBack(safetyDays)}`,
+  stepClose: (week: number, weeks: number, burn: string, pot: string, spendOnly: boolean) =>
+    `If the next week's bill falls due ${week} game days later with the first still unpaid, that's ${weeks} in a row, and the company closes. ${CLOSE_TAKES} ${CLOSE_FORFEIT(burn, pot, spendOnly)}`,
+  /**
+   * `vet`: how long the close counts where brokers vet (fraud.ts vettingBlock): a new authority's days under standard vetting,
+   * counted from the comeback (solvency.ts refile), and the days a revocation counts under strict vetting, from the close.
+   */
+  stepBack: (days: number, n: number, safetyDays: number | null, vet: { newDays: number; revokedDays: number }) =>
+    `A closed company can come back once its wind-up is over, ${days} game days after it closed at the soonest, by paying the weeks it left, with interest. The close stays on its record as a revoked authority, which brokers see when they vet: those who vet turn the company down for its first ${vet.newDays} game days back, since its authority's age starts over, and those who vet strictly for at least ${vet.revokedDays} game days after the close. It comes back unfiled (up to ${n} trucks until it files again), and it keeps what it owes. ${recordsBack(safetyDays)}`,
   stepNow: (when: string, left: string) => `For you now: your next bill falls due ${when}, in ${left}.`,
   stepNowStopped: (closes: string) => `For you now: the company closes ${closes} unless the fee is paid first.`,
 

@@ -539,13 +539,25 @@ function payRefusal(v: FeeView, reason: string, p: FeeComebackPay): string {
 
 // --- What a closure would take ---------------------------------------------------------------------------------------------
 
-/** What a closure for fees would forfeit today (the engine's feeClosureForfeit), with the brokerage's name where it has a part; null once closed or while wound up. */
-export function closureTakes(w: World, v: FeeView): (FeeClosureForfeit & { brokerName: string | null; hasFleet: boolean }) | null {
+/** What a closure for fees would forfeit today (the engine's feeClosureForfeit), with the brokerage's name where it has a part, and the airdrop's spend-only FD that would burn, the two parts' together; null once closed or while wound up. */
+export function closureTakes(w: World, v: FeeView): (FeeClosureForfeit & { brokerName: string | null; hasFleet: boolean; airdropBurnFd: number }) | null {
   const f = feeClosureForfeit(w, v.carrier);
   if (!f) return null;
   const { trucks, trailers, onOrder } = f.carrier.fleet;
-  return { ...f, brokerName: f.brokerage ? (w.companies[f.brokerage.companyId - 1]?.name ?? null) : null, hasFleet: trucks + trailers + onOrder > 0 };
+  return { ...f, airdropBurnFd: f.carrier.airdropBurnFd + (f.brokerage?.airdropBurnFd ?? 0), brokerName: f.brokerage ? (w.companies[f.brokerage.companyId - 1]?.name ?? null) : null, hasFleet: trucks + trailers + onOrder > 0 };
 }
+
+/**
+ * How a closure takes an airdrop here: true, it was paid at once as spend-only FD (token.airdrop.logbook with paidLocked)
+ * and what is unspent of it burns; false, the rest of it is never paid (the engine's airdropAtLiquidation).
+ */
+export const airdropSpendOnly = (w: World): boolean => w.cfg.token.airdrop.logbook.enabled && w.cfg.token.airdrop.logbook.paidLocked;
+
+/** How long a closure counts where a load's poster vets (fraud.ts vettingBlock): from the comeback under standard vetting, from the close under strict. */
+export const closeVetDays = (w: World): { newDays: number; revokedDays: number } => {
+  const v = w.cfg.fraud.vetting;
+  return { newDays: v.standard.minAuthorityDays, revokedDays: v.strict.revokedLookbackDays };
+};
 
 /** FD from the opening auction kept from a closed company's forfeit for its way back (the fee account's `held`), and the day it is kept until (null: counted from the wind-up's end). */
 export function heldForBack(w: World, c: Company): { fd: number; until: number | null } | null {

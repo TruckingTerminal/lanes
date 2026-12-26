@@ -1,8 +1,47 @@
 import type { EconomyConfig } from "@lanes/config";
 import { type GuidePage, h, n, p, pct, see, table, ul } from "./util.js";
 import { equipmentFinanceLends } from "./growth.js";
+import { saleMeetsLaunchFee } from "../saleview.js";
 
 const S = "Money";
+
+/**
+ * The airdrop as the config pays it (token.ts launchToken): with the logbook on (token.airdrop.logbook) the whole share at
+ * once, `atLaunch` of it free and the rest spend-only (paidLocked), or only as the milestones are reached, and no early claim
+ * (claimAirdropNow); with it off, weekly slices and a claim of the rest at a cut.
+ */
+function airdropLine(cfg: EconomyConfig): string {
+  const a = cfg.token.airdrop;
+  const lb = a.logbook;
+  const pot = `<b>Airdrop:</b> ${n(a.fd)} FD, shared ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit in the beta, at most ${pct(a.capShare)} to any one company.`;
+  if (!lb.enabled)
+    return `${pot} ${pct(a.atLaunch)} unlocks at launch; the rest over ${a.unlockWeeks} weeks, a slice each week you handle at least ${a.loadsPerWeek} loads (a missed week's slice is forfeited). Or claim the rest at once for ${pct(1 - a.instantClaimHaircut)} of it.`;
+  if (!lb.paidLocked) return `${pot} ${pct(lb.atLaunch)} of your share is paid at launch and the rest only as you reach the Logbook's milestones; what's left ${n(lb.deadlineDays)} game days after is never paid. There's no early claim.`;
+  return `${pot} All of your share is paid into your cash at launch: ${pct(lb.atLaunch)} of it can be sold, and the rest only spent in the game until the Logbook's milestones unlock it. What's still locked and unspent ${n(lb.deadlineDays)} game days after is gone for good. There's no early claim.`;
+}
+
+/**
+ * Buying and selling FD once the token trades (token.ts): the buy's fee (buyFeeRate); a sale's filing (sellFd, fees.ts
+ * feeFree), its fee and what raises it (settleSale), the early-sale tax where the allowance doesn't take its place
+ * (launchTaxRate); the bridge's wait (bridgeDelayDays, dailyBridge); and the allowance (allowance.ts allowanceRate).
+ */
+function exchangeLines(cfg: EconomyConfig): string[] {
+  const { exchange: ex, bridge, fees } = cfg.token;
+  const { launchFee, launchTax, allowance: a } = ex;
+  const wait = bridge.delayDays;
+  return [
+    `<b>Buy</b> FD with dollars on the Money tab, for a ${pct(ex.buyFeePct)} fee.${launchFee.enabled ? ` In the first ${launchFee.days} game days after the launch the fee is higher: ${pct(launchFee.startPct)} at first, less each day.` : ""}`,
+    `<b>Sell</b> unlocked FD there too${fees.enabled ? ", once your authority is filed on the Fees page" : ""}. The exchange's fee starts at ${pct(ex.sellFeePct)} and rises with the size of the sale${ex.frequency.enabled ? " and with how often you sell" : ""}, to ${pct(ex.sellFeeMax)} at most; it's gone for good.${saleMeetsLaunchFee(cfg) ? ` In the first ${launchFee.days} game days after the launch no sale pays less than a launch fee: ${pct(launchFee.startPct)} at first, less each day.` : ""}${
+      launchTax.enabled && !a.enabled
+        ? ` For ${n(launchTax.days)} game days after the launch an early-sale tax stands in its place while it's higher: ${pct(launchTax.startPct)} at first, falling to ${pct(ex.sellFeePct)}.${launchTax.boughtExempt ? " FD you bought on the exchange pays only its fee." : ""}`
+        : ""
+    }`,
+    ...(bridge.enabled ? [`<b>The wait:</b> a sale asked for on launch day clears after ${wait.start} game days; the wait falls to ${wait.end} over the ${n(wait.overDays)} after. It pays the rates of the day it clears, and the daily limits can hold part of it longer.`] : []),
+    ...(a.enabled
+      ? [`<b>The allowance:</b> that fee covers FD up to your company's allowance, earned by the loaded miles you deliver${a.beforeLaunch > 0 ? "" : " after the launch"}. FD sold beyond it is charged ${pct(Math.max(ex.sellFeePct, a.penaltyPct))}: the part the exchange's fee would have been is gone for good, and the rest goes to the haulers' pot, which pays carriers by the loaded mile.`]
+      : []),
+  ];
+}
 
 export function moneyPages(cfg: EconomyConfig): GuidePage[] {
   const ins = cfg.insurance;
@@ -137,11 +176,11 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
           `FD above each company's working capital is gone for good; what's kept is locked: it can be spent in the game, not sold.`,
           `Stakes, bonds and contract stakes are beta FD too: they go with the rest, and every licence gets its grace period to be re-posted with real FD.`,
           `An FD/USDC pool opens with the farming season's dollars on one side and the pool allocation's FD on the other, as deep as the FD that survives the reset: the launch price is what those dollars support.`,
-          `<b>Airdrop:</b> ${n(t.airdrop.fd)} FD shared by Miles, at most ${pct(t.airdrop.capShare)} to any one company. ${pct(t.airdrop.atLaunch)} unlocks at launch; the rest over ${t.airdrop.unlockWeeks} weeks, a slice each week you handle at least ${t.airdrop.loadsPerWeek} loads (a missed week's slice is forfeited). Or claim the rest at once for ${pct(1 - t.airdrop.instantClaimHaircut)} of it.`,
+          airdropLine(cfg),
         ]) +
         h("After launch") +
         ul([
-          `Buy FD with dollars (${pct(t.exchange.buyFeePct)} fee) or sell unlocked FD (${pct(t.exchange.sellFeePct)} fee, gone for good) on the Money tab.`,
+          ...exchangeLines(cfg),
           `<b>Profit tax:</b> ${pct(t.profitTaxRate)} of each week's operating profit above ${n(t.profitTaxAllowanceFd)} FD is taken, gone for good. The rate moves ${pct(t.taxStabilizer.stepPerMonth)} a month within ${pct(t.taxStabilizer.range[0])}–${pct(t.taxStabilizer.range[1])} to keep the money supply steady.`,
           `Half of the game's revenue buys FD back from the pool, and that FD is gone for good.`,
         ]),

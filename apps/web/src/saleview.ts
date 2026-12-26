@@ -3,6 +3,7 @@ import {
   allowanceHeldFd,
   allowancePerMile,
   bridgeDelayDays,
+  buyFeeRate,
   cashOutFees,
   dayOf,
   companyAccount,
@@ -23,6 +24,8 @@ import {
   haulOdometer,
   haulPot,
   haulPotDrawn,
+  launchFeeRate,
+  launchTaxRate,
   quoteSale,
   sellableFd,
   tokenLive,
@@ -30,6 +33,7 @@ import {
   type Company,
   type World,
 } from "@lanes/engine";
+import type { EconomyConfig } from "@lanes/config";
 
 /**
  * Selling FD under the fees and the allowance (token.fees, token.exchange.allowance): every engine call of the FD sale
@@ -184,6 +188,32 @@ export const sellable = (w: World, c: Company): number => sellableFd(w, c);
 /** The bridge's wait for a withdrawal asked on `day`, in game days. */
 export const bridgeDays = (w: World, day: number): number => bridgeDelayDays(w, day);
 export const today = (w: World): number => dayOf(w.t, w.cfg);
+
+/** What the exchange takes today (token.ts buyFeeRate, launchTaxRate, settleSale), as shares of a trade. */
+export interface ExchangeRates {
+  /** Of the dollars of a small buy today, and once the launch fee is over. */
+  buy: number;
+  buyNormal: number;
+  /** The exchange's fee on a sale: where it starts, and its ceiling. */
+  sellFrom: number;
+  sellTo: number;
+  /** The calendar's early-sale tax today; 0 with it off or over, and with the allowance on, which takes its place. */
+  tax: number;
+  /** The share of the treasury's revenue that buys FD back. */
+  buyback: number;
+}
+
+export function exchangeRates(w: World): ExchangeRates {
+  const k = w.cfg.token.exchange;
+  const sellFrom = Math.max(k.sellFeePct, saleMeetsLaunchFee(w.cfg) ? launchFeeRate(w, k.sellFeePct) : 0);
+  return { buy: buyFeeRate(w, 0), buyNormal: k.buyFeePct, sellFrom, sellTo: Math.max(k.sellFeeMax, sellFrom), tax: allowanceOn(w) ? 0 : launchTaxRate(w), buyback: w.cfg.token.treasury.buybackShare };
+}
+
+/** Whether a company's sale can meet the exchange's launch fee: not where the bridge holds every sale for at least the days it runs (token.ts bridgeDelayDays, dailyBridge). */
+export const saleMeetsLaunchFee = (cfg: EconomyConfig): boolean => {
+  const { bridge, exchange } = cfg.token;
+  return exchange.launchFee.enabled && !(bridge.enabled && bridge.delayDays.start >= exchange.launchFee.days);
+};
 
 // --- The haulers' pot ---------------------------------------------------------------------------------------------------
 

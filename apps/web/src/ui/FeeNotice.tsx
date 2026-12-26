@@ -4,7 +4,7 @@ import { dayOf, type Action, type Company, type GameEvent, type World } from "@l
 import { FEES } from "../copy-fees.js";
 import { perFd } from "../copy-sale.js";
 import { cls, hhmm, pct, weekdayDate } from "../format.js";
-import { backPay, backWait, backWith, billCovered, billPay, brokerageAt, brokerHold, cantPay, closureTakes, coverWords, fdc, fdLater, fdPay, feeIsShut, feeRules, feeShutWords, feeView, fromCash, heldForBack, launchEnds, leaseDepositOn, leftWords, moneySources, needsMoney, noticeState, oldSafetyDays, ownsPlaces, PAY, payWays, pctOf, prepayPrice, setFeeRefusedHook, stakingOn, usdc, waitWords, windingHolds, windWords, type BrokerageAt, type FeeView, type NoticeState, type PayPlan, type Source, type SourceKey } from "../feeview.js";
+import { airdropSpendOnly, backPay, backWait, backWith, billCovered, billPay, brokerageAt, brokerHold, cantPay, closureTakes, coverWords, fdc, fdLater, fdPay, feeIsShut, feeRules, feeShutWords, feeView, fromCash, heldForBack, launchEnds, leaseDepositOn, leftWords, moneySources, needsMoney, noticeState, oldSafetyDays, ownsPlaces, PAY, payWays, pctOf, prepayPrice, setFeeRefusedHook, stakingOn, usdc, waitWords, windingHolds, windWords, type BrokerageAt, type FeeView, type NoticeState, type PayPlan, type Source, type SourceKey } from "../feeview.js";
 import { help, type HelpKey } from "../helplines.js";
 import { paidOnDelivery } from "../figures.js";
 import { bumpData, isPhone, onWorldReset, order, pushKeyed, S, setTab, toast, useData, type Session } from "../state.js";
@@ -294,15 +294,16 @@ export function forfeitShares(): [string, string] {
 /**
  * What a stopped company's close would take, all of it (the sheet and the Fees page): closeTakes, closeForfeit, and what it
  * would come to if it began today (feeview.ts closureTakes): the range over what its trucks bring, what is kept back for
- * the paper it owes, its brokerage's part and the airdrop never paid.
+ * the paper it owes, its brokerage's part, and the airdrop burned or never paid.
  */
 export function closeLines(v: FeeView): string[] {
-  const out = [FEES.closeTakes, FEES.closeForfeit(...forfeitShares())];
+  const out = [FEES.closeTakes, FEES.closeForfeit(...forfeitShares(), airdropSpendOnly(S.game!.w))];
   const f = closureTakes(S.game!.w, v);
   if (!f) return out;
   out.push(FEES.closeWould(fdc(f.withFleetFd.scrapFd), fdc(f.withFleetFd.firstPriceFd), f.hasFleet));
   if (f.keptFd >= 0.5) out.push(FEES.closeKept(fdc(f.keptFd)));
   if (f.brokerage && f.brokerName && f.brokerage.forfeitFd >= 0.5) out.push(FEES.closeBroker(f.brokerName, fdc(f.brokerage.forfeitFd)));
+  if (f.airdropBurnFd >= 0.5) out.push(FEES.closeAirdropBurn(fdc(f.airdropBurnFd)));
   if (f.airdropFd >= 0.5) out.push(FEES.closeAirdrop(fdc(f.airdropFd)));
   return out;
 }

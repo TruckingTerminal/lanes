@@ -6,7 +6,7 @@ import { fdCents, perFd, perMile, SALE, usdCents } from "../copy-sale.js";
 import { feeView } from "../feeview.js";
 import { cls, dateLabel, fd, fdFull, pct, plural } from "../format.js";
 import { help } from "../helplines.js";
-import { allowance, allowanceOn, bridgeDays, cashOutsHeld, filing, mustFile, payWays, pot, quote, saleShut, sellable, today } from "../saleview.js";
+import { allowance, allowanceOn, bridgeDays, cashOutsHeld, exchangeRates, filing, mustFile, payWays, pot, quote, saleShut, sellable, today } from "../saleview.js";
 import { act, S } from "../state.js";
 import { Btn, Kv } from "./bits.js";
 import { openFees } from "./FeeNotice.js";
@@ -235,6 +235,18 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
       ) : null}
     </>
   );
+}
+
+/** What the exchange takes on a buy and on a sale, and what the treasury buys back: the FD exchange card's closing line. */
+export function exchangeWords(w: World): string {
+  const k = w.cfg.token.exchange;
+  const r = exchangeRates(w);
+  return [
+    r.buy > r.buyNormal ? SALE.exBuyLaunch(pct(r.buy), pct(r.buyNormal), k.launchFee.days) : SALE.exBuy(pct(r.buy)),
+    SALE.exSell(pct(r.sellFrom), pct(r.sellTo), allowanceOn(w), k.frequency.enabled),
+    ...(r.tax > r.sellFrom ? [SALE.exTax(pct(r.tax), pct(k.sellFeePct), k.launchTax.days, k.launchTax.boughtExempt)] : []),
+    ...(r.buyback > 0 ? [SALE.exBack(pct(r.buyback))] : []),
+  ].join(" ");
 }
 
 /** The haulers' pot, on the cash card where the week's money in is shown: its rate, and what the company drew from it. */

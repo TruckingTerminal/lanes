@@ -4,7 +4,7 @@ import { tokenLive } from "@lanes/engine";
 import { FEES } from "../../copy-fees.js";
 import { weekdayDate } from "../../format.js";
 import { perFd, SALE } from "../../copy-sale.js";
-import { aheadOff, backPay, backWait, billCovered, cantPay, coverWords, creditReach, fdc, fdLater, fdPay, feeRules, feeView, filingEnds, fromCash, launchEnds, needsMoney, oldSafetyDays, PAY, payWays, pctOf, prepayPrice, usdc, type FeeView } from "../../feeview.js";
+import { aheadOff, airdropSpendOnly, backPay, backWait, billCovered, cantPay, closeVetDays, coverWords, creditReach, fdc, fdLater, fdPay, feeRules, feeView, filingEnds, fromCash, launchEnds, needsMoney, oldSafetyDays, PAY, payWays, pctOf, prepayPrice, usdc, type FeeView } from "../../feeview.js";
 import { help } from "../../helplines.js";
 import { S, useData } from "../../state.js";
 import { tabLabel } from "../../tabs.js";
@@ -452,8 +452,8 @@ function Steps({ v }: { v: FeeView }): JSX.Element {
       <ol class="small feesteplist">
         <li>{FEES.stepDue(k.weekDays, cash)}</li>
         <li>{FEES.stepStop(cash)}</li>
-        <li>{FEES.stepClose(k.weekDays, k.liquidateAfterWeeks, ...forfeitShares())}</li>
-        <li>{FEES.stepBack(w.cfg.insolvency.restartAfterDays + 1, k.includedTrucks, oldSafetyDays(w))}</li>
+        <li>{FEES.stepClose(k.weekDays, k.liquidateAfterWeeks, ...forfeitShares(), airdropSpendOnly(w))}</li>
+        <li>{FEES.stepBack(w.cfg.insolvency.restartAfterDays + 1, k.includedTrucks, oldSafetyDays(w), closeVetDays(w))}</li>
       </ol>
       {now ? <p class="small feestepnow">{now}</p> : null}
     </Card>

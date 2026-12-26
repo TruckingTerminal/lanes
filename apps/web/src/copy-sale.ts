@@ -100,6 +100,15 @@ export const SALE = {
   quotePot: "The high fee's part over the normal one goes to the haulers' pot, which pays carriers by the loaded mile.",
   fit: (fd: string) => `Sell ${fd} FD instead`,
 
+  // --- What the exchange takes, at the foot of its card (ui/FdSale.tsx exchangeWords) --------------------------------
+  exBuy: (rate: string) => `Buying pays ${rate} of your dollars to the treasury.`,
+  /** While the exchange's launch fee runs: today's rate, the normal one, and the days it takes to get there. */
+  exBuyLaunch: (rate: string, normal: string, days: number) => `Buying pays ${rate} of your dollars to the treasury today, a launch fee that falls each day, to ${normal} at ${days} game days after the launch.`,
+  /** `inside`: this world has the allowance, and the fee is what a sale inside it pays; `often`: selling often adds to it. */
+  exSell: (from: string, to: string, inside: boolean, often: boolean) => `${inside ? "Inside your allowance, the" : "The"} exchange's fee on a sale starts at ${from} and rises with its size${often ? " and with how often you sell" : ""}, to ${to} at most; it's burned.`,
+  exTax: (rate: string, from: string, days: number, bought: boolean) => `An early-sale tax stands in its place while it's higher: ${rate} today, falling to ${from} at ${days} game days after the launch, and burned too.${bought ? " FD you bought here pays only the exchange's fee." : ""}`,
+  exBack: (share: string) => `${share} of the treasury's revenue buys FD back and burns it.`,
+
   // --- Cash-outs held -----------------------------------------------------------------------------------------------
   heldFile: "These wait until you file your authority. They keep their place and carry on once you have.",
   heldStopped: "These are held while a weekly fee is unpaid. Once it's paid they carry on where they were; if the company closes instead, they are forfeited with the rest.",
