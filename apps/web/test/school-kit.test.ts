@@ -2,8 +2,8 @@ import "./seed.js";
 import { writeFileSync } from "node:fs";
 import { h } from "preact";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { companyAccount, type Company, type Truck } from "@lanes/engine";
-import { TestGame } from "../src/game.js";
+import { companyAccount, feeState, type Company, type Truck, type World } from "@lanes/engine";
+import { GAME_CONFIG, newWorld, RULESET, TestGame } from "../src/game.js";
 import { isHelpKey } from "../src/helplines.js";
 import { S } from "../src/state.js";
 import { COURSES } from "../src/school/catalog.js";
@@ -13,6 +13,7 @@ import { placeOf, places } from "../src/school/places.js";
 import { leaveLesson, running, startLesson } from "../src/school/run.js";
 import { MapView } from "../src/ui/MapRegion.js";
 import { Nav, RackBody } from "../src/ui/Rack.js";
+import { feesPageOpen } from "../src/ui/FeeNotice.js";
 import { TopBar } from "../src/ui/TopBar.js";
 import { all, draw, MiniEl, settle, withMiniDom } from "./minidom.js";
 import { GAME_RUN } from "./gamerun.js";
@@ -68,6 +69,8 @@ interface World0 {
   ready: () => void;
   /** Puts back what `ready` changed in the world itself, after each row. */
   leave?: () => void;
+  /** The rows walked in this world; every row where it names none. */
+  rows?: readonly string[];
 }
 const LAX = "LAX";
 const cash = (g: TestGame, c: Company, fd: number) => g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), fd, "test");
@@ -177,11 +180,60 @@ beforeAll(async () => {
       },
     },
   ];
+  worlds.push(...(await feeWorlds()));
   cash(g, mine, 400_000);
   cash(g, big, 2_000_000);
 }, 300_000);
 
-const ctx = (): Ctx => ({ cfg: GAME_RUN, w: S.game?.w ?? null, c: S.game?.player ?? null, live: false });
+/**
+ * A world with the company fees on (the page's own config), a person's company in it since this morning. Its fee account is
+ * set to a state the fees' screens draw for the row and put back after it: calm, its switch off, a bill unpaid, closed for
+ * unpaid fees with its way back open.
+ */
+type Account = NonNullable<World["fees"]>["co"][number];
+const FEES_ON = "a company with the fees on";
+/** The rows of the fees' own controls: walked in every world, and the only ones walked in these. */
+const FEE_ROWS = ["fees.card", "fees.cashOff", "fees.cashOn", "fees.weeks", "fees.ahead", "fees.payNow", "fees.comeBack", "sale.file", "sale.potFold"] as const;
+async function feeWorlds(): Promise<World0[]> {
+  const w = newWorld(7_143, GAME_CONFIG, "test");
+  const make = TestGame as unknown as new (log: unknown, w: World) => TestGame;
+  const g = Reflect.construct(make, [{ v: 1, ruleset: RULESET, seed: 7_143, name: "", start: "oo", hub: "", t: w.t, acts: [] }, w]) as TestGame;
+  for (let h = 0; h < 6; h++) g.stepHour();
+  const c = g.join("Mesa Lantern Freight", "oo", GAME_CONFIG.freight.openMap.start[0]!)!;
+  cash(g, c, 50_000);
+  const day = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
+  const bill = w.cfg.token.fees.weekUsd;
+  let was: { account: Account; status: Company["authority"]["status"]; bid: Company["firstHandBidDay"] } | null = null;
+  const at = (name: string, set: (a: Account) => void, status: Company["authority"]["status"] = c.authority.status, bid: number | null = 0): World0 => ({
+    name,
+    g,
+    rows: FEE_ROWS,
+    ready: () => {
+      g.player = c;
+      g.inView = "carrier";
+      S.game = g as never;
+      const a = w.fees!.co[c.id]!;
+      was = { account: structuredClone(a), status: c.authority.status, bid: c.firstHandBidDay };
+      set(a);
+      c.authority.status = status;
+      c.firstHandBidDay = bid;
+    },
+    leave: () => {
+      w.fees!.co[c.id] = was!.account;
+      c.authority.status = was!.status;
+      c.firstHandBidDay = was!.bid;
+    },
+  });
+  return [
+    at(FEES_ON, () => undefined),
+    at("the fees on, first load locked", () => undefined, undefined, null),
+    at("the fees on, bills waiting for a press, authority filed", (a) => ((a.cashOff = true), (a.auth = true))),
+    at("the fees on, a bill unpaid", (a) => ((a.dueUsd = bill), (a.unpaid = 1), (a.bills = [[bill, day]]))),
+    at("closed for unpaid fees, its way back open", (a) => ((a.closed = true), (a.shut = true), (a.owed = [[bill, day - 60], [bill, day - 32]])), "revoked"),
+  ];
+}
+
+const ctx = (): Ctx => ({ cfg: S.game?.w.cfg ?? GAME_RUN, w: S.game?.w ?? null, c: S.game?.player ?? null, live: false });
 
 /** The page as the game draws it: the bar, the nav, the map, the panel (with its sheets). */
 function page(root: MiniEl): void {
@@ -251,6 +303,7 @@ describe("the kit's table of places", () => {
           timers();
           for (const wd of worlds)
             for (const r of places()) {
+              if (wd.rows && !wd.rows.includes(r.key)) continue;
               Object.assign(S, first);
               refold();
               wd.ready();
@@ -370,6 +423,84 @@ describe("the lessons and the table", () => {
       await settle();
       for (const k of ["tab", "openLoad", "selTruck", "person", "intel", "limitsSheet", "waysOut", "ladder", "ratesEq"] as const) expect(bag[k], k).toEqual(before[k]);
     });
+  });
+});
+
+describe("the Fees page's places (go.fees)", () => {
+  const KEYS = FEE_ROWS;
+  const wants: Record<string, readonly string[]> = {
+    [FEES_ON]: ["fees.card", "fees.cashOff", "fees.weeks", "fees.ahead", "sale.file", "sale.potFold"],
+    "the fees on, first load locked": [],
+    "the fees on, bills waiting for a press, authority filed": ["fees.card", "fees.cashOn", "fees.weeks", "fees.ahead", "sale.potFold"],
+    "the fees on, a bill unpaid": ["fees.card", "fees.cashOff", "fees.payNow", "sale.file", "sale.potFold"],
+    "closed for unpaid fees, its way back open": ["fees.card", "fees.comeBack", "sale.potFold"],
+    "a fleet": [],
+  };
+  for (const width of WIDTHS)
+    it(`each of its keys shows in the states it belongs to and in no other, at ${width} px`, async () => {
+      await withMiniDom(
+        async (root) => {
+          timers();
+          for (const [name, want] of Object.entries(wants)) {
+            const wd = worlds.find((x) => x.name === name)!;
+            const got: string[] = [];
+            for (const k of KEYS) {
+              Object.assign(S, first);
+              refold();
+              wd.ready();
+              try {
+                if (await tryOpen(root, go.to(k), k)) got.push(k);
+              } finally {
+                wd.leave?.();
+              }
+            }
+            expect(got, name).toEqual([...want].sort((a, b) => KEYS.indexOf(a as never) - KEYS.indexOf(b as never)));
+          }
+        },
+        { width },
+      );
+    });
+
+  it("a lesson that opened the Fees page shuts it at Leave, Money in view or not, and Money's front shuts it too", async () => {
+    const wd = worlds.find((x) => x.name === FEES_ON)!;
+    for (const tab of ["money", "fleet"] as const) {
+      Object.assign(S, first);
+      wd.ready();
+      S.tab = tab;
+      await withMiniDom(async (root) => {
+        timers();
+        startLesson("first-bid");
+        expect(go.fees("cash").open(ctx())).toBe(true);
+        expect(feesPageOpen()).toBe(true);
+        expect(go.fees("front").open(ctx())).toBe(true);
+        expect([S.tab, feesPageOpen()]).toEqual(["money", false]);
+        go.fees("ahead").open(ctx());
+        page(root);
+        await settle();
+        expect(onPage(root, "fees.weeks")).toBe(true);
+        leaveLesson();
+        expect([S.tab, feesPageOpen()]).toEqual([tab, false]);
+        S.tab = "money";
+        expect(feesPageOpen()).toBe(false);
+      });
+      wd.leave?.();
+    }
+  });
+
+  it("opening its places pays nothing and switches nothing", () => {
+    const wd = worlds.find((x) => x.name === FEES_ON)!;
+    wd.ready();
+    const { w, c } = ctx() as { w: World; c: Company };
+    const read = () => JSON.stringify([w.fees!.co[c.id], w.ledger.balance(companyAccount(c.id)), c.usd, feeState(w, c), w.orders.length]);
+    const before = read();
+    for (const k of KEYS) go.to(k).open(ctx());
+    expect(read()).toBe(before);
+    wd.leave?.();
+  });
+
+  it("with no company, or no fees, each says no", () => {
+    const none = { ...ctx(), w: null, c: null };
+    for (const k of KEYS) expect(go.to(k).open(none), k).toBe(false);
   });
 });
 

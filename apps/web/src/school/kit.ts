@@ -16,6 +16,7 @@ import { bumpData, isPhone, myTrucks, S, setTab, SPEEDS } from "../state.js";
 import { navOf, tabDef, tabOpen, type Tab } from "../tabs.js";
 import { tabLocked } from "../tutorial.js";
 import { choosing, ringedHubs } from "../ui/ChooseHub.js";
+import { feesPageLeft, feesPageOpen, feesShown, openFees, type FeePart } from "../ui/FeeNotice.js";
 import { buyRoom, floorItems, payWay, type Floor, type FloorItem } from "../ui/panels/Showroom.js";
 import { buyingNew } from "../figures.js";
 import { boardable } from "../windowsui.js";
@@ -444,6 +445,30 @@ export const go = {
   /** A tab with folds opened on it, by their summary's key, outer first: `go.fold("money", "money.reserveFold")`. */
   fold: (tab: Tab, ...folds: HelpKey[]): Opener => ({ ...go.tab(tab), id: `fold:${tab}:${folds.join(",")}`, unfold: folds }),
   /**
+   * The Fees page, an inner page of Money (ui/panels/Fees.tsx), at one of its parts: `"cash"` (the bill switch), `"ahead"`
+   * (paying ahead), `"file"` (filing authority), `"bill"`, `"back"` (a closed company's way back). `"front"` is Money's own
+   * front, with the Fees page shut and `folds` opened on it. False while Money is locked, and, but for the front, where the
+   * company in view pays no fees. Leave shuts the page where a lesson opened it. Nothing is paid or switched.
+   */
+  fees: (part?: FeePart | "front", ...folds: HelpKey[]): Opener => ({
+    id: `fees:${part ?? ""}${folds.length ? `:${folds.join(",")}` : ""}`,
+    screen: part === "front" ? "money" : "fees",
+    unfold: folds,
+    open: (x) => {
+      if (!tabFree(x, "money")) return false;
+      if (part === "front") {
+        feesPageLeft();
+        openTab("money");
+        return true;
+      }
+      if (!feesShown()) return false;
+      if (!feesPageOpen()) unfolded.push(feesFold);
+      openFees(part);
+      if (phone()) S.sheet = "full";
+      return true;
+    },
+  }),
+  /**
    * The map and the bar over it, whatever screen is open (on a phone the sheet goes down to half, so the map shows): the
    * nav, the zoom, the company's name, Julia's What now?.
    */
@@ -806,6 +831,16 @@ export interface FoldEl {
 type Openable = { open: boolean; localName: string };
 /** The folds a lesson opened, in order: Leave (and a new lesson) shuts them again. */
 const unfolded: Openable[] = [];
+/** The Fees page a lesson opened (go.fees), kept among its folds so that Leave shuts it too. */
+const feesFold: Openable = {
+  localName: "details",
+  get open() {
+    return true;
+  },
+  set open(_on: boolean) {
+    feesPageLeft();
+  },
+};
 
 /**
  * Opens the folds whose summary carries one of the keys, outer first, among the elements given (the page's summaries);

@@ -4,6 +4,7 @@ import { sendTargets, seatHeld } from "../busui.js";
 import { planX, truckPlan } from "../dayplan.js";
 import { econReport } from "../econreport.js";
 import { exitsFor } from "../exits.js";
+import { feeView, payWays, type FeeView } from "../feeview.js";
 import { cashDipAhead } from "../figures.js";
 import { borrowable, loanRows, ownsATruck } from "../finance.js";
 import type { HelpKey } from "../helplines.js";
@@ -17,6 +18,7 @@ import { weekView } from "../neargoals.js";
 import { moodTerms, payForTarget } from "../people.js";
 import { reserveCard } from "../reserveui.js";
 import { defaultedLoans, loanCure } from "../ruleslines.js";
+import { filing, pot } from "../saleview.js";
 import { leasePaidLines, returnLeaseOpens, sitWays, type SitWay } from "../sitsui.js";
 import { firstCallsFor, moveGroups, standingShown } from "../standingui.js";
 import { slotsLeft } from "../contractsui.js";
@@ -85,6 +87,14 @@ const someHire = (x: Ctx, pick: PersonPick): boolean => {
   return !!xc && team(xc).some((s) => pick(xc, s));
 };
 const owned = (t: Truck): boolean => t.lease === "owned";
+/** The company's fees as its screens read them (feeview.ts), and whether the pick holds: never with the fees off. */
+const fees = (x: Ctx, p: (v: FeeView, xc: X) => boolean): boolean => {
+  const xc = co(x);
+  const v = xc && feeView(xc.w, xc.c);
+  return !!xc && !!v && p(v, xc);
+};
+/** Weeks can be paid ahead now (ui/panels/Fees.tsx Ahead). */
+const aheadOpen = (x: Ctx): boolean => fees(x, (v, xc) => xc.w.cfg.token.fees.prepay.enabled && v.state !== "stopped" && v.state !== "closed" && !v.barred && v.room >= 1);
 /** A JSX fix's help key (logic.tsx's fixes are buttons with a `help`). */
 const helpOf = (el: unknown): string | undefined => (el as { props?: { help?: string } } | null)?.props?.help;
 
@@ -298,6 +308,20 @@ function build(): PlaceRow[] {
     { key: "reserve.withdraw", open: go.fold("money", "money.reserveFold"), shows: reserve, when: "the Reserve open to the company (inside its fold)" },
     { key: "money.ahead", open: go.tab("money"), shows: (x) => has(x, (xc) => cashDipAhead(xc.w, xc.c) !== null), when: "cash heading under zero before the invoices land" },
     { key: "goals.row", open: go.tab("money"), shows: (x) => has(x, (xc) => xc.c.role === "carrier" && (weekView(xc.w, xc.c)?.rows.length ?? 0) > 0), when: "a carrier past its first three loads (the week's goals)" },
+    { key: "fees.card", open: go.fees("front"), shows: (x) => fees(x, () => true), when: "the company fees on (the Fees card on Money's front)" },
+    { key: "fees.cashOff", open: go.fees("cash"), shows: (x) => fees(x, (v) => v.state !== "closed" && !!v.draw?.on), when: "the company fees on, bills taken from the company's cash (the Fees page's switch, on)", alt: ["fees.cashOn"] },
+    { key: "fees.cashOn", open: go.fees("cash"), shows: (x) => fees(x, (v) => v.state !== "closed" && v.draw !== null && !v.draw.on), when: "the company fees on, bills waiting for a press (the Fees page's switch, off)", alt: ["fees.cashOff"] },
+    { key: "fees.weeks", open: go.fees("ahead"), shows: aheadOpen, when: "the company fees on, no bill unpaid and room for a week ahead (the Fees page)" },
+    { key: "fees.ahead", open: go.fees("ahead"), shows: aheadOpen, when: "the company fees on, no bill unpaid and room for a week ahead (the Fees page)" },
+    { key: "fees.payNow", open: go.fees("bill"), shows: (x) => fees(x, (v, xc) => v.state === "stopped" && v.funds === null && payWays(xc.w).includes("fd")), when: "a weekly fee unpaid (the band at the top, and the Fees page)" },
+    { key: "fees.comeBack", open: go.fees("back"), shows: (x) => fees(x, (v) => v.state === "closed" && !!v.comeback?.now), when: "a company closed for unpaid fees, its way back open (the band at the top, and the Fees page)" },
+    {
+      key: "sale.file",
+      open: go.fees("file"),
+      shows: (x) => fees(x, (v, xc) => v.state !== "closed" && v.authority !== null && filing(xc.w, xc.c)?.carrierFiles === false && payWays(xc.w).includes("fd")),
+      when: "the company fees on, the authority not filed (the Fees page)",
+    },
+    { key: "sale.potFold", open: go.fees("front", "sale.potFold"), shows: (x) => has(x, (xc) => pot(xc.w, xc.c) !== null), when: "the allowance on FD sold on (the haulers' pot, on Money's cash card)" },
     { key: "needs.money", open: go.tab("fleet"), shows: () => attentionItems().some((a) => helpOf(a.fix) === "needs.money"), when: "cash short of the next weekly bills (a Needs you row)" },
     { key: "top.costChip", open: go.map(), shows: () => costChip() !== null, when: "a cost just left (the chip stands 1.6 s)" },
     { key: "top.needs", open: go.map(), shows: () => !!S.game?.player && needs().length > 1, alt: ["top.needsOne"], when: "two things or more waiting on you (one: top.needsOne)" },
