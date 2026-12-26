@@ -5,12 +5,14 @@ import { helpLine } from "./helplines.js";
  *   - on a mouse, once the pointer has rested on the control for HOVER_MS;
  *   - on a keyboard, at focus (a focus the keyboard brought, :focus-visible);
  *   - on touch, at a press held for PRESS_MS: that press then does not press the control. A tap is never delayed.
+ *   - at a press of a shut control marked data-help-say (bits.tsx Btn `say`): why it is shut, for SAY_MS.
  * One bubble at a time, above the control when there is room, else below (beside it on touch, never under the finger),
  * always wholly on screen. While it shows, the control's aria-describedby names it. It goes on leave, blur, release,
  * scroll and Esc. Its fade keys on <html data-motion> (page.html .helptip).
  */
 export const HOVER_MS = 400;
 export const PRESS_MS = 500;
+export const SAY_MS = 6000;
 /** How far a resting pointer may drift, and a held finger may move, in CSS px, before it counts as moving. */
 const DRIFT_PX = 6;
 const SLOP_PX = 10;
@@ -19,7 +21,7 @@ const GAP = 8;
 const EDGE = 8;
 const ID = "helptip";
 
-type Mode = "hover" | "focus" | "touch";
+type Mode = "hover" | "focus" | "touch" | "say";
 
 let tip: HTMLDivElement | null = null;
 let shownFor: HTMLElement | null = null;
@@ -27,6 +29,7 @@ let shownMode: Mode | null = null;
 let priorDescribed: string | null = null;
 let timer = 0;
 let watch = 0;
+let saying = 0;
 /** The control a resting pointer or a held finger is on, and where the wait started. */
 let pending: { el: HTMLElement; x: number; y: number; mode: "hover" | "touch" } | null = null;
 /** A long press showed help: the click its release makes is swallowed (it comes at once after the release). */
@@ -49,6 +52,11 @@ export function helpTextOf(el: Element): string | null {
   const off = (el as HTMLButtonElement).disabled === true || el.getAttribute("aria-disabled") === "true";
   if (shut && off) return shut;
   return helpLine(el.getAttribute("data-help") ?? "", el.getAttribute("data-help-arg") ?? "");
+}
+
+/** Whether a press on a control says why it is shut: it is shut with a reason, and marked to say it. */
+export function saysWhy(el: Element): boolean {
+  return el.getAttribute("data-help-say") !== null && el.getAttribute("aria-disabled") === "true" && !!el.getAttribute("data-help-shut");
 }
 
 function bubble(): HTMLDivElement {
@@ -123,6 +131,7 @@ export function hideHelp(): void {
 
 function hide(): void {
   clearInterval(watch);
+  clearTimeout(saying);
   if (shownFor) {
     if (priorDescribed) shownFor.setAttribute("aria-describedby", priorDescribed);
     else shownFor.removeAttribute("aria-describedby");
@@ -215,6 +224,13 @@ export function installHelpTips(): void {
         swallowUntil = 0;
         ev.preventDefault();
         ev.stopImmediatePropagation();
+        return;
+      }
+      const el = (ev.target as Element | null)?.closest?.<HTMLElement>("[data-help]") ?? null;
+      if (el && saysWhy(el)) {
+        show(el, "say");
+        clearTimeout(saying);
+        saying = window.setTimeout(hide, SAY_MS);
         return;
       }
       if (shownMode === "hover") hide();

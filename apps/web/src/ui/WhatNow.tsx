@@ -1,9 +1,10 @@
 import { answerTab, screenWindow } from "../screenwindows.js";
 import { Window } from "./Window.js";
 import type { JSX } from "preact";
-import { emptyMiles, feeState, ownerDrawFd, type Company, type Truck, type World } from "@lanes/engine";
-import { NOTRUCKS } from "../copy-notrucks.js";
-import { openFees } from "./FeeNotice.js";
+import { emptyMiles, ownerDrawFd, type Company, type Truck, type World } from "@lanes/engine";
+import { FEES } from "../copy-fees.js";
+import { backPay, billPay, feeView, payWays, usdc } from "../feeview.js";
+import { backStaysLine, closedLine, openFees, partFor, payHow } from "./FeeNotice.js";
 import { NEEDS, NOW } from "../copy.js";
 import { PENDING } from "../copy-pending.js";
 import { cureBinds, cureWords, debtStop, loanCure } from "../ruleslines.js";
@@ -182,11 +183,26 @@ function words(a: NextAction): Words {
   const load = (id: number) => w.loads.get(id);
   switch (a.kind) {
     case "liquidating": {
-      // token.fees: a company closed for unpaid fees comes back only by its comeback, on the Fees page.
-      if (feeState(w, c) === "liquidated") return { action: NOW.feesClosedAction, reason: NOTRUCKS.fees, button: NOTRUCKS.feesGo, go: () => openFees("back") };
       // Page batch P32, item D: and, where the reader gives a figure, the capital its restart can call back (insolvency.capitalCallBack).
       const back = liquidatingCallBackLine(w, c);
-      return { action: NOW.liquidatingAction, reason: `${NOW.liquidatingReason(shortDate(a.restartDay))}${back ? ` ${back}` : ""}`, button: NOW.liquidatingButton, go: () => ((S.guidePage = "broke"), setTab("guide")) };
+      // Barred for good: no restart, so no day and nothing for one to call back.
+      return { action: NOW.liquidatingAction, reason: a.restartDay === null ? NOW.liquidatingBarred : `${NOW.liquidatingReason(shortDate(a.restartDay))}${back ? ` ${back}` : ""}`, button: NOW.liquidatingButton, go: () => ((S.guidePage = "broke"), setTab("guide")) };
+    }
+    // token.fees: a bill unpaid, paid on the Fees page; where nothing it holds covers it, the places money can come from.
+    case "feeDue": {
+      const v = feeView(w, c)!;
+      const plans = payWays(w).map((way) => ({ way, p: billPay(w, v, way)! }));
+      const ok = plans.find((x) => x.p.why === null);
+      const { way, p } = ok ?? plans[0]!;
+      // In debt too: the weekly checks run on while the company is stopped.
+      const debt = a.debt.n > 0 ? ` ${NOW.dangerReason(a.debt.n, a.debt.of, shortDate(a.debt.nextDay))}` : a.debt.under ? ` ${NOW.dangerWarn(shortDate(a.debt.nextDay), fd(a.debt.shortFd))}` : "";
+      return { red: true, action: (ok ? FEES.nowPay : FEES.nowRaise)(usdc(p.usd)), reason: `${ok ? FEES.nowPayWhy(payHow(v, p, way)) : FEES.nowRaiseWhy(p.why!)}${debt}`, button: FEES.seeFees, go: () => openFees(ok ? "bill" : partFor(v)) };
+    }
+    // A company closed for unpaid fees comes back only by its comeback, on the Fees page.
+    case "feeClosed": {
+      const v = feeView(w, c)!;
+      const why = v.comeback?.now ? (backPay(w, v, payWays(w)[0]!)?.why ?? null) : null;
+      return { action: v.comeback?.now ? FEES.nowBack(c.name) : NOW.feesClosedAction, reason: `${closedLine(v)}${why ? ` ${why} ${backStaysLine(v)}` : ""}`, button: FEES.seeFees, go: () => openFees("back") };
     }
     case "danger": {
       // The player round of 2026-11-24 (item 9): what the next check needs for the count to stop, in figures that add up.

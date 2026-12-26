@@ -24,9 +24,7 @@ import { GAME_RUN } from "./gamerun.js";
  * back of its own (Money has none either).
  */
 
-// The sale block as it reads for a company that filed and stays filed, its bills paid by hand: token.fees.dueFromCash and
-// launchEndsBetaPaid are held off here until the page reads them.
-const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.fees.dueFromCash": false, "token.fees.launchEndsBetaPaid": false, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
+const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
 
 const saved = { game: S.game };
 const HTML_CLASSES = ["HTMLElement", "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "HTMLButtonElement"];
@@ -45,13 +43,13 @@ function world(cfg: EconomyConfig = ON): { w: World; c: Company } {
   return { w, c };
 }
 const allowanceOf = (w: World) => (w.allowance ??= { odo: {}, cleared: {}, period: { start: -1, miles: 0, rate: 0 }, totals: { grantedFd: 0, usedFd: 0, penaltyFd: 0, paidFd: 0 } });
-/** Filed, launched, with dollars on the pool's buying side and `allow` FD of allowance. */
+/** Launched, filed after it, with dollars on the pool's buying side and `allow` FD of allowance. */
 function filedWorld(allow: number): { w: World; c: Company } {
   const x = world();
-  expect(applyAction(x.w, x.c.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
   launchToken(x.w);
   x.w.ledger.post(x.w.t, "faucet:starting_grant", companyAccount(x.c.id), 20_000, `grant:${x.c.id}:after`);
   x.w.token.poolUsd = x.w.ledger.balance(EXCHANGE_ACCOUNT) * 0.01;
+  expect(applyAction(x.w, x.c.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
   allowanceOf(x.w).cleared[x.c.id] = allow;
   return x;
 }
@@ -102,6 +100,20 @@ const SCREENS: Screen[] = [
       await settle();
       expect(byKey(root, "sale.howFold")).toBeTruthy();
       expect(byKey(root, "money.cancelWithdraw")).toBeTruthy();
+    },
+    back: null,
+  },
+  {
+    name: "The FD sale block after the launch ended a filing paid in FD",
+    show: async (root) => {
+      const { w, c } = world();
+      expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
+      w.t += w.cfg.time.gameMinutesPerDay;
+      launchToken(w);
+      draw(root, h("div", null, h(FdSale, { c }), h(FileAuthority, { c })));
+      await settle();
+      expect(byKey(root, "sale.fileDoor")).toBeTruthy();
+      expect(byKey(root, "sale.file")).toBeTruthy();
     },
     back: null,
   },

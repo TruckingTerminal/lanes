@@ -6,6 +6,7 @@
  */
 import { dayOf, feesOn, feeState, feeTruckLimit, feeTruckRefusal, lotListings, tractorOrdersOf, type Company, type LotListing, type Truck, type World } from "@lanes/engine";
 import { FEES } from "./copy-fees.js";
+import { waitWords } from "./feeview.js";
 import { LOT } from "./copy-lot.js";
 import { fdFull, realUntil, TIER_NAME, TRAILER_NAME, weekdayDate } from "./format.js";
 import { pushKeyed, rewriteKeyed, S, type Session } from "./state.js";
@@ -82,7 +83,7 @@ export function feeLimit(w: World, c: Company): { limit: number; running: number
 export function feeShutWhy(w: World, c: Company): string | null {
   if (!lotOn(w) || c.role !== "carrier") return null;
   const s = feeState(w, c);
-  return s === "stopped" ? FEES.refused : s === "liquidated" ? FEES.refusedClosed : null;
+  return s === "stopped" ? (waitWords(w, c)?.own ?? FEES.refused) : s === "liquidated" ? FEES.refusedClosed : null;
 }
 
 /** Whether an engine refusal is the limit before filing's own (feeTruckRefusal), or the truck cap it binds through. */

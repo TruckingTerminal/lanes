@@ -3040,6 +3040,8 @@ table.worked { display: table; overflow-x: visible; }
 .feehead { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
 .feeline { color: var(--text-secondary); }
 .feeacts { flex: 0 1 auto; gap: 6px; flex-wrap: wrap; align-items: center; }
+.feeacts .sitconfirm { max-width: 520px; }
+.feeacts .sitconfirm > p { font-size: 13px; }
 .feeband.fee-dueSoon { border-left: 6px solid var(--accent-warn); background: color-mix(in srgb, var(--accent-warn) 14%, var(--bg-secondary)); padding: 10px 14px; }
 .feeband.fee-dueSoon .feehead { font-size: 17px; color: var(--accent-warn); }
 .feeband.fee-dueSoon .feeline { color: var(--text-primary); }
@@ -3061,6 +3063,10 @@ html[data-motion="calm"] .feeband { animation: stamp-fade 120ms ease-out both; }
 .feesheet .feehead { margin: 0; font-size: 18px; color: var(--accent-danger); }
 .feesheet p { margin: 0; }
 .feesheet .feeacts { margin-top: 4px; }
+.feesheet .feefold { border-top: 1px solid var(--border); }
+.feesheet .feefold > summary { font-weight: 600; color: var(--text-primary); }
+.feesheet .feefold > p + p { margin-top: 8px; }
+.feesheet .feefold[open] { padding-bottom: 8px; }
 .feecard .card-head h3 { font-family: var(--font-display); }
 .feebadge.fee-calm { color: var(--accent-success); border-color: color-mix(in srgb, var(--accent-success) 50%, var(--border)); }
 .feebadge.fee-coming { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
@@ -3195,6 +3201,8 @@ html[data-motion="full"] .feefromrow:nth-child(2) { animation-delay: 40ms; }
 html[data-motion="full"] .feefromrow:nth-child(n+3) { animation-delay: 80ms; }
 @media (max-width: 899px) {
   .feefromrow { flex-wrap: wrap; }
+  /* A part of the Fees page a door opens it at stands clear of the sheet's own line at its top. */
+  .feepage [id^="fee-"] { scroll-margin-top: 48px; }
   .feefromrow > .grow { flex-basis: 100%; }
   .salefileline { flex-wrap: wrap; }
 }

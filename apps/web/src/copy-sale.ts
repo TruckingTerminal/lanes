@@ -7,11 +7,13 @@ import { grouped } from "./format.js";
  */
 
 const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const UP_TO_CENTS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 /** Dollars to the cent: a fee is billed to the cent. */
 export const usdCents = (x: number): string => `$${CENTS.format(Math.max(0, x))}`;
-/** FD to the cent where it has cents (the FD that pays a fee), whole otherwise. */
-export const fdCents = (x: number): string => UP_TO_CENTS.format(x);
+/** FD to the cent where it has cents (the FD that pays a fee: "590.90"), whole otherwise. */
+export const fdCents = (x: number): string => {
+  const cents = Math.round(x * 100);
+  return cents % 100 === 0 ? grouped(cents / 100) : CENTS.format(cents / 100);
+};
 /** A dollar price for one FD: three figures that matter. */
 export const perFd = (x: number): string => (x >= 1 ? usdCents(x) : `$${x > 0 ? Number(x.toPrecision(3)).toString() : "0"}`);
 /** FD a loaded mile: up to three figures that matter, never an exponent. */
@@ -21,7 +23,10 @@ export const SALE = {
   // --- Filing authority ---------------------------------------------------------------------------------------------
   fileTitle: "Your authority",
   fileWhat:
-    "Authority is a carrier's licence to haul for pay in its own name. You file it before your first cash-out, and again after a closure or a wind-up. The fee starts the same for everyone and grows each real month until you file.",
+    "Your trucks haul for pay without it. You file it to run more trucks and before your first sale of FD, and again after a closure or a wind-up. The fee starts the same for everyone and grows each real month until you file.",
+  /** After the token's launch, for a company whose filing paid in FD it ended; and before it, for one about to file in FD. */
+  fileAgain: (date: string) => `The token launched on ${date}, and that ended every filing paid in FD before it, yours too. So it's asked for once more, with the fee counted afresh from that day.`,
+  fileEnds: (years: number) => `A filing paid in FD now ends when the token launches, at the end of year ${years}, and is asked for again then.`,
   fileToday: (usd: string, fd: string, price: string) => `Filing today: ${usd}, paid as ${fd} FD at ${price} an FD.`,
   fileTodayUsd: (usd: string) => `Filing today: ${usd}, paid from your dollars.`,
   fileTodayEither: (usd: string, fd: string, price: string) => `Filing today: ${usd}, from your dollars or as ${fd} FD at ${price} an FD.`,
@@ -30,28 +35,37 @@ export const SALE = {
   rowDue: "This week's fee, due now",
   rowAll: "In all",
   interestNote: (pct: number, days: number) => `The fee grows ${pct}% a real month (${days} game days) until you file, so sooner costs a little less.`,
-  untilThen: (n: number) => `Until then your trucks haul as usual. Only selling FD, and running more than ${n} trucks, wait for it.`,
+  /** `live`: the token trades, so selling waits for the filing alone. */
+  untilThen: (n: number, live: boolean) => `Until then your trucks haul as usual. ${live ? `Only selling FD, and running more than ${n} trucks, wait for it.` : `Only running more than ${n} trucks waits for it now; selling FD opens with the token, and needs it then.`}`,
   fileWithDue: "Filing pays the week that's due as well, so the company is running again the moment it's filed.",
-  changeTrucks: (n: number) => `Filing lifts the ${n}-truck limit.`,
+  /** `cap`: the trucks the company's yard, stake and size allow once the limit is lifted (the engine's truckCap). */
+  changeTrucks: (n: number, cap: number) => `Filing lifts the ${n}-truck limit. As the company stands, it may then run up to ${cap}.`,
   changeHeld: (fd: string) => `The ${fd} FD of allowance your miles have earned so far counts from that day.`,
-  changeAllowance: "From then on, every loaded mile adds to what you may sell at the normal fee.",
+  changeAllowance: "From then on, the loads you deliver add to what you may sell at the normal fee.",
   fileGo: (fd: string) => `File authority · ${fd} FD`,
   fileGoUsd: (usd: string) => `File authority · ${usd}`,
-  fileAsk: (usd: string, fd: string) => `File your authority for ${usd}, paid as ${fd} FD now? It can't be undone.`,
+  /** `ends`: the token has yet to launch, and a filing paid in FD ends when it does. */
+  fileAsk: (usd: string, fd: string, ends: boolean) => `File your authority for ${usd}, paid as ${fd} FD now? ${ends ? "It lasts until the token launches, and is asked for again then. " : ""}It can't be undone.`,
   fileAskUsd: (usd: string) => `File your authority for ${usd} from your dollars now? It can't be undone.`,
   fileConfirm: (fd: string) => `File · ${fd} FD`,
   fileConfirmUsd: (usd: string) => `File · ${usd}`,
-  fileDone: "Authority filed. Selling is open, and the truck limit is gone.",
+  fileDone: (n: number, live: boolean) => (live ? `Authority filed. Selling is open, and the ${n}-truck limit is lifted.` : `Authority filed. The ${n}-truck limit is lifted.`),
   fileShortFd: (need: string, have: string) => `Filing takes ${need} FD and the company holds ${have} FD in cash, spend-only FD included.`,
   fileShortUsd: (need: string, have: string) => `Filing takes ${need} and your wallet holds ${have}.`,
   fileNoPrice: "FD has no dollar price at this moment, so filing in FD waits until it has one.",
-  carrierFiles: "Your carrier files the authority for both companies. Selling from here opens once it has.",
+  carrierFiles: (live: boolean) => (live ? "Your carrier files the authority for both companies. Selling from here opens once it has." : "Your carrier files the authority for both companies. Selling from here opens with the token, once it has filed."),
 
   // --- Selling ------------------------------------------------------------------------------------------------------
   fileLine: (usd: string, fd: string, n: number) => `Your authority isn't filed yet: ${usd} today, ${fd} FD. Filing opens selling and lifts the ${n}-truck limit.`,
   fileLineUsd: (usd: string, n: number) => `Your authority isn't filed yet: ${usd} today. Filing opens selling and lifts the ${n}-truck limit.`,
+  /** Before the token's launch: nothing sells yet; `ends`: a filing paid in FD ends then. */
+  fileLineEarly: (usd: string, fd: string, n: number, ends: boolean) => `Your authority isn't filed yet: ${usd} today, ${fd} FD. Filing now lifts the ${n}-truck limit; selling opens with the token${ends ? ", and a filing paid in FD is asked for again then" : ""}.`,
+  fileLineEarlyUsd: (usd: string, n: number) => `Your authority isn't filed yet: ${usd} today. Filing now lifts the ${n}-truck limit; selling opens with the token.`,
+  fileLineAgain: (usd: string, fd: string, n: number) => `The token's launch ended the filing you paid in FD before it, so it's asked for again: ${usd} today, ${fd} FD. Filing opens selling and lifts the ${n}-truck limit.`,
   fileDoor: "File on the Fees page",
   shutStopped: "A fee is due: pay it first, and selling opens again.",
+  shutStoppedUnfiled: "A fee is due: pay it first. Selling then opens once your authority is filed.",
+  shutWindUp: "The company is being wound up, so selling waits for its restart. The fee that's due can be paid now, on the Fees page.",
   shutClosed: "The company is closed for unpaid fees, so selling waits for its comeback.",
 
   // --- The allowance ------------------------------------------------------------------------------------------------
@@ -61,11 +75,14 @@ export const SALE = {
   heldValue: (fd: string) => `${fd} FD`,
   allowWhat: (high: string) =>
     `Your allowance is the FD you may sell at the exchange's normal fee. Loaded miles, the ones with freight aboard, earn it; FD sold beyond it pays ${high}.`,
-  allowNone: "It's empty right now: your next delivered load adds to it.",
+  /** `ramp`: a loaded mile doesn't add the full rate yet. */
+  allowNone: (ramp: boolean) => `It's empty right now. The loads you deliver fill it${ramp ? ", slowly at first" : ""}.`,
   allowHeld: "It counts the day you file, all of it.",
   howFold: "How it's earned",
   howNow: (now: string, full: string, miles: string, share: string) => `A loaded mile adds ${now} FD now. That climbs to ${full} FD as your haul odometer reaches ${miles} miles; yours is ${share} of the way.`,
-  howFull: (full: string) => `A loaded mile adds ${full} FD, the full rate. Your trucks have earned their stripes.`,
+  howFull: (full: string) => `A loaded mile adds ${full} FD, the full rate.`,
+  /** While nothing is wrong (never beside a stop). */
+  howFullAside: "Your trucks have earned their stripes.",
   howOdo: "The haul odometer counts loaded miles over your trucks in service, so a fleet climbs at its average truck's pace.",
   howSpend: "A sale inside the allowance takes it down by what you sold; each delivery tops it up again.",
 
@@ -83,7 +100,7 @@ export const SALE = {
 
   // --- Cash-outs held -----------------------------------------------------------------------------------------------
   heldFile: "These wait until you file your authority. They keep their place and carry on once you have.",
-  heldStopped: "These are held while this week's fee is unpaid. Pay it and they carry on where they were; if the company closes instead, they are forfeited with the rest.",
+  heldStopped: "These are held while a weekly fee is unpaid. Once it's paid they carry on where they were; if the company closes instead, they are forfeited with the rest.",
   heldClosed: "These were waiting when the company closed. When its wind-up ends they are forfeited with everything else it holds; coming back doesn't return them.",
 
   // --- The haulers' pot ---------------------------------------------------------------------------------------------
@@ -97,7 +114,8 @@ export const SALE = {
   potRowRate: "The rate now",
   potRowPeriod: "You drew this pay period",
   potRowAll: "You drew in all",
-  potHow: (days: number, date: string) => `Every ${days} days the pot is shared over the loaded miles carriers drove, and that sets the next rate: ${date}. Driving, it turns out, is the whole trick.`,
+  potHow: (days: number, date: string) => `Every ${days} days the pot is shared over the loaded miles carriers drove, and that sets the next rate: ${date}.`,
+  potHowAside: "Driving, it turns out, is the whole trick.",
   potFirst: (date: string) => `No rate yet: the first is set ${date}, from what the pot holds over the miles driven till then.`,
-  potOff: "While a fee is unpaid your miles don't draw from the pot. Paid up, they do again.",
+  potOff: "While a fee is unpaid, or the company is being wound up or its authority is revoked, your miles don't draw from the pot. Running and paid up, they do again.",
 };

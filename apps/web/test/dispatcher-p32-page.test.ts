@@ -448,7 +448,7 @@ describe("page batch P32, item D: capital called back at a restart", () => {
     expect(PENDING.calledBackWoundUp("100", "B", null)).toBe("At the restart, 100 FD you had moved to B was called back from it and paid your company's debts.");
     expect(PENDING.calledBackOther("100", "A", null)).toBe("100 FD was called back from this company to pay A's debts at its restart: capital moved here from it before its wind-up.");
     const main = src("main.tsx");
-    expect(main).toContain('if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack") && ours)) return;');
+    expect(main).toContain('if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack" || e.kind === "feePaidFromCash" || e.kind === "feePaidInWindUp") && ours)) return;');
     expect(main).toContain("if (line) push(s, line.text, line.cls, e.companyId);");
     // The books: the call is money moved between the two companies, on both sides, with words of its own.
     const ref = `capital:call:${b.id}:${c.id}`;

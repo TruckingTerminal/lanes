@@ -2,13 +2,14 @@ import "./seed.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { h } from "preact";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
-import { applyAction, companyAccount, dailyFees, EXCHANGE_ACCOUNT, feeFdFor, feeFileUsd, feePriceUsd, HAUL_POT, haulPotDrawn, launchToken, type Action, type Company, type World } from "@lanes/engine";
+import { applyAction, companyAccount, dailyFees, EXCHANGE_ACCOUNT, feeFdFor, feeFileUsd, feePriceUsd, HAUL_POT, haulPotDrawn, launchToken, PERMANENT_BAR, truckCap, type Action, type Company, type World } from "@lanes/engine";
+import { FEES } from "../src/copy-fees.js";
 import { fdCents, perFd, perMile, SALE, usdCents } from "../src/copy-sale.js";
-import { fdFull, pct } from "../src/format.js";
+import { dateLabel, fdFull, pct } from "../src/format.js";
 import { joinCompany, newWorld } from "../src/game.js";
 import { allowance, cashOutsHeld, filing, mustFile, pot, quote, saleShut } from "../src/saleview.js";
 import { S } from "../src/state.js";
-import { FdSale, FileAuthority, PotLine } from "../src/ui/FdSale.js";
+import { FdSale, FeeFileLine, FileAuthority, PotLine } from "../src/ui/FdSale.js";
 import { closeFees, feesPageOpen } from "../src/ui/FeeNotice.js";
 import { all, draw, type MiniEl, press, settle, withMiniDom } from "./minidom.js";
 import { GAME_RUN } from "./gamerun.js";
@@ -19,9 +20,7 @@ import { GAME_RUN } from "./gamerun.js";
  * drawn with a test world; with the switches off the part draws nothing of its own.
  */
 
-// The sale block as it reads for a company that filed and stays filed, its bills paid by hand: token.fees.dueFromCash and
-// launchEndsBetaPaid are held off here until the page reads them.
-const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.fees.dueFromCash": false, "token.fees.launchEndsBetaPaid": false, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
+const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
 const OFF = applyLevers(GAME_RUN, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false, "token.bridge.enabled": true });
 
 type Fake = { kind: "test"; w: World; player: Company; carrier: Company; broken: null; sent: Action[]; act(a: Action): { ok: boolean; reason?: string } };
@@ -110,15 +109,16 @@ describe("before authority is filed", () => {
       await settle();
       const t = root.textContent;
       expect(t).toContain(SALE.fileToday(usdCents(f.usd), fdCents(f.fd), perFd(feePriceUsd(w))));
-      expect(t).toContain(SALE.changeTrucks(ON.token.fees.includedTrucks));
-      expect(t).toContain(SALE.changeAllowance);
+      expect(t).toContain(SALE.changeTrucks(ON.token.fees.includedTrucks, truckCap(w, c, false)));
+      // Before the token's launch a loaded mile adds nothing yet, so nothing is said of the allowance.
+      expect(t).not.toContain(SALE.changeAllowance);
       expect(t).toContain(SALE.interestNote(ON.token.fees.interestPctMonth, ON.token.fees.monthDays));
       // payIn "fd" (the default): no dollar button.
       expect(byKey(root, "sale.fileUsd")).toBeUndefined();
       press(byKey(root, "sale.file")!);
       await settle();
       expect(g.sent).toEqual([]);
-      expect(root.textContent).toContain(SALE.fileAsk(usdCents(f.usd), fdCents(f.fd)));
+      expect(root.textContent).toContain(SALE.fileAsk(usdCents(f.usd), fdCents(f.fd), f.endsAtLaunch));
       press(byKey(root, "twotap.go")!);
       await settle();
       expect(g.sent).toEqual([{ type: "pay_fee", in: "fd", file: true }]);
@@ -129,6 +129,36 @@ describe("before authority is filed", () => {
     });
     expect(filing(w, c)).toBeNull();
     expect(mustFile(w, c)).toBe(false);
+  });
+
+  it("before the token's launch: filing lifts the truck limit and opens no selling, and one paid in FD is asked for again", async () => {
+    const g = world(applyLevers(ON, { "token.fees.launchEndsBetaPaid": true }));
+    const { w, player: c } = g;
+    grant(w, c, 10_000);
+    const f = filing(w, c)!;
+    expect(f).toMatchObject({ live: false, endsAtLaunch: true, truckCap: truckCap(w, c, false) });
+    await withMiniDom(async (root) => {
+      draw(root, h(FeeFileLine, { c }));
+      await settle();
+      const line = SALE.fileLineEarly(usdCents(f.usd), fdCents(f.fd), f.truckLimit, true);
+      expect(line).toContain("selling opens with the token, and a filing paid in FD is asked for again then");
+      expect(root.textContent).toContain(line);
+      draw(root, h(FileAuthority, { c }));
+      await settle();
+      expect(root.textContent).toContain(SALE.untilThen(f.truckLimit, false));
+      press(byKey(root, "sale.file")!);
+      await settle();
+      const ask = SALE.fileAsk(usdCents(f.usd), fdCents(f.fd), true);
+      expect(ask).toContain("It lasts until the token launches, and is asked for again then.");
+      expect(root.textContent).toContain(ask);
+    });
+    expect(SALE.fileDone(3, false)).not.toContain("Selling");
+    expect(SALE.fileDone(3, true)).toContain("Selling is open");
+    expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", file: true })).toMatchObject({ ok: true });
+    // Filed, the engine still sells nothing, and its launch asks for the filing again.
+    expect(applyAction(w, c.id, { type: "sell_fd", fd: 200 }).ok).toBe(false);
+    launchToken(w);
+    expect(mustFile(w, c)).toBe(true);
   });
 
   it("interest since the first day, and a bill due now, are rows of their own", async () => {
@@ -227,16 +257,58 @@ describe("before authority is filed", () => {
   });
 });
 
-/** The company files authority and holds free FD to sell; its allowance is set to `allow`. */
+describe("the token's launch and a filing", () => {
+  it("before it, the box says a filing paid in FD ends then; after it, the sale screen asks again and says why", async () => {
+    const g = world(ON);
+    const { w, player: c } = g;
+    grant(w, c, 20_000);
+    expect(filing(w, c)).toMatchObject({ endsAtLaunch: true, endedDay: null });
+    await withMiniDom(async (root) => {
+      draw(root, h(FileAuthority, { c }));
+      await settle();
+      expect(root.textContent).toContain(SALE.fileEnds(w.cfg.token.betaYears));
+      expect(g.act({ type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
+      expect(mustFile(w, c)).toBe(false);
+      w.t += 3 * w.cfg.time.gameMinutesPerDay;
+      launchToken(w);
+      grant(w, c, 20_000);
+      w.token.poolUsd = w.ledger.balance(EXCHANGE_ACCOUNT) * 0.01;
+      const f = filing(w, c)!;
+      expect(f).toMatchObject({ endsAtLaunch: false, endedDay: w.token.launchDay });
+      expect(mustFile(w, c)).toBe(true);
+      draw(root, h("div", null, h(FdSale, { c }), h(FileAuthority, { c })));
+      await settle();
+      expect(root.textContent).toContain(SALE.fileLineAgain(usdCents(f.usd), fdCents(f.fd), f.truckLimit));
+      expect(root.textContent).toContain(SALE.fileAgain(dateLabel(w.token.launchDay!)));
+      expect(root.textContent).not.toContain(SALE.fileEnds(w.cfg.token.betaYears));
+      expect(byKey(root, "sale.sellUnfiled")).toBeTruthy();
+    });
+  });
+
+  it("a company that hadn't filed, and one filed in dollars, are told nothing of the kind", () => {
+    const g = world(applyLevers(ON, { "token.fees.payIn": "either" }));
+    const { w, player: c } = g;
+    c.usd.wallet = 500;
+    const d = joinCompany(w, "test", "Alder Creek Freight", "LAX")!;
+    d.human = true;
+    dailyFees(w, day(w));
+    expect(g.act({ type: "pay_fee", in: "usd", file: true })).toEqual({ ok: true });
+    w.t += 3 * w.cfg.time.gameMinutesPerDay;
+    launchToken(w);
+    expect(filing(w, c), "paid in dollars, it stays filed").toBeNull();
+    expect(filing(w, d)?.endedDay).toBeNull();
+  });
+});
+
+/** The token has launched, the company files its authority after it and holds free FD to sell; its allowance is set to `allow`. */
 function filed(allow: number): Fake {
   const g = world(ON);
   const { w, player: c } = g;
-  grant(w, c, 20_000);
-  expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
   launchToken(w);
-  grant(w, c, 20_000);
-  // Dollars on the pool's buying side at a cent an FD, so a sale finds a buyer.
+  grant(w, c, 40_000);
+  // Dollars on the pool's buying side at a cent an FD, so a fee has its price and a sale finds a buyer.
   w.token.poolUsd = w.ledger.balance(EXCHANGE_ACCOUNT) * 0.01;
+  expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
   (w.allowance ??= { odo: {}, cleared: {}, period: { start: -1, miles: 0, rate: 0 }, totals: { grantedFd: 0, usedFd: 0, penaltyFd: 0, paidFd: 0 } }).cleared[c.id] = allow;
   g.sent.length = 0;
   return g;
@@ -327,12 +399,19 @@ describe("paid up: the allowance and a sale's quote", () => {
     });
   });
 
-  it("coming due and due soon change nothing in the sale", () => {
+  it("coming due and due soon change nothing in the sale, and a bill the cash covers never shuts it", () => {
     const g = filed(500);
     const { w, player: c } = g;
-    w.fees!.co[c.id]!.next = day(w) + 2;
+    const r = w.fees!.co[c.id]!;
+    r.next = day(w) + 1;
     expect(saleShut(w, c)).toBeNull();
     expect(quote(w, c, 100)).not.toBeNull();
+    const before = w.ledger.balance(companyAccount(c.id));
+    w.t += w.cfg.time.gameMinutesPerDay;
+    dailyFees(w, day(w) - 1);
+    expect(r.next).toBeGreaterThan(day(w));
+    expect(w.ledger.balance(companyAccount(c.id))).toBeLessThan(before);
+    expect(saleShut(w, c)).toBeNull();
   });
 });
 
@@ -354,6 +433,50 @@ describe("stopped and closed", () => {
       expect(root.textContent).toContain(SALE.heldStopped);
     });
     expect(applyAction(w, c.id, { type: "sell_fd", fd: 100 })).toMatchObject({ ok: false, reason: "a fee is due: pay it first" });
+  });
+
+  it("stopped and not filed: paying alone doesn't open selling, and it says so", async () => {
+    const g = world(ON, true);
+    const { w, player: c } = g;
+    grant(w, c, 5_000);
+    dailyFees(w, day(w));
+    w.fees!.co[c.id]!.dueUsd = ON.token.fees.weekUsd;
+    w.fees!.co[c.id]!.unpaid = 1;
+    expect(mustFile(w, c)).toBe(true);
+    await withMiniDom(async (root) => {
+      draw(root, h(FdSale, { c }));
+      await settle();
+      expect(root.textContent).toContain(SALE.shutStoppedUnfiled);
+      expect(root.textContent).not.toContain(SALE.shutStopped);
+    });
+  });
+
+  it("wound up with its authority barred for good: selling waits for no restart", async () => {
+    const g = filed(500);
+    const { w, player: c } = g;
+    w.fees!.co[c.id]!.dueUsd = ON.token.fees.weekUsd;
+    c.liquidatingSince = day(w);
+    c.authority.status = "revoked";
+    c.authority.barredUntil = PERMANENT_BAR;
+    expect(saleShut(w, c)).toBe("barred");
+    await withMiniDom(async (root) => {
+      draw(root, h(FdSale, { c }));
+      await settle();
+      expect(byKey(root, "money.sellFd")!.getAttribute("data-help-shut")).toBe(FEES.windUpBarred);
+    });
+  });
+
+  it("being wound up for its debts with a bill due: the sale waits for the restart", async () => {
+    const g = filed(500);
+    const { w, player: c } = g;
+    w.fees!.co[c.id]!.dueUsd = ON.token.fees.weekUsd;
+    c.liquidatingSince = day(w);
+    expect(saleShut(w, c)).toBe("windUp");
+    await withMiniDom(async (root) => {
+      draw(root, h(FdSale, { c }));
+      await settle();
+      expect(byKey(root, "money.sellFd")!.getAttribute("data-help-shut")).toBe(SALE.shutWindUp);
+    });
   });
 
   it("closed for unpaid fees: no filing box, the sale shut with the comeback named", async () => {

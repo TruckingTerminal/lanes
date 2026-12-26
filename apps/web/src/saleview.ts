@@ -14,15 +14,19 @@ import {
   feeFileUsd,
   feeFiler,
   feeFree,
+  feeOwed,
   feePaidUp,
   feePriceUsd,
   feeState,
   feeTruckLimit,
+  PERMANENT_BAR,
   haulOdometer,
   haulPot,
   haulPotDrawn,
   quoteSale,
   sellableFd,
+  tokenLive,
+  truckCap,
   type Company,
   type World,
 } from "@lanes/engine";
@@ -64,6 +68,14 @@ export interface Filing {
   heldFd: number;
   /** The trucks the company may run until it files. */
   truckLimit: number;
+  /** The trucks its yard, stake and size allow once the filing lifts that limit (the engine's truckCap). */
+  truckCap: number;
+  /** The token trades: filing opens selling. Before its launch nothing sells yet. */
+  live: boolean;
+  /** The day the token's launch ended the filing it had paid in FD (token.fees.launchEndsBetaPaid), else null. */
+  endedDay: number | null;
+  /** The token has yet to launch, and a filing paid in FD now ends when it does. */
+  endsAtLaunch: boolean;
   /** What the company holds to pay with: FD in its account (spend-only included) and dollars in its wallet. */
   cashFd: number;
   walletUsd: number;
@@ -74,7 +86,7 @@ export function filing(w: World, c: Company): Filing | null {
   if (!feesOn(w) || !feeFree(w, c) || feeState(w, c) === "liquidated") return null;
   const k = w.cfg.token.fees;
   const a = feeFiler(w, c) === c ? feeAuthority(w, c) : null;
-  const base = { interestPctMonth: k.interestPctMonth, monthDays: k.monthDays, heldFd: allowanceHeldFd(w, c), truckLimit: k.includedTrucks, cashFd: w.ledger.balance(companyAccount(c.id)), walletUsd: c.usd.wallet, priceUsd: feePriceUsd(w) };
+  const base = { endedDay: null, endsAtLaunch: k.launchEndsBetaPaid === true && w.token.launchDay === null, interestPctMonth: k.interestPctMonth, monthDays: k.monthDays, heldFd: allowanceHeldFd(w, c), truckLimit: k.includedTrucks, truckCap: truckCap(w, c, false), live: tokenLive(w), cashFd: w.ledger.balance(companyAccount(c.id)), walletUsd: c.usd.wallet, priceUsd: feePriceUsd(w) };
   if (!a) return { ...base, carrierFiles: true, usd: 0, fd: 0, principalUsd: 0, interestUsd: 0, sinceDay: 0, dueUsd: 0 };
   const usd = feeFileUsd(w, c);
   const limit = feeTruckLimit(w, c);
@@ -88,6 +100,8 @@ export function filing(w: World, c: Company): Filing | null {
     sinceDay: a.sinceDay,
     dueUsd: Math.max(0, Math.round((usd - a.usd) * 100) / 100),
     truckLimit: Number.isFinite(limit) ? limit : k.includedTrucks,
+    // The launch counts the authority fee again from its own day for a company whose filing it ends (fees.ts feesAtLaunch).
+    endedDay: k.launchEndsBetaPaid === true && w.token.launchDay !== null && a.sinceDay === w.token.launchDay && c.createdDay < w.token.launchDay ? w.token.launchDay : null,
   };
 }
 
@@ -144,12 +158,15 @@ export function quote(w: World, c: Company, fd: number): Quote | null {
   return { fd, rate: q.rate, feeFd, insideFd, beyondFd, normalRate: q.normalRate, highRate: q.penaltyRate, netFd, usd, cashOutPct, landsUsd: usd * (1 - cashOutPct / 100) };
 }
 
-/** Why selling is shut by the fees now, or null: a fee due and unpaid, or the company closed for fees. */
-export function saleShut(w: World, c: Company): "stopped" | "closed" | null {
+/** Why selling is shut by the fees now, or null: a fee due and unpaid (a brokerage's sale opens once it is paid, its carrier wound up or not), the company itself being wound up with one due (`barred`: its authority barred for good, so it never restarts), or closed for fees. */
+export function saleShut(w: World, c: Company): "stopped" | "windUp" | "barred" | "closed" | null {
   if (!feesOn(w)) return null;
   const s = feeState(w, c);
   if (s === "liquidated") return "closed";
-  return feeCeased(w, c) ? "stopped" : null;
+  if (!feeCeased(w, c)) return null;
+  if (c.role === "broker" || !feeOwed(w, c)?.windUp) return "stopped";
+  const a = (feeFiler(w, c) ?? c).authority;
+  return a.status === "revoked" && (a.barredUntil ?? 0) >= PERMANENT_BAR ? "barred" : "windUp";
 }
 
 /** Selling needs authority filed first: the sell button leads to the filing box. */

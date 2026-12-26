@@ -865,6 +865,8 @@ export function describe(a: LiveAction): string {
       const what = a.file ? "File your authority" : a.prepayWeeks ? `Pay ${a.prepayWeeks === 1 ? "a week" : `${a.prepayWeeks} weeks`} of fees ahead` : "Pay the fee that's due";
       return `${what} ${pay}${a.pro ? ", with Pro" : ""}`;
     }
+    case "set_fee_from_cash":
+      return a.on ? "Take fees from the company's cash" : "Stop taking fees from the company's cash";
     case "set_pro":
       return a.on ? "Switch Pro on in this test world" : "Switch Pro off in this test world";
     default:

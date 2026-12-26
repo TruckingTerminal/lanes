@@ -1355,6 +1355,8 @@ export const NOW = {
   liquidatingAction: "Your company is being wound up.",
   feesClosedAction: "Your company is closed for unpaid fees.",
   liquidatingReason: (day: string) => `Its trucks are being sold. You start again on a lease on ${day}.`,
+  /** Its authority barred for good: it never starts again. */
+  liquidatingBarred: "Its trucks are being sold. Its authority is barred for good, so it doesn't start again.",
   liquidatingButton: "What happens next",
   noneAction: "I don't have a sure answer for this one.",
   noneReason: "Help has every system and every number.",

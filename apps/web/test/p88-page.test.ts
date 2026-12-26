@@ -8,13 +8,13 @@ import { POLICY, policyOthers } from "../src/copy.js";
 import { DESK } from "../src/copy-broker.js";
 import { AHEAD_ON_TODAY, FEES, PAID_HOW } from "../src/copy-fees.js";
 import { SALE } from "../src/copy-sale.js";
-import { fdc, feeView, windingHolds } from "../src/feeview.js";
+import { closureTakes, fdc, feeView, windingHolds } from "../src/feeview.js";
 import { HELP } from "../src/helplines.js";
 import { TestGame } from "../src/game.js";
 import { recorderOf } from "../src/pro/recorder.js";
 import { hearRecords } from "../src/hear.js";
 import { S } from "../src/state.js";
-import { closedForfeitLine, closeFees, closeFeeSheet, closeLines, noticeWords, sheetMore, stopForfeitLine } from "../src/ui/FeeNotice.js";
+import { closedForfeitLine, closeFees, closeFeeSheet, closeLines, forfeitShares, noticeWords, sheetWords } from "../src/ui/FeeNotice.js";
 import { DispatcherCard } from "../src/ui/panels/Dispatcher.js";
 import { Staff } from "../src/ui/panels/Staff.js";
 import { at, feesConfig, feesWorld, type FeesWorld } from "./fees-a-world.js";
@@ -22,7 +22,7 @@ import { all, draw, settle, withMiniDom } from "./minidom.js";
 import { GAME_RUN } from "./gamerun.js";
 
 /**
- * Page batch P88: the fee words said once and true to the engine (a bill paid by a press or credit only, a week ahead on
+ * Page batch P88: the fee words said once and true to the engine (a bill left for the button, a week ahead on
  * today's trucks, everything a close takes and forfeits, said before it happens), the settings a closure refuses shut
  * beforehand, the top bar's authority pill on a phone, the recorder's row every day from the join, and a new world's
  * vetting and safety lines.
@@ -52,7 +52,7 @@ const helpText = (key: string, arg?: string): string => {
 };
 
 describe("how a bill is paid, said in one place", () => {
-  it("the coming and due-soon band, the feed and the card say that only credit or a press pays it", () => {
+  it("with the cash switched off, the coming and due-soon band and the feed say that only credit or a press pays it", () => {
     for (const s of [FEES.coming("$5.00", "500", "Thu", "6 days"), FEES.dueSoon("$5.00", "500", "Thu"), FEES.feedComing("$5.00", "Thu"), FEES.feedDueSoon("$5.00", "2 days")]) expect(s).toContain(PAID_HOW);
     expect(PAID_HOW).not.toMatch(/taken from|comes out of/);
   });
@@ -61,34 +61,35 @@ describe("how a bill is paid, said in one place", () => {
     expect(helpText("fees.payWeek", "$5.00")).toContain(AHEAD_ON_TODAY);
     at(x, "coming");
     const v = feeView(x.w, x.c)!;
-    const words = noticeWords(v, x.c.name, false).lines.join(" ");
+    const words = noticeWords(v, x.c.name).lines.join(" ");
     expect(words.includes(FEES.aheadOnToday)).toBe(v.bill !== null && v.bill.peak.usd > v.bill.today.usd + 0.005);
   });
 });
 
 describe("what a close takes, said before it happens", () => {
-  it("the stopped band says it once with the cash today; the sheet says all of it", () => {
+  it("the stopped band holds to the price and the closing day; the sheet says all of a close, with the range today", () => {
     at(x, "stopped");
     cashTo(x.w, x.c, 1_234);
     const v = feeView(x.w, x.c)!;
-    const band = noticeWords(v, x.c.name, false).lines;
-    expect(band).toContain(stopForfeitLine(v));
-    expect(stopForfeitLine(v)).toContain(fdc(1_234));
-    expect(band).not.toContain(FEES.closeForfeit);
-    const sheet = noticeWords(v, x.c.name, false, true).lines;
+    const band = noticeWords(v, x.c.name).lines;
+    expect(band.length).toBe(2);
+    expect(band[1]).toContain("the company closes at the start of");
+    const f = closureTakes(x.w, v)!;
+    expect(band.join(" ")).not.toContain("forfeit");
+    const sheet = sheetWords(v, x.c.name, false).folds.find((d) => d.title === FEES.foldClose)!.lines;
     for (const l of closeLines(v)) expect(sheet).toContain(l);
-    expect(closeLines(v)).toContain(FEES.holdsToday(fdc(1_234)));
-    expect(FEES.closeForfeit).toMatch(/half burned for good, half to the haulers' pot/);
-    expect(FEES.closeForfeit).toContain("waiting cash-outs");
+    expect(closeLines(v)).toContain(FEES.closeWould(fdc(f.withFleetFd.scrapFd), fdc(f.withFleetFd.firstPriceFd), f.hasFleet));
+    expect(FEES.closeForfeit("50%", "50%")).toMatch(/50% burned for good, 50% to the haulers' pot/);
+    expect(FEES.closeForfeit("50%", "50%")).toContain("waiting cash-outs");
     expect(FEES.stoppedCloses("Thu Mar 8", "25 days")).toContain("next week's bill falls due");
   });
 
-  it("in the red, no cash figure is named", () => {
+  it("in the red with nothing to sell, it says nothing would be left over", () => {
     at(x, "stopped");
     cashTo(x.w, x.c, -40);
     const v = feeView(x.w, x.c)!;
-    expect(stopForfeitLine(v)).toBe(FEES.stoppedForfeit(null));
-    expect(closeLines(v).some((l) => l.startsWith("It holds"))).toBe(false);
+    expect(closureTakes(x.w, v)!.withFleetFd).toEqual({ firstPriceFd: 0, scrapFd: 0 });
+    expect(closeLines(v)).toContain(FEES.closeWould("0", "0", false));
   });
 
   it("while wound up the closed line says what is still to be forfeited; once shut, that it was", () => {
@@ -96,14 +97,17 @@ describe("what a close takes, said before it happens", () => {
     cashTo(x.w, x.c, 900);
     const v = feeView(x.w, x.c)!;
     const line = closedForfeitLine(v)!;
-    expect(line).toBe(FEES.closedForfeit(fdc(900), windingHolds(x.w, x.c).holds, false));
-    expect(line.includes("what its trucks still sell for")).toBe(windingHolds(x.w, x.c).holds);
-    expect(noticeWords(v, x.c.name, false).lines).toContain(line);
-    expect(sheetMore(v)).not.toContain(FEES.closedForfeited);
+    expect(line).toBe(FEES.closedForfeit(fdc(900), windingHolds(x.w, x.c).trucks, false, ...forfeitShares()));
+    expect(line.includes("what its trucks still sell for")).toBe(windingHolds(x.w, x.c).trucks);
+    const taken = (y: typeof v) => sheetWords(y, x.c.name, false).folds[0]!;
+    expect(taken(v)).toMatchObject({ title: FEES.foldTakes });
+    expect(taken(v).lines).toContain(line);
+    expect(taken(v).lines).not.toContain(FEES.closedForfeited(...forfeitShares()));
     at(x, "closed");
     const shut = feeView(x.w, x.c)!;
     expect(closedForfeitLine(shut)).toBeNull();
-    expect(sheetMore(shut)).toContain(FEES.closedForfeited);
+    expect(taken(shut)).toMatchObject({ title: FEES.foldLost });
+    expect(taken(shut).lines).toContain(FEES.closedForfeited(...forfeitShares()));
   });
 
   it("a cash-out waiting at the close is said to be forfeited, never handed back", () => {

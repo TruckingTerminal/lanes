@@ -1,10 +1,12 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import type { Company } from "@lanes/engine";
+import type { Company, World } from "@lanes/engine";
+import { FEES } from "../copy-fees.js";
 import { fdCents, perFd, perMile, SALE, usdCents } from "../copy-sale.js";
+import { feeView } from "../feeview.js";
 import { cls, dateLabel, fd, fdFull, pct, plural } from "../format.js";
 import { help } from "../helplines.js";
-import { allowance, bridgeDays, cashOutsHeld, filing, mustFile, payWays, pot, quote, saleShut, sellable, today } from "../saleview.js";
+import { allowance, allowanceOn, bridgeDays, cashOutsHeld, filing, mustFile, payWays, pot, quote, saleShut, sellable, today } from "../saleview.js";
 import { act, S } from "../state.js";
 import { Btn, Kv } from "./bits.js";
 import { openFees } from "./FeeNotice.js";
@@ -28,16 +30,33 @@ export function FeeFileLine({ c }: { c: Company }): JSX.Element | null {
   const w = S.game!.w;
   const f = filing(w, c);
   if (!f) return null;
-  if (f.carrierFiles) return <p class="small salefileline">{SALE.carrierFiles}</p>;
-  const ways = payWays(w);
+  if (f.carrierFiles) return <p class="small salefileline">{SALE.carrierFiles(f.live)}</p>;
+  const inFd = payWays(w).includes("fd");
+  const usd = usdCents(f.usd);
+  const fdNeed = fdCents(f.fd);
+  const line = !f.live
+    ? inFd ? SALE.fileLineEarly(usd, fdNeed, f.truckLimit, f.endsAtLaunch) : SALE.fileLineEarlyUsd(usd, f.truckLimit)
+    : inFd ? (f.endedDay !== null ? SALE.fileLineAgain : SALE.fileLine)(usd, fdNeed, f.truckLimit) : SALE.fileLineUsd(usd, f.truckLimit);
   return (
     <div class="row salefileline">
-      <span class="small grow">{ways.includes("fd") ? SALE.fileLine(usdCents(f.usd), fdCents(f.fd), f.truckLimit) : SALE.fileLineUsd(usdCents(f.usd), f.truckLimit)}</span>
+      <span class="small grow">{line}</span>
       <Btn sm help="sale.fileDoor" onClick={openFiling}>
         {SALE.fileDoor}
       </Btn>
     </div>
   );
+}
+
+/** Why filing can't be paid now in FD or dollars, with what it takes and what is held; null where it can, or with nothing to file here. */
+export function fileShort(w: World, c: Company, pay: "fd" | "usd"): string | null {
+  const f = filing(w, c);
+  if (!f || f.carrierFiles) return null;
+  // Wound up, not for fees: the filing waits for the restart, whatever is held.
+  const v = feeView(w, c);
+  if (v?.windUp) return v.barred ? FEES.windUpFileBarred : FEES.windUpFile;
+  if (pay === "usd") return f.walletUsd + 1e-9 < f.usd ? SALE.fileShortUsd(usdCents(f.usd), usdCents(f.walletUsd)) : null;
+  if (!Number.isFinite(f.fd)) return SALE.fileNoPrice;
+  return f.cashFd + 1e-9 < f.fd ? SALE.fileShortFd(fdCents(f.fd), fdCents(Math.max(0, f.cashFd))) : null;
 }
 
 /** Filing authority: what it costs today, what it changes, and the button (pay_fee with `file`). Nothing once filed. */
@@ -49,23 +68,25 @@ export function FileAuthority({ c }: { c: Company }): JSX.Element | null {
   if (f.carrierFiles)
     return (
       <div class="salefile">
-        <p class="small">{SALE.carrierFiles}</p>
+        <p class="small">{SALE.carrierFiles(f.live)}</p>
       </div>
     );
   const ways = payWays(w);
   const usd = usdCents(f.usd);
   const fdNeed = fdCents(f.fd);
   const priced = Number.isFinite(f.fd);
-  const shutFd = !priced ? SALE.fileNoPrice : f.cashFd + 1e-9 < f.fd ? SALE.fileShortFd(fdNeed, fdCents(Math.max(0, f.cashFd))) : null;
-  const shutUsd = f.walletUsd + 1e-9 < f.usd ? SALE.fileShortUsd(usd, usdCents(f.walletUsd)) : null;
+  const shutFd = fileShort(w, c, "fd");
+  const shutUsd = fileShort(w, c, "usd");
   const today0 = ways.length === 2 ? SALE.fileTodayEither(usd, fdNeed, perFd(f.priceUsd)) : ways[0] === "usd" ? SALE.fileTodayUsd(usd) : SALE.fileToday(usd, fdNeed, perFd(f.priceUsd));
   const go = (pay: "fd" | "usd") => {
     setAsk(null);
-    act({ type: "pay_fee", in: pay, file: true }, SALE.fileDone, undefined, "carrier");
+    act({ type: "pay_fee", in: pay, file: true }, SALE.fileDone(f.truckLimit, f.live), undefined, "carrier");
   };
   return (
     <div class="salefile">
       <p class="small">{SALE.fileWhat}</p>
+      {f.endedDay !== null ? <p class="small salefileagain">{SALE.fileAgain(dateLabel(f.endedDay))}</p> : null}
+      {f.endsAtLaunch && ways.includes("fd") ? <p class="small salefileends">{SALE.fileEnds(w.cfg.token.betaYears)}</p> : null}
       <p class="salefileprice">
         <b>{today0}</b>
       </p>
@@ -78,22 +99,22 @@ export function FileAuthority({ c }: { c: Company }): JSX.Element | null {
         ]}
       />
       <ul class="small salefilechanges">
-        <li>{SALE.changeTrucks(f.truckLimit)}</li>
-        <li>{f.heldFd >= 0.5 ? SALE.changeHeld(fdFull(f.heldFd)) : SALE.changeAllowance}</li>
+        <li>{SALE.changeTrucks(f.truckLimit, f.truckCap)}</li>
+        {f.heldFd >= 0.5 ? <li>{SALE.changeHeld(fdFull(f.heldFd))}</li> : f.live && allowanceOn(w) ? <li>{SALE.changeAllowance}</li> : null}
       </ul>
       <p class="muted small">
-        {SALE.interestNote(f.interestPctMonth, f.monthDays)} {f.dueUsd >= 0.005 ? SALE.fileWithDue : SALE.untilThen(f.truckLimit)}
+        {SALE.interestNote(f.interestPctMonth, f.monthDays)} {f.dueUsd >= 0.005 ? SALE.fileWithDue : SALE.untilThen(f.truckLimit, f.live)}
       </p>
       <div class="row salefilego">
         {ways.map((pay) => (
           <TwoTapSlot
             key={pay}
             k={`file-${pay}`}
-            live={ask === pay ? { ask: pay === "fd" ? SALE.fileAsk(usd, fdNeed) : SALE.fileAskUsd(usd), go: pay === "fd" ? SALE.fileConfirm(fdNeed) : SALE.fileConfirmUsd(usd) } : null}
+            live={ask === pay ? { ask: pay === "fd" ? SALE.fileAsk(usd, fdNeed, f.endsAtLaunch) : SALE.fileAskUsd(usd), go: pay === "fd" ? SALE.fileConfirm(fdNeed) : SALE.fileConfirmUsd(usd) } : null}
             onGo={() => go(pay)}
             onCancel={() => setAsk(null)}
           >
-            <Btn primary={pay === ways[0]} disabled={!!(pay === "fd" ? shutFd : shutUsd)} shut={pay === "fd" ? shutFd : shutUsd} help={pay === "fd" ? "sale.file" : "sale.fileUsd"} onClick={() => setAsk(pay)}>
+            <Btn primary={pay === ways[0]} disabled={!!(pay === "fd" ? shutFd : shutUsd)} shut={pay === "fd" ? shutFd : shutUsd} say help={pay === "fd" ? "sale.file" : "sale.fileUsd"} onClick={() => setAsk(pay)}>
               {pay === "fd" ? SALE.fileGo(priced ? fdNeed : "—") : SALE.fileGoUsd(usd)}
             </Btn>
           </TwoTapSlot>
@@ -104,8 +125,8 @@ export function FileAuthority({ c }: { c: Company }): JSX.Element | null {
   );
 }
 
-/** The allowance: what sells at the normal fee today, what waits for the authority, and how loaded miles earn it. */
-function AllowanceBox({ c, filed }: { c: Company; filed: boolean }): JSX.Element | null {
+/** `plain`: no aside, with the sale under it shut. The allowance: what sells at the normal fee today, what waits for the authority, and how loaded miles earn it. */
+function AllowanceBox({ c, filed, plain }: { c: Company; filed: boolean; plain: boolean }): JSX.Element | null {
   const w = S.game!.w;
   const a = allowance(w, c);
   if (!a) return null;
@@ -119,11 +140,11 @@ function AllowanceBox({ c, filed }: { c: Company; filed: boolean }): JSX.Element
         ]}
       />
       <p class="small">
-        {SALE.allowWhat(pct(a.highRate))} {a.fd < 0.5 && a.heldFd < 0.5 ? SALE.allowNone : !filed && a.heldFd >= 0.5 ? SALE.allowHeld : ""}
+        {SALE.allowWhat(pct(a.highRate))} {a.fd < 0.5 && a.heldFd < 0.5 ? SALE.allowNone(share < 1) : !filed && a.heldFd >= 0.5 ? SALE.allowHeld : ""}
       </p>
       <details class="fold saleallowhow">
         <summary {...help("sale.howFold")}>{SALE.howFold}</summary>
-        <p class="small">{share >= 1 ? SALE.howFull(perMile(a.perMileFull)) : SALE.howNow(perMile(a.perMileNow), perMile(a.perMileFull), fdFull(a.rampMiles), pct(share))}</p>
+        <p class="small">{share >= 1 ? `${SALE.howFull(perMile(a.perMileFull))}${plain ? "" : ` ${SALE.howFullAside}`}` : SALE.howNow(perMile(a.perMileNow), perMile(a.perMileFull), fdFull(a.rampMiles), pct(share))}</p>
         {share < 1 ? (
           <div class="saleramp" role="img" aria-label={pct(share)}>
             <i style={{ width: `${Math.max(2, share * 100)}%` }} />
@@ -177,6 +198,7 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
   const file = mustFile(w, c);
   const shut = saleShut(w, c);
   const held = cashOutsHeld(w, c);
+  const shutWords = shut === null ? null : { stopped: file ? SALE.shutStoppedUnfiled : SALE.shutStopped, windUp: SALE.shutWindUp, barred: FEES.windUpBarred, closed: SALE.shutClosed }[shut];
   const dflt = a && a.fd >= 100 && have >= 100 ? Math.max(100, Math.floor(Math.min(have, a.fd))) : Math.max(100, Math.floor(have / 2));
   const amount = typed === null ? dflt : Number(typed);
   const sell = () => {
@@ -186,14 +208,14 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
   return (
     <>
       <FeeFileLine c={c} />
-      <AllowanceBox c={c} filed={!file} />
+      <AllowanceBox c={c} filed={!file} plain={shut !== null || have < 100} />
       <div class="row">
         <input type="number" id="sell-fd" min="100" step="100" value={typed ?? String(dflt)} aria-label="FD to withdraw" onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} {...help(a ? "sale.field" : "money.sellField")} />
-        <Btn disabled={have < 100 || shut !== null} shut={shut === "stopped" ? SALE.shutStopped : shut === "closed" ? SALE.shutClosed : null} help={file ? "sale.sellUnfiled" : "money.sellFd"} onClick={sell}>
+        <Btn disabled={have < 100 || shut !== null} shut={shutWords} help={file ? "sale.sellUnfiled" : "money.sellFd"} onClick={sell}>
           {bridge.enabled ? "Withdraw FD (a sale)" : "Sell FD for $"}
         </Btn>
       </div>
-      {shut ? <p class="small warn">{shut === "stopped" ? SALE.shutStopped : SALE.shutClosed}</p> : null}
+      {shutWords ? <p class="small warn">{shutWords}</p> : null}
       {!file && !shut ? <QuoteLines c={c} amount={amount} onFit={(x) => setTyped(String(x))} /> : null}
       {bridge.enabled ? (
         <>
@@ -239,7 +261,7 @@ export function PotLine({ c }: { c: Company }): JSX.Element | null {
           [SALE.potRowAll, `${fdFull(p.drewAllFd)} FD`],
         ]}
       />
-      <p class="muted small">{rated ? SALE.potHow(p.periodDays, dateLabel(p.nextRateDay)) : SALE.potFirst(dateLabel(p.nextRateDay))}</p>
+      <p class="muted small">{rated ? `${SALE.potHow(p.periodDays, dateLabel(p.nextRateDay))}${p.paidUp ? ` ${SALE.potHowAside}` : ""}` : SALE.potFirst(dateLabel(p.nextRateDay))}</p>
       {!p.paidUp ? <p class="small warn">{SALE.potOff}</p> : null}
     </details>
   );

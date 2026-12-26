@@ -2,9 +2,10 @@ import "./seed.js";
 import { readFileSync } from "node:fs";
 import { h } from "preact";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { companyAccount, feeOrderRefusal, type Action, type Company, type World } from "@lanes/engine";
+import { companyAccount, feeMoneyFrom, feeOrderRefusal, stakeAccount, type Action, type Company, type World } from "@lanes/engine";
 import { FEES } from "../src/copy-fees.js";
-import { backPay, backWait, brokerageAt, fdc, feeShutWords, feeView, feeWordsGone, moneySources, usdc } from "../src/feeview.js";
+import { perFd } from "../src/copy-sale.js";
+import { backPay, backWait, brokerageAt, fdc, fdPay, feeShutWords, feeView, feeWordsGone, moneySources, usdc } from "../src/feeview.js";
 import { S } from "../src/state.js";
 import { tabLocked } from "../src/tutorial.js";
 import { Btn } from "../src/ui/bits.js";
@@ -49,7 +50,7 @@ describe("the way back, paid as the engine takes it", () => {
     const v = feeView(x.w, x.c)!;
     cashTo(x.w, x.c, v.comeback!.fd + 50);
     const p = backPay(x.w, feeView(x.w, x.c)!, "fd")!;
-    expect(p).toMatchObject({ fromFd: v.comeback!.fd, fromUsd: 0, why: null, live: false });
+    expect(p).toMatchObject({ fromFd: v.comeback!.fd, fromUsd: 0, why: null });
     const wallet = x.c.usd.wallet;
     const before = cash(x.w, x.c);
     expect(x.g.act({ type: "pay_fee", in: "fd" })).toMatchObject({ ok: true });
@@ -57,7 +58,7 @@ describe("the way back, paid as the engine takes it", () => {
     expect(before - cash(x.w, x.c)).toBeCloseTo(p.fromFd, 2);
   });
 
-  it("before the launch, the FD it doesn't hold is bought from the wallet at the day's price, to the cent the engine takes", () => {
+  it("the FD it doesn't hold is paid from the wallet at the day's price, to the cent the engine takes", () => {
     at(x, "closed");
     cashTo(x.w, x.c, 120.37);
     const v = feeView(x.w, x.c)!;
@@ -78,7 +79,7 @@ describe("the way back, paid as the engine takes it", () => {
     x.c.usd.wallet = 0.5;
     try {
       const p = backPay(x.w, feeView(x.w, x.c)!, "fd")!;
-      expect(p.why).toBe(FEES.shortBoth(fdc(0), usdc(0.5)));
+      expect(p.why).toBe(FEES.shortBoth(usdc(p.usd), fdPay(p.fd), "0", usdc(0.5)));
       expect(x.g.act({ type: "pay_fee", in: "fd" }).ok).toBe(false);
     } finally {
       x.c.usd.wallet = wallet;
@@ -96,9 +97,12 @@ describe("the way back, paid as the engine takes it", () => {
       askBack();
       draw(root, h(FeesPage, null));
       await settle();
-      const how = FEES.backFromWallet(usdc(p.fromUsd), usdc(v.priceUsd));
-      expect(root.textContent).toContain(FEES.backAsk(x.c.name, usdc(v.comeback!.usd), how));
+      const how = FEES.backFromWallet(usdc(p.fromUsd));
+      expect(root.textContent).toContain(FEES.backAsk(x.c.name, usdc(v.comeback!.usd), how, FEES.backAskOwes([])));
       expect(root.textContent.split(how).length - 1).toBe(1);
+      // Paid from the wallet alone: no FD price and no FD total beside it.
+      expect(root.textContent).toContain(`${FEES.backTotal}${usdc(v.comeback!.usd)}`);
+      expect(root.textContent).not.toMatch(/an FD\b|· [\d,.]+ FD/);
     });
   });
 });
@@ -112,24 +116,28 @@ describe("the way back's wait", () => {
     if (wait.kind !== "date") return;
     const line = closedLine(v);
     expect(line).toContain(usdc(v.comeback!.usd));
-    expect(line.includes("once its trucks are sold")).toBe(wait.holds);
+    expect(line.includes("once its trucks are sold")).toBe(wait.trucks);
   });
 });
 
 describe("the money a stop leaves open", () => {
-  it("reads feeMoneyFrom, and adds the stake taken back where there is one", () => {
+  it("reads feeMoneyFrom, the stake as the engine would take it back", () => {
     at(x, "stopped");
+    cashTo(x.w, x.c, 5_000);
+    x.w.ledger.post(x.w.t, companyAccount(x.c.id), stakeAccount(x.c.id), 2_000, "test:stake");
     x.c.stakedFd = 2_000;
     try {
-      const keys = moneySources(x.w, x.c).map((s) => s.key);
-      expect(keys).toContain("stake");
-      expect(moneySources(x.w, x.c).find((s) => s.key === "stake")!.fd).toBe(2_000);
+      const m = feeMoneyFrom(x.w, x.c)!;
+      const row = moneySources(x.w, x.c).find((s) => s.key === "stake");
+      expect(row).toMatchObject({ fd: m.stake.fd, nowFd: m.stake.nowFd, day: m.stake.day });
+      expect(m.stake.fd).toBe(2_000);
     } finally {
+      x.w.ledger.post(x.w.t, stakeAccount(x.c.id), companyAccount(x.c.id), 2_000, "test:stake");
       x.c.stakedFd = 0;
     }
   });
 
-  it("is empty while the company runs", () => {
+  it("is empty while the company runs and no bill is close", () => {
     expect(moneySources(x.w, x.c)).toEqual([]);
   });
 });
@@ -222,7 +230,7 @@ describe("the owner's brokerage", () => {
     await withMiniDom(async (root) => {
       draw(root, h(FeeShutLine, { broker: true }));
       await settle();
-      expect(root.textContent).toContain(FEES.brokerStopped(b.name, brokerageAt(x.w, x.c)!.canMove));
+      expect(root.textContent).toContain(FEES.brokerStopped(b.name, brokerageAt(x.w, x.c)!.hold, brokerageAt(x.w, x.c)!.hasCash));
       at(x, "winding");
       x.w.fees!.co[x.c.id]!.bro = b.id;
       draw(root, h(FeeShutLine, { broker: true }));

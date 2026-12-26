@@ -60,7 +60,7 @@ import { datedReason } from "./leaseui.js";
 import { idbCuts, LOCAL_CUTS } from "./cuts.js";
 import { assetBodies, Keeper, localBodies, SHARED_CUTS, worldHash, type AssetsLike } from "./keeper.js";
 import { clockAfter, FRAME, panelsMayRedraw } from "./frame.js";
-import { watchFees } from "./ui/FeeNotice.js";
+import { feeFromCashLine, feeInWindUpLine, watchFees } from "./ui/FeeNotice.js";
 import { feeRefusal } from "./feeview.js";
 
 /**
@@ -173,10 +173,22 @@ function onEvent(s: Session, e: GameEvent): void {
   const other = e.companyId !== s.player.id;
   // Page batch P32, item D: capital called back at a restart is told to both companies, each kept in its own lines.
   const ours = e.companyId === s.carrier?.id || e.companyId === s.brokerage?.id;
-  if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack") && ours)) return;
+  if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack" || e.kind === "feePaidFromCash" || e.kind === "feePaidInWindUp") && ours)) return;
   if (e.kind === "capitalCalledBack") {
     const line = owedEventLine(w, e.companyId, e);
     if (line) push(s, line.text, line.cls, e.companyId);
+    if (s === S.game) bumpData();
+    return;
+  }
+  // The weekly fee taken from the company's cash at midnight (token.fees.dueFromCash), kept in the carrier's own lines.
+  if (e.kind === "feePaidFromCash") {
+    push(s, feeFromCashLine(w, e), "", e.companyId);
+    if (s === S.game) bumpData();
+    return;
+  }
+  // A fee its owner paid while the carrier is wound up (fees.ts payFee), kept in the carrier's own lines.
+  if (e.kind === "feePaidInWindUp") {
+    push(s, feeInWindUpLine(w, e), "good", e.companyId);
     if (s === S.game) bumpData();
     return;
   }

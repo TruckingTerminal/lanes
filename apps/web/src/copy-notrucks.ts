@@ -1,7 +1,7 @@
 /** The Truck and Loads screens' words while a company has no truck to run (notrucks.ts, ui/NoTrucks.tsx). */
 export const NOTRUCKS = {
   feesTitle: "Closed for unpaid fees",
-  fees: "Your company closed when its weekly fees went unpaid: its own trucks go to the used lot, and once that wind-up ends everything it holds is forfeited. The Fees page says what happens now.",
+  fees: "Your company closed when its weekly fees went unpaid: its own trucks go to the used lot, and once that wind-up ends what it holds over the invoices it still has to pay is forfeited. The Fees page says what happens now.",
   feesGo: "See fees",
   windTitle: "Wound up",
   wind: "Your company couldn't cover its debts. Its trucks are sold to pay what it owes, and no loads run until then.",

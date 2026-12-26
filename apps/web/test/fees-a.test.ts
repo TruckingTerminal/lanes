@@ -1,7 +1,7 @@
 import "./seed.js";
 import { h } from "preact";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { applyAction, feeCredit, feeFdFor, feeState } from "@lanes/engine";
+import { applyAction, companyAccount, feeCredit, feeFdFor, feeState } from "@lanes/engine";
 import { FEES } from "../src/copy-fees.js";
 import { SALE } from "../src/copy-sale.js";
 import { feeRefusal, feeView, noticeState, prepayPrice, prepayRoom, usdc, fdc } from "../src/feeview.js";
@@ -21,6 +21,13 @@ import { all, draw, type MiniEl, press, settle, withMiniDom } from "./minidom.js
 
 const byKey = (root: MiniEl, key: string): MiniEl[] => all(root).filter((e) => e.getAttribute("data-help") === key);
 const lastAct = (x: FeesWorld) => x.g.log.acts.at(-1)?.[1];
+
+/** Sets the company's cash to `fd`, from the faucet or into a sink. */
+function cashTo({ w, c }: FeesWorld, fd: number): void {
+  const now = w.ledger.balance(companyAccount(c.id));
+  if (fd > now) w.ledger.post(w.t, "faucet:test", companyAccount(c.id), fd - now, "test:cash");
+  else if (fd < now) w.ledger.post(w.t, companyAccount(c.id), "sink:test", now - fd, "test:cash");
+}
 
 let x: FeesWorld;
 beforeAll(() => {
@@ -88,14 +95,18 @@ describe("the notice, the card and the sheet", () => {
       expect(pay[0]!.textContent).toBe(FEES.payWeek(usdc(p.usd), fdc(p.fd)));
       press(pay[0]!);
       await settle();
+      expect(root.textContent, "asks once, and says what the launch ends").toContain(FEES.aheadEnds);
+      press(byKey(root, "twotap.go")[0]!);
+      await settle();
       expect(lastAct(x)).toEqual({ type: "pay_fee", in: "fd", prepayWeeks: 1 });
       expect(feeCredit(x.w, x.c)!.usd).toBeCloseTo(x.w.cfg.token.fees.weekUsd, 2);
       expect(noticeState(x.w, x.c)).toBe("calm");
     });
   });
 
-  it("due soon: larger, with the time left in game days, and the same pay-a-week-ahead button", async () => {
+  it("due soon and short of cash: larger, with the time left in game days, and the same pay-a-week-ahead button", async () => {
     at(x, "dueSoon");
+    cashTo(x, 0);
     expect(feeState(x.w, x.c)).toBe("dueSoon");
     await withMiniDom(async (root) => {
       draw(root, h(FeeNotice, null));
@@ -104,11 +115,18 @@ describe("the notice, the card and the sheet", () => {
       expect(t).toMatch(/Weekly fee due in 1 day/);
       expect(byKey(root, "fees.payWeek").length).toBe(1);
       expect(all(root).some((e) => (e.getAttribute("class") ?? "").includes("fee-dueSoon"))).toBe(true);
+      // Covered by the cash it is taken from, the same day stays calm.
+      cashTo(x, 5_000);
+      draw(root, h("div", null, h(FeeNotice, null)));
+      await settle();
+      expect(root.textContent).toContain(FEES.coveredNow);
+      expect(all(root).some((e) => (e.getAttribute("class") ?? "").includes("fee-dueSoon"))).toBe(false);
     });
   });
 
-  it("stopped: says what is stopped, what runs, the cost in dollars and FD and the day it closes; Pay now pays it", async () => {
+  it("stopped: says what is stopped, the cost in dollars and FD and the day it closes; Pay now asks once and pays it", async () => {
     at(x, "stopped");
+    cashTo(x, 5_000);
     const v = feeView(x.w, x.c)!;
     expect(v.state).toBe("stopped");
     await withMiniDom(async (root) => {
@@ -116,14 +134,17 @@ describe("the notice, the card and the sheet", () => {
       await settle();
       const t = root.textContent;
       expect(t).toContain(FEES.stoppedHead);
-      expect(t).toContain(FEES.stoppedWhat(false));
-      expect(t).toContain(FEES.stoppedRuns);
+      for (const l of [FEES.stoppedWhat(false), FEES.stoppedRuns]) expect(t, "what is stopped and what still runs are the sheet's to say").not.toContain(l);
+      expect(byKey(root, "fees.more").length).toBe(1);
       expect(t).toContain(FEES.stoppedCost(usdc(v.next!.usd), fdc(feeFdFor(x.w, v.next!.usd))));
       expect(t).toContain("the company closes at the start of");
       expect(all(root).some((e) => e.getAttribute("role") === "alert")).toBe(true);
       const pay = byKey(root, "fees.payNow");
       expect(pay.length).toBe(1);
       press(pay[0]!);
+      await settle();
+      expect(root.textContent).toContain(FEES.payAsk(usdc(v.next!.usd), FEES.payFromFd(fdc(v.next!.fd))));
+      press(byKey(root, "twotap.go")[0]!);
       await settle();
       expect(lastAct(x)).toEqual({ type: "pay_fee", in: "fd" });
       expect(noticeState(x.w, x.c)).not.toBe("stopped");
@@ -206,6 +227,7 @@ describe("the notice, the card and the sheet", () => {
       watchFees(x.g);
       const lines = () => feed(x.g).ticker.filter((l) => l.key === "fees:state").map((l) => l.text);
       at(x, "dueSoon");
+      cashTo(x, 0);
       x.g.stepHour();
       watchFees(x.g);
       expect(lines()[0]).toContain("falls due in");
@@ -270,6 +292,7 @@ describe("the Fees page", () => {
     at(x, "calm");
     const room = prepayRoom(x.w, x.c);
     expect(room).toBe(x.w.cfg.token.fees.prepay.maxWeeks);
+    cashTo(x, 5_000);
     await withMiniDom(async (root) => {
       S.tab = "money";
       openFees();

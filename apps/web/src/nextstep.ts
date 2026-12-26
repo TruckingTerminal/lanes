@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { companyAccount, crewed, inCureWeek, handOverWaiting, hubMiles, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
+import { companyAccount, crewed, feeState, inCureWeek, handOverWaiting, hubMiles, PERMANENT_BAR, seatReach, handReachMi, resting, truckValue, windowsOn, type Company, type Staff, type StandingOrder, type Truck, type World } from "@lanes/engine";
 import { boardRows, clearsNear, profitOver, type BoardRow } from "./board.js";
 import { bestLoad, cushion, debtCountdown, freeTrucks, nextEvent, nextWeeklyCheckDay, orderedFirstTruck, owed, type NextEvent } from "./figures.js";
 import { truckDayCostFd } from "./logic.js";
@@ -28,7 +28,11 @@ import { limitsShown, nextThree, slotOpen } from "./limitsui.js";
  * better load, the factoring contract's end, a thin cushion, a truck ordered, the gap to the next truck); 8 calm.
  */
 export type NextAction =
-  | { rule: 0; kind: "liquidating"; restartDay: number }
+  | { rule: 0; kind: "liquidating"; restartDay: number | null }
+  /** Closed for unpaid weekly fees (token.fees): the way back is the one thing left to do, when it opens. */
+  | { rule: 0; kind: "feeClosed" }
+  /** A weekly fee unpaid: the company is stopped, and the fees refuse most other steps, so paying it comes first. */
+  | { rule: 1; kind: "feeDue"; debt: ReturnType<typeof debtCountdown> }
   | { rule: 1; kind: "danger"; debt: ReturnType<typeof debtCountdown>; lever: Lever | null }
   /** A purchase loan with payments missed: the lender takes `truckId` (0 for a truck still on order) on `day` if the next one misses. */
   | { rule: 1; kind: "loanDefault"; loanId: number; truckId: number; day: number; missed: number; of: number; paymentFd: number }
@@ -104,8 +108,17 @@ export interface LostBid {
 export function nextAction(cfg: EconomyConfig, w: World, c: Company, lost?: LostBid | null, skipped: readonly string[] = [], pageOpen?: (tab: Tab) => boolean, hintsSeen: ReadonlySet<string> = new Set()): NextAction {
   const perDay = w.cfg.time.gameMinutesPerDay;
   const today = Math.floor(w.t / perDay);
-  // Being wound up: what's happening and when the restart comes (W3). Silence unasked; asked, this.
-  if (c.liquidatingSince !== null) return { rule: 0, kind: "liquidating", restartDay: c.liquidatingSince + w.cfg.insolvency.restartAfterDays };
+  // Closed for unpaid fees, being wound up for it or after: only its way back is left.
+  const fee = feeState(w, c);
+  if (fee === "liquidated") return { rule: 0, kind: "feeClosed" };
+  // Being wound up: what's happening and when the restart comes (W3). Silence unasked; asked, this. A revoked authority
+  // starts again only once its bar is over (safety.ts dailySafety), and one barred for good never does (null).
+  if (c.liquidatingSince !== null) {
+    const bar = c.authority.status === "revoked" ? c.authority.barredUntil : null;
+    return { rule: 0, kind: "liquidating", restartDay: bar === null ? c.liquidatingSince + w.cfg.insolvency.restartAfterDays : bar >= PERMANENT_BAR ? null : bar };
+  }
+  // A bill unpaid stops the company: paying it, before any step the stop refuses.
+  if (fee === "stopped") return { rule: 1, kind: "feeDue", debt: debtCountdown(w, c) };
 
   const cands: Cand[] = [];
   // 1. Danger: in debt at a weekly check, or the next check would make it so. The best single lever that's possible now.
