@@ -2084,12 +2084,13 @@ export const economyConfig = {
     // or in the brokerage wound up with it, is kept from the forfeit for `shutAuctionGraceDays` game days, from the shut
     // when that comes later. With `launchEndsBetaPaid`, what was paid ahead in FD before the launch ends at it: the credit,
     // Pro's weeks past the one then running, and the filing. A stop leaves the insolvency count (`insolvency.weeksInDebt`)
-    // running, a closure holds it until the comeback, and a wind-up for its debts leaves the bill due. A week or month under
-    // a day counts as one. Weeks may be paid ahead (`prepay`), `discountPct` off when `discountFromWeeks` or more are paid
-    // at once (1: any payment ahead; 4: four weeks or more). Paid in FD at the day's price or in dollars (`payIn`):
-    // `burnShare` of FD paid is burned and the rest held by the studio, never sold; `burnShare` of dollars paid buys FD
-    // back to burn and the rest is the studio's revenue. `cashOutFeePct` of a person's cash-out dollars is the studio's
-    // revenue too (0: none).
+    // running, a closure holds it until the comeback, and a wind-up for its debts or a revoked authority leaves the
+    // bill due: pay_fee then takes it, and weeks ahead, from the FD of its owner's brokerage and the wallet's dollars,
+    // never from its own cash. A week or month under a day counts as one. Weeks may be paid ahead (`prepay`),
+    // `discountPct` off when `discountFromWeeks` or more are paid at once (1: any payment ahead; 4: four weeks or
+    // more). Paid in FD at the day's price or in dollars (`payIn`): `burnShare` of FD paid is burned and the rest held
+    // by the studio, never sold; `burnShare` of dollars paid buys FD back to burn and the rest is the studio's revenue.
+    // `cashOutFeePct` of a person's cash-out dollars is the studio's revenue too (0: none).
     fees: {
       enabled: false,
       authorityUsd: 25,

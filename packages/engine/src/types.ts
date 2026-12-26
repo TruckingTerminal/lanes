@@ -1908,6 +1908,13 @@ export type GameEvent =
    * ahead, or, at the first day's end the cash covered them, all the bills still unpaid (`dueDay` the oldest's, `creditUsd` 0).
    */
   | { kind: "feePaidFromCash"; companyId: number; dueDay: number; weeks: number; usd: number; creditUsd: number; fd: number; priceUsd: number }
+  /**
+   * token.fees, a carrier being wound up for its debts or with its authority revoked (fees.ts payFee): its owner's order paid
+   * `weeks` weekly bills due, or (`ahead`) weeks paid ahead, for `usd` dollars: `fromBrokerageFd` from the cash of the
+   * owner's brokerage (`brokerageId`, null when none of it did) at the day's price (`priceUsd` a FD), and `fromWalletUsd`
+   * from the wallet. Nothing from the carrier (`companyId`).
+   */
+  | { kind: "feePaidInWindUp"; companyId: number; brokerageId: number | null; ahead: boolean; weeks: number; usd: number; fromBrokerageFd: number; fromWalletUsd: number; priceUsd: number }
   /** Staff, safety and fraud news for a company's feed. */
   | { kind: "notice"; companyId: number; topic: "staff" | "safety" | "crash" | "fraud" | "authority" | "contracts" | "board" | "fleet" | "airdrop"; text: string; tone: "good" | "bad" | "info"; truckId?: number }
   /**

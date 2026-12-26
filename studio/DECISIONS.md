@@ -1,5 +1,23 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-26 — a fee may be paid while the carrier is being wound up for its debts or with its authority revoked
+  (producer's pick, built on the owner's word of 2026-12-26; the owner may change it). Behind token.fees, still off;
+  with it off both ten-day digests are unchanged. By the owner's order (pay_fee) the bills due are paid from the FD of
+  the owner's brokerage, when it may send its carrier money by the ordinary rule, and the rest from the wallet's dollars
+  at the day's price; nothing from the carrier's cash, and no transfer fee. Weeks ahead are paid from the same two, one
+  or the other whole. The brokerage works again the day the bill is paid, and the carrier isn't stopped for it after the
+  restart. No day's end takes a fee from a brokerage's FD, and outside such a wind-up a bill due takes the carrier's FD
+  first, then the wallet's dollars, as before.
+- 2026-12-26 — capital called back comes before a fee (producer's pick, built on the owner's word of 2026-12-26; the
+  owner may change it): the fee takes only the FD the brokerage holds over what the carrier's restart would call back
+  from it that day (insolvency.capitalCallBack); a carrier barred for good doesn't restart, so nothing is kept for it. A
+  filing, and a fee in an order that buys Pro too, wait for the restart. The page reads what the order would take from
+  feeBillPay, the brokerage's part in fromBrokerageFd, and the feed's feePaidInWindUp event tells it.
+- 2026-12-26 — what the page reads of the next bill follows the token's launch (producer's pick; the owner may change
+  it): with token.fees.launchEndsBetaPaid, weeks paid ahead in FD end at the launch, and the launch comes before that
+  midnight's bills, so for a bill of that midnight or later feeNextDue and feeNextDraw count only the credit paid in
+  dollars. feeCreditCover names the first bill the credit wouldn't pay in full, what would be left of the coming one,
+  and whether the launch is what ends it, for the credit held and for more bought today.
 - 2026-12-26 — a fee stop doesn't hold the insolvency count; only a closure for fees does (producer's pick; the owner
   may change it). Behind token.fees, still off; with it off both ten-day digests are unchanged. While a bill unpaid
   stops a company the weekly check runs for it and its brokerage as for any other: the count rises or goes back to 0,

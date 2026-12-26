@@ -292,6 +292,34 @@ export function capitalCallBackOf(w: World, c: Company, fd = 0): { calledFd: num
 }
 
 /**
+ * insolvency.capitalCallBack: what a call takes from `other` for `c`, its wind-up begun on `start`: what is callable,
+ * up to what `c` owes now, to the cent.
+ */
+function callFd(w: World, c: Company, other: Company, start: number): number {
+  return Math.round(Math.min(callableFd(w, c, other, start), Math.max(0, -w.ledger.balance(companyAccount(c.id)))) * 100) / 100;
+}
+
+/**
+ * The owner's other company a wind-up of `c` running now calls back from at its restart (callBackCapital), and the day
+ * that wind-up began, or null.
+ */
+function calledFrom(w: World, c: Company): { other: Company; start: number } | null {
+  if (!callBackOn(w, c)) return null;
+  const other = partnerOf(w, c);
+  const start = c.liquidatingSince;
+  return other !== null && start !== null && other.liquidatingSince === null && other.retiredDay === undefined ? { other, start } : null;
+}
+
+/**
+ * insolvency.capitalCallBack: what the restart of `c`, being wound up, would call back from the owner's other company if it
+ * came now (callBackCapital); 0 with no wind-up, no call or nothing owed.
+ */
+export function callBackDueFd(w: World, c: Company): number {
+  const from = calledFrom(w, c);
+  return from ? callFd(w, c, from.other, from.start) : 0;
+}
+
+/**
  * insolvency.capitalCallBack, at the restart of `c` after its wind-up (solvency.ts restart, after settleOwed and before the
  * write-off): what it still owes (its cash under zero) is first called back from the owner's other company, up to what is
  * callable (callableFd): a posting between the two, which may take the other company under zero and never lifts `c` above
@@ -300,18 +328,14 @@ export function capitalCallBackOf(w: World, c: Company, fd = 0): { calledFd: num
  * company and what was called, or null.
  */
 export function callBackCapital(w: World, c: Company): { other: Company; calledFd: number } | null {
-  if (!callBackOn(w, c)) return null;
-  const other = partnerOf(w, c);
-  const start = c.liquidatingSince;
-  const ok = other !== null && start !== null && other.liquidatingSince === null && other.retiredDay === undefined;
-  if (!ok) return null;
-  const callable = callableFd(w, c, other, start);
+  const from = calledFrom(w, c);
+  if (!from) return null;
+  const { other, start } = from;
+  const calledFd = callFd(w, c, other, start);
   // Both records are done with: the call has netted what each sent the other.
   delete c.capitalSent;
   if (other.capitalSent !== undefined) delete other.capitalSent;
-  const acct = companyAccount(c.id);
-  const calledFd = Math.round(Math.min(callable, Math.max(0, -w.ledger.balance(acct))) * 100) / 100;
-  if (calledFd >= 0.01) w.ledger.post(w.t, companyAccount(other.id), acct, calledFd, `capital:call:${other.id}:${c.id}`);
+  if (calledFd >= 0.01) w.ledger.post(w.t, companyAccount(other.id), companyAccount(c.id), calledFd, `capital:call:${other.id}:${c.id}`);
   return { other, calledFd: calledFd >= 0.01 ? calledFd : 0 };
 }
 

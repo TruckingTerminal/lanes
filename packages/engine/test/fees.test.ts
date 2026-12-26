@@ -36,6 +36,7 @@ import {
   feeComebackPay,
   feeComebackUsd,
   feeCredit,
+  feeCreditCover,
   feeCloseNow,
   feeFdFor,
   feeFileUsd,
@@ -55,6 +56,7 @@ import {
   feeTruckLimit,
   feeTruckRefusal,
   feeWeekBill,
+  feeWindUpFunds,
   formCompany,
   fuelStationAt,
   generateRoundFreight,
@@ -75,6 +77,7 @@ import {
   payPermits,
   PERMANENT_BAR,
   proStatus,
+  reserveHeldFd,
   processLiquidations,
   revoke,
   runDays,
@@ -1712,7 +1715,7 @@ describe("a bill due, named and paid", () => {
     for (const [held, fromFd, fromWalletUsd] of rows) {
       const { w, c } = stopped(ON, held);
       const p = feeBillPay(w, c)!;
-      expect(p).toEqual({ usd: 5, fd: 500, fromFd, fromWalletUsd, now: true, refusal: null });
+      expect(p).toEqual({ usd: 5, fd: 500, fromFd, fromBrokerageFd: 0, fromWalletUsd, now: true, refusal: null });
       const [burned, kept, escrow, revenue] = [w.ledger.balance("sink:buyback"), w.ledger.balance(FEES_HELD), w.token.treasury.seedEscrowUsd, w.fees!.revenueUsd];
       expect(pay(w, c)).toEqual({ ok: true });
       expect([money(1_000 - c.usd.wallet), money(held - cash(w, c))]).toEqual([fromWalletUsd, fromFd]);
@@ -1724,7 +1727,7 @@ describe("a bill due, named and paid", () => {
     }
     // Two bills due: paid together.
     const { w, c } = stopped(applyLevers(ON, { "token.fees.liquidateAfterWeeks": 3 }), 517.43, 55);
-    expect(feeBillPay(w, c)).toEqual({ usd: 10, fd: 1_000, fromFd: 517.43, fromWalletUsd: 4.83, now: true, refusal: null });
+    expect(feeBillPay(w, c)).toEqual({ usd: 10, fd: 1_000, fromFd: 517.43, fromBrokerageFd: 0, fromWalletUsd: 4.83, now: true, refusal: null });
     expect(pay(w, c)).toEqual({ ok: true });
     expect([money(c.usd.wallet), cash(w, c), feeRecord(w, c)!.weeksPaid]).toEqual([995.17, 0, 2]);
   });
@@ -1749,11 +1752,11 @@ describe("a bill due, named and paid", () => {
     }
   });
 
-  it("refused as named: the wallet short of the rest, the other way to pay, a wind-up; a filing takes FD only, the bill with it", () => {
+  it("refused as named: the wallet short of the rest, the other way to pay; in a wind-up its own FD pays none of it; a filing takes FD only, the bill with it", () => {
     const { w, c } = stopped(ON, 120);
     const b = brokerage(w, c, "Tupelo Freight");
     c.usd.wallet = 3.79;
-    expect(feeBillPay(w, c)).toEqual({ usd: 5, fd: 500, fromFd: 120, fromWalletUsd: 3.8, now: false, refusal: "not enough FD or dollars" });
+    expect(feeBillPay(w, c)).toEqual({ usd: 5, fd: 500, fromFd: 120, fromBrokerageFd: 0, fromWalletUsd: 3.8, now: false, refusal: "not enough FD or dollars" });
     expect(feeBillPay(w, b)).toEqual(feeBillPay(w, c)); // a brokerage reads its carrier's
     expect(pay(w, c)).toEqual({ ok: false, reason: "not enough FD or dollars" });
     expect([cash(w, c), c.usd.wallet, feeDueUsd(w, c)]).toEqual([120, 3.79, 5]); // nothing taken
@@ -1763,11 +1766,14 @@ describe("a bill due, named and paid", () => {
     expect(pay(w, c, { file: true })).toEqual({ ok: false, reason: "not enough FD" });
     expect([cash(w, c), c.usd.wallet]).toEqual([120, 1_000]);
     startLiquidation(w, c);
-    expect(feeBillPay(w, c)).toMatchObject({ usd: 5, now: false, refusal: "the company is being wound up: its fees are paid after its restart" });
-    expect(pay(w, c)).toEqual({ ok: false, reason: "the company is being wound up: its fees are paid after its restart" });
+    w.ledger.post(w.t, companyAccount(b.id), "sink:test", cash(w, b), "test"); // set-up: its brokerage holds nothing
+    expect(feeBillPay(w, c)).toEqual({ usd: 5, fd: 500, fromFd: 0, fromBrokerageFd: 0, fromWalletUsd: 5, now: true, refusal: null });
+    c.usd.wallet = 4.99;
+    expect(feeBillPay(w, c)).toMatchObject({ fromFd: 0, fromWalletUsd: 5, now: false, refusal: "not enough FD in its brokerage or dollars" });
+    expect(pay(w, c)).toEqual({ ok: false, reason: "not enough FD in its brokerage or dollars" });
     // In dollars: all of it from the wallet, whatever FD it holds.
     const usd = stopped(USD, 700);
-    expect(feeBillPay(usd.w, usd.c)).toEqual({ usd: 5, fd: 500, fromFd: 0, fromWalletUsd: 5, now: true, refusal: null });
+    expect(feeBillPay(usd.w, usd.c)).toEqual({ usd: 5, fd: 500, fromFd: 0, fromBrokerageFd: 0, fromWalletUsd: 5, now: true, refusal: null });
     expect(pay(usd.w, usd.c, {}, "usd")).toEqual({ ok: true });
     expect([cash(usd.w, usd.c), usd.c.usd.wallet]).toEqual([700, 995]);
     // Closed for fees (its comeback is feeComebackPay's) and with the fees off: null.
@@ -1791,6 +1797,114 @@ describe("the token's launch and the fees", () => {
     expect(applyAction(w, seed.id, { type: "bid_auction", usd: 1_000 })).toEqual({ ok: true });
     launchToken(w);
   }
+
+  /** A world whose token launches at the midnight that starts `day`, the weekly bill taken from the cash, paid either way; a company of the game's bids for the opening auction. */
+  function launchesOn(day: number, ends = true): World {
+    const w = world(applyLevers(CASH, { "token.fees.launchEndsBetaPaid": ends, "token.fees.payIn": "either", "token.betaYears": day / LIVE.time.daysPerSeason, "token.launch.auction.reservePriceUsd": 0.01, "token.launch.auction.trancheFd": 100_000 }));
+    const seed = formCompany(w, { name: "Seed", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false });
+    w.ledger.post(w.t, "faucet:starting_grant", companyAccount(seed.id), 200_000, "test");
+    seed.milesTotal = 1_000;
+    seed.usd.wallet = 1_000;
+    expect(applyAction(w, seed.id, { type: "bid_auction", usd: 1_000 })).toEqual({ ok: true });
+    return w;
+  }
+  const spend = (w: World, c: Company) => w.ledger.post(w.t, companyAccount(c.id), "sink:test", Math.max(0, cash(w, c)), "test");
+
+  it("the next bill's reads count no credit paid in FD for a bill of the launch's midnight or later, credit paid in dollars as ever, and that midnight does what they name", () => {
+    // The bill falls due on day 28: at the launch's midnight, after it, and the day before it; and with launchEndsBetaPaid off.
+    for (const [launch, kept, ends] of [[28, false, true], [21, false, true], [29, true, true], [28, true, false]] as const) {
+      const w = launchesOn(launch, ends);
+      const [short, rich, usd] = ["Aspen", "Beech", "Cedar"].map((n) => carrier(w, n, true).c) as [Company, Company, Company];
+      usd.usd.wallet = 100;
+      for (const c of [short, rich]) expect(pay(w, c, { prepayWeeks: 1 })).toEqual({ ok: true });
+      expect(pay(w, usd, { prepayWeeks: 1 }, "usd")).toEqual({ ok: true });
+      while (w.t < Math.min(launch, 28) * DAY - 60) stepHour(w); // an hour before that midnight
+      for (const c of [short, usd]) spend(w, c);
+      const left = kept ? 0 : 5;
+      for (const c of [short, rich, usd]) {
+        const asks = c === usd ? 0 : left;
+        expect([launch, feeRecord(w, c)!.credit, feeNextDue(w, c)]).toEqual([launch, 5, { day: 28, usd: asks, overdue: false }]);
+        expect(feeNextDraw(w, c)).toMatchObject({ day: 28, usd: 5, fromCreditUsd: 5 - asks, fromCashUsd: asks, covered: asks === 0 || c === rich });
+        expect([feeCreditCover(w, c)!.comingLeftUsd, feeState(w, c)]).toEqual([asks, asks > 0 && launch === 28 ? "dueSoon" : "paidUp"]); // due within a real day
+      }
+      const drew: GameEvent[] = [];
+      w.listener = (e) => void (e.kind === "feePaidFromCash" && drew.push(e));
+      while (w.t < 28 * DAY - 60) stepHour(w);
+      spend(w, short); // set-up: it stays without cash
+      run(w, 28);
+      expect(w.token.launchDay).toBe(launch === 29 ? null : launch);
+      expect(drew.map((e) => (e.kind === "feePaidFromCash" ? [e.companyId, e.dueDay, e.usd, e.creditUsd] : e))).toEqual(kept ? [] : [[rich.id, 28, 5, 0]]);
+      expect([short, rich, usd].map((c) => [feeDueUsd(w, c), feeCeased(w, c), feeRecord(w, c)!.credit])).toEqual([[left, !kept, 0], [0, false, 0], [0, false, 0]]);
+    }
+  });
+
+  it("feeCreditCover: the first bill the credit wouldn't pay in full, the coming one on the week's peak trucks and later ones on today's, what is left of the coming one, and whether the launch ends it", () => {
+    // Five trucks at a day's end of the week, two of them gone since: the coming bill is $6, the ones after it $5.
+    const w = launchesOn(300);
+    const { c } = carrier(w, "Dogwood");
+    c.usd.wallet = 100;
+    expect(pay(w, c, { file: true })).toEqual({ ok: true });
+    const extra = [1, 2, 3, 4].map(() => van(w, c));
+    run(w, 3);
+    for (const t of extra.slice(2)) gone(w, t);
+    expect([feeWeekBill(w, c)!.peak.usd, feeWeekBill(w, c)!.today.usd]).toEqual([6, 5]);
+    const b = brokerage(w, c, "Dogwood Freight");
+    const reads = (more?: number) => feeCreditCover(w, c, more);
+    expect(reads()).toEqual({ day: 28, comingLeftUsd: 6, launchEnds: false });
+    expect(reads(5)).toEqual({ day: 28, comingLeftUsd: 1, launchEnds: false });
+    expect(reads(5.99)).toEqual({ day: 28, comingLeftUsd: 0.01, launchEnds: false });
+    expect(reads(6)).toEqual({ day: 56, comingLeftUsd: 0, launchEnds: false });
+    expect(reads(10)).toEqual({ day: 56, comingLeftUsd: 0, launchEnds: false }); // two of today's bills don't pay two weeks
+    expect(reads(11)).toEqual({ day: 84, comingLeftUsd: 0, launchEnds: false });
+    expect(pay(w, c, { prepayWeeks: 2 })).toEqual({ ok: true });
+    expect([reads(), feeCreditCover(w, b), reads(1)]).toEqual([{ day: 56, comingLeftUsd: 0, launchEnds: false }, reads(), { day: 84, comingLeftUsd: 0, launchEnds: false }]);
+    expect(applyAction(w, c.id, { type: "set_fee_from_cash", on: false })).toEqual({ ok: true });
+    run(w, 55);
+    expect([feeState(w, c), feeCredit(w, c)!.usd]).toEqual(["dueSoon", 4]);
+    run(w, 56);
+    expect([feeState(w, c), feeDueUsd(w, c)]).toEqual(["stopped", 1]); // the day named
+    expect(reads()).toEqual({ day: 84, comingLeftUsd: 5, launchEnds: false }); // the bill unpaid isn't counted
+
+    // The token launches on day 60, between the second bill and the third. FD credit never reaches past it, dollar credit does.
+    const v = launchesOn(60);
+    const [fd, usd, both] = ["Elder", "Fir", "Ginkgo"].map((n) => carrier(v, n, true).c) as [Company, Company, Company];
+    for (const x of [fd, usd, both]) x.usd.wallet = 100;
+    const at = (x: Company, more = 0, inn?: "usd" | "fd") => feeCreditCover(v, x, more, inn);
+    expect([at(fd, 25), at(fd, 25, "usd")]).toEqual([{ day: 84, comingLeftUsd: 0, launchEnds: true }, { day: 168, comingLeftUsd: 0, launchEnds: false }]);
+    expect(at(fd, 10)).toEqual({ day: 84, comingLeftUsd: 0, launchEnds: false }); // used up by then
+    expect(at(fd, 12)).toEqual({ day: 84, comingLeftUsd: 0, launchEnds: false }); // the $2 left wouldn't have paid that bill
+    expect(pay(v, fd, { prepayWeeks: 5 })).toEqual({ ok: true });
+    expect(pay(v, usd, { prepayWeeks: 5 }, "usd")).toEqual({ ok: true });
+    expect(pay(v, both, { prepayWeeks: 3 })).toEqual({ ok: true });
+    expect(pay(v, both, { prepayWeeks: 1 }, "usd")).toEqual({ ok: true });
+    const named = [fd, usd, both].map((x) => at(x));
+    expect(named).toEqual([{ day: 84, comingLeftUsd: 0, launchEnds: true }, { day: 168, comingLeftUsd: 0, launchEnds: false }, { day: 112, comingLeftUsd: 0, launchEnds: true }]);
+    for (const x of [fd, usd, both]) expect(applyAction(v, x.id, { type: "set_fee_from_cash", on: false })).toEqual({ ok: true });
+    const stops = new Map<number, number>();
+    for (let day = 1; day <= 168; day++) {
+      run(v, day);
+      for (const x of [fd, usd, both]) if (feeCeased(v, x) && !stops.has(x.id)) stops.set(x.id, day);
+    }
+    expect([fd, usd, both].map((x) => stops.get(x.id))).toEqual(named.map((x) => x!.day)); // each stops the day named
+
+    // Being wound up: the bills after its restart; barred for good, none. With the fees off, none.
+    const y = world(ON);
+    const { c: d } = carrier(y, "Hazel", true);
+    expect(pay(y, d, { prepayWeeks: 2 })).toEqual({ ok: true });
+    run(y, 10);
+    y.t += 60;
+    startLiquidation(y, d);
+    const back = 10 + y.cfg.insolvency.restartAfterDays;
+    for (const day of [10, 11, 20]) {
+      run(y, day);
+      expect([day, feeCreditCover(y, d), feeCreditCover(y, d, 5)!.day]).toEqual([day, { day: back + 3 * K.weekDays, comingLeftUsd: 0, launchEnds: false }, back + 4 * K.weekDays]);
+    }
+    const z = world(ON);
+    const { c: e } = carrier(z, "Juniper", true);
+    run(z, 1);
+    revoke(z, e, "Unsatisfactory.", PERMANENT_BAR);
+    expect([feeCreditCover(z, e, 5), feeCreditCover(world(LIVE), e, 5)]).toEqual([null, null]);
+  });
 
   it("the haul pot's whole balance is counted spend-only at the launch, and a payout after it is spend-only at the payee", () => {
     const { w } = liquidated(ON);
@@ -2130,7 +2244,6 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
         expect([day, c.liquidatingSince]).toEqual([day, day < back ? woundUp : null]);
         expect(feeRecord(w, c)).toMatchObject(still);
         expect([feeState(w, c), feeDueUsd(w, c), feeOwed(w, c)!.windUp]).toEqual(["stopped", due, day < back]);
-        if (day < back) expect(pay(w, c, {}, "usd")).toEqual({ ok: false, reason: "the company is being wound up: its fees are paid after its restart" });
       }
       // Restarted with its debt written off and the bill still due: it books nothing until the bill is paid.
       const hauls = (x: Truck, l: Load) => applyAction(w, c.id, { type: "book_load", truckId: x.id, loadId: l.id });
@@ -2281,7 +2394,7 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
           else expect(feeOwed(w, x)).toBe(null);
         }
         expect([feeDueUsd(w, c), feePaidUp(w, c)]).toEqual([due ? 5 : 0, false]);
-        if (due) expect(pay(w, c, {}, "usd")).toEqual({ ok: false, reason: "the company is being wound up: its fees are paid after its restart" });
+        if (due) expect(feeBillPay(w, c, "usd")).toMatchObject({ usd: 5, fromFd: 0, fromWalletUsd: 5, now: false, refusal: "not enough dollars" });
         expect(day).toBeLessThan(60);
         run(w, day + 1);
       }
@@ -2292,6 +2405,295 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
       c.usd.wallet = 5;
       expect(pay(w, c, {}, "usd")).toEqual({ ok: true });
       expect([feeState(w, c), feeState(w, b), c.usd.wallet]).toEqual(["paidUp", "paidUp", 0]);
+    }
+  });
+});
+
+describe("a company being wound up, not for unpaid fees: its owner pays its fees from the brokerage's FD and the wallet's dollars", () => {
+  const EITHER = applyLevers(ON, { "token.fees.payIn": "either" });
+  const AHEAD_NONE = "while it is wound up a company's weeks ahead are paid in FD by its brokerage, and it has none";
+  const run = (w: World, toDay: number) => {
+    while (w.t < toDay * DAY) stepHour(w);
+  };
+  const sum = (w: World): number => {
+    let a = 0;
+    for (const [, x] of w.ledger.accounts()) a += x;
+    return a;
+  };
+  const setCash = (w: World, x: Company, fd: number) => {
+    w.ledger.post(w.t, companyAccount(x.id), "sink:test", cash(w, x) + 100_000, "test");
+    w.ledger.post(w.t, "faucet:starting_grant", companyAccount(x.id), money(100_000 + fd), "test");
+  };
+  type Why = "debts" | "bar" | "good";
+  const WHYS: Why[] = ["debts", "bar", "good"];
+  const begin = (w: World, c: Company, why: Why) => (why === "debts" ? startLiquidation(w, c) : revoke(w, c, "Unsatisfactory.", why === "bar" ? 90 : PERMANENT_BAR));
+
+  /**
+   * Set-up: a carrier with its bill of day 28 unpaid (`credit`: weeks paid ahead instead, and nothing due) and its owner's
+   * licensed brokerage with `fd` in cash (null: none), the carrier's cash at `held` and its wind-up begun at noon of day 40.
+   */
+  function woundUp(o: { cfg?: EconomyConfig; why?: Why; fd: number | null; wallet?: number; held?: number; credit?: number; launched?: boolean }) {
+    const w = o.launched ? launchedWorld(o.cfg ?? ON) : world(o.cfg ?? ON);
+    const { c } = carrier(w, "Catalpa", true);
+    const b = o.fd === null ? null : brokerage(w, c, "Catalpa Freight", 100_000);
+    if (b) expect(applyAction(w, b.id, { type: "stake_fd", fd: w.cfg.token.staking.roles.broker })).toEqual({ ok: true });
+    if (o.credit) expect(pay(w, c, { prepayWeeks: o.credit })).toEqual({ ok: true });
+    run(w, 40);
+    w.t = 40 * DAY + 720;
+    expect(feeDueUsd(w, c)).toBe(o.credit ? 0 : 5);
+    setCash(w, c, o.held ?? -50_000);
+    begin(w, c, o.why ?? "debts");
+    if (b) setCash(w, b, o.fd!);
+    c.usd.wallet = o.wallet ?? 0;
+    expect([c.liquidatingSince, sum(w)]).toEqual([40, 0]);
+    const seen: GameEvent[] = [];
+    w.listener = (e) => void (e.kind === "feePaidInWindUp" && seen.push(e));
+    /** What each account and the wallet hold: the carrier's cash and Reserve, the brokerage's cash, the wallet, burned, held by the studio. */
+    const reads = () => ({ carrier: cash(w, c), reserve: reserveHeldFd(w, c.id), broker: b ? cash(w, b) : 0, wallet: c.usd.wallet, burned: w.ledger.balance("sink:buyback"), kept: w.ledger.balance(FEES_HELD) });
+    return { w, c, b: b!, seen, reads };
+  }
+
+  /** The bill paid by the owner's order, `fromBrokerageFd` and `fromWalletUsd` named and taken to the cent, nothing from the carrier; the brokerage works again at once. */
+  function paid(x: ReturnType<typeof woundUp>, fromBrokerageFd: number, fromWalletUsd: number, inn: "fd" | "usd" = "fd"): void {
+    const { w, c, b, seen, reads } = x;
+    const was = reads();
+    const p = feeBillPay(w, c, inn)!;
+    expect(p).toEqual({ usd: 5, fd: feeFdFor(w, 5), fromFd: 0, fromBrokerageFd, fromWalletUsd, now: true, refusal: null });
+    if (b) expect([feeCeased(w, b), feeState(w, b), feeBillPay(w, b, inn)]).toEqual([true, "stopped", p]);
+    expect(pay(w, c, {}, inn)).toEqual({ ok: true });
+    const now = reads();
+    expect([now.carrier, now.reserve]).toEqual([was.carrier, was.reserve]);
+    expect([money(was.broker - now.broker), money(was.wallet - now.wallet)]).toEqual([fromBrokerageFd, fromWalletUsd]);
+    const burn = money(fromBrokerageFd * K.burnShare);
+    expect([money(now.burned - was.burned), money(now.kept - was.kept)]).toEqual([burn, money(fromBrokerageFd - burn)]);
+    expect(seen).toEqual([{ kind: "feePaidInWindUp", companyId: c.id, brokerageId: fromBrokerageFd > 0 ? b.id : null, ahead: false, weeks: 1, usd: 5, fromBrokerageFd, fromWalletUsd, priceUsd: feePriceUsd(w) }]);
+    expect(feeRecord(w, c)).toMatchObject({ dueUsd: 0, bills: [], unpaid: 0, weeksPaid: 1, closed: false });
+    expect([feeBillPay(w, c, inn), feeState(w, c), feeCeased(w, c), sum(w)]).toEqual([null, "none", false, 0]);
+    if (b) expect([feeCeased(w, b), capitalHeld(w, b)]).toEqual([false, null]);
+  }
+
+  /** The bill and weeks ahead refused in the words named, nothing taken. */
+  function refused(x: ReturnType<typeof woundUp>, reason: string, inn: "fd" | "usd" = "fd"): void {
+    const { w, c, seen, reads } = x;
+    const was = reads();
+    expect(feeBillPay(w, c, inn)).toMatchObject({ usd: 5, fromFd: 0, now: false, refusal: reason });
+    expect(pay(w, c, {}, inn)).toEqual({ ok: false, reason });
+    expect([reads(), feeDueUsd(w, c), feeCeased(w, c), seen, sum(w)]).toEqual([was, 5, true, [], 0]);
+  }
+
+  it("the brokerage's FD pays the bill at the day's price, half burned and half held, and nothing of the carrier's; its stop ends that day, and the carrier restarts with nothing due", () => {
+    for (const why of WHYS)
+      for (const held of [-50_000, 3_000]) {
+        const x = woundUp({ why, fd: 20_000, wallet: 50, held });
+        paid(x, 500, 0);
+        const back = why === "debts" ? 40 + x.w.cfg.insolvency.restartAfterDays : 130;
+        if (why === "good") continue;
+        run(x.w, back + 1);
+        expect([x.c.liquidatingSince, feeDueUsd(x.w, x.c), feeState(x.w, x.c), feeCeased(x.w, x.c), feeRecord(x.w, x.c)!.next, sum(x.w)]).toEqual([null, 0, "paidUp", false, back + K.weekDays, 0]);
+      }
+    // After the launch, at the pool's price.
+    const y = woundUp({ launched: true, fd: 300_000, wallet: 50 });
+    const fd = feeFdFor(y.w, 5);
+    expect(fd).not.toBe(500);
+    paid(y, fd, 0);
+  });
+
+  it("the brokerage short of the bill: all it holds and the rest from the wallet's dollars; neither enough: refused as named, nothing taken", () => {
+    for (const why of WHYS) {
+      paid(woundUp({ why, fd: 120, wallet: 3.8 }), 120, 3.8);
+      paid(woundUp({ why, fd: 0, wallet: 5 }), 0, 5);
+      paid(woundUp({ why, fd: -40, wallet: 5 }), 0, 5); // below 0 it pays none
+      refused(woundUp({ why, fd: 120, wallet: 3.79, held: 3_000 }), "not enough FD in its brokerage or dollars");
+    }
+    // Paid in dollars: all of it from the wallet, whatever the brokerage holds.
+    paid(woundUp({ cfg: EITHER, fd: 20_000, wallet: 5 }), 0, 5, "usd");
+    refused(woundUp({ cfg: EITHER, fd: 20_000, wallet: 4.99 }), "not enough dollars", "usd");
+    refused(woundUp({ fd: 20_000, wallet: 50 }), "fees are paid in FD", "usd");
+  });
+
+  it("a brokerage that may not send its carrier money pays none of it: the wallet pays all, or the order is refused in its words", () => {
+    const holds: [(w: World, b: Company) => void, string][] = [
+      [(_w, b) => (b.weeksInDebt = 1), "it has paper overdue"],
+      [(_w, b) => (b.tierGraceDay = 60), "it is under its stake"],
+      [(w, b) => startLiquidation(w, b), "it is being wound up"],
+    ];
+    for (const [hold, why] of holds) {
+      const set = (wallet: number) => {
+        const x = woundUp({ fd: 20_000, wallet });
+        hold(x.w, x.b);
+        setCash(x.w, x.b, 20_000);
+        expect(feeWindUpFunds(x.w, x.c)).toMatchObject({ brokerageId: x.b.id, fd: 0, held: capitalHeld(x.w, x.b) });
+        return x;
+      };
+      refused(set(4.99), `not enough dollars, and its brokerage can't pay now: ${why}`);
+      const x = set(5);
+      expect(feeBillPay(x.w, x.c)).toEqual({ usd: 5, fd: 500, fromFd: 0, fromBrokerageFd: 0, fromWalletUsd: 5, now: true, refusal: null });
+      expect(pay(x.w, x.c)).toEqual({ ok: true });
+      expect([cash(x.w, x.b), x.c.usd.wallet, feeDueUsd(x.w, x.c)]).toEqual([20_000, 0, 0]);
+      // Weeks ahead in FD take no dollars.
+      expect(pay(x.w, x.c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: `its brokerage can't pay now: ${why}` });
+    }
+  });
+
+  it("with no brokerage the wallet pays it, and the restarted company isn't stopped for that bill", () => {
+    refused(woundUp({ fd: null, wallet: 4.99, held: 3_000 }), "not enough dollars");
+    for (const why of ["debts", "bar"] as const) {
+      const x = woundUp({ why, fd: null, wallet: 5, held: 3_000 });
+      paid(x, 0, 5);
+      const back = 40 + (why === "debts" ? x.w.cfg.insolvency.restartAfterDays : 90);
+      run(x.w, back + 1);
+      expect([x.c.liquidatingSince, feeCeased(x.w, x.c), feeState(x.w, x.c)]).toEqual([null, false, "paidUp"]);
+    }
+  });
+
+  it("barred for good, its brokerage pays the bill and works on, no week falling due; weeks paid ahead from its FD stay as credit", () => {
+    const x = woundUp({ why: "good", fd: 20_000 });
+    paid(x, 500, 0);
+    expect(pay(x.w, x.c, { prepayWeeks: 4 })).toEqual({ ok: true });
+    const cost = 2_000 * (1 - K.prepay.discountPct / 100);
+    expect(cash(x.w, x.b)).toBeCloseTo(19_500 - cost, 6);
+    for (let day = 41; day <= 40 + 3 * K.weekDays; day++) {
+      run(x.w, day);
+      expect([day, x.c.liquidatingSince, feeDueUsd(x.w, x.c), feeCeased(x.w, x.b), feeCredit(x.w, x.c)!.usd]).toEqual([day, 40, 0, false, 20]);
+    }
+  });
+
+  it("weeks ahead are paid whole from the brokerage's FD or whole in dollars, once nothing is due; the credit covers the bills after the restart", () => {
+    const x = woundUp({ cfg: EITHER, fd: 20_000, wallet: 50, held: 3_000 });
+    expect(pay(x.w, x.c, { prepayWeeks: 2 })).toEqual({ ok: false, reason: "pay the fee that is due first" });
+    expect(pay(x.w, x.c)).toEqual({ ok: true });
+    expect(feePrepayRoom(x.w, x.c)!.weeks).toBe(K.prepay.maxWeeks);
+    x.seen.length = 0;
+    const was = x.reads();
+    const usd = (n: number) => money(5 * n * (1 - (n >= K.prepay.discountFromWeeks ? K.prepay.discountPct / 100 : 0)));
+    expect(pay(x.w, x.c, { prepayWeeks: 2 })).toEqual({ ok: true });
+    expect([x.reads().carrier, money(was.broker - x.reads().broker), x.reads().wallet]).toEqual([3_000, usd(2) * 100, was.wallet]);
+    expect(x.seen).toEqual([{ kind: "feePaidInWindUp", companyId: x.c.id, brokerageId: x.b.id, ahead: true, weeks: 2, usd: usd(2), fromBrokerageFd: usd(2) * 100, fromWalletUsd: 0, priceUsd: 0.01 }]);
+    const b = cash(x.w, x.b);
+    expect(pay(x.w, x.c, { prepayWeeks: 1 }, "usd")).toEqual({ ok: true });
+    expect([cash(x.w, x.b), cash(x.w, x.c), money(was.wallet - x.c.usd.wallet), feeCredit(x.w, x.c)!.usd, sum(x.w)]).toEqual([b, 3_000, usd(1), 15, 0]);
+    setCash(x.w, x.b, 100);
+    expect(pay(x.w, x.c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: "not enough FD in its brokerage" }); // in FD, whole or not at all
+    expect([cash(x.w, x.b), feeCredit(x.w, x.c)!.usd]).toEqual([100, 15]);
+    // The first two bills after the restart come off the credit.
+    const back = 40 + x.w.cfg.insolvency.restartAfterDays;
+    run(x.w, back + 2 * K.weekDays + 1);
+    expect(feeRecord(x.w, x.c)).toMatchObject({ dueUsd: 0, credit: 5, weeksPaid: 3, unpaid: 0 });
+    // With no brokerage, in dollars only.
+    const y = woundUp({ cfg: EITHER, fd: null, wallet: 50, held: 3_000, credit: 2 });
+    expect(pay(y.w, y.c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: AHEAD_NONE });
+    expect(pay(y.w, y.c, { prepayWeeks: 1 }, "usd")).toEqual({ ok: true });
+    expect([cash(y.w, y.c), feeCredit(y.w, y.c)!.usd]).toEqual([3_000, 10]);
+  });
+
+  it("a filing, and an order that buys Pro too, wait for the restart; a bill in the same wind-up is still paid", () => {
+    const x = woundUp({ cfg: applyLevers(ON, { "token.pro.enabled": true }), fd: 20_000, wallet: 50, held: 9_000 });
+    const was = x.reads();
+    const wait = { ok: false, reason: "the company is being wound up: an order that files its authority or buys Pro waits for its restart" };
+    expect(pay(x.w, x.c, { file: true })).toEqual(wait);
+    for (const extra of [{}, { file: true }, { prepayWeeks: 1 }]) expect(applyAction(x.w, x.c.id, { type: "pay_fee", in: "fd", pro: true, ...extra })).toMatchObject({ ok: false });
+    expect([x.reads(), feeDueUsd(x.w, x.c), x.seen]).toEqual([was, 5, []]);
+    paid(x, 500, 0);
+  });
+
+  it("no day's end takes a fee from the brokerage, and outside such a wind-up no order does", () => {
+    // In the wind-up, with the bills taken from the cash at the day's end (dueFromCash).
+    const y = world(CASH);
+    const { c } = carrier(y, "Medlar", true);
+    const b = brokerage(y, c, "Medlar Freight", 100_000);
+    expect(applyAction(y, b.id, { type: "stake_fd", fd: y.cfg.token.staking.roles.broker })).toEqual({ ok: true });
+    run(y, 27);
+    setCash(y, c, -100);
+    setCash(y, b, 20_000);
+    run(y, 28); // its cash can't cover the bill
+    expect([feeDueUsd(y, c), feeCeased(y, b), feeWindUpFunds(y, c)]).toEqual([5, true, null]);
+    startLiquidation(y, c);
+    const taken: string[] = [];
+    const post = y.ledger.post.bind(y.ledger);
+    y.ledger.post = (t, from, to, fd, ref, mode) => {
+      if (ref.startsWith("fee:")) taken.push(`${from}>${to}`);
+      return post(t, from, to, fd, ref, mode);
+    };
+    run(y, 35);
+    expect([taken, feeDueUsd(y, c), feeCeased(y, b), c.liquidatingSince]).toEqual([[], 5, true, 28]);
+    expect(pay(y, c)).toEqual({ ok: true });
+    expect(taken).toEqual([`${companyAccount(b.id)}>sink:buyback`, `${companyAccount(b.id)}>${FEES_HELD}`]);
+
+    // Trading, stopped: its own FD, then the wallet's dollars; closed for fees: the same for the comeback. Weeks ahead and a filing: its own.
+    const z = world(ON);
+    const { c: d } = carrier(z, "Quince", true);
+    const e = brokerage(z, d, "Quince Freight", 20_000);
+    e.tierGraceDay = null;
+    endDays(z, 0, 27);
+    z.t = 28 * DAY + 60;
+    setCash(z, d, 120);
+    setCash(z, e, 20_000);
+    d.usd.wallet = 3.79;
+    expect(capitalHeld(z, e)).toBe(null);
+    expect(feeBillPay(z, d)).toEqual({ usd: 5, fd: 500, fromFd: 120, fromBrokerageFd: 0, fromWalletUsd: 3.8, now: false, refusal: "not enough FD or dollars" });
+    expect(pay(z, d)).toEqual({ ok: false, reason: "not enough FD or dollars" });
+    d.usd.wallet = 3.8;
+    expect(pay(z, d)).toEqual({ ok: true });
+    expect([cash(z, d), d.usd.wallet, cash(z, e)]).toEqual([0, 0, 20_000]);
+    for (const extra of [{ prepayWeeks: 1 }, { file: true }]) expect(pay(z, d, extra)).toEqual({ ok: false, reason: "not enough FD" });
+    expect(cash(z, e)).toBe(20_000);
+    const shut = liquidated(ON);
+    expect([feeWindUpFunds(shut.w, shut.c), feeComebackPay(shut.w, shut.c)!.fromBrokerageFd]).toEqual([null, 0]);
+  });
+
+  it("the fee takes none of the FD a call-back is owed: what the carrier moved to its brokerage and still owes stays there, and the restart's call takes it", () => {
+    const CALL = applyLevers(ON, { "insolvency.capitalCallBack.enabled": true });
+    const set = (o: { owes: number; brokerFd: number; wallet: number; why?: Why; cfg?: EconomyConfig }) => {
+      const w = world(o.cfg ?? CALL);
+      const { c } = carrier(w, "Persimmon", true);
+      const b = brokerage(w, c, "Persimmon Freight", 100_000);
+      expect(applyAction(w, b.id, { type: "stake_fd", fd: w.cfg.token.staking.roles.broker })).toEqual({ ok: true });
+      run(w, 20);
+      expect(applyAction(w, c.id, { type: "transfer_capital", fd: 10_000 })).toEqual({ ok: true });
+      run(w, 40);
+      setCash(w, c, -o.owes);
+      begin(w, c, o.why ?? "debts");
+      setCash(w, c, -o.owes); // whatever the wind-up's start brought in or took
+      setCash(w, b, o.brokerFd);
+      c.usd.wallet = o.wallet;
+      return { w, c, b };
+    };
+    // It moved 10,000 and owes 60,000: all 10,000 may be called back, so the brokerage pays from what it holds over that.
+    for (const [brokerFd, owes, fromBrokerageFd, fromWalletUsd] of [[10_500, 60_000, 500, 0], [10_120, 60_000, 120, 3.8], [10_000, 60_000, 0, 5], [9_000, 60_000, 0, 5], [4_120, 4_000, 120, 3.8]] as const) {
+      const { w, c, b } = set({ owes, brokerFd, wallet: 5 });
+      const callFd = Math.min(10_000, owes);
+      expect(feeWindUpFunds(w, c)).toEqual({ brokerageId: b.id, fd: Math.max(0, brokerFd - callFd), callBackFd: callFd, held: null });
+      expect(feeBillPay(w, c)).toMatchObject({ fromFd: 0, fromBrokerageFd, fromWalletUsd, now: true });
+      expect(pay(w, c)).toEqual({ ok: true });
+      expect([money(brokerFd - cash(w, b)), money(5 - c.usd.wallet), cash(w, c)]).toEqual([fromBrokerageFd, fromWalletUsd, -owes]);
+      const called: number[] = [];
+      w.listener = (e) => void (e.kind === "capitalCalledBack" && e.companyId === c.id && called.push(e.calledFd));
+      run(w, 40 + w.cfg.insolvency.restartAfterDays + 1);
+      expect([c.liquidatingSince, called.length, sum(w)]).toEqual([null, 1, 0]);
+      if (owes === 60_000) expect(called).toEqual([10_000]); // the whole of it, the fee paid or not
+    }
+    const short = set({ owes: 60_000, brokerFd: 10_120, wallet: 3.79 });
+    expect(feeBillPay(short.w, short.c)).toMatchObject({ now: false, refusal: "not enough FD in its brokerage over the capital to be called back or dollars" });
+    expect(pay(short.w, short.c)).toEqual({ ok: false, reason: "not enough FD in its brokerage over the capital to be called back or dollars" });
+    // Barred for good it doesn't restart, and with the rule off nothing is called: the whole of the brokerage's cash may pay.
+    for (const o of [{ why: "good" as const }, { cfg: applyLevers(ON, { "insolvency.capitalCallBack.enabled": false }) }]) {
+      const { w, c, b } = set({ owes: 60_000, brokerFd: 600, wallet: 0, ...o });
+      expect(feeWindUpFunds(w, c)).toEqual({ brokerageId: b.id, fd: 600, callBackFd: 0, held: null });
+      expect(pay(w, c)).toEqual({ ok: true });
+      expect(cash(w, b)).toBe(100);
+    }
+  });
+
+  it("restored from a checkpoint before the payment or after it, the world runs on the same, the ledger at zero", () => {
+    for (const before of [true, false]) {
+      const { w, c } = woundUp({ fd: 120, wallet: 50 });
+      if (!before) expect(pay(w, c)).toEqual({ ok: true });
+      const x = decodeWorld(encodeWorld(w), { cfg: ON, net: w.net, feeds: w.feeds }).w;
+      const d = x.companies.find((k) => k.id === c.id)!;
+      if (before) for (const [v, k] of [[w, c], [x, d]] as const) expect(pay(v, k)).toEqual({ ok: true });
+      for (const v of [w, x]) run(v, 40 + w.cfg.insolvency.restartAfterDays + 2);
+      expect([sum(w), sum(x), feeDueUsd(w, c), d.liquidatingSince]).toEqual([0, 0, 0, null]);
+      expect(encodeWorld(x)).toEqual(encodeWorld(w));
     }
   });
 });
