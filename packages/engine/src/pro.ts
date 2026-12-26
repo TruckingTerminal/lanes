@@ -114,6 +114,19 @@ export function payWithPro(w: World, c: Company, pay: "usd" | "fd", file = false
   return null;
 }
 
+/**
+ * At the token's launch (token.ts launchToken), with token.fees.launchEndsBetaPaid: Pro paid for weeks past the fee week
+ * running now, paid in beta FD, ends with that week. A trial and Pro switched on by hand in a test world are left as they are.
+ */
+export function proAtLaunch(w: World): void {
+  if (!proOn(w) || w.cfg.token.fees.launchEndsBetaPaid !== true) return;
+  for (const c of w.companies) {
+    const p = c.pro;
+    if (!p || p.kind !== "paid" || !(p.paidThrough > w.t)) continue;
+    p.paidThrough = Math.min(p.paidThrough, proWeekEnd(w, c, w.t));
+  }
+}
+
 /** The order set_pro: Pro on (to no end) or off (lapsed now), by hand, in a test world only. */
 export function setProTest(w: World, c: Company, on: boolean): string | null {
   if (!proOn(w)) return "there is no Pro";

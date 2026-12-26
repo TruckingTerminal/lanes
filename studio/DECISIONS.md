@@ -8,6 +8,42 @@
   posted volume first, to x0.5, then rates, to x0.8. The live set before that day and a world of the game's
   companies keep the one-way dial (`LEVERS_BEFORE_2026_12_25`). Ruleset 0.31.3-phase0.58. One setting, his to change
   for a later season.
+- 2026-12-25 — the fees, round 3, finished (behind token.fees, still off; with it off both ten-day digests are
+  unchanged). One count at a time, producer's ruling: while a bill unpaid stops a company, its insolvency count
+  (insolvency.weeksInDebt) and its brokerage's stay where they were, and go on from there once the bill is paid. A bill
+  is cleared by paying it and by nothing else: a wind-up for debts, or for a revoked authority, leaves it due through
+  the restart, and the week that ends as such a wind-up starts falls due (from credit first; nothing from the cash). A
+  company's fee state answers through the wind-up and after it: stopped, what it owes, and the first bill's day if it
+  restarts as soon as it can.
+- 2026-12-25 — what a closure for unpaid fees would forfeit today is one getter, feeClosureForfeit: each source of the
+  carrier's and its brokerage's, the paper they owe, what is kept back for it, the part burned and the part to the haul
+  pot, and the total with the trucks sold at their first price or scrapped. The forfeit counts by the same functions.
+- 2026-12-23 — the fees, round 3 (behind token.fees). token.fees.dueFromCash (true; producer's pick; the owner may
+  change it): when a bill falls due, credit paid ahead pays first and what is left of all that is due then (a bill
+  still unpaid included) is taken from the company's cash in FD at the day's price, split as any fee in FD; only if the
+  cash can't cover all of it does the company stop, and then nothing is taken from it. A company's owner switches it
+  off and on for its own company (set_fee_from_cash; moves no money, so it is taken while stopped). The page reads the
+  next bill's draw (feeNextDraw) and is told of each bill paid that way (the feePaidFromCash event).
+- 2026-12-23 — a comeback is paid the same way before and after the token's launch: pay_fee takes the FD the company
+  holds and what that doesn't cover from the wallet's dollars at the day's price (after the launch the burn share to
+  the buyback queue, before it to the launch escrow; the rest the studio's revenue); a debt kept rides along. A
+  company closed for fees takes no order but pay_fee and set_pro, so it buys no FD. What the comeback getter names
+  (feeComebackPay) is what is taken, to the cent.
+- 2026-12-23 — a shut company forfeits what it holds over the paper it owes, whether or not it owes any.
+- 2026-12-23 — the weekly contract round offers a carrier stopped for a fee no new contract, no new term and no
+  dedicated lane, and signs no offer for it.
+- 2026-12-23 — at the token's launch the haul pot's whole balance is counted spend-only. FD from the opening auction
+  landing in a company closed for fees, or in the brokerage wound up with it, is kept from the forfeit for
+  token.fees.shutAuctionGraceDays (28; producer's pick; the owner may change it) game days, from its landing or from
+  the shut when that comes later; a comeback in that time pays from the carrier's.
+- 2026-12-23 — token.fees.launchEndsBetaPaid (true; producer's pick; the owner may change it): what was paid ahead in
+  FD before the launch ends there: the credit, Pro's weeks past the one running and the filing, which is owed again
+  from the launch day before the company sells FD or adds a truck past includedTrucks; a credit or filing paid in
+  dollars stays, and no truck it already runs is parked for the limit.
+- 2026-12-23 — feeMoneyFrom also reads the stake (the usual way after the exit days, or now less the haircut, and
+  what is already in the exit queue), the Equipment Finance deposit, each pool deposit (and what is already leaving)
+  and the rest of the airdrop less the haircut.
+
 - 2026-12-22 — a test world's stand-ins stand in for people's companies from the first day to the last. Every stand-in,
   at the opening or arriving later, starts with a new authority, as a person's company does: no person's company holds
   an authority older than the day it joined. At the opening the age is still drawn and set aside, so a stand-in's other

@@ -101,7 +101,7 @@ describe("paying", () => {
   });
 
   it("with the week's fee due: both in one order; refused whole when the FD covers only one", () => {
-    const w = world(ON);
+    const w = world(applyLevers(ON, { "token.fees.dueFromCash": false })); // the bill left due with cash in hand
     const c = person(w, "a");
     endDays(w, 0, 27);
     expect(feeDueUsd(w, c)).toBe(5);

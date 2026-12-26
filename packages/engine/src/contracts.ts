@@ -172,7 +172,8 @@ export function weeklyContracts(w: World): void {
     if (c.status === "offered") {
       const carrier = w.companies[c.carrierId - 1]!;
       const order = contractOrder(carrier);
-      const taken = order?.acceptOffers && carrier.authority.status === "active" && activeContracts(w, carrier.id).length < contractSlots(w, carrier) && acceptOffer(w, carrier, c) === null;
+      // token.fees: nothing is signed for a carrier stopped for a fee (off: never stopped).
+      const taken = order?.acceptOffers && carrier.authority.status === "active" && !(carrier.human && feeCeased(w, carrier)) && activeContracts(w, carrier.id).length < contractSlots(w, carrier) && acceptOffer(w, carrier, c) === null;
       if (!taken && day >= c.offerExpiresDay) c.status = "ended";
       continue;
     }
@@ -189,6 +190,8 @@ export function weeklyContracts(w: World): void {
       // freight.openMap: no new term from or to a closed hub.
       const shut = closedEnd(w, c);
       if (shut) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; there's no new term: ${shut}`, "info");
+      // token.fees: a carrier stopped for a fee is offered no new term.
+      else if (c.acceptance >= k.renewAbove && carrier.human && feeCeased(w, carrier)) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; the shipper offers no new term while a fee is due.`, "bad");
       else if (rated) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; the shipper isn't renewing with ${rated}.`, "bad");
       else if (c.acceptance >= k.renewAbove) {
         const rate = contractRate(w, c.origin, c.dest, c.equipment);
@@ -219,7 +222,7 @@ export function weeklyContracts(w: World): void {
     if (!hubOpen(w, m)) continue; // freight.openMap: a closed market's shippers offer nothing
     const top = callers?.get(m);
     const tierOf = top ? new Map(top.map((x) => [x.c.id, x.tier])) : null;
-    const locals = w.companies.filter((c) => c.role === "carrier" && c.authority.status === "active" && c.liquidatingSince === null && (isLocal(w, c, m) || (tierOf?.has(c.id) === true && c.localBanUntilDay <= day)) && activeContracts(w, c.id).length + offeredContracts(w, c.id).length < contractSlots(w, c) && contractRatingBlock(w, c) === null);
+    const locals = w.companies.filter((c) => c.role === "carrier" && c.authority.status === "active" && c.liquidatingSince === null && !(c.human && feeCeased(w, c)) && (isLocal(w, c, m) || (tierOf?.has(c.id) === true && c.localBanUntilDay <= day)) && activeContracts(w, c.id).length + offeredContracts(w, c.id).length < contractSlots(w, c) && contractRatingBlock(w, c) === null);
     if (locals.length === 0) continue;
     for (const eq of EQUIPMENT) {
       // Only carriers that run this trailer.
@@ -318,6 +321,7 @@ function dedicatedOffers(w: World, day: number): void {
   for (const [hub, list] of standingIndex(w, p.dedicatedTier)) {
     if (!hubOpen(w, hub)) continue; // freight.openMap: no dedicated lane from a closed hub
     for (const { c } of list) {
+      if (c.human && feeCeased(w, c)) continue; // token.fees: none for a carrier stopped for a fee
       const s = scorecard(w, c, hub);
       if (!s || (s.dedicatedDay !== undefined && day - s.dedicatedDay < p.dedicated.reofferDays)) continue;
       if (w.contracts.some((k) => k.carrierId === c.id && k.dedicated === true && k.origin === hub && (k.status === "active" || k.status === "offered"))) continue;

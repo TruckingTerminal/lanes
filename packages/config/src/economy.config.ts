@@ -2071,17 +2071,24 @@ export const economyConfig = {
     // cash out (it may not sell FD and runs at most `includedTrucks` trucks) until it files, which costs `authorityUsd`
     // grown by `interestPctMonth` a real month (`monthDays` game days) from its first day, with any week due. Every
     // `weekDays` game days from its first day it owes `weekUsd`, and `extraTruckUsd` for each truck over `includedTrucks`
-    // at the most it had in service that week, idle and parked ones included; prepaid credit pays first. A bill due and
+    // at the most it had in service that week, idle and parked ones included; prepaid credit pays first, and with
+    // `dueFromCash` what is left of what is due is taken from the company's cash in FD at the day's price (its owner may
+    // switch that off for its own company), unless the cash can't cover all of it. A bill due and
     // unpaid stops the company and its brokerage: they deliver what they have booked, pay and bring money in, and later
     // weeks add to the bill. When `liquidateAfterWeeks` bills in a row are unpaid its authority is revoked and it is
     // liquidated with its owner's brokerage, its contracts offered to other carriers (`repostContracts`) and what each
     // holds forfeited, `forfeitBurnShare` burned and the rest to the haul pot; once that is over it may come back, its
-    // debts kept, by paying the weeks it left unpaid, with interest, and `comebackUsd`. A week or month under a day counts
-    // as one. Weeks may be paid ahead (`prepay`), `discountPct` off when `discountFromWeeks` or more are paid at once (1:
-    // any payment ahead; 4: four weeks or more). Paid in FD at the day's price or
-    // in dollars (`payIn`): `burnShare` of FD paid is burned and the rest held by the studio, never sold; `burnShare` of
-    // dollars paid buys FD back to burn and the rest is the studio's revenue. `cashOutFeePct` of a person's cash-out
-    // dollars is the studio's revenue too (0: none).
+    // debts kept, by paying the weeks it left unpaid, with interest, and `comebackUsd`, from the FD it holds and the rest
+    // from its wallet's dollars. FD from the opening auction that lands in a company closed for fees at the token's launch,
+    // or in the brokerage wound up with it, is kept from the forfeit for `shutAuctionGraceDays` game days, from the shut
+    // when that comes later. With `launchEndsBetaPaid`, what was paid ahead in FD before the launch ends at it: the credit,
+    // Pro's weeks past the one then running, and the filing. While a bill unpaid stops a company its insolvency count
+    // (`insolvency.weeksInDebt`) stays where it was, and a wind-up for its debts leaves the bill due. A week or month under
+    // a day counts as one. Weeks may be paid ahead (`prepay`), `discountPct` off when `discountFromWeeks` or more are paid
+    // at once (1: any payment ahead; 4: four weeks or more). Paid in FD at the day's price or in dollars (`payIn`):
+    // `burnShare` of FD paid is burned and the rest held by the studio, never sold; `burnShare` of dollars paid buys FD
+    // back to burn and the rest is the studio's revenue. `cashOutFeePct` of a person's cash-out dollars is the studio's
+    // revenue too (0: none).
     fees: {
       enabled: false,
       authorityUsd: 25,
@@ -2099,6 +2106,9 @@ export const economyConfig = {
       prepay: { enabled: true, discountPct: 5, discountFromWeeks: 4, maxWeeks: 12 },
       cashOutFeePct: 0,
       comebackUsd: 0,
+      dueFromCash: true,
+      shutAuctionGraceDays: 28,
+      launchEndsBetaPaid: true,
     },
     // Pro (pro.ts): who is Pro. A company a person founds is Pro on trial to the end of its first fee week, once per
     // account; Pro is paid with the weekly fee (pay_fee with `pro`), `weekUsd` a week in FD at the day's price, all held by

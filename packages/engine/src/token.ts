@@ -4,7 +4,8 @@ import { emptyReserve, reserveOn } from "./cashReserve.js";
 import { dpow } from "@lanes/data";
 import { allowanceHolder, allowanceOn, allowanceRate, allowanceSold, HAUL_POT } from "./allowance.js";
 import { startCeiling } from "./ceiling.js";
-import { cashOutFee, feeBridgeHeld, feeFree } from "./fees.js";
+import { cashOutFee, feeAuctionLanded, feeBridgeHeld, feeFree, feesAtLaunch } from "./fees.js";
+import { proAtLaunch } from "./pro.js";
 import { dayOf } from "./clock.js";
 import { facilitiesOf } from "./demand.js";
 import { returnPoolCashToDepositors } from "./finance.js";
@@ -12,7 +13,7 @@ import { companyAccount } from "./ledger.js";
 import { callBond, contractAccount } from "./receivables.js";
 import { exitAccount, stakeAccount } from "./staking.js";
 import { workingCapital } from "./solvency.js";
-import type { Company } from "./types.js";
+import type { Airdrop, Company } from "./types.js";
 import type { World } from "./world.js";
 
 /**
@@ -159,6 +160,7 @@ function clearAuction(w: World, seedUsd: number): { poolFd: number; poolUsd: num
     const c = w.companies[b.companyId - 1]!;
     const got = fd * (b.usd / total);
     w.ledger.post(w.t, "faucet:auction", companyAccount(c.id), got, `auction:${c.id}`);
+    feeAuctionLanded(w, c, got); // token.fees: kept from a closed company's forfeit for its days of grace (off: nothing)
     if (exempt) c.boughtFdOpen = (c.boughtFdOpen ?? 0) + got; // bought with dollars: the early-sale tax doesn't fall on it
     c.usd.in += b.usd;
   }
@@ -512,13 +514,27 @@ function payLockedAirdrop(w: World, c: Company, fd: number, freeShare: number): 
   a.unlockedFd += free;
 }
 
+/** Of `fd` forfeited, what is still locked and unspent (paidLocked) with `lockedFd` spend-only FD in the company's cash. */
+const lockedUnspent = (a: Airdrop, fd: number, lockedFd: number): number => (a.lockedFd === undefined || fd <= 0 ? 0 : Math.floor(Math.min(fd, a.lockedFd, lockedFd) * 100) / 100);
+
+/**
+ * What a liquidation would take of a company's airdrop (forfeitAirdrop), changing nothing: `lostFd` not paid to it yet, and
+ * `burnFd` paid locked and unspent, out of its cash, with `lockedFd` spend-only FD there.
+ */
+export function airdropAtLiquidation(c: Company, lockedFd: number): { lostFd: number; burnFd: number } {
+  const a = c.airdrop;
+  if (!a) return { lostFd: 0, burnFd: 0 };
+  const left = a.weeksLeft <= 0 && !openBook(c) ? 0 : a.totalFd - a.unlockedFd - a.forfeitedFd;
+  return { lostFd: a.queuedFd + (a.lockedFd === undefined ? left : 0), burnFd: lockedUnspent(a, left, lockedFd) };
+}
+
 /** logbook.paidLocked: burns what's still locked and unspent of a forfeited or lapsed allocation, up to `fd`; returns what burned. */
 function burnLockedAirdrop(w: World, c: Company, fd: number): number {
   const a = c.airdrop!;
   if (a.lockedFd === undefined || fd <= 0) return 0;
   const acct = companyAccount(c.id);
   const own = Math.min(a.lockedFd, w.ledger.locked(acct));
-  const burn = Math.floor(Math.min(fd, own) * 100) / 100;
+  const burn = lockedUnspent(a, fd, own);
   if (burn > 0.005) w.ledger.post(w.t, acct, "sink:airdrop_forfeit", burn, `forfeit:${c.id}`, "lockedFirst");
   a.lockedFd = Math.max(0, own - burn);
   return burn;
@@ -673,6 +689,9 @@ export function launchToken(w: World): void {
   w.listener?.({ kind: "launched" });
   w.token.launch = { supplyBeforeFd, resetBurnedFd, lockedFd, airdropAllocatedFd: allocatedFd, unallocatedByCapFd: tc.airdrop.fd - allocatedFd, liquidityFd, floatFd, priceUsd: w.token.launchPriceUsd };
   startCeiling(w);
+  // token.fees: the haul pot crosses the launch spend-only, and what was paid ahead in beta FD ends (off: nothing).
+  feesAtLaunch(w);
+  proAtLaunch(w);
 }
 
 /** Take the rest of the airdrop now, less the haircut (never minted). */

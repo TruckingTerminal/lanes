@@ -294,7 +294,8 @@ export function dailyStaking(w: World): void {
     // The cap is the stake tier's, and the operations managers' (labor.ts opsCap): past four trucks a
     // fleet needs one for every twenty-five beyond, or the extra trucks park after the grace period.
     const ops = opsCap(w, c);
-    const over = running - Math.min(truckCap(w, c), ops);
+    // token.fees: the limit before filing refuses a truck added (fees.ts feeTruckRefusal); it parks none already run.
+    const over = running - Math.min(truckCap(w, c, false), ops);
     if (over <= 0 && brokerLicensed(w, c)) {
       c.tierGraceDay = null;
       continue;
@@ -306,7 +307,7 @@ export function dailyStaking(w: World): void {
         over > 0 && running > ops
           ? `Past ${m.requiredAbove} trucks you need an operations manager, one for every ${m.span}: hire within ${k.graceDays} days or the extra trucks park.`
           : over > 0
-            ? `Your stake covers ${truckCap(w, c)} trucks and you run ${running}: stake more within ${k.graceDays} days or the extra trucks park.`
+            ? `Your stake covers ${truckCap(w, c, false)} trucks and you run ${running}: stake more within ${k.graceDays} days or the extra trucks park.`
             : // A brokerage under its licence stake takes no new loads at once (freight.ts, brokerage.ts); the grace is how soon they resume.
               `Your broker licence needs a ${Math.round(k.roles.broker).toLocaleString("en-US")} FD stake: no new loads until it's staked. Stake it within ${k.graceDays} days and they start again at once; after that, the day after you stake.`;
       w.listener?.({ kind: "notice", companyId: c.id, topic: "authority", text, tone: "bad" });

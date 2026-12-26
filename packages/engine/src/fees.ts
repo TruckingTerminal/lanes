@@ -9,12 +9,15 @@
  *
  * Every week of `weekDays` game days from its first day the company owes `weekUsd`, and `extraTruckUsd` for each truck over
  * `includedTrucks` at the most it had in service at a day's end that week (idle and parked trucks count). The bill falls
- * due at the week's end; prepaid credit pays it first.
+ * due at the week's end; prepaid credit pays it first. With `dueFromCash` (its owner may switch it off for its own
+ * company: set_fee_from_cash) all that is due then, what credit left and any bill still unpaid, is taken from the
+ * company's cash in FD at the day's price, split as any fee paid in FD, if the cash covers all of it; else nothing is
+ * taken from the cash. The feed is told of each bill paid that way.
  *
  * Unpaid means stop. While a bill is due and unpaid the company and its brokerage take no order but pay_fee, the orders
  * that bring it its own money to pay with and the settings that move no money (feeOrderRefusal, actions.ts); its trucks
  * bid on, book and run empty to nothing (board.ts), its contracts dispatch nothing (contracts.ts), its brokerage takes no
- * tender (freight.ts), neither hires (labor.ts), no contract is offered to it again (contracts.ts repostContracts), its
+ * tender (freight.ts), neither hires (labor.ts), no contract is offered to it or signed for it (contracts.ts), its
  * open lease offers are withdrawn and none is taken (playerLeases.ts), and its businesses and facilities serve only its
  * own trucks (feeIdle); loads already booked are delivered, drivers due days off still go home, and the game's own bills
  * run on. Its waiting bridge requests do not clear (token.ts dailyBridge). Each week that falls due meanwhile is added to
@@ -23,25 +26,40 @@
  * (solvency.ts startLiquidation: its trucks fire-sold on the lot at a falling price, its loans and leases settled as in
  * any liquidation), and a brokerage of its owner's with it, its licence revoked and barred the same way. With
  * `repostContracts` its active contracts end and each is offered again to another carrier at the origin market. From
- * then until it comes back it and its brokerage take no order but pay_fee. Once the liquidation is over for both (its
- * owned trucks and trailers sold, its tractors out on lease back, nothing of theirs on the lot or on order, no broker
- * load open, and the wait done) the company is shut: its month's fuel tax is charged, and from then, every day while it
- * stays closed, what each of the two holds over the paper it owes is forfeited, its waiting bridge requests with it:
- * `forfeitBurnShare` burned and the rest to the haul pot (allowance.ts), which pays the companies that are paid up by the
- * loaded mile. Spend-only FD forfeited stays spend-only where the pot pays it.
+ * then until it comes back it and its brokerage take no order but pay_fee (and set_pro, a test world's). Once the
+ * liquidation is over for both (its owned trucks and trailers sold, its tractors out on lease back, nothing of theirs on
+ * the lot or on order, no broker load open, and the wait done) the company is shut: its month's fuel tax is charged, and
+ * from then, every day while it stays closed, what each of the two holds over the paper it owes is forfeited, its waiting
+ * bridge requests with it: `forfeitBurnShare` burned and the rest to the haul pot (allowance.ts), which pays the companies
+ * that are paid up by the loaded mile. Spend-only FD forfeited stays spend-only where the pot pays it. FD from the opening
+ * auction that lands in a company closed for fees at the token's launch, or in the brokerage wound up with it, is kept
+ * from the forfeit for `shutAuctionGraceDays` game days, counted from the shut where that comes later. What a closure
+ * would forfeit today, and what it would keep back for paper, is read before it (feeClosureForfeit).
  *
  * A closed company comes back (pay_fee) once it is shut by paying the weeks it left unpaid, each with interest from its
- * due day, and `comebackUsd`. Shut, it may buy FD for it (buy_fd); before the token launches, when there is no FD to buy,
- * the comeback's order pays in dollars from the wallet, at the day's price, what its FD doesn't cover. A comeback is not a
- * bankruptcy: nothing it owes is written off (solvency.ts refile with keepDebts), and it and its brokerage start again,
- * the carrier without authority, its authority fee and its weeks counted from that day. If a bar the safety rules set
- * before the liquidation still runs, the comeback ends the closure only: the authority stays revoked until that bar ends
- * and the usual refile restarts it; a company barred for good can't come back, and its brokerage stays closed. A company
- * the engine liquidates for its debts starts again without authority when it restarts, its authority fee owed again at
- * its next cash-out with interest from that day, and a bill it left unpaid still due.
+ * due day, and `comebackUsd`: from the FD it holds, and what that doesn't cover from the wallet's dollars at the day's
+ * price, before and after the token's launch alike (a debt it keeps rides along); it buys no FD. What the getters name is
+ * what is taken (feeComebackPay). A comeback is not a bankruptcy: nothing it owes is written off (solvency.ts refile with
+ * keepDebts), and it and its brokerage start again, the carrier without authority, its authority fee and its weeks counted
+ * from that day. If a bar the safety rules set before the liquidation still runs, the comeback ends the closure only: the
+ * authority stays revoked until that bar ends and the usual refile restarts it; a company barred for good can't come back,
+ * and its brokerage stays closed.
+ *
+ * One count runs at a time: while the fees hold a company or its brokerage, stopped or closed, the insolvency count
+ * (solvency.ts checkSolvency) stays where it was, and it goes on from there once the bill is paid. A company wound up for
+ * its debts, or with its authority revoked, keeps what it owes in fees through the wind-up: a bill unpaid when it starts
+ * stays due, the week that ends as it starts falls due (windUpWeek), no week falls due during it, and feeState and the
+ * other getters answer for it all along. It starts again without authority when it restarts, its authority fee owed again
+ * at its next cash-out with interest from that day, its weeks from that day, and the bill still due.
  *
  * Weeks may be paid ahead (pay_fee with `prepayWeeks`): whole weeks at today's bill, `prepay.discountPct` off when
- * `prepay.discountFromWeeks` or more are paid at once (else at the full price), up to `prepay.maxWeeks` weeks of credit, which is held at face value, drawn first at each bill, and never refunded.
+ * `prepay.discountFromWeeks` or more are paid at once (else at the full price), up to `prepay.maxWeeks` weeks of credit,
+ * which is held at face value, drawn first at each bill, and never refunded.
+ *
+ * At the token's launch (feesAtLaunch) the haul pot's whole balance is counted spend-only, and paid out as such from then.
+ * With `launchEndsBetaPaid` what was paid ahead in FD before it ends there: the credit, Pro's weeks past the one running
+ * (pro.ts proAtLaunch) and the filing, the authority fee then owed again with interest from the launch day; a part paid in
+ * dollars stays.
  *
  * Fees are paid in FD at the day's price (feePriceUsd) or in dollars, as `payIn` allows. Of FD paid, `burnShare` is burned
  * and the rest held in the studio's account (FEES_HELD), never sold. Of dollars paid, `burnShare` buys FD back to burn
@@ -50,28 +68,49 @@
  *
  * The state (World.fees) is made the first time the rule runs and travels in the world's checkpoint. A person's carrier's
  * account opens when it is founded (world.ts formCompany); a company already in the world when the rule is switched on
- * has its account opened by the day's end, and starts its weeks and its authority fee's interest that day. Only repostContracts draws, from the contracts' stream. With the switch
- * off nothing is written and every company plays as before.
+ * has its account opened by the day's end, and starts its weeks and its authority fee's interest that day. Only
+ * repostContracts draws, from the contracts' stream. With the switch off nothing is written and every company plays as
+ * before.
  */
 import { dpow } from "@lanes/data";
 import { allowanceFiled, HAUL_POT } from "./allowance.js";
+import { tractorScrapFd } from "./assets.js";
 import { capitalHeld, partnerOf } from "./brokerage.js";
-import { reserveFd, reserveOn } from "./cashReserve.js";
+import { businessesOf } from "./businesses.js";
+import { reserveAccount, reserveFd, reserveHeldFd, reserveOn, reserveOutAccount } from "./cashReserve.js";
 import { dayOf } from "./clock.js";
 import { repostContracts } from "./contracts.js";
+import { stockRefundFd } from "./dealerships.js";
+import { ordersOf, trailerPrice, trailerValue, truckValue } from "./dealer.js";
+import { facilitiesOf } from "./demand.js";
 import { settleFuelTax } from "./fuelTax.js";
+import { depositorValue, loansOwedOn, POOL_ACCOUNT, poolCash } from "./finance.js";
 import { companyAccount } from "./ledger.js";
+import { leasedOut, ownsTruck } from "./playerLeases.js";
+import { poolDepositorValue, poolLineCash } from "./pools.js";
 import { PERMANENT_BAR } from "./safety.js";
-import { cashNowRate } from "./receivables.js";
-import { liquidationHolds, refile, startLiquidation } from "./solvency.js";
-import { bridgeAccount } from "./token.js";
-import type { Action, Company, Listing } from "./types.js";
-import { detachTruck, type World } from "./world.js";
+import { bondHeld, brokerApFd, cashNowRate, contractAccount, HOLDER_POOL } from "./receivables.js";
+import { settlementShare } from "./settlement.js";
+import { leaseDepositFd, liquidationHolds, refile, settlesFully, startLiquidation } from "./solvency.js";
+import { exitAccount, lockedStakeFd, locksOn, stakeAccount } from "./staking.js";
+import { airdropAtLiquidation, bridgeAccount } from "./token.js";
+import { trailerScrapFd, trailersOf } from "./trailers.js";
+import type { Action, Company, Listing, PoolLine, TruckOrder } from "./types.js";
+import { detachTruck, loanStakeAccount, purchaseLoanOn, type World } from "./world.js";
 
 /** The studio's account: the part of the FD fees paid that isn't burned, held and never sold. */
 export const FEES_HELD = "studio:fees";
 /** The exchange pool's FD account (token.ts EXCHANGE_ACCOUNT; token.ts imports this module). */
 const POOL = "co:pool:exchange";
+
+/**
+ * Auction FD kept from a closed company's forfeit through its days of grace, the last of them the day before `until`:
+ * shutAuctionGraceDays from its landing, or from the shut where that comes later (null until the shut).
+ */
+export interface AuctionHold {
+  fd: number;
+  until: number | null;
+}
 
 /** A person's carrier's fee account (World.fees.co). */
 export interface FeeAccount {
@@ -110,6 +149,14 @@ export interface FeeAccount {
   paidFd: number;
   paidFdUsd: number;
   weeksPaid: number;
+  /** The owner switched off taking its bills from its cash (dueFromCash; set_fee_from_cash). Absent: on. */
+  cashOff?: true;
+  /** FD from the opening auction that landed in it while it was closed for fees, and in the brokerage wound up with it. */
+  held?: AuctionHold;
+  broHeld?: AuctionHold;
+  /** Before the token's launch: the part of the credit paid ahead in dollars, and the authority filed with dollars (launchEndsBetaPaid keeps both). */
+  creditUsd?: number;
+  authUsd?: true;
 }
 
 /** The world's state for the fees (World.fees). */
@@ -127,6 +174,9 @@ export const feesOn = (w: World): boolean => w.cfg.token.fees?.enabled === true;
 
 const state = (w: World): FeesState => (w.fees ??= { co: {}, potLockedFd: 0, revenueUsd: 0 });
 const cents = (x: number) => Math.round(x * 100) / 100;
+/** Up and down to the cent, the quotient first rounded to a millionth so a float's last bit (10.21 / 0.01 = 1021.0000000000001) moves no cent. */
+const centsUp = (x: number) => Math.ceil(Math.round(x * 1e6) / 1e4) / 100;
+const centsDown = (x: number) => Math.floor(Math.round(x * 1e6) / 1e4) / 100;
 
 /** The billing week in game days, at least 1. */
 export const feeWeekDays = (w: World): number => Math.max(1, w.cfg.token.fees.weekDays || 1);
@@ -208,10 +258,14 @@ export function feeRecord(w: World, c: Company): Readonly<FeeAccount> | null {
   return feesOn(w) ? (w.fees?.co[c.id] ?? null) : null;
 }
 
-/** Dollars due and unpaid now (0 with the fees off, before its first bill, or for a company that pays none). */
+/**
+ * Dollars due and unpaid now, a person's carrier being wound up for its debts included: the bill stands through the
+ * wind-up and after it (0 with the fees off, before its first bill, closed for fees, or for a company that pays none).
+ */
 export function feeDueUsd(w: World, c: Company): number {
-  if (!feesOn(w) || !feePayer(c)) return 0;
-  return w.fees?.co[c.id]?.dueUsd ?? 0;
+  if (!feesOn(w) || c.human !== true || c.role !== "carrier" || c.retiredDay !== undefined) return 0;
+  const r = w.fees?.co[c.id];
+  return r && !r.closed ? r.dueUsd : 0;
 }
 
 /** A bill is due and unpaid: the company's trucks take no load. */
@@ -244,22 +298,19 @@ export function feeCeased(w: World, c: Company): boolean {
  */
 const FUNDING: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["wait", "reserve_withdraw", "cash_invoice", "cancel_withdrawal", "buy_fd", "withdraw_pool", "unstake_fd", "withdraw_finance", "claim_airdrop_now"]);
 /** The settings a stopped company (not a closed one) may change: none moves money or adds a truck, and the stop keeps them from starting work. */
-const SETTINGS: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["set_compliance", "set_standing_orders", "set_auto_staff", "set_vetting", "set_night_stop", "standing_seen"]);
+const SETTINGS: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["set_compliance", "set_standing_orders", "set_auto_staff", "set_vetting", "set_night_stop", "standing_seen", "set_fee_from_cash"]);
 
 /**
  * Why the fees refuse a company's order, or null (actions.ts). Stopped, it and its brokerage may pay, bring their own
  * money in (FUNDING; bid_auction while the token isn't live), move capital from the brokerage to the carrier that owes,
- * and change the settings that move no money (SETTINGS). Closed for fees, pay_fee only until the comeback; once shut (and
- * not barred for good) the carrier may also buy FD to pay it with.
+ * and change the settings that move no money (SETTINGS). Closed for fees, pay_fee and set_pro only until the comeback,
+ * which pay_fee pays from the FD the company holds and the wallet's dollars, so it buys no FD.
  */
 export function feeOrderRefusal(w: World, c: Company, a: Action): string | null {
   const r = holding(w, c);
   if (!r || a.type === "pay_fee" || a.type === "set_pro") return null;
   const own = carrierOf(w, c) === c;
-  if (r.closed) {
-    if (own && a.type === "buy_fd" && feeClosed(w, c) && closedAccount(w, c) !== null) return null;
-    return own ? "the company was liquidated for unpaid fees: pay them to come back once its liquidation is over" : "its carrier was liquidated for unpaid fees";
-  }
+  if (r.closed) return own ? "the company was liquidated for unpaid fees: pay them to come back once its liquidation is over" : "its carrier was liquidated for unpaid fees";
   if (FUNDING.has(a.type) || SETTINGS.has(a.type) || (a.type === "bid_auction" && w.token.launchDay === null) || (a.type === "transfer_capital" && !own)) return null;
   return own ? "a fee is due: pay it first" : "its carrier has a fee due";
 }
@@ -276,19 +327,48 @@ export interface FeeMoneyFrom {
   cashOutsFd: number;
   /** A carrier's: what its brokerage may move to it now, the moving fee paid on top from the brokerage's cash. */
   brokerageFd: number;
+  /**
+   * Its stake that no lock holds, taken back (token.staking; 0 with it off): the usual way, `fd` in its cash at the end of
+   * `day` at the soonest (the exit queue's daily limit can make it later); at once, `nowFd`, the instant haircut burned.
+   */
+  stake: { fd: number; day: number; nowFd: number };
+  /** Stake taken back already and in the exit queue: the sum, and the day the last of it is due. Null when none. */
+  stakeComing: { fd: number; day: number } | null;
+  /** Its Equipment Finance deposit withdrawn now, as far as the pool's cash goes: in its cash at once. */
+  financeFd: number;
+  /** Each lending pool it holds units in, withdrawn now: their value now, in its cash at the end of `day` at the soonest (the pool's daily exit limit can make it later). */
+  pools: { line: PoolLine; fd: number; day: number }[];
+  /** Pool units withdrawn already and waiting: their value now, and the day the last is due. Null when none. */
+  poolsComing: { fd: number; day: number } | null;
+  /** The rest of its airdrop claimed now, less the haircut: in its cash at once (`day` today), or queued behind the supply ceiling (`day` null). 0 with the logbook on. */
+  airdrop: { fd: number; day: number | null };
 }
 
 /**
  * What could come to a company's cash now, one figure per source a stop leaves open: the Reserve after its delay, its
- * invoices cashed now less the fee, its cash-outs taken back less the burn, and (a carrier's) its brokerage's cash less
- * the moving fee. A source the company's state refuses now (closed for fees, being wound up, under its stake) reads 0.
- * Read only. Null with the fees off.
+ * invoices cashed now less the fee, its cash-outs taken back less the burn, (a carrier's) its brokerage's cash less the
+ * moving fee, its stake (the usual way after the exit days, or now less the haircut), its Equipment Finance deposit, its
+ * pool deposits after their exit days, and the rest of its airdrop less the haircut. A source the company's state refuses
+ * now (closed for fees, being wound up, under its stake) reads 0. Read only. Null with the fees off.
  */
 export function feeMoneyFrom(w: World, c: Company): FeeMoneyFrom | null {
   if (!feesOn(w)) return null;
   const day = dayOf(w.t, w.cfg);
   const open = (a: Action) => feeOrderRefusal(w, c, a) === null;
-  const out: FeeMoneyFrom = { reserve: { fd: 0, day: day + w.cfg.cashReserve.settleDays }, reserveComing: null, invoices: { fd: 0, count: 0 }, cashOutsFd: 0, brokerageFd: 0 };
+  const out: FeeMoneyFrom = {
+    reserve: { fd: 0, day: day + w.cfg.cashReserve.settleDays },
+    reserveComing: null,
+    invoices: { fd: 0, count: 0 },
+    cashOutsFd: 0,
+    brokerageFd: 0,
+    stake: { fd: 0, day: day + w.cfg.token.staking.exitDays, nowFd: 0 },
+    stakeComing: null,
+    financeFd: 0,
+    pools: [],
+    poolsComing: null,
+    airdrop: { fd: 0, day },
+  };
+  moneyFromHoldings(w, c, day, open, out);
   if (reserveOn(w)) {
     const fd = Math.floor(reserveFd(w, c.id) * 100) / 100;
     if (fd > 0.005 && open({ type: "reserve_withdraw", fd })) out.reserve.fd = fd;
@@ -313,6 +393,46 @@ export function feeMoneyFrom(w: World, c: Company): FeeMoneyFrom | null {
     if (fd > 0.005 && feeOrderRefusal(w, b, { type: "transfer_capital", fd }) === null) out.brokerageFd = fd;
   }
   return out;
+}
+
+/** feeMoneyFrom's sources the company holds: its stake, its Equipment Finance deposit, its pool deposits and its airdrop. */
+function moneyFromHoldings(w: World, c: Company, day: number, open: (a: Action) => boolean, out: FeeMoneyFrom): void {
+  const st = w.cfg.token.staking;
+  if (st.enabled) {
+    // As unstake_fd takes it without breaking a lock: the stake no lock holds, never below what a bond backs.
+    let free = c.stakedFd - (locksOn(w) ? lockedStakeFd(w, c) : 0);
+    if (bondHeld(w, c)) free = Math.min(free, c.stakedFd - brokerApFd(w, c.id));
+    const fd = Math.round(Math.max(0, Math.min(free, c.stakedFd, w.ledger.balance(stakeAccount(c.id)))) * 100) / 100;
+    if (fd > 0.005 && open({ type: "unstake_fd", fd, instant: false })) {
+      const whole = Math.round(fd * 100);
+      out.stake = { fd, day: day + st.exitDays, nowFd: (whole - Math.round(whole * st.instantHaircut)) / 100 };
+    }
+    if (c.unstaking.length > 0) out.stakeComing = { fd: cents(c.unstaking.reduce((a, e) => a + e.fd, 0)), day: Math.max(...c.unstaking.map((e) => e.day)) };
+  }
+  const fin = Math.min(depositorValue(w, c.id), poolCash(w));
+  if (fin > 0.01 && open({ type: "withdraw_finance", amountFd: fin })) out.financeFd = cents(fin);
+  if (w.cfg.token.pools.enabled) {
+    let coming = 0;
+    let last = -1;
+    for (const line of Object.keys(w.pools) as PoolLine[]) {
+      const fd = Math.floor(poolDepositorValue(w, line, c.id) * 100) / 100;
+      if (fd > 0.005 && open({ type: "withdraw_pool", line, amountFd: fd })) out.pools.push({ line, fd, day: day + w.cfg.token.pools.exitDays });
+      const p = w.pools[line];
+      const price = p.totalShares > 0 ? poolLineCash(w, line) / p.totalShares : 1;
+      for (const e of p.exiting) {
+        if (e.companyId !== c.id) continue;
+        coming += e.shares * price;
+        last = Math.max(last, e.day);
+      }
+    }
+    if (last >= 0) out.poolsComing = { fd: cents(coming), day: last };
+  }
+  const a = c.airdrop;
+  if (a && !w.cfg.token.airdrop.logbook.enabled && a.weeksLeft > 0 && !a.claimedEarly && open({ type: "claim_airdrop_now" })) {
+    const left = a.totalFd - a.unlockedFd - a.forfeitedFd;
+    const fd = cents(left - left * w.cfg.token.airdrop.instantClaimHaircut);
+    if (fd > 0.005) out.airdrop = { fd, day: w.token.ceiling.holding ? null : day };
+  }
 }
 
 /**
@@ -399,7 +519,7 @@ export function feePriceUsd(w: World): number {
 /** The FD that pays `usd` of fees now, rounded up to the cent (Infinity only when feePriceUsd is 0). */
 export function feeFdFor(w: World, usd: number): number {
   const p = feePriceUsd(w);
-  return p > 0 ? Math.ceil((usd / p) * 100) / 100 : Infinity;
+  return p > 0 ? centsUp(usd / p) : Infinity;
 }
 
 /** The authority fee a company that hasn't filed would pay today, with its interest: null when it has filed or pays none. */
@@ -499,14 +619,15 @@ export function feeWeekBill(w: World, c: Company): { peak: FeeBill; today: FeeBi
  * (feeWeekBill); a bill due now is reported as due today. Before the company's account opens (at the end of its first
  * day the fees see it trading) the day is the one it will be: its first day + weekDays, or for a company already there
  * when the fees were switched on, today + weekDays. Null with the fees off or for a company that pays none (in a
- * liquidation, closed or no person's carrier), when it can't be known.
+ * liquidation with nothing due, closed or no person's carrier), when it can't be known.
  */
 export function feeNextDue(w: World, c: Company): { day: number; usd: number; overdue: boolean } | null {
   if (!feesOn(w)) return null;
   const x = carrierOf(w, c);
+  const due = feeDueUsd(w, x);
+  if (due > 0.005) return { day: dayOf(w.t, w.cfg), usd: due, overdue: true };
   if (!feePayer(x)) return null;
   const r = w.fees?.co[x.id];
-  if (r && r.dueUsd > 0.005) return { day: dayOf(w.t, w.cfg), usd: r.dueUsd, overdue: true };
   const next = r ? r.next : Math.max(x.createdDay, dayOf(w.t, w.cfg)) + feeWeekDays(w);
   return { day: next, usd: Math.max(0, cents(feeWeekBill(w, x)!.peak.usd - (r?.credit ?? 0))), overdue: false };
 }
@@ -515,22 +636,23 @@ export function feeNextDue(w: World, c: Company): { day: number; usd: number; ov
 export type FeeState = "none" | "paidUp" | "dueSoon" | "stopped" | "liquidated";
 
 /**
- * "liquidated": closed for unpaid fees (in its liquidation or after); "stopped": a bill due and unpaid; "dueSoon": the next
- * bill falls due within a real day (weekDays / 7 game days) and the credit doesn't cover it; "paidUp": otherwise;
- * "none": the fees are off, or the company is no person's carrier or brokerage, or isn't trading.
+ * "liquidated": closed for unpaid fees (in its liquidation or after); "stopped": a bill due and unpaid (being wound up for
+ * its debts too: it stays due, and is paid after the restart); "dueSoon": the next bill falls due within a real day
+ * (weekDays / 7 game days) and the credit doesn't cover it; "paidUp": otherwise; "none": the fees are off, or the company
+ * is no person's carrier or brokerage, or isn't trading and has nothing due.
  */
 export function feeState(w: World, c: Company): FeeState {
   if (!feesOn(w)) return "none";
   const x = carrierOf(w, c);
   if (x.human !== true || x.role !== "carrier") return "none";
   if (w.fees?.co[x.id]?.closed === true) return "liquidated";
-  if (!feePayer(x)) return "none";
   if (feeParked(w, x)) return "stopped";
+  if (!feePayer(x)) return "none";
   const next = feeNextDue(w, x)!;
   return next.usd > 0.005 && next.day - dayOf(w.t, w.cfg) <= feeWeekDays(w) / 7 ? "dueSoon" : "paidUp";
 }
 
-/** What the company owes and why (a brokerage: its carrier's); null with the fees off or for a company that pays none and isn't closed. */
+/** What the company owes and why (a brokerage: its carrier's); null with the fees off or for a company that pays none, isn't closed and has nothing due. */
 export interface FeeOwed {
   /** Due now and unpaid (the company is stopped while it is over 0), and the day the oldest bill unpaid fell due. */
   dueUsd: number;
@@ -544,6 +666,8 @@ export interface FeeOwed {
   creditUsedUsd: number;
   /** Bills unpaid in a row (liquidateAfterWeeks of them liquidate the company). */
   unpaidInARow: number;
+  /** Being wound up for its debts now: what is due stays due, no week falls due meanwhile, and pay_fee takes it after the restart. */
+  windUp: boolean;
   /** The authority fee at the first cash-out, its interest, and the day the interest runs from (null once filed). */
   authorityUsd: number;
   authorityInterestUsd: number;
@@ -563,9 +687,9 @@ export function feeOwed(w: World, c: Company): FeeOwed | null {
   const k = w.cfg.token.fees;
   const r = w.fees?.co[x.id];
   const closed = r?.closed === true;
-  if (!closed && !feePayer(x)) return null;
-  const day = dayOf(w.t, w.cfg);
   const due = feeDueUsd(w, x);
+  if (!closed && !feePayer(x) && !(due > 0.005)) return null;
+  const day = dayOf(w.t, w.cfg);
   const trucksUsd = due > 0.005 ? (r?.dueExtraUsd ?? 0) : 0;
   const bills = due > 0.005 && r ? r.bills : [];
   const weekUsd = due > 0.005 ? k.weekUsd * Math.max(1, bills.length) : 0;
@@ -579,6 +703,7 @@ export function feeOwed(w: World, c: Company): FeeOwed | null {
     trucksUsd,
     creditUsedUsd: due > 0.005 ? Math.max(0, cents(weekUsd + trucksUsd - due)) : 0,
     unpaidInARow: due > 0.005 ? Math.max(1, r?.unpaid ?? 0) : 0,
+    windUp: !closed && x.liquidatingSince !== null,
     authorityUsd: auth?.principalUsd ?? 0,
     authorityInterestUsd: auth ? cents(auth.usd - auth.principalUsd) : 0,
     authoritySinceDay: auth?.sinceDay ?? null,
@@ -648,39 +773,86 @@ function chargeUsd(w: World, c: Company, r: FeeAccount, usd: number): void {
 }
 
 /**
- * Takes `due` dollars of fees from the company in dollars or FD and splits it; the company's account counts it. In FD,
- * `reserveFd` more must stay in the account (what the same order pays next: Pro, pro.ts). `withUsd` (a comeback before the
- * token launches, when no FD can be bought): the FD the account doesn't hold is bought within the order at the day's
- * price, paid from the wallet as a fee in dollars.
+ * How `due` dollars of fees would be paid now, and why not (`refusal`), changing nothing; chargeFee takes exactly this.
+ * In dollars: `usd` from the wallet. In FD: `fd` at the day's `price`, `inFd` of it from the account, of which `reserveFd`
+ * more must stay (what the same order pays next: Pro, pro.ts). `withUsd` (a comeback): the account pays what FD it holds
+ * over `reserveFd` (none when it is below 0, so a debt rides along) and the wallet `usd`, the rest of `due` at the day's
+ * price to the cent rounded up: with no FD held, `due` itself.
+ */
+interface FeeSplit {
+  fd: number;
+  inFd: number;
+  usd: number;
+  price: number;
+  refusal: string | null;
+}
+
+function splitFee(w: World, c: Company, due: number, pay: "usd" | "fd", reserveFd = 0, withUsd = false): FeeSplit {
+  const price = feePriceUsd(w);
+  if (pay === "usd") return { fd: 0, inFd: 0, usd: due, price, refusal: due > c.usd.wallet + 1e-9 ? "not enough dollars" : null };
+  const fd = feeFdFor(w, due);
+  if (!Number.isFinite(fd)) return { fd, inFd: 0, usd: 0, price, refusal: "FD has no dollar price now" };
+  const bal = w.ledger.balance(companyAccount(c.id));
+  if (bal >= fd + reserveFd - 1e-9) return { fd, inFd: fd, usd: 0, price, refusal: null };
+  const inFd = Math.max(0, centsDown(bal - reserveFd));
+  if (!withUsd || (reserveFd > 0 && bal < reserveFd - 1e-9)) return { fd, inFd, usd: 0, price, refusal: "not enough FD" };
+  const usd = centsUp(Math.max(0, due - inFd * price));
+  return { fd, inFd, usd, price, refusal: usd > c.usd.wallet + 1e-9 ? "not enough FD or dollars" : null };
+}
+
+/**
+ * Takes `due` dollars of fees from the company in dollars or FD as splitFee splits it; the company's account counts it.
+ * Of FD, burnShare burned and the rest held by the studio; of dollars (chargeUsd), burnShare to buy FD back and the rest
+ * revenue.
  */
 function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" | "fd", reserveFd = 0, withUsd = false): string | null {
   const k = w.cfg.token.fees;
+  const s = splitFee(w, c, due, pay, reserveFd, withUsd);
+  if (s.refusal) return s.refusal;
   if (pay === "usd") {
-    if (due > c.usd.wallet + 1e-9) return "not enough dollars";
-    chargeUsd(w, c, r, due);
+    chargeUsd(w, c, r, s.usd);
     return null;
   }
-  const price = feePriceUsd(w);
-  const fd = feeFdFor(w, due);
-  if (!Number.isFinite(fd)) return "FD has no dollar price now";
   const acct = companyAccount(c.id);
-  let inFd = fd;
-  let usd = 0;
-  if (w.ledger.balance(acct) < fd + reserveFd - 1e-9) {
-    if (!withUsd || (reserveFd > 0 && w.ledger.balance(acct) < reserveFd - 1e-9)) return "not enough FD";
-    inFd = Math.max(0, Math.floor((w.ledger.balance(acct) - reserveFd) * 100) / 100);
-    usd = Math.ceil((fd - inFd) * price * 100) / 100;
-    if (usd > c.usd.wallet + 1e-9) return "not enough FD or dollars";
-  }
-  state(w).lastPriceUsd = price;
-  const burn = cents(inFd * k.burnShare);
-  const held = cents(inFd - burn);
+  state(w).lastPriceUsd = s.price;
+  const burn = cents(s.inFd * k.burnShare);
+  const held = cents(s.inFd - burn);
   if (burn > 0) w.ledger.post(w.t, acct, "sink:buyback", burn, `fee:burn:${c.id}`);
   if (held > 0) w.ledger.post(w.t, acct, FEES_HELD, held, `fee:held:${c.id}`);
-  r.paidFd += inFd;
-  r.paidFdUsd += usd > 0 ? Math.max(0, cents(due - usd)) : due;
-  if (usd > 0) chargeUsd(w, c, r, usd);
+  r.paidFd += s.inFd;
+  r.paidFdUsd += s.usd > 0 ? Math.max(0, cents(due - s.usd)) : due;
+  if (s.usd > 0) chargeUsd(w, c, r, s.usd);
   return null;
+}
+
+/** What a comeback would take today (feeComebackPay). */
+export interface FeeComebackPay {
+  /** The price today: dollars (feeComebackUsd), and FD at the day's price. */
+  usd: number;
+  fd: number;
+  /** What pay_fee takes for it: FD from the company's cash, and dollars from the wallet for the rest. */
+  fromFd: number;
+  fromWalletUsd: number;
+  /** pay_fee would be taken now; else `refusal`, the words it would give. */
+  now: boolean;
+  refusal: string | null;
+}
+
+/**
+ * What coming back would take today (a brokerage: its carrier's), as pay_fee would take it, in `pay` (payIn's, FD unless
+ * it is "usd"): the FD the company holds first and the rest from the wallet's dollars at the day's price, the same before
+ * and after the token's launch; and whether pay_fee would be taken now (not while the liquidation runs, nor with the
+ * wallet short). Null with the fees off, for a company not closed for fees, or one barred for good.
+ */
+export function feeComebackPay(w: World, c: Company, pay: "usd" | "fd" = w.cfg.token.fees.payIn === "usd" ? "usd" : "fd"): FeeComebackPay | null {
+  if (!feesOn(w)) return null;
+  const x = carrierOf(w, c);
+  const usd = feeComebackUsd(w, x);
+  if (usd === null) return null;
+  const s = splitFee(w, x, usd, pay, 0, true);
+  const k = w.cfg.token.fees;
+  const refusal = !feeClosed(w, x) ? "the company is being liquidated for unpaid fees: it may come back once that is over" : k.payIn !== "either" && k.payIn !== pay ? (k.payIn === "usd" ? "fees are paid in dollars" : "fees are paid in FD") : s.refusal;
+  return { usd, fd: pay === "usd" ? feeFdFor(w, usd) : s.fd, fromFd: s.inFd, fromWalletUsd: s.usd, now: refusal === null, refusal };
 }
 
 /** Room left to pay ahead (a brokerage: its carrier's): maxWeeks of today's bill less the credit held, and the whole weeks it takes. Null with the fees off, paying ahead off, or for a company that pays none. */
@@ -718,7 +890,19 @@ function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: 
   const err = cost > 0.005 ? chargeFee(w, c, r, cost, pay, reserveFd) : null;
   if (err) return err;
   r.credit = cents(r.credit + face);
+  if (pay === "usd" && w.token.launchDay === null) r.creditUsd = cents((r.creditUsd ?? 0) + face);
   return null;
+}
+
+/** Credit drawn for a bill: the part paid in dollars before the launch (creditUsd) is drawn last. Returns what was drawn. */
+function drawCredit(r: FeeAccount, usd: number): number {
+  const draw = Math.min(r.credit, usd);
+  r.credit = cents(r.credit - draw);
+  if (r.creditUsd !== undefined) {
+    r.creditUsd = Math.min(r.creditUsd, r.credit);
+    if (!(r.creditUsd > 0.005)) delete r.creditUsd;
+  }
+  return draw;
 }
 
 /**
@@ -738,13 +922,14 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
   if (prepayWeeks !== undefined) return prepayFee(w, c, pay, comeback, prepayWeeks, reserveFd);
   const r = account(w, c);
   const day = dayOf(w.t, w.cfg);
-  const owed = comeback ? withInterest(w, r.owed, day) : null;
   const filing = !comeback && !r.auth && file;
   const weekDue = filing && r.dueUsd > 0.005 ? r.dueUsd : 0;
   const authority = filing ? withInterest(w, [[k.authorityUsd, r.authFrom]], day) : null;
-  const due = owed ? owed.usd + k.comebackUsd : authority ? authority.usd + weekDue : r.dueUsd;
+  // What is taken is what the getters name: the comeback's price (feeComebackUsd), the filing's (feeFileUsd).
+  const due = comeback ? feeComebackUsd(w, c)! : authority ? cents(authority.usd + weekDue) : r.dueUsd;
   if (!(due > 0.005)) return "nothing is due";
-  const err = chargeFee(w, c, r, due, pay, reserveFd, comeback && w.token.launchDay === null);
+  // A comeback is paid alike before and after the launch: the FD it holds, the rest from the wallet's dollars.
+  const err = chargeFee(w, c, r, due, pay, reserveFd, comeback);
   if (err) return err;
   if (weekDue > 0 || (!filing && !comeback)) r.weeksPaid += Math.max(1, r.bills.length);
   r.dueExtraUsd = 0;
@@ -756,6 +941,9 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
     r.owed = [];
     r.closed = false;
     r.shut = false;
+    delete r.held;
+    delete r.broHeld;
+    delete r.authUsd;
     const bar = r.bar;
     r.bar = null;
     bringBack(w, r, day);
@@ -779,9 +967,77 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
   if (filing) {
     // Authority filed: the truck limit lifts and the allowance its miles earned meanwhile counts from now.
     r.auth = true;
+    if (pay === "usd" && w.token.launchDay === null) r.authUsd = true;
     allowanceFiled(w, c);
   }
   return null;
+}
+
+/**
+ * The order set_fee_from_cash: whether the carrier's bills are taken from its cash when they fall due (dueFromCash; on
+ * until its owner switches it off). Moves no money, so it is taken while stopped.
+ */
+export function setFeeFromCash(w: World, c: Company, on: boolean): string | null {
+  if (!feesOn(w)) return "there are no fees";
+  if (w.cfg.token.fees.dueFromCash !== true) return "bills aren't taken from cash";
+  if (!feePayer(c)) return "this company pays no fees";
+  const r = account(w, c);
+  if (on) delete r.cashOff;
+  else r.cashOff = true;
+  return null;
+}
+
+/** A bill is taken from the company's cash when it falls due: dueFromCash on, its owner's switch on, and FD a way to pay. */
+const cashPaysBills = (w: World, r: FeeAccount): boolean => w.cfg.token.fees.dueFromCash === true && r.cashOff !== true && w.cfg.token.fees.payIn !== "usd";
+
+/**
+ * When a bill falls due: what is due now, `usd` for `weeks` weekly bills (after `creditUsd` drawn from credit), taken from
+ * the company's cash in FD at the day's price as any fee paid in FD, if its cash covers all of it; else nothing is taken.
+ * Returns whether it was.
+ */
+function payFromCash(w: World, c: Company, r: FeeAccount, usd: number, creditUsd: number, dueDay: number, weeks: number): boolean {
+  if (!cashPaysBills(w, r)) return false;
+  const s = splitFee(w, c, usd, "fd");
+  if (s.refusal || chargeFee(w, c, r, usd, "fd") !== null) return false;
+  w.listener?.({ kind: "feePaidFromCash", companyId: c.id, dueDay, weeks, usd, creditUsd, fd: s.inFd, priceUsd: s.price });
+  return true;
+}
+
+/** What the next bill will draw (feeNextDraw). */
+export interface FeeNextDraw {
+  /** The day it falls due (at the end of the day before), and all that is due then: any bill unpaid now and the week's bill on its peak trucks so far. */
+  day: number;
+  usd: number;
+  /** What it would draw from credit paid ahead, and from the company's cash: dollars, and FD at today's price. */
+  fromCreditUsd: number;
+  fromCashUsd: number;
+  fromCashFd: number;
+  /** Credit and cash pay all of it, so nothing stops. */
+  covered: boolean;
+  /** The owner's switch (set_fee_from_cash): cash is drawn only while it is on. */
+  on: boolean;
+}
+
+/**
+ * The next bill as it would be drawn if it fell due today (a brokerage: its carrier's): credit first, then, while the
+ * owner's switch is on, the rest from the company's cash, all of it or nothing; read on the week's trucks so far and
+ * today's price. Null with the fees or dueFromCash off, or for a company that pays none.
+ */
+export function feeNextDraw(w: World, c: Company): FeeNextDraw | null {
+  if (!feesOn(w) || w.cfg.token.fees.dueFromCash !== true) return null;
+  const x = carrierOf(w, c);
+  if (!feePayer(x)) return null;
+  const r = w.fees?.co[x.id];
+  const due = r && r.dueUsd > 0.005 ? r.dueUsd : 0;
+  const peak = feeWeekBill(w, x)!.peak.usd;
+  const usd = cents(due + peak);
+  const fromCreditUsd = due > 0 ? 0 : Math.min(r?.credit ?? 0, peak);
+  const rest = Math.max(0, cents(usd - fromCreditUsd));
+  const on = r?.cashOff !== true;
+  const fromCashUsd = on && w.cfg.token.fees.payIn !== "usd" ? rest : 0;
+  const fromCashFd = fromCashUsd > 0.005 ? feeFdFor(w, fromCashUsd) : 0;
+  const covered = rest <= 0.005 || (fromCashUsd > 0.005 && w.ledger.balance(companyAccount(x.id)) >= fromCashFd - 1e-9);
+  return { day: r ? r.next : Math.max(x.createdDay, dayOf(w.t, w.cfg)) + feeWeekDays(w), usd, fromCreditUsd, fromCashUsd, fromCashFd, covered, on };
 }
 
 /**
@@ -804,12 +1060,17 @@ function feesDay(w: World, c: Company, day: number, k: World["cfg"]["token"]["fe
   if (!feePayer(c)) {
     const was = s.co[c.id];
     if (!was) return;
+    if (c.liquidatingSince !== null && !was.closed) windUpWeek(w, c, was, wd, start);
     if (c.liquidatingSince !== null) was.liq = true;
     if (was.closed && !was.shut && c.liquidatingSince !== null) shutWhenDone(w, c, was, day);
     if (was.closed && was.shut) {
-      if (!owesPaper(w, c)) forfeit(w, c);
+      // What it holds over the paper it owes is forfeited (forfeit keeps back what the paper needs), but auction FD
+      // still in its days of grace.
+      if (graceOver(was.held, start)) delete was.held;
+      if (graceOver(was.broHeld, start)) delete was.broHeld;
+      forfeit(w, c, was.held?.fd ?? 0);
       const b = woundUp(w, was);
-      if (b && !owesPaper(w, b)) forfeit(w, b);
+      if (b) forfeit(w, b, was.broHeld?.fd ?? 0);
     }
     return;
   }
@@ -819,6 +1080,7 @@ function feesDay(w: World, c: Company, day: number, k: World["cfg"]["token"]["fe
     // it left unpaid stays due, so the restart hauls nothing until it is paid.
     r.liq = false;
     r.auth = false;
+    delete r.authUsd;
     if (!(r.dueUsd > 0.005)) {
       r.dueUsd = 0;
       r.dueExtraUsd = 0;
@@ -838,6 +1100,15 @@ function feesDay(w: World, c: Company, day: number, k: World["cfg"]["token"]["fe
     const extra = k.extraTruckUsd * Math.max(0, peak - k.includedTrucks);
     const bill = k.weekUsd + extra;
     if (r.dueUsd > 0.005) {
+      // dueFromCash: what is due now, the bills unpaid and this week's, taken from the cash if it covers all of it.
+      if (payFromCash(w, c, r, cents(r.dueUsd + bill), 0, dueDay, r.bills.length + 1)) {
+        r.weeksPaid += r.bills.length + 1;
+        r.dueUsd = 0;
+        r.dueExtraUsd = 0;
+        r.bills = [];
+        r.unpaid = 0;
+        continue;
+      }
       r.unpaid = Math.max(1, r.unpaid) + 1; // the bills outstanding and this week's
       r.bills.push([bill, dueDay]);
       if (k.liquidateAfterWeeks > 0 && r.unpaid >= k.liquidateAfterWeeks) {
@@ -856,30 +1127,70 @@ function feesDay(w: World, c: Company, day: number, k: World["cfg"]["token"]["fe
     }
     r.dueExtraUsd = extra;
     r.dueUsd = k.weekUsd + extra;
+    let drawn = 0;
     if (r.credit > 0.005) {
       // Prepaid credit pays the bill first; only a shortfall is due.
-      const draw = Math.min(r.credit, r.dueUsd);
-      r.credit = cents(r.credit - draw);
-      r.dueUsd = cents(r.dueUsd - draw);
+      drawn = drawCredit(r, r.dueUsd);
+      r.dueUsd = cents(r.dueUsd - drawn);
       if (r.dueUsd <= 0.005) {
         r.dueUsd = 0;
         r.dueExtraUsd = 0;
         r.weeksPaid++;
       }
     }
+    // dueFromCash: the rest taken from the cash if it covers all of it; only then is nothing due.
+    if (r.dueUsd > 0.005 && payFromCash(w, c, r, r.dueUsd, drawn, dueDay, 1)) {
+      r.dueUsd = 0;
+      r.dueExtraUsd = 0;
+      r.weeksPaid++;
+    }
     if (r.dueUsd > 0.005) {
       r.bills = [[r.dueUsd, dueDay]];
+      r.unpaid = 1;
       // The stop: its open lease offers are withdrawn, as a liquidation withdraws them.
       for (const o of w.leaseOffers) if (o.status === "open" && o.lessorId === c.id) o.status = "withdrawn";
     }
   }
 }
 
+/** Auction FD's days of grace are over on the day `start`: the forfeit takes it. */
+const graceOver = (h: AuctionHold | undefined, start: number): boolean => h !== undefined && h.until !== null && start >= h.until;
+
+/**
+ * A person's carrier being wound up for its debts (solvency.ts), at each day's end of it. The week that ends as its
+ * wind-up starts falls due as any week does: from the credit first, and what is left due (nothing from the cash: its
+ * creditors' now) until pay_fee pays it after the restart. No week falls due while it is wound up: `next` is kept at the
+ * first bill's day if it restarts as soon as it can (the restart sets the day then).
+ */
+function windUpWeek(w: World, c: Company, r: FeeAccount, wd: number, start: number): void {
+  const k = w.cfg.token.fees;
+  if (!r.liq && start >= r.next) {
+    const { usd: bill, extraUsd: extra } = billParts(w, Math.max(r.peak, trucksIn(w, c)));
+    const left = r.dueUsd > 0.005 ? bill : cents(bill - drawCredit(r, bill));
+    if (left > 0.005) {
+      if (r.dueUsd > 0.005) r.unpaid = Math.max(1, r.unpaid) + 1;
+      else {
+        r.bills = [];
+        r.dueExtraUsd = 0;
+        r.unpaid = 1;
+      }
+      r.bills.push([left, r.next]);
+      r.dueUsd = cents(r.dueUsd + left);
+      r.dueExtraUsd = cents(r.dueExtraUsd + extra);
+    } else r.weeksPaid++;
+  }
+  // Its authority revoked, it restarts when its bar ends (safety.ts dailySafety); barred for good, never.
+  const { status, barredUntil } = c.authority;
+  const back = status !== "revoked" ? c.liquidatingSince! + w.cfg.insolvency.restartAfterDays : barredUntil !== null && barredUntil < PERMANENT_BAR ? barredUntil : 0;
+  r.next = Math.max(start + 1, back) + wd;
+}
+
 /**
  * For tests (the page's too): closes a person's carrier for unpaid fees now, through the rule's own path. Its bills are
  * set unpaid to liquidateAfterWeeks - 1 weeks ending today, and its turn of today's end runs (feesDay): the next bill falls
- * due unpaid, its authority is revoked and its liquidation starts. The liquidation then runs as any; step the world past
- * insolvency.restartAfterDays to see it end. Refused with the fees off or for a company that pays none.
+ * due unpaid, its authority is revoked and its liquidation starts; its cash is not drawn for them (dueFromCash), and its
+ * owner's switch is left as it was. The liquidation then runs as any; step the world past insolvency.restartAfterDays to
+ * see it end. Refused with the fees off or for a company that pays none.
  */
 export function feeCloseNow(w: World, c: Company): string | null {
   if (!feesOn(w)) return "there are no fees";
@@ -897,7 +1208,11 @@ export function feeCloseNow(w: World, c: Company): string | null {
   r.dueUsd = cents(bill * run);
   r.dueExtraUsd = cents((bill - k.weekUsd) * run);
   r.unpaid = run;
+  const off = r.cashOff;
+  r.cashOff = true;
   feesDay(w, c, day, k, wd, state(w), day + 1);
+  if (off) r.cashOff = off;
+  else delete r.cashOff;
   return null;
 }
 
@@ -969,6 +1284,10 @@ function shutWhenDone(w: World, c: Company, r: FeeAccount, day: number): void {
   }
   settleFuelTax(w, c);
   r.shut = true;
+  // Auction FD that landed while it was being liquidated: its days of grace count from the shut, when it may come back.
+  const until = day + 1 + w.cfg.token.fees.shutAuctionGraceDays;
+  if (r.held) r.held.until ??= until;
+  if (r.broHeld) r.broHeld.until ??= until;
 }
 
 /** Shut for fees: liquidated for unpaid fees, its liquidation over and not come back. False with the fees off. */
@@ -1001,14 +1320,212 @@ function paperOwed(w: World, c: Company): number {
   for (const r of w.receivables) if (r.payer === c.id) x += r.amountFd;
   return x;
 }
-const owesPaper = (w: World, c: Company): boolean => w.receivables.some((r) => r.payer === c.id);
+
+/** Of `holdsFd`, what a closure keeps back for the `paperFd` it owes, and what it forfeits over it (0 with nothing over it), to the cent. */
+const overPaper = (holdsFd: number, paperFd: number): { keptFd: number; forfeitFd: number } => ({
+  keptFd: cents(Math.max(0, Math.min(holdsFd, paperFd))),
+  forfeitFd: Math.max(0, Math.floor((holdsFd - paperFd) * 100) / 100),
+});
+
+/** What a forfeit of `fd` burns (forfeitBurnShare) and what goes to the haul pot. */
+function forfeitSplit(w: World, fd: number): { burn: number; pot: number } {
+  const burn = cents(fd * Math.max(0, Math.min(1, w.cfg.token.fees.forfeitBurnShare)));
+  return { burn, pot: cents(fd - burn) };
+}
+
+/** What a closure would take from one company today (feeClosureForfeit), FD to the cent. */
+export interface FeeForfeitPart {
+  companyId: number;
+  /** Its cash; below 0 a debt, which what comes in pays first. */
+  cashFd: number;
+  /** Its Reserve, and what is on its way out of it. */
+  reserveFd: number;
+  /** Its stake, and the stake in the exit queue. */
+  stakeFd: number;
+  /** Its Equipment Finance deposit, as far as the pool's cash goes. */
+  financeFd: number;
+  /** The bonds of its yard and its businesses and the stakes of its contracts. */
+  bondsFd: number;
+  /** The deposit its leased truck holds. */
+  leaseDepositFd: number;
+  /** Its dealerships' new stock, sold back to the NPC dealer. */
+  stockFd: number;
+  /** The open invoices it holds, at face value, each paid by its due day. */
+  invoicesFd: number;
+  /** Its cash-outs waiting on the bridge. */
+  cashOutsFd: number;
+  /** Its lending-pool withdrawals on their way, at today's value. */
+  poolExitsFd: number;
+  /** Taken from the sum of those before the forfeit: its airdrop paid spend-only and not spent, which burns; its judgments; and its fuel tax so far this month. */
+  airdropBurnFd: number;
+  judgmentsFd: number;
+  fuelTaxFd: number;
+  /** The sum of the ten less those three: what it would hold at its shut, before its trucks and trailers. */
+  holdsFd: number;
+  /** The paper it owes; what is kept back for it (or pays it, falling due before the shut); and what is forfeited over it. */
+  paperFd: number;
+  keptFd: number;
+  forfeitFd: number;
+  /**
+   * Its own trucks and trailers, those on order among them, sold for it: how many, and what they would bring after the
+   * market fee, the settlement fee and the loans on them, each sold at its first price (`firstPriceFd`), or none sold and
+   * each scrapped (`scrapFd`). Below 0: the loans take more than they bring.
+   */
+  fleet: { trucks: number; trailers: number; onOrder: number; firstPriceFd: number; scrapFd: number };
+  /** Its places, closed with nothing paid for them but their bonds: businesses and facilities. */
+  businesses: number;
+  facilities: number;
+}
+
+/** What a closure for fees would forfeit today (feeClosureForfeit), the carrier's part and its brokerage's (null without one). */
+export interface FeeClosureForfeit {
+  carrier: FeeForfeitPart;
+  brokerage: FeeForfeitPart | null;
+  /** The two parts added up. */
+  holdsFd: number;
+  paperFd: number;
+  keptFd: number;
+  forfeitFd: number;
+  /** Of forfeitFd: what burns and what goes to the haul pot. */
+  burnFd: number;
+  potFd: number;
+  /** What would be forfeited in all with the fleet's sale: each truck and trailer sold at its first price, or each scrapped. */
+  withFleetFd: { firstPriceFd: number; scrapFd: number };
+  /** The rest of its airdrop, never paid to it. */
+  airdropFd: number;
+}
 
 /**
- * A closed company forfeits what its account holds over the paper it owes, its waiting bridge requests brought back to it
- * first: forfeitBurnShare burned, the rest to the haul pot. Spend-only FD goes to each in proportion; the pot's spend-only
- * part is counted (potLockedFd) and a payout carries its share of it (forfeitPotLock).
+ * Everything a closure for unpaid fees would forfeit if it began now (a brokerage: its carrier's), source by source, what
+ * it keeps back for the paper the company owes, and that paper's total; the forfeit itself counts by the same rule
+ * (overPaper, forfeitSplit). Read on today's holdings: what the company earns, spends or pays until its shut isn't in it.
+ * Its lending-pool deposits, its wallet's dollars and Pro stay its own. Read only. Null with the fees off, for a company
+ * that pays none or is being wound up, and once closed.
  */
-function forfeit(w: World, c: Company): void {
+export function feeClosureForfeit(w: World, c: Company): FeeClosureForfeit | null {
+  if (!feesOn(w)) return null;
+  const x = carrierOf(w, c);
+  if (!feePayer(x) || w.fees?.co[x.id]?.closed === true) return null;
+  const b = brokerageOf(w, x);
+  const carrier = forfeitPart(w, x, poolCash(w));
+  const brokerage = b ? forfeitPart(w, b, poolCash(w) - carrier.financeFd) : null;
+  const parts = brokerage ? [carrier, brokerage] : [carrier];
+  const sum = (f: (p: FeeForfeitPart) => number) => cents(parts.reduce((a, p) => a + f(p), 0));
+  const forfeitFd = sum((p) => p.forfeitFd);
+  const split = parts.map((p) => forfeitSplit(w, p.forfeitFd));
+  const withFleet = (f: (p: FeeForfeitPart) => number) => sum((p) => overPaper(p.holdsFd + f(p), p.paperFd).forfeitFd);
+  return {
+    carrier,
+    brokerage,
+    holdsFd: sum((p) => p.holdsFd),
+    paperFd: sum((p) => p.paperFd),
+    keptFd: sum((p) => p.keptFd),
+    forfeitFd,
+    burnFd: cents(split.reduce((a, s) => a + s.burn, 0)),
+    potFd: cents(split.reduce((a, s) => a + s.pot, 0)),
+    withFleetFd: { firstPriceFd: withFleet((p) => p.fleet.firstPriceFd), scrapFd: withFleet((p) => p.fleet.scrapFd) },
+    airdropFd: cents([x, ...(b ? [b] : [])].reduce((a, o) => a + airdropAtLiquidation(o, 0).lostFd, 0)),
+  };
+}
+
+/** One company's part of feeClosureForfeit; `financeCashFd`: the Equipment Finance pool's cash left for its deposit. */
+function forfeitPart(w: World, c: Company, financeCashFd: number): FeeForfeitPart {
+  const bal = (a: string) => w.ledger.balance(a);
+  // The factoring contract's stake goes to the pool that holds the company's paper; else it comes back.
+  const f = c.factoring;
+  const factoringFd = f && f.rate === undefined && !w.receivables.some((r) => r.payeeId === c.id && r.holder === HOLDER_POOL) ? f.stakeFd : 0;
+  const own = businessesOf(w, c.id);
+  let poolExitsFd = 0;
+  for (const line of Object.keys(w.pools) as PoolLine[]) {
+    const p = w.pools[line];
+    const price = p.totalShares > 0 ? poolLineCash(w, line) / p.totalShares : 1;
+    for (const e of p.exiting) if (e.companyId === c.id) poolExitsFd += e.shares * price;
+  }
+  const fuel = w.cfg.costs.fuelTax;
+  const x = {
+    cashFd: cents(bal(companyAccount(c.id))),
+    reserveFd: cents(reserveOn(w) ? reserveHeldFd(w, c.id) : 0),
+    stakeFd: cents(bal(stakeAccount(c.id)) + bal(exitAccount(c.id))),
+    financeFd: cents(Math.max(0, Math.min(depositorValue(w, c.id), financeCashFd))),
+    bondsFd: cents(c.yardBondFd + own.reduce((a, b) => a + b.bondFd, 0) + c.insuranceStakeFd + factoringFd),
+    leaseDepositFd: cents(settlesFully(w, c) ? leaseDepositFd(w, c) : 0),
+    stockFd: cents(own.reduce((a, b) => a + stockRefundFd(w, b), 0)),
+    invoicesFd: cents(w.receivables.reduce((a, r) => a + (r.holder === c.id ? r.amountFd : 0), 0)),
+    cashOutsFd: cents(bal(bridgeAccount(c.id))),
+    poolExitsFd: cents(poolExitsFd),
+  };
+  const inFd = Object.values(x).reduce((a, v) => a + v, 0);
+  // The spend-only FD in its cash once its liquidation has brought these back to it.
+  const lease = (w.trucksByCompany.get(c.id) ?? []).find((t) => t.lease === "npc");
+  const lockedFd =
+    [companyAccount, reserveAccount, reserveOutAccount, stakeAccount, exitAccount, contractAccount].reduce((a, of) => a + w.ledger.locked(of(c.id)), 0) +
+    Math.min(x.financeFd, w.ledger.locked(POOL_ACCOUNT)) +
+    Math.min(x.leaseDepositFd, lease?.depositLockedFd ?? 0) +
+    own.reduce((a, b) => a + Math.min(stockRefundFd(w, b), b.stockLockedFd ?? 0), 0);
+  const airdropBurnFd = airdropAtLiquidation(c, lockedFd).burnFd;
+  const judgmentsFd = cents(Math.max(0, c.judgmentFd));
+  const fuelTaxFd = cents(fuel.enabled ? c.fuelGalMonth * fuel.perGal : 0);
+  const holdsFd = cents(inFd - airdropBurnFd - judgmentsFd - fuelTaxFd);
+  const paperFd = cents(paperOwed(w, c));
+  return { companyId: c.id, ...x, airdropBurnFd, judgmentsFd, fuelTaxFd, holdsFd, paperFd, ...overPaper(holdsFd, paperFd), fleet: fleetSale(w, c), businesses: own.length, facilities: facilitiesOf(w, c.id).length };
+}
+
+/** A company's trucks and trailers as its liquidation sells them (solvency.ts processLiquidations): at the first price, and as scrap; the loans on them paid, a purchase loan's stake back. */
+function fleetSale(w: World, c: Company): FeeForfeitPart["fleet"] {
+  const { insolvency, assets } = w.cfg;
+  const net = insolvency.fireSaleStartPctOfValue * (1 - w.cfg.usedMarket.feePct) * (1 - settlementShare(w.cfg));
+  const out = { trucks: 0, trailers: 0, onOrder: 0, firstPriceFd: 0, scrapFd: 0 };
+  const add = (valueFd: number, scrapFd: number, owedFd: number) => {
+    out.firstPriceFd += valueFd * net - owedFd;
+    out.scrapFd += (assets.enabled ? scrapFd : 0) - owedFd;
+  };
+  const riding = new Set<number>(); // its own trailers behind its own trucks: valued and scrapped with the truck
+  for (const t of w.trucks) {
+    if (t.status === "retired" || !(leasedOut(t) ? t.lessorId === c.id : t.companyId === c.id && ownsTruck(w, t))) continue;
+    const tr = t.companyId === c.id && t.trailerId ? w.trailers[t.trailerId - 1] : undefined;
+    const mine = tr !== undefined && tr.lease === "owned" && tr.companyId === c.id;
+    if (mine) riding.add(tr.id);
+    const loan = purchaseLoanOn(w, t.id);
+    out.trucks++;
+    add(truckValue(w, mine || !assets.enabled ? t : { ...t, trailerId: 0 }), tractorScrapFd(w, t) + (mine ? trailerScrapFd(w, tr) : 0), loansOwedOn(w, t.id) - (loan ? w.ledger.balance(loanStakeAccount(loan.id)) : 0));
+  }
+  if (assets.enabled) {
+    for (const tr of trailersOf(w, c.id)) {
+      if (tr.lease !== "owned" || tr.status === "gone") continue;
+      out.trailers++;
+      if (!riding.has(tr.id)) add(trailerValue(w, tr), trailerScrapFd(w, tr), 0);
+    }
+  }
+  for (const o of ordersOf(w, c.id)) {
+    const loan = w.purchaseLoans.find((l) => l.orderId === o.id && l.borrowerId === c.id && l.truckId === 0 && l.status === "active");
+    out.onOrder++;
+    add(orderValue(w, o), orderScrapFd(w, o), loan ? loan.principalFd - w.ledger.balance(loanStakeAccount(loan.id)) : 0);
+  }
+  out.firstPriceFd = cents(out.firstPriceFd);
+  out.scrapFd = cents(out.scrapFd);
+  return out;
+}
+
+/** What an order would be worth used if it were delivered today. */
+function orderValue(w: World, o: TruckOrder): number {
+  const u = o.used;
+  const truck = o.kind === "trailer" ? 0 : truckValue(w, { tier: o.tier, trailer: o.trailer, lease: "owned", odometer: u?.odometer ?? 0, milesSinceRebuild: u?.milesSinceRebuild ?? 0, rebuilds: u?.rebuilds ?? 0, builtDay: u?.builtDay ?? dayOf(w.t, w.cfg) });
+  return truck + (w.cfg.assets.enabled && o.kind !== "tractor" ? trailerPrice(w, o.trailer) : 0);
+}
+
+/** What an order would bring as scrap (assets.ts tractorScrapFd, trailers.ts trailerScrapFd). */
+function orderScrapFd(w: World, o: TruckOrder): number {
+  const k = w.cfg.assets;
+  return (o.kind === "trailer" ? 0 : k.tractor.scrapShare * w.cfg.dealerFd.tractor[o.tier]) + (o.kind === "tractor" ? 0 : k.trailer.scrapShare * w.cfg.dealerFd.trailer[o.trailer]);
+}
+
+/**
+ * A closed company forfeits what its account holds over the paper it owes and over `keepFd` (auction FD in its days of
+ * grace), its waiting bridge requests brought back to it first: forfeitBurnShare burned, the rest to the haul pot.
+ * Spend-only FD goes to each in proportion; the pot's spend-only part is counted (potLockedFd) and a payout carries its
+ * share of it (forfeitPotLock).
+ */
+function forfeit(w: World, c: Company, keepFd = 0): void {
   const s = state(w);
   const acct = companyAccount(c.id);
   const bridge = `co:bridge:${c.id}`;
@@ -1018,12 +1535,10 @@ function forfeit(w: World, c: Company): void {
     w.token.bridge.requestedFd -= c.withdrawals.reduce((a, x) => a + x.fd, 0);
     c.withdrawals = [];
   }
-  const fd = Math.floor((w.ledger.balance(acct) - paperOwed(w, c)) * 100) / 100;
+  const fd = overPaper(w.ledger.balance(acct) - keepFd, paperOwed(w, c)).forfeitFd;
   if (!(fd >= 0.01)) return;
   const lockedIn = Math.floor(Math.min(w.ledger.locked(acct), fd) * 100) / 100;
-  const share = Math.max(0, Math.min(1, w.cfg.token.fees.forfeitBurnShare));
-  const burn = cents(fd * share);
-  const pot = cents(fd - burn);
+  const { burn, pot } = forfeitSplit(w, fd);
   const lockedPot = Math.min(pot, cents((lockedIn * pot) / fd));
   const lockedBurn = Math.min(burn, cents(lockedIn - lockedPot));
   if (lockedBurn > 0) w.ledger.post(w.t, acct, "sink:buyback", lockedBurn, `forfeit:burn:${c.id}`, "lockedFirst");
@@ -1031,6 +1546,48 @@ function forfeit(w: World, c: Company): void {
   if (lockedPot > 0) w.ledger.post(w.t, acct, HAUL_POT, lockedPot, `forfeit:pot:${c.id}`, "lockedFirst");
   if (pot - lockedPot >= 0.01) w.ledger.post(w.t, acct, HAUL_POT, cents(pot - lockedPot), `forfeit:pot:${c.id}`, "freeOnly");
   s.potLockedFd += lockedPot;
+}
+
+/**
+ * At the token's launch (token.ts launchToken, after its reset): all the haul pot holds is counted spend-only, as the
+ * working capital a company keeps is, and a payout of it is spend-only at the payee (forfeitPotLock). With
+ * launchEndsBetaPaid, what was paid ahead in FD before the launch ends: the credit (but its part paid in dollars) and the
+ * filing (but one paid with dollars), the authority fee then counted again from today; Pro's weeks: pro.ts proAtLaunch.
+ */
+export function feesAtLaunch(w: World): void {
+  if (!feesOn(w)) return;
+  const s = state(w);
+  s.potLockedFd = w.ledger.balance(HAUL_POT);
+  const ends = w.cfg.token.fees.launchEndsBetaPaid === true;
+  const day = dayOf(w.t, w.cfg);
+  for (const r of Object.values(s.co)) {
+    if (ends) {
+      r.credit = Math.min(r.credit, r.creditUsd ?? 0);
+      if (r.auth && r.authUsd !== true) {
+        r.auth = false;
+        r.authFrom = day;
+      }
+    }
+    delete r.creditUsd;
+    delete r.authUsd;
+  }
+}
+
+/**
+ * The opening auction's FD paid to a bidder at the launch (token.ts clearAuction): landing in a company closed for fees or
+ * in the brokerage wound up with it, it is kept from the forfeit for shutAuctionGraceDays game days, from that day or,
+ * while the liquidation still runs, from the shut. A comeback in that time finds it there: the carrier's pays for it.
+ */
+export function feeAuctionLanded(w: World, c: Company, fd: number): void {
+  const r = feesOn(w) ? w.fees?.co[carrierOf(w, c).id] : undefined;
+  const days = w.cfg.token.fees.shutAuctionGraceDays;
+  if (!r?.closed || !(days > 0) || !(fd > 0)) return;
+  const bro = c.role === "broker";
+  if (bro && r.bro !== c.id) return;
+  const had = (bro ? r.broHeld : r.held)?.fd ?? 0;
+  const hold: AuctionHold = { fd: cents(had + fd), until: r.shut ? dayOf(w.t, w.cfg) + days : null };
+  if (bro) r.broHeld = hold;
+  else r.held = hold;
 }
 
 /** A payout of `pay` from the haul pot that held `potBefore`: the spend-only part it carries, taken off the count; the caller locks it at the payee. */

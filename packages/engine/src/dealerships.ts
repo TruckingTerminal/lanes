@@ -280,18 +280,25 @@ export function tradeInOffer(w: World, b: Business, truck: Truck): number {
   return loan && offer < loan.principalFd ? 0 : offer;
 }
 
-/** Liquidation: a dealership's unsold new stock goes back to the NPC dealer, which pays 70% of wholesale for it. */
-export function releaseDealershipStock(w: World, b: Business): void {
-  if (b.kind !== "dealership") return;
+/** What the NPC dealer pays for a dealership's unsold new stock at its owner's liquidation: 70% of wholesale (0 for another business). */
+export function stockRefundFd(w: World, b: Business): number {
+  if (b.kind !== "dealership") return 0;
   const d = w.cfg.businesses.kinds.dealership;
   let refund = 0;
+  for (const tier of TIERS) refund += b.stock.tractor[tier] * w.cfg.dealerFd.tractor[tier] * w.dealerIndex.tractor[tier] * d.wholesaleShare * 0.7;
+  for (const type of TYPES) refund += b.stock.trailer[type] * w.cfg.dealerFd.trailer[type] * w.dealerIndex.trailer[type] * d.wholesaleShare * 0.7;
+  return refund;
+}
+
+/** Liquidation: a dealership's unsold new stock goes back to the NPC dealer, which pays stockRefundFd for it. */
+export function releaseDealershipStock(w: World, b: Business): void {
+  if (b.kind !== "dealership") return;
+  const refund = stockRefundFd(w, b);
   for (const tier of TIERS) {
-    refund += b.stock.tractor[tier] * w.cfg.dealerFd.tractor[tier] * w.dealerIndex.tractor[tier] * d.wholesaleShare * 0.7;
     w.supply.tractor[tier] += b.stock.tractor[tier];
     b.stock.tractor[tier] = 0;
   }
   for (const type of TYPES) {
-    refund += b.stock.trailer[type] * w.cfg.dealerFd.trailer[type] * w.dealerIndex.trailer[type] * d.wholesaleShare * 0.7;
     w.supply.trailer[type] += b.stock.trailer[type];
     b.stock.trailer[type] = 0;
   }

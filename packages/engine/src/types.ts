@@ -1671,6 +1671,8 @@ export type Action =
   | { type: "pay_fee"; in: "usd" | "fd"; file?: boolean; prepayWeeks?: number; pro?: boolean }
   /** token.pro (pro.ts setProTest): Pro switched on or off by hand, in a test world only. */
   | { type: "set_pro"; on: boolean }
+  /** token.fees.dueFromCash (fees.ts setFeeFromCash): the carrier's bills taken from its cash when they fall due, or not. */
+  | { type: "set_fee_from_cash"; on: boolean }
   | { type: "stake_fd"; fd: number; months?: number; roll?: boolean }
   | { type: "unstake_fd"; fd: number; instant: boolean; breakLocks?: boolean }
   | { type: "deposit_pool"; line: PoolLine; amountFd: number }
@@ -1900,6 +1902,12 @@ export type GameEvent =
    */
   | { kind: "capitalCalledBack"; companyId: number; woundUpId: number; otherId: number; calledFd: number; writtenOffFd: number }
   | { kind: "launched" }
+  /**
+   * token.fees.dueFromCash (fees.ts): what was due at a bill's day (`dueDay`), `weeks` weekly bills (more than 1 when one
+   * was still unpaid), `usd` dollars, was paid from the company's cash in FD at the day's price (`fd`, `priceUsd` a FD),
+   * after `creditUsd` drawn from credit paid ahead.
+   */
+  | { kind: "feePaidFromCash"; companyId: number; dueDay: number; weeks: number; usd: number; creditUsd: number; fd: number; priceUsd: number }
   /** Staff, safety and fraud news for a company's feed. */
   | { kind: "notice"; companyId: number; topic: "staff" | "safety" | "crash" | "fraud" | "authority" | "contracts" | "board" | "fleet" | "airdrop"; text: string; tone: "good" | "bad" | "info"; truckId?: number }
   /**
