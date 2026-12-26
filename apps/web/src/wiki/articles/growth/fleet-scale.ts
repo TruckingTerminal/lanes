@@ -32,6 +32,8 @@ export default (cfg: EconomyConfig) => {
       : []),
     ...(stakeOn ? [["Your stake", st.truckTiers.map(([t, s]) => (s > 0 ? `${num(t)} trucks with ${fd(s)} staked` : `${num(t)} trucks with nothing staked`)).join(", "), "Stake more FD on the Finance screen"]] : []),
     ...(mgr.enabled ? [["Operations managers", `Up to ${num(ops.requiredAbove)} trucks with none; then one manager for every ${num(ops.span)} trucks`, "Hire one on the Staff screen"]] : []),
+    // token.fees: until a person's carrier files its authority (engine fees.ts feeTruckRefusal, feeTruckLimit).
+    ...(cfg.token.fees.enabled ? [["Your filed authority", `${num(cfg.token.fees.includedTrucks)} trucks until you file it, and no limit from it after`, `File it on the Fees page (${link("the-weekly-fee-and-authority-fee", "the authority fee", "the-authority-fee")})`]] : []),
     ["The company limit", `${num(maxTrucks)} trucks`, "None: it holds for every company"],
   ];
 
@@ -62,7 +64,7 @@ export default (cfg: EconomyConfig) => {
       p(`Your ${term("truck-limit", "truck limit")} is whichever is lowest today.${mgr.enabled ? ` The managers' limit${stakeOn ? " and the stake's" : ""} work a little differently from the rest, below.` : ""}`),
       h3("How each limit bites"),
       list([
-        `<b>The yard and the company limit stop a purchase.</b> The Dealer won't sell you a truck, and you can't take one on lease, past either.`,
+        cfg.token.fees.enabled ? `<b>The yard, an authority not yet filed and the company limit stop a purchase.</b> The Dealer won't sell you a truck, and you can't take one on lease, past any of them.` : `<b>The yard and the company limit stop a purchase.</b> The Dealer won't sell you a truck, and you can't take one on lease, past either.`,
         ...(stakeOn
           ? [
               `<b>The stake stops a purchase too.</b> If your stake later falls below what your fleet needs, you get ${days(st.graceDays)} to stake more. After that, the trucks over the limit park.`,

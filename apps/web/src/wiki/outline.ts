@@ -84,6 +84,12 @@ export const OUTLINE: Planned[] = [
   { code: "F2", id: "getting-paid", section: "money", guide: "paid" },
   { code: "F3", id: "the-weekly-bill", section: "money", guide: "overhead" },
   { code: "F4", id: "taxes-and-fees", section: "money" },
+  // The company fees, today's rules since ruleset 0.32.0 (token.fees), and further down the allowance on FD sold
+  // (token.exchange.allowance): bills and money, so in Money and not under "Later, not now". They keep their planned X
+  // codes; X4 and X5 were G7's and G6's and X6 is lanes-pro's, so the allowance is X7.
+  { code: "X1", id: "the-weekly-fee-and-authority-fee", section: "money" },
+  { code: "X3", id: "prepaying", section: "money" },
+  { code: "X2", id: "when-a-fee-goes-unpaid", section: "money" },
   { code: "F5", id: "insurance", section: "money", guide: "insurance" },
   { code: "F6", id: "holding-cost-and-reserve", section: "money", guide: "holding" },
   { code: "F7", id: "credit-and-loans", section: "money", guide: "finance" },
@@ -92,6 +98,7 @@ export const OUTLINE: Planned[] = [
   { code: "F10", id: "stakes-and-bonds", section: "money" },
   { code: "F11", id: "miles", section: "money", guide: "miles" },
   { code: "F12", id: "the-token", section: "money", guide: "token" },
+  { code: "X7", id: "selling-fd-and-the-allowance", section: "money" },
   { code: "F13", id: "the-open-economy", section: "money" },
   { code: "C1", id: "leasing", section: "growth", guide: "leasing" },
   { code: "C2", id: "your-first-truck", section: "growth" },
@@ -147,9 +154,6 @@ export const OUTLINE: Planned[] = [
   { code: "B8", id: "channel-19-and-bounties", section: "back-lot" },
   { code: "B9", id: "the-logbooks-other-road", section: "back-lot" },
   { code: "B10", id: "double-brokering-and-stolen-loads", section: "back-lot" },
-  { code: "X1", id: "the-weekly-fee-and-authority-fee", section: "later" },
-  { code: "X2", id: "when-a-fee-goes-unpaid", section: "later" },
-  { code: "X3", id: "prepaying", section: "later" },
   { code: "X6", id: "lanes-pro", section: "later" },
 ];
 

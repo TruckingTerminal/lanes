@@ -33,7 +33,7 @@ export default (cfg: EconomyConfig) => {
           [`${num(sf.permanentAfterCrimes)} crimes`, "Barred for good"],
         ],
       ),
-      p(`${link("reviews-and-ratings")} has the road to an unsatisfactory rating and back, and ${link("crashes")} what makes a crash a crime.`),
+      p(`${link("reviews-and-ratings")} has the road to an unsatisfactory rating and back, and ${link("crashes")} what makes a crash a crime.${cfg.token.fees.enabled ? ` The weekly company fee, left unpaid ${num(cfg.token.fees.liquidateAfterWeeks)} weeks in a row, revokes an authority too, by rules of its own and with its own way back: ${link("when-a-fee-goes-unpaid")}.` : ""}`),
 
       h2("What goes with it"),
       list([

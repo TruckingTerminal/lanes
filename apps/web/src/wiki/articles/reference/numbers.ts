@@ -216,7 +216,7 @@ export default (cfg: EconomyConfig) => {
           }),
         ],
       ),
-      p(`See ${link("the-weekly-bill")}, ${link("what-a-truck-costs")}, ${link("drivers")} and ${link("when-a-truck-sits")}.`),
+      p(`See ${link("the-weekly-bill")}, ${cfg.token.fees.enabled ? `${link("the-weekly-fee-and-authority-fee")}, ` : ""}${link("what-a-truck-costs")}, ${link("drivers")} and ${link("when-a-truck-sits")}.`),
 
       h2("Insurance"),
       table(

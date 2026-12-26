@@ -118,7 +118,7 @@ export default (cfg: EconomyConfig) => {
         Array.from({ length: ins.weeksInDebt }, (_, i) => ({ at: (i + 1) * 7, label: `Check ${i + 1}: in the red`, tone: i + 1 === ins.weeksInDebt ? ("bad" as const) : ("warn" as const) })),
         { from: 0, to: ins.weeksInDebt * 7 + 2, unit: (d) => `Day ${d}`, caption: `The road to a wind-up: ${num(ins.weeksInDebt)} weekly checks in a row, each over ${fd(ins.debtLimitFd)} in the red.` },
       ),
-      p(`${link("going-broke")} has the wind-up in full, and ${link("grow-without-going-broke")} how to avoid it.`),
+      p(`${link("going-broke")} has the wind-up in full, and ${link("grow-without-going-broke")} how to avoid it.${cfg.token.fees.enabled ? ` A weekly company fee left unpaid can close a company too, whatever its debts: ${link("when-a-fee-goes-unpaid")}.` : ""}`),
       h2("What it means for your decisions"),
       list([
         `<b>Cash first, trucks second.</b> A truck you can't keep running through a month of unpaid invoices is a truck you'll sell cheap.`,
