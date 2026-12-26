@@ -177,10 +177,11 @@ export function withdrawAfterLine(w: World, c: Company, fd: number): string | nu
  * §3.8's first Needs-you item: cash under zero while the Reserve holds FD. With the weeks-in-debt count running (the
  * engine's own figure under the line, or a check already counted) it ranks with the countdown, as its action; otherwise
  * it's the director's tier-2 line (§15): the Reserve covers it, but bills and purchases need cash. Its button withdraws
- * what cash is short.
+ * what cash is short. None for a company being wound up: its Reserve went to its cash as that began (solvency.ts
+ * startLiquidation), nothing more can go in, and no count runs.
  */
 export function reserveNeed(w: World, c: Company): { key: string; text: string; first: boolean; shortFd: number; button: string; after: string } | null {
-  if (!reserveOn(w)) return null;
+  if (!reserveOn(w) || c.liquidatingSince !== null) return null;
   const cash = cashOf(w, c);
   const balance = reserveFd(w, c.id);
   if (cash > -0.5 || balance < 0.5) return null;
@@ -203,13 +204,13 @@ export function reserveCloseNeed(w: World, c: Company): { key: string; text: str
 
 /**
  * The director's §15: with the winding-up check counting the Reserve, the weeks-in-debt warning reads the same sum, in his
- * words; null with the switch off (the old line stands) or the count not running.
+ * words; null with the switch off (the old line stands), the count not running, or the company being wound up already.
  */
 export function reserveDebtLine(w: World, c: Company): string | null {
   const parts = windUpParts(w, c);
   if (parts.count < 2) return null;
   const d = debtCountdown(w, c);
-  if (!d.under && c.weeksInDebt === 0) return null;
+  if (c.liquidatingSince !== null || (!d.under && c.weeksInDebt === 0)) return null;
   const windDay = d.nextDay + 7 * Math.max(0, d.of - d.n - 1);
   return RESERVE.debtTogether(d.under ? fdFull(d.shortFd) : null, fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, weekdayDate(d.nextDay), weekdayDate(windDay), parts.words, parts.count);
 }

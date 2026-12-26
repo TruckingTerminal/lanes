@@ -470,14 +470,14 @@ export function Money(): JSX.Element {
         {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} /> : null}
         <PotLine c={c} />
         <RankLine />
-        {debtCountdown(w, c).under || c.weeksInDebt > 0 ? (
+        {c.liquidatingSince === null && (debtCountdown(w, c).under || c.weeksInDebt > 0) ? (
           <p class="small bad">
             <Fig k="guide.debtCountdown" label={GUIDE_LABEL.debt}>{GUIDE_LABEL.debtValue(c.weeksInDebt, w.cfg.insolvency.weeksInDebt)}</Fig>
           </p>
         ) : null}
         {bal < 0 && together ? <p class="bad">{together}</p> : null}
         {bal < 0 && !together && rvNeed && !rvNeed.first ? <p class="warn">{rvNeed.text}</p> : null}
-        {bal < 0 && !together && !(rvNeed && !rvNeed.first) ? (
+        {bal < 0 && c.liquidatingSince === null && !together && !(rvNeed && !rvNeed.first) ? (
           <p class="bad">
             {MONEY.red(w.cfg.insolvency.weeksInDebt, fdFull(w.cfg.insolvency.debtLimitFd))} {DEBT.count(debtCountdown(w, c).n, w.cfg.insolvency.weeksInDebt, dateLabel(debtCountdown(w, c).nextDay))}
           </p>

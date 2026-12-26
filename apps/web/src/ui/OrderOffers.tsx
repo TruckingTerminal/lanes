@@ -58,7 +58,7 @@ export function OrderOffers(): JSX.Element | null {
   const text = k === "reposition" ? PENDING.offerRepositionCost : k === "contracts" ? PENDING.offerContracts : PENDING.offerBookNow;
   const buttons = (onYes: (ev: MouseEvent) => void) => (
     <div class="row">
-      <Btn sm primary onClick={onYes} help="offer.yes">
+      <Btn sm primary onClick={onYes} help="offer.yes" act="set_standing_orders">
         {PENDING.offerYes}
       </Btn>
       <Btn sm ghost onClick={() => (done(), bumpData())} help="offer.no">

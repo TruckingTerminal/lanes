@@ -60,10 +60,10 @@ export function NameField(p: { id: string; typed: string; suggestion: string; ma
  */
 export function Switch(p: { on: boolean; name: string; describedBy?: string; help?: HelpKey; helpArg?: string; onFlip: (on: boolean) => void; act?: Action["type"] }): JSX.Element {
   // Its help line: the screen's own, else the plain word on any switch (helplines.ts). `act`: the order its flip gives;
-  // while the fees refuse it the switch stays where it is, shut with their words (ui/feeshut.ts).
+  // while the fees refuse it the switch stays where it is, shut with their words, which a press says (ui/feeshut.ts, helptip.ts).
   const shut = p.act ? feeShutFor(p.act) : null;
   if (shut)
-    return <input type="checkbox" role="switch" checked={p.on} aria-checked={p.on} aria-label={p.name} aria-describedby={p.describedBy} aria-disabled="true" {...helpAttrs(p.help ?? "field.switch", { arg: p.helpArg, shut })} onClick={(e) => e.preventDefault()} />;
+    return <input type="checkbox" role="switch" checked={p.on} aria-checked={p.on} aria-label={p.name} aria-describedby={p.describedBy} aria-disabled="true" data-help-say="" {...helpAttrs(p.help ?? "field.switch", { arg: p.helpArg, shut })} onClick={(e) => e.preventDefault()} />;
   return <input type="checkbox" role="switch" checked={p.on} aria-checked={p.on} aria-label={p.name} aria-describedby={p.describedBy} {...helpAttrs(p.help ?? "field.switch", { arg: p.helpArg })} onChange={(e) => p.onFlip((e.currentTarget as HTMLInputElement).checked)} />;
 }
 

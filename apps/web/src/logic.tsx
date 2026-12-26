@@ -40,6 +40,7 @@ import {
   truckValue,
   vettingBlock,
   windUpFd,
+  type Action,
   type Company,
   type Load,
   type Staff,
@@ -47,6 +48,7 @@ import {
   type Truck,
   type World,
 } from "@lanes/engine";
+import { windUpRefuses } from "./feeview.js";
 import { DISPATCHER_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { trueBreakEven } from "./breakeven.js";
 import { boardRows, profitOver, vetWall } from "./board.js";
@@ -404,6 +406,8 @@ export interface Attention {
   text: string;
   tone: "bad" | "warn";
   fix: ComponentChildren;
+  /** The kind of order its fix gives or leads to (Need.order's rule). */
+  order?: Action["type"];
 }
 
 export function attentionItems(): Attention[] {
@@ -416,18 +420,19 @@ export function attentionItems(): Attention[] {
   // R9: before the first load, Staff is locked (tutorial.ts), so the empty seat waits; the first load is the next step.
   const locked = firstLoadLocked(w, c);
   // Page batch P31, item A: a truck loan in default inside its week, ahead of the rest: the sum, the day and its button.
-  for (const x of loanCures(w, c)) out.push({ ...cureNeed(w, x, truckNo), tone: "bad", fix: <Btn primary help="needs.loan" onClick={() => openFinanceAt("fin-default")}>{PENDING.cureNowButton}</Btn> });
+  for (const x of loanCures(w, c)) out.push({ ...cureNeed(w, x, truckNo), order: "cure_loan", tone: "bad", fix: <Btn primary help="needs.loan" onClick={() => openFinanceAt("fin-default")}>{PENDING.cureNowButton}</Btn> });
   for (const t of trucks) {
     // QA's 0.25.5 replay (item 2): a seat held for a rider on the bus to it needs nobody; the truck's card says who's coming.
     if (crewed(t) || t.status === "listed" || locked || seatHeld(w, t)) continue;
-    out.push({ key: `driver:${t.id}`, text: `Truck ${truckNo(t.id)} has no driver and earns nothing.`, tone: "bad", fix: <Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn> });
+    out.push({ key: `driver:${t.id}`, order: "offer_staff", text: `Truck ${truckNo(t.id)} has no driver and earns nothing.`, tone: "bad", fix: <Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn> });
   }
   const bal = w.ledger.balance(companyAccount(c.id));
   const running = trucks.filter((t) => t.status !== "parked" && t.status !== "listed");
   // Page batch P31, item C: what the next weekly check will charge, every bill of it (ledger.ts weekBills).
   const bills = weekBills(w, c);
   const money = <Btn help="needs.money" onClick={() => setTab("money")}>Money</Btn>;
-  if (windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd) {
+  const debt = windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd;
+  if (debt && c.liquidatingSince === null) {
     // The figures the engine's weekly check reads (solvency.ts checkSolvency: windUpFd against the line, at the week's
     // close; cash, or with the director's §15 cash and the Reserve together), from figures.ts debtCountdown, the same as
     // What now? and Money. The key carries the count, so the toast and the ticker say it again when a check moves it
@@ -441,16 +446,17 @@ export function attentionItems(): Attention[] {
     const moves = together ? (broker ? PENDING.debtMovesBrokerReserve : RESERVE.debtMoves) : undefined;
     if (plan) out.push({ key: `debt:${d.n}`, text: `${together ?? DEBT.badge(fdFull(-bal), d.n, d.of, dateLabel(d.nextDay))} ${CASHNOW.wayOut(fdFull(owedInAll(w, c)), plan.invoiceIds.length, fdFull(plan.landsFd), fdFull(plan.feeFd))}`, tone: "bad", fix: <CashSeveral c={c} ids={plan.invoiceIds} /> });
     else out.push({ key: `debt:${d.n}`, text: together ? `${together} ${moves}` : DEBT.line(fdFull(-bal), fdFull(w.cfg.insolvency.debtLimitFd), d.n, d.of, dateLabel(d.nextDay), ...(broker ? [PENDING.debtMovesBroker] : [])), tone: "bad", fix: money });
-  } else if (bills.fd > 0 && bal < 2 * bills.fd) {
+  } else if (!debt && bills.fd > 0 && bal < 2 * bills.fd) {
     out.push({ key: "cash", text: PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day)), tone: "warn", fix: money });
   }
   const prof = dispatchProfile(w, c, running.length);
-  if (prof.coverage < 0.8) out.push({ key: "dispatch", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn> });
+  if (prof.coverage < 0.8) out.push({ key: "dispatch", order: "offer_staff", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn> });
   for (const t of trucks) {
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked"))
       // Page batch P11, item 1: the bill comes from cash: P9's second tap (sitsui.ts fixTap), keyed apart from the truck card's.
       out.push({
         key: `defects:${t.id}`,
+        order: "fix_defects",
         text: NEEDS.defects(truckNo(t.id), t.defects),
         tone: "warn",
         fix: (
@@ -460,7 +466,7 @@ export function attentionItems(): Attention[] {
         ),
       });
   }
-  return out;
+  return out.filter((a) => !a.order || !windUpRefuses(w, c, a.order));
 }
 
 export function AttentionCard(): ComponentChildren {
@@ -522,6 +528,8 @@ export interface Need {
    * home): its truck and confirm; the first tap opens P9's row in the button's place (ui/TopBar.tsx), and its action does `run`.
    */
   tap?: { t: Truck; x: TapAsk };
+  /** The kind of order its press gives or leads to: while the company is wound up and the engine refuses it, the row is left out (feeview.ts windUpRefuses). */
+  order?: Action["type"];
 }
 
 /** Page batch P11, item 1: a Needs you row's confirm, keyed apart from the same button's on the truck's own card. */
@@ -590,7 +598,7 @@ function needsInView(fleet: boolean): Need[] {
   // Standing (UX next-screens §1.5, §1.3): a first call to answer by its round; a market a week from a decay.
   if (fleet && standingShown(w, c)) {
     for (const l of firstCallsFor(w, c))
-      out.push({ key: `firstcall:${l.id}`, text: STANDING_UX.needCall(w.net.hubs[l.origin]!.name, hhmmOf(l.tenderUntil)), tab: "loads", target: `[data-firstcall="${l.id}"]`, button: STANDING_UX.callOpen, icon: "standing", second: { button: STANDING_UX.callPass, run: (ev) => passFirstCall(c, l, ev) } });
+      out.push({ key: `firstcall:${l.id}`, order: "accept_tender", text: STANDING_UX.needCall(w.net.hubs[l.origin]!.name, hhmmOf(l.tenderUntil)), tab: "loads", target: `[data-firstcall="${l.id}"]`, button: STANDING_UX.callOpen, icon: "standing", second: { button: STANDING_UX.callPass, run: (ev) => passFirstCall(c, l, ev) } });
     for (const x of cardsUx(w, c)) if (x.decay) out.push({ key: `standing:decay:${x.hub}`, text: x.decay, tab: "standing", target: ".standingcard", button: STANDING_UX.tab, icon: "standing" });
     // The director's sprint §13: on notice, as the decay warning, only when the step down would lose a perk.
     for (const x of cardsUx(w, c)) if (x.noticeNeed && x.notice) out.push({ key: `standing:notice:${x.hub}`, text: x.notice, tab: "standing", target: ".standingcard", button: STANDING_UX.tab, icon: "standing" });
@@ -604,12 +612,12 @@ function needsInView(fleet: boolean): Need[] {
       if (l.carrierId !== c.id || !l.releaseAsk) continue;
       const a = askFigures(w, l);
       if (!a) continue;
-      out.push({ key: `ask:${l.id}`, text: WINDOWS.askTitle(truckNo(a.truck.id), here(l.originPlace), here(l.destPlace)), tab: "fleet", target: `[data-need="ask:${l.id}"]`, button: WINDOWS.riskButton, icon: "truck", dueMin: a.closesT });
+      out.push({ key: `ask:${l.id}`, order: "keep_load", text: WINDOWS.askTitle(truckNo(a.truck.id), here(l.originPlace), here(l.destPlace)), tab: "fleet", target: `[data-need="ask:${l.id}"]`, button: WINDOWS.riskButton, icon: "truck", dueMin: a.closesT });
     }
   if (!fleet)
     for (const x of brokerageClosing(w, c)) {
       const l = x.load;
-      out.push({ key: `closing:${l.id}`, text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd))), tab: "book", target: `[data-need="closing:${l.id}"]`, button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
+      out.push({ key: `closing:${l.id}`, order: "rebroker_load", text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd))), tab: "book", target: `[data-need="closing:${l.id}"]`, button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
     }
   // Page batch P31, item A: a truck loan in default inside its week to restore it, ranked by what waiting puts at stake: the
   // truck's worth over the days left (for a truck still on order, the sum that keeps it).
@@ -618,11 +626,11 @@ function needsInView(fleet: boolean): Need[] {
       const rig = w.trucks[x.truckId - 1];
       const dueMin = (x.byDay + 1) * w.cfg.time.gameMinutesPerDay;
       const days = Math.max(1, (dueMin - w.t) / w.cfg.time.gameMinutesPerDay);
-      out.push({ ...cureNeed(w, x, truckNo), tab: "finance", target: "#fin-default", button: PENDING.cureNowButton, run: () => openFinanceAt("fin-default"), icon: "money", first: true, riskFdPerDay: (rig ? truckValue(w, rig) : x.dueFd) / days, dueMin });
+      out.push({ ...cureNeed(w, x, truckNo), tab: "finance", order: "cure_loan", target: "#fin-default", button: PENDING.cureNowButton, run: () => openFinanceAt("fin-default"), icon: "money", first: true, riskFdPerDay: (rig ? truckValue(w, rig) : x.dueFd) / days, dueMin });
     }
   // The money alarms: the debt countdown (the engine's weekly check, figures.ts debtCountdown) and low cash. What now?
-  // is their button: it names the one move that helps most (nextstep.ts).
-  if (windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd) {
+  // is their button: it names the one move that helps most (nextstep.ts). None for a company being wound up already.
+  if (c.liquidatingSince === null && windUpFd(w, c) < -w.cfg.insolvency.debtLimitFd) {
     const d = debtCountdown(w, c);
     const together = reserveDebtLine(w, c);
     const text = together ?? DEBT.badge(fdFull(-bal), d.n, d.of, dateLabel(d.nextDay));
@@ -637,7 +645,7 @@ function needsInView(fleet: boolean): Need[] {
   const rc = reserveCloseNeed(w, c);
   if (rc)
     out.push({
-      key: rc.key,
+      key: rc.key, order: "reserve_deposit",
       text: rc.text,
       tab: "money",
       target: ".reservecard",
@@ -654,13 +662,13 @@ function needsInView(fleet: boolean): Need[] {
   for (const a of attentionItems()) {
     if (a.key === "cash") out.push(c.role === "broker" ? { key: a.key, text: a.text, tab: "money", target: ".cashcard", button: PENDING.debtBrokerButton, icon: "money" } : { key: a.key, text: a.text, tab: "money", target: ".cashcard", button: NEEDS.whatNow, run: askWhatNow, icon: "money" });
     if (!fleet) continue;
-    if (a.key === "dispatch") out.push({ key: a.key, text: a.text, tab: "fleet", target: `[data-need="${a.key}"]`, button: NEEDS.hireDispatcher, run: goStaff, icon: "staff" });
+    if (a.key === "dispatch") out.push({ key: a.key, order: "offer_staff", text: a.text, tab: "fleet", target: `[data-need="${a.key}"]`, button: NEEDS.hireDispatcher, run: goStaff, icon: "staff" });
   }
   const locked = firstLoadLocked(w, c);
   // The player round of 2026-11-24 (item 3): a hire auto-staff held, once: a driver's on its truck's seat row below, a
   // dispatcher's (or a manager's) as its own row.
   const held = fleet && !locked ? heldHireLines(w, c, truckNo) : null;
-  if (held && held.truckId === null) out.push({ key: held.key, text: `${held.text} ${held.way}`, tab: "staff", target: `[data-need="${held.key}"]`, button: PENDING.hireHeldButton, run: goStaff, icon: "staff" });
+  if (held && held.truckId === null) out.push({ key: held.key, order: "offer_staff", text: `${held.text} ${held.way}`, tab: "staff", target: `[data-need="${held.key}"]`, button: PENDING.hireHeldButton, run: goStaff, icon: "staff" });
   // Rebuilds come after everything else the player can do (QA item 8: two rebuilds ranked above a tired driver's Send
   // home while the company was in debt), and only when one is due and affordable now.
   const rebuilds: Need[] = [];
@@ -673,7 +681,7 @@ function needsInView(fleet: boolean): Need[] {
     } else if (!crewed(t) && t.status !== "listed" && seatHeld(w, t)) {
       /* QA's 0.25.5 replay (item 2): the seat is held for a rider on the bus to it; the truck's card says who and when */
     } else if (!crewed(t) && t.status !== "listed")
-      out.push({ key: `driver:${t.id}`, text: held && held.truckId === t.id ? `${held.text} ${held.way}` : NEEDS.noDriver(n, fd(truckDayCostFd(w, c, t))), ...at, target: `[data-need="driver:${t.id}"]`, button: NEEDS.hire, run: goStaff, icon: "staff", riskFdPerDay: truckDayCostFd(w, c, t) });
+      out.push({ key: `driver:${t.id}`, order: "offer_staff", text: held && held.truckId === t.id ? `${held.text} ${held.way}` : NEEDS.noDriver(n, fd(truckDayCostFd(w, c, t))), ...at, target: `[data-need="driver:${t.id}"]`, button: NEEDS.hire, run: goStaff, icon: "staff", riskFdPerDay: truckDayCostFd(w, c, t) });
     // Page batch P18, item 5: only a stop the player's own buttons may answer (rolling.ts holdNeeds); not weather.
     // Page batch P19, item 4: its expected end is the engine's (rolling.ts holdOf, Truck.stop's endT), else the minutes left.
     else if (t.breakdownMin > 0 && holdNeeds(w, t)) {
@@ -682,7 +690,7 @@ function needsInView(fleet: boolean): Need[] {
     }
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked")) {
       const cost = t.defects * w.cfg.safety.maintenance.fixFdPerDefect;
-      out.push({ key: `defects:${t.id}`, text: NEEDS.defects(n, t.defects), ...at, target: `[data-need="defects:${t.id}"]`, button: NEEDS.fix(fd(cost)), run: () => act({ type: "fix_defects", truckId: t.id }, "Defects fixed"), tap: needTap(t, fixTap(w, t)) });
+      out.push({ key: `defects:${t.id}`, order: "fix_defects", text: NEEDS.defects(n, t.defects), ...at, target: `[data-need="defects:${t.id}"]`, button: NEEDS.fix(fd(cost)), run: () => act({ type: "fix_defects", truckId: t.id }, "Defects fixed"), tap: needTap(t, fixTap(w, t)) });
     }
     // A rebuild due: an owned truck worn to REBUILD_DUE or under (the shop takes it from rebuildMaxCondition, but that's when
     // it may, not when it's due), idle so the shop can take it, and one the cash covers now (R9: what the player can act
@@ -690,7 +698,7 @@ function needsInView(fleet: boolean): Need[] {
     const cond = condition(w.cfg, t);
     if (t.lease === "owned" && t.status === "idle" && cond <= REBUILD_DUE && rebuildable(w.cfg, t) && rebuildCost(w.cfg, t) <= bal) {
       const cost = rebuildCost(w.cfg, t);
-      rebuilds.push({ key: `rebuild:${t.id}`, text: NEEDS.rebuildDue(n, pct(cond)), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.rebuild(fd(cost)), run: (ev) => confirmAct({ verb: "Rebuild", item: `truck ${n}`, costFd: cost, ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Truck is in the shop for two days", "truck:rebuild") }, ev) });
+      rebuilds.push({ key: `rebuild:${t.id}`, order: "rebuild_truck", text: NEEDS.rebuildDue(n, pct(cond)), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.rebuild(fd(cost)), run: (ev) => confirmAct({ verb: "Rebuild", item: `truck ${n}`, costFd: cost, ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Truck is in the shop for two days", "truck:rebuild") }, ev) });
     }
   }
   // R16: a driver on notice for pay (Staff.unhappyNotice; labor.ts dailyLabor lets them go at offer.day + noticeDays).
@@ -698,7 +706,7 @@ function needsInView(fleet: boolean): Need[] {
     if (s.unhappyNotice && s.status === "employed" && s.offer?.companyId === 0) {
       const leaves = s.offer.day + w.cfg.labor.morale.noticeDays;
       const truck = trucks.find((t) => t.driverId === s.id || t.coDriverId === s.id);
-      out.push({ key: `notice:${s.id}`, text: NEEDS.notice(s.name, dateLabel(leaves)), tab: "staff", target: `[data-need="notice:${s.id}"]`, button: NEEDS.noticeButton, icon: "staff", riskFdPerDay: truck ? truckDayCostFd(w, c, truck) : undefined, dueMin: leaves * w.cfg.time.gameMinutesPerDay });
+      out.push({ key: `notice:${s.id}`, order: "set_staff_pay", text: NEEDS.notice(s.name, dateLabel(leaves)), tab: "staff", target: `[data-need="notice:${s.id}"]`, button: NEEDS.noticeButton, icon: "staff", riskFdPerDay: truck ? truckDayCostFd(w, c, truck) : undefined, dueMin: leaves * w.cfg.time.gameMinutesPerDay });
     }
   // A contract tender: Accept puts the nearest idle truck that can take it on it; with none, the button opens the card.
   for (const l of myTenders(c)) {
@@ -708,6 +716,7 @@ function needsInView(fleet: boolean): Need[] {
     const rate = l.ownTenderRate ?? w.contracts.find((x) => x.id === l.contractId)?.ratePerMile ?? 0;
     out.push({
       key: `tender:${l.id}`,
+      order: "accept_tender",
       text: NEEDS.tender(here(l.originPlace), here(l.destPlace), hhmm(l.tenderUntil)),
       tab: "fleet",
       target: `[data-need="tender:${l.id}"]`,
@@ -719,7 +728,7 @@ function needsInView(fleet: boolean): Need[] {
     });
   }
   for (const k of fleet ? offeredContracts(w, c.id) : [])
-    out.push({ key: `offer:${k.id}`, text: NEEDS.offer(here(k.originPlace), here(k.destPlace), k.loadsPerWeek), tab: "company", target: `[data-need="offer:${k.id}"]`, button: NEEDS.seeOffer, icon: "company", dueMin: (k.offerExpiresDay + 1) * w.cfg.time.gameMinutesPerDay });
+    out.push({ key: `offer:${k.id}`, order: "accept_contract", text: NEEDS.offer(here(k.originPlace), here(k.destPlace), k.loadsPerWeek), tab: "company", target: `[data-need="offer:${k.id}"]`, button: NEEDS.seeOffer, icon: "company", dueMin: (k.offerExpiresDay + 1) * w.cfg.time.gameMinutesPerDay });
   // A tired driver: Send home (idle), or Send home when idle (moving, labor.sendHomeWhileMoving); once asked, it's done.
   for (const t of fleet ? tiredTrucks() : []) {
     const d = w.staff[t.driverId - 1]!;
@@ -732,20 +741,20 @@ function needsInView(fleet: boolean): Need[] {
     // Page batch P11, item 1: either runs the truck home for days off (now, empty; or after the job, not to be called off):
     // P9's second tap, the truck card's rows (sitsui.ts homeTap, afterHomeTap).
     const days = homeDaysOf(w, c);
-    out.push({ key: `tired:${t.id}`, text: NEEDS.tired(d.owner ? "You" : d.name, d.awayDays), tab: "fleet", target: `[data-need="tired:${t.id}"]`, button: idle ? NEEDS.sendHome : NEEDS.sendHomeWhenIdle, run: (ev) => (idle ? sendHomePriced(t, ev) : act({ type: "send_home", truckId: t.id }, TRUCK.goingHomeToast, "truck:sendHome")), icon: "staff", tap: needTap(t, idle ? homeTap(w, c, t, "days", days) : afterHomeTap(w, c, t, "days", days)) });
+    out.push({ key: `tired:${t.id}`, order: "send_home", text: NEEDS.tired(d.owner ? "You" : d.name, d.awayDays), tab: "fleet", target: `[data-need="tired:${t.id}"]`, button: idle ? NEEDS.sendHome : NEEDS.sendHomeWhenIdle, run: (ev) => (idle ? sendHomePriced(t, ev) : act({ type: "send_home", truckId: t.id }, TRUCK.goingHomeToast, "truck:sendHome")), icon: "staff", tap: needTap(t, idle ? homeTap(w, c, t, "days", days) : afterHomeTap(w, c, t, "days", days)) });
   }
   // dispatcher.limits (ruling 3): a truck that has sat two days goes first, its line the sat card's title.
   // Page batch P92, item 1: while the dispatcher waits for the owner's first load by hand (firstLoadNeed), the row says so
   // and its button opens the load board for the truck.
   for (const t of fleet ? wallTrucks() : []) {
     const hold = firstLoadNeed(w, t);
-    out.push({ key: `wall:${t.id}`, text: hold?.text ?? (satTruck(t) ? satTitle(t) : wallLine(t)), tab: "fleet", target: `[data-need="wall:${t.id}"]`, button: hold?.button ?? NEEDS.waysOut, run: hold?.run ?? (() => waysOut(t)), icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
+    out.push({ key: `wall:${t.id}`, order: "book_load", text: hold?.text ?? (satTruck(t) ? satTitle(t) : wallLine(t)), tab: "fleet", target: `[data-need="wall:${t.id}"]`, button: hold?.button ?? NEEDS.waysOut, run: hold?.run ?? (() => waysOut(t)), icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}) });
   }
   const stuck = fleet ? stuckTrucks() : [];
   for (const t of trucks.filter((x) => stuck.includes(x))) {
     const hold = firstLoadNeed(w, t);
     const fix = hold ?? idleFix(t);
-    out.push({ key: `idle:${t.id}`, text: satTruck(t) ? satTitle(t) : limitsShown(w) ? idleTitle(t) : NEEDS.idle(truckName(t), truckWhere(t), idleLabel(t)), tab: "fleet", target: `[data-need="idle:${t.id}"]`, button: fix.button, run: fix.run, icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}), ...(hold ? { text: hold.text } : {}) });
+    out.push({ key: `idle:${t.id}`, order: fix.order, text: satTruck(t) ? satTitle(t) : limitsShown(w) ? idleTitle(t) : NEEDS.idle(truckName(t), truckWhere(t), idleLabel(t)), tab: "fleet", target: `[data-need="idle:${t.id}"]`, button: fix.button, run: fix.run, icon: "fleet", riskFdPerDay: truckDayCostFd(w, c, t), ...(satTruck(t) ? { first: true } : {}), ...(hold ? { text: hold.text } : {}) });
   }
   // Page batch P1, C2: a truck with a notice posted gets "Stop empty runs" beside its line's own button; a truck with a
   // notice and no line of its own here gets one, naming where and when it runs.
@@ -769,7 +778,7 @@ function needsInView(fleet: boolean): Need[] {
         const hub = placeWithState(w, placeOfHub(n.hub));
         const when = whenAt(w, n.dueT ?? roundT(w, n.round));
         const text = fate && fate.cause !== null ? PENDING.needNoticeWont(truckName(t), hub, when, fate.cause) : PENDING.needNotice(truckName(t), hub, when, (n.cashFd ?? n.costFd) === undefined ? null : fdFull(Math.round((n.cashFd ?? n.costFd)!)), n.cashFd !== undefined);
-        out.push({ key: `notice:${t.id}`, text, tab: "fleet", target: ".noticeline", button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", second });
+        out.push({ key: `notice:${t.id}`, order: "book_load", text, tab: "fleet", target: ".noticeline", button: NEEDS.waysOut, run: () => waysOut(t), icon: "fleet", second });
       }
     }
   }
@@ -780,6 +789,7 @@ function needsInView(fleet: boolean): Need[] {
     const k = w.cfg.businesses.parking;
     out.push({
       key: "shoulder",
+      order: "set_night_stop",
       text: PENDING.needShoulder(truckNo(ticketed.id), fdFull(ticket.fd), whenAt(w, ticket.t), ticket.count, fdFull(ticket.sumFd), PENDING.nightStopSwitchName, w.net.places[ticket.place]?.name ?? null),
       tab: "fleet",
       target: ".nightstopname",
@@ -797,7 +807,7 @@ function needsInView(fleet: boolean): Need[] {
     });
   }
   if (page && S.result && !S.result.seen) out.push({ key: "result", text: NEEDS.result(S.result.won), tab: "loads", target: ".resultcard", button: NEEDS.seeResult, icon: "loads" });
-  return [...out, ...rebuilds];
+  return [...out, ...rebuilds].filter((n) => !n.order || !windUpRefuses(w, c, n.order));
 }
 
 /**
@@ -826,18 +836,18 @@ const sendHomeWhileMoving = (w: World): boolean => w.cfg.labor.sendHomeWhileMovi
  * (sitsui.ts firstLoadHold, read only where the company's own test, ordersWaitForHand, holds): the truck, where it waits and
  * the desk's words (FIRST_LOAD.need), and the idle card's button to the load board for the truck (idleFix's). Null otherwise.
  */
-function firstLoadNeed(w: World, t: Truck): { text: string; button: string; run: () => void } | null {
+function firstLoadNeed(w: World, t: Truck): { text: string; button: string; run: () => void; order: Action["type"] } | null {
   if (!ordersWaitForHand(w, ownerOf(t)) || !firstLoadHold(w, t)) return null;
-  return { text: FIRST_LOAD.need(truckName(t), placeWithState(w, t.place)), button: ARRIVAL.showBoard, run: () => goLoads(t.id) };
+  return { text: FIRST_LOAD.need(truckName(t), placeWithState(w, t.place)), button: ARRIVAL.showBoard, run: () => goLoads(t.id), order: "book_load" };
 }
 
 /** The one move for a truck stuck idle, as a button: the first fix its idle diagnosis gives. */
-function idleFix(t: Truck): { button: string; run: () => void } {
+function idleFix(t: Truck): { button: string; run: () => void; order: Action["type"] } {
   const w = S.game!.w;
   const c = ownerOf(t);
-  if (ordersWaitForHand(w, c)) return { button: ARRIVAL.showBoard, run: () => goLoads(t.id) };
-  if (!c.orders.some((o) => o.kind === "bid")) return { button: DISPATCHER.letBid, run: letDispatcherBid };
-  return { button: TRUCK.bidByHand, run: () => goLoads(t.id) };
+  if (ordersWaitForHand(w, c)) return { button: ARRIVAL.showBoard, run: () => goLoads(t.id), order: "book_load" };
+  if (!c.orders.some((o) => o.kind === "bid")) return { button: DISPATCHER.letBid, run: letDispatcherBid, order: "set_standing_orders" };
+  return { button: TRUCK.bidByHand, run: () => goLoads(t.id), order: "place_bid" };
 }
 
 /** Opens the Truck tab on this truck's card. */
@@ -1009,7 +1019,7 @@ export function idleWhy(t: Truck): IdleWhy {
   // The first bid by hand (S9): the dispatcher waits for the owner's first call, so the fix is the board, not the orders.
   if (ordersWaitForHand(w, c)) return { why: DISPATCHER.waitingCard(hubName), fixes: [<Btn primary help="needs.showBoard" onClick={() => goLoads(t.id)}>{ARRIVAL.showBoard}</Btn>] };
   const order = c.orders.find((o): o is Extract<StandingOrder, { kind: "bid" }> => o.kind === "bid");
-  if (!order) return { why: DISPATCHER.offIdle, fixes: [<Btn primary help="needs.letBid" onClick={letDispatcherBid}>{DISPATCHER.letBid}</Btn>, board] };
+  if (!order) return { why: DISPATCHER.offIdle, fixes: [<Btn primary help="needs.letBid" act="set_standing_orders" onClick={letDispatcherBid}>{DISPATCHER.letBid}</Btn>, board] };
   // dispatcher.limits (the director's rulings 3, 6 and 7): from a day with no load the reason is one figure by the engine's
   // order (sitsui.ts sitFigure: nothing in reach, the region, the floor, its bids losing), with the ways out for that
   // reason (ui/SitsUI.tsx SitWays), the sat card's own; in place of the under-floor and bids-losing lines.

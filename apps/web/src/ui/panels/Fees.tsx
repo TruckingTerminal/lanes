@@ -12,7 +12,7 @@ import { BackRow } from "../Back.js";
 import { Btn, Card, Kv, Panel } from "../bits.js";
 import { FileAuthority, fileShort } from "../FdSale.js";
 import { Switch } from "../fields.js";
-import { backHow, backOwesWords, backStaysLine, backWithLines, closedForfeitLine, closedLines, closeFees, closeLines, creditHeld, feeCompany, feesOpenedFrom, feesPageLeft, forfeitShares, fromWalletOnly, launchLine, leftTo, MoneyFrom, moneyShown, PayDue, payFees, PayShort, takeBackAsk, takesLine, tonightLine, windUpLine } from "../FeeNotice.js";
+import { backHow, backOwesWords, backStaysLine, backWithLines, closedForfeitLine, closedLines, closeFees, closeLines, creditHeld, feeCompany, feesOpenedFrom, feesPageLeft, forfeitShares, fromWalletOnly, launchLine, leftTo, MoneyFrom, moneyShown, PayDue, payFees, PayShort, shortLine, takeBackAsk, takesLine, tonightLine, windUpLine } from "../FeeNotice.js";
 import { TwoTapSlot } from "../SitsUI.js";
 
 /**
@@ -43,7 +43,7 @@ export function FeesPage(): JSX.Element {
   // An aside stands only while nothing is wrong and no button of the page is shut for want of money.
   const n = Math.min(Math.max(1, weeks), Math.max(1, v.room));
   const ahead = v.room >= 1 ? prepayPrice(w, v.carrier, n) : null;
-  const light = v.state !== "stopped" && v.state !== "closed" && !needsMoney(v) && (ahead === null || cantPay(v, ahead.usd, pay, ahead.fd) === null) && ways.every((x) => fileShort(w, v.carrier, x) === null);
+  const light = !v.windUp && v.state !== "stopped" && v.state !== "closed" && !needsMoney(v) && (ahead === null || cantPay(v, ahead.usd, pay, ahead.fd) === null) && ways.every((x) => fileShort(w, v.carrier, x) === null);
   return (
     <>
       {back}
@@ -63,7 +63,7 @@ export function FeesPage(): JSX.Element {
         {v.state !== "closed" && !v.barred ? <Ahead v={v} pay={pay} n={n} setN={setWeeks} light={light} /> : null}
         <Authority v={v} />
         <Where />
-        <Steps v={v} />
+        {v.windUp ? null : <Steps v={v} />}
       </Panel>
       </div>
     </>
@@ -184,7 +184,7 @@ function Due({ v }: { v: FeeView }): JSX.Element | null {
       </p>
       {takes ? (
         <p class="small feetakes">
-          {takes} {billCovered(v) ? (near ? (launch ? FEES.coveredLaunch : FEES.coveredNow) : FEES.coveredFar) : (near ? FEES.shortNow : FEES.shortFar)(fdPay(v.lacksFd))}
+          {takes} {billCovered(v) ? (near ? (launch ? FEES.coveredLaunch : FEES.coveredNow) : FEES.coveredFar) : near ? shortLine(v) : FEES.shortFar(fdPay(v.lacksFd))}
         </p>
       ) : null}
       {launch && !takes ? <p class="small feelaunch">{launch}</p> : takes && v.launch && creditHeld(v) ? <p class="small feelaunch">{FEES.dueCreditEnds}</p> : null}

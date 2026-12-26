@@ -14,7 +14,9 @@ export const HELP_FEES = {
   "fees.payWeek": (usd: string) => `Asks once, then pays ${usd} as credit. ${AHEAD_ON_TODAY}`,
   "fees.comeBack": (usd: string) => `Asks once, then brings the company back for ${usd}: the weeks it left unpaid, with interest. What it owes stays owed.`,
   "fees.more": "Opens the rest: what is stopped or lost, what still runs, what a close takes, and where money can come from.",
-  "fees.raise": "Opens the Fees page at the places your own money can come from, each with what it would bring and when.",
+  "fees.moreWind": "Opens the rest: what is due, what pays it, and what comes next.",
+  "fees.raise": "Opens the Fees page at the places your own money can come from, each with what it would bring, and when if it takes time.",
+  "fees.load": "Opens Loads, where you pick the work that earns the bill's money. Opening it books nothing and costs nothing.",
   "fees.fold": "Opens or closes this part of the sheet. It only shows words; no money moves.",
   "fees.see": "Opens the Fees page: this week's bill, when it's due, your credit, paying ahead and what happens if a fee waits.",
 

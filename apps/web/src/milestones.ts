@@ -113,7 +113,7 @@ export function milestones(w: World, c: Company): Milestone[] {
   if (c.weeksInDebt > 0) {
     const last = nextWeeklyCheckDay(w) - 7;
     out.push({ key: "debt", day: last - 7 * (c.weeksInDebt - 1), happened: true, before: false });
-  } else if (debtCountdown(w, c).under) out.push({ key: "debt", day: nextWeeklyCheckDay(w), happened: false, before: true });
+  } else if (c.liquidatingSince === null && debtCountdown(w, c).under) out.push({ key: "debt", day: nextWeeklyCheckDay(w), happened: false, before: true });
   return out;
 }
 
@@ -125,6 +125,7 @@ export function dueMilestone(w: World, c: Company, seen: (key: string) => boolea
   for (const m of milestones(w, c)) {
     // Three trucks with no dispatcher has a name in the timeline but no line of its own yet (the writer's).
     if (m.via === "trucks") continue;
+    if (m.key === "debt" && c.liquidatingSince !== null) continue; // being wound up already: nothing to warn of
     if (m.happened) {
       if (!seen(`ms:${m.key}:at`) && (m.day === null || (now - m.day <= win && now <= (m.atUntil ?? Infinity)))) due.push({ m, phase: "at" });
     } else if (m.before && m.day !== null && m.day - now <= win && !seen(`ms:${m.key}:before`)) due.push({ m, phase: "before" });

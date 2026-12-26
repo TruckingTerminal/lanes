@@ -85,6 +85,13 @@ describe("a brokerage in debt is told what a brokerage can do", () => {
         expect(mine.button).toBe(PENDING.debtBrokerButton);
         expect(mine.run).toBeUndefined();
         expect(mine.tab).toBe("money");
+        // Being wound up, the fees off as they ship: no warning that it will be.
+        expect(g.w.cfg.token.fees.enabled).toBe(false);
+        b.liquidatingSince = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
+        expect(attentionItems().filter((a) => a.key.startsWith("debt:"))).toEqual([]);
+        expect(needs().filter((n) => n.key.includes("debt:"))).toEqual([]);
+        b.liquidatingSince = null;
+        expect(needs().filter((n) => n.key.includes("debt:")).length).toBeGreaterThan(0);
         // Low, not in the red: the low-cash row opens Money too.
         setCash(g.w, b, 1);
         const low = needs().find((n) => n.key === "cash" || n.key.endsWith(":cash"));

@@ -432,7 +432,7 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     S.okText.delete(r.s);
     if (res.ok) toast(ok ?? "Done");
     // Page batch P32, item A: pay_off_loan's refusals in a player's words (loanholdui.ts payOffRefusal).
-    else toast(feeRefusal(res.reason) ?? `${r.a.type.replace(/_/g, " ")} failed: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
+    else toast(feeRefusal(res.reason, r.a.type === "join" ? undefined : r.a.type) ?? `${r.a.type.replace(/_/g, " ")} failed: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
     bumpData();
   };
   // The live rings (S1): read the starter hubs after each round of the replay's last two game days and from then on, so

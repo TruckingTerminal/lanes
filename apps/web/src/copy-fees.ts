@@ -66,7 +66,8 @@ export const FEES = {
   takesCash: (fd: string) => `It's taken from the company's cash by itself: ${fd} FD at today's price.`,
   takesBoth: (credit: string, usd: string, fd: string) => `Your credit pays ${credit} of it, and the rest is taken from the company's cash by itself: ${usd}, ${fd} FD at today's price.`,
   coveredNow: "As things stand the cash covers it, and nothing stops if it still does after that day's costs, which come out first. Leave a little room, or pay a week ahead now.",
-  shortNow: (fd: string) => `As things stand the cash is ${fd} FD short of it. It's all or nothing: if the cash can't cover it at that midnight, after the day's costs, nothing is taken and your trucks take no new loads until it's paid. There's still time to bring money in.`,
+  /** `haul`: with nothing to bring in, how a delivered load pays (haulPays); null while there is a place to bring money from. */
+  shortNow: (fd: string, haul: string | null = null) => `As things stand the cash is ${fd} FD short of it. It's all or nothing: if the cash can't cover it at that midnight, after the day's costs, nothing is taken and your trucks take no new loads until it's paid. ${haul === null ? "There's still time to bring money in." : haul}`,
   /** The same where the token launches by the bill's day: a week ahead paid in FD would end before the bill. */
   coveredLaunch: "As things stand the cash covers it, and nothing stops if it still does after that day's costs, which come out first. Leave a little room.",
   /**
@@ -100,7 +101,7 @@ export const FEES = {
    */
   windUpHead: "A fee is due while your company is wound up",
   windUpDue: (usd: string, bro: string | null) => `${usd} of weekly fee is still due. Nothing is taken from the company being wound up: ${bro ? `${bro}'s cash pays first, then your wallet's dollars` : "your wallet's dollars pay it"}.`,
-  windUpStarts: (bro: string) => `Paying it starts ${bro} again at once.`,
+  windUpStarts: (bro: string) => `Paying it ends the fee's stop on ${bro} at once.`,
   windUpLeft: "Left unpaid it stays due, and after the restart the company stays stopped until it's paid.",
   /** No week falls due in a wind-up but the one that ends at its first midnight (`tonight`). */
   windUpNext: (tonight: boolean) => (tonight ? "The week that ends tonight still falls due at midnight; after that no weekly fee does until the restart." : "No weekly fee falls due until the restart."),
@@ -117,17 +118,17 @@ export const FEES = {
   windFromBro: (fd: string, bro: string) => `It takes ${fd} FD from ${bro}'s cash, and nothing from the company being wound up.`,
   windFromBoth: (fd: string, bro: string, usd: string, price: string) => `It takes ${fd} FD from ${bro}'s cash and ${usd} from your wallet, at ${price} an FD, and nothing from the company being wound up.`,
   windFromWallet: (usd: string) => `It takes ${usd} from your wallet, and nothing from the company being wound up.`,
-  windPayAsk: (usd: string, how: string, bro: string | null) => `Pay the fee that's due, ${usd}? ${how} ${bro ? `${bro} starts again at once. ` : ""}It can't be undone.`,
-  windPaid: (bro: string | null) => (bro ? `Fee paid. ${bro} is running again.` : "Fee paid. Nothing is due while the company is wound up."),
+  windPayAsk: (usd: string, how: string, bro: string | null) => `Pay the fee that's due, ${usd}? ${how} ${bro ? `Paying it ends the fee's stop on ${bro} at once. ` : ""}It can't be undone.`,
+  windPaid: (bro: string | null) => (bro ? `Fee paid. The fee's stop on ${bro} is over.` : "Fee paid. Nothing is due now."),
   /** Why a fee can't be paid in a wind-up, with what is missing and what would open it (feeview.ts windWords). `need`: what it takes; null where it isn't known. */
   windShortWallet: (need: string | null, have: string, bro: boolean) =>
     `Not enough dollars yet: ${need ? `it takes ${need} and ` : ""}your wallet has ${have}. ${bro ? "" : "Nothing is taken from a company being wound up, and you have no brokerage to pay from. "}It opens once your wallet holds it all.`,
-  windShortHeld: (bro: string, why: BrokerHold, need: string | null, have: string) => `${bro} can't pay right now: ${BROKER_HOLD[why]}. Your wallet has ${have}${need ? ` of the ${need} it takes` : ""}. It opens ${HOLD_ENDS[why]}, or once your wallet holds it all.`,
+  windShortHeld: (bro: string, why: BrokerHold, need: string | null, have: string) => `${bro} can't pay right now: ${BROKER_HOLD[why]}. Your wallet has ${have}${need ? ` of the ${need} it takes` : ""}. It can pay again ${HOLD_ENDS[why]}, if it holds enough. Your wallet can pay as soon as it holds it all.`,
   windShortBoth: (need: { usd: string; fd: string } | null, bro: string, fd: string, kept: string | null, have: string) =>
     `Not enough yet: ${need ? `it takes ${need.usd}, which is ${need.fd} FD. ` : ""}${bro} can pay ${fd} FD${overKept(kept)}, and your wallet has ${have}. It opens once the two together cover it.`,
   /** The same for weeks ahead in FD, which take no dollars. */
   windAheadNone: (usd: boolean) => `While the company is wound up, weeks ahead in FD come from your brokerage's cash, and you have no brokerage. ${usd ? "Pick dollars and they come from your wallet." : "They open again after the restart."}`,
-  windAheadHeld: (bro: string, why: BrokerHold) => `${bro} can't pay right now: ${BROKER_HOLD[why]}. Weeks ahead in FD come whole from its cash, so they open ${HOLD_ENDS[why]}.`,
+  windAheadHeld: (bro: string, why: BrokerHold) => `${bro} can't pay right now: ${BROKER_HOLD[why]}. Weeks ahead in FD come whole from its cash. It can pay again ${HOLD_ENDS[why]}, if it holds enough.`,
   windAheadShort: (need: string | null, bro: string, fd: string, kept: string | null) => `Not enough FD: ${need ? `it takes ${need} FD and ` : ""}${bro} can pay ${fd} FD${overKept(kept)}. Weeks ahead in FD come whole from its cash, so they open once it holds enough.`,
   closedHead: (name: string) => `${name} closed for unpaid fees`,
   /** `trucks`, `loads`: what the wind-up still waits for (feeview.ts windingHolds). */
@@ -170,6 +171,16 @@ export const FEES = {
   /** The band's door to its sheet, and to the places money can come from. */
   more: "More",
   bringMoney: "Bring money in",
+  /** `share`: of the company's loads, how many are paid on delivery (1 all, 0 none); `cashNow`: an invoice may be cashed for a fee. */
+  haulPays: (share: number, cashNow: boolean) => {
+    const less = "less the trip's costs and, on a leased truck, the lessor's part";
+    if (share >= 1) return `A load delivered before then helps: it pays into the company's cash, ${less}.`;
+    const how = share > 0 ? "at once or through its invoice" : "through its invoice";
+    return cashNow
+      ? `A load delivered before then helps: it pays into the company's cash ${how}, ${less}. An invoice can often be cashed the same day for a fee.`
+      : `A load helps if its pay lands before then: it pays into the company's cash ${how}, ${less}.`;
+  },
+  findLoad: "Find a load",
   paid: "Fee paid. Your trucks are back on the board.",
   /** `cover`: how far the credit goes (cover, coverPart or coverNone). */
   paidAhead: (weeks: number, cover: string) => `Paid ${weeks === 1 ? "a week" : `${weeks} weeks`} ahead. ${cover}`,
@@ -180,6 +191,12 @@ export const FEES = {
   coverNone: "But the token launches before your next bill is paid, and what's left of credit paid in FD ends then.",
   /** In a wind-up the bills to come are those after the restart. */
   coverWind: (until: string) => `The credit waits for the restart: if that comes as soon as it can, it covers every bill before ${until}, with your fleet as it is today.`,
+  /** On a wind-up's first night the credit pays the week that ends then before it waits. */
+  coverWindTonight: (until: string) => `The credit pays the week that ends tonight, then waits for the restart: if that comes as soon as it can, it covers every bill before ${until}, with your fleet as it is today.`,
+  /** On that night, where what is left after that week is less than the first bill after the restart. */
+  coverWindTonightOnly: "The credit pays the week that ends tonight. What's left doesn't cover the first bill after the restart.",
+  /** Less credit than the first bill it pays: tonight's week, or the first after the restart. */
+  coverWindPart: (tonight: boolean) => (tonight ? "The credit pays part of the week that ends tonight; the rest falls due at midnight." : "The credit waits for the restart, and then pays part of the first bill."),
   coverWindNone: "But the token launches before the first bill after the restart, and what's left of credit paid in FD ends then.",
   backNotYet: "Its wind-up isn't over yet, so it can't come back today.",
   cameBack: (n: number) => `You're back. The company starts again unfiled, up to ${n} trucks until you file its authority again, its weeks counted from today.`,
@@ -226,7 +243,11 @@ export const FEES = {
   // --- A refused press (feeview.ts feeRefusal) ----------------------------------------------------------------------
   refused: "A fee is due, so that has to wait. Pay it on the band at the top and everything starts again at once.",
   refusedWindUp: "The company is being wound up, so that has to wait for its restart. The fee that's due doesn't: it can be paid now, on the band at the top.",
-  refusedBrokerWind: "Your carrier has a fee due, so that has to wait. Pay it on the band at the top and your brokerage starts again at once.",
+  /** The same for an order only the fee holds: the wind-up itself doesn't refuse it. */
+  refusedWindFee: "A fee is due, so that has to wait until it's paid, on the band at the top.",
+  /** An order a wind-up refuses, with no fee due. */
+  waitWindUp: "The company is being wound up, so that has to wait for its restart.",
+  refusedBrokerWind: "Your carrier has a fee due, so that has to wait. Paying it, on the band at the top, ends the fee's stop on your brokerage at once.",
   refusedClosed: "This company closed for unpaid fees, so that can't be done. The Fees page says what happens now.",
   refusedBroker: "Your carrier has a fee due, so that has to wait. Pay it on the band at the top and both companies start again at once.",
   refusedLimit: (n: number) => `Up to ${n} trucks until you file your authority. Filing lifts the limit, on the Fees page.`,
@@ -411,7 +432,7 @@ export const FEES = {
   windFromLead: (bro: boolean) => `Nothing is taken from a company being wound up. ${bro ? "Your brokerage's cash pays a fee first, and your wallet's dollars the rest of a bill." : "With no brokerage, a fee is paid from your wallet's dollars."}`,
   windFromBroCash: (fd: string) => `${fd} FD may pay a fee now`,
   windFromKept: (fd: string) => `${fd} FD of its cash is kept back and pays no fee: it's money you moved over from the company, and the restart calls it back to pay what the company still owes.`,
-  windFromHeld: (why: BrokerHold) => `Nothing right now: ${BROKER_HOLD[why]}. It can pay again ${HOLD_ENDS[why]}.`,
+  windFromHeld: (why: BrokerHold) => `Nothing right now: ${BROKER_HOLD[why]}. It can pay again ${HOLD_ENDS[why]}, if it holds enough.`,
   unpaidRow: (when: string, interest: string) => `Due ${when}, with ${interest} interest`,
   unpaidRate: (pct: string) => `Each week left unpaid grows ${pct} a real month, compounded from its due day, until the way back is paid.`,
   backFee: "To come back",
@@ -440,7 +461,9 @@ export const FEES = {
 
   // --- A screen while the fees stop it (ui/FeeNotice.tsx FeeShutLine) ------------------------------------------------
   shutStopped: "While the fee is unpaid, the presses here that start work or spend money are shut. Paying it opens them all again.",
-  shutWindUp: "The company is being wound up, so the presses here wait for its restart. The fee that's due can be paid now.",
+  shutWindUp: "The company is being wound up, so the presses here that start work or buy anything wait for its restart. The fee that's due can be paid now.",
+  /** The same with nothing due. */
+  shutWindUpPaid: "The company is being wound up, so the presses here that start work or buy anything wait for its restart.",
   shutBroker: "While your carrier's fee is unpaid, the presses here that start work or spend money are shut. Paying it opens them all again.",
   shutClosed: "The company is closed for unpaid fees, so nothing here can be done until it comes back.",
 };
@@ -459,7 +482,7 @@ const HOLD_ENDS: Record<BrokerHold, string> = {
   windUp: "once its own wind-up is over",
   stake: "once it holds the stake it needs",
   bond: "once its stake is whole again, or its loads and invoices are settled",
-  debt: "once a weekly check finds it out of debt",
+  debt: "once a weekly check finds its debt back under the limit",
 };
 const overKept = (kept: string | null): string => (kept ? `, over the ${kept} FD kept back for what the company still owes` : "");
 

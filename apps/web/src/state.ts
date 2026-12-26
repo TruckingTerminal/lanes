@@ -444,9 +444,9 @@ export function myTrucks(): Truck[] {
 export const truckWords = (text: string): string => (S.game ? truckWordsIn(S.game.w, text) : text);
 /**
  * An order's refusal as the page says it: a sentence, each truck by the player's number (page batch P32), a game day as a
- * date (page batch P30, item 4).
+ * date (page batch P30, item 4). `type`: the order's kind, where known.
  */
-export const refusalWords = (reason: string): string => feeRefusal(reason) ?? datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
+export const refusalWords = (reason: string, type?: Action["type"]): string => feeRefusal(reason, type) ?? datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
 /** The number the player knows a truck by: given once and never changed (trucknos.ts, client batch 8a items 1 and 19). */
 export function truckNo(id: number): number {
   const g = S.game;
@@ -915,7 +915,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
       toast(ok);
       cueFor(a);
       if (said) saidHook(said);
-    } else toast(refusalWords(r.reason), true);
+    } else toast(refusalWords(r.reason, a.type), true);
     bumpData();
     return;
   }
@@ -953,7 +953,7 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
     persistTest(true);
     if (r.ok) cueFor(a);
     bumpData();
-    return r.ok ? { ok: true, at: null } : { ok: false, reason: refusalWords(r.reason) };
+    return r.ok ? { ok: true, at: null } : { ok: false, reason: refusalWords(r.reason, a.type) };
   }
   if (!g.writer) return { ok: false, reason: PENDING.liveWatching };
   try {

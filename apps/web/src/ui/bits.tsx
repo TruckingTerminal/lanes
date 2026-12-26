@@ -62,7 +62,7 @@ export function Btn({
   helpArg?: string | null;
   /** Why it is shut, said in place of the help line while it is disabled. */
   shut?: string | null;
-  /** While it is shut with a reason, a press says that reason in the help bubble (helptip.ts). */
+  /** While it is shut with a reason, a press says that reason in the help bubble (helptip.ts); one the fees shut (`act`) always does. */
   say?: boolean;
   /**
    * The kind of order its press gives (and `actAs`, the company it gives it for, where not the one in view): while the
@@ -84,7 +84,7 @@ export function Btn({
       class={cls("btn", primary && "primary", danger && "danger", ghost && "ghost", sm && "sm", on && "on", extra)}
       disabled={isShut && !soft}
       aria-disabled={soft ? "true" : undefined}
-      data-help-say={soft && say ? "" : undefined}
+      data-help-say={soft && (say || feeWhy !== null) ? "" : undefined}
       title={help ? undefined : (feeWhy ?? title)}
       aria-label={label}
       {...(help ? helpAttrs(help, { arg: helpArg, shut: why }) : {})}

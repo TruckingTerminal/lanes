@@ -190,8 +190,8 @@ export interface FeeView {
   lacksFd: number;
   /** Being wound up, for its debts or a revoked authority: what is due can be paid, and weeks ahead, with nothing from the company (funds). */
   windUp: boolean;
-  /** Then: what pays its fees beside the wallet's dollars (the engine's feeWindUpFunds), and the brokerage's name; null outside one. */
-  funds: (FeeWindUpFunds & { name: string }) | null;
+  /** Then: what pays its fees beside the wallet's dollars (the engine's feeWindUpFunds), the brokerage's name, and how much of its cash is kept back (callBackFd, up to what it holds); null outside one. */
+  funds: (FeeWindUpFunds & { name: string; keptFd: number }) | null;
   /** The week that ends at the wind-up's first midnight is still to fall due then; no later one does. */
   windTonight: boolean;
   /** Wound up with its authority barred for good: it never restarts (safety.ts), and it is sold no weeks ahead. */
@@ -247,7 +247,11 @@ export function feeView(w: World, c0: Company): FeeView | null {
     draw,
     lacksFd: (draw?.tonight ?? draw)?.lacksFd ?? 0,
     windUp,
-    funds: funds && { ...funds, name: funds.brokerageId === null ? "" : (w.companies[funds.brokerageId - 1]?.name ?? "") },
+    funds: funds && {
+      ...funds,
+      name: funds.brokerageId === null ? "" : (w.companies[funds.brokerageId - 1]?.name ?? ""),
+      keptFd: funds.brokerageId === null ? 0 : Math.max(0, Math.min(funds.callBackFd, w.ledger.balance(companyAccount(funds.brokerageId)))),
+    },
     windTonight: windUp && rec !== null && !rec.liq && rec.next <= dayOf(w.t, w.cfg) + 1,
     barred,
     live: tokenLive(w),
@@ -299,7 +303,7 @@ function aheadShort(v: FeeView, dollars: boolean, need: string | null): string {
   const u = v.funds!;
   if (u.brokerageId === null) return FEES.windAheadNone(dollars);
   const hold = brokerHold(u.held);
-  return hold ? FEES.windAheadHeld(u.name, hold) : FEES.windAheadShort(need, u.name, fdPay(u.fd), u.callBackFd >= 0.5 ? fdc(u.callBackFd) : null);
+  return hold ? FEES.windAheadHeld(u.name, hold) : FEES.windAheadShort(need, u.name, fdPay(u.fd), u.keptFd >= 0.5 ? fdc(u.keptFd) : null);
 }
 
 /**
@@ -316,7 +320,7 @@ export function windWords(v: FeeView, reason: string, need: { usd: string; fd: s
   const have = usdc(v.walletUsd);
   if (r === "not enough dollars") return FEES.windShortWallet(need?.usd ?? null, have, u.brokerageId !== null);
   if (r.startsWith("not enough dollars, and its brokerage can't pay now")) return FEES.windShortHeld(u.name, brokerHold(reason.slice(reason.indexOf(": ") + 2))!, need?.usd ?? null, have);
-  if (r.startsWith("not enough fd in its brokerage") && r.endsWith(" or dollars")) return FEES.windShortBoth(need, u.name, fdPay(u.fd), u.callBackFd >= 0.5 ? fdc(u.callBackFd) : null, have);
+  if (r.startsWith("not enough fd in its brokerage") && r.endsWith(" or dollars")) return FEES.windShortBoth(need, u.name, fdPay(u.fd), u.keptFd >= 0.5 ? fdc(u.keptFd) : null, have);
   if (r.startsWith("not enough fd in its brokerage") || r.startsWith("its brokerage can't pay now") || r.startsWith("while it is wound up a company's weeks ahead")) return aheadShort(v, v.dollars, null);
   return null;
 }
@@ -434,31 +438,56 @@ const open = (w: World, c: Company, type: Action["type"]): boolean => feeOrderRe
 /**
  * Why the fees shut a press that gives an order of `type` for the company in view (or `as`, its carrier or brokerage), in
  * the words a refused press gets (feeRefusal's), or null: the engine's own answer (fees.ts feeOrderRefusal) for that
- * company now. A control whose order the engine takes while stopped (paying, bringing money in, the settings) stays open.
+ * company now, and through a wind-up the orders that wait for its restart (windUpShuts), a fee due or not. A control whose
+ * order the engine takes while stopped (paying, bringing money in, the settings) stays open.
  */
 export function feeShutWords(w: World, c: Company | null, type: Action["type"]): string | null {
   if (!c) return null;
   const r = feeOrderRefusal(w, c, { type } as Action);
-  return r === null ? null : refusalText(r, waitWords(w, c));
+  if (r !== null) return refusalText(r, waitWords(w, c, type));
+  if (!windUpShuts(w, c, type)) return null;
+  return waitWords(w, c, type)?.own ?? (barredForGood(c) ? FEES.windUpBarred : FEES.waitWindUp);
 }
+
+/** The orders the engine refuses a company being wound up, a fee due or not (actions.ts LIQUIDATING_BLOCKED). */
+export const WIND_UP_SHUT: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["place_bid", "book_load", "reposition_truck", "buy_asset", "buy_trailer", "rent_trailer", "buy_facility", "lease_truck", "borrow", "buy_listing", "unpark_truck", "offer_staff", "take_lease", "buy_asset_sale", "list_asset_sale", "expedite_order", "cure_loan", "pay_off_loan"]);
+/** The orders it still takes from one whose authority is revoked (actions.ts ALLOWED_REVOKED); it refuses every other. */
+export const REVOKED_OPEN: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["wait", "transfer_capital", "reserve_withdraw", "cash_invoice", "cure_loan", "pay_off_loan", "refile_authority", "buy_fd", "bid_auction", "sell_fd", "cancel_withdrawal", "offer_fd", "claim_airdrop_now", "withdraw_finance", "withdraw_listing", "set_compliance", "set_vetting", "set_auto_staff", "standing_seen", "pay_fee", "set_pro", "set_fee_from_cash"]);
+
+/** Two more it refuses then, each in the order's own rule: FD put into the Reserve (cashReserve.ts depositReserve) and an invoice cashed (receivables.ts cashNowRate). */
+const WIND_UP_SHUT_TOO: ReadonlySet<Action["type"]> = new Set<Action["type"]>(["reserve_deposit", "cash_invoice"]);
+
+/** Whether the standing orders wait for the restart too: a setting of the world's (insolvency.blocksStandingOrders), for a person's company. */
+const ordersWait = (w: World, c: Company): boolean => c.human && w.cfg.insolvency.blocksStandingOrders === true;
+
+/** With the fees on, whether the engine refuses the carrier's own order of `type` through its whole wind-up, not for unpaid fees. */
+const windUpShuts = (w: World, c: Company, type: Action["type"]): boolean =>
+  c.role !== "broker" &&
+  c.liquidatingSince !== null &&
+  feeWindUpFunds(w, c) !== null &&
+  (WIND_UP_SHUT.has(type) || WIND_UP_SHUT_TOO.has(type) || (type === "set_standing_orders" && ordersWait(w, c)) || (c.authority.status === "revoked" && !REVOKED_OPEN.has(type)));
+
+/** While the carrier is wound up, not for unpaid fees: whether the engine refuses `c` (it or its brokerage) an order of `type`, for the wind-up or a fee due. A list of things to do leaves such a press out. */
+export const windUpRefuses = (w: World, c: Company, type: Action["type"]): boolean => feeWindUpFunds(w, c) !== null && feeShutWords(w, c, type) !== null;
 
 /**
  * Whether a refusal said on a screen was the fees' (feeRefusal's words for a fee due or a closure) and no longer stands:
  * the company it came from runs again. A screen that keeps a refusal line drops such a one then.
  */
 export function feeWordsGone(w: World, c: Company | null, text: string): boolean {
-  if (!c || (text !== FEES.refused && text !== FEES.refusedBroker && text !== FEES.refusedClosed && text !== FEES.refusedWindUp && text !== FEES.refusedBrokerWind && text !== FEES.windUpBarred)) return false;
+  if (!c || (text !== FEES.refused && text !== FEES.refusedBroker && text !== FEES.refusedClosed && text !== FEES.refusedWindUp && text !== FEES.refusedWindFee && text !== FEES.refusedBrokerWind && text !== FEES.windUpBarred)) return false;
   const s = noticeState(w, c);
   return s !== "stopped" && s !== "closed";
 }
 
 /**
  * Why a press waits while the company is wound up with a bill due, null while it isn't: the company's own (`own`) for its
- * restart, or for good where its authority is barred for good; its brokerage's (`broker`) only until the bill is paid.
+ * restart, or for good where its authority is barred for good, and only until the bill is paid where its order (`type`,
+ * where known) is one the wind-up doesn't refuse; its brokerage's (`broker`) only until the bill is paid.
  */
-export function waitWords(w: World, c0: Company): { own: string; broker: string } | null {
+export function waitWords(w: World, c0: Company, type?: Action["type"]): { own: string; broker: string } | null {
   const c = feeCarrier(w, c0);
-  return feeOwed(w, c)?.windUp === true ? { own: barredForGood(c) ? FEES.windUpBarred : FEES.refusedWindUp, broker: FEES.refusedBrokerWind } : null;
+  return feeOwed(w, c)?.windUp === true ? { own: type && !windUpShuts(w, c, type) ? FEES.refusedWindFee : barredForGood(c) ? FEES.windUpBarred : FEES.refusedWindUp, broker: FEES.refusedBrokerWind } : null;
 }
 
 /** A fee refusal's words, without the band's pulse (a shut press says them before it is pressed). `wait`: waitWords. */
@@ -638,10 +667,10 @@ export function ownsPlaces(w: World, c: Company): boolean {
 export const FEE_DUE_REFUSAL = "a fee is due";
 let refusedHook: (closed: boolean) => void = () => {};
 let closedNow: () => boolean = () => false;
-let waitNow: () => { own: string; broker: string } | null = () => null;
+let waitNow: (type?: Action["type"]) => { own: string; broker: string } | null = () => null;
 let windNow: (reason: string) => string | null = () => null;
 /** What a refusal for a fee does on the page besides its words (ui/FeeNotice.tsx: the band pulses, Pay now in view). */
-export function setFeeRefusedHook(f: (closed: boolean) => void, closed: () => boolean, wait: () => { own: string; broker: string } | null, wind: (reason: string) => string | null): void {
+export function setFeeRefusedHook(f: (closed: boolean) => void, closed: () => boolean, wait: (type?: Action["type"]) => { own: string; broker: string } | null, wind: (reason: string) => string | null): void {
   refusedHook = f;
   closedNow = closed;
   waitNow = wait;
@@ -651,13 +680,14 @@ export function setFeeRefusedHook(f: (closed: boolean) => void, closed: () => bo
 /**
  * A refusal's words when the fees are behind it, in Julia's words; null for any other refusal. A fee due (the carrier's
  * or, seen from its brokerage, its carrier's) and a company closed for fees point at the band and the Fees page, and the
- * band pulses; the truck limit before filing and a sale before filing point at filing on the Fees page.
+ * band pulses; the truck limit before filing and a sale before filing point at filing on the Fees page. `type`: the order
+ * refused, where known.
  */
-export function feeRefusal(reason: string): string | null {
+export function feeRefusal(reason: string, type?: Action["type"]): string | null {
   const r = reason.toLowerCase();
   if (r.startsWith(FEE_DUE_REFUSAL)) {
     refusedHook(false);
-    return waitNow()?.own ?? FEES.refused;
+    return waitNow(type)?.own ?? FEES.refused;
   }
   if (r.startsWith("its carrier has a fee due")) {
     refusedHook(false);
@@ -682,14 +712,25 @@ export function feeRefusal(reason: string): string | null {
 /**
  * The ask's and the toast's words on how far the credit then goes, with `addUsd` more of it paid in `pay` (the engine's
  * feeCreditCover): the day of the first bill it doesn't cover, or that it leaves part of the coming one, or that the token's
- * launch ends it first. In a wind-up the bills are those after the restart. "" where no bill comes.
+ * launch ends it first. In a wind-up the bills are those after the restart, and on its first night the week that ends then. "" where no bill comes.
  */
 export function coverWords(w: World, v: FeeView, addUsd: number, pay: "fd" | "usd"): string {
   const x = feeCreditCover(w, v.carrier, addUsd, pay);
   if (!x) return "";
-  if (x.comingLeftUsd <= 0.005) return (v.windUp ? FEES.coverWind : FEES.cover)(weekdayDate(x.day));
+  if (x.comingLeftUsd <= 0.005) {
+    if (v.windUp && v.windTonight && x.day < firstBackBill(w, v.carrier) + feeWeekDays(w)) return FEES.coverWindTonightOnly;
+    return (!v.windUp ? FEES.cover : v.windTonight ? FEES.coverWindTonight : FEES.coverWind)(weekdayDate(x.day));
+  }
   if (x.launchEnds || (v.launch && pay === "fd")) return v.windUp ? FEES.coverWindNone : FEES.coverNone;
+  if (v.windUp) return FEES.coverWindPart(v.windTonight);
   return v.bill ? FEES.coverPart(v.bill.peak.trucks, fromCash(v)) : "";
+}
+
+/** On a wind-up's first night, the day of the first bill after the restart if that comes as soon as it can (fees.ts windUpNext). Only compared with feeCreditCover's day, never shown. */
+function firstBackBill(w: World, c: Company): number {
+  const { status, barredUntil } = c.authority;
+  const back = status === "revoked" ? (barredUntil ?? 0) : c.liquidatingSince! + w.cfg.insolvency.restartAfterDays;
+  return Math.max(dayOf(w.t, w.cfg) + 2, back) + feeWeekDays(w);
 }
 
 /** How far the credit held goes (feeCreditCover); null where no bill comes for it, or while one is unpaid. */

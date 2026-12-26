@@ -66,6 +66,8 @@ export const SALE = {
   shutStopped: "A fee is due: pay it first, and selling opens again.",
   shutStoppedUnfiled: "A fee is due: pay it first. Selling then opens once your authority is filed.",
   shutWindUp: "The company is being wound up, so selling waits for its restart. The fee that's due can be paid now, on the Fees page.",
+  /** The same with the authority filed: only the fee holds selling. */
+  shutWindUpFiled: "The company is being wound up and a fee is due. Pay it on the Fees page and selling opens again.",
   shutClosed: "The company is closed for unpaid fees, so selling waits for its comeback.",
 
   // --- The allowance ------------------------------------------------------------------------------------------------

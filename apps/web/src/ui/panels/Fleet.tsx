@@ -69,22 +69,22 @@ function emptyLine(t: Truck, hub: number): string {
  */
 /**
  * Page batch P10, item 1: `onPress`, when given, is the button's tap in place of the press (a home button's first tap opens
- * its confirm row, ui/SitsUI.tsx TwoTap, whose action is homePress, this press for a home run).
+ * its confirm row, ui/SitsUI.tsx TwoTap, whose action is homePress, this press for a home run). `order`: the order it gives.
  */
-function MoveBtn({ t, toHub, label, full, does, primary, run, onPress, help, helpArg }: { t: Truck; toHub: number; label: string; full: string; does: string; primary?: boolean; run: () => void; onPress?: (ev: MouseEvent) => void; help: HelpKey; helpArg?: string }): JSX.Element {
+function MoveBtn({ t, toHub, label, full, does, primary, run, onPress, help, helpArg, order = "reposition_truck" }: { t: Truck; toHub: number; label: string; full: string; does: string; primary?: boolean; run: () => void; onPress?: (ev: MouseEvent) => void; help: HelpKey; helpArg?: string; order?: "reposition_truck" | "send_home" }): JSX.Element {
   const w = S.game!.w;
   const r = emptyRun(w, t, t.hub, toHub);
   const press = onPress ?? ((ev: MouseEvent) => confirmSpend({ verb: label, item: `truck ${truckNo(t.id)}`, costFd: r.runFd, does, risk: MOVE.confirmRisk, run }, ev));
   // QA's sprint pass (M4.2): on a laptop the whole line is the button, and a long one wraps rather than clip both ends.
   if (!isPhone())
     return (
-      <Btn primary={primary} onClick={press} class="wrapbtn" help={help} helpArg={helpArg} act="reposition_truck">
+      <Btn primary={primary} onClick={press} class="wrapbtn" help={help} helpArg={helpArg} act={order}>
         {full}
       </Btn>
     );
   return (
     <span class="movebtn">
-      <Btn primary={primary} onClick={press} help={help} helpArg={helpArg} act="reposition_truck">
+      <Btn primary={primary} onClick={press} help={help} helpArg={helpArg} act={order}>
         {label}
       </Btn>
       <Fig k="move.cost" label={label} ctx={{ truckId: t.id, toHub }}>
@@ -241,7 +241,7 @@ export function SendHomeActions({ t, primary, card }: { t: Truck; primary?: bool
           </TwoTap>
         ) : null}
         <TwoTap t={t} x={homeTap(w, c, t, "days", days)} go={(ev) => homePress(t, "days", ev)}>
-          {(tap) => <MoveBtn t={t} toHub={c.homeHub} label={PENDING.homeTimeDays(days)} full={`${PENDING.homeTimeDays(days)} · ${price}`} does={PENDING.homeTimeDoes(days)} primary={primary && !owner} run={home} onPress={tap} help="truck.runHomeDays" />}
+          {(tap) => <MoveBtn t={t} toHub={c.homeHub} label={PENDING.homeTimeDays(days)} full={`${PENDING.homeTimeDays(days)} · ${price}`} does={PENDING.homeTimeDoes(days)} primary={primary && !owner} run={home} onPress={tap} help="truck.runHomeDays" order="send_home" />}
         </TwoTap>
       </>
     );

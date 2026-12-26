@@ -451,7 +451,7 @@ describe("stopped and closed", () => {
     });
   });
 
-  it("wound up with its authority barred for good: selling waits for no restart", async () => {
+  it("wound up with its authority barred for good: paying the fee opens a filed company's sale again", async () => {
     const g = filed(500);
     const { w, player: c } = g;
     w.fees!.co[c.id]!.dueUsd = ON.token.fees.weekUsd;
@@ -462,11 +462,11 @@ describe("stopped and closed", () => {
     await withMiniDom(async (root) => {
       draw(root, h(FdSale, { c }));
       await settle();
-      expect(byKey(root, "money.sellFd")!.getAttribute("data-help-shut")).toBe(FEES.windUpBarred);
+      expect(byKey(root, "money.sellFd")!.getAttribute("data-help-shut")).toBe(SALE.shutWindUpFiled);
     });
   });
 
-  it("being wound up for its debts with a bill due: the sale waits for the restart", async () => {
+  it("being wound up for its debts with a bill due: only the fee holds a filed company's sale", async () => {
     const g = filed(500);
     const { w, player: c } = g;
     w.fees!.co[c.id]!.dueUsd = ON.token.fees.weekUsd;
@@ -475,7 +475,7 @@ describe("stopped and closed", () => {
     await withMiniDom(async (root) => {
       draw(root, h(FdSale, { c }));
       await settle();
-      expect(byKey(root, "money.sellFd")!.getAttribute("data-help-shut")).toBe(SALE.shutWindUp);
+      expect(byKey(root, "money.sellFd")!.getAttribute("data-help-shut")).toBe(SALE.shutWindUpFiled);
     });
   });
 

@@ -1,21 +1,31 @@
 import "./seed.js";
+import { readFileSync } from "node:fs";
 import { h } from "preact";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
-import { companyAccount, feeBillPay, feeClosureForfeit, feeComebackPay, feeCreditCover, feeMoneyFrom, feeNextDraw, feeWeekBill, feeWindUpFunds, PERMANENT_BAR, stakeAccount, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
+import { companyAccount, depositReserve, feeBillPay, feeClosureForfeit, feeComebackPay, feeCreditCover, feeMoneyFrom, feeNextDraw, feeWeekBill, feeWindUpFunds, PERMANENT_BAR, reserveAccount, stakeAccount, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
 import { FEES, PAID_CASH, PAID_HOW } from "../src/copy-fees.js";
-import { perFd } from "../src/copy-sale.js";
+import { perFd, SALE } from "../src/copy-sale.js";
+import { paidOnDelivery } from "../src/figures.js";
+import { attentionItems, needs } from "../src/logic.js";
+import { dueMilestone } from "../src/milestones.js";
+import { reserveDebtLine, reserveNeed } from "../src/reserveui.js";
+import { saleShut } from "../src/saleview.js";
+import { Btn, feeShutFor } from "../src/ui/bits.js";
+import { FdSale } from "../src/ui/FdSale.js";
+import { Money } from "../src/ui/panels/Money.js";
 import { weekdayDate } from "../src/format.js";
-import { backPay, billCovered, billPay, brokerageAt, coverWords, fdc, fdPay, feeRefusal, feeView, feeWordsGone, moneySources, needsMoney, noticeState, oldSafetyDays, usdc, waitWords } from "../src/feeview.js";
-import { NOW } from "../src/copy.js";
+import { backPay, billCovered, billPay, brokerageAt, coverWords, fdc, fdPay, feeRefusal, feeView, feeWordsGone, moneySources, needsMoney, noticeState, oldSafetyDays, REVOKED_OPEN, usdc, waitWords, WIND_UP_SHUT, windUpRefuses } from "../src/feeview.js";
+import { DISPATCHER, GUIDE_LABEL, NOW } from "../src/copy.js";
 import { HELP } from "../src/helplines.js";
 import { saysWhy } from "../src/helptip.js";
 import { nextAction } from "../src/nextstep.js";
 import { SCREEN_NOTES } from "../src/help/screens.js";
 import { feed, S } from "../src/state.js";
-import { closedLine, closeFees, closeFeeSheet, closeLines, feeFromCashLine, feeInWindUpLine, FeeNotice, FeeSheet, feesPageOpen, MoneyFrom, noticeWords, openFees, openFeeSheet, partFor, sheetWords, watchFees, windUpLine } from "../src/ui/FeeNotice.js";
+import { closedLine, closeFees, closeFeeSheet, closeLines, feeFromCashLine, feeInWindUpLine, FeeNotice, FeeSheet, FeeShutLine, feesPageOpen, MoneyFrom, noticeWords, openFees, openFeeSheet, partFor, sheetWords, shortLine, watchFees, windUpLine } from "../src/ui/FeeNotice.js";
 import { FeeCard } from "../src/ui/FeeCard.js";
 import { askWhatNow, WhatNowAnswer, whatNowWords } from "../src/ui/WhatNow.js";
+import { DispatcherCard } from "../src/ui/panels/Dispatcher.js";
 import { FeesPage } from "../src/ui/panels/Fees.js";
 import { at, feesConfig, feesWorld, type FeesWorld } from "./fees-a-world.js";
 import { faults } from "./helpguard.js";
@@ -99,12 +109,14 @@ describe("the next bill, taken from the company's cash", () => {
     expect(d.covered).toBe(false);
     const short = fdPay(d.lacksFd);
     expect(fdPay(view().lacksFd)).toBe(short);
+    const line = shortLine(view());
+    expect(line.startsWith(FEES.shortNow(short).split(" There's still time")[0]!)).toBe(true);
     await withMiniDom(async (root) => {
-      expect(await show(root, FeeNotice)).toContain(FEES.shortNow(short));
+      expect(await show(root, FeeNotice)).toContain(line);
       expect(partFor(view())).toBe("money");
       const t = await page(root);
       expect(t).toContain(FEES.fromHead);
-      expect(t).toContain(FEES.shortNow(short));
+      expect(t).toContain(line);
       expect(faults(root)).toEqual([]);
     });
   });
@@ -1064,7 +1076,7 @@ describe("a company being wound up, not for unpaid fees", () => {
           const s = await show(root, FeeSheet);
           expect(s).toContain(how);
           expect(s).toContain(why === "good" ? FEES.windUpBarred : FEES.windUpLeft);
-          expect(await show(root, FeeCard)).toContain(FEES.windUpDue(usdc(p.usd), bro().name));
+          expect(await show(root, FeeCard)).toContain(FEES.windUpDue(usdc(p.usd), feeWindUpFunds(x.w, x.c)!.fd > 0 ? bro().name : null));
         });
         expect(feeWordsGone(x.w, x.c, FEES.refusedWindUp)).toBe(false);
       }
@@ -1075,7 +1087,7 @@ describe("a company being wound up, not for unpaid fees", () => {
     expect(waitWords(x.w, x.c)).toEqual({ own: FEES.refusedWindUp, broker: FEES.refusedBrokerWind });
     wind(true, "good");
     expect(waitWords(x.w, x.c)).toEqual({ own: FEES.windUpBarred, broker: FEES.refusedBrokerWind });
-    expect(FEES.refusedBrokerWind).toContain("your brokerage starts again at once");
+    expect(FEES.refusedBrokerWind).toContain("ends the fee's stop on your brokerage at once");
     expect(FEES.windUpBarred).not.toContain("pay");
   });
 
@@ -1108,7 +1120,7 @@ describe("a company being wound up, not for unpaid fees", () => {
     bro().weeksInDebt = 1;
     expect(reason()).toBe("not enough dollars, and its brokerage can't pay now: it has paper overdue");
     expect(why()).toBe(FEES.windShortHeld(bro().name, "debt", usdc(5), usdc(3)));
-    expect(why()).toContain("once a weekly check finds it out of debt");
+    expect(why()).toContain("It can pay again once a weekly check finds its debt back under the limit, if it holds enough.");
     expect(feeRefusal("its brokerage can't pay now: it has paper overdue")).toBe(FEES.windAheadHeld(bro().name, "debt"));
     bro().weeksInDebt = 0;
     expect(feeRefusal("not enough FD in its brokerage")).toBe(FEES.windAheadShort(null, bro().name, "120", null));
@@ -1222,6 +1234,266 @@ describe("a company being wound up, not for unpaid fees", () => {
     }
   });
 
+  it("nothing light and no steps while it is wound up, with nothing due and every button open, or barred for good", async () => {
+    for (const why of ["debts", "good"] as const) {
+      wind(false, why);
+      acct().auth = true;
+      try {
+        await withMiniDom(async (root) => {
+          const t = await page(root);
+          expect(byKey(root, "sale.file").length).toBe(0);
+          for (const joke of [FEES.aside, FEES.cashOnAside, FEES.aheadFullAside]) expect(t).not.toContain(joke);
+          expect(t).not.toContain(FEES.stepsHead);
+          at(x, "calm");
+          cashTo(5_000);
+          expect(await page(root)).toContain(FEES.stepsHead);
+        });
+      } finally {
+        acct().auth = false;
+      }
+    }
+  });
+
+  it("paying a bill ends the fee's stop on the brokerage: no line says it runs again", async () => {
+    wind(true);
+    await withMiniDom(async (root) => {
+      const t = await show(root, FeeNotice);
+      expect(t).toContain(FEES.windUpStarts(bro().name));
+      expect(byKey(root, "fees.moreWind").length).toBe(1);
+      expect(byKey(root, "fees.more").length).toBe(0);
+    });
+    for (const s of [FEES.windUpStarts("B"), FEES.windPayAsk("$5.00", "", "B"), FEES.windPaid("B"), FEES.refusedBrokerWind]) {
+      expect(s).toContain("fee's stop on ");
+      expect(s).not.toMatch(/start|running again/);
+    }
+    expect(FEES.windPaid(null)).toBe("Fee paid. Nothing is due now.");
+  });
+
+  it("a brokerage with no FD to pay isn't named as paying, and what is kept back is no more than it holds", async () => {
+    at(x, "calm");
+    cashTo(30_000);
+    cashTo(20_000, bro());
+    expect(x.g.act({ type: "transfer_capital", fd: 3_000 }, "carrier")).toEqual({ ok: true });
+    wind(true, "debts", { held: -500, fd: 40 });
+    const u = feeWindUpFunds(x.w, x.c)!;
+    expect(u.fd).toBe(0);
+    expect(u.callBackFd).toBeGreaterThan(40);
+    expect(view().funds!.keptFd).toBe(40);
+    await withMiniDom(async (root) => {
+      expect(await show(root, FeeNotice)).toContain(FEES.windUpDue(usdc(5), null));
+      expect(await page(root)).toContain(FEES.windFromKept("40"));
+      wind(true, "debts", { held: -500, fd: 0 });
+      expect(view().funds!.keptFd).toBe(0);
+      expect(await page(root)).not.toContain("is kept back");
+    });
+  });
+
+  it("the first night: the credit pays the week that ends then, and waits after", async () => {
+    wind(false, "debts", { credit: 10 });
+    acct().liq = false;
+    acct().next = today() + 1;
+    expect(view().windTonight).toBe(true);
+    const cover = feeCreditCover(x.w, x.c)!;
+    expect(cover.comingLeftUsd).toBe(0);
+    expect(coverWords(x.w, view(), 0, "fd")).toBe(FEES.coverWindTonight(weekdayDate(cover.day)));
+    // Tonight's week and no more, or a part of the next: the day the engine names is then the first bill after the restart.
+    for (const why of ["debts", "bar"] as const)
+      for (const more of [0, 1]) {
+        wind(false, why, { credit: 20 });
+        acct().liq = false;
+        acct().next = today() + 1;
+        acct().credit = 0;
+        const tonight = feeCreditCover(x.w, x.c)!.comingLeftUsd;
+        acct().credit = tonight + more;
+        const only = feeCreditCover(x.w, x.c)!;
+        expect(only.comingLeftUsd).toBe(0);
+        expect(coverWords(x.w, view(), 0, "fd")).toBe(FEES.coverWindTonightOnly);
+        acct().credit = tonight + x.w.cfg.token.fees.weekUsd;
+        const next = feeCreditCover(x.w, x.c)!;
+        expect(next.day).toBe(only.day + x.w.cfg.token.fees.weekDays);
+        expect(coverWords(x.w, view(), 0, "fd")).toBe(FEES.coverWindTonight(weekdayDate(next.day)));
+      }
+    wind(false, "debts", { credit: 10 });
+    acct().liq = false;
+    acct().next = today() + 1;
+    acct().credit = 2;
+    expect(feeCreditCover(x.w, x.c)!.comingLeftUsd).toBeGreaterThan(0);
+    expect(coverWords(x.w, view(), 0, "fd")).toBe(FEES.coverWindPart(true));
+    acct().next = today() + 9;
+    expect(feeCreditCover(x.w, x.c)!.comingLeftUsd).toBeGreaterThan(0);
+    expect(coverWords(x.w, view(), 0, "fd")).toBe(FEES.coverWindPart(false));
+  });
+
+  it("selling, once the token trades: a filed company's fee holds it, and nothing else; an unfiled one's filing waits for the restart", async () => {
+    try {
+      for (const why of ["debts", "good"] as const)
+        for (const filed of [true, false]) {
+          wind(true, why);
+          acct().auth = filed;
+          x.w.token.launchDay = today();
+          await withMiniDom(async (root) => {
+            draw(root, h("div", null, h(FdSale as never, { c: x.c })));
+            await settle();
+            const said = byKey(root, filed ? "money.sellFd" : "sale.sellUnfiled")[0]!.getAttribute("data-help-shut");
+            expect(said).toBe(filed ? SALE.shutWindUpFiled : why === "good" ? FEES.windUpBarred : SALE.shutWindUp);
+            expect(root.textContent).not.toContain(SALE.howFullAside);
+          });
+          // The engine: the bill paid, only the authority may hold a sale.
+          const sell = () => x.g.act({ type: "sell_fd", fd: 1e12 }, "carrier");
+          expect(sell()).toMatchObject({ reason: "a fee is due: pay it first" });
+          expect(x.g.act({ type: "pay_fee", in: "fd" }, "carrier")).toEqual({ ok: true });
+          expect(sell()).toMatchObject({ reason: "only unlocked FD can be sold" });
+          expect(saleShut(x.w, x.c)).toBeNull();
+        }
+    } finally {
+      acct().auth = false;
+    }
+  });
+
+  it("no aside in the allowance while it is wound up, its odometer full", async () => {
+    try {
+      acct().auth = true;
+      const odo = x.w.cfg.token.exchange.allowance.rampMiles;
+      const was = { ...acct() };
+      for (const [winding, joke] of [[false, true], [true, false]] as const) {
+        if (winding) wind(false);
+        else at(x, "calm");
+        cashTo(5_000);
+        x.w.token.launchDay = today();
+        x.w.allowance!.odo[x.c.id] = odo * 50;
+        await withMiniDom(async (root) => {
+          draw(root, h("div", null, h(FdSale as never, { c: x.c })));
+          await settle();
+          expect(saleShut(x.w, x.c)).toBeNull();
+          expect(root.textContent.includes(SALE.howFullAside)).toBe(joke);
+        });
+      }
+      Object.assign(acct(), was);
+    } finally {
+      acct().auth = false;
+    }
+  });
+
+  it("the presses that wait for the restart stay shut through it, a fee due or not, each with the reason; the brokerage's don't", async () => {
+    const orders: [Action["type"], boolean][] = [["reposition_truck", true], ["book_load", true], ["buy_asset", true], ["offer_staff", true], ["sell_fd", false], ["park_truck", false], ["pay_fee", false], ["reserve_withdraw", false]];
+    for (const why of ["debts", "bar", "good"] as const) {
+      wind(false, why);
+      const words = why === "good" ? FEES.windUpBarred : FEES.waitWindUp;
+      for (const [type, shut] of orders) {
+        if (type === "park_truck" && why !== "debts") continue;
+        expect([why, type, feeShutFor(type)]).toEqual([why, type, shut ? words : null]);
+        expect(feeShutFor(type, "brokerage")).toBeNull();
+      }
+      await withMiniDom(async (root) => {
+        const t = await show(root, FeeShutLine);
+        expect(t).toContain(why === "good" ? FEES.windUpBarred : FEES.shutWindUpPaid);
+        expect(t).not.toContain("can be paid now");
+        draw(root, h("div", null, h(Btn as never, { act: "reposition_truck", help: "fees.see" }, "Run empty")));
+        await settle();
+        expect(refusedFor(byKey(root, "fees.see")[0]!)).toBe(words);
+        expect(saysWhy(byKey(root, "fees.see")[0]! as never)).toBe(true);
+        wind(true, why);
+        expect(feeShutFor("reposition_truck")).toBe(why === "good" ? FEES.windUpBarred : FEES.refusedWindUp);
+        // Only the fee holds these: the wind-up doesn't refuse them.
+        for (const type of why === "debts" ? (["set_staff_pay", "park_truck", "send_home", "transfer_capital"] as const) : (["transfer_capital"] as const)) {
+          expect([why, type, feeShutFor(type)]).toEqual([why, type, FEES.refusedWindFee]);
+          expect(feeRefusal("a fee is due: pay it first", type)).toBe(FEES.refusedWindFee);
+        }
+        expect(feeWordsGone(x.w, x.c, FEES.refusedWindFee)).toBe(false);
+        expect(feeRefusal("a fee is due: pay it first", "book_load")).toBe(why === "good" ? FEES.windUpBarred : FEES.refusedWindUp);
+        expect(await show(root, FeeShutLine)).toContain(why === "good" ? FEES.windUpBarred : FEES.shutWindUp);
+      });
+    }
+    // The engine refuses them with nothing due.
+    wind(false);
+    const truck = x.w.trucksByCompany.get(x.c.id)![0]!;
+    expect(x.g.act({ type: "reposition_truck", truckId: truck.id, hubId: "LAX" } as never, "carrier")).toEqual({ ok: false, reason: "the company is being wound up" });
+    at(x, "calm");
+    expect(feeShutFor("reposition_truck")).toBeNull();
+    await withMiniDom(async (root) => expect(await show(root, FeeShutLine)).toBe(""));
+    for (const s of [FEES.shutWindUp, FEES.shutWindUpPaid]) expect(s).toContain("the presses here that start work or buy anything wait for its restart.");
+  });
+
+  /** insolvency.blocksStandingOrders on or off in this world while `run` runs. */
+  const withBlock = async (on: boolean, run: () => void | Promise<void>): Promise<void> => {
+    const cfg = x.w.cfg;
+    const first = x.c.firstHandBidDay;
+    x.c.firstHandBidDay = 0; // its first load by hand done: the dispatcher's desk is open
+    x.w.cfg = { ...cfg, insolvency: { ...cfg.insolvency, blocksStandingOrders: on } } as EconomyConfig;
+    try {
+      await run();
+    } finally {
+      x.w.cfg = cfg;
+      x.c.firstHandBidDay = first;
+    }
+  };
+
+  it("the dispatcher's presses wait for the restart where the world's setting says so, with an invoice cashed and a Reserve deposit", async () => {
+    const orders = () => x.g.act({ type: "set_standing_orders", orders: [] }, "carrier");
+    for (const due of [true, false])
+      for (const on of [true, false])
+        await withBlock(on, async () => {
+          wind(due);
+          const words = due ? FEES.refusedWindUp : FEES.waitWindUp;
+          expect(feeShutFor("set_standing_orders")).toBe(on ? words : null);
+          expect(orders()).toEqual(on ? { ok: false, reason: "the company is being wound up" } : { ok: true });
+          for (const type of ["reserve_deposit", "cash_invoice"] as const) expect(feeShutFor(type)).toBe(words);
+          expect(depositReserve(x.w, x.c, 10)).toBe("the company is being wound up");
+          await withMiniDom(async (root) => {
+            S.tab = "fleet";
+            draw(root, h("div", null, h(DispatcherCard as never, null)));
+            await settle();
+            for (const key of ["desk.bidForMe", "desk.save", "desk.defaults", "desk.homeLess", "desk.homeMore"]) expect([key, refusedFor(byKey(root, key)[0]!)]).toEqual([key, on ? words : null]);
+            expect(saysWhy(byKey(root, "desk.bidForMe")[0]! as never)).toBe(on);
+            const styles = all(root).filter((e) => /^desk\.style/.test(e.getAttribute("data-help") ?? ""));
+            expect(styles.length).toBe(3);
+            for (const e of styles) expect(refusedFor(e)).toBe(on ? words : null);
+          });
+        });
+    // The brokerage's own orders stay its own, and nothing waits while it runs.
+    await withBlock(true, () => {
+      wind(false);
+      expect(feeShutFor("set_standing_orders", "brokerage")).toBeNull();
+      at(x, "calm");
+      expect(feeShutFor("set_standing_orders")).toBeNull();
+      expect(orders()).toEqual({ ok: true });
+    });
+  });
+
+  it("Needs you offers no press the engine refuses in a wind-up, and the rest stay", async () => {
+    const keys = () => needs().map((n) => n.key.split(":").slice(-2)[0]);
+    const kept = x.c.orders;
+    x.c.orders = [];
+    try {
+      await withBlock(true, () => {
+        at(x, "calm");
+        expect(needs().some((n) => n.button === DISPATCHER.letBid)).toBe(true);
+        for (const due of [false, true]) {
+          wind(due);
+          for (const n of needs()) if (n.order && n.company !== "brokerage") expect([n.key, feeShutFor(n.order, "carrier")]).toEqual([n.key, null]);
+          expect(needs().some((n) => n.button === DISPATCHER.letBid)).toBe(false);
+          expect(keys().filter((k) => ["idle", "wall", "driver", "dispatch"].includes(k!))).toEqual([]);
+          for (const a of attentionItems()) expect(["driver", "dispatch", "cure"].some((k) => a.key.startsWith(k))).toBe(false);
+        }
+      });
+      const w = x.w;
+      expect(windUpRefuses(w, x.c, "send_home")).toBe(true); // the fee
+      wind(false);
+      expect(windUpRefuses(w, x.c, "send_home")).toBe(false);
+      at(x, "stopped");
+      expect(windUpRefuses(w, x.c, "book_load")).toBe(false); // a stop's own words stand there
+    } finally {
+      x.c.orders = kept;
+    }
+  });
+
+  it("the two lists of orders are the engine's own", () => {
+    const src = readFileSync(new URL("../../../packages/engine/src/actions.ts", import.meta.url), "utf8");
+    const list = (name: string) => [...src.match(new RegExp(`const ${name} = new Set<[^(]*\\(\\[([^\\]]*)\\]`))![1]!.matchAll(/"(\w+)"/g)].map((q) => q[1]);
+    expect([...WIND_UP_SHUT]).toEqual(list("LIQUIDATING_BLOCKED"));
+    expect([...REVOKED_OPEN]).toEqual(list("ALLOWED_REVOKED"));
+  });
+
   it("a week that ends at the first midnight is said to fall due then", () => {
     wind(false);
     acct().liq = false;
@@ -1234,6 +1506,41 @@ describe("a company being wound up, not for unpaid fees", () => {
     expect(windUpLine(view())).toContain("The week that ends tonight still falls due at midnight. There are no weeks to pay ahead.");
     acct().next = today() + 9;
     expect(view().windTonight).toBe(false);
+  });
+});
+
+describe("a company in debt, once it is being wound up", () => {
+  it("reads no warning that it will be: not in Needs you, its notices, or on Money", async () => {
+    at(x, "calm");
+    cashTo(-6_000);
+    x.c.weeksInDebt = 4;
+    S.tab = "money";
+    try {
+      x.w.ledger.post(x.w.t, "faucet:test", reserveAccount(x.c.id), 300, "test:reserve");
+      expect(reserveNeed(x.w, x.c)?.key).toBe("reserve:count");
+      expect(needs().some((n) => /weeks-in-debt count is running/.test(n.text))).toBe(true);
+      const said = () => [...attentionItems(), ...needs()].filter((n) => n.key.includes("debt:"));
+      expect(said().length).toBeGreaterThanOrEqual(2);
+      await withMiniDom(async (root) => {
+        expect(await show(root, Money)).toContain(GUIDE_LABEL.debt);
+        x.c.liquidatingSince = Math.floor(x.w.t / x.w.cfg.time.gameMinutesPerDay);
+        expect(said()).toEqual([]);
+        expect(attentionItems().some((n) => n.key === "cash")).toBe(false);
+        // Nor of a count running, with cash under zero and FD in the Reserve.
+        expect(needs().filter((n) => /weeks-in-debt|weekly check|Reserve covers/.test(n.text))).toEqual([]);
+        expect(reserveDebtLine(x.w, x.c)).toBeNull();
+        expect(reserveNeed(x.w, x.c)).toBeNull();
+        const t = await show(root, Money);
+        expect(t).not.toContain(GUIDE_LABEL.debt);
+        expect(t).not.toMatch(/weekly checks/);
+      });
+      expect(dueMilestone(x.w, x.c, () => false)?.m.key).not.toBe("debt");
+    } finally {
+      x.w.ledger.post(x.w.t, reserveAccount(x.c.id), "sink:test", x.w.ledger.balance(reserveAccount(x.c.id)), "test:reserve");
+      x.c.liquidatingSince = null;
+      x.c.weeksInDebt = 0;
+      cashTo(5_000);
+    }
   });
 });
 
@@ -1250,7 +1557,7 @@ describe("What now? while a company is wound up", () => {
       let step = nextAction(x.w.cfg, x.w, x.c);
       expect(step).toEqual({ rule: 0, kind: "liquidating", restartDay: null });
       expect(whatNowWords()!.reason).toBe(NOW.liquidatingBarred);
-      expect(NOW.liquidatingBarred).not.toMatch(/You start again/);
+      expect(NOW.liquidatingBarred).not.toMatch(/You start again|being sold/);
       a.barredUntil = today + 90;
       step = nextAction(x.w.cfg, x.w, x.c);
       expect(step).toEqual({ rule: 0, kind: "liquidating", restartDay: today + 90 });
@@ -1327,7 +1634,7 @@ describe("the action first", () => {
     // Money is open here (a new company's first load keeps its other pages shut).
     S.tab = "money";
     await withMiniDom(async (root) => {
-      await show(root, FeeNotice);
+      expect(await show(root, FeeNotice)).toContain(FEES.shortNow(fdPay(draws().lacksFd)));
       expect(byKey(root, "fees.payWeek").length).toBe(0);
       const go = byKey(root, "fees.raise")[0]!;
       expect(go.textContent).toBe(FEES.bringMoney);
@@ -1337,6 +1644,61 @@ describe("the action first", () => {
       expect(feesPageOpen()).toBe(true);
       expect(await show(root, FeesPage)).toContain(FEES.fromHead);
     });
+  });
+
+  it("a bill close ahead, the cash short and nothing to bring in: what a delivered load pays, and Find a load opens Loads", async () => {
+    const b = x.g.brokerage!;
+    const wallet = x.c.usd.wallet;
+    at(x, "dueSoon");
+    cashTo(20);
+    cashTo(0, b);
+    x.c.usd.wallet = 0;
+    const exits = x.c.unstaking;
+    x.c.unstaking = [];
+    S.tab = "fleet";
+    try {
+      expect(moneySources(x.w, x.c)).toEqual([]);
+      const pod = paidOnDelivery(x.w, x.c);
+      const line = FEES.shortNow(fdPay(draws().lacksFd), FEES.haulPays(x.w.cfg.token.payment.enabled ? (pod?.share ?? 0) : 1, x.w.cfg.token.payment.cashNow.enabled));
+      await withMiniDom(async (root) => {
+        const t = await show(root, FeeNotice);
+        expect(t).toContain(line);
+        expect(t).not.toContain("bring money in");
+        expect(byKey(root, "fees.raise").length).toBe(0);
+        expect(refusedFor(byKey(root, "fees.payWeek")[0]!)).toContain("Not enough FD");
+        expect(byKey(root, "fees.load")[0]!.textContent).toBe(FEES.findLoad);
+        // A laptop's band has room for the Fees page's button too; a phone's holds two.
+        expect(byKey(root, "fees.see").length).toBe(1);
+        expect(faults(root)).toEqual([]);
+        const media = window.matchMedia;
+        window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+        try {
+          await show(root, FeeNotice);
+          expect(byKey(root, "fees.see").length).toBe(0);
+          expect(byKey(root, "fees.load").length).toBe(1);
+        } finally {
+          window.matchMedia = media;
+        }
+        await show(root, FeeNotice);
+        press(byKey(root, "fees.load")[0]!);
+        await settle();
+        expect(S.tab).toBe("loads");
+        cashTo(4_000, b);
+        await show(root, FeeNotice);
+        expect(byKey(root, "fees.load").length).toBe(0);
+        cashTo(5_000);
+        await show(root, FeeNotice);
+        expect(byKey(root, "fees.load").length).toBe(0);
+      });
+      const less = "less the trip's costs and, on a leased truck, the lessor's part.";
+      expect(FEES.haulPays(1, true)).toBe(`A load delivered before then helps: it pays into the company's cash, ${less}`);
+      expect(FEES.haulPays(0, true)).toBe(`A load delivered before then helps: it pays into the company's cash through its invoice, ${less} An invoice can often be cashed the same day for a fee.`);
+      expect(FEES.haulPays(0.5, false)).toBe(`A load helps if its pay lands before then: it pays into the company's cash at once or through its invoice, ${less}`);
+      expect(line).not.toContain("still time");
+    } finally {
+      x.c.unstaking = exits;
+      x.c.usd.wallet = wallet;
+    }
   });
 
   it("a dimmed fee button says why on a press; an open one doesn't", async () => {

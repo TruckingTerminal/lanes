@@ -6,6 +6,7 @@ import { perFd } from "../copy-sale.js";
 import { cls, hhmm, pct, weekdayDate } from "../format.js";
 import { backPay, backWait, backWith, billCovered, billPay, brokerageAt, brokerHold, cantPay, closureTakes, coverWords, fdc, fdLater, fdPay, feeIsShut, feeRules, feeShutWords, feeView, fromCash, heldForBack, launchEnds, leaseDepositOn, leftWords, moneySources, needsMoney, noticeState, oldSafetyDays, ownsPlaces, PAY, payWays, pctOf, prepayPrice, setFeeRefusedHook, stakingOn, usdc, waitWords, windingHolds, windWords, type BrokerageAt, type FeeView, type NoticeState, type PayPlan, type Source, type SourceKey } from "../feeview.js";
 import { help, type HelpKey } from "../helplines.js";
+import { paidOnDelivery } from "../figures.js";
 import { bumpData, isPhone, onWorldReset, order, pushKeyed, S, setTab, toast, useData, type Session } from "../state.js";
 import type { Tab } from "../tabs.js";
 import { BackButton } from "./Back.js";
@@ -117,7 +118,10 @@ function payLabel(w: World, usd: number, fd: number, f: (usd: string, fd: string
   return ways.length === 1 && ways[0] === "usd" && fUsd ? fUsd(usdc(usd)) : f(usdc(usd), fdPay(fd));
 }
 
-/** The brokerage that starts again once a wind-up's bill is paid: none with no brokerage, or with that one wound up too. */
+/** The brokerage whose cash pays a bill in a wind-up before the wallet does; null where it may pay none, or has none to pay with. */
+const broPays = (v: FeeView): string | null => (v.funds && v.funds.fd >= 0.005 && payWays(S.game!.w).includes("fd") ? v.funds.name : null);
+
+/** The brokerage whose stop for the fee ends once a wind-up's bill is paid: none with no brokerage, or with that one wound up too. */
 const startsAgain = (v: FeeView): string | null => (v.funds && v.funds.brokerageId !== null && brokerageAt(S.game!.w, v.carrier)?.hold !== "windUp" ? v.funds.name : null);
 
 /**
@@ -198,7 +202,7 @@ function weekOpen(v: FeeView, pay: "fd" | "usd"): boolean {
 
 /**
  * The buttons a state offers, the main one first. A bill close ahead with the cash short of it: the places money can come
- * from, while there is one, and a week ahead only where it can be paid; none ahead where the token's launch ends it before
+ * from, while there is one, and a week ahead only where it can be paid, or with no such place the door to Loads (on a phone in the Fees page's place); none ahead where the token's launch ends it before
  * the bill (FeeView.launch). The band of a stop or a closing opens its sheet for the rest ("More"); the sheet and the other
  * bands open the Fees page.
  */
@@ -217,7 +221,13 @@ function PayButtons({ v, sheet = false }: { v: FeeView; sheet?: boolean }): JSX.
           {FEES.bringMoney}
         </Btn>,
       );
-    if (!v.launch && v.room >= 1 && (!raise || weekOpen(v, pay))) out.push(<PayWeek key="week" v={v} pay={pay} primary={!raise} />);
+    if (!v.launch && v.room >= 1 && (!raise || weekOpen(v, pay))) out.push(<PayWeek key="week" v={v} pay={pay} primary={!raise && !mustHaul(v)} />);
+    if (mustHaul(v))
+      out.push(
+        <Btn key="load" primary sm={!sheet} help="fees.load" onClick={openLoads}>
+          {FEES.findLoad}
+        </Btn>,
+      );
   } else if (v.state === "closed" && v.comeback?.now) {
     // The way back asks once, on the Fees page, with the whole price and how it is paid (Fees.tsx Unpaid).
     const b = v.comeback;
@@ -243,11 +253,12 @@ function PayButtons({ v, sheet = false }: { v: FeeView; sheet?: boolean }): JSX.
   }
   if (!sheet && (v.state === "stopped" || v.state === "closed"))
     out.push(
-      <Btn key="more" sm ghost help="fees.more" onClick={() => openFeeSheet(v.state === "closed" ? "closed" : "stopped")}>
+      <Btn key="more" sm ghost help={v.windUp ? "fees.moreWind" : "fees.more"} onClick={() => openFeeSheet(v.state === "closed" ? "closed" : "stopped")}>
         {FEES.more}
       </Btn>,
     );
-  else
+  // Beside a bill with nothing to bring in, a phone's band holds two presses: the Fees page's is left out there.
+  else if (!(mustHaul(v) && out.length > 1 && isPhoneNow()))
     out.push(
       <Btn
         key="see"
@@ -321,16 +332,33 @@ export function closedForfeitLine(v: FeeView): string | null {
   return FEES.closedForfeit(cashSaid(v), windingHolds(w, v.carrier).trucks, v.comeback === null, ...forfeitShares());
 }
 
+/** A bill close ahead that the cash is short of, with no place to bring money in from: it comes from hauling. */
+const mustHaul = (v: FeeView): boolean => needsMoney(v) && moneySources(S.game!.w, v.carrier).length === 0;
+/** How much the cash is short of a bill close ahead, what that stops, and where the money comes from: a place to bring it in from, or a delivered load. */
+export function shortLine(v: FeeView): string {
+  const w = S.game!.w;
+  const pay = w.cfg.token.payment;
+  return FEES.shortNow(fdPay(v.lacksFd), mustHaul(v) ? FEES.haulPays(pay.enabled ? (paidOnDelivery(w, v.carrier)?.share ?? 0) : 1, pay.cashNow.enabled) : null);
+}
+
+/** Loads, from the notice: leaves the Fees page. */
+function openLoads(): void {
+  feesFrom = null;
+  if (isPhoneNow()) S.sheet = "full";
+  setTab("loads");
+  bumpData();
+}
+
 /** Some credit is held, less than the bill that is coming. */
 export const creditHeld = (v: FeeView): boolean => (v.credit?.usd ?? 0) > 0.005;
 
 /**
- * Wound up with a bill due: what is due and what pays it, that paying starts the brokerage again, what waits if it is left
+ * Wound up with a bill due: what is due and what pays it, that paying ends the fee's stop on the brokerage, what waits if it is left
  * (nothing, barred for good: it never restarts), and whether a bill still comes.
  */
 export function windUpLines(v: FeeView): { due: string; starts: string | null; left: string; next: string } {
   const bro = startsAgain(v);
-  const pays = v.funds && v.funds.brokerageId !== null && v.funds.held === null && payWays(S.game!.w).includes("fd") ? v.funds.name : null;
+  const pays = broPays(v);
   return { due: FEES.windUpDue(usdc(v.next?.usd ?? 0), pays), starts: bro ? FEES.windUpStarts(bro) : null, left: v.barred ? FEES.windUpBarred : FEES.windUpLeft, next: windNextLine(v) };
 }
 /** Whether a weekly bill still falls due in the wind-up. */
@@ -377,7 +405,7 @@ export function noticeWords(v: FeeView, name: string): { head: string; lines: st
     if (takes && v.draw) {
       // Credit held in FD ends first: the bill's figures leave it out.
       const ends = v.launch && creditHeld(v) ? ` ${FEES.dueCreditEnds}` : "";
-      return { head, lines: [`${FEES.comingCash(usdc(v.draw.usd), when, left)}${ends} ${takes} ${!billCovered(v) ? FEES.shortNow(fdPay(v.lacksFd)) : launch ? FEES.coveredLaunch : FEES.coveredNow}`, ...more(v)] };
+      return { head, lines: [`${FEES.comingCash(usdc(v.draw.usd), when, left)}${ends} ${takes} ${!billCovered(v) ? shortLine(v) : launch ? FEES.coveredLaunch : FEES.coveredNow}`, ...more(v)] };
     }
     if (launch) {
       return { head, lines: [`${FEES.comingLaunch(usdc(n.usd), fdLater(v, n.fd), when, left, launch)} ${FEES.launchStop}`] };
@@ -814,8 +842,8 @@ function WindFrom({ u, usd, id }: { u: NonNullable<FeeView["funds"]>; usd: numbe
             </span>
           </li>
         ) : null}
-        {bro && u.callBackFd >= 0.5 ? (
-          <li class="small muted">{FEES.windFromKept(fdc(u.callBackFd))}</li>
+        {bro && u.keptFd >= 0.5 ? (
+          <li class="small muted">{FEES.windFromKept(fdc(u.keptFd))}</li>
         ) : null}
         <li class="row feefromrow">
           <span class="grow small">
@@ -850,7 +878,7 @@ onWorldReset(() => {
 /** How a bill is paid, beside one still to come: with the token's launch first, what that ends; else by credit and cash, or by a press. */
 export const payWords = (v: FeeView): string => launchLine(v) ?? (fromCash(v) ? FEES.paidCash : FEES.paidHow);
 
-const feedWindUp = (v: FeeView): string => FEES.feedWindUp(usdc(v.next?.usd ?? 0), v.funds && v.funds.brokerageId !== null && v.funds.held === null && payWays(S.game!.w).includes("fd") ? v.funds.name : null);
+const feedWindUp = (v: FeeView): string => FEES.feedWindUp(usdc(v.next?.usd ?? 0), broPays(v));
 
 /** The feed's line for a change into `now` from `was` (null at a world's first look); null: nothing to say. */
 function feedLine(v: FeeView | null, was: NoticeState | null, now: NoticeState): { text: string; cls: string } | null {
@@ -943,10 +971,10 @@ setFeeRefusedHook(
     const c = feeCompany();
     return Boolean(g && c && noticeState(g.w, c) === "closed");
   },
-  () => {
+  (type) => {
     const g = S.game;
     const c = feeCompany();
-    return g && c ? waitWords(g.w, c) : null;
+    return g && c ? waitWords(g.w, c, type) : null;
   },
   (reason) => {
     const g = S.game;
@@ -970,14 +998,15 @@ setFeeShutHook((type, as) => {
   const c = actingCompany(as);
   if (!g || !c) return null;
   const s = noticeState(g.w, c);
-  return s === "stopped" || s === "closed" ? feeShutWords(g.w, c, type) : null;
+  return s === "stopped" || s === "closed" || (s === "calm" && c.liquidatingSince !== null) ? feeShutWords(g.w, c, type) : null;
 });
 
 /**
  * At the head of a screen while the fees stop the company in view (Rack.tsx): one line saying its presses that start work
  * or spend money are shut, each with the reason a press would get, and the door to the Fees page at the part that
  * matters. On the brokerage's screens (`broker`) it says where the brokerage stands too: stopped with its carrier, or
- * wound up with it (sheetMore's brokerage line). Nothing while it runs, or with the fees off.
+ * wound up with it (sheetMore's brokerage line). While the company is wound up, not for unpaid fees, it stands on the
+ * carrier's screens with nothing due too. Nothing while it runs, or with the fees off.
  */
 export function FeeShutLine({ broker = false }: { broker?: boolean }): JSX.Element | null {
   useData();
@@ -985,15 +1014,17 @@ export function FeeShutLine({ broker = false }: { broker?: boolean }): JSX.Eleme
   const c = g?.player ?? null;
   if (!g || !c) return null;
   const s = noticeState(g.w, c);
-  if (s !== "stopped" && s !== "closed") return null;
-  const v = feeView(g.w, c);
+  const v = s === "none" ? null : feeView(g.w, c);
+  // Wound up with nothing due: the carrier's own presses still wait for its restart; the brokerage's don't.
+  const wind = v?.windUp === true && s !== "stopped" && c.role !== "broker" && !broker;
+  if (s !== "stopped" && s !== "closed" && !wind) return null;
   const bro = broker && v ? brokerageAt(g.w, v.carrier) : null;
   const broLine = !bro || !v || v.windUp ? null : brokerLine(v, bro);
   return (
-    <div class={cls("feeshut", `fee-${s}`)} role="note">
+    <div class={cls("feeshut", wind ? "fee-stopped" : `fee-${s}`)} role="note">
       <p class="small grow">
         {v && broker ? <b class="feehead">{noticeWords(v, v.carrier.name).head} </b> : null}
-        {s === "closed" ? FEES.shutClosed : c.role === "broker" ? FEES.shutBroker : v?.windUp ? (v.barred ? FEES.windUpBarred : FEES.shutWindUp) : FEES.shutStopped}
+        {s === "closed" ? FEES.shutClosed : c.role === "broker" ? FEES.shutBroker : v?.windUp ? (v.barred ? FEES.windUpBarred : wind ? FEES.shutWindUpPaid : FEES.shutWindUp) : FEES.shutStopped}
         {broLine ? ` ${broLine}` : ""}
       </p>
       <Btn sm help="fees.see" onClick={() => openFees(v ? partFor(v) : undefined)}>

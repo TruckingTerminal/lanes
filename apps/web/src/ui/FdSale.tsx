@@ -125,7 +125,7 @@ export function FileAuthority({ c }: { c: Company }): JSX.Element | null {
   );
 }
 
-/** `plain`: no aside, with the sale under it shut. The allowance: what sells at the normal fee today, what waits for the authority, and how loaded miles earn it. */
+/** `plain`: no aside, with the sale under it shut or the company being wound up. The allowance: what sells at the normal fee today, what waits for the authority, and how loaded miles earn it. */
 function AllowanceBox({ c, filed, plain }: { c: Company; filed: boolean; plain: boolean }): JSX.Element | null {
   const w = S.game!.w;
   const a = allowance(w, c);
@@ -198,7 +198,7 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
   const file = mustFile(w, c);
   const shut = saleShut(w, c);
   const held = cashOutsHeld(w, c);
-  const shutWords = shut === null ? null : { stopped: file ? SALE.shutStoppedUnfiled : SALE.shutStopped, windUp: SALE.shutWindUp, barred: FEES.windUpBarred, closed: SALE.shutClosed }[shut];
+  const shutWords = shut === null ? null : { stopped: file ? SALE.shutStoppedUnfiled : SALE.shutStopped, windUp: file ? SALE.shutWindUp : SALE.shutWindUpFiled, barred: file ? FEES.windUpBarred : SALE.shutWindUpFiled, closed: SALE.shutClosed }[shut];
   const dflt = a && a.fd >= 100 && have >= 100 ? Math.max(100, Math.floor(Math.min(have, a.fd))) : Math.max(100, Math.floor(have / 2));
   const amount = typed === null ? dflt : Number(typed);
   const sell = () => {
@@ -208,7 +208,7 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
   return (
     <>
       <FeeFileLine c={c} />
-      <AllowanceBox c={c} filed={!file} plain={shut !== null || have < 100} />
+      <AllowanceBox c={c} filed={!file} plain={shut !== null || have < 100 || feeView(w, c)?.windUp === true} />
       <div class="row">
         <input type="number" id="sell-fd" min="100" step="100" value={typed ?? String(dflt)} aria-label="FD to withdraw" onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} {...help(a ? "sale.field" : "money.sellField")} />
         <Btn disabled={have < 100 || shut !== null} shut={shutWords} help={file ? "sale.sellUnfiled" : "money.sellFd"} onClick={sell}>
