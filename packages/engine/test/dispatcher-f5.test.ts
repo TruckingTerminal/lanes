@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, LEVERS_BEFORE_2026_12_26, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, PLACE_ROUTES_MAX, placeRoute, ROAD_ROUTES_MAX } from "@lanes/data";
 import {
   addTruck,
@@ -331,7 +331,9 @@ describe("item 5: the stored log is bounded for every company", () => {
 
   it("logPerTruck is 40 in the base beside logCap; a company keeps min(logCap, 40 × its trucks), the oldest dropped first", () => {
     expect(LIVE.dispatcher.limits.logPerTruck).toBe(40);
-    const w = world(cfgWith({ enabled: true }));
+    // The levers before 2026-12-26: the log's cap is read on five trucks, and with the fees on a company that hasn't filed runs three.
+    const before = (limits: Limits) => applyLevers(cfgWith(limits), LEVERS_BEFORE_2026_12_26);
+    const w = world(before({ enabled: true }));
     const { c, truck } = carrier(w, "Log Freight", true, []);
     expect(logCapOf(w, c)).toBe(40);
     for (let i = 0; i < 50; i++) logDispatch(w, c, entry(w.t + i, truck.id));
@@ -340,7 +342,7 @@ describe("item 5: the stored log is bounded for every company", () => {
     expect(list[0]!.t).toBe(w.t + 10);
     for (let i = 0; i < 4; i++) addTruck(w, c, "owned", "workhorse", "van");
     expect(logCapOf(w, c)).toBe(200);
-    w.cfg = cfgWith({ enabled: true, logCap: 120 });
+    w.cfg = before({ enabled: true, logCap: 120 });
     expect(logCapOf(w, c)).toBe(120);
     // A config without the key keeps only logCap.
     const { logPerTruck: _, ...older } = w.cfg.dispatcher.limits;

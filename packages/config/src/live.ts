@@ -28,6 +28,13 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "token.circular.enabled": true,
   "token.circular.taxBurnShare": 1,
   "token.circular.reserveFactor.exponent": 2,
+  // The company fees (2026-12-26, ruleset 0.32.0-phase0.59; Jeff: "every company should be paying"): the authority
+  // filing and the weekly fee of a person's company (token.fees), the allowance on FD sold, with the charge on what is
+  // sold beyond it paid to people's carriers by the loaded mile (token.exchange.allowance), and the team's share of the
+  // supply held by the Reserve, with nothing vesting (token.circular.teamToReserve).
+  "token.fees.enabled": true,
+  "token.exchange.allowance.enabled": true,
+  "token.circular.teamToReserve": true,
   // The week-one boom (2026-11-04, studio/reviews/economy-boom.md; Jeff: "fix them all now"): the reserve's lift on NPC
   // rates tops out at 0.8 instead of 2, so the beta doesn't open at genesis rates. It binds only while the reserve is
   // within ~11% of genesis (the first 60–90 days); what it holds back stays in the reserve and pays later.
@@ -610,11 +617,21 @@ export const LEVERS_BEFORE_2026_12_25: Record<string, unknown> = {
 };
 
 /**
+ * 3 levers the live set first took on 2026-12-26, each at its value before that day, the base config's: the company fees,
+ * the allowance on FD sold and the team's share held by the Reserve.
+ */
+export const LEVERS_BEFORE_2026_12_26: Record<string, unknown> = {
+  "token.fees.enabled": false,
+  "token.exchange.allowance.enabled": false,
+  "token.circular.teamToReserve": false,
+};
+
+/**
  * A world of the game's companies, as the live levers ran before the world of people's companies (2026-12-23): each lever
  * that switch set, at its value before it (the population dial on, population.humansOnly, freight.workingTrucks,
  * freight.followTrucks and freight.openMap off at their base sizes, the dispatcher's cash floor, leg cash and backhaul rule
- * off, the owner's draw in a team as before), and the levers the live set took on 2026-12-25 at their values before that
- * day (LEVERS_BEFORE_2026_12_25). Applied over the live levers it gives the rules exactly as they were, for the tests and
+ * off, the owner's draw in a team as before), and the levers the live set took on 2026-12-25 and on 2026-12-26 at their
+ * values before those days (LEVERS_BEFORE_2026_12_25, LEVERS_BEFORE_2026_12_26). Applied over the live levers it gives the rules exactly as they were, for the tests and
  * the sim tools of a world of rule bots spread over every hub (the engine's game-run-world.ts, the page's gamerun.ts, the
  * sim's `bots` profile). No world the page runs reads it.
  */
@@ -641,6 +658,7 @@ export const GAME_RUN_LEVERS: Record<string, unknown> = {
   "dispatcher.backhaul.waitWeight": 1,
   "labor.owner.drawOwnShare.enabled": false,
   ...LEVERS_BEFORE_2026_12_25,
+  ...LEVERS_BEFORE_2026_12_26,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */

@@ -20,6 +20,7 @@ import {
   type Company,
   type World,
 } from "@lanes/engine";
+import { liveBefore20261226 } from "./live-before-2026-12-26.js";
 
 /** Pro (token.pro; pro.ts): the trial once per account, paid with the weekly fee, the lapse, and the test world's switch. */
 const LIVE = withLiveLevers();
@@ -190,7 +191,7 @@ describe("the state", () => {
   });
 
   it("switched on over a world that has run: no company is Pro until it pays; companies formed from then on have a trial", () => {
-    const w = world(LIVE);
+    const w = world(liveBefore20261226()); // no fee week ran before the switch
     const old = person(w, "a");
     w.t = 40 * DAY;
     const on = decodeWorld(encodeWorld(w), { cfg: ON, net: w.net, feeds: w.feeds }).w;

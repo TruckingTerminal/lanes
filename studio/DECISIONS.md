@@ -1,5 +1,22 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-26 — the company fees are on in the test page's worlds, ruleset 0.32.0-phase0.59 (the owner's word of
+  2026-12-22 for the test world, "Yes let's do it"; the live game page is not changed). The live levers take three:
+  token.fees (a person's carrier pays $5 for each real week, 28 game days, from its first, and $0.50 for each truck
+  over three; a bill is taken from credit, then from the company's cash, at the week's end; unpaid, the company and its
+  brokerage stop, and with two weeks unpaid it is closed and what it holds is forfeited, half burned and half to the
+  haulers' pot; filing its authority costs $25, with 5% a real month from its first day, and until it files it runs at
+  most three trucks and sells no FD; weeks may be paid ahead, 5% off from four), token.exchange.allowance (FD sold
+  beyond what a company's loaded miles allow pays at least 90%, and the part of that above the normal fee goes to
+  people's carriers by the loaded mile; miles hauled before the token's launch add nothing to the allowance) and
+  token.circular.teamToReserve (the team's 15% of the supply is the Reserve's, 75% in all, and nothing vests). No real
+  money moves: a fee is paid in FD at the day's price, half burned and half held by the studio, never sold, or from the
+  wallet's play dollars. Pro stays off. A world of the game's companies keeps the three off
+  (LEVERS_BEFORE_2026_12_26) and its ten-day digest is unchanged; the live profile's changes with the Reserve's opening
+  share. Measured, a simulation result: with the team's share in the Reserve a world of the game's companies read the
+  same to the day until its Reserve had paid out 63.4M FD, the point where the rate factor starts to fall without it;
+  with it the factor holds until 79.2M FD. A one-player test world pays out a small part of that in a season. Every
+  size here is the owner's to change. A person's test world starts again on the new ruleset.
 - 2026-12-26 — a carrier being wound up for its debts or with its authority revoked buys no Pro, with a fee or alone:
   like a filing, it waits for the restart (producer's pick; the owner may change it). A carrier barred for good has no
   restart: it files no authority, buys no Pro and is sold no weeks ahead, since no bill would draw them, and

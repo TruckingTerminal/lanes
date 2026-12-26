@@ -70,6 +70,11 @@ export function genesisShares(k: CircularConfig): { reserve: number; pool: numbe
 }
 export const RESERVE_ACCOUNT = "reserve";
 const ALLOCATION_OF: Record<string, string> = { "faucet:airdrop": "alloc:airdrop", "faucet:launch_liquidity": "alloc:pool", "faucet:auction": "alloc:treasury" };
+/**
+ * FD the game itself holds outside the reserve and the genesis allocations: the studio's part of a fee paid in FD and
+ * Pro paid in FD (fees.ts FEES_HELD), and the haulers' pot (allowance.ts HAUL_POT).
+ */
+const HELD_ACCOUNTS = ["studio:fees", "pot:haul"] as const;
 export const CIRCULAR_BURNS = new Set(["sink:season_close", "sink:buyback", "sink:exchange_fee", "sink:airdrop_forfeit", "sink:unstake_haircut", "sink:profit_tax_burn", "sink:asset_burn", "sink:lock_slash", "sink:expedite", "sink:trade_burn"]);
 
 export class Ledger {
@@ -310,6 +315,13 @@ export class Ledger {
     return c / 100;
   }
 
+  /** FD the game itself holds outside the reserve and the genesis allocations (HELD_ACCOUNTS): neither supply nor burned. */
+  held(): number {
+    let c = 0;
+    for (const acct of HELD_ACCOUNTS) c += this.balances.get(acct) ?? 0;
+    return c / 100;
+  }
+
   /** FD destroyed for good: the burn sinks' balances. */
   burned(): number {
     let c = 0;
@@ -317,7 +329,7 @@ export class Ledger {
     return c / 100;
   }
 
-  /** Circular mode: the cap, minted once at genesis; supply + reserve + allocated + burned adds up to it. */
+  /** Circular mode: the cap, minted once at genesis; supply + reserve + allocated + burned + held adds up to it. */
   minted(): number {
     return this.mintedCents / 100;
   }

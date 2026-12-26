@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, gameRunConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, COMMODITIES, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -103,6 +103,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { detachTruck, seatDriver } from "../src/world.js";
+import { liveBefore20261226 } from "./live-before-2026-12-26.js";
 
 /**
  * The fees (token.fees; fees.ts): free to start, the authority fee with interest at the first cash-out, the weekly fee
@@ -111,7 +112,9 @@ import { detachTruck, seatDriver } from "../src/world.js";
  */
 const LIVE = withLiveLevers();
 const net = buildNetwork(hubs, LIVE);
-/** As shipped once switched on: a bill falling due is taken from the cash (dueFromCash). */
+/** The fees switched off, and the allowance with them, everything else live. */
+const OFF = applyLevers(LIVE, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false });
+/** As shipped, the fees on: a bill falling due is taken from the cash (dueFromCash). */
 const CASH = applyLevers(LIVE, { "token.fees.enabled": true });
 /** Bills paid by the order only (dueFromCash off): the stop as the tests below reach it, with cash in hand. */
 const ON = applyLevers(CASH, { "token.fees.dueFromCash": false });
@@ -194,10 +197,10 @@ function liquidated(cfg: EconomyConfig, freePath = true) {
 }
 
 describe("the switch", () => {
-  it("is off in the base config and the live levers, with the owner's values under it", () => {
-    for (const cfg of [economyConfig, LIVE]) {
+  it("is off in the base config and on in the live levers, off under the levers before 2026-12-26 and in a game-run world, with the owner's values under it", () => {
+    for (const [cfg, enabled] of [[economyConfig, false], [LIVE, true], [liveBefore20261226(), false], [gameRunConfig(), false]] as const) {
       expect(cfg.token.fees).toEqual({
-        enabled: false, authorityUsd: 25, interestPctMonth: 5, monthDays: 120, weekUsd: 5, weekDays: 28, includedTrucks: 3, extraTruckUsd: 0.5,
+        enabled, authorityUsd: 25, interestPctMonth: 5, monthDays: 120, weekUsd: 5, weekDays: 28, includedTrucks: 3, extraTruckUsd: 0.5,
         liquidateAfterWeeks: 2, payIn: "fd", burnShare: 0.5, forfeitBurnShare: 0.5, repostContracts: true,
         prepay: { enabled: true, discountPct: 5, discountFromWeeks: 4, maxWeeks: 12 }, cashOutFeePct: 0, comebackUsd: 0,
         dueFromCash: true, shutAuctionGraceDays: 28, launchEndsBetaPaid: true,
@@ -206,7 +209,7 @@ describe("the switch", () => {
   });
 
   it("off: a populated world's days write nothing for the fees, and no company is limited, stopped or held", () => {
-    const w = createWorld({ cfg: LIVE, net, feeds: neutralFeeds, seed: 5 });
+    const w = createWorld({ cfg: OFF, net, feeds: neutralFeeds, seed: 5 });
     populate(w, { freeOwnerOperators: 20, fleets: 3, brokers: 3 });
     const { c } = carrier(w, "Alder");
     for (let h = 0; h < 30 * 24; h++) stepHour(w, ruleBotHook);
@@ -598,7 +601,7 @@ describe("the page's further reads", () => {
     b.partnerId = c.id;
     const bot = formCompany(w, { name: "Saltbush", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: true });
     expect([feeFiler(w, c), feeFiler(w, b), feeFiler(w, bot)]).toEqual([c, c, null]);
-    expect(feeFiler(world(LIVE), c)).toBe(null);
+    expect(feeFiler(world(OFF), c)).toBe(null);
   });
 
   it("the room left to pay ahead: twelve weeks of today's bill less the credit held", () => {
@@ -622,7 +625,7 @@ describe("the page's further reads", () => {
     expect(l).toMatchObject({ truckId: owned.id, kind: "fireSale", feeClosure: true, startAskFd: l!.askFd });
     w.listings[l!.listingId - 1]!.askFd -= 100; // a week's drop
     expect(lotListings(w)[0]!.startAskFd).toBe(l!.askFd);
-    const off = world(LIVE);
+    const off = world(OFF);
     const { c: o } = carrier(off, "Vetch");
     const t = van(off, o);
     expect(typeof listTruck(off, o.id, t, 50_000, 30_000, 1_000)).toBe("object");
@@ -670,7 +673,7 @@ describe("the page's further reads", () => {
     expect(feeCloseNow(w, c)).toBe(null);
     expect([c.liquidatingSince, c.authority.status, feeState(w, c), feeRecord(w, c)!.owed.length]).toEqual([10, "revoked", "liquidated", 2]);
     expect(feeCloseNow(w, c)).toBe("this company pays no fees");
-    expect(feeCloseNow(world(LIVE), c)).toBe("there are no fees");
+    expect(feeCloseNow(world(OFF), c)).toBe("there are no fees");
   });
 });
 
@@ -923,6 +926,42 @@ describe("liquidation for fees", () => {
   });
 });
 
+describe("the capped supply with the fees", () => {
+  /** The parts of the cap (ledger.ts minted), in cents. */
+  const parts = (w: World) => Math.round((w.ledger.supply() + w.ledger.reserve() + w.ledger.allocated() + w.ledger.burned() + w.ledger.held()) * 100);
+  const cap = (w: World) => Math.round(w.ledger.minted() * 100);
+
+  it("a fee paid in FD and a forfeit to the haul pot: supply, reserve, allocations, burned and held add up to the cap, to the cent", () => {
+    const w = world(ON);
+    const { c } = carrier(w, "Larch", true);
+    const { c: payer } = carrier(w, "Maple");
+    expect(cap(w)).toBeGreaterThan(0);
+    expect([w.ledger.held(), parts(w)]).toEqual([0, cap(w)]);
+    endDays(w, 0, 27);
+    expect(pay(w, payer)).toEqual({ ok: true });
+    expect(w.ledger.held()).toBe(w.ledger.balance(FEES_HELD));
+    expect(w.ledger.held()).toBeCloseTo(feeFdFor(w, 5) / 2, 2);
+    expect(parts(w)).toBe(cap(w));
+    // The other carrier never pays: closed at day 55, its FD goes half to the burn and half to the pot at the shut.
+    endDays(w, 28, 55);
+    expect(pay(w, payer)).toEqual({ ok: true });
+    endDays(w, 56, 56 + w.cfg.insolvency.restartAfterDays);
+    expect(feeRecord(w, c)!.shut).toBe(true);
+    expect(w.ledger.balance(HAUL_POT)).toBeGreaterThan(100_000);
+    expect(w.ledger.held()).toBeCloseTo(w.ledger.balance(FEES_HELD) + w.ledger.balance(HAUL_POT), 6);
+    expect(parts(w)).toBe(cap(w));
+    w.ledger.assertBalanced();
+  });
+
+  it("with the fees off nothing is held, and the other four add up to the cap", () => {
+    const w = world(OFF);
+    carrier(w, "Nyssa", true);
+    for (let h = 0; h < 30 * 24; h++) stepHour(w, ruleBotHook);
+    expect(w.ledger.held()).toBe(0);
+    expect(parts(w)).toBe(cap(w));
+  });
+});
+
 describe("contracts at a liquidation for fees", () => {
   it("each active contract ends and is offered to another local carrier on the same lane and volume", () => {
     const w = world(applyLevers(ON, { "contracts.direct.enabled": false }));
@@ -941,7 +980,7 @@ describe("contracts at a liquidation for fees", () => {
 
 describe("the fees switched on over a world that has run", () => {
   it("an existing company's weeks and its authority fee's interest start that day; nothing is billed for the past", () => {
-    const w = world(LIVE);
+    const w = world(liveBefore20261226());
     const { c } = carrier(w, "Sumac");
     w.t = 40 * DAY;
     const on = decodeWorld(encodeWorld(w), { cfg: ON, net: w.net, feeds: w.feeds }).w;
@@ -1462,7 +1501,7 @@ describe("where the money can come from", () => {
   });
 
   it("is null with the fees off", () => {
-    const w = world(LIVE);
+    const w = world(OFF);
     const { c } = carrier(w, "Alder Three");
     expect(feeMoneyFrom(w, c)).toBe(null);
   });
@@ -1669,7 +1708,7 @@ describe("a bill taken from the cash (dueFromCash)", () => {
     const off = world(ON);
     expect(set(carrier(off, "Deodar").c, true, off)).toEqual({ ok: false, reason: "bills aren't taken from cash" });
     expect(feeNextDraw(off, off.companies[0]!)).toBe(null);
-    const none = world(LIVE);
+    const none = world(OFF);
     expect(set(carrier(none, "Eucalyptus").c, true, none)).toEqual({ ok: false, reason: "there are no fees" });
   });
 });
@@ -1778,7 +1817,7 @@ describe("a bill due, named and paid", () => {
     expect([cash(usd.w, usd.c), usd.c.usd.wallet]).toEqual([700, 995]);
     // Closed for fees (its comeback is feeComebackPay's) and with the fees off: null.
     const shut = liquidated(ON);
-    expect([feeBillPay(shut.w, shut.c), feeBillPay(world(LIVE), shut.c)]).toEqual([null, null]);
+    expect([feeBillPay(shut.w, shut.c), feeBillPay(world(OFF), shut.c)]).toEqual([null, null]);
   });
 });
 
@@ -1918,7 +1957,7 @@ describe("the token's launch and the fees", () => {
     const { c: e } = carrier(z, "Juniper", true);
     run(z, 1);
     revoke(z, e, "Unsatisfactory.", PERMANENT_BAR);
-    expect([feeCreditCover(z, e, 5), feeCreditCover(world(LIVE), e, 5)]).toEqual([null, null]);
+    expect([feeCreditCover(z, e, 5), feeCreditCover(world(OFF), e, 5)]).toEqual([null, null]);
   });
 
   it("the haul pot's whole balance is counted spend-only at the launch, and a payout after it is spend-only at the payee", () => {
@@ -2636,7 +2675,7 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
       expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", pro: true })).toEqual({ ok: true }); // restarted, it buys Pro again
     }
     // With the fees off, Pro alone is refused the same.
-    const w = world(applyLevers(LIVE, { "token.pro.enabled": true }));
+    const w = world(applyLevers(OFF, { "token.pro.enabled": true }));
     const { c } = carrier(w, "Rowan");
     startLiquidation(w, c);
     setCash(w, c, 9_000);
@@ -2887,7 +2926,7 @@ describe("what a closure would forfeit (feeClosureForfeit)", () => {
     expect(f).toMatchObject({ holdsFd: money(cash(w, c)), paperFd: 1_000_000, keptFd: money(cash(w, c)), forfeitFd: 0, burnFd: 0, potFd: 0, brokerage: null });
     startLiquidation(w, c);
     expect(feeClosureForfeit(w, c)).toBe(null);
-    const off = world(LIVE);
+    const off = world(OFF);
     expect(feeClosureForfeit(off, carrier(off, "Wych").c)).toBe(null);
   });
 });

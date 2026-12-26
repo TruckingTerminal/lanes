@@ -2,7 +2,7 @@ import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
-import { addTruck, createWorld, dailyOpenMap, formCompany } from "@lanes/engine";
+import { addTruck, applyAction, companyAccount, createWorld, dailyOpenMap, formCompany } from "@lanes/engine";
 import { CLOSED, mapTrucksPerHub, NAMING } from "../src/copy.js";
 import { GAME_CONFIG } from "../src/game.js";
 import { glossary } from "../src/wiki/glossary.js";
@@ -104,6 +104,9 @@ describe("W92: the map opens city by city", () => {
     const cfg = applyLevers(LIVE, { "freight.openMap.trucksPerHub": 1, "token.staking.enabled": false, "token.catalogue.enabled": false, "company.maxTrucks": 10_000 });
     const w = createWorld({ cfg, net: buildNetwork(hubs, cfg), feeds: neutralFeeds, seed: 7 });
     const c = formCompany(w, { name: "Test Haulers", role: "carrier", homeHubId: om.start[0]!, strategy: "test", orders: [], freePath: false, human: true });
+    // It files its authority, so its fleet may pass the trucks an unfiled company runs.
+    w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), 10_000, "test");
+    expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
     for (let i = 0; i < 2 * hubs.length; i++) addTruck(w, c, "owned", "workhorse", "van");
     const DAY = cfg.time.gameMinutesPerDay;
     for (let d = 0; d < (order.length + 1) * om.windowDays && (w.openMap?.opened.length ?? 0) < order.length; d++) {

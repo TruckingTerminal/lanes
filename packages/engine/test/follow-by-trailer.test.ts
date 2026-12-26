@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
+import { applyLevers, economyConfig, LEVERS_BEFORE_2026_12_26, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import {
   addTruck,
@@ -26,8 +26,9 @@ import {
  * trucks each pulls, each trailer keeping at least standingShare; the day's total is as without it. Off: nothing written,
  * one multiplier for every trailer.
  */
-/** The live set with the follow rules, the open map and the people's companies off, so each test turns on the ones it reads. */
+/** The live set with the follow rules, the open map and the people's companies off, so each test turns on the ones it reads; and the levers before 2026-12-26, since a company's fleet here is dozens of trucks and with the fees on one that hasn't filed runs three. */
 const LIVE = applyLevers(withLiveLevers(), {
+  ...LEVERS_BEFORE_2026_12_26,
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, gameRunConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -32,6 +32,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { testLoad } from "./engine-kit.js";
+import { liveBefore20261226 } from "./live-before-2026-12-26.js";
 
 /**
  * The selling allowance (token.exchange.allowance; allowance.ts): each loaded mile delivered adds to what the company may
@@ -75,10 +76,10 @@ function normalRate(w: World, fd: number): number {
 const burnedFee = (w: World) => w.ledger.balance("sink:exchange_fee");
 
 describe("the switches", () => {
-  it("are off in the base config and the live levers", () => {
-    for (const cfg of [economyConfig, withLiveLevers()]) {
-      expect(cfg.token.exchange.allowance).toEqual({ enabled: false, perMile: 1, rampMiles: 100_000, beforeLaunch: 0, penaltyPct: 0.9, payEveryDays: 7 });
-      expect(cfg.token.circular.teamToReserve).toBe(false);
+  it("are off in the base config and on in the live levers, off under the levers before 2026-12-26 and in a game-run world", () => {
+    for (const [cfg, on] of [[economyConfig, false], [withLiveLevers(), true], [liveBefore20261226(), false], [gameRunConfig(), false]] as const) {
+      expect(cfg.token.exchange.allowance).toEqual({ enabled: on, perMile: 1, rampMiles: 100_000, beforeLaunch: 0, penaltyPct: 0.9, payEveryDays: 7 });
+      expect(cfg.token.circular.teamToReserve).toBe(on);
     }
   });
 

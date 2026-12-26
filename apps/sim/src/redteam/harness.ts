@@ -112,7 +112,8 @@ export interface Snap {
   reserve: number;
   allocated: number;
   burned: number;
-  identity: number; // minted − (supply + reserve + allocated + burned); should be ~0 under the cap
+  held: number; // the studio's share of the fees and the haulers' pot
+  identity: number; // minted − (supply + reserve + allocated + burned + held); should be ~0 under the cap
 }
 
 export function snap(w: World): Snap {
@@ -121,7 +122,8 @@ export function snap(w: World): Snap {
   const reserve = w.ledger.reserve();
   const allocated = w.ledger.allocated();
   const burned = w.ledger.burned();
-  return { minted, supply, reserve, allocated, burned, identity: minted - (supply + reserve + allocated + burned) };
+  const held = w.ledger.held();
+  return { minted, supply, reserve, allocated, burned, held, identity: minted - (supply + reserve + allocated + burned + held) };
 }
 
 /**
@@ -158,7 +160,7 @@ export function checkInvariants(w: World, label = ""): string[] {
   // 3. The cap identity under the circular economy: nothing minted or destroyed outside the rules.
   if (w.cfg.token.circular.enabled) {
     const s = snap(w);
-    if (Math.abs(s.identity) > EPS) out.push(`${pre}cap identity off by ${s.identity.toFixed(2)} FD (minted ${s.minted} ≠ supply ${s.supply.toFixed(2)} + reserve ${s.reserve.toFixed(2)} + alloc ${s.allocated.toFixed(2)} + burned ${s.burned.toFixed(2)})`);
+    if (Math.abs(s.identity) > EPS) out.push(`${pre}cap identity off by ${s.identity.toFixed(2)} FD (minted ${s.minted} ≠ supply ${s.supply.toFixed(2)} + reserve ${s.reserve.toFixed(2)} + alloc ${s.allocated.toFixed(2)} + burned ${s.burned.toFixed(2)} + held ${s.held.toFixed(2)})`);
     if (s.supply < -EPS) out.push(`${pre}total company supply negative (${s.supply.toFixed(2)})`);
     if (s.burned < -EPS) out.push(`${pre}burned is negative (${s.burned.toFixed(2)})`);
   }
