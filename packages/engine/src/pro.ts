@@ -82,9 +82,10 @@ export function proPriceUsd(w: World, aheadWeeks?: number): number {
 }
 
 /**
- * The order pay_fee with `pro`: the fee as pay_fee pays it when the order carries one (a bill due, a filing, weeks ahead,
- * a comeback), then Pro: this week, or `prepayWeeks` weeks paid ahead, in FD to the studio's account. Refused whole when
- * the FD isn't there for both. Pro's paid weeks follow on from the last one paid, or from today's week after a lapse.
+ * The order pay_fee with `pro`: the fee as pay_fee pays it when the order carries one (a bill due, then in FD only, a
+ * filing, weeks ahead, a comeback), then Pro: this week, or `prepayWeeks` weeks paid ahead, in FD to the studio's
+ * account. Refused whole when the FD isn't there for both. Pro's paid weeks follow on from the last one paid, or from
+ * today's week after a lapse.
  */
 export function payWithPro(w: World, c: Company, pay: "usd" | "fd", file = false, prepayWeeks?: number): string | null {
   if (!proOn(w)) return "there is no Pro";
@@ -115,11 +116,12 @@ export function payWithPro(w: World, c: Company, pay: "usd" | "fd", file = false
 }
 
 /**
- * At the token's launch (token.ts launchToken), with token.fees.launchEndsBetaPaid: Pro paid for weeks past the fee week
- * running now, paid in beta FD, ends with that week. A trial and Pro switched on by hand in a test world are left as they are.
+ * At the token's launch (token.ts launchToken), with the fees on and token.fees.launchEndsBetaPaid: Pro paid for weeks past
+ * the fee week running now, paid in beta FD, ends with that week. A trial and Pro switched on by hand in a test world are
+ * left as they are.
  */
 export function proAtLaunch(w: World): void {
-  if (!proOn(w) || w.cfg.token.fees.launchEndsBetaPaid !== true) return;
+  if (!proOn(w) || !feesOn(w) || w.cfg.token.fees.launchEndsBetaPaid !== true) return;
   for (const c of w.companies) {
     const p = c.pro;
     if (!p || p.kind !== "paid" || !(p.paidThrough > w.t)) continue;

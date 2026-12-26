@@ -12,6 +12,7 @@ import {
   feeFdFor,
   FEES_HELD,
   formCompany,
+  launchToken,
   proActive,
   proPriceUsd,
   proStatus,
@@ -100,15 +101,16 @@ describe("paying", () => {
     w.ledger.assertBalanced();
   });
 
-  it("with the week's fee due: both in one order; refused whole when the FD covers only one", () => {
+  it("with the week's fee due: both in one order, in FD only; refused whole when the FD covers only one, whatever the wallet holds", () => {
     const w = world(applyLevers(ON, { "token.fees.dueFromCash": false })); // the bill left due with cash in hand
     const c = person(w, "a");
     endDays(w, 0, 27);
     expect(feeDueUsd(w, c)).toBe(5);
     const fd = feeFdFor(w, 5);
     w.ledger.post(w.t, companyAccount(c.id), "test:spent", cash(w, c) - 1.5 * fd, "test");
+    c.usd.wallet = 1_000;
     expect(pay(w, c)).toEqual({ ok: false, reason: "not enough FD" });
-    expect([feeDueUsd(w, c), cash(w, c), proStatus(w, c)!.kind]).toEqual([5, 1.5 * fd, "trial"]);
+    expect([feeDueUsd(w, c), cash(w, c), proStatus(w, c)!.kind, c.usd.wallet]).toEqual([5, 1.5 * fd, "trial", 1_000]);
     w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), fd, "test");
     const burned = w.ledger.balance("sink:buyback");
     expect(pay(w, c)).toEqual({ ok: true });
@@ -140,6 +142,23 @@ describe("paying", () => {
     expect(proActive(w, c)).toBe(false);
     expect(pay(w, c)).toEqual({ ok: true });
     expect(proStatus(w, c)!.paidThrough).toBe(224 * DAY);
+  });
+});
+
+describe("the token's launch", () => {
+  it("weeks of Pro paid past the one running end at it with the fees on (launchEndsBetaPaid); with the fees off they stay", () => {
+    for (const fees of [true, false]) {
+      const w = world(applyLevers(ON, { "token.fees.enabled": fees }));
+      const c = person(w, "a");
+      w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), 100_000, "test");
+      expect(w.cfg.token.fees.launchEndsBetaPaid).toBe(true);
+      expect(pay(w, c, { prepayWeeks: 8 })).toEqual({ ok: true });
+      const to = c.pro!.paidThrough;
+      expect(to).toBeGreaterThan(200 * DAY);
+      w.t = 10 * DAY + 60;
+      launchToken(w);
+      expect(proStatus(w, c)).toMatchObject({ active: true, kind: "paid", paidThrough: fees ? 28 * DAY : to });
+    }
   });
 });
 

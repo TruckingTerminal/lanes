@@ -2073,9 +2073,10 @@ export const economyConfig = {
     // `weekDays` game days from its first day it owes `weekUsd`, and `extraTruckUsd` for each truck over `includedTrucks`
     // at the most it had in service that week, idle and parked ones included; prepaid credit pays first, and with
     // `dueFromCash` what is left of what is due is taken from the company's cash in FD at the day's price (its owner may
-    // switch that off for its own company), unless the cash can't cover all of it. A bill due and
-    // unpaid stops the company and its brokerage: they deliver what they have booked, pay and bring money in, and later
-    // weeks add to the bill. When `liquidateAfterWeeks` bills in a row are unpaid its authority is revoked and it is
+    // switch that off for its own company), unless the cash can't cover all of it. A bill left unpaid is taken the same way
+    // at the first day's end the cash covers all that is due. A bill due and unpaid stops the company and its brokerage:
+    // they deliver what they have booked, pay and bring money in, and later weeks add to the bill. When
+    // `liquidateAfterWeeks` bills in a row are unpaid its authority is revoked and it is
     // liquidated with its owner's brokerage, its contracts offered to other carriers (`repostContracts`) and what each
     // holds forfeited, `forfeitBurnShare` burned and the rest to the haul pot; once that is over it may come back, its
     // debts kept, by paying the weeks it left unpaid, with interest, and `comebackUsd`, from the FD it holds and the rest

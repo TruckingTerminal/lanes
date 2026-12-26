@@ -1671,7 +1671,7 @@ export type Action =
   | { type: "pay_fee"; in: "usd" | "fd"; file?: boolean; prepayWeeks?: number; pro?: boolean }
   /** token.pro (pro.ts setProTest): Pro switched on or off by hand, in a test world only. */
   | { type: "set_pro"; on: boolean }
-  /** token.fees.dueFromCash (fees.ts setFeeFromCash): the carrier's bills taken from its cash when they fall due, or not. */
+  /** token.fees.dueFromCash (fees.ts setFeeFromCash): the carrier's bills, those falling due and those still unpaid, taken from its cash at the day's end, or not. */
   | { type: "set_fee_from_cash"; on: boolean }
   | { type: "stake_fd"; fd: number; months?: number; roll?: boolean }
   | { type: "unstake_fd"; fd: number; instant: boolean; breakLocks?: boolean }
@@ -1903,9 +1903,9 @@ export type GameEvent =
   | { kind: "capitalCalledBack"; companyId: number; woundUpId: number; otherId: number; calledFd: number; writtenOffFd: number }
   | { kind: "launched" }
   /**
-   * token.fees.dueFromCash (fees.ts): what was due at a bill's day (`dueDay`), `weeks` weekly bills (more than 1 when one
-   * was still unpaid), `usd` dollars, was paid from the company's cash in FD at the day's price (`fd`, `priceUsd` a FD),
-   * after `creditUsd` drawn from credit paid ahead.
+   * token.fees.dueFromCash (fees.ts): `weeks` weekly bills, `usd` dollars, were paid from the company's cash in FD at the
+   * day's price (`fd`, `priceUsd` a FD): the week's bill on its day (`dueDay`), after `creditUsd` drawn from credit paid
+   * ahead, or, at the first day's end the cash covered them, all the bills still unpaid (`dueDay` the oldest's, `creditUsd` 0).
    */
   | { kind: "feePaidFromCash"; companyId: number; dueDay: number; weeks: number; usd: number; creditUsd: number; fd: number; priceUsd: number }
   /** Staff, safety and fraud news for a company's feed. */

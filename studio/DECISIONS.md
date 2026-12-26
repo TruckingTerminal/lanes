@@ -1,5 +1,26 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-26 — the fees, round 3b (behind token.fees, still off; with it off both ten-day digests are unchanged). A bill
+  due is paid as a comeback is (producer's pick; the owner may change it): pay_fee in FD takes the FD the company holds
+  and what that doesn't cover from the wallet's dollars at the day's price, before and after the token's launch, and a
+  debt it has rides along. A filing, weeks paid ahead and a bill due in an order that buys Pro too take FD only. The page
+  reads what a bill due would take today, to the cent, from feeBillPay.
+- 2026-12-26 — a bill unpaid is taken from the company's cash at the first day's end the cash covers all that is due
+  (producer's pick; the owner may change it), before a new bill falls due that midnight; the company runs again from
+  then, and a new bill the cash doesn't cover is the first unpaid week. All of it or nothing, only with
+  token.fees.dueFromCash and the owner's switch on, and never from the wallet's dollars. The feed's feePaidFromCash
+  event names the oldest bill's day, and feeNextDraw reads what tonight would take.
+- 2026-12-26 — while a bill unpaid holds a brokerage's insolvency count where it was, whether it may move money to its
+  carrier goes by its debt that day against insolvency.debtLimitFd, not by the held count (producer's pick; the owner may
+  change it). Its other refusals stay. With the held count above 0 it may send no more than the carrier lacks to pay all
+  that is due from its cash, the transfer's fee on top (producer's pick; the owner may change it); with the count at 0, or
+  with no stop, any amount, as before.
+- 2026-12-26 — FD the opening auction pays a company at the midnight that closes it for fees, or the brokerage wound up
+  with it, is kept from the forfeit for token.fees.shutAuctionGraceDays from the shut, as for a company closed before the
+  launch (producer's pick; the owner may change it).
+- 2026-12-26 — Pro's later weeks end at the token's launch (launchEndsBetaPaid) only with the fees on. With
+  token.fees.liquidateAfterWeeks 0 no bill closes a company, and its insolvency count runs through a stop (producer's
+  picks; the owner may change them).
 - 2026-12-25 — the balance dial is held level for the first beta season. Jeff's decision, of the three settings put
   to him (held level all season, a floor at 80%, as designed): "Let's go for your picks", the producer's pick being
   held level. With the emission cap on, the dial (`token.circular.rateStabilizer`) now moves nowhere

@@ -16,7 +16,7 @@ import { chargeSettlement } from "./settlement.js";
 import { trailerValue, truckValue } from "./dealer.js";
 import { forfeitAirdrop } from "./token.js";
 import { callBackCapital } from "./brokerage.js";
-import { feeCeased } from "./fees.js";
+import { feeHoldsCount } from "./fees.js";
 import { releaseStake } from "./staking.js";
 import { bondHeld, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
 import { holdsRestart, retireCompany, windsUpFleet } from "./population.js";
@@ -224,14 +224,15 @@ export function settleOwed(w: World, c: Company): void {
 
 /**
  * Weekly: a company too far in the red for too long goes into liquidation. While the fees hold a company (token.fees: it
- * or its brokerage's carrier stopped for a bill unpaid, fees.ts feeCeased) its count stays where it was: the fees' own
- * count runs then, and this one goes on from the first check after the bill is paid.
+ * or its brokerage's carrier stopped for a bill unpaid, fees.ts feeHoldsCount) its count stays where it was: the fees' own
+ * count runs then, and this one goes on from the first check after the bill is paid. With token.fees.liquidateAfterWeeks 0
+ * the fees have no such count, and this one runs through a stop.
  */
 export function checkSolvency(w: World): void {
   const { insolvency } = w.cfg;
   for (const c of w.companies) {
     if (c.liquidatingSince !== null || c.retiredDay !== undefined) continue; // a carrier the population dial retired has left the market
-    if (feeCeased(w, c)) continue;
+    if (feeHoldsCount(w, c)) continue;
     c.weeksInDebt = windUpFd(w, c) < -insolvency.debtLimitFd ? c.weeksInDebt + 1 : 0;
     if (c.weeksInDebt >= insolvency.weeksInDebt) startLiquidation(w, c);
   }
