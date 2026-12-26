@@ -11,7 +11,6 @@ import {
   bookLoad,
   bill,
   buyFd,
-  capitalCapFd,
   capitalHeld,
   cashOutFees,
   cashNowRate,
@@ -42,7 +41,6 @@ import {
   feeFileUsd,
   feeFiler,
   feeFree,
-  feeLacksFd,
   feeNextDue,
   feeOwed,
   feePaidUp,
@@ -1477,7 +1475,7 @@ describe("a bill taken from the cash (dueFromCash)", () => {
     expect(pay(w, c, { file: true })).toEqual({ ok: true });
     for (let i = 0; i < 3; i++) van(w, c); // four trucks: the week's bill is $5.50
     endDays(w, 0, 26);
-    expect(feeNextDraw(w, c)).toEqual({ day: 28, usd: 5.5, fromCreditUsd: 5, fromCashUsd: 0.5, fromCashFd: 50, covered: true, on: true, tonight: null });
+    expect(feeNextDraw(w, c)).toEqual({ day: 28, usd: 5.5, fromCreditUsd: 5, fromCashUsd: 0.5, fromCashFd: 50, lacksFd: 0, covered: true, on: true, tonight: null });
     const [before, burned, held] = [cash(w, c), w.ledger.balance("sink:buyback"), w.ledger.balance(FEES_HELD)];
     endDay(w, 27);
     expect(before - cash(w, c)).toBeCloseTo(50, 6);
@@ -1488,7 +1486,7 @@ describe("a bill taken from the cash (dueFromCash)", () => {
     expect(seen).toEqual([{ kind: "feePaidFromCash", companyId: c.id, dueDay: 28, weeks: 1, usd: 0.5, creditUsd: 5, fd: 50, priceUsd: 0.01 }]);
     // The next week no credit is left: the whole bill from the cash.
     endDays(w, 28, 54);
-    expect(feeNextDraw(w, c)).toEqual({ day: 56, usd: 5.5, fromCreditUsd: 0, fromCashUsd: 5.5, fromCashFd: 550, covered: true, on: true, tonight: null });
+    expect(feeNextDraw(w, c)).toEqual({ day: 56, usd: 5.5, fromCreditUsd: 0, fromCashUsd: 5.5, fromCashFd: 550, lacksFd: 0, covered: true, on: true, tonight: null });
     endDay(w, 55);
     expect(seen[1]).toEqual({ kind: "feePaidFromCash", companyId: c.id, dueDay: 56, weeks: 1, usd: 5.5, creditUsd: 0, fd: 550, priceUsd: 0.01 });
     expect(feeRecord(w, c)!.weeksPaid).toBe(2);
@@ -1510,16 +1508,16 @@ describe("a bill taken from the cash (dueFromCash)", () => {
   it("with too little cash for all that is due nothing is taken from it and the company stops; on the first night the cash covers it all it is taken, and the company runs again", () => {
     const { w, c, seen, give } = short(CASH, 499); // a cent's worth short of the $5 bill
     endDays(w, 0, 26);
-    expect(feeNextDraw(w, c)).toEqual({ day: 28, usd: 5, fromCreditUsd: 0, fromCashUsd: 5, fromCashFd: 500, covered: false, on: true, tonight: null });
+    expect(feeNextDraw(w, c)).toEqual({ day: 28, usd: 5, fromCreditUsd: 0, fromCashUsd: 5, fromCashFd: 500, lacksFd: 1, covered: false, on: true, tonight: null });
     endDay(w, 27);
     expect(cash(w, c)).toBeCloseTo(499, 6);
     expect([feeDueUsd(w, c), feeCeased(w, c)]).toEqual([5, true]);
-    expect(feeNextDraw(w, c)).toEqual({ day: 56, usd: 10, fromCreditUsd: 0, fromCashUsd: 10, fromCashFd: 1_000, covered: false, on: true, tonight: { usd: 5, fd: 500, covered: false } });
+    expect(feeNextDraw(w, c)).toEqual({ day: 56, usd: 10, fromCreditUsd: 0, fromCashUsd: 10, fromCashFd: 1_000, lacksFd: 501, covered: false, on: true, tonight: { usd: 5, fd: 500, covered: false, lacksFd: 1 } });
     // The first night it is short still; by the second the cash has come in.
     endDay(w, 28);
     expect([cash(w, c), feeDueUsd(w, c), feeCeased(w, c), seen.length]).toEqual([499, 5, true, 0]);
     give(1);
-    expect(feeNextDraw(w, c)!.tonight).toEqual({ usd: 5, fd: 500, covered: true });
+    expect(feeNextDraw(w, c)!.tonight).toEqual({ usd: 5, fd: 500, covered: true, lacksFd: 0 });
     expect([cash(w, c), feeCeased(w, c)]).toEqual([500, true]); // nothing before the day's end
     const [burned, held] = [w.ledger.balance("sink:buyback"), w.ledger.balance(FEES_HELD)];
     endDay(w, 29);
@@ -1534,6 +1532,48 @@ describe("a bill taken from the cash (dueFromCash)", () => {
     endDay(w, 55);
     expect(seen[1]).toEqual(drawn(c, 56));
     expect([c.usd.wallet, c.usd.in]).toEqual([1_000, 0]); // no dollar of the wallet's in any of it
+  });
+
+  it("names the FD the cash lacks for the next bill's draw and for tonight's, 0 when it covers it, a cash below 0 added; covered is true exactly when a draw lacks nothing", () => {
+    // An odd price: $5 and $10.50 are 681.20 and 1,430.52 FD, each to the cent rounded up.
+    const odd = applyLevers(CASH, { "token.launch.auction.reservePriceUsd": 0.00734 });
+    const at = (w: World, c: Company, fd: number) => {
+      w.ledger.post(w.t, companyAccount(c.id), "sink:test", cash(w, c) + 100_000, "test");
+      w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), 100_000 + fd, "test");
+      expect(cash(w, c)).toBe(fd);
+      return feeNextDraw(w, c)!;
+    };
+    const { w, c } = short(odd, 10_000);
+    const b = brokerage(w, c, "Baobab Freight");
+    expect(pay(w, c, { file: true })).toEqual({ ok: true }); // more than three trucks, below
+    endDays(w, 0, 20);
+    const next = at(w, c, 0).fromCashFd;
+    expect([next, at(w, c, 0).tonight]).toEqual([681.2, null]);
+    for (const [held, lacks] of [[5_000, 0], [next, 0], [money(next - 0.01), 0.01], [0, next], [-1_234.56, money(next + 1_234.56)]] as const) {
+      expect([held, at(w, c, held)]).toEqual([held, expect.objectContaining({ fromCashFd: next, lacksFd: lacks, covered: lacks === 0, tonight: null })]);
+      expect(feeNextDraw(w, b)).toEqual(feeNextDraw(w, c)); // a brokerage: its carrier's
+    }
+    // Stopped: tonight's draw is the bill unpaid, the next bill's that and the week's; a fourth truck adds $0.50.
+    endDays(w, 21, 27);
+    c.usd.wallet = 0;
+    expect(feeCeased(w, c)).toBe(true);
+    for (let i = 0; i < 3; i++) van(w, c);
+    endDays(w, 28, 29);
+    const both = at(w, c, 0).fromCashFd;
+    expect(both).toBe(money(681.2 + 749.32));
+    for (const [held, one, all] of [[5_000, 0, 0], [both, 0, 0], [money(both - 0.01), 0, 0.01], [next, 0, 749.32], [money(next - 0.01), 0.01, 749.33], [-0.5, 681.7, money(both + 0.5)], [-1_234.56, money(next + 1_234.56), money(both + 1_234.56)]] as const) {
+      expect([held, at(w, c, held)]).toEqual([held, expect.objectContaining({ fromCashFd: both, lacksFd: all, covered: all === 0, tonight: { usd: 5, fd: next, covered: one === 0, lacksFd: one } })]);
+      // What it says of tonight is what tonight does.
+      const x = decodeWorld(encodeWorld(w), { cfg: odd, net: w.net, feeds: w.feeds }).w;
+      endDay(x, 30);
+      expect([held, feeDueUsd(x, x.companies[c.id - 1]!), money(held - cash(x, x.companies[c.id - 1]!))]).toEqual([held, one === 0 ? 0 : 5, one === 0 ? next : 0]);
+    }
+    // Nothing drawn from the cash: its owner's switch off, or the credit paying all of it. Then it lacks nothing.
+    expect(applyAction(w, c.id, { type: "set_fee_from_cash", on: false })).toEqual({ ok: true });
+    expect(at(w, c, -300)).toMatchObject({ fromCashFd: 0, lacksFd: 0, covered: false, on: false, tonight: null });
+    const paid = short(CASH, 10_000);
+    expect(pay(paid.w, paid.c, { prepayWeeks: 1 })).toEqual({ ok: true });
+    expect(at(paid.w, paid.c, -300)).toMatchObject({ fromCreditUsd: 5, fromCashFd: 0, lacksFd: 0, covered: true, on: true, tonight: null });
   });
 
   it("on a bill's own midnight the bill unpaid is taken first, then the new one: one the cash doesn't cover is the first unpaid week, not the second", () => {
@@ -1573,7 +1613,7 @@ describe("a bill taken from the cash (dueFromCash)", () => {
       const { w, c, seen } = short(cfg, 100_000);
       if (cfg === CASH) expect(applyAction(w, c.id, { type: "set_fee_from_cash", on: false })).toEqual({ ok: true });
       endDays(w, 0, 27);
-      expect(feeNextDraw(w, c)).toEqual(cfg === CASH ? { day: 56, usd: 10, fromCreditUsd: 0, fromCashUsd: 0, fromCashFd: 0, covered: false, on: false, tonight: null } : null);
+      expect(feeNextDraw(w, c)).toEqual(cfg === CASH ? { day: 56, usd: 10, fromCreditUsd: 0, fromCashUsd: 0, fromCashFd: 0, lacksFd: 0, covered: false, on: false, tonight: null } : null);
       endDays(w, 28, 54);
       expect([cash(w, c), feeDueUsd(w, c), feeCeased(w, c)]).toEqual([100_000, 5, true]);
       endDay(w, 55);
@@ -1589,7 +1629,7 @@ describe("a bill taken from the cash (dueFromCash)", () => {
     endDay(w, 56);
     expect([cash(w, c), feeDueUsd(w, c), seen]).toEqual([999, 10, []]);
     give(1);
-    expect(feeNextDraw(w, c)!.tonight).toEqual({ usd: 10, fd: 1_000, covered: true });
+    expect(feeNextDraw(w, c)!.tonight).toEqual({ usd: 10, fd: 1_000, covered: true, lacksFd: 0 });
     endDay(w, 57);
     expect(seen).toEqual([drawn(c, 28, 2)]);
     expect([cash(w, c), feeCeased(w, c), feeRecord(w, c)!.weeksPaid]).toEqual([0, false, 2]);
@@ -2042,65 +2082,93 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
     w.ledger.post(w.t, "faucet:starting_grant", companyAccount(x.id), 100_000 + fd, "test");
   };
 
-  it("the insolvency count stays where it was while the stop holds, the brokerage's too, and goes on from there once the bill is paid", () => {
-    for (const pays of [false, true]) {
-      const w = world(EITHER);
-      const { c } = carrier(w, "Sorrel", true);
-      const b = brokerage(w, c, "Sorrel Freight", 1_000);
-      run(w, 22);
-      owes(w, c, 50_000);
-      owes(w, b, 50_000);
-      run(w, 28); // the weekly check, then the first bill, unpaid
-      expect([c.weeksInDebt, b.weeksInDebt, feeCeased(w, c), feeCeased(w, b)]).toEqual([1, 1, true, true]);
-      run(w, 49); // three more checks
-      expect([c.weeksInDebt, b.weeksInDebt, c.liquidatingSince, b.liquidatingSince]).toEqual([1, 1, null, null]);
-      if (!pays) {
-        // Its second bill unpaid closes it for fees, its debt with it.
-        run(w, 56);
-        expect(feeRecord(w, c)).toMatchObject({ closed: true, unpaid: 2 });
-        expect([c.liquidatingSince, b.liquidatingSince, c.weeksInDebt, b.weeksInDebt]).toEqual([56, 56, 1, 1]);
-        continue;
+  it("the insolvency count runs through the stop as for a company not stopped, its brokerage's too: paying the bill early, late or not at all changes neither the count nor the day of the wind-up", () => {
+    const wallet = (x: Company) => (x.usd.wallet = 100);
+    // Set-up: the days its cash and its brokerage's are put beyond the limit or back above it, and the counts at the checks after.
+    for (const { debts, checks, woundUp } of [
+      { debts: [[22, -50_000]], checks: [[28, 1], [35, 2], [42, 3], [49, 4]], woundUp: 49 },
+      { debts: [[22, -50_000], [36, 5_000], [43, -50_000]], checks: [[28, 1], [35, 2], [42, 0], [49, 1]], woundUp: null },
+      { debts: [[29, -50_000]], checks: [[28, 0], [35, 1], [42, 2], [49, 3], [56, 4]], woundUp: 56 },
+    ] as const) {
+      for (const pays of ["ahead", "early", "late", "never"] as const) {
+        const w = world(EITHER);
+        const { c } = carrier(w, "Sorrel", true);
+        const b = brokerage(w, c, "Sorrel Freight", 1_000);
+        wallet(c);
+        if (pays === "ahead") expect(pay(w, c, { prepayWeeks: 4 }, "usd")).toEqual({ ok: true }); // no bill stops it
+        const at = pays === "early" ? 28 : 45;
+        const seen: [number, number, number][] = [];
+        for (let day = 1; day <= checks.at(-1)![0]; day++) {
+          run(w, day);
+          for (const [d, fd] of debts) if (d === day) [c, b].forEach((x) => setCash(w, x, fd));
+          if (day % 7 === 0 && day >= checks[0][0]) seen.push([day, c.weeksInDebt, b.weeksInDebt]);
+          const stopped = day >= 28 && (pays === "never" || (pays !== "ahead" && day <= at));
+          expect([day, feeCeased(w, c), feeCeased(w, b)]).toEqual([day, stopped || (day === 56 && pays !== "ahead"), stopped || (day === 56 && pays !== "ahead")]);
+          if (day === at && (pays === "early" || pays === "late")) expect(pay(w, c, {}, "usd")).toEqual({ ok: true });
+        }
+        expect([pays, seen]).toEqual([pays, checks.map(([d, n]) => [d, n, n])]);
+        expect([pays, c.liquidatingSince, b.liquidatingSince, feeRecord(w, c)!.closed]).toEqual([pays, woundUp, woundUp, false]);
       }
-      c.usd.wallet = 100;
-      expect(pay(w, c, {}, "usd")).toEqual({ ok: true });
-      expect(pay(w, c, { prepayWeeks: 4 }, "usd")).toEqual({ ok: true });
-      for (const [day, n] of [[56, 2], [63, 3]] as const) {
-        run(w, day);
-        expect([c.weeksInDebt, b.weeksInDebt, c.liquidatingSince, b.liquidatingSince]).toEqual([n, n, null, null]);
-      }
-      run(w, 70);
-      expect([c.liquidatingSince, b.liquidatingSince, feeRecord(w, c)!.closed]).toEqual([70, 70, false]);
     }
   });
 
-  it("its brokerage may move money to it while within its debt limit that day, whatever its count was when the stop came; the other refusals stay", () => {
+  it("its bill stays due through a wind-up for debts that starts in the stop, and through the restart, until it is paid; a week that ends as it starts is added", () => {
+    // In debt from day 22: wound up at the check of day 49. From day 29: at that of day 56, its second bill's own midnight.
+    for (const [from, woundUp, bills] of [[22, 49, [[5, 28]]], [29, 56, [[5, 28], [5, 56]]]] as const) {
+      const w = world(EITHER);
+      const { c, truck } = carrier(w, "Sorrel Three", true);
+      c.usd.wallet = 100;
+      run(w, from);
+      setCash(w, c, -50_000);
+      run(w, woundUp);
+      expect([c.liquidatingSince, feeRecord(w, c)!.closed]).toEqual([woundUp, false]);
+      const due = 5 * bills.length;
+      const back = woundUp + w.cfg.insolvency.restartAfterDays;
+      const still = { dueUsd: due, bills, unpaid: bills.length, weeksPaid: 0, closed: false };
+      for (let day = woundUp; day <= back + 3; day++) {
+        run(w, day);
+        expect([day, c.liquidatingSince]).toEqual([day, day < back ? woundUp : null]);
+        expect(feeRecord(w, c)).toMatchObject(still);
+        expect([feeState(w, c), feeDueUsd(w, c), feeOwed(w, c)!.windUp]).toEqual(["stopped", due, day < back]);
+        if (day < back) expect(pay(w, c, {}, "usd")).toEqual({ ok: false, reason: "the company is being wound up: its fees are paid after its restart" });
+      }
+      // Restarted with its debt written off and the bill still due: it books nothing until the bill is paid.
+      const hauls = (x: Truck, l: Load) => applyAction(w, c.id, { type: "book_load", truckId: x.id, loadId: l.id });
+      const lorry = truck.status === "retired" ? w.trucksByCompany.get(c.id)!.find((t) => t.status !== "retired")! : truck;
+      expect(cash(w, c)).toBeGreaterThan(-w.cfg.insolvency.debtLimitFd);
+      expect([hauls(lorry, load(w)), c.weeksInDebt]).toEqual([{ ok: false, reason: "a fee is due: pay it first" }, 0]);
+      expect(pay(w, c, {}, "usd")).toEqual({ ok: true });
+      expect(c.usd.wallet).toBe(100 - due);
+      expect(feeRecord(w, c)).toMatchObject({ dueUsd: 0, bills: [], unpaid: 0, weeksPaid: bills.length });
+      expect([feeState(w, c), feeCeased(w, c)]).toEqual(["paidUp", false]);
+    }
+  });
+
+  it("its brokerage back within its debt limit may send it money from the next weekly check on, and not before; from then any amount, and the other refusals stay", () => {
     const w = world(ON);
     const { c } = carrier(w, "Sorrel Two", true);
     const b = brokerage(w, c, "Sorrel Two Freight", 100_000);
     expect(applyAction(w, b.id, { type: "stake_fd", fd: w.cfg.token.staking.roles.broker })).toEqual({ ok: true }); // its bond
-    const limit = w.cfg.insolvency.debtLimitFd;
     const send = (fd: number) => applyAction(w, b.id, { type: "transfer_capital", fd });
-    const overdue = { ok: false, reason: "the company has paper overdue" };
-    run(w, 14);
-    setCash(w, b, -limit - 1_000);
-    checkSolvency(w);
-    setCash(w, b, 5_000);
-    expect([b.weeksInDebt, feeCeased(w, b)]).toEqual([1, false]);
-    expect(send(100)).toEqual(overdue); // no fee holds it: its count
+    const reads = () => [b.weeksInDebt, feeCeased(w, b), capitalHeld(w, b), feeMoneyFrom(w, c)!.brokerageFd];
+    const overdue = "the company has paper overdue";
     run(w, 27);
-    setCash(w, b, -limit - 1_000);
-    setCash(w, c, 0);
+    setCash(w, b, -w.cfg.insolvency.debtLimitFd - 1_000);
     run(w, 28); // the weekly check counts it, then its carrier's bill stops both
-    expect([b.weeksInDebt, feeCeased(w, b)]).toEqual([1, true]);
-    expect([capitalHeld(w, b), send(100)]).toEqual([overdue.reason, overdue]);
-    setCash(w, b, -limit); // at the limit, not beyond it
-    expect([capitalHeld(w, b), feeMoneyFrom(w, c)!.brokerageFd]).toEqual([null, 0]);
+    expect(reads()).toEqual([1, true, overdue, 0]);
     setCash(w, b, 5_000);
+    for (let day = 28; day < 35; day++) {
+      run(w, day);
+      expect([day, ...reads()]).toEqual([day, 1, true, overdue, 0]);
+      expect(send(100)).toEqual({ ok: false, reason: overdue });
+    }
     run(w, 35);
-    expect([b.weeksInDebt, feeCeased(w, b)]).toEqual([1, true]); // the count held through a check
+    setCash(w, b, 5_000);
+    const most = Math.floor((5_000 / (1 + w.cfg.brokerage.transferFeePct)) * 100) / 100;
+    expect(reads()).toEqual([0, true, null, most]);
     const had = cash(w, c);
-    expect(send(100)).toEqual({ ok: true });
-    expect(cash(w, c) - had).toBeCloseTo(100, 6);
+    expect(send(4_000)).toEqual({ ok: true }); // eight times the bill due
+    expect(cash(w, c) - had).toBeCloseTo(4_000, 6);
     // Under its stake, or being wound up, it may not.
     b.tierGraceDay = 40;
     expect(send(100)).toEqual({ ok: false, reason: "the company is under its stake" });
@@ -2109,60 +2177,27 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
     expect(send(100)).toEqual({ ok: false, reason: "the company is being wound up" });
   });
 
-  it("with its count held above 0 the brokerage may send no more than the carrier lacks to pay what is due, its fee on top; with the count at 0, any amount", () => {
-    for (const [held, inDebt] of [[120.5, true], [-1_300.25, true], [700, true], [120.5, false]] as const) {
-      const w = world(ON);
-      const { c } = carrier(w, "Sorrel Four", true);
-      const b = brokerage(w, c, "Sorrel Four Freight", 100_000);
-      expect(applyAction(w, b.id, { type: "stake_fd", fd: w.cfg.token.staking.roles.broker })).toEqual({ ok: true });
-      const send = (fd: number) => applyAction(w, b.id, { type: "transfer_capital", fd });
-      run(w, 27);
-      if (inDebt) setCash(w, b, -w.cfg.insolvency.debtLimitFd - 1_000);
-      expect(capitalCapFd(w, b)).toBe(null); // no fee stop
-      run(w, 28);
-      expect([b.weeksInDebt, feeCeased(w, b)]).toEqual([inDebt ? 1 : 0, true]);
-      setCash(w, b, 5_000);
-      setCash(w, c, held);
-      const lacks = Math.max(0, money(500 - held)); // the bill due, $5 at a cent an FD
-      expect(feeLacksFd(w, c)).toBe(lacks);
-      if (!inDebt) {
-        expect([capitalCapFd(w, b), feeMoneyFrom(w, c)!.brokerageFd]).toEqual([null, Math.floor((5_000 / (1 + w.cfg.brokerage.transferFeePct)) * 100) / 100]);
-        expect(send(4_000)).toEqual({ ok: true });
-        continue;
-      }
-      expect([capitalHeld(w, b), capitalCapFd(w, b), feeMoneyFrom(w, c)!.brokerageFd]).toEqual([null, lacks, lacks]);
-      const over = (most: number) => ({ ok: false, reason: `the brokerage may send its carrier at most ${most.toFixed(2)} FD now: what the carrier lacks to pay the fee due` });
-      expect(send(money(lacks + 0.01))).toEqual(over(lacks));
-      expect([cash(w, b), cash(w, c)]).toEqual([5_000, held]);
-      expect(w.brokerageLog!.refused["more than the carrier lacks to pay the fee due"]).toBe(1); // one reason in the log, no figure in it
-      if (lacks > 0) {
-        // The most it may send, its fee paid on top, makes the bill payable from the carrier's cash to the cent.
-        expect(send(lacks)).toEqual({ ok: true });
-        expect(cash(w, b)).toBeCloseTo(5_000 - lacks * (1 + w.cfg.brokerage.transferFeePct), 1);
-        expect([cash(w, c), feeLacksFd(w, c), feeMoneyFrom(w, c)!.brokerageFd]).toEqual([500, 0, 0]);
-        expect(send(0.01)).toEqual(over(0));
-      }
-      expect(feeBillPay(w, c)).toEqual({ usd: 5, fd: 500, fromFd: 500, fromWalletUsd: 0, now: true, refusal: null });
-      expect(pay(w, c)).toEqual({ ok: true });
-      expect([cash(w, c), feeCeased(w, c)]).toEqual([held > 500 ? held - 500 : 0, false]);
-      expect([capitalCapFd(w, b), send(100)]).toEqual([null, { ok: false, reason: "the company has paper overdue" }]); // paid: its count again
+  it("closed for fees, its count and its brokerage's stay where they were until the comeback, which starts both at 0", () => {
+    const w = world(ON);
+    const { c } = carrier(w, "Sorrel Four", true);
+    const b = brokerage(w, c, "Sorrel Four Freight", 1_000);
+    c.usd.wallet = 100;
+    run(w, 43);
+    for (const x of [c, b]) setCash(w, x, -50_000);
+    run(w, 56); // the second check in debt, then its second bill unpaid closes it
+    expect(feeRecord(w, c)).toMatchObject({ closed: true, unpaid: 2 });
+    const reads = () => [c.weeksInDebt, b.weeksInDebt, c.liquidatingSince, b.liquidatingSince];
+    expect(reads()).toEqual([2, 2, 56, 56]);
+    for (let day = 63; day <= 98; day += 7) {
+      run(w, day);
+      expect([day, ...reads()]).toEqual([day, 2, 2, 56, 56]);
+      expect(Math.max(cash(w, c), cash(w, b))).toBeLessThan(-w.cfg.insolvency.debtLimitFd);
     }
-  });
-
-  it("with liquidateAfterWeeks 0 no bill closes a company, and its insolvency count runs through the stop to the wind-up", () => {
-    for (const weeks of [0, 9]) {
-      const w = world(applyLevers(EITHER, { "token.fees.liquidateAfterWeeks": weeks }));
-      const { c } = carrier(w, "Sorrel Three", true);
-      const b = brokerage(w, c, "Sorrel Three Freight", 1_000);
-      run(w, 29);
-      expect([feeCeased(w, c), feeCeased(w, b)]).toEqual([true, true]);
-      owes(w, c, 50_000);
-      owes(w, b, 50_000);
-      run(w, 35 + 7 * (w.cfg.insolvency.weeksInDebt - 1));
-      const day = Math.floor(w.t / DAY);
-      expect([c.liquidatingSince, b.liquidatingSince, feeRecord(w, c)!.closed]).toEqual(weeks === 0 ? [day, day, false] : [null, null, false]);
-      expect([c.weeksInDebt, b.weeksInDebt]).toEqual(weeks === 0 ? [w.cfg.insolvency.weeksInDebt, w.cfg.insolvency.weeksInDebt] : [0, 0]);
-    }
+    expect(feeRecord(w, c)).toMatchObject({ closed: true, shut: true });
+    expect(pay(w, c)).toEqual({ ok: true });
+    expect(reads()).toEqual([0, 0, null, null]);
+    run(w, 105); // its debts kept, the checks count again
+    expect(reads()).toEqual([1, 1, null, null]);
   });
 
   it("no wind-up for debts clears a bill: the one unpaid when it starts and the one whose week ends that day stand until pay_fee pays them", () => {

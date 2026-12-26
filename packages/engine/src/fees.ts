@@ -47,11 +47,10 @@
  * authority stays revoked until that bar ends and the usual refile restarts it; a company barred for good can't come back,
  * and its brokerage stays closed.
  *
- * One count runs at a time: while the fees hold a company or its brokerage, stopped or closed, the insolvency count
- * (solvency.ts checkSolvency) stays where it was, and it goes on from there once the bill is paid (with
- * `liquidateAfterWeeks` 0 no bill closes a company, and the insolvency count runs through a stop: feeHoldsCount). Whether
- * a stopped carrier's brokerage may move money to it goes by the brokerage's debt that day, not by its held count
- * (brokerage.ts capitalHeld); with that count above 0, no more than the carrier lacks to pay what is due (capitalCapFd).
+ * A stop doesn't hold the insolvency count (solvency.ts checkSolvency): the weekly check runs for a stopped company and
+ * its brokerage as for any other, whether and whenever the bill is paid, and one beyond `insolvency.debtLimitFd` for
+ * `insolvency.weeksInDebt` checks is wound up for its debts. A closure does hold it: closed for fees, both are in
+ * liquidation until the comeback, and no check counts for a company in liquidation.
  * A company wound up for its debts, or with its authority revoked, keeps what it owes in fees through the wind-up: a
  * bill unpaid when it starts stays due, the week that ends as it starts falls due (windUpWeek), no week falls due during
  * it, and feeState and the other getters answer for it all along. It starts again without authority when it restarts,
@@ -84,7 +83,7 @@
 import { dpow } from "@lanes/data";
 import { allowanceFiled, HAUL_POT } from "./allowance.js";
 import { tractorScrapFd } from "./assets.js";
-import { capitalCapFd, capitalHeld, partnerOf } from "./brokerage.js";
+import { capitalHeld, partnerOf } from "./brokerage.js";
 import { businessesOf } from "./businesses.js";
 import { reserveAccount, reserveFd, reserveHeldFd, reserveOn, reserveOutAccount } from "./cashReserve.js";
 import { dayOf } from "./clock.js";
@@ -279,16 +278,6 @@ export function feeDueUsd(w: World, c: Company): number {
   return r && !r.closed ? r.dueUsd : 0;
 }
 
-/**
- * The FD the cash of a person's carrier (a brokerage: its carrier's) lacks to pay all that is due now at the day's price,
- * to the cent rounded up; a cash below 0 adds to it. 0 with nothing due or with enough.
- */
-export function feeLacksFd(w: World, c: Company): number {
-  const x = carrierOf(w, c);
-  const due = feeDueUsd(w, x);
-  return due > 0.005 ? Math.max(0, centsUp(feeFdFor(w, due) - w.ledger.balance(companyAccount(x.id)))) : 0;
-}
-
 /** A bill is due and unpaid: the company's trucks take no load. */
 export function feeParked(w: World, c: Company): boolean {
   return feeDueUsd(w, c) > 0.005;
@@ -310,15 +299,6 @@ function holding(w: World, c: Company): FeeAccount | null {
  */
 export function feeCeased(w: World, c: Company): boolean {
   return holding(w, c) !== null;
-}
-
-/**
- * The fees hold a company's insolvency count where it is (solvency.ts checkSolvency): while it or its brokerage's carrier is
- * stopped or closed for fees, whose own count of bills unpaid closes it. With liquidateAfterWeeks 0 no bill does, and none
- * is held.
- */
-export function feeHoldsCount(w: World, c: Company): boolean {
-  return feeCeased(w, c) && w.cfg.token.fees.liquidateAfterWeeks > 0;
 }
 
 /**
@@ -355,7 +335,7 @@ export interface FeeMoneyFrom {
   invoices: { fd: number; count: number };
   /** Its cash-outs waiting on the bridge, taken back now, less the burn for taking them back. */
   cashOutsFd: number;
-  /** A carrier's: what its brokerage may move to it now, the moving fee paid on top from the brokerage's cash, and no more than brokerage.ts capitalCapFd lets it. */
+  /** A carrier's: what its brokerage may move to it now, the moving fee paid on top from the brokerage's cash. */
   brokerageFd: number;
   /**
    * Its stake that no lock holds, taken back (token.staking; 0 with it off): the usual way, `fd` in its cash at the end of
@@ -419,7 +399,7 @@ export function feeMoneyFrom(w: World, c: Company): FeeMoneyFrom | null {
   }
   const b = c.role === "carrier" ? partnerOf(w, c) : null;
   if (b && b.role === "broker" && b.partnerId === c.id && capitalHeld(w, b) === null) {
-    const fd = Math.min(capitalCapFd(w, b) ?? Infinity, Math.floor((w.ledger.balance(companyAccount(b.id)) / (1 + w.cfg.brokerage.transferFeePct)) * 100) / 100);
+    const fd = Math.floor((w.ledger.balance(companyAccount(b.id)) / (1 + w.cfg.brokerage.transferFeePct)) * 100) / 100;
     if (fd > 0.005 && feeOrderRefusal(w, b, { type: "transfer_capital", fd }) === null) out.brokerageFd = fd;
   }
   return out;
@@ -1077,16 +1057,22 @@ export interface FeeNextDraw {
   fromCreditUsd: number;
   fromCashUsd: number;
   fromCashFd: number;
+  /**
+   * The FD the cash lacks for `fromCashFd` as things stand, to the cent rounded up (a cash below 0 adds to it). 0 when the
+   * cash covers it, and with nothing drawn from the cash (the owner's switch off included).
+   */
+  lacksFd: number;
   /** Credit and cash pay all of it, so nothing stops. */
   covered: boolean;
   /** The owner's switch (set_fee_from_cash): cash is drawn only while it is on. */
   on: boolean;
   /**
    * While a bill is unpaid and the switch is on: what today's end would take from the cash for all that is due now, in
-   * dollars and in FD at today's price, and whether the cash covers it now (else nothing is taken and the stop goes on).
-   * Null with nothing unpaid or nothing drawn from the cash.
+   * dollars and in FD at today's price, whether the cash covers it now (else nothing is taken and the stop goes on), and
+   * the FD the cash lacks for it, to the cent rounded up (0 when covered). Null with nothing unpaid or nothing drawn from
+   * the cash.
    */
-  tonight: { usd: number; fd: number; covered: boolean } | null;
+  tonight: { usd: number; fd: number; covered: boolean; lacksFd: number } | null;
 }
 
 /**
@@ -1111,9 +1097,11 @@ export function feeNextDraw(w: World, c: Company): FeeNextDraw | null {
   // Drawn apart, the bill unpaid first (feesDay): each part's FD to the cent.
   const dueFd = fromCashUsd > 0.005 && due > 0 ? feeFdFor(w, due) : 0;
   const fromCashFd = fromCashUsd > 0.005 ? cents(dueFd + feeFdFor(w, Math.max(0, cents(rest - due)))) : 0;
-  const covered = rest <= 0.005 || (fromCashUsd > 0.005 && held >= fromCashFd - 1e-9);
-  const tonight = dueFd > 0 ? { usd: due, fd: dueFd, covered: held >= dueFd - 1e-9 } : null;
-  return { day: r ? r.next : Math.max(x.createdDay, dayOf(w.t, w.cfg)) + feeWeekDays(w), usd, fromCreditUsd, fromCashUsd, fromCashFd, covered, on, tonight };
+  const lacks = (fd: number): number => (fd > 0 ? Math.max(0, centsUp(fd - held)) : 0);
+  const lacksFd = lacks(fromCashFd);
+  const covered = rest <= 0.005 || (fromCashUsd > 0.005 && lacksFd === 0);
+  const tonight = dueFd > 0 ? { usd: due, fd: dueFd, covered: lacks(dueFd) === 0, lacksFd: lacks(dueFd) } : null;
+  return { day: r ? r.next : Math.max(x.createdDay, dayOf(w.t, w.cfg)) + feeWeekDays(w), usd, fromCreditUsd, fromCashUsd, fromCashFd, lacksFd, covered, on, tonight };
 }
 
 /**

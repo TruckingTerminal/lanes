@@ -1,5 +1,18 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-26 — a fee stop doesn't hold the insolvency count; only a closure for fees does (producer's pick; the owner
+  may change it). Behind token.fees, still off; with it off both ten-day digests are unchanged. While a bill unpaid
+  stops a company the weekly check runs for it and its brokerage as for any other: the count rises or goes back to 0,
+  and one beyond insolvency.debtLimitFd for insolvency.weeksInDebt checks in a row is wound up for its debts, stopped or
+  not. Paying the bill, early or late, doesn't change the count. The bill stays due through that wind-up and the
+  restart, and a week that ends on the day it starts is added to it. A company closed for fees is in liquidation until
+  its comeback, so its count stays where it was until then and starts again from 0. This replaces the pick of
+  2026-12-25 that the count stays where it was while a bill unpaid stops a company.
+- 2026-12-26 — whether a stopped carrier's brokerage may move money to it goes by the ordinary rule: refused while its
+  own count is above 0, so one back within its debt limit may from its next weekly check on, and then any amount it
+  holds (producer's pick; the owner may change it). This replaces the picks of 2026-12-26 below on the brokerage's move
+  during a stop (its debt that day in place of its count) and on the most it may send (what the carrier lacks to pay all
+  that is due); and with token.fees.liquidateAfterWeeks 0 the count runs through a stop as at any other setting.
 - 2026-12-26 — the fees, round 3b (behind token.fees, still off; with it off both ten-day digests are unchanged). A bill
   due is paid as a comeback is (producer's pick; the owner may change it): pay_fee in FD takes the FD the company holds
   and what that doesn't cover from the wallet's dollars at the day's price, before and after the token's launch, and a

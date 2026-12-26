@@ -18,11 +18,9 @@
 import { dayOf } from "./clock.js";
 import { noteBrokerAtWork, playersFirst, yieldEntrant } from "./brokerEntry.js";
 import { coverPassed } from "./contracts.js";
-import { feeHoldsCount, feeLacksFd } from "./fees.js";
 import { layerBlock } from "./ladder.js";
 import { companyAccount } from "./ledger.js";
 import { apCapBlock, brokerBooks } from "./receivables.js";
-import { windUpFd } from "./solvency.js";
 import { brokerLicensed, stakeFd } from "./staking.js";
 import type { BrokerageLog, Company, Load } from "./types.js";
 import { formCompany, type World } from "./world.js";
@@ -196,9 +194,7 @@ export function formBrokerage(w: World, carrier: Company, name: string, capitalF
 
 /**
  * Why a company's capital may not leave it now (transferCapital), whatever the amount: it is being wound up, in its grace
- * under its stake, a brokerage under its bond with paper open, or in debt (overdue). Overdue is the weekly check's count
- * (solvency.ts checkSolvency); for a brokerage whose count the fees hold where it was (its carrier stopped for a bill,
- * fees.ts feeHoldsCount) it is that check's own test read today: beyond insolvency.debtLimitFd. Null when it may.
+ * under its stake, a brokerage under its bond with paper open, or in debt (overdue). Null when it may.
  */
 export function capitalHeld(w: World, from: Company): string | null {
   if (from.liquidatingSince !== null) return "the company is being wound up";
@@ -207,25 +203,15 @@ export function capitalHeld(w: World, from: Company): string | null {
   const paper = from.role === "broker" && (from.openBrokerLoads > 0 || w.receivables.some((r) => r.payer === from.id));
   if (from.tierGraceDay !== null && (dayOf(w.t, w.cfg) < from.tierGraceDay || paper || from.role !== "broker")) return "the company is under its stake";
   if (from.role === "broker" && !brokerLicensed(w, from) && paper) return "the brokerage is under its bond with paper open";
-  const overdue = from.role === "broker" && feeHoldsCount(w, from) ? windUpFd(w, from) < -w.cfg.insolvency.debtLimitFd : from.weeksInDebt > 0;
-  if (overdue) return "the company has paper overdue";
+  if (from.weeksInDebt > 0) return "the company has paper overdue";
   return null;
-}
-
-/**
- * The most a company may move to its owner's other one now, the transfer's fee on top, or null: no such limit. While the
- * fees hold a brokerage's insolvency count above 0 (its carrier stopped for a bill, fees.ts feeHoldsCount) it is what the
- * carrier lacks to pay all that is due from its cash (feeLacksFd; 0 once it has it).
- */
-export function capitalCapFd(w: World, from: Company): number | null {
-  return from.role === "broker" && from.weeksInDebt > 0 && feeHoldsCount(w, from) ? feeLacksFd(w, from) : null;
 }
 
 /**
  * The owner's capital transfer to its other company: equity, never revenue (no operating result, Miles, logbook, tax or
  * credit sees it), for the fee to the reserve. Refused out of a company being wound up, in its grace under its stake,
  * a brokerage under its bond with paper open, one in debt (overdue), or one the transfer and its fee would leave
- * negative; and over the most it may move now (capitalCapFd).
+ * negative.
  */
 export function transferCapital(w: World, from: Company, to: Company, fd: number, formation = false): string | null {
   if (!w.cfg.brokerage.enabled) return "brokerages aren't open to players";
@@ -233,11 +219,6 @@ export function transferCapital(w: World, from: Company, to: Company, fd: number
   if (!(fd > 0.005)) return "bad amount";
   const held = capitalHeld(w, from);
   if (held !== null) return refuse(w, held);
-  const most = capitalCapFd(w, from);
-  if (most !== null && fd > most + 1e-9) {
-    refuse(w, "more than the carrier lacks to pay the fee due"); // counted under one reason, whatever the figure
-    return `the brokerage may send its carrier at most ${most.toFixed(2)} FD now: what the carrier lacks to pay the fee due`;
-  }
   const fee = fd * w.cfg.brokerage.transferFeePct;
   if (w.ledger.balance(companyAccount(from.id)) < fd + fee) return refuse(w, "that would leave the company negative");
   const log = brokerageLog(w);
