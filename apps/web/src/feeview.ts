@@ -33,6 +33,7 @@ import {
   prepayDiscount,
   threePartsOn,
   tokenLive,
+  weeklyMinimumRentFd,
   type Action,
   type Company,
   type FeeBill,
@@ -559,9 +560,13 @@ export function heldForBack(w: World, c: Company): { fd: number; until: number |
  * brokerage wound up with it): "date" while the liquidation's least wait runs (the day it is over at the soonest); "trucks"
  * once that day has passed and what it owns is still on the lot or out (its listings still open are counted), or its
  * brokerage's loads are still on the road; "now" once it may come back; null when it can't (barred for good). `trucks` and
- * `loads`: which of the two it waits for.
+ * `loads`: which of the two it waits for. `leased`: its leased truck is still with it (windingHolds).
  */
-export type BackWait = { kind: "date"; day: number; trucks: boolean; loads: boolean } | { kind: "trucks"; listed: number; trucks: boolean; loads: boolean } | { kind: "now" } | null;
+export type BackWait =
+  | { kind: "date"; day: number; trucks: boolean; loads: boolean; leased: boolean }
+  | { kind: "trucks"; listed: number; trucks: boolean; loads: boolean; leased: boolean }
+  | { kind: "now" }
+  | null;
 
 export function backWait(w: World, v: FeeView): BackWait {
   const b = v.comeback;
@@ -569,21 +574,24 @@ export function backWait(w: World, v: FeeView): BackWait {
   if (b.now) return { kind: "now" };
   const c = v.carrier;
   const today = dayOf(w.t, w.cfg);
-  const { listed, trucks, loads } = windingHolds(w, c);
+  const { listed, trucks, loads, leased } = windingHolds(w, c);
   const since = c.liquidatingSince;
   const waited = since !== null && today - since >= w.cfg.insolvency.restartAfterDays;
-  return waited && (trucks || loads) ? { kind: "trucks", listed, trucks, loads } : { kind: "date", day: b.day, trucks, loads };
+  return waited && (trucks || loads) ? { kind: "trucks", listed, trucks, loads, leased } : { kind: "date", day: b.day, trucks, loads, leased };
 }
 
 /**
  * What a closed company's wind-up still holds (liquidationHolds for itself and the brokerage wound up with it), with its
  * listings still open on the lot counted; read whether or not it may come back. `trucks`: something to sell or scrap;
- * `loads`: the brokerage's loads still on the road, which have nothing to sell.
+ * `loads`: the brokerage's loads still on the road, which have nothing to sell. `leased`: the free path's leased truck is
+ * still with it and its week's minimum is over 0: the engine hands the lease back when the liquidation is over (fees.ts
+ * shutWhenDone) and charges the minimum each week until then (capacity.ts chargeMinimumRent).
  */
-export function windingHolds(w: World, c: Company): { listed: number; trucks: boolean; loads: boolean } {
+export function windingHolds(w: World, c: Company): { listed: number; trucks: boolean; loads: boolean; leased: boolean } {
   const bro = woundUpBrokerage(w, c);
   const listed = lotListings(w).filter((l) => l.sellerId === c.id || (bro !== null && l.sellerId === bro.id)).length;
-  return { listed, trucks: liquidationHolds(w, c) || listed > 0, loads: bro !== null && bro.liquidatingSince !== null && liquidationHolds(w, bro) };
+  const leased = (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc" && t.status !== "retired" && weeklyMinimumRentFd(w.cfg, t) > 0);
+  return { listed, trucks: liquidationHolds(w, c) || listed > 0, loads: bro !== null && bro.liquidatingSince !== null && liquidationHolds(w, bro), leased };
 }
 
 /** The person's brokerage wound up with its carrier at a fee closure (the engine's fee account keeps it), else null. */

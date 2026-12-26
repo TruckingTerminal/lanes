@@ -486,8 +486,8 @@ export function closedLine(v: FeeView): string {
   const b = v.comeback;
   const wait = backWait(w, v);
   if (!b || !wait) return FEES.closedBarred;
-  if (wait.kind === "trucks") return FEES.closedWindingTrucks(usdc(b.usd), fdPay(b.fd), wait.trucks, wait.loads);
-  if (wait.kind === "date") return FEES.closedWindingBack(usdc(b.usd), fdPay(b.fd), weekdayDate(wait.day), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), wait.trucks, wait.loads);
+  if (wait.kind === "trucks") return FEES.closedWindingTrucks(usdc(b.usd), fdPay(b.fd), wait.trucks, wait.loads, wait.leased);
+  if (wait.kind === "date") return FEES.closedWindingBack(usdc(b.usd), fdPay(b.fd), weekdayDate(wait.day), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), wait.trucks, wait.loads, wait.leased);
   if (fromWalletOnly(w, v)) return fee > 0 ? FEES.closedBackWalletFee(usdc(b.usd), usdc(fee)) : FEES.closedBackWallet(usdc(b.usd));
   return fee > 0 ? FEES.closedBackFee(usdc(b.usd), fdPay(b.fd), usdc(fee)) : FEES.closedBack(usdc(b.usd), fdPay(b.fd));
 }

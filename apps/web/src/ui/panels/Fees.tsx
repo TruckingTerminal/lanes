@@ -378,7 +378,7 @@ function Unpaid({ v, pay }: { v: FeeView; pay: "fd" | "usd" }): JSX.Element {
       ) : wait.kind === "trucks" ? (
         <p class="small">{FEES.backTrucks(wait.listed, wait.trucks, wait.loads)}</p>
       ) : wait.kind === "date" ? (
-        <p class="small">{FEES.backWhen(FEES.at(weekdayDate(wait.day)), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), wait.trucks, wait.loads)}</p>
+        <p class="small">{FEES.backWhen(FEES.at(weekdayDate(wait.day)), leftTo(wait.day * w.cfg.time.gameMinutesPerDay), wait.trucks, wait.loads, wait.leased)}</p>
       ) : (
         <>
           <p class="small">{FEES.backNow(feeRules(w).includedTrucks, v.live)}</p>

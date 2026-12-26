@@ -132,10 +132,10 @@ export const FEES = {
   windAheadShort: (need: string | null, bro: string, fd: string, kept: string | null) => `Not enough FD: ${need ? `it takes ${need} FD and ` : ""}${bro} can pay ${fd} FD${overKept(kept)}. Weeks ahead in FD come whole from its cash, so they open once it holds enough.`,
   closedHead: (name: string) => `${name} closed for unpaid fees`,
   /** `trucks`, `loads`: what the wind-up still waits for (feeview.ts windingHolds). */
-  closedWindingBack: (usd: string, fd: string, when: string, left: string, trucks: boolean, loads: boolean) =>
-    `${winding(trucks)} It can come back ${when} at the soonest, in ${left}${trucks || loads ? `, once ${waitsFor(trucks, loads)}` : ""}. That costs ${usd} today (${fd} FD), growing a little each day with interest until it's paid.`,
-  closedWindingTrucks: (usd: string, fd: string, trucks: boolean, loads: boolean) =>
-    `${winding(trucks)} It can come back once ${waitsFor(trucks, loads)}. That costs ${usd} today (${fd} FD), growing a little each day with interest until it's paid.`,
+  closedWindingBack: (usd: string, fd: string, when: string, left: string, trucks: boolean, loads: boolean, leased = false) =>
+    `${winding(trucks, leased)} It can come back ${when} at the soonest, in ${left}${trucks || loads ? `, once ${waitsFor(trucks, loads)}` : ""}. That costs ${usd} today (${fd} FD), growing a little each day with interest until it's paid.`,
+  closedWindingTrucks: (usd: string, fd: string, trucks: boolean, loads: boolean, leased = false) =>
+    `${winding(trucks, leased)} It can come back once ${waitsFor(trucks, loads)}. That costs ${usd} today (${fd} FD), growing a little each day with interest until it's paid.`,
   /** While it is wound up: what it holds is forfeited at the end (feeShut), and only the way back is left. */
   closedForfeit: (fd: string | null, selling: boolean, barred: boolean, burn: string, pot: string) =>
     `When the wind-up ends, everything the company holds over the invoices it still has to pay is forfeited${fd ? `, ${fd} FD in cash today${selling ? " and what its trucks still sell for" : ""}` : selling ? ", with what its trucks still sell for" : ""}: ${burn} burned for good, ${pot} to the haulers' pot. ${barred ? "Nothing more can be done with it then" : "After that only the way back is left"}, and what it owes stays owed.`,
@@ -342,8 +342,8 @@ export const FEES = {
   authFiled: "Filed. Nothing more to pay for it while the company runs; after a closure or a wind-up it has to be filed again.",
   authLaunch: (years: number) => `A filing paid in FD ends when the token launches, at the end of year ${years}, and is asked for again then.`,
   unpaidHead: "Weeks left unpaid",
-  backWhen: (when: string, left: string, trucks: boolean, loads: boolean) =>
-    `The way back opens ${when} at the soonest, in ${left}${trucks || loads ? `, once ${waitsFor(trucks, loads)}` : ""}${trucks ? "" : "; its trucks are gone"}. Its price grows a little each day with interest until it's paid.`,
+  backWhen: (when: string, left: string, trucks: boolean, loads: boolean, leased = false) =>
+    `The way back opens ${when} at the soonest, in ${left}${trucks || loads ? `, once ${waitsFor(trucks, loads)}` : ""}${trucks ? "" : leased ? "; its leased truck goes back when the wind-up ends, and its weekly lease minimum comes out of the cash until then" : "; its trucks are gone"}. Its price grows a little each day with interest until it's paid.`,
   backTrucks: (listed: number, trucks: boolean, loads: boolean) =>
     `The way back opens once ${waitsFor(trucks, loads)}${listed > 0 ? `; ${listed === 1 ? "1 is" : `${listed} are`} still on the used lot` : ""}. Its price grows a little each day with interest until it's paid.`,
   backNow: (n: number, live: boolean) => `The way back is open: paying it starts the company again today, unfiled: up to ${n} trucks${live ? " and no selling FD" : ""} until you file its authority again, with the authority fee owed from today.`,
@@ -491,9 +491,14 @@ function creditPays(usd: string, held: boolean): string {
   return held ? `At least ${usd} more credit by then pays it.` : `Credit of at least ${usd} by then pays it.`;
 }
 
-/** A closed company still being wound up: with trucks on their way to the lot, or gone. */
-function winding(trucks: boolean): string {
-  return trucks ? "It is being wound up now: its own trucks are going to the used lot at falling prices." : "It is being wound up now, and its trucks are gone.";
+/**
+ * A closed company still being wound up: with trucks on their way to the lot, or gone. `leased`: the free path's leased
+ * truck is still with it (feeview.ts windingHolds), which the engine hands back when the liquidation is over and charges
+ * the week's minimum for until then.
+ */
+function winding(trucks: boolean, leased: boolean): string {
+  const own = trucks ? "It is being wound up now: its own trucks are going to the used lot at falling prices." : leased ? "It is being wound up now." : "It is being wound up now, and its trucks are gone.";
+  return leased ? `${own} Its leased truck goes back when the wind-up ends; until then its weekly lease minimum still comes out of the cash.` : own;
 }
 
 /** A brokerage wound up with its carrier comes back with it, empty: no cash, and with staking on no licence stake; under a bar of its own, once that ends. */

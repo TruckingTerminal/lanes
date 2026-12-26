@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { h } from "preact";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
-import { companyAccount, depositReserve, feeBillPay, feeClosureForfeit, feeComebackPay, feeCreditCover, feeMoneyFrom, feeNextDraw, feeWeekBill, feeWindUpFunds, PERMANENT_BAR, reserveAccount, stakeAccount, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
+import { companyAccount, depositReserve, feeBillPay, feeCloseNow, feeClosureForfeit, feeComebackPay, feeCreditCover, feeMoneyFrom, feeNextDraw, feeWeekBill, feeWindUpFunds, PERMANENT_BAR, reserveAccount, stakeAccount, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
 import { FEES, PAID_CASH, PAID_HOW } from "../src/copy-fees.js";
 import { perFd, SALE } from "../src/copy-sale.js";
 import { paidOnDelivery } from "../src/figures.js";
@@ -15,7 +15,7 @@ import { Btn, feeShutFor } from "../src/ui/bits.js";
 import { FdSale } from "../src/ui/FdSale.js";
 import { Money } from "../src/ui/panels/Money.js";
 import { weekdayDate } from "../src/format.js";
-import { backPay, billCovered, billPay, brokerageAt, coverWords, fdc, fdPay, feeRefusal, feeView, feeWordsGone, moneySources, needsMoney, noticeState, oldSafetyDays, REVOKED_OPEN, usdc, waitWords, WIND_UP_SHUT, windUpRefuses } from "../src/feeview.js";
+import { backPay, billCovered, billPay, brokerageAt, coverWords, fdc, fdPay, feeRefusal, feeView, feeWordsGone, moneySources, needsMoney, noticeState, oldSafetyDays, REVOKED_OPEN, usdc, waitWords, WIND_UP_SHUT, windingHolds, windUpRefuses } from "../src/feeview.js";
 import { DISPATCHER, GUIDE_LABEL, NOW } from "../src/copy.js";
 import { HELP } from "../src/helplines.js";
 import { saysWhy } from "../src/helptip.js";
@@ -817,6 +817,44 @@ describe("each line says what the engine does", () => {
     expect(FEES.backTrucks(0, false, true)).toContain("once its brokerage's loads are delivered.");
     expect(FEES.closedWindingTrucks("$5.00", "500", false, true)).not.toContain("used lot");
     expect(FEES.closedWindingTrucks("$5.00", "500", true, true)).toContain("once its trucks are sold or go for scrap and its brokerage's loads are delivered");
+  });
+
+  it("a closed company's leased truck is named while the wind-up runs: the engine keeps it and charges its week's minimum until the liquidation is over", () => {
+    const stays = "Its leased truck goes back when the wind-up ends; until then its weekly lease minimum still comes out of the cash.";
+    expect(FEES.closedWindingBack("$5.00", "500", "Fri Apr 20", "10 days", false, false, true).startsWith(`It is being wound up now. ${stays} It can come back`)).toBe(true);
+    expect(FEES.closedWindingBack("$5.00", "500", "Fri Apr 20", "10 days", false, false).startsWith("It is being wound up now, and its trucks are gone. It can come back")).toBe(true);
+    expect(FEES.closedWindingTrucks("$5.00", "500", true, false, true)).toContain(`used lot at falling prices. ${stays}`);
+    expect(FEES.backWhen("Fri Apr 20", "10 days", false, false, true)).toContain("; its leased truck goes back when the wind-up ends, and its weekly lease minimum comes out of the cash until then.");
+    expect(FEES.backWhen("Fri Apr 20", "10 days", false, false)).toContain("; its trucks are gone.");
+    // Closed through the engine's own rule, so the wind-up that follows is the engine's.
+    const x = feesWorld(feesConfig(true));
+    expect(feeCloseNow(x.w, x.c)).toBe(null);
+    const lease = (x.w.trucksByCompany.get(x.c.id) ?? []).find((t) => t.lease === "npc" && t.status !== "retired")!;
+    expect(lease).toBeDefined();
+    expect(windingHolds(x.w, x.c)).toMatchObject({ trucks: false, leased: true });
+    const line = closedLine(feeView(x.w, x.c)!);
+    expect(line).toContain(stays);
+    expect(line).not.toContain("its trucks are gone");
+    // The engine's side: through a week of the wind-up the truck stays, and the week's close takes its minimum from the cash.
+    const seen: GameEvent[] = [];
+    const was = x.w.listener;
+    x.w.listener = (e) => {
+      seen.push(e);
+      was?.(e);
+    };
+    try {
+      for (let h = 0; h < 8 * 24; h++) x.g.stepHour();
+    } finally {
+      x.w.listener = was;
+    }
+    expect(x.c.liquidatingSince).not.toBe(null);
+    expect(lease.status).not.toBe("retired");
+    const taken = seen.filter((e): e is Extract<GameEvent, { kind: "leaseMinimum" }> => e.kind === "leaseMinimum" && e.companyId === x.c.id);
+    expect(taken.length).toBeGreaterThan(0);
+    expect(taken[0]!.takenFd).toBeGreaterThan(0);
+    // Handed back, it is named no more.
+    lease.status = "retired";
+    expect(windingHolds(x.w, x.c).leased).toBe(false);
   });
 
   it("credit held already: the band asks for what is left to pay as more credit", async () => {
