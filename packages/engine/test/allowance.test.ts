@@ -19,11 +19,14 @@ import {
   haulOdometer,
   haulPot,
   HAUL_POT,
+  launchFeeRate,
+  launchTaxRate,
   launchToken,
   noteDelivery,
   quoteSale,
   quoteSaleFee,
   reserveFactor,
+  saleRatesDay,
   stepHour,
   weeklyVest,
   type Company,
@@ -257,6 +260,143 @@ describe("a sale", () => {
     expect(allowanceFd(w, c)).toBe(0);
     expect(w.allowance!.totals.usedFd).toBeCloseTo(250, 9);
     expect(w.ledger.balance(HAUL_POT)).toBeGreaterThan(0);
+  });
+});
+
+describe("a sale's quote and the day the sale clears", () => {
+  const FEE_DAYS = 14;
+  const FD = 100;
+  /** The exchange's launch fee on, 50% at first, and the bridge's wait: `start` days at the launch, `end` once `over` days have passed. */
+  const held = (base: EconomyConfig, [start, end, over]: readonly [number, number, number], more: Record<string, number | boolean> = {}): EconomyConfig =>
+    applyLevers(base, {
+      "token.exchange.launchFee.enabled": true,
+      "token.exchange.launchFee.startPct": 0.5,
+      "token.exchange.launchFee.days": FEE_DAYS,
+      "token.bridge.enabled": true,
+      "token.bridge.delayDays.start": start,
+      "token.bridge.delayDays.end": end,
+      "token.bridge.delayDays.overDays": over,
+      ...more,
+    });
+  /** A launched world and a company with FD to sell, `cleared` FD of it inside its allowance, at ten in the morning `since` days after the launch. */
+  function seller(cfg: EconomyConfig, since: number, cleared = 0): { w: World; c: Company } {
+    const w = launched(cfg);
+    const c = company(w, "Quince");
+    fund(w, c, 10_000);
+    if (cleared > 0) {
+      const t = van(w, c);
+      noteDelivery(w, c, t, load(w, 1_000), false); // ramps the odometer to rampMiles
+      noteDelivery(w, c, t, load(w, cleared), false);
+      expect(allowanceFd(w, c)).toBeCloseTo(cleared, 9);
+    }
+    w.t += since * DAY + 600;
+    return { w, c };
+  }
+  /** Sells FD, then lets the bridge's midnights pass, nothing else moving: what was burned, what the pot took, and the day it cleared. */
+  function sells(w: World, c: Company): { burned: number; pot: number; day: number } {
+    const [burned0, pot0] = [burnedFee(w), w.ledger.balance(HAUL_POT)];
+    expect(applyAction(w, c.id, { type: "sell_fd", fd: FD })).toEqual({ ok: true });
+    for (let d = Math.floor(w.t / DAY) + 1; c.withdrawals.length > 0; d++) {
+      w.t = d * DAY;
+      dailyBridge(w);
+      expect(d).toBeLessThan(200);
+    }
+    return { burned: burnedFee(w) - burned0, pot: w.ledger.balance(HAUL_POT) - pot0, day: Math.floor(w.t / DAY) };
+  }
+  const cents = (x: number) => Math.round(x * 100) / 100;
+
+  // A wait longer than the launch fee's days, one that ends inside them, and none (the next midnight).
+  for (const wait of [[28, 8, 730], [4, 2, 10], [0, 0, 1]] as const)
+    it(`a wait of ${wait[0]} days at the launch: the normal rate quoted is the one the sale pays when it clears, asked inside the launch fee's days or after`, () => {
+      const cfg = held(ON, wait);
+      const base = cfg.token.exchange.sellFeePct;
+      for (const since of [0, 1, 5, 9, 13, 20]) {
+        const { w, c } = seller(cfg, since, 2_000);
+        const plain = normalRate(w, FD); // the size's part alone, the launch fee left out
+        const today = launchFeeRate(w, base);
+        expect(today > 0).toBe(since < FEE_DAYS);
+        const q = quoteSale(w, c, FD);
+        const day = saleRatesDay(w, c);
+        const quotedAt = launchFeeRate(w, base, day);
+        const paid = sells(w, c);
+        expect(paid.day).toBe(day);
+        expect(launchFeeRate(w, base)).toBe(quotedAt);
+        expect(q.normalRate).toBeCloseTo(Math.max(launchFeeRate(w, base), plain), 12);
+        expect(paid.burned).toBeCloseTo(cents(FD * q.normalRate), 2);
+        expect([q.insideFd, q.rate, cents(paid.pot)]).toEqual([FD, q.normalRate, 0]);
+        // The day the sale clears, not the day it's asked for: past the launch fee's days none of it is left.
+        if (day - w.token.launchDay! >= FEE_DAYS) expect(q.normalRate).toBeCloseTo(plain, 12);
+        else expect(q.normalRate).toBeGreaterThan(plain);
+        if (since < FEE_DAYS) expect(q.normalRate).toBeLessThan(today);
+      }
+    });
+
+  it("beyond the allowance too: the rate in all and its two parts are what the sale pays", () => {
+    for (const cleared of [0, 40]) {
+      const { w, c } = seller(held(ON, [4, 2, 10]), 3, cleared);
+      const q = quoteSale(w, c, FD);
+      expect([q.insideFd, q.penaltyRate, q.rate]).toEqual([cleared, K.penaltyPct, quoteSaleFee(w, c, FD)]);
+      expect(q.rate).toBeCloseTo((cleared * q.normalRate + (FD - cleared) * K.penaltyPct) / FD, 12);
+      const paid = sells(w, c);
+      expect(paid.burned).toBeCloseTo(cents(FD * q.normalRate), 2);
+      expect(paid.burned + paid.pot).toBeCloseTo(cents(FD * q.rate), 2);
+    }
+  });
+
+  it("with the allowance off, the early-sale tax quoted is the clearing day's as well, bought FD exempt from it", () => {
+    const TAX_DAYS = 30;
+    const taxed = held(BASE, [8, 8, 1], { "token.exchange.launchTax.enabled": true, "token.exchange.launchTax.days": TAX_DAYS, "token.exchange.launchTax.boughtExempt": true });
+    for (const since of [0, 3, 10, 21, 25])
+      for (const bought of [0, 40]) {
+        const { w, c } = seller(taxed, since);
+        c.boughtFdOpen = bought;
+        const plain = normalRate(w, FD);
+        const today = launchTaxRate(w);
+        const q = quoteSale(w, c, FD);
+        const paid = sells(w, c);
+        expect(paid.day - w.token.launchDay!).toBe(since + 8);
+        const normal = Math.max(launchFeeRate(w, taxed.token.exchange.sellFeePct), plain);
+        expect(q.normalRate).toBeCloseTo(normal, 12);
+        expect(q.penaltyRate).toBeCloseTo(Math.max(launchTaxRate(w), normal), 12);
+        expect(q.penaltyRate).toBeLessThan(today);
+        expect(paid.burned).toBeCloseTo(cents(FD * q.rate), 2);
+        expect(q.insideFd).toBe(q.penaltyRate > q.normalRate ? bought : FD);
+      }
+    // Asked while the tax still stands and cleared after its last day: none of it.
+    const { w, c } = seller(taxed, 25);
+    expect(launchTaxRate(w)).toBeGreaterThan(taxed.token.exchange.sellFeePct);
+    expect(quoteSaleFee(w, c, FD)).toBeCloseTo(normalRate(w, FD), 12);
+  });
+
+  it("with the bridge off, or from a wallet outside the game, a sale settles at once and the quote reads today's rates", () => {
+    const off = { "token.bridge.enabled": false };
+    const base = ON.token.exchange.sellFeePct;
+    for (const since of [0, 5, 13, 20]) {
+      const { w, c } = seller(held(ON, [28, 8, 730], off), since, 2_000);
+      expect(saleRatesDay(w, c)).toBe(Math.floor(w.t / DAY));
+      const q = quoteSale(w, c, FD);
+      expect(q.normalRate).toBe(Math.max(launchFeeRate(w, base), normalRate(w, FD)));
+      expect(sells(w, c).burned).toBeCloseTo(cents(FD * q.normalRate), 2);
+
+      const taxed = seller(held(BASE, [28, 8, 730], { ...off, "token.exchange.launchTax.enabled": true }), since);
+      const t = quoteSale(taxed.w, taxed.c, FD);
+      expect([t.rate, t.penaltyRate]).toEqual([launchTaxRate(taxed.w), launchTaxRate(taxed.w)]);
+      expect(sells(taxed.w, taxed.c).burned).toBeCloseTo(cents(FD * t.rate), 2);
+
+      const out = seller(held(ON, [28, 8, 730]), since);
+      out.c.onChain = true;
+      const r = quoteSale(out.w, out.c, FD);
+      expect([r.rate, r.normalRate, r.insideFd]).toEqual([Math.max(launchFeeRate(out.w, base), base), r.rate, FD]);
+      expect(sells(out.w, out.c)).toMatchObject({ burned: expect.closeTo(cents(FD * r.rate), 2), day: Math.floor(out.w.t / DAY) });
+    }
+  });
+
+  it("a quote changes nothing in the world", () => {
+    const { w, c } = seller(held(ON, [28, 8, 730]), 3, 300);
+    const before = encodeWorld(w);
+    quoteSale(w, c, FD);
+    quoteSaleFee(w, c, FD);
+    expect(encodeWorld(w)).toBe(before);
   });
 });
 

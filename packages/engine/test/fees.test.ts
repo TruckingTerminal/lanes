@@ -727,6 +727,29 @@ describe("the authority fee", () => {
     expect(pay(w, c, { file: true })).toEqual({ ok: false, reason: "nothing is due" });
   });
 
+  it("a sale waits for the filing and pays nothing toward it: refused before, with the words that say so, and taken whole after", () => {
+    const w = launchedWorld(applyLevers(ON, { "token.bridge.enabled": true }));
+    const { c } = carrier(w, "Hawthorn");
+    const b = brokerage(w, c, "Hawthorn Logistics", 10_000);
+    w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), feeFdFor(w, feeFileUsd(w, c)), "test");
+    const [had, hers] = [cash(w, c), cash(w, b)];
+    for (const x of [c, b]) {
+      expect(applyAction(w, x.id, { type: "sell_fd", fd: 100 })).toEqual({ ok: false, reason: "file your authority first: FD can be sold only once it's filed" });
+      expect(x.withdrawals).toEqual([]);
+    }
+    expect([cash(w, c), cash(w, b), feeFree(w, c)]).toEqual([had, hers, true]);
+    // The filing's own order pays the authority fee; the sales after it leave whole, with nothing more taken for it.
+    const fee = feeFdFor(w, feeFileUsd(w, c));
+    expect(pay(w, c, { file: true })).toEqual({ ok: true });
+    expect(had - cash(w, c)).toBeCloseTo(fee, 2);
+    for (const x of [c, b]) {
+      const before = cash(w, x);
+      expect(applyAction(w, x.id, { type: "sell_fd", fd: 100 })).toEqual({ ok: true });
+      expect(before - cash(w, x)).toBeCloseTo(100, 2);
+      expect(x.withdrawals.map((r) => r.fd)).toEqual([100]);
+    }
+  });
+
   it("until it files the company runs at most three trucks", () => {
     const w = world(ON);
     const { c } = carrier(w, "Hazel");
@@ -2109,7 +2132,7 @@ describe("the token's launch and the fees", () => {
         expect(feeAuthority(w, a)).toEqual({ usd: K.authorityUsd, principalUsd: K.authorityUsd, sinceDay: 10 });
         expect(feeTruckRefusal(w, a)).not.toBe(null);
         w.ledger.post(w.t, "faucet:starting_grant", companyAccount(a.id), 100, "test");
-        expect(applyAction(w, a.id, { type: "sell_fd", fd: 10 })).toEqual({ ok: false, reason: "file your authority first: it's paid with your first cash-out" });
+        expect(applyAction(w, a.id, { type: "sell_fd", fd: 10 })).toEqual({ ok: false, reason: "file your authority first: FD can be sold only once it's filed" });
       } else {
         expect(feeCredit(w, a)!.usd).toBeGreaterThan(50);
         expect(a.pro!.paidThrough).toBe(proTo);
