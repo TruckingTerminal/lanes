@@ -6,6 +6,7 @@ import { GAME_CONFIG, TestGame } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
 import { balanceDialHeld } from "../src/rateset.js";
 import { S } from "../src/state.js";
+import { fd } from "../src/format.js";
 import { Economy } from "../src/ui/panels/Economy.js";
 import { buildWiki } from "../src/wiki/site.js";
 import { GAME_RUN, LIVE_BEFORE } from "./gamerun.js";
@@ -73,5 +74,16 @@ describe("the Economy screen's balance dial", () => {
   it("reads as held on the world's config, and as moving with the dial one way", async () => {
     expect(await text(g.w.cfg)).toContain("NPC rates at 1.000× (held level: it doesn't move pay)");
     expect(await text(applyLevers(g.w.cfg, { "token.emission.dialOneWay": true }))).toContain("NPC rates at 1.000× (it moves toward sinks matching faucets)");
+  });
+
+  it("Supply names what the game holds while the fees or the allowance are on: the ledger's held(), the part that completes the cap", async () => {
+    const row = `Held by the game${fd(g.w.ledger.held())} FD (the studio's part of fees paid in FD, never sold, and the haulers' pot)`;
+    expect(g.w.cfg.token.fees.enabled).toBe(true);
+    expect(await text(g.w.cfg)).toContain(row);
+    expect(await text(applyLevers(g.w.cfg, { "token.fees.enabled": false }))).toContain(row);
+    expect(await text(applyLevers(g.w.cfg, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false }))).not.toContain("Held by the game");
+    // The five parts the screen and the ledger name add up to the cap, to the cent.
+    const l = g.w.ledger;
+    expect(Math.round((l.supply() + l.reserve() + l.allocated() + l.burned() + l.held()) * 100)).toBe(Math.round(l.minted() * 100));
   });
 });

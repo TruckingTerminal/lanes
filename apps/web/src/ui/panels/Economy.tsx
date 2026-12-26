@@ -144,6 +144,9 @@ export function Economy(): JSX.Element {
               ? ([
                   ["The reserve", <Num>{fd(w.ledger.reserve())} FD</Num>],
                   ["Still in the genesis allocations", <Num>{fd(w.ledger.allocated())} FD</Num>],
+                  ...(w.cfg.token.fees.enabled || w.cfg.token.exchange.allowance.enabled
+                    ? ([["Held by the game", <Num>{fd(w.ledger.held())} FD (the studio's part of fees paid in FD, never sold, and the haulers' pot)</Num>]] as [string, JSX.Element][])
+                    : []),
                   ["Gone for good since genesis", <Num>{fd(w.ledger.burned())} FD</Num>],
                 ] as [string, JSX.Element][])
               : []),
