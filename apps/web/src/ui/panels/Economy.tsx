@@ -10,6 +10,7 @@ import { RADIO_WORDS, radioOn, saidLines } from "../../radio.js";
 import { openSaid } from "../Radio.js";
 import { ECONOMY } from "../../copy.js";
 import { help } from "../../helplines.js";
+import { balanceDialHeld } from "../../rateset.js";
 
 const TAG_NAME: Record<string, string> = {
   npc_shipper: "Shippers' freight",
@@ -146,7 +147,7 @@ export function Economy(): JSX.Element {
                   ["Gone for good since genesis", <Num>{fd(w.ledger.burned())} FD</Num>],
                 ] as [string, JSX.Element][])
               : []),
-            ...(w.cfg.token.circular.rateStabilizer.enabled ? ([["The balance dial", <Num>NPC rates at {w.stab.rateMult.toFixed(3)}× (it moves toward sinks matching faucets)</Num>]] as [string, JSX.Element][]) : []),
+            ...(w.cfg.token.circular.rateStabilizer.enabled ? ([["The balance dial", <Num>NPC rates at {w.stab.rateMult.toFixed(3)}× {balanceDialHeld(w.cfg) ? "(held level: it doesn't move pay)" : "(it moves toward sinks matching faucets)"}</Num>]] as [string, JSX.Element][]) : []),
             ...(live ? ([["Profit tax", <Num>{pct(w.token.profitTaxRate)}</Num>]] as [string, JSX.Element][]) : []),
           ]}
         />

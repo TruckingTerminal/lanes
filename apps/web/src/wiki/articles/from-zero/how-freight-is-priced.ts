@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { lostFreightLifts } from "../../../rateset.js";
+import { balanceDialHeld, lostFreightLifts } from "../../../rateset.js";
 import { article, bars, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 /** Z3. Rate per mile, linehaul, surcharge, accessorials, spot and contract, tightness; and how LANES builds a posted rate. */
@@ -79,7 +79,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>The lane's base:</b> ${perMile(r.baseRatePerMile)} for a dry van, plus ${fd(r.shortHaulBonus)} spread over the load's miles, so a short load pays more a mile.`,
         `<b>× tightness</b> at the origin, as above.`,
-        `<b>× the world's rate level:</b> three dials the whole market shares, which move slowly as the world runs: one follows the game's reserve of FD, one weighs what the game pays out against what it takes back, one paces new FD. ${level === 1 ? "A new world opens with them at ×1." : `A new world opens at ×${num(level, 2)}.`}`,
+        `<b>× the world's rate level:</b> three dials the whole market shares${balanceDialHeld(cfg) ? `. One follows the game's reserve of FD and one paces new FD; those two move slowly as the world runs. The third, the balance dial, is held level, so it doesn't move pay.` : `, which move slowly as the world runs: one follows the game's reserve of FD, one weighs what the game pays out against what it takes back, one paces new FD.`} ${level === 1 ? "A new world opens with them at ×1." : `A new world opens at ×${num(level, 2)}.`}`,
         `<b>× weather</b> at the origin that day.`,
         `<b>× trailer:</b> a ${term("reefer")} ×${num(r.equipmentPremium.reefer, 2)}, a ${term("flatbed")} ×${num(r.equipmentPremium.flatbed, 2)}.`,
         `<b>× season</b> at the origin (${link("seasons-and-cycles", "seasons and cycles")}).`,

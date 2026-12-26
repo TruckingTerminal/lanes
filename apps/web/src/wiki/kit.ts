@@ -172,7 +172,8 @@ export interface EnginePay {
    * The rate level a new world opens with: the three dials freight.ts generateRoundFreight multiplies every NPC
    * reference by (its `rf`), each at a new world's start. The reserve factor as the engine's reserveFactor reads it with
    * the Reserve at its genesis allocation; the balance dial at rateStabilizer.start (world.ts); the emission cap's rate
-   * lever as newEmissionState opens it. The dials move as the world runs.
+   * lever as newEmissionState opens it. The dials move as the world runs, the balance dial only
+   * where it isn't held (rateset.ts balanceDialHeld).
    */
   level: number;
   /**

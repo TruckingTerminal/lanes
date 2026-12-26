@@ -1,6 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { mapTrucksSaid, standInsSaid } from "../../../copy.js";
-import { baselineFollows, lostFreightLifts, ratioEnd } from "../../../rateset.js";
+import { balanceDialHeld, baselineFollows, lostFreightLifts, ratioEnd } from "../../../rateset.js";
 import { article, bars, enginePay, example, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, term } from "../../kit.js";
 
 /** M8: How rates are set: the reference rate and everything that moves it. Engine: freight.ts generateRoundFreight. */
@@ -54,14 +54,15 @@ export default (cfg: EconomyConfig) => {
   const remoteAt100 = Math.min(r.remotePremiumCap, r.remotePremiumPer100Mi);
   const remoteFar = r.remotePremiumCap / r.remotePremiumPer100Mi;
   // The economy's dials on the linehaul (freight.ts rf): the reserve's (reserveFactor, at most its clamp's top), the balance
-  // dial (step.ts; with the emission cap on it never rises from its start, emission.ts dialMayMoveTo) and the cap's rate lever
-  // (at most multRange's top). Their product's highest reading.
+  // dial (step.ts; with the emission cap on it never rises from its start, or holds there, emission.ts dialMayMoveTo) and
+  // the cap's rate lever (at most multRange's top). Their product's highest reading.
   const tok = cfg.token;
   const rs = tok.circular.rateStabilizer;
   const reserveTop = tok.circular.enabled ? tok.circular.reserveFactor.clamp[1] : 1;
   const balanceTop = tok.circular.enabled && rs.enabled ? (tok.emission.enabled ? Math.min(rs.start, rs.range[1]) : rs.range[1]) : 1;
   const capTop = tok.emission.enabled ? tok.emission.multRange[1] : 1;
   const dialTop = reserveTop * balanceTop * capTop;
+  const held = balanceDialHeld(cfg);
   // freight.followTrucks: its daily caps compounded over a game month (followTrucks.ts).
   const dpm = cfg.time.daysPerMonth;
   const followUp = (1 + f.followTrucks.growthCapPerMonth / dpm) ** dpm - 1;
@@ -102,7 +103,7 @@ export default (cfg: EconomyConfig) => {
         `<b>Where it ends.</b> A load into a market trucks have trouble leaving pays more; one into a market hungry for trucks pays a little less. That's the destination's ${term("reload-odds", "reload odds")}, turned into a factor between ×${num(r.reloadClamp[0], 2)} and ×${num(r.reloadClamp[1], 2)}.`,
         `<b>The way out.</b> On top, per loaded mile: ${pct(r.exitDeadheadShare)} of the empty miles a truck can expect to run to reload after it delivers, at ${perMile(r.deadheadFdPerMile)}${exitCap === null ? "" : `, counting at most ${pct(exitCap)} of the load's own miles`}.`,
         `<b>Pass-throughs.</b> Then the lane's tolls, the fuel for its climbs where the road goes over mountains, a small premium where cargo goes missing more often, and the fuel surcharge (${link("fuel", "Fuel")}).`,
-        `<b>The economy's dials.</b> The whole linehaul part is also multiplied by a few slow, published dials that keep the game's money supply in balance${dialTop < 1 ? `; together they never read above ×${num(dialTop, 2)}` : ""}. ${link("the-open-economy", "The open economy")} explains them.`,
+        `<b>The economy's dials.</b> The whole linehaul part is also multiplied by a few slow, published dials that keep the game's money supply in balance${dialTop < 1 ? `; together they never read above ×${num(dialTop, 2)}` : ""}.${held ? ` One of them, the balance dial, is held level, so it doesn't move pay.` : ""} ${link("the-open-economy", "The open economy")} explains them.`,
       ]),
       julia(`Notice what's missing: your costs. The market doesn't care what your truck burns. It pays what freight is worth today, and your job is to know whether that's enough.`),
       h2("Loads per truck: the big one"),
@@ -143,7 +144,7 @@ export default (cfg: EconomyConfig) => {
           { say: `The way out: about ${mi(expectedDh)} empty expected, ${pct(r.exitDeadheadShare)} of it at ${perMile(r.deadheadFdPerMile)}, over ${num(miles)} mi`, fig: perMile(exitPerMile), op: "+" },
         ],
         result: { say: "Reference rate", fig: perMile(ref), op: "=" },
-        note: `Its ceiling is ${perMile(ceiling)} and Book now opens at ${perMile(bookNowTight)}. The same lane out of a loose market (${num(ratioLoose, 1)} loads a truck) would reference ${perMile(loose)}. The economy's dials stand where a new world opens them; they move as the world runs${dialTop < 1 ? `, and never read above ×${num(dialTop, 2)}` : ""}. It leaves out tolls, climbs, the theft premium and the fuel surcharge, which is nothing while diesel sits at its base price. The expected empty run blends a ${mi(local)} hop to reload (with odds ${num(destOdds, 1)}) and, the ${pct(stuck)} of the time a truck gets stuck, a ${mi(exitMi)} run to a better market.`,
+        note: `Its ceiling is ${perMile(ceiling)} and Book now opens at ${perMile(bookNowTight)}. The same lane out of a loose market (${num(ratioLoose, 1)} loads a truck) would reference ${perMile(loose)}. The economy's dials stand where a new world opens them${held ? `. The balance dial is held there; the others move as the world runs${dialTop < 1 ? `, and together they never read above ×${num(dialTop, 2)}` : ""}` : `; they move as the world runs${dialTop < 1 ? `, and never read above ×${num(dialTop, 2)}` : ""}`}. It leaves out tolls, climbs, the theft premium and the fuel surcharge, which is nothing while diesel sits at its base price. The expected empty run blends a ${mi(local)} hop to reload (with odds ${num(destOdds, 1)}) and, the ${pct(stuck)} of the time a truck gets stuck, a ${mi(exitMi)} run to a better market.`,
       }),
       h2("What doesn't move it"),
       list([

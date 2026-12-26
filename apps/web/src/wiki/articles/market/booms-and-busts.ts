@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { standInsSaid } from "../../../copy.js";
+import { balanceDialHeld } from "../../../rateset.js";
 import { article, DEMAND_BOOM_AT, DEMAND_SLUMP_AT, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 // The Market fold's words for the country's freight demand (ui/panels/Company.tsx MarketFold), read from the page's own
@@ -44,7 +45,7 @@ export default (cfg: EconomyConfig) => {
   // rateFloor of its launch level and that level (ceiling.ts), so with rateFloor 1 it holds.
   const em = cfg.token.emission;
   const rateOneWay = em.enabled && em.dialOneWay;
-  const rateHeld = em.enabled && !em.dialOneWay;
+  const rateHeld = balanceDialHeld(cfg);
   const sc = cfg.token.supplyCeiling;
   const heldAtLaunch = sc.enabled && sc.rateFloor >= 1;
 
@@ -95,7 +96,7 @@ export default (cfg: EconomyConfig) => {
         ...(rateDial
           ? [
               rateHeld
-                ? `<b>The balance dial.</b> It holds NPC rates where they stand while the freight budget below is in force.`
+                ? `<b>The balance dial.</b> It could move what shippers pay each month, but it's held level, so it changes nothing. The freight budget below does that job instead.`
                 : `<b>The balance dial.</b> NPC rates move${rateOneWay ? " down" : ""} by up to ${pct(rs.stepPerMonth)} a month toward balance, read over the last ${num(rs.windowDays)} days${rateOneWay ? `; while the freight budget below is in force it never raises them` : ""}.${sc.enabled ? (heldAtLaunch ? ` From the token's launch it holds where it stands.` : ` After the token launches it answers to the published supply path instead.`) : ""}`,
             ]
           : []),

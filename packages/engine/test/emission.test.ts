@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { economyConfig as cfg, type EconomyConfig } from "@lanes/config";
+import { economyConfig as cfg, gameRunConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import {
   availableFd,
@@ -33,6 +33,7 @@ import {
   type DayMetrics,
   type World,
 } from "@lanes/engine";
+import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 
 // The emission cap, retuned (studio/reviews/economy-emission.md "Retune (2026-11-07)", emission.ts).
 const k = cfg.token.emission;
@@ -277,6 +278,13 @@ describe("the emission cap in the world", () => {
     expect(w.emission.monthBudgetFd).toBeCloseTo(45e6 + 2.85e6, 4);
     expect(w.emission.months[0]!.budgetFd).toBe(36e6);
     expect(w.emission.subsidyFd).toBeCloseTo(2.85e6, 4);
+  });
+
+  it("the live levers hold the balance dial under the cap; the live set before 2026-12-25 and a world of the game's companies have it one way", () => {
+    for (const c of [withLiveLevers(), liveBefore20261225(), gameRunConfig()]) expect([c.token.emission.enabled, c.token.circular.rateStabilizer.enabled]).toEqual([true, true]);
+    expect(withLiveLevers().token.emission.dialOneWay).toBe(false);
+    expect(liveBefore20261225().token.emission.dialOneWay).toBe(true);
+    expect(gameRunConfig().token.emission.dialOneWay).toBe(true);
   });
 
   it("precedence under the cap: the balance dial holds (or, one-way, may only lower rates); the volume dial holds while the cap binds and follows the rules while it is slack; off, both move both ways", () => {

@@ -18,5 +18,12 @@ export const lostFreightLifts = (cfg: EconomyConfig): boolean => cfg.windows?.en
  */
 export const baselineFollows = (cfg: EconomyConfig): boolean => cfg.freight.followTrucks?.enabled === true && cfg.freight.followTrucks.capacityFollows === true;
 
+/**
+ * Whether the balance dial (token.circular.rateStabilizer) is held where it stands: with the emission cap on and its
+ * dialOneWay off the dial moves nowhere (engine emission.ts dialMayMoveTo). With dialOneWay on it may lower NPC rates.
+ */
+export const balanceDialHeld = (cfg: EconomyConfig): boolean =>
+  cfg.token.circular.enabled && cfg.token.circular.rateStabilizer.enabled && cfg.token.emission.enabled && !cfg.token.emission.dialOneWay;
+
 /** An end of the ratio's reading (its clamp) as the page prints it: to one decimal, a whole number without its ".0", as Rates' "6+". */
 export const ratioEnd = (x: number): string => x.toFixed(1).replace(/\.0$/, "");

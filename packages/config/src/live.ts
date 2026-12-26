@@ -48,8 +48,8 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   // "Approved on all 3. Go"): the NPC shippers' pay draws on a monthly budget that refills from the trailing 90 days'
   // sinks net of the other faucets, plus a flat subsidy of 5M a month, the published supply curve (36M to open; 271M by
   // year 4; the 600M spent in month 114). The levers cut posted volume (to 0.5) before rates (to 0.8); the balance dial
-  // moves one way under the cap and the volume dial follows the rules while the cap is slack (§16.2). Sized in §15–16
-  // and passed by the ten-seed gate (killCriteria.gate, calibrated in §16.7: band 0.84–1.00 from year 4, carriers 72%
+  // moved one way under the cap until 2026-12-25 (dialOneWay, below) and the volume dial follows the rules while the cap is
+  // slack (§16.2). Sized in §15–16 and passed by the ten-seed gate (killCriteria.gate, calibrated in §16.7: band 0.84–1.00 from year 4, carriers 72%
   // of the twin's at year 3 and 75% at year 4, cleared 75%, market debt 7.5%) ten of ten. The first sizing (30M a month,
   // 0.95 decline, the multiplier floored at 0.5) starved the bots; its record is §1–5.
   "token.emission.enabled": true,
@@ -67,7 +67,9 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "token.emission.refillWindowDays": 90,
   "token.emission.subsidy.firstMonthFd": 5_000_000,
   "token.emission.subsidy.flat": true,
-  "token.emission.dialOneWay": true,
+  // The balance dial held (2026-12-25): at false, with the cap on, the dial moves nowhere (engine emission.ts dialMayMoveTo)
+  // and the cap's own levers are the control. At true, from 2026-11-09 until then, it could lower NPC rates, never raise them.
+  "token.emission.dialOneWay": false,
   "token.emission.volumeDialOneWay": false,
   "token.circular.rateStabilizer.stepPerMonth": 0.05,
   "token.circular.rateStabilizer.windowDays": 90,
@@ -578,9 +580,11 @@ export const LIVE_LEVERS: Record<string, unknown> = {
 };
 
 /**
- * The 19 levers the live set first took on 2026-12-25, each at its value before that day, the base config's: the follow
- * rule's least loads and growth cap, its split by trailer and the capacity in the ratio; the price level; the brokered
- * loads' floor rules; the dispatcher's clocks and backhaul run; the stand-ins' rules; the places freight runs between.
+ * 20 levers the live set changed on 2026-12-25, each at its value before that day. 19 the live set first took that day, so
+ * their values here are the base config's: the follow rule's least loads and growth cap, its split by trailer and the
+ * capacity in the ratio; the price level; the brokered loads' floor rules; the dispatcher's clocks and backhaul run; the
+ * stand-ins' rules; the places freight runs between. The 20th, the balance dial's one way under the emission cap, the live
+ * set had at true since 2026-11-09, where the base config has false.
  */
 export const LEVERS_BEFORE_2026_12_25: Record<string, unknown> = {
   "freight.followTrucks.minLoadsDay": 40,
@@ -602,6 +606,7 @@ export const LEVERS_BEFORE_2026_12_25: Record<string, unknown> = {
   "population.humansOnly.standInsCapStrict": false,
   "population.humansOnly.standInNoLoadClock": false,
   "freight.districts.enabled": false,
+  "token.emission.dialOneWay": true,
 };
 
 /**

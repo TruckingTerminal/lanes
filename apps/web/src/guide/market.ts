@@ -6,7 +6,7 @@ import { type GuidePage, h, n, p, pct, pctx, see, table, ul } from "./util.js";
 import { PENDING } from "../copy-pending.js";
 import { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../demandwords.js";
 import { produceCalendar } from "../produceseasons.js";
-import { lostFreightLifts } from "../rateset.js";
+import { balanceDialHeld, lostFreightLifts } from "../rateset.js";
 import { districtLine, placeCount } from "../network.js";
 import { DISTRICT } from "../copy-district.js";
 
@@ -85,7 +85,7 @@ function reserveWords(cfg: EconomyConfig): string[] {
   const k = cfg.token.enabled ? cfg.token.circular : null;
   if (!k?.enabled) return [];
   const [lo, hi] = k.reserveFactor.clamp;
-  return [`<b>The reserve:</b> NPC freight is paid from the game's reserve of FD, and spot rates follow how full it is: what it holds against what it held at the start${k.reserveFactor.exponent === 1 ? "" : `, to the power ${k.reserveFactor.exponent}`}, kept within ${lo}–${hi}. The economy's own dials move rates a little each month too (${see("cycle", "Booms, busts and stabilizers")}).`];
+  return [`<b>The reserve:</b> NPC freight is paid from the game's reserve of FD, and spot rates follow how full it is: what it holds against what it held at the start${k.reserveFactor.exponent === 1 ? "" : `, to the power ${k.reserveFactor.exponent}`}, kept within ${lo}–${hi}. ${balanceDialHeld(cfg) ? `The game's freight budget can trim them too, by ${pct(1 - cfg.token.emission.multRange[0])} at most, when shippers spend ahead of it.` : `The economy's own dials move rates a little each month too (${see("cycle", "Booms, busts and stabilizers")}).`}`];
 }
 
 /**
