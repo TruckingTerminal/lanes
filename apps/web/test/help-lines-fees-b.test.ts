@@ -24,7 +24,9 @@ import { GAME_RUN } from "./gamerun.js";
  * back of its own (Money has none either).
  */
 
-const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
+// The sale block as it reads for a company that filed and stays filed, its bills paid by hand: token.fees.dueFromCash and
+// launchEndsBetaPaid are held off here until the page reads them.
+const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.fees.dueFromCash": false, "token.fees.launchEndsBetaPaid": false, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
 
 const saved = { game: S.game };
 const HTML_CLASSES = ["HTMLElement", "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "HTMLButtonElement"];

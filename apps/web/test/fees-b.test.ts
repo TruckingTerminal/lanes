@@ -19,7 +19,9 @@ import { GAME_RUN } from "./gamerun.js";
  * drawn with a test world; with the switches off the part draws nothing of its own.
  */
 
-const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
+// The sale block as it reads for a company that filed and stays filed, its bills paid by hand: token.fees.dueFromCash and
+// launchEndsBetaPaid are held off here until the page reads them.
+const ON = applyLevers(GAME_RUN, { "token.fees.enabled": true, "token.fees.dueFromCash": false, "token.fees.launchEndsBetaPaid": false, "token.exchange.allowance.enabled": true, "token.circular.teamToReserve": true, "token.bridge.enabled": true });
 const OFF = applyLevers(GAME_RUN, { "token.fees.enabled": false, "token.exchange.allowance.enabled": false, "token.bridge.enabled": true });
 
 type Fake = { kind: "test"; w: World; player: Company; carrier: Company; broken: null; sent: Action[]; act(a: Action): { ok: boolean; reason?: string } };
