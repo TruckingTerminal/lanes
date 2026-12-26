@@ -10,7 +10,7 @@
  * Fees page and the help lines), so a change to the rule is one edit.
  * - PAID_CASH: how a bill is paid while its owner's switch takes it from cash (fees.ts dailyFees): credit first, then the
  *   company's cash, all of it or nothing. PAID_HOW: with the switch off, or where no bill is taken from cash: by credit paid
- *   ahead, or by a press.
+ *   ahead, or else unpaid at its midnight and the company stopped until a press (fees.ts dailyFees).
  * - AHEAD_ON_TODAY: a week paid ahead is priced on today's trucks (prepayFee) while the bill counts the week's most.
  * - CASH_OFF: what the owner's switch off means for a bill credit doesn't cover (fees.ts feesDay, payFee): unpaid at its
  *   midnight, the company stopped until the press, and nothing to pay before that midnight but weeks ahead.
@@ -18,7 +18,7 @@
  *   airdrop is no part of the forfeit's split (token.ts forfeitAirdrop): `spendOnly`, it was paid at once as FD that can be
  *   spent and not sold, and what is unspent of it burns; else the rest of it is never paid.
  */
-export const PAID_HOW = "Only credit paid ahead pays a bill by itself; the company's cash pays it only when you press Pay.";
+export const PAID_HOW = "Only credit paid ahead pays a bill by itself. A bill it doesn't cover goes unpaid at its midnight, and your company stops until you press Pay.";
 export const AHEAD_ON_TODAY = "The bill counts the week's most trucks; trucks added later leave some to pay.";
 export const PAID_CASH = "Credit paid ahead pays a bill first, and the company's cash pays the rest by itself, all of it or nothing.";
 const CASH_OFF =
@@ -80,19 +80,19 @@ export const FEES = {
   coveredLaunch: "As things stand the cash covers it, and nothing stops if it still does after that day's costs, which come out first. Leave a little room.",
   /**
    * After dueCreditEnds, how a bill that falls due once the token has launched is paid (feeview.ts FeeView.launch): from the
-   * company's cash with the owner's switch on, by a press with it off (`canSwitch`: this world has the switch).
+   * company's cash with the owner's switch on; with it off, not at all until a press (`canSwitch`: this world has the switch).
    */
   launchPays: (cash: boolean, canSwitch: boolean) =>
     cash
       ? "What's to pay is then taken from the company's cash by itself, if the cash covers all of it after that day's costs."
-      : `Paying ahead in FD can't cover it, so it waits for your press once it's due${canSwitch ? ", unless you switch on bills from the company's cash on the Fees page" : ""}.`,
+      : `Paying ahead in FD can't cover it, so it goes unpaid at its midnight and your company stops until you press Pay${canSwitch ? ", unless you first switch on bills from the company's cash, on the Fees page, and that covers it" : ""}.`,
   launchStop: "If it isn't paid then, your trucks take no new loads until it is.",
   comingLaunch: (usd: string, fd: string, when: string, left: string, words: string) => `${usd} (${fd} FD at today's price) falls due ${when}, in ${left}. ${words}`,
   /** The same beside the next bill while it is still far off. */
   coveredFar: "As things stand the cash covers it.",
   shortFar: (fd: string) => `As things stand the cash is ${fd} FD short of it, with time yet to earn it.`,
   dueSoonHead: (left: string) => `Weekly fee due in ${left}`,
-  dueSoon: (usd: string, fd: string, when: string) => `${usd}, ${fd} FD at today's price, falls due ${when}. ${PAID_HOW} Unless credit covers it by then, your trucks stop taking new loads until you pay it.`,
+  dueSoon: (usd: string, fd: string, when: string) => `${usd}, ${fd} FD at today's price, falls due ${when}. ${PAID_HOW} Stopped, your trucks take no new loads.`,
   stoppedHead: "Fee unpaid: your company is stopped",
   stoppedWhat: (broker: boolean) =>
     `Your trucks book no new loads, your contracts send none (each tender they miss counts as turned down) and none is signed or renewed, you hire no one, buy no trucks or equipment and sell no FD${broker ? ", your brokerage takes no tenders" : ""}, and cash-outs wait. Lease offers you had out are withdrawn.`,
@@ -305,7 +305,7 @@ export const FEES = {
   creditWind: (usd: string, cover: string) => `${usd}. ${cover}`,
   creditBarred: (usd: string) => `${usd}. The company won't restart: there are no weeks to pay ahead, and credit isn't refunded.`,
   /** `week`: this week's bill, on its peak trucks. */
-  creditShort: (usd: string, week: string, cash: boolean) => `${usd}, less than this week's bill, ${week}. That bill takes it first, and ${cash ? "the rest comes from the company's cash, if it covers it after that day's costs" : "the rest waits for your press"}.`,
+  creditShort: (usd: string, week: string, cash: boolean) => `${usd}, less than this week's bill, ${week}. That bill takes it first, and ${cash ? "the rest comes from the company's cash, if it covers it after that day's costs" : "the rest goes unpaid at the midnight it falls due, and the company stops until you press Pay"}.`,
   // The owner's switch (set_fee_from_cash): bills taken from the company's cash, or left for the button.
   cashHead: "Bills from the company's cash",
   cashSwitch: "Take bills from the company's cash",
@@ -318,7 +318,7 @@ export const FEES = {
   cashOffStopped: "Switched on now, it takes effect at the coming midnight: the fee that's due is taken then if the cash still holds all of it after today's costs.",
   cashFd: "It takes FD only. The dollars in your wallet are never touched by it.",
   cashNowOn: "Bills are taken from the company's cash again.",
-  cashNowOff: "Bills wait for your press from now on.",
+  cashNowOff: "Off. A bill past your credit now stops the company at its midnight until you press Pay.",
   aheadHead: "Pay ahead",
   aheadLead: (max: number) => `Pay whole weeks ahead and the bills pay themselves from that credit, up to ${max} weeks of it. It isn't refunded, so pay ahead what you'll use.`,
   aheadFrom: (pct: string, from: number) => `${pct} comes off when you pay ${from} weeks or more at once; fewer weeks are at the full price.`,
@@ -450,7 +450,7 @@ export const FEES = {
   /** `live`: the token trades. Before its launch that share waits for the pool the token opens with. */
   whereUsd: (burn: string, rest: string, live: boolean) => `Any part paid from your wallet's dollars: ${burn} ${live ? "buys FD back to burn" : "goes into the pool the token opens with"}, and ${rest} is the studio's revenue.`,
   stepsHead: "If a fee goes unpaid",
-  stepDue: (week: number, cash: boolean) => `The bill falls due at the end of each week, every ${week} game days from your first day. Credit pays it first, and ${cash ? "the company's cash pays the rest by itself, all of it or nothing" : "the rest waits for your press"}.`,
+  stepDue: (week: number, cash: boolean) => `The bill falls due at the end of each week, every ${week} game days from your first day. Credit pays it first, and ${cash ? "the company's cash pays the rest by itself, all of it or nothing" : "what credit doesn't cover goes unpaid at that midnight: the company stops until you press Pay"}.`,
   stepStop: (cash: boolean) =>
     `Unpaid, the company stops: no new loads, contracts, hires or purchases, and cash-outs wait. Bringing your own money in stays open, booked loads still deliver, and the bills and the weekly debt checks run on. Pay it any time: your FD first, then your wallet's dollars${cash ? "; or the first midnight the cash holds all of it after the day's costs takes it" : ""}.`,
   stepClose: (week: number, weeks: number, burn: string, pot: string, spendOnly: boolean) =>

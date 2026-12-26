@@ -203,7 +203,8 @@ function FromCash({ v, light }: { v: FeeView; light: boolean }): JSX.Element | n
   const lines = d.on ? [light ? `${FEES.cashOn} ${FEES.cashOnAside}` : FEES.cashOn, FEES.cashWhyOff, FEES.cashFd] : [FEES.cashOff, v.state === "stopped" ? FEES.cashOffStopped : FEES.cashOffNext, FEES.cashFd];
   return (
     <Card title={FEES.cashHead} class="feecash" id="fee-cash">
-      <div class="row">
+      {/* The key on the row too, so a lesson's ring and the resting pointer's help take the label with the box; the box keeps its own for the keyboard. */}
+      <div class="row" {...help(d.on ? "fees.cashOff" : "fees.cashOn")}>
         <Switch on={d.on} name={FEES.cashSwitch} describedBy="fee-cash-what" help={d.on ? "fees.cashOff" : "fees.cashOn"} act="set_fee_from_cash" onFlip={(on) => void payFees(PAY.fromCash(on), on ? FEES.cashNowOn : FEES.cashNowOff)} />
         <span class="grow">{FEES.cashSwitch}</span>
       </div>

@@ -29,12 +29,12 @@ export const MORE_RULES = lesson({
       notHere: inFold("Home region"),
     }),
     show(
-      "desk.cheapOut",
+      ["desk.cheapOut", "desk.cheapOutRule"],
       (x) =>
         x.cfg.dispatcher.backhaul?.enabled === true
-          ? "Cheap way out: ticked, a truck with nothing booked, when no load in reach pays its floor, may take a cheap load toward a town where it waits less. At the round it bids the load's ceiling. It never loses more than driving there empty would: a loss, but less than the empty run or the wait."
+          ? "Cheap way out: ticked, a truck with nothing booked, when no load in reach pays its floor, may take a cheap load into a town where it waits less. It asks the most that load will pay. The load may still cost you a little, but never more than driving there empty would."
           : `Cheap way out: a truck that has sat, or whose driver is long from home, may take a load a little under break-even, at most ${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under once its floor has fully eased, and only into a market where loads are at least ${fig.pct(x.cfg.bookNow.desperation.betterBy - 1)} easier to find. A small loss to escape a long wait.`,
-      { open: go.to("desk.cheapOut"), notHere: inFold("Cheap way out") },
+      { open: go.desk("desk.moreRules"), notHere: inFold("Cheap way out") },
     ),
     show(
       "desk.runOrder",

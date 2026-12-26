@@ -36,7 +36,7 @@ export const RIVALS_AND_RANKS = lesson({
     }),
     show("intel.makeRival", "On any carrier's page, Make it a rival adds it to your three. With three already, it asks which one it replaces.", {
       open: go.to("intel.makeRival"),
-      notHere: "This would be Make it a rival, on another carrier's page on Intel. Intel opens once your first load is booked or bid on, and needs a carrier you could race.",
+      notHere: "This would be Make it a rival, on another carrier's page on Intel. Intel opens once your first load is booked or bid on. The button needs a carrier that isn't among your three yet.",
     }),
     doIt("Pick a rival yourself: press Swap on one of your three and choose another, or Make it a rival on a carrier's page. It costs nothing, and they won't know. Your choice is kept in this browser.", {
       target: ["intel.swap", "intel.swapClosed", "intel.makeRival"],

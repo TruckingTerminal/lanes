@@ -2,16 +2,22 @@ import "./seed.js";
 import { writeFileSync } from "node:fs";
 import { h } from "preact";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { companyAccount, feeState, type Company, type Truck, type World } from "@lanes/engine";
-import { GAME_CONFIG, newWorld, RULESET, TestGame } from "../src/game.js";
+import { addTruck, applyAction, companyAccount, feeState, formCompany, newStaff, seatDriver, type Company, type Truck, type World } from "@lanes/engine";
+import { HAUL } from "../src/copy-haul.js";
+import { GAME_CONFIG, joinCompany, newWorld, RULESET, TestGame } from "../src/game.js";
+import { backhaulShown } from "../src/haulwords.js";
 import { isHelpKey } from "../src/helplines.js";
+import { intelRows } from "../src/intel.js";
+import { worldMark } from "../src/onboard.js";
+import { canRival, resetKeptForTests, rivalsOf, swapRival } from "../src/rivals.js";
 import { S } from "../src/state.js";
-import { COURSES } from "../src/school/catalog.js";
+import { COURSES, lessonById } from "../src/school/catalog.js";
 import { clock, did, fig, go, keyAt, keyOf, loadIs, moreTile, place, refold, unfoldIn, type Check, type Ctx, type Opener, type Target } from "../src/school/kit.js";
 import { barPercents, Picture } from "../src/school/Picture.js";
 import { placeOf, places } from "../src/school/places.js";
 import { leaveLesson, running, startLesson } from "../src/school/run.js";
 import { MapView } from "../src/ui/MapRegion.js";
+import { cheapOutHelp } from "../src/ui/LimitsUI.js";
 import { Nav, RackBody } from "../src/ui/Rack.js";
 import { feesPageOpen } from "../src/ui/FeeNotice.js";
 import { TopBar } from "../src/ui/TopBar.js";
@@ -69,8 +75,6 @@ interface World0 {
   ready: () => void;
   /** Puts back what `ready` changed in the world itself, after each row. */
   leave?: () => void;
-  /** The rows walked in this world; every row where it names none. */
-  rows?: readonly string[];
 }
 const LAX = "LAX";
 const cash = (g: TestGame, c: Company, fd: number) => g.w.ledger.post(g.w.t, "faucet:test", companyAccount(c.id), fd, "test");
@@ -78,6 +82,13 @@ const cash = (g: TestGame, c: Company, fd: number) => g.w.ledger.post(g.w.t, "fa
 let worlds: World0[] = [];
 const late = { t: 0, launch: null as number | null, ladder: {} as Record<string, number | null> };
 const trouble = { truck: null as Truck | null, defects: 0, driver: 0, status: "active" as Company["authority"]["status"] };
+/** Who the walk's worlds are seen through: a new company, a fleet, a company of one truck, and a brokerage. */
+interface Cast {
+  mine: Company;
+  big: Company;
+  small: Company;
+  broker: Company;
+}
 beforeAll(async () => {
   // One test world, warmed as the page warms it (about ten days): a new company at Los Angeles joins it; the game's own
   // companies have trucks, people and a history by then. A company of the game's is seen as the player's for the screens
@@ -89,6 +100,15 @@ beforeAll(async () => {
   const small = carriers.find((c) => c !== big && ownedBy(c) === 1)!;
   const broker = [...g.w.companies].find((c) => c.role === "broker")!;
   const mine = g.join("Mesa Lantern Freight", "oo", LAX)!;
+  worlds = playWorlds(g, { mine, big, small, broker });
+  cash(g, mine, 400_000);
+  cash(g, big, 2_000_000);
+  worlds.push(...(await liveWorlds()));
+  worlds.push(...feeWorlds());
+}, 300_000);
+
+/** The states of play the table is walked in, in one world: `tag` goes before each one's name. */
+function playWorlds(g: TestGame, { mine, big, small, broker }: Cast, tag = ""): World0[] {
   const view = (c: Company | null) => () => {
     g.player = c;
     g.inView = "carrier";
@@ -96,7 +116,7 @@ beforeAll(async () => {
   };
   const line = { load: 2_000, settlement: 0, fuel: 400, tolls: 20, driver: 0, upkeep: 60, lessor: 0, held: 0, draw: 0, detention: 0, detentionAt: { pickupH: 0, deliveryH: 0 }, yours: 1_520 };
   const card = (c: Company, k: string) => ({ from: "Fresno", to: "Reno", lateH: 0, line, paid: "Paid on delivery.", hiredDriver: null, truckId: g.w.trucksByCompany.get(c.id)![0]!.id, key: k });
-  worlds = [
+  const out: World0[] = [
     { name: "before a company", g, ready: () => (view(null)(), (S.entry = { ...S.entry, stage: "home", hub: null, rings: null })) },
     { name: "a new company, first load locked", g, ready: () => (view(mine)(), (mine.firstHandBidDay = null)) },
     { name: "a new company, unlocked", g, ready: () => (view(mine)(), (mine.firstHandBidDay = 0)) },
@@ -131,6 +151,21 @@ beforeAll(async () => {
         g.w.t = late.t;
         g.w.token.launchDay = late.launch;
         Object.assign(g.w.ladder, late.ladder);
+      },
+    },
+    {
+      // Its rivals are the first carriers on Intel's list, so the first it could race is one already.
+      name: "a company whose rivals head Intel's list",
+      g,
+      ready: () => {
+        view(small)();
+        const scope = worldMark(g.w, small, "rivals");
+        const [a, b, c] = intelRows(g.w).filter((r) => canRival(small, r.c)).map((r) => r.c.id) as [number, number, number];
+        swapRival(scope, [a, b, c], 0, a);
+      },
+      leave: () => {
+        localStorage.removeItem("lanes.rivals.v1");
+        resetKeptForTests();
       },
     },
     {
@@ -180,21 +215,48 @@ beforeAll(async () => {
       },
     },
   ];
-  worlds.push(...(await feeWorlds()));
-  cash(g, mine, 400_000);
+  return out.map((x) => ({ ...x, name: tag + x.name }));
+}
+
+/** The same states on the page's own config (packages/config/src/live.ts), in a world of people's companies: every row is walked there too. */
+const LIVE = "live config: ";
+async function liveWorlds(): Promise<World0[]> {
+  const g = await TestGame.create(undefined, undefined, 7_145, GAME_CONFIG);
+  const w = g.w;
+  const home = GAME_CONFIG.freight.openMap.start[0]!;
+  const [small] = [...w.companies].filter((c) => c.role === "carrier");
+  // A person's fleet, its authority filed: trucks of its own beside the one it started with, two of them with a hired driver.
+  const big = joinCompany(w, "test", "Copper Basin Lines", home, "oo")!;
   cash(g, big, 2_000_000);
-}, 300_000);
+  expect(applyAction(w, big.id, { type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
+  big.firstHandBidDay = 0;
+  big.delivered = 20;
+  for (let i = 0; i < 3; i++) {
+    const t = addTruck(w, big, "owned", "workhorse", "van", false, { odometer: 150_000, milesSinceRebuild: 20_000, builtDay: -400 });
+    if (i === 2) break;
+    const s = newStaff(w, "driver", 0.6, 0.6);
+    s.status = "employed";
+    s.companyId = big.id;
+    s.pay = 0.6;
+    w.staffByCompany.get(big.id)!.push(s);
+    seatDriver(w, s, t);
+  }
+  const mine = g.join("Mesa Lantern Freight", "oo", home)!;
+  cash(g, mine, 400_000);
+  const broker = formCompany(w, { name: "Salt Flat Logistics", role: "broker", homeHubId: home, strategy: "player:test", human: true, orders: [], freePath: false });
+  return playWorlds(g, { mine, big, small: small!, broker }, LIVE);
+}
 
 /**
  * A world with the company fees on (the page's own config), a person's company in it since this morning. Its fee account is
  * set to a state the fees' screens draw for the row and put back after it: calm, its switch off, a bill unpaid, closed for
- * unpaid fees with its way back open.
+ * unpaid fees with its way back open. Every row is walked in these too.
  */
 type Account = NonNullable<World["fees"]>["co"][number];
 const FEES_ON = "a company with the fees on";
-/** The rows of the fees' own controls: walked in every world, and the only ones walked in these. */
+/** The rows of the fees' own controls. */
 const FEE_ROWS = ["fees.card", "fees.cashOff", "fees.cashOn", "fees.weeks", "fees.ahead", "fees.payNow", "fees.comeBack", "sale.file", "sale.potFold"] as const;
-async function feeWorlds(): Promise<World0[]> {
+function feeWorlds(): World0[] {
   const w = newWorld(7_143, GAME_CONFIG, "test");
   const make = TestGame as unknown as new (log: unknown, w: World) => TestGame;
   const g = Reflect.construct(make, [{ v: 1, ruleset: RULESET, seed: 7_143, name: "", start: "oo", hub: "", t: w.t, acts: [] }, w]) as TestGame;
@@ -207,7 +269,6 @@ async function feeWorlds(): Promise<World0[]> {
   const at = (name: string, set: (a: Account) => void, status: Company["authority"]["status"] = c.authority.status, bid: number | null = 0): World0 => ({
     name,
     g,
-    rows: FEE_ROWS,
     ready: () => {
       g.player = c;
       g.inView = "carrier";
@@ -303,7 +364,6 @@ describe("the kit's table of places", () => {
           timers();
           for (const wd of worlds)
             for (const r of places()) {
-              if (wd.rows && !wd.rows.includes(r.key)) continue;
               Object.assign(S, first);
               refold();
               wd.ready();
@@ -387,6 +447,74 @@ const RARE = new Map<string, string>([
 ]);
 
 describe("the lessons and the table", () => {
+  for (const width of WIDTHS)
+    it(`the steps on the Cheap way out ring its box and say what it does there, with the backhaul rule on and off, at ${width} px`, async () => {
+      await withMiniDom(
+        async (root) => {
+          timers();
+          for (const [name, rule] of [["a new company, unlocked", false], [`${LIVE}a new company, unlocked`, true]] as const)
+            for (const id of ["more-rules", "the-way-out"]) {
+              Object.assign(S, first);
+              refold();
+              worlds.find((x) => x.name === name)!.ready();
+              const x = ctx();
+              expect(backhaulShown(x.w!)).toBe(rule);
+              const st = lessonById(id)!.steps.find((y) => y.kind === "show" && [y.target].flat().includes("desk.cheapOut"))!;
+              if (st.kind !== "show") throw new Error(id);
+              const box = cheapOutHelp(x.w!);
+              expect(await tryOpen(root, st.open!, box), `${id} in "${name}"`).toBe(true);
+              expect([st.target].flat().filter((k) => onPage(root, k as string))).toEqual([box]);
+              const say = typeof st.say === "function" ? st.say(x) : st.say;
+              // With the rule on: what the box's own lines say (help/desk.ts, copy-haul.ts), and no figure of the other rule's.
+              if (rule) {
+                expect(root.textContent).toContain(HAUL.cheapOutRule);
+                expect(HAUL.cheapOutRule).toContain("asks the most that load will pay, and never takes one that costs more than driving there empty");
+                expect(say).toMatch(/nothing booked/);
+                expect(say).toContain("the most that load will pay");
+                expect(say).toMatch(/never (more than driving there empty|loses more than an empty run there)/);
+                expect(say).not.toContain("under break-even");
+              } else expect(say).toContain(`${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under`);
+            }
+        },
+        { width },
+      );
+    });
+
+  it("Make it a rival: the opener takes a carrier that isn't a rival yet, and says no once each one is", async () => {
+    for (const tag of ["", LIVE]) {
+      const wd = worlds.find((x) => x.name === `${tag}a company whose rivals head Intel's list`)!;
+      const row = placeOf("intel.makeRival")!;
+      try {
+        await withMiniDom(async (root) => {
+          timers();
+          Object.assign(S, first);
+          wd.ready();
+          const x = ctx();
+          const me = x.c!;
+          const w = x.w!;
+          const scope = worldMark(w, me, "rivals");
+          const could = intelRows(w).filter((r) => canRival(me, r.c)).map((r) => r.c.id);
+          // The first on the list is a rival already: its page has the word, not the button.
+          expect(rivalsOf(w, me, scope)).toContain(could[0]);
+          S.tab = "intel";
+          S.intel = { ...S.intel, card: could[0]!, back: "intel" };
+          page(root);
+          await settle();
+          expect(onPage(root, "intel.makeRival")).toBe(false);
+          expect(row.shows!(x)).toBe(true);
+          expect(await tryOpen(root, go.to("intel.makeRival"), "intel.makeRival")).toBe(true);
+          expect(S.intel.card).toBe(could.find((id) => !rivalsOf(w, me, scope).includes(id)));
+          // Every carrier it could race kept: nothing to open, and the row says so.
+          swapRival(scope, could, 0, could[0]!);
+          expect(row.shows!(x)).toBe(false);
+          expect(go.to("intel.makeRival").open(x)).toBe(false);
+        });
+      } finally {
+        wd.leave?.();
+      }
+    }
+  });
+
   it("a show step with no opener of its own names a key the table knows", () => {
     const faults: string[] = [];
     const keysOf = (t: Target): string[] => (typeof t === "string" ? [t] : [...t]);

@@ -224,7 +224,8 @@ describe("the way out of a slow town", () => {
     expect(planned("headhauls-and-backhauls")?.section).toBe("market");
     const on = lessonText(l!, ctx(BH_ON));
     const off = lessonText(l!, ctx(BH_OFF));
-    expect(on).toContain("bids the load's ceiling");
+    expect(on).toContain("It asks the most that load will pay, and never loses more than an empty run there.");
+    expect(off).not.toContain("the most that load will pay");
     expect(on).not.toContain("posted price");
     expect(on).toContain("never goes back to a town already on its run");
     expect(off).not.toContain("never goes back to a town already on its run");

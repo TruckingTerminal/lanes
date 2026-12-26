@@ -1066,8 +1066,8 @@ html[data-motion="full"] .helptip.on[data-side="below"] { animation-name: tip-in
 html[data-motion="calm"] .helptip.on { animation: stamp-fade 120ms ease-out both; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes tip-in-below { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-/* A held finger reads the help: no callout or text selection on a control that has a line. */
-:is(button, summary, a, [role=button])[data-help] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* A held finger reads the help: no callout or text selection on a control that has a line, or a row that carries one. */
+:is(button, summary, a, [role=button], .row)[data-help] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /*
  * The painted frames and buttons (the menu system §1.2–1.6, step 3). kitcss.ts cuts each nine-slice piece out of the
  * kit atlas into a custom property and sets html[data-kit] once they're in; until then, and wherever the kit is
@@ -2974,6 +2974,11 @@ html[data-motion="calm"] .ngbar { animation: reserve-in 120ms ease-out 1 both; }
    59): the lesson layer stands over both, so the card's Back, Next and Leave stay in reach; the card keeps to the room above
    the sheet (its height set on the card), so the sheet's own controls stay in view. */
 .lessonlayer.over { z-index: 62; }
+/* The fee sheet (z 70) the same way: over a lesson it keeps to the foot of the screen, as tall as an explanation may be, and
+   the card stands over its scrim in the room above it. */
+:root:has(.feescrim) .lessonlayer.over { z-index: 72; }
+:root:has(.lessonlayer) .feescrim { place-items: end center; }
+:root:has(.lessonlayer) .feesheet { max-height: 60dvh; }
 /* The page's toasts read over a lesson (a press in a do step that starts the clock says so): above its dim and its card. */
 :root:has(.lessonlayer) .toasts { z-index: 64; }
 .schoolspot { position: fixed; border-radius: 6px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(10, 6, 14, 0.5); pointer-events: none; transition: left 120ms ease-out, top 120ms ease-out, width 120ms ease-out, height 120ms ease-out; }

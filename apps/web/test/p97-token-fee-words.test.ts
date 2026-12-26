@@ -162,7 +162,7 @@ describe("the Guide's token page: buying and selling", () => {
       }
       expect(sellFd(x.w, x.c, 100)).toBe(null);
       expect(t).toContain(`Sell unlocked FD there too${fees ? ", once your authority is filed on the Fees page" : ""}.`);
-      expect(t.includes("authority")).toBe(fees);
+      expect(/authority is filed|file your authority/i.test(t)).toBe(fees);
 
       // The exchange's fee: where it starts, that size and frequency raise it, and its ceiling.
       const pool = x.w.ledger.balance(EXCHANGE_ACCOUNT);

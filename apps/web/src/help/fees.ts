@@ -33,7 +33,7 @@ export const HELP_FEES = {
 
   // --- The Fees page (ui/panels/Fees.tsx) ---------------------------------------------------------------------------
   "fees.cashOn": "Lets each bill take what credit doesn't cover from the company's cash. It moves no money itself.",
-  "fees.cashOff": "A bill past your credit then waits for your press. Paid in FD, that takes the company's cash first. The switch moves no money.",
+  "fees.cashOff": "Moves no money. A bill past your credit then stops the company at midnight until you press Pay. In FD, that takes the company's cash first.",
   "fees.weeks": (n: string) => `Picks ${n} to pay ahead. The price and the FD for it show below before anything is paid.`,
   "fees.ahead": (usd: string) => `Asks once, then pays ${usd} of weeks ahead as credit. Each bill draws on it first. Credit isn't refunded.`,
   "fees.payIn.fd": "Pays fees in FD at today's price, from your account. Short of FD, a bill due takes the rest from your wallet's dollars.",

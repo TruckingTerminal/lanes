@@ -7,6 +7,7 @@ import { exitsFor } from "../exits.js";
 import { feeView, payWays, type FeeView } from "../feeview.js";
 import { cashDipAhead } from "../figures.js";
 import { borrowable, loanRows, ownsATruck } from "../finance.js";
+import { backhaulShown } from "../haulwords.js";
 import type { HelpKey } from "../helplines.js";
 import { invoices } from "../ledger.js";
 import { bookedNextLine, limitsShown, nextThree, slotOpen } from "../limitsui.js";
@@ -32,7 +33,7 @@ import { callOffTap } from "../ui/panels/Fleet.js";
 import { wikiLinkProps } from "../wikilink.js";
 import { aheadable, boardable, currentRelease, hubLosses, nowNext } from "../windowsui.js";
 import { callView } from "../yourcall.js";
-import { go, keyOf, loadIs, loanItem, type Ctx, type Opener, type PersonPick, type TruckPick } from "./kit.js";
+import { go, keyOf, loadIs, loanItem, rivalToMake, type Ctx, type Opener, type PersonPick, type TruckPick } from "./kit.js";
 import { floorItems } from "../ui/panels/Showroom.js";
 
 /**
@@ -173,6 +174,14 @@ function build(): PlaceRow[] {
   const money = (fold: HelpKey): PlaceRow => ({ key: fold, open: go.fold("money", fold) });
   const company = (fold: HelpKey): PlaceRow => ({ key: fold, open: go.fold("company", fold) });
   const desk = (key: HelpKey, ...folds: HelpKey[]): PlaceRow => ({ key, open: go.desk(...folds), when: "the dispatcher's desk drawn (not while it waits for the first bid by hand)" });
+  // The desk's Cheap way out box (ui/LimitsUI.tsx cheapOutHelp): under one key or the other, by whether the backhaul rule is on.
+  const cheapOut = (key: HelpKey, rule: boolean, other: HelpKey): PlaceRow => ({
+    key,
+    open: go.desk("desk.moreRules"),
+    shows: (x) => !!x.w && limitsShown(x.w) && backhaulShown(x.w) === rule,
+    when: `the dispatcher's desk drawn (not while it waits for the first bid by hand), in a world with the backhaul rule ${rule ? "on" : "off"}`,
+    alt: [other],
+  });
   const tile = (tab: Tab, extra?: (x: X) => boolean): PlaceRow => ({ key: `more.tile.${tab}` as HelpKey, open: go.more(), shows: (x) => free(x, tab) && (!extra || has(x, extra)), when: `the ${tab} screen open to the company (before: more.soon)`, alt: ["more.soon"] });
   const exits = (x: X, home: boolean): boolean => myTrucks().some((t) => t.status === "idle" && boardable(x.w, t) && exitsFor(x.w, x.c, t).slice(0, 4).some((e) => !!e.home === home));
   const reserve = (x: Ctx): boolean => has(x, (xc) => reserveCard(xc.w, xc.c) !== null);
@@ -284,7 +293,8 @@ function build(): PlaceRow[] {
     desk("desk.homeAfter"),
     desk("desk.moreRules"),
     desk("desk.region", "desk.moreRules"),
-    desk("desk.cheapOut", "desk.moreRules"),
+    cheapOut("desk.cheapOut", false, "desk.cheapOutRule"),
+    cheapOut("desk.cheapOutRule", true, "desk.cheapOut"),
     desk("desk.runOrder", "desk.moreRules"),
     desk("desk.tenders", "desk.moreRules"),
     desk("desk.nightStop"),
@@ -459,7 +469,7 @@ function build(): PlaceRow[] {
     { key: "menu.radio.on", open: go.menu(), alt: ["menu.radio.off"], when: "the radio off (on: menu.radio.off)" },
     { key: "intel.open", open: go.more("intel") },
     { key: "intel.lost", open: go.more("intel"), shows: (x) => !!x.w && hubLosses(x.w).length > 0, when: "loads lost to no taker lately" },
-    { key: "intel.makeRival", open: go.intel("other") },
+    { key: "intel.makeRival", open: go.intel("other"), shows: (x) => rivalToMake(x) !== null, when: "a carrier you could race that isn't one of your rivals yet" },
     { key: "intel.findRival", open: null, alt: ["intel.swap", "intel.swapClosed"], why: PRIVATE("a rival's Swap button") },
     { key: "econ.read", open: go.intel(undefined, "intel.econ"), shows: (x) => !!x.w && econReport(x.w, null) !== null, when: "a month's report out (inside Economy, which go.to opens)" },
     { key: "economy.cb", open: go.more("economy"), when: "the news open (day 30 on)" },

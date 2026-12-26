@@ -15,6 +15,7 @@ import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, 
 import { installTheme } from "./art.js";
 import { truckSheet, whenAssetsReady } from "./assets.js";
 import { fd, fdFull, hhmm, realUntil, shortDate } from "./format.js";
+import { isLaunch, launchLine } from "./launchline.js";
 import { laneEnds } from "./placewords.js";
 import { DELIVERED, FEED, LOADING, MARKET, MONTH, ROUND } from "./copy.js";
 import { iuliiaOnChange, iuliiaSay, iuliiaSayText } from "./iuliia.js";
@@ -164,8 +165,8 @@ function onEvent(s: Session, e: GameEvent): void {
     return l ? [w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name] : [hubName(o), hubName(d)];
   };
   if (e.kind === "launched") {
-    push(s, "FD is live on the exchange. Your airdrop's first quarter has landed.", "warn");
-    if (s === S.game) toast("Launch day: FD can now be bought and sold.");
+    push(s, launchLine(w, [s.carrier ?? s.player, s.brokerage]), "warn");
+    if (s === S.game && isLaunch(w)) toast("Launch day: FD can now be bought and sold.");
   }
   // Client batch 8b item 37: a notice for the player's other company (the carrier's, with the brokerage in view, or the
   // reverse) is kept in that company's own lines; every other event acts for the company in view only.

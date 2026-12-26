@@ -13,12 +13,15 @@ const S = "Money";
 function airdropLine(cfg: EconomyConfig): string {
   const a = cfg.token.airdrop;
   const lb = a.logbook;
-  const pot = `<b>Airdrop:</b> ${n(a.fd)} FD, shared ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit in the beta, at most ${pct(a.capShare)} to any one company.`;
+  const pot = `<b>Airdrop:</b> ${n(a.fd)} FD, shared ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit in the beta, at most ${pct(a.capShare)} to any one company. A company being wound up, or with its authority revoked, on launch day gets none.`;
   if (!lb.enabled)
     return `${pot} ${pct(a.atLaunch)} unlocks at launch; the rest over ${a.unlockWeeks} weeks, a slice each week you handle at least ${a.loadsPerWeek} loads (a missed week's slice is forfeited). Or claim the rest at once for ${pct(1 - a.instantClaimHaircut)} of it.`;
   if (!lb.paidLocked) return `${pot} ${pct(lb.atLaunch)} of your share is paid at launch and the rest only as you reach the Logbook's milestones; what's left ${n(lb.deadlineDays)} game days after is never paid. There's no early claim.`;
   return `${pot} All of your share is paid into your cash at launch: ${pct(lb.atLaunch)} of it can be sold, and the rest only spent in the game until the Logbook's milestones unlock it. What's still locked and unspent ${n(lb.deadlineDays)} game days after is gone for good. There's no early claim.`;
 }
+
+/** What FD sold beyond the allowance is charged (allowance.ts allowanceRate): the penalty, or the exchange's fee where that is more. */
+export const allowanceCharge = (cfg: EconomyConfig): number => Math.max(cfg.token.exchange.sellFeePct, cfg.token.exchange.allowance.penaltyPct);
 
 /**
  * Buying and selling FD once the token trades (token.ts): the buy's fee (buyFeeRate); a sale's filing (sellFd, fees.ts
@@ -38,8 +41,20 @@ function exchangeLines(cfg: EconomyConfig): string[] {
     }`,
     ...(bridge.enabled ? [`<b>The wait:</b> a sale asked for on launch day clears after ${wait.start} game days; the wait falls to ${wait.end} over the ${n(wait.overDays)} after. It pays the rates of the day it clears, and the daily limits can hold part of it longer.`] : []),
     ...(a.enabled
-      ? [`<b>The allowance:</b> that fee covers FD up to your company's allowance, earned by the loaded miles you deliver${a.beforeLaunch > 0 ? "" : " after the launch"}. FD sold beyond it is charged ${pct(Math.max(ex.sellFeePct, a.penaltyPct))}: the part the exchange's fee would have been is gone for good, and the rest goes to the haulers' pot, which pays carriers by the loaded mile.`]
+      ? [`<b>The allowance:</b> that fee covers FD up to your company's allowance, earned by the loaded miles you deliver${a.beforeLaunch > 0 ? "" : " after the launch"}. FD sold beyond it is charged ${pct(allowanceCharge(cfg))}: the part the exchange's fee would have been is gone for good, and the rest goes to the haulers' pot, which pays carriers by the loaded mile.`]
       : []),
+  ];
+}
+
+/**
+ * The opening auction (token.ts bidAuction, clearAuction), where it is on: with bids its clearing price is the launch price
+ * and the pool opens at it, with the pool's share of the dollars bid.
+ */
+function auctionLines(cfg: EconomyConfig): string[] {
+  const k = cfg.token.launch.auction;
+  if (!k.enabled) return [];
+  return [
+    `<b>The opening auction</b> takes bids in dollars before the launch, at most $${n(k.capUsd)} a person, for up to ${n(k.trancheFd)} FD at one price for everyone. Where there are bids, that price is the launch price instead, and the pool opens at it with ${k.poolShare >= 1 ? "" : `${pct(k.poolShare)} of `}the dollars bid on top of the season's.`,
   ];
 }
 
@@ -176,6 +191,7 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
           `FD above each company's working capital is gone for good; what's kept is locked: it can be spent in the game, not sold.`,
           `Stakes, bonds and contract stakes are beta FD too: they go with the rest, and every licence gets its grace period to be re-posted with real FD.`,
           `An FD/USDC pool opens with the farming season's dollars on one side and the pool allocation's FD on the other, as deep as the FD that survives the reset: the launch price is what those dollars support.`,
+          ...auctionLines(cfg),
           airdropLine(cfg),
         ]) +
         h("After launch") +

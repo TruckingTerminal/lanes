@@ -90,12 +90,12 @@ export const THE_WAY_OUT = lesson({
       return `How to weigh them: count the cash, then the days the truck earns nothing, standing or driving empty. The game counts a truck's day at ${fig.n(x.cfg.bookNow.desperation.opportunityFdPerDay)} FD. Counted that way, waiting costs ${fd(T.ways.wait.totalFd)} FD, the empty run ${fd(T.ways.empty.totalFd)} FD, and the backhaul comes out ${take >= 0 ? "ahead" : "behind"} by ${fd(take)} FD.`;
     }),
     show(
-      "desk.cheapOut",
+      ["desk.cheapOut", "desk.cheapOutRule"],
       (x) =>
         bhOn(x)
-          ? "Cheap way out to a busier market. Ticked, when no load in reach pays the least a truck will take, its floor, your dispatcher may take a cheap load toward a town where it waits less. It bids the load's ceiling at the round, never losing more than an empty run there. Only for a truck with nothing booked."
+          ? "Cheap way out to a busier market. Ticked, when no load in reach pays the least a truck will take, its floor, your dispatcher may take a cheap load into a town where it waits less. It asks the most that load will pay, and never loses more than an empty run there. Only for a truck with nothing booked."
           : `Cheap way out to a busier market. Ticked, a truck that has sat, or whose driver is long from home, may take a load up to ${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under break-even, if it ends where loads per truck run at least ${more(x)} higher. A truck newly free, its driver not long from home, never goes under.`,
-      { open: go.to("desk.cheapOut"), notHere: (x) => `Cheap way out sits under More rules on the dispatcher's card, which isn't drawn yet.${desk(x)}` },
+      { open: go.desk("desk.moreRules"), notHere: (x) => `Cheap way out sits under More rules on the dispatcher's card, which isn't drawn yet.${desk(x)}` },
     ),
     say((x) =>
       cashOn(x)

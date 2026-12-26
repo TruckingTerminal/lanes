@@ -11,7 +11,7 @@ import { limitsShown } from "../limitsui.js";
 import { lensOn } from "../marketlens.js";
 import { worldMark } from "../onboard.js";
 import { reserveCard } from "../reserveui.js";
-import { canRival, readKept } from "../rivals.js";
+import { canRival, readKept, rivalsOf } from "../rivals.js";
 import { bumpData, isPhone, myTrucks, S, setTab, SPEEDS } from "../state.js";
 import { navOf, tabDef, tabOpen, type Tab } from "../tabs.js";
 import { tabLocked } from "../tutorial.js";
@@ -622,7 +622,8 @@ export const go = {
     },
   }),
   /**
-   * Intel: its front, or a company's page. `"other"`: the first company you could race (for Make rival); `"own"`: your own.
+   * Intel: its front, or a company's page. `"other"`: the first company Make it a rival stands for (rivalToMake), false with
+   * none; `"own"`: your own.
    * `folds` opened on the front ("intel.every" lists every company, "intel.econ" the monthly report).
    */
   intel: (card?: "other" | "own", ...folds: HelpKey[]): Opener => ({
@@ -634,10 +635,7 @@ export const go = {
       if (!x.w || !tabFree(x, "intel")) return false;
       let id: number | null = null;
       if (card === "own") id = xc?.c.id ?? null;
-      if (card === "other") {
-        const me = xc?.c;
-        id = me ? (intelRows(x.w).find((r) => canRival(me, r.c))?.c.id ?? null) : null;
-      }
+      if (card === "other") id = rivalToMake(x)?.id ?? null;
       if (card && id === null) return false;
       openTab("intel");
       if (id !== null) S.intel = { ...S.intel, card: id, back: "intel" };
@@ -798,6 +796,17 @@ export function loanItem(w: World, c: Company, floor?: Floor): FloorItem | null 
       if (way.loanOn && way.mode === "loan") return it;
     }
   return null;
+}
+
+/**
+ * The first company on Intel whose page draws Make it a rival (ui/panels/Intel.tsx MakeRival): one the player's carrier could
+ * race and doesn't keep as a rival yet. Null with none, for a player with no carrier, and while Intel is locked.
+ */
+export function rivalToMake(x: Ctx): Company | null {
+  const me = S.game?.carrier;
+  if (!x.w || !me || me.role !== "carrier" || !tabFree(x, "intel")) return null;
+  const kept = rivalsOf(x.w, me, worldMark(x.w, me, "rivals"));
+  return intelRows(x.w).find((r) => canRival(me, r.c) && !kept.includes(r.c.id))?.c ?? null;
 }
 
 /** Each tab's screen, by its note's key (help/screens.ts), where the screen draws its "?". */

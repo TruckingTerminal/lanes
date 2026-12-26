@@ -4,6 +4,7 @@ import { cls } from "../format.js";
 import { isPhone, S, useData } from "../state.js";
 import { BackButton } from "../ui/Back.js";
 import { Btn } from "../ui/bits.js";
+import { feeSheetOpen } from "../ui/FeeNotice.js";
 import { Julia } from "../ui/Walkthrough.js";
 import { openWiki, wikiHas } from "../wikilink.js";
 import { argOf, keyOf, type Ctx, type Step, type Target } from "./kit.js";
@@ -51,8 +52,8 @@ const SETTLE_MS = 2500;
 const LOOK_EVERY_MS = 100;
 const PAD = 6;
 
-/** A sheet over the screen (a Confirm card, an explanation, the dispatcher's switch-on sheet), where one is open. */
-const sheetOver = (): HTMLElement | null => document.querySelector<HTMLElement>(".explainsheet");
+/** A sheet over the screen (a Confirm card, an explanation, the dispatcher's switch-on sheet, the fee sheet), where one is open. */
+const sheetOver = (): HTMLElement | null => document.querySelector<HTMLElement>(".explainsheet, .feesheet");
 
 /**
  * The band of the screen where a ringed control reads clear: under the bar pinned at the top, and clear of the lesson
@@ -289,9 +290,9 @@ export function LessonLayer(): JSX.Element | null {
     };
   }, [stepKey]);
   if (!r) return null;
-  // A confirm card, an explanation or the dispatcher's sheet opened over the screen stands in the light: no dim over it,
+  // A confirm card, an explanation, the dispatcher's sheet or the fee sheet opened over the screen stands in the light: no dim over it,
   // and the card stands over it too (its Back, Next and Leave in reach), clear of the sheet where there is room.
-  const over = !!S.confirm || !!S.explain || S.limitsSheet !== null;
+  const over = !!S.confirm || !!S.explain || S.limitsSheet !== null || feeSheetOpen() !== null;
   const room = over ? roomOver() : null;
   return (
     <div class={cls("lessonlayer", over && "over")}>

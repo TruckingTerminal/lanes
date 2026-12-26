@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { mapTrucksSaid } from "../copy.js";
-import { type GuidePage, p, ul } from "./util.js";
+import { allowanceCharge } from "./money.js";
+import { type GuidePage, p, pct, ul } from "./util.js";
 
 const S = "The road ahead";
 
@@ -20,7 +21,7 @@ export function roadmapPages(cfg: EconomyConfig): GuidePage[] {
           `<b>Businesses and facilities</b> open on day ${L.businesses.afterDays} of the beta (${weeks(L.businesses.afterDays)}): shops, fuel stations, truck stops on the interstates, dealerships, warehouses that ship their own freight${cfg.assets.enabled ? ", and more yard space" : ""}.`,
           `<b>Re-brokering</b> opens on day ${L.brokerage.afterDays} (${weeks(L.brokerage.afterDays)}): a licence, a bond, and the right to post loads for other carriers.`,
           `<b>The Back Lot</b> comes with a later beta. We'll say what it is when it's ready.`,
-          `<b>At the token's launch,</b> Miles become the airdrop, paid into the game and unlocked by the Logbook's milestones; FD leaves the game only through the bridge, with its timer and its tax.`,
+          `<b>At the token's launch,</b> Miles become the airdrop, paid into the game and unlocked by the Logbook's milestones; FD leaves the game only through the bridge, with its timer and${cfg.token.exchange.allowance.enabled ? `, on FD sold beyond your company's allowance, a charge of ${pct(allowanceCharge(cfg))}` : " its tax"}.`,
           // Page batch P84, part 2 (c): freight.openMap opens the closed cities as the open ones fill (engine openMap.ts).
           ...(cfg.freight.openMap?.enabled === true
             ? [
