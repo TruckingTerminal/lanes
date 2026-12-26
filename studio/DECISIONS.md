@@ -1,5 +1,9 @@
 # Decisions (the producer's log for Jeff; newest first)
 
+- 2026-12-26 — a carrier being wound up for its debts or with its authority revoked buys no Pro, with a fee or alone:
+  like a filing, it waits for the restart (producer's pick; the owner may change it). A carrier barred for good has no
+  restart: it files no authority, buys no Pro and is sold no weeks ahead, since no bill would draw them, and
+  feePrepayRoom reads null for it. feeCreditCover counts no more bought today than the room left to pay ahead.
 - 2026-12-26 — a fee may be paid while the carrier is being wound up for its debts or with its authority revoked
   (producer's pick, built on the owner's word of 2026-12-26; the owner may change it). Behind token.fees, still off;
   with it off both ten-day digests are unchanged. By the owner's order (pay_fee) the bills due are paid from the FD of

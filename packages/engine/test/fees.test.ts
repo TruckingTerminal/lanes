@@ -1887,6 +1887,21 @@ describe("the token's launch and the fees", () => {
     }
     expect([fd, usd, both].map((x) => stops.get(x.id))).toEqual(named.map((x) => x!.day)); // each stops the day named
 
+    // More than the room left to pay ahead counts as the room: twelve of today's bills less the credit held.
+    const roomy = launchesOn(5_000);
+    const { c: h } = carrier(roomy, "Hornbeam", true);
+    for (const credit of [0, 10]) {
+      if (credit > 0) expect(pay(roomy, h, { prepayWeeks: 2 })).toEqual({ ok: true });
+      const room = feePrepayRoom(roomy, h)!.usd;
+      expect(room).toBe(60 - credit);
+      for (const inn of ["fd", "usd"] as const) {
+        const full = feeCreditCover(roomy, h, room, inn);
+        expect(full).toEqual({ day: 28 * 13, comingLeftUsd: 0, launchEnds: false });
+        for (const more of [room + 5, 1e5, 1e17, Infinity]) expect([more, feeCreditCover(roomy, h, more, inn)]).toEqual([more, full]);
+      }
+      expect(feeCreditCover(roomy, h, NaN)).toEqual(feeCreditCover(roomy, h));
+    }
+
     // Being wound up: the bills after its restart; barred for good, none. With the fees off, none.
     const y = world(ON);
     const { c: d } = carrier(y, "Hazel", true);
@@ -2546,15 +2561,17 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
     }
   });
 
-  it("barred for good, its brokerage pays the bill and works on, no week falling due; weeks paid ahead from its FD stay as credit", () => {
-    const x = woundUp({ why: "good", fd: 20_000 });
+  it("barred for good, its brokerage pays the bill and works on, no week falling due; it is sold no weeks ahead, and there is no room for any", () => {
+    const x = woundUp({ cfg: EITHER, why: "good", fd: 20_000, wallet: 100 });
     paid(x, 500, 0);
-    expect(pay(x.w, x.c, { prepayWeeks: 4 })).toEqual({ ok: true });
-    const cost = 2_000 * (1 - K.prepay.discountPct / 100);
-    expect(cash(x.w, x.b)).toBeCloseTo(19_500 - cost, 6);
+    const was = x.reads();
+    for (const c of [x.c, x.b]) expect([feePrepayRoom(x.w, c), feeCreditCover(x.w, c)]).toEqual([null, null]);
+    for (const inn of ["fd", "usd"] as const)
+      for (const prepayWeeks of [1, 4]) expect(pay(x.w, x.c, { prepayWeeks }, inn)).toEqual({ ok: false, reason: "no bill falls due for a company barred for good: there are no weeks to pay ahead" });
+    expect(x.reads()).toEqual(was);
     for (let day = 41; day <= 40 + 3 * K.weekDays; day++) {
       run(x.w, day);
-      expect([day, x.c.liquidatingSince, feeDueUsd(x.w, x.c), feeCeased(x.w, x.b), feeCredit(x.w, x.c)!.usd]).toEqual([day, 40, 0, false, 20]);
+      expect([day, x.c.liquidatingSince, feeDueUsd(x.w, x.c), feeCeased(x.w, x.b), feeCredit(x.w, x.c)!.usd]).toEqual([day, 40, 0, false, 0]);
     }
   });
 
@@ -2591,9 +2608,40 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
     const was = x.reads();
     const wait = { ok: false, reason: "the company is being wound up: an order that files its authority or buys Pro waits for its restart" };
     expect(pay(x.w, x.c, { file: true })).toEqual(wait);
-    for (const extra of [{}, { file: true }, { prepayWeeks: 1 }]) expect(applyAction(x.w, x.c.id, { type: "pay_fee", in: "fd", pro: true, ...extra })).toMatchObject({ ok: false });
+    for (const extra of [{}, { file: true }, { prepayWeeks: 1 }]) expect(applyAction(x.w, x.c.id, { type: "pay_fee", in: "fd", pro: true, ...extra })).toEqual(wait);
     expect([x.reads(), feeDueUsd(x.w, x.c), x.seen]).toEqual([was, 5, []]);
     paid(x, 500, 0);
+  });
+
+  it("Pro alone, with nothing due, is refused in a wind-up as with a fee, and a filing in the same words: it waits for the restart, or there is none; the carrier's cash and Pro's weeks stay", () => {
+    const waits = "the company is being wound up: an order that files its authority or buys Pro waits for its restart";
+    const never = "the company is barred for good: it files no authority and buys no Pro";
+    for (const [why, reason] of [["debts", waits], ["bar", waits], ["good", never]] as const) {
+      const { w, c, reads } = woundUp({ cfg: applyLevers(ON, { "token.pro.enabled": true }), why, fd: 20_000, wallet: 50, held: 9_000, credit: 1 });
+      const pro = { paidThrough: 56 * DAY, kind: "paid" as const, asleep: [] };
+      c.pro = { ...pro }; // set-up: Pro paid to day 56
+      expect(feeDueUsd(w, c)).toBe(0);
+      for (const day of [40, 41, 45]) {
+        run(w, day);
+        setCash(w, c, 9_000);
+        const was = reads();
+        for (const extra of [{}, { file: true }, { prepayWeeks: 1 }]) expect([day, applyAction(w, c.id, { type: "pay_fee", in: "fd", pro: true, ...extra })]).toEqual([day, { ok: false, reason }]);
+        expect(pay(w, c, { file: true })).toEqual({ ok: false, reason });
+        expect([was.carrier, reads(), c.pro]).toEqual([9_000, was, pro]);
+      }
+      if (why !== "debts") continue;
+      run(w, 40 + w.cfg.insolvency.restartAfterDays + 1);
+      expect(c.liquidatingSince).toBe(null);
+      setCash(w, c, 9_000);
+      expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", pro: true })).toEqual({ ok: true }); // restarted, it buys Pro again
+    }
+    // With the fees off, Pro alone is refused the same.
+    const w = world(applyLevers(LIVE, { "token.pro.enabled": true }));
+    const { c } = carrier(w, "Rowan");
+    startLiquidation(w, c);
+    setCash(w, c, 9_000);
+    expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", pro: true })).toEqual({ ok: false, reason: waits });
+    expect([cash(w, c), c.pro]).toEqual([9_000, undefined]);
   });
 
   it("no day's end takes a fee from the brokerage, and outside such a wind-up no order does", () => {

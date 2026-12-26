@@ -14,7 +14,7 @@
  * trial. Off, nothing is written: no company field, no world field.
  */
 import { dayOf } from "./clock.js";
-import { feeClosed, feeFdFor, feeRecord, FEES_HELD, feesOn, feeWeekDays, payFee, prepayDiscount } from "./fees.js";
+import { feeClosed, feeFdFor, feeRecord, FEES_HELD, feesOn, feeWeekDays, payFee, prepayDiscount, windUpHolds } from "./fees.js";
 import { companyAccount } from "./ledger.js";
 import type { Company } from "./types.js";
 import type { World } from "./world.js";
@@ -84,13 +84,16 @@ export function proPriceUsd(w: World, aheadWeeks?: number): number {
 /**
  * The order pay_fee with `pro`: the fee as pay_fee pays it when the order carries one (a bill due, then in FD only, a
  * filing, weeks ahead, a comeback), then Pro: this week, or `prepayWeeks` weeks paid ahead, in FD to the studio's
- * account. Refused whole when the FD isn't there for both. Pro's paid weeks follow on from the last one paid, or from
- * today's week after a lapse.
+ * account. Refused whole when the FD isn't there for both, and, with or without a fee, for a carrier being wound up for
+ * its debts or with its authority revoked (fees.ts windUpHolds). Pro's paid weeks follow on from the last one paid, or
+ * from today's week after a lapse.
  */
 export function payWithPro(w: World, c: Company, pay: "usd" | "fd", file = false, prepayWeeks?: number): string | null {
   if (!proOn(w)) return "there is no Pro";
   if (pay !== "fd") return "Pro is paid in FD";
   if (c.human !== true || c.role !== "carrier") return "Pro is paid by a person's carrier";
+  const held = windUpHolds(w, c);
+  if (held) return held;
   const k = w.cfg.token.fees;
   if (prepayWeeks !== undefined && (!Number.isInteger(prepayWeeks) || prepayWeeks < 1)) return "pay ahead in whole weeks";
   const weeks = prepayWeeks ?? 1;

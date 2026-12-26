@@ -58,9 +58,10 @@
  * by the ordinary rule (brokerage.ts capitalHeld), over what the restart would call back from it today
  * (insolvency.capitalCallBack), and the rest of a bill from the wallet's dollars (feeWindUpFunds, feeBillPay). Paid, the
  * brokerage works again at once. No day's end takes a fee from a brokerage's FD, and outside such a wind-up pay_fee takes
- * none from it either. A filing, and a fee in an order that buys Pro too, wait for the restart. It starts again without
- * authority when it restarts, its authority fee owed again at its next cash-out with interest from that day, its weeks
- * from that day, and a bill still unpaid still due.
+ * none from it either. A filing and Pro wait for the restart (windUpHolds). Barred for good it has none, and after its
+ * wind-up's first midnight no bill falls due: it files no authority, buys no Pro and pays no weeks ahead. It starts again
+ * without authority when it restarts, its authority fee owed again at its next cash-out with interest from that day, its
+ * weeks from that day, and a bill still unpaid still due.
  *
  * Weeks may be paid ahead (pay_fee with `prepayWeeks`): whole weeks at today's bill, `prepay.discountPct` off when
  * `prepay.discountFromWeeks` or more are paid at once (else at the full price), up to `prepay.maxWeeks` weeks of credit,
@@ -215,6 +216,16 @@ function inWindUp(w: World, c: Company): boolean {
 
 /** Its authority revoked for good: a carrier that doesn't restart from its wind-up. */
 const barredForGood = (c: Company): boolean => c.authority.status === "revoked" && c.authority.barredUntil !== null && c.authority.barredUntil >= PERMANENT_BAR;
+
+/**
+ * Why a carrier files no authority and buys no Pro (pro.ts payWithPro) while it is wound up for its debts or with its
+ * authority revoked: it waits for its restart, or, barred for good, has none. Null at any other time (closed for unpaid
+ * fees included).
+ */
+export function windUpHolds(w: World, c: Company): string | null {
+  if (c.liquidatingSince === null || feeRecord(w, c)?.closed === true) return null;
+  return barredForGood(c) ? "the company is barred for good: it files no authority and buys no Pro" : "the company is being wound up: an order that files its authority or buys Pro waits for its restart";
+}
 
 /** The person's carrier whose fees a company goes by: itself, or a person's brokerage's carrier. */
 function carrierOf(w: World, c: Company): Company {
@@ -682,8 +693,8 @@ export interface FeeCreditCover {
  * (payIn's, FD unless it is "usd"): over the coming bill, on the week's peak trucks (feeNextDraw), and the weeks after at
  * today's bill, the part paid in FD drawn first and ended by the token's launch (launchEndsBetaPaid). A bill unpaid now
  * isn't counted: it is paid before weeks ahead are. For a company being wound up the bills are those after its restart,
- * if that comes as soon as it can. Null with the fees off, for a company that pays none or is barred for good, and when no
- * bill would use the credit up.
+ * if that comes as soon as it can. `moreUsd` counts up to the room left to pay ahead (feePrepayRoom). Null with the fees
+ * off, for a company that pays none or is barred for good, and when no bill would use the credit up.
  */
 export function feeCreditCover(w: World, c: Company, moreUsd = 0, pay: "usd" | "fd" = feePayIn(w)): FeeCreditCover | null {
   if (!feesOn(w)) return null;
@@ -700,7 +711,7 @@ export function feeCreditCover(w: World, c: Company, moreUsd = 0, pay: "usd" | "
   let next = wind && !after ? windUpNext(w, x, today + 1) : day + wd;
   let asks = after ? bill : billParts(w, Math.max(r?.peak ?? 0, trucksIn(w, x))).usd;
   const launch = launchEndsOn(w);
-  const more = Number.isFinite(moreUsd) ? Math.max(0, moreUsd) : 0;
+  const more = moreUsd > 0 ? Math.min(moreUsd, feePrepayRoom(w, x)?.usd ?? 0) : 0;
   let inUsd = Math.min(r?.credit ?? 0, r?.creditUsd ?? 0) + (pay === "usd" ? more : 0);
   let inFd = (r?.credit ?? 0) + more - inUsd;
   let ended = 0;
@@ -1055,12 +1066,13 @@ function payToday(w: World, c: Company, usd: number, pay: "usd" | "fd", why: str
 
 /**
  * Room left to pay ahead (a brokerage: its carrier's; one being wound up too): maxWeeks of today's bill less the credit
- * held, and the whole weeks it takes. Null with the fees off, paying ahead off, or for a company that pays none.
+ * held, and the whole weeks it takes. Null with the fees off, paying ahead off, or for a company that pays none or is
+ * barred for good.
  */
 export function feePrepayRoom(w: World, c: Company): { usd: number; weeks: number } | null {
   if (!feesOn(w) || !w.cfg.token.fees.prepay.enabled) return null;
   const x = carrierOf(w, c);
-  if (!feePayer(x) && !inWindUp(w, x)) return null;
+  if (!feePayer(x) && (!inWindUp(w, x) || barredForGood(x))) return null;
   const bill = weekBill(w, x);
   const room = Math.max(0, cents(w.cfg.token.fees.prepay.maxWeeks * bill - (w.fees?.co[x.id]?.credit ?? 0)));
   return { usd: room, weeks: bill > 0 ? Math.floor((room + 0.005) / bill) : 0 };
@@ -1076,12 +1088,13 @@ export function prepayDiscount(w: World, n: number): number {
  * Prepaid weeks (pay_fee with prepayWeeks): `n` whole weeks at today's bill for the bill x n x (1 - discountPct/100), or
  * the bill x n when `n` is under discountFromWeeks, charged as any fee, all of it in FD (a company being wound up: its
  * brokerage's, feeWindUpFunds) or all of it in dollars; the credit is kept at face value. Refused while a bill is due, for
- * a company that pays none, and past maxWeeks x today's bill of credit.
+ * a company that pays none, for one barred for good (no bill would draw it), and past maxWeeks x today's bill of credit.
  */
 function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: number, reserveFd: number): string | null {
   const k = w.cfg.token.fees;
   if (!k.prepay.enabled) return "fees can't be paid ahead";
   if (closed || (!feePayer(c) && !inWindUp(w, c))) return "this company pays no fees";
+  if (barredForGood(c)) return "no bill falls due for a company barred for good: there are no weeks to pay ahead";
   if (!Number.isInteger(n) || n < 1) return "pay ahead in whole weeks";
   const r = account(w, c);
   if (r.dueUsd > 0.005) return "pay the fee that is due first";
@@ -1112,9 +1125,9 @@ function drawCredit(r: FeeAccount, usd: number): number {
  * wallet's dollars the rest (feeBillPay). `file`: a company without authority files it, paying the authority fee with its
  * interest and any bill due, all in the one way. A closed company comes back, paid as a bill due is (feeComebackPay). For
  * one being wound up the bills due and weeks ahead are taken, from its brokerage's FD and the wallet's dollars
- * (feeWindUpFunds), never from its own cash; a filing and Pro are not. `prepayWeeks`: weeks paid ahead. `reserveFd`: the
- * order buys Pro too, this much FD after the fee (pro.ts payWithPro): it stays in the account or the fee is refused, and a
- * bill due takes FD only.
+ * (feeWindUpFunds), never from its own cash; a filing is not (windUpHolds). `prepayWeeks`: weeks paid ahead.
+ * `reserveFd`: the order buys Pro too, this much FD after the fee (pro.ts payWithPro): it stays in the account or the fee
+ * is refused, and a bill due takes FD only.
  */
 export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, prepayWeeks?: number, reserveFd?: number): string | null {
   if (!feesOn(w)) return "there are no fees";
@@ -1125,7 +1138,7 @@ export function payFee(w: World, c: Company, pay: "usd" | "fd", file = false, pr
   if (comeback && was!.bar !== null && was!.bar >= PERMANENT_BAR) return "this account is barred for good";
   if (!feePayer(c) && !comeback) {
     if (!inWindUp(w, c)) return paysNoFee(c);
-    if (reserveFd !== undefined || (file && prepayWeeks === undefined && !was!.auth)) return "the company is being wound up: an order that files its authority or buys Pro waits for its restart";
+    if (file && prepayWeeks === undefined && !was!.auth) return windUpHolds(w, c);
   }
   const wrongPay = payInRefusal(w, pay);
   if (wrongPay) return wrongPay;
