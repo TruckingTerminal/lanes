@@ -264,12 +264,12 @@ export function WatchPanel(): JSX.Element {
       {joining ? (
         <Card title="Registering your company">
           <p>
-            Your leased truck is ready at {hhmm(joining.at)}, in {realUntil(lw.msUntil(joining.at))}.
+            Your leased truck will be ready at {hhmm(joining.at)}, in {realUntil(lw.msUntil(joining.at))}.
           </p>
         </Card>
       ) : lw.lease === "busy" ? (
         <Card title="Open in another tab">
-          <p>Your company is being run from another tab or device. This one is watching.</p>
+          <p>Your company is running in another tab or on another device. This one only watches.</p>
           <div class="row">
             <Btn primary help="watch.takeover" onClick={H.takeover}>
               Play here instead

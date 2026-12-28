@@ -233,7 +233,7 @@ export interface Course {
 }
 
 /** What the school says under a future season's heading. */
-export const FUTURE_LINE = "Coming in a future season. Not in the game yet; details may change before it ships.";
+export const FUTURE_LINE = "Coming in a future season. It's not in the game yet, and details may change.";
 /** The kinds of step a future season's lesson may use. */
 export const FUTURE_KINDS: readonly Step["kind"][] = ["say", "check"];
 

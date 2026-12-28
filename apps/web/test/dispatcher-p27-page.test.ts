@@ -115,9 +115,9 @@ describe("P27 item 1: the truck's hours read as the engine gives them at this mi
 describe("P27 items 2 and 3: the stand's Leave-it line, with no card, names the next look and the round", () => {
   it("the no-load words with the next look first, inside six lines; without it, as before", () => {
     const look = PENDING.insteadNoBid("Fri 18:00", "loads that end anywhere", "job", true, { at: "Fri 08:00", every: 2 });
-    expect(look.startsWith("Leave it: from Fri 08:00 your dispatcher looks every 2 h for a load to book at Book now. As the board stands, it has no load to bid on at Fri 18:00; then it looks again once the round's new loads post.")).toBe(true);
+    expect(look.startsWith("Leave it and your dispatcher checks every 2 h from Fri 08:00 for a load to book at Book now. As things stand, it has no load to bid on at Fri 18:00; then it checks again once new loads post.")).toBe(true);
     expect(fitsSix(look)).toBe(true);
-    expect(PENDING.insteadNoBid("Fri 18:00", "x", "job", true)).toBe("Leave it and, as the board stands, your dispatcher has no load to bid on at Fri 18:00; then it looks again once the round's new loads post. It bids on x.");
+    expect(PENDING.insteadNoBid("Fri 18:00", "x", "job", true)).toBe("If you leave it, your dispatcher has no load to bid on at Fri 18:00 as things stand; then it checks again once new loads post. It bids on x.");
     expect(look).not.toContain("\u2014");
   });
 
@@ -153,7 +153,7 @@ describe("P27 items 2 and 3: the stand's Leave-it line, with no card, names the 
       const look = nextLookT(w, c);
       expect(look).toBeLessThan(ans.roundT);
       expect(nextLookBefore(w, c, ans)).toEqual({ at: whenAt(w, look), every: w.cfg.bookNow.autoEveryHours });
-      expect(line).toContain(`from ${whenAt(w, look)} your dispatcher looks every ${w.cfg.bookNow.autoEveryHours} h for a load to book at Book now`);
+      expect(line).toContain(`your dispatcher checks every ${w.cfg.bookNow.autoEveryHours} h from ${whenAt(w, look)} for a load to book at Book now`);
       expect(line).toContain(`no load to bid on at ${whenAt(w, ans.roundT)}`);
       expect(fitsSix(line)).toBe(true);
       // A truck with a card keeps the block's cards and their line.

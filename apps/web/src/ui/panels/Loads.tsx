@@ -5,7 +5,7 @@ import { crewed, dispatchProfile, hubOpen, expectedReloadDeadheadMi, isLocal, op
 import { COMMODITIES } from "@lanes/data";
 import { allInRate, bidCeiling, bidFloorOf, bidFloorWhy, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
 import { ANSWER } from "../../copy.js";
-import { BOARD, LOAD } from "../../copy.js";
+import { BOARD, LOAD, ROUND } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { trueBreakEven } from "../../breakeven.js";
 import { cls, fd, fdFull, hhmm, pct, profitNotRed, roundsToZero, shortDate, TRAILER_CODE, TRAILER_NAME } from "../../format.js";
@@ -135,7 +135,7 @@ export function LoadsTable(): JSX.Element {
     return (
       <Panel title="Load board" screen="loads">
         {search}
-        <p class="muted">No idle trucks right now. Loads show here when a truck is free at a hub.</p>
+        <p class="muted">You don't have any idle trucks right now. Loads show up here when a truck is free at a hub.</p>
         {S.selHub !== null ? <HubLoadsTable hub={S.selHub} /> : null}
       </Panel>
     );
@@ -183,7 +183,7 @@ export function LoadsTable(): JSX.Element {
         </span>
         {sent && sent.a.type === "place_bid" ? (
           <span class="warn">
-            Bid on its way: {sent.a.rate.toFixed(2)}/mi, in at {hhmm(sent.at)}.
+            Your {sent.a.rate.toFixed(2)}/mi bid will be in at {hhmm(sent.at)}.
           </span>
         ) : null}
         {pending ? <span class="good">Bid in: {pending.rate.toFixed(2)}/mi</span> : null}
@@ -216,11 +216,11 @@ export function LoadsTable(): JSX.Element {
         </table>
       ) : (
         <p class="muted">
-          No {TRAILER_NAME[truck.trailer].toLowerCase()} loads match within {maxDh} miles right now. Widen the search, send the truck to a busier hub, or wait for the next round.
+          No {TRAILER_NAME[truck.trailer].toLowerCase()} loads within {maxDh} miles match your search right now. Widen the search, send the truck to a busier hub, or wait for the next round.
         </p>
       )}
       {/* board.refuseOverCeiling (live): a bid over the ceiling is refused, so the line follows the switch (client batch 4). */}
-      <p class="muted small">{w.cfg.board.refuseOverCeiling ? PENDING.tableHowRefused : "Book now and the load is yours at once. Or bid and wait for the round: the poster takes the best bid under its ceiling, weighing price, on-time record and empty miles; a bid above the ceiling wins only if nobody bid under it. One bid per truck per round; yours replaces your dispatcher's."}</p>
+      <p class="muted small">{w.cfg.board.refuseOverCeiling ? PENDING.tableHowRefused : "Book now, and the load is yours right away. Or place a bid and wait for the round. The poster takes the best bid under its ceiling, based on price, on-time record and empty miles. A bid above the ceiling wins only if nobody bid under it. You get one bid per truck per round, and yours replaces your dispatcher's."}</p>
     </Panel>
   );
 }
@@ -380,7 +380,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
   const noDriver = !crewed(truck);
   const off = Boolean(r.block) || noDriver;
   // Why Book now and the bid are shut, in the words the row's note gives.
-  const offWhy = r.block ? `Not for you yet: ${r.block}.` : noDriver ? PENDING.bookNeedsDriver : null;
+  const offWhy = r.block ? `You can't take it yet: ${r.block}.` : noDriver ? PENDING.bookNeedsDriver : null;
   // leverage.localHoldHandBids: Book now stays shut through the hold; a bid is filed for its opening round.
   const bidOff = off && !r.files;
   const bidId = `bid-${l.id}`;
@@ -403,7 +403,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
     // Client batch 8a item 61: a bid under break-even goes in, with the loss said.
     // Page batch P7, item 8: the loss is the bid's profit at the rate (board.ts bidLossFd), as the sheet's bid button gives it.
     const loss = rate < r.be - 0.005 ? ` ${PENDING.bidUnderBreakEven(fdFull(bidLossFd(w, truck, rate, r.be, l)))}` : "";
-    act({ type: "place_bid", truckId: truck.id, loadId: l.id, rate }, `Bid in at ${rate.toFixed(2)}/mi. It clears at ${nextRoundLabel()}.${loss}`);
+    act({ type: "place_bid", truckId: truck.id, loadId: l.id, rate }, `You bid ${rate.toFixed(2)}/mi. It clears at ${nextRoundLabel()}.${loss}`);
     // A hand bid from the table is a hand bid too: the round's result card (main.tsx, the lostBid and won events and the
     // load leaving the board) reads this record (the trucker's laptop bid lost with no word).
     S.handBids.set(l.id, { rate, be: r.be, truckId: truck.id, from: op.name, to: dp.name, ...(r.files ? { filed: true } : {}), ...(windowsOn(w) && l.latestPickupT !== undefined ? { closes: l.latestPickupT } : {}) });
@@ -423,14 +423,14 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
           {op.name}, {op.state} <span class="accent">→</span> {dp.name}, {dp.state}
         </b>
         <span class="muted">{l.miles} mi</span>
-        {r.block ? <span class="bad">Not for you yet: {r.block}.</span> : noDriver ? <span class="bad">{PENDING.bookNeedsDriver}</span> : null}
+        {r.block ? <span class="bad">You can't take it yet: {r.block}.</span> : noDriver ? <span class="bad">{PENDING.bookNeedsDriver}</span> : null}
       </div>
       <div class="row loadacts" ref={acts}>
         {/* Page batch P12, item 1: Book now takes P9's second tap, the load sheet's row from the same builder (sitsui.ts
             nextBookTap) with this row's figures; the row's action is the one tap's. Shut, it opens no row. Bid was one tap
             (page batch P21: it asks first, below).
             Page batch P13, item 1: with the hold and the block, as the board's row has them, so a red row gives the sheet's cash. */}
-        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way")}>
+        <TwoTap t={truck} x={nextBookTap(w, { l, dh: r.dh, profitBook: r.profitBook, draw: ownerDrawFd(w, truck, l.miles + r.dh), heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, "table")} go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, ROUND.toastBooked)}>
           {(tap) => (
             <Btn act="book_load" primary disabled={off} onClick={tap} help="sheet.book" shut={offWhy}>
               Book now · {rateShown(l, l.bookNow)}

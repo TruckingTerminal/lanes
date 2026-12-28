@@ -80,10 +80,10 @@ describe("what a close takes, said before it happens", () => {
     for (const l of closeLines(v)) expect(sheet).toContain(l);
     expect(closeLines(v)).toContain(FEES.closeWould(fdc(f.withFleetFd.scrapFd), fdc(f.withFleetFd.firstPriceFd), f.hasFleet));
     for (const spendOnly of [true, false]) {
-      expect(FEES.closeForfeit("50%", "50%", spendOnly)).toMatch(/50% burned for good, 50% to the haulers' pot/);
-      expect(FEES.closeForfeit("50%", "50%", spendOnly)).toContain("waiting cash-outs");
+      expect(FEES.closeForfeit("50%", "50%", spendOnly)).toMatch(/50% is burned for good, and 50% goes to the haulers' pot/);
+      expect(FEES.closeForfeit("50%", "50%", spendOnly)).toContain("cash-outs that are still waiting");
     }
-    expect(FEES.stoppedCloses("Thu Mar 8", "25 days")).toContain("next week's bill falls due");
+    expect(FEES.stoppedCloses("Thu Mar 8", "25 days")).toContain("next week's bill is due");
   });
 
   it("in the red with nothing to sell, it says nothing would be left over", () => {

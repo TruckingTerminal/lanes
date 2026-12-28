@@ -9,31 +9,31 @@ export const RATES_AND_THE_LENS = lesson({
   id: "rates-and-the-lens",
   course: "market",
   title: "Rates and the Markets view",
-  aim: "Open Rates, read where the money is and which markets are moving, and keep Markets on over the map.",
+  aim: "Open Rates, see where the money is and which markets are moving, and keep Markets on over the map.",
   minutes: 5,
   wiki: "reading-the-market",
   steps: [
-    say("The board shows you loads. To decide where a truck should be next, you need the market: which cities are busy, which are crowded, which are warming up. Rates puts it on one screen, and the Markets button paints it on the map. Dispatchers who read it send trucks before they're empty, not after.", { mood: "wave" }),
-    show("more.tile.rates", "Rates lives under More. It reads for one trailer at a time: the truck in view's, or your home's.", {
+    say("The board shows you loads. To decide where a truck should go next, you need to see the whole market: which cities are busy, crowded or heating up. Rates puts all of that on one screen, and the Markets button paints it on the map. Good dispatchers plan a truck's next move before it's empty, not after.", { mood: "wave" }),
+    show("more.tile.rates", "Rates is under More. It covers one type of trailer at a time: the one on the truck you're looking at, or your home's.", {
       open: go.to("more.tile.rates"),
-      notHere: "This would be the Rates door, under More. Rates opens at your company's first delivery: you'll want to know what a rate is before you read a whole table of them. Take this step again after that one.",
+      notHere: "This would be the button for Rates, under More. Rates opens when your company makes its first delivery. You'll want to know what a rate is before you read a whole table of them. Come back to this step after that.",
       mood: "point",
     }),
-    doIt("Your turn: open Rates, or press Markets on the map. Either way the map turns into a market map. Nothing is spent, and nothing changes but the view.", {
+    doIt("Your turn. Open Rates, or press Markets on the map. Either way, the map turns into a market map. You're not spending anything, and nothing changes but the view.", {
       target: ["more.tile.rates", "map.lensOn"],
       done: did.lensOn(),
-      doneSay: "There it is. Warm cities are Hot, gold ones Fair, cool ones Slow, and your truck's three best picks carry the numbers 1, 2 and 3.",
+      doneSay: "There it is. Warm-colored cities are Hot, gold ones are Fair, and cool ones are Slow. The numbers 1, 2 and 3 mark the best picks for your truck.",
       showMe: {
-        say: "This is Markets, on the map. Pressed, it paints every city by what a day's work out of it pays: warm for Hot, gold for Fair, cool for Slow. Press it again and the map goes back to plain.",
+        say: "This is Markets, on the map. Press it, and every city gets a color for what a day's work out of it pays: warm for Hot, gold for Fair, cool for Slow. Press it again, and the map goes back to normal.",
         target: ["map.lensOn", "map.lensOff"],
-        notHere: "Markets sits at the top of the map. The map is out of sight right now; close the sheet over it and it's there.",
+        notHere: "Markets is at the top of the map. You can't see the map right now. Close the sheet that's covering it, and there it is.",
       },
     }),
-    show("rates.trailer", "Pick the trailer Rates reads for here. Up top, \"Where the money is\" names the three markets your truck does best to head for, within about a day's drive, ranked by profit a day with the empty run counted. For a free truck each has a Send button, priced before you confirm.", {
+    show("rates.trailer", "Pick the type of trailer you want to see rates for. Up top, \"Where the money is\" names the three best markets for your truck within about a day's drive, ranked by profit a day after the empty run. If the truck is free, each one has a Send button. You'll see the cost before you confirm.", {
       open: go.to("rates.trailer"),
-      notHere: "This would be the trailer choice on Rates, with \"Where the money is\" beneath it. Rates opens at your first delivery. Come back after that.",
+      notHere: "This would be the trailer choice on Rates, with \"Where the money is\" below it. Rates opens when you make your first delivery. Come back after that.",
     }),
-    say("Under it, \"On the move\" lists markets heating up or cooling. Then \"Every market\", a table for the trailer. Each column answers one question before you send a truck anywhere.", {
+    say("Below that, \"On the move\" lists markets that are heating up or cooling off. Then there's \"Every market\", a table for the trailer you picked. Each column answers one question you should ask before you send a truck anywhere.", {
       picture: worked(
         [
           { label: "Loads/truck", value: "how crowded", tone: "plain" },
@@ -46,19 +46,19 @@ export const RATES_AND_THE_LENS = lesson({
         "Every market, column by column",
       ),
     }),
-    show("rates.row", "A row of Every market. Press a market's name and the map marks it, handy when you can't place a city by name. Read Posted beside Loads/truck: a fat rate with trucks piled up won't stay fat.", {
+    show("rates.row", "This is one row of Every market. Press a market's name and the map marks it, which helps when you can't place a city by name. Check Posted against Loads/truck. If the rate is fat but trucks are piling up, it won't stay fat for long.", {
       open: go.to("rates.row"),
-      notHere: "This would be a row of the Every market table on Rates. Rates opens at your first delivery. Take this step again after that.",
+      notHere: "This would be a row of the Every market table on Rates. Rates opens when you make your first delivery. Come back to this step after that.",
     }),
-    show(["map.lensOn", "map.lensOff"], "Markets is on while Rates is open. Away from Rates, this button on the map pins it on, so it stays while you work on the board or your trucks. I keep it on while I plan; one glance says where the freight is and where everyone's parked.", {
+    show(["map.lensOn", "map.lensOff"], "Markets is on while Rates is open. Once you've left Rates, press this button on the map to keep it on while you work on the board or your trucks. I leave it on while I plan. One look tells me where the freight is and where everyone's parked.", {
       open: go.map(),
-      notHere: "This would be Markets, at the top of the map. The map is out of sight right now. Close the sheet over it and it's there.",
+      notHere: "This would be Markets, at the top of the map. You can't see the map right now. Close the sheet that's covering it, and there it is.",
     }),
-    say("A routine that works. Before a truck delivers, open Rates for its trailer and read where the money is from where it'll be free. Check what's on the move nearby. Then tap the best pick's city on the map: is its board crowded, are trucks heading in, is its season turning?", { mood: "laugh" }),
-    ask("Every market shows one city with the highest Posted rate, and a pile of trucks sitting there. What do you make of it?", [
-      right("That rate won't last: too many trucks are chasing it.", "Right. Posted with Loads/truck beside it tells the real story. The hottest market cools as trucks arrive, often before yours does."),
-      wrong("Send every truck there now.", "Everyone else had the same idea, which is why the trucks are piled up. Look for good pay with few trucks."),
-      wrong("Posted is what I'll be paid there.", "Posted is the average Book now of the loads open right now. By the time you arrive, it may well have moved."),
+    say("Here's a routine that works. Before a truck delivers, open Rates for its trailer and see where the money is from the city where it'll be free. Check what's on the move nearby. Then tap the best pick on the map. Is its board crowded? Are trucks heading in? Is its season about to change?", { mood: "laugh" }),
+    ask("In Every market, one city has the highest Posted rate and a pile of trucks sitting there. What does that tell you?", [
+      right("That rate won't last. Too many trucks are chasing it.", "Right. You need Posted and Loads/truck side by side to get the real story. The hottest market cools off as trucks show up, often before yours gets there."),
+      wrong("I should send every truck there now.", "Everyone else had the same idea, and that's why the trucks are piling up. Look for good pay and few trucks."),
+      wrong("Posted is what I'll get paid there.", "Posted is the average Book now on the loads that are open right now. By the time you get there, it may have moved."),
     ]),
   ],
 });

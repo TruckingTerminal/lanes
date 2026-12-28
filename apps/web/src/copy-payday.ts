@@ -13,15 +13,15 @@ export const PAYDAY = {
    * money (null: a profit); `less`, each term in its words (heldTerm, minimumTerm, a fee's).
    */
   cashFrom: (loss: string | null, pay: string | null, less: readonly string[]) =>
-    `That's the ${loss ? `loss, ${loss}` : "profit"}${pay ? `, plus your pay ${pay}` : ""}${less.length ? `, less ${less.length > 1 ? `${less.slice(0, -1).join(", ")} and ${less[less.length - 1]}` : less[0]}` : ""}.`,
+    `That's the ${loss ? `loss, ${loss}` : "profit"}${pay ? `, plus your pay ${pay}` : ""}${less.length ? `, minus ${less.length > 1 ? `${less.slice(0, -1).join(", ")} and ${less[less.length - 1]}` : less[0]}` : ""}.`,
   heldTerm: (fd: string) => `${fd} held`,
   minimumTerm: (fd: string) => `${fd} toward this week's lease minimum`,
-  lossCause: (what: string, fd: string) => `Lost on this one. Biggest cost: ${what}, −${fd}.`,
+  lossCause: (what: string, fd: string) => `You lost money on this one. Biggest cost: ${what}, −${fd}.`,
   lateBy: (h: number) => `${h} h late`,
   howItAdds: "How it adds up",
   nextLoad: "Next load ›",
   close: "Close",
-  queue: (n: number, fd: string) => `${n} loads paid · ${fd} FD profit in all`,
+  queue: (n: number, fd: string) => `${n} loads paid · ${fd} FD total profit`,
   queueNext: (n: number) => `Next card (${n} more)`,
   closeAll: "Close all",
   sumLoads: (n: number) => `${n} loads delivered`,
@@ -32,9 +32,9 @@ export const PAYDAY = {
 
   monthProfit: "FD profit",
   monthKept: "FD kept",
-  monthUp: (fd: string, month: string) => `▲ ${fd} on ${month}`,
-  monthDown: (fd: string, month: string) => `▼ ${fd} on ${month}`,
-  monthSame: (month: string) => `Level with ${month}`,
+  monthUp: (fd: string, month: string) => `▲ ${fd} from ${month}`,
+  monthDown: (fd: string, month: string) => `▼ ${fd} from ${month}`,
+  monthSame: (month: string) => `Same as ${month}`,
   monthFirst: "Your first month",
   monthIn: (fd: string) => `+${fd} in`,
   monthOut: (fd: string) => `−${fd} out`,
@@ -43,8 +43,8 @@ export const PAYDAY = {
   monthLoad: (lane: string, fd: string) => `${lane} · ${fd}`,
   monthBooks: "The books",
   changeEmpty: (pct: string) => `${pct} of the miles ran empty. Look for loads that end where good loads start.`,
-  changeLate: (pct: string) => `On time ${pct}. Every late load counts against your standing: book loads with more slack.`,
-  changeIdle: (fd: string) => `${fd} FD of diesel burned idle or resting. A truck that waits still costs money.`,
+  changeLate: (pct: string) => `You were on time ${pct} of the time. Every late load counts against your standing, so book loads with more time to spare.`,
+  changeIdle: (fd: string) => `${fd} FD of diesel burned while idling or resting. A truck costs money even when it's waiting.`,
   changeBiggest: (row: string, fd: string, share: string) => `${row} took ${share} of what came in (${fd} FD).`,
   changeLoss: (row: string, fd: string) => `${row} was the biggest cost: ${fd} FD.`,
 

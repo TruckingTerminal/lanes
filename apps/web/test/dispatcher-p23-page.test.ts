@@ -455,7 +455,7 @@ describe("P23 item 4: a floor the cheap way out eases under break-even is never 
           expect(words).not.toMatch(/^break-even/);
           expect(bracket).toContain(PENDING.floorUnderBreakEven);
           expect(line).toContain(PENDING.floorUnderBreakEven);
-          expect(PENDING.sitShortUnder("A", "B", "1.00", "+5", null, words)).toBe(`Best in reach: A → B makes +5 FD at its ceiling of 1.00/mi: not enough for your floor of ${rateShown(l, floor)}/mi, under break-even by your cheap way out.`);
+          expect(PENDING.sitShortUnder("A", "B", "1.00", "+5", null, words)).toBe(`Best in reach: A → B makes +5 FD at its ceiling of 1.00/mi. That's not enough for your floor of ${rateShown(l, floor)}/mi, under break-even with Cheap way out on.`);
         } else {
           expect(floor).toBeGreaterThanOrEqual(be - 0.005);
           expect(words).toBe(PENDING.limitsFloorWords(Math.max(0, Math.round((floor / be - 1) * 100))));
@@ -469,7 +469,7 @@ describe("P23 item 4: a floor the cheap way out eases under break-even is never 
 
   it("the eased bracket's longest form still fits six lines", () => {
     const s = PENDING.nextWontFloor("10.00", "10.00", PENDING.limitsFloorEased(500, PENDING.easedAwayHome, true, true));
-    expect(s).toContain("; under break-even by your cheap way out)");
+    expect(s).toContain("; under break-even with Cheap way out on)");
     expect(lines44(s)).toBeLessThanOrEqual(6);
     expect(PENDING.limitsFloorEased(5, "no load for 1 d", false)).toBe("eased from your +5%: no load for 1 d");
   });
@@ -484,8 +484,8 @@ describe("P23 item 5: the order to book, the late free time and a stopped truck"
     const rounds = "06:00 and 18:00";
     const all = [PENDING.bookFirstOn(k.autoEveryHours, rounds, k.desperation.idleHours), PENDING.limitsBookFirst(k.autoEveryHours, null, k.desperation.idleHours), PENDING.limitsBookFirst(k.autoEveryHours, "5%", k.desperation.idleHours), PENDING.guideBookFirst(k.autoEveryHours, rounds, k.desperation.idleHours)];
     for (const s of all) {
-      expect(s).toMatch(new RegExp(`fully by ${k.desperation.idleHours} (h|hours)`));
-      expect(s).toMatch(/floor then|floor as it stands then/);
+      expect(s).toMatch(new RegExp(`all the way by ${k.desperation.idleHours} (h|hours)`));
+      expect(s).toMatch(/floor at the time|The floor eases the longer the truck goes without a load/);
       expect(lines44(s)).toBeLessThanOrEqual(6);
       expect(s).not.toContain("\u2014");
     }
@@ -497,15 +497,15 @@ describe("P23 item 5: the order to book, the late free time and a stopped truck"
 
   it("the late free time is the time the dispatcher plans for, never a bound", () => {
     const usual = PENDING.insteadNotFreeUsual("Mon 06:00", "Mon 09:00", 12, "Sun 18:00", "loads that end anywhere");
-    expect(usual).toContain("planned as late as Mon 09:00");
+    expect(usual).toContain("its next load must still work from Mon 09:00");
     const guide = PENDING.guideRounds("06:00 and 18:00", 2, 12, 1).join(" ");
     const log = PENDING.didNoBid("Fri 06:00", 1, "No load", true, { at: "Mon 09:00", latest: true });
-    expect(log).toContain("planned free as late as Mon 09:00");
+    expect(log).toContain("which must still work from Mon 09:00");
     for (const s of [usual, guide, log]) {
       expect(s).not.toContain("at the latest");
       expect(s).not.toContain("its latest time");
     }
-    expect(guide).toContain("though it can run later");
+    expect(guide).toContain("though the truck can run later than that");
     for (const s of PENDING.guideRounds("06:00 and 18:00", 2, 12, 1)) expect(lines44(s.replace(/<\/?b>/g, ""))).toBeLessThanOrEqual(6);
   });
 

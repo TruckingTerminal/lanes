@@ -12,23 +12,23 @@ export default (cfg: EconomyConfig) => {
   const lostLifts = lostFreightLifts(cfg);
 
   const who = humansOnly
-    ? `In the shared world every company on the list is another player's: the game runs none there, so every row carries the Player chip. In a test world the list is you and the ${standInsSaid(cfg, "stand-in carriers")}, marked AI.`
-    : `The list holds every company in the world: players' companies, marked Player, and the ones the game runs, marked AI. Carriers and brokers both.`;
+    ? `In the shared world, every company on the list belongs to another player. The game doesn't run any there, so every row has the Player chip. In a test world, the list is you and the ${standInsSaid(cfg, "stand-in carriers")}, which are marked AI.`
+    : `The list has every company in the world, both carriers and brokers. Players' companies are marked Player, and the ones the game runs are marked AI.`;
 
   return article({
     id: "intel",
     section: "companies",
     title: "Intel",
-    summary: "What you can learn about any other company and what stays private, how to find one, what its page shows, and where loads went unhauled this week.",
+    summary: "What you can learn about any other company and what stays private, how to find a company, what its page shows, and where loads went unhauled this week.",
     level: "game",
     body: [
       p(
-        `${term("intel", "Intel")} is the screen for looking at other companies. Every company sees every other the same way, and sees itself the way others do. It shows size, standing and record; it never shows money in the bank.`,
+        `${term("intel", "Intel")} is the screen for looking at other companies. Every company sees every other company the same way, and you can see your own the way others do. It shows how big a company is, where it ranks and what its record looks like. It never shows how much money is in the bank.`,
       ),
       fromZero(
         [
           p(
-            `Real carriers and brokers check each other before they do business. Public records show a company's authority, its age, its safety rating and inspection history. A broker deciding whether to load a carrier looks at those; a carrier deciding whether to haul for a broker asks around about how it pays. Bank balances aren't public.`,
+            `Real carriers and brokers check each other out before they do business. Public records show whether a company has its authority (its license to haul or broker freight), how old it is, its safety rating and its inspection history. A broker looks at those before giving a carrier a load. A carrier asks around about how a broker pays before hauling for it. Bank balances aren't public.`,
           ),
         ],
         "What the trade can see",
@@ -37,66 +37,66 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Shown for every company", "Never shown"],
         [
-          ["Its home city, carrier or broker, player or AI", "Cash"],
-          ["Trucks, trailers by type, drivers", "What the company is worth"],
-          ["Businesses and facilities it owns, as counts", "Loans and debts"],
+          ["Its home city, whether it's a carrier or a broker, and whether it's a player or AI", "Cash"],
+          ["Its trucks, trailers by type and drivers", "What the company is worth"],
+          ["How many businesses and facilities it owns", "Its loans and debts"],
           [link("miles", "Miles"), "Its stake"],
-          ["Last month: revenue, loads, share on time", "This month's money, live"],
-          ["Safety rating and alerts, insurance band, credit band", "Its bids, its plans"],
-          ["Authority: age, status, past revocations", ""],
+          ["Last month's revenue, loads and share delivered on time", "This month's money, live"],
+          ["Its safety rating and alerts, insurance band and credit band", "Its bids and its plans"],
+          ["Its authority's age and status, and any past revocations", ""],
         ],
-        "Money shows only as last month's record, a month behind.",
+        "The only money you see is last month's, so it's always a month behind.",
       ),
-      p(`The last month comes from the month's close: what came in, the loads delivered and how many were on time. Before a company's first month closes, it has no record yet.`),
+      p(`Last month's figures are set when the month closes: how much money came in, how many loads were delivered and how many of those were on time. A company doesn't have a record until its first month closes.`),
       h2("Every company"),
       p(`${who}`),
       list([
-        `<b>Find</b> by name.`,
-        `<b>Filter</b> to your hub, any hub, players only or brokers only.`,
+        `<b>Find</b> a company by name.`,
+        `<b>Filter</b> to your hub, any other hub, players only or brokers only.`,
         `<b>Sort</b> by Miles, trucks or last month's result.`,
       ]),
-      p(`Each row gives the company's name, its chips and a line: home, trucks and Miles for a carrier; home and credit band for a broker.`),
+      p(`Each row shows the company's name, its chips and a short line. For a carrier, the line has its home, trucks and Miles. For a broker, it has its home and credit band.`),
       h2("A company's page"),
-      p(`Tap a row and its page opens. From the top:`),
+      p(`Tap a row to open that company's page. From the top, it shows:`),
       list([
-        `<b>Who it is.</b> Player or AI, carrier or broker, its home. A broker's credit band, whether it's bonded, and its ${link("vetting", "vetting")}.`,
-        `<b>Running.</b> Its trucks, trailers by type and drivers, and the kinds of businesses and facilities it owns, as counts.`,
-        `<b>You and them.</b> Trucks, ${seasons ? "Miles this season" : "Miles"}, place in Miles, loads and on time this week, and last month, side by side with yours.`,
-        `<b>How they've grown.</b> Its loads a week over the last weeks, and its trucks now against when your screen first saw it.`,
-        `<b>How reliable.</b> Last month's revenue, loads and share on time; its safety rating and alerts; its insurance band (clean, surcharged or heavily surcharged); its credit band, A best to E worst; and its authority's age and status.`,
-        `<b>Make it a rival</b>, for a carrier. ${link("rivals-and-ranks", "Rivals and ranks")} explains the race.`,
-        `<b>Their loads on the board</b>, for a broker: the Loads board filtered to what it has posted, ready to book or bid on.`,
+        `<b>Who it is.</b> Whether it's a player or AI, whether it's a carrier or a broker, and where its home is. For a broker, you also see its credit band, whether it's bonded, and its ${link("vetting", "vetting")}.`,
+        `<b>Running.</b> Its trucks, trailers by type and drivers, and how many of each kind of business and facility it owns.`,
+        `<b>You and them.</b> Their figures next to yours: trucks, ${seasons ? "Miles this season" : "Miles"}, place in the Miles race, this week's loads and on-time deliveries, and last month.`,
+        `<b>How they've grown.</b> How many loads it delivered in each of the last several weeks, and how many trucks it has now compared to when your screen first saw it.`,
+        `<b>How reliable.</b> Last month's revenue, loads and share on time; its safety rating and alerts; its insurance band (clean, surcharged or heavily surcharged); its credit band, where A is best and E is worst; and its authority's age and status.`,
+        `<b>Make it a rival.</b> You'll see this on a carrier's page. ${link("rivals-and-ranks", "Rivals and ranks")} explains the race.`,
+        `<b>Their loads on the board.</b> You'll see this on a broker's page. It opens the Loads board filtered to what that broker has posted, ready for you to book or bid on.`,
       ]),
       h3("How others see you"),
       p(
-        `How others see you, a link on Intel, opens your own page as any other company sees it, plus a few lines only you see: what your credit band gets you on a truck loan, whether any broker's vetting turns you away and why, and how your insurance premium compares with a clean record's. "Your full books" goes on to the Company screen with every figure behind the bands. ${link("your-company-page", "Your company's page")} covers those.`,
+        `How others see you, a link on Intel, opens your own page the way any other company sees it. It also has a few lines that only you can see: what terms your credit band gets you on a truck loan, whether any broker's vetting turns you away and why, and how your insurance premium compares to what a company with a clean record pays. "Your full books" takes you to the Company screen, which has every figure behind the bands. ${link("your-company-page", "Your company's page")} covers those.`,
       ),
-      julia(`Everyone can read your safety record and your on-time share. Nobody can read your bank balance. Run the company accordingly.`),
+      julia(`Everyone can see your safety record and how often you're on time. Nobody can see your bank balance. Run your company accordingly.`),
       ...(windows
         ? [
             h2("Lost loads this week", "lost-loads"),
             p(
-              `A fold on Intel lists the cities where the game's shippers lost the most loads this week: loads nobody booked before their pickup closed. ${lostLifts ? `Beside each, how much that has lifted the rates the shippers there post next. Freight that went unhauled is freight a carrier could have had; ${link("how-rates-are-set", "How rates are set")} explains the lift.` : `Freight that went unhauled is freight a carrier could have had. It doesn't lift what's posted there next: a lost load stops counting once it's gone, and pay follows the loads waiting and the trucks free near the city right now (${link("how-rates-are-set", "How rates are set")}).`}`,
+              `A section on Intel, which you tap to open, lists the cities where the game's shippers lost the most loads this week. A lost load is one that nobody booked before its pickup closed. ${lostLifts ? `Next to each city, you'll see how much that has lifted the rates the shippers there post next. Every one of those is a load that a carrier could have had. ${link("how-rates-are-set", "How rates are set")} explains why the rates go up.` : `Every one of those is a load that a carrier could have had. Losing one doesn't lift what gets posted there next, because a lost load stops counting once it's gone. What a load pays depends on how many loads are waiting and how many trucks are free near the city right now (${link("how-rates-are-set", "How rates are set")}).`}`,
             ),
-            ...(om.enabled ? [p(`Only open cities post freight, so only open cities appear. ${link("the-map-opens-city-by-city", "The map opens city by city")}.`)] : []),
+            ...(om.enabled ? [p(`Only open cities post freight, so only open cities show up here. ${link("the-map-opens-city-by-city", "The map opens city by city")} explains how a city opens.`)] : []),
           ]
         : []),
       h2("The freight economy"),
-      p(`The last fold is the world's public monthly report: rates, loads and costs for all companies together, nobody's own. ${link("the-open-economy", "The open economy")} reads it in full.`),
+      p(`The last section is the world's public monthly report. It shows rates, loads and costs for all the companies together, and it never shows any one company's figures. ${link("the-open-economy", "The open economy")} walks you through it.`),
       inLanes({ screen: "More › Intel", control: "Your rivals; Every company; a company's page; Lost loads; The freight economy" }, [
-        p(`Intel shows your rivals first, then Every company with its count, then the folds.`),
+        p(`Intel shows your rivals first, then Every company with its count, then the sections you tap to open.`),
       ]),
       h2("What it means for your decisions"),
       list([
-        `<b>Check a broker before you haul for it.</b> Credit band, bonded or not, and how long its authority has stood.`,
-        `<b>Check what shippers and brokers see of you.</b> A safety alert or a surcharge shows on your page to everyone.`,
-        `<b>Watch the lost-loads fold.</b> A city losing freight is a city where carriers are short${lostLifts || !windows ? ", and rates are on the way up" : `. The loads already gone don't lift its rates, so read what's waiting there now before you send a truck`}.`,
-        `<b>Size up a market's competition.</b> Filter to a hub to see who's based there and how big they are.`,
+        `<b>Check a broker before you haul for it.</b> Look at its credit band, whether it's bonded, and how long it has had its authority.`,
+        `<b>Check what shippers and brokers see when they look at you.</b> A safety alert or an insurance surcharge shows on your page to everyone.`,
+        `<b>Watch the list of lost loads.</b> A city losing freight is a city where carriers are short${lostLifts || !windows ? ", and rates are on the way up" : `. The loads already gone don't lift its rates, so check what's waiting there now before you send a truck`}.`,
+        `<b>Size up the competition in a market.</b> Filter to a hub to see who's based there and how big they are.`,
       ]),
       h2("Common mistakes"),
       list([
-        `<b>Reading last month as this month.</b> It's a month behind by design.`,
-        `<b>Reading truck counts as strength.</b> Last month's record says more about how a company is doing.`,
+        `<b>Reading last month as this month.</b> The figures are a month behind on purpose.`,
+        `<b>Thinking more trucks means a stronger company.</b> Last month's record tells you more about how a company is doing.`,
       ]),
       h2("Read next"),
       list([

@@ -111,10 +111,10 @@ describe("the log reads from its entries alone (ruling 2; the review's E3 and E4
       PENDING.didNoticePost(when, no, hub(3), whenAt(w, w.t + 720), { fd: "890", cash: false }),
       PENDING.didPassedFloor(when, no, lane, "3.92", "4.20"),
       // Page batch P15, item 4: lost to a lower rate over the floor: what priced it.
-      PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck nearer the pickup", ", 237 mi empty") + PENDING.didOverFloorPlain, // page batch P17, item 8(b): the plain words, the entry alone
+      PENDING.didBid(when, no, lane, "4.76", "lost to Trujillo & Sons at 4.06/mi with a truck closer to the pickup", ", 237 mi empty") + PENDING.didOverFloorPlain, // page batch P17, item 8(b): the plain words, the entry alone
     ]);
     // Page batch P16, item 2: a planned run, which goes only if a load there still pays then.
-    expect(lines[1]).toBe(`${when} · Truck ${no} won't go to ${hub(3)}: no load there pays this truck now. Planned an empty run to ${hub(4)} at ${whenAt(w, w.t + 1440)} instead, about 1,020 FD, which goes only if a load there still pays then.`);
+    expect(lines[1]).toBe(`${when} · Truck ${no} won't go to ${hub(3)}: no load there pays this truck now. Your dispatcher planned an empty run to ${hub(4)} at ${whenAt(w, w.t + 1440)} instead, about 1,020 FD. It goes only if a load there still pays then.`);
     expect(lines[3]).toBe(`${when} · Truck ${no} passed ${lane}: it would have bid 3.92 a mile, under your floor of 4.20`);
     // A day later, with the rounds run and the orders changed, every line reads the same.
     const t0 = w.t;
@@ -167,13 +167,13 @@ describe("the notice as posted (ruling 2)", () => {
       const fate = noticeFate(w, c, truck);
       const wont = (changed: string | null) => PENDING.noticeWontRun(placeWithState(w, placeOfHub(hub)), whenAt(w, w.t + 720), "684", "890", false, fate!.cause!, cashShareWords(w), whenAt(w, nextRoundT(w)), fate!.then, changed);
       if (fate?.cause) expect(line).toBe(wont(null));
-      else expect(line).toBe(`Runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you act: 684 mi, costing about 890 FD. ${pay} this truck.`);
+      else expect(line).toBe(`This truck runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you step in: 684 mi, costing about 890 FD. ${pay} this truck.`);
       expect(line).toContain("684 mi");
       // Not re-priced: the run's own price now is another figure, and the line keeps the posted one.
       expect(Math.round(emptyRun(w, truck, truck.hub, hub).costFd)).not.toBe(890);
       logDispatch(w, c, { kind: "notice", step: "repost", t: w.t, truckId: truck.id, hub, round: w.round + 1, via: "order", dueT: w.t + 720, emptyMi: 684.4, costFd: 890.2, payingLoads: 4, was: { hub: 3, cause: "loads" } });
-      if (fate?.cause) expect(noticeLine(w, c, truck)).toBe(wont(`no load at ${placeWithState(w, placeOfHub(3))} pays this truck any more`));
-      else expect(noticeLine(w, c, truck)).toBe(`Plan changed: no load at ${placeWithState(w, placeOfHub(3))} pays this truck any more. Now runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you act: 684 mi, costing about 890 FD. ${pay} this truck.`);
+      if (fate?.cause) expect(noticeLine(w, c, truck)).toBe(wont(`no load at ${placeWithState(w, placeOfHub(3))} pays this truck anymore`));
+      else expect(noticeLine(w, c, truck)).toBe(`The plan changed: no load at ${placeWithState(w, placeOfHub(3))} pays this truck anymore. The truck now runs empty to ${placeWithState(w, placeOfHub(hub))} at ${whenAt(w, w.t + 720)} unless a load turns up or you step in: 684 mi, costing about 890 FD. ${pay} this truck.`);
       // An as-built notice (no frozen figures): the old line, priced by the page.
       truck.moveNotice = { round: w.round + 1, hub, postedRound: w.round };
       expect(noticeLine(w, c, truck)).toContain("unless you book or bid");
@@ -218,18 +218,18 @@ describe("the empty run's tick and order (ruling 3)", () => {
     expect(g.act({ type: "set_standing_orders", orders: switchOnOrders(c.orders, { ...x, emptyRun: false }, maxMi) }).ok).toBe(true);
     expect(sheetChoice(g.w, c).emptyRun).toBe(false);
     // The live hint (0.27.0: a fifth of your cash, and the run test counts none of the run).
-    expect(PENDING.limitsRunHint(cashShareWords(g.w), runCounted(g.w))).toBe("Only to where a load pays this truck, never for more than a fifth of your cash, and it tells you first.");
+    expect(PENDING.limitsRunHint(cashShareWords(g.w), runCounted(g.w))).toBe("It only goes where a load pays this truck, never for more than a fifth of your cash, and it tells you first.");
     withLimits(g, { emptyRun: { ...g.w.cfg.dispatcher.limits.emptyRun, cashShare: null } });
-    expect(PENDING.limitsRunHint(cashShareWords(g.w))).toBe("Only to where a load pays this truck even after the run, and it tells you first.");
+    expect(PENDING.limitsRunHint(cashShareWords(g.w))).toBe("It only goes where a load pays this truck even after the run, and it tells you first.");
     // The run test counting the whole run (the base config's emptyRun): "even after the run", at a tenth.
     withLimits(g, { emptyRun: { paysShare: 1, cashShare: 0.1, maxMi: 400 } });
     expect(runCounted(g.w)).toBe(true);
-    expect(PENDING.limitsRunHint(cashShareWords(g.w), runCounted(g.w))).toBe("Only to where a load pays this truck even after the run, never for more than a tenth of your cash, and it tells you first.");
+    expect(PENDING.limitsRunHint(cashShareWords(g.w), runCounted(g.w))).toBe("It only goes where a load pays this truck even after the run, never for more than a tenth of your cash, and it tells you first.");
     // The run test counting less than the whole run (emptyRun.paysShare under 1): no line says "even after the run".
     withLimits(g, { emptyRun: { paysShare: 0, cashShare: 0.2, maxMi: 800 } });
     expect(runCounted(g.w)).toBe(false);
-    expect(PENDING.limitsRunHint(cashShareWords(g.w), runCounted(g.w))).toBe("Only to where a load pays this truck, never for more than a fifth of your cash, and it tells you first.");
-    expect(PENDING.noticeRuns("Dallas, TX", "Fri 06:00", "210", "271", 2, null, false)).toBe("Runs empty to Dallas, TX at Fri 06:00 unless a load turns up or you act: 210 mi, costing about 271 FD. 2 loads there pay this truck.");
+    expect(PENDING.limitsRunHint(cashShareWords(g.w), runCounted(g.w))).toBe("It only goes where a load pays this truck, never for more than a fifth of your cash, and it tells you first.");
+    expect(PENDING.noticeRuns("Dallas, TX", "Fri 06:00", "210", "271", 2, null, false)).toBe("This truck runs empty to Dallas, TX at Fri 06:00 unless a load turns up or you step in: 210 mi, costing about 271 FD. 2 loads there pay this truck.");
     // Page batch P6, A6: the run button's name, its facts on a second line.
     expect(PENDING.sitRunName("Dallas, TX")).toBe("Run empty to Dallas, TX");
     expect(PENDING.sitRunFacts("210", "271", 1, false)).toBe("210 mi · about 271 FD · 1 load there pays this truck");
@@ -255,7 +255,7 @@ describe("the empty run's tick and order (ruling 3)", () => {
     const panel = src("ui", "panels", "Dispatcher.tsx");
     expect(panel).toContain("{PENDING.runFormLead}");
     expect(panel).toContain("<p class=\"muted small runoff\">{PENDING.runFormOff}</p>");
-    expect(PENDING.runFormOff).toBe("Off: a truck with no load stays where it is, and its card offers the run.");
+    expect(PENDING.runFormOff).toBe("When this is off, a truck with no load stays where it is, and its card offers you the run.");
   });
 });
 
@@ -280,11 +280,11 @@ describe("one idle clock (ruling 5)", () => {
       expect(satTruck(truck)).toBe(false);
       // The reach line's three forms.
       truck.sitSinceT = w.t - 10 * 60;
-      expect(reachIdleLine(w, c, truck)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${w.cfg.bookNow.desperation.idleHours} hours, it looks 150 mi farther a day, added by the hour, up to 300 mi.`);
+      expect(reachIdleLine(w, c, truck)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${w.cfg.bookNow.desperation.idleHours} hours, it looks 150 mi farther each day, a little every hour, up to 300 mi.`);
       truck.sitSinceT = w.t - 36 * 60;
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 225 mi out for a load: 150 mi in your dispatcher's rules, plus 150 mi a day with no load after the first, added by the hour, up to 300 mi.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 225 mi out for a load. That's the 150 mi in your dispatcher's rules, plus 150 mi for each day with no load after the first, added by the hour, up to 300 mi.");
       truck.sitSinceT = w.t - 60 * 60;
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 300 mi out for a load: 150 mi in your dispatcher's rules, widened as far as it goes.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 300 mi out for a load. That's the 150 mi in your dispatcher's rules, widened as far as it goes.");
       delete truck.sitSinceT;
     });
     const logic = src("logic.tsx");
@@ -321,17 +321,17 @@ describe("the idle reasons (ruling 6) and the ways out by reason (ruling 7)", ()
       // Page batch P4, U3; P5, B1; P6, B1: the dispatcher bids at the next round as the board stands; the named load loses at
       // Book now and covers its costs from a bid of its break-even.
       expect(none.startsWith(`As things stand, your dispatcher bids on ${from} → ${to} at ${hh}. That load loses `)).toBe(true);
-      expect(none).toMatch(/ at Book now \(0\.50\/mi\) and makes money only at a bid over its break-even of \d+\.\d\d\/mi\.$/);
+      expect(none).toMatch(/ at Book now \(0\.50\/mi\) and makes money only if the bid is over its break-even of \d+\.\d\d\/mi\.$/);
       const [a, b] = [placeOfHub(1), placeOfHub(2)];
       const lane = `${placeWithState(w, a)} → ${placeWithState(w, b)}`;
       const lost = { kind: "bid" as const, t: w.t, round: w.round, truckId: truck.id, loadId: 9_999_999, order: 0, atFloor: false, result: "lost" as const, rate: 4.76, breakEven: 4, netFd: 50, fromPlace: a, toPlace: b };
       logDispatch(w, c, { ...lost, lostTo: { companyId: 1, rate: 4.06, name: "Trujillo & Sons", why: null } });
       // Page batch P14, item 2: the bid's entry not at the floor, then what the owner can do (losingWhat).
       expect(sitFigure(w, truck)).toBe(PENDING.sitLosing(n, trailer, hh, from, to, "4.76", lane, "Trujillo & Sons", "4.06", null, false, losingWhat(c)));
-      expect(sitFigure(w, truck)).toContain(`:00. Its bids are losing. Its last bid: 4.76 a mile on ${lane}; Trujillo & Sons won at 4.06.`);
+      expect(sitFigure(w, truck)).toContain(`:00. Its bids are losing. Its last bid was 4.76 a mile on ${lane}; Trujillo & Sons won at 4.06.`);
       logDispatch(w, c, { ...lost, rate: 4.9, lostTo: { companyId: 1, rate: 5.2, name: "Trujillo & Sons", why: "nearer" } });
       // Page batch P16, item 10(d): a carrier that bid more won: said so, with the award rule.
-      expect(sitFigure(w, truck)).toContain("Trujillo & Sons won at 5.20, above your 4.90: a load goes on rate, the carrier's record, its home market and how near its truck is, and it won with a truck nearer the pickup.");
+      expect(sitFigure(w, truck)).toContain("Trujillo & Sons won at 5.20, above your 4.90: loads are awarded on rate, the carrier's record, its home market and how close its truck is, and this carrier won with a truck closer to the pickup.");
       logDispatch(w, c, { ...lost, rate: 5 });
       expect(sitFigure(w, truck)).toContain("; no carrier took it.");
       // "It has sat out N bidding rounds" goes with the limits on.
@@ -387,7 +387,7 @@ describe("the idle reasons (ruling 6) and the ways out by reason (ruling 7)", ()
     if (why.limit === "margin") {
       const o = ways.find((x) => x.kind === "order") as Extract<SitWay, { kind: "order" }>;
       expect(o.change).toBe("floor");
-      expect(o.label).toBe("Set floor to break-even (now +500%) · it may take loads that only cover costs");
+      expect(o.label).toBe("Set floor to break-even (now +500%) · it can take loads that only cover costs");
       expect(g.act({ type: "set_standing_orders", orders: o.orders }).ok).toBe(true);
       expect(c.orders.find((x) => x.kind === "floor")).toMatchObject({ breakEvenPlusPct: 0 });
     } else {
@@ -474,14 +474,14 @@ describe("the load sheet's cash estimate names its set-aside (the producer's rea
       if (Math.round(a.repairsFd) >= 1) expect(line).toContain(`, plus ${Math.round(a.repairsFd).toLocaleString("en-US")} set aside toward repairs`);
       expect(line).not.toContain("later costs");
       // Total = the sheet's profit + each "plus" − each "less", in whole FD.
-      const nums = (s: string) => [...s.matchAll(/(plus|less|,| and) (?:your pay )?([\d,]+)/g)].map((m) => ({ sign: m[1] === "plus" ? 1 : -1, v: Number(m[2]!.replace(/,/g, "")) }));
+      const nums = (s: string) => [...s.matchAll(/(plus|minus|,| and) (?:your pay )?([\d,]+)/g)].map((m) => ({ sign: m[1] === "plus" ? 1 : -1, v: Number(m[2]!.replace(/,/g, "")) }));
       const [head, terms] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
       const total = Number(head.replace(/[^\d−]/g, "").replace("−", "-"));
       let sign = 1;
       let sum = Math.round(r.profitBook);
-      for (const part of terms.split(/(?=, plus |, less | and )/)) {
+      for (const part of terms.split(/(?=, plus |, minus | and )/)) {
         if (part.startsWith(", plus ")) sign = 1;
-        else if (part.startsWith(", less ")) sign = -1;
+        else if (part.startsWith(", minus ")) sign = -1;
         const v = nums(part)[0];
         if (v) sum += sign * v.v;
       }

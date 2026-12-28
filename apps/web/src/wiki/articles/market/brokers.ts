@@ -34,22 +34,22 @@ export default (cfg: EconomyConfig) => {
     id: "brokers",
     section: "market",
     title: "Brokers",
-    summary: "Half the shippers' freight goes through a broker: who the brokers are, how a broker's load is priced, why their rates lag the market, what happens when a shipper doesn't pay, and where new brokers come from.",
+    summary: "Half the shippers' freight goes through a broker: who the brokers are, how a broker's load is priced, why broker rates lag behind the market, what happens when a shipper doesn't pay, and where new brokers come from.",
     level: "game",
     body: [
-      p(`A ${term("broker")} owns no trucks. It holds the shipper's business, posts the load, finds a ${term("carrier")}, pays it, and keeps the difference. In LANES about ${pct(share)} of the freight shippers post goes through a broker first; the rest the shipper posts itself.`),
+      p(`A ${term("broker")} doesn't own any trucks. It holds the shipper's business, posts the load, finds a ${term("carrier")} (a trucking company like yours), pays it, and keeps the difference. In LANES, about ${pct(share)} of the freight shippers post goes through a broker first. The shipper posts the rest itself.`),
       fromZero(
         [
           p(`In real trucking, brokers move a large share of the freight. A shipper with loads in many places would rather call one broker than a hundred carriers, and a small carrier would rather call one broker than a hundred shippers. The broker earns its margin by matching them.`),
-          p(`A broker usually agrees a rate with the shipper for a stretch of time, then buys trucks on the spot market. When spot rates rise faster than its contracts, its margin shrinks or vanishes; when they fall, it widens. And it's the broker that pays the carrier, whether or not the shipper has paid the broker yet.`),
+          p(`A broker usually agrees on a rate with the shipper for a stretch of time, then finds trucks on the spot market, where each load gets its own price. When spot rates rise faster than its contracts, the broker's margin shrinks or disappears. When they fall, the margin grows. And the broker is the one that pays the carrier, whether or not the shipper has paid the broker yet.`),
         ],
         "What a broker does",
       ),
       h2("Who the brokers are"),
       p(
         humansOnly
-          ? `Every brokerage in the shared world is a person's: a player who opened one beside their trucking company${brokerages ? "" : " (once brokerages open)"}. There are no computer-run brokers. When a shipper hands a load to brokers and no player's brokerage can take it, the shipper posts it on the board itself.`
-          : `Most brokers on the board are run by the computer, each with its own style: some fish for a wide margin, some keep it thin to win volume. Each posts with a vetting level of its own: about ${pct(vet[0]!)} open to anyone, ${pct(vet[1]!)} standard, ${pct(vet[2]!)} strict (${link("vetting", "Vetting")}).${brokerages ? ` Players can open brokerages too, and win shippers' loads the same way (${link("your-brokerage", "Your brokerage")}).` : ""}`,
+          ? `Every brokerage in the shared world belongs to a person: a player who opened one alongside their trucking company${brokerages ? "" : " (once brokerages open)"}. There are no computer-run brokers. When a shipper hands a load to brokers and no player's brokerage can take it, the shipper posts it on the board itself.`
+          : `The computer runs most of the brokers on the board, and each one has its own style. Some hold out for a wide margin, and some keep it thin to win volume. Each one also has its own vetting level, which is how picky it is about carriers. About ${pct(vet[0]!)} are open to anyone, ${pct(vet[1]!)} are standard and ${pct(vet[2]!)} are strict (${link("vetting", "Vetting")}).${brokerages ? ` Players can open brokerages too, and they win shippers' loads the same way (${link("your-brokerage", "Your brokerage")}).` : ""}`,
       ),
       h2("How a broker's load is priced"),
       flow(
@@ -62,13 +62,13 @@ export default (cfg: EconomyConfig) => {
         { caption: "A broker's load, from the shipper to your truck." },
       ),
       steps([
-        `When a shipper hands a load to brokers, it goes to one that can take it: licensed, under its own limit of open loads, with room under the limit on what it owes, and not losing too many of the loads it already takes in that market. Among those, the shipper leans toward brokers with better credit and thinner margins.`,
-        `The shipper pays the broker its <b>contract rate</b> for the lane: the lane's ${term("contract-reference", "contract reference")}, which follows the market slowly (below), with the same ${pct(mk - 1)} on top a shipper's own ceiling has. Not today's spot reference.`,
-        `The load's ${term("ceiling")}, the most it will pay a carrier, is that contract rate less the broker's margin. Book now opens at or below the ceiling, like any load (${link("book-now", "Book now")}).`,
-        `If no broker can take the load, the shipper posts it itself, as its own load.`,
+        `When a shipper hands a load to brokers, it goes to one that can take it. That broker has to be licensed, under its limit on open loads, and under the limit on what it owes. It also can't be losing too many of the loads it already takes in that market. Among the brokers that qualify, the shipper leans toward the ones with better credit and thinner margins.`,
+        `The shipper pays the broker its <b>contract rate</b> for the lane, not today's spot reference. That rate is the lane's ${term("contract-reference", "contract reference")}, which follows the market slowly (see below), plus the same ${pct(mk - 1)} that a shipper adds for the ceiling on its own loads.`,
+        `The load's ${term("ceiling")} is the most it will pay a carrier. It's that contract rate less the broker's margin. Book now opens at or below the ceiling, like it does on any load (${link("book-now", "Book now")}).`,
+        `If no broker can take the load, the shipper posts it as its own.`,
       ]),
       h3("Why broker rates lag"),
-      p(`A broker's contract rates follow the spot market slowly: each round they move a little of the way toward it, so after ${days(br.contractLagDays)} they've caught up about ${pct(caughtUp(br.contractLagDays))} of a jump, and after ${days(br.contractLagDays * 2)}, ${pct(caughtUp(br.contractLagDays * 2))}. So when rates have been climbing, a broker's loads fall behind the shipper's own loads on the same lane; when rates have been falling, the broker's hold up better.`),
+      p(`A broker's contract rates follow the spot market slowly. Each round, they move a little of the way toward it. After ${days(br.contractLagDays)} they've caught up with about ${pct(caughtUp(br.contractLagDays))} of a jump, and after ${days(br.contractLagDays * 2)}, about ${pct(caughtUp(br.contractLagDays * 2))}. So a broker's ceiling doesn't climb or fall as fast as the ceiling on a shipper's own load on the same lane. Either one can be higher, so compare them.`),
       table(
         ["Days after the market jumps", "How far broker contracts have followed"],
         [7, 15, br.contractLagDays, br.contractLagDays * 2, br.contractLagDays * 3].map((d) => [days(d), pct(caughtUp(d))]),
@@ -76,51 +76,51 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `A broker's load ${days(sinceDays)} after rates jump`,
         lines: [
-          { say: `The lane's reference today, ${days(sinceDays)} after its market's rate factor jumped ×${num(jump, 2)}`, fig: perMile(spot.ref) },
-          { say: `A shipper's own load on it: its ceiling, ${pct(mk - 1)} over`, fig: perMile(spot.ceiling) },
-          { say: `The lane's contract reference, ${pct(followed)} of the way after the jump`, fig: perMile(contract) },
-          { say: `The shipper pays the broker, ${pct(mk - 1)} over`, fig: perMile(paid) },
-          { say: `Less the broker's margin, ${pct(margin)}`, fig: perMile(paid * margin), op: "−" },
+          { say: `The lane's reference rate today, ${days(sinceDays)} after its market's rates jumped ×${num(jump, 2)}`, fig: perMile(spot.ref) },
+          { say: `The ceiling on a shipper's own load there, ${pct(mk - 1)} higher`, fig: perMile(spot.ceiling) },
+          { say: `The lane's contract reference, which has caught up with ${pct(followed)} of the jump`, fig: perMile(contract) },
+          { say: `What the shipper pays the broker, ${pct(mk - 1)} over that`, fig: perMile(paid) },
+          { say: `Minus the broker's margin, ${pct(margin)}`, fig: perMile(paid * margin), op: "−" },
         ],
         result: { say: "The broker's ceiling", fig: perMile(ceiling), op: "=" },
-        note: `On ${num(miles)} miles, the most this broker will pay is ${fd(ceiling * miles)}, where a shipper's own load on the lane would go to ${fd(spot.ceiling * miles)}. The lane came out of an even market, at the rate level a new world opens with. The figures are illustrations; read the ceiling and Book now on the load itself.`,
+        note: `On ${num(miles)} miles, the most this broker will pay is ${fd(ceiling * miles)}. A shipper's own load on the same lane would pay ${fd(spot.ceiling * miles)} at most. The market was even before the jump, at the rate level a new world opens with. These figures are just an illustration, so read the ceiling and Book now on the load itself.`,
       }),
-      julia(`A broker isn't cheap because it's mean. It's cheap because it signed a deal last month. Some weeks that works in your favor.`),
+      julia(`A broker's price isn't personal. It comes from rates that run a few weeks behind the board. Some weeks that works in your favor.`),
       h2("When a shipper doesn't pay"),
-      p(`Some shippers never pay the broker: about ${pct(br.defaultRate)} of brokered loads in an ordinary market, more in a slump, ${num(br.downturnSensitivity)} times as fast as the country's freight demand falls below normal (${link("booms-and-busts", "Booms and busts")}). <b>The broker still owes you, and pays you.</b> The loss is the broker's.`),
-      p(`How and when a broker pays, and your options to be paid sooner, are in ${link("getting-paid", "Getting paid")}.`),
+      p(`Some shippers never pay the broker. It happens on about ${pct(br.defaultRate)} of brokered loads in a normal market, and more often in a slump. The share grows ${num(br.downturnSensitivity)} times as fast as the country's freight demand falls below normal (${link("booms-and-busts", "Booms and busts")}). <b>The broker still owes you, and it still pays you.</b> The broker takes the loss, not you.`),
+      p(`${link("getting-paid", "Getting paid")} covers how and when a broker pays, and what you can do to get paid sooner.`),
       ...(en.enabled
         ? humansOnly
           ? [
               h2("New brokers"),
-              p(`In a world of people's companies, new brokerages come from players. No computer-run brokerage is founded, however much freight there is.`),
+              p(`In a world where every company belongs to a person, new brokerages come from players. No computer-run brokerage ever opens, no matter how much freight there is.`),
             ]
           : [
               h2("New brokers"),
-              p(`When brokers have more freight than they can comfortably handle, new ones open. Once a week the game reads two things: how many shipper loads each trading broker was handed over the last ${num(en.flowWeeks)} weeks, against the same figure in the world's early weeks, and the computer-run brokers' margin after costs over the last ${num(en.marginWeeks)} weeks. When the first is over ${num(en.flowRatio, 1)} times the early figure and the margin is over ${pct(en.marginMin)}, a new brokerage is founded, at most ${num(en.maxPerWeek)} a week.`),
+              p(`When brokers have more freight than they can comfortably handle, new ones open. Once a week, the game checks two things. The first is how many shipper loads each working broker was handed over the last ${num(en.flowWeeks)} weeks, compared with the same figure from the world's early weeks. The second is the computer-run brokers' margin after costs over the last ${num(en.marginWeeks)} weeks. When the first is more than ${num(en.flowRatio, 1)} times the early figure and the margin is over ${pct(en.marginMin)}, a new brokerage is founded, at most ${num(en.maxPerWeek)} a week.`),
               list([
-                `It opens ${days(en.lagDays)} later, with a new name, new authority and no payment history.`,
-                `For ${days(en.newLabelDays)} its loads and card say "New broker", with the day it started.`,
-                ...(en.playersFirst.yields && brokerages ? [`Players come first: when a player opens a brokerage, the newest brokerage still waiting to open steps aside.`] : []),
-                ...(en.playersFirst.signal && brokerages ? [`The brokerage screen and the monthly report show the reading, so anyone thinking of opening one can see whether the market has room.`] : []),
+                `It opens ${days(en.lagDays)} later, with a new name, a new authority (its license to do business) and no payment history.`,
+                `For ${days(en.newLabelDays)}, its loads and card say "New broker" and show the day it started.`,
+                ...(en.playersFirst.yields && brokerages ? [`Players come first. When a player opens a brokerage, the newest brokerage still waiting to open steps aside.`] : []),
+                ...(en.playersFirst.signal && brokerages ? [`The brokerage screen and the monthly report show the reading, so if you're thinking about opening one, you can see whether the market has room.`] : []),
               ]),
-              ...(br.windUpDormant ? [p(`Computer-run brokers that can no longer trade, under their licence's stake with nothing open and no cash to restore it, are wound up after ${num(br.dormantWeeks)} weeks of checks.`)] : []),
+              ...(br.windUpDormant ? [p(`Some computer-run brokers can no longer trade. Their stake has dropped below what their license requires, they have nothing open, and they don't have the cash to fix it. After ${num(br.dormantWeeks)} weekly checks like that in a row, they're wound up.`)] : []),
             ]
         : []),
       inLanes({ screen: "Loads", control: "a load's poster" }, [
-        p(`Each load names its poster: a shipper's own load or a broker's. A broker's load says it builds no ${term("standing")} with the shipper, carries the broker's vetting, and marks a new broker as new.`),
+        p(`Each load names its poster, which is either a shipper or a broker. A broker's load tells you that it doesn't build ${term("standing")} with the shipper, shows the broker's vetting, and marks a new broker as new.`),
       ]),
       h2("What it means for your decisions"),
       list([
-        `In a rising market, look first at shippers' own loads; broker ceilings are behind. In a falling market, broker loads can be the better pay.`,
-        `Broker loads build no standing with the market's shippers. If you're building standing somewhere, the shippers' own loads count; the broker's don't (${link("standing", "Standing")}).`,
-        `A broker that vets is closed to a brand-new company for a while: standard posters open once your authority is ${days(cfg.fraud.vetting.standard.minAuthorityDays)} old, strict ones later still (${link("vetting", "Vetting")}). Until then you run on open posters.`,
+        `Compare the ceilings on broker loads with the ones on shippers' own loads. Broker ceilings move more slowly, so either kind can pay better, depending on the week.`,
+        `Broker loads don't build standing with the market's shippers. If you're building standing somewhere, only the shippers' own loads count (${link("standing", "Standing")}).`,
+        `A broker that vets its carriers is closed to a brand-new company for a while. Standard posters open up once your authority is ${days(cfg.fraud.vetting.standard.minAuthorityDays)} old, and strict ones take longer than that (${link("vetting", "Vetting")}). Until then, you'll be hauling for the open posters.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Bidding over a broker's ceiling. It won't be taken; the ceiling is the contract less the margin, whatever the lane pays today.`,
-        `Expecting the same pay from a broker and a shipper on the same lane. They're priced from different numbers.`,
-        `Worrying that a shipper's default lands on you. It doesn't; the broker carries it.`,
+        `Bidding over a broker's ceiling. Your bid won't be taken. The ceiling is the contract rate less the margin, no matter what the lane pays today.`,
+        `Expecting the same pay from a broker and a shipper on the same lane. They start from different numbers.`,
+        `Worrying that you'll take the loss when a shipper doesn't pay. You won't. The broker does.`,
       ]),
       p(`Before this: ${link("who-moves-freight", "Who moves freight")} and ${link("how-rates-are-set", "How rates are set")}. Next: ${link("contracts-and-tenders", "Contracts and tenders")}, ${link("vetting", "Vetting")} and ${link("your-brokerage", "Your brokerage")}.`),
     ],

@@ -172,9 +172,9 @@ describe("A1: the season measure and Julia's three", () => {
   it("her thin line is calm, has no figure in it and promises no wait: the paying loads are few and go fast", () => {
     expect(FIRST_ENTRY.pickThin).not.toMatch(/\d/);
     expect(FIRST_ENTRY.homeThin).not.toMatch(/\d/);
-    expect(FIRST_ENTRY.pickThin).toContain("the loads that pay well are few, and they go fast");
+    expect(FIRST_ENTRY.pickThin).toContain("There aren't many loads that pay well, and they go fast");
     expect(FIRST_ENTRY.pickThin).not.toMatch(/wait/i);
-    expect(FIRST_ENTRY.homeThin).toContain("any starter city open today");
+    expect(FIRST_ENTRY.homeThin).toContain("any starter city that's open today");
   });
 });
 
@@ -202,7 +202,7 @@ describe("A2: All hubs and More's city list, open cities first", () => {
       });
       for (const r of rows.slice(0, firstShut)) expect(r.getAttribute("data-help")).toBe("hub.row");
       const said = helpLine("hub.rowClosed", names[0]!);
-      expect(said).toBe(`Opens ${names[0]}'s card: what opens the city, and the open cities nearest it by road.`);
+      expect(said).toBe(`Opens ${names[0]}'s card: what it takes to open this city, and the closest open cities by road.`);
       expect(said!.length).toBeLessThanOrEqual(140);
       expect(faults(root)).toEqual([]);
     });
@@ -315,7 +315,7 @@ describe("A3: a closed city's card", () => {
   it("start words name the open starters, or the ringed ones when none is open", () => {
     expect(NAMING.startOpen(["Dallas", "Houston", "Memphis"])).toBe("You can start in Dallas, Houston or Memphis today.");
     expect(NAMING.startOpen(["Dallas"])).toBe("You can start in Dallas today.");
-    expect(NAMING.startOpen([])).toBe("Start in one of the ringed cities for now.");
+    expect(NAMING.startOpen([])).toBe("Start in one of the circled cities for now.");
   });
 });
 
@@ -365,26 +365,26 @@ describe("A6: who vets, in a world with no game brokers", () => {
     const load = (brokerId: number | null) => ({ brokerId }) as unknown as Load;
     expect(vetPoster(load(null))).toBe("shipper");
     expect(vetPoster(load(7))).toBe("broker");
-    expect(ANSWER.bookVettingStd(30, 4, "shipper")).toBe("This load's shipper vets: 30 days in business. You have 4.");
-    expect(ANSWER.bookVettingStd(30, 4)).toBe("This load's broker vets: 30 days in business. You have 4.");
-    expect(WALL.vettingStandard(30, "Feb 10", "shipper")).toBe("Its shipper vets: 30 days in business, which yours reaches Feb 10.");
+    expect(ANSWER.bookVettingStd(30, 4, "shipper")).toBe("This load's shipper wants 30 days in business. You have 4.");
+    expect(ANSWER.bookVettingStd(30, 4)).toBe("This load's broker wants 30 days in business. You have 4.");
+    expect(WALL.vettingStandard(30, "Feb 10", "shipper")).toBe("Its shipper wants 30 days in business. You'll have them on Feb 10.");
     expect(WALL.vettingStrict(90, 25, 4, 2)).toMatch(/^Its broker vets strictly/);
   });
 
   it("the next door names hot loads and players in a world of people's companies, and brokers elsewhere", () => {
     const w = co.w;
     const people = nextDoor(w, c)!;
-    expect(people.line).toMatch(/^Hot loads, and players who vet their freight, open to you on .+: \d+ days in business\.$/);
+    expect(people.line).toMatch(/^Hot loads, and players who vet their freight, open to you on .+, when you reach \d+ days in business\.$/);
     const game = withRules(w, { "population.humansOnly.enabled": false }, () => nextDoor(w, c)!);
     expect(game.line).toMatch(/^Brokers that vet open to you on /);
-    expect(GOALS.doorStrict(25, 3, 90, "Apr 1", true)).toMatch(/^Players who vet their freight strictly: /);
-    expect(GOALS.doorStrict(25, 3, 90, "Apr 1")).toMatch(/^Brokers that vet strictly: /);
+    expect(GOALS.doorStrict(25, 3, 90, "Apr 1", true)).toMatch(/^Players who vet their freight strictly want /);
+    expect(GOALS.doorStrict(25, 3, 90, "Apr 1")).toMatch(/^Brokers that vet strictly want /);
     expect(GOALS.doorOpenPeople).not.toContain("Broker");
   });
 
   it("the idle truck's vetting line says the loads vet, with no broker, in a world of people's companies", () => {
-    expect(PENDING.stuckVet(1, "Dallas", 2, "standard", 30, 25, 3, 0, "Feb 10", true)).toBe("Truck 1 is idle at Dallas. 2 loads near here vet their carriers: 30 days in business, which yours reaches on Feb 10.");
-    expect(PENDING.stuckVet(1, "Dallas", 1, "standard", 30, 25, 3, 0, "Feb 10")).toBe("Truck 1 is idle at Dallas. 1 load near here is from a broker that vets: 30 days in business, which yours reaches on Feb 10.");
+    expect(PENDING.stuckVet(1, "Dallas", 2, "standard", 30, 25, 3, 0, "Feb 10", true)).toBe("Truck 1 is idle at Dallas. 2 loads near here vet their carriers. You need 30 days in business, and you reach that on Feb 10.");
+    expect(PENDING.stuckVet(1, "Dallas", 1, "standard", 30, 25, 3, 0, "Feb 10")).toBe("Truck 1 is idle at Dallas. 1 load near here is from a broker that vets. You need 30 days in business, and you reach that on Feb 10.");
   });
 });
 
@@ -496,9 +496,9 @@ describe("round 2, R2: the wiki's words on the lens", () => {
   it("rank among open markets with the map on, and the best quarter of every market with it off", () => {
     const read = (cfg: EconomyConfig) => JSON.stringify(wikiArticles(cfg).find((a) => a.id === "reading-the-market"));
     const on = read(ON);
-    expect(on).toContain("ranked against every open market: the best quarter of the open cities (at least one) are Hot");
+    expect(on).toContain("ranked against every open market. The best quarter of the open cities (at least one) are Hot.");
     const off = read(applyLevers(ON, { "freight.openMap.enabled": false }));
-    expect(off).toContain("ranked against every market: the best 15 are Hot, the last 15 and any with no load Slow");
+    expect(off).toContain("ranked against every market. The best 15 are Hot. The last 15, and any with no loads, are Slow.");
     expect(off).not.toContain("every open market");
   });
 });

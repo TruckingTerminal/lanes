@@ -145,9 +145,9 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
     expect(waitShown(0.004)).toBe("0.01");
     expect(waitShown(0.354)).toBe("0.35");
     expect(PENDING.nextWontBook("2.20", "2.10", "0.35")).toBe("Your dispatcher won't book it at 2.20 a mile; it needs 2.45: your floor of 2.10 and 0.35 for the wait at the pickup.");
-    expect(PENDING.nextWontBook("2.20", "2.10")).toBe("Your dispatcher won't book it at 2.20 a mile, under your floor of 2.10 for it.");
+    expect(PENDING.nextWontBook("2.20", "2.10")).toBe("Your dispatcher won't book it at 2.20 a mile, under your floor of 2.10 for this load.");
     expect(PENDING.wontFloorMost("2.30", "2.10", null, "0.35")).toBe("it pays at most 2.30 a mile; it needs 2.45: your floor of 2.10 and 0.35 for the wait at the pickup");
-    expect(PENDING.didNoBidFloorAt("A → B", "2.30", "2.10", true)).toBe("Closest to your floor: A → B pays at most 2.30/mi, over your floor of 2.10/mi but short of it with the wait at the pickup added");
+    expect(PENDING.didNoBidFloorAt("A → B", "2.30", "2.10", true)).toBe("Closest to your floor: A → B pays at most 2.30/mi. That's over your floor of 2.10/mi, but not once the wait at the pickup is added");
     expect(PENDING.didNoBidFloorAt("A → B", "2.00", "2.10")).toBe("Closest to your floor: A → B pays at most 2.00/mi, under your floor of 2.10/mi");
   });
 
@@ -280,7 +280,7 @@ describe("P24 item 1: a load ready on a later day clears the floor plus the wait
       const under = { ...base, kind: "passed", limit: "floor", rate: 2.0, floorRate: 2.1 } as unknown as DispatchLogEntry;
       expect(didLine(w, c, under)).toMatch(/under your floor of 2\.10$/);
       const noBid = { ...base, kind: "noBid", cause: "floor", loads: 1, n: 1, mostRate: 2.3, floorRate: 2.1 } as unknown as NoBidEntry;
-      expect(noBidLine(w, c, noBid)).toContain("pays at most 2.30/mi, over your floor of 2.10/mi but short of it with the wait at the pickup added");
+      expect(noBidLine(w, c, noBid)).toContain("pays at most 2.30/mi. That's over your floor of 2.10/mi, but not once the wait at the pickup is added");
       const noBidUnder = { ...base, kind: "noBid", cause: "floor", loads: 1, n: 1, mostRate: 2.0, floorRate: 2.1 } as unknown as NoBidEntry;
       expect(noBidLine(w, c, noBidUnder)).not.toContain("wait");
     });
@@ -310,12 +310,12 @@ describe("P24 item 2: the look for Book now runs again once the round's new load
     const idle = cfg.bookNow.desperation.idleHours;
     for (const s of [PENDING.guideBookFirst(every, "06:00 and 18:00", idle, true), PENDING.bookFirstOn(every, "06:00 and 18:00", idle, true), PENDING.limitsBookFirst(every, "5%", idle, true)]) {
       expect(s).toContain("once its new loads post");
-      expect(s).toContain(`fully by ${idle} `);
+      expect(s).toContain(`all the way by ${idle} `);
       expect(s).toContain("never bids under");
       expect(fitsSix(s)).toBe(true);
       expect(s).not.toContain("\u2014");
     }
-    expect(PENDING.guideRounds("06:00 and 18:00", every, null, 0, true)[0]).toContain(`also looks every ${every} hours, and at each round before the bids and once its new loads post.`);
+    expect(PENDING.guideRounds("06:00 and 18:00", every, null, 0, true)[0]).toContain(`also checks for loads every ${every} hours, and at each round before the bids and again once its new loads post.`);
     expect(PENDING.guideRounds("06:00 and 18:00", every, null, 0)[0]).toContain("and at each round before the bids.");
     expect(PENDING.bookFirstOn(every, "06:00 and 18:00", idle)).toBe(PENDING.bookFirstOn(every, "06:00 and 18:00", idle, false));
     expect(PENDING.bookFirstOn(every, "06:00 and 18:00", idle)).not.toContain("new loads");
@@ -326,16 +326,17 @@ describe("P24 item 2: the look for Book now runs again once the round's new load
   });
 
   it("the Leave-it forms' closing words: with the look after the round no truck sits past it; off, as before", () => {
-    const after = "then it looks again once the round's new loads post";
-    expect(PENDING.insteadNoBid("Mon 18:00", "loads", "idle", true)).toBe(`Leave it and, as the board stands, your dispatcher has no load to bid on at Mon 18:00; ${after}. It bids on loads.`);
+    const after = "then it checks again once new loads post";
+    const then = "Then it checks again once new loads post";
+    expect(PENDING.insteadNoBid("Mon 18:00", "loads", "idle", true)).toBe(`If you leave it, your dispatcher has no load to bid on at Mon 18:00 as things stand; ${after}. It bids on loads.`);
     expect(PENDING.insteadNoBid("Mon 18:00", "loads", "job", true)).toContain(`; ${after}.`);
-    expect(PENDING.insteadNoBid("Mon 18:00", "loads", "idle")).toContain(", so the truck may sit.");
+    expect(PENDING.insteadNoBid("Mon 18:00", "loads", "idle")).toContain(", so the truck might sit.");
     expect(PENDING.insteadNoBid("Mon 18:00", "loads", "runs", true)).not.toContain(after);
-    expect(PENDING.insteadAlsoBids("Mon 18:00", 0, 0, null, "idle", null, true)).toBe(`It is the only load it bids on at Mon 18:00. Another carrier can book it before then, or the bid can lose; ${after}.`);
-    expect(PENDING.insteadAlsoBids("Mon 18:00", 0, 0, null, "idle", null)).toContain("either way the truck sits.");
+    expect(PENDING.insteadAlsoBids("Mon 18:00", 0, 0, null, "idle", null, true)).toBe(`It's the only load it bids on at Mon 18:00. Another carrier could book it first, or the bid could lose. ${then}.`);
+    expect(PENDING.insteadAlsoBids("Mon 18:00", 0, 0, null, "idle", null)).toContain("Either way, the truck sits.");
     const other = PENDING.insteadOtherBids("Mon 18:00", 2, 2, null, "loads", "job", null, true, true);
     expect(other).not.toContain("sits");
-    expect(other).toContain(after);
+    expect(other).toContain(then);
     for (const s of [PENDING.insteadNoBid("Mon 18:00", "loads", "idle", true), PENDING.insteadAlsoBids("Mon 18:00", 0, 0, null, "idle", null, true), other]) expect(fitsSix(s)).toBe(true);
   });
 
@@ -354,10 +355,10 @@ describe("P24 item 2: the look for Book now runs again once the round's new load
       const line = insteadLine(w, c, truck, x);
       expect(line).not.toContain("sits");
       expect(fitsSix(line)).toBe(true);
-      expect(line).toContain("then it looks again once the round's new loads post.");
+      expect(line).toContain("Then it checks again once new loads post.");
       // Off: the long caution says the truck sits.
       lever(w, { "dispatcher.limits.lookAfterRound.enabled": false });
-      expect(afresh(() => insteadLine(w, c, truck, cardOf(w, c, truck, A)!))).toContain("either way the truck sits.");
+      expect(afresh(() => insteadLine(w, c, truck, cardOf(w, c, truck, A)!))).toContain("Either way, the truck sits.");
       lever(w, { "dispatcher.limits.lookAfterRound.enabled": true });
       noteActApplied();
       // Nothing to bid on: the load's ceiling under the floor too.
@@ -366,13 +367,13 @@ describe("P24 item 2: the look for Book now runs again once the round's new load
       expect(y.mark?.kind).toBe("floor");
       const none = insteadLine(w, c, truck, y);
       expect(none).toContain("has no load to bid on at");
-      expect(none).toContain("then it looks again once the round's new loads post.");
-      expect(none).not.toContain("may sit");
+      expect(none).toContain("then it checks again once new loads post.");
+      expect(none).not.toContain("might sit");
       // Off: the truck sits, as before.
       lever(w, { "dispatcher.limits.lookAfterRound.enabled": false });
       noteActApplied();
       expect(lookAfterShown(w, c)).toBe(false);
-      expect(insteadLine(w, c, truck, cardOf(w, c, truck, A)!)).toContain(", so the truck may sit.");
+      expect(insteadLine(w, c, truck, cardOf(w, c, truck, A)!)).toContain(", so the truck might sit.");
       // Without an order to book there is no look at all.
       lever(w, { "dispatcher.limits.lookAfterRound.enabled": true });
       expect(g.act({ type: "set_standing_orders", orders: c.orders.filter((o) => o.kind !== "bookNow") }).ok).toBe(true);
@@ -386,7 +387,7 @@ describe("P24 item 2: the look for Book now runs again once the round's new load
 describe("P24 item 3: no idle fuel on a whole day off", () => {
   it("the guide's sentence says a whole day off, one that begins with the driver already off", () => {
     const s = PENDING.guideHomeRun("60", true, false, true).join(" ");
-    expect(s).toContain("A truck at home burns no idle fuel on a whole day off: a day that begins with its driver already off.");
+    expect(s).toContain("A truck at home doesn't burn any idle fuel on a full day off, which is a day that starts with its driver already off.");
     expect(PENDING.guideHomeRun("60", true, false, false).join(" ")).not.toContain("idle fuel");
   });
 
@@ -407,7 +408,7 @@ describe("P24 item 3: no idle fuel on a whole day off", () => {
       truck.idleSinceT = start - 60;
       // Days off begun before today began: today is a whole day off.
       d.daysOffFromT = start - 60;
-      expect(homeMarketLine(w, c, truck)).toContain("No idle fuel today: a whole day off.");
+      expect(homeMarketLine(w, c, truck)).toContain("No idle fuel today: it's a full day off.");
       // Ordered today: today is not waived.
       d.daysOffFromT = w.t - 60;
       expect(homeMarketLine(w, c, truck) ?? "").not.toContain("idle fuel");

@@ -64,7 +64,7 @@ const TAG_NAME: Record<string, string> = {
   reefer_fuel: "Reefer units",
   cargo_claim: "Cargo claims",
   profit_tax: "Profit tax",
-  asset_reserve: "Catalogue (to the reserve)",
+  asset_reserve: "Catalog (to the reserve)",
   broker_falloff: "Broker fall-offs",
   permits: "Permits",
   dispatch: "Dispatchers",
@@ -138,19 +138,19 @@ export function Economy(): JSX.Element {
       <Fold title="Supply">
         <Kv
           rows={[
-            ["In circulation", <Num>{fd(valuation(w).circulatingFd)} FD (what players hold and trade, the exchange pool included)</Num>],
-            ...(circular ? ([["All FD there is", <Num>{fd(valuation(w).totalSupplyFd)} FD (the cap less what's gone for good)</Num>]] as [string, JSX.Element][]) : []),
+            ["In circulation", <Num>{fd(valuation(w).circulatingFd)} FD (what players hold and trade, including the exchange pool)</Num>],
+            ...(circular ? ([["All FD there is", <Num>{fd(valuation(w).totalSupplyFd)} FD (the cap minus what's gone for good)</Num>]] as [string, JSX.Element][]) : []),
             ...(circular
               ? ([
                   ["The reserve", <Num>{fd(w.ledger.reserve())} FD</Num>],
                   ["Still in the genesis allocations", <Num>{fd(w.ledger.allocated())} FD</Num>],
                   ...(w.cfg.token.fees.enabled || w.cfg.token.exchange.allowance.enabled
-                    ? ([["Held by the game", <Num>{fd(w.ledger.held())} FD (the studio's part of fees paid in FD, never sold, and the haulers' pot)</Num>]] as [string, JSX.Element][])
+                    ? ([["Held by the game", <Num>{fd(w.ledger.held())} FD (the haulers' pot, plus the studio's share of fees paid in FD, which is never sold)</Num>]] as [string, JSX.Element][])
                     : []),
                   ["Gone for good since genesis", <Num>{fd(w.ledger.burned())} FD</Num>],
                 ] as [string, JSX.Element][])
               : []),
-            ...(w.cfg.token.circular.rateStabilizer.enabled ? ([["The balance dial", <Num>NPC rates at {w.stab.rateMult.toFixed(3)}× {balanceDialHeld(w.cfg) ? "(held level: it doesn't move pay)" : "(it moves toward sinks matching faucets)"}</Num>]] as [string, JSX.Element][]) : []),
+            ...(w.cfg.token.circular.rateStabilizer.enabled ? ([["The balance dial", <Num>NPC rates at {w.stab.rateMult.toFixed(3)}× {balanceDialHeld(w.cfg) ? "(held level: it doesn't move pay)" : "(it moves to bring what the game takes back in line with what it pays out)"}</Num>]] as [string, JSX.Element][]) : []),
             ...(live ? ([["Profit tax", <Num>{pct(w.token.profitTaxRate)}</Num>]] as [string, JSX.Element][]) : []),
           ]}
         />
@@ -171,7 +171,7 @@ export function Economy(): JSX.Element {
       ) : null}
       {live ? (
         <Fold title="Supply control">
-          <p class="muted small">Every faucet, sink and schedule, in the open. The path never looks at the price.</p>
+          <p class="muted small">This is every way the game pays out FD and takes it back, and every schedule, out in the open. The published path never depends on the price.</p>
           <Kv
             rows={[
               ...(w.token.ceiling.baseFd !== null
@@ -181,7 +181,7 @@ export function Economy(): JSX.Element {
                     ["The balance dial", <Num>NPC rates at {w.stab.rateMult.toFixed(3)}× (launched at {w.token.ceiling.launchMult.toFixed(3)}×)</Num>],
                   ] as [string, JSX.Element][])
                 : []),
-              ["Spend-only FD", <Num>{fd(w.ledger.lockedSupply())} FD (the airdrop until its milestones, carryover, grants)</Num>],
+              ["Spend-only FD", <Num>{fd(w.ledger.lockedSupply())} FD (airdrop FD until its milestones unlock it, carryover and grants)</Num>],
               ["Airdrop", <Num>{fd(w.token.airdrop.mintedFd)} minted · {fd(w.token.airdrop.forfeitedFd)} forfeited or gone for good</Num>],
               ...(w.cfg.token.bridge.enabled
                 ? ([["The bridge", <Num>{fd(w.companies.reduce((s, c) => s + c.withdrawals.reduce((x, r) => x + r.fd, 0), 0))} FD waiting ({bridgeDelayDays(w, Math.floor(w.t / w.cfg.time.gameMinutesPerDay))} days today) · {fd(w.token.bridge.clearedFd)} cleared since launch · {w.token.bridge.cappedDays} days capped</Num>]] as [string, JSX.Element][])
@@ -234,7 +234,7 @@ function FrontPage(): JSX.Element {
     <section class="newsfront" aria-label="Front page">
       <p class="newsdate">
         <span>{dateLabel(today)}</span>
-        <span>{fp ? `${weekday(fp.day)}'s figures` : "No whole day yet"}</span>
+        <span>{fp ? `${weekday(fp.day)}'s figures` : "No full day yet"}</span>
       </p>
       {fp ? (
         <>
@@ -247,7 +247,7 @@ function FrontPage(): JSX.Element {
           </div>
         </>
       ) : (
-        <p class="newsdeck">The first figures are printed at midnight, when the day closes.</p>
+        <p class="newsdeck">The first figures come out at midnight, when the day closes.</p>
       )}
     </section>
   );

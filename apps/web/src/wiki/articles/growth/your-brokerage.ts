@@ -46,15 +46,15 @@ export default (cfg: EconomyConfig) => {
   const margins = [0.02, k.defaultMarginPct, 0.08, 0.12].filter((m, i, xs) => xs.indexOf(m) === i).sort((x, y) => x - y);
 
   const rivals = humansOnly
-    ? `In the shared world every other brokerage belongs to a player; the game runs none. In a test world the only other companies are the ${standInsSaid(cfg, "stand-in carriers the game's rules run")}, and none of them forms a brokerage, so yours is the only one there.`
-    : `You compete with the brokerages the game runs and with other players'. A shipper picks among all of them the same way.`;
+    ? `In the shared world, every other brokerage belongs to a player. The game doesn't run any. In a test world, the only other companies are the ${standInsSaid(cfg, "stand-in carriers the game runs")}. None of them starts a brokerage, so yours is the only one there.`
+    : `You compete with the brokerages the game runs and with the ones other players run. A shipper picks among all of them the same way.`;
   const haulers = humansOnly
-    ? `In the shared world the carriers that book your loads are other players, and your own. In a test world they are the stand-in carriers and your own.`
-    : `Any carrier may book your loads, a player's or one the game runs, within your vetting.`;
+    ? `In the shared world, the carriers that book your loads are other players' and your own. In a test world, they're the stand-in carriers and your own.`
+    : `Carriers run by players can book your loads, and so can the ones the game runs.`;
   const floorLine = k.playerCarrierFloor
     ? humansOnly
-      ? `Every carrier in the shared world is a player's, so every load you post there pays its hauler at least the lane's floor: ${pct(bandLo)} of the lane's recent market rate. A bid or a Book now under it is refused.`
-      : `A player's carrier never takes a load another player's brokerage posted for less than the lane's floor: ${pct(bandLo)} of the lane's recent market rate.`
+      ? `Every carrier in the shared world belongs to a player, so every load you post there has to pay the carrier at least the lane's floor, which is ${pct(bandLo)} of the lane's recent market rate. The game refuses any bid or Book now below that.`
+      : `A player's carrier can't take a load from another player's brokerage for less than the lane's floor, which is ${pct(bandLo)} of the lane's recent market rate.`
     : "";
 
   // brokerage.refusePostUnderFloor (it reads playerCarrierFloor's floor): a post by hand under the lane's floor is refused,
@@ -65,100 +65,100 @@ export default (cfg: EconomyConfig) => {
     id: "your-brokerage",
     section: "growth",
     title: "Your brokerage",
-    summary: "How to form a brokerage beside your carrier, what the bond and the licence cost, how shippers' tenders reach it, how to post them, and the rules between your two companies.",
+    summary: "How to form a brokerage alongside your carrier, what the bond and the license cost, how shippers' loads get to it, how to post them, and the rules between your two companies.",
     level: "game",
     body: [
       p(
-        `A ${term("broker", "broker")} owns no trucks. It takes a shipper's load, finds a carrier to haul it, and keeps the difference between what the shipper pays and what the carrier is paid. In LANES you can run one beside your carrier: a second company, yours, that posts freight for others${openDay > 0 ? `, open from day ${num(openDay)} of the world` : ""}.`,
+        `A ${term("broker", "broker")} owns no trucks. It takes a shipper's load, finds a carrier to haul it, and keeps the difference between what the shipper pays and what the carrier is paid. In LANES, you can run one alongside your carrier. It's a second company of yours that posts freight for other carriers to haul${openDay > 0 ? `, and you can open it from day ${num(openDay)} of the world` : ""}.`,
       ),
       fromZero(
         [
           p(
-            `Real freight brokers need a licence and a bond: a guarantee, written by a surety company, that the carriers they hire will be paid even if the broker fails. The broker pays the surety a yearly premium, more with poor credit. Shippers give loads to brokers they trust to cover them at a fair price; carriers haul for brokers they trust to pay.`,
+            `Real freight brokers need a license and a bond. The bond is a guarantee, written by a surety company, that the carriers they hire will get paid even if the broker fails. The broker pays the surety company a yearly premium, and it's higher with poor credit. Shippers give loads to brokers they trust to find a truck at a fair price. Carriers haul for brokers they trust to pay.`,
           ),
-          p(`A broker's money is in the spread. Its risks are a shipper that doesn't pay and a load nobody hauls.`),
+          p(`A broker makes its money on the spread, the gap between what the shipper pays and what the carrier gets. The risks are a shipper that doesn't pay and a load nobody hauls.`),
         ],
         "Freight brokerage",
       ),
       h2("Forming one"),
-      p(`Each player may have one carrier and one brokerage. Your carrier forms it, from the Brokerage screen, when:`),
+      p(`Each player can have one carrier and one brokerage. Your carrier can form the brokerage from the Brokerage screen when:`),
       list([
         ...(openDay > 0 ? [`the world has reached day ${num(openDay)};`] : []),
         `your carrier's authority is active and it isn't being wound up;`,
-        `it has no paper overdue and isn't under its own stake;`,
-        `and it holds enough for the capital below.`,
+        `it has no overdue bills and isn't below its own stake;`,
+        `and it has enough money for the capital below.`,
       ]),
       steps([
-        `<b>Name it.</b> Its home is your carrier's home city, fixed for the brokerage's life.`,
-        `<b>Fund it.</b> The capital comes from your carrier: at least the ${term("broker-bond", "bond")}, ${fd(bond)}, and the licence, ${fd(licence)}, plus working cash; the form starts at ${fd(k.startCashFd)}. Moving it costs ${pct(fee)}, which goes to the game's reserve.`,
-        `<b>Set its terms.</b> Your margin (${pct(k.defaultMarginPct)} to start), the most loads it holds open at once (${num(k.defaultOpenLoads)}), and who may haul them.`,
+        `<b>Name it.</b> Its home is your carrier's home city, and that never changes.`,
+        `<b>Fund it.</b> The capital comes from your carrier. It has to be at least the ${term("broker-bond", "bond")}, ${fd(bond)}, and the license, ${fd(licence)}. Any working cash goes on top of that. The form starts you with ${fd(k.startCashFd)} of working cash, and you can change it. Moving the money costs ${pct(fee)}, which goes to the game's reserve.`,
+        `<b>Set its terms.</b> Choose your margin (${pct(k.defaultMarginPct)} to start), the most loads it can have open at once (${num(k.defaultOpenLoads)} to start), and who can haul them.`,
       ]),
       table(
         ["", "Amount", "What it is"],
         [
-          ["Bond", fd(bond), "Held, not spent, while you broker. It pays your carriers if you can't."],
-          ["Licence", fd(licence), "A cost, paid when you form and renewed."],
-          ["Working cash", fd(k.startCashFd), "Yours to run on; more or less as you choose."],
-          [`Transfer fee, ${pct(fee)}`, fd(formFd - capital), "A cost, on everything moved."],
+          ["Bond", fd(bond), "Held, not spent, for as long as you run the brokerage. It pays your carriers if you can't."],
+          ["License", fd(licence), "A cost. You pay it when you form the brokerage and again when it's renewed."],
+          ["Working cash", fd(k.startCashFd), "Yours to run the business on. You choose how much."],
+          [`Transfer fee, ${pct(fee)}`, fd(formFd - capital), "A cost on all the money you move."],
           [
             "Surety",
-            `${fd(surety(suretyLo))} to ${fd(surety(suretyHi) * suretyMark)} a year`,
-            `A cost, charged daily, ${pct(suretyLo)} to ${pct(suretyHi)} of the bond a year: less with better credit.${suretyMark > 1 ? ` Up to ${pct(suretyMark - 1)} more while the surety pool is thin or can't write it.` : ""}`,
+            `${fd(surety(suretyLo))} to ${fd(surety(suretyHi) * suretyMark)} per year`,
+            `A cost, charged daily. It's ${pct(suretyLo)} to ${pct(suretyHi)} of the bond per year, and less with better credit.${suretyMark > 1 ? ` It can cost up to ${pct(suretyMark - 1)} more when the surety pool is running low or can't write the bond.` : ""}`,
           ],
         ],
-        `With the form's starting working cash, your carrier needs ${fd(formFd)}.`,
+        `With the working cash the form starts you at, your carrier needs ${fd(formFd)}.`,
       ),
       p(
-        `There is no starting grant and no shared credit. The brokerage starts with its own credit score, which its own record builds. In the beta the bond is a beta stake: the form says what becomes of it at the token's launch, and ${link("the-token", "The token")} explains.`,
+        `The brokerage doesn't get a starting grant, and it doesn't share your carrier's credit. It starts with a credit score of its own and builds it with its own record. In the beta, the bond is a beta stake. The form says what happens to it when the token launches, and ${link("the-token", "The token")} explains more.`,
       ),
       h2("Where its loads come from"),
       p(
-        `About ${pct(brokerShare)} of the freight the game's shippers post is tendered to a broker first. Each round the shipper picks one among those that can take the load: under its most open loads, licensed, with room under its bond. If none can, the load goes to the board as the shipper's own. The thinner a broker's margin and the better its credit, the likelier it's picked; the margin counts most. ${rivals}`,
+        `About ${pct(brokerShare)} of the freight the game's shippers post is offered to a broker first. That offer is called a tender. Each round, the shipper picks one of the brokers that can take the load. To be one of them, a broker needs a license, room under its bond, and fewer open loads than its maximum. If no broker can take the load, it goes on the board as the shipper's own. A broker with a thinner margin and better credit is more likely to get picked, and the margin counts the most. ${rivals}`,
       ),
       ...(!humansOnly && win.enabled && win.coverEveryBroker
         ? [
             p(
-              `Shippers also watch how brokers cover. At a city where brokers lost ${pct(win.brokerMaxLostShare)} or more of what they took over the last ${days(win.coverDays)}, shippers tender to no broker, yours included, until that improves.`,
+              `Shippers also watch how well brokers get their loads hauled. If the brokers the game runs in a city lost ${pct(win.brokerMaxLostShare)} or more of the loads they took over the last ${days(win.coverDays)}, shippers there stop tendering to any broker, including yours, until that improves.`,
             ),
           ]
         : []),
       ...(follow.enabled
         ? [
             p(
-              `How much freight the game's shippers post follows how many trucks there are to haul it, so the tenders grow and shrink with the world's fleet. ${link("the-open-economy", "The open economy")} has the detail.`,
+              `How much freight the game's shippers post depends on how many trucks there are to haul it, so the number of tenders grows and shrinks with the world's fleet. ${link("the-open-economy", "The open economy")} explains how.`,
             ),
           ]
         : []),
       ...(om.enabled
-        ? [p(`Only open cities post freight. A city the map hasn't opened yet sends no tenders and takes none. ${link("the-map-opens-city-by-city", "The map opens city by city")} says how cities open.`)]
+        ? [p(`Only open cities post freight. A city that hasn't opened yet doesn't send any tenders or take any. ${link("the-map-opens-city-by-city", "The map opens city by city")} explains how cities open.`)]
         : []),
       h3("Offered to you"),
       p(
-        `A tender picked for your brokerage doesn't go straight to the board. It waits for you for ${hours(tenderH)}, on the Book under "Offered to you", with what the shipper pays and what you'd post it at. You have three choices:`,
+        `When a shipper picks your brokerage, the tender doesn't go straight to the board. It waits for you for ${hours(tenderH)}, on the Book under "Offered to you", and shows what the shipper pays and what you'd post it at. You have three choices:`,
       ),
       list([
-        `<b>Post it</b> to the board, at your margin. The load's ${term("ceiling", "ceiling")}, the most any carrier is paid, is the shipper's rate less your margin. You can post at a thinner margin than the one you were picked at, never a fatter one.${refuseUnder ? ` A post that would pay under the lane's floor, ${pct(bandLo)} of the lane's recent market rate, is refused, because no other player's carrier may take a load there. The card shows the floor beside your pay and marks a margin that falls under it, and a refusal says why and what you can do: a lower margin where one clears the floor, or, where none does, declining a tender that can be declined.` : ""}`,
-        `<b>Offer it to your own carrier</b>, at a pay inside the lane's band (below).`,
+        `<b>Post it</b> to the board at your margin. The load's ${term("ceiling", "ceiling")}, the most any carrier can be paid, is the shipper's rate minus your margin. You can post at a thinner margin than the one you were picked at, but never a fatter one.${refuseUnder ? ` The game refuses a post that would pay less than the lane's floor, which is ${pct(bandLo)} of the lane's recent market rate, because no other player's carrier can take a load below it. The card shows the floor next to your pay and marks any margin that falls below it. If your post is refused, the game tells you why and what you can do. You can use a lower margin if one clears the floor. If none does, you can decline the tender, as long as it's one you're allowed to decline.` : ""}`,
+        `<b>Offer it to your own carrier</b> at a rate inside the lane's band (see below).`,
         `<b>Decline it.</b> It goes to the open board as the shipper's own freight.`,
       ]),
       p(
-        `If you don't decide in time, your ${term("standing-orders", "standing order")} does: ${refuseUnder ? `it posts at its margin, or, where the shipper's whole rate is under the lane's floor, declines the tender. A load your carrier passed can't be declined, so that one posts. Before either, it offers the load to your carrier` : `it posts at its margin, or offers the load to your carrier first`} if you've told it to and one of your trucks with the right trailer stands idle and crewed at the pickup city.`,
+        `If you don't decide in time, your ${term("standing-orders", "standing order")} decides for you. If you've told it to, it first offers the load to your carrier when one of your trucks is idle in the pickup city with a driver and the right trailer. A load your carrier passed to you never goes back to that carrier. Otherwise, it posts the load at its margin.${refuseUnder ? ` If even the shipper's full rate is below the lane's floor, it declines the tender instead. It can't decline a load your carrier passed to you, so it posts that one.` : ""}`,
       ),
       h2("On the board"),
-      p(`${haulers} Your vetting decides which:`),
+      p(`${haulers} Your vetting setting decides which ones:`),
       table(
-        ["Vetting", "Who may haul"],
+        ["Vetting", "Who can haul"],
         [
           ["Open", "Any carrier"],
           ["Standard", `${days(vet.standard.minAuthorityDays)} of authority or more`],
           ["Strict", `${days(vet.strict.minAuthorityDays)} of authority and ${num(vet.strict.minDelivered)} loads delivered`],
         ],
-        `New brokerages start at Standard. ${link("vetting", "Vetting")} has the whole rule.`,
+        `New brokerages start at Standard. ${link("vetting", "Vetting")} explains the full rule.`,
       ),
       ...(humansOnly
-        ? [p(`In a world that has just opened every carrier's authority is new, so until the first reach ${days(vet.standard.minAuthorityDays)} no carrier passes Standard or Strict, and a load posted that way waits; Open lets anyone haul it. A hot load also needs a team, since a solo driver can't make its window legally. The desk says so on a load nobody may take.`)]
+        ? [p(`When a world has just opened, every carrier's authority is new. Until the first ones reach ${days(vet.standard.minAuthorityDays)}, no carrier passes Standard or Strict, and a load you post that way just waits. Open lets anyone haul it. A hot load (one with a very tight window) also needs a team of two drivers, because a solo driver can't make the window legally. If nobody can take a load, the desk tells you so.`)]
         : []),
-      p(`Tighter is safer and slower to fill. ${floorLine}`),
+      p(`Tighter vetting is safer, but your loads take longer to fill. ${floorLine}`),
       h3("When the load moves"),
       flow(
         [
@@ -169,10 +169,10 @@ export default (cfg: EconomyConfig) => {
         { caption: "Money on a brokered load, on delivery." },
       ),
       list([
-        `On delivery the shipper owes you its rate for the miles, and you owe the carrier its rate. The board charges you ${pct(boardFee)} of what the shipper pays.`,
-        `About ${pct(risk.defaultRate)} of loads are never paid for by their shipper, more in a slump. You owe your carrier anyway.`,
-        `A load nobody hauls before its pickup closes costs you a fall-off charge of ${pct(risk.fallOffShare)} of what the shipper would have paid.`,
-        `You earn ${num(cfg.miles.brokerPerMile, 2)} ${link("miles", "Miles")} a mile on loads other carriers haul.`,
+        `On delivery, the shipper owes you its rate for the miles, and you owe the carrier its rate. The board charges you ${pct(boardFee)} of what the shipper pays.`,
+        `Shippers never pay for about ${pct(risk.defaultRate)} of loads, and it's more than that in a slump. You still owe your carrier.`,
+        `If nobody hauls a load before its pickup closes, you pay a fall-off charge of ${pct(risk.fallOffShare)} of what the shipper would have paid.`,
+        `You earn ${num(cfg.miles.brokerPerMile, 2)} ${link("miles", "Miles")} per mile on loads other carriers haul.`,
       ]),
       example({
         title: `A ${mi(miles)} load, shipper paying ${perMile(shipper)}, posted at a ${pct(k.defaultMarginPct)} margin`,
@@ -182,52 +182,52 @@ export default (cfg: EconomyConfig) => {
           { say: `Board fee, ${pct(boardFee)} of what the shipper pays`, fig: fd(feeFd), op: "−" },
         ],
         result: { say: "Yours on the load", fig: fd(kept), op: "=" },
-        note: `The shipper's contract rate is an even market's, at the rate level a new world opens with. That's the worst case: the carrier took the most the load pays. Taken ${pct(under)} under the ceiling, it leaves you ${fd(keptUnder)}. Surety, the licence and the shippers that don't pay come out of what's left.`,
+        note: `The shipper's contract rate here is for an even market, at the rate level a new world opens with. This is the worst case, because the carrier took the most the load pays. If a carrier takes it for ${pct(under)} less than the ceiling, you keep ${fd(keptUnder)}. The surety, the license and the shippers that don't pay all come out of what's left.`,
       }),
       h3("Choosing a margin"),
       p(
-        `Your margin does two jobs at once. It sets the most a carrier is paid on your loads, so it sets what you keep. And it decides how often shippers pick you: the pick favours a thin margin by its square, so halving your margin makes you about four times as likely to be chosen, all else equal.`,
+        `Your margin does two jobs at once. It sets the most a carrier can be paid on your loads, so it sets what you keep. It also decides how often shippers pick you. Your odds depend on the square of your margin, so a thinner one helps a lot. If you cut your margin in half, you're about four times as likely to be chosen, all else being equal.`,
       ),
       table(
         ["Margin", "Ceiling on the example load", "Kept if taken at the ceiling", `Picked, against ${pct(k.defaultMarginPct)}`],
         margins.map((m) => [pct(m), perMile(shipper * (1 - m)), fd(m * billed - feeFd), `${num((k.defaultMarginPct / m) ** 2, 1)}×`]),
-        `The example load above, at each margin, before unpaid shippers and the surety. A margin under the board fee loses money on any load taken at its ceiling.`,
+        `This is the example load above at each margin, before unpaid shippers and the surety. A margin below the board fee loses money on any load taken at its ceiling.`,
       ),
       p(
-        `Credit works on the same pick, more gently: a brokerage with better credit is picked a little more often, and pays less for its surety. Credit comes from paying on time. ${link("credit-and-loans", "Credit and loans")} has how it moves.`,
+        `Credit affects the same choice, but not as much. A brokerage with better credit gets picked a little more often, and it pays less for its surety. You build credit by paying on time. ${link("credit-and-loans", "Credit and loans")} explains how it moves.`,
       ),
       julia(`A broker's margin looks generous until the first shipper stops answering the phone. Price for that week, not the good ones.`, "concerned"),
       h2("The bond and its limit"),
       p(
-        `You can never owe carriers more than your bond: what you owe on loads delivered and what you've posted, together. The Money page shows how much of it is in use. At the limit, new tenders pass you by until paper is paid and room comes back. You can post more bond from the same page to make room.`,
+        `You can never owe carriers more than your bond. That counts what you owe on loads that are booked, moving or delivered, and what you've posted, added together. The Money page shows how much of your bond is in use. When you reach the limit, new tenders pass you by until some of what you owe gets paid and you have room again. You can also make room by adding to your bond from the same page.`,
       ),
-      p(`If the bond itself is drawn to pay carriers and falls below ${fd(bond)}, the brokerage takes no new loads until it's whole again.`),
+      p(`If the bond itself gets used to pay carriers and drops below ${fd(bond)}, the brokerage can't take new loads until the bond is back up to that amount.`),
       h2("Your two companies"),
-      p(`Your carrier and your brokerage are separate companies with one owner. A few rules join them:`),
+      p(`Your carrier and your brokerage are separate companies with one owner. A few rules connect them:`),
       list([
-        `<b>Moving money.</b> Capital moves either way for ${pct(fee)}. It's equity, not revenue: no profit, no Miles, nothing on Intel. Nothing leaves a company that is under its stake, overdue, or would go below zero, and a brokerage's bond stays while it has loads open.`,
-        `<b>Passing a tender.</b> Your carrier can pass a direct contract tender to your brokerage inside the tender's window, as long as it isn't a dedicated lane's and the brokerage has room under its bond. The brokerage posts it; it never comes back to that carrier.`,
-        `<b>Tendering to your own carrier.</b> Your brokerage may tender one of its shipper loads straight to your carrier at a pay inside the lane's band: ${pct(bandLo)} to ${pct(bandHi)} of the lane's recent market rate, never above the ceiling. Your carrier takes it or lets it lapse to the board.`,
-        ...(k.ownCarrierFloor ? [`<b>Your carrier on your own loads.</b> Booked off the board, they pay your carrier at least the band's floor.`] : []),
-        `<b>Paper between them</b> is paid on its due date and never factored. A load your own carrier hauls counts once for you, as the carrier's.`,
+        `<b>Moving money.</b> You can move capital in either direction for a ${pct(fee)} fee. It's equity, not revenue, so it doesn't count as profit, earn Miles or show up on Intel. You can't take money out of a company that's below its stake, has overdue bills, or would end up below zero. A brokerage's bond has to stay put while it has open loads.`,
+        `<b>Passing a tender.</b> Your carrier can pass a direct contract tender to your brokerage before the tender's window closes, as long as it isn't for a dedicated lane and the brokerage has room under its bond. The brokerage posts the load, and it never comes back to that carrier.`,
+        `<b>Tendering to your own carrier.</b> Your brokerage can tender one of its shipper loads straight to your carrier at a rate inside the lane's band. That's ${pct(bandLo)} to ${pct(bandHi)} of the lane's recent market rate, and never above the ceiling. Your carrier takes the load or lets it go to the board.`,
+        ...(k.ownCarrierFloor ? [`<b>Your carrier on your own loads.</b> When your carrier books one off the board, it gets paid at least the bottom of the band.`] : []),
+        `<b>Bills between them</b> are paid on their due date and can't be factored (sold early for cash). A load your own carrier hauls only counts once for you, as the carrier's.`,
       ]),
       inLanes({ screen: "More › Brokerage", control: "Book · Carriers · Money · More" }, [
         p(
-          `Before you have one, the Brokerage screen shows what it takes and how far you are, then three steps: name, funding, terms. After, a chip at the top left switches between your two companies. The Book holds what's offered to you, on the board, moving and waiting for pay. Carriers lists who has hauled for you and your vetting. Money has the bond meter, what's owed each way, and Move money.`,
+          `Before you have a brokerage, the Brokerage screen shows what it takes and how close you are, then three steps: name, funding and terms. Once you have one, a chip at the top left switches between your two companies. The Book shows the loads that are offered to you, on the board, moving, or waiting for pay. Carriers lists who has hauled for you, along with your vetting setting. Money has the bond meter, what's owed in each direction, and Move money.`,
         ),
       ]),
       h2("What it means for your decisions"),
       list([
-        `<b>Margin wins tenders and loses money.</b> A thin margin gets you picked more often; the board fee and unpaid shippers don't shrink with it.`,
-        `<b>The bond is your size.</b> It caps what you can owe at once. More loads means more bond.`,
+        `<b>A thin margin wins tenders and loses money.</b> It gets you picked more often, but the board fee and unpaid shippers don't shrink along with it.`,
+        `<b>Your bond sets your size.</b> It caps how much you can owe at one time. If you want more loads, you need more bond.`,
         `<b>Your carrier is your backstop.</b> A load nobody else will take at your ceiling can go to your own trucks, inside the band.`,
         `<b>Vetting trades speed for safety.</b> A load that sits past its pickup costs you the fall-off charge.`,
       ]),
       h2("Common mistakes"),
       list([
-        `<b>Forming with only the bond.</b> The first unpaid shipper comes out of working cash you don't have.`,
+        `<b>Starting out with only the bond.</b> The first unpaid shipper comes out of working cash, and you won't have any.`,
         `<b>Letting the standing order decide everything.</b> It's a sensible default, not a judgment on each load.`,
-        `<b>Treasuring a margin nobody picks.</b> No tenders, no spread.`,
+        `<b>Hanging on to a margin nobody picks.</b> If you don't get tenders, you don't earn a spread.`,
       ]),
       h2("Read next"),
       list([

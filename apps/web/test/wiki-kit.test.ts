@@ -82,7 +82,7 @@ describe("the writers' kit", () => {
   });
 
   it("the future-season mark has its words", () => {
-    expect(kit.FUTURE_BANNER).toBe("Coming in a future season. Not in the game yet; details may change before it ships.");
+    expect(kit.FUTURE_BANNER).toBe("Coming in a future season. It's not in the game yet, and details may change.");
     expect(kit.FUTURE_BADGE).toBe("Future season");
   });
 });

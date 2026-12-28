@@ -77,7 +77,7 @@ describe("the upgrades", () => {
       const list = itemPriceFd(w, r.mod);
       expect(r.priceFd).toBeCloseTo(list + salesTaxOn(w, list), 6);
       const lines = item(w, c, r.mod, t, 1, r.priceFd);
-      if (r.weeks === null) expect(lines.risk).toBe("Payback unknown until it has run a few weeks.");
+      if (r.weeks === null) expect(lines.risk).toBe("We'll know the payback once it's run a few weeks.");
       else expect(lines.risk).toContain(r.weeks.toLocaleString("en-US"));
     }
     // Quickest first.

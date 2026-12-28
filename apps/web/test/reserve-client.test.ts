@@ -76,7 +76,7 @@ describe("the Reserve card (UX next-screens §3.8)", () => {
       dailyReserve(w);
       expect(reserveLanded()).toBe(20_000); // landed: the toast says RESERVE.landed, once
       expect(reserveLanded()).toBe(0);
-      expect(RESERVE.landed(fdFull(20_000))).toBe("20,000 FD from the Reserve is in cash.");
+      expect(RESERVE.landed(fdFull(20_000))).toBe("20,000 FD from the Reserve is now in cash.");
       expect(reserveCard(w, c)!.settling).toEqual([]);
     } finally {
       S.game = null;
@@ -145,7 +145,7 @@ describe("the director's §15 on the page (insolvency.countReserve)", () => {
     expect(d.shortFd).toBeCloseTo(1_000, 6); // −3,000 together, 1,000 under the −2,000 line
     expect(reserveDebtLine(w, c)).toBe(RESERVE.debtTogether("1,000", "2,000", 0, 4, weekdayDate(d.nextDay), weekdayDate(d.nextDay + 21)));
     // QA's 0.25.5 replay: before the first weekly check, no "week 0 of 4"; the first check and the one that winds it up.
-    expect(reserveDebtLine(w, c)).toBe(`Cash and the Reserve together are 1,000 FD under the −2,000 FD line. No weekly check has counted it yet: the first is ${weekdayDate(d.nextDay)}, and four in a row under the line wind the company up on ${weekdayDate(d.nextDay + 21)}.`);
+    expect(reserveDebtLine(w, c)).toBe(`Cash and the Reserve together are 1,000 FD past the −2,000 FD debt limit. No weekly check has counted it yet. The first is ${weekdayDate(d.nextDay)}, and four in a row past the limit would wind the company up on ${weekdayDate(d.nextDay + 21)}.`);
     expect(reserveNeed(w, c)).toMatchObject({ key: "reserve:count", first: true, text: RESERVE.needCount("−13,000", "10,000") });
   }, 120_000);
 

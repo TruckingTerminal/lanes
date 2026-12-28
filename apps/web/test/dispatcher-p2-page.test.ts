@@ -180,7 +180,7 @@ describe("G2: every empty run's figure is what it takes from cash, said so", () 
     const e = { t: w.t, truckId: truck.id, hub, via: "order" as const };
     logDispatch(w, c, { kind: "notice", round: w.round, step: "post", dueT: w.t + 60, emptyMi: x.mi, payingLoads: 2, costFd: x.costFd, cashFd: x.cashFd, ...e });
     // Page batch P16, item 2: the post says the run is planned and when it goes.
-    expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(new RegExp(`, about ${fdFull(Math.round(x.cashFd))} FD from cash\\. It goes only if a load there still pays then and none in reach pays it where it stands\\.$`));
+    expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(new RegExp(`, about ${fdFull(Math.round(x.cashFd))} FD from cash\\. It goes only if a load there still pays then and nothing in reach pays from where the truck is\\.$`));
     logDispatch(w, c, { kind: "reposition", emptyMi: x.mi, costFd: x.costFd, ...e });
     expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(new RegExp(`, about ${fdFull(Math.round(x.costFd))} FD\\.$`));
     logDispatch(w, c, { kind: "reposition", emptyMi: x.mi, ...e });
@@ -240,20 +240,20 @@ describe("G4: the reach lines give the widest in miles, the cap counted", () => 
     // Sat long enough for 5x: the cap in miles stops it at 800, said in miles, never "5 times".
     truck.sitSinceT = w.t - 10 * 24 * 60;
     expect(reachLimit(w, c, truck)).toMatchObject({ currentMi: 800, atCap: true });
-    expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load: 200 mi in your dispatcher's rules, widened as far as it goes.");
+    expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load. That's the 200 mi in your dispatcher's rules, widened as far as it goes.");
     // 150: 5x is 750, under the cap: the multiple is the limit.
     expect(g.act({ type: "set_standing_orders", orders: bidding(c.orders, 150) }).ok).toBe(true);
     expect(reachLimit(w, c, truck)).toMatchObject({ currentMi: 750, atCap: true });
-    expect(reachIdleLine(w, c, truck)).toContain("750 mi out for a load: 150 mi in your dispatcher's rules");
+    expect(reachIdleLine(w, c, truck)).toContain("750 mi out for a load. That's the 150 mi in your dispatcher's rules");
     // 800, the cap: never widened, and the line says so.
     expect(g.act({ type: "set_standing_orders", orders: bidding(c.orders, 800) }).ok).toBe(true);
     expect(reachLimit(w, c, truck)).toMatchObject({ ownerMi: 800, currentMi: 800, atCap: true });
-    expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load, in your dispatcher's rules. That doesn't widen while the truck sits: only empty miles under 800 do.");
+    expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load, in your dispatcher's rules. That doesn't grow while the truck sits, because only empty miles set under 800 do.");
     // 900 (an order from before the form's top was the cap): the engine reads it as 800, and the line never says "as you set it".
     expect(g.act({ type: "set_standing_orders", orders: bidding(c.orders, 900) }).ok).toBe(true);
     expect(reachLimit(w, c, truck)).toMatchObject({ ownerMi: 800, currentMi: 800, atCap: true });
-    expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load, the farthest it goes: your 900 mi counts as 800.");
-    expect(reachSheetLine(w)).toBe("After a day idle it looks this far again a day, added by the hour: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
+    expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load. That's the farthest it goes, so your 900 mi counts as 800.");
+    expect(reachSheetLine(w)).toBe("After a day idle, your dispatcher adds this distance again each day, a little every hour, up to 5 times this distance, never past 800 mi, and only inside your home region. If you set 800 mi, it stays at 800.");
     // The switch-on sheet's line: the widest in miles, or that it keeps looking as far as set.
     expect(PENDING.limitsNoRun(fdFull(reachWidest(w, 200).mi), "200")).toContain("up to 800 mi empty.");
     expect(PENDING.limitsNoRun(null, "900")).toBe("A truck with no load in reach stays where it is until you move it or its driver heads home. Your dispatcher keeps looking 900 mi out for a load.");
@@ -286,9 +286,9 @@ describe("G5: the Next load cards say the wait at the shipper and a load not rea
       if (rows.some((r) => readyToday(w, r.l)) && cards.some((x) => x.readyT === null)) expect(cards[0]!.readyT).toBeNull();
     });
     expect(PENDING.nextCardWhenWaits("Tue 09:00", "Wed 06:00", "Thu 18:00")).toBe("Arrives about Tue 09:00, waits until Wed 06:00 to load · Deliver by Thu 18:00");
-    expect(PENDING.nextCardNotReady("Wed 06:00", true)).toBe("Not ready until Wed 06:00: your dispatcher bids on it only from that day.");
-    expect(PENDING.nextCardNotReady("Wed 06:00", false)).toBe("Not ready until Wed 06:00.");
-    expect(PENDING.nextWontHome(true)).toBe("Your dispatcher won't take it: the driver is home and due days off, so nothing leaves until they end.");
+    expect(PENDING.nextCardNotReady("Wed 06:00", true)).toBe("It's not ready until Wed 06:00, and your dispatcher won't bid on it until that day.");
+    expect(PENDING.nextCardNotReady("Wed 06:00", false)).toBe("It's not ready until Wed 06:00.");
+    expect(PENDING.nextWontHome(true)).toBe("Your dispatcher won't take it: the driver is home and due for days off, so the truck doesn't leave until they're over.");
     const ui = src("ui", "LimitsUI.tsx");
     expect(ui).toContain("PENDING.nextCardNotReady(");
     expect(ui).toContain("PENDING.nextCardWhenWaits(");
@@ -378,9 +378,9 @@ describe("G9: the driver due home and at home gets its own line", () => {
     expect(truck.hub).toBe(c.homeHub);
     expect(whySits(w, truck).home?.rule).toBe("none");
     const line = sitFigure(w, truck)!;
-    expect(line.startsWith("Its driver is home and due days off, so your dispatcher books nothing until they end")).toBe(true);
-    expect(PENDING.sitHomeNone("Fri 06:00")).toBe("Its driver is home and due days off, so your dispatcher books nothing until they end, Fri 06:00.");
-    expect(PENDING.sitHomeNone(null)).toBe("Its driver is home and due days off, so your dispatcher books nothing until they end.");
+    expect(line.startsWith("Its driver is home and due days off, so your dispatcher won't book anything until they end")).toBe(true);
+    expect(PENDING.sitHomeNone("Fri 06:00")).toBe("Its driver is home and due days off, so your dispatcher won't book anything until they end, Fri 06:00.");
+    expect(PENDING.sitHomeNone(null)).toBe("Its driver is home and due days off, so your dispatcher won't book anything until they end.");
     d.wantsHome = false;
     withLimits(g, OFF);
     expect(sitFigure(w, truck)).toBeNull();
@@ -403,7 +403,7 @@ describe("G10: the lessor's row, the tight pickup, the Today line's clock, and t
       }
     });
     for (const x of labels) expect([PENDING.lessorPastCredit(share, "N"), PENDING.lessorPastCredit(share, "N", true), PENDING.lessorOfMargin(share)]).toContain(x);
-    expect(PENDING.lessorPastCredit("25%", "340")).toBe("Less the lessor's 25% of the whole load, past the 340 FD of lease minimum you owe anyway");
+    expect(PENDING.lessorPastCredit("25%", "340")).toBe("Minus the lessor's 25% of the whole load, past the 340 FD of lease minimum you owe anyway");
   }, 120_000);
 
   it("a pickup missed by the plan's margin, at or before the close, reads too tight; after the close, as before", async () => {
@@ -416,7 +416,7 @@ describe("G10: the lessor's row, the tight pickup, the Today line's clock, and t
     const at = w.net.places[l.originPlace]!.name;
     const tight = reachChip(w, l, r(l.latestPickupT! - 30), no)!;
     expect(tight).toContain(`Truck ${no} reaches ${at} `);
-    expect(tight).toContain(`before the ${whenAt(w, l.latestPickupT!)} pickup closes: too tight to plan on.`);
+    expect(tight).toContain(`before the pickup closes, ${whenAt(w, l.latestPickupT!)}. That's too tight to plan on.`);
     expect(reachChip(w, l, r(l.latestPickupT!), no)).toContain("too tight to plan on.");
     expect(reachChip(w, l, r(l.latestPickupT! + 30), no)).not.toContain("too tight");
     withLimits(g, OFF);

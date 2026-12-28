@@ -188,10 +188,10 @@ describe("1: the pay card's lessor row, one cost row and a note with no figure",
       }
     });
     // The words, in full.
-    expect(PENDING.payLessorPast("25%", "731")).toBe("The lessor's 25% is 731. This load's cost is the part past this week's lease minimum");
-    expect(PENDING.payLessorNote("318")).toBe("The other 318 paid this week's lease minimum. You owe that with or without a load, so it isn't this load's cost. It still leaves cash, below.");
+    expect(PENDING.payLessorPast("25%", "731")).toBe("The lessor's 25% is 731. This load's cost is only the part past this week's lease minimum");
+    expect(PENDING.payLessorNote("318")).toBe("The other 318 paid this week's lease minimum. You owe that with or without a load, so it isn't this load's cost. It still comes out of cash, below.");
     expect(PENDING.payLessorAllMinimum("25%", "306")).toBe("The lessor's 25% is 306. All of it paid this week's lease minimum");
-    expect(PENDING.payLessorNote(null)).toBe("You owe that with or without a load, so it isn't this load's cost. It still leaves cash, below.");
+    expect(PENDING.payLessorNote(null)).toBe("You owe that with or without a load, so it isn't this load's cost. It still comes out of cash, below.");
     expect(PENDING.cashMinimumOf("318")).toBe("the 318 lease minimum");
     // The old card (the limits off) keeps its single row.
     expect(src("ui", "panels", "Rolling.tsx")).toContain('f("pay.lessorShare", DELIVERED.lessor(pct(GAME_CONFIG.costs.npcLeaseShareOfGross)), minus(d.line.lessor), d.line.load, d.line.lessor)');
@@ -207,7 +207,7 @@ function lineFigures(line: string): number[] {
   const aside = /after setting aside (.*?)\. This card/.exec(line);
   if (aside) for (const m of aside[1]!.matchAll(/([\d,]+) (?:for|toward)/g)) out.push(n(m[1]!));
   // Page batch P11, item 8: the clause's one figure, as what it does to profit against the board's figure.
-  const rent = /That is why profit is ([\d,]+) (above|below) the board's\.|That adds ([\d,]+) to profit against the board's\.|That takes ([\d,]+) off profit against the board's\./.exec(line);
+  const rent = /That's why profit is ([\d,]+) (above|below) the board's figure\.|That puts profit ([\d,]+) above the board's figure\.|That puts profit ([\d,]+) below the board's figure\./.exec(line);
   if (rent) out.push(rent[1] ? (rent[2] === "below" ? -1 : 1) * n(rent[1]) : rent[3] ? n(rent[3]) : -n(rent[4]!));
   const detention = /Detention added ([\d,]+), which the board doesn't count\./.exec(line);
   if (detention) out.push(n(detention[1]!));
@@ -225,18 +225,18 @@ describe("2: the board-said sentence's lease clause", () => {
     // The player's Arvada → Phoenix: 837 + 181 + 318 − 16 = 1,320.
     const more = boardSaidLine(base, { profit: 1_320, detention: 0, load: 3_669 });
     // Page batch P11, item 8: two short sentences.
-    expect(more).toContain(" The lease week turned over before it delivered, so 318 of the lessor's share paid the new week's minimum, which you owe anyway. That adds 318 to profit against the board's.");
+    expect(more).toContain(" A new lease week started before the load delivered, so 318 of the lessor's share went toward the new week's minimum, which you owe anyway. That puts profit 318 above the board's figure.");
     expect(more).not.toContain("more profit");
     expect(more).toContain("The trip cost 16 more than the board's estimate.");
     expect(sum(lineFigures(more))).toBe(1_320);
-    expect(boardSaidLine({ ...base, rent: { counted: 0, found: 318, newWeek: false } })).toContain(". 318 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. That adds 318 to profit against the board's.");
+    expect(boardSaidLine({ ...base, rent: { counted: 0, found: 318, newWeek: false } })).toContain(". 318 more of the lessor's share than the board counted went toward this week's lease minimum, which you owe anyway. That puts profit 318 above the board's figure.");
     const lessSaid = { ...base, rent: { counted: 400, found: 82, newWeek: false } };
     const less = boardSaidLine(lessSaid, { profit: 700, detention: 12, load: 3_669 });
-    expect(less).toContain(" 318 less of the lessor's share than the board counted paid this week's lease minimum. That takes 318 off profit against the board's.");
+    expect(less).toContain(" 318 less of the lessor's share than the board counted went toward this week's lease minimum. That puts profit 318 below the board's figure.");
     expect(less).not.toContain("less profit");
     expect(sum(lineFigures(less))).toBe(700);
     // Page batch P11, item 8: the under side says the week turned over too.
-    expect(boardSaidLine({ ...lessSaid, rent: { counted: 400, found: 82, newWeek: true } })).toContain(" The lease week turned over before it delivered, so 318 less of the lessor's share than the board counted paid the new week's minimum. That takes 318 off profit against the board's.");
+    expect(boardSaidLine({ ...lessSaid, rent: { counted: 400, found: 82, newWeek: true } })).toContain(" A new lease week started before the load delivered, so 318 less of the lessor's share than the board counted went toward the new week's minimum. That puts profit 318 below the board's figure.");
   });
 });
 
@@ -264,7 +264,7 @@ describe("3: a red load's sheet line when Book now is red by less than your pay"
         expect(line).toBe(PENDING.laneUnderBreakEvenRed("2.59", r.be.toFixed(2)));
         // Page batch P13, item 1: told in profit and cash, the sheet's own cash figure (sheetCashOf); no "ahead".
         const cash = sheetCashOf(w, c, truck, r)!.cash;
-        expect(bookRedLine(w, r, truck)).toBe(`Red by ${loss} at Book now, with your pay of ${yours} counted as a cost. Cash from this load: about ${cashSaid(cash)}.`);
+        expect(bookRedLine(w, r, truck)).toBe(`Book now puts you ${loss} in the red, counting your pay of ${yours} as a cost. Cash from this load: about ${cashSaid(cash)}.`);
       }
       // Red by the pay or more: the line as before.
       for (const [profitBook, draw] of [[-745.2, 745.2], [-900, 745], [-1_500, 204]] as const) {
@@ -279,11 +279,11 @@ describe("3: a red load's sheet line when Book now is red by less than your pay"
     expect(PENDING.laneUnderBreakEvenPay("2.59", "3.14", "185", "745", "560")).toBe(
       "Bids here clear near 2.59, under your break-even of 3.14, and Book now is red too. At Book now it is red by 185, less than your pay of 745, so it still leaves you about 560 ahead.",
     );
-    expect(PENDING.laneUnderBreakEven("2.59", "3.14")).toBe("Bids here clear near 2.59, under your break-even of 3.14, and Book now loses too: this load likely loses money either way.");
+    expect(PENDING.laneUnderBreakEven("2.59", "3.14")).toBe("Bids here clear near 2.59, under your break-even of 3.14, and Book now loses too, so this load will likely lose money either way.");
     // Page batch P13, the producer's review: Julia's board step no longer says "ahead"; the load's sheet says its cash.
-    expect(PENDING.iuliiaBoardChip(true, true)).toContain("A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash.");
+    expect(PENDING.iuliiaBoardChip(true, true)).toContain("A red load can still put cash in your hand, since you still get your pay. Its sheet shows what it does to your cash.");
     expect(PENDING.iuliiaBoardChip(true, true)).not.toMatch(/ahead|behind|about even/);
-    expect(PENDING.boardNothingPaysYourPay).toBe("Every load here is red: none covers its costs plus your pay as the driver. Your pay still comes to you.");
+    expect(PENDING.boardNothingPaysYourPay).toBe("Every load here is red. None of them covers its costs plus your pay as the driver, but you still get your pay.");
     expect(src("ui", "panels", "Board.tsx")).toContain(": redLaneLine(w, r, rateShown(l, clears));");
   }, 120_000);
 
@@ -331,7 +331,7 @@ describe("4: the hours beside a pickup past the owner's empty miles, only at a d
       logDispatch(w, c, at(9));
       truck.idleSinceT = w.t - 40 * 60;
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), null));
-      expect(wonFarLine(w, c, truck)).toBe(`359 mi empty to this pickup, past your ${fdFull(own)} mi: your dispatcher looks farther by the hour after the first day with no load.`);
+      expect(wonFarLine(w, c, truck)).toBe(`It's 359 mi empty to this pickup, past your ${fdFull(own)} mi. Your dispatcher looks farther by the hour after a truck's first day with no load.`);
       logDispatch(w, c, at(32));
       expect(wonFarLine(w, c, truck)).toBe(PENDING.wonPastYoursCard("359", fdFull(own), hoursLabel(32)));
       truck.status = keep.status;

@@ -18,10 +18,10 @@ export const glossaryArticle = (cfg: EconomyConfig) => {
     id: "glossary",
     section: "reference",
     title: "Glossary",
-    summary: "Every trucking and LANES word the wiki uses, in plain words, A to Z.",
+    summary: "Every trucking and LANES word this wiki uses, explained in plain English from A to Z.",
     level: "reference",
     body: [
-      p(`Trucking has a word for everything, and most of them sound like something else. Here they are in plain words; each one leads to the article that explains it.`),
+      p(`Trucking has a word for everything, and most of them sound like something else. Here they are in plain English, and each one leads to the article that explains it.`),
       `<dl class="glossary">${terms.map((t) => `<div class="gterm" id="t-${t.id}"><dt>${t.word}</dt><dd>${t.def}${also(t.seeAlso)} ${link(t.article, "Read more", t.heading)}</dd></div>`).join("")}</dl>`,
     ],
   });

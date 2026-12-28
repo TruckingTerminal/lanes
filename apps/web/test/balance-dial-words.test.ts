@@ -29,11 +29,11 @@ const guide = (cfg: EconomyConfig): string => plain(guidePages(cfg).map((p) => p
 
 /** Where each line stands, what it says with the dial held, and what it says with the dial one way. */
 const LINES: [string, (cfg: EconomyConfig) => string, string, string][] = [
-  ["Booms and busts", (c) => wiki(c, "booms-and-busts"), "It could move what shippers pay each month, but it's held level, so it changes nothing. The freight budget below does that job instead.", "NPC rates move down by up to 5% a month toward balance, read over the last 90 days; while the freight budget below is in force it never raises them. From the token's launch it holds where it stands."],
-  ["How rates are set: the dials", (c) => wiki(c, "how-rates-are-set"), "together they never read above ×0.80. One of them, the balance dial, is held level, so it doesn't move pay. The open economy", "together they never read above ×0.80. The open economy"],
-  ["How rates are set: the example", (c) => wiki(c, "how-rates-are-set"), "stand where a new world opens them. The balance dial is held there; the others move as the world runs, and together they never read above ×0.80.", "stand where a new world opens them; they move as the world runs, and never read above ×0.80."],
-  ["How freight is priced", (c) => wiki(c, "how-freight-is-priced"), "three dials the whole market shares. One follows the game's reserve of FD and one paces new FD; those two move slowly as the world runs. The third, the balance dial, is held level, so it doesn't move pay. A new world opens", "three dials the whole market shares, which move slowly as the world runs: one follows the game's reserve of FD, one weighs what the game pays out against what it takes back, one paces new FD. A new world opens"],
-  ["the Guide", guide, "The game's freight budget can trim them too, by 20% at most, when shippers spend ahead of it.", "The economy's own dials move rates a little each month too"],
+  ["Booms and busts", (c) => wiki(c, "booms-and-busts"), "It could move what shippers pay each month, but it's held level, so it changes nothing. The freight budget below does that job instead.", "NPC rates move down by up to 5% a month toward balance, based on the last 90 days. While the freight budget below is in force, this dial never raises them. Once the token launches, the dial stays where it is."],
+  ["How rates are set: the dials", (c) => wiki(c, "how-rates-are-set"), "Together, they never go above ×0.80. One of them, the balance dial, is held level, so it doesn't move pay. The open economy", "Together, they never go above ×0.80. The open economy"],
+  ["How rates are set: the example", (c) => wiki(c, "how-rates-are-set"), "are set where a new world opens them. The balance dial is held there. The others move as the world runs, and together they never go above ×0.80.", "are set where a new world opens them. They move as the world runs, and they never go above ×0.80."],
+  ["How freight is priced", (c) => wiki(c, "how-freight-is-priced"), "three dials that apply to every market. One goes by how much FD is in the game's reserve, and one keeps new FD from being paid out too fast. Those two move slowly as the world runs. The third, the balance dial, is held level, so it doesn't change what loads pay. In a new world, the three together start", "three dials that apply to every market. They move slowly as the world runs. One goes by how much FD is in the game's reserve, one compares what the game pays out with what it takes back, and one keeps new FD from being paid out too fast. In a new world, the three together start"],
+  ["the Guide", guide, "The game's freight budget can trim rates too, by 20% at most, when shippers spend ahead of it.", "The economy's own dials move rates a little each month too"],
 ];
 
 describe("the balance dial's words", () => {
@@ -73,11 +73,11 @@ describe("the Economy screen's balance dial", () => {
 
   it("reads as held on the world's config, and as moving with the dial one way", async () => {
     expect(await text(g.w.cfg)).toContain("NPC rates at 1.000× (held level: it doesn't move pay)");
-    expect(await text(applyLevers(g.w.cfg, { "token.emission.dialOneWay": true }))).toContain("NPC rates at 1.000× (it moves toward sinks matching faucets)");
+    expect(await text(applyLevers(g.w.cfg, { "token.emission.dialOneWay": true }))).toContain("NPC rates at 1.000× (it moves to bring what the game takes back in line with what it pays out)");
   });
 
   it("Supply names what the game holds while the fees or the allowance are on: the ledger's held(), the part that completes the cap", async () => {
-    const row = `Held by the game${fd(g.w.ledger.held())} FD (the studio's part of fees paid in FD, never sold, and the haulers' pot)`;
+    const row = `Held by the game${fd(g.w.ledger.held())} FD (the haulers' pot, plus the studio's share of fees paid in FD, which is never sold)`;
     expect(g.w.cfg.token.fees.enabled).toBe(true);
     expect(await text(g.w.cfg)).toContain(row);
     expect(await text(applyLevers(g.w.cfg, { "token.fees.enabled": false }))).toContain(row);

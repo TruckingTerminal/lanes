@@ -178,8 +178,8 @@ describe("1: the load sheet's Book now asks once", () => {
     const red = { ...row, profitBook: -194, draw: 404 };
     // Page batch P13, item 1: in profit and cash, no "ahead"; without the truck the page has no cash figure, so the first part.
     const line = bookRedLine(w, red, null)!;
-    expect(line).toBe("Red by 194 at Book now, with your pay of 404 counted as a cost.");
-    expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty. Red by 194 at Book now, with your pay of 404 counted as a cost.`);
+    expect(line).toBe("Book now puts you 194 in the red, counting your pay of 404 as a cost.");
+    expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty. Book now puts you 194 in the red, counting your pay of 404 as a cost.`);
     for (const where of ["next", "sheet", "table"] as const) expect(nextBookTap(w, red, null, where).ask).toBe(bookAsk(w, red));
     expect(PENDING.sitConfirmBook("Bedford, PA", "White Oak, OH", "141", "−194", PENDING.bookRed("194", "404", 210))).toBe("Book it? Bedford, PA → White Oak, OH · 141 mi empty. Red by 194 at Book now. With your pay of 404 you end about 210 ahead.");
     // The idle card's book way reads the same question (confirmWords → bookAsk).
@@ -188,7 +188,7 @@ describe("1: the load sheet's Book now asks once", () => {
     // Limits off: no money lines, the P11 clause.
     withLimits(g, { enabled: false });
     expect(bookRedLine(w, red, truck)).toBeNull();
-    expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty · Book now would be red by 194`);
+    expect(bookAsk(w, red)).toBe(`Book it? ${from} → ${to} · ${fdFull(row.dh)} mi empty · Book now would be 194 in the red`);
   }, 120_000);
 
   it("where the row sits: the sheet's Book now and the table's; Bid stays one tap; a shut Book now opens none; the Truck tab at its top", () => {
@@ -257,10 +257,10 @@ describe("3: a red load's sheet gives one answer", () => {
     const w = g.w;
     // Page batch P13, item 1: the P12 forms ("ahead", "behind", "even") went; with no truck (no cash figure) the first part.
     const rr = (profitBook: number, draw: number) => ({ l: null as never, dh: 0, profitBook, draw });
-    expect(bookRedLine(w, rr(-194, 404), null)).toBe("Red by 194 at Book now, with your pay of 404 counted as a cost.");
-    expect(bookRedLine(w, rr(-520, 404), null)).toBe("Red by 520 at Book now, with your pay of 404 counted as a cost.");
-    expect(bookRedLine(w, rr(-404, 404), null)).toBe("Red by 404 at Book now, with your pay of 404 counted as a cost.");
-    expect(bookRedLine(w, rr(-194, 0), null)).toBe("Red by 194 at Book now: the load pays less than it costs to run.");
+    expect(bookRedLine(w, rr(-194, 404), null)).toBe("Book now puts you 194 in the red, counting your pay of 404 as a cost.");
+    expect(bookRedLine(w, rr(-520, 404), null)).toBe("Book now puts you 520 in the red, counting your pay of 404 as a cost.");
+    expect(bookRedLine(w, rr(-404, 404), null)).toBe("Book now puts you 404 in the red, counting your pay of 404 as a cost.");
+    expect(bookRedLine(w, rr(-194, 0), null)).toBe("Book now puts you 194 in the red: the load pays less than it costs to run.");
     expect(bookRedLine(w, rr(-0.4, 404), null)).toBeNull();
     expect(bookRedLine(w, rr(12, 404), null)).toBeNull();
     expect(PENDING.bookRed("1,194", "2,404", 1_210)).toBe("Red by 1,194 at Book now. With your pay of 2,404 you end about 1,210 ahead.");
@@ -270,7 +270,7 @@ describe("3: a red load's sheet gives one answer", () => {
     const row = rowOf(g, c, truck, l);
     const under = { ...row, profitBook: -194, draw: 404, be: 4.5 } as BoardRow;
     expect(rowYourPay(w, under)).toBe(404);
-    expect(redLaneLine(w, under, "3.10")).toBe("Bids here clear near 3.10, under your break-even of 4.50, and Book now is red too.");
+    expect(redLaneLine(w, under, "3.10")).toBe("Bids here clear near 3.10, under your break-even of 4.50, and Book now is in the red too.");
     expect(redLaneLine(w, under, "3.10")).not.toContain("ahead");
     // Over the pay, and a hired driver: the line as before.
     expect(redLaneLine(w, { ...under, profitBook: -520 } as BoardRow, "3.10")).toBe(PENDING.laneUnderBreakEven("3.10", "4.50"));
@@ -360,8 +360,8 @@ describe("4: a typed 0 in the empty miles is 0", () => {
 
   it("Save's toast says a figure the field held: the most, the least; else as before", () => {
     const orders = (mi: number): StandingOrder[] => [{ kind: "bid", maxDeadheadMi: mi, price: { mode: "clearsNear", pct: 0 } }];
-    expect(savedToast(5_000, orders(800), 800)).toBe("Dispatcher saved. Empty miles saved as 800, the most it takes.");
-    expect(savedToast(-5, orders(0), 800)).toBe("Dispatcher saved. Empty miles saved as 0, the least it takes.");
+    expect(savedToast(5_000, orders(800), 800)).toBe("Dispatcher saved. Empty miles saved as 800, the most allowed.");
+    expect(savedToast(-5, orders(0), 800)).toBe("Dispatcher saved. Empty miles saved as 0, the least allowed.");
     expect(savedToast(0, orders(0), 800)).toBe("Dispatcher saved.");
     expect(savedToast(NaN, orders(180), 800)).toBe("Dispatcher saved.");
     expect(savedToast(240, orders(240), 800)).toBe("Dispatcher saved.");
@@ -381,31 +381,31 @@ describe("4: a typed 0 in the empty miles is 0", () => {
       expect(lim.currentMi, String(days)).toBe(0);
     }
     await withGame(g, () => {
-      expect(reachIdleLine(w, c, truck)).toBe("Looking only at loads that start where the truck stands. It doesn't look farther while it sits.");
-      expect(satLooksLine(w, c, truck)).toBe("Your dispatcher looks only at loads that start where the truck stands.");
-      expect(emptyLine(w, c)).toBe("It takes only loads that start where the truck stands. You can change that in the dispatcher's form.");
-      expect(noRunLine(w, c, { regionMi: null, margin: 0, cheapOut: false })).toBe("A truck with no load where the truck stands stays there until you move it or its driver heads home. Your dispatcher doesn't look farther while it sits.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking only at loads that start at the truck's location. It doesn't look farther while it sits.");
+      expect(satLooksLine(w, c, truck)).toBe("Your dispatcher looks only at loads that start at the truck's location.");
+      expect(emptyLine(w, c)).toBe("It only takes loads that start at the truck's location. You can change that in the dispatcher's form.");
+      expect(noRunLine(w, c, { regionMi: null, margin: 0, cheapOut: false })).toBe("If there's no load at the truck's location, the truck stays there until you move it or its driver heads home. Your dispatcher doesn't look any farther while it sits.");
     });
-    expect(reachSheetLine(w, 0)).toBe("At 0 it takes only loads that start where the truck stands, and it doesn't look farther while the truck sits.");
+    expect(reachSheetLine(w, 0)).toBe("At 0, your dispatcher takes only loads that start at the truck's location, and it doesn't look farther while the truck sits.");
     expect(reachSheetLine(w, 180)).toBe(reachSheetLine(w));
-    expect(PENDING.nextWontEmpty("12", "0")).toBe("Your dispatcher won't take it: 12 mi empty to the pickup, and it takes only loads that start where the truck stands.");
-    expect(PENDING.nextWontEmpty("212", "180")).toBe("Your dispatcher won't take it: 212 mi empty to the pickup, and it looks only 180 mi out now.");
-    expect(PENDING.stuckPaysReach(1, "Denver", "0")).toBe("Truck 1 is idle at Denver. Nothing that starts where it stands pays.");
-    expect(PENDING.stuckBidsReach(1, "Denver", "0", "18:00")).toBe("Truck 1 is idle at Denver. Nothing that starts where it stands pays at Book now; as the board stands, it bids at 18:00.");
-    expect(PENDING.sitNothing("dry van", "0")).toBe("No dry van load that starts where the truck stands is one your dispatcher would take today.");
-    expect(PENDING.sitNothingLater("dry van", "0", 1, "Wed 18:00", "06:00")).toBe("No dry van load that starts where the truck stands is one your dispatcher would bid on at 06:00 as the board stands. 1 load it would take is ready Wed 18:00: it bids on that then, and on anything that turns up sooner.");
-    expect(PENDING.sitNothingLaterNamed("dry van", "0", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toMatch(/^Nothing where the truck stands to bid on at 06:00\./);
-    expect(PENDING.nextLoadsInstead("18:00", "anywhere", "break-even", "0", null)).toBe("Leave it, and your dispatcher bids at 18:00 on loads that end anywhere, at break-even or better, only on loads that start where the truck stands.");
-    expect(PENDING.limitsNoRun(null, "0")).toContain("doesn't look farther while it sits");
+    expect(PENDING.nextWontEmpty("12", "0")).toBe("Your dispatcher won't take it: it's 12 mi empty to the pickup, and it only takes loads that start at the truck's location.");
+    expect(PENDING.nextWontEmpty("212", "180")).toBe("Your dispatcher won't take it: it's 212 mi empty to the pickup, past the 180 mi it looks out right now.");
+    expect(PENDING.stuckPaysReach(1, "Denver", "0")).toBe("Truck 1 is idle at Denver. Nothing that starts where it is pays.");
+    expect(PENDING.stuckBidsReach(1, "Denver", "0", "18:00")).toBe("Truck 1 is idle at Denver. Nothing that starts where it is pays at Book now. As things stand, your dispatcher bids at 18:00.");
+    expect(PENDING.sitNothing("dry van", "0")).toBe("There's no dry van load your dispatcher would take today that starts at the truck's location.");
+    expect(PENDING.sitNothingLater("dry van", "0", 1, "Wed 18:00", "06:00")).toBe("Right now, there's no dry van load that starts at the truck's location and that your dispatcher would bid on at 06:00. 1 load it would take is ready Wed 18:00. It bids on that one then, and on anything that turns up sooner.");
+    expect(PENDING.sitNothingLaterNamed("dry van", "0", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toMatch(/^Nothing at the truck's location to bid on at 06:00\./);
+    expect(PENDING.nextLoadsInstead("18:00", "anywhere", "break-even", "0", null)).toBe("Leave it, and your dispatcher bids at 18:00 on loads that end anywhere, at break-even or better, and only if they start at the truck's location.");
+    expect(PENDING.limitsNoRun(null, "0")).toContain("doesn't look any farther while it sits");
     expect(PENDING.sitReach("50", "0")).toBe("Set empty miles to 50 (now 0)");
     // The other figures keep their words.
-    expect(PENDING.sitNothing("dry van", "180")).toBe("No dry van load your dispatcher would take within 180 mi today.");
+    expect(PENDING.sitNothing("dry van", "180")).toBe("There's no dry van load within 180 mi your dispatcher would take today.");
     expect(PENDING.satLooks("180")).toBe("Your dispatcher looks 180 mi out now.");
     expect(PENDING.limitsEmptyMi("180")).toBe("It sends a truck up to 180 mi empty to a pickup. You can change that in the dispatcher's form.");
     // The guide's row.
     const cfg = { ...GAME_RUN, dispatcher: { ...GAME_RUN.dispatcher, limits: { ...GAME_RUN.dispatcher.limits, ...ALL_ON } } } as typeof GAME_RUN;
     const html = operationsPages(cfg).find((p) => p.id === "orders")!.html;
-    expect(html).toContain("At 0 it takes only loads that start where the truck stands, and never looks farther.");
+    expect(html).toContain("At 0, it takes only loads that start at the truck's location, and it never looks farther.");
     expect(src("ui", "panels", "Dispatcher.tsx")).toContain('reachSheetLine(w, typedNum(text("o-dh",');
   }, 120_000);
 });
@@ -439,12 +439,12 @@ describe("5: the idle card's Book now speaks in profit", () => {
 describe("6: the \"leave it\" clause", () => {
   it("with Book now on offer: Book it holds it, or leave it; without, the bid alone (page batch P20, item 6: the line cut to six lines)", () => {
     expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "White Oak, OH", "Pittsburgh, PA", "0", "Wed 18:00", "+470", 0, true)).toBe(
-      "Nothing within 180 mi to bid on at 06:00. White Oak, OH → Pittsburgh, PA, 0 mi away, is ready Wed 18:00: profit +470. Book it to hold it, or leave it: your dispatcher bids on it then.",
+      "Nothing within 180 mi to bid on at 06:00. White Oak, OH → Pittsburgh, PA, 0 mi away, is ready Wed 18:00: profit +470. Book it to hold it, or leave it and your dispatcher bids on it then.",
     );
     expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "A", "B", "0", "Wed 18:00", "+470", 0, false)).toBe(
       "Nothing within 180 mi to bid on at 06:00. A → B, 0 mi away, is ready Wed 18:00: profit +470. Your dispatcher bids on it then.",
     );
-    expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "A", "B", "0", "Wed 18:00", "+470", 2, true)).toContain("or leave it: your dispatcher bids on each from its day.");
+    expect(PENDING.sitNothingLaterNamed("dry van", "180", "06:00", "A", "B", "0", "Wed 18:00", "+470", 2, true)).toContain("or leave it and your dispatcher bids on each from the day it's ready.");
   });
 });
 
@@ -456,7 +456,7 @@ describe("7: the dispatcher's bid beside Book now", () => {
       );
     expect(PENDING.sitBidsBeside(3, "dry van", "06:00", "A", "B", "3.91", "+122", "5.10", "+337")).toBe("As things stand, your dispatcher bids on 3 dry van loads at 06:00, A → B first, at about 3.91/mi: profit about +122 if it wins. Book now gets that load for sure at 5.10/mi: profit +337.");
     const own = PENDING.sitBidsOwnRate(1, "dry van", "06:00", "A", "B", "5.10", "+337");
-    expect(own).toBe("As things stand, your dispatcher bids on A → B at 06:00. Your dispatcher bids its own rate, set near where bids here clear, which can be well under Book now's 5.10/mi: profit +337 for sure.");
+    expect(own).toBe("As things stand, your dispatcher bids on A → B at 06:00. It sets its own rate near where bids here clear. That can be well under Book now, which gets that load for sure at 5.10/mi: profit +337.");
     expect(own).not.toContain("A bid under its break-even");
     expect(PENDING.sitBidsBeside(1, "dry van", "06:00", "A", "B", "3.91", "+122", "5.10", "+337")).not.toContain("break-even");
   });
@@ -506,7 +506,7 @@ describe("9: Julia", () => {
     const step = walkSteps(GAME_RUN, w.net.hubs[c.homeHub]!.name).find((s) => s.id === "reload")!;
     const home = w.net.places[placeOfHub(c.homeHub)]!.name;
     expect(reloadWhere(w, c)).toEqual({ town: home, mi: null });
-    expect(stepText(step, w, c).brief).toBe(`Empty trailer at home in ${home}. Nearest load first: an empty mile pays nothing and costs fuel.`);
+    expect(stepText(step, w, c).brief).toBe(`Your trailer is empty at home in ${home}. Start with the nearest load: empty miles pay nothing and burn fuel.`);
     expect(stepText(step, w, c).say[0]).toMatch(new RegExp(`^Your truck is empty at home in ${home}, with a driver asking what's next\\. The Loads tab's Nearest sort is for exactly this moment\\.`));
     // Away: its town and miles from home.
     const dal = w.net.hubs.findIndex((h) => h.id === "DAL");
@@ -515,11 +515,11 @@ describe("9: Julia", () => {
     const at = reloadWhere(w, c)!;
     expect(at.town).toBe(w.net.places[truck.place]!.name);
     expect(Number(at.mi!.replace(/,/g, ""))).toBeGreaterThan(100);
-    expect(stepText(step, w, c).brief).toBe(`Empty trailer at ${at.town}, ${at.mi} mi from home. Nearest load first: driving home empty turns a good load into a bad week.`);
-    expect(stepText(step, w, c).say[0]!.startsWith(`Your truck is empty at ${at.town}, ${at.mi} mi from home, with a driver asking what's next. The Loads tab's`)).toBe(true);
+    expect(stepText(step, w, c).brief).toBe(`Your trailer is empty in ${at.town}, ${at.mi} mi from home. Start with the nearest load: driving home empty turns a good load into a bad week.`);
+    expect(stepText(step, w, c).say[0]!.startsWith(`Your truck is empty in ${at.town}, ${at.mi} mi from home, with a driver asking what's next. The Loads tab's`)).toBe(true);
     expect(stepText(step, w, c).say[1]).toBe(step.say[1]);
-    expect(PENDING.walkReloadBrief("White Oak", "100")).toBe("Empty trailer at White Oak, 100 mi from home. Nearest load first: driving home empty turns a good load into a bad week.");
-    expect(PENDING.walkReloadOpen("White Oak", "100")).toBe("Your truck is empty at White Oak, 100 mi from home, with a driver asking what's next.");
+    expect(PENDING.walkReloadBrief("White Oak", "100")).toBe("Your trailer is empty in White Oak, 100 mi from home. Start with the nearest load: driving home empty turns a good load into a bad week.");
+    expect(PENDING.walkReloadOpen("White Oak", "100")).toBe("Your truck is empty in White Oak, 100 mi from home, with a driver asking what's next.");
     expect(PENDING.walkReloadOpen("Columbus", null)).toBe("Your truck is empty at home in Columbus, with a driver asking what's next.");
     // Other steps keep their words.
     const board = walkSteps(GAME_RUN).find((s) => s.id === "board")!;
@@ -536,7 +536,7 @@ describe("9: Julia", () => {
     const offers = src("ui", "OrderOffers.tsx");
     expect(offers).toContain("if (!k || S.delivered !== null) return null;");
     expect(offers).toContain('k === "reposition" ? PENDING.offerRepositionCost');
-    expect(PENDING.offerRepositionCost).toBe("Twice now a truck has stood where nothing pays. I can have the dispatcher move an idle truck toward freight after two rounds. Each move runs empty, and its fuel, tolls and other running costs come out of cash. Want that?");
+    expect(PENDING.offerRepositionCost).toBe("That's twice now a truck has been stuck where nothing pays. I can have the dispatcher move an idle truck toward freight after two rounds. It runs empty, and the fuel, tolls and other running costs come out of your cash. Want me to turn that on?");
   });
 });
 
@@ -548,8 +548,8 @@ describe("10: the lease minimum's close; the fuel while idle", () => {
     const week = Math.floor(dayOf(w.t, w.cfg) / 7);
     expect(closes).toBe(whenAt(w, (week + 1) * 7 * w.cfg.time.gameMinutesPerDay));
     expect(closes).toMatch(/00:00$/);
-    // Page batch P13, item 3: and that the lessor's share of each load pays it.
-    expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, Mon 00:00");
+    // Page batch P13, item 3: and that the lessor's share of each load goes toward it.
+    expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the lessor's 25% of each load goes toward it · the rest comes out of cash when the week closes, Mon 00:00");
     expect(PENDING.leasedMinimum(false, "25%", null, "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum met");
     expect(PENDING.satRent("0", "318", "Mon 00:00")).toBe("This week's lease minimum: 0 of 318 paid · the rest comes out of cash when the week closes, Mon 00:00.");
     expect(PENDING.satRent(null, "318", "Mon 00:00")).toBe("This week's lease minimum: met.");

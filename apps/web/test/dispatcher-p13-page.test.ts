@@ -136,11 +136,11 @@ describe("1: a red load says what it does to cash", () => {
       // The owner with pay: the cash is sheetCashOf's, "−N" under zero.
       const cash = cashOf(row);
       const pay = fdFull(rowYourPay(w, row)!);
-      expect(bookRedLine(w, row, truck)).toBe(`Red by ${loss} at Book now, with your pay of ${pay} counted as a cost. Cash from this load: about ${cashSaid(cash)}.`);
+      expect(bookRedLine(w, row, truck)).toBe(`Book now puts you ${loss} in the red, counting your pay of ${pay} as a cost. Cash from this load: about ${cashSaid(cash)}.`);
       // Above zero: "+N"; at a rounded zero: "0"; both from the same function (more pay, the same loss).
       const up = { ...row, draw: row.draw + 500 - cash };
       expect(cashOf(up)).toBe(500);
-      expect(bookRedLine(w, up, truck)).toBe(`Red by ${loss} at Book now, with your pay of ${fdFull(rowYourPay(w, up)!)} counted as a cost. Cash from this load: about +500.`);
+      expect(bookRedLine(w, up, truck)).toBe(`Book now puts you ${loss} in the red, counting your pay of ${fdFull(rowYourPay(w, up)!)} as a cost. Cash from this load: about +500.`);
       const zero = { ...row, draw: row.draw - cash };
       expect(cashOf(zero)).toBe(0);
       expect(bookRedLine(w, zero, truck)).toMatch(/Cash from this load: about 0\.$/);
@@ -150,16 +150,16 @@ describe("1: a red load says what it does to cash", () => {
       expect(cashSaid(120)).toBe("+120");
       // A hired driver (no pay of yours): the load pays less than it costs to run, and the cash.
       const hired = { ...row, draw: 0 };
-      expect(bookRedLine(w, hired, truck)).toBe(`Red by ${loss} at Book now: the load pays less than it costs to run. Cash from this load: about ${cashSaid(cashOf(hired))}.`);
+      expect(bookRedLine(w, hired, truck)).toBe(`Book now puts you ${loss} in the red: the load pays less than it costs to run. Cash from this load: about ${cashSaid(cashOf(hired))}.`);
       // Cash not known: no truck, a blocked row (the sheet has no cash line) or the limits off: the first part alone.
-      expect(bookRedLine(w, row, null)).toBe(`Red by ${loss} at Book now, with your pay of ${pay} counted as a cost.`);
-      expect(bookRedLine(w, { ...row, block: "vetting" }, truck)).toBe(`Red by ${loss} at Book now, with your pay of ${pay} counted as a cost.`);
+      expect(bookRedLine(w, row, null)).toBe(`Book now puts you ${loss} in the red, counting your pay of ${pay} as a cost.`);
+      expect(bookRedLine(w, { ...row, block: "vetting" }, truck)).toBe(`Book now puts you ${loss} in the red, counting your pay of ${pay} as a cost.`);
       // Not red: nothing.
       expect(bookRedLine(w, { ...row, profitBook: 12 }, truck)).toBeNull();
       expect(bookRedLine(w, { ...row, profitBook: -0.4 }, truck)).toBeNull();
       // The confirm row carries the sentence; no "ahead" in any of them.
       const ask = bookAsk(w, row, truck);
-      expect(ask).toContain(`Red by ${loss} at Book now, with your pay of ${pay} counted as a cost. Cash from this load: about ${cashSaid(cash)}.`);
+      expect(ask).toContain(`Book now puts you ${loss} in the red, counting your pay of ${pay} as a cost. Cash from this load: about ${cashSaid(cash)}.`);
       for (const x of [ask, bookRedLine(w, up, truck)!, bookRedLine(w, hired, truck)!]) expect(x).not.toMatch(/ahead|behind|even\./);
       // The Next load card (x.row: the board's row), the idle card (the same builder) and the sheet: one row, one cash.
       for (const where of ["next", "sheet", "table"] as const) expect(nextBookTap(w, row, truck, where).ask).toBe(ask);
@@ -174,11 +174,11 @@ describe("1: a red load says what it does to cash", () => {
     expect(src("ui", "panels", "Board.tsx")).toContain("const redLine = bookRedLine(w, r, truck);");
     expect(src("ui", "panels", "Loads.tsx")).toContain("heldBook: leaseHold(w, truck, l.bookNow * l.miles), block: r.block }, truck, \"table\")");
     expect(src("ui", "LimitsUI.tsx")).toContain("nextBookTap(w, x.row, t)");
-    expect(PENDING.bookRedCash("74", "656", "−1")).toBe("Red by 74 at Book now, with your pay of 656 counted as a cost. Cash from this load: about −1.");
-    expect(PENDING.bookRedCash("74", null, "−18")).toBe("Red by 74 at Book now: the load pays less than it costs to run. Cash from this load: about −18.");
-    expect(PENDING.bookRedCash("74", "656", null)).toBe("Red by 74 at Book now, with your pay of 656 counted as a cost.");
+    expect(PENDING.bookRedCash("74", "656", "−1")).toBe("Book now puts you 74 in the red, counting your pay of 656 as a cost. Cash from this load: about −1.");
+    expect(PENDING.bookRedCash("74", null, "−18")).toBe("Book now puts you 74 in the red: the load pays less than it costs to run. Cash from this load: about −18.");
+    expect(PENDING.bookRedCash("74", "656", null)).toBe("Book now puts you 74 in the red, counting your pay of 656 as a cost.");
     expect(PENDING.sitConfirmBook("Columbus, OH", "Warwick, RI", "145", "−74", PENDING.bookRedCash("74", "656", "−1"))).toBe(
-      "Book it? Columbus, OH → Warwick, RI · 145 mi empty. Red by 74 at Book now, with your pay of 656 counted as a cost. Cash from this load: about −1.",
+      "Book it? Columbus, OH → Warwick, RI · 145 mi empty. Book now puts you 74 in the red, counting your pay of 656 as a cost. Cash from this load: about −1.",
     );
   }, 120_000);
 });
@@ -187,7 +187,7 @@ describe("the producer's review: Julia's board step and every red line say no 'a
   it("her sentence; no string the page shows about a red load says ahead, behind or about even", () => {
     for (const [lessor, own] of [[true, true], [false, true]] as const) {
       const julia = PENDING.iuliiaBoardChip(lessor, own);
-      expect(julia).toContain("however handsome the rate looks. A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash. A grey chip");
+      expect(julia).toContain("no matter how good the rate looks. A red load can still put cash in your hand, since you still get your pay. Its sheet shows what it does to your cash. A gray chip");
       expect(julia).not.toMatch(/ahead|behind|about even/);
     }
     expect(PENDING.iuliiaBoardChip(true, false)).not.toMatch(/ahead|behind|about even/);
@@ -220,24 +220,24 @@ describe("3: the lease line says how the minimum gets paid", () => {
     clearBoard(g);
     const closes = weekClosesAt(w);
     expect(truck.lease).toBe("npc");
-    expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, Mon 00:00");
-    expect(PENDING.satRent("0", "318", "Mon 00:00", "25%")).toBe("This week's lease minimum: 0 of 318 paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, Mon 00:00.");
-    expect(PENDING.homeMinimumDue("Mon 00:00", "318")).toBe("The week's 318 unpaid lease minimum is due Mon 00:00.");
+    expect(PENDING.leasedMinimum(false, "25%", "0", "318", "Mon 00:00")).toBe("Leased: the lessor keeps 25% · this week's minimum 0 of 318 paid · the lessor's 25% of each load goes toward it · the rest comes out of cash when the week closes, Mon 00:00");
+    expect(PENDING.satRent("0", "318", "Mon 00:00", "25%")).toBe("This week's lease minimum: 0 of 318 paid · the lessor's 25% of each load goes toward it · the rest comes out of cash when the week closes, Mon 00:00.");
+    expect(PENDING.homeMinimumDue("Mon 00:00", "318")).toBe("The 318 still owed on the lease minimum is due Mon 00:00.");
     await withGame(g, () => {
       // None paid.
       truck.leaseShareWeekFd = 0;
       // Page batch P20, item 10: the minimum in the ledger's cents first, the figure the week's close posts.
       const m = Math.round(ledgerFd(weekRent(w, truck)!.minimumFd));
       const min = fdFull(m);
-      expect(leaseLine(w, truck)).toBe(`Leased: the lessor keeps 25% · this week's minimum 0 of ${min} paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, ${closes}`);
-      expect(satRentLine(w, truck)).toBe(`This week's lease minimum: 0 of ${min} paid · the lessor's 25% of each load pays it · the rest comes out of cash when the week closes, ${closes}.`);
+      expect(leaseLine(w, truck)).toBe(`Leased: the lessor keeps 25% · this week's minimum 0 of ${min} paid · the lessor's 25% of each load goes toward it · the rest comes out of cash when the week closes, ${closes}`);
+      expect(satRentLine(w, truck)).toBe(`This week's lease minimum: 0 of ${min} paid · the lessor's 25% of each load goes toward it · the rest comes out of cash when the week closes, ${closes}.`);
       // Part paid: the sheet's "N still unpaid" is the card's minimum less its paid, as shown. Page batch P22, item 3: the
       // unpaid from the ledger's cents (318.50 less 166.40 is 152.10: 152), the paid the minimum less it (167).
       truck.leaseShareWeekFd = 166.4;
-      expect(leaseLine(w, truck)).toContain(`this week's minimum ${fdFull(m - 152)} of ${min} paid · the lessor's 25% of each load pays it`);
+      expect(leaseLine(w, truck)).toContain(`this week's minimum ${fdFull(m - 152)} of ${min} paid · the lessor's 25% of each load goes toward it`);
       const l = loadFrom(g, truck, truck.hub, { bookNow: 3, ceiling: 4 });
       expect(creditWhole(w, truck, l)).toBe(152);
-      expect(rentCreditLine(w, truck, l)).toContain("152 still unpaid");
+      expect(rentCreditLine(w, truck, l)).toContain("You owe 152 of that anyway");
       // The sheet's cash takes that same whole figure off (at most the lessor's share of the load): a cent more paid moves neither.
       const row = rowOf(g, c, truck, l);
       const cash = sheetCashOf(w, c, truck, row)!.cash;
@@ -253,8 +253,8 @@ describe("3: the lease line says how the minimum gets paid", () => {
       truck.leaseShareWeekFd = 0;
       w.cfg = { ...w.cfg, costs: { ...w.cfg.costs, npcLeaseShareOfGross: 0.3 } };
       expect(leaseLine(w, truck)).toContain("the lessor keeps 30% · this week's minimum 0 of");
-      expect(leaseLine(w, truck)).toContain("· the lessor's 30% of each load pays it ·");
-      expect(satRentLine(w, truck)).toContain("· the lessor's 30% of each load pays it ·");
+      expect(leaseLine(w, truck)).toContain("· the lessor's 30% of each load goes toward it ·");
+      expect(satRentLine(w, truck)).toContain("· the lessor's 30% of each load goes toward it ·");
       w.cfg = { ...w.cfg, costs: { ...w.cfg.costs, npcLeaseShareOfGross: 0.25 } };
     });
   }, 120_000);
@@ -268,16 +268,16 @@ describe("3: the lease line says how the minimum gets paid", () => {
     await withGame(g, () => {
       truck.leaseShareWeekFd = 0;
       const min = Math.round(Number(leaseLine(w, truck)!.match(/0 of ([\d,]+) paid/)![1]!.replace(/,/g, "")));
-      const due = `The week's ${fdFull(min)} unpaid lease minimum is due ${weekClosesAt(w)}.`;
+      const due = `The ${fdFull(min)} still owed on the lease minimum is due ${weekClosesAt(w)}.`;
       // Days off long enough to pass the close (it is at most 7 days off): idle row and after this run.
       const idle = homeTap(w, c, truck, "days", 8);
       // Page batch P16, item 8: the row in the button's words.
-      expect(idle.ask).toMatch(/^Run it home for 8 days off\? .* mi empty · .*\. The week's [\d,]+ unpaid lease minimum is due /);
+      expect(idle.ask).toMatch(/^Run it home for 8 days off\? .* mi empty · .*\. The [\d,]+ still owed on the lease minimum is due /);
       expect(idle.ask.endsWith(due)).toBe(true);
       const after = afterHomeTap(w, c, truck, "days", 8);
       expect(after.ask).toMatch(/^Head home after this (load|run) for 8 days off\? /);
       // Page batch P20, item 8: where calling off is on (labor.homeRun.callOff), the row says it can be, until the days off start.
-      expect(after.ask).toContain(`. ${due} ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off."}`);
+      expect(after.ask).toContain(`. ${due} ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "You can't call it off later."}`);
       // The minute the days off end, against the close: before it, nothing.
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(due);
       expect(homeMinimumDue(w, truck, weekCloseT(w))).toBeNull();
@@ -289,7 +289,7 @@ describe("3: the lease line says how the minimum gets paid", () => {
       // Part paid: the card's minimum less its paid. Page batch P22, item 3: the unpaid from the ledger's cents (318.50 less
       // 100.40 is 218.10: 218).
       truck.leaseShareWeekFd = 100.4;
-      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's 218 unpaid lease minimum is due ${weekClosesAt(w)}.`);
+      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The 218 still owed on the lease minimum is due ${weekClosesAt(w)}.`);
       // The truck's own: nothing.
       truck.lease = "owned";
       expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBeNull();
@@ -347,7 +347,7 @@ describe("4: the chip names two costs; Money counts the idle fuel", () => {
     expect(PENDING.moneyIdleFuel).toBe("Fuel while idle or resting");
     expect(PENDING.moneyIdleFuelValue("32")).toBe("32 FD so far");
     // Page batch P16, item 9: on the driver's days off too.
-    expect(PENDING.moneyIdleFuelNote).toBe("Charged at each day's end for a truck that stands idle with a driver on it, on the driver's days off too, and at each night's rest on the road.");
+    expect(PENDING.moneyIdleFuelNote).toBe("You pay this at the end of each day for a truck that sits idle with a driver on it, even on the driver's days off, and for each night's rest on the road.");
     // A night's rest on the road posts to the same sink on its own ref: the week's figure counts it too.
     w.t = week * 7 * w.cfg.time.gameMinutesPerDay + 120;
     const before = idleFuelWeek(w, c);
@@ -389,13 +389,13 @@ describe("6: the after-this-run rows", () => {
       expect(run.cash).toBe(idle.cash);
       expect(run.mi).toBe(fdFull(emptyRunCost(w, there, l.dest, c.homeHub).mi));
       const x = afterHomeTap(w, c, truck, "work", homeDaysOf(w, c));
-      expect(x.ask).toBe(`Run it home after this ${truck.loadId !== null ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead: from ${job.end} about ${job.mi} mi, about ${idle.fd} FD from cash. Once set, it can't be called off.`);
+      expect(x.ask).toBe(`Run it home after this ${truck.loadId !== null ? "load" : "run"}, then keep working? It runs home empty once a job ends with no load booked ahead: from ${job.end} about ${job.mi} mi, about ${idle.fd} FD from cash. You can't call it off later.`);
       const days = homeDaysOf(w, c);
-      expect(afterHomeTap(w, c, truck, "days", days).ask.endsWith(`. ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off."}`)).toBe(true);
+      expect(afterHomeTap(w, c, truck, "days", days).ask.endsWith(`. ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "You can't call it off later."}`)).toBe(true);
       expect(afterHomeTap(w, c, truck, "days", days).ask).not.toContain("You can't call it off");
     });
-    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD from cash. Once set, it can't be called off.");
-    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", false)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD. Once set, it can't be called off.");
+    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", true)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD from cash. You can't call it off later.");
+    expect(PENDING.afterHomeConfirm("Ravenna", "145", "130", false)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Ravenna about 145 mi, about 130 FD. You can't call it off later.");
   }, 120_000);
 });
 
@@ -483,7 +483,7 @@ describe("10: the log's words for a round with no bid", () => {
         logNoBid(w, c, truck, { cause: "nothing", loads: 0 }, { reachMi: reachLimit(w, c, truck)!.currentMi });
         const line = didLines(w, c)[0]!;
         if (emptyMi === 0) {
-          expect(line).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul starts where the truck stands (empty miles 0).`);
+          expect(line).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul starts at the truck's location (empty miles 0).`);
         } else if (idleH === 0) {
           expect(lim).toBe(180);
           expect(line).toBe(`${whenAt(w, w.t)} · Truck ${no}: no bid. No load it can haul within 180 mi empty.`);
@@ -508,9 +508,9 @@ describe("11: Return lease says when it opens", () => {
     const today = dayOf(w.t, w.cfg);
     truck.lease = "lessor";
     truck.leasedDay = today;
-    expect(returnLeaseOpens(w, truck)).toBe(`Return lease opens ${weekdayDate(today + term)} (a lease runs at least ${term} days).`);
+    expect(returnLeaseOpens(w, truck)).toBe(`You can return this lease from ${weekdayDate(today + term)}. It runs at least ${term} days.`);
     truck.leasedDay = today - term + 1;
-    expect(returnLeaseOpens(w, truck)).toBe(`Return lease opens ${weekdayDate(today + 1)} (a lease runs at least ${term} days).`);
+    expect(returnLeaseOpens(w, truck)).toBe(`You can return this lease from ${weekdayDate(today + 1)}. It runs at least ${term} days.`);
     truck.leasedDay = today - term;
     expect(returnLeaseOpens(w, truck)).toBeNull();
     truck.leasedDay = today - term - 3;
@@ -520,7 +520,7 @@ describe("11: Return lease says when it opens", () => {
     expect(returnLeaseOpens(w, truck)).toBeNull();
     truck.lease = "npc";
     expect(returnLeaseOpens(w, truck)).toBeNull();
-    expect(PENDING.returnLeaseOpens("Thu Feb 8", 28)).toBe("Return lease opens Thu Feb 8 (a lease runs at least 28 days).");
+    expect(PENDING.returnLeaseOpens("Thu Feb 8", 28)).toBe("You can return this lease from Thu Feb 8. It runs at least 28 days.");
     const fleet = src("ui", "panels", "Fleet.tsx");
     expect(fleet).toContain('{t.lease === "lessor" && returnLeaseOpens(w, t) !== null ? (');
     expect(fleet).toContain('<span class="muted small returnopens">{returnLeaseOpens(w, t)}</span>');

@@ -76,7 +76,7 @@ describe("the notice, the card and the sheet", () => {
       draw(root, h(FeeCard, null));
       await settle();
       const t = root.textContent;
-      expect(t).toContain("Your first weekly fee comes");
+      expect(t).toContain("Your first weekly fee is due");
       expect(t).toContain(usdc(x.w.cfg.token.fees.weekUsd));
       expect(byKey(root, "fees.card").length).toBe(1);
     });
@@ -177,7 +177,7 @@ describe("the notice, the card and the sheet", () => {
       draw(root, h(FeeNotice, null));
       await settle();
       expect(root.textContent).toContain(usdc(v.comeback!.usd));
-      expect(root.textContent).toContain("at the soonest");
+      expect(root.textContent).toContain("at the earliest");
       expect(byKey(root, "fees.comeBack").length).toBe(0);
       S.tab = "money";
       openFees();
@@ -230,7 +230,7 @@ describe("the notice, the card and the sheet", () => {
       cashTo(x, 0);
       x.g.stepHour();
       watchFees(x.g);
-      expect(lines()[0]).toContain("falls due in");
+      expect(lines()[0]).toContain("is due in");
       expect(doc.title.startsWith("(!) ")).toBe(true);
       const n = feed(x.g).ticker.length;
       for (let i = 0; i < 3; i++) {

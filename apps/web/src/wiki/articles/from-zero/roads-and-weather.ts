@@ -41,17 +41,17 @@ export default (cfg: EconomyConfig) => {
       h2("The kinds of road"),
       list([
         `<b>Interstates</b> carry most long-haul freight. Trucks cruise near the speed limit, which varies by state, and many fleets set their trucks' top speed a little lower to save fuel.`,
-        `<b>Two-lane highways</b>: a ${term("two-lane-highway")} has one lane each way, oncoming traffic a few feet away, towns, intersections and farm equipment. Slower, and more dangerous per mile.`,
-        `<b>Toll roads</b>: a ${term("toll")} road charges by the trip or the mile, and trucks pay several times what cars do, by their axles. The ${term("turnpike", "turnpikes")} of the East and Midwest are the classic examples.`,
+        `<b>Two-lane highways</b>: a ${term("two-lane-highway")} has one lane each way, oncoming traffic a few feet away, towns, intersections and farm equipment. These roads are slower, and more dangerous per mile.`,
+        `<b>Toll roads</b>: a ${term("toll")} road charges by the trip or the mile, and trucks pay several times what cars do, based on how many axles they have. The ${term("turnpike", "turnpikes")} of the East and Midwest are the classic examples.`,
       ]),
-      p(`Routing a truck is a trade between them: the toll road may be quicker, the free road cheaper, the short road slower. Big trucks also have roads they can't use at all, such as low bridges, parkways and weight-limited routes, which is why truckers use truck-specific maps.`),
+      p(`Routing a truck is a trade-off between them: the toll road may be quicker, the free road cheaper, the short road slower. Big trucks also have roads they can't use at all, such as low bridges, parkways and weight-limited routes, which is why truckers use truck-specific maps.`),
       h2("Hills"),
       p(`A loaded truck slows on a long climb, sometimes to a crawl in the right lane, and burns far more fuel doing it. Coming down is the dangerous part: brakes overheat on a long ${term("grade")}, so drivers gear down and use engine braking, and mountain highways have runaway-truck ramps for the times that fails. Mountain miles also wear the truck harder.`),
       h2("Weather"),
-      p(`Snow and ice are the big ones. Northern routes slow down or close in winter storms, and crashes rise with them. Mountain states post ${term("chain-law", "chain laws")}: when the snow comes, trucks must carry or fit tire chains to use the pass, and sometimes a pass simply closes for hours. Wind matters too: an empty trailer is a big sail, and high-wind warnings keep light trucks off exposed roads.`),
+      p(`Snow and ice are the big ones. Northern routes slow down or close in winter storms, and crashes rise with them. Mountain states post ${term("chain-law", "chain laws")}: when the snow comes, trucks must carry tire chains or put them on to use the pass, and sometimes a pass simply closes for hours. Wind matters too: an empty trailer is a big sail, and high-wind warnings keep light trucks off exposed roads.`),
       julia(`The first time I chained up on a mountain pass it took me forty minutes and most of my vocabulary. By the tenth time it took ten, and I'd kept the vocabulary.`),
       h2("How LANES does it"),
-      p(`Every lane in LANES runs on the real road network: the interstates and the US highways, drawn on the map. Each route is the best way between its two ends once time and tolls are both counted (below), trucks move along the road as you watch, and weigh stations sit on the roads a route actually takes.`),
+      p(`Every lane in LANES runs on the real road network: the interstates and the US highways, drawn on the map. Each route is the best way between its two ends once you count both time and tolls (more on that below). You can watch your trucks move along the road, and they pass the weigh stations that are actually on their route.`),
       table(
         ["", "Speed", "Crash odds"],
         [
@@ -61,19 +61,19 @@ export default (cfg: EconomyConfig) => {
         ],
       ),
       h3("Tolls"),
-      p(`Toll roads, such as the Pennsylvania and New Jersey Turnpikes, the Ohio and Indiana toll roads, Florida's Turnpike, the Kansas and Oklahoma turnpikes and the New York Thruway, charge a truck by the mile at their real rates. Routing weighs a toll against the time it saves, valuing a truck's hour at ${fd(r.routing.timeValueFdPerHour)}, so a free road wins when it's nearly as quick. Tolls are paid as the miles are driven, every load on the board shows them, and your break-even counts them.${r.tollsInRates ? " Shippers pay toll routes a little more, the way they pay a fuel surcharge." : ""}`),
+      p(`Toll roads, such as the Pennsylvania and New Jersey Turnpikes, the Ohio and Indiana toll roads, Florida's Turnpike, the Kansas and Oklahoma turnpikes and the New York Thruway, charge a truck by the mile at their real rates. Routing weighs a toll against the time it saves, counting an hour of a truck's time as worth ${fd(r.routing.timeValueFdPerHour)}, so a free road wins when it's nearly as quick. You pay tolls as the truck drives the miles. Every load on the board shows them, and your break-even counts them.${r.tollsInRates ? " Shippers pay toll routes a little more, the way they pay a fuel surcharge." : ""}`),
       ...(tr.enabled
         ? [
             h3("Terrain"),
             list([
-              `Every route knows its climb from real elevation. Climbing burns about ${gal(tr.fuelGalPerClimbM * 1000, 0)} of extra diesel for every thousand meters up${ops.enabled ? `, ×${num(ops.loadedClimbMult, 1)} with a loaded trailer and ×${num(ops.emptyClimbMult, 1)} empty` : ""}${tr.inRates ? ", and shippers pay for it in the rate, like tolls" : ""}.`,
+              `The game knows how much every route climbs, from real elevation data. Climbing burns about ${gal(tr.fuelGalPerClimbM * 1000, 0)} of extra diesel for every thousand meters up${ops.enabled ? `, ×${num(ops.loadedClimbMult, 1)} with a loaded trailer and ×${num(ops.emptyClimbMult, 1)} empty` : ""}${tr.inRates ? ", and shippers pay for it in the rate, like tolls" : ""}.`,
               `Grades steeper than ${pct(tr.mountainGrade)} slow a truck to ${mph(tr.mountainMph)} and raise its odds of a breakdown and a crash.`,
-              `In winter, a route over a pass above ${num(tr.passElevM)} meters can be closed by a chain law for ${tr.closureHours[0]}–${tr.closureHours[1]} hours before the truck may go on.`,
+              `In winter, a route over a pass above ${num(tr.passElevM)} meters can be closed by a chain law for ${tr.closureHours[0]}–${tr.closureHours[1]} hours before the truck can go on.`,
             ]),
           ]
         : []),
       h3("Winter"),
-      p(`From ${winterWords}, crash odds climb with latitude north of ${r.winter.fromLat}°: by up to ${pct(r.winter.gain.interstate)} on interstates and ${pct(r.winter.gain.highway)} on two-lane highways at ${r.winter.toLat}°, the Canadian border. A Minneapolis run in January is not a Houston run in June.`),
+      p(`From ${winterWords}, crash odds go up the farther north you get past ${r.winter.fromLat}° latitude. At ${r.winter.toLat}°, the Canadian border, they're up to ${pct(r.winter.gain.interstate)} higher on interstates and ${pct(r.winter.gain.highway)} higher on two-lane highways. A Minneapolis run in January is not a Houston run in June.`),
       bars(
         [
           { label: "Interstate, south", value: 1, tone: "plain", text: "×1" },
@@ -81,21 +81,21 @@ export default (cfg: EconomyConfig) => {
           { label: "Two-lane, south", value: r.crashHighwayMult, tone: "warn", text: `×${num(r.crashHighwayMult, 2)}` },
           { label: "Two-lane, border, winter", value: r.crashHighwayMult * (1 + r.winter.gain.highway), tone: "bad", text: `×${num(r.crashHighwayMult * (1 + r.winter.gain.highway), 2)}` },
         ],
-        { caption: "The road's own share of a truck's crash odds, before the driver, the truck and the hours." },
+        { caption: "What the road alone does to a truck's crash odds, before you count the driver, the truck and the hours." },
       ),
       example({
         title: `A ${mi(runMi)} run with a two-lane stretch and a climb`,
         lines: [
           { say: `All interstate: ${mi(runMi)} at ${mph(fast)}`, fig: hours(allInterstateH, 1) },
           { say: `With ${mi(twoLaneMi)} of it on two-lane at ${mph(slow)}`, fig: hours(mixedH, 1) },
-          ...(tr.enabled ? [{ say: `A climb of ${num(climbM)} meters on the way, loaded: ${gal(climbGal, 1)} more diesel at ${fd(cfg.fuel.baseFd, 2)} a gallon`, fig: fd(climbFd), op: "+" as const }] : []),
-          { say: `The road's crash odds on the mixed route, against all interstate`, fig: `×${num(crashMix, 2)}` },
+          ...(tr.enabled ? [{ say: `A climb of ${num(climbM)} meters on the way, loaded: ${gal(climbGal, 1)} more diesel at ${fd(cfg.fuel.baseFd, 2)} per gallon`, fig: fd(climbFd), op: "+" as const }] : []),
+          { say: `The road's crash odds on the mixed route, compared with all interstate`, fig: `×${num(crashMix, 2)}` },
         ],
-        note: `Grades, tolls, winter and the driver's own speed come on top. The load's delivery window is worked out from its route's own driving time, so a slower route gets more time to deliver.`,
+        note: `Grades, tolls, winter and the driver's own speed come on top. A load's delivery window is based on how long its route takes to drive, so a slower route gets more time to deliver.`,
       }),
       h2("What it means for your decisions"),
       list([
-        `<b>Read the route, not the miles.</b> Two loads of the same length can take hours apart and pay alike.`,
+        `<b>Read the route, not the miles.</b> Two loads of the same length can pay the same, yet one can take hours longer than the other.`,
         `<b>Two-lane and winter add up.</b> The riskiest miles are northern two-lanes in winter; a crash costs far more than the hours saved.`,
         `<b>Tolls are in your break-even already.</b> A toll route still pays if the rate covers it, and shippers pay a little more for those lanes.`,
       ]),

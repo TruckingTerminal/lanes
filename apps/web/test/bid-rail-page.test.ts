@@ -184,7 +184,7 @@ describe("how often a rate would have won", () => {
     expect(BIDRAIL.odds(8, 10, "Louisville")).toBe("At this rate you'd have won about 8 in 10 loads out of Louisville this week.");
     expect(BIDRAIL.odds(1, 200, "Louisville")).toBe("At this rate you'd have won hardly any load out of Louisville this week.");
     expect(BIDRAIL.odds(199, 200, "Louisville")).toBe("At this rate you'd have won nearly every load out of Louisville this week.");
-    expect(BIDRAIL.oddsFew).toBe("Too few loads here yet to say how often this rate wins.");
+    expect(BIDRAIL.oddsFew).toBe("Not enough loads here yet to say how often this rate wins.");
   });
 });
 
@@ -241,7 +241,7 @@ describe("the round's results", () => {
       const vs = profitOver(g.w, truck, r.l.bookNow + 0.1, r.be, r.l.miles, r.l) - profitOver(g.w, truck, r.l.bookNow, r.be, r.l.miles, r.l);
       expect(vs).toBeGreaterThan(0);
       expect(src("main.tsx")).toContain("profitOver(w, w.trucks[e.truckId - 1], e.rate, mine.be, load.miles, load) - profitOver(w, w.trucks[e.truckId - 1], load.bookNow, mine.be, load.miles, load)");
-      expect(BIDRAIL.wonVsBook("132", true)).toBe("132 FD more than Book now was.");
+      expect(BIDRAIL.wonVsBook("132", true)).toBe("You make 132 FD more than at Book now.");
       expect(BIDRAIL.yours(4.1, 3.95, 2.67)).toBe("Your bid 4.10, 0.15 over that · your break-even 2.67");
       expect(BIDRAIL.yours(3.9, 3.95, 2.67)).toBe("Your bid 3.90 · your break-even 2.67");
     });

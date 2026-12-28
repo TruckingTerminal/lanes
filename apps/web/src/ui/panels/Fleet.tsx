@@ -514,7 +514,7 @@ function TiredAlerts(): JSX.Element {
         return (
           <Card key={t.id} alert need={`tired:${t.id}`} title={`${d.owner ? "You have" : `${d.name} has`} been out ${plural(d.awayDays, "day")}${d.fatigue >= f.tiredAt ? ` and ${d.owner ? "are" : "is"} tired (${pct(d.fatigue)})` : ""}`}>
             <p>
-              {TRUCK.tired} {f.resetDays} days off at home reset it; every day sitting idle away from home costs {GAME_CONFIG.labor.driver.perDiemFd} FD per diem.
+              {TRUCK.tired} {f.resetDays} days off at home will take care of it. Every day spent idle away from home costs you {GAME_CONFIG.labor.driver.perDiemFd} FD in per diem, the daily allowance for being on the road.
             </p>
             {d.wantsHome ? (
               <p class="muted">{homeTimeLine(w, ownerOf(t), t)}</p>
@@ -541,9 +541,9 @@ function TiredAlerts(): JSX.Element {
 const RULE_HOME = `${DISPATCHER.homeAfter} … days`;
 const HOME_RULE = {
   // Page batch P10, item 5: the rule by the name the dispatcher's form gives it (DISPATCHER.homeAfter), as the guide does.
-  soon: (days: number) => `Send it home when it's next idle. At ${days} days out the "${RULE_HOME}" rule turns it for home: homeward loads only, then empty once it's close or none come.`,
-  on: (days: number) => `It's past the "${RULE_HOME}" rule's ${days} days, so it's working its way home: homeward loads only, then empty once it's close or none come.`,
-  none: `No "${RULE_HOME}" rule is set: send it home when it's next idle.`,
+  soon: (days: number) => `Send it home the next time it's idle. After ${days} days out, the "${RULE_HOME}" rule only lets it take loads headed home. Once it's close or none come up, it runs home empty.`,
+  on: (days: number) => `It's past the ${days} days in the "${RULE_HOME}" rule, so it takes only loads headed home. Once it's close or none come up, it runs home empty.`,
+  none: `There's no "${RULE_HOME}" rule set. Send it home the next time it's idle.`,
 };
 
 /** What the home-time rule does for a driver out on a moving truck (QA item 8: the card promised it brought them home at n days). */
@@ -620,7 +620,7 @@ function IdleAlerts(): JSX.Element {
             {limits ? null : (
               <p>
                 {d.why} It has sat out {plural(t.idleRounds, "bidding round")}
-                {t.lease === "owned" ? ` and pays ${w.cfg.costs.idleFeePerDay} FD a day idle after ${w.cfg.costs.idleFeeAfterDays}` : ""}.
+                {t.lease === "owned" ? `, and it costs you ${w.cfg.costs.idleFeePerDay} FD a day once it has been idle for ${w.cfg.costs.idleFeeAfterDays} days` : ""}.
               </p>
             )}
             {limits ? <NoticeLine t={t} place="idle" /> : null}
@@ -835,7 +835,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
           {/* labor.turnWhileEmpty: Send to also turns a truck running empty, from where it is. */}
           {(t.status === "idle" && !resting(w, t)) || (t.status === "repositioning" && w.cfg.labor.turnWhileEmpty) ? <SendEmpty t={t} nearby={nearby} /> : null}
           {mine && t.status === "idle" && cond <= w.cfg.wear.rebuildMaxCondition && rebuildable(w.cfg, t) ? (
-            <Btn act="rebuild_truck" help="truck.rebuild" onClick={(ev) => confirmAct({ verb: "Rebuild", item: `truck ${truckNo(t.id)}`, costFd: rebuildCost(w.cfg, t), ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Truck is in the shop for two days", "truck:rebuild") }, ev)}>Rebuild · {fd(rebuildCost(w.cfg, t))} FD</Btn>
+            <Btn act="rebuild_truck" help="truck.rebuild" onClick={(ev) => confirmAct({ verb: "Rebuild", item: `truck ${truckNo(t.id)}`, costFd: rebuildCost(w.cfg, t), ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Your truck is in the shop for two days", "truck:rebuild") }, ev)}>Rebuild · {fd(rebuildCost(w.cfg, t))} FD</Btn>
           ) : null}
           {mine && t.status === "idle" ? <Btn act="park_truck" help="truck.park" onClick={() => act({ type: "park_truck", truckId: t.id }, "Truck parked", "truck:park")}>Park</Btn> : null}
           {t.status === "parked" ? <Btn act="unpark_truck" help="truck.unpark" onClick={() => act({ type: "unpark_truck", truckId: t.id }, "Truck back on the road")}>Back on the road</Btn> : null}
@@ -856,7 +856,7 @@ function TruckCard({ t, many }: { t: Truck; many: boolean }): JSX.Element {
                       confirmAct({ verb: "Sell", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...sellLines(w, t, truckNo(t.id), value, 0.6, 0.05, plan.loanFloorFd), go: `Sell · ${fdFull(value)} FD`, run: () => {
                           // The crew it had, for off sale to seat back (QA fail 3).
                           S.listedCrew.set(t.id, [t.driverId, t.coDriverId].filter((id) => id > 0));
-                          act({ type: "list_truck", truckId: t.id, askFd: value, floorFd: plan.floorFd, stepFd: value * 0.05 }, plan.loanFloorFd > 0 ? PENDING.sellListed(fd(value), path.weeks > 0 ? fd(path.lowFd) : null) : `Listed at ${fd(value)} FD; the price drops 5% a week until it sells`);
+                          act({ type: "list_truck", truckId: t.id, askFd: value, floorFd: plan.floorFd, stepFd: value * 0.05 }, plan.loanFloorFd > 0 ? PENDING.sellListed(fd(value), path.weeks > 0 ? fd(path.lowFd) : null) : `Listed at ${fd(value)} FD. The price drops 5% a week until it sells.`);
                         } }, ev);
                     }}
                   >

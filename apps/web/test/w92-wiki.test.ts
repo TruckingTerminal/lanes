@@ -67,7 +67,7 @@ describe("W92: the map opens city by city", () => {
     expect(t).toContain(CLOSED.shut);
     expect(t).toContain(CLOSED.option(openingOrder(LIVE)[0]!.name));
     expect(t).toContain("the average over those days is over the line");
-    expect(t).toContain("A truck new to its company counts nothing until its first load in hand.");
+    expect(t).toContain("A truck that's new to its company doesn't count until it has its first load in hand.");
     expect(t).toContain("an interstate site nearer to it than to any other city");
   });
 
@@ -86,12 +86,12 @@ describe("W92: the map opens city by city", () => {
     const t = text(LIVE, "the-map-opens-city-by-city");
     const test = mapTrucksPerHub(LIVE).test!;
     expect(ho.standIns / om.start.length).toBe(test); // at the line, not over it
-    expect(t).toContain(`That's at the test world's line of ${test} a city, not over it`);
-    expect(t).toContain("In practice the first city waits for the first month's arrivals.");
+    expect(t).toContain(`The test world's line is ${test} a city, and the average over the last ${om.windowDays} days has to be over it, not just at it.`);
+    expect(t).toContain("In practice, the first city doesn't open until the first month's new stand-ins arrive.");
     expect(t).not.toContain("against more than");
     const months = Math.max(test / ho.standInsPerMonth, om.windowDays / LIVE.time.daysPerMonth);
     expect(months).toBe(1.5);
-    expect(t).toContain(`from their arrivals alone the map can open at best about one city every ${months} game months, until they reach their cap of ${ho.standInsCap}`);
+    expect(t).toContain(`With only the stand-ins, the map can open about one city every ${months} game months at best, until they reach their cap of ${ho.standInsCap}`);
   });
 
   it("live: the order table is every closed city once, in the order the engine opens them", () => {
@@ -149,24 +149,24 @@ describe("W92: a world of players", () => {
     const ho = LIVE.population.humansOnly;
     expect(ho.enabled).toBe(true);
     const t = text(LIVE, "a-world-of-players");
-    expect(t).toContain("The shared world holds only people's companies.");
+    expect(t).toContain("The shared world has only players' companies in it.");
     const homes = LIVE.freight.openMap.start.filter((id) => hubs.find((h) => h.id === id)!.isStarter).length;
-    expect(t).toContain(`At the opening: ${ho.standIns}, their homes taken in turn among the ${homes} starter cities open on the first day, ${ho.standIns / homes} to each.`);
-    expect(t).toContain(`${ho.standInsPerMonth} more arrive as the month begins, every ${LIVE.time.daysPerMonth} days, but never more than it takes to bring them to ${ho.standInsCap} with a truck.`);
+    expect(t).toContain(`At the opening: ${ho.standIns} stand-ins. Their homes are spread across the ${homes} starter cities that are open on the first day, ${ho.standIns / homes} in each.`);
+    expect(t).toContain(`up to ${ho.standInsPerMonth} more arrive at the start of the month, every ${LIVE.time.daysPerMonth} days, but never more than it takes to bring the total to ${ho.standInsCap} with a truck.`);
     expect(t).toContain(`a starting grant of ${LIVE.company.startingGrantFd.toLocaleString("en-US")} FD`);
     expect(ho.standInTrailers).toBe("mix");
-    expect(t).toContain("takes the one furthest behind");
-    expect(t).toContain("Two differences shape its work:");
+    expect(t).toContain("takes the one with the biggest shortage of trucks");
+    expect(t).toContain("Two things are different:");
     const ow = LIVE.labor.owner;
-    expect(t).toContain(`starts at a skill of ${Math.round(ow.humanSkill * 100)}%. A stand-in's owner is drawn anywhere from ${Math.round(ow.botSkill[0] * 100)}% to ${Math.round(ow.botSkill[1] * 100)}%, so on average its desk starts out a better hand than a newcomer's.`);
-    expect(t).toContain(`toward the same top of ${Math.round(ow.potential * 100)}%`);
+    expect(t).toContain(`starts with a dispatching skill of ${Math.round(ow.humanSkill * 100)}%. A stand-in's owner starts anywhere from ${Math.round(ow.botSkill[0] * 100)}% to ${Math.round(ow.botSkill[1] * 100)}%, so on average it starts out better than a new player.`);
+    expect(t).toContain(`you both top out at ${Math.round(ow.potential * 100)}%`);
     expect(page(LIVE, "a-world-of-players").article.body).toContain("you-vs-your-dispatcher");
-    expect(t).toContain("Its dispatcher isn't held to the owner's limits yours works inside");
-    expect(t).toContain("only the cash floor and the backhaul rule, below, apply to it");
+    expect(t).toContain("Its dispatcher doesn't have to follow the owner's limits that yours does");
+    expect(t).toContain("only the cash floor and the backhaul rule apply to it, and they're explained below");
     expect(t).toContain("On the cash floor.");
     expect(t).toContain("The way out of a slow town.");
     expect(t).toContain(`at least ${LIVE.insolvency.restartAfterDays} days have passed since the wind-up began`);
-    expect(t).toContain("takes the lessor's lease again");
+    expect(t).toContain("leases from the lessor again");
   });
 
   it("live: the freight follows the trucks, with the dial off", () => {
@@ -178,9 +178,9 @@ describe("W92: a world of players", () => {
     expect([ft.perTruckDay, ft.minLoadsDay, ...ft.band.map(upTo4)]).toEqual([0.8, 20, "0.3667", "0.8333"]);
     expect(t).toContain("The population dial is switched off in this world");
     expect(t).toContain(`The aim: ${ft.perTruckDay} loads a day for each truck counted`);
-    expect(t).toContain(`the aim a truck a day is held between ${upTo4(ft.band[0])} and ${upTo4(ft.band[1])} loads`);
+    expect(t).toContain(`the aim always stays between ${upTo4(ft.band[0])} and ${upTo4(ft.band[1])} loads a day for each truck`);
     expect(t).toContain(`Once the world is past the floor of ${ft.minLoadsDay} loads a day, its truck also adds about ${ft.perTruckDay} loads a day`);
-    expect(t).toContain("under the floor it adds competition and no freight");
+    expect(t).toContain("Under the floor, the new truck adds competition but no freight.");
     // The bars' figures, short enough for a phone: "N a day", the floor's marked.
     const svg = page(LIVE, "a-world-of-players").article.body;
     expect(svg).toContain(`${ft.minLoadsDay} a day, the floor`);
@@ -197,8 +197,8 @@ describe("W92: a world of players", () => {
     expect(GAME_RUN.freight.followTrucks.enabled).toBe(false);
     const t = text(GAME_RUN, "a-world-of-players");
     expect(t).toContain("The game runs companies of its own in this world");
-    expect(t).toContain("A world of people's companies is written into the game's rules and switched off here.");
-    expect(t).toContain("The rules hold a switch for freight that follows the trucks, off here");
+    expect(t).toContain("The game's rules also allow a world with only players' companies, but that's switched off here.");
+    expect(t).toContain("The rules also have a switch that makes freight follow the trucks, but it's off here.");
     expect(t).not.toContain("At the opening:");
     expect(t).not.toContain("The aim:");
   });

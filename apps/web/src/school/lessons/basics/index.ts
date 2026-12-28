@@ -13,6 +13,6 @@ import { WHAT_A_LOAD_IS } from "./what-a-load-is.js";
 export const BASICS = course({
   id: "basics",
   title: "Your first load",
-  blurb: "What a load is, how to read one, and how to book it, follow it, get paid and find the next.",
+  blurb: "What a load is, how to read one, and how to book it, follow it, get paid and find the next one.",
   lessons: [WHAT_A_LOAD_IS, THE_SCREEN, HOME, LOAD_CARD, FIRST_BID, BOOK_NOW, ON_THE_ROAD, PAYDAY, THE_RELOAD],
 });

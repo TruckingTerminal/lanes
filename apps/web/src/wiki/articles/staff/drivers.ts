@@ -64,7 +64,7 @@ export default (cfg: EconomyConfig) => {
     summary: "Who drives your trucks: what a driver's skill changes, what drivers cost, how they learn, and what makes them stay or go.",
     level: "game",
     body: [
-      p(`Every truck needs someone behind the wheel. At first that's you. As the company grows you hire drivers, and they turn out to matter more than almost anything else you buy: a good one saves fuel, spares the truck and keeps it out of ditches; a poor one does the opposite.`),
+      p(`Every truck needs someone behind the wheel. At first that's you. As the company grows you hire drivers, and they matter more than almost anything else you spend money on. A good one saves fuel, goes easy on the truck and keeps it out of the ditch. A bad one does the opposite.`),
       fromZero(
         [
           p(`In North America most long-haul truck drivers are paid by the mile, so a driver earns when the truck moves. Experienced drivers with clean records cost more and are worth it: insurers, shippers and the truck itself all notice the difference.`),
@@ -76,13 +76,13 @@ export default (cfg: EconomyConfig) => {
       h2("Skill"),
       p(`Each driver has a skill from 0 to 100%, shown as one to five stars. Skill changes how a truck runs:`),
       table(
-        ["Stars", "Market pay", "Miles a gallon", "Upkeep and breakdowns", "Speed", "Crash odds"],
+        ["Stars", "Market pay", "Miles per gallon", "Upkeep and breakdowns", "Speed", "Crash odds"],
         rows,
-        `At the middle of each star band, with the wage index at 1. Against an average driver.`,
+        `These figures are for the middle of each star band, with the wage index at 1, compared with an average driver.`,
       ),
       p(`The crash odds are the biggest difference: the best drivers crash at a fraction of a rookie's rate (${link("crashes")}). Fewer crashes also mean a cleaner safety record (${link("safety-record")}).`),
       h3("Learning"),
-      p(`Drivers get better by driving. Every mile closes a little of the gap between a driver's skill and their ${term("potential")}, the best they'll ever be: about ${pct(1 - Math.exp(-100_000 / d.learnMiles), 0)} of the gap every ${mi(100_000)}, so the gains shrink as the gap narrows. Potential is fixed: the miles bring the skill toward it, never past it.`),
+      p(`Drivers get better by driving. Every mile closes a little of the gap between a driver's skill and their ${term("potential")}, the best they'll ever be. That works out to about ${pct(1 - Math.exp(-100_000 / d.learnMiles), 0)} of the gap every ${mi(100_000)}, so the gains get smaller as the gap narrows. Potential never changes. Miles bring a driver's skill closer to it, but never past it.`),
       example({
         title: `A rookie's first year`,
         lines: [
@@ -90,64 +90,64 @@ export default (cfg: EconomyConfig) => {
           { say: `Potential`, fig: pct(rookie.potential) },
           { say: `After 52 weeks of ${mi(weekMi)}`, fig: `${pct(afterYear)} · ${"★".repeat(star(afterYear))}` },
         ],
-        note: `A rookie with high potential is a bet: cheap now, good later, if they stay. Most of the gain comes in the first years.`,
+        note: `A rookie with high potential is a bet. They're cheap now, and they'll be good later if they stay. Most of the gain comes in the first few years.`,
       }),
 
       h2("Pay"),
-      p(`Drivers are paid by the mile they drive, loaded or empty. What a driver asks follows the market:`),
+      p(`Drivers are paid by the mile they drive, loaded or empty. What a driver asks for follows the market:`),
       list([
         `<b>Market pay</b> runs from ${perMile(d.payPerMile[0])} for a beginner to ${perMile(d.payPerMile[1])} for the best, times the <b>wage index</b>.`,
-        `<b>The wage index</b> moves once a month, by ${pct(wi.stepPerMonth, 1)} at a time, between ${num(wi.range[0], 2)} and ${num(wi.range[1], 2)}. It rises while few drivers are looking for work and eases while many are.`,
-        `<b>Each person's ask</b> is their market pay, a little over or under by temperament.`,
-        `<b>The pay floor:</b> no driver may be paid or offered less than ${pct(cfg.labor.payFloorShareOfMarket)} of their market pay.`,
+        `<b>The wage index</b> tracks how wages move in the game. It changes once a month, by ${pct(wi.stepPerMonth, 1)} at a time, between ${num(wi.range[0], 2)} and ${num(wi.range[1], 2)}. It goes up when few drivers are looking for work and down when many are.`,
+        `<b>Each person's ask</b> is their market pay, or a little more or less, depending on the person.`,
+        `<b>The pay floor:</b> you can't pay or offer a driver less than ${pct(cfg.labor.payFloorShareOfMarket)} of their market pay.`,
       ]),
-      ...(cfg.equipmentOps.enabled ? [p(`Reefer and flatbed work pays more per mile, on top of the driver's rate (${link("reefer-and-flatbed")}). A team splits the pay differently (${link("hot-loads-and-teams")}).`)] : []),
-      p(`A driver also costs ${fd(d.perDiemFd)} a day in per diem when their truck sits a full day away from home (${link("fatigue-and-home")}).`),
+      ...(cfg.equipmentOps.enabled ? [p(`Reefer (refrigerated) and flatbed work pays extra per mile, on top of the driver's rate (${link("reefer-and-flatbed")}). A team splits the pay differently (${link("hot-loads-and-teams")}).`)] : []),
+      p(`A driver also costs you ${fd(d.perDiemFd)} a day in per diem, an allowance for life on the road, when their truck sits for a full day away from home (${link("fatigue-and-home")}).`),
 
       h2("Hiring"),
-      p(`The <b>Hiring hall</b> lists the people looking for work. Most are new to the job (${pct(1 - pool.veteranShare)} come in at ${pct(pool.rookieSkill[0])} to ${pct(pool.rookieSkill[1])} skill); some are veterans (${pct(pool.veteranSkill[0])} to ${pct(pool.veteranSkill[1])}).`),
+      p(`The <b>Hiring hall</b> lists the people looking for work. Most are new to the job (${pct(1 - pool.veteranShare)} come in at ${pct(pool.rookieSkill[0])} to ${pct(pool.rookieSkill[1])} skill), and some are veterans (${pct(pool.veteranSkill[0])} to ${pct(pool.veteranSkill[1])}).`),
       steps([
-        `Pick a truck with an empty seat, at a hub.`,
-        `Offer at least the person's ask. An offer that meets it is taken on the spot.`,
-        `They start on the truck, or ride the bus to it if they were let go somewhere else lately.`,
+        `Pick a truck that's at a hub and has an empty seat.`,
+        `Offer at least what the person asks for. If you do, they take the job on the spot.`,
+        `They start driving the truck, or take the bus to it if they were recently let go somewhere else.`,
       ]),
       p(humansOnly
-        ? `In this world the hall is shared only by players${cfg.population.humansOnly.standIns > 0 ? ", and in a test world the stand-in companies too" : ""}. A good veteran hired by someone else is gone from the hall.`
-        : `The hall is shared by every company in the world, the game's own included. A good veteran hired by someone else is gone from the hall.`),
+        ? `In this world, you only share the hall with other players${cfg.population.humansOnly.standIns > 0 ? ", plus the stand-in companies in a test world" : ""}. If someone else hires a good veteran first, that driver is gone from the hall.`
+        : `You share the hall with every company in the world, including the ones the game runs. If someone else hires a good veteran first, that driver is gone from the hall.`),
       h3("Hiring away"),
-      p(`A driver who works for someone else can be hired away, but not cheaply. Your offer has to beat their pay by ${pct(mo.loyalty[0])} for an unhappy driver, up to ${pct(mo.loyalty[1])} for a happy one, and you pay a <b>sign-on bonus</b> of ${num(hi.signOnWeeks)} weeks' pay up front. Their employer gets ${num(mo.noticeDays)} days to match.`),
+      p(`You can hire a driver away from another company, but it isn't cheap. Your offer has to beat their pay by ${pct(mo.loyalty[0])} for an unhappy driver, up to ${pct(mo.loyalty[1])} for a happy one, and you pay a <b>sign-on bonus</b> of ${num(hi.signOnWeeks)} weeks' pay up front. Their employer gets ${num(mo.noticeDays)} days to match.`),
       example({
         title: `Hiring away a happy driver paid ${perMile(theirPay)}`,
         lines: [
           { say: `Their pay`, fig: perMile(theirPay) },
-          { say: `The least they'd move for, happy`, fig: perMile(needPay) },
-          { say: `The sign-on bonus: ${num(hi.signOnWeeks)} weeks at ${mi(hi.milesPerWeek)} a week`, fig: fd(bonus) },
+          { say: `The least they'd move for, if they're happy`, fig: perMile(needPay) },
+          { say: `The sign-on bonus: ${num(hi.signOnWeeks)} weeks at ${mi(hi.milesPerWeek)} per week`, fig: fd(bonus) },
         ],
         note: `If their employer matches within ${num(mo.noticeDays)} days, they stay and you've spent nothing.`,
       }),
       p(humansOnly
-        ? `Your own drivers can be hired away the same way, by another player${cfg.population.humansOnly.standIns > 0 ? " (or, in a test world, a stand-in)" : ""}. A notice tells you, and you can match.`
-        : `Your own drivers can be hired away the same way, by another company. A notice tells you, and you can match.`),
+        ? `Another player${cfg.population.humansOnly.standIns > 0 ? " (or a stand-in, in a test world)" : ""} can hire your drivers away the same way. You'll get a notice, and you can match the offer.`
+        : `Another company can hire your drivers away the same way. You'll get a notice, and you can match the offer.`),
       h3("Letting go"),
-      p(`Let a driver go within ${num(hi.severanceWithinDays)} days of hiring and you pay ${num(hi.severanceWeeks)} weeks' severance. After that, they go without it.`),
+      p(`If you let a driver go within ${num(hi.severanceWithinDays)} days of hiring them, you pay ${num(hi.severanceWeeks)} weeks' severance. After that, you don't owe any.`),
 
       h2("Why drivers leave"),
-      p(`Each driver has a mood, and it drifts each week toward what their job deserves:`),
+      p(`Each driver has a mood, and every week it drifts toward what the job deserves. Here's what counts:`),
       list([
-        `<b>Pay against market,</b> by far the biggest part: every ${pct(0.05)} over or under market moves it about ${num(mo.payWeight * 0.05 * 100)} points.`,
-        `<b>Being pushed to break the rules</b> sours it, by how much the driver minds (${link("how-you-run")}).`,
-        `<b>A worn-out truck</b> (one you own under ${pct(0.35)} condition), and <b>a poor safety rating</b>, each pull it down.`,
-        `<b>Staying</b> lifts it a little each year, up to ${pct(mo.tenureCap)}.`,
+        `<b>Pay compared with market</b> is by far the biggest part. Every ${pct(0.05)} over or under market moves it about ${num(mo.payWeight * 0.05 * 100)} points.`,
+        `<b>Being pushed to break the rules</b> brings it down, depending on how much the driver minds (${link("how-you-run")}).`,
+        `<b>A worn-out truck</b> (one you own that's under ${pct(0.35)} condition) and <b>a poor safety rating</b> each pull it down.`,
+        `<b>Time with your company</b> lifts it a little each year, up to ${pct(mo.tenureCap)}.`,
         `<b>Running tired</b> wears it down day by day (${link("fatigue-and-home")}).`,
       ]),
-      p(`A happy driver rarely quits. Under half mood the weekly odds climb fast. A driver with no truck to drive quits after ${num(mo.unseatedWeeks)} weeks. Every driver also retires one day.`),
+      p(`A happy driver rarely quits. Once their mood drops below half, the odds that they'll quit in any week climb fast. A driver with no truck to drive quits after ${num(mo.unseatedWeeks)} weeks. Every driver also retires someday.`),
       example({
         title: `Pay and staying, over a year`,
         lines: [
           { say: `Paid at market: the chance they leave within a year`, fig: pct(quitYear(1)) },
           { say: `Paid ${pct(1 - under)} under market`, fig: pct(quitYear(under)) },
         ],
-        note: `Over a whole fleet, the second line is a lot of empty seats and a lot of hiring. Underpay that drives a driver out is remembered: for a while, the next hires ask more.`,
+        note: `Across a whole fleet, the second line means a lot of empty seats and a lot of hiring. People also remember when low pay drives someone out. For a while, the next people you hire ask for more.`,
       }),
 
       h2("You, the first driver"),
@@ -155,25 +155,25 @@ export default (cfg: EconomyConfig) => {
 
       h2("Where it is in the game"),
       inLanes({ screen: "More › Staff", control: "Hiring hall" }, [
-        p(`<b>Drivers</b>, <b>Dispatchers</b>, <b>Managers</b> and <b>Hire away</b>. Each person shows skill as stars, their ask against market, and what they'd cost a week.`),
+        p(`The hall is split into <b>Drivers</b>, <b>Dispatchers</b>, <b>Managers</b> and <b>Hire away</b>. Each person's card shows their skill in stars, what they ask for compared with market pay, and what they'd cost a week.`),
       ]),
       inLanes({ screen: "More › Staff", control: "a driver's card" }, [
-        p(`Skill, <b>Mood</b>, <b>Fresh</b> (how rested), days out, and a one-word sign when something's wrong: <b>Leaving</b>, <b>Tired</b>, <b>Tiring</b>. <b>Pay, seat, let go</b> opens the terms. <b>Match</b> shows when someone has an offer.`),
+        p(`The card shows skill, <b>Mood</b>, <b>Fresh</b> (how rested they are), days out, and a one-word sign when something's wrong: <b>Leaving</b>, <b>Tired</b>, <b>Tiring</b>. <b>Pay, seat, let go</b> opens the terms. <b>Match</b> shows when someone has an offer.`),
       ]),
-      inLanes({ screen: "More › Staff", control: "How hiring works" }, [p(`The wage index today, and the rules above in short.`)]),
+      inLanes({ screen: "More › Staff", control: "How hiring works" }, [p(`This shows today's wage index and a short version of the rules above.`)]),
 
       h2("What it means for your decisions"),
       steps([
         `<b>Pay at market or a little over.</b> The savings from underpaying go out the door with the drivers.`,
-        `<b>Hire for the truck.</b> Your best drivers on your oldest trucks, your hardest lanes and your hot loads.`,
-        `<b>Rookies are an investment.</b> Cheap and risky now; worth it if you keep them.`,
-        `<b>Don't let drivers sit without a truck.</b> Park a truck and its driver starts counting the weeks.`,
+        `<b>Match the driver to the job.</b> Put your best drivers on your oldest trucks, your hardest lanes and your hot loads.`,
+        `<b>Rookies are an investment.</b> They're cheap and risky now, and worth it if you keep them.`,
+        `<b>Don't let drivers sit without a truck.</b> When you park a truck, its driver starts counting the weeks.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Hiring the cheapest driver for the dearest truck.`,
+        `Hiring the cheapest driver for your most expensive truck.`,
         `Cutting pay to save a little and losing a driver worth far more.`,
-        `Hiring away a happy driver at the bare minimum, and being matched.`,
+        `Trying to hire away a happy driver with the lowest offer you can make, and getting matched.`,
       ]),
       julia(`Good drivers are like good coffee. You notice them most on the day you run out.`),
       h2("Read next"),

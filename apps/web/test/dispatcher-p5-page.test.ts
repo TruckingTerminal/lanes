@@ -129,19 +129,19 @@ describe("B1: the idle card's named load at Book now when it pays there", () => 
   it("the drafts: Book now first; with Book now red, the loss there and the break-even as the bid it covers its costs from", () => {
     // Page batch P6, B1: the promise as the engine's answer reads, worded as a reading of the board now.
     expect(PENDING.sitPaysBookNow(2, "dry van", "06:00", "El Paso, TX", "Pflugerville, TX", "+1,032", "5.50", "3.35")).toBe(
-      "As things stand, your dispatcher bids on 2 dry van loads at 06:00, El Paso, TX → Pflugerville, TX first. Book now gets that load for sure at 5.50/mi: profit +1,032. A bid under its break-even of 3.35/mi loses money.",
+      "As things stand, your dispatcher bids on 2 dry van loads at 06:00, starting with El Paso, TX → Pflugerville, TX. Book now gets that load for sure at 5.50/mi: profit +1,032. A bid under its break-even of 3.35/mi loses money.",
     );
     expect(PENDING.sitLosingNone(1, "dry van", "12:00", "Memphis, TN", "Hobbs, NM", "2.48", { loss: "156", rate: "2.23" })).toBe(
-      "As things stand, your dispatcher bids on Memphis, TN → Hobbs, NM at 12:00. That load loses 156 at Book now (2.23/mi) and makes money only at a bid over its break-even of 2.48/mi.",
+      "As things stand, your dispatcher bids on Memphis, TN → Hobbs, NM at 12:00. That load loses 156 at Book now (2.23/mi) and makes money only if the bid is over its break-even of 2.48/mi.",
     );
-    expect(PENDING.sitLosingNone(1, "dry van", "12:00", "A", "B", "2.48")).toMatch(/at 12:00\. That load makes money only at a bid over its break-even of 2\.48\/mi\.$/);
+    expect(PENDING.sitLosingNone(1, "dry van", "12:00", "A", "B", "2.48")).toMatch(/at 12:00\. That load makes money only if the bid is over its break-even of 2\.48\/mi\.$/);
   });
 });
 
 describe("B2: the load sheet's bids line beside a Book now that pays", () => {
   it("about bids, ending on Book now's figure; with Book now red, as before", () => {
     expect(PENDING.laneUnderBreakEvenBook("2.65", "2.83", "3.09", "+115")).toBe("Bids here clear near 2.65, under your break-even of 2.83, so a winning bid would likely lose money. Book now at 3.09 pays +115.");
-    expect(PENDING.laneUnderBreakEven("2.65", "2.83")).toBe("Bids here clear near 2.65, under your break-even of 2.83, and Book now loses too: this load likely loses money either way.");
+    expect(PENDING.laneUnderBreakEven("2.65", "2.83")).toBe("Bids here clear near 2.65, under your break-even of 2.83, and Book now loses too, so this load will likely lose money either way.");
     const board = src("ui", "panels", "Board.tsx");
     // Page batch P8, item 3: with Book now red, sitsui.ts redLaneLine (laneUnderBreakEven unless red by less than your pay).
     // Page batch P9, item 7: a Book now whose profit rounds to 0 takes redLaneLine's zero line, not "pays 0".
@@ -191,9 +191,9 @@ describe("B3: a win past the owner's own empty miles, and the reach on the switc
     const x = { regionMi: 700, margin: 0.05, cheapOut: false };
     const line = emptyLine(w, c);
     // Page batch P9, item 5: the rate, the owner's figure again each day after the first (reach.perDay 1).
-    expect(line).toMatch(/^It sends a truck up to (\d+) mi empty to a pickup, plus \1 mi a day with no load after the first, added by the hour, up to 800 mi\. You can change the \1 in the dispatcher's form\.$/);
+    expect(line).toMatch(/^It sends a truck up to (\d+) mi empty to a pickup\. Once the truck has gone a day without a load, that grows by \1 mi a day, a little every hour, up to 800 mi\. You can change the \1 in the dispatcher's form\.$/);
     expect(noRunLine(w, c, x)).toBe(PENDING.limitsNoRunStays);
-    expect(PENDING.limitsEmptyMiWidens("180", "800", "180", 24)).toBe("It sends a truck up to 180 mi empty to a pickup, plus 180 mi a day with no load after the first, added by the hour, up to 800 mi. You can change the 180 in the dispatcher's form.");
+    expect(PENDING.limitsEmptyMiWidens("180", "800", "180", 24)).toBe("It sends a truck up to 180 mi empty to a pickup\. Once the truck has gone a day without a load, that grows by 180 mi a day, a little every hour, up to 800 mi. You can change the 180 in the dispatcher's form.");
     // The reach rule off: the plain sentence, and the old last line.
     withLimits(g, { reach: { enabled: false, perDay: 1, capMult: 2 } });
     expect(emptyLine(w, c)).toMatch(/^It sends a truck up to \d+ mi empty to a pickup\./);
@@ -232,8 +232,8 @@ describe("B4: the idle card's nothing-lines say what is counted, and follow a fo
   }, 120_000);
 
   it("the drafts", () => {
-    expect(PENDING.sitNothing("dry van", "195")).toBe("No dry van load your dispatcher would take within 195 mi today.");
-    expect(PENDING.sitNothingLater("dry van", "195", 3, "Thu 18:00", "06:00")).toBe("No dry van load within 195 mi your dispatcher would bid on at 06:00 as the board stands. 3 loads it would take are ready later, the first Thu 18:00: it bids on each from its day, and on anything that turns up sooner.");
+    expect(PENDING.sitNothing("dry van", "195")).toBe("There's no dry van load within 195 mi your dispatcher would take today.");
+    expect(PENDING.sitNothingLater("dry van", "195", 3, "Thu 18:00", "06:00")).toBe("Right now, there's no dry van load within 195 mi that your dispatcher would bid on at 06:00. 3 loads it would take are ready later, the first Thu 18:00. It bids on each from the day it's ready, and on anything that turns up sooner.");
     expect(PENDING.sitNothingOthers(3)).toBe("The board has 3 loads in reach that it won't take.");
     expect(PENDING.sitNothingOthers(1)).toBe("The board has 1 load in reach that it won't take.");
   });
@@ -276,13 +276,13 @@ describe("S1: the load sheet's cash as a row with its note", () => {
 
 describe("S2, S3, S5, S8 and S9", () => {
   it("S2: the switch-on sheet says when the truck stands outside the region picked", () => {
-    expect(PENDING.limitsTruckOutside(1, "741", "Dallas, TX")).toBe("Truck 1 is 741 mi from Dallas, TX now, outside this region: until it is back inside, your dispatcher takes only loads that end nearer home.");
+    expect(PENDING.limitsTruckOutside(1, "741", "Dallas, TX")).toBe("Truck 1 is 741 mi from Dallas, TX now, outside this region. Until it's back inside, your dispatcher only takes loads that end closer to home.");
     expect(src("ui", "LimitsUI.tsx")).toContain("truck && x.regionMi !== null && homeMi > x.regionMi ? PENDING.limitsTruckOutside(");
   });
 
   it("S3: a load the dispatcher bids on from its ready day leads a reason the owner's rules give", () => {
     // Page batch P7, item 5: the next round leads, the later load second.
-    expect(PENDING.sitLaterLead("El Paso, TX", "Cedar Hill, TX", "Mon 06:00", "18:00")).toBe("Nothing your dispatcher would bid on at 18:00 as the board stands. El Paso, TX → Cedar Hill, TX is ready Mon 06:00: it bids on that then, and on anything that turns up sooner.");
+    expect(PENDING.sitLaterLead("El Paso, TX", "Cedar Hill, TX", "Mon 06:00", "18:00")).toBe("As things stand, there's nothing your dispatcher would bid on at 18:00. El Paso, TX → Cedar Hill, TX is ready Mon 06:00. It bids on that one then, and on anything that turns up sooner.");
     const sits = src("sitsui.ts");
     expect(sits).toContain("const lead = why.later && why.limit !== null ? laterLead(w, c, t, cardRoundHH(w, c, t, roundAt)) : \"\";");
     expect(sits).toContain("nextThree(w, c, t).find((n) => n.readyT !== null && n.mark === null)");
@@ -295,10 +295,10 @@ describe("S2, S3, S5, S8 and S9", () => {
   it("S8: the pay card's minimum part is owed with or without a load, with the lessor's whole take; the floor counts long empty miles", () => {
     // Page batch P7, item 1: the card's rows show the whole share and the minimum's part, so the clause names the money only.
     expect(cashTerms(647, 551, 318, null, null, false, { share: "25%", allFd: 459 })).toBe(
-      "the profit, plus your pay 647, less 551 held toward your own truck, still yours (see Money) and the 318 lease minimum",
+      "the profit, plus your pay 647, minus 551 held toward your own truck, still yours (see Money) and the 318 lease minimum",
     );
     expect(cashTerms(647, 0, 318, null, null, false, { share: "25%", allFd: 318 })).not.toContain("in all");
-    expect(cashTerms(647, 0, 318, null, null, false, { share: "25%", allFd: 318 })).toContain("less the 318 lease minimum");
+    expect(cashTerms(647, 0, 318, null, null, false, { share: "25%", allFd: 318 })).toContain("minus the 318 lease minimum");
     // The load sheet keeps its own words.
     expect(cashTerms(647, 0, 318, null)).toContain("318 to the lessor toward this week's lease minimum");
     // Page batch P6, A1: the floor a mile with the empty miles counted in is gone; the empty miles are named beside the FD.
@@ -334,7 +334,7 @@ describe("S7: the profit sheet's per-mile rows read true", () => {
       for (const r of boardRows(w, c, truck, { dest: "any", maxDh: 300, query: "" }).filter((x) => !x.block).slice(0, 12)) {
         const p = breakdown(w, c, "board.profitChip", { loadId: r.l.id, truckId: truck.id })!;
         for (const row of p.rows) {
-          const m = /^(?:Less break-even )?([\d.]+)\/mi × ([\d,]+) mi(, about)?$/.exec(row.label);
+          const m = /^(?:Minus break-even )?([\d.]+)\/mi × ([\d,]+) mi(, about)?$/.exec(row.label);
           if (!m) continue;
           const product = Math.round(Number(m[1]) * Number(m[2]!.replace(/,/g, "")));
           expect(m[3] !== undefined).toBe(product !== Math.abs(parse(row.value)));

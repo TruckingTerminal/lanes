@@ -39,13 +39,13 @@ describe("players first on the page", () => {
     const day = dayOf(w.t, w.cfg);
     reading(w, 1.7, 0.07, [day + 100, day + 120]);
     expect(brokerMarketLine(w)).toBe(FIXES.brokersMarketOpen("1.7×", "7%", 2, shortDate(day + 120)));
-    expect(brokerMarketLine(w)).toBe(`Brokers' market: freight per broker 1.7× the opening's, margins 7%. Two new brokerages are being set up, opening by ${shortDate(day + 120)}.`);
+    expect(brokerMarketLine(w)).toBe(`Brokers' market: there's 1.7× as much freight per broker as at the opening, and margins are 7%. Two new brokerages are being set up and will open by ${shortDate(day + 120)}.`);
     expect(brokerMarketIuliia(w)).toBe(FIXES.iuliiaNewBrokerage);
     reading(w, 1.1, 0.03, []);
-    expect(brokerMarketLine(w)).toBe("Brokers' market: freight per broker 1.1× the opening's, margins 3%: no room for a new brokerage.");
+    expect(brokerMarketLine(w)).toBe("Brokers' market: there's 1.1× as much freight per broker as at the opening, and margins are 3%. There's no room for a new brokerage.");
     expect(brokerMarketIuliia(w)).toBeNull(); // the director's §29: quiet under "no room"
     reading(w, 0.8, -0.11, []);
-    expect(brokerMarketLine(w)).toBe("Brokers' market: freight per broker 0.8× the opening's, margins −11%: no room for a new brokerage.");
+    expect(brokerMarketLine(w)).toBe("Brokers' market: there's 0.8× as much freight per broker as at the opening, and margins are −11%. There's no room for a new brokerage.");
     const off = await TestGame.create(undefined, undefined, 41, on({ signal: false }));
     reading(off.w, 1.7, 0.07, []);
     expect(brokerMarketLine(off.w)).toBeNull();
@@ -61,7 +61,7 @@ describe("players first on the page", () => {
     const cost = brokerageSheetFd(w);
     toCash(w, c.id, 41_000);
     expect(brokeragePathLine(w, c)).toBe(FIXES.brokeragePath("93,000", fdFull(w.cfg.token.staking.roles.broker), "15,000", "3%", fdFull(41_000)));
-    expect(brokeragePathLine(w, c)).toBe("Opening a brokerage takes about 93,000 FD: the 75,000 bond, the licence, 15,000 to start trading and the 3% fee. Your carrier has 41,000 FD.");
+    expect(brokeragePathLine(w, c)).toBe("Opening a brokerage costs about 93,000 FD: the 75,000 bond, the license, 15,000 to start trading and the 3% fee. Your carrier has 41,000 FD.");
     toCash(w, c.id, cost + 1);
     expect(brokeragePathLine(w, c)).toBeNull();
     const off = await TestGame.create(undefined, undefined, 41, on({ path: false }));
@@ -82,7 +82,7 @@ describe("players first on the page", () => {
     expect(brokerageSheetFd(w)).toBeCloseTo(sheet, 6);
     expect(Math.round(brokerageSheetFd(w))).toBe(93_009);
     expect(brokerOpening(w, c)).toEqual({ costFd: brokerageSheetFd(w) });
-    expect(FIXES.hintBrokerAction("93,000", "15,000")).toBe("You could open a brokerage: about 93,000 FD from your carrier, 15,000 of it to start trading.");
+    expect(FIXES.hintBrokerAction("93,000", "15,000")).toBe("You could open a brokerage. It takes about 93,000 FD from your carrier, and 15,000 of that is cash to start trading with.");
     toCash(w, c.id, brokerageSheetFd(w) + 100); // it would leave the carrier under its working cash
     expect(brokerOpening(w, c)).toBeNull();
     toCash(w, c.id, 300_000);
@@ -106,7 +106,7 @@ describe("players first on the page", () => {
   it("§2: the monthly report's line in the trade paper's voice, players' brokerages counted apart", async () => {
     const g = await TestGame.create(undefined, undefined, 41, on({ signal: true }));
     const rec = { renewal: { founded: 0, opened: 1, brokersWoundUp: 0, fleetsWoundUp: 0, carrierOwnedOpened: 3, carrierOwnedStopped: 0, reading: { flowRatio: 1.7, margin: 0.07, over: true, pending: 1 } } } as unknown as EconMonth;
-    expect(reportBrokersLine(g.w, rec)).toBe("Shippers have more freight than brokers to move it: freight per broker is up 70% on the opening, and margins hold at 7%. Four brokerages opened this month, three of them carriers' own.");
+    expect(reportBrokersLine(g.w, rec)).toBe("Shippers have more freight than there are brokers to move it. Freight per broker is up 70% from the opening, and margins are holding at 7%. Four brokerages opened this month, three of them carrier-owned.");
     const crowded = { renewal: { ...rec.renewal!, opened: 0, carrierOwnedOpened: 0, reading: { flowRatio: 1.1, margin: 0.03, over: false, pending: 0 } } } as EconMonth;
     expect(reportBrokersLine(g.w, crowded)).toBe(`${FIXES.reportBrokersCrowded("1.1×", "3%")} No brokerage opened this month.`);
     const off = await TestGame.create(undefined, undefined, 41, on({ signal: false }));

@@ -249,10 +249,10 @@ describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
       expect(profitOfCard(y, false) + y.draw - y.held).toBe(y.yours);
     }
     // The cash line's terms in the amendment's order, each at 0 left out.
-    expect(cashTerms(347, 247, 206, null)).toBe("the profit, plus your pay 347, less 247 held toward your own truck, still yours (see Money) and 206 to the lessor toward this week's lease minimum");
-    expect(cashTerms(0, 0, 206, null)).toBe("the profit, less 206 to the lessor toward this week's lease minimum");
+    expect(cashTerms(347, 247, 206, null)).toBe("the profit, plus your pay 347, minus 247 held toward your own truck, still yours (see Money) and 206 to the lessor toward this week's lease minimum");
+    expect(cashTerms(0, 0, 206, null)).toBe("the profit, minus 206 to the lessor toward this week's lease minimum");
     expect(cashTerms(347, 0, 0, null)).toBe("the profit, plus your pay 347");
-    expect(PENDING.sheetCash("−111", cashTerms(347, 247, 206, null))).toBe("Cash from this load, about −111: the profit, plus your pay 347, less 247 held toward your own truck, still yours (see Money) and 206 to the lessor toward this week's lease minimum.");
+    expect(PENDING.sheetCash("−111", cashTerms(347, 247, 206, null))).toBe("Cash from this load, about −111: the profit, plus your pay 347, minus 247 held toward your own truck, still yours (see Money) and 206 to the lessor toward this week's lease minimum.");
     // The old card keeps its rows (the switch off); the new card reads the line's figures, with no cash figure before it.
     const card = src("ui", "panels", "Rolling.tsx");
     expect(card).toContain("if (d.limits) return <ProfitCard");
@@ -288,7 +288,7 @@ describe("the week's rent (ruling 1, dispatcher.limits.rentCredit)", () => {
       expect(boardSaidAt(w, truck, l, r.be, at, shareFd + 500)!.rent).toEqual({ counted: 100, found: Math.round(shareFd), newWeek: false });
       // Page batch P11, item 8: the lease clause in two short sentences, the second its part of the gap.
       const text = boardSaidLine({ ...diff, fd: 12, asides: { runFd: 40.4, repairsFd: 0.2, insuranceFd: 9 } });
-      expect(text).toBe("At booking the board said +12, after setting aside 40 for the empty run after this load and 9 toward insurance. This card doesn't charge those; they come later. 70 less of the lessor's share than the board counted paid this week's lease minimum. That takes 70 off profit against the board's.");
+      expect(text).toBe("At booking, the board said +12, after setting aside 40 for the empty run after this load and 9 toward insurance. This card doesn't charge those; they come later. 70 less of the lessor's share than the board counted went toward this week's lease minimum. That puts profit 70 below the board's figure.");
       expect(boardSaidLine({ fd: -5, dispatcher: true, asides: { runFd: 0, repairsFd: 0, insuranceFd: 0 }, rent: null, bookedFd: 0 })).toBe("When your dispatcher booked it, the board said −5.");
       // The load sheet's cash estimate: the board's profit plus the set-asides, plus your pay, less the hold and the minimum.
       const line = sheetCashLine(w, c, truck, r)!;
@@ -324,9 +324,9 @@ describe("reach (ruling 2, dispatcher.limits.reach)", () => {
     truck.idleSinceT = g.w.t - 60 * 60;
     expect(reachIdleLine(g.w, c, truck)).toBe(PENDING.reachIdle("300", "150", "widest"));
     // Page batch P9, item 5: the rate (reach.perDay 1: this far again a day, added by the hour) before the most it reaches.
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again a day, added by the hour, up to twice this far.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle, your dispatcher adds this distance again each day, a little every hour, up to twice this distance.");
     withLimits(g, { enabled: true });
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again a day, added by the hour, up to twice this far, inside your home region.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle, your dispatcher adds this distance again each day, a little every hour, up to twice this distance, and only inside your home region.");
     // The wall card reads the dispatcher's current limit with the limits on.
     expect(wallReachMi(g.w, c, truck)).toBe(300);
     truck.idleSinceT = g.w.t - 36 * 60;
@@ -336,7 +336,7 @@ describe("reach (ruling 2, dispatcher.limits.reach)", () => {
     });
     // The live reach (0.27.0): five times the figure, never past 800 mi.
     g.w.cfg = GAME_CONFIG;
-    expect(reachSheetLine(g.w)).toBe("After a day idle it looks this far again a day, added by the hour: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
+    expect(reachSheetLine(g.w)).toBe("After a day idle, your dispatcher adds this distance again each day, a little every hour, up to 5 times this distance, never past 800 mi, and only inside your home region. If you set 800 mi, it stays at 800.");
   }, 120_000);
 });
 
@@ -443,7 +443,7 @@ describe("a truck that has sat (ruling 3, dispatcher.limits.enabled)", () => {
     const within = why.limit === "breakEven" && why.load!.ceiling >= why.breakEven * (1 - g.w.cfg.dispatcher.limits.cheapOutShare);
     expect(order?.change === "cheapOut").toBe(within);
     if (order && within) {
-      expect(order.label).toContain("Allow Cheap way out · it may lose up to ");
+      expect(order.label).toContain("Allow Cheap way out · it can lose up to ");
       expect(g.act({ type: "set_standing_orders", orders: order.orders }).ok).toBe(true);
       expect((c.orders.find((x) => x.kind === "floor") as { cheapOut?: boolean }).cheapOut).toBe(true);
     }
@@ -470,7 +470,7 @@ describe("the sheets agree with the chip (rentCredit on)", () => {
       const share = g.w.cfg.costs.npcLeaseShareOfGross;
       const lessor = chip.rows.find((x) => x.key === "pay.lessorShare");
       if (lessor?.label === PENDING.lessorOfMargin(`${Math.round(share * 100)}%`)) expect(Math.abs(parse(lessor.value) + share * (r.l.bookNow - r.be) * r.l.miles)).toBeLessThanOrEqual(1);
-      else if (lessor) expect(lessor.label.startsWith(`Less the lessor's ${Math.round(share * 100)}% of the whole load, past the `)).toBe(true);
+      else if (lessor) expect(lessor.label.startsWith(`Minus the lessor's ${Math.round(share * 100)}% of the whole load, past the `)).toBe(true);
       const sum = chip.rows.reduce((s, x) => s + parse(x.value), 0);
       expect(Math.abs(sum - r.profitBook)).toBeLessThanOrEqual(2);
     }

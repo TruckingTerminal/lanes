@@ -77,8 +77,8 @@ describe("the way out of a slow town", () => {
     expect(T.busyWord).toBe(T.busyOdds >= RELOAD_GOOD_AT ? "good" : T.busyOdds >= RELOAD_FAIR_AT ? "fair" : "poor");
     expect([T.slowWord, T.busyWord, T.outHaul, T.inHaul]).toEqual(["poor", "good", "backhaul", "headhaul"]);
     const text = articleText(GAME_CONFIG, "reload-odds");
-    expect(text).toContain(`good from ${RELOAD_GOOD_AT.toFixed(2)}`);
-    expect(text).toContain(`fair from ${RELOAD_FAIR_AT.toFixed(2)}`);
+    expect(text).toContain(`good at ${RELOAD_GOOD_AT.toFixed(2)} or more`);
+    expect(text).toContain(`fair at ${RELOAD_FAIR_AT.toFixed(2)} or more`);
     for (const id of ["headhauls-and-backhauls", "reload-odds", "lanes-and-empty-miles"]) expect(articleText(GAME_CONFIG, id), id).not.toMatch(/ends where loads per truck lately run at least|figure is at least|one end is clearly busier/);
     expect(glossaryHaul(GAME_CONFIG).backhaul).toContain("Reload word is better");
   });
@@ -172,7 +172,7 @@ describe("the way out of a slow town", () => {
     const on = articleText(BH_ON, "headhauls-and-backhauls");
     const off = articleText(BH_OFF, "headhauls-and-backhauls");
     expect(on).toContain("switches on the backhaul rule");
-    expect(on).toContain("never goes back to a market of the run");
+    expect(on).toContain("never goes back to a market it has already been to on the run");
     expect(off).not.toContain("switches on the backhaul rule");
     expect(off).toContain(`at most ${Math.round(BH_OFF.dispatcher.limits.cheapOutShare * 100)}% under`);
     expect(off).not.toContain("never returns to a market it left");
@@ -187,20 +187,20 @@ describe("the way out of a slow town", () => {
   it("the article says the cash floor with the switch on and off", () => {
     const on = articleText(CASH_ON, "headhauls-and-backhauls");
     const off = articleText(CASH_OFF, "headhauls-and-backhauls");
-    expect(on).toContain("On in this world");
-    expect(on).toContain("not your own pay, the week's insurance bill or the empty run after delivery");
-    expect(on).toContain("That cost is fuel, the fuel tax, upkeep, expected repairs and tolls;");
+    expect(on).toContain("This is on in this world");
+    expect(on).toContain("It leaves out your own pay, the week's insurance bill and the empty run after delivery");
+    expect(on).toContain("The cash cost covers fuel, the fuel tax, upkeep, expected repairs and tolls.");
     for (const cfg of [CASH_ON, CASH_OFF]) for (const id of ["headhauls-and-backhauls", "the-owners-limits", "standing-orders", "when-a-truck-sits"]) {
       expect(articleText(cfg, id), id).not.toMatch(/floor (drops to|is|on) what a load adds|pay that leaves the company|hired driver's\)/);
     }
-    expect(off).toContain("Off in this world");
-    expect(articleText(CASH_ON, "the-owners-limits")).toContain("A booking stops the clock");
-    expect(articleText(CASH_OFF, "the-owners-limits")).toContain("Switched off in this world");
+    expect(off).toContain("This is off in this world");
+    expect(articleText(CASH_ON, "the-owners-limits")).toContain("Booking a load stops the clock");
+    expect(articleText(CASH_OFF, "the-owners-limits")).toContain("The cash floor is switched off in this world");
   });
 
   it("the glossary and the Guide say the cheap way out with the switch, and their trucking words agree", () => {
     const def = (cfg: EconomyConfig, id: string) => glossary(cfg).find((t) => t.id === id)?.def ?? "";
-    expect(def(BH_ON, "cheap-way-out")).toContain("wait less");
+    expect(def(BH_ON, "cheap-way-out")).toContain("won't wait as long");
     expect(def(BH_OFF, "cheap-way-out")).toContain("under break-even");
     expect(def(CASH_ON, "cash-floor")).not.toContain("switched off");
     expect(def(CASH_OFF, "cash-floor")).toContain("switched off");
@@ -211,7 +211,7 @@ describe("the way out of a slow town", () => {
     expect(guideGlossary).toContain(haul.reload.replace(/\.$/, ""));
     expect(underTheFloor(BOTH_OFF)).toBe("");
     expect(underTheFloor(BH_ON)).toContain("Cheap way out to a busier market");
-    expect(wayOutWords(BH_ON)).toContain("never takes a loss bigger than an empty run");
+    expect(wayOutWords(BH_ON)).toContain("never loses more than an empty run");
     expect(wayOutWords(BH_OFF)).toContain("under break-even");
     const reload = marketPages(GAME_CONFIG).find((p) => p.id === "reload")!.html;
     expect(reload).toContain(`≥ ${RELOAD_GOOD_AT}`);

@@ -84,7 +84,7 @@ function lineFigures(line: string): number[] {
   const aside = /after setting aside (.*?)\. This card/.exec(line);
   if (aside) for (const m of aside[1]!.matchAll(/([\d,]+) (?:for|toward)/g)) out.push(n(m[1]!));
   // Page batch P11, item 8: the clause's one figure, as what it does to profit against the board's figure.
-  const rent = /That is why profit is ([\d,]+) (above|below) the board's\.|That adds ([\d,]+) to profit against the board's\.|That takes ([\d,]+) off profit against the board's\./.exec(line);
+  const rent = /That's why profit is ([\d,]+) (above|below) the board's figure\.|That puts profit ([\d,]+) above the board's figure\.|That puts profit ([\d,]+) below the board's figure\./.exec(line);
   if (rent) out.push(rent[1] ? (rent[2] === "below" ? -1 : 1) * n(rent[1]) : rent[3] ? n(rent[3]) : -n(rent[4]!));
   const detention = /Detention added ([\d,]+), which the board doesn't count\./.exec(line);
   if (detention) out.push(n(detention[1]!));
@@ -102,11 +102,11 @@ describe("U1: the pay card's lease clause says which way it moved the profit, in
   it("found over counted: not counted against the load; found under counted: counted more against it; a later lease week leads the clause", () => {
     // Page batch P8, item 2: the clause says what the card does and doesn't count against the load, never "more profit".
     // Page batch P11, item 8: two short sentences, the second saying what it does to profit against the board's.
-    expect(boardSaidLine(base)).toContain(" 318 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. That adds 318 to profit against the board's.");
-    expect(boardSaidLine({ ...base, rent: { counted: 0, found: 318, newWeek: true } })).toContain(". The lease week turned over before it delivered, so 318 of the lessor's share paid the new week's minimum, which you owe anyway. That adds 318 to profit against the board's.");
-    expect(boardSaidLine({ ...base, rent: { counted: 1_100, found: 30, newWeek: false } })).toContain(" 1,070 less of the lessor's share than the board counted paid this week's lease minimum. That takes 1,070 off profit against the board's.");
+    expect(boardSaidLine(base)).toContain(" 318 more of the lessor's share than the board counted went toward this week's lease minimum, which you owe anyway. That puts profit 318 above the board's figure.");
+    expect(boardSaidLine({ ...base, rent: { counted: 0, found: 318, newWeek: true } })).toContain(". A new lease week started before the load delivered, so 318 of the lessor's share went toward the new week's minimum, which you owe anyway. That puts profit 318 above the board's figure.");
+    expect(boardSaidLine({ ...base, rent: { counted: 1_100, found: 30, newWeek: false } })).toContain(" 1,070 less of the lessor's share than the board counted went toward this week's lease minimum. That puts profit 1,070 below the board's figure.");
     // Page batch P11, item 8: the under side says the week turned over too, as it did.
-    expect(boardSaidLine({ ...base, rent: { counted: 100, found: 30, newWeek: true } })).toContain(" The lease week turned over before it delivered, so 70 less of the lessor's share than the board counted paid the new week's minimum. That takes 70 off profit against the board's.");
+    expect(boardSaidLine({ ...base, rent: { counted: 100, found: 30, newWeek: true } })).toContain(" A new lease week started before the load delivered, so 70 less of the lessor's share than the board counted went toward the new week's minimum. That puts profit 70 below the board's figure.");
     expect(boardSaidLine(base)).not.toContain("not the");
   });
 
@@ -118,7 +118,7 @@ describe("U1: the pay card's lease clause says which way it moved the profit, in
     expect(sum(lineFigures(line))).toBe(1_453);
     const less = { ...base, rent: { counted: 400, found: 150, newWeek: false } };
     const l2 = boardSaidLine(less, { profit: 900, detention: 12, load: 2_290 });
-    expect(l2).toContain("That takes 250 off profit against the board's.");
+    expect(l2).toContain("That puts profit 250 below the board's figure.");
     expect(sum(lineFigures(l2))).toBe(900);
   });
 
@@ -147,7 +147,7 @@ describe("U1: the pay card's lease clause says which way it moved the profit, in
 
 describe("U2: the floor's easing is said where it is picked and where it shows", () => {
   it("the switch-on sheet's line under the floor's buttons, only for a pick over break-even", () => {
-    expect(PENDING.limitsFloorEases(24)).toBe("It eases as a truck goes without a load, down to break-even after a day, and as its driver is long from home. At home it eases half as much.");
+    expect(PENDING.limitsFloorEases(24)).toBe("It eases the longer a truck goes without a load, down to break-even after a day, and when its driver has been away from home a long time. At home, it eases half as much.");
     expect(PENDING.limitsFloorEases(36)).toContain("down to break-even after 36 hours, and");
     const sheet = src("ui", "LimitsUI.tsx");
     expect(sheet).toContain("{x.margin > 0 ? <p class=\"muted small limitseases\">{PENDING.limitsFloorEases(w.cfg.bookNow.desperation.idleHours)}</p> : null}");
@@ -179,8 +179,8 @@ describe("U2: the floor's easing is said where it is picked and where it shows",
     expect(floorPickEased(c, 0.1)).toBeNull();
     expect(floorPickEased({ ...c, orders: switchOnOrders(c.orders, { regionMi: null, margin: 0, cheapOut: false }) } as Company, 0)).toBeNull();
     // The Next load card's floor mark and the idle card's reason say it too.
-    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3, yours: PENDING.limitsFloorYours(10) })).toBe("Your dispatcher won't book it at 2.10 a mile, under your floor of 2.30 for it (+10% as you set it).");
-    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3 })).toBe("Your dispatcher won't book it at 2.10 a mile, under your floor of 2.30 for it."); // Page batch P14, item 3: "won't book it"
+    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3, yours: PENDING.limitsFloorYours(10) })).toBe("Your dispatcher won't book it at 2.10 a mile, under your floor of 2.30 for this load (+10% as you set it).");
+    expect(nextMarkLine(g.w, c, { kind: "floor", rate: 2.1, floor: 2.3 })).toBe("Your dispatcher won't book it at 2.10 a mile, under your floor of 2.30 for this load."); // Page batch P14, item 3: "won't book it"
     // Page batch P6, A1: the idle card's floor reason no longer gives the floor or its easing (the Leave-it line carries it).
     expect(src("sitsui.ts")).not.toContain("easedYours(w, c, t, yours)");
   }, 120_000);
@@ -212,7 +212,7 @@ describe("U3: the loads the idle card says pay the truck match what the player t
       expect(line).toContain(`${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)}`);
       // Page batch P5, B1: the figure named is the load's break-even, as its sheet names it.
       const row = boardRows(w, c, truck, { dest: "any", maxDh: Infinity, query: "", id: l.id })[0]!;
-      expect(line.endsWith(` That load loses ${fdFull(Math.round(-row.profitBook))} at Book now (0.50/mi) and makes money only at a bid over its break-even of ${row.be.toFixed(2)}/mi.`)).toBe(true);
+      expect(line.endsWith(` That load loses ${fdFull(Math.round(-row.profitBook))} at Book now (0.50/mi) and makes money only if the bid is over its break-even of ${row.be.toFixed(2)}/mi.`)).toBe(true);
       const ways = sitWays(w, c, truck);
       expect(ways[0]).toMatchObject({ kind: "bid", loadId: l.id, rate });
       // The sheet the bid opens: the bid first at that rate (read once), the load in the board's list beneath it.
@@ -295,12 +295,12 @@ describe("U3: the loads the idle card says pay the truck match what the player t
 
 describe("L4 to L7", () => {
   it("L4: a Next load card the dispatcher won't take says only when the load is ready", () => {
-    expect(PENDING.nextCardNotReady("Tue 06:00", false)).toBe("Not ready until Tue 06:00.");
+    expect(PENDING.nextCardNotReady("Tue 06:00", false)).toBe("It's not ready until Tue 06:00.");
     // Page batch P20, item 1: with Book now first's verb.
     expect(src("ui", "LimitsUI.tsx")).toContain("PENDING.nextCardNotReady(whenAt(w, x.readyT), bidsNow(w, ownerOf(t)) && x.mark === null, readyAheadDaysOf(w, ownerOf(t)), bookNowFirstOn(w, ownerOf(t)))");
     // Page batch P19, item 2: with dispatcher.limits.readyAheadDays the dispatcher reads a load from the day before it is ready.
-    expect(PENDING.nextCardNotReady("Tue 06:00", true, 1)).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from the day before.");
-    expect(PENDING.nextCardNotReady("Tue 06:00", true)).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from that day.");
+    expect(PENDING.nextCardNotReady("Tue 06:00", true, 1)).toBe("It's not ready until Tue 06:00, and your dispatcher won't bid on it until the day before.");
+    expect(PENDING.nextCardNotReady("Tue 06:00", true)).toBe("It's not ready until Tue 06:00, and your dispatcher won't bid on it until that day.");
   });
 
   it("L5: the form's empty miles read as a pickup's; with the limits on, the region and the floor sit in the first rows", () => {
@@ -318,8 +318,8 @@ describe("L4 to L7", () => {
 
   it("L6: Julia's truck step ends at \"Don't let it sit.\" with the limits on", () => {
     // Her words on the truck card stand behind her chevron now (TUTORIAL.truckMore).
-    expect(TUTORIAL.truckMore("Dallas", "25%", false, true)[1]).toMatch(/costs money anyway\. Don't let it sit\.$/);
-    expect(TUTORIAL.truckMore("Dallas", "25%", false)[1]).toMatch(/costs money anyway, so it won't wait long\.$/);
+    expect(TUTORIAL.truckMore("Dallas", "25%", false, true)[1]).toMatch(/still costs you money\. Don't let it sit\.$/);
+    expect(TUTORIAL.truckMore("Dallas", "25%", false)[1]).toMatch(/still costs you money, so it won't wait long\.$/);
     expect(src("ui", "Walkthrough.tsx")).toContain("fleet, !!S.game && limitsShown(S.game.w))");
   });
 
@@ -337,7 +337,7 @@ describe("L4 to L7", () => {
       expect(didLine(w, c, log.at(-2)!)).toMatch(/: lost, the truck won another load this round$/);
       logDispatch(w, c, { kind: "bid", t: w.t, round: w.round, truckId: truck.id, loadId: a!.id, order: 0, atFloor: false, result: "lost", lostTo: { companyId: 1, rate: 2.98, name: "S. Maldonado Trucking", why: "nearer" }, ...p });
       // Page batch P16, item 10(d): the winner bid more than this bid's 2.50, so the line says so, with the award rule.
-      expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(/: lost to S\. Maldonado Trucking at 2\.98\/mi, above your [\d.]+: a load goes on rate, the carrier's record, its home market and how near its truck is, and it won with a truck nearer the pickup$/);
+      expect(didLine(w, c, dispatchLogOf(w, c.id).at(-1)!)).toMatch(/: lost to S\. Maldonado Trucking at 2\.98\/mi, above your [\d.]+: loads are awarded on rate, the carrier's record, its home market and how close its truck is, and this carrier won with a truck closer to the pickup$/);
     });
   }, 120_000);
 });

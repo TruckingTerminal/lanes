@@ -22,7 +22,7 @@ describe("a reason shows its sum first", () => {
   it("with a wait, the floor and the wait add up before the parts; without, as before", () => {
     expect(PENDING.wontFloorMost("3.01", "2.94", null, "0.62")).toBe("it pays at most 3.01 a mile; it needs 3.56: your floor of 2.94 and 0.62 for the wait at the pickup");
     expect(PENDING.nextWontFloor("4.03", "2.66", null, "1.46")).toBe("Your dispatcher won't book it at 4.03 a mile; it needs 4.12: your floor of 2.66 and 1.46 for the wait at the pickup.");
-    expect(PENDING.nextWontBook("2.80", "2.94", null)).toBe("Your dispatcher won't book it at 2.80 a mile, under your floor of 2.94 for it.");
+    expect(PENDING.nextWontBook("2.80", "2.94", null)).toBe("Your dispatcher won't book it at 2.80 a mile, under your floor of 2.94 for this load.");
     expect(PENDING.nextWontBook("2.80", "2.94", "0.62")).toContain("it needs 3.56: your floor of 2.94 and 0.62");
     const first = PENDING.nextBidsFirst("3.40", "Tue 18:00", "+400", { rate: "3.01", floor: "2.94", wait: "0.62" }, false, false);
     expect(first.startsWith("Book now pays 3.01 a mile; it needs 3.56: your floor of 2.94 and 0.62 for the wait at the pickup. Your dispatcher won't book it.")).toBe(true);
@@ -34,7 +34,7 @@ describe("a reason shows its sum first", () => {
 
   it("a load that clears says the sum it clears; Closest to your floor says which side", () => {
     expect(PENDING.didBookAtBookNow("Mon 06:00", 1, "A → B", "4.08", "+657", "2.90", "1.17")).toContain("clearing the 4.07 it needs (your floor of 2.90 and 1.17 for the wait at the pickup)");
-    expect(PENDING.didNoBidFloorAt("A → B", "5.93", "4.08", true)).toBe("Closest to your floor: A → B pays at most 5.93/mi, over your floor of 4.08/mi but short of it with the wait at the pickup added");
+    expect(PENDING.didNoBidFloorAt("A → B", "5.93", "4.08", true)).toBe("Closest to your floor: A → B pays at most 5.93/mi. That's over your floor of 4.08/mi, but not once the wait at the pickup is added");
     expect(PENDING.didNoBidFloorAt("A → B", "3.01", "3.20")).toBe("Closest to your floor: A → B pays at most 3.01/mi, under your floor of 3.20/mi");
   });
 });
@@ -55,10 +55,10 @@ describe("arrivals, docks and hours say why", () => {
 
   it("the run home says a load can still come first, and a booking that ends it says why", () => {
     const post = PENDING.didHomeRunPost("Sun 06:00", 1, "Columbus, OH", "Sun 18:00", "412", "380");
-    expect(post).toContain("heads home to Columbus, OH for days off. Till Sun 18:00 your dispatcher still takes a load that ends nearer home");
+    expect(post).toContain("heads home to Columbus, OH for days off. Until Sun 18:00, your dispatcher still takes a load that ends closer to home");
     expect(post).not.toContain("plans to run home");
-    expect(PENDING.noticeHome("Columbus, OH", "Sun 18:00", 3, "412", "380")).toMatch(/^Heads home to Columbus, OH for 3 days off\. Till Sun 18:00/);
-    expect(PENDING.didHomeRunOff("Sun 16:00", 1, "Columbus, OH", PENDING.homeRunBooked)).toBe("Sun 16:00 · Truck 1 won't run home empty to Columbus, OH: your dispatcher booked it a load that ends nearer home, so the days off come after it.");
+    expect(PENDING.noticeHome("Columbus, OH", "Sun 18:00", 3, "412", "380")).toMatch(/^This truck heads home to Columbus, OH for 3 days off\. Until Sun 18:00,/);
+    expect(PENDING.didHomeRunOff("Sun 16:00", 1, "Columbus, OH", PENDING.homeRunBooked)).toBe("Sun 16:00 · Truck 1 won't run home empty to Columbus, OH: your dispatcher booked it a load that ends closer to home, so the days off come after it.");
   });
 });
 

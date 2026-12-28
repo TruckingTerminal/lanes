@@ -23,10 +23,10 @@ export default (cfg: EconomyConfig) => {
     summary: "The four areas your company is scored in, how the figures are counted, what an alert is and what it changes.",
     level: "game",
     body: [
-      p(`Every carrier has a safety record, and so does yours. It sounds stern. Mostly it's quiet: a company that runs legal and fixes its defects sees four small numbers sitting well under their lines, week after week. This article is here so the record never surprises you.`),
+      p(`Every carrier has a safety record, and so do you. It sounds scarier than it is. If you run legal and fix your defects, you'll see four small numbers, all well under their limits, week after week. This article is here so the record never surprises you.`),
       fromZero(
         [
-          p(`Real regulators keep a file on every carrier. Each roadside inspection and each crash goes in it, and the file is boiled down to scores by area: how the drivers keep their hours, how they drive, how the trucks are kept, how often they crash. The regulators use those scores to decide whom to look at more closely, and insurers, brokers and shippers check a carrier's record before they do business.`),
+          p(`Real regulators keep a file on every carrier. Each roadside inspection and each crash goes in it, and the file is boiled down to scores by area: whether the drivers stick to their hours, how they drive, how well the trucks are maintained, and how often they crash. The regulators use those scores to decide who needs a closer look, and insurers, brokers and shippers check a carrier's record before they do business.`),
         ],
         "A file on every carrier",
       ),
@@ -40,17 +40,17 @@ export default (cfg: EconomyConfig) => {
           ["Vehicle maintenance", "A defect found on a truck; a week of skipped maintenance found by an auditor", num(pts.defect), num(th.maintenance, 1)],
           ["Crashes", "An at-fault crash: damage only, injuries, a death", `${num(pts.crash.pdo)}, ${num(pts.crash.injury)}, ${num(pts.crash.fatal)}`, `${num(th.crash, 1)} per truck`],
         ],
-        "A crash you didn't cause puts nothing on the record.",
+        "A crash you didn't cause doesn't put any points on your record.",
       ),
-      p(`Points mostly arrive from an ${link("inspections", "inspection")} that finds something, a police stop that ends in a ticket, or an ${link("reviews-and-ratings", "audit")} that finds old trouble in the books. An at-fault crash puts its points on as it happens.`),
+      p(`Points mostly come from an ${link("inspections", "inspection")} that finds something, a police stop that ends in a ticket, or an ${link("reviews-and-ratings", "audit")} that finds old trouble in your records. An at-fault crash adds its points right away.`),
 
       h2("How the figures are counted"),
       h3("Recent counts most"),
-      p(`A violation counts three times as much in its first six months, twice in the next six, once in the year after that, then drops off. The record keeps two years.`),
+      p(`A violation counts three times for its first six months, twice for the next six, and once for the year after that. Then it drops off. Your record goes back two years.`),
       h3("Inspections dilute"),
-      p(`The first three areas are points per inspection: the weighted points, divided by your weighted inspections plus a cushion of ${num(sf.score.inspectionPrior)}. A clean inspection still counts as an inspection, so every clean one thins out the bad ones.`),
+      p(`The first three areas are scored in points per inspection. The game takes your weighted points and divides them by your weighted inspections plus a cushion of ${num(sf.score.inspectionPrior)}. A clean inspection still counts as an inspection, so every clean one waters down the bad ones.`),
       h3("Crashes are per truck"),
-      p(`The crash area is weighted points per truck, with a cushion of ${num(CUSHION_TRUCKS)} trucks so one fender-bender doesn't flag an owner-operator. It does mean a serious crash weighs much more on a small company than a big one.`),
+      p(`The crash area is weighted points per truck, with a cushion of ${num(CUSHION_TRUCKS)} trucks so one fender bender doesn't flag an owner-operator. A serious crash still counts for much more at a small company than at a big one.`),
       example({
         title: `One at-fault crash with injuries, this month`,
         lines: [
@@ -58,7 +58,7 @@ export default (cfg: EconomyConfig) => {
           { say: `A ${num(small)}-truck company: ÷ (${num(small)} + ${num(CUSHION_TRUCKS)})`, fig: num(crashMeasure(small), 1) },
           { say: `A ${num(big)}-truck company: ÷ (${num(big)} + ${num(CUSHION_TRUCKS)})`, fig: num(crashMeasure(big), 1) },
         ],
-        result: { say: `Alert at ${num(th.crash, 1)}: the small company, the big one`, fig: `${crashMeasure(small) >= th.crash ? "yes" : "no"}, ${crashMeasure(big) >= th.crash ? "yes" : "no"}`, op: "=" },
+        result: { say: `At or over the alert limit of ${num(th.crash, 1)} (small company, big company)`, fig: `${crashMeasure(small) >= th.crash ? "yes" : "no"}, ${crashMeasure(big) >= th.crash ? "yes" : "no"}`, op: "=" },
         note: `Same crash, same fault. The fleet's other trucks are its cushion.`,
       }),
       bars(
@@ -72,28 +72,28 @@ export default (cfg: EconomyConfig) => {
       ),
 
       h2("Alerts", "alerts"),
-      p(`An area at or over its line is a ${term("safety-alert")}. The record is recounted once a week, so an alert comes on, and goes off, at the weekly check. While it's on:`),
+      p(`When an area is at or over its alert limit, you have a ${term("safety-alert")}. Your record is recounted once a week, so an alert turns on or off at the weekly check. While it's on:`),
       list([
-        `Your trucks are pulled in at open weigh stations far more often: ${pct(pull.alert)} of the time against ${pct(pull.clean)} for a clean carrier.`,
-        `Your insurance costs ${pct(ins.perAlert)} more for each alert, at the next renewal or rewrite.`,
-        `Posters who vet strictly won't load you (${link("vetting")}).`,
+        `Your trucks are pulled in at open weigh stations far more often: ${pct(pull.alert)} of the time, compared with ${pct(pull.clean)} for a clean carrier.`,
+        `Your insurance costs ${pct(ins.perAlert)} more for each alert, starting the next time your policy is renewed or rewritten.`,
+        `Posters (the companies that put loads on the board) who vet strictly won't give you loads (${link("vetting")}).`,
         rv.auditDays !== null
           ? `An auditor reviews your books within ${num(rv.auditDays)} days, if you've never been rated or your last rating is ${num(rv.alertCooldownDays)} days old or more.`
-          : `${num(rv.alertsToReview)} alerts at once bring an auditor, at most every ${num(rv.alertCooldownDays)} days.`,
-        ...(three?.enabled ? [`Your ${link("reputation")} drops: the safety part counts at least ${pct(three.floors.alert)} of its worst while an alert is open.`] : []),
+          : `${num(rv.alertsToReview)} alerts at the same time bring an auditor, at most once every ${num(rv.alertCooldownDays)} days.`,
+        ...(three?.enabled ? [`Your ${link("reputation", "reputation")} drops. While an alert is open, the safety part takes off at least ${pct(three.floors.alert)} of the most it can.`] : []),
       ]),
       h3("How an alert clears"),
-      p(`There's no button. It clears as the record changes: old points lose weight at six months and a year, clean inspections dilute what's left, and the weekly check reads the figure again. Fixing what caused it, whether defects, hours or speed, is what stops new points arriving.`),
+      p(`There's no button for it. An alert clears as your record changes. Old points count for less after six months and again after a year, clean inspections dilute what's left, and the weekly check looks at the figure again. To stop new points from coming in, fix whatever caused the alert: defects, hours or speed.`),
       julia(`An alert is a warning light, not a verdict. Nobody's angry yet. They'd just like a word.`),
 
       inLanes({ screen: "More › Company", control: "Safety and authority" }, [
-        p(`Your ${term("authority", "authority")}, your rating and the date of any review, then each area as "figure of line", marked <b>alert</b> when it's on; the fines and tickets you've paid and any out-of-service orders; and your last few entries on the record. The fold opens by itself when something there needs you. Each inspection, clean or not, also arrives as a notice.`),
+        p(`Your ${term("authority", "authority")}, your rating and the date of any review are at the top. Next comes each area, with its figure and its limit, marked <b>alert</b> when one is on. After that are the fines and tickets you've paid, any out-of-service orders and the last few entries on your record. The section opens by itself when something in it needs you. You also get a notice after each inspection, clean or not.`),
       ]),
       h2("What it means for your decisions"),
       list([
-        `<b>The record is two years long.</b> A bad month lingers; a clean year makes it fade.`,
-        `<b>Small companies have less cushion.</b> Few inspections and few trucks mean one bad day weighs a lot. Early on, fix defects before an inspector finds them.`,
-        `<b>The record has a price.</b> It sits under your insurance, your freight, your people's mood and your reputation all at once.`,
+        `<b>The record is two years long.</b> A bad month lingers, but a clean year makes it fade.`,
+        `<b>Small companies have less cushion.</b> When you have few inspections and few trucks, one bad day counts for a lot. Early on, fix defects before an inspector finds them.`,
+        `<b>The record has a price.</b> It affects your insurance, your freight, your people's mood and your reputation all at once.`,
       ]),
       h2("Common mistakes"),
       list([

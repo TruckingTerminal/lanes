@@ -18,11 +18,11 @@ type Limits = EconomyConfig["dispatcher"]["limits"];
 const withLimits = (cfg: EconomyConfig, x: Partial<Limits>): EconomyConfig => ({ ...cfg, dispatcher: { ...cfg.dispatcher, limits: { ...cfg.dispatcher.limits, ...x } } });
 
 const OLD_EMPTY = row("Max empty miles", "How far a truck will run empty to a pickup (up to 150)");
-const OLD_MOVE = row("Move idle trucks", "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer");
+const OLD_MOVE = row("Move idle trucks", "After a set number of idle rounds, sends the truck empty to the nearby hub with the most freight nobody has taken for its trailer");
 // Page batch P10, item 5: with the limits on, each row is named by the form's own label for its field.
 const EMPTY = `${PENDING.emptyUpToPickup} … mi`;
 // Page batch P11, item 9: with the limits on, every row of the table ends with a period.
-const MOVE = row(`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, "After a number of idle rounds, sends the truck empty to the hub nearby with the most uncovered freight for its trailer.");
+const MOVE = row(`${DISPATCHER.moveIdle} … ${DISPATCHER.idleRounds}`, "After a set number of idle rounds, sends the truck empty to the nearby hub with the most freight nobody has taken for its trailer.");
 
 describe("the guide's Standing orders at the live config", () => {
   it("the empty miles to the form's cap and the reach, the empty-run tick and its hint, the home region", () => {
@@ -32,18 +32,18 @@ describe("the guide's Standing orders at the live config", () => {
     // The top of the form's field with the limits on is the reach's cap in miles (dispatcherform.ts dhCapLimits): 800 live.
     const cap = lim.reach.capMi!.toLocaleString("en-US");
     expect(cap).toBe("800");
-    expect(html).toContain(row(EMPTY, `How far a truck will run empty to a pickup (up to ${cap}). Once a truck has had no load for a day, your dispatcher adds your figure again a day, added by the hour, up to 5 times your figure and never past ${cap} mi. ${PENDING.guideEmptyMiZero}`));
+    expect(html).toContain(row(EMPTY, `How far a truck will run empty to a pickup (up to ${cap}). Once a truck has had no load for a day, your dispatcher adds your figure again each day, a little every hour, up to 5 times your figure and never past ${cap} mi. ${PENDING.guideEmptyMiZero}`));
     expect(html).not.toContain("(up to 150)");
     // The run: off unless ticked, the form's own hint at the live cash share and run test, and a driver due home still goes.
     expect(html).toContain(
       row(
         "Run an idle truck empty to a better market after … bidding rounds with no load, up to … mi",
-        "Off unless you tick it. Only to where a load pays this truck, never for more than a fifth of your cash, and it tells you first. A truck with no load in reach stays where it is until you move it or its driver heads home.",
+        "This is off unless you turn it on. It only goes where a load pays this truck, never for more than a fifth of your cash, and it tells you first. A truck with no load in reach stays where it is until you move it or its driver heads home.",
       ),
     );
     expect(html).not.toContain(OLD_MOVE);
     expect(html).not.toContain(MOVE);
-    expect(html).toContain(row(PENDING.limitsRegionLabel, "Your dispatcher takes only loads that deliver within so many road miles of your home hub. A load that brings the truck nearer home is always fine. Anywhere takes any."));
+    expect(html).toContain(row(PENDING.limitsRegionLabel, "Your dispatcher takes only loads that deliver within this many road miles of your home hub. A load that brings the truck closer to home is always fine. Anywhere means it takes loads to any destination."));
     // Plain for a phone: no em dashes.
     expect(html).not.toContain("—");
   });
@@ -56,10 +56,10 @@ describe("the guide's Standing orders at the live config", () => {
     expect(noRun).toContain(MOVE);
     expect(noRun).toContain(`<td>${PENDING.limitsRegionLabel}</td>`);
     const base = orders(withLimits(GAME_CONFIG, { reach: { enabled: true, perDay: 1, capMult: 2, capMi: null }, emptyRun: { paysShare: 1, cashShare: 0.1, maxMi: 400 } }));
-    expect(base).toContain(row(EMPTY, `How far a truck will run empty to a pickup (up to 1,000). Once a truck has had no load for a day, your dispatcher adds your figure again a day, added by the hour, up to twice your figure. ${PENDING.guideEmptyMiZero}`));
-    expect(base).toContain("Off unless you tick it. Only to where a load pays this truck even after the run, never for more than a tenth of your cash, and it tells you first.");
+    expect(base).toContain(row(EMPTY, `How far a truck will run empty to a pickup (up to 1,000). Once a truck has had no load for a day, your dispatcher adds your figure again each day, a little every hour, up to twice your figure. ${PENDING.guideEmptyMiZero}`));
+    expect(base).toContain("This is off unless you turn it on. It only goes where a load pays this truck even after the run, never for more than a tenth of your cash, and it tells you first.");
     const estimate = orders({ ...GAME_CONFIG, board: { ...GAME_CONFIG.board, roadMilesHuman: false } });
-    expect(estimate).toContain("deliver within so many miles of your home hub.");
+    expect(estimate).toContain("deliver within this many miles of your home hub.");
   });
 });
 

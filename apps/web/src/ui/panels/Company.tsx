@@ -10,6 +10,7 @@ import { BROKERAGE, INTEL, POLICY, policyOthers } from "../../copy.js";
 import { confirmAct } from "../Confirm.js";
 import { insuranceAtCheck } from "../../ledger.js";
 import { PENDING } from "../../copy-pending.js";
+import { feesWayBack } from "../../feeview.js";
 import { netWorthFd } from "../../finance.js";
 import { brokeredLoads, closedMonths, monthReport, shownReport } from "../../books.js";
 import { deskToday } from "../../brokerdesk.js";
@@ -44,6 +45,10 @@ const crowdWord = (r: number): string => (r >= 1.5 ? "crowded" : r >= 1.1 ? "bus
 /** The screen's own short words. */
 const HQ = {
   title: "Company",
+  /** Closed for unpaid fees with a way back (feeview.ts feesWayBack); the brokerage closed along with its carrier. */
+  closedForFees: "Your company closed because its fees weren't paid. You can pay to bring it back. The Fees page shows what that costs and when you can do it.",
+  closedWithCarrier: "Your brokerage closed because your carrier's fees weren't paid. It can't come back until the carrier does. The Fees page shows what that costs and when you can do it.",
+  closedShort: "closed for unpaid fees",
   since: (home: string, days: number) => `${home} · day ${days}`,
   bays: "Your trucks",
   more: (n: number) => `and ${n} more`,
@@ -61,7 +66,7 @@ const HQ = {
   bestDay: "Best day",
   bestMonth: "Best month",
   streak: "On time in a row",
-  dearest: "Dearest mile",
+  dearest: "Best-paying mile",
   streakNow: "still going",
   streakBest: (n: number) => `${n} now`,
   loadsDay: (n: number) => (n === 1 ? "1 load" : `${n} loads`),
@@ -199,7 +204,7 @@ export function Company(): JSX.Element {
         <summary {...help("company.fold.insurance")}>
           <b>{HQ.insurance}</b>
           <span class="muted">
-            {ins.total < 0.5 && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc") ? HQ.lessorCovers : `${fd(ins.total)} FD a week · renews ${shortDate(c.insurance.renewDay)}`}
+            {ins.total < 0.5 && (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc") ? HQ.lessorCovers : `${fd(ins.total)} FD per week · renews ${shortDate(c.insurance.renewDay)}`}
           </span>
         </summary>
         <InsuranceCard c={c} />
@@ -295,15 +300,17 @@ function Trouble({ c, day }: { c: CompanyT; day: number }): JSX.Element | null {
   const w = S.game!.w;
   const a = c.authority;
   const lines: string[] = [];
-  if (a.status === "suspended") lines.push(`Authority suspended until ${dateLabel(a.suspendedUntil ?? day)}.`);
-  else if (a.status !== "active") lines.push(a.barredUntil === null || a.barredUntil >= PERMANENT_BAR ? "Authority revoked, barred for good." : `Authority revoked: you can file again ${dateLabel(a.barredUntil)}.`);
+  const back = a.status === "revoked" ? feesWayBack(w, c) : null;
+  if (back) lines.push(back === "own" ? HQ.closedForFees : HQ.closedWithCarrier);
+  else if (a.status === "suspended") lines.push(`Authority suspended until ${dateLabel(a.suspendedUntil ?? day)}.`);
+  else if (a.status !== "active") lines.push(a.barredUntil === null || a.barredUntil >= PERMANENT_BAR ? "Authority revoked and barred for good." : `Authority revoked. You'll get new authority automatically, on ${dateLabel(a.barredUntil)} at the earliest.`);
   const names: Record<Basic, string> = { hos: "hours of service", unsafe: "unsafe driving", maintenance: "vehicle maintenance", crash: "crashes" };
   if (c.safety.alerts.length) lines.push(`Safety alert: ${c.safety.alerts.map((k) => names[k] ?? k).join(", ")}.`);
   const claims = c.claims.filter((k) => k.until > day).length;
   const cases = w.cases.filter((k) => k.companyId === c.id && k.resolveDay > day).length;
   if (claims) lines.push(`${claims} claim${claims > 1 ? "s" : ""} on your record${cases ? `, ${cases} under investigation` : ""}.`);
   else if (cases) lines.push(`${cases} case${cases > 1 ? "s" : ""} under investigation.`);
-  if (c.localBanUntilDay > day) lines.push(`Passed over by local shippers until ${dateLabel(c.localBanUntilDay)}.`);
+  if (c.localBanUntilDay > day) lines.push(`Local shippers will pass you over until ${dateLabel(c.localBanUntilDay)}.`);
   if (!lines.length) return null;
   return (
     <Card alert class="hqtrouble">
@@ -554,7 +561,7 @@ function MarketFold({ day, c }: { day: number; c?: CompanyT }): JSX.Element {
       <Card title="Market report">
         <Kv
           rows={[
-            ["Freight demand, country-wide", <Num class={cyc > 1.1 ? "good" : cyc < 0.9 ? "bad" : ""}>{cyc.toFixed(2)} · {word}</Num>],
+            ["Freight demand, nationwide", <Num class={cyc > 1.1 ? "good" : cyc < 0.9 ? "bad" : ""}>{cyc.toFixed(2)} · {word}</Num>],
             ["Average rate yesterday", <Num>{lastDay ? lastDay.avgClearedRate.toFixed(2) : "–"} FD/mi</Num>],
             ["Diesel", <Num>{fuelPrice(w).toFixed(2)} FD/gal</Num>],
             ...(c ? ([["Your hub's load-to-truck", <Num>{w.lastRatio[c.homeHub]!.toFixed(2)}</Num>]] as [string, JSX.Element][]) : []),
@@ -581,7 +588,7 @@ function TestWorldRow(): JSX.Element | null {
       <div class="row">
         <Btn help="company.openTest" onClick={H.showTestMenu}>Open a test world</Btn>
       </div>
-      <p class="muted small">Only you see this. A test world is a private copy you can pause and speed up; the live world keeps running meanwhile.</p>
+      <p class="muted small">Only you can see this. A test world is a private copy that you can pause and speed up. The live world keeps running in the meantime.</p>
     </>
   ) : null;
 }
@@ -615,7 +622,7 @@ function SeasonCard({ day }: { day: number }): JSX.Element {
   };
   return (
     <Card title="Seasons now">
-      <p class="muted small">Seasonal rate swing by origin, against each market's yearly average. Produce runs by region: {produceCalendar()}.</p>
+      <p class="muted small">This shows how much the season raises or lowers rates on loads leaving each market, compared with the yearly average. Here's when produce runs in each region: {produceCalendar()}.</p>
       <Kv
         rows={[
           [TRAILER_NAME.reefer, row("reefer")],
@@ -654,13 +661,17 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
       <>
         <span class="bad">Suspended</span> until {dateLabel(a.suspendedUntil ?? day)}
       </>
+    ) : feesWayBack(w, c) ? (
+      <>
+        <span class="bad">Revoked</span> · {HQ.closedShort}
+      </>
     ) : a.barredUntil === null || a.barredUntil >= PERMANENT_BAR ? (
       <>
         <span class="bad">Revoked</span> · barred for good
       </>
     ) : (
       <>
-        <span class="bad">Revoked</span> · can file again {dateLabel(a.barredUntil)}
+        <span class="bad">Revoked</span> · new authority from {dateLabel(a.barredUntil)}
       </>
     );
   const claims = c.claims.filter((k) => k.until > day).length;
@@ -715,7 +726,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
       <div class="row">
         <Label for="pol-hos">Driving hours</Label>
         <select id="pol-hos" defaultValue={p.hos} {...help("company.policy.hours")}>
-          <option value="legal">Legal: {legalH} h a day</option>
+          <option value="legal">Legal: {legalH} h per day</option>
           <option value="hot">{overH} h on hot loads</option>
           <option value="always">{overH} h every day</option>
         </select>
@@ -734,7 +745,7 @@ function RecordCard({ c }: { c: CompanyT }): JSX.Element {
         <Label for="pol-maint">Maintenance</Label>
         <select id="pol-maint" defaultValue={p.maintenance} {...help("company.policy.maint")}>
           <option value="full">Full</option>
-          <option value="deferred">Deferred: {pct(1 - cfg.safety.maintenance.deferredCostMult)} cheaper, defects build up</option>
+          <option value="deferred">Deferred: {pct(1 - cfg.safety.maintenance.deferredCostMult)} cheaper, but defects build up</option>
         </select>
       </div>
       {lineUnder("maintenance") ? <p class="muted small">{lineUnder("maintenance")}</p> : null}
@@ -758,7 +769,7 @@ function HomeCard({ c }: { c: CompanyT }): JSX.Element {
       rows={[
         ["Carriers based here", `${r.toFixed(2)}× its fair share by freight · ${crowdWord(r)}`],
         ["Local edge", <Num>+{(homeEdge(w, c, c.homeHub) * 100).toFixed(1)} bid-score points on loads within {w.cfg.map.nearbyRadiusMi} mi of home</Num>],
-        ["Yard rent", <Num>{fd(yardPerTruck(w, c))} FD a week for each truck past your first</Num>],
+        ["Yard rent", <Num>{fd(yardPerTruck(w, c))} FD per week for each truck past your first</Num>],
       ]}
     />
   );
@@ -778,15 +789,15 @@ function InsuranceCard({ c }: { c: CompanyT }): JSX.Element {
       <Kv
         rows={[
           // QA item 8: the week's figure is the policy and, on what you own, physical-damage cover; say both, so it adds up.
-          ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{ins.damage >= 0.5 ? `${fd(week)} FD a week: ${fd(ins.liability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(ins.damage)} physical damage on what you own` : `${fd(week)} FD a week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
+          ["Policy", <Fig k="pay.insurance" label="Insurance"><Num>{ins.damage >= 0.5 ? `${fd(week)} FD per week: ${fd(ins.liability)} liability (${fd(p.annualPerTruck)} FD a year per insured truck) + ${fd(ins.damage)} physical damage on what you own` : `${fd(week)} FD per week of liability (${fd(p.annualPerTruck)} FD a year per insured truck)`} · renews {dateLabel(p.renewDay)}</Num></Fig>],
           ["Priced from", `your record ×${p.risk.toFixed(2)} · ${hub.id} garaging ×${p.garaging.toFixed(2)} · market ×${p.market.toFixed(2)}`],
           // Page batch P85a, item 8: lossRatio's window, as the engine keeps it (insurance.ts monthlyInsurance): a month's
           // claims and premiums each, the month running included, the oldest dropped past 12; a younger world, all of it.
           ["Insurance market", `index ×${w.insuranceMarket.index.toFixed(2)} · ${PENDING.lossRatioLine(pct(lossRatio(w)), w.insuranceMarket.premiums.length)}`],
         ]}
       />
-      {lessorCovers ? <p class="muted small">Your leased truck is on the lessor's policy, so you pay none of it until you own a truck.</p> : null}
-      <p class="muted small">The price holds for the year. A serious at-fault crash, or a review that changes your rating, gets the policy re-written on the spot.</p>
+      {lessorCovers ? <p class="muted small">Your leased truck is on the lessor's policy, so you don't pay for insurance until you own a truck.</p> : null}
+      <p class="muted small">Your price is good for the year. But if you have a serious at-fault crash, or a review changes your rating, your insurer rewrites the policy right away.</p>
     </>
   );
 }

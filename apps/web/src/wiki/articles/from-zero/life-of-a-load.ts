@@ -37,7 +37,7 @@ export default (cfg: EconomyConfig) => {
       h2("The steps, in the real world"),
       steps([
         `<b>The order.</b> A customer orders goods from the ${term("shipper")}. The shipper now has freight to move.`,
-        `<b>The ${term("tender")}.</b> The shipper offers the load to a carrier it has a deal with, or to a ${term("broker")}, at a price. The one it's offered to accepts or passes.`,
+        `<b>The ${term("tender")}.</b> The shipper offers the load to a carrier it has a deal with, or to a ${term("broker")}, at a price. Whoever gets the offer accepts it or passes.`,
         `<b>The ${term("rate-confirmation", "rate confirmation")}.</b> When a broker books a carrier, both sign a short sheet: the pickup, the delivery, the times and the pay. It's the load's contract.`,
         `<b>The pickup.</b> The truck arrives at the shipper's dock in its ${term("pickup-window", "pickup window")}, is loaded, and the driver signs the ${term("bill-of-lading", "bill of lading")}: the receipt for the goods and the terms they travel on. A seal often goes on the trailer doors.`,
         `<b>The haul.</b> The driver drives within the legal ${term("hours-of-service", "hours")}, stops when they run out, and keeps going the next day.`,
@@ -45,20 +45,20 @@ export default (cfg: EconomyConfig) => {
         `<b>The ${term("invoice")}.</b> The carrier sends the bill with the proof attached. Then it waits for its money, often for weeks (${link("how-carriers-get-paid", "how carriers get paid")}).`,
       ]),
       h2("The steps, in LANES"),
-      p(`LANES keeps the order of things and the money, and does the paperwork for you. Here is the same load in the game's words.`),
+      p(`LANES keeps the same steps and the same flow of money, and it does the paperwork for you. Here's that same load, the way the game tells it.`),
       h3("Posted"),
-      p(`Shippers and brokers post loads on the board at each bidding round, at ${clock(r1)} and ${clock(r2)} game time. ${win.enabled ? `About ${pct(sameDay)} of loads are ready the day they're posted; the rest are posted a day or more ahead, up to ${days(maxLead)}. A load ready the same day pays ${pct(win.sameDayPremium - 1)} more.` : ""} Each shows its pay, its <b>Book now</b> price and its times.`),
+      p(`Shippers and brokers post loads on the board at each bidding round, at ${clock(r1)} and ${clock(r2)} game time. ${win.enabled ? `About ${pct(sameDay)} of loads are ready the day they're posted; the rest are posted a day or more ahead, up to ${days(maxLead)}. A load ready the same day pays ${pct(win.sameDayPremium - 1)} more.` : ""} Each load shows its pay, its <b>Book now</b> price and its times.`),
       h3("Booked"),
-      p(`You take a load in one of two ways. <b>Book now</b> takes it at once at the posted price. A <b>bid</b> asks for more and waits for the next round, where sealed bids are scored and the best one wins (${link("bidding", "bidding")}). Either way, the moment a load is yours is the game's rate confirmation: the pay, the times and your truck are fixed.`),
+      p(`You take a load in one of two ways. <b>Book now</b> takes it right away at the posted price. A <b>bid</b> asks for more and waits for the next round, where sealed bids are scored and the best one wins (${link("bidding", "bidding")}). Either way, once a load is yours, that's the game's version of a rate confirmation: the pay, the times and your truck are set.`),
       ...(cfg.contracts && cfg.contracts.tenderHours ? [p(`A load on one of your contract lanes arrives as a <b>tender</b>, held for you for ${hours(cfg.contracts.tenderHours)} at the contract rate. Accept it or let it go (${link("contracts-and-tenders", "contracts and tenders")}).`)] : []),
       h3("Picked up"),
-      p(`The truck drives empty to the shipper (that's ${term("deadhead")}), waits if the load isn't ready yet, and loads: ${hours(loadH[0]!)} to ${hours(loadH[1]!)} at the dock, on duty but not driving.${win.enabled ? ` It must be there before the <b>Pick up by</b> time: ${hours(win.pickupHours.appointment)} after the load is ready at a shipper with appointments, ${hours(win.pickupHours.firstCome)} at a first-come dock.` : ""} The game signs the bill of lading for you.`),
+      p(`The truck drives empty to the shipper (that's ${term("deadhead")}), waits if the load isn't ready yet, and loads: ${hours(loadH[0]!)} to ${hours(loadH[1]!)} at the dock, on duty but not driving.${win.enabled ? ` It has to be there before the <b>Pick up by</b> time. That's ${hours(win.pickupHours.appointment)} after the load is ready at a shipper that takes appointments, and ${hours(win.pickupHours.firstCome)} after at a first-come dock.` : ""} The game signs the bill of lading for you.`),
       h3("On the road"),
-      p(`The truck drives the real roads, stops when the driver's hours run out, sleeps and goes on. The Truck tab shows it moving, its hours left and when it should arrive.`),
+      p(`The truck drives the real roads. When the driver's hours run out, it stops so they can sleep, then it keeps going. The Truck tab shows it moving, its hours left and when it should arrive.`),
       h3("Delivered"),
-      p(`It unloads at the receiver${win.enabled && win.oneDeadline ? `. On time means there by the load's <b>Deliver by</b>, the one deadline the card shows` : ""}. The delivery itself is the proof of delivery: the game marks it the moment unloading ends, along with whether it was on time${cfg.docks.lateFromArrival ? " (counted from when the truck reached the receiver, so a wait at its dock never makes a load late)" : ""}.`),
+      p(`It unloads at the receiver${win.enabled && win.oneDeadline ? `. On time means the truck is there by the load's <b>Deliver by</b>, which is the only deadline the card shows` : ""}. The delivery itself counts as the proof of delivery. The game records it the moment unloading ends, along with whether it was on time${cfg.docks.lateFromArrival ? " (counted from when the truck reached the receiver, so a wait at its dock never makes a load late)" : ""}.`),
       h3("Paid"),
-      p(`On the lessor's truck you're paid that same moment.${pay.enabled ? ` On a truck you own, the shipper or broker pays ${days(terms)} later: the game raises the invoice for you and it waits under Money until its day. You can choose to be paid sooner, for a fee (${link("getting-paid", "getting paid")}).` : ""}${fee > 0 ? ` A ${term("settlement-fee")} of ${pct(fee)} comes off a carrier's pay for each load.` : ""}`),
+      p(`If you're driving the lessor's truck (the one you lease), you get paid right then.${pay.enabled ? ` If you own the truck, the shipper or broker pays ${days(terms)} later. The game sends the invoice for you, and you'll see it under Money until it's paid. You can choose to get paid sooner, for a fee (${link("getting-paid", "getting paid")}).` : ""}${fee > 0 ? ` A ${term("settlement-fee")} of ${pct(fee)} comes off a carrier's pay for each load.` : ""}`),
       table(
         ["Real-world paper", "What it proves", "In LANES"],
         [
@@ -80,7 +80,7 @@ export default (cfg: EconomyConfig) => {
         { from: 0, to: pay.enabled ? 2 + driveH / 24 + terms : 3, unit: (d) => `Day ${Math.round(d)}`, caption: `An example: a load of ${mi(MI)}, posted a day ahead.` },
       ),
       h2("When a load goes wrong"),
-      p(`Things go wrong in trucking every day: a breakdown, a missed appointment, a shipper whose freight isn't ready. LANES keeps the consequences and keeps them fair. Whoever posted the load claims a share of its pay as booked:`),
+      p(`Things go wrong in trucking every day: a breakdown, a missed appointment, a shipper whose freight isn't ready. In LANES, mistakes cost you, but the cost is fair. If you're late, don't show up or release the load, you pay a claim. It's a share of the load's pay${win.claimsOnBookNow === true ? ", or of its Book now price if you won the load with a lower bid you placed by hand" : ""}:`),
       ...(win.enabled
         ? [
             table(
@@ -92,21 +92,21 @@ export default (cfg: EconomyConfig) => {
                 [`Released in the last ${days(urgentDays)} before the pickup closes`, pct(win.cancelClaimShare.urgent), fd(PAY * win.cancelClaimShare.urgent)],
               ],
             ),
-            p(`Each is a mark on your record as well, and a market remembers it (${link("standing")}). A load nobody books by its pickup's close is lost: no haul, no pay, ${lostFreightLifts(cfg) ? "and the market where it was posted pays a little more next time, because trucks were short there" : "and it stops counting. What the market pays next follows the loads still waiting and the trucks free near the city"}.`),
+            p(`Each one goes on your record as well, and the market remembers it (${link("standing")}). If nobody books a load before its pickup window closes, the load is lost. Nobody hauls it, nobody gets paid, ${lostFreightLifts(cfg) ? "and the market where it was posted pays a little more next time, because it was short on trucks" : "and it stops counting. What the market pays next depends on the loads still waiting and the trucks free near the city"}.`),
           ]
         : []),
       h3("Spoiled freight"),
-      p(`Cold freight has a second clock. A perishable that arrives too long after its deadline is refused at the receiver as spoiled: no pay at all, and a cargo claim of ${pct(cfg.commodities.spoilClaimShare)} of the goods' value on the carrier. The load's sheet says whether a commodity spoils and how long it keeps (${link("places-and-commodities", "places and commodities")}).`),
+      p(`Cold freight has a second clock. If a perishable load arrives too long after its deadline, the receiver refuses it as spoiled. The carrier doesn't get paid at all, and it owes a cargo claim of ${pct(cfg.commodities.spoilClaimShare)} of what the goods are worth. The load's sheet says whether a commodity spoils and how long it keeps (${link("places-and-commodities", "places and commodities")}).`),
       h2("The next load, while this one rolls"),
-      p(`Real dispatchers don't wait for a truck to empty before finding its next load; they line it up while the truck is still rolling, so it unloads and moves on. ${win.enabled ? `LANES lets a truck on a job book its next load too: one ahead, never two. A booking ahead is a promise like any other: releasing it costs ${pct(win.cancelClaimShare.early)} of its pay, or ${pct(win.cancelClaimShare.urgent)} in the last ${days(urgentDays)} before its pickup closes.` : ""} The trick is to book the next load from where this one ends, at the time it really ends, not from where the truck is now. The sheet works that out for you when you pick a truck that's on a job.`),
-      p(`And if nobody wants a load? Its poster waits, then gets nervous. ${win.enabled ? `Its Book now price rises as its pickup window closes. If it's still untaken when the pickup closes, it's lost.` : `Each round it sits, its price goes up.`} Waiting trades a better price against another carrier taking the load first, or the load expiring with nobody on it.`),
+      p(`Real dispatchers don't wait for a truck to empty before finding its next load; they line it up while the truck is still rolling, so it unloads and moves on. ${win.enabled ? `In LANES, a truck on a job can book its next load too, but only one ahead, never two. Booking ahead is a promise like any other. Releasing the load costs ${pct(win.cancelClaimShare.early)} of its pay, or ${pct(win.cancelClaimShare.urgent)} in the last ${days(urgentDays)} before its pickup closes.` : ""} The trick is to book the next load from where this one ends, at the time it really ends, not from where the truck is now. The load's sheet works that out for you when you pick a truck that's on a job.`),
+      p(`And if nobody wants a load? Its poster waits, then gets nervous. ${win.enabled ? `Its Book now price goes up as its pickup window runs out. If nobody has taken it when the window closes, it's lost.` : `Each round it sits, its price goes up.`} If you wait, you might get a better price. But another carrier could take the load first, or it could expire with nobody on it.`),
       example({
         title: `The same ${fd(PAY)} load, two endings`,
         lines: [
           { say: "Delivered on time", fig: fd(PAY) },
           ...(win.enabled ? [{ say: `Delivered late: the pay, less a ${pct(win.lateClaimShare)} claim`, fig: fd(PAY - late) }] : []),
         ],
-        note: `The truck's costs are the same either way. Lateness is pure loss, and a mark on the record that costs more later.`,
+        note: `The truck costs you the same either way. Being late is a pure loss, and it leaves a mark on your record that costs you more later.`,
       }),
       inLanes({ screen: "Loads tab", control: "a load's sheet" }, [
         list([`<b>Ready</b>, <b>Pick up by</b> and <b>Deliver by</b>: the load's three times`, `<b>Book now</b> and the bid field: the two ways to take it`, `The shipper's and receiver's towns, and the route between`]),
@@ -115,8 +115,8 @@ export default (cfg: EconomyConfig) => {
       h2("What it means for your decisions"),
       list([
         `<b>Read the times before the pay.</b> A load your truck can't reach before Pick up by is a no-show waiting to happen.`,
-        `<b>A booking is a promise.</b> Releasing a load costs a claim, and costs more the closer it is to pickup.`,
-        `<b>Cash and pay are not the same thing</b> on your own truck: the pay is real, but it arrives weeks after the costs.`,
+        `<b>A booking is a promise.</b> Releasing a load costs a claim, and it costs more as the pickup time gets closer.`,
+        `<b>Cash and pay aren't the same thing.</b> When you own the truck, the pay is real, but it arrives weeks after the costs.`,
       ]),
       h2("Common mistakes"),
       list([
@@ -128,7 +128,7 @@ export default (cfg: EconomyConfig) => {
       h2("In LANES"),
       list([
         `<b>Kept:</b> the order of a load's life, tenders, pickup and delivery windows, claims for lateness and no-shows, and the wait for payment on your own truck.`,
-        `<b>Simplified:</b> the bill of lading, the seal, the proof of delivery and the invoice are kept by the game; nobody refuses to sign.`,
+        `<b>Simplified:</b> the bill of lading, the seal, the proof of delivery and the invoice are all handled by the game, and nobody refuses to sign.`,
         `<b>Read next:</b> ${link("how-freight-is-priced", "how freight is priced")}, ${link("delivery-windows", "delivery windows")} and ${link("how-carriers-get-paid", "how carriers get paid")}.`,
       ]),
     ],

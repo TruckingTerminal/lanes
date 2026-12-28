@@ -45,7 +45,7 @@ export default (cfg: EconomyConfig) => {
     summary: "How a truck gets loaded and unloaded: appointment docks, first-come docks, how long a dock takes, what waiting costs, and how LANES runs all three.",
     level: "basics",
     body: [
-      p(`Every load starts and ends at a dock: a raised door in the side of a warehouse, a factory or a store's distribution center, where a trailer backs up so a forklift can drive straight in. Drivers spend a surprising part of their lives at these doors. Knowing how they work tells you why a 400-mile load can still eat a whole day.`),
+      p(`Every load starts and ends at a dock: a raised door in the side of a warehouse, a factory or a store's distribution center, where a trailer backs up so a forklift can drive straight in. Drivers spend a surprising part of their lives at these doors. Once you know how they work, you'll see why a 400-mile load can still eat up a whole day.`),
       fromZero(
         [
           p(`A shipper loads the trailer at its dock; the ${term("receiver")} unloads it at theirs. Neither of them runs on the truck's schedule. They have their own shifts, their own forklifts and their own line of trucks already waiting.`),
@@ -58,17 +58,17 @@ export default (cfg: EconomyConfig) => {
       h3("By appointment"),
       p(`An ${term("appointment")} dock gives each truck a time, usually booked when the load is booked. Big grocery and retail distribution centers work this way: they plan their labor around a schedule of doors and times. Arrive inside your window and you go to a door. Arrive late and you may lose the slot and wait for the next free one, which can be hours away. Arriving very early doesn't buy you anything either.`),
       h3("First come, first served"),
-      p(`A ${term("first-come-first-served")} dock (truckers say "FCFS") loads trucks in the order they arrive, during its open hours. No appointment, but no promise either: if six trucks got there before you, you're seventh. Smaller plants and many dry-goods warehouses work this way. Some run around the clock; plenty keep office hours and lock the gate at night and on weekends.`),
+      p(`A ${term("first-come-first-served")} dock (truckers say "FCFS") loads trucks in the order they arrive, during its open hours. You don't need an appointment, but you don't get a promise either: if six trucks got there before you, you're seventh. Smaller plants and many dry-goods warehouses work this way. Some run around the clock; plenty keep office hours and lock the gate at night and on weekends.`),
       h2("How long a dock takes"),
       p(`The time a truck spends at a shipper or receiver is its ${term("dwell-time")}. A smooth live load or unload takes an hour or two. A slow one, with a backed-up yard or a short-handed crew, can take most of a shift, and the clock the driver is on doesn't stop for it: in the real world that time counts against the driver's daily on-duty limit.`),
-      p(`Some freight adds its own work. A flatbed driver has to chain, strap and often tarp the load before leaving, and undo it all at the other end. A refrigerated trailer, a ${term("reefer")}, keeps its cooling unit running the whole time it waits, burning fuel.`),
+      p(`Some freight takes extra work. A flatbed driver has to chain, strap and often tarp the load before leaving, and undo it all at the other end. A refrigerated trailer, a ${term("reefer")}, keeps its cooling unit running the whole time it waits, burning fuel.`),
       h2("Detention: getting paid to wait"),
       p(`Because waiting costs a carrier real money, most rate agreements give the shipper or receiver a couple of hours of free time and then pay the carrier by the hour after that. That pay is called ${term("detention")}. In practice it is one of the most argued-over lines on a trucking invoice: the dock says the truck was late, the carrier says the door wasn't ready, and somebody has to prove it.`),
-      p(`One rule runs through every version of it: a dock pays for the time it held you up, not for the time you chose to arrive early. Showing up the night before for a morning appointment is your own overnight.`),
+      p(`One rule runs through every version of it: a dock pays for the time it held you up, not for the time you spent waiting because you came early. If you show up the night before a morning appointment, that night is on you.`),
       flow(
         [
           { label: "Arrive", sub: "check in at the gate" },
-          { label: "Wait", sub: "for a door, or for opening", tone: "warn", via: "if busy or shut" },
+          { label: "Wait", sub: "for a door, or for opening", tone: "warn", via: "if busy or closed" },
           { label: "At the door", sub: "load or unload", via: "called in" },
           { label: "Paperwork", sub: "signed and sealed", tone: "good", via: "done" },
         ],
@@ -76,7 +76,7 @@ export default (cfg: EconomyConfig) => {
       ),
       julia(`I once spent nine hours at a distribution center in July with a truck full of ice cream and a reefer that sounded like a lawnmower having opinions. The ice cream was fine. I've been less fine about docks ever since.`),
       h2("How LANES runs its docks"),
-      p(`Every load in LANES uses one of three kinds of dock, decided by what it carries:`),
+      p(`Every load in LANES uses one of three kinds of dock, depending on what the freight is:`),
       table(
         ["Kind", "Who uses it", "Hours"],
         [
@@ -93,7 +93,7 @@ export default (cfg: EconomyConfig) => {
           ["<b>Daylight</b>", `Flatbed freight.`, `${clock(dl.open)}–${clock(dl.close)}, ${dayRun(dl.days)}.`],
         ],
       ),
-      p(`A dock's hours read the game's own calendar, which starts its first day on a ${WEEK[cfg.time.weekdayOfDay0]}. ${link("game-time", "Game time")} has the rest of the clock.`),
+      p(`Dock hours follow the game's calendar, and the game's first day is a ${WEEK[cfg.time.weekdayOfDay0]}. ${link("game-time", "Game time")} explains the rest of the clock.`),
       h3("Dock time"),
       list([
         `Loading takes ${hours(loadLo / 60)} to ${hours(loadHi / 60)}, unloading ${hours(unLo / 60)} to ${hours(unHi / 60)}. The driver is on duty but not driving.`,
@@ -104,11 +104,11 @@ export default (cfg: EconomyConfig) => {
             ]
           : []),
         ...(dockPerk
-          ? [`A carrier with standing of tier ${dockPerk.dockTier} or better at a market goes ahead in the queue at that market's docks: ${dockPerk.dockMinutes} minutes off each loading and unloading there. ${link("standing", "Standing")} explains the tiers.`]
+          ? [`If your standing in a market is tier ${dockPerk.dockTier} or better, you get to move up the line at that market's docks. That takes ${dockPerk.dockMinutes} minutes off each loading and unloading there. ${link("standing", "Standing")} explains the tiers.`]
           : []),
       ]),
       h3("Appointment slots"),
-      p(`When your truck takes an appointment load, the receiver gives it a slot: the truck's estimated arrival plus ${hours(a.leadMinutes / 60)}, rounded up to the hour, and never later than the shipper's own appointment. The truck may unload from ${hours(a.earlyMinutes / 60)} before the slot to ${hours(a.graceMinutes / 60)} after it. Earlier than that, it waits for its window. Later, it has missed the slot and waits ${a.nextSlotHours[0]} to ${a.nextSlotHours[1]} hours for the next free one. Those hours are the truck's loss, not the dock's.${k.lateFromArrival ? ` Whether the load is late still reads only when the truck reached the receiver, against its Deliver by.` : ` They don't move the load's due time.`}`),
+      p(`When your truck takes an appointment load, the receiver gives it a slot. That's the truck's estimated arrival plus ${hours(a.leadMinutes / 60)}, rounded up to the hour, and it's never later than the delivery appointment the shipper set. The truck can unload from ${hours(a.earlyMinutes / 60)} before the slot until ${hours(a.graceMinutes / 60)} after it. If it gets there sooner, it waits for its window. If it gets there later, it has missed the slot and waits ${a.nextSlotHours[0]} to ${a.nextSlotHours[1]} hours for the next free one. The truck loses those hours, not the dock.${k.lateFromArrival ? ` They don't make the load late, though. That depends only on whether the truck reached the receiver by the load's Deliver by.` : ` They don't move the load's due time.`}`),
       timeline(
         [
           { at: etaH, label: `Arrival estimate ${clock(etaH)}` },
@@ -116,40 +116,40 @@ export default (cfg: EconomyConfig) => {
           { at: slotH, label: `Slot ${clock(slotH)}`, tone: "accent" },
           { at: latestH, label: `Missed after ${clock(latestH)}`, tone: "bad" },
         ],
-        { from: Math.floor(etaH), to: Math.ceil(latestH) + 1, unit: clock, caption: "An appointment slot, from the estimate at booking to the end of the grace." },
+        { from: Math.floor(etaH), to: Math.ceil(latestH) + 1, unit: clock, caption: "An appointment slot, from the estimate at booking to the end of the grace period." },
       ),
       h3("Closed docks"),
-      p(`A truck that reaches a first-come or daylight dock while it is shut waits at the gate until it opens. At the receiver that wait is the dock's, not yours: ${k.lateFromArrival ? "lateness counts from when the truck reached the receiver, so a night outside a shut door never makes a load late" : "it moves the due time back by the wait"}. At the shipper it is different: the load's delivery deadline stays where it was, so hours spent outside a shut shipper come out of the time you have to deliver.`),
+      p(`If a truck gets to a first-come or daylight dock while it's closed, it waits at the gate until the dock opens. At the receiver, that wait doesn't count against you: ${k.lateFromArrival ? "what matters is when the truck reached the receiver, so a night outside a locked door never makes a load late" : "the due time moves back by however long you waited"}. The shipper's end is different. The load's delivery deadline doesn't move, so any hours you spend outside a closed shipper come out of the time you have to deliver.`),
       example({
         title: "A dry van at a first-come dock after hours",
         lines: [
-          { say: `The receiver keeps hours, ${dayRun(fc.days)}`, fig: `${clock(fc.open)}–${clock(fc.close)}` },
+          { say: `The receiver is open ${dayRun(fc.days)}`, fig: `${clock(fc.open)}–${clock(fc.close)}` },
           { say: `Your truck pulls in on ${WEEK[lastDay]} at ${clock(arriveH)}, an hour after closing`, fig: clock(arriveH) },
           { say: `Next opening: ${nextOpenDay} at ${clock(fc.open)}`, fig: hours(waitH), op: "+" },
           { say: `Unloading once the door opens`, fig: `${hours(unLo / 60)}–${hours(unHi / 60)}`, op: "+" },
         ],
         result: { say: "Late?", fig: k.lateFromArrival ? "No" : "Due time moved", op: "=" },
-        note: `The truck is stuck for ${days(Math.floor(waitH / 24))} and change, but the load isn't late: it was at the receiver in time. The cost is the truck's: a weekend it could have spent on another load. That's why a load that delivers at a shut first-come dock late in the week deserves a second look before you book it.`,
+        note: `The truck is stuck for ${days(Math.floor(waitH / 24))} and change, but the load isn't late, because it got to the receiver in time. What you lose is the truck's time: a weekend it could have spent on another load. That's why you should look twice before you book a load that gets to a first-come dock after closing late in the week.`,
       }),
       h3("Detention in LANES"),
       detentionNever
-        ? p(`LANES pays no detention today. Time at a dock costs you the hours, and nothing comes back for them, so plan every wait at a gate as unpaid.`)
+        ? p(`LANES doesn't pay detention today. Time at a dock costs you hours, and you don't get anything back for them, so plan on every wait at a gate being unpaid.`)
         : detentionOn
-          ? p(`A wait at a closed dock past ${hours(cfg.detention.freeHours)} of free time pays ${cfg.detention.fdPerHour} FD an hour, up to ${hours(cfg.detention.maxHours)} a stop, from whoever posted the load. Waiting for a slot pays none, and neither does waiting for a load that isn't ready.`)
-          : p(`LANES pays no detention today. Time at a dock costs you the hours, and nothing comes back for them, so plan every wait at a gate as unpaid.`),
+          ? p(`If you wait at a closed dock longer than ${hours(cfg.detention.freeHours)} of free time, whoever posted the load pays you ${cfg.detention.fdPerHour} FD an hour, up to ${hours(cfg.detention.maxHours)} per stop. You don't get paid for waiting for a slot, or for a load that isn't ready.`)
+          : p(`LANES doesn't pay detention today. Time at a dock costs you hours, and you don't get anything back for them, so plan on every wait at a gate being unpaid.`),
       julia(`The cheapest hour in trucking is the one you don't spend parked outside a locked gate. Read the delivery end of a load as carefully as the pay.`, "concerned"),
       h2("What it means for your decisions"),
       list([
-        `<b>Dock time is truck time.</b> A load with two slow docks and a short drive can pay worse per day than a longer one with fast docks.`,
-        `<b>Watch the week's end.</b> A first-come receiver can hold a truck from ${WEEK[lastDay]} evening to ${WEEK[fc.days[0]!]} morning, as the example shows${dl.days.length < 7 ? `; a daylight one from ${WEEK[dl.days[dl.days.length - 1]!]} evening` : ""}.`,
+        `<b>Dock time is truck time.</b> A load with two slow docks and a short drive can pay less per day than a longer one with fast docks.`,
+        `<b>Watch the end of the week.</b> A first-come receiver can hold a truck from ${WEEK[lastDay]} evening to ${WEEK[fc.days[0]!]} morning, as the example shows${dl.days.length < 7 ? `. A daylight receiver can hold one from ${WEEK[dl.days[dl.days.length - 1]!]} evening` : ""}.`,
         `<b>Appointments reward honest estimates.</b> Your slot is set from the truck's estimate when it takes the load. Lose time on the way (a breakdown, a long inspection) and you can miss it.`,
-        `<b>Reefers wait at a cost.</b> The cooling unit runs at the gate, so a reefer stuck outside a receiver pays for every hour in fuel.`,
+        `<b>Reefers cost more to keep waiting.</b> The cooling unit keeps running at the gate, so a reefer stuck outside a receiver burns fuel every hour it's there.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Booking a flatbed load that reaches its receiver after dark and expecting it unloaded the same evening.`,
-        `Treating "on time" as "unloaded on time". In LANES it means at the receiver by the load's Deliver by; ${link("delivery-windows", "delivery windows")} has the details.`,
-        `Counting detention pay into a load's value. Here it won't come.`,
+        `Booking a flatbed load that reaches its receiver after dark and expecting it to be unloaded the same evening.`,
+        `Treating "on time" as "unloaded on time". In LANES, on time means the truck is at the receiver by the load's Deliver by. ${link("delivery-windows", "Delivery windows")} has the details.`,
+        `Counting detention pay as part of what a load is worth. You won't get any here.`,
       ]),
       inLanes({ screen: "Loads tab", control: "a load's sheet" }, [
         p(`The sheet names the shipper and receiver and their times, and a load's route shows where it ends. The truck card on the Truck tab shows a truck waiting at a dock and why.`),

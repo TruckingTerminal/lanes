@@ -91,7 +91,7 @@ describe("A: words that send a player the wrong way", () => {
       expect(faults(root)).toEqual([]);
     });
     // Open, the line and the button are as before.
-    expect(CONTRACT_UX.needRep(3, "1,200")).toContain("hire one on Staff, under Managers");
+    expect(CONTRACT_UX.needRep(3, "1,200")).toContain("Hire one on Staff, under Managers");
     expect(CONTRACT_UX.needRep(3, "1,200", PENDING.staffOpens)).toContain(`Staff opens ${PENDING.staffOpens}`);
     // The Guide's contracts page says when Staff opens.
     expect(html(GAME_CONFIG)).toContain(`(Staff opens ${PENDING.staffOpens})`);
@@ -174,7 +174,7 @@ describe("B: figures", () => {
   it("9. the Guide's used-truck value follows assets", () => {
     const k = GAME_CONFIG;
     const onHtml = html(on(k, { "assets.enabled": true }));
-    expect(onHtml).toContain(`its miles against ${k.assets.tractor.lifeMi.toLocaleString("en-US")}`);
+    expect(onHtml).toContain(`its miles out of ${k.assets.tractor.lifeMi.toLocaleString("en-US")}`);
     expect(onHtml).not.toContain(`of new at ${k.depreciation.lifetimeMiles.toLocaleString("en-US")} miles`);
     const offHtml = html(on(k, { "assets.enabled": false }));
     expect(offHtml).toContain(`of new at ${k.depreciation.lifetimeMiles.toLocaleString("en-US")} miles`);

@@ -14,22 +14,22 @@ export const ON_THE_ROAD = lesson({
   id: "on-the-road",
   course: "basics",
   title: "On the road",
-  aim: "Follow a truck from booking to delivery: its card, today's log and its next three days, and what a day's driving really takes.",
+  aim: "Follow a truck from booking to delivery: its card, today's log and its next three days, and what a day of driving really takes.",
   minutes: 4,
   wiki: "a-trip",
   steps: [
-    say("Booking a load is a promise; the trip is keeping it. You don't drive: your driver does, by the rules of the road and the clock. Your job is to know what the truck is doing, what it does next, and when to step in. Which, on a good day, is not often.", {
+    say("Booking a load is making a promise. The trip is keeping it. You don't drive the truck. Your driver does, and has to follow the rules of the road and the clock. Your job is to know what the truck is doing, what it does next, and when to step in. On a good day, that isn't often.", {
       mood: "wave",
       picture: flow(["To pickup", "Loading", "Rolling", "Delivered"], ["arrives", "loaded", "unloads"], "One load, stage by stage"),
     }),
-    show(["truck.row", "truck.termsFold"], (x) => `${trucks(x) > 1 ? "Press a truck's row to open its card." : "Your truck's card is open already; I've ringed the line with its terms and condition, and the rest sits above it."} While the truck is loaded, the card's head gives what the load pays, the ETA with an On time or Late chip, tonight's stop, and Hours left in the driver's day.`, {
+    show(["truck.row", "truck.termsFold"], (x) => `${trucks(x) > 1 ? "Press a truck's row to open its card." : "Your truck's card is already open. I've circled the line with its terms and condition, and everything else is above that."} While the truck is loaded, the top of the card shows what the load pays, the ETA with an On time or Late chip, tonight's stop, and Hours left in the driver's day.`, {
       open: go.truck(),
-      notHere: "This would be a truck's card on the Truck tab. There's no truck of yours on screen yet: the company is still being set up. Once it has a truck, take this step again.",
+      notHere: "This would be a truck's card on the Truck tab. You don't have a truck on screen yet, because your company is still being set up. Once it has one, take this step again.",
       mood: "point",
     }),
     say(
       (x) =>
-        `A driver keeps legal hours: ${fig.n(x.cfg.hos.drivingHoursPerDay)} hours of driving a day, then a night's rest wherever the truck stops. So a load that's a day and a half of driving is more than a day and a half of clock. ${x.cfg.windows.enabled ? `Deliver by is the promise: arrive after it, and a claim takes ${fig.pct(x.cfg.windows.lateClaimShare)} of the pay.` : "The docks at each end add their hours too."}`,
+        `Drivers have legal limits. It's ${fig.n(x.cfg.hos.drivingHoursPerDay)} hours of driving a day, then a night's rest wherever the truck stops. So a load with a day and a half of driving takes longer than a day and a half. ${x.cfg.windows.enabled ? `Deliver by is your promise. If you get there after it, a claim takes ${fig.pct(x.cfg.windows.lateClaimShare)} of the pay.` : "The docks at each end add their time, too."}`,
       {
         picture: timeline(
           [
@@ -41,22 +41,22 @@ export const ON_THE_ROAD = lesson({
         ),
       },
     ),
-    show("truck.todayFold", "Today's log: what happened to your company today, newest first. Bookings, pickups, deliveries, the nights. Been away a while? Start here, then look at the cards.", {
+    show("truck.todayFold", "This is Today's log. It shows what happened to your company today, with the newest on top: bookings, pickups, deliveries and nights on the road. If you've been away for a while, start here, then look at the cards.", {
       open: go.to("truck.todayFold"),
       notHere: (x) =>
         x.c
-          ? "Today's log opens here once something's happened today that isn't already waiting for you under Needs you. A quiet day so far. Once a truck has booked, loaded or delivered, take this step again."
-          : "Today's log lives on the Truck tab, which comes with your company. Pick a home and name it, book a load, and take this step again.",
+          ? "Today's log opens here once something has happened today that isn't already waiting for you under Needs you. It's been a quiet day so far. Once a truck has booked, loaded or delivered, take this step again."
+          : "Today's log is on the Truck tab, which comes with your company. Pick a home, name the company and book a load, then take this step again.",
     }),
-    show(["plan.truck", "plan.block", "plan.gapFill", "plan.gap"], "The next three days, with now at the left: a block for each load, with the town it ends in. Stripes are rest, dots a wait at a dock, slants empty miles. After the last block comes the gap, and an open stretch is a stretch with no pay.", {
+    show(["plan.truck", "plan.block", "plan.gapFill", "plan.gap"], "These are the next three days, with now on the left. Each load is a block labeled with the town it ends in. Stripes mean rest, dots mean a wait at a dock, and slants mean empty miles. After the last block comes the gap, and an empty stretch there is time with no pay.", {
       open: thePlan,
-      notHere: "The next three days stand on the Truck tab, one row a truck, or a strip in the card with one truck. Your company has no truck on screen yet. Once a truck has a load, take this step again.",
+      notHere: "The next three days are on the Truck tab. Each truck gets a row, or a strip on its card if you only have one truck. Your company doesn't have a truck on screen yet. Once a truck has a load, take this step again.",
     }),
-    say("While it rolls: before loading you can still give a load back, at a claim. Once loaded, it rides to its receiver; there's no turning back with someone else's freight aboard. You can book its next load any time, so the truck rolls straight on after delivery. The money is made in the joins."),
+    say("Until the truck is loaded, you can still give a load back, but you'll pay a claim. Once it's loaded, it goes to its receiver. There's no turning back with someone else's freight on board. You can book the next load any time, so the truck rolls right on after delivery. Closing those gaps is how you make money."),
     ask("Your truck is loaded, on time, and halfway there. What does it need from you?", [
-      right("Nothing now. Line up its next load.", "Exactly. A truck on time needs nothing; the hour between this load and the next is where your attention pays."),
-      wrong("Watch it every minute, in case.", "Kind, but tiring. Its chip turns to Late if anything changes, and What now? speaks up. Your time's better spent on the next load."),
-      wrong("Give the load back and find a better one.", "Once it's loaded, it rides to its receiver: no giving back someone else's freight halfway. Find the next one instead."),
+      right("Nothing right now. Line up its next load.", "Exactly. A truck that's on time doesn't need anything. Your attention pays off in the gap between this load and the next one."),
+      wrong("Watch it every minute, in case something goes wrong.", "That's kind, but tiring. Its chip turns to Late if anything changes, and What now? speaks up. Your time is better spent on the next load."),
+      wrong("Give the load back and find a better one.", "Once it's loaded, it goes to its receiver. You can't give back someone else's freight halfway there. Find the next one instead."),
     ]),
   ],
 });

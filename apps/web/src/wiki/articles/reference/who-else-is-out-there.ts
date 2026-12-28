@@ -38,7 +38,7 @@ export default (cfg: EconomyConfig) => {
   const services = table(
     ["Who", "What they do for you", "Read more"],
     [
-      ["Shippers", "Own the freight and post it on the board, or tender it to a broker. Every load starts with one.", link("who-moves-freight")],
+      ["Shippers", "Own the freight. They post it on the board or offer it to a broker, and every load starts with one of them.", link("who-moves-freight")],
       ["The lessor", "Leases you a truck with no money down and takes a share of each load's pay. Your first truck usually comes from here.", link("leasing")],
       ["The dealer", "Sells new tractors and trailers, built to order and delivered after a wait.", link("buying-new")],
       ["The used lot", `Sells worn trucks at worn prices, ${lotDays === null ? "after the dealer's wait" : `ready in ${days(lotDays)}`}.`, link("the-used-market")],
@@ -47,8 +47,8 @@ export default (cfg: EconomyConfig) => {
         efOpen ? "Lends against trucks: a loan to buy one, or cash against one you own." : "Lends you the price of a truck you buy, against that truck. It doesn't lend cash against a truck you already own.",
         link("credit-and-loans"),
       ],
-      ["The insurer", "Writes your policy once you run your own truck, priced on your record.", link("insurance")],
-      ["The factor", "Pays an invoice now, for a cut, instead of when the shipper pays.", link("getting-paid")],
+      ["The insurer", "Sells you a policy once you run your own truck, at a price based on your record.", link("insurance")],
+      ["The factor", "Pays you for an invoice now, for a cut, so you don't have to wait for the shipper to pay.", link("getting-paid")],
       ["Shops and road service", "Fix what breaks, rebuild what wears out, and tow what stops.", link("wear-and-repair")],
     ],
   );
@@ -57,29 +57,29 @@ export default (cfg: EconomyConfig) => {
     ? [
         h2("The companies: people only"),
         p(
-          `In the shared world every company, carrier or broker, is run by a person. The game runs none of its own, and none joins later: no newcomers, no companies added to steady the market. When a carrier goes under, its owner may start again; nobody is put in its place.`,
+          `In the shared world, every company is run by a person, whether it's a carrier or a broker. The game doesn't run any of its own, and it won't add any later, not even to steady the market. When a carrier goes under, its owner can start again. The game doesn't put anyone in its place.`,
         ),
         p(
-          `With no game-run brokers, a shipper that can't find a broker posts its load on the board itself, so most of the freight you see comes straight from shippers. A person's brokerage takes freight from shippers and posts it too, and its loads sit beside the shippers' own. ${link("brokers")} and ${link("your-brokerage")} explain both sides.`,
+          `The game has no brokers here, so a shipper that can't find a broker posts its load on the board itself. That's why most of the freight you see comes straight from shippers. A player's brokerage also takes freight from shippers and posts it, and its loads show up right beside the ones from shippers. ${link("brokers")} and ${link("your-brokerage")} explain both sides.`,
         ),
         h3("In a test world: stand-ins"),
         p(
-          `A test world is yours alone, so it would be empty without help. It opens with ${num(cfg.population.humansOnly.standIns)} ${term("stand-in", "stand-ins")}: one-truck carriers run by the game's ${term("rule-bot", "rule bots")}, spread over the ${sw.openMap ? "open" : "starter"} cities, to give the board some competition.${standInsArrive(cfg)} They play by the same rules you do. They're there for practice; the shared world has none.`,
+          `A test world is yours alone, so it would be empty without some help. It opens with ${num(cfg.population.humansOnly.standIns)} ${term("stand-in", "stand-ins")}, one-truck carriers run by the game's ${term("rule-bot", "rule bots")}. They're spread across the ${sw.openMap ? "open" : "starter"} cities to give you some competition on the board.${standInsArrive(cfg)} They play by the same rules you do. They're only there for practice, and the shared world doesn't have any.`,
         ),
       ]
     : [
         h2("The companies: people and the game"),
         p(
-          `The shared world opened with companies run by the game beside the people's: ${num(POPULATION.freeOwnerOperators)} one-truck ${term("owner-operator", "owner-operators")}, ${num(POPULATION.fleets)} fleets and ${num(POPULATION.brokers)} brokerages. They're run by ${term("rule-bot", "rule bots")}, simple programs that bid, book and post by the same rules you play by: the same board, the same rounds, the same costs. They go broke the way you can.${cfg.insolvency.windUpNpcFleets ? " A one-truck owner-operator usually starts again; a game-run fleet that fails is wound up for good." : " Most start again."}`,
+          `When the shared world opened, it had companies run by the game as well as companies run by people. The game ran ${num(POPULATION.freeOwnerOperators)} one-truck ${term("owner-operator", "owner-operators")}, ${num(POPULATION.fleets)} fleets and ${num(POPULATION.brokers)} brokerages. They're run by ${term("rule-bot", "rule bots")}, simple programs that bid, book and post by the same rules you play by. They use the same board, the same rounds and the same costs, and they can go broke just like you can.${cfg.insolvency.windUpNpcFleets ? " A one-truck owner-operator usually starts again, but a game-run fleet that fails is wound up for good." : " Most start again."}`,
         ),
         p(
-          "Their numbers drift. Companies fail and restart, and fleets grow and shrink, so the counts above describe the opening day, not today. Intel lists every company now in the world.",
+          "Those numbers change over time. Companies fail and restart, and fleets grow and shrink, so the counts above are from opening day, not today. Intel lists every company that's in the world now.",
         ),
         ...(dial.enabled
           ? [
               h3("The population dial"),
               p(
-                `The ${term("population-dial")} watches one figure for the whole country: the freight shippers post a day for each truck in service, averaged over ${days(dial.windowDays)}. While it stays inside its band, the dial does nothing and the seasons swing the market as they will. From day ${num(dial.startDay)}, when the figure falls under the band, failed game-run carriers retire instead of restarting and the weakest wind down, up to ${num(dial.windDownPerWeek)} a week. When it climbs over the band, up to ${num(dial.entrantsPerWeek)} new game-run carriers a week join on the lease. The dial touches only the game's own carriers: never a person's company, never freight, cash, rates or costs.`,
+                `The ${term("population-dial")} watches one figure for the whole country: how much freight shippers post each day for each truck in service, averaged over ${days(dial.windowDays)}. As long as that figure stays within a set range, the dial does nothing, and the market moves with the seasons. Starting on day ${num(dial.startDay)}, if the figure falls below the range, game-run carriers that fail retire instead of restarting, and the weakest ones wind down, up to ${num(dial.windDownPerWeek)} a week. If it climbs above the range, up to ${num(dial.entrantsPerWeek)} new game-run carriers join each week, each with a leased truck. The dial only affects the game's own carriers. It never touches a person's company, and it never changes freight, cash, rates or costs.`,
               ),
             ]
           : []),
@@ -87,7 +87,7 @@ export default (cfg: EconomyConfig) => {
           ? [
               h3("New brokerages"),
               p(
-                `When brokering pays well for long enough, the game opens a new brokerage of its own, at most ${num(entry.maxPerWeek)} a week. Its page says "New broker" for its first ${days(entry.newLabelDays)}. ${link("brokers")} has the rest.`,
+                `If brokering pays well for long enough, the game opens a new brokerage, at most ${num(entry.maxPerWeek)} a week. Its page says "New broker" for its first ${days(entry.newLabelDays)}. ${link("brokers")} has the rest.`,
               ),
             ]
           : []),
@@ -97,13 +97,13 @@ export default (cfg: EconomyConfig) => {
     ? [
         h2("Where they are"),
         p(
-          `Not every city is open. The world starts with ${joinList(openCities)}. A closed city ships and receives no freight from the game's shippers, offers no contracts, and nobody is based or buys anything there. When the open cities average more than ${mapTrucksSaid(cfg, sw.workingTrucks ? "trucks at work" : "trucks")} each for ${days(om.windowDays)}, the closed city nearest by road opens. ${link("the-map-opens-city-by-city")} explains the order.`,
+          `Not every city is open. The world starts with ${joinList(openCities)}. The game's shippers don't send any freight to or from a closed city. It has no contracts, and nobody can be based there or buy anything there. When the open cities average more than ${mapTrucksSaid(cfg, sw.workingTrucks ? "trucks at work" : "trucks")} each for ${days(om.windowDays)}, the nearest closed city by road opens. ${link("the-map-opens-city-by-city")} explains the order.`,
         ),
       ]
     : [
         h2("Where they are"),
         p(
-          `Every one of the map's ${num(hubs.length)} cities is open. A new company picks its home among the ${num(starters)} starter cities. A city's page shows who's based there.`,
+          `All ${num(hubs.length)} cities on the map are open. A new company picks its home from the ${num(starters)} starter cities. A city's page shows who's based there.`,
         ),
       ];
 
@@ -111,12 +111,12 @@ export default (cfg: EconomyConfig) => {
     ? [
         h2("How much freight there is"),
         p(
-          `The game's shippers post freight to match the trucks at work. Once a day the game counts the trucks in service and aims its shippers at about ${num(ft.perTruckDay, 1)} loads a day for each, swung up and down by up to ${pct(ft.cycleAmp)} over a slow cycle of ${days(ft.cycleDays)}, and kept between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads a day a truck. The seasons and the weather still move freight on top of that. The shippers' volume moves toward the target a little each day, at most about ${pct(monthUp)} up or ${pct(monthDown)} down over a game month, so a rush of new trucks thins the board for a while before the freight catches up. ${link("booms-and-busts")} has the cycle.`,
+          `The game's shippers post enough freight to match the trucks at work. Once a day, the game counts the trucks in service and sets a target of about ${num(ft.perTruckDay, 1)} loads a day for each one. The target rises and falls by up to ${pct(ft.cycleAmp)} over a slow cycle of ${days(ft.cycleDays)}, but it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads a day for each truck. The seasons and the weather still move freight on top of that. The amount of freight moves toward the target a little each day, by at most about ${pct(monthUp)} up or ${pct(monthDown)} down over a game month. So when a lot of new trucks show up, the board gets thin for a while before the freight catches up. ${link("booms-and-busts")} explains the cycle.`,
         ),
         ...(sw.workingTrucks
           ? [
               p(
-                `A truck counts by its work, not by its existence: a truck with a load counts as one, and an idle one counts as its loaded miles over the last ${days(wt.days)} divided by ${mi(wt.barMiles)}, at most one. A fleet that sits adds less and less to the count as its recent miles run out, so it draws less freight.`,
+                `A truck counts for the work it does, not just for being there. A truck with a load counts as one. An idle truck counts as its loaded miles over the last ${days(wt.days)} divided by ${mi(wt.barMiles)}, up to one. When a fleet sits, its recent miles run out, so it adds less and less to the count and brings in less freight.`,
               ),
             ]
           : []),
@@ -124,7 +124,7 @@ export default (cfg: EconomyConfig) => {
     : [
         h2("How much freight there is"),
         p(
-          `The game's shippers post freight by their own demand: each city's size and trades, the seasons and the long cycle. ${link("seasons-and-cycles")} and ${link("booms-and-busts")} say what moves it. The trucks chasing that freight move the price: more trucks idle in a city push its rates down, fewer push them up (${link("how-rates-are-set")}).`,
+          `How much freight the game's shippers post depends on demand: each city's size and industries, the seasons and the long cycle. ${link("seasons-and-cycles")} and ${link("booms-and-busts")} explain what moves it. The price depends on the trucks chasing that freight. More idle trucks in a city push its rates down, and fewer push them up (${link("how-rates-are-set")}).`,
         ),
       ];
 
@@ -136,11 +136,11 @@ export default (cfg: EconomyConfig) => {
     level: "reference",
     body: [
       p(
-        "Your trucks never work alone. Shippers make the freight, brokers sell it, other carriers bid for it, and a row of businesses behind the scenes leases, sells, lends, insures and repairs. Some of those are people like you; some are the game. This page says which is which, in the world you're reading it for.",
+        "Your trucks are never out there alone. Shippers make the freight, brokers sell it, and other carriers bid on it. Behind the scenes, other businesses lease and sell trucks, lend money, sell insurance and make repairs. Some of those are people like you, and some are the game. This page tells you which is which in your world.",
       ),
       h2("The game's own businesses"),
       p(
-        "These aren't companies you race. They're the market's furniture, always open, the same for everyone, and they never appear in Ranks.",
+        "You don't race these companies. They're always open, they're the same for everyone, and they never show up in Ranks.",
       ),
       services,
       ...gameCompanies,
@@ -150,18 +150,18 @@ export default (cfg: EconomyConfig) => {
       inLanes(
         { screen: "More › Intel", control: "a company's row" },
         p(
-          `Every company's page says who runs it: <b>Player</b> or <b>AI</b>, then <b>Carrier</b> or <b>Broker</b>, then its home city. Intel's list has a filter for players only. Names don't tell you: the game's companies have invented names drawn when they form, and people name their own. ${link("intel")} covers the screen.`,
+          `Every company's page tells you who runs it: <b>Player</b> or <b>AI</b>, then <b>Carrier</b> or <b>Broker</b>, then its home city. You can also filter Intel's list to show only players. The name alone won't tell you. The game makes up names for its companies when they form, and people name their own. ${link("intel")} covers the screen.`,
         ),
       ),
       list([
-        "A company run by the game plays by your rules and pays the same costs.",
-        "A person's company may own a brokerage too. The two pages link to each other: common ownership is public.",
-        "Nobody sees your net worth. Others see your size, your record and your rank, as the page they get shows; see " + link("your-company-page") + ".",
+        "A company run by the game plays by the same rules you do and pays the same costs.",
+        "A person can own a carrier and a brokerage. The two pages link to each other, so anyone can see they have the same owner.",
+        "Nobody else sees your net worth. They see your size, your record and your rank. " + link("your-company-page") + " shows you what's on the page they get.",
       ]),
       julia(
         sw.humansOnly
-          ? "Everyone you bid against is a person with a coffee and an opinion. Some of them will undercut you on principle. Let them; principle doesn't pay for diesel."
-          : "Whoever is on the other side of a bid, the board only reads the number. Know your break-even before you type yours, and the rest is just driving.",
+          ? "Everyone you bid against is a person with a coffee and an opinion. Some of them will undercut you on principle. Let them. Principle doesn't pay for diesel."
+          : "Don't worry about who's on the other side of a bid. Know your break-even before you type your number, and the rest is just driving.",
       ),
     ],
   });

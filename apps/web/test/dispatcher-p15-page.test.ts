@@ -233,14 +233,14 @@ describe("1: 'Leave it' says what the round holds", () => {
       expect(ans.bids.length).toBe(0);
       const when = whenAt(w, ans.roundT);
       const none = insteadLine(w, c, truck, card);
-      expect(none).toMatch(new RegExp(`^Leave it and, as the board stands, your dispatcher has no load to bid on at ${when}, so the truck may sit\\. It bids on loads that end anywhere, at break-even or better, up to `));
+      expect(none).toMatch(new RegExp(`^If you leave it, your dispatcher has no load to bid on at ${when} as things stand, so the truck might sit\\. It bids on loads that end anywhere, at break-even or better, up to `));
       expect(none).not.toContain("other load");
       console.log("P15 item 1 (a):", none);
       // The idle card above it: it names the round and promises nothing for it.
       const wall = wallLine(truck);
       console.log("P15 item 1 idle card (a):", wall);
-      expect(wall).not.toMatch(/it bids at/);
-      if (/pays\./.test(wall)) expect(wall).toMatch(/Its next round is at \d\d:00; as the board stands, it has no load to bid on\.$/);
+      expect(wall).not.toMatch(/(it|dispatcher) bids at/);
+      if (/pays\./.test(wall)) expect(wall).toMatch(/The next round is at \d\d:00\. As things stand, your dispatcher has no load to bid on\.$/);
     });
     // (b) One bid, on another load: its lane, its rate and the page's profit at that rate, the card's own arithmetic.
     const one = biddable(g, c, truck, 0);
@@ -259,13 +259,13 @@ describe("1: 'Leave it' says what the round holds", () => {
       const line = insteadLine(w, c, truck, card);
       expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 1 other load, not this one: ${lane} at about ${rateShown(one, b.rate)}/mi, about ${profitSigned(fd)} if it wins. `)).toBe(true);
       // Page batch P22, item 1: the limits only where the line fits six lines with them.
-      expect(line.includes(" Its limits: loads that end anywhere, at break-even or better, up to ") || !line.includes("Its limits")).toBe(true);
+      expect(line.includes(" It takes loads that end anywhere, at break-even or better, up to ") || !line.includes(" It takes ")).toBe(true);
       expect(lines44(line)).toBeLessThanOrEqual(6);
       console.log("P15 item 1 (b) one:", line);
       const wall = wallLine(truck);
       console.log("P15 item 1 idle card (b):", wall);
       expect(wall).not.toMatch(/; it bids at/);
-      if (/Book now/.test(wall)) expect(wall).toMatch(/; as the board stands, it bids at \d\d:00\.$/);
+      if (/Book now/.test(wall)) expect(wall).toMatch(/\. As things stand, your dispatcher bids at \d\d:00\.$/);
     });
     // Several: the count, that it can win one at most, and the most of them by the same arithmetic.
     const two = biddable(g, c, truck, 1, 1.9);
@@ -284,7 +284,7 @@ describe("1: 'Leave it' says what the round holds", () => {
       const top = priced.reduce((a, x) => (x.fd > a.fd ? x : a));
       const lane = `${placeWithState(w, top.l.originPlace)} → ${placeWithState(w, top.l.destPlace)}`;
       const line = insteadLine(w, c, truck, card);
-      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 3 other loads, not this one. The most it can win: about ${profitSigned(top.fd)} (${lane} at about ${rateShown(top.l, top.b.rate)}/mi). `)).toBe(true);
+      expect(line.startsWith(`Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 3 other loads, not this one. The best one makes about ${profitSigned(top.fd)} (${lane} at about ${rateShown(top.l, top.b.rate)}/mi). `)).toBe(true);
       // Page batch P22, item 1: the limits only where the line fits six lines with them.
       expect(lines44(line)).toBeLessThanOrEqual(6);
       expect(otherBidsBest(w, c, truck, ans).top!.loadId).toBe(top.l.id);
@@ -293,7 +293,7 @@ describe("1: 'Leave it' says what the round holds", () => {
       const fake = { ...ans.bids[0]!, loadId: 9_999_999 };
       ans.bids.push(fake);
       const four = insteadLine(w, c, truck, card);
-      expect(four).toContain("on 4 other loads, not this one. The most it can win of the 3 on your board: about ");
+      expect(four).toContain("on 4 other loads, not this one. The best of the 3 on your board makes about ");
       // None priced: the count alone.
       ans.bids.splice(0, ans.bids.length, fake, { ...fake, loadId: 9_999_998 });
       expect(insteadLine(w, c, truck, card)).toMatch(new RegExp(`^Leave it and your dispatcher bids at ${whenAt(w, ans.roundT)} on 2 other loads, not this one\\. `));
@@ -302,17 +302,17 @@ describe("1: 'Leave it' says what the round holds", () => {
       // Page batch P16, item 1: then the caution every form naming a bid ends on.
       // Page batch P22, item 1: the long caution where the line fits six lines with it, else the short one with the team's.
       const skipped = insteadLine(w, c, truck, card);
-      expect(skipped.endsWith(` ${PENDING.sitMayBeSkipped} It wins one at most and may win none: bids can lose, and other carriers can book loads before the round; then the truck sits.`) || skipped.endsWith(" It may skip this truck; it wins one at most and may win none.")).toBe(true);
+      expect(skipped.endsWith(` ${PENDING.sitMayBeSkipped} It'll win one at most, maybe none: bids can lose, and other carriers can book loads first. If none wins, the truck sits.`) || skipped.endsWith(" It might skip this truck. It'll win one at most, maybe none.")).toBe(true);
       expect(lines44(skipped)).toBeLessThanOrEqual(6);
       // (c) A skip: no bid at that round as things stand, then the rules, with no "other" (the producer's amendment to P16).
       (ans as { skip: string | null }).skip = "coverage";
-      expect(insteadLine(w, c, truck, card)).toMatch(/^Leave it: as things stand, your dispatcher places no bid for this truck at .+\. When it bids, it bids on loads that end /);
+      expect(insteadLine(w, c, truck, card)).toMatch(/^If you leave it, your dispatcher won't bid for this truck at .+ as things stand\. When it does bid, it bids on loads that end /);
     });
     // (c) No answer (the limits off): the rules' line.
     withLimits(g, { enabled: false });
     await withGame(g, () => {
       expect(wouldBidOf(w, c, truck)).toBeNull();
-      expect(insteadLine(w, c, truck, noBidCard(g, c, truck, far))).not.toContain("as the board stands");
+      expect(insteadLine(w, c, truck, noBidCard(g, c, truck, far))).not.toContain("no load to bid on");
     });
     // Page batch P16, item 1: a truck on a job reads the answer too (jobLine is gone): as the board stands where it reads the
     // truck, when it starts where it does not yet (notFree), and for any other skip that it places no bid (dispatcher-p16-page).
@@ -322,28 +322,28 @@ describe("1: 'Leave it' says what the round holds", () => {
     await withGame(g, () => {
       const ans = wouldBidOf(w, c, truck)!;
       const line = insteadLine(w, c, truck, noBidCard(g, c, truck, far));
-      if (ans.skip === null) expect(line).toContain("once it is empty");
-      else if (ans.skip === "notFree") expect(line.startsWith("Leave it: the truck is free about ")).toBe(true);
-      else expect(line).toMatch(/^Leave it: (as things stand, your dispatcher places no bid for this truck at |your dispatcher places no bid for this truck while its driver is on days off)/);
+      if (ans.skip === null) expect(line).toMatch(/once it(?: is|'s) empty/);
+      else if (ans.skip === "notFree") { expect(line.startsWith("The truck is free about ")).toBe(true); expect(line).toContain("Leave it and"); }
+      else expect(line).toMatch(/^(If you leave it, your dispatcher won't bid for this truck at .+ as things stand|Leave it and your dispatcher won't bid for this truck while its driver is on days off)/);
     });
   }, 300_000);
 
   it("the strings, and where they show", () => {
     expect(PENDING.insteadNoBid("Sat 06:00", "loads that end anywhere, at break-even +4% or better (eased from your +5%: no load for 4 h), up to 180 mi empty")).toBe(
-      "Leave it and, as the board stands, your dispatcher has no load to bid on at Sat 06:00, so the truck may sit. It bids on loads that end anywhere, at break-even +4% or better (eased from your +5%: no load for 4 h), up to 180 mi empty.",
+      "If you leave it, your dispatcher has no load to bid on at Sat 06:00 as things stand, so the truck might sit. It bids on loads that end anywhere, at break-even +4% or better (eased from your +5%: no load for 4 h), up to 180 mi empty.",
     );
     const rules = "loads that end anywhere, at break-even +4% or better, up to 180 mi empty";
     // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     expect(PENDING.insteadOtherBids("Sat 06:00", 1, 1, { lane: "Phoenix, AZ → Chula Vista, CA", rate: "2.02", profit: "+52" }, rules)).toBe(
-      "Leave it and your dispatcher bids at Sat 06:00 on 1 other load, not this one: Phoenix, AZ → Chula Vista, CA at 2.02/mi, about +52 if it wins. Another carrier can book it before then, or the bid can lose; either way the truck sits.",
+      "Leave it and your dispatcher bids at Sat 06:00 on 1 other load, not this one: Phoenix, AZ → Chula Vista, CA at 2.02/mi, about +52 if it wins. Another carrier could book it first, or the bid could lose. Either way, the truck sits.",
     );
     // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     expect(PENDING.insteadOtherBids("Sat 06:00", 3, 3, { lane: "Phoenix, AZ → Chula Vista, CA", rate: "2.02", profit: "+52" }, rules)).toBe(
-      "Leave it and your dispatcher bids at Sat 06:00 on 3 other loads, not this one. The most it can win: about +52 (Phoenix, AZ → Chula Vista, CA at 2.02/mi). It wins one at most and may win none.",
+      "Leave it and your dispatcher bids at Sat 06:00 on 3 other loads, not this one. The best one makes about +52 (Phoenix, AZ → Chula Vista, CA at 2.02/mi). It'll win one at most, maybe none.",
     );
-    expect(PENDING.insteadRules("anywhere", "break-even", "0", null)).toBe("loads that end anywhere, at break-even or better, only on loads that start where the truck stands");
-    expect(PENDING.stuckBidsReach(1, "Phoenix", "180", "18:00")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays at Book now; as the board stands, it bids at 18:00.");
-    expect(PENDING.stuckPaysReach(1, "Phoenix", "180", "18:00")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays. Its next round is at 18:00; as the board stands, it has no load to bid on.");
+    expect(PENDING.insteadRules("anywhere", "break-even", "0", null)).toBe("loads that end anywhere, at break-even or better, and only if they start at the truck's location");
+    expect(PENDING.stuckBidsReach(1, "Phoenix", "180", "18:00")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays at Book now. As things stand, your dispatcher bids at 18:00.");
+    expect(PENDING.stuckPaysReach(1, "Phoenix", "180", "18:00")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays. The next round is at 18:00. As things stand, your dispatcher has no load to bid on.");
     expect(PENDING.stuckPaysReach(1, "Phoenix", "180")).toBe("Truck 1 is idle at Phoenix. Nothing within your dispatcher's 180 mi pays.");
     const logic = src("logic.tsx");
     expect(logic).toContain("const none = ans !== null && ans.skip === null && ans.bids.length === 0;");
@@ -370,7 +370,7 @@ describe("2: 'kept' means one thing", () => {
       expect(f.paid - f.fuel - f.rest.reduce((a, b) => a + b, 0) - (f.fee?.fd ?? 0) - f.held).toBe(f.cash);
     }
     const s = PENDING.costsLastLoadAll("Phoenix", "Chula Vista", "827", "348", ["the lessor 207", "upkeep 96", "the settlement fee 8"], "248", "−80", "Thu Feb 1");
-    expect(s).toBe("Your last load, Phoenix → Chula Vista, paid 827 FD. Fuel took 348, the lessor 207, upkeep 96, the settlement fee 8, and 248 was held toward your own truck. Cash from this load: −80 FD. The month report comes to Money on Thu Feb 1, with the whole picture.");
+    expect(s).toBe("Your last load, Phoenix → Chula Vista, paid 827 FD. Fuel took 348, the lessor 207, upkeep 96, the settlement fee 8, and 248 was held toward your own truck. Cash from this load: −80 FD. The month report shows up on Money on Thu Feb 1, with the full picture.");
     expect(827 - 348 - 207 - 96 - 8 - 248).toBe(-80);
     expect(PENDING.costsLastLoad("A", "B", "1", "2", "3", "4", "5", "+6", "Mon")).not.toMatch(/kept/);
     expect(PENDING.costsLastLoadAll("A", "B", "1", "2", [PENDING.costsQuickPay("9")], "5", "+6", "Mon")).toContain(", quick pay 9, and 5 was held toward your own truck. Cash from this load: +6 FD.");
@@ -396,7 +396,7 @@ describe("3: the month card ties to the pay cards by kind", () => {
     for (const m of [r, other]) {
       const x = monthBridge(m);
       console.log("P15 item 3 month:", x.figures, x.line);
-      const mid = /were on no load's card: (.+?)\.(?: Those come to ([\d,]+), within ([\d,]+) FD of it: each figure is rounded\.)? That leaves/.exec(x.line ?? "");
+      const mid = /weren't on any load's card: (.+?)\.(?: Those add up to ([\d,]+), within ([\d,]+) FD of it, because each figure is rounded\.)? That leaves/.exec(x.line ?? "");
       if (!mid) continue;
       const figs = [...mid[1]!.matchAll(/, ([\d,]+)(?=;|$)/g)].map((y) => Number(y[1]!.replace(/,/g, "")));
       if (x.figures) {
@@ -418,9 +418,9 @@ describe("3: the month card ties to the pay cards by kind", () => {
     expect(off.cardRows).toBeDefined();
     if (b.upkeepNote) {
       const rows = off.cardRows!;
-      expect(b.upkeepNote.startsWith(`Your pay cards' Truck upkeep rows came to ${fdFull(rows.upkeep)}, and with their `)).toBe(true);
-      expect(b.upkeepNote).toContain(` rows ${fdFull(rows.fuel + rows.upkeep + rows.tolls + rows.driver)}. Each card splits`);
-      const books = /On your loads the books have (.+): ([\d,]+)(?:,|\.)/.exec(b.upkeepNote)!;
+      expect(b.upkeepNote.startsWith(`The Truck upkeep rows on your pay cards add up to ${fdFull(rows.upkeep)}, and with their `)).toBe(true);
+      expect(b.upkeepNote).toContain(` rows they come to ${fdFull(rows.fuel + rows.upkeep + rows.tolls + rows.driver)}. Each card estimates how its load's costs split`);
+      const books = /For your loads, the books show (.+)\. That adds up to ([\d,]+)(?:,|\.)/.exec(b.upkeepNote)!;
       const parts = nums(books[1]!.replace(/\(under Taxes\)/g, ""));
       expect(parts.reduce((a, x) => a + x, 0)).toBe(Number(books[2]!.replace(/,/g, "")));
     }
@@ -434,25 +434,25 @@ describe("3: the month card ties to the pay cards by kind", () => {
     const b = monthBridge(month({}));
     expect(b.figures).toBe(true);
     expect(b.line).toBe(
-      "Your loads' pay cards came to +3,298 (4 your dispatcher booked, +2,338; 3 you booked, +960). 2,549 of the month's costs were on no load's card: the weekly lease minimum, 1,072; fuel tax, 503; fuel while idle or resting, 330; office, permits and bonds, 300; runs with no load (their fuel, tolls and upkeep, and your pay for driving them), 172; per diem, 90; and taxes, 82. That leaves +749.",
+      "Your loads' pay cards add up to +3,298 (4 your dispatcher booked, +2,338; 3 you booked, +960). 2,549 of the month's costs weren't on any load's card: the weekly lease minimum, 1,072; fuel tax, 503; fuel while idle or resting, 330; office, permits and bonds, 300; runs with no load (their fuel, tolls and upkeep, and your pay for driving them), 172; per diem, 90; and taxes, 82. That leaves +749.",
     );
     expect(1_072 + 503 + 330 + 300 + 172 + 90 + 82).toBe(2_549);
     // The producer's amendment: rounding leaves the figures 1 off the total: no figure is moved to fit; the sentence gives
     // what they come to and how far that is from the total.
     const off = monthBridge(month({ offCard: { ...month({}).offCard!, costs: { ...month({}).offCard!.costs, minimum: 1_072.5 } } }));
     expect(off.figures).toBe(true);
-    expect(off.line).toContain("were on no load's card: the weekly lease minimum, 1,073; fuel tax, 503; fuel while idle or resting, 330;");
-    expect(off.line).toContain("and taxes, 82. Those come to 2,550, within 1 FD of it: each figure is rounded. That leaves +749.");
+    expect(off.line).toContain("weren't on any load's card: the weekly lease minimum, 1,073; fuel tax, 503; fuel while idle or resting, 330;");
+    expect(off.line).toContain("and taxes, 82. Those add up to 2,550, within 1 FD of it, because each figure is rounded. That leaves +749.");
     const under = monthBridge(month({ offCard: { ...month({}).offCard!, costs: { ...month({}).offCard!.costs, minimum: 1_070.4 } } }));
     expect(under.line).toContain("the weekly lease minimum, 1,070;");
-    expect(under.line).toContain("and taxes, 82. Those come to 2,547, within 2 FD of it: each figure is rounded. That leaves +749.");
+    expect(under.line).toContain("and taxes, 82. Those add up to 2,547, within 2 FD of it, because each figure is rounded. That leaves +749.");
     // Past what rounding can make (seven cards and the month, 4; seven kinds, 3.5): the kinds alone, as before.
     const far = monthBridge(month({ offCard: { ...month({}).offCard!, costs: { ...month({}).offCard!.costs, minimum: 1_090 } } }));
     expect(far.figures).toBe(false);
-    expect(far.line).toContain("were on no load's card: the weekly lease minimum; fuel tax; fuel while idle or resting;");
+    expect(far.line).toContain("weren't on any load's card: the weekly lease minimum; fuel tax; fuel while idle or resting;");
     // Income over costs: both with figures.
     const other = monthBridge(month({ earned: [{ line: "loads", fd: 14_218 }, { line: "goods", fd: 600 }], loads: 3, delivered: { dispatcher: { loads: 2, profitFd: 100 }, owner: { loads: 1, profitFd: 49 } }, offCard: { costs: { overhead: 300 }, income: { goods: 900 }, cardDrawFd: 3_859, idleFuelFd: 0 }, idleFuelFd: 0 }));
-    expect(other.line).toContain("The month took in 600 more on no load's card than it spent on none: goods sold to the market, 900, less office, permits and bonds, 300.");
+    expect(other.line).toContain("Outside your loads' cards, the month took in 600 more than it spent: goods sold to the market, 900, minus office, permits and bonds, 300.");
   });
 
   it("the upkeep note against the cards' rows and the books; the Taxes row by part", () => {
@@ -462,17 +462,17 @@ describe("3: the month card ties to the pay cards by kind", () => {
     const r = month({ spent: [...base.spent.filter((x) => x.line !== "taxes"), { line: "maintenance", fd: 1_496 }, { line: "taxes", fd: 105 }], offCard: { ...base.offCard!, cardRows, onCard, taxBy: { cards: 104.75 } } });
     const b = monthBridge(r);
     expect(b.upkeepNote).toBe(
-      "Your pay cards' Truck upkeep rows came to 1,565, and with their Fuel and Tolls rows 6,696. Each card splits its load's costs into those rows by an estimate, so they match the rows here only together. On your loads the books have fuel 5,079, maintenance and repairs 1,496, tolls 15 and sales tax on the upkeep 105 (under Taxes): 6,695, 1 under the cards, each card rounded to whole FD.",
+      "The Truck upkeep rows on your pay cards add up to 1,565, and with their Fuel and Tolls rows they come to 6,696. Each card estimates how its load's costs split into those rows, so only the total matches the rows here. For your loads, the books show fuel 5,079, maintenance and repairs 1,496, tolls 15 and sales tax on the upkeep 105 (under Taxes). That adds up to 6,695, 1 under the cards because each card is rounded to whole FD.",
     );
     expect(5_115 + 1_565 + 16).toBe(6_696);
     expect(5_079 + 1_496 + 15 + 105).toBe(6_695);
     // The producer's amendment: a kind whose whole row was on the loads takes the row's own figure (a row's whole FD is its
     // largest-remainder share, which can be the amount's floor): 15.6 of tolls under a Tolls row of 15 reads "tolls 15".
     const tolls = month({ ...r, spent: [...r.spent.filter((x) => x.line !== "tolls"), { line: "tolls", fd: 15 }], offCard: { ...r.offCard!, onCard: { ...onCard, tolls: 15.6 } } });
-    expect(monthBridge(tolls).upkeepNote).toContain(", tolls 15 and sales tax on the upkeep 105 (under Taxes): 6,695,");
+    expect(monthBridge(tolls).upkeepNote).toContain(", tolls 15 and sales tax on the upkeep 105 (under Taxes). That adds up to 6,695,");
     // Farther from the row than 1 FD (part of the row was off the loads): the loads' own amount, rounded.
     const part = month({ ...r, spent: [...r.spent.filter((x) => x.line !== "tolls"), { line: "tolls", fd: 40 }], offCard: { ...r.offCard!, onCard: { ...onCard, tolls: 15.6 } } });
-    expect(monthBridge(part).upkeepNote).toContain(", tolls 16 and sales tax on the upkeep 105 (under Taxes): 6,696");
+    expect(monthBridge(part).upkeepNote).toContain(", tolls 16 and sales tax on the upkeep 105 (under Taxes). That adds up to 6,696");
     expect(b.taxNote).toBe("All of it: 105 sales tax on your loads' truck upkeep, inside your pay cards' costs.");
     // Two parts that make the row; parts that don't make it say nothing.
     const two = month({ spent: [...base.spent.filter((x) => x.line !== "taxes"), { line: "taxes", fd: 124 }], offCard: { ...base.offCard!, taxBy: { cards: 100.2, holding_cost: 23.6 } } });
@@ -483,7 +483,7 @@ describe("3: the month card ties to the pay cards by kind", () => {
     // A month whose cards were not all counted: no upkeep note.
     expect(monthBridge(month({ ...r, loads: 8 })).upkeepNote).toBeNull();
     // The explainers say where the sales tax on upkeep sits.
-    expect(PENDING_EXPLAIN["month.taxes"]!.how).toContain("A load's pay card counts the sales tax on its upkeep among its costs; here it is under Taxes, not Maintenance and repairs.");
+    expect(PENDING_EXPLAIN["month.taxes"]!.how).toContain("A load's pay card includes the sales tax on its upkeep in its costs. Here, that tax is under Taxes, not Maintenance and repairs.");
     expect(PENDING_EXPLAIN["month.maintenance"]!.how).toContain("The sales tax on it is under Taxes.");
   });
 
@@ -492,7 +492,7 @@ describe("3: the month card ties to the pay cards by kind", () => {
     const [first, second] = p.months;
     expect(p.openedAt).toBe(4_700);
     expect(first!.opening).toBeDefined();
-    expect(openingLine(first!)).toBe(`Of the ${fdFull(5_000)}, 300 went to office, permits and bonds the day the company began, so the game opened at ${fdFull(p.openedAt)}.`);
+    expect(openingLine(first!)).toBe(`Of the ${fdFull(5_000)}, 300 went to office, permits and bonds the day your company started, so you began the game with ${fdFull(p.openedAt)}.`);
     expect(first!.moved.find((x) => x.line === "capital")!.fd).toBe(5_000);
     expect(second).toBeDefined();
     expect(second!.opening).toBeUndefined();
@@ -518,24 +518,24 @@ describe("4: a lost bid says what set its rate", () => {
     expect(didLine(w, c, { ...base, result: "lost", atFloor: true, lostTo } as DispatchLogEntry)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was your floor for that load.")).toBe(true);
     // Page batch P17, item 8(b): with no record of how the order priced, the plain words.
     const over = { ...base, result: "lost", atFloor: false, lostTo } as DispatchLogEntry;
-    expect(didLine(w, c, over)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor; this one cleared lower.")).toBe(true);
+    expect(didLine(w, c, over)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor. This one cleared lower.")).toBe(true);
     // Page batch P19, item 3: the price rule the entry kept (dispatcherLimits.ts Judged.price), the engine's own record.
     const near = { ...over, price: { mode: "clearsNear", pct: 0.1 } } as DispatchLogEntry;
     logDispatch(w, c, near);
-    expect(didLine(w, c, near)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor, priced from what loads like it usually clear near; this one cleared lower.")).toBe(true);
+    expect(didLine(w, c, near)!.endsWith("lost to Rival Lines at 2.90/mi. Your bid was over your floor, based on what loads like it usually clear near. This one cleared lower.")).toBe(true);
     // A line keeps its words when the order's price mode is changed after.
     const mode = bidOrder.price.mode;
     (bidOrder.price as { mode: string }).mode = "breakEvenPlus";
-    expect(didLine(w, c, near)!.endsWith("priced from what loads like it usually clear near; this one cleared lower.")).toBe(true);
+    expect(didLine(w, c, near)!.endsWith("based on what loads like it usually clear near. This one cleared lower.")).toBe(true);
     (bidOrder.price as { mode: string }).mode = mode;
     // A bid its order priced another way: no "clear near".
     const other = { ...over, loadId: l.id + 1_000_000, price: { mode: "breakEvenPlus", pct: 0.1 } } as DispatchLogEntry;
     logDispatch(w, c, other);
-    expect(didLine(w, c, other)!.endsWith("Your bid was over your floor, priced by your bid order; this one cleared lower.")).toBe(true);
+    expect(didLine(w, c, other)!.endsWith("Your bid was over your floor, priced from your bid order. This one cleared lower.")).toBe(true);
     // No price rule kept (the record off, or an entry from before): the plain words.
     const none = { ...over, order: c.orders.length + 5 } as DispatchLogEntry;
     logDispatch(w, c, none);
-    expect(didLine(w, c, none)!.endsWith("Your bid was over your floor; this one cleared lower.")).toBe(true);
+    expect(didLine(w, c, none)!.endsWith("Your bid was over your floor. This one cleared lower.")).toBe(true);
     // A dearer carrier, no carrier, a win: nothing added.
     for (const e of [
       { ...base, result: "lost", atFloor: false, lostTo: { ...lostTo, rate: 3.3 } },
@@ -652,7 +652,7 @@ describe("7: Home time and a load that pays the minimum", () => {
       const unpaid0 = Math.round(ledgerFd(r0.minimumFd)) - Math.round(r0.paidFd);
       expect(unpaid0).toBeGreaterThan(0);
       expect(minimumPaidByLoad(w, truck, unpaid0)).toBeNull();
-      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's ${fdFull(unpaid0)} unpaid lease minimum is due ${weekClosesAt(w)}.`);
+      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The ${fdFull(unpaid0)} still owed on the lease minimum is due ${weekClosesAt(w)}.`);
       // The truck card's figures: paid of the minimum, and the unpaid is their difference.
       expect(leaseLine(w, truck)).toContain(`${fdFull(Math.round(r0.paidFd))} of ${fdFull(Math.round(ledgerFd(r0.minimumFd)))} paid`);
     });
@@ -668,12 +668,12 @@ describe("7: Home time and a load that pays the minimum", () => {
       expect(minimumPaidByLoad(w, truck, unpaid)).toBe(Math.min(unpaid, share));
       const line = homeMinimumDue(w, truck, weekCloseT(w) + 1)!;
       console.log("P15 item 7:", line, JSON.stringify({ unpaid, share }));
-      expect(line).toBe(share >= unpaid ? `This load's share pays the week's ${fdFull(unpaid)} unpaid lease minimum.` : `This load pays ${fdFull(share)} of the ${fdFull(unpaid)} lease minimum unpaid; ${fdFull(unpaid - share)} is due ${weekClosesAt(w)}.`);
+      expect(line).toBe(share >= unpaid ? `This load pays the ${fdFull(unpaid)} still owed on the lease minimum.` : `This load pays ${fdFull(share)} of your unpaid ${fdFull(unpaid)} lease minimum, leaving ${fdFull(unpaid - share)} due ${weekClosesAt(w)}.`);
       // Part of it: a load whose share is under the unpaid part.
       const was = l.clearedRate;
       l.clearedRate = (unpaid / 2) / (w.cfg.costs.npcLeaseShareOfGross * l.miles);
       const part = Math.round(w.cfg.costs.npcLeaseShareOfGross * l.clearedRate * l.miles);
-      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`This load pays ${fdFull(part)} of the ${fdFull(unpaid)} lease minimum unpaid; ${fdFull(unpaid - part)} is due ${weekClosesAt(w)}.`);
+      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`This load pays ${fdFull(part)} of your unpaid ${fdFull(unpaid)} lease minimum, leaving ${fdFull(unpaid - part)} due ${weekClosesAt(w)}.`);
       l.clearedRate = was;
       // None: the company's own goods pay the lessor no share.
       l.shipperId = c.id;
@@ -683,7 +683,7 @@ describe("7: Home time and a load that pays the minimum", () => {
       const hours = l.routeHours;
       l.routeHours = 24 * 30;
       expect(freeOf(w, truck).run.t).toBeGreaterThanOrEqual(weekCloseT(w));
-      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The week's ${fdFull(unpaid)} unpaid lease minimum is due ${weekClosesAt(w)}.`);
+      expect(homeMinimumDue(w, truck, weekCloseT(w) + 1)).toBe(`The ${fdFull(unpaid)} still owed on the lease minimum is due ${weekClosesAt(w)}.`);
       l.routeHours = hours;
     });
     // The delivery: what the week's shares paid moves by the share the line named (no detention on this load).
@@ -714,7 +714,7 @@ describe("8: sitting's cost, and where the night-stop tick is", () => {
     const k = w.cfg.costs.idleFuelGalPerDay * fuelPrice(w) * (truck.mods.apu ? 0.5 : 1) * (1 - stakeDiscount(w, c));
     expect(sitCostOf(w, truck)!.fuelFd).toBe(Math.round(k));
     expect(sitCostOf(w, truck)!.perDiemFd).toBe(0);
-    expect(sitCostLine(w, truck)).toBe(`Sitting costs about ${fdFull(Math.round(k))} FD a day in fuel, charged at each day's end.`);
+    expect(sitCostLine(w, truck)).toBe(`Sitting costs about ${fdFull(Math.round(k))} FD a day in fuel, charged at the end of each day.`);
     // To the day's end at home: fuel, and no per diem.
     const day = dayOf(w.t, w.cfg);
     while (dayOf(w.t, w.cfg) === day) g.stepHour();
@@ -729,7 +729,7 @@ describe("8: sitting's cost, and where the night-stop tick is", () => {
     truck.idleSinceT = w.t - w.cfg.time.gameMinutesPerDay;
     const away = sitCostOf(w, truck)!;
     expect(away.perDiemFd).toBe(Math.round(w.cfg.labor.driver.perDiemFd * (truck.mods.sleeper ? 0.5 : 1)));
-    expect(sitCostLine(w, truck)).toBe(`Sitting costs about ${fdFull(away.fuelFd)} FD a day in fuel, charged at each day's end, and ${fdFull(away.perDiemFd)} FD a day in per diem while it sits away from home.`);
+    expect(sitCostLine(w, truck)).toBe(`Sitting costs about ${fdFull(away.fuelFd)} FD a day in fuel, charged at the end of each day, and ${fdFull(away.perDiemFd)} FD a day in per diem while it sits away from home.`);
     seen.length = 0;
     const day2 = dayOf(w.t, w.cfg);
     while (dayOf(w.t, w.cfg) === day2) g.stepHour();
@@ -750,7 +750,7 @@ describe("8: sitting's cost, and where the night-stop tick is", () => {
   }, 300_000);
 
   it("the shoulder sentence names the card, the tab and the switch's place against the form", () => {
-    expect(PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)).toBe("To stop in a town when one is in reach, tick Stop in a town at night on Your dispatcher's card, on the Truck tab, just under More rules.");
+    expect(PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)).toBe("To stop in a town when one is in reach, turn on Stop in a town at night on Your dispatcher's card, on the Truck tab, just under More rules.");
     const form = src("ui", "panels", "Dispatcher.tsx");
     // The switch is after the More rules fold closes, not inside it.
     expect(form.indexOf("name={PENDING.nightStopSwitchName}")).toBeGreaterThan(form.lastIndexOf("</details>", form.indexOf("name={PENDING.nightStopSwitchName}")));
@@ -769,7 +769,7 @@ describe("9: the books' month in days", () => {
     // Before the close, the next close is the close itself; after it, one period later.
     expect(p.closes.before).toBe(p.closes.closedT);
     expect(p.closes.after! - p.closes.before!).toBe(days * w.cfg.time.gameMinutesPerDay);
-    expect(PENDING.moneyFuelTaxNote("0.20", "Fri Mar 2 00:00", days)).toBe("0.20 FD for each gallon burned, billed when this 30-day month closes: Fri Mar 2 00:00."); // page batch P20, item 10
+    expect(PENDING.moneyFuelTaxNote("0.20", "Fri Mar 2 00:00", days)).toBe("You pay 0.20 FD for each gallon you burn. The bill comes when this 30-day month closes: Fri Mar 2 00:00."); // page batch P20, item 10
     expect(src("ui", "panels", "Money.tsx")).toContain("PENDING.moneyFuelTaxNote(tax.perGal.toFixed(2), whenAt(w, tax.closesT, true), w.cfg.time.daysPerMonth)");
     // The card's days: the first month from the day the company began to the day before its close; a later one from the
     // close (its first day) to the day before the next.
@@ -794,14 +794,14 @@ describe("10: 'Head for home after' says what it does", () => {
     const w = g.w;
     w.cfg = { ...w.cfg, labor: { ...w.cfg.labor, dueHomePlan: { enabled: true, leadDays: 5 } } };
     expect(homeAfterLine(w, c)).toBe(
-      "From 5 days before, your dispatcher takes only loads toward home. Once the days are up and the truck stands within 150 mi of home, the driver starts 5 days off. The days out count from 0 again at the end of any day the truck stands within 150 mi of home, days off or not. Home time on the truck's card gives days off when you choose.",
+      "Starting 5 days before that, your dispatcher takes only loads toward home. Once the days are up and the truck is within 150 mi of home, the driver starts 5 days off. Days out start over at 0 at the end of any day the truck is sitting within 150 mi of home, with or without days off. To give days off anytime, use Home time on the truck's card.",
     );
     w.cfg = { ...w.cfg, labor: { ...w.cfg.labor, dueHomePlan: { enabled: false, leadDays: 5 } } };
     expect(homeAfterLine(w, c)).toBe(
-      "Once the days are up, your dispatcher takes only loads toward home, and when the truck stands within 150 mi of home the driver starts 5 days off. The days out count from 0 again at the end of any day the truck stands within 150 mi of home, days off or not. Home time on the truck's card gives days off when you choose.",
+      "Once the days are up, your dispatcher takes only loads toward home. When the truck is within 150 mi of home, the driver starts 5 days off. Days out start over at 0 at the end of any day the truck is sitting within 150 mi of home, with or without days off. To give days off anytime, use Home time on the truck's card.",
     );
-    expect(PENDING.nextWontHome(false, "150")).toBe("Your dispatcher won't take it: the driver is due home, so it takes only loads toward home. The days out count from 0 again at the end of any day the truck stands within 150 mi of home, days off or not.");
-    expect(PENDING.sitHomeOnly("dry van", "150")).toBe("Its driver is due home, so your dispatcher takes only loads toward home, and no dry van load in reach that way pays this truck. The days out count from 0 again at the end of any day the truck stands within 150 mi of home, days off or not.");
+    expect(PENDING.nextWontHome(false, "150")).toBe("Your dispatcher won't take it: the driver is due home, so it only takes loads toward home. Days out start over at 0 at the end of any day the truck is sitting within 150 mi of home, with or without days off.");
+    expect(PENDING.sitHomeOnly("dry van", "150")).toBe("Its driver is due home, so your dispatcher takes only loads toward home. No dry van load in reach that way pays this truck. Days out start over at 0 at the end of any day the truck is sitting within 150 mi of home, with or without days off.");
     expect(src("ui", "panels", "Dispatcher.tsx")).toContain('<p class="muted small homeafterrule">{homeAfterLine(w, c)}</p>');
   }, 120_000);
 

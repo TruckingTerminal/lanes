@@ -36,16 +36,16 @@ export default (cfg: EconomyConfig) => {
     summary: "Every rule on your dispatcher's card, in the order the card shows them: what each one does, how it bends when a truck sits, and how to set it.",
     level: "game",
     body: [
-      p(`Your dispatcher does exactly what its rules say, no more and no less. Those rules are your ${term("standing-orders", "standing orders")}, and they live on one card. This article walks down the card from top to bottom. Read it once with the card open beside you and you'll know what every control does.`),
+      p(`Your dispatcher does exactly what its rules say, no more and no less. Those rules are called your ${term("standing-orders", "standing orders")}, and they're all on one card. This article goes down the card from top to bottom. Read it once with the card open next to you and you'll know what every control does.`),
       fromZero(
         [
-          p(`Real carriers give their dispatchers rules too, even if nobody writes them down: don't take anything under two dollars a mile, don't send a truck more than a couple of hundred miles empty, get Mike home by Friday. A standing order is that kind of rule, written down so it can be followed exactly.`),
+          p(`Real carriers give their dispatchers rules too, even if nobody writes them down. Don't take anything under two dollars a mile. Don't send a truck more than a couple hundred miles empty. Get Mike home by Friday. A standing order is that kind of rule, written down so the dispatcher can follow it exactly.`),
         ],
         "Rules for the desk",
       ),
 
       h2("How the dispatcher decides"),
-      p(`Before the fields, the order it works in. For each truck that is idle, or will be free soon, at each look:`),
+      p(`Before we get to the controls, here's how the dispatcher decides. Each time it checks the board, it goes through these steps for every truck that's idle or will be free soon:`),
       flow(
         [
           { label: "Loads in reach", sub: "empty miles, region" },
@@ -53,139 +53,139 @@ export default (cfg: EconomyConfig) => {
           { label: "Pays the floor?", sub: "break-even + margin", via: "then" },
           { label: "Book or bid", sub: "best profit first", tone: "good", via: "then" },
         ],
-        { caption: "The dispatcher's look, truck by truck." },
+        { caption: "The dispatcher's check, truck by truck." },
       ),
       steps([
-        `<b>Reach.</b> Loads whose pickup is within the empty miles you allow and, if you've set a home region, that end inside it.`,
-        `<b>Fit.</b> Loads the truck can pick up and deliver in time, by the same check as a hand booking (${link("delivery-windows")}).`,
-        `<b>The floor.</b> Loads that pay at least your break-even plus your margin, with the empty miles to the pickup counted.`,
-        `<b>Book or bid.</b> Between rounds, and before each round's bids, it books the best load whose Book now price pays the floor, if you've allowed it. At a round it bids for the best ones, up to ${num(cfg.board.maxBidsPerTruckPerRound)} a truck, and when it wins several it keeps the one it ranked first.`,
+        `<b>Reach.</b> It finds the loads whose pickup is within the empty miles you allow. If you've set a home region, the load also has to end inside it or closer to home than where the truck is.`,
+        `<b>Fit.</b> It keeps the loads that the truck can pick up and deliver on time. This is the same check the game makes when you book by hand (${link("delivery-windows")}).`,
+        `<b>The floor.</b> It keeps the loads that pay at least your break-even plus your margin, counting the empty miles to the pickup.`,
+        `<b>Book or bid.</b> Between rounds, and right before each round's bids, it books the best load whose Book now price pays the floor, if you've allowed that. At a round, it bids on the best loads, up to ${num(cfg.board.maxBidsPerTruckPerRound)} per truck. If it wins several, it keeps the one it ranked first.`,
       ]),
-      p(`"Best" means the most profit, plus a little for a destination where the next load will be easy, less a little for hours spent waiting at a dock for a load that isn't ready. It reads loads ready up to ${days(lim.readyAheadDays ?? 0)} ahead, so a truck can be booked for tomorrow's load today.`),
+      p(`"Best" means the most profit. A load scores a little higher if the next one will be easy to find where it ends, and a little lower if the truck would have to wait hours at a dock because the freight isn't ready. The dispatcher looks at loads that will be ready up to ${days(lim.readyAheadDays ?? 0)} ahead, so it can book a truck today for tomorrow's load.`),
 
       h2("The switch: Bid for me while I'm away"),
-      p(`On, the dispatcher works by the rules below. Off, nobody bids for your trucks unless you do. A new company starts with it off${cfg.freeEntry.firstBidByHand ? ", and a one-truck company's first load is always yours to choose" : ""}.`),
-      p(`The first time you turn it on, a short sheet, <b>Let the dispatcher bid</b>, asks the two things that matter most: <b>the floor: the least a load must pay</b>, and how far from home it may send a truck. Then <b>Let it bid</b>. Everything else starts at sensible defaults, and the card is where you change them.`),
+      p(`When this is on, the dispatcher works by the rules below. When it's off, nobody bids for your trucks unless you do. A new company starts with it off${cfg.freeEntry.firstBidByHand ? ", and a one-truck company's first load is always yours to choose" : ""}.`),
+      p(`The first time you turn it on, a short sheet called <b>Let the dispatcher bid</b> asks about the two things that matter most. One is <b>the floor: the least a load must pay</b>. The other is how far from home the dispatcher can send a truck. Then you press <b>Let it bid</b>. Everything else starts with sensible settings, and you can change them on the card.`),
 
       h2("Style"),
-      p(`Three buttons that set the next three controls at once. They're shortcuts: pick one, adjust anything you like, and Save.`),
+      p(`These three buttons set the next three controls for you all at once. They're shortcuts. Pick one, adjust anything you like, and press Save.`),
       table(
         ["Style", "What it sets"],
         [
-          [`<b>Keep rolling</b>`, `No margin over break-even, more empty miles than the default, and booking on the spot. Trucks rarely sit; each load earns less.`],
-          [`<b>Balanced</b>`, `A new company's own rules: a fair margin and the default empty miles (${mi(emptyMi)}).`],
-          [`<b>Picky</b>`, `The highest margin, fewer empty miles. More profit a load, more time sitting.`],
+          [`<b>Keep rolling</b>`, `No margin over break-even, more empty miles than the default, and booking on the spot. Your trucks rarely sit, but each load earns less.`],
+          [`<b>Balanced</b>`, `The rules a new company starts with: a fair margin and the default empty miles (${mi(emptyMi)}).`],
+          [`<b>Picky</b>`, `The highest margin and fewer empty miles. You make more on each load, but your trucks sit more.`],
         ],
       ),
 
       h2("How picky: the floor", "how-picky-the-floor"),
-      p(`<b>Floor: ask at least break-even plus … %.</b> The ${term("floor")} is the least a load must pay before the dispatcher touches it. Your ${term("break-even")} for a load is what it costs this truck to haul it, the empty miles to the pickup included (${link("break-even")}). The margin you set goes on top.`),
-      p(`Under the figure, the card says how many loads in reach pay that floor right now at their Book now price. If it says none, your floor is above the market today.`),
+      p(`<b>Floor: ask at least break-even plus … %.</b> The ${term("floor")} is the least a load can pay before the dispatcher will touch it. Your ${term("break-even")} for a load is what it costs this truck to haul it, including the empty miles to the pickup (${link("break-even")}). The margin you set goes on top of that.`),
+      p(`Under the figure, the card says how many loads within reach pay your floor right now at their Book now price. If it says none, your floor is higher than the market today.`),
       h3("How the floor eases"),
-      p(`A floor that never moved would leave a truck in a quiet town forever. So it eases as the truck's need to move grows, by whichever of two clocks is further along:`),
+      p(`If a floor never moved, it could leave a truck stuck in a quiet town forever. So the floor eases, which means it comes down, as the truck needs to get moving. Two clocks control that, and the one that's further along counts:`),
       list([
-        `<b>No load.</b> Hours since the truck last had a load. The margin shrinks in step and is gone after ${hours(k.idleHours)}.`,
-        `<b>Days from home.</b> The driver's days away. After ${days(k.awayAfterDays)} the margin starts to shrink, and is gone ${days(k.awayDays)} later.`,
-        `<b>At home</b> (within ${mi(cfg.map.nearbyRadiusMi)} of your home city) it eases only ${pct(k.atHomeMult)} as far: a truck at home can afford to wait.`,
+        `<b>No load.</b> This clock counts the hours since the truck last had a load. The margin shrinks steadily and is gone after ${hours(k.idleHours)}.`,
+        `<b>Days from home.</b> This clock counts the days the driver has been away. After ${days(k.awayAfterDays)}, the margin starts to shrink, and it's gone ${days(k.awayDays)} later.`,
+        `<b>At home</b> (within ${mi(cfg.map.nearbyRadiusMi)} of your home city), the floor eases only ${pct(k.atHomeMult)} as far, because a truck at home can afford to wait.`,
       ]),
       p(
-        `It never goes under break-even, unless you tick <b>Cheap way out</b> (below)${bhOn ? ", which in this world takes a cheap load toward a shorter wait once nothing in reach pays the floor" : ""}.${
-          cashFloor ? ` One more exception: a truck you drive yourself, once it has had no load for ${hours(k.idleHours)}, moves to a floor on the load's cash cost, which leaves out your own pay and the week's insurance, so it takes any load that adds cash (${link("the-owners-limits", "The cash floor", "cash-floor")}).` : ""
+        `The floor never goes under break-even unless you check <b>Cheap way out</b> (below)${bhOn ? ". In this world, that lets a truck take a cheap load to a place where it won't wait as long, once nothing within reach pays the floor" : ""}.${
+          cashFloor ? ` There's one more exception, for a truck you drive yourself. After ${hours(k.idleHours)} with no load, its floor moves to the load's cash cost. That leaves out your own pay and the week's insurance, so the truck takes any load that adds cash (${link("the-owners-limits", "The cash floor", "cash-floor")}).` : ""
         }`,
       ),
       table(
         ["No load for", "Floor away from home", "Floor at home", ...(bhOn ? [] : ["With Cheap way out, to a busier market"])],
         idleRows,
-        `A floor of break-even +${pct(margin)}, as the hours without a load pass.`,
+        `How a floor of break-even +${pct(margin)} changes as the truck goes longer without a load.`,
       ),
-      table(["Driver away for", "Floor"], awayRows, `The same floor, as the driver's days from home pass.`),
-      julia(`The floor is the most important number on the card. Too high and trucks sit; too low and they run hard for nothing. Start in the middle and watch what the log says.`),
+      table(["Driver away for", "Floor"], awayRows, `How the same floor changes as the driver spends more days away from home.`),
+      julia(`The floor is the most important number on the card. Set it too high and your trucks sit. Set it too low and they run hard for nothing. Start in the middle and see what the log says.`),
 
       example({
         title: `One look, one truck`,
         lines: [
-          { say: `Your floor: break-even plus`, fig: pct(margin) },
-          { say: `The truck has had no load for ${hours(k.idleHours / 2)}, away from home: the floor eases to`, fig: signed(eased(0.5)) },
-          { say: `With Book on the spot at +${pct(spot)}, a Book now load must pay at least`, fig: signed((1 + eased(0.5)) * (1 + spot) - 1) },
+          { say: `Your floor is break-even plus`, fig: pct(margin) },
+          { say: `The truck is away from home and has gone ${hours(k.idleHours / 2)} without a load, so the floor eases to`, fig: signed(eased(0.5)) },
+          { say: `With Book on the spot set to +${pct(spot)}, a load's Book now has to pay at least`, fig: signed((1 + eased(0.5)) * (1 + spot) - 1) },
           { say: `Load A's Book now pays break-even plus`, fig: signed((1 + eased(0.5)) * (1 + spot) - 1 + 0.02) },
           { say: `Load B's Book now pays break-even plus`, fig: signed(eased(0.5) - 0.01) },
         ],
-        note: `Each load's own break-even, with its empty miles counted. The dispatcher books A on the spot. B's Book now doesn't clear even the eased floor, so it isn't booked on the spot. Had A not been there, the truck would wait for the round and bid at the floor or above on loads whose ceiling allows it, B among them if its ceiling is high enough.`,
+        note: `Each load has its own break-even, which counts its empty miles. The dispatcher books load A on the spot. Load B's Book now doesn't even pay the eased floor, so it doesn't get booked on the spot. If load A hadn't been there, the truck would have waited for the round. Then the dispatcher would bid at the floor or higher on any load whose ceiling allows it, and that includes load B if its ceiling is high enough.`,
       }),
       h2("How far empty"),
-      p(`<b>Empty miles to a pickup, up to … mi.</b> The furthest a truck may drive empty to reach a load. More finds more loads; each empty mile burns fuel and pays nothing, and it's already counted in the floor. ${capMi !== null ? `The figure can be at most ${mi(capMi)}.` : ""}`),
-      p(`Under it the card counts the loads on the board within that distance of the truck now.`),
+      p(`<b>Empty miles to a pickup, up to … mi.</b> This is the farthest a truck can drive empty to get to a load. A bigger number finds more loads, but every empty mile burns fuel and pays nothing. The floor already counts those miles. ${capMi !== null ? `The figure can be at most ${mi(capMi)}.` : ""}`),
+      p(`Under it, the card shows how many loads on the board are within that distance of the truck right now.`),
       ...(lim.reach.enabled
         ? [
             h3("Reach widens for a truck that sits"),
-            p(`Once a truck has gone ${hours(k.idleHours)} without a load, its reach grows: by your figure again for each further day, up to ${num(lim.reach.capMult)} times it about ${days(reachDays)} later${capMi !== null ? `, and never past ${mi(capMi)}` : ""}. A booking resets it.`),
+            p(`Once a truck has gone ${hours(k.idleHours)} without a load, its reach starts to grow. Each extra day adds your figure again, up to ${num(lim.reach.capMult)} times your figure about ${days(reachDays)} later${capMi !== null ? `, but never more than ${mi(capMi)}` : ""}. Booking a load resets it.`),
           ]
         : []),
 
       h2("Book on the spot"),
-      p(`<b>Book at Book now when it pays your floor plus … %.</b> Ticked, every ${hours(cfg.bookNow.autoEveryHours)}, and at each round before its bids${lim.lookAfterRound?.enabled ? " and again once the round's new loads are posted" : ""}, the dispatcher books any load whose Book now pays the floor plus this extra margin. No waiting for the round, and no risk of losing the bid. Unticked, it only bids at the rounds, ${rounds.map((h) => clock(h)).join(" and ")}.`),
-      p(`It also never bids under a load's Book now: if the load pays that much on the spot, asking less would be silly.`),
+      p(`<b>Book at Book now when it pays your floor plus … %.</b> When this box is on, the dispatcher checks every ${hours(cfg.bookNow.autoEveryHours)}, and at each round before its bids${lim.lookAfterRound?.enabled ? " and again once the round's new loads are posted" : ""}. It books any load whose Book now pays the floor plus this extra margin, so you don't wait for the round or risk losing the bid. When the box is off, the dispatcher only bids at the rounds, ${rounds.map((h) => clock(h)).join(" and ")}.`),
+      p(`It also never bids less than a load's Book now. If the load pays that much on the spot, it would be silly to ask for less.`),
 
       h2("Home time"),
-      p(`<b>Head for home after … days.</b> After that many days out, the driver is due home: the dispatcher looks for loads toward home, and once there the driver takes days off. Drivers away too long tire and quit; ${link("home-time-rules")} has the whole rule, and ${link("fatigue-and-home")} the driver's side.`),
+      p(`<b>Head for home after … days.</b> Once a driver has been out that many days, they're due home. The dispatcher looks for loads toward home, and when the driver gets there, they take days off. Drivers who are away too long get tired and quit. ${link("home-time-rules")} covers the whole rule, and ${link("fatigue-and-home")} covers the driver's side.`),
 
       h2("How these work"),
-      p(`A fold of small print under the controls: each rule in full, with the figures your world uses. Worth one read.`),
+      p(`This section under the controls is the fine print. Press it to open it. It has each rule in full, with the figures your world uses, and it's worth reading once.`),
 
       h2("More rules"),
-      p(`A second fold with the rarer rules.`),
+      p(`Press this one to open it too. It has the rules you'll need less often.`),
       h3("The bid price"),
-      p(`<b>Bid at what loads usually clear near, plus … %.</b> At a round the dispatcher bids near the rate loads like this one have recently been won at, plus this percentage. It never bids under your floor${bhOn ? " (bar the cheap way out, below)" : ""}; where loads clear under the floor, it bids the floor, or nothing if the load can't pay it. It never bids over a load's ceiling. A higher figure earns more a load and wins fewer (${link("bidding")}).`),
+      p(`<b>Bid at what loads usually clear near, plus … %.</b> At a round, the dispatcher bids close to what loads like this one have gone for lately, plus this percentage. It never bids under your floor${bhOn ? " (except by the cheap way out, below)" : ""}. If loads usually go for less than the floor, it bids the floor, or it doesn't bid at all if the load can't pay that much. It never bids over a load's ceiling, which is the most the shipper or broker will pay. A higher percentage earns more on each load but wins fewer of them (${link("bidding")}).`),
       h3("Home region"),
-      p(`<b>Home region.</b> How far from home the dispatcher may send your trucks: a distance from your home city, or anywhere. The dispatcher takes only loads that end inside the region, or nearer home than where the truck stands, so a truck outside it works its way back. Close keeps trucks near home, where drivers rest and you know the lanes; anywhere keeps them busy. ${lim.defaultRegionMi === null ? "A new company starts with anywhere." : ""}`),
+      p(`<b>Home region.</b> This is how far from home the dispatcher can send your trucks. You can set a distance from your home city, or let them go anywhere. The dispatcher only takes loads that end inside the region or closer to home than where the truck is, so a truck outside the region works its way back. A small region keeps your trucks near home, where your drivers rest and you know the lanes. Anywhere keeps them busy. ${lim.defaultRegionMi === null ? "A new company starts with Anywhere." : ""}`),
       h3("Cheap way out"),
       bhOn
-        ? p(`<b>Cheap way out to a busier market.</b> Ticked, a truck with no load in hand and none booked ahead, when no load in its reach pays the floor, may take a cheap load toward a market where it should wait less for its next one. It doesn't undercut: at the round it bids the load's ceiling. It never takes a loss bigger than driving there empty would cost, nor more than the waiting it saves is worth${cfg.dispatcher.limits.emptyRun.cashShare !== null ? `, nor more than ${pct(cfg.dispatcher.limits.emptyRun.cashShare)} of your cash` : ""}. It never runs back to a market it left on the same run. Unticked, the floor holds (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`)
-        : p(`<b>Cheap way out to a busier market.</b> Ticked, a truck stuck in a quiet town may take a load a little <i>under</i> break-even, as the floor eases: the further it has eased, the further under it may go, to at most ${pct(lim.cheapOutShare)} under once it has fully eased. So only a truck that has sat a while, or whose driver has been out long, ever goes under. And only on a load to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than where it stands. A small loss to escape, rather than a long wait. The card says the most it could lose on a long load.`),
+        ? p(`<b>Cheap way out to a busier market.</b> When this box is checked, a truck can take a cheap load to a market where it shouldn't wait as long for its next one. It only does that when it has no load, nothing booked ahead, and nothing within reach that pays the floor. It doesn't undercut anyone: at the round, it bids the load's ceiling. It never loses more than it would cost to drive there empty, or more than the time it saves is worth${cfg.dispatcher.limits.emptyRun.cashShare !== null ? `, or more than ${pct(cfg.dispatcher.limits.emptyRun.cashShare)} of your cash` : ""}. It never goes back to a market it already left on the same run. When the box isn't checked, the truck sticks to its floor (${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")}).`)
+        : p(`<b>Cheap way out to a busier market.</b> When this box is checked, a truck stuck in a quiet town can take a load that pays a little <i>under</i> break-even. How far under depends on how much the floor has eased, and it's at most ${pct(lim.cheapOutShare)} once the floor has eased all the way. So only a truck that has sat for a while, or whose driver has been out a long time, ever goes under. It also only does that for a load to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than where it is now. The idea is to take a small loss to get out instead of waiting a long time. The card says the most it could lose on a long load.`),
       h3("Empty runs"),
-      p(`<b>Run an idle truck empty to a better market after … bidding rounds with no load, up to … mi.</b> Ticked, a truck that has sat that many rounds is driven empty to the market where most loads would pay it, if one is within the miles. It only goes where a load there pays the truck's floor${lim.emptyRun.paysShare > 0 ? ` with ${lim.emptyRun.paysShare >= 1 ? "the run" : `${pct(lim.emptyRun.paysShare)} of the run's miles`} counted` : ""}${lim.emptyRun.cashShare !== null ? `, never for more than ${pct(lim.emptyRun.cashShare)} of your cash` : ""}, and it tells you a round before it goes. Unticked, the truck waits for you. ${link("when-a-truck-sits")} covers every way out.`),
+      p(`<b>Run an idle truck empty to a better market after … bidding rounds with no load, up to … mi.</b> When this box is checked, a truck that has sat for that many rounds drives empty to the market where the most loads would pay enough, if there's one within those miles. It only goes if a load there pays the truck's floor${lim.emptyRun.paysShare > 0 ? ` with ${lim.emptyRun.paysShare >= 1 ? "the run" : `${pct(lim.emptyRun.paysShare)} of the run's miles`} counted` : ""}${lim.emptyRun.cashShare !== null ? `, and it never spends more than ${pct(lim.emptyRun.cashShare)} of your cash` : ""}. It tells you a round before it goes. When the box isn't checked, the truck waits for you. ${link("when-a-truck-sits")} covers every way out.`),
       h3("Contracts"),
-      p(`<b>Contracts: take offers from local shippers and …</b> Ticked, the dispatcher signs contracts local shippers offer and puts their tenders on an idle truck in reach. The choice beside it says when a tender may lapse because the open market pays more (${link("contracts-and-tenders")}).`),
+      p(`<b>Contracts: take offers from local shippers and …</b> When this box is checked, the dispatcher signs the contracts that local shippers offer. It also puts their tenders (the loads that come with a contract) on an idle truck within reach. The choice next to it says when the dispatcher can let a tender go because the open market pays more (${link("contracts-and-tenders")}).`),
 
       h2("Stop in a town at night"),
-      p(`Just under More rules: where trucks sleep when no truck stop or rest area is in reach. On, in a town; off, on the shoulder, where a ticket is likely and thieves are worse. It applies to every truck, whether the dispatcher bids or not (${link("hours-and-nights")}).`),
+      p(`This one is just under More rules. It decides where your trucks sleep when they can't reach a truck stop or rest area. When it's on, they sleep in a town. When it's off, they sleep on the shoulder, where you'll probably get a ticket and thieves are a bigger problem. It applies to every truck, whether the dispatcher bids or not (${link("hours-and-nights")}).`),
 
       h2("What it did, Save and Defaults"),
       list([
-        `<b>What it did</b>: the dispatcher's log, newest first. Every bid with its rate and the floor it cleared, every booking, every move, and why a truck was passed over.`,
-        `<b>Save</b> keeps your changes; the dispatcher works by them from its next look. A change not yet saved says so.`,
-        `<b>Defaults</b> puts back the rules a new company starts with, after asking once.`,
+        `<b>What it did</b> is the dispatcher's log, with the newest entries first. It has every bid with its rate and the floor it met, every booking, every move, and why a truck got passed over.`,
+        `<b>Save</b> keeps your changes, and the dispatcher uses them from its next check. If you haven't saved a change yet, the card says so.`,
+        `<b>Defaults</b> brings back the rules a new company starts with. It asks you once before it does.`,
       ]),
 
       h2("The rules and your own hand"),
       list([
-        `<b>The rules are the company's.</b> One card, for every truck. A rule you change applies to them all from the dispatcher's next look.`,
-        `<b>Your own bookings don't answer to them.</b> Book a load under your floor and it's booked: the floor binds the dispatcher, not you. Your hand also reaches at least as far empty as the dispatcher can.`,
-        `<b>Your bid stands.</b> While a bid of yours waits for a round, the dispatcher leaves that truck alone.`,
-        `<b>A truck on a job</b> is planned for once it's nearly free, by the same rules, from where and when it will be free.`,
-        `<b>A driver on days off</b> gets no bids until they end, and a truck with no driver gets none at all.`,
+        `<b>The rules cover the whole company.</b> There's one card for every truck. When you change a rule, it applies to all of them from the dispatcher's next check.`,
+        `<b>Your own bookings don't have to follow the rules.</b> If you book a load under your floor, it's booked. The floor applies to the dispatcher, not to you. When you book by hand, you can also reach at least as far empty as the dispatcher can.`,
+        `<b>Your bid comes first.</b> While you have a bid waiting for a round, the dispatcher leaves that truck alone.`,
+        `<b>A truck on a job gets planned ahead.</b> Once it's almost free, the dispatcher looks for its next load by the same rules, starting from where and when it'll be free.`,
+        `<b>A driver on days off doesn't get any bids</b> until those days end. A truck without a driver doesn't get any at all.`,
       ]),
 
       h2("Where it is in the game"),
       inLanes({ screen: "Truck tab", control: "Your dispatcher" }, [
-        p(`The card under your trucks. Its top line opens the desk: the switch, each truck's next move, the style buttons, the four controls, <b>How these work</b>, <b>More rules</b>, <b>Stop in a town at night</b> and <b>What it did</b>.`),
+        p(`It's the card under your trucks. Press its top line to open the desk. There you'll find the switch, each truck's next move, the style buttons, the four controls, <b>How these work</b>, <b>More rules</b>, <b>Stop in a town at night</b> and <b>What it did</b>.`),
       ]),
 
       h2("Setting it up"),
       steps([
         `Pick <b>Balanced</b> to start.`,
-        `Look at the count under <b>How picky</b>. If no loads in reach pay it, lower it a step.`,
-        `Tick <b>Book on the spot</b> if trucks are sitting between rounds.`,
-        `Check <b>What it did</b> after a day or two. Losing every bid? Lower the bid figure. Winning loads you'd rather not haul? Raise the floor.`,
+        `Look at the count under <b>How picky</b>. If no loads within reach pay your floor, lower it a step.`,
+        `Check <b>Book on the spot</b> if your trucks are sitting between rounds.`,
+        `Read <b>What it did</b> after a day or two. If you're losing every bid, lower the bid figure. If you're winning loads you'd rather not haul, raise the floor.`,
       ]),
       h2("Common mistakes"),
       list([
-        `A floor so high nothing pays it, then wondering why trucks sit. The easing helps, but only after hours of nothing.`,
-        `Empty miles so wide the truck drives half a day for a load that barely pays.`,
-        `Changing the rules and not pressing Save.`,
+        `Setting a floor so high that nothing pays it, then wondering why your trucks sit. The easing helps, but only after hours of nothing.`,
+        `Allowing so many empty miles that a truck drives half a day for a load that barely pays.`,
+        `Changing the rules and forgetting to press Save.`,
         bhOn
-          ? `Ticking Cheap way out and expecting it to take any loss. It goes only toward a shorter wait, and never loses more than an empty run there would.`
-          : `Ticking Cheap way out and expecting it to take any loss. It's small, rare, and only toward busier markets.`,
+          ? `Checking Cheap way out and expecting it to take any loss. It only goes where the wait should be shorter, and it never loses more than an empty run there would.`
+          : `Checking Cheap way out and expecting it to take any loss. It rarely takes one, the loss is small, and it only goes to busier markets.`,
       ]),
       h2("Read next"),
       list([

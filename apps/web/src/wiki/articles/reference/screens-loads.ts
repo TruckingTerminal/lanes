@@ -22,15 +22,15 @@ export default (cfg: EconomyConfig) => {
     level: "reference",
     body: [
       p(
-        `Loads is the ${term("load-board")}: freight waiting for a truck, read from where and when your truck comes free. You book a load at its ${term("book-now")} price and it's yours at once, or you bid and wait for the round. Rounds close at ${rounds.join(" and ")} every game day. This page goes through the tab part by part; ${link("load-board")}, ${link("book-now")} and ${link("bidding")} explain the rules.`,
+        `Loads is the ${term("load-board")}: freight that's waiting for a truck. What you see depends on where and when your truck will be free. You can book a load at its ${term("book-now")} price and it's yours right away, or you can bid and wait for the round, when all the bids are settled. Rounds close at ${rounds.join(" and ")} every game day. This page goes through the tab part by part. ${link("load-board")}, ${link("book-now")} and ${link("bidding")} explain the rules.`,
       ),
       h2("The board"),
       screenIntro("loads"),
       p(
-        "The head of the board names the truck it's reading for, with a chip for each of your trucks to switch. Under it: the view (cards or a table), the sort, and the filters. New loads that arrive while you're reading wait behind a pill rather than shuffling the list under your finger.",
+        "The top of the board names the truck you're finding a load for. If you have more than one, press another truck's chip to switch. Below that, you choose the view (cards or a table), the sort and the filters. If new loads come in while you're reading, they wait behind a pill that counts them, so the list doesn't shuffle under your finger.",
       ),
       controls([
-        ["a truck's chip, at the head of the board", "board.truck", "1"],
+        ["a truck's chip, at the top of the board", "board.truck", "1"],
         [ui(PENDING.boardCards), "board.cards"],
         [ui(BOARD.table), "board.table"],
         [`the list beside ${ui(BOARD.sortLabel)}`, "board.sort"],
@@ -47,21 +47,21 @@ export default (cfg: EconomyConfig) => {
       ]),
       h3("A load's card"),
       p(
-        "Each card leads with one big figure: what the load would leave you at Book now, after the run's costs, green when it pays and red when it doesn't. Beside it, the route, the loaded miles, the empty miles to the pickup and the rate. Under that, the trip drawn to scale from when the truck is free: the empty run, the wait at the shipper, the haul and the wait at the receiver, with ticks at the pickup's close and the deliver-by.",
+        "Each card leads with one big figure: what you'd have left at the Book now price after the costs of the run. It's green when the load pays and red when it doesn't. Beside it are the route, the loaded miles, the empty miles to the pickup and the rate. Below that is a picture of the trip, drawn to scale from the time the truck is free. It shows the empty run, the wait at the shipper, the haul and the wait at the receiver. Small marks show when the pickup closes and when the load is due.",
       ),
-      p("Small notes may follow:"),
+      p("You may also see small notes about:"),
       list([
-        "a bid that would make a red load pay, when there is one;",
-        "a hot or tight market at the destination, or one that few loads leave;",
-        "a destination where your trucks have sat a day or more lately;",
+        "a bid that would make a red load pay, if there is one;",
+        "a hot or tight market at the destination, or one with few loads going out;",
+        "a destination where your trucks have recently sat for a day or more;",
         "a same-day window;",
-        ...(cfg.dispatcher.limits.enabled ? ["on a truck you drive yourself, your own pay for the run, small and grey. It is not part of the profit."] : []),
+        ...(cfg.dispatcher.limits.enabled ? ["on a truck you drive yourself, your own pay for the run, in small gray print. It isn't part of the profit."] : []),
       ]),
       p(
-        "A load the truck can't take is greyed with the reason under it: the wrong trailer, a window it can't make, a rule that bars it. When every load in view is barred for the same reason, one line over the list says so instead.",
+        "A load the truck can't take is grayed out, with the reason under it. It might need a different trailer, have a window the truck can't make, or break a rule. If every load in view is blocked for the same reason, one line above the list says so instead.",
       ),
       h3("The table"),
-      p("The table shows the same loads with every column, for comparing. A row opens under itself with Book now and a bid box."),
+      p("The table shows the same loads in columns, so they're easy to compare. Press a row, and Book now and a bid box open under it."),
       controls([
         [`the list under ${said("Truck", "ui/panels/Loads.tsx")}`, "table.truck"],
         [`the box under ${said("Origin", "ui/panels/Loads.tsx")}`, "table.origin"],
@@ -77,14 +77,14 @@ export default (cfg: EconomyConfig) => {
       h2("A load's sheet"),
       screenIntro("load"),
       p(
-        `The sheet is the whole load: the route with its times and driving hours, the money line by line, the shipper and the poster with their records, and the cargo with its value and anything special on the road. Book now and the bid sit pinned at the bottom.${
-          floor > 0 ? ` A bid by hand must be at least ${pct(floor)} of the load's Book now price; the sheet refuses one under it and says the least it takes.` : ""
+        `The sheet shows you everything about the load: the route with its times and driving hours, the money line by line, the shipper and the poster with their records, and the cargo with its value and anything special on the road. Book now and the bid stay at the bottom of the sheet.${
+          floor > 0 ? ` A bid you place by hand has to be at least ${pct(floor)} of the load's Book now price. If yours is lower, the sheet turns it down and tells you the lowest bid it will take.` : ""
         }`,
       ),
       controls([
         [ui(LOAD.route), "sheet.route"],
         [`${ui(LOAD.shipper)}, with the poster's name`, "sheet.shipper"],
-        ["the poster's name, inside that fold", "sheet.poster"],
+        ["the poster's name, inside that section", "sheet.poster"],
         [ui(LOAD.more), "sheet.more"],
         [`${said("Book now", "copy-bid.ts")}, with the profit or the rate`, "sheet.book"],
         [`${ui(PENDING.bidChipEmpty)}, with your rate once you set one`, "sheet.bid"],
@@ -96,11 +96,11 @@ export default (cfg: EconomyConfig) => {
         [ui(LOAD.withdraw), "sheet.withdraw"],
       ]),
       p(
-        `The ${term("bid-rail")} is a slider with your break-even and the rates that matter marked on it, so you can see at a glance where your bid sits. Your dispatcher, when it bids for a truck, places up to ${num(cfg.board.maxBidsPerTruckPerRound)} bids for it a round. ${link("break-even")} explains the red zone, and ${link("price-a-bid")} where to set a bid.`,
+        `The ${term("bid-rail")} is a slider with your break-even and other useful rates marked on it, so you can see at a glance where your bid falls. When your dispatcher bids for a truck, it places up to ${num(cfg.board.maxBidsPerTruckPerRound)} bids for it each round. ${link("break-even")} explains the red zone, and ${link("price-a-bid")} explains where to set a bid.`,
       ),
       h2("Your bids, and what happened to them"),
       p(
-        "A bid waits until the round. Until then it shows on the board as a ticket you can open to change or take back, free. After the round each result turns over once: won, or lost and to whom. A lost bid offers the truck's next-best load, or sorts the board by where loads like it cleared so the next bid lands better.",
+        "Your bid waits until the round. Until then, it shows on the board as a ticket. You can open it and change your bid or take it back for free. After the round, each result flips over once and tells you if you won, or who beat you. If you lost, you can open the truck's next-best load, or sort the board by what loads like that one usually go for, so your next bid has a better chance.",
       ),
       controls([
         ["a bid's card, while it waits for the round", "board.bidOut"],
@@ -115,13 +115,13 @@ export default (cfg: EconomyConfig) => {
       ]),
       h3("A poster's loads"),
       p(
-        `From a company's page in Intel you can open the board filtered to that poster's loads. A chip says whose loads you're looking at; its ✕ shows every load again. ${link("intel")} has more.`,
+        `From a company's page in Intel, you can open the board with only that company's loads showing. A chip tells you whose loads you're looking at. Press its ✕ to see every load again. ${link("intel")} has more.`,
       ),
       controls([["✕ on the poster's chip", "board.showEvery"]]),
       h2("A city's page"),
       screenIntro("city"),
       p(
-        `Press a city on the map, or a city's name anywhere, and its page opens over the map: the loads out of it now, its market in figures, the companies based there, and your trucks in town. ${link("reading-the-market")} explains the figures.`,
+        `Press a city on the map, or its name anywhere in the game, and its page opens over the map. It shows the loads leaving the city now, its market in figures, the companies based there and your trucks in town. ${link("reading-the-market")} explains the figures.`,
       ),
       controls([
         [said("Board", "ui/CityPane.tsx"), "city.board"],

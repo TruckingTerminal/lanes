@@ -106,7 +106,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "tenOnTime",
     name: "Ten on time",
-    line: "Ten loads in a row, none late.",
+    line: "Deliver ten loads in a row on time.",
     say: "Ten in a row on time. Shippers notice that.",
     reach: "week",
     mark: ["...#####...", "..#.....#..", ".#...#...#.", "#....#....#", "#....#....#", "#....####.#", "#.........#", "#.........#", ".#.......#.", "..#.....#..", "...#####..."],
@@ -119,7 +119,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "regions",
     name: "Four corners",
-    line: "Load or deliver in the Northeast, the South, the Midwest and the West.",
+    line: "Pick up or deliver in the Northeast, the South, the Midwest and the West.",
     say: "All four corners of the map. You've seen the country now.",
     reach: "month",
     mark: [".....#.....", "....###....", "...#.#.#...", ".....#.....", ".#...#...#.", "###########", ".#...#...#.", ".....#.....", "...#.#.#...", "....###....", ".....#....."],
@@ -132,7 +132,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "dearMile",
     name: "Top dollar",
-    line: `A load that paid ${DEAR_RATE} FD a mile or more.`,
+    line: `Haul a load that pays ${DEAR_RATE} FD a mile or more.`,
     say: `${DEAR_RATE} a mile. Frame that rate confirmation.`,
     reach: "month",
     mark: ["...........", "...........", "..#######..", ".##.#.#.##.", "###########", ".#..#.#..#.", "..#.#.#.#..", "...#.#.#...", "....###....", ".....#.....", "..........."],
@@ -145,7 +145,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "longHaul",
     name: "Long haul",
-    line: `One load over ${HAUL_MI.toLocaleString("en-US")} miles.`,
+    line: `Haul one load more than ${HAUL_MI.toLocaleString("en-US")} miles.`,
     say: "Fifteen hundred miles on one load. That's a haul.",
     reach: "month",
     mark: ["....#.#....", "....#.#....", "...#...#...", "...#.#.#...", "..#.....#..", "..#..#..#..", ".#.......#.", ".#...#...#.", "#.........#", "#....#....#", "..........."],
@@ -158,8 +158,8 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "coast",
     name: "Coast to coast",
-    line: "Load or deliver in an Atlantic state and in a Pacific one.",
-    say: "Both oceans. You've run the whole width of the country.",
+    line: "Pick up or deliver in an Atlantic state and in a Pacific one.",
+    say: "Both oceans. You've driven all the way across the country.",
     reach: "season",
     mark: ["...........", "##.......##", "..#.....#..", "##.......##", "..#.....#..", "##.#####.##", "..#.....#..", "##.......##", "..#.....#..", "##.......##", "..........."],
     get: (x) => {
@@ -172,7 +172,7 @@ export const TROPHIES: readonly TrophyDef[] = [
     key: "towns",
     name: "25 towns",
     line: "Pick up in 25 different towns.",
-    say: "Twenty-five towns loaded. You know where the docks are.",
+    say: "You've loaded in twenty-five towns. You know where the docks are.",
     reach: "season",
     mark: ["...#####...", "..#.....#..", ".#..###..#.", ".#..#.#..#.", ".#..###..#.", "..#.....#..", "...#...#...", "....#.#....", ".....#.....", "...........", "..#######.."],
     get: (x) => {
@@ -184,7 +184,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "ownTruck",
     name: "Your own truck",
-    line: "Run a truck the company owns, not leased.",
+    line: "Run a truck your company owns, not a leased one.",
     say: "Your own truck. Nobody takes a share of this one.",
     reach: "season",
     mark: ["...........", "...........", "...........", "..###......", ".#...#.....", ".#.#.######", ".#...#..#.#", "..###...#.#", "...........", "...........", "..........."],
@@ -200,7 +200,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "firstHire",
     name: "First hire",
-    line: "Put someone on the payroll besides you.",
+    line: "Put someone on the payroll besides yourself.",
     say: "Your first hire. Payday is on you now.",
     reach: "season",
     mark: ["....###....", "...#...#...", "...#...#...", "...#...#...", "....###....", "...........", "..#######..", ".#.......#.", "#.........#", "#.........#", "###########"],
@@ -212,7 +212,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "inTheBlack",
     name: "In the black",
-    line: "Close a month in profit.",
+    line: "Finish a month with a profit.",
     say: "A month in the black. Keep doing whatever that was.",
     reach: "month",
     mark: ["...........", "......####.", "........##.", ".......#.#.", "......#....", "#....#.....", "#.#.#......", "#..#.......", "#..........", "##########.", "..........."],
@@ -226,8 +226,8 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "cleanMonth",
     name: "Clean month",
-    line: "Close a month with loads and none of them late.",
-    say: "A whole month, nothing late. That's a record to keep.",
+    line: "Finish a month with loads delivered and none of them late.",
+    say: "A whole month and nothing was late. That's a record worth keeping.",
     reach: "season",
     mark: ["..#.....#..", "###########", "#.........#", "###########", "#.........#", "#......#..#", "#.....#...#", "#.#..#....#", "#..##.....#", "###########", "..........."],
     get: (x) => {
@@ -267,8 +267,8 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "factory",
     name: "Factory fresh",
-    line: "Take a new truck from the factory.",
-    say: "New off the line. Smell that.",
+    line: "Get a brand-new truck from the factory.",
+    say: "Fresh off the line. Smell that.",
     reach: "year",
     mark: ["........#..", "........#..", ".......###.", ".......###.", "#..#..#####", "##.##.#####", "###########", "#.#.#.#.#.#", "###########", "###########", "..........."],
     get: (x) => {
@@ -280,7 +280,7 @@ export const TROPHIES: readonly TrophyDef[] = [
   {
     key: "slump",
     name: "Rode out a slump",
-    line: "Keep running through a slumping market until it turns.",
+    line: "Keep running through a slumping market until it turns around.",
     say: "The market slumped and you're still here. That counts.",
     reach: "year",
     mark: ["...........", "#.........#", "#.........#", ".#.......#.", ".#.......#.", "..#.....#..", "..#.....#..", "...#...#...", "....#.#....", ".....#.....", "..........."],

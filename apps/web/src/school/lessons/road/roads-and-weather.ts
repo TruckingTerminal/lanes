@@ -28,7 +28,7 @@ export const ROADS_AND_WEATHER = lesson({
     say(
       (x) => {
         const [i, h] = x.cfg.roads.routing.mph;
-        return `A load says one city to another, but a truck drives real roads. Every lane runs over the interstates and the old two-lane highways, by the quickest way. Interstates run about ${i} mph; two-lane stretches about ${h}, through towns and crossings, so a truck leaves the interstate only for a real shortcut.`;
+        return `A load lists two cities, but a truck drives real roads. Every route runs over the interstates and the old two-lane highways, whichever way is quickest. Interstates run about ${i} mph. Two-lane roads run about ${h}, through towns and crossings, so a truck only leaves the interstate for a real shortcut.`;
       },
       {
         mood: "wave",
@@ -39,33 +39,33 @@ export const ROADS_AND_WEATHER = lesson({
             { label: "Steep grade", value: (x) => (x.cfg.roads.terrain.enabled ? `${x.cfg.roads.terrain.mountainMph} mph` : "as its road"), tone: "bad" },
           ],
           undefined,
-          "A road's own speed",
+          "How fast each road runs",
         ),
       },
     ),
     say((x) => {
       const r = x.cfg.roads;
-      return `Some roads charge tolls, by the mile. The routing counts every ${fig.fd(r.routing.timeValueFdPerHour)} FD of toll as an hour of driving, so a toll road wins only when it saves more time than it costs. ${r.tollsInRates ? "Shippers know it: a toll lane's rate carries its tolls, so it isn't a worse lane." : "Shippers don't add tolls to their rates, so on a toll lane the toll is yours."}`;
+      return `Some roads charge tolls by the mile. The routing counts every ${fig.fd(r.routing.timeValueFdPerHour)} FD of toll as an hour of driving, so it only picks a toll road when that saves more time than it costs. ${r.tollsInRates ? "Shippers know that, so the rate on a toll route covers its tolls. You're no worse off there." : "Shippers don't add tolls to their rates, so on a toll route you pay the toll yourself."}`;
     }),
-    show("sheet.route", "On a load's sheet, Route opens the trip: pickup and delivery times, the miles, and Driving, the route's own hours at its roads' speeds. The delivery deadline is built from that time, so a slow road gets a longer window. Fair to the road, not to a breakdown.", {
+    show("sheet.route", "On a load's sheet, Route opens the trip: pickup and delivery times, the miles, and Driving, which is how many hours the route takes at its roads' speeds. The delivery deadline is built from that time, so a slow road gets you a longer window. A breakdown doesn't buy you any extra time, though.", {
       open: go.loadSheet("sheet.route"),
-      notHere: "This would be a load's Route, with its driving hours. There's no load your trucks can take right now: they're busy, or the company is still being set up. Take this step again when a truck is free.",
+      notHere: "This would be a load's Route, with its driving hours. None of your trucks can take a load right now: they're busy, or your company is still being set up. Take this step again when a truck is free.",
       mood: "point",
     }),
-    show("sheet.more", "More about this load has the road's rows: Tolls, on the way to the pickup and on the route, and Two-lane, the share of the route off the interstate. The break-even already counts the tolls, so trust it over the map.", {
+    show("sheet.more", "More about this load has two rows about the road. Tolls covers the way to the pickup and the route itself. Two-lane is the share of the route that's off the interstate. The break-even already counts the tolls, so trust it over the map.", {
       open: go.loadSheet("sheet.more"),
-      notHere: "This would be a load's More fold, with its Tolls and Two-lane rows. No load's sheet can open now, as no truck is free for a load.",
+      notHere: "This would be a load's More section, with its Tolls and Two-lane rows. You can't open a load's sheet right now, because none of your trucks is free to take a load.",
     }),
     say((x) => {
       const t = x.cfg.roads.terrain;
       return t.enabled
-        ? `Mountains cost too. A climb burns extra fuel${t.inRates ? ", which the shipper's rate carries" : ""}, steep grades crawl at ${t.mountainMph} mph, and they're hard on a truck: more breakdowns and crashes. In winter a high pass can close under a chain law for ${t.closureHours[0]} to ${t.closureHours[1]} hours. The card says "held by weather" until it opens.`
-        : "Every road here is flat as far as the truck is concerned: no climbs, no passes. What changes a route is its roads, its tolls and the season.";
+        ? `Mountains cost you too. A climb burns extra fuel${t.inRates ? ", which the shipper's rate covers" : ""}. Trucks crawl up steep grades at ${t.mountainMph} mph, and they break down and crash more often. In winter, a high pass can close for ${t.closureHours[0]} to ${t.closureHours[1]} hours under a chain law. The truck's card says "held by weather" until it opens.`
+        : "Every road here is flat as far as the truck is concerned, with no climbs and no passes. What makes one route different from another is its roads, its tolls and the season.";
     }),
     say(
       (x) => {
         const w = x.cfg.roads.winter;
-        return `Winter on the roads is ${winterSaid(x)}. North of ${w.fromLat}° the odds of a crash climb with the latitude, to their full rise at ${w.toLat}°: ${fig.pct(w.gain.interstate)} more on an interstate, ${fig.pct(w.gain.highway)} more on a two-lane. Weather doesn't move rates or freight; it moves risk. A crash is rare, but the north in winter rolls more dice.`;
+        return `Winter on the roads is ${winterSaid(x)}. North of ${w.fromLat}°, crash odds climb the farther north you go, and they top out at ${w.toLat}°: ${fig.pct(w.gain.interstate)} more on an interstate, ${fig.pct(w.gain.highway)} more on a two-lane. Weather doesn't change rates or freight. It changes risk. A crash is still rare, but winter up north makes one more likely.`;
       },
       {
         picture: worked(
@@ -76,19 +76,19 @@ export const ROADS_AND_WEATHER = lesson({
             { label: "Two-lane, winter", value: (x) => times(x.cfg.roads.crashHighwayMult * (1 + x.cfg.roads.winter.gain.highway)), tone: "bad" },
           ],
           undefined,
-          "Crash odds by road, far north, against a dry interstate",
+          "Crash odds by road, far north, compared to a dry interstate",
         ),
       },
     ),
-    show("map.zoomIn", "Zoom the map in and you'll see your trucks on the real roads. A truck stopped on the way says why on its card: held by weather near a town, or broken down near one, with about when it moves again.", {
+    show("map.zoomIn", "Zoom in on the map and you'll see your trucks on the real roads. If a truck has stopped on the way, its card says why: it's held by weather near a town, or broken down near one. It also gives a rough time for when it'll move again.", {
       open: go.map(),
-      notHere: "This would be the map's zoom, at its edge. The map isn't on screen yet; it is once your company is set up.",
+      notHere: "This would be the map's zoom button, at the edge of the map. The map isn't on screen yet. It will be once your company is set up.",
     }),
-    ask((x) => `It's ${MONTHS[x.cfg.roads.winter.months[1] ?? 0] ?? "January"}. Which leg carries the most crash risk?`, [
-      right("A two-lane highway near the northern border.", "Right. Two-lane roads start riskier, and a northern winter raises them most. Give loads there room in the window, and your best drivers."),
-      wrong("An interstate in the far south.", "That's the calm one. In the south winter changes nothing, and an interstate is the safest road there is."),
-      wrong("They're all the same; winter only lowers rates.", "Winter here doesn't touch rates or freight at all. It raises crash odds, and only up north."),
+    ask((x) => `It's ${MONTHS[x.cfg.roads.winter.months[1] ?? 0] ?? "January"}. Which trip carries the most crash risk?`, [
+      right("A two-lane highway near the northern border.", "Right. Two-lane roads are riskier to start with, and a northern winter raises their odds the most. For loads up there, leave extra time and send your best drivers."),
+      wrong("An interstate in the far south.", "That's the calm one. Winter changes nothing in the south, and an interstate is the safest road there is."),
+      wrong("They're all the same. Winter only lowers rates.", "Winter here doesn't touch rates or freight at all. It raises the odds of a crash, and only up north."),
     ]),
-    say("That's the road. You don't pick it, the routing does, the same way for every truck. Your part is picking loads with room in them, and keeping a sweater in the cab up north.", { mood: "laugh" }),
+    say("That's the road. You don't pick the route. The routing does, the same way for every truck. Your part is to pick loads with time to spare, and to keep a sweater in the cab up north.", { mood: "laugh" }),
   ],
 });

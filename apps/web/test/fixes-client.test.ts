@@ -67,7 +67,7 @@ describe("QA's M4 and the player's long runs (client)", () => {
     const l = { ceiling: 2.52 } as unknown as Load;
     const [lo, hi] = bidRange(null as never, l, 2.6);
     expect(hi - lo).toBeLessThan(0.005);
-    expect(FIXES.noBidPays("2.60", "2.52")).toBe("No bid pays here: your break-even, 2.60/mi, is at or over the ceiling, 2.52/mi.");
+    expect(FIXES.noBidPays("2.60", "2.52")).toBe("No bid pays here, because your break-even of 2.60/mi is at or over the ceiling of 2.52/mi.");
     expect(src("ui", "panels", "Board.tsx")).toContain("hi - lo < 0.005 ? <span class=\"muted small\">{FIXES.noBidPays(");
   });
 

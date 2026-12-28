@@ -82,7 +82,7 @@ describe("the next truck's figure", () => {
     expect(g0).toBeDefined();
     expect(withLoan - running).toBeCloseTo(g0!.need!.plan.loan!.weekly * (w.cfg.time.daysPerMonth / 7), 6);
     // Help reads this player's own down payment, not the range.
-    const step = helpTopics(w.cfg).flatMap((t) => t.steps).find((s) => s.text.startsWith("A loan pays the rest"))!;
+    const step = helpTopics(w.cfg).flatMap((t) => t.steps).find((s) => s.text.startsWith("A loan covers the rest"))!;
     const fig = (step.fig as (w: unknown, c: unknown) => string)(w, c);
     expect(fig).toBe(`Your down payment on a new truck today is ${downWords(g0!.need!.downShare!, g0!.need!.downParts)}.`);
   }, 60_000);

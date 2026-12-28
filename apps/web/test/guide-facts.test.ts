@@ -34,10 +34,10 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     expect(hos.restHours).toBeGreaterThan(0);
     const html = page("hours");
     expect(html).toContain(`A driver gets ${hos.drivingHoursPerDay} driving hours a shift`);
-    expect(html).toContain(`They come back ${hos.restHours} hours after the truck last drove`);
+    expect(html).toContain(`Those hours come back ${hos.restHours} hours after the truck last drove`);
     expect(html).toContain(`A team of two drivers gets ${C.safety.hos.teamHours}.`);
-    expect(html).toContain(`After ${hos.breakAfterHours} hours of driving in a shift the driver takes a ${hos.breakMinutes}-minute break`);
-    expect(html).toContain(`A driver may drive ${hos.cycleHours} hours in all (a team truck ${hos.cycleHours * 2}) until ${hos.restartHours} hours in a row without driving`);
+    expect(html).toContain(`After ${hos.breakAfterHours} hours of driving in a shift, the driver takes a ${hos.breakMinutes}-minute break`);
+    expect(html).toContain(`A driver can drive ${hos.cycleHours} hours in all (a team truck gets ${hos.cycleHours * 2}). It takes ${hos.restartHours} hours in a row without driving to get them back.`);
     expect(html).not.toContain("24-hour duty day");
     // The engine: a truck that drove until minute 600 of a duty day opened at 0 gets its hours back restHours after 600.
     const w = { cfg: C } as World;
@@ -53,7 +53,7 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     expect(C.detention.enabled && C.detention.fromOpening).toBe(true);
     expect(page("hours")).toContain(DETENTION_NONE);
     expect(page("hours")).not.toContain("within two hours");
-    expect(page("glossary")).toContain("LANES pays none today");
+    expect(page("glossary")).toContain("LANES doesn't pay it today");
   });
 
   it("the dispatcher: priced on the true break-even for a person, the AI's error printed as the config has it", () => {
@@ -66,7 +66,7 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     // A world of the game's companies (the live config before 2026-12-23): an AI company's.
     expect(page("dispatch", GAME_RUN)).toContain(`about ${pctx(green)} when green and ${pctx(best)} at its best`);
     expect(pctx(best)).toBe("0.5%");
-    expect(html).toContain("they read your costs exactly");
+    expect(html).toContain("they know your costs exactly");
     expect(page("dispatchers")).not.toContain("Pricing error");
     // With the limits off, the column and the line come back, to a tenth of a percent.
     const off = { ...C, dispatcher: { ...C.dispatcher, limits: { ...C.dispatcher.limits, enabled: false } } };
@@ -88,15 +88,15 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
   it("Book now's climb is in words: no figure a round, no advice to wait", () => {
     const step = `${Math.round(C.board.rolloverCeilingStep * 100)}% a round`;
     for (const id of ["board", "booknow"]) expect(page(id)).not.toContain(step);
-    expect(page("booknow")).toContain("rises as the pickup window closes");
-    expect(page("booknow")).toContain("another carrier booking the load first");
-    expect(page("booknow")).not.toContain("a carrier that can wait makes the poster come up");
+    expect(page("booknow")).toContain("goes up as the pickup window closes");
+    expect(page("booknow")).toContain("another carrier could book the load first");
+    expect(page("booknow")).not.toContain("if you can wait, the poster has to come up");
   });
 
   it("contracts: a sales rep's book, from the config, and the engine gives a company without one none", () => {
     expect(C.contracts.direct.enabled).toBe(true);
     const each = C.labor.managers.sales.contractsEach;
-    expect(contractsHeld(C)).toContain(`each rep carries ${each} contracts`);
+    expect(contractsHeld(C)).toContain(`each rep can carry ${each} contracts`);
     expect(page("leverage")).toContain(contractsHeld(C));
     expect(page("leverage")).not.toContain(`hold ${C.contracts.maxPerCompany} at a time`);
     const w = newWorld(1);
@@ -122,7 +122,7 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
       expect(w.feeds.dieselRatio(day)).toBe(1);
     }
     expect(page("rates")).not.toContain("<b>Weather</b>");
-    expect(page("rates")).toContain("Weather doesn't move rates");
+    expect(page("rates")).toContain("The weather doesn't change rates");
     expect(page("fuel")).not.toContain("real diesel");
     expect(page("fuel")).toContain(`within ±${Math.round(C.stabilizers.rackSpreadBand * 100)}%`);
   });
@@ -130,19 +130,19 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
   it("commodities, leasing, the screen and the demand dial", () => {
     expect(page("commodities")).not.toContain("what the load is worth");
     expect(page("start")).not.toContain("maintains the truck");
-    expect(page("start")).toContain("the upkeep by the mile is yours");
+    expect(page("start")).toContain("You pay for the fuel and for upkeep by the mile.");
     expect(page("screen")).toContain("Ranks (the leaderboard");
     expect(page("screen")).not.toContain("Company (your record, the leaderboard)");
     expect(TABS.some((t) => t.id === "ranks" && t.label === "Ranks")).toBe(true);
-    expect(page("cycle")).toContain(`above ${DEMAND_BOOM_AT} is a boom (more freight, higher rates), below ${DEMAND_SLUMP_AT} a slump`);
+    expect(page("cycle")).toContain(`above ${DEMAND_BOOM_AT} is a boom (more freight, higher rates), and below ${DEMAND_SLUMP_AT} is a slump`);
     expect(page("autostaff")).toContain("operations and maintenance managers");
     expect(page("shutdowns")).not.toContain("any locked airdrop are forfeited");
   });
 
   it("a tender's stake and a declined tender say where the money and the load go", () => {
-    expect(PENDING.tenderRelease("80%", "120", false)).toContain("120 FD of the performance stake is gone for good");
+    expect(PENDING.tenderRelease("80%", "120", false)).toContain("you lose 120 FD of the performance stake for good");
     expect(PENDING.tenderRelease("80%", "120", false)).not.toContain("goes to the shipper");
-    expect(BROKERAGE.ifNotDecline).toBe("If you don't decide: it goes on the open board as the shipper's own load.");
+    expect(BROKERAGE.ifNotDecline).toBe("If you don't decide, it goes on the open board as the shipper's own load.");
   });
 
   it("every see-also in the glossary names a term", () => {
@@ -160,13 +160,13 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     const html = page("leverage");
     expect(html).not.toContain("chase the spike");
     // The fix round: the stake's cost said once on the page, as the engine reads it (contracts.ts slashFdOf), and the truck's fate plainly.
-    const cost = `what the load's Book now pays over the contract, plus ${pct(d.failFee)} of the load at the contract rate, and that money is gone for good`;
-    expect(html).toContain(`A tender you turn down or let lapse takes from it ${cost}`);
+    const cost = `whatever the load's Book now pays over the contract, plus ${pct(d.failFee)} of the load at the contract rate. That money is gone for good`;
+    expect(html).toContain(`If you turn down a tender or let one lapse, the stake loses ${cost}`);
     expect(html.split("Book now pays over the contract").length).toBe(2);
-    expect(html).toContain("A lapse counts as a refusal and costs the same: your acceptance drops and the stake loses what a refusal takes. The load goes to the board at spot, and your truck stays unbooked");
+    expect(html).toContain("Letting a tender lapse counts as turning it down and costs the same: your acceptance drops, and the stake loses just as much. The load goes to the board at spot, and your truck stays unbooked");
     expect(html).not.toContain("What it frees");
-    expect(html).toContain(`At ${pct(C.contracts.renewAbove)} or better, when the term ends, the shipper offers you a new one at the then-current rate`);
-    expect(PENDING.guideContracts).toContain("A lapse counts as a refusal.");
+    expect(html).toContain(`If you're at ${pct(C.contracts.renewAbove)} or better when the term ends, the shipper offers you a new contract at the current rate`);
+    expect(PENDING.guideContracts).toContain("Letting one lapse counts as refusing it.");
   });
 
   it("the reserve on spot rates, and contracts against spot", () => {
@@ -191,12 +191,12 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     const html = roadmapPages(GAME_RUN)[0]!.html;
     expect(html).toContain("your yard at home");
     expect(html).toContain("and more yard space");
-    expect(html).toContain("new territory when the hubs are crowded");
+    expect(html).toContain("new territory when the hubs get crowded");
     const on = { ...C, freight: { ...C.freight, openMap: { ...C.freight.openMap!, enabled: true } } };
     expect(roadmapPages(C)[0]!.html).toBe(roadmapPages(on)[0]!.html);
     for (const x of ["your yard at home", "and more yard space"]) expect(roadmapPages(C)[0]!.html).toContain(x);
     const opened = roadmapPages(on)[0]!.html;
-    expect(opened).toContain(`the world starts at ${C.freight.openMap!.start.length} cities`);
+    expect(opened).toContain(`the world starts with ${C.freight.openMap!.start.length} cities`);
     expect(opened).not.toContain("new territory");
   });
 
@@ -205,7 +205,7 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     expect(busyMonths(PRODUCE_SEASONS.west!)).toEqual([3, 9]);
     expect(busyMonths(PRODUCE_SEASONS.summer!)).toEqual([4, 9]);
     expect(produceCalendar()).toBe("South Florida, the Rio Grande Valley and Yuma November to April; the Central Valley and the Salinas Valley April to October; Georgia, the Carolinas, Michigan, the Northeast and Washington May to October");
-    expect(page("commodities")).toContain(`Produce follows its region's calendar (${produceCalendar()})`);
+    expect(page("commodities")).toContain(`Produce follows each region's calendar (${produceCalendar()})`);
   });
 
   it("typed figures: road speeds, the shop's days, the economy tab's month", () => {
@@ -230,14 +230,14 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     expect(rep).toBeDefined();
     expect(offerStaff(w, c, rep, 50_000, 0)).toBeNull();
     expect(slotsOf(w, c)).toBe(C.labor.managers.sales.contractsEach);
-    expect(STAFF.salesDoes(3, "5%")).toBe("Brings shipper contract offers: room for 3, up to +5% on their rate");
+    expect(STAFF.salesDoes(3, "5%")).toBe("Brings in contract offers from shippers: room for 3, with up to +5% on the rate");
     // The fix round (F3, F5): a security manager's edge is full up to span × the ladder's fullUpTo a manager, with no span off
     // the ladder (labor.ts managerEffect, spanFor); a chief executive also lifts dispatch (labor.ts dispatchProfile, dispatchBonus).
     expect(STAFF.securityDoes("50%", "10%", 20)).toBe("Up to 50% less theft and 10% off insurance, full strength up to 20 trucks each");
     expect(STAFF.securityDoes("50%", "10%", null)).toBe("Up to 50% less theft and 10% off insurance");
     expect(STAFF.ceoDoes("30%")).toBe("Lifts every manager's edge by up to 30%, and your dispatching a little");
     expect(C.labor.managers.ceo.dispatchBonus).toBeGreaterThan(0);
-    expect(CONTRACT_UX.needRep(3, "1,200")).toContain("hire one on Staff, under Managers");
+    expect(CONTRACT_UX.needRep(3, "1,200")).toContain("Hire one on Staff, under Managers");
     expect(page("leverage")).toContain("Hire one on the Staff tab, under Managers");
   });
 });

@@ -12,7 +12,7 @@ import { WHEN_YOURE_HIT } from "./when-youre-hit.js";
 export const BACKLOT = course({
   id: "backlot",
   title: "The Back Lot",
-  blurb: "A future season, learned ahead: hired crews, the fence, heat and the law, and how to keep your trucks off the menu.",
+  blurb: "A future season you can study ahead of time: hired crews, the fence, heat and the law, and how to keep your trucks off the menu.",
   future: true,
   lessons: [WHAT_IT_IS, THE_CREW_BOARD, THE_NIGHT, FENCE_AND_CHOP_SHOP, HEAT, WHEN_YOURE_HIT, DEFENCE, CHANNEL_19],
 });

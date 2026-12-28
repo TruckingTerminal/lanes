@@ -311,8 +311,8 @@ describe("the words", () => {
   it("with the switch off: the count and the words as they read without it", () => {
     expect(placeCount(OFF)).toBe(loadPlaces().length);
     expect(guide(OFF)).toContain(`<b>places</b>: ${loadPlaces().length} ${TOWNS} under`);
-    expect(guide(OFF)).not.toContain("Freight starts where the plants");
-    expect(article(OFF)).toContain(`Under them sit thousands of places: ${TOWNS}, each with`);
+    expect(guide(OFF)).not.toContain("Freight starts at plants");
+    expect(article(OFF)).toContain(`Under them are thousands of places: ${TOWNS}, each with`);
     expect(article(OFF)).not.toContain("city districts");
   });
 

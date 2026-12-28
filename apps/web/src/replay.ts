@@ -424,7 +424,7 @@ export const REPLAY = {
   lateTag: "late",
   seenFrom: (d: string) => `Seen from ${d}`,
   quietHead: "Nothing rolled",
-  quietTruck: (no: number, place: string, days: string) => `Truck ${no} stood in ${place} ${days}.`,
+  quietTruck: (no: number, place: string, days: string) => `Truck ${no} sat in ${place} ${days}.`,
   quietDays: (min: number) => (min >= 1440 * 2 ? `for ${Math.floor(min / 1440)} days` : min >= 1440 ? "for a day" : `for ${Math.max(1, Math.round(min / 60))} hours`),
 };
 

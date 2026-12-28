@@ -137,9 +137,9 @@ describe("1: the pay card's lessor rows", () => {
     expect(lessorRowsOf(none, true)).toEqual({ share: none.lessor, minimum: null, counted: none.lessor });
     expect(lessorRowsOf(part, false)).toEqual({ share: part.lessor, minimum: null, counted: part.lessor });
     // The cash sentence's clause names only the money.
-    expect(cashTerms(684, 225, 306, null, null, false, { share: "25%", allFd: 306 })).toBe("the profit, plus your pay 684, less 225 held toward your own truck, still yours (see Money) and the 306 lease minimum");
+    expect(cashTerms(684, 225, 306, null, null, false, { share: "25%", allFd: 306 })).toBe("the profit, plus your pay 684, minus 225 held toward your own truck, still yours (see Money) and the 306 lease minimum");
     expect(PENDING.payCash("+110", null, cashTerms(684, 225, 306, null, null, false, { share: "25%", allFd: 306 }))).toBe(
-      "Paid today. Cash from this load +110: the profit, plus your pay 684, less 225 held toward your own truck, still yours (see Money) and the 306 lease minimum.",
+      "Paid today. Cash from this load +110: the profit, plus your pay 684, minus 225 held toward your own truck, still yours (see Money) and the 306 lease minimum.",
     );
     // The load sheet's own cash note keeps its clause.
     expect(cashTerms(684, 0, 306, null)).toContain("306 to the lessor toward this week's lease minimum");
@@ -194,7 +194,7 @@ describe("2: a red load whose cash is under zero, and the over clause adding up"
               over++;
               expect(profit).toBeLessThanOrEqual(-1);
               // The loss, the parts named and the cash agree: what the profit counts less what the cash takes off is the gap.
-              if (held >= 1) expect(x.over).toContain(`; the cash takes off ${fdFull(held)} held toward your own truck (still yours)`);
+              if (held >= 1) expect(x.over).toContain(`. The cash does take off ${fdFull(held)} held toward your own truck (still yours)`);
               else expect(x.over).not.toContain("held toward");
             }
           }
@@ -213,7 +213,7 @@ describe("2: a red load whose cash is under zero, and the over clause adding up"
     expect(PENDING.sheetCashUnderOnly(null, "318", true, "+20")).toBe("Cash is under zero only because 318 goes to next week's lease minimum (owed with or without a load). Without it it would be +20.");
     // QA's row 15: the 880 held is named, so the loss, the parts and the cash agree: −228 + 109 + 1,029 − 880 = +30.
     expect(PENDING.sheetCashOverLoss("+30", [PENDING.sheetCashOverAside("109", "run"), PENDING.sheetCashOverPay("1,029")], "228", [PENDING.sheetCashOverHeld("880")])).toBe(
-      "The trip loses 228, yet cash comes out +30: the profit counts the 109 set aside for the empty run after this load and your pay 1,029 as costs, and the cash doesn't; the cash takes off 880 held toward your own truck (still yours).",
+      "The trip loses 228, but your cash still comes out +30. That's because the profit counts the 109 set aside for the empty run after this load and your pay 1,029 as costs and the cash doesn't. The cash does take off 880 held toward your own truck (still yours).",
     );
     expect(-228 + 109 + 1029 - 880).toBe(30);
     expect(PENDING.sheetCashOverMinimum("318", false)).toBe("318 to this week's lease minimum (owed with or without a load)");
@@ -223,9 +223,9 @@ describe("2: a red load whose cash is under zero, and the over clause adding up"
     // Julia's board line: the one sentence added after what red means, nothing else changed.
     const julia = PENDING.iuliiaBoardChip(true, true);
     // Page batch P13, the producer's review: the "ahead" sentence went; the red load's cash is its sheet's.
-    expect(julia).toContain("however handsome the rate looks. A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash. A grey chip");
-    expect(julia.replace(" A red load can still put cash in your hand, since your pay comes to you. Its sheet says what it does to cash.", "")).toBe(
-      "The chip on each load is the number that matters: its profit at the posted rate, after every cost of hauling it, the lessor's share and your pay as the driver included. That pay is the small figure under the chip, and it comes to you either way. Green covers all of it. Red means the company comes up short after paying you, however handsome the rate looks. A grey chip names why you can't take that load yet.",
+    expect(julia).toContain("no matter how good the rate looks. A red load can still put cash in your hand, since you still get your pay. Its sheet shows what it does to your cash. A gray chip");
+    expect(julia.replace(" A red load can still put cash in your hand, since you still get your pay. Its sheet shows what it does to your cash.", "")).toBe(
+      "The chip on each load is the number that matters: its profit at the posted rate, after every cost of hauling it, the lessor's share and your pay as the driver included. Your pay is the small figure under the chip, and you get it either way. Green means the load covers all of that. Red means the company comes up short after paying you, no matter how good the rate looks. A gray chip tells you why you can't take that load yet.",
     );
   }, 120_000);
 });
@@ -435,10 +435,10 @@ describe("4 and 6: the idle card's Book now and Bid by hand buttons each carry a
 describe("5: the idle card leads with the next round, the later load second", () => {
   it("the drafts", () => {
     expect(PENDING.sitLaterLead("Venice, FL", "Chicago, IL", "Mon 07:00", "18:00")).toBe(
-      "Nothing your dispatcher would bid on at 18:00 as the board stands. Venice, FL → Chicago, IL is ready Mon 07:00: it bids on that then, and on anything that turns up sooner.",
+      "As things stand, there's nothing your dispatcher would bid on at 18:00. Venice, FL → Chicago, IL is ready Mon 07:00. It bids on that one then, and on anything that turns up sooner.",
     );
     expect(PENDING.sitNothingLater("dry van", "293", 1, "Mon 07:00", "18:00")).toBe(
-      "No dry van load within 293 mi your dispatcher would bid on at 18:00 as the board stands. 1 load it would take is ready Mon 07:00: it bids on that then, and on anything that turns up sooner.",
+      "Right now, there's no dry van load within 293 mi that your dispatcher would bid on at 18:00. 1 load it would take is ready Mon 07:00. It bids on that one then, and on anything that turns up sooner.",
     );
     const sits = src("sitsui.ts");
     expect(sits).toContain("cardRoundHH(w, c, t, roundAt), readyAheadDaysOf(w, c)) + tail;");
@@ -449,7 +449,7 @@ describe("5: the idle card leads with the next round, the later load second", ()
 describe("7: words", () => {
   it("the either week says as planned; the reach lines never say as you set it; the receiver line says whose time, from the truck's plan", async () => {
     expect(PENDING.cashMinimum("120", "either")).toBe("120 to the lessor toward this week's lease minimum (next week's if it delivers after Sunday, as planned)");
-    expect(PENDING.reachNoLoad("180", "180", "growing", "800", null, 24)).toBe("Looking 180 mi out for a load: 180 mi in your dispatcher's rules, plus 180 mi a day with no load after the first, added by the hour, up to 800 mi.");
+    expect(PENDING.reachNoLoad("180", "180", "growing", "800", null, 24)).toBe("Looking 180 mi out for a load. That's the 180 mi in your dispatcher's rules, plus 180 mi for each day with no load after the first, added by the hour, up to 800 mi.");
     expect(PENDING.reachNoLoad("180", "180", "soon", "800", null, 24)).not.toContain("as you set it");
     expect(PENDING.reachNoLoad("800", "800", "never", "800", null, 24, "800")).not.toContain("as you set it");
     expect(PENDING.reachNoLoad("800", "180", "widest", "800", null, 24)).not.toContain("as you set it");
@@ -507,12 +507,12 @@ describe("10: a truck on a job reads the engine's answer for the load after this
           const line = insteadLine(w, c, truck);
           if (ans!.skip === null) {
             planned++;
-            expect(line).toContain("as the board stands");
+            expect(line).toContain("as things stand");
             expect(line).toContain(whenAt(w, ans!.roundT));
-            expect(line).toMatch(/once it is empty\.$|once it is empty\. /);
+            expect(line).toMatch(/once it(?: is|'s) empty\.$|once it(?: is|'s) empty\. /);
           } else if (ans!.skip === "notFree") {
             notFree++;
-            expect(line.startsWith("Leave it: the truck is free about ")).toBe(true);
+            { expect(line.startsWith("The truck is free about ")).toBe(true); expect(line).toContain("Leave it and"); }
           }
           expect(line).not.toContain("nothing your dispatcher would bid on");
         }

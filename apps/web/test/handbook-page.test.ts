@@ -184,7 +184,7 @@ describe("from a test world: the lock, the doors and a month of figures", () => 
       expect(doorOf(g.w, c, "money")).toEqual({ open: true, label: "Open Money" });
       const staff = doorOf(g.w, c, "staff");
       expect(staff.open).toBe(false);
-      expect(staff.label).toMatch(/^Staff opens at your second truck/);
+      expect(staff.label).toMatch(/^Staff opens with a second truck or no driver/);
     });
   });
 

@@ -1,6 +1,6 @@
 /** The bid: the load sheet's rail, its buttons, the round's clock, the bids out and the round's result. */
 export const BIDRAIL = {
-  railLabel: "Your rate a mile",
+  railLabel: "Your rate per mile",
   mark: { be: "break-even", clears: "clears", book: "Book now" } as Record<"be" | "clears" | "book", string>,
   ringLabel: (hour: string, left: string) => `The round clears at ${hour}, in ${left}.`,
   /** The big figure's line: what it is, at what rate. */
@@ -19,13 +19,13 @@ export const BIDRAIL = {
    * the load, taken now; a bid asks more and waits for the round, which takes the lowest ask first (packages/engine
    * board.ts runBoardRound, scoreBid: price, then the record and the empty miles, which the gamble line names).
    */
-  tradeBook: (rate: string | null) => (rate ? `Book now ${rate} is yours now.` : "Book now is yours now, at the rate on the load."),
-  tradeBid: (when: string) => `A bid asks more and waits for ${when}: ask more, win less often.`,
+  tradeBook: (rate: string | null) => (rate ? `Book now locks in ${rate}.` : "Book now locks in the load's rate."),
+  tradeBid: (when: string) => `Bid for more and you wait until ${when}. Higher bids win less often.`,
   /** Where Book now is already the most a bid may ask. */
-  tradeTop: (rate: string, when: string) => `Book now ${rate} is yours now, and no bid may ask more. A bid waits for ${when}.`,
+  tradeTop: (rate: string, when: string) => `Book now locks in ${rate}. A bid can't ask for more, and it waits until ${when}.`,
   /** A bid under a Book now that pays: what booking gives over it. */
-  bookPaysMore: (fd: string) => `Book now pays ${fd} FD more, and takes it now.`,
-  oddsFew: "Too few loads here yet to say how often this rate wins.",
+  bookPaysMore: (fd: string) => `Book now pays ${fd} FD more, and you get the load now.`,
+  oddsFew: "Not enough loads here yet to say how often this rate wins.",
   /** The main button and the other choice beside it. */
   bid: (rate: string, profit: string) => `Bid ${rate} · ${profit}`,
   bidCash: (rate: string, profit: string, cash: string) => `Bid ${rate} · ${profit}, cash ${cash}`,
@@ -34,7 +34,7 @@ export const BIDRAIL = {
   bookSmall: (rate: string) => `Book now ${rate}`,
   bidSmall: (rate: string) => `Bid ${rate}`,
   /** The pickup closes at or before the round: a bid would never clear. */
-  shutsFirst: (at: string) => `Its pickup closes at ${at}, before the round clears: only Book now can take it.`,
+  shutsFirst: (at: string) => `Pickup closes at ${at}, before the round clears. Only Book now can get this load.`,
   /** A Book now or bid row that closed because the dispatcher booked the truck meanwhile (sitsui.ts bookedUnderLine). */
   bookedUnder: (booked: string, round: string | null, lane: string, bid: boolean) =>
     `Your dispatcher booked ${booked}${round ? ` at the ${round} round` : ""} while this was open. ${bid ? `Your bid on ${lane} was not placed.` : `${lane} was not booked.`}`,
@@ -42,7 +42,7 @@ export const BIDRAIL = {
   /** A bid row that closed because the round cleared first. */
   roundUnder: (round: string, lane: string) => `The ${round} round cleared while this was open, so your bid on ${lane} was not placed. Bid again for the next round.`,
   /** The board's best mark, with its profit a day (limitsui.ts boardPicks). */
-  bestPick: (perDay: string) => `Most profit a day: ${perDay}`,
+  bestPick: (perDay: string) => `Most profit per day: ${perDay}`,
   /** The board's head: a truck's chip, the place and the count. */
   truckChip: (n: number) => `Truck ${n}`,
   freeNow: "free now",
@@ -56,8 +56,8 @@ export const BIDRAIL = {
   outRow: (rate: string, truck: number) => `${rate}/mi · Truck ${truck}`,
   takeBack: "Take back",
   /** The round's result. */
-  wonVsBook: (fd: string, more: boolean) => (more ? `${fd} FD more than Book now was.` : `${fd} FD less than Book now was.`),
-  wonAtBook: "The same as Book now was.",
+  wonVsBook: (fd: string, more: boolean) => (more ? `You make ${fd} FD more than at Book now.` : `You make ${fd} FD less than at Book now.`),
+  wonAtBook: "The same as at Book now.",
   went: (winning: string) => `It went for ${winning}/mi.`,
   yours: (rate: number, winning: number, be: number) => `Your bid ${rate.toFixed(2)}${rate > winning + 0.005 ? `, ${(rate - winning).toFixed(2)} over that` : ""} · your break-even ${be.toFixed(2)}`,
   /** A load on the board this truck can't take (the reason is a line of its own). */

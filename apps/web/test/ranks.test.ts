@@ -69,9 +69,9 @@ describe("Ranks", () => {
     up.milesTotal = 3_240;
     nextHour(w);
     expect(perLoad(w, c, "miles")).toEqual({ fig: 500, own: true });
-    expect(gapLine(w, c, "miles")).toBe(`${up.name} is 1,240 Miles ahead: about three good loads.`);
+    expect(gapLine(w, c, "miles")).toBe(`${up.name} is 1,240 Miles ahead of you. That's about three good loads.`);
     // The fleet race in trucks to buy: passing takes one more than the gap.
-    expect(gapLine(w, c, "trucks")).toMatch(/more and you pass it\.$|^You lead/);
+    expect(gapLine(w, c, "trucks")).toMatch(/more and you pass it\.$|^You're in the lead/);
 
     // A young company: no Miles, no loads. The board's middle load at its record's factor, and the place it would give.
     c.delivered = 0;
@@ -154,6 +154,6 @@ describe("Ranks", () => {
     nextHour(w);
     const lead = pickRival(w, c, "miles")!;
     expect(lead.ahead).toBe(false);
-    expect(gapLine(w, c, "miles")).toMatch(/^You lead\. /);
+    expect(gapLine(w, c, "miles")).toMatch(/^You're in the lead\. /);
   }, 120_000);
 });

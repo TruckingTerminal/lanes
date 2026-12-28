@@ -6,13 +6,13 @@ export const MENUS = {
   // §2.6 The Motion setting, in the ≡ menu: its label, its three choices, and the one-line help under them.
   motionLabel: "Motion",
   motionChoice: { full: "Full", calm: "Calm", still: "Still" } as const,
-  motionHelp: "Full plays every scene and flourish. Calm keeps only quick fades. Still moves nothing. It starts at your device's own setting.",
+  motionHelp: "Full plays every scene and flourish. Calm keeps only quick fades. Still turns all motion off. It starts with whatever your device is set to.",
   // The Sound setting, under Motion: its label, its three choices, and the help under them.
   soundLabel: "Sound",
   soundChoice: { off: "Off", low: "Low", on: "On" } as const,
   /** A row under More that the first load's lock still shuts. */
   afterFirstLoad: "after your first load",
-  soundHelp: "Short sounds for a booking, the road and the pay. A phone buzzes too.",
+  soundHelp: "Short sounds for bookings, the road and payday. Phones buzz too.",
   // §2.3 The stamps' words, drawn over the ink ring (short, capitals, Pixelify Sans).
   stampBidIn: "BID IN",
   stampBooked: "BOOKED",

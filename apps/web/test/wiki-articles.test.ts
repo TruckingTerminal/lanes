@@ -182,6 +182,6 @@ function forbidden(cfg: typeof GAME_CONFIG): [string, RegExp][] {
     unit("hos.drivingHoursPerDay", cfg.hos.drivingHoursPerDay, "h|hours|driving hours"),
     unit("token.payment.termsDays", cfg.token.payment.termsDays, "days"),
     [`token.payment.termsDays (Net ${cfg.token.payment.termsDays})`, new RegExp(`Net ${cfg.token.payment.termsDays}\\b`)],
-    unit("fuel.baseFd", cfg.fuel.baseFd, "FD a gallon|FD/gal"),
+    unit("fuel.baseFd", cfg.fuel.baseFd, "FD a gallon|FD per gallon|FD/gal"),
   ];
 }

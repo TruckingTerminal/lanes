@@ -5,20 +5,20 @@ export const FENCE_AND_CHOP_SHOP = lesson({
   id: "fence-and-chop-shop",
   course: "backlot",
   title: "The fence and the chop shop",
-  aim: "Say who buys what a crew takes, how the demand board sets the price, and what reaches the hirer.",
+  aim: "Know who buys what a crew takes, how the demand board sets the price, and how much reaches the hirer.",
   minutes: 4,
   wiki: "the-fence-and-the-chop-shop",
   steps: [
-    say("A future season's lesson, not in the game yet. A crew's take has to be sold. On the Back Lot the only buyers are the game's own: the fence for cargo, the chop shop for rigs.", { mood: "wave" }),
+    say("This lesson is about a future season, so none of it is in the game yet. A crew has to sell what it takes. On the Back Lot there are only two buyers, and the game runs them both. The fence buys cargo, and the chop shop buys rigs.", { mood: "wave" }),
     say((x) => {
       const f = x.cfg.robbery.fenceByCommodity;
-      return `The fence pays a share of the cargo's value: easy-to-sell goods fetch the most, traceable or bulky goods the least. Electronics fetch ${fig.pct(f.electronics ?? x.cfg.robbery.fenceShare)}, machinery ${fig.pct(f.machinery ?? x.cfg.robbery.fenceShare)}. The chop shop pays a share of a rig's value, more for a better tractor.`;
+      return `The fence pays part of what the cargo is worth. Goods that are easy to sell bring the most. Goods that are bulky or easy to trace bring the least. Electronics bring ${fig.pct(f.electronics ?? x.cfg.robbery.fenceShare)} of their value, and machinery brings ${fig.pct(f.machinery ?? x.cfg.robbery.fenceShare)}. The chop shop pays part of what a rig is worth, and more for a better tractor.`;
     }),
     say((x) => {
       const B = x.cfg.robbery.lot.board;
-      return `Both pay by a public demand board. Each week ${B.hotCount} kinds of cargo run hot at ${B.hotMult}× the price. And the more of a kind comes in, the more its price sags, as low as ${fig.pct(B.minMult)} of normal, recovering over the weeks.`;
+      return `A public demand board sets what they both pay. Each week, ${B.hotCount} kinds of cargo run hot and pay ${B.hotMult}× the usual price. It works the other way, too. The more of one kind that comes in, the lower its price drops, down to ${fig.pct(B.minMult)} of normal. It takes weeks to recover.`;
     }),
-    say((x) => `Before anything reaches the hirer, the wash fee, ${fig.pct(x.cfg.robbery.washFee)}, comes off.${x.cfg.robbery.takeLocked ? " What's left is spend-only FD: it can be spent in the game, and it can't be cashed out." : ""}`, {
+    say((x) => `Before any money reaches the hirer, a wash fee of ${fig.pct(x.cfg.robbery.washFee)} comes off the top.${x.cfg.robbery.takeLocked ? " What's left is spend-only FD. You can spend it in the game, but you can't cash it out." : ""}`, {
       picture: worked(
         [
           { label: "The fence's price", value: () => "100%", tone: "plain" },
@@ -28,13 +28,13 @@ export const FENCE_AND_CHOP_SHOP = lesson({
         "Every take, every time",
       ),
     }),
-    say("One more thing worth knowing: the goods are gone whole and the victim loses the load's pay, while the fence pays only a share of the goods' value. Robbery destroys far more than it moves.", { mood: "point" }),
+    say("One more thing worth knowing. The stolen goods are gone for good, and the victim loses all the pay for that load. The fence only pays part of what the goods were worth. So robbery destroys a lot more value than it moves around.", { mood: "point" }),
     ask(
       "Ten crews all hit electronics loads this month. What happens to the fence's price for electronics?",
       [
-        right("It sags, the more that comes in.", "Right. A run on one kind of cargo drags its price down for everyone chasing it."),
-        wrong("It rises, because electronics are hot.", "Hot items pay more for a week, but a flood of them sags the price."),
-        wrong("Nothing: the price is fixed.", "The board moves: hot items each week, and a sag as stolen goods of a kind pour in."),
+        right("It drops as more of them come in.", "Right. When everyone steals the same kind of cargo, its price drops for all of them."),
+        wrong("It goes up, because electronics are hot.", "Hot items pay more for a week, but a flood of them brings the price back down."),
+        wrong("Nothing. The price is fixed.", "The price moves. Some items run hot each week, and prices drop as stolen goods of the same kind pour in."),
       ],
     ),
   ],

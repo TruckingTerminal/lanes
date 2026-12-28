@@ -1,6 +1,6 @@
 import { Fragment, type JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { askingPay, askOf, condition, crewed, fmtPay, holdsFd, hubMiles, marketPay, onTheBus, openBonusesOf, payFloor, dispatchProfile, poolOf, poolRide, pushesRules, seatBlock, severance, signOnBonus, spanOf, type Company, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
+import { askingPay, askOf, condition, crewed, fmtPay, holdsFd, hubMiles, limitsOn, marketPay, onTheBus, openBonusesOf, payFloor, dispatchProfile, poolOf, poolRide, pushesRules, seatBlock, severance, signOnBonus, spanOf, type Company, type DispatchProfile, type Staff as StaffT, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, grouped, hhmm, pct, shortDate, TRAILER_NAME } from "../../format.js";
 import { GAME_CONFIG } from "../../game.js";
 import { atHub, marketPayOf, moraleClass, moraleWord, staffPay, Stars, statusText } from "../../logic.js";
@@ -116,8 +116,8 @@ export interface Mood {
  * target that weighs most: pay against the market, the rules pushed, a worn owned truck, the safety rating.
  */
 export function moodOf(w: World, c: Company, s: StaffT, idlePay: string | null): Mood {
-  if (s.offer && s.offer.companyId > 0) return { tone: "bad", word: STAFF.leaving, why: `${w.companies[s.offer.companyId - 1]!.name} offered ${staffPay(s, s.offer.pay)}. They go unless you match.` };
-  if (s.offer) return { tone: "bad", word: STAFF.leaving, why: s.unhappyNotice ? NEEDS.notice(s.name, dateLabel(s.offer.day + w.cfg.labor.morale.noticeDays)) : "Leaving once their truck is at a hub." };
+  if (s.offer && s.offer.companyId > 0) return { tone: "bad", word: STAFF.leaving, why: `${w.companies[s.offer.companyId - 1]!.name} offered ${staffPay(s, s.offer.pay)}. They'll leave unless you match it.` };
+  if (s.offer) return { tone: "bad", word: STAFF.leaving, why: s.unhappyNotice ? NEEDS.notice(s.name, dateLabel(s.offer.day + w.cfg.labor.morale.noticeDays)) : "They'll leave once their truck is at a hub." };
   const tiredAt = GAME_CONFIG.fatigue.tiredAt;
   if (s.kind === "driver" && s.fatigue >= tiredAt) return { tone: "bad", word: STAFF.tired, why: STAFF.fatigue(pct(s.fatigue)) };
   if (idlePay) return { tone: "bad", word: STAFF.noTruck, why: idlePay };
@@ -246,7 +246,7 @@ function Roster(): JSX.Element {
   };
   const seat = (s: StaffT, team: boolean) => {
     const truckId = Number(sel(`${team ? "team" : "seat"}-${s.id}`));
-    act({ type: "assign_driver", staffId: s.id, truckId, team }, team ? "Co-driver seated: the truck runs as a team" : "Driver seated");
+    act({ type: "assign_driver", staffId: s.id, truckId, team }, team ? "Co-driver seated. The truck now runs as a team." : "Driver seated");
   };
   // R20: a poach answers under its card: the offer sent and when it's answered, or the engine's reason in the writer's words.
   const [poachAnswer, setPoachAnswer] = useState<{ text: string; bad: boolean } | null>(null);
@@ -280,7 +280,7 @@ function Roster(): JSX.Element {
     };
     const hireNow = () => {
       takeOff(s);
-      return S.handHires.add(s.id) && act({ type: "offer_staff", staffId: s.id, pay, truckId: v ? Number(v) : undefined }, kind === "hire" ? "Hired" : "Offer made: their employer has two days to match", kind === "hire" ? (s.kind === "driver" ? "staff:hireDriver" : s.kind === "dispatcher" ? "staff:hireDispatcher" : s.kind === "opsManager" || s.kind === "maintManager" ? "staff:hireManager" : "staff:hireRole") : undefined);
+      return S.handHires.add(s.id) && act({ type: "offer_staff", staffId: s.id, pay, truckId: v ? Number(v) : undefined }, kind === "hire" ? "Hired" : "Offer made. Their employer has two days to match it.", kind === "hire" ? (s.kind === "driver" ? "staff:hireDriver" : s.kind === "dispatcher" ? "staff:hireDispatcher" : s.kind === "opsManager" || s.kind === "maintManager" ? "staff:hireManager" : "staff:hireRole") : undefined);
     };
     // Client batch 8a item 24 (the borrower: a driver confirmed in one session and not the next, a dispatcher never, and a
     // second tap on a shifting list hired a second dispatcher): every hire asks first, with its weekly cost (a driver's
@@ -505,7 +505,7 @@ function Roster(): JSX.Element {
       {owner && !owner.truckId && trucks.length ? <p class="bad small">{PENDING.ownerOffRoad}</p> : null}
       <details class="fold cockfold crewfold">
         <summary {...help("staff.youFold")}>{STAFF.youFold}</summary>
-        <p class="muted small">You drive and you dispatch, until you hire. {PENDING.ownerSeat}</p>
+        <p class="muted small">You do the driving and the dispatching until you hire someone. {PENDING.ownerSeat}</p>
         <Kv
           rows={[
             ["Driving", owner ? <><Stars skill={owner.skill} /> · {owner.truckId ? `truck ${truckNo(owner.truckId)}` : "not driving"} · {fd(owner.experience + owner.pending)} mi driven</> : "–"],
@@ -743,7 +743,7 @@ function Roster(): JSX.Element {
         ))}
       {prof.coverage < 1 ? (
         <p class="bad small">
-          {prof.span} trucks for the {operating} you run · about {Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round
+          You run {operating} trucks, but you and any dispatchers you've hired can only cover {prof.span}. About {Math.round((1 - prof.coverage) * 100)}% of your idle trucks sit out each round.
         </p>
       ) : null}
       <section class="hall" id="hirehall">
@@ -818,11 +818,11 @@ function Roster(): JSX.Element {
         </summary>
         <Kv
           rows={[
-            ["Coverage", <span class={prof.coverage < 1 ? "bad" : "good"}>{prof.span} trucks for the {operating} you run{prof.coverage < 1 ? ` · about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round` : ""}</span>],
-            ["Skill", <><Stars skill={prof.skill} /> · costs misread by ~{Math.round(prof.noise * 100)}% · {prof.reloadWeight.toFixed(2)}× the reload run priced in · {prof.foresightDays} days of season foresight</>],
+            ["Coverage", <span class={prof.coverage < 1 ? "bad" : "good"}>covers {prof.span} trucks, and you run {operating}{prof.coverage < 1 ? ` · about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round` : ""}</span>],
+            ["Skill", <><Stars skill={prof.skill} /> · {teamReads(prof, limitsOn(w, c))}</>],
           ]}
         />
-        <p class="muted small">Your bids by hand aren't limited by any of this.</p>
+        <p class="muted small">None of this limits the bids you place by hand.</p>
         <label class="row switchrow">
           {/* While the fees refuse set_auto_staff (the company closed for fees) the box is shut beforehand with their words,
               aria-disabled and still in the keyboard's reach (ui/feeshut.ts), as a Switch with `act` is. */}
@@ -839,19 +839,32 @@ function Roster(): JSX.Element {
           <b>{STAFF.marketFold}</b>
           <span class="muted">{STAFF.marketShort(w.labor.wageIndex.toFixed(2))}</span>
         </summary>
-        <p class="muted small">Market pay rises with skill (wage index {w.labor.wageIndex.toFixed(2)}). Drivers improve with every mile, and expect a raise as they do.</p>
-        <p class="muted small">A dispatcher's pay is quoted for a full span and billed for the trucks they run past your own {w.cfg.labor.owner.span}, with a quarter as a retainer.</p>
+        <p class="muted small">Market pay goes up with skill (the wage index is {w.labor.wageIndex.toFixed(2)}). Drivers get better with every mile, and they expect a raise as they do.</p>
+        <p class="muted small">A dispatcher's pay is quoted for a full span, which is the most trucks they can run. You only pay for the trucks they run beyond the {w.cfg.labor.owner.span} you can handle yourself, but never less than a quarter of the quoted pay. That quarter is their retainer.</p>
         {managersOn ? (
           <p class="muted small">
             {/* Page batch P84, item A12: on the staff ladder a manager covers the whole fleet against its span (labor.ts managersNeeded, opsCap). */}
-            Past {w.cfg.labor.managers.ops.requiredAbove} trucks you need an operations manager, one for every {w.cfg.labor.managers.ops.span} {w.cfg.labor.ladder.enabled ? "trucks in the fleet" : "beyond"}, or the extra trucks park after {w.cfg.token.staking.graceDays} days. A maintenance manager past {w.cfg.labor.managers.maint.requiredAbove}, one for every {w.cfg.labor.managers.maint.span} {w.cfg.labor.ladder.enabled ? "trucks" : "beyond"}. Their skill sets the edge; pay is a full week's.
+            Once you run more than {w.cfg.labor.managers.ops.requiredAbove} trucks, you need an operations manager, one for every {w.cfg.labor.managers.ops.span} {w.cfg.labor.ladder.enabled ? "trucks in the fleet" : "trucks past that"}. If you don't have enough of them, the extra trucks park after {w.cfg.token.staking.graceDays} days. Past {w.cfg.labor.managers.maint.requiredAbove} trucks, you also need a maintenance manager, one for every {w.cfg.labor.managers.maint.span} {w.cfg.labor.ladder.enabled ? "trucks" : "trucks past that"}. The better their skill, the more they help. Managers get a full week's pay every week.
             {optionalKinds.length ? ` ${STAFF.optionalRoles(optionalKinds.map((k, i) => `${i ? "a" : "A"} ${kindLabel(k).toLowerCase()}`))}` : ""}
           </p>
         ) : null}
-        <p class="muted small">Hire away from other companies: their employer gets {w.cfg.labor.morale.noticeDays} days to match. Unhappy people come cheaper.</p>
+        <p class="muted small">You can hire people away from other companies. Their employer gets {w.cfg.labor.morale.noticeDays} days to match your offer. Unhappy people come cheaper.</p>
       </details>
     </Panel>
   );
+}
+
+/**
+ * What the dispatch team's skill does, for the Skill row (labor.ts dispatchProfile): the share of the likely empty miles
+ * from a load's end to the next pickup that its break-even counts, and how many days ahead it reads the season there.
+ * `exact`: the dispatcher prices on the load card's own break-even (dispatcherLimits.ts limitsOn), so its costs carry no
+ * error; otherwise the row leads with how far off they run.
+ */
+export function teamReads(prof: Pick<DispatchProfile, "noise" | "reloadWeight" | "foresightDays">, exact: boolean): string {
+  const days = `${prof.foresightDays} ${prof.foresightDays === 1 ? "day" : "days"} ahead`;
+  const season = prof.foresightDays === 0 ? "doesn't read the season ahead" : exact ? `reads the season ${days}` : `looks ${days}`;
+  const empty = `counts the empty run after a load at ${Math.round(prof.reloadWeight * 100)}%`;
+  return exact ? `${empty} · ${season}` : `costs off by ~${Math.round(prof.noise * 100)}% · ${empty} · ${season}`;
 }
 
 /** A driver's record in the hire list, in words (the writer may reword it in item 7). */

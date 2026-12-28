@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { standInsSaid } from "../../../copy.js";
+import { standInsArrive } from "../../../copy.js";
 import { article, clock, days, example, fd, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /**
@@ -74,92 +74,92 @@ export default (cfg: EconomyConfig) => {
     id: "the-owners-limits",
     section: "dispatcher",
     title: "The owner's limits",
-    summary: "The fence you build around your dispatcher: the floor on each load's break-even, how far empty it may send a truck, the home region, your hand first, notice before an empty run, Book now first and the fair turn.",
+    summary: "The limits you set for your dispatcher: the floor on each load's break-even, how far empty it can send a truck, the home region, your own bids first, notice before an empty run, Book now first and the fair turn.",
     level: "game",
     body: [
-      p(`Your dispatcher works while you are away, but it never works without rules. You set them; it keeps them, every round, without exception. This page goes through each of those ${term("limits", "limits")} in turn: what it says, how the game tests it, and what it does to your trucks. ${link("standing-orders", "Standing orders")} shows the card where you set them; ${link("the-dispatcher-at-work", "The dispatcher at work")} shows what it does inside them.`),
+      p(`Your dispatcher works while you're away, but it never works without rules. You set them, and it follows them every round, with no exceptions. This page goes through each of those ${term("limits", "limits")} in turn: what it says, how the game checks it, and what it does to your trucks. ${link("standing-orders", "Standing orders")} shows you the card where you set them. ${link("the-dispatcher-at-work", "The dispatcher at work")} shows you what the dispatcher does inside them.`),
       fromZero(
         [
-          p(`Plenty of real owner-operators pay someone else to find their freight. They don't hand over the keys and hope. They give the dispatcher a short list: the least a load must pay a mile, the parts of the country they will and won't run, how long they want to stay out. A good dispatcher works inside that list and calls before stepping outside it.`),
-          p(`That is the deal in LANES too, written down as rules the game checks. The difference is that the game's dispatcher never calls to ask. Inside your limits it acts; outside them it doesn't.`),
+          p(`Plenty of real owner-operators pay someone else to find their freight. They don't just hand over the keys and hope. They give the dispatcher a short list: the least a load has to pay per mile, the parts of the country they will and won't run, how long they want to stay out. A good dispatcher works inside that list and calls before stepping outside it.`),
+          p(`That's the deal in LANES too, except the list is written down as rules that the game checks. The other difference is that the game's dispatcher never calls to ask. If something is inside your limits, it goes ahead. If it's outside them, it doesn't.`),
         ],
         "A dispatcher with a rule book",
       ),
       on
-        ? p(`In this game the limits bind the dispatcher of every company a person runs. They don't bind the companies the game runs${humansOnly ? `, and in a world of people's companies only the test world's ${standInsSaid(cfg, "stand-ins")} are those` : ""}.`)
-        : p(`In a world where these limits are switched off, a person's dispatcher prices loads by its own reading, with a dispatcher's usual small mistakes, and none of the rules below apply.`),
+        ? p(`In this game, these limits apply to the dispatcher at every company a player runs. They don't apply to the companies the game runs${humansOnly ? `. In a world of players' companies, the only ones the game runs are the stand-ins in a test world. There are ${num(cfg.population.humansOnly.standIns)} when the world opens.${standInsArrive(cfg)}` : "."}`)
+        : p(`These limits are switched off in this world. A player's dispatcher prices loads by its own judgment, with the usual small mistakes a dispatcher makes, and none of the rules below apply.`),
       h2("The rules at a glance"),
       steps([
-        `<b>Price on the card's break-even, never under your floor.</b> The dispatcher uses exactly the ${term("break-even")} the load card shows, and adds your margin on top.${cashFloor && drawStays ? ` A truck you drive yourself that has sat moves to the load's cash cost (the cash floor, below).` : ""}${bhOn ? ` The cheap way out, if you tick it, is the one way under the floor (below).` : ""}`,
-        `<b>Reach.</b> It sends a truck empty to a pickup only as far as you allow, a little further the longer the truck has had no load.`,
-        `<b>Home region.</b> It takes a load only if the load ends inside your ${term("home-region", "home region")}, or nearer home than where the truck starts.`,
-        `<b>You first.</b> While you have a bid of your own on a truck, the dispatcher leaves that truck alone.`,
-        `<b>Notice.</b> It runs a truck empty to another market only if you ordered it, and posts the run a round before it goes.`,
+        `<b>The dispatcher prices from the card's break-even and never goes under your floor.</b> It uses exactly the ${term("break-even")} that the load card shows and adds your margin on top.${cashFloor && drawStays ? ` If you drive a truck yourself and it's been sitting, it moves to the load's cash cost instead (see the cash floor, below).` : ""}${bhOn ? ` The cheap way out, if you check its box, is the only way under the floor (see below).` : ""}`,
+        `<b>Reach.</b> It only sends a truck as far empty to a pickup as you allow, plus a little farther the longer the truck goes without a load.`,
+        `<b>Home region.</b> It only takes a load that ends inside your ${term("home-region", "home region")}, or closer to home than where the truck starts.`,
+        `<b>You first.</b> While you have your own bid on a truck, the dispatcher leaves that truck alone.`,
+        `<b>Notice.</b> It only runs a truck empty to another market if you ordered it to, and it tells you a round before the truck goes.`,
         `<b>The log.</b> It writes down what it did and why it passed over a load.`,
       ]),
-      p(`Two more rules sit on top: ${first ? `<b>Book now first</b>, which keeps its bids from undercutting a load's own Book now price,` : `<b>Book now first</b> (switched off in this world)`} and ${turn ? `<b>the fair turn</b>, which settles who picks first when several trucks want the same load` : `<b>the fair turn</b> (switched off in this world)`}.`),
+      p(`There are two more rules on top of those: ${first ? `<b>Book now first</b>, which keeps its bids from undercutting a load's own Book now price,` : `<b>Book now first</b> (switched off in this world)`} and ${turn ? `<b>the fair turn</b>, which settles who picks first when several trucks want the same load` : `<b>the fair turn</b> (switched off in this world)`}.`),
 
       h2("The floor, on the card's own break-even", "the-floor"),
-      p(`The load card's break-even counts everything a load costs this truck: fuel, the driver, upkeep, the lessor's share if the truck is leased, tolls, the hills, the empty miles to the pickup and the empty run it will likely make after delivering (${link("break-even")}). The dispatcher prices on that same figure. It does not estimate or guess. If the card says a load clears your floor, the dispatcher agrees.`),
-      p(`Your floor is that break-even plus a margin you pick on the sheet: a short list, from break-even itself up to a healthy cushion. A load that can't pay the floor gets no bid and no booking.`),
+      p(`The load card's break-even counts everything a load costs this truck: fuel, the driver, upkeep, the lessor's share if you lease the truck, tolls, the hills, the empty miles to the pickup, and the empty run the truck will probably make after it delivers (${link("break-even")}). The dispatcher uses that same figure. It doesn't estimate or guess. If the card says a load pays your floor, the dispatcher agrees.`),
+      p(`Your floor is that break-even plus a margin you pick on the sheet. The choices run from no margin at all up to a healthy cushion. If a load can't pay the floor, the dispatcher doesn't bid on it or book it.`),
       h3("The cash floor", "cash-floor"),
       cashFloor
         ? p(
             drawStays
-              ? `A truck you drive yourself, whose pay stays with the company, changes floors once it has had no load for ${hours(k.idleHours)}: its dispatcher prices it on the load's cash cost a mile, the rate at which a load adds nothing to cash, not on the card's break-even. That cash cost is fuel${cfg.costs.fuelTax.enabled ? ", the fuel tax" : ""}, upkeep, expected repairs and tolls; not your own pay, the week's insurance bill (owed whatever the truck hauls) or the empty run after delivery. The floor is then the lower of the two, never eased under the cash cost; on the cash floor alone, no load the truck takes costs the company cash${bhOn ? ", though the cheap way out below can go under it" : ""}. The Dispatcher's desk says, under the floor's line, which one each truck prices on. A booking stops the clock, so the truck is back on the card's break-even once it takes a load. A truck a hired driver drives stays on the card's break-even throughout.`
-              : `Switched on in this world, but here a driver's pay always leaves the company, the owner's own included, so no truck is on it: every truck stays on the card's break-even.`,
+              ? `When you drive a truck yourself, your pay stays with the company, so the truck can change floors. After ${hours(k.idleHours)} with no load, the dispatcher stops using the card's break-even and uses the load's cash cost per mile. That's the rate where a load leaves you with exactly as much cash as you had before. It counts fuel${cfg.costs.fuelTax.enabled ? ", the fuel tax" : ""}, upkeep, expected repairs and tolls. It doesn't count your own pay, the week's insurance bill (which you owe no matter what the truck hauls) or the empty run after delivery. The floor is then the lower of the two, and it never eases below the cash cost. On the cash floor alone, no load the truck takes costs your company cash${bhOn ? ", but the cheap way out below can go under that floor" : ""}. On the Dispatcher's desk, the text under the floor tells you which one each truck is using. Booking a load stops the clock, so the truck goes back to the card's break-even once it takes one. If a hired driver drives the truck, it always uses the card's break-even.`
+              : `The cash floor is switched on in this world, but no truck uses it. Here a driver's pay always leaves the company, even when the driver is the owner, so every truck stays on the card's break-even.`,
           )
-        : p(`Switched off in this world: every truck is priced on the card's break-even, however long it has sat. With it on, a truck you drive yourself would move, after ${hours(k.idleHours)} with no load, to a floor on the load's cash cost, leaving out your own pay and the week's insurance, so it would take any load that adds cash, and back to the card's break-even once it books.`),
+        : p(`The cash floor is switched off in this world, so every truck uses the card's break-even, no matter how long it has sat. If it were on, a truck you drive yourself would move to a floor on the load's cash cost after ${hours(k.idleHours)} with no load. That leaves out your own pay and the week's insurance, so the truck would take any load that adds cash. Once it booked a load, it would go back to the card's break-even.`),
       h3("How the floor eases"),
-      p(`A floor that never moved would leave a truck in a quiet town forever. So it eases as the truck's need to move grows. Two clocks measure that need, and the one further along counts:`),
+      p(`If a floor never moved, it could leave a truck stuck in a quiet town forever. So the floor eases, which means it comes down, as the truck needs to get moving. Two clocks measure how much it needs to move, and the one that's further along counts:`),
       list([
-        `<b>Hours with no load.</b> From the moment the truck is free, the clock runs. After ${hours(k.idleHours)} with nothing, the margin is gone and the floor is break-even itself.`,
-        `<b>Days from home.</b> The driver's days out start to count after ${days(k.awayAfterDays)}, and after ${days(k.awayDays)} more they count in full.`,
+        `<b>Hours with no load.</b> This clock starts when the truck is free. After ${hours(k.idleHours)} with nothing, the margin is gone and the floor is break-even itself.`,
+        `<b>Days from home.</b> The driver's days out start to count after ${days(k.awayAfterDays)}. After ${days(k.awayDays)} more, they count in full.`,
       ]),
-      p(`Inside the home market (within ${mi(radius)} of home) the need counts at ${pct(k.atHomeMult)}: a driver at home costs no layover, so waiting there is cheaper. ${link("standing-orders", "Standing orders")} has the tables, hour by hour and day by day.`),
+      p(`Inside the home market (within ${mi(radius)} of home), the floor eases only ${pct(k.atHomeMult)} as far. A driver at home doesn't cost you a layover, so it's cheaper to wait there. ${link("standing-orders", "Standing orders")} has the tables, hour by hour and day by day.`),
       h3("The cheap way out", "cheap-way-out"),
       bhOn && bh
         ? [
-            p(`One box on the sheet, the ${term("cheap-way-out", "cheap way out")}, lets a truck take a load <i>under</i> its floor. In this world it switches on the backhaul rule for your dispatcher (the companies the game runs work by it always). It acts for a truck with no load in hand and none booked ahead, only when no load in its reach pays the truck's floor, and only on a load toward a market where the truck should wait less for its next load. A contract tender is the exception: one that saves the truck waiting is taken down to the same least whatever else is on the board.`),
+            p(`One box on the sheet, the ${term("cheap-way-out", "cheap way out")}, lets a truck take a load <i>under</i> its floor. In this world, it turns on the backhaul rule for your dispatcher. (The companies the game runs always use that rule.) It only works for a truck with no load and nothing booked ahead, and only when no load within reach pays the truck's floor. The load also has to go to a market where the truck shouldn't wait as long for its next one. There's one exception, for a contract tender (a load that comes with a contract). If a tender saves the truck some waiting, the dispatcher takes it as long as it pays at least that same lowest rate, no matter what else is on the board.`),
             list([
-              `<b>The least it takes</b> is the highest of: the rate at which the load loses no more than the waiting saved is worth, at ${fd(cfg.bookNow.desperation.opportunityFdPerDay * bh.waitWeight)} a day saved (${pct(k.atHomeMult)} of that at home); the rate that leaves you no poorer than driving there empty; and ${pct(bh.minCashShare)} of the load's own cash cost a mile${run.cashShare !== null ? `. Nor does it lose more than ${pct(run.cashShare)} of your cash on one load` : ""}. Never more than the floor it would otherwise keep.`,
-              `<b>It doesn't undercut.</b> At the round it bids the load's ceiling, or its usual ask where that's lower.${first ? " Between rounds, where you've ticked <b>Book at Book now</b>, it books at the load's Book now." : ""}`,
-              `<b>A run of them</b> never goes back to a market of the run, and each load must end where the wait is shorter than anywhere on the run so far.`,
+              `<b>The lowest rate it takes</b> is the highest of three rates. At the first, the load loses no more than the time it saves is worth, at ${fd(cfg.bookNow.desperation.opportunityFdPerDay * bh.waitWeight)} for each day saved (${pct(k.atHomeMult)} of that at home). At the second, you're no worse off than if you drove there empty. The third is ${pct(bh.minCashShare)} of the load's own cash cost per mile${run.cashShare !== null ? `. The truck also never loses more than ${pct(run.cashShare)} of your cash on one load` : ""}. And that lowest rate is never higher than the floor the truck would use otherwise.`,
+              `<b>It doesn't undercut anyone.</b> At the round, it bids the load's ceiling, or its usual price if that's lower.${first ? " Between rounds, if you've checked <b>Book at Book now</b>, it books at the load's Book now." : ""}`,
+              `<b>Several in a row.</b> If a truck takes one of these after another, it never goes back to a market it has already been to on that run. Each load also has to end somewhere with a shorter wait than anywhere on the run so far.`,
               ...(lim.repositionPays && lim.readersFloor?.enabled === true
-                ? [`<b>Empty runs wait.</b> While a load in the truck's reach that the rule would take pays the rule's least, the empty-run order holds.`]
+                ? [`<b>Empty runs wait.</b> If there's a load within the truck's reach that this rule would take, and it pays at least that lowest rate, the truck doesn't run empty.`]
                 : !lim.repositionPays
-                  ? [`<b>Empty runs wait.</b> The empty-run order holds while a load the rule would take goes where the truck would run to, or somewhere with a shorter wait.`]
+                  ? [`<b>Empty runs wait.</b> The truck doesn't run empty if this rule would take a load that goes to the same place, or somewhere with a shorter wait.`]
                   : []),
             ]),
-            p(`Unticked, the floor holds. ${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")} works an example through.`),
+            p(`When the box isn't checked, the truck sticks to its floor. ${link("headhauls-and-backhauls", "Headhauls, backhauls and the way out of a slow town")} walks you through an example.`),
           ].join("")
-        : p(`One box on the sheet lets the floor go <i>under</i> break-even: the ${term("cheap-way-out", "cheap way out")}. Ticked, a truck whose floor has eased may take a load that loses a little money, if that load goes to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than in the town it picks up in. The further the floor has eased, the further under it may go, to at most ${pct(lim.cheapOutShare)} under break-even once the clocks have run out. A truck whose clocks are both fresh never goes under. Unticked, the floor stops at break-even.`),
+        : p(`One box on the sheet lets the floor go <i>under</i> break-even: the ${term("cheap-way-out", "cheap way out")}. When it's checked, a truck whose floor has eased can take a load that loses a little money, as long as the load goes to a market where loads are at least ${pct(k.betterBy - 1)} easier to find than in the town where it picks up. The more the floor has eased, the further under it can go, up to ${pct(lim.cheapOutShare)} under break-even once the clocks have run out. If neither clock has started, the truck never goes under. When the box isn't checked, the floor stops at break-even.`),
       example({
-        title: "One truck, as the clocks run",
+        title: "One truck as the clocks run",
         lines: [
           { say: `The load card's break-even (a leased truck, ${mi(loaded)} loaded)`, fig: perMile(be) },
-          { say: `Your floor, the example's choice: break-even plus`, fig: pct(margin) },
-          { say: `Just free, away from home: the floor is`, fig: perMile(be * (1 + margin)) },
-          { say: `${hours(k.idleHours * half)} with no load, away from home: the margin halves to ${pct(eased, 1)}, so the floor is`, fig: perMile(be * (1 + eased)) },
-          { say: `The same hours inside the home market (the need at ${pct(k.atHomeMult)}): margin ${pct(easedHome, 1)}, floor`, fig: perMile(be * (1 + easedHome)) },
-          ...(bhOn ? [] : [{ say: `${hours(k.idleHours)} with no load, away from home, cheap way out ticked, on a load to a busier market: as low as`, fig: perMile(be * (1 - cheapUnder)) }]),
+          { say: `Your floor in this example is break-even plus`, fig: pct(margin) },
+          { say: `The truck just got free, away from home, so the floor is`, fig: perMile(be * (1 + margin)) },
+          { say: `After ${hours(k.idleHours * half)} with no load, away from home, the margin drops by half to ${pct(eased, 1)}, so the floor is`, fig: perMile(be * (1 + eased)) },
+          { say: `After the same hours inside the home market, where the floor eases only ${pct(k.atHomeMult)} as far, the margin is ${pct(easedHome, 1)} and the floor is`, fig: perMile(be * (1 + easedHome)) },
+          ...(bhOn ? [] : [{ say: `After ${hours(k.idleHours)} with no load, away from home, with the cheap way out checked, a load to a busier market can pay as little as`, fig: perMile(be * (1 - cheapUnder)) }]),
         ],
-        note: `The figures are the break-even article's leased truck, with fuel at the base price. Each load has its own break-even, so a real truck's floor moves load by load as well as hour by hour.`,
+        note: `These figures are for the leased truck in the break-even article, with fuel at the base price. Every load has its own break-even, so a real truck's floor changes with each load as well as with each hour.`,
       }),
 
       h2("Reach: how far empty", "reach"),
-      p(`The empty miles you set on the dispatcher card are its ${term("reach")}: the furthest it sends a truck empty to a pickup. It measures ${cfg.board.roadMilesHuman ? "by road" : "in miles between cities"}, from the town where the truck is free.${cap !== null ? ` Whatever figure you type, it reads at most ${mi(cap)}.` : ""} A new dispatcher starts at ${mi(ownMi)} until you set your own.`),
+      p(`The empty miles you set on the dispatcher card are its ${term("reach")}, which is the farthest it'll send a truck empty to a pickup. It measures ${cfg.board.roadMilesHuman ? "by road" : "in miles between cities"}, from the town where the truck is free.${cap !== null ? ` Even if you type a bigger number, it won't go past ${mi(cap)}.` : ""} A new dispatcher starts at ${mi(ownMi)} until you set your own.`),
       lim.reach.enabled
-        ? p(`A truck that sits gets a longer arm. Once it has had no load for ${hours(k.idleHours)}, its reach grows by ${pct(lim.reach.perDay)} of your figure for every further day, to at most ${num(lim.reach.capMult)} times your figure after a further ${days(fullDays)}${cap !== null ? `, and never past ${mi(cap)}` : ""}. The moment it books a load, the reach is back to yours.`)
-        : p(`In this world the reach stays at your figure however long the truck sits.`),
-      table(["The truck has been", "Its reach"], reachRows, `A dispatcher at ${mi(ownMi)} of empty miles.`),
-      p(`Your own hand reaches at least as far as the dispatcher can, so when you book by hand you see everything it sees.`),
+        ? p(`A truck that sits gets more reach. After ${hours(k.idleHours)} with no load, its reach grows by ${pct(lim.reach.perDay)} of your figure for every extra day, up to ${num(lim.reach.capMult)} times your figure after another ${days(fullDays)}${cap !== null ? `, but never more than ${mi(cap)}` : ""}. The moment it books a load, its reach goes back to your figure.`)
+        : p(`In this world, the reach stays at your figure no matter how long the truck sits.`),
+      table(["The truck has been", "Its reach"], reachRows, `For a dispatcher set to ${mi(ownMi)} of empty miles.`),
+      p(`When you book by hand, you can reach at least as far as the dispatcher can, so you see everything it sees.`),
 
       h2("The home region", "home-region"),
-      p(`The home region keeps a truck from wandering. Its test is about where a load <i>ends</i>, not where the truck stands. A load passes when either is true:`),
+      p(`The home region keeps a truck from wandering off. What counts is where a load <i>ends</i>, not where the truck is now. A load passes if either of these is true:`),
       list([
-        `its delivery town is within your region's miles of your home town, by road; or`,
-        `its delivery town is nearer home than the town the truck starts from.`,
+        `its delivery town is no farther from your home town, by road, than the distance you set for the region; or`,
+        `its delivery town is closer to home than the town the truck starts from.`,
       ]),
       flow(
         [
@@ -167,71 +167,71 @@ export default (cfg: EconomyConfig) => {
           { label: "Ends inside the region?", sub: "delivery town to home, by road", via: "then" },
           { label: "Bid or book", tone: "good", via: "yes" },
         ],
-        { caption: "If the answer is no, one more question: does it end nearer home than where the truck starts? Yes passes too. No, and the load is passed over and logged." },
+        { caption: "If the answer is no, there's one more question: does the load end closer to home than where the truck starts? If it does, it passes too. If it doesn't, the dispatcher passes it over and logs it." },
       ),
-      p(`The second test is what lets a truck far from home come back. A truck that wandered out of the region can still take any load that brings it closer, so the region never strands it.`),
-      p(`The sheet offers a few radii and <b>Anywhere</b>. ${region === null || region === undefined ? `A new dispatcher starts at Anywhere until you choose.` : `A new dispatcher starts at ${mi(region)} until you choose.`}`),
+      p(`The second test is what lets a truck come back from far away. A truck that's outside the region can still take any load that brings it closer to home, so the region never strands it.`),
+      p(`The sheet gives you a few distances to choose from, plus <b>Anywhere</b>. ${region === null || region === undefined ? `A new dispatcher starts at Anywhere until you choose.` : `A new dispatcher starts at ${mi(region)} until you choose.`}`),
 
       h2("You first", "you-first"),
-      p(`Place a bid by hand for a truck and the dispatcher steps back from that truck: no bids, no bookings, no moves for it while your bid stands. The two of you never bid against each other. A booking you make by hand answers to none of these limits: book a load under your floor or outside your region and it's booked. The limits bind the dispatcher, not you.`),
+      p(`When you place a bid by hand for a truck, the dispatcher backs off from that truck. It won't bid, book or move it while your bid is in. The two of you never bid against each other. When you book by hand, none of these limits apply. If you book a load under your floor or outside your region, it's booked. The limits are for the dispatcher, not for you.`),
       cfg.freeEntry.firstBidByHand
-        ? p(`A company with one truck has one more rule: its dispatcher waits for your first bid or booking by hand before it does anything. The first load is always yours.`)
+        ? p(`If your company has only one truck, there's one more rule. The dispatcher doesn't do anything until you've made your first bid or booking by hand. The first load is always yours to choose.`)
         : "",
 
       h2("Notice before an empty run", "notice"),
-      p(`An ${term("empty-run", "empty run")} moves an idle truck with no load to a busier market. It costs fuel and pays nothing, so the dispatcher makes one only on your order: the box <b>Run an idle truck empty to a better market</b> on its card, which starts unticked.${lim.repositionPays ? ` Even then it runs only once the truck has sat the order's rounds with no load, only when no load in its reach pays the truck where it stands, and only to a market within the order's miles (the card starts them at ${mi(run.maxMi)}) where a load is posted that pays the truck's floor${run.paysShare > 0 ? "" : `, judged on that load alone: the run's own miles are a cost on top`}${run.cashShare !== null ? `. It never spends more than ${pct(run.cashShare)} of your cash on one` : ""}.` : ""}`),
+      p(`An ${term("empty-run", "empty run")} moves an idle truck to a busier market without a load. It costs fuel and pays nothing, so the dispatcher only makes one if you order it. You do that with the box <b>Run an idle truck empty to a better market</b> on its card, which starts out unchecked.${lim.repositionPays ? ` Even then, a truck has to meet three conditions. It has sat without a load for as many rounds as you set. No load within its reach pays enough where it is. And there's a market within the miles you set (the card starts at ${mi(run.maxMi)}) with a load posted that pays the truck's floor${run.paysShare > 0 ? "" : `. That floor counts that load alone, so the miles of the empty run are an extra cost`}${run.cashShare !== null ? `. It never spends more than ${pct(run.cashShare)} of your cash on one` : ""}.` : ""}`),
       notice > 0
-        ? p(`Before it goes, the run is posted on the truck ${num(notice)} round ahead, with its miles and its cost, and logged. If a load is booked or won for the truck first, or you act on the truck yourself, the notice is withdrawn. <b>Stop empty runs</b> on the card switches the order off.`)
-        : p(`In this world the run goes without notice.`),
-      lim.repositionPays ? p(`Nothing else in the game runs your trucks empty to chase freight. The one other empty run is the way home, under the home rule (${link("home-time-rules")}).`) : "",
+        ? p(`You get a notice on the truck ${num(notice)} round before it goes, with the run's miles and its cost, and it goes in the log. The notice goes away if the truck gets a load first, or if you do anything with the truck yourself, like placing a bid for it. Changing any of the dispatcher's rules clears the notices on all your trucks. <b>Stop empty runs</b> on the card switches the order off.`)
+        : p(`In this world, the truck goes without any notice.`),
+      lim.repositionPays ? p(`Nothing else in the game runs your trucks empty to chase freight. The only other empty run is the trip home under the home rule (${link("home-time-rules")}).`) : "",
 
       h2("The log", "the-log"),
-      p(`Everything the dispatcher does goes in its log: each bid with its rate and the floor it cleared, each booking, each notice and run, each load it passed over for a limit, and why a truck got no bid at a round. The log keeps ${days(lim.logDays)}${lim.logPerTruck ? `, room for ${num(lim.logPerTruck)} entries for each truck, shared by the fleet, up to ${num(lim.logCap)} in all` : `, at most ${num(lim.logCap)} entries`}.${lim.record?.enabled ? ` Every round in which an idle truck got no bid keeps its own entry, with what it was judged against.` : ""}`),
+      p(`Everything the dispatcher does goes in its log. That covers each bid with its rate and the floor it met, each booking, each notice and run, each load it passed over because of a limit, and why a truck didn't get a bid at a round. The log keeps ${days(lim.logDays)} of entries${lim.logPerTruck ? `. It has room for ${num(lim.logPerTruck)} for each truck, shared across the fleet, up to ${num(lim.logCap)} in all` : `, ${num(lim.logCap)} at most`}.${lim.record?.enabled ? ` Every round when an idle truck didn't get a bid has its own entry, which shows what the loads were checked against.` : ""}`),
 
       h2("Book now first", "book-now-first"),
       first
         ? [
-            p(`${term("book-now-first", "Book now first")} is two promises. First, the dispatcher never bids under a load's Book now price: if the floor would put a bid lower, it asks Book now instead. Selling for less than the shipper offers on the spot would only hand away money.`),
-            p(`Second, with the order <b>Book at Book now when it pays your floor plus …</b> ticked, it looks for a load to book outright: every ${hours(cfg.bookNow.autoEveryHours)}, before each round's bids${after ? `, and again once a round's new loads are posted` : ""}. It books the best load whose Book now pays the floor plus that extra margin.${ahead > 0 ? ` An idle truck also reads the loads ready by the end of the next ${ahead === 1 ? "day" : `${num(ahead)} days`}${lim.readyWaitFloor?.enabled ? `, and for a load ready later the wait is priced into the floor` : ""}.` : ""}`),
-            p(`A load whose Book now is under the floor is never booked on the spot, but it can still get a bid at the round, at the floor or above, if its ${term("ceiling")} allows.`),
+            p(`${term("book-now-first", "Book now first")} is two promises. The first is that the dispatcher never bids under a load's Book now price. If your floor would put the bid lower, it asks for Book now instead. Asking for less than the shipper already offers on the spot would just be giving money away.`),
+            p(`The second applies if you've turned on <b>Book at Book now when it pays your floor plus …</b>. The dispatcher checks for a load to book on the spot every ${hours(cfg.bookNow.autoEveryHours)}, before each round's bids${after ? `, and again once a round's new loads are posted` : ""}. It books the best load whose Book now pays the floor plus that extra margin.${ahead > 0 ? ` For an idle truck, it also reads the loads that will be ready by the end of the next ${ahead === 1 ? "day" : `${num(ahead)} days`}${lim.readyWaitFloor?.enabled ? `. If a load isn't ready until later, the floor goes up to cover the wait` : ""}.` : ""}`),
+            p(`If a load's Book now is under the floor, the dispatcher never books it on the spot. It can still bid on that load at the round, at the floor or higher, if the load's ${term("ceiling")} allows it.`),
           ].join("")
-        : p(`Switched off in this world: the dispatcher prices its bids on the floor alone, and books between rounds only by the older order.`),
+        : p(`Book now first is switched off in this world. The dispatcher prices its bids from the floor alone, and it only books between rounds by the older order.`),
 
       h2("The fair turn", "fair-turn"),
       turn
         ? [
-            p(`Sometimes several trucks want the same Book now load in the same minute. The ${term("fair-turn", "fair turn")} decides who picks first: the truck that has waited longest for a load. At each look, the trucks of every company a person runs stand in one line, longest wait first, and take turns.`),
+            p(`Sometimes several trucks want the same Book now load in the same minute. The ${term("fair-turn", "fair turn")} decides who picks first, and it's the truck that has waited longest for a load. At each check, the trucks from every player's company get in one line, with the longest wait at the front, and take turns.`),
             humansOnly
-              ? p(`In the shared world every company is a person's, so every truck is in that one line. In a test world the stand-ins are run by the game and keep their own places in the look.`)
-              : p(`Companies the game runs keep their own places in the look; the line is for people's trucks.`),
-            p(`Nothing you set moves a truck up the line except time. Booking a load puts the truck back at the end.`),
+              ? p(`In the shared world, every company belongs to a player, so every truck is in that one line. In a test world, the game runs the stand-ins, and their trucks aren't in the line. They keep their own turns in each check.`)
+              : p(`The line is only for players' trucks. The companies the game runs keep their own turns in each check.`),
+            p(`Only time moves a truck up the line. No setting does. Booking a load puts the truck back at the end.`),
           ].join("")
-        : p(`Switched off in this world: trucks look in the order their companies were formed.`),
+        : p(`The fair turn is switched off in this world. Trucks pick in the order their companies were formed.`),
 
       inLanes({ screen: "Dispatcher, and the sheet Let the dispatcher bid", control: "Home region, The floor, Cheap way out, Let it bid" }, [
-        p(`The first time you switch the dispatcher on, the sheet <b>Let the dispatcher bid</b> asks the two limits that matter most: <b>Home region: how far from home may it send the truck?</b> and <b>The floor: the least a load must pay</b>, with the <b>Cheap way out to a busier market</b> box under it. <b>Let it bid</b> saves them.`),
-        p(`Later, every limit lives on the dispatcher card: the floor, the empty miles, the home region, Book now, the empty-run order and <b>Stop empty runs</b>. <b>What the dispatcher did</b> under it is the log, newest first.`),
+        p(`The first time you switch the dispatcher on, the sheet <b>Let the dispatcher bid</b> asks you for the two limits that matter most: <b>Home region: how far from home can it send the truck?</b> and <b>The floor: the least a load must pay</b>, with the <b>Cheap way out to a busier market</b> box under it. <b>Let it bid</b> saves them.`),
+        p(`After that, you'll find every limit on the dispatcher card: the floor, the empty miles, the home region, Book now, the empty-run order and <b>Stop empty runs</b>. Under it, <b>What the dispatcher did</b> is the log, with the newest entries first.`),
       ]),
-      julia(`I like a floor I can explain out loud. If you can't say why a load at that rate is worth your truck's day, the number is probably wrong.`),
+      julia(`I like a floor I can explain out loud. If you can't say why a load at that rate is worth your truck's day, it's probably the wrong number.`),
 
       h2("What it means for your decisions"),
       list([
-        `<b>The floor is your strongest lever.</b> Too high and trucks sit while the clocks ease it anyway; too low and they run hard for little. The log tells you which: lots of "Closest to your floor" entries mean the market is under it.`,
-        `<b>The region decides where your fleet lives.</b> A tight region keeps drivers near home and fatigue low; a wide one finds more freight. ${link("home-time-rules")} works with it.`,
-        `<b>Reach is a cost as well as a chance.</b> Every empty mile is already in the break-even, so a long reach doesn't make a bad load look good. It only lets the dispatcher see more.`,
-        `<b>Your hand is the exception.</b> When you know something the rules can't, such as a city about to get busy, book it yourself.`,
+        `<b>The floor matters more than anything else you set.</b> Set it too high, and your trucks sit while the clocks bring it down anyway. Set it too low, and they run hard for very little. The log tells you which one you have. If you see a lot of "Closest to your floor" entries, the market is paying less than your floor.`,
+        `<b>The region decides where your fleet spends its time.</b> A small region keeps your drivers near home and rested. A big one finds more freight. ${link("home-time-rules")} works together with it.`,
+        `<b>More reach costs you something.</b> Every empty mile is already in the break-even, so a long reach doesn't make a bad load look good. It just lets the dispatcher see more loads.`,
+        `<b>You can always step in.</b> When you know something the rules can't, like a city that's about to get busy, book the load yourself.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Setting a home region and then wondering why a truck far away takes a load "away from home". It doesn't: a load that ends nearer home always passes.`,
+        `Setting a home region and then wondering why a truck far away took a load "away from home". It didn't. A load that ends closer to home always passes.`,
         bhOn
-          ? `Expecting the cheap way out to take any loss. It takes a cheap load only toward a shorter wait, and never at a bigger loss than driving there empty.`
-          : `Expecting the cheap way out on a fresh truck. It only opens as the clocks run.`,
-        `Leaving a hand bid on a truck and then wondering why the dispatcher did nothing for it. Rule four.`,
-        `Ticking the empty-run order and forgetting it costs fuel each time. The notice is your chance to stop one.`,
+          ? `Expecting the cheap way out to take any loss. It only takes a cheap load to get to a shorter wait, and it never loses more than it would cost to drive there empty.`
+          : `Expecting the cheap way out to help a truck that just got free. It only opens up as the clocks run.`,
+        `Leaving your own bid on a truck and then wondering why the dispatcher didn't do anything with it. That's rule four.`,
+        `Checking the empty-run box and forgetting that every run costs fuel. The notice is your chance to stop one.`,
       ]),
       h2("Read next"),
-      p(`${link("standing-orders")} for the card itself; ${link("the-dispatcher-at-work")} for a round as it happens; ${link("home-time-rules")} for the way home; ${link("out-dispatch-your-dispatcher")} for where your own judgement beats the rules. The rounds run at ${rounds.map((h) => clock(h)).join(" and ")}.`),
+      p(`${link("standing-orders")} covers the card itself. ${link("the-dispatcher-at-work")} walks you through a round as it happens. ${link("home-time-rules")} covers the way home. ${link("out-dispatch-your-dispatcher")} covers when your own judgment beats the rules. The rounds run at ${rounds.map((h) => clock(h)).join(" and ")}.`),
     ],
   });
 };

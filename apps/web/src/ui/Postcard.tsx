@@ -19,7 +19,7 @@ export const PC = {
   openLabel: "Make a postcard of this to send",
   title: "Postcard",
   making: "Painting it…",
-  failed: "The picture didn't draw. Close it and try again.",
+  failed: "The picture didn't come out. Close this and try again.",
   share: "Send",
   save: "Save picture",
   copy: "Copy picture",

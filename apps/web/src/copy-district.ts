@@ -18,16 +18,16 @@ export const DISTRICT = {
   inMarket: (place: string, market: string) => `${place}, ${market} market`,
   /** The Guide's first line on places, its count and what it counts. */
   guidePlaces: (n: string) => `${n} towns, suburbs and city districts`,
-  guideFreight: (at: string, side: string) => `Freight starts where the plants, warehouses and wholesalers are and ends where people and businesses take it, across a market's towns, suburbs and city districts. So a truck that delivers in one town usually drives a few miles to its next pickup. A load in part of a big city names the city first: Chicago (New City), IL, or ${at} for ${side}.`,
+  guideFreight: (at: string, side: string) => `Freight starts at plants, warehouses and wholesalers, and it ends where people and businesses need it, in towns, suburbs and city districts all over a market. So a truck that delivers in one town usually drives a few miles to its next pickup. When a load starts or ends inside a big city, the city's name comes first: Chicago (New City), IL, or ${at} for ${side}.`,
   wikiPlaces: "towns, suburbs and the districts of big cities",
-  wikiFreight: (n: string, at: string, side: string) => `There are ${n} of them. Freight starts where the plants, warehouses and wholesalers are and ends where people and businesses take it, across a market's towns, suburbs and city districts. So a truck that has just delivered usually drives a few miles to its next pickup: across town, not across the street. A place inside a big city reads with its city first, as Chicago (New City), IL, or ${at} for ${side}.`,
+  wikiFreight: (n: string, at: string, side: string) => `There are ${n} of them. Freight starts at plants, warehouses and wholesalers, and it ends where people and businesses need it, in towns, suburbs and city districts all over a market. So a truck that has just delivered usually drives a few miles to its next pickup: across town, not across the street. When a place is inside a big city, the city's name comes first, like Chicago (New City), IL, or ${at} for ${side}.`,
   /** The wiki's who moves freight and what a load is: who ships and receives, and where a load starts and ends. */
   castShipper: "The towns, suburbs and city districts under each market (computer-run), and later any company that buys a facility.",
-  castReceiver: "The town or city district at the load's far end. It keeps dock hours and signs off the delivery.",
+  castReceiver: "The town or city district where the load is going. Its dock is open set hours, and it signs for the delivery.",
   castPlaces: "towns, suburbs and city districts",
   castWhere: (at: string, side: string) => `A load starts and ends at one of them: a section or a side of a big city, a suburb of it, or a town around it. When one says ${at}, that's ${side}, not a town you've never heard of.`,
   castSimplified: "towns and city districts",
   loadShipper: "The towns, suburbs and city districts under each market, and any company that buys a facility.",
   loadWhere: (at: string, side: string) => `In LANES a load starts and ends where the freight is: in a section or on a side of a big city, in one of its suburbs, or in a town around it. The city always comes first, so ${at} is ${side}. No local knowledge needed; I checked.`,
-  glossaryPlace: "A town, a suburb or a district of a big city, where freight starts or ends. Each place belongs to one market, the hub whose board its loads trade on.",
+  glossaryPlace: "A town, a suburb or a district of a big city, where freight starts or ends. Each place belongs to one market: the hub whose board lists its loads.",
 };

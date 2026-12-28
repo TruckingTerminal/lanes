@@ -9,6 +9,6 @@ import { PAY_AND_MORALE } from "./pay-and-morale.js";
 export const PEOPLE = course({
   id: "people",
   title: "People",
-  blurb: "Trucks you can buy. People you have to keep: hiring, pay, rest and the office.",
+  blurb: "You can buy trucks, but people you have to keep. This course covers hiring, pay, rest and the office.",
   lessons: [FIRST_HIRE, PAY_AND_MORALE, FATIGUE_AND_HOME, DISPATCHERS_AND_MANAGERS, AUTO_STAFF],
 });

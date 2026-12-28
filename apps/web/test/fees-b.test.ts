@@ -141,7 +141,7 @@ describe("before authority is filed", () => {
       draw(root, h(FeeFileLine, { c }));
       await settle();
       const line = SALE.fileLineEarly(usdCents(f.usd), fdCents(f.fd), f.truckLimit, true);
-      expect(line).toContain("selling opens with the token, and a filing paid in FD is asked for again then");
+      expect(line).toContain("Selling opens when the token launches, and if you pay in FD, you'll need to file again then");
       expect(root.textContent).toContain(line);
       draw(root, h(FileAuthority, { c }));
       await settle();
@@ -149,7 +149,7 @@ describe("before authority is filed", () => {
       press(byKey(root, "sale.file")!);
       await settle();
       const ask = SALE.fileAsk(usdCents(f.usd), fdCents(f.fd), true);
-      expect(ask).toContain("It lasts until the token launches, and is asked for again then.");
+      expect(ask).toContain("It lasts until the token launches, and then you'll need to file again.");
       expect(root.textContent).toContain(ask);
     });
     expect(SALE.fileDone(3, false)).not.toContain("Selling");

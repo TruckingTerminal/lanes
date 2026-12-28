@@ -297,12 +297,12 @@ function onEvent(s: Session, e: GameEvent): void {
     const cue = eventCue(e.kind, false);
     if (cue) play(cue);
   }
-  if (e.kind === "breakdown") push(s, `Breakdown on truck ${truckNo(e.truckId)}${e.repairFd ? `: ${fd(e.repairFd)} FD repair bill` : " (lessor pays)"}`, e.repairFd >= s.w.cfg.guard.newsFd ? "bad money" : "bad");
+  if (e.kind === "breakdown") push(s, `Truck ${truckNo(e.truckId)} broke down. ${e.repairFd ? `The repair costs ${fd(e.repairFd)} FD.` : "The lessor pays for it."}`, e.repairFd >= s.w.cfg.guard.newsFd ? "bad money" : "bad");
   if (e.kind === "truckDelivered") {
     const t = w.trucks[e.truckId - 1];
     const needs = t && !crewed(t);
-    push(s, `New truck delivered: truck ${truckNo(e.truckId)} is ready${needs ? " and needs a driver: hire one on the Staff tab" : ""}`, needs ? "warn" : "good");
-    if (s === S.game && needs) toast(`Truck ${truckNo(e.truckId)} was delivered with no driver. Hire one on the Staff tab or it earns nothing.`, true);
+    push(s, `Your new truck is here. Truck ${truckNo(e.truckId)} is ready${needs ? ", but it needs a driver. Hire one on the Staff tab" : ""}.`, needs ? "warn" : "good");
+    if (s === S.game && needs) toast(`Truck ${truckNo(e.truckId)} was delivered without a driver. Hire one on the Staff tab, or it won't earn anything.`, true);
   }
   if (e.kind === "liquidated") push(s, FEED.woundUp, "bad");
   // Page batch P30, item 1: a bill paid in part and the rest held back, its release or its loss, what a wind-up handed in
@@ -432,8 +432,10 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     const ok = S.okText.get(r.s);
     S.okText.delete(r.s);
     if (res.ok) toast(ok ?? "Done");
+    // Sent by the page itself once a standing moment has played, so it reads as what the page was doing, not as an order.
+    else if (r.a.type === "standing_seen") toast(feeRefusal(res.reason, r.a.type) ?? `Couldn't save that you've seen your new standing: ${datedReason(truckWords(res.reason))}`, true);
     // Page batch P32, item A: pay_off_loan's refusals in a player's words (loanholdui.ts payOffRefusal).
-    else toast(feeRefusal(res.reason, r.a.type === "join" ? undefined : r.a.type) ?? `${r.a.type.replace(/_/g, " ")} failed: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
+    else toast(feeRefusal(res.reason, r.a.type === "join" ? undefined : r.a.type) ?? `Couldn't ${r.a.type.replace(/_/g, " ")}: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
     bumpData();
   };
   // The live rings (S1): read the starter hubs after each round of the replay's last two game days and from then on, so
@@ -585,7 +587,7 @@ async function continueTest(): Promise<void> {
   // From a copy the loading screen is there a moment, never a flash.
   if (from) await new Promise((r) => setTimeout(r, Math.max(0, LOADING_LEAST_MS - (performance.now() - shownAt))));
   showGame(t);
-  toast("Welcome back. The clock is paused; press a speed or 1–4 to run it.");
+  toast("Welcome back. The clock is paused. Pick a speed or press 1–4 to start it.");
   // Persistence §6: orders the replay refused are kept in the save; the player hears how many.
   if (t.refusedOnRestore) toast(PENDING.testRefusedOnRestore(t.refusedOnRestore), true);
   if (!mine) toast(PENDING.testWatching, true);
@@ -635,7 +637,7 @@ function choose(name: string, hub: string, start: StartKind, look: "m" | "f" = "
   setOnboard({ seen: S.onboard.seen.filter((x) => x !== "arrival") });
   if (g.kind === "test") {
     const c = g.join(name, start, hub, look);
-    if (!c) return toast("That hub can't take a new company.", true);
+    if (!c) return toast("You can't start a company at that hub.", true);
     S.selTruck = g.w.trucksByCompany.get(c.id)?.[0]?.id ?? null;
     // Live pace until the first bid by hand (QA, 2026-11-02: at Day a minute the first round cleared while a stranger
     // read a load). The world still moves at its real rhythm; the first bid sets Day a minute, so the round comes soon.
@@ -686,7 +688,7 @@ function wireHandlers(): void {
   H.openWorld = () => {
     void createMeta(S.platform.db!).then(
       (m) => enterLive(m),
-      () => toast("Couldn't open the world: the store refused the write.", true),
+      () => toast("Couldn't open the world: the database didn't accept the save.", true),
     );
   };
   H.takeover = () => {
@@ -699,9 +701,9 @@ function wireHandlers(): void {
     const lw = S.live!;
     lw.submit({ type: "join", name, hub, look }).then(
       (r) => {
-        toast(`Registering ${name}. Your truck is ready at ${hhmm(r.at)}, in ${realUntil(lw.msUntil(r.at))}.`);
+        toast(`Registering ${name}. Your truck will be ready at ${hhmm(r.at)}, in ${realUntil(lw.msUntil(r.at))}.`);
       },
-      (e: unknown) => toast(`Couldn't join: ${(e as { message?: string })?.message ?? "the store refused it"}`, true),
+      (e: unknown) => toast(`Couldn't join: ${(e as { message?: string })?.message ?? "the database didn't accept it"}`, true),
     );
   };
 }
@@ -890,7 +892,7 @@ async function resync(): Promise<void> {
   if (!lw || rebuilding) return;
   rebuilding = true;
   // A replay for a newly kept cut of the shared checkpoint (live.ts quietRebuild) is no late order: nothing is said.
-  if (!lw.quietRebuild) push(lw, "An order reached this page late. Replaying the world so it matches everyone else's.", "warn");
+  if (!lw.quietRebuild) push(lw, "An order got here late, so the world is replaying to match what everyone else sees.", "warn");
   await lw.rebuild();
   rebuilding = false;
   bumpData();
@@ -1058,7 +1060,7 @@ function loop(now: number): void {
     if (lw?.broken && !brokenShown) {
       brokenShown = true;
       // A page that couldn't read the world's archive (live.ts replayArcs) says so in its own words: a reload may clear it.
-      toast(lw.broken.reload ? PENDING.liveHistoryUnread(lw.broken.reason) : `The live world stopped at ${hhmm(lw.broken.at)}: ${lw.broken.reason}. The owner has to repair the log.`, true);
+      toast(lw.broken.reload ? PENDING.liveHistoryUnread(lw.broken.reason) : `The live world stopped at ${hhmm(lw.broken.at)}: ${lw.broken.reason}. The game's owner has to repair its log.`, true);
     }
   }
   schedule();

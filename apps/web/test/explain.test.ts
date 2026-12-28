@@ -374,7 +374,7 @@ describe("the explain foot answers about its own figure (guidance-ux.md section 
     expect(be.button).toBe(FIGURE_ACT.showLoad);
     expect(figureAct(g.w, c, "guide.cushion", {})).toEqual({ kind: "none", line: FIGURE_ACT.noSpending });
     c.weeklySpend.push(100);
-    expect(figureAct(g.w, c, "guide.cushion", {})).toMatchObject({ kind: "none", line: expect.stringMatching(/^Nothing to fix: [\d.]+ weeks of cushion is healthy\.$/) });
+    expect(figureAct(g.w, c, "guide.cushion", {})).toMatchObject({ kind: "none", line: expect.stringMatching(/^There's nothing to fix\. [\d.]+ weeks of cushion is healthy\.$/) });
     expect(figureAct(g.w, c, "truck.value", {})).toEqual({ kind: "none", line: FIGURE_ACT.value });
     expect(figureAct(g.w, c, "intel.creditBand.other", {})).toEqual({ kind: "none", line: FIGURE_ACT.theirs });
     expect(figureAct(g.w, c, "standing.miles", {})).toBeNull(); // no line of its own: the entry's "what moves it" stands

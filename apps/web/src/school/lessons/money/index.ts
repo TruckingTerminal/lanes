@@ -9,6 +9,6 @@ import { THE_WEEKLY_FEE } from "./the-weekly-fee.js";
 export const MONEY = course({
   id: "money",
   title: "Money",
-  blurb: "What you hold, what you're owed and what's due, and the one weekly bill never to miss.",
+  blurb: "What you have, what you're owed and what's due, and the one weekly bill you never want to miss.",
   lessons: [THE_MONEY_TAB, THE_WEEKLY_FEE, PAYING_THE_FEE, IF_A_FEE_GOES_UNPAID, FILING_YOUR_AUTHORITY],
 });

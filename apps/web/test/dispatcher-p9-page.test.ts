@@ -164,7 +164,7 @@ describe("1: the idle card names the load ready later, with its Book now first",
       // Page batch P12, item 6: leaving it is a bid only if no one has booked it first.
       // Page batch P20, item 6: the named line cut to six lines, with the wait for a Book it and Book now first's verb.
       const wait = readyWait(w, truck, l)?.wait ?? null;
-      expect(line).toContain(`Book it to hold it${wait ? ` (a wait of about ${wait})` : ""}, or leave it: your dispatcher ${bookNowFirstOn(w, c) ? "tries for" : "bids on"} it from the day before.`);
+      expect(line).toContain(`Book it to hold it${wait ? ` (a wait of about ${wait})` : ""}, or leave it and your dispatcher ${bookNowFirstOn(w, c) ? "tries for" : "bids on"} it from the day before.`);
       // Book now first, named as the Next load card names its Book now; any run after it.
       const ways = sitWays(w, c, truck);
       const first = ways[0] as Extract<SitWay, { kind: "book" }>;
@@ -198,10 +198,10 @@ describe("1: the idle card names the load ready later, with its Book now first",
       expect(line).toContain(`is ready ${whenAt(w, high.readyT!)}: profit ${profitSigned(named.row.profitBook)}.`);
     });
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "Thornton, CO", "Baton Rouge, LA", "12", "Tue 06:00", "+2,002", 0, true)).toBe(
-      "Nothing within 188 mi to bid on at 18:00. Thornton, CO → Baton Rouge, LA, 12 mi away, is ready Tue 06:00: profit +2,002. Book it to hold it, or leave it: your dispatcher bids on it then.",
+      "Nothing within 188 mi to bid on at 18:00. Thornton, CO → Baton Rouge, LA, 12 mi away, is ready Tue 06:00: profit +2,002. Book it to hold it, or leave it and your dispatcher bids on it then.",
     );
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "Thornton, CO", "Baton Rouge, LA", "12", "Tue 06:00", "+2,002", 2, true)).toContain(
-      "profit +2,002. 2 more later. Book it to hold it, or leave it: your dispatcher bids on each from its day.",
+      "profit +2,002. 2 more later. Book it to hold it, or leave it and your dispatcher bids on each from the day it's ready.",
     );
   }, 120_000);
 
@@ -220,17 +220,17 @@ describe("1: the idle card names the load ready later, with its Book now first",
       const line = sitFigure(w, truck)!;
       // The producer's amendment: a red Book now is said as that, not as a "profit" beside "your dispatcher bids on it".
       // Page batch P20, item 6: the named line cut to six lines, with the wait for a Book it and Book now first's verb.
-      expect(line).toContain(`is ready ${whenAt(w, readyT)}. Book now would be red by ${profitSigned(named.row.profitBook).slice(1)} on it. Your dispatcher ${bookNowFirstOn(w, c) ? "tries for" : "bids on"} it from the day before.`);
+      expect(line).toContain(`is ready ${whenAt(w, readyT)}. Book now would be ${profitSigned(named.row.profitBook).slice(1)} in the red. Your dispatcher ${bookNowFirstOn(w, c) ? "tries for" : "bids on"} it from the day before.`);
       expect(line).not.toContain("profit −");
       expect(line).not.toContain("Book it now");
       expect(sitWays(w, c, truck).some((x) => x.kind === "book")).toBe(false);
     });
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "A, CO", "B, LA", "12", "Tue 06:00", "−40", 0, false)).toBe(
-      "Nothing within 188 mi to bid on at 18:00. A, CO → B, LA, 12 mi away, is ready Tue 06:00. Book now would be red by 40 on it. Your dispatcher bids on it then.",
+      "Nothing within 188 mi to bid on at 18:00. A, CO → B, LA, 12 mi away, is ready Tue 06:00. Book now would be 40 in the red. Your dispatcher bids on it then.",
     );
     // Not red, and no Book now on offer for another reason: the profit as before.
     expect(PENDING.sitNothingLaterNamed("dry van", "188", "18:00", "A, CO", "B, LA", "12", "Tue 06:00", "+40", 1, false)).toBe(
-      "Nothing within 188 mi to bid on at 18:00. A, CO → B, LA, 12 mi away, is ready Tue 06:00: profit +40. 1 more later. Your dispatcher bids on each from its day.",
+      "Nothing within 188 mi to bid on at 18:00. A, CO → B, LA, 12 mi away, is ready Tue 06:00: profit +40. 1 more later. Your dispatcher bids on each from the day it's ready.",
     );
   }, 120_000);
 
@@ -365,7 +365,7 @@ describe("3: the Next load card says what the lease holds toward the owner's own
       expect(nextHeldLine(w, none.row)).toBeNull();
       expect(textOf(NextLoadCard({ t: truck, x: none }))).not.toContain("held toward your own truck");
     });
-    expect(PENDING.nextCardHeld("877", "30%")).toBe("Of what it pays, 877 (30%) is held toward your own truck. Still yours (see Money).");
+    expect(PENDING.nextCardHeld("877", "30%")).toBe("877 of what it pays (30%) is held toward your own truck. It's still yours (see Money).");
   }, 120_000);
 });
 
@@ -393,7 +393,7 @@ describe("4: \"takes about\" in place of the rate a day", () => {
     // The sort and its heading are as they were.
     expect(src("limitsui.ts")).toContain("perDayFd: row.profitBook / days");
     expect(src("limitsui.ts")).toContain("const byDay = [...cards].sort((a, b) => b.perDayFd - a.perDayFd || a.row.l.id - b.row.l.id);");
-    expect(PENDING.nextPick.best).toBe("Most profit a day");
+    expect(PENDING.nextPick.best).toBe("Most profit per day");
   });
 });
 
@@ -408,29 +408,29 @@ describe("5: the reach line gives the rate", () => {
     await withGame(g, () => {
       expect(truck.status).toBe("idle");
       idle(2);
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 180 mi out for a load, in your dispatcher's rules. Once the truck has had no load for 24 hours, it looks 180 mi farther a day, added by the hour, up to 800 mi.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 180 mi out for a load, in your dispatcher's rules. Once the truck has had no load for 24 hours, it looks 180 mi farther each day, a little every hour, up to 800 mi.");
       idle(25);
       expect(reachLimit(w, c, truck)!.currentMi).toBeCloseTo(187.5, 6);
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 188 mi out for a load: 180 mi in your dispatcher's rules, plus 180 mi a day with no load after the first, added by the hour, up to 800 mi.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 188 mi out for a load. That's the 180 mi in your dispatcher's rules, plus 180 mi for each day with no load after the first, added by the hour, up to 800 mi.");
       idle(24 * 5);
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load: 180 mi in your dispatcher's rules, widened as far as it goes.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 800 mi out for a load. That's the 180 mi in your dispatcher's rules, widened as far as it goes.");
       // The form, the switch-on sheet and the guide's table: the same rule.
-      expect(reachSheetLine(w)).toBe("After a day idle it looks this far again a day, added by the hour: up to 5 times this far, never past 800 mi, and inside your home region. Set 800 mi and it stays at 800.");
-      expect(emptyLine(w, c)).toBe("It sends a truck up to 180 mi empty to a pickup, plus 180 mi a day with no load after the first, added by the hour, up to 800 mi. You can change the 180 in the dispatcher's form.");
+      expect(reachSheetLine(w)).toBe("After a day idle, your dispatcher adds this distance again each day, a little every hour, up to 5 times this distance, never past 800 mi, and only inside your home region. If you set 800 mi, it stays at 800.");
+      expect(emptyLine(w, c)).toBe("It sends a truck up to 180 mi empty to a pickup. Once the truck has gone a day without a load, that grows by 180 mi a day, a little every hour, up to 800 mi. You can change the 180 in the dispatcher's form.");
       const guide = guidePages(w.cfg).map((p) => p.html).join("\n");
-      expect(guide).toContain("Once a truck has had no load for a day, your dispatcher adds your figure again a day, added by the hour, up to 5 times your figure and never past 800 mi.");
+      expect(guide).toContain("Once a truck has had no load for a day, your dispatcher adds your figure again each day, a little every hour, up to 5 times your figure and never past 800 mi.");
       // The figures are read from the rules: half the figure a day.
       withLimits(g, { reach: { ...REACH, perDay: 0.5 } });
       idle(2);
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 180 mi out for a load, in your dispatcher's rules. Once the truck has had no load for 24 hours, it looks 90 mi farther a day, added by the hour, up to 800 mi.");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 180 mi out for a load, in your dispatcher's rules. Once the truck has had no load for 24 hours, it looks 90 mi farther each day, a little every hour, up to 800 mi.");
       idle(48);
-      expect(reachIdleLine(w, c, truck)).toBe("Looking 270 mi out for a load: 180 mi in your dispatcher's rules, plus 90 mi a day with no load after the first, added by the hour, up to 800 mi.");
-      expect(reachSheetLine(w)).toContain("After a day idle it looks half this far again a day, added by the hour:");
-      expect(emptyLine(w, c)).toContain("plus 90 mi a day with no load after the first, added by the hour, up to 800 mi.");
-      expect(guidePages(w.cfg).map((p) => p.html).join("\n")).toContain("your dispatcher adds half your figure again a day, added by the hour, up to 5 times your figure");
+      expect(reachIdleLine(w, c, truck)).toBe("Looking 270 mi out for a load. That's the 180 mi in your dispatcher's rules, plus 90 mi for each day with no load after the first, added by the hour, up to 800 mi.");
+      expect(reachSheetLine(w)).toContain("After a day idle, your dispatcher adds half this distance again each day, a little every hour, up to 5 times this distance");
+      expect(emptyLine(w, c)).toContain("Once the truck has gone a day without a load, that grows by 90 mi a day, a little every hour, up to 800 mi.");
+      expect(guidePages(w.cfg).map((p) => p.html).join("\n")).toContain("your dispatcher adds half your figure again each day, a little every hour, up to 5 times your figure");
     });
     // The truck card's line for a pickup past the owner's miles says the same rule, in words.
-    expect(PENDING.wonPastYoursCard("359", "180", null)).toBe("359 mi empty to this pickup, past your 180 mi: your dispatcher looks farther by the hour after the first day with no load.");
+    expect(PENDING.wonPastYoursCard("359", "180", null)).toBe("It's 359 mi empty to this pickup, past your 180 mi. Your dispatcher looks farther by the hour after a truck's first day with no load.");
   }, 120_000);
 });
 
@@ -496,8 +496,8 @@ describe("7: a profit that rounds to nothing", () => {
     const red = ProfitChip({ p: { profit: -0.6, cash: -0.6, held: 0 } }) as VNode<{ class: string }>;
     expect(red.props.class).toContain("bad");
     expect(textOf(red)).toBe("−1");
-    expect(PENDING.laneUnderBreakEvenZero("2.59", "3.14", "3.14", true)).toBe("Bids here clear near 2.59, under your break-even of 3.14. Book now at 3.14 about covers its costs and your pay: profit 0.");
-    expect(PENDING.laneUnderBreakEvenZero("2.59", "3.14", "3.14", false)).toBe("Bids here clear near 2.59, under your break-even of 3.14. Book now at 3.14 about covers its costs: profit 0.");
+    expect(PENDING.laneUnderBreakEvenZero("2.59", "3.14", "3.14", true)).toBe("Bids here clear near 2.59, under your break-even of 3.14. Book now at 3.14 just about covers its costs and your pay, for a profit of 0.");
+    expect(PENDING.laneUnderBreakEvenZero("2.59", "3.14", "3.14", false)).toBe("Bids here clear near 2.59, under your break-even of 3.14. Book now at 3.14 just about covers its costs, for a profit of 0.");
     // The Next load card and the idle card's Book now read the same "0".
     await withGame(g, () => {
       const x = nextThree(w, c, truck).find((y) => y.row.l.id === l.id)!;

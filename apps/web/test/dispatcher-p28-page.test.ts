@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { applyLevers } from "@lanes/config";
 import { homeOrderOf, hubMiles, resting, type Company, type StandingOrder, type Truck } from "@lanes/engine";
 import { boardRows, cutsDaysOff, daysOffLeft } from "../src/board.js";
+import { ROUND } from "../src/copy.js";
 import { PENDING, fitsSix } from "../src/copy-pending.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { homeRunCardLine, homeRunPlan, insteadLine, nextMoveHome, wouldBidOf, wouldBookOf } from "../src/limitsui.js";
@@ -110,7 +111,7 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
       expect(tap.ask.endsWith(cut)).toBe(true);
       // The producer's amendment: a full stop stands between the question's figures and the days-off line.
       expect(tap.ask).toMatch(/[.?!] Booking /);
-      expect(cut).toMatch(/^Booking .+ → .+ ends your days off now, after 1 day at home with \d days? off left\. Your days out stay at 0 and count again from the end of today\. You miss the 5 days off in a row at home that fully rest you\. Your home rule calls you home again at 21 days out\.$/);
+      expect(cut).toMatch(/^Booking .+ → .+ ends your days off now, after 1 day at home, with \d days? off left\. Your days out stay at 0 and count again from the end of today\. You'll miss the 5 days off in a row at home it takes to rest fully\. Your home rule will send you home again at 21 days out\.$/);
       expect(cut).not.toContain("won't clear");
       expect(tap.go).toBe("Book and go out");
       expect(bookGo(w, truck)).toBe("Book and go out");
@@ -118,7 +119,7 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
       // The hand bid's row: the same account, if it wins.
       const bid = handBidTap(w, row.l, truck, row.l.bookNow, "card");
       expect(bid.ask).toContain("If this bid on ");
-      expect(bid.ask).toContain("wins, your days off end as the truck sets out");
+      expect(bid.ask).toContain("wins, your days off end as the truck heads out");
       expect(bid.go).toBe("Bid and go out");
       // Not on days off: the rows as before.
       const d = w.staff[truck.driverId - 1]!;
@@ -130,7 +131,7 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
       // With the engine's switch off the days off stand: the line says so.
       const cfg = w.cfg;
       w.cfg = applyLevers(cfg, { "labor.homeRun.ownerOutEndsDaysOff": false });
-      expect(cutDaysOffWords(w, truck, row.l, false)).toMatch(/^Booking .+ takes the truck out during your days off\. They still run until .+, so after the load the truck waits them out where it ends\.$/);
+      expect(cutDaysOffWords(w, truck, row.l, false)).toMatch(/^Booking .+ takes the truck out during your days off\. Your days off keep running until .+, so after the load the truck waits out the rest of them wherever it ends up\.$/);
       w.cfg = cfg;
       // The booking: the engine ends the days off as the truck sets out (labor.ts ownerBackOut).
       expect(g.act({ type: "book_load", truckId: truck.id, loadId: row.l.id }).ok).toBe(true);
@@ -141,8 +142,8 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
   }, 120_000);
 
   it("the account's other cases: no day ended at home yet, already at the home rule's days out, no home rule", () => {
-    expect(PENDING.cutDaysOffLine("A → B", false, true, 0, 4, 6, 5, 21, null)).toBe("Booking A → B ends your days off now, before a full day at home with 4 days off left. Your days out stay at 6: no day has ended at home yet. You miss the 5 days off in a row at home that fully rest you. Your home rule calls you home again at 21 days out.");
-    expect(PENDING.cutDaysOffLine("A → B", true, true, 0, null, 21, 5, 21, null)).toContain("You're already at your home rule's 21 days out, so it can order days off again.");
+    expect(PENDING.cutDaysOffLine("A → B", false, true, 0, 4, 6, 5, 21, null)).toBe("Booking A → B ends your days off now, before a full day at home, with 4 days off left. Your days out stay at 6, since no day has ended at home yet. You'll miss the 5 days off in a row at home it takes to rest fully. Your home rule will send you home again at 21 days out.");
+    expect(PENDING.cutDaysOffLine("A → B", true, true, 0, null, 21, 5, 21, null)).toContain("You're already at your home rule's limit of 21 days out, so it can order days off again.");
     expect(PENDING.cutDaysOffLine("A → B", false, true, 5, null, 0, 5, null, null)).toBe("Booking A → B ends your days off now, after 5 days at home. Your days out stay at 0 and count again from the end of today.");
     for (const s of [PENDING.cutDaysOffLine("Fort Lauderdale, FL → Rancho Cucamonga, CA", true, true, 1, 3, 0, 5, 21, null)]) expect(s).not.toContain("\u2014");
   });
@@ -152,7 +153,8 @@ describe("P28 item 1: a hand booking or bid that cuts an owner's days off: one c
     expect(all).not.toContain("withDaysOffWarning");
     expect(all).not.toContain("cutDaysOffItem");
     expect(src("ui", "panels", "Board.tsx")).toContain('<TwoTap key="book" t={truck} x={nextBookTap(w, r, truck, "sheet")} go={() => void book()}>');
-    expect(src("ui", "panels", "Loads.tsx")).toContain('go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, "Booked. The truck is on its way")}>');
+    expect(src("ui", "panels", "Loads.tsx")).toContain('go={() => act({ type: "book_load", truckId: truck.id, loadId: l.id }, ROUND.toastBooked)}>');
+    expect(ROUND.toastBooked).toMatch(/\.$/);
     expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={nextBookTap(w, x.row, t)} go={book}>");
     expect(src("sitsui.ts")).toContain("if (x.kind === \"book\") return { ask: bookAsk(w, { ...x.row, profitBook: x.profitFd }, t), go: bookGo(w, t) };");
   });
@@ -202,7 +204,7 @@ describe("P28 item 2: a truck back out from days off reads as a working truck", 
         expect(daysOffClockWords(w, c, truck), when).toBeNull();
         expect(homeMarketLine(w, c, truck), when).toBeNull();
         expect(homeRunCardLine(w, c, truck), when).toBeNull();
-        expect(insteadLine(w, c, truck), when).not.toMatch(/on days off|days off are ordered/);
+        expect(insteadLine(w, c, truck), when).not.toMatch(/on days off|days off are ordered|days off already ordered/);
         expect(wouldBidOf(w, c, truck)?.skip ?? null, when).not.toBe("daysOff");
       };
       read("at the booking");
@@ -290,14 +292,14 @@ describe("P28 item 4: days off ordered and no load", () => {
       // Every hour of the run: never "bids at … only if it has not arrived"; where the round reads it, homeNone.
       for (let h = 0; h < 24 * 3 && truck.status === "repositioning"; h++) {
         const line = insteadLine(w, c, truck);
-        expect(line).not.toContain("only if it has not arrived");
-        expect(line).toContain("Your dispatcher places no bid for this truck until they end.");
+        expect(line).not.toContain("only if the truck isn't home by then");
+        expect(line).toContain("Your dispatcher won't bid for this truck until the days off end.");
         const ans = wouldBidOf(w, c, truck);
         if (ans && ans.skip !== "notFree") expect(ans.skip).toBe("homeNone");
         g.stepHour();
       }
     });
-    expect(PENDING.insteadHomeDeliveryEnds(5)).toBe("Leave it: days off are ordered and this load ends at home, so the 5 days off start when it delivers, unless a load is booked ahead first. Your dispatcher places no bid for this truck until they end.");
+    expect(PENDING.insteadHomeDeliveryEnds(5)).toBe("If you leave it, the 5 days off already ordered start when this load delivers at home, unless a load is booked ahead first. Your dispatcher won't bid for this truck until the days off end.");
   }, 120_000);
 });
 

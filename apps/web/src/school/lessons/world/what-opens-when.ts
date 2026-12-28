@@ -14,17 +14,17 @@ export const WHAT_OPENS_WHEN = lesson({
   id: "what-opens-when",
   course: "world",
   title: "What opens when",
-  aim: "Know which screens open as your company grows and which open on the world's calendar, and read a dim tile.",
+  aim: "Know which screens open as your company grows and which open on the world's calendar, and what a dim tile tells you.",
   minutes: 4,
   wiki: "the-unlock-ladder",
   steps: [
-    say("LANES doesn't put everything in front of you on day one. Some screens open when your own company gets there; some open on the world's calendar, the same day for everyone. None of it is a prize to earn. It's the order a trucking company meets things in. Nobody needs a warehouse in week one.", { mood: "wave" }),
-    show(["more.tileShut", "more.soon"], "A dim tile on More isn't open yet. Press it and its card says what the screen will be, a line from me, and when it opens: a date, or the step that opens it. Until your first load is booked or bid on, only Truck and Loads are open, so More starts mostly dim.", {
+    say("LANES doesn't put everything in front of you on day one. Some screens open when your own company gets there. Others open on the world's calendar, the same day for everyone. None of it is a prize to earn. It's the order a trucking company needs things in. Nobody needs a warehouse in week one.", { mood: "wave" }),
+    show(["more.tileShut", "more.soon"], "A dim tile on More isn't open yet. Press it, and its card says what the screen will be, gives you a line from me, and says when it opens: a date, or the step that opens it. Until you book or bid on your first load, only Truck and Loads are open, so More starts out mostly dim.", {
       open: go.more(),
-      notHere: "This would be a dim tile on More. Either every screen is open to you already, or More itself waits for your first load, booked or bid on. Book one and take this step again.",
+      notHere: "This would be a dim tile on More. Either every screen is already open to you, or More itself is waiting for you to book or bid on your first load. Do that, then take this step again.",
       mood: "point",
     }),
-    say((x) => `Some screens open on what you've done. Staff at your second truck, or as soon as a truck has no driver. Rates at your first delivery. The Dealer and Finance when your first truck is within reach. Economy at the first monthly report, on day ${x.cfg.time.daysPerMonth}. Standing at your first on-time delivery straight for a shipper.`, {
+    say((x) => `Some screens open because of what you've done. Staff opens with your second truck, or once a truck has no driver. Rates opens with your first delivery. The Dealer and Finance open when your first truck is within reach. Economy opens with the first monthly report, on day ${x.cfg.time.daysPerMonth}. Standing opens with your first on-time delivery direct for a shipper.`, {
       picture: worked(
         [
           { label: "Staff", value: "A second truck", tone: "plain" },
@@ -39,8 +39,8 @@ export const WHAT_OPENS_WHEN = lesson({
     say(
       (x) =>
         ladderOn(x)
-          ? `Two bigger systems open on the world's calendar, counted from its first day. Businesses (yards, shops, truck stops, warehouses) on day ${bizDay(x)}.${x.cfg.brokerage.enabled ? ` A brokerage of your own on day ${brkDay(x)}.` : ""} Every company sees them open the same day, however long it has played, and once open they stay open.`
-          : "In this world nothing waits for a calendar: businesses, yards and brokerages are open from the first day. Only your own company's steps open the rest.",
+          ? `Two bigger systems open on the world's calendar, counted from its first day. Businesses (yards, shops, truck stops, warehouses) open on day ${bizDay(x)}.${x.cfg.brokerage.enabled ? ` Owning a brokerage opens on day ${brkDay(x)}.` : ""} Every company sees them open the same day, no matter how long it's played, and once they're open, they stay open.`
+          : "In this world, nothing waits for the calendar. Businesses, yards and brokerages are open from the first day. The rest opens as your own company gets there.",
       {
         picture: timeline(
           [
@@ -52,19 +52,19 @@ export const WHAT_OPENS_WHEN = lesson({
         ),
       },
     ),
-    show("more.tile.business", "Business, open: yards, shops, truck stops and warehouses you can own. The first good sites go to those with the cash on the day, so it's worth saving toward it.", {
+    show("more.tile.business", "This is Business, now open: yards, shops, truck stops and warehouses you can own. The first good sites go to the companies with the cash that day, so it's worth saving up.", {
       open: go.more(),
-      notHere: (x) => (ladderOn(x) ? `Business is a tile on More, dim until day ${bizDay(x)} of the world, the same day for everyone. More itself opens once your first load is booked or bid on. Until then, it's a fine thing to save toward.` : "Business would be a tile on More. It isn't drawn for you yet: More waits for your first load, booked or bid on."),
+      notHere: (x) => (ladderOn(x) ? `Business is a tile on More that stays dim until day ${bizDay(x)} of the world, the same day for everyone. More itself opens once you book or bid on your first load. Until then, it's a good thing to save up for.` : "Business would be a tile on More. You don't see it yet because More is waiting for you to book or bid on your first load."),
     }),
-    show("more.tile.brokerage", "Brokerage, open: a second company of yours that posts freight for other carriers to haul. It needs an active carrier behind it, and its card says what else.", {
+    show("more.tile.brokerage", "This is Brokerage, now open: a second company you own that posts freight for other carriers to haul. It needs an active carrier behind it, and its card says what else it takes.", {
       open: go.more(),
-      notHere: (x) => (ladderOn(x) ? `Brokerage is a tile on More, dim until day ${brkDay(x)} of the world. Press it and its card says what it will be and what it asks of you. More itself opens once your first load is booked or bid on.` : "Brokerage would be a tile on More. It isn't drawn for you yet: More waits for your first load, booked or bid on."),
+      notHere: (x) => (ladderOn(x) ? `Brokerage is a tile on More that stays dim until day ${brkDay(x)} of the world. Press it, and its card says what it will be and what it takes. More itself opens once you book or bid on your first load.` : "Brokerage would be a tile on More. You don't see it yet because More is waiting for you to book or bid on your first load."),
     }),
     ask((x) => `It's day ${Math.max(1, bizDay(x) - 10)} and the Business tile is dim. What opens it?`, [
-      right((x) => `Day ${bizDay(x)} arriving, for everyone at once.`, "Right. Calendar layers open on their day, whatever your size or your bank balance. Keep hauling and save toward it."),
-      wrong("Earning enough money.", "Money buys a yard once it's open, but it doesn't open the screen. The date does, the same for everyone."),
+      right((x) => `Day ${bizDay(x)}. It opens for everyone at once.`, "Right. Screens on the calendar open on their day, whatever your size or your bank balance. Keep hauling and save up for it."),
+      wrong("Earning enough money.", "Money buys you a yard once the screen is open, but it doesn't open the screen. The date does, the same for everyone."),
       wrong("Delivering more loads.", "That's how Rates and Standing open. Business waits for its day on the world's calendar."),
     ]),
-    say("That's the ladder. Read the dim tiles: each tells you what's coming and when, in a line. One tile, the Back Lot, comes in a later season.", { mood: "laugh" }),
+    say("That's the ladder. Read the dim tiles: each one tells you in a line what's coming and when. One tile, the Back Lot, comes in a later season.", { mood: "laugh" }),
   ],
 });

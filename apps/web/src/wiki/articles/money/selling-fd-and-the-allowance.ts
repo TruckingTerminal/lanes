@@ -23,11 +23,11 @@ export default (cfg: EconomyConfig) => {
   if (!a.enabled || !k.enabled)
     return article({
       ...head,
-      summary: "An allowance that ties FD sold to miles hauled, and the haulers' pot it feeds, both switched off in this world.",
+      summary: "The allowance ties how much FD a company can sell to the miles it hauls, and it feeds the haulers' pot, but both are switched off in this world.",
       body: [
-        p(`This world has the allowance on ${term("fd")} sold switched off. Loaded miles earn no allowance here, no sale is charged for going beyond one, and there is no haulers' pot.`),
-        p(`Where it's on, a company may sell at the exchange's normal fee only as much FD as its loaded miles have earned it, and most of what's charged beyond that is paid out to the carriers still hauling.`),
-        p(`How FD is sold in this world is in ${link("the-token")}.`),
+        p(`The allowance on ${term("fd")} sold is switched off in this world. Loaded miles don't earn an allowance here, no sale is charged for going over one, and there's no haulers' pot.`),
+        p(`In a world where it's on, a company can sell only as much FD at the exchange's normal fee as its loaded miles have earned it. Anything beyond that is charged much more, and most of the charge is paid out to the carriers that are still hauling.`),
+        p(`To see how selling FD works in this world, read ${link("the-token")}.`),
       ],
     });
   const normal = ex.sellFeePct;
@@ -54,32 +54,32 @@ export default (cfg: EconomyConfig) => {
   const rate = potRate(cfg, potFd, potMiles);
   return article({
     ...head,
-    summary: "How loaded miles earn a company the right to sell FD at the normal fee, what a sale beyond that is charged, and the haulers' pot the charge feeds.",
+    summary: "How loaded miles earn a company the right to sell FD at the normal fee, what a sale beyond that costs, and how the haulers' pot pays that charge back to carriers.",
     body: [
-      p(`After the token's launch, a company can sell ${term("fd")} on the game's own exchange. How much it may sell at the normal fee depends on one thing: the freight it has hauled. That amount is its ${term("selling-allowance", "allowance")}. Selling more is possible, and very expensive, and most of the extra charge is paid out to the carriers who are still hauling.`),
-      p(`Nothing sells before the launch, which comes at the end of the world's year ${num(year)}. If you've just started, all you need from this page is that your miles already count for something.`),
+      p(`After the token's launch, a company can sell ${term("fd")} on the game's own exchange. How much it can sell at the normal fee depends on one thing: the freight it has hauled. That amount is its ${term("selling-allowance", "allowance")}. You can sell more than that, but it's very expensive. Most of the extra charge goes to the carriers that are still hauling.`),
+      p(`Nobody can sell FD before the launch, which comes at the end of the world's year ${num(year)}. If you've just started, here's all you need to know from this page: the miles you haul now already count for something.`),
       fromZero(
         [
-          p(`Picture a farmers' market where every stall may sell what it grew. Bring your own harvest and you pay the ordinary stall fee. Turn up with a truckload you didn't grow and you may still sell it, but the fee takes nearly all of it, and the takings go to the people who did the growing.`),
+          p(`Picture a farmers' market where every stall can sell what it grew. If you bring your own harvest, you pay the ordinary stall fee. If you show up with a truckload you didn't grow, you can still sell it, but the fee takes almost all of it, and most of that money goes to the people who did the growing.`),
         ],
         "Sell what you grew",
       ),
 
       h2("How miles earn it", "how-miles-earn-it"),
-      p(`Each load your own company's trucks deliver adds to the allowance by its loaded miles: the miles with freight aboard. The leased truck you started with counts as yours. Empty miles add nothing, and neither does a load that spoiled.`),
-      p(`How much a mile adds depends on your ${term("haul-odometer")}, which counts the loaded miles your company has delivered, each load's divided by the trucks you had in service then. A fleet climbs at the pace of its average truck, so a big one gets there no sooner than a small one that works as hard. The rate climbs with it, from nothing to the full ${fdMile(a.perMile)} FD a mile at ${mi(ramp)}:`),
+      p(`Each load your own company's trucks deliver adds to your allowance, based on its loaded miles. Those are the miles you drive with freight on board. The leased truck you started with counts as yours. Empty miles don't add anything, and neither does a load that spoiled.`),
+      p(`How much a mile adds depends on your ${term("haul-odometer")}. It counts the loaded miles your company has delivered, and it divides each load's miles by the number of trucks you had in service at the time. That means it climbs at the pace of your average truck, so a big fleet doesn't get there any sooner than a small one that works just as hard. As the odometer climbs, the rate climbs with it, from nothing to the full ${fdMile(a.perMile)} FD a mile at ${mi(ramp)}:`),
       bars(
         points.map((x) => ({ label: `${num(x)} mi`, value: allowancePerMileAt(cfg, x) })),
-        { unit: (x) => `${fdMile(x)} FD`, max: a.perMile, caption: "What a loaded mile adds to the allowance, by haul odometer, once the token trades." },
+        { unit: (x) => `${fdMile(x)} FD`, max: a.perMile, caption: "What each loaded mile adds to your allowance after the launch, by your haul odometer." },
       ),
-      p(`A sale inside the allowance takes it down by what you sold. The next delivery starts filling it again. It doesn't run out with time.`),
+      p(`When you sell within your allowance, it goes down by the amount you sold. Your next delivery starts filling it again. It never expires.`),
       h3("Before the launch", "before-the-launch"),
       a.beforeLaunch > 0
-        ? p(`A mile delivered before the launch adds ${pct(a.beforeLaunch)} of what it would add after it. It counts in full on the haul odometer.`)
-        : p(`Miles delivered before the launch add nothing to the allowance itself. They do turn the haul odometer, in full. So a company that has hauled through the beta starts the launch with an empty allowance and a better rate for filling it.`),
+        ? p(`A mile you deliver before the launch adds ${pct(a.beforeLaunch)} of what it would add afterward. It counts in full on the haul odometer.`)
+        : p(`Miles you deliver before the launch don't add to the allowance itself, but they do count in full on your haul odometer. So if you've hauled through the beta, you start the launch with an empty allowance and a better rate for filling it.`),
       h3("The filing comes first", "the-filing-comes-first"),
-      p(`Selling waits for a filed authority (${link("the-weekly-fee-and-authority-fee", undefined, "the-authority-fee")}). Miles delivered after the launch and before you file aren't lost: what they earn is set aside, and all of it counts the day you file.${k.launchEndsBetaPaid ? " A filing paid in FD before the launch ended there, so everyone who paid that way files again." : ""}`),
-      p(`A brokerage has no trucks and no allowance of its own. It sells on its carrier's, and its sales take that one down.`),
+      p(`You can't sell until you've filed your authority (${link("the-weekly-fee-and-authority-fee", undefined, "the-authority-fee")}). You don't lose the miles you deliver between the launch and the day you file. What they earn is set aside, and all of it counts the day you file.${k.launchEndsBetaPaid ? " If you filed before the launch and paid in FD, that filing ended at the launch, so you'll need to file again." : ""}`),
+      p(`A brokerage doesn't have trucks, so it doesn't earn an allowance. It uses its carrier's allowance, and whatever the brokerage sells comes off it.`),
 
       h2("What a sale is charged", "what-a-sale-is-charged"),
       flow(
@@ -88,69 +88,69 @@ export default (cfg: EconomyConfig) => {
           { label: "Inside the allowance", sub: "the exchange's normal fee", tone: "good" },
           { label: "Beyond it", sub: `${pct(top)}`, tone: "bad" },
         ],
-        { caption: "One sale, two rates: the allowance is used first." },
+        { caption: "One sale can have two rates. Your allowance is used up first." },
       ),
       list([
-        `<b>Inside:</b> the exchange's normal fee. It starts at ${pct(normal)} and rises with the size of the sale and with how often you sell, to ${pct(ex.sellFeeMax)} at most.${meetsLaunchFee ? ` For the first ${days(ex.launchFee.days)} after the launch the exchange has a launch fee, which starts at ${pct(ex.launchFee.startPct)} and falls a little each day, and no sale pays less than it.` : ""} The normal fee is burned.`,
-        `<b>Beyond:</b> ${pct(top)}. The part that a normal fee would have been is burned, and the rest goes to the haulers' pot.`,
+        `<b>Inside:</b> the exchange's normal fee. It starts at ${pct(normal)} and goes up with the size of the sale and with how often you sell, to ${pct(ex.sellFeeMax)} at most.${meetsLaunchFee ? ` For the first ${days(ex.launchFee.days)} after the launch, the exchange has a launch fee. It starts at ${pct(ex.launchFee.startPct)} and drops a little each day, and no sale pays less than that.` : ""} The normal fee is burned, which means it's gone from the game for good.`,
+        `<b>Beyond:</b> ${pct(top)}. The part you'd have paid as a normal fee is burned, and the rest goes to the haulers' pot.`,
       ]),
-      p(`FD you bought is treated the same as FD you earned: selling it uses the allowance too. ${bridge.enabled ? `A sale doesn't clear at once: one asked for on launch day waits ${days(wait.start)}, and the wait shrinks to ${days(wait.end)} over the ${days(wait.overDays)} after. ` : ""}The rates are read on the day a sale clears, not on the day you ask for it.`),
+      p(`FD you bought is treated the same as FD you earned, so selling it uses up your allowance too. ${bridge.enabled ? `A sale doesn't go through right away. If you ask for one on launch day, it waits ${days(wait.start)}, and the wait shrinks to ${days(wait.end)} over the ${days(wait.overDays)} after that. ` : ""}You pay the rates of the day the sale goes through, not the day you ask for it.`),
       example({
         title: `Selling ${fd(sale)} with ${fd(cleared)} of allowance`,
         lines: [
           { say: `${fd(cleared)} inside, at the normal ${pct(normal)}`, fig: fd(inside) },
           { say: `${fd(sale - cleared)} beyond, at ${pct(top)}`, fig: fd(beyond), op: "+" },
         ],
-        result: { say: `The fee. ${fd(sale - fee)} reaches the market`, fig: fd(fee), op: "=" },
-        note: `Of that fee ${fd(inside + beyondNormal)} is burned and ${fd(beyond - beyondNormal)} goes to the haulers' pot. Stopping at ${fd(cleared)} would have put ${fd(cleared - inside)} on the market: the last ${fd(sale - cleared)} added ${fd(sale - fee - (cleared - inside))}. The example leaves out what size and frequency add to the normal fee.`,
+        result: { say: `The fee. That leaves ${fd(sale - fee)} to go on the market`, fig: fd(fee), op: "=" },
+        note: `Of that fee, ${fd(inside + beyondNormal)} is burned and ${fd(beyond - beyondNormal)} goes to the haulers' pot. If you'd stopped at ${fd(cleared)}, you'd have put ${fd(cleared - inside)} on the market, so the last ${fd(sale - cleared)} only added ${fd(sale - fee - (cleared - inside))}. This example leaves out what the size of the sale and how often you sell add to the normal fee.`,
       }),
       h3("The cash-out fee", "the-cash-out-fee"),
       cash > 0
-        ? p(`A cash-out also pays ${pct(cash / 100, 1)} of the dollars it brings, to the studio.`)
-        : p(`There is none today: the game's setting for a share of a cash-out's dollars stands at ${num(cash)}%. The charges above are the whole of it.`),
+        ? p(`When you cash out, you also pay ${pct(cash / 100, 1)} of the dollars you get to the studio.`)
+        : p(`Right now there isn't one. The game has a setting that takes a share of the dollars from a cash-out, and it's set to ${num(cash)}%. The charges above are all you pay.`),
 
       h2("The haulers' pot", "the-haulers-pot"),
-      p(`The ${term("haulers-pot", "haulers' pot")} collects FD from two places: the charge on FD sold beyond an allowance, and part of what companies closed for unpaid fees forfeit (${link("when-a-fee-goes-unpaid", undefined, "what-is-forfeited")}). It pays it out to carriers for loaded miles.`),
+      p(`The ${term("haulers-pot", "haulers' pot")} collects FD from two places: the charge on FD sold beyond an allowance, and part of what companies lose when they're closed for unpaid fees (${link("when-a-fee-goes-unpaid", undefined, "what-is-forfeited")}). It pays that FD out to carriers for the loaded miles they haul.`),
       table(
         ["Question", "Answer"],
         [
-          [`Who is paid?`, `Every person's carrier that's paid up, whether or not it has filed its authority.`],
-          [`For what?`, `Each loaded mile delivered by its own trucks, paid with the delivery. A spoiled load isn't counted.`],
-          [`At what rate?`, `One rate for everyone, in FD a mile, set every ${days(a.payEveryDays)}: what the pot holds, shared over the loaded miles paid-up carriers delivered in the ${days(a.payEveryDays)} just ended. It pays through the next ${days(a.payEveryDays)}, and never more than the pot holds.`],
-          [`Who is left out?`, `A company with a fee unpaid, one that's closed or being wound up, one whose authority is revoked, and brokerages, which haul nothing.${cfg.population.humansOnly?.enabled === true ? " Stand-ins aren't paid either, and their miles don't count in the sum." : ""}`],
+          [`Who is paid?`, `Every carrier that's run by a person and has its fees paid up, whether or not it has filed its authority.`],
+          [`For what?`, `Each loaded mile its own trucks deliver. The money comes with the delivery. A spoiled load doesn't count.`],
+          [`At what rate?`, `Everyone gets the same rate, in FD a mile, and it's set every ${days(a.payEveryDays)}. The game takes what's in the pot and divides it by the loaded miles that paid-up carriers delivered in the ${days(a.payEveryDays)} that just ended. That rate applies for the next ${days(a.payEveryDays)}. The pot never pays out more than it holds.`],
+          [`Who is left out?`, `Any company that has a fee unpaid, that's closed or being wound up, or whose authority is revoked. Brokerages are left out too, because they don't haul.${cfg.population.humansOnly?.enabled === true ? " Stand-ins aren't paid either, and their miles don't count in the math." : ""}`],
         ],
       ),
       example({
         title: "One turn of the pot, with made-up figures",
         lines: [
-          { say: `In the pot as the period ends`, fig: fd(potFd) },
-          { say: `Loaded miles paid-up carriers delivered in it`, fig: num(potMiles), op: "÷" },
+          { say: `In the pot when the period ends`, fig: fd(potFd) },
+          { say: `Loaded miles that paid-up carriers delivered in that period`, fig: num(potMiles), op: "÷" },
         ],
-        result: { say: `The rate for the next ${days(a.payEveryDays)}`, fig: `${fdMile(rate)} FD a mile`, op: "=" },
-        note: `A load of ${mi(load)} would then draw ${fd(rate * load, 2)} on top of its own pay. The pot is only as big as what has been paid into it. It can be empty, and then the rate is nothing.`,
+        result: { say: `The rate for the next ${days(a.payEveryDays)}`, fig: `${fdMile(rate)} FD per mile`, op: "=" },
+        note: `At that rate, a ${mi(load)} load would get you ${fd(rate * load, 2)} on top of its own pay. The pot is only as big as what has been paid into it. It can be empty, and then the rate is zero.`,
       }),
-      p(`Before the launch the only thing that can fill the pot is a closed company's forfeit. Whatever it holds on launch day becomes FD you can spend in the game but not sell, and is paid out as that.`),
+      p(`Before the launch, the only thing that can fill the pot is what a closed company loses. On launch day, whatever is in the pot becomes FD you can spend in the game but can't sell, and that's how it's paid out.`),
 
       h2("Where it is in the game"),
       inLanes({ screen: "Money tab", control: "FD exchange" }, [
-        p(`Until the launch the card counts down the days, with a line on filing your authority. After it, <b>${SALE.allowRow}</b> shows how much you may sell at the normal fee, <b>${SALE.heldRow}</b> what's set aside until you file, and <b>${SALE.howFold}</b> your rate a mile and your haul odometer. Type an amount and the quote splits it into the part inside and the part beyond before you press anything. If some is beyond, a button offers the sale that fits.`),
+        p(`Until the launch, the card counts down the days and has a line about filing your authority. After the launch, <b>${SALE.allowRow}</b> shows how much you can sell at the normal fee, <b>${SALE.heldRow}</b> shows what's set aside until you file, and <b>${SALE.howFold}</b> shows your rate a mile and your haul odometer. When you type an amount, the quote shows how much of it is inside your allowance and how much is beyond it before you press anything. If some of it is beyond, a button offers the sale that fits.`),
       ]),
-      inLanes({ screen: "Money tab", control: SALE.potTitle }, [p(`<b>${SALE.potRowIn}</b>, <b>${SALE.potRowRate}</b>, and what you've drawn this period and in all.`)]),
-      inLanes({ screen: "Money tab", control: `${FEES.cardTitle} › ${FEES.seeFees} › ${SALE.fileTitle}` }, [p(`The filing, with today's price on its button.`)]),
-      julia(`People ask me for the trick to the allowance. It's freight. You put some on a truck and take it somewhere. I realise that's a disappointing answer.`),
+      inLanes({ screen: "Money tab", control: SALE.potTitle }, [p(`<b>${SALE.potRowIn}</b>, <b>${SALE.potRowRate}</b>, and what it has paid you this period and in total.`)]),
+      inLanes({ screen: "Money tab", control: `${FEES.cardTitle} › ${FEES.seeFees} › ${SALE.fileTitle}` }, [p(`This is where you file, with today's price on the button.`)]),
+      julia(`People ask me what the trick to the allowance is. It's freight. You put some on a truck and take it somewhere. I realize that's a disappointing answer.`),
 
       h2("What it means for your decisions"),
       list([
-        `<b>Loaded miles are the only way to fill it.</b> Not cash, not trucks standing in a yard, not time.`,
-        `<b>Read the quote's split.</b> If any of the sale is beyond the allowance, sell the part that fits and let the rest wait for more miles.`,
-        `<b>Growing doesn't speed the odometer up.</b> A truck that sits lowers the pace for the others. The allowance itself does fill faster with more trucks, since every loaded mile adds to it.`,
-        `<b>Stay paid up.</b> A stopped company sells nothing and draws nothing from the pot.`,
+        `<b>Loaded miles are the only way to fill it.</b> Cash won't do it, and neither will time or trucks sitting in a yard.`,
+        `<b>Look at how the quote splits your sale.</b> If any of it is beyond your allowance, sell the part that fits and let the rest wait until you've hauled more miles.`,
+        `<b>Growing doesn't speed up the odometer.</b> A truck that sits slows the pace for all the others. The allowance itself does fill faster with more trucks, because every loaded mile adds to it.`,
+        `<b>Keep your fees paid up.</b> A stopped company can't sell and doesn't get anything from the pot.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Thinking FD you bought sells free of it.`,
-        `Taking the pot's rate for a fixed bonus. It's reset every ${days(a.payEveryDays)}.`,
-        `Counting all your miles. Only the ones with freight aboard are loaded miles.`,
+        `Thinking the allowance doesn't apply to FD you bought.`,
+        `Treating the pot's rate as a fixed bonus. It's reset every ${days(a.payEveryDays)}.`,
+        `Counting all your miles. Only miles with freight on board are loaded miles.`,
       ]),
       h2("Read next"),
       list([

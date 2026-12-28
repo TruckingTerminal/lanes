@@ -33,7 +33,7 @@ describe("the release Confirm under claims in full (QA's 0.25.2 replay)", () => 
     expect(card.costFd).toBe(503);
     expect(shortOf(card, 91)).toBe(0);
     expect(card.intoDebt!("412")).toBe(FIXES.releaseIntoDebt("412"));
-    expect(FIXES.releaseIntoDebt("412")).toBe("This puts the company 412 FD into debt: the claim is paid in full, like any bill.");
+    expect(FIXES.releaseIntoDebt("412")).toBe("This puts the company 412 FD into debt, because the claim is paid in full, like any bill.");
     expect(releaseCostFd(w, c, 503)).toBe(503);
   }, 120_000);
 

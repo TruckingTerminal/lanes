@@ -16,6 +16,6 @@ import { WINDOWS_AND_CLAIMS } from "./windows-and-claims.js";
 export const MARKET = course({
   id: "market",
   title: "The market",
-  blurb: "How bids clear, what a load really costs you, when to wait or take, and the shippers, seasons and docks behind every load.",
+  blurb: "How bids clear, what a load really costs you, when to wait and when to take one, and the shippers, seasons and docks behind every load.",
   lessons: [THE_ROUND, BREAK_EVEN, BOOK_OR_BID, RELOAD_ODDS, THE_WAY_OUT, SEASONS_AND_CYCLES, RATES_AND_THE_LENS, WINDOWS_AND_CLAIMS, DOCKS, BROKERS_AND_VETTING, CONTRACTS, STANDING],
 });

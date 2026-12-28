@@ -236,7 +236,7 @@ describe("the lens and the truck in view", () => {
     expect(r).toContain("<TwoTap t={t} x={{ ...runTap(w,");
     // The pay a day in the figures' font, where a 5 can't read as an S; the bands said once in plain words.
     expect(page).toContain(".mktbig { margin: 2px 0 0; font: 700 22px/1.15 var(--font-mono);");
-    expect(r).toContain("hotIs: (q: number) => `Hot: the best ${q} cities for a day's pay now.`");
+    expect(r).toContain("hotIs: (q: number) => `Hot: the best ${q} cities for a day's pay right now.`");
     expect(r).toContain('act({ type: "reposition_truck", truckId: t.id, hubId: w.net.hubs[hub]!.id }, TRUCK.sentEmpty, "truck:sendEmpty")');
     expect(page).toContain(".deck .lenskey { right: calc(var(--deck-side) + 4px);");
   });

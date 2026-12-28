@@ -264,7 +264,7 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
     d.drivenMinToday = was.driven;
     // Page batch P28, item 1: the days-off line is the confirm row's (sitsui.ts cutDaysOffWords), with the days left as the
     // truck's card counts them.
-    expect(PENDING.cutDaysOffLine("A → B", false, true, 4, 1, 0, 5, 21, null)).toContain("after 4 days at home with 1 day off left");
+    expect(PENDING.cutDaysOffLine("A → B", false, true, 4, 1, 0, 5, 21, null)).toContain("after 4 days at home, with 1 day off left");
     expect(src("sitsui.ts")).toContain("daysOffLeft(w, t), d.awayDays");
   }, 120_000);
 });

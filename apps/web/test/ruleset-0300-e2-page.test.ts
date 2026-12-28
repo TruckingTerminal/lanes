@@ -101,7 +101,7 @@ describe("the buy sheet", () => {
     v.t += 84 * DAY;
     expect(applyAction(v, d.id, { type: "scrap_truck", truckId: t.id }).ok).toBe(true);
     const plan = buyPlan(v, d, RIG, false, NEW_TRUCK, newPartsFor(v, d, rig, RIG));
-    expect(taxLines(v, plan, "Sales tax")![1]).toEqual(["New equipment tax", `2,100 FD: none on the tractor, as you scrapped a truck on ${shortDate(84)}`]);
+    expect(taxLines(v, plan, "Sales tax")![1]).toEqual(["New equipment tax", `2,100 FD: none on the tractor, because you scrapped a truck on ${shortDate(84)}`]);
     const alone = buyPlan(v, d, 140_000, false, NEW_TRUCK, newPartsFor(v, d, { ...rig, tractorOnly: true }, 140_000));
     expect(taxLines(v, alone, "Sales tax")![1]).toEqual(["New equipment tax", `0 FD: you scrapped a truck on ${shortDate(84)}`]);
   });
@@ -153,7 +153,7 @@ describe("scrapping says what it earns", () => {
     const c = company(w, "Scrap");
     const t = addTruck(w, c, "owned", "workhorse", "van");
     w.t += 30 * DAY;
-    expect(scrapLines(w, t, 1).does).toContain(`Scrapped on ${shortDate(84)} or later, it would let your next new tractor skip the 5% tax.`);
+    expect(scrapLines(w, t, 1).does).toContain(`If you scrap it on ${shortDate(84)} or later, your next new tractor can skip the 5% tax.`);
     w.t += 60 * DAY;
     expect(scrapLines(w, t, 1).does).toContain(`Your next new tractor skips the 5% tax if you buy it by ${shortDate(90 + 84)}.`);
     const tr = w.trailers[t.trailerId - 1]!;
@@ -185,12 +185,12 @@ describe("the books and the guide", () => {
     const html = (cfg: EconomyConfig) => guidePages(cfg).map((p) => p.html).join("\n");
     const on = html(ON);
     expect(on).toContain("<b>New equipment tax</b> of 5% is added to every new tractor and new trailer, on top of the sales tax. Used ones don't pay it.");
-    expect(on).toContain("Your first new truck, with its trailer, is free of it.");
-    expect(on).toContain("Scrap a tractor or trailer you've had 84 days or more, and the next new one you buy within 84 days is free of it too.");
-    expect(html(applyLevers(ON, { "costs.newEquipmentTax.pct": 0.1, "costs.newEquipmentTax.scrapCredit.heldDays": 56 }))).toContain("you've had 56 days or more");
+    expect(on).toContain("You don't pay it on your first new truck or the trailer that comes with it.");
+    expect(on).toContain("If you scrap a tractor or trailer you've had for 84 days or more, you don't pay it on the next new one you buy within 84 days either.");
+    expect(html(applyLevers(ON, { "costs.newEquipmentTax.pct": 0.1, "costs.newEquipmentTax.scrapCredit.heldDays": 56 }))).toContain("you've had for 56 days or more");
     expect(html(applyLevers(ON, { "costs.newEquipmentTax.pct": 0.1 }))).toContain("<b>New equipment tax</b> of 10%");
-    expect(html(BARE)).not.toContain("Your first new truck, with its trailer");
-    expect(on).toContain("On a purchase loan it goes into the loan with the price; the sales tax is still cash.");
+    expect(html(BARE)).not.toContain("on your first new truck or the trailer");
+    expect(on).toContain("With a purchase loan, it goes into the loan along with the price. You still pay the sales tax in cash.");
     expect(html(applyLevers(ON, { "costs.newEquipmentTax.financed": false }))).not.toContain("it goes into the loan");
     expect(html(OFF)).not.toContain("New equipment tax");
   });

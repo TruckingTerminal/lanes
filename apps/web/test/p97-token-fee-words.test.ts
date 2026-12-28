@@ -103,9 +103,9 @@ describe("the Guide's token page: the airdrop", () => {
       expect(a.logbook!.deadlineDay - x.w.token.launchDay!).toBe(lb.deadlineDays);
       expect(claimAirdropNow(x.w, x.c)).toContain("no early claim");
       const t = guide(cfg);
-      expect(t).toContain(`${n(cfg.token.airdrop.fd)} FD, shared ${pct(cfg.token.airdrop.weights.miles)} by Miles and ${pct(cfg.token.airdrop.weights.profit)} by operating profit in the beta, at most ${pct(cfg.token.airdrop.capShare)} to any one company.`);
-      expect(t).toContain(`All of your share is paid into your cash at launch: ${pct(lb.atLaunch)} of it can be sold, and the rest only spent in the game until the Logbook's milestones unlock it. What's still locked and unspent ${n(lb.deadlineDays)} game days after is gone for good. There's no early claim.`);
-      expect(t).not.toMatch(/a slice each week|claim the rest at once/);
+      expect(t).toContain(`${n(cfg.token.airdrop.fd)} FD, split ${pct(cfg.token.airdrop.weights.miles)} by Miles and ${pct(cfg.token.airdrop.weights.profit)} by operating profit during the beta. No company gets more than ${pct(cfg.token.airdrop.capShare)}.`);
+      expect(t).toContain(`All of your share is paid into your cash at launch. You can sell ${pct(lb.atLaunch)} of it. You can only spend the rest in the game until the Logbook's milestones unlock it. Whatever is still locked and unspent ${n(lb.deadlineDays)} game days after launch is gone for good. There's no early claim.`);
+      expect(t).not.toMatch(/a slice for each week|claim the rest right away/);
     }, 120_000);
 
   it("with the logbook off: the weekly slices and the claim of the rest at a cut, as the engine pays them", () => {
@@ -120,8 +120,8 @@ describe("the Guide's token page: the airdrop", () => {
     expect(claimAirdropNow(x.w, x.c)).toBe(null);
     expect((a.unlockedFd - was) / left).toBeCloseTo(1 - k.instantClaimHaircut, 6);
     const t = guide(cfg);
-    expect(t).toContain(`${pct(k.atLaunch)} unlocks at launch; the rest over ${k.unlockWeeks} weeks, a slice each week you handle at least ${k.loadsPerWeek} loads`);
-    expect(t).toContain(`Or claim the rest at once for ${pct(1 - k.instantClaimHaircut)} of it.`);
+    expect(t).toContain(`${pct(k.atLaunch)} unlocks at launch. The rest unlocks over ${k.unlockWeeks} weeks, a slice for each week you handle at least ${k.loadsPerWeek} loads`);
+    expect(t).toContain(`Or you can claim the rest right away for ${pct(1 - k.instantClaimHaircut)} of it.`);
     expect(t).not.toContain("Logbook's milestones");
   }, 120_000);
 
@@ -130,7 +130,7 @@ describe("the Guide's token page: the airdrop", () => {
     const x = launched(cfg);
     expect(x.c.airdrop!.lockedFd).toBe(undefined);
     expect(x.w.token.airdrop.mintedFd).toBeLessThanOrEqual(x.w.token.launch!.airdropAllocatedFd * cfg.token.airdrop.logbook.atLaunch + 1);
-    expect(guide(cfg)).toContain(`${pct(cfg.token.airdrop.logbook.atLaunch)} of your share is paid at launch and the rest only as you reach the Logbook's milestones`);
+    expect(guide(cfg)).toContain(`${pct(cfg.token.airdrop.logbook.atLaunch)} of your share is paid at launch, and the rest only as you reach the Logbook's milestones`);
   }, 120_000);
 });
 
@@ -151,7 +151,7 @@ describe("the Guide's token page: buying and selling", () => {
       expect(buyFeeRate(x.w, 0)).toBeGreaterThan(ex.buyFeePct);
       since(x, ex.launchFee.days);
       expect(buyFeeRate(x.w, 0)).toBe(ex.buyFeePct);
-      expect(t).toContain(`Buy FD with dollars on the Money tab, for a ${pct(ex.buyFeePct)} fee. In the first ${ex.launchFee.days} game days after the launch the fee is higher: ${pct(ex.launchFee.startPct)} at first, less each day.`);
+      expect(t).toContain(`Buy FD with dollars on the Money tab, for a ${pct(ex.buyFeePct)} fee. For the first ${ex.launchFee.days} game days after the launch, the fee is higher. It starts at ${pct(ex.launchFee.startPct)} and drops each day.`);
 
       // Selling: refused until the authority is filed where the fees are on, taken where they are off.
       give(x, 20_000);
@@ -161,8 +161,8 @@ describe("the Guide's token page: buying and selling", () => {
         x.w.fees!.co[x.c.id]!.auth = true;
       }
       expect(sellFd(x.w, x.c, 100)).toBe(null);
-      expect(t).toContain(`Sell unlocked FD there too${fees ? ", once your authority is filed on the Fees page" : ""}.`);
-      expect(/authority is filed|file your authority/i.test(t)).toBe(fees);
+      expect(t).toContain(`Sell unlocked FD there too${fees ? ", once you've filed your authority on the Fees page" : ""}.`);
+      expect(/authority is filed|filed? your authority/i.test(t)).toBe(fees);
 
       // The exchange's fee: where it starts, that size and frequency raise it, and its ceiling.
       const pool = x.w.ledger.balance(EXCHANGE_ACCOUNT);
@@ -173,14 +173,14 @@ describe("the Guide's token page: buying and selling", () => {
       x.c.sellDays = Array.from({ length: ex.frequency.freeSellDays + 1 }, (_, i) => today - 1 - i);
       expect(quoteSale(x.w, x.c, 0).normalRate).toBeGreaterThan(ex.sellFeePct);
       x.c.sellDays = [];
-      expect(t).toContain(`The exchange's fee starts at ${pct(ex.sellFeePct)} and rises with the size of the sale and with how often you sell, to ${pct(ex.sellFeeMax)} at most; it's gone for good.`);
+      expect(t).toContain(`The exchange's fee starts at ${pct(ex.sellFeePct)} and goes up with the size of the sale and how often you sell, to ${pct(ex.sellFeeMax)} at most. That fee is gone for good.`);
 
       // The wait before it clears: at the launch, and once it has come all the way down.
       since(x, 0);
       expect(bridgeDelayDays(x.w, today)).toBe(br.delayDays.start);
       since(x, br.delayDays.overDays);
       expect(bridgeDelayDays(x.w, today)).toBe(br.delayDays.end);
-      expect(t).toContain(`a sale asked for on launch day clears after ${br.delayDays.start} game days; the wait falls to ${br.delayDays.end} over the ${n(br.delayDays.overDays)} after.`);
+      expect(t).toContain(`a sale you ask for on launch day clears after ${br.delayDays.start} game days. Over the next ${n(br.delayDays.overDays)} days, the wait drops to ${br.delayDays.end}.`);
       // It outlasts the exchange's launch fee, so no sale of a company's pays that, and the page doesn't say one does.
       expect(saleMeetsLaunchFee(cfg)).toBe(false);
       for (let d = 0; d <= br.delayDays.overDays; d++) {
@@ -197,7 +197,7 @@ describe("the Guide's token page: buying and selling", () => {
         since(x, ex.launchFee.days);
         const top = quoteSale(x.w, x.c, 100).penaltyRate;
         expect(allowanceRate(x.w, x.c, 100, ex.sellFeePct)).toBe(top);
-        expect(t).toContain(`that fee covers FD up to your company's allowance, earned by the loaded miles you deliver after the launch. FD sold beyond it is charged ${pct(top)}: the part the exchange's fee would have been is gone for good, and the rest goes to the haulers' pot`);
+        expect(t).toContain(`that fee covers FD up to your company's allowance, which you earn with the loaded miles you deliver after the launch. Any FD you sell beyond it is charged ${pct(top)}. The part that would have been the exchange's fee is gone for good, and the rest goes to the haulers' pot`);
         expect(t).not.toContain("early-sale tax");
       } else {
         expect(launchTaxRate(x.w)).toBe(ex.launchTax.startPct);
@@ -208,7 +208,7 @@ describe("the Guide's token page: buying and selling", () => {
         x.c.usd.wallet = 100;
         expect(buyFd(x.w, x.c, 10)).toBe(null);
         expect(quoteSale(x.w, x.c, 1).rate).toBeCloseTo(quoteSale(x.w, x.c, 1).normalRate, 6);
-        expect(t).toContain(`For ${n(ex.launchTax.days)} game days after the launch an early-sale tax stands in its place while it's higher: ${pct(ex.launchTax.startPct)} at first, falling to ${pct(ex.sellFeePct)}. FD you bought on the exchange pays only its fee.`);
+        expect(t).toContain(`For ${n(ex.launchTax.days)} game days after the launch, an early-sale tax replaces that fee for as long as the tax is higher. It starts at ${pct(ex.launchTax.startPct)} and falls to ${pct(ex.sellFeePct)}. FD you bought on the exchange pays only the exchange's fee.`);
         expect(t).not.toMatch(/allowance: that|haulers' pot/);
       }
     }, 120_000);
@@ -346,7 +346,7 @@ describe("what a closure does to an airdrop", () => {
     const lines = closeLines(feeView(x.w, x.c)!);
     expect(lines).toContain(FEES.closeAirdrop(fdFull(f.airdropFd)));
     expect(lines).toContain(FEES.closeForfeit(...shares(x), false));
-    expect(lines.join(" ")).not.toContain("spend but not yet sell");
+    expect(lines.join(" ")).not.toContain("spend but not sell yet");
     const { sheet, page } = await screens(x);
     for (const t of [sheet, page]) expect(t).toContain(FEES.closeAirdrop(fdFull(f.airdropFd)));
     const minted = x.w.token.airdrop.mintedFd;
@@ -364,8 +364,8 @@ describe("the owner's switch off", () => {
 
   it("both lines say a bill credit doesn't cover stops the company at its midnight, and that paying ahead is the only way on", () => {
     for (const s of [FEES.cashWhyOff, FEES.cashOff]) {
-      expect(s).toContain("a bill your credit doesn't cover goes unpaid at the midnight it falls due, and the company stops at once until you press Pay.");
-      expect(s).toContain("Nothing can be paid on it before that midnight, so the only way to keep running is to pay ahead before then, enough to cover it.");
+      expect(s).toContain("a bill your credit doesn't cover goes unpaid at midnight when it's due, and the company stops right away until you press Pay.");
+      expect(s).toContain("You can't pay anything on the bill before that midnight, so the only way to keep running is to pay enough ahead before then to cover it.");
     }
   });
 
@@ -410,7 +410,7 @@ describe("the step on coming back", () => {
     const vet = closeVetDays(w);
     expect(vet).toEqual({ newDays: v.standard.minAuthorityDays, revokedDays: v.strict.revokedLookbackDays });
     const line = FEES.stepBack(w.cfg.insolvency.restartAfterDays + 1, w.cfg.token.fees.includedTrucks, 365, vet);
-    expect(line).toContain(`those who vet turn the company down for its first ${v.standard.minAuthorityDays} game days back, since its authority's age starts over, and those who vet strictly for at least ${v.strict.revokedLookbackDays} game days after the close`);
+    expect(line).toContain(`Its authority's age starts over, so brokers who vet turn the company down for its first ${v.standard.minAuthorityDays} game days back. Brokers who vet strictly turn it down for at least ${v.strict.revokedLookbackDays} game days after the close`);
 
     const day = (): number => dayOf(w.t, w.cfg);
     c.authority.since = day() - 400; // an old authority before the close

@@ -222,14 +222,14 @@ describe("QA's 0.24.1 replay (qa-0241-8a-2026-11-12.md), folded into 8b", () => 
   });
 
   it("fail 2: the lot's order note and the walkthrough's first-truck step say the rules as they run", () => {
-    expect(PENDING.lotOrderNote("Mar 28", true, true, 1)).toContain("handed over when leased truck 1 next stands idle");
-    expect(PENDING.lotOrderNote("Mar 28", true, false, 1)).toContain("at the first day's end");
+    expect(PENDING.lotOrderNote("Mar 28", true, true, 1)).toContain("you get it the next time leased truck 1 is idle");
+    expect(PENDING.lotOrderNote("Mar 28", true, false, 1)).toContain("the first time after that when your leased truck is idle at the end of a day");
     const own = walkSteps(GAME_RUN).find((x) => x.id === "own")!;
     const text = [own.brief, ...own.say, own.do].join(" ");
     expect(text).not.toMatch(/Buy the used one first|like new/);
     const days = GAME_RUN.usedMarket.npcLot.deliveryDays;
     if (days !== null) expect(text).toContain(`ready ${days} days after you order it`);
-    if (GAME_RUN.equipmentFinance.purchase.collateral.enabled) expect(text).toContain("The lender reads the truck");
+    if (GAME_RUN.equipmentFinance.purchase.collateral.enabled) expect(text).toContain("How much you put down depends on the truck");
   });
 
   it("fail 3: listing takes the driver off and the sheet says so; What now? sees the parked truck; off sale seats him back", async () => {

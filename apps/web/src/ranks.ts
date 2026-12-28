@@ -229,13 +229,13 @@ export function gapLine(w: World, c: Company, race: Race): string | null {
   }
   if (!up) {
     const down = nextDown(w, c, race);
-    return down ? `You lead. ${down.row.c.name} is ${gapText(race, me.fig - down.fig)} behind.` : "You lead.";
+    return down ? `You're in the lead. ${down.row.c.name} is ${gapText(race, me.fig - down.fig)} behind.` : "You're in the lead.";
   }
   const gap = up.fig - me.fig;
   const name = up.row.c.name;
-  if (race === "trucks") return `${name} runs ${gap === 1 ? "one more truck" : `${grouped(gap)} more trucks`}: ${gap + 1 === 1 ? "one" : WORDS[gap + 1] ?? grouped(gap + 1)} more and you pass it.`;
-  if (race === "month") return `${name} kept ${fdFull(gap)} FD more last month${per ? `: about ${goodLoads(loadsFor(gap + 1, per.fig))} more this month` : ""}.`;
-  return `${name} is ${grouped(Math.round(gap))} Miles ahead${per ? `: about ${goodLoads(loadsFor(gap + 1, per.fig))}` : ""}.`;
+  if (race === "trucks") return `${name} runs ${gap === 1 ? "one more truck" : `${grouped(gap)} more trucks`} than you. Add ${gap + 1 === 1 ? "one" : WORDS[gap + 1] ?? grouped(gap + 1)} more and you pass it.`;
+  if (race === "month") return `${name} kept ${fdFull(gap)} FD more than you last month${per ? `. You'd need about ${goodLoads(loadsFor(gap + 1, per.fig))} on top of your usual this month to make that up` : ""}.`;
+  return `${name} is ${grouped(Math.round(gap))} Miles ahead of you${per ? `. That's about ${goodLoads(loadsFor(gap + 1, per.fig))}` : ""}.`;
 }
 /** Under the rival's bars: what it takes to pass it, in good loads; for a rival behind, its distance. */
 export function rivalGapLine(w: World, c: Company, race: Race, rival: Spot): string | null {
@@ -245,7 +245,7 @@ export function rivalGapLine(w: World, c: Company, race: Race, rival: Spot): str
   if (gap <= 0) return `${gapText(race, -gap)} behind you.`;
   if (race === "trucks") return `${plural(gap + 1, "more truck")} to pass it.`;
   const per = perLoad(w, c, race);
-  return `${gapText(race, gap)} to pass it${per ? `: about ${goodLoads(loadsFor(gap + 1, per.fig))}` : ""}.`;
+  return `${gapText(race, gap)} to pass it${per ? `, or about ${goodLoads(loadsFor(gap + 1, per.fig))}` : ""}.`;
 }
 const gapText = (race: Race, gap: number): string => (race === "miles" ? `${grouped(Math.round(gap))} Miles` : race === "trucks" ? plural(gap, "truck") : `${fdFull(gap)} FD`);
 

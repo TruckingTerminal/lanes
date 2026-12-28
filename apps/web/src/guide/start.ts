@@ -20,7 +20,7 @@ const humansOnly = (cfg: EconomyConfig): boolean => cfg.population.humansOnly?.e
 function leaseWords(cfg: EconomyConfig): string {
   const L = cfg.freeEntry.leases.byValue;
   const min = L.weeklyShareOfValue * L.starterValueShare * (cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van);
-  return `The lessor keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load. In return it pays the truck's breakdown repairs and its insurance, and the truck's condition holds however far you drive; the upkeep by the mile is yours, like the fuel.${L.enabled ? ` A week whose shares come to less than ${(L.weeklyShareOfValue * 100).toFixed(1)}% of what the lease values the truck at (about ${n(min)} FD) pays the difference, so a week the truck sits still costs that much.` : ""}`;
+  return `The lessor keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load. In return, it pays for the truck's insurance and breakdown repairs, and the truck stays in the same condition no matter how far you drive. You pay for the fuel and for upkeep by the mile.${L.enabled ? ` If the lessor's cut for a week comes to less than ${(L.weeklyShareOfValue * 100).toFixed(1)}% of what the lease says the truck is worth (about ${n(min)} FD), you pay the difference. So even if the truck sits all week, it costs you that much.` : ""}`;
 }
 
 export function startPages(cfg: EconomyConfig): GuidePage[] {
@@ -33,27 +33,27 @@ export function startPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Your first week",
       html:
-        p(`LANES is one shared freight market. You run a carrier: you bid on loads, haul them, and grow from one leased truck into a fleet. ${humansOnly(cfg) ? "Every other company is another player's, competing" : "Every other company is a player or an AI competing"} for the same freight.`) +
-        p(`You start as an owner-operator: one leased Workhorse with a dry van, ${n(cfg.company.startingGrantFd)} FD of starting money, and you behind the wheel. Your operating authority takes ${n(cfg.permits.carrierAuthorityFd)} FD of that on day one, so you have ${n(cfg.company.startingGrantFd - cfg.permits.carrierAuthorityFd)} FD in hand. ${leaseWords(cfg)}`) +
+        p(`LANES is one shared freight market. You run a carrier, which is a trucking company. You bid on loads, haul them, and grow from one leased truck into a fleet. ${humansOnly(cfg) ? "Every other company belongs to another player, and you're all competing" : "Every other company is a player or an AI, and you're all competing"} for the same freight.`) +
+        p(`You start as an owner-operator, which means you own the company and drive the truck. You get one leased Workhorse with a dry van (a plain box trailer), ${n(cfg.company.startingGrantFd)} FD of starting money, and a seat behind the wheel. Your operating authority takes ${n(cfg.permits.carrierAuthorityFd)} FD of that on day one, so you have ${n(cfg.company.startingGrantFd - cfg.permits.carrierAuthorityFd)} FD in hand. ${leaseWords(cfg)}`) +
         ul([
-          `<b>Day 1:</b> pick a home city, open Loads, choose a load near your truck, and bid or book it. Bids clear at ${hh(r1)} and ${hh(r2)} game time.`,
+          `<b>Day 1:</b> pick a home city, open Loads, choose a load near your truck, and bid on it or book it. Bids clear at ${hh(r1)} and ${hh(r2)} game time.`,
           cfg.guard.dispatcherDefaultOn
-            ? `<b>Every day:</b> after your first load by hand, your dispatcher bids for idle trucks you don't bid on yourself. Set its rules on the Truck tab.`
-            : `<b>Every day:</b> your dispatcher stays off until you switch it on, on the Truck tab; your first load by hand unlocks the switch. Once on, it bids for the idle trucks you don't bid on yourself, by the rules you set there.`,
-          `<b>First goal:</b> your own truck. The used lot sells a worn one for about a quarter of the ${n(cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van)} FD a new rig costs; your lease deposit counts toward it and a purchase loan covers the rest. That's only its price: the first-truck card on Dealer names the cheapest sound truck and the cash it takes to sign, and Julia says how much you still need. Owning ends the lessor's cut. See ${see("buying", "Buying trucks")}.`,
+            ? `<b>Every day:</b> once you've bid on or booked your first load by hand, your dispatcher bids for idle trucks you don't bid on yourself. Set its rules on the Truck tab.`
+            : `<b>Every day:</b> your dispatcher stays off until you turn it on, on the Truck tab. Bidding on or booking your first load by hand unlocks the switch. Once it's on, it bids for the idle trucks you don't bid on yourself, by the rules you set there.`,
+          `<b>First goal:</b> your own truck. The used lot sells a worn one for about a quarter of the ${n(cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van)} FD a new rig costs. Your lease deposit counts toward it, and a purchase loan covers the rest. That's only the price. The first-truck card on Dealer names the cheapest sound truck and the cash it takes to sign, and Julia tells you how much you still need. Once you own your truck, the lessor stops taking a cut. See ${see("buying", "Buying trucks")}.`,
           `<b>Then:</b> more trucks, drivers to run them (${see("drivers", "Drivers")}), a dispatcher once you pass ${cfg.labor.owner.span} trucks (${see("dispatchers", "Dispatchers")}).`,
         ]) +
-        p(`Your operating authority, the licence to haul, is new: some brokers won't load you until it is ${cfg.fraud.vetting.standard.minAuthorityDays} days old, the strictest not before ${cfg.fraud.vetting.strict.minAuthorityDays} days and a record. See ${see("vetting", "Vetting")}.`),
+        p(`Your operating authority, which is your license to haul, is new. Some brokers won't load you until it's ${cfg.fraud.vetting.standard.minAuthorityDays} days old. The strictest ones want ${cfg.fraud.vetting.strict.minAuthorityDays} days and a track record. See ${see("vetting", "Vetting")}.`),
     },
     {
       id: "worlds",
       section: S,
       title: "The live world and test worlds",
       html:
-        p(`<b>The live world</b> is shared by every player and runs on the real clock: a game day every ${realDay} real hours, a game year about every ${Math.round((cfg.time.daysPerSeason * realDay) / 24)} real days. It never pauses, nothing resets, and every order stands. Your orders reach everyone and take effect about half a real minute later, at the same moment on every screen.`) +
-        p(`<b>A test world</b> is a private copy of the rules with only you and ${humansOnly(cfg) ? `${standInsSaid(cfg, "one-truck carriers the game runs in it")}, standing in for other players` : "the AI in it"}. You can pause it and run it up to a game day every two seconds. On the public test site your test world is kept in your browser; starting a new one replaces it, and a test world from older rules can't be replayed.`) +
+        p(`<b>The live world</b> is shared by every player and runs on the real clock. A game day takes ${realDay} real hours, and a game year takes about ${Math.round((cfg.time.daysPerSeason * realDay) / 24)} real days. It never pauses, nothing resets, and every order stands. Your orders reach everyone and take effect about half a real minute later, at the same moment on every screen.`) +
+        p(`<b>A test world</b> is a private copy of the rules with only you and ${humansOnly(cfg) ? `${standInsSaid(cfg, "one-truck carriers the game runs in it")}, standing in for other players` : "the AI in it"}. You can pause it and run it up to a game day every two seconds. On the public test site your test world is kept in your browser. Starting a new one replaces it, and a test world from older rules can't be replayed.`) +
         p(`<b>Starts:</b> the live world only offers the owner-operator start. A test world also offers a small fleet: two used trucks and ${n(cfg.company.startingGrantFd + FLEET_START_EXTRA_FD - cfg.permits.carrierAuthorityFd)} FD.`) +
-        p(`Your world is rebuilt from its own orders each time it loads, so it always comes out the same.`),
+        p(`Every time your world loads, the game works it out again from the orders given in it. That's why it always comes out the same.`),
     },
     {
       id: "screen",
@@ -63,7 +63,7 @@ export function startPages(cfg: EconomyConfig): GuidePage[] {
         ul([
           `<b>The map</b> shows every hub, the lanes between them, and the trucks on them: yours${humansOnly(cfg) ? " and other players'" : ", other players', and the AI's"}. Tap a hub to see its open loads; tap your truck to select it.`,
           `<b>Today</b> on the Truck tab (and the ticker along the bottom on a laptop) lists what just happened to your company: loads won and delivered, breakdowns, inspections, staff news.`,
-          `<b>The tabs:</b> Truck (your trucks and the dispatcher), Loads (the board), Money (cash, what's owed, this week's costs, loans), and More: Julia, this Help, Company (your record), Ranks (the leaderboard: your place among the carriers), and the tabs still to come, each opening when it's useful.`,
+          `<b>The tabs:</b> Truck (your trucks and the dispatcher), Loads (the board), Money (cash, what's owed, this week's costs, loans), and More: Julia, this Help, Company (your record), Ranks (the leaderboard: your place among the carriers), and the tabs still to come, which open when you can use them.`,
         ]) +
         table(
           ["Control", "What it does"],

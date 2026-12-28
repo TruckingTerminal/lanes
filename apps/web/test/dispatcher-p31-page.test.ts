@@ -232,7 +232,7 @@ describe("page batch P31, item C: one list of the bills the next weekly check ch
   it("the readers: Money's rows and sum, the low-cash line, the Reserve's week, the daily spend, the yard's Running row", async () => {
     const { w, c } = await world(3104);
     const bills = weekBills(w, c);
-    expect(PENDING.cashLowBills("1,200", "3,400", "Sat Mar 7")).toBe("Cash is low: 1,200 FD against about 3,400 FD of bills at the weekly check on Sat Mar 7.");
+    expect(PENDING.cashLowBills("1,200", "3,400", "Sat Mar 7")).toBe("Cash is low: 1,200 FD, with about 3,400 FD of bills due at the weekly check on Sat Mar 7.");
     expect(PENDING.weekBillsSum(fdFull(bills.fd), weekdayDate(bills.day))).toBe(`${fdFull(bills.fd)} FD on ${weekdayDate(bills.day)}`);
     const logic = src("logic.tsx");
     expect(logic).toContain("PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day))");
@@ -268,8 +268,8 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     const left = 1;
     const before = loanArrearsLine(w, c, truck.id, loan.missed, left, n);
     expect(before).toBe(PENDING.loanArrearsCure(truck.id, loan.missed, left));
-    expect(before).toContain("the loan defaults; you then have a week to pay what is owed and a late fee");
-    expect(PENDING.loanDefaultActionCure(1, truck.id, "Sat Mar 7")).toBe(`1 payment missed: the loan on truck ${truck.id} defaults on Sat Mar 7 if the next one misses, with a week then to pay what is owed and a late fee.`);
+    expect(before).toContain("the loan defaults. You then have a week to pay what you owe plus a late fee");
+    expect(PENDING.loanDefaultActionCure(1, truck.id, "Sat Mar 7")).toBe(`You've missed 1 payment. If you miss the next one, the loan on truck ${truck.id} defaults on Sat Mar 7. You then have a week to pay what you owe plus a late fee.`);
     const bot = w.companies.find((x) => !x.human && x.role === "carrier")!;
     expect(loanArrearsLine(w, bot, truck.id, 1, 1, n)).toBe(FIXES.loanArrears(truck.id, 1, 1));
     expect(src("ui", "WhatNow.tsx")).toContain("(cureBinds(w, c) ? PENDING.loanDefaultActionCure : PENDING.loanDefaultAction)(a.missed, n, shortDate(a.day))");
@@ -293,12 +293,12 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     const feedLine = loanDefaultedLine(w, e, n);
     expect(feedLine).toBe(PENDING.cureFeed(`Truck ${truck.id}`, owed, up(cost.feeFd), up(cost.dueFd), day, PENDING.cureElseDelivery(truck.id)));
     expect(feedLine).toBe(
-      `The loan on Truck ${truck.id} is in default: ${owed} FD of missed payments and a ${up(cost.feeFd)} FD late fee, ${up(cost.dueFd)} FD in all. Pay it from cash before the weekly check on ${day} and the loan goes on as before. Otherwise the lender takes Truck ${truck.id} at that check if it's idle or parked at a hub, or else when it next delivers.`,
+      `The loan on Truck ${truck.id} is in default. You owe ${owed} FD of missed payments and a ${up(cost.feeFd)} FD late fee, ${up(cost.dueFd)} FD in all. Pay it from cash before the weekly check on ${day} and the loan goes on as before. Otherwise the lender takes Truck ${truck.id} at that check if it's idle or parked at a hub. If it isn't, the lender takes it when it next delivers.`,
     );
     // Figures with cents: 100.20 owed and a 5.01 fee are 105.21, said as 106, of which 6 the fee and 100 the payments; and a
     // truck still on order.
     expect(loanDefaultedLine(w, { truckId: 0, owedFd: 100.2, feeFd: 5.01, dueFd: 105.21, byDay: e.byDay }, n)).toBe(
-      `The loan on the truck on order is in default: 100 FD of missed payments and a 6 FD late fee, 106 FD in all. Pay it from cash before the weekly check on ${day} and the loan goes on as before. Otherwise, once the dealer hands the truck over, the lender takes it at the first weekly check that finds it idle or parked at a hub, or when it next delivers.`,
+      `The loan on the truck on order is in default. You owe 100 FD of missed payments and a 6 FD late fee, 106 FD in all. Pay it from cash before the weekly check on ${day} and the loan goes on as before. Otherwise, once the dealer hands the truck over, the lender takes it at the first weekly check that finds it idle or parked at a hub, or when it next delivers.`,
     );
     const main = src("main.tsx");
     expect(main).toContain('if (e.kind === "loanDefaulted") push(s, loanDefaultedLine(w, e, truckNo), "bad");');
@@ -307,7 +307,7 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     expect(cure).toMatchObject({ owedFd: cost.owedFd, feeFd: cost.feeFd, dueFd: cost.dueFd, byDay: nextWeeklyCheckDay(w), cashFd: 0 });
     const v = cureWords(w, cure, n);
     expect(v.more).toBe(up(cost.dueFd));
-    expect(PENDING.cureCard(v.truck, v.owed, v.fee, v.due, v.day, v.cash)).toBe(`To keep Truck ${truck.id}: ${owed} FD of missed payments and a ${up(cost.feeFd)} FD late fee, ${up(cost.dueFd)} FD in all, paid from cash before the weekly check on ${day}. You hold 0 FD.`);
+    expect(PENDING.cureCard(v.truck, v.owed, v.fee, v.due, v.day, v.cash)).toBe(`To keep Truck ${truck.id}, pay ${up(cost.dueFd)} FD from cash before the weekly check on ${day}. That's ${owed} FD of missed payments and a ${up(cost.feeFd)} FD late fee. You have 0 FD.`);
     expect(PENDING.cureShort(v.more!)).toBe(`You need ${up(cost.dueFd)} FD more.`);
     expect(PENDING.cureButton(v.due, v.truck)).toBe(`Pay ${up(cost.dueFd)} FD, keep Truck ${truck.id}`);
     const finance = src("ui", "panels", "Finance.tsx");
@@ -317,7 +317,7 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     expect(cureWords(w, loanCure(w, loan.id)!, n).more).toBe("40");
     // Everywhere else a default is said: the sum, the day and what happens otherwise; What now? puts paying it first.
     const said = cureLine(w, loanCure(w, loan.id)!, n);
-    expect(said).toBe(`In default: pay ${up(cost.dueFd)} FD, the missed payments and the late fee, before the weekly check on ${day} to keep Truck ${truck.id}. ${PENDING.cureElseDelivery(truck.id)}`);
+    expect(said).toBe(`This loan is in default. To keep Truck ${truck.id}, pay ${up(cost.dueFd)} FD (missed payments and the late fee) before the weekly check on ${day}. ${PENDING.cureElseDelivery(truck.id)}`);
     expect(loanTakeLine(w, defaultedLoans(w, c).find((l) => l.id === loan.id)!, n)).toBe(said);
     expect(loanCures(w, c).map((x) => x.loanId)).toEqual([loan.id]);
     const now = nextAction(w.cfg, w, c);
@@ -385,10 +385,10 @@ describe("page batch P31, item A: a truck loan in default, and the week to pay w
     const said = cureSentence(k.missedToDefault, k.cure!.lateFeeShare, k.seizeAtDelivery === true);
     expect(html).toContain(said);
     expect(said).toContain(`a late fee of ${Math.round(k.cure!.lateFeeShare * 100)}% of it`);
-    expect(said).toContain("Your credit record counts that payment as late.");
+    expect(said).toContain("your credit record counts that payment as late.");
     expect(said).toContain("until the next weekly check");
-    expect(said).toContain("Unpaid by then, the lender takes the truck: at that check if it's idle or parked at a hub, or else when it next delivers, once that load is paid.");
-    expect(cureSentence(2, 0.05, false)).toContain("or else at the first weekly check that finds it so.");
+    expect(said).toContain("If you don't, the lender takes the truck. If the truck is idle or parked at a hub, that happens at that check. Otherwise it happens the next time the truck delivers, once that load is paid.");
+    expect(cureSentence(2, 0.05, false)).toContain("Otherwise it happens at the first weekly check that finds it there.");
     expect(cureSentence(2, 0.08, false)).toContain("a late fee of 8% of it");
   }, 120_000);
 });

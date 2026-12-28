@@ -248,7 +248,7 @@ ${SECTIONS.map((s) => {
 }
 
 function stamp(build: string): string {
-  return `<p class="foot">Every figure here comes from the rules the game runs on: <span class="stamp">${esc(RULESET)}</span>${build !== "local" ? `, build <span class="stamp">${esc(build)}</span>` : ""}. A change to the rules changes the wiki with it.</p>`;
+  return `<p class="foot">Every figure here comes from the rules the game runs on: <span class="stamp">${esc(RULESET)}</span>${build !== "local" ? `, build <span class="stamp">${esc(build)}</span>` : ""}. When the rules change, the wiki changes with them.</p>`;
 }
 
 function shell(o: { title: string; description: string; nav: string; main: string; toc?: string; build: string }): string {
@@ -319,11 +319,11 @@ function homePage(pages: WikiPage[], build: string): string {
       .join("")}${list.length > 6 ? `<li><a href="section-${s.id}.html">All ${list.length} articles</a></li>` : ""}</ul></section>`;
   };
   const main = `<h1>The LANES Wiki</h1>
-<p class="lede">How LANES works, and how the trucking it's built on works, from the first idea to the fine print. New to trucking? Start with <a href="section-from-zero.html">Trucking from zero</a>. Looking for one word? Try the search above, or the <a href="glossary.html">glossary</a>.</p>
+<p class="lede">This is how LANES works, and how the real trucking behind it works, from the basics to the fine print. New to trucking? Start with <a href="section-from-zero.html">Trucking from zero</a>. Looking for one word? Try the search above or the <a href="glossary.html">glossary</a>.</p>
 <div class="cards">${now.map((s, i) => card(s as Section, i === 0 ? " start" : "")).join("")}</div>
 ${
   later.length
-    ? `<h2>A future season</h2><p class="muted">Designed and written up, not in the game yet: ${[...laterSections.map((s) => `<a href="section-${s.id}.html">${esc(s.title)}</a>`), ...loose.map((p) => `<a href="${p.article.id}.html">${esc(p.article.title)}</a>`)].join(", ")}. Details may change before it ships.</p><div class="cards">${laterSections.map((s) => card(s as Section, " future")).join("")}</div>`
+    ? `<h2>A future season</h2><p class="muted">Designed and written up, but not in the game yet: ${[...laterSections.map((s) => `<a href="section-${s.id}.html">${esc(s.title)}</a>`), ...loose.map((p) => `<a href="${p.article.id}.html">${esc(p.article.title)}</a>`)].join(", ")}. The details may still change.</p><div class="cards">${laterSections.map((s) => card(s as Section, " future")).join("")}</div>`
     : ""
 }`;
   return shell({ title: "LANES Wiki", description: "How LANES works, and how trucking works: the freight market, running trucks, staff, money and safety.", nav: sideNav(pages), main, build });
@@ -342,9 +342,9 @@ ${s.future ? `<p class="future" role="note">${FUTURE_BANNER}</p>` : ""}
 function searchPage(pages: WikiPage[], build: string): string {
   const main = `<p class="crumbs"><a href="index.html">Wiki</a><span aria-hidden="true">›</span><span>Search</span></p>
 <h1>Search</h1>
-<p class="muted" id="said">Type a word in the box above: a trucking word, a screen's name, a figure.</p>
+<p class="muted" id="said">Type something in the box above: a trucking word, the name of a screen or a number.</p>
 <ol class="results" id="results" aria-live="polite"></ol>
-<noscript><p>Search needs JavaScript. Every article is in the list at the side.</p></noscript>`;
+<noscript><p>Search needs JavaScript. Every article is in the list on the side.</p></noscript>`;
   return shell({ title: "Search · LANES Wiki", description: "Search the LANES Wiki.", nav: sideNav(pages), main, build });
 }
 

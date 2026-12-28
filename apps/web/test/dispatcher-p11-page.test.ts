@@ -232,7 +232,7 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       expect(x.ask).not.toContain("—");
     });
     expect(PENDING.returnLeaseConfirm(1, "you", "2,400")).toBe("Return Truck 1's lease? It goes back to the lessor, and you stay on with no truck. Its 2,400 FD deposit comes back to cash. It can't be undone.");
-    expect(PENDING.returnLeaseConfirm(2, "Ana", null, true)).toBe("Return Truck 2's lease? It goes back to the lessor, and Ana stays on with no truck. Your trailer on it goes too, off your books. It can't be undone.");
+    expect(PENDING.returnLeaseConfirm(2, "Ana", null, true)).toBe("Return Truck 2's lease? It goes back to the lessor, and Ana stays on with no truck. Your trailer goes with it and comes off your books. It can't be undone.");
     expect(PENDING.returnLeaseConfirm(2, "Ana and Bo", null)).toContain("and Ana and Bo stay on with no truck.");
     // A truck leased in from another player (playerLeases.ts endPlayerLease): the weeks left of its term from cash.
     expect(PENDING.ownerReturnConfirm(3, "Ana", "1,200")).toBe("Return Truck 3 to its owner? The rest of the lease's minimum term, 1,200 FD, comes from cash. Ana stays on with no truck. It can't be undone.");
@@ -261,7 +261,7 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       expect(book.ask).toBe(`Book it? ${placeWithState(w, l.originPlace)} → ${placeWithState(w, l.destPlace)} · ${fdFull(card.row.dh)} mi empty · profit ${profitSigned(card.row.profitBook)}`);
       expect(book.go).toBe("Book it");
       // A red Book now says so in the row, as the idle card's named load does.
-      expect(PENDING.sitConfirmBook("A", "B", "0", "−40")).toBe("Book it? A → B · 0 mi empty · Book now would be red by 40");
+      expect(PENDING.sitConfirmBook("A", "B", "0", "−40")).toBe("Book it? A → B · 0 mi empty · Book now would be 40 in the red");
       truck.defects = 2;
       expect(fixTap(w, truck).ask).toBe(`Fix 2 defects? ${fdFull(2 * w.cfg.safety.maintenance.fixFdPerDefect)} FD from cash`);
       expect(fixTap(w, truck).go).toBe("Fix");
@@ -275,7 +275,7 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       expect(riderTap(w, { id: 7, name: "Ana" }, { from: "Denver", time: "1 day", fare: "120" }).ask).toBe("Send Ana from Denver? 1 day · 120 FD from cash");
       expect(riderTap(w, { id: 7, name: "Ana", owner: true }, { from: "Denver", time: "1 day", fare: "120" }).ask).toBe("Send yourself from Denver? 1 day · 120 FD from cash");
       const rent = rentTap(w, "reefer", "reefer");
-      expect(rent.ask).toBe(`Rent a reefer? ${fdFull(w.cfg.assets.rental.weeklyFd.reefer)} FD a week from cash, ${w.cfg.assets.rental.minWeeks} ${w.cfg.assets.rental.minWeeks === 1 ? "week" : "weeks"} minimum`);
+      expect(rent.ask).toBe(`Rent a reefer? ${fdFull(w.cfg.assets.rental.weeklyFd.reefer)} FD per week from cash, ${w.cfg.assets.rental.minWeeks} ${w.cfg.assets.rental.minWeeks === 1 ? "week" : "weeks"} minimum`);
       expect(refurbTap(w, { id: 3, type: "reefer" }).ask).toBe(`Refurbish the reefer? ${fdFull(w.cfg.assets.trailer.refurbFd.reefer)} FD from cash · in the shop for a day`);
       // A yard trailer's row is keyed to its stand-in, never a truck's.
       setTapConfirm(tapAsk({ id: -3 }, refurbTap(w, { id: 3, type: "reefer" })));
@@ -289,10 +289,10 @@ describe("1: every button that commits a truck or spends cash takes P9's second 
       // Page batch P13, item 3: for a leased truck whose days off run past the week's close, the minimum still due.
       const due = homeMinimumDue(w, truck, freeOf(w, truck).run.t + days * w.cfg.time.gameMinutesPerDay);
       // Page batch P16, item 8: in the button's words.
-      expect(off.ask).toBe(`Head home after this ${truck.loadId !== null ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? On a load toward home, or empty once within ${hw.deadheadWithinMi.toLocaleString("en-US")} mi or after ${hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length} days' wait.${due ? ` ${due}` : ""} ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "Once set, it can't be called off."}`);
+      expect(off.ask).toBe(`Head home after this ${truck.loadId !== null ? "load" : "run"} for ${days} ${days === 1 ? "day" : "days"} off? On a load toward home, or empty once it's within ${hw.deadheadWithinMi.toLocaleString("en-US")} mi or waits ${hw.deadheadAfterRounds / w.cfg.time.boardRoundHours.length} days.${due ? ` ${due}` : ""} ${homeCallOffOn(w, c) ? "You can call it off until the days off start." : "You can't call it off later."}`);
       // Page batch P13, item 6: the close reads "Once set, it can't be called off."; the run's cost is P13's own test.
-      expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Phoenix about 370 mi. Once set, it can't be called off.");
-      expect(PENDING.afterHomeConfirm(null, null)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. Once set, it can't be called off.");
+      expect(PENDING.afterHomeConfirm("Phoenix", "370")).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead: from Phoenix about 370 mi. You can't call it off later.");
+      expect(PENDING.afterHomeConfirm(null, null)).toBe("Run it home after this run, then keep working? It runs home empty once a job ends with no load booked ahead. You can't call it off later.");
     });
   }, 120_000);
 
@@ -367,8 +367,8 @@ describe("2: the idle line names whose reach; the wall card names a load past it
         return a && a.skip === null && a.bids.length === 0 ? roundHH(w, a.roundT) : null;
       };
       expect(wallLine(truck)).toBe(PENDING.stuckPaysReach(n, place, mi, hh()));
-      expect(wallLine(truck)).toBe(`Truck ${n} is idle at ${place}. Nothing within your dispatcher's ${mi} mi pays.${hh() ? ` Its next round is at ${hh()}; as the board stands, it has no load to bid on.` : ""}`);
-      expect(PENDING.stuckBidsReach(1, "Denver", "180", "18:00")).toBe("Truck 1 is idle at Denver. Nothing within your dispatcher's 180 mi pays at Book now; as the board stands, it bids at 18:00.");
+      expect(wallLine(truck)).toBe(`Truck ${n} is idle at ${place}. Nothing within your dispatcher's ${mi} mi pays.${hh() ? ` The next round is at ${hh()}. As things stand, your dispatcher has no load to bid on.` : ""}`);
+      expect(PENDING.stuckBidsReach(1, "Denver", "180", "18:00")).toBe("Truck 1 is idle at Denver. Nothing within your dispatcher's 180 mi pays at Book now. As things stand, your dispatcher bids at 18:00.");
       expect(wallFarther(truck)).toBeNull();
       // A load past the reach that pays at Book now and may be booked by hand: named under the heading, the card's figures.
       const reach = wallReachMi(w, c, truck);
@@ -442,10 +442,10 @@ describe("3: the queued trip home names the job it follows", () => {
     truck.loadId = null;
     expect(queuedJob(w, c, truck)).toEqual({ lane: null, end: null, mi: null });
     // The words, each order.
-    expect(PENDING.homeTimeQueuedJob("Dallas → Tulsa", "400", 2)).toBe("Home for days off after Dallas → Tulsa: on a load headed that way, or empty once it's within 400 mi of home or has waited 2 days for one. A load booked ahead goes first.");
-    expect(PENDING.homeTimeQueuedJob(null, "400", 1)).toBe("Home for days off after this run: on a load headed that way, or empty once it's within 400 mi of home or has waited 1 day for one. A load booked ahead goes first.");
-    expect(PENDING_RULES.homeAfterWorkQueuedJob("Dallas → Tulsa", "Tulsa", "1,420")).toBe("Runs home after Dallas → Tulsa, then keeps working: about 1,420 mi empty from Tulsa. A load booked ahead goes first. With no days off, the days-away count doesn't clear.");
-    expect(PENDING_RULES.homeAfterWorkQueuedJob(null, null, null)).toBe("Runs home after this run, then keeps working. A load booked ahead goes first. With no days off, the days-away count doesn't clear.");
+    expect(PENDING.homeTimeQueuedJob("Dallas → Tulsa", "400", 2)).toBe("Heads home for days off after Dallas → Tulsa, on a load headed that way, or empty once it's within 400 mi of home or has waited 2 days for one. A load that's already booked goes first.");
+    expect(PENDING.homeTimeQueuedJob(null, "400", 1)).toBe("Heads home for days off after this run, on a load headed that way, or empty once it's within 400 mi of home or has waited 1 day for one. A load that's already booked goes first.");
+    expect(PENDING_RULES.homeAfterWorkQueuedJob("Dallas → Tulsa", "Tulsa", "1,420")).toBe("Runs home after Dallas → Tulsa, then keeps working: about 1,420 mi empty from Tulsa. Any load you've booked ahead goes first. With no days off, the days-away count doesn't reset.");
+    expect(PENDING_RULES.homeAfterWorkQueuedJob(null, null, null)).toBe("Runs home after this run, then keeps working. Any load you've booked ahead goes first. With no days off, the days-away count doesn't reset.");
     // The old line and toast keep their words.
     expect(PENDING.homeTimeQueued("400", 2)).toMatch(/within 400 mi of home or has waited 2 days for one\.$/);
     const fleet = src("ui", "panels", "Fleet.tsx");
@@ -463,7 +463,7 @@ describe("4: the night tick's name leads, and the shoulder line points to it", (
     const html = operationsPages(cfg).find((p) => p.id === "orders")!.html;
     expect(html).toContain(`<td>${PENDING.nightStopSwitchName}</td>`);
     // Page batch P15, item 8(b): the card, its tab and the switch's place under the fold.
-    expect(PENDING.shoulderPointer(PENDING.nightStopSwitchName)).toBe(`To stop in a town when one is in reach, tick ${PENDING.nightStopSwitchName} on Your dispatcher's card, on the Truck tab, just under More rules.`);
+    expect(PENDING.shoulderPointer(PENDING.nightStopSwitchName)).toBe(`To stop in a town when one is in reach, turn on ${PENDING.nightStopSwitchName} on Your dispatcher's card, on the Truck tab, just under More rules.`);
   });
 
   it("the pointer: shown with the tick off where a tick changes tonight, not with it on, not where it isn't offered", async () => {
@@ -592,7 +592,7 @@ function lineFigures(line: string): number[] {
   out.push((said[1] === "−" ? -1 : 1) * n(said[2]!));
   const aside = /after setting aside (.*?)\. This card/.exec(line);
   if (aside) for (const m of aside[1]!.matchAll(/([\d,]+) (?:for|toward)/g)) out.push(n(m[1]!));
-  const rent = /That is why profit is ([\d,]+) (above|below) the board's\.|That adds ([\d,]+) to profit against the board's\.|That takes ([\d,]+) off profit against the board's\./.exec(line);
+  const rent = /That's why profit is ([\d,]+) (above|below) the board's figure\.|That puts profit ([\d,]+) above the board's figure\.|That puts profit ([\d,]+) below the board's figure\./.exec(line);
   if (rent) out.push(rent[1] ? (rent[2] === "below" ? -1 : 1) * n(rent[1]) : rent[3] ? n(rent[3]) : -n(rent[4]!));
   const detention = /Detention added ([\d,]+), which the board doesn't count\./.exec(line);
   if (detention) out.push(n(detention[1]!));
@@ -612,31 +612,31 @@ describe("8: the lease clause in two short sentences, each case with its sum", (
       name: "new week, none counted, nothing else moves profit",
       s: said({ counted: 0, found: 318, newWeek: true }),
       profit: 1_155,
-      want: " The lease week turned over before it delivered, so 318 of the lessor's share paid the new week's minimum, which you owe anyway. That is why profit is 318 above the board's.",
+      want: " A new lease week started before the load delivered, so 318 of the lessor's share went toward the new week's minimum, which you owe anyway. That's why profit is 318 above the board's figure.",
     },
     {
       name: "new week, some counted, more",
       s: said({ counted: 100, found: 318, newWeek: true }),
       profit: 1_055,
-      want: " The lease week turned over before it delivered, so 218 more of the lessor's share than the board counted paid the new week's minimum, which you owe anyway. That is why profit is 218 above the board's.",
+      want: " A new lease week started before the load delivered, so 218 more of the lessor's share than the board counted went toward the new week's minimum, which you owe anyway. That's why profit is 218 above the board's figure.",
     },
     {
       name: "new week, less",
       s: said({ counted: 400, found: 82, newWeek: true }),
       profit: 519,
-      want: " The lease week turned over before it delivered, so 318 less of the lessor's share than the board counted paid the new week's minimum. That is why profit is 318 below the board's.",
+      want: " A new lease week started before the load delivered, so 318 less of the lessor's share than the board counted went toward the new week's minimum. That's why profit is 318 below the board's figure.",
     },
     {
       name: "this week, more, with a set-aside",
       s: said({ counted: 0, found: 318, newWeek: false }, { runFd: 181.2, repairsFd: 0, insuranceFd: 0 }),
       profit: 1_320,
-      want: " 318 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. That adds 318 to profit against the board's.",
+      want: " 318 more of the lessor's share than the board counted went toward this week's lease minimum, which you owe anyway. That puts profit 318 above the board's figure.",
     },
     {
       name: "this week, less, with a set-aside",
       s: said({ counted: 400, found: 82, newWeek: false }, { runFd: 181.2, repairsFd: 0, insuranceFd: 0 }),
       profit: 700,
-      want: " 318 less of the lessor's share than the board counted paid this week's lease minimum. That takes 318 off profit against the board's.",
+      want: " 318 less of the lessor's share than the board counted went toward this week's lease minimum. That puts profit 318 below the board's figure.",
     },
   ];
   for (const k of cases)
@@ -650,7 +650,7 @@ describe("8: the lease clause in two short sentences, each case with its sum", (
 
   it("a trip that cost more beside it: the clause says its part, and the line still adds up", () => {
     const line = boardSaidLine(said({ counted: 0, found: 318, newWeek: true }), { profit: 1_139, detention: 0, load: 3_669 });
-    expect(line).toContain("That adds 318 to profit against the board's.");
+    expect(line).toContain("That puts profit 318 above the board's figure.");
     expect(line).toContain("The trip cost 16 more than the board's estimate.");
     expect(sum(lineFigures(line))).toBe(1_139);
   });
@@ -658,8 +658,8 @@ describe("8: the lease clause in two short sentences, each case with its sum", (
 
 describe("9: small things", () => {
   it("Release's muted rule line, the ETA's weekday form, one period style in the guide's table", () => {
-    expect(PENDING.releaseRule("10%", "25%", "Tue 14:00")).toBe("Release takes 10% of the load's pay as booked until Tue 14:00, then 25% in the last rounds before its pickup closes.");
-    expect(PENDING.releaseRule("10%", "25%", null)).toBe("Release takes 25% of the load's pay as booked now, in the last rounds before its pickup closes.");
+    expect(PENDING.releaseRule("10%", "25%", "Tue 14:00")).toBe("Releasing this load costs 10% of its pay as booked until Tue 14:00, then 25% in the last rounds before its pickup closes.");
+    expect(PENDING.releaseRule("10%", "25%", null)).toBe("Releasing it now costs 25% of its pay as booked: it's in the last rounds before its pickup closes.");
     const fleet = src("ui", "panels", "Fleet.tsx");
     expect(count(fleet, "{releaseRuleLine(w, ")).toBe(2);
     expect(fleet).toContain('class="muted small releaserule"');

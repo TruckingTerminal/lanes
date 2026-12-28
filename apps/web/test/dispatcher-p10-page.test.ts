@@ -323,7 +323,7 @@ describe("4: Julia's \"The reload\" leaves once a load is picked", () => {
 describe("5: one name for each of the dispatcher's rules, and the guide's table from the form", () => {
   it("the sheet's headings and the form's floor lead with the rule's name", () => {
     expect(PENDING.limitsMarginAsk).toBe("The floor: the least a load must pay");
-    expect(PENDING.limitsRegionAsk).toBe("Home region: how far from home may it send the truck?");
+    expect(PENDING.limitsRegionAsk).toBe("Home region: how far from home can it send the truck?");
     expect(PENDING.floorLabel).toBe("Floor: ask at least break-even plus");
     expect(PENDING.limitsRegionAsk.startsWith(PENDING.limitsRegionLabel)).toBe(true);
   });
@@ -363,7 +363,7 @@ describe("5: one name for each of the dispatcher's rules, and the guide's table 
     expect(html).toContain(PENDING.guideBidClears(0));
     // The cheap way out's row with the live rules (2026-12-23): dispatcher.backhaul on, so the box switches on the backhaul rule.
     expect(GAME_CONFIG.dispatcher.backhaul?.enabled).toBe(true);
-    expect(html).toContain("take a cheap load toward a market where it should wait less");
+    expect(html).toContain("take a cheap load toward a market where it shouldn't have to wait as long");
     expect(html).not.toContain(`for up to ${Math.round(GAME_CONFIG.dispatcher.limits.cheapOutShare * 100)}% under break-even.`);
     // With the backhaul rule off (the rules before 2026-12-23), the cheap way out under break-even, with the config's figure.
     const before = operationsPages(GAME_RUN).find((p) => p.id === "orders")!.html;

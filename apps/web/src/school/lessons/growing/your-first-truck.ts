@@ -8,21 +8,21 @@ export const YOUR_FIRST_TRUCK = lesson({
   id: "your-first-truck",
   course: "growing",
   title: "Your first truck",
-  aim: "Know when a truck of your own is within reach, which one to pick, and what buying it commits you to.",
+  aim: "Know when you can afford a truck of your own, which one to pick, and what you're signing up for when you buy it.",
   minutes: 5,
   wiki: "your-first-truck",
   steps: [
     say(
       (x) =>
-        `On the lessor's truck, the lessor takes ${fig.pct(x.cfg.costs.npcLeaseShareOfGross)} of every load's pay. A truck of your own keeps that share. It also brings the bills the lessor carried, like major repairs, and perhaps a loan payment every week. The trick is to buy when the truck can carry itself.`,
+        `While you drive the lessor's truck, the lessor takes ${fig.pct(x.cfg.costs.npcLeaseShareOfGross)} of every load's pay. With a truck of your own, you keep that share. You also get the bills the lessor was paying, like major repairs, and maybe a loan payment every week. The trick is to buy when the truck can pay its own way.`,
       { mood: "wave" },
     ),
     say(
       (x) => {
         const b = x.cfg.freeEntry.leases.byValue;
         return b.enabled && b.depositToPurchase
-          ? `While you lease, the lessor holds back ${fig.pct(b.escrowShareOfPay)} of each load's pay until it holds ${fig.pct(b.depositShare)} of the truck's value. That isn't a cost. It's yours, and it counts toward your first truck the day you buy.`
-          : "While you lease, every load's pay comes to you less the lessor's share. What you keep in cash is what you'll put toward your first truck.";
+          ? `While you lease, the lessor holds back ${fig.pct(b.escrowShareOfPay)} of each load's pay until it has ${fig.pct(b.depositShare)} of the truck's value. That money isn't a cost. It's still yours, and it counts toward your first truck the day you buy.`
+          : "While you lease, you get every load's pay less the lessor's share. The cash you save is what you'll put toward your first truck.";
       },
       { picture: flow(["Load pay", "Deposit", "Your truck"], ["part held", "counts toward"], "The lease's deposit") },
     ),
@@ -30,59 +30,59 @@ export const YOUR_FIRST_TRUCK = lesson({
       "dealer.floor.lot",
       (x) => {
         const lot = x.cfg.usedMarket.npcLot;
-        return `The Used floor is the cheapest way in: Workhorses about ${lot.ageYears} years old with ${fig.n(lot.odometer)} miles on them. Worn trucks burn more fuel, cost more to keep and break down more often. Each truck shows its condition; I call one sound at ${fig.pct(x.cfg.guide.soundCondition)} or better.`;
+        return `The Used floor is the cheapest way to get started. It has Workhorses about ${lot.ageYears} years old with ${fig.n(lot.odometer)} miles on them. A worn truck burns more fuel, costs more to keep up and breaks down more often. Every truck shows its condition. I call one sound at ${fig.pct(x.cfg.guide.soundCondition)} or better.`;
       },
       {
         open: go.to("dealer.floor.lot"),
-        notHere: "This would be the Dealer's Used floor. The Dealer opens the moment you can afford your first truck, or when I bring it up. Take this step again then: the cheapest truck is a good place to start reading.",
+        notHere: "This would be the Dealer's Used floor. The Dealer opens as soon as you can afford your first truck, or when I bring it up. Come back to this step then. The cheapest truck is a good one to look at first.",
         mood: "point",
       },
     ),
-    show(["dealer.aim", "dealer.takes"], "What it takes, under a truck, gives its price in parts, your cash and what's still to go. Aim Money at this truck points the Money tab's goal at it, so Money counts down to it. That costs nothing, and you can point it elsewhere any time.", {
+    show(["dealer.aim", "dealer.takes"], "Under each truck, What it takes breaks down the price and shows your cash and how much you still need. Press Aim Money at this truck, and the Money tab counts down to it. That's free, and you can switch to another truck any time.", {
       open: go.dealer("lot", "dealer.takes"),
-      notHere: "This would be What it takes, under a truck on the Dealer, with Aim Money at this truck. The Dealer opens the moment you can afford your first truck, or when I bring it up.",
+      notHere: "This would be What it takes, under a truck on the Dealer, along with Aim Money at this truck. The Dealer opens as soon as you can afford your first truck, or when I bring it up.",
     }),
     show(
       ["shop.buyLoan", "shop.buyCash"],
       (x) => {
         const p = x.cfg.equipmentFinance.purchase;
-        const fixed = p.cure?.enabled ? " and isn't put right by the next weekly check" : "";
+        const fixed = p.cure?.enabled ? " and don't catch up by the next weekly check" : "";
         return p.enabled
-          ? `This buys it, for cash or on a loan. A loan takes a down payment now, then a payment every week for up to ${p.termWeeks} weeks, whether the truck works or not. Miss ${p.missedToDefault} in a row${fixed}, and the lender takes the truck. A purchase can't be undone.`
-          : "This buys it, for cash: the whole price leaves your cash at once. A purchase can't be undone, so read the figures on the card that asks first.";
+          ? `This buys the truck, with cash or a loan. With a loan, you make a down payment now, then pay every week for up to ${p.termWeeks} weeks, whether the truck works or not. If you miss ${p.missedToDefault} in a row${fixed}, the lender takes the truck. You can't undo a purchase.`
+          : "This buys the truck with cash, and the whole price leaves your cash right away. You can't undo a purchase, so read the numbers on the card that asks you to confirm.";
       },
       {
         open: go.dealer("lot"),
-        notHere: "This would be the button that buys the truck in view, for cash or on a loan, with one card that asks first. The Dealer opens the moment you can afford your first truck, or when I bring it up.",
+        notHere: "This would be the button that buys the truck you're looking at, with cash or a loan. A card asks you to confirm first. The Dealer opens as soon as you can afford your first truck, or when I bring it up.",
       },
     ),
     show(
       ["shop.loanTerms", "shop.payLoan"],
       (x) =>
-        `Pick Loan, and a fold of its terms appears below: the price, sales tax of ${fig.pct(x.cfg.costs.salesTax.pct)}, the down payment, a stake of ${fig.pct(x.cfg.equipmentFinance.purchase.stakeShare)} of the loan held until it's paid, and each week's payment.${x.cfg.equipmentFinance.purchase.collateral.enabled ? " A young company, or an older truck with more miles, puts more down." : ""}`,
+        `Pick Loan, and its terms open below. You'll see the price, ${fig.pct(x.cfg.costs.salesTax.pct)} sales tax, the down payment and each week's payment. There's also a stake, ${fig.pct(x.cfg.equipmentFinance.purchase.stakeShare)} of the loan, that's held until you've paid the loan off.${x.cfg.equipmentFinance.purchase.collateral.enabled ? " If your company is young, or the truck is older with more miles, you put more down." : ""}`,
       {
         open: go.dealer("lot"),
         notHere: (x) => {
           const k = x.cfg.equipmentFinance.purchase.collateral;
           return k.enabled
-            ? `The loan's terms open under a truck on the Dealer once you pick Loan. The lender declines a truck over ${k.declineOverYears} years old or past ${fig.n(k.declineOverMiles)} miles: those are cash only. The Dealer opens when you can afford your first truck, or when I bring it up.`
-            : "The loan's terms open under a truck on the Dealer once you pick Loan. The Dealer opens when you can afford your first truck, or when I bring it up.";
+            ? `The loan's terms open under a truck on the Dealer when you pick Loan. The lender won't finance a truck that's over ${k.declineOverYears} years old or past ${fig.n(k.declineOverMiles)} miles, so those are cash only. The Dealer opens as soon as you can afford your first truck, or when I bring it up.`
+            : "The loan's terms open under a truck on the Dealer when you pick Loan. The Dealer opens as soon as you can afford your first truck, or when I bring it up.";
         },
       },
     ),
     say((x) =>
       x.cfg.assets.handOverAtTruck
-        ? "A truck bought while you lease takes the lease's place where it waits: at the dealer in your home city, or a listed truck in its own town. Your leased truck turns in there once it stands idle there. The lease, and the lessor's share, run until that hand-over."
-        : "A truck bought while you lease takes the lease's place at the hand-over. The lease, and the lessor's share, run until then.",
+        ? "If you buy a truck while you lease, it replaces the leased one. It waits for you at the dealer in your home city, or in its own town if it was listed. The swap happens by itself once your leased truck is idle there. Until then you keep paying the lease and the lessor's share."
+        : "If you buy a truck while you lease, it replaces the leased one at the hand-over. Until then the lease keeps running, and so does the lessor's share.",
     ),
     say((x) => {
       const k = x.cfg.token.payment;
-      return `My rule of thumb: buy when the truck leaves about ${x.cfg.guide.gapCushionWeeks} weeks of your costs in hand. ${k.lessorPaysOnDelivery ? `On a truck of your own, whoever posted the load pays ${k.termsDays} days after delivery, while fuel, wages and the payment go out at once.` : "Fuel, wages and the payment go out every week, busy or not."} Growth you've earned into is growth that lasts.`;
+      return `Here's my rule of thumb. Buy when you'd still have about ${x.cfg.guide.gapCushionWeeks} weeks of costs in the bank afterward. ${k.lessorPaysOnDelivery ? `With your own truck, whoever posted the load pays you ${k.termsDays} days after delivery, but fuel, wages and the truck payment go out right away.` : "Fuel, wages and the truck payment go out every week, busy or not."} Grow only as fast as you can pay for.`;
     }),
-    ask("The down payment is in reach, with almost nothing left after it. What's the careful move?", [
-      right("Wait until a few weeks of costs would still be left.", "That's the one. The first weeks bring a payment, fuel and perhaps a repair before the first invoices are paid."),
-      wrong("Buy now: my own truck keeps the lessor's share.", "It does, and that's the prize. But the share comes back load by load, while the payment and the bills come every week from day one."),
-      wrong("Take the loan, so I never need cash.", "A loan still wants its down payment, and a payment every week whether the truck works or not. Cash behind it is what keeps it."),
+    ask("You can make the down payment, but you'd have almost nothing left. What's the careful move?", [
+      right("Wait until I'd still have a few weeks of costs left.", "That's the one. In the first weeks you'll have a payment, fuel and maybe a repair before your first invoices get paid."),
+      wrong("Buy now, because I'd keep the lessor's share.", "You would, and that's the prize. But you earn that share back one load at a time, while the payment and the bills start in the first week."),
+      wrong("Take the loan, so I never need cash.", "A loan still needs a down payment, then a payment every week whether the truck works or not. Cash in the bank is how you keep the truck."),
     ]),
   ],
 });

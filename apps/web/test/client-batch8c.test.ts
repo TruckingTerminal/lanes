@@ -12,7 +12,7 @@ import { GAME_RUN } from "./gamerun.js";
 
 describe("client batch 8c", () => {
   it("item 68: the night-in-town setting says when it applies", () => {
-    expect(PENDING_RULES.nightStopLabel).toBe("Stops for the night in a town when a leg would begin past your hours. A long leg can still end on the shoulder.");
+    expect(PENDING_RULES.nightStopLabel).toBe("Stops for the night in a town when your hours left won't cover the next leg. A long leg can still end on the shoulder.");
   });
 
   it("item 69: a lost bid names what beat it, from the clearing's own terms, and nothing when the winner bid lower", async () => {
@@ -66,11 +66,11 @@ describe("client batch 8c", () => {
     c.operating.costFd = 10 * 1_000;
     const f = firstTruckLine(w, c)!;
     if (f.met || f.open === null) return; // a world where the starter can already buy has nothing to show here
-    expect(f.verdict).toMatch(/^Not yet: a sound truck is about \d+ loads? away at your recent average(, around [a-z\d ]+)?\. Each load adds about 210 FD toward it\. You're \d+% of the way\.$/);
+    expect(f.verdict).toMatch(/^Not yet: a sound truck is about \d+ loads? away at your recent average(, around [a-z\d ]+)?\. Each load adds about 210 FD toward it\. You're \d+% of the way there\.$/);
     expect(f.progress).not.toBeNull();
     expect(f.progress!).toBeGreaterThanOrEqual(0);
     expect(f.progress!).toBeLessThan(1);
-    expect(f.verdict).toContain(`You're ${Math.floor(f.progress! * 100)}% of the way.`);
+    expect(f.verdict).toContain(`You're ${Math.floor(f.progress! * 100)}% of the way there.`);
     expect(f.watch).toBe(PENDING.soundWatch);
     expect(f.pick).not.toBeNull();
     // Never a word about buying FD to close the gap.

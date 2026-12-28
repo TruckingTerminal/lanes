@@ -20,44 +20,44 @@ export const SWITCH_IT_ON = lesson({
   steps: [
     say(
       (x) =>
-        `Meet your dispatcher: a hired hand with standing orders. At ${rounds(x)} the board holds its rounds, and the dispatcher bids for your idle trucks at every one, while you sleep or work or forget. It does what its rules say. It reads the board, not your mind.`,
-      { mood: "wave", picture: flow(["Your rules", "Its look", "Bid or book"], ["it reads", "then"], "How your dispatcher works") },
+        `Meet your dispatcher, a hired hand with standing orders. The board holds its rounds at ${rounds(x)}. The dispatcher bids for your idle trucks at every one, even when you're asleep, at work, or you forgot. It does what its rules say. It can read the board, but it can't read your mind.`,
+      { mood: "wave", picture: flow(["Your rules", "Its check", "Bid or book"], ["it reads", "then"], "How your dispatcher works") },
     ),
     say((x) =>
       x.cfg.freeEntry.firstBidByHand
-        ? "It starts switched off. A one-truck company's first load is always yours to choose by hand; after that the switch is yours to flip. At first the desk is you, working by rules while you're away. Hire a dispatcher later and the same rules carry on."
-        : "It starts switched off, and the switch is yours to flip. At first the desk is you, working by rules while you're away. Hire a dispatcher later and the same rules carry on.",
+        ? "It starts switched off. If you only have one truck, you always pick your first load by hand. After that, you can flip the switch whenever you like. At first, there's nobody at the desk but you, and your rules do the work while you're away. If you hire a dispatcher later, the same rules carry on."
+        : "It starts switched off, and you can flip the switch whenever you like. At first, there's nobody at the desk but you, and your rules do the work while you're away. If you hire a dispatcher later, the same rules carry on.",
     ),
-    show("needs.letBid", "When a truck sits through a round with the dispatcher off, its card says nobody is bidding for it, and offers this: Let the dispatcher bid. It opens a short sheet before anything changes.", {
+    show("needs.letBid", "When a truck sits through a round with the dispatcher off, its card tells you nobody is bidding for it. It also offers this button, Let the dispatcher bid. It opens a short sheet before anything changes.", {
       open: go.to("needs.letBid"),
       notHere:
-        "This button turns up on an idle truck's card once it has sat through a round with the dispatcher off. None of yours is sitting like that now. The dispatcher card's switch, Bid for me while I'm away, opens the same sheet.",
+        "This button shows up on an idle truck's card after it has sat through a round with the dispatcher off. None of your trucks is in that spot right now. The switch on the dispatcher's card, Bid for me while I'm away, opens the same sheet.",
     }),
-    show("desk.bidForMe", "This is the switch, on your dispatcher's card under your trucks. The first time you flip it on, a short sheet asks two things: the home region, how far from home it may send your trucks, and the floor, the least a load must pay.", {
+    show("desk.bidForMe", "This is the switch, on your dispatcher's card under your trucks. The first time you turn it on, a short sheet asks you for two things. The home region is how far from home it can send your trucks. The floor is the least a load has to pay.", {
       open: go.fold("fleet", "desk.fold"),
-      notHere: "The switch, Bid for me while I'm away, sits on your dispatcher's card on the Truck tab. It's there once your company has its first truck.",
+      notHere: "The switch, Bid for me while I'm away, is on your dispatcher's card on the Truck tab. It's there once your company has its first truck.",
     }),
-    say("Break-even is the pay that covers this truck's costs and no more, empty miles to the pickup included; your floor is break-even plus the margin you pick. And a load that brings a truck nearer home always passes the region, so a truck far out works its way back. I like a floor I can say out loud and defend."),
+    say("Break-even is the pay that covers this truck's costs, including the empty miles to the pickup, and nothing more. Your floor is break-even plus the margin you pick. The region always allows a load that brings a truck closer to home, so a faraway truck works its way back. I like a floor I can defend out loud."),
     doIt(
       (x) =>
-        `Flip the switch, pick a region and a floor, then press Let it bid. It sets your standing orders, spends nothing, and the same switch turns it off again.${waiting(x) ? " Yours starts after your first load by hand." : ""}`,
+        `Flip the switch, pick a region and a floor, then press Let it bid. That sets your standing orders. It doesn't cost anything, and the same switch turns it off again.${waiting(x) ? " Yours starts bidding once you've booked or bid on a load by hand." : ""}`,
       {
         open: go.fold("fleet", "desk.fold"),
         target: ["limits.go", "desk.bidForMe"],
         done: did.dispatcherOn(),
-        doneSay: "It's on. From the next round it bids for your idle trucks by those rules, and its card shows what it plans for each one.",
+        doneSay: "It's on. Starting with the next round, it bids for your idle trucks by those rules, and its card shows what it plans for each one.",
         showMe: {
-          say: "The switch, Bid for me while I'm away, opens the sheet Let the dispatcher bid. Its Let it bid saves your region and floor and switches the dispatcher on. Nothing is spent, and the same switch turns it off again whenever you like.",
+          say: "The switch, Bid for me while I'm away, opens a sheet called Let the dispatcher bid. On that sheet, Let it bid saves your region and floor and turns the dispatcher on. It doesn't cost anything, and the same switch turns it off again whenever you like.",
           target: ["limits.go", "desk.bidForMe"],
-          notHere: "The switch sits on your dispatcher's card on the Truck tab, once your company has its first truck.",
+          notHere: "The switch is on your dispatcher's card on the Truck tab, once your company has its first truck.",
         },
       },
     ),
-    ask("Your dispatcher is on, and you spot a load you like for one of your trucks. What now?", [
-      right("Bid or book it by hand.", "Yes. While your bid waits for its round, the dispatcher leaves that truck alone, and a load you book by hand is never touched. You two never bid against each other."),
-      wrong("Switch the dispatcher off first, or it'll bid against me.", "No need. It steps back from a truck while your bid stands. Switch it off and nobody bids while you're away."),
-      wrong("Leave it. The dispatcher knows best.", "It knows only its rules. A careful hand beats it, and the rest of this course is how."),
+    ask("Your dispatcher is on, and you see a load you like for one of your trucks. What now?", [
+      right("Bid on it or book it by hand.", "Yes. While your bid waits for its round, the dispatcher leaves that truck alone, and it never touches a load you book by hand. You two never bid against each other."),
+      wrong("Switch the dispatcher off first, or it'll bid against me.", "You don't need to. It leaves a truck alone while your bid is in. If you switch it off, nobody bids while you're away."),
+      wrong("Leave it. The dispatcher knows best.", "It only knows its rules. A careful player can beat it by hand, and the rest of this course shows you how."),
     ]),
-    say("That's the switch. How good a hand it is depends on the rules on its card. The next lessons go down that card, one rule at a time, and end with you out-bidding it.", { mood: "laugh" }),
+    say("That's the switch. How well your dispatcher does depends on the rules on its card. The next lessons go down that card one rule at a time, and they end with you outbidding it.", { mood: "laugh" }),
   ],
 });

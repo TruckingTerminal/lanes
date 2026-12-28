@@ -366,7 +366,7 @@ const BREAKDOWNS: Record<string, Fn> = {
       return {
         rows: [
           { label: aboutIf(rate, l.miles, gross, `${rate.toFixed(2)}/mi × ${mi} mi`), value: signedWhole(gross) },
-          { label: aboutIf(b.total, l.miles, be, `Less break-even ${perMi(b.total)} × ${mi} mi`), value: signedWhole(be), key: "truck.breakEven" },
+          { label: aboutIf(b.total, l.miles, be, `Minus break-even ${perMi(b.total)} × ${mi} mi`), value: signedWhole(be), key: "truck.breakEven" },
           ...(lessor !== 0 ? [{ label: lessorLabel, value: signedWhole(lessor), key: "pay.lessorShare" }] : []),
           ...(fee !== 0 ? [{ label: WINDOWS.feeOfMargin(pct(settlementShare(w.cfg))), value: signedWhole(fee), key: "pay.settlement" }] : []),
         ],
@@ -383,7 +383,7 @@ const BREAKDOWNS: Record<string, Fn> = {
     return {
       rows: [
         { label: aboutIf(rate, l.miles, gross, `${rate.toFixed(2)}/mi × ${Math.round(l.miles).toLocaleString("en-US")} mi`), value: fd(gross) },
-        { label: aboutIf(b.total, l.miles, wholeP - gross - lessorW - feeW, `Less break-even ${perMi(b.total)} × ${Math.round(l.miles).toLocaleString("en-US")} mi`), value: fd(wholeP - gross - lessorW - feeW), key: "truck.breakEven" },
+        { label: aboutIf(b.total, l.miles, wholeP - gross - lessorW - feeW, `Minus break-even ${perMi(b.total)} × ${Math.round(l.miles).toLocaleString("en-US")} mi`), value: fd(wholeP - gross - lessorW - feeW), key: "truck.breakEven" },
         ...(lessorW !== 0 ? [{ label: lessorLabel, value: fd(lessorW), key: "pay.lessorShare" }] : []),
         ...(feeW !== 0 ? [{ label: WINDOWS.feeOfMargin(pct(settlementShare(w.cfg))), value: fd(feeW), key: "pay.settlement" }] : []),
       ],
@@ -399,10 +399,10 @@ const BREAKDOWNS: Record<string, Fn> = {
     const trailer = TRAILER_NAME[l.equipment].toLowerCase();
     const label =
       src.from === "lane"
-        ? `This lane, ${trailer}: ${src.n.toLocaleString("en-US")} loads cleared, the recent ones weighing most`
+        ? `This lane, ${trailer}: ${src.n.toLocaleString("en-US")} loads cleared, with the recent ones counting most`
         : src.from === "market"
-          ? `Too few clears on this lane yet; ${w.net.hubs[l.origin]!.name}'s ${trailer} loads: ${src.n.toLocaleString("en-US")} cleared`
-          : "Too few clears yet; this load's reference rate";
+          ? `Not enough clears on this lane yet. ${w.net.hubs[l.origin]!.name}'s ${trailer} loads: ${src.n.toLocaleString("en-US")} cleared`
+          : "Not enough clears yet. This load's reference rate";
     const sh = src.shares;
     const rows: Row[] = sh
       ? [
@@ -434,10 +434,10 @@ const BREAKDOWNS: Record<string, Fn> = {
     const wear = left * d.conditionWeight * (1 - condition(w.cfg, t));
     const rows: Row[] = [
       { label: assets ? "The tractor new today" : "Price new today", value: fd(P) },
-      { label: `Less miles: ${Math.round(t.odometer).toLocaleString("en-US")} mi, ${pct(life)} of its life`, value: fd(-P * life) },
-      { label: `Less age: ${years.toFixed(1)} years`, value: fd(-P * years * d.perYear) },
+      { label: `Minus miles: ${Math.round(t.odometer).toLocaleString("en-US")} mi, ${pct(life)} of its life`, value: fd(-P * life) },
+      { label: `Minus age: ${years.toFixed(1)} years`, value: fd(-P * years * d.perYear) },
       ...(raw < floor ? [{ label: `Held at its floor, ${pct(floor)} of new`, value: fd(P * (floor - raw)) }] : []),
-      { label: `Less wear: condition ${pct(condition(w.cfg, t))}`, value: fd(-P * wear) },
+      { label: `Minus wear: condition ${pct(condition(w.cfg, t))}`, value: fd(-P * wear) },
     ];
     const tr = assets && t.trailerId ? w.trailers[t.trailerId - 1] : undefined;
     if (tr) rows.push({ label: "Its trailer, valued the same way", value: fd(trailerValue(w, tr)) });
@@ -455,7 +455,7 @@ const BREAKDOWNS: Record<string, Fn> = {
     const held = trucks.reduce((s, t) => s + t.depositFd, 0);
     return {
       rows: [
-        { label: "Held from each leased load, until the deposit is whole", value: pct(k.escrowShareOfPay) },
+        { label: "Held from each leased load, until the deposit is full", value: pct(k.escrowShareOfPay) },
         ...trucks.map((t) => ({ label: trucks.length === 1 ? `Held so far, of ${fd(t.depositDueFd)}` : `Truck #${t.id}, of ${fd(t.depositDueFd)}`, value: fd(t.depositFd) })),
       ],
       total: { label: "Held toward your truck", value: fd(held) },
@@ -484,7 +484,7 @@ const BREAKDOWNS: Record<string, Fn> = {
         ...(parts.reserve ? [{ label: FIXES.explainReserveRow, value: fd(reserveHeldFd(w, c.id)) }] : []),
         ...(parts.depositFd > 0 ? [{ label: PENDING.explainDepositRow, value: fd(parts.depositFd), key: "truck.leaseDeposit" }] : []),
         ...(parts.count > 1 ? [{ label: parts.count === 2 && parts.reserve ? FIXES.explainTogetherRow : `${parts.words} together`, value: fd(windUpFd(w, c)) }] : []),
-        { label: "The line", value: fd(-w.cfg.insolvency.debtLimitFd) },
+        { label: "Debt limit", value: fd(-w.cfg.insolvency.debtLimitFd) },
         { label: "Next weekly check", value: weekdayDate(d.nextDay) },
       ],
       total: { label: "Weekly checks in debt", value: `${d.n} of ${d.of}` },
@@ -502,8 +502,8 @@ const BREAKDOWNS: Record<string, Fn> = {
         ...g.parts.map(([label, v]) => ({ label, value: fd(v) })),
         { label: "What it takes at signing", value: fd(g.ofFd), key: "loan.cashNow" },
         // The hold toward the truck counts in full when you buy (QA's rows 2/4 replay: the row was missing).
-        ...(held > 0.5 ? [{ label: "Less what's held toward your truck", value: fd(-held), key: "truck.leaseDeposit" }] : []),
-        { label: "Less your cash", value: fd(-(g.haveFd - held)) },
+        ...(held > 0.5 ? [{ label: "Minus what's held toward your truck", value: fd(-held), key: "truck.leaseDeposit" }] : []),
+        { label: "Minus your cash", value: fd(-(g.haveFd - held)) },
       ],
       total: { label: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? "Gap to the next truck" : PENDING.firstTruckName, value: fd(gg.gapFd) },
       notes: [`The truck: ${g.name}, ${g.sub}, at ${fd(g.priceFd)}.`, ...(g.need?.downLine ? [g.need.downLine] : []), ...(ctx.notes ?? [])],
@@ -521,10 +521,10 @@ const BREAKDOWNS: Record<string, Fn> = {
         { label: inLoan ? "Down payment, on the price and the new equipment tax" : "Down payment", value: fd(p.loan.down), key: "loan.downPayment" },
         { label: "Loan stake", value: fd(p.loan.stake) },
         ...(taxes ?? [["Sales tax", `${fd(p.tax)} FD`]]).map(([label, value]) => ({ label, value: value.replace(/ FD(?=:|$)/, "") })),
-        ...(p.deposit > 0.5 ? [{ label: "Less your lease deposit", value: fd(-p.deposit), key: "truck.leaseDeposit" }] : []),
+        ...(p.deposit > 0.5 ? [{ label: "Minus your lease deposit", value: fd(-p.deposit), key: "truck.leaseDeposit" }] : []),
       ],
       total: { label: "Cash needed now", value: fd(p.loanNowFd ?? 0) },
-      ...(inLoan ? { notes: [`The new equipment tax, ${fd(p.loan.taxInFd)} FD, is in the loan: you pay it off by the week with the price.`] } : {}),
+      ...(inLoan ? { notes: [`The new equipment tax, ${fd(p.loan.taxInFd)}, is in the loan, so you pay it off every week along with the price.`] } : {}),
     };
   },
   "pay.lessorShare": (w, _c, ctx) => {

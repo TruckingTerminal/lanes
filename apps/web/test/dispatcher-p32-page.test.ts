@@ -195,9 +195,9 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     expect(pricePath(value, plan.floorFd, step).weeks).toBe(weeks);
     expect(fdFull(pricePath(value, plan.floorFd, step).lowFd)).toBe(low);
     expect(pricePath(100, 96, 5)).toEqual({ weeks: 0, lowFd: 100 });
-    expect(PENDING.sellListed("58,000", "52,200")).toBe("Listed at 58,000 FD; the price drops 5% a week, to 52,200 FD at the lowest");
+    expect(PENDING.sellListed("58,000", "52,200")).toBe("Listed at 58,000 FD; the price drops 5% a week, down to 52,200 FD at the lowest");
     expect(PENDING.sellListed("58,000", null)).toBe("Listed at 58,000 FD; the price doesn't drop");
-    expect(PENDING.sellPathLoan("5%", "10,000", 3, "9,500")).toBe("The price drops 5% a week, to 10,000 FD in week 3. It goes no lower: its floor, 9,500 FD, covers what the truck's loans owe after the market's fee.");
+    expect(PENDING.sellPathLoan("5%", "10,000", 3, "9,500")).toBe("The price drops 5% a week, down to 10,000 FD in week 3. It won't go below its floor of 9,500 FD, which covers what you owe on the truck's loans after the market's fee.");
     // The engine takes the floor, and refuses a whole FD under it.
     const under = applyAction(w, c.id, { type: "list_truck", truckId: truck.id, askFd: value, floorFd: plan.floorFd - 1, stepFd: step });
     expect(under.ok).toBe(false);
@@ -214,7 +214,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     purchaseLoan(w, c, third, Math.round(v3));
     const shut = sellPlan(w, third, v3, 7)!;
     expect(shut.shut).toBe(PENDING.sellShutLoan(7, fdFull(Math.round(v3)), fdFull(Math.round(v3)), fdFull(Math.floor(v3 * (1 - fee) + 0.005))));
-    expect(shut.shut).toContain("can't be sold yet: its loans owe");
+    expect(shut.shut).toContain("can't be sold yet. You owe ");
     // The switch off: 60% as before.
     w.cfg = HOLD_OFF;
     expect(sellPlan(w, third, v3, 7)).toEqual({ floorFd: v3 * 0.6, loanFloorFd: 0, shut: null });
@@ -231,12 +231,12 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     const v = payOffWords(x);
     const sum = fdFull(Math.ceil(cost.dueFd - 0.005));
     expect(v).toEqual({ sum, stake: "1,500", more: null });
-    expect(PENDING.payOffLine(v.sum, v.stake, truck.id)).toBe(`Pay it off now for ${sum} FD from cash, its balance and a week's interest; its 1,500 FD stake comes back to you. Truck ${truck.id} can then be leased out or scrapped.`);
+    expect(PENDING.payOffLine(v.sum, v.stake, truck.id)).toBe(`Paying it off now takes ${sum} FD from cash: the balance and a week's interest. Your 1,500 FD stake comes back to you. After that, you can lease out or scrap Truck ${truck.id}.`);
     // Another loan on the truck: it isn't free yet, and the line and the answer don't say it is.
     w.finance.loans.push({ id: 1, borrowerId: c.id, truckId: truck.id, originalFd: 5_000, principalFd: 5_000, missed: 0, status: "active" });
     expect(payOffOf(w, loan.id)!.frees).toBe(false);
     w.finance.loans.pop();
-    expect(PENDING.payOffLine("30,120", null, 2, false)).toBe("Pay it off now for 30,120 FD from cash, its balance and a week's interest.");
+    expect(PENDING.payOffLine("30,120", null, 2, false)).toBe("Paying it off now takes 30,120 FD from cash: the balance and a week's interest.");
     expect([PENDING.payOffDone(2), PENDING.payOffDone(2, false)]).toEqual(["Loan paid off: the lender no longer holds Truck 2.", "Loan paid off. Truck 2 still has another loan on it."]);
     const tap = payOffTap(x, v, truck.id);
     expect(tap.ask).toBe(`Pay ${sum} FD from cash to pay off the loan on Truck ${truck.id}? Its 1,500 FD stake comes back to you.`);
@@ -279,7 +279,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     expect(finance).toContain("{orders.note(`payoff-${l.id}`)}");
     // The buy sheet on a loan says the lender holds the truck.
     expect(src("ui", "panels", "Showroom.tsx")).toContain('{lenderHoldsOn(w, c.id) ? <p class="small">{PENDING.loanHoldsTruck}</p> : null}');
-    expect(PENDING.loanHoldsTruck).toBe("The lender holds the truck until the loan is paid off: no leasing it out or scrapping it until then.");
+    expect(PENDING.loanHoldsTruck).toBe("The lender holds the truck until the loan is paid off, so you can't lease it out or scrap it until then.");
     // The switch off: no row.
     const off = world(HOLD_OFF);
     const o = carrier(off, "Off Freight");
@@ -328,7 +328,7 @@ describe("page batch P32, item B: an accepted tender released counts as refused"
     expect(cost.slashFd).toBeGreaterThan(0);
     const lines = tenderReleaseLines(w, c, l, claim)!;
     expect(lines).toBe(`${PENDING.tenderRelease(pct(cost.acceptance), fdFull(Math.round(cost.slashFd)), false)} ${PENDING.tenderNoShow}`);
-    expect(lines).toBe(`This load is a tender you accepted: releasing it counts as refusing it. The contract's acceptance falls to ${pct(cost.acceptance)}, and ${fdFull(Math.round(cost.slashFd))} FD of the performance stake is gone for good. Missing its pickup counts as refused too.`);
+    expect(lines).toBe(`This load is a tender you accepted, so releasing it counts as refusing it. The contract's acceptance drops to ${pct(cost.acceptance)}, and you lose ${fdFull(Math.round(cost.slashFd))} FD of the performance stake for good. Missing its pickup counts as refusing it too.`);
     expect(releaseCard(w, c, l, claim, truck.id).risk).toContain(lines);
     const x = currentRelease(w, truck)!;
     expect(x.load).toBe(l);
@@ -341,7 +341,7 @@ describe("page batch P32, item B: an accepted tender released counts as refused"
     expect(k.status).toBe("active");
     // Contracts' card: one sentence on acceptance.
     expect(src("ui", "panels", "Contracts.tsx")).toContain('{w.cfg.contracts.releaseCountsRefused === true && c.human ? <p class="muted small">{PENDING.tenderReleaseRule}</p> : null}');
-    expect(PENDING.tenderReleaseRule).toBe("An accepted tender released before pickup, or not picked up in time, counts as refused. A release a breakdown forces doesn't.");
+    expect(PENDING.tenderReleaseRule).toBe("An accepted tender counts as refused if you release it before pickup or don't pick it up in time, unless a breakdown forces the release.");
   });
 
   it("a stake the slash spends: the card says the contract ends, and it does", () => {
@@ -349,7 +349,7 @@ describe("page batch P32, item B: an accepted tender released counts as refused"
     const claim = claimsAt(w, l).releaseEarlyFd;
     const cost = tenderReleaseCost(w, c, l, claim)!;
     expect(cost.ends).toBe(true);
-    expect(tenderReleaseLines(w, c, l, claim)).toContain("The stake is then spent, and the contract ends.");
+    expect(tenderReleaseLines(w, c, l, claim)).toContain("That uses up the stake, so the contract ends.");
     applyAction(w, c.id, { type: "release_load", loadId: l.id });
     expect(k.status).toBe("ended");
   });
@@ -376,14 +376,14 @@ describe("page batch P32, item C: a switch to deferred maintenance marks the wee
     const w = world(ON, 41);
     const { c } = carrier(w, "Shop Freight");
     const day = weekdayDate(nextWeeklyCheckDay(w));
-    expect(deferredConfirmLine(w, c)).toBe(`Switching now puts this week's skipped maintenance on your safety record at the weekly check on ${day}, even if you switch back to full before then. So does ending any day of a week on it.`);
+    expect(deferredConfirmLine(w, c)).toBe(`If you switch now, this week's skipped maintenance goes on your safety record at the weekly check on ${day}, even if you switch back to full before then. The same goes for any week when a day ends on deferred.`);
     expect(deferredWeekLine(w, c)).toBeNull();
     const policy = (maintenance: "full" | "deferred") => applyAction(w, c.id, { type: "set_compliance", policy: { hos: "legal", speed: "legal", maintenance } });
     policy("deferred");
     expect(c.deferredThisWeek).toBe(true);
     expect(deferredWeekLine(w, c)).toBeNull(); // on deferred, the card says what deferred does, as before
     policy("full");
-    expect(deferredWeekLine(w, c)).toBe(`This week's skipped maintenance goes on your safety record at the weekly check on ${day}: the policy was on deferred this week.`);
+    expect(deferredWeekLine(w, c)).toBe(`This week's skipped maintenance goes on your safety record at the weekly check on ${day}, because the policy was on deferred this week.`);
     const company = src("ui", "panels", "Company.tsx");
     expect(company).toContain("risk: weekLine ? `${POLICY.confirm.maintDeferred} ${weekLine}` : POLICY.confirm.maintDeferred");
     expect(company).toContain('p.maintenance === "deferred" ? POLICY.maintDeferred : deferredWeekLine(w, c);');
@@ -442,11 +442,11 @@ describe("page batch P32, item D: capital called back at a restart", () => {
     const ev = seen.filter((e): e is Extract<GameEvent, { kind: "capitalCalledBack" }> => e.kind === "capitalCalledBack");
     expect(ev.map((e) => e.companyId)).toEqual([c.id, b.id]);
     const mine = owedEventLine(w, c.id, ev[0]!)!;
-    expect(mine).toEqual({ text: `At the restart, ${fdFull(moved)} FD you had moved to Owner Brokerage was called back from it and paid your company's debts. The rest, ${fdFull(ev[0]!.writtenOffFd)} FD, was written off.`, cls: "warn" });
+    expect(mine).toEqual({ text: `At the restart, ${fdFull(moved)} FD you had moved to Owner Brokerage was called back to pay your company's debts. The rest, ${fdFull(ev[0]!.writtenOffFd)} FD, was written off.`, cls: "warn" });
     const theirs = owedEventLine(w, b.id, ev[1]!)!;
-    expect(theirs).toEqual({ text: `${fdFull(moved)} FD was called back from this company to pay Owner Freight's debts at its restart: capital moved here from it before its wind-up. This company is 2,000 FD under zero after it.`, cls: "bad" });
-    expect(PENDING.calledBackWoundUp("100", "B", null)).toBe("At the restart, 100 FD you had moved to B was called back from it and paid your company's debts.");
-    expect(PENDING.calledBackOther("100", "A", null)).toBe("100 FD was called back from this company to pay A's debts at its restart: capital moved here from it before its wind-up.");
+    expect(theirs).toEqual({ text: `${fdFull(moved)} FD was called back from this company to pay Owner Freight's debts at its restart. That was capital you moved here from Owner Freight before it was wound up. This company is now 2,000 FD under zero.`, cls: "bad" });
+    expect(PENDING.calledBackWoundUp("100", "B", null)).toBe("At the restart, 100 FD you had moved to B was called back to pay your company's debts.");
+    expect(PENDING.calledBackOther("100", "A", null)).toBe("100 FD was called back from this company to pay A's debts at its restart. That was capital you moved here from A before it was wound up.");
     const main = src("main.tsx");
     expect(main).toContain('if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack" || e.kind === "feePaidFromCash" || e.kind === "feePaidInWindUp") && ours)) return;');
     expect(main).toContain("if (line) push(s, line.text, line.cls, e.companyId);");
@@ -512,14 +512,14 @@ describe("page batch P32, item E: the guide says the four rules, its figures fro
     expect(lenderHoldsSentence(ON.usedMarket.feePct)).toContain(`after the ${Math.round(ON.usedMarket.feePct * 100)}% fee`);
     expect(lenderHoldsSentence(0.08)).toContain("after the 8% fee");
     // Equipment Finance's own list stands only while it lends; there, a truck on lease or for sale isn't borrowed against.
-    expect(on.includes("A truck offered for lease, leased out or listed for sale can't be borrowed against until it's back.")).toBe(equipmentFinanceLends(ON));
-    expect(on).toContain("A tender you accepted and then release before pickup, or don't pick up in time, counts as refused");
-    expect(on).toContain("A week in which you switch to deferred maintenance, or any day ends on deferred maintenance,");
-    expect(on).toContain(`in the ${ON.insolvency.capitalCallBack!.callBackDays} days before the wind-up began, less what came back, is called back at the restart`);
+    expect(on.includes("You can't borrow against a truck that's offered for lease, leased out or listed for sale until you have it back.")).toBe(equipmentFinanceLends(ON));
+    expect(on).toContain("If you accept a tender and then release it before pickup, or don't pick it up in time, it counts as refused");
+    expect(on).toContain("If you switch to deferred maintenance during a week, or end any day of it on deferred,");
+    expect(on).toContain(`in the ${ON.insolvency.capitalCallBack!.callBackDays} days before the wind-up began. At the restart, that money, minus what came back, is called back`);
     expect(html(applyLevers(ON, { "insolvency.capitalCallBack.callBackDays": 56 }))).toContain("in the 56 days before the wind-up began");
     expect(html(HOLD_OFF)).not.toContain("The lender holds a truck with a loan on it");
-    expect(html(RELEASE_OFF)).not.toContain("A tender you accepted and then release");
+    expect(html(RELEASE_OFF)).not.toContain("If you accept a tender and then release it");
     expect(html(DEFER_OFF)).not.toContain("switch to deferred maintenance");
-    expect(html(CALL_OFF)).not.toContain("is called back at the restart");
+    expect(html(CALL_OFF)).not.toContain("is called back to pay");
   });
 });

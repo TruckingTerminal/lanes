@@ -48,7 +48,7 @@ export function HelpQ({ id, at }: { id?: ScreenKey; at?: string | number | null 
     <button
       type="button"
       class={cls("helpq", open && "on")}
-      aria-label={open ? `Close Julia's word on ${name}` : `What is this screen? ${name}`}
+      aria-label={open ? `Close Julia's note on ${name}` : `What is this screen? ${name}`}
       aria-expanded={open}
       data-screen={key}
       {...help(open ? "helpq.close" : "helpq")}

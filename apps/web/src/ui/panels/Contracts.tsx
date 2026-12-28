@@ -39,12 +39,12 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
         return (
           <Card key={l.id} alert need={`tender:${l.id}`} title={own ? `From ${own.name} · ${w.net.places[l.originPlace]!.name} to ${w.net.places[l.destPlace]!.name} · ${rate.toFixed(2)}/mi · accept by ${hhmm(l.tenderUntil)}` : `Contract tender: ${w.net.places[l.originPlace]!.name} → ${w.net.places[l.destPlace]!.name}, ${l.miles} mi`}>
             <p>
-              {COMMODITIES[l.commodity]!.name} at your contract rate <Num>{rate.toFixed(2)}</Num>/mi ({fd(rate * l.miles)} FD); spot is {spot.toFixed(2)} (
+              {COMMODITIES[l.commodity]!.name} at your contract rate of <Num>{rate.toFixed(2)}</Num>/mi ({fd(rate * l.miles)} FD). The spot rate is {spot.toFixed(2)} (
               <span class={spot > rate ? "warn" : "good"}>
                 {spot > rate ? "+" : ""}
                 {Math.round((spot / Math.max(0.01, rate) - 1) * 100)}%
               </span>
-              ). Accept by {hhmm(l.tenderUntil)} or it goes to the board{k ? `; acceptance on this contract ${pct(k.acceptance)}` : ""}.
+              ). Accept by {hhmm(l.tenderUntil)}, or it goes to the board.{k ? ` Your acceptance on this contract is ${pct(k.acceptance)}.` : ""}
             </p>
             <div class="row">
               {trucks.length ? (
@@ -62,11 +62,11 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
                 </>
               ) : (
                 <span class="muted">
-                  No idle {l.equipment} truck within {MANUAL_BID_MAX_DEADHEAD_MI} mi.
+                  No {l.equipment} truck is idle within {MANUAL_BID_MAX_DEADHEAD_MI} mi.
                 </span>
               )}
               {own ? (
-                <Btn act="decline_tender" help="tender.decline" onClick={() => act({ type: "decline_tender", loadId: l.id }, `Declined. ${own.name} posts it to the board.`)}>Decline</Btn>
+                <Btn act="decline_tender" help="tender.decline" onClick={() => act({ type: "decline_tender", loadId: l.id }, `Declined. ${own.name} will post it to the board.`)}>Decline</Btn>
               ) : (
                 <Btn act="decline_tender" help="tender.leave" onClick={() => act({ type: "decline_tender", loadId: l.id }, "Tender left for the board")}>Leave it for the board</Btn>
               )}
@@ -282,7 +282,7 @@ export function ContractsCard({ c }: { c: Company }): JSX.Element {
       <details class="fold cockfold khow">
         <summary {...help("contract.how")}>{CONTRACT_UX.how}</summary>
         <p class="muted small">
-          Local shippers at {w.net.hubs[c.homeHub]!.name} give carriers based nearby first call on {pct(share)} of their van loads right now (more when trucks pile up, less when they're scarce), and offer the reliable ones contract lanes: a weekly volume at a fixed rate for {w.cfg.contracts.termDays} days. {CONTRACT_UX.dispatcherTakes(c.orders.some((o) => o.kind === "contracts" && o.acceptOffers))} Your tender acceptance: {pct(c.tenderAcceptance)}.
+          Right now, local shippers in {w.net.hubs[c.homeHub]!.name} give carriers based nearby the first shot at {pct(share)} of their van loads. That share grows when trucks are plentiful and shrinks when they're scarce. Shippers also offer contract lanes to carriers based nearby that they can rely on. A contract lane is a set number of loads each week, at a fixed rate, for {w.cfg.contracts.termDays} days. {CONTRACT_UX.dispatcherTakes(c.orders.some((o) => o.kind === "contracts" && o.acceptOffers))} Your tender acceptance is {pct(c.tenderAcceptance)}.
         </p>
         {/* Page batch P32, item B: contracts.releaseCountsRefused, for a person's company. */}
         {w.cfg.contracts.releaseCountsRefused === true && c.human ? <p class="muted small">{PENDING.tenderReleaseRule}</p> : null}

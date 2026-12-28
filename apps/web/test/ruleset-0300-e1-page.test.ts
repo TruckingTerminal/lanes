@@ -23,7 +23,7 @@ describe("the guide: who picks first (dispatcher.limits.fairTurn)", () => {
     expect(GAME_CONFIG.dispatcher.limits.fairTurn).toEqual({ enabled: true });
     const on = html(GAME_CONFIG);
     expect(on.split(FAIR).length - 1).toBe(1);
-    expect(on).toContain(`before the bids and once its new loads post. ${FAIR}`);
+    expect(on).toContain(`before the bids and again once its new loads post. ${FAIR}`);
     for (const off of [applyLevers(GAME_CONFIG, { "dispatcher.limits.fairTurn.enabled": false }), applyLevers(GAME_CONFIG, { "dispatcher.limits.enabled": false })]) expect(html(off)).not.toContain(FAIR);
     expect(PENDING.fairTurnWords).toBe(FAIR);
     expect(FAIR).not.toContain("\u2014");
@@ -51,14 +51,14 @@ function setCash(w: World, c: Company, fd: number): void {
 
 describe("a brokerage in debt is told what a brokerage can do", () => {
   it("the copy: the carrier's words as before; the brokerage's name no truck", () => {
-    expect(DEBT.line("1,000", "5,000", 1, 4, "Mon")).toBe("You're 1,000 FD in the red, past the 5,000 FD line. 1 of 4 weekly checks in debt; the next is Mon. Get loads moving, sell or park a truck, or put money in.");
-    expect(DEBT.line("1,000", "5,000", 1, 4, "Mon", PENDING.debtMovesBroker)).toBe(`You're 1,000 FD in the red, past the 5,000 FD line. 1 of 4 weekly checks in debt; the next is Mon. ${PENDING.debtMovesBroker}`);
+    expect(DEBT.line("1,000", "5,000", 1, 4, "Mon")).toBe("You're 1,000 FD in the red, past the 5,000 FD debt limit. That's 1 of 4 weekly checks in debt. The next is Mon. Get loads moving, sell or park a truck, or put money in.");
+    expect(DEBT.line("1,000", "5,000", 1, 4, "Mon", PENDING.debtMovesBroker)).toBe(`You're 1,000 FD in the red, past the 5,000 FD debt limit. That's 1 of 4 weekly checks in debt. The next is Mon. ${PENDING.debtMovesBroker}`);
     expect(RESERVE.debtMoves).toContain("sell or park a truck");
     for (const s of [PENDING.debtMovesBroker, PENDING.debtMovesBrokerReserve]) {
       expect(s).not.toMatch(/truck|park|sell/i);
       expect(s).toContain("move money over from your carrier");
     }
-    expect(PENDING.debtMovesBrokerReserve).toContain("doesn't change the sum");
+    expect(PENDING.debtMovesBrokerReserve).toContain("doesn't change the total");
   });
 
   it("the debt line and the Needs you rows: the brokerage's moves and a Money button; the carrier's as before", () =>

@@ -8,23 +8,23 @@ import { ask, fig, go, lesson, right, say, show, wrong, type Ctx } from "../../k
  * (businesses.parking.stopInTown). Docs batch W90: with dispatcher.backhaul on, the box is the backhaul rule's
  * (standingOrders.ts backhaulOn, backhaulFloorOf).
  */
-const desk = (x: Ctx): string => (x.cfg.freeEntry.firstBidByHand ? " A one-truck company's card opens up after its first load by hand." : "");
-const inFold = (name: string) => (x: Ctx): string => `${name} sits under More rules on the dispatcher's card, which isn't drawn yet.${desk(x)}`;
+const desk = (x: Ctx): string => (x.cfg.freeEntry.firstBidByHand ? " If you only have one truck, the card opens once you've booked or bid on a load by hand." : "");
+const inFold = (name: string) => (x: Ctx): string => `${name} is under More rules on the dispatcher's card, which isn't showing yet.${desk(x)}`;
 
 export const MORE_RULES = lesson({
   id: "more-rules",
   course: "dispatcher",
   title: "More rules",
-  aim: "Use the home region, the cheap way out, empty runs and the night's stop, and know each one binds the dispatcher, not you.",
+  aim: "Use the home region, the cheap way out, empty runs and the night's stop, and know that each one limits the dispatcher, not you.",
   minutes: 4,
   wiki: "the-owners-limits",
   steps: [
-    say("Every rule on the card is a fence. Your dispatcher keeps to each one, every round, without exception; that's what makes it safe to leave alone. None of them binds you: a load you book by hand is booked, fence or no fence.", { mood: "wave" }),
-    show("desk.moreRules", "More rules keeps the rarer ones folded away: the bid price, the home region, the cheap way out, empty runs and contracts. Worth one careful read, then a glance now and then.", {
+    say("Think of every rule on the card as a fence. Your dispatcher stays inside every one, every round, with no exceptions. That's what makes it safe to leave alone. The rules don't apply to you, though. A load you book by hand is booked, fence or no fence.", { mood: "wave" }),
+    show("desk.moreRules", "More rules holds the ones you won't need as often: the bid price, the home region, the cheap way out, empty runs and contracts. Read them carefully once, then check back now and then.", {
       open: go.to("desk.moreRules"),
-      notHere: (x) => `More rules is a fold on your dispatcher's card, under your trucks on the Truck tab. It isn't drawn yet.${desk(x)}`,
+      notHere: (x) => `More rules is a section on your dispatcher's card, under your trucks on the Truck tab. It isn't showing yet.${desk(x)}`,
     }),
-    show("desk.region", "Home region: the dispatcher takes a load only if it ends within these road miles of home, or nearer home than where the truck stands. So a truck that wandered out works its way back. Close keeps drivers near home; anywhere keeps trucks busy.", {
+    show("desk.region", "Home region limits where loads can end. The dispatcher takes a load only if it ends within this many road miles of home, or closer to home than the truck is now. So a truck that has wandered off works its way back. A small region keeps drivers near home. Anywhere keeps trucks busy.", {
       open: go.to("desk.region"),
       notHere: inFold("Home region"),
     }),
@@ -32,35 +32,35 @@ export const MORE_RULES = lesson({
       ["desk.cheapOut", "desk.cheapOutRule"],
       (x) =>
         x.cfg.dispatcher.backhaul?.enabled === true
-          ? "Cheap way out: ticked, a truck with nothing booked, when no load in reach pays its floor, may take a cheap load into a town where it waits less. It asks the most that load will pay. The load may still cost you a little, but never more than driving there empty would."
-          : `Cheap way out: a truck that has sat, or whose driver is long from home, may take a load a little under break-even, at most ${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under once its floor has fully eased, and only into a market where loads are at least ${fig.pct(x.cfg.bookNow.desperation.betterBy - 1)} easier to find. A small loss to escape a long wait.`,
+          ? "This is Cheap way out. Say a truck has nothing booked, and nothing in reach pays its floor. With this on, it can take a cheap load to a town where it won't wait as long. The dispatcher asks the most that load will pay. You may lose a little, but never more than driving there empty would cost you."
+          : `Cheap way out lets a truck that has been sitting, or whose driver has been gone too long, take a load a little under break-even. That's at most ${fig.pct(x.cfg.dispatcher.limits.cheapOutShare)} under, once its floor has fully eased, and only to a market where loads are at least ${fig.pct(x.cfg.bookNow.desperation.betterBy - 1)} easier to find. It's a small loss to escape a long wait.`,
       { open: go.desk("desk.moreRules"), notHere: inFold("Cheap way out") },
     ),
     show(
       "desk.runOrder",
       (x) => {
         const lim = x.cfg.dispatcher.limits;
-        const cash = lim.repositionPays && lim.emptyRun.cashShare !== null ? `, never for more than ${fig.pct(lim.emptyRun.cashShare)} of your cash` : "";
-        const notice = lim.repositionNoticeRounds > 0 ? ", and it posts the run a round ahead" : "";
-        return `Empty runs: ticked, a truck that has sat that many rounds is driven empty to a market where a load pays it${cash}${notice}. Unticked, the truck waits for you. Each run burns fuel and pays nothing, so it starts unticked.`;
+        const cash = lim.repositionPays && lim.emptyRun.cashShare !== null ? ` A run never costs over ${fig.pct(lim.emptyRun.cashShare)} of your cash.` : "";
+        const notice = lim.repositionNoticeRounds > 0 ? " Runs are posted a round ahead." : "";
+        return `With Empty runs on, a truck that sits through the rounds you set drives empty to a market where a load makes up for it.${cash}${notice} With this off, the truck waits for you. Runs burn fuel and pay nothing, so it's off at first.`;
       },
-      { open: go.to("desk.runOrder"), notHere: inFold("The empty-run order") },
+      { open: go.to("desk.runOrder"), notHere: inFold("The Empty runs rule") },
     ),
     show(
       "desk.nightStop",
-      "Stop in a town at night: where trucks sleep when no truck stop is in reach. On, in a town; off, on the shoulder, where a passing patrol may write a ticket. It's for every truck, whether the dispatcher bids or not.",
+      "Stop in a town at night decides where trucks sleep when there's no truck stop in reach. When it's on, they sleep in a town if one is close enough. Otherwise, they sleep on the shoulder, where a passing patrol may write a ticket. It applies to every truck, whether the dispatcher is bidding or not.",
       {
         open: go.to("desk.nightStop"),
         notHere: (x) =>
           x.cfg.businesses.parking.stopInTown
-            ? `The night's stop sits on the dispatcher's card, right below More rules. The card isn't drawn yet.${desk(x)}`
-            : "In this world there's no choice about where trucks sleep, so the switch isn't drawn.",
+            ? `This switch is on the dispatcher's card, right below More rules. The card isn't showing yet.${desk(x)}`
+            : "In this world, you don't get to choose where trucks sleep, so there's no switch to show.",
       },
     ),
-    ask("Your home region is close. A truck far from home takes a load that ends outside it. Why?", [
-      right("It ends nearer home than where the truck stands.", "Right. A load that brings the truck closer always passes, so the region never strands a truck. It walks it home."),
-      wrong("The dispatcher broke the rule.", "It never does. The region asks where a load ends: inside the radius, or nearer home than the truck is now. This one was nearer."),
-      wrong("The cheap way out lets it.", "The cheap way out is about price, not place. The region passes any load that brings a truck nearer home."),
+    ask("You've picked a small home region. A truck far from home takes a load that ends outside it. Why?", [
+      right("It ends closer to home than the truck is now.", "Right. A load that brings the truck closer to home is always allowed, so the region never strands a truck. It leads the truck home."),
+      wrong("The dispatcher broke the rule.", "It never does. The region checks where a load ends. That has to be inside the radius, or closer to home than the truck is now. This one was closer."),
+      wrong("The cheap way out allows it.", "The cheap way out is about price, not place. The region allows any load that brings a truck closer to home."),
     ]),
   ],
 });

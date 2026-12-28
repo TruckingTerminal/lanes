@@ -5,7 +5,7 @@ const managersOn = (x: Ctx): boolean => x.cfg.labor.managers.enabled;
 /** A dispatcher's span in words: "up to 10 trucks", or "10 to 18 trucks, more the more skilled". */
 const span = (x: Ctx): string => {
   const [a, b] = x.cfg.labor.dispatcher.span;
-  return a === b ? `up to ${a} trucks` : `${a} to ${b} trucks, more the more skilled they are`;
+  return a === b ? `up to ${a} trucks` : `${a} to ${b} trucks, and more skill means more trucks`;
 };
 
 /** Whether the optional roles are in the hall (labor.managers.roles), and a sales rep among them (contracts.direct: Staff.tsx optionalKinds). */
@@ -23,13 +23,13 @@ export const DISPATCHERS_AND_MANAGERS = lesson({
   id: "dispatchers-and-managers",
   course: "people",
   title: "Dispatchers and managers",
-  aim: "Know the fleet size at which you need a dispatcher, and the one at which you need each manager.",
+  aim: "Know how big your fleet can get before you need a dispatcher, and before you need each manager.",
   minutes: 6,
   wiki: "dispatchers",
   steps: [
     say(
       (x) =>
-        `You're your company's first dispatcher: you find each truck its next load, and you can run ${x.cfg.labor.owner.span} trucks yourself. Past that you hire help.${managersOn(x) ? ` A bigger fleet needs managers too: someone for the office, someone for the shop.` : ""} Each costs a wage every week, so the trick is hiring at the right size.`,
+        `You're your company's first dispatcher. You find each truck its next load, and you can run ${x.cfg.labor.owner.span} trucks yourself. Past that, you hire help.${managersOn(x) ? ` A bigger fleet needs managers too: someone for the office and someone for the shop.` : ""} Each one costs you a wage every week, so the trick is to hire at the right size.`,
       {
         mood: "wave",
         picture: flow(
@@ -39,38 +39,38 @@ export const DISPATCHERS_AND_MANAGERS = lesson({
         ),
       },
     ),
-    show("staff.role.dispatcher", (x) => `Dispatchers, in the hiring hall. Each runs ${span(x)}. Skill decides how well: fewer mistakes pricing a load, a better eye for an empty run out of a dead market, and the seasons seen coming. Market pay runs about ${fig.fd(x.cfg.labor.dispatcher.payPerWeek[0])} to ${fig.fd(x.cfg.labor.dispatcher.payPerWeek[1])} FD a week by skill.`, {
+    show("staff.role.dispatcher", (x) => `These are the dispatchers in the hiring hall. Each one runs ${span(x)}. A skilled one makes fewer mistakes when pricing a load, judges an empty run out of a dead market better, and sees the seasons coming. Market pay runs about ${fig.fd(x.cfg.labor.dispatcher.payPerWeek[0])} to ${fig.fd(x.cfg.labor.dispatcher.payPerWeek[1])} FD a week, depending on skill.`, {
       open: go.to("staff.role.dispatcher"),
-      notHere: "Dispatchers wait in the hiring hall on Staff, under More. Staff opens with your second truck, or as soon as a truck of yours stands without a driver.",
+      notHere: "You'll find dispatchers in the hiring hall on Staff, under More. Staff opens when you get your second truck, or as soon as one of your trucks has no driver.",
       mood: "point",
     }),
-    say((x) => `A dispatcher is billed each week for the trucks they actually run past your own ${x.cfg.labor.owner.span}, and never less than a quarter of their pay. So hire when truck ${x.cfg.labor.owner.span + 1} arrives, not before: until then you're the dispatcher, and you work for free.`),
+    say((x) => `Each week you pay a dispatcher for the trucks they actually run beyond your own ${x.cfg.labor.owner.span}, and never less than a quarter of their full pay. So hire one when truck ${x.cfg.labor.owner.span + 1} arrives, not before. Until then you're the dispatcher, and you work for free.`),
     show(
       "staff.role.manager",
       (x) => {
         const m = x.cfg.labor.managers;
-        return `Managers. Past ${m.ops.requiredAbove} running trucks you need an operations manager, or the trucks past what they cover park after ${x.cfg.token.staking.graceDays} days' notice. Past ${m.maint.requiredAbove}, a maintenance manager, or breakdowns climb. Their pay is a full week's, every week.`;
+        return `These are the managers. Past ${m.ops.requiredAbove} running trucks, you need an operations manager. Without enough of them, the extra trucks park after ${x.cfg.token.staking.graceDays} days' notice. Past ${m.maint.requiredAbove}, you need a maintenance manager, or breakdowns climb. You pay managers for a full week, every week.`;
       },
       {
         open: go.to("staff.role.manager"),
         notHere: (x) =>
           managersOn(x)
-            ? "Managers wait in the hiring hall on Staff, under More. Staff opens with your second truck, or as soon as a truck of yours stands without a driver."
-            : "This world's rules have no managers: no fleet needs one, and the hall lists none. Dispatchers run the trucks.",
+            ? "You'll find managers in the hiring hall on Staff, under More. Staff opens when you get your second truck, or as soon as one of your trucks has no driver."
+            : "This world's rules have no managers. No fleet needs one, and the hall doesn't list any. Dispatchers run the trucks.",
       },
     ),
     say((x) =>
       managersOn(x)
-        ? "What they give back: a good operations manager sharpens your dispatch team's pricing, lifts every driver's skill a little, and means fewer crashes and fewer weigh-station stops. A good maintenance manager means fewer breakdowns and cheaper upkeep. A cheap one of low skill meets the rule and gives little else."
-        : "In this world the dispatch team is the whole office. Its skill is what you pay for: a sharp team prices better and reads the markets further ahead.",
+        ? "Here's what you get back. A good operations manager sharpens your dispatch team's pricing, lifts every driver's skill a little, and means fewer crashes and fewer weigh-station stops. A good maintenance manager means fewer breakdowns and cheaper upkeep. A cheap, low-skill manager meets the rule but doesn't give you much else."
+        : "In this world, the dispatch team is the whole office. What you're paying for is skill: a sharp team prices loads better and reads the markets further ahead.",
     ),
     say(
       (x) => {
-        if (!managersOn(x)) return "Market pay for the office moves with skill, and so does what you get for it. A sharp dispatcher costs more and earns it back on every load they price.";
-        if (!rolesOn(x)) return "Those two are the managers this world's rules have. Hire them when the fleet's size calls for them, and pick for skill: their edge grows with it.";
+        if (!managersOn(x)) return "Market pay for office staff depends on skill, and so does what you get for it. A sharp dispatcher costs more and earns it back on every load they price.";
+        if (!rolesOn(x)) return "Those two are the only managers in this world's rules. Hire them when your fleet is big enough to need them, and pick for skill. The more skilled they are, the more they help.";
         const m = x.cfg.labor.managers;
-        const sales = salesOn(x) ? ` A sales rep brings shipper contracts, room for ${m.sales.contractsEach} each at up to ${fig.pct(m.sales.ratePremium)} more; without one, shippers offer you none.` : "";
-        return `${salesOn(x) ? "Three" : "Two"} more roles wait in the Managers list, none of them required.${sales} A security manager cuts cargo theft by up to ${fig.pct(m.security.theftCut)} and insurance by up to ${fig.pct(m.security.premiumCut)}. A chief executive lifts every manager's edge by up to ${fig.pct(m.ceo.boost)}.`;
+        const sales = salesOn(x) ? ` A sales rep brings in shipper contracts, up to ${m.sales.contractsEach} each, at up to ${fig.pct(m.sales.ratePremium)} more. Without one, shippers offer none.` : "";
+        return `${salesOn(x) ? "Three" : "Two"} more roles are in the Managers list, all optional.${sales} A security manager cuts cargo theft by up to ${fig.pct(m.security.theftCut)} and insurance by up to ${fig.pct(m.security.premiumCut)}. A chief executive makes every manager up to ${fig.pct(m.ceo.boost)} more effective.`;
       },
       {
         picture: worked(
@@ -81,24 +81,24 @@ export const DISPATCHERS_AND_MANAGERS = lesson({
             { label: (x) => (rolesOn(x) ? "Chief executive" : "Dispatcher"), value: (x) => weekPay(rolesOn(x) ? x.cfg.labor.managers.ceo.payPerWeek : x.cfg.labor.dispatcher.payPerWeek), tone: "plain" },
           ],
           undefined,
-          "Market pay a week, by skill",
+          "Market pay per week, by skill",
         ),
       },
     ),
     say((x) =>
       rolesOn(x)
-        ? "Each one draws a full week's pay every week, whatever the trucks earn that week. Nothing stops a small company hiring one it can't carry, so the Confirm warns you when the pay is more than your company kept last week. Hire one when its edge is worth more than its wage, not before."
-        : "Each manager draws a full week's pay every week, whatever the trucks earn that week. The Confirm warns you when that pay is more than your company kept last week. Hire when the fleet needs them, not before.",
+        ? "Each one draws a full week's pay every week, no matter what the trucks earn. Nothing stops a small company from hiring one it can't afford, so the Confirm warns you when the pay is more than your company kept last week. Hire one when they're worth more to you than their wage, not before."
+        : "Each manager draws a full week's pay every week, no matter what the trucks earn. The Confirm warns you when that pay is more than your company kept last week. Hire them when the fleet needs them, not before.",
     ),
-    show("staff.fold.dispatch", "The Dispatch fold, at the foot of Staff: how many trucks your team can run against how many you run, the team's skill in stars, and how many idle trucks sit out each round when the team is short. Your bids by hand aren't limited by any of it.", {
+    show("staff.fold.dispatch", "This is the Dispatch section, at the bottom of Staff. It shows how many trucks your team can run and how many you run, the team's skill in stars, and how many idle trucks sit out each round when the team is short. None of this limits the bids you place by hand.", {
       open: go.to("staff.fold.dispatch"),
-      notHere: "The Dispatch fold sits at the foot of Staff, under More. Staff opens with your second truck, or as soon as a truck of yours stands without a driver.",
+      notHere: "The Dispatch section is at the bottom of Staff, under More. Staff opens when you get your second truck, or as soon as one of your trucks has no driver.",
     }),
-    ask((x) => `You run ${x.cfg.labor.owner.span + 1} trucks and no hired dispatcher. What happens?`, [
-      right("Some idle trucks sit out each dispatcher round.", "Right. Your team can't reach them all, so a few wait each round. Your own bids by hand still work for any truck."),
-      wrong("Nothing: the dispatcher handles any number.", "Every dispatcher has a span, you included. Past it, trucks wait for attention, and attention is money."),
-      wrong("The extra trucks park until I hire.", (x) => (managersOn(x) ? `Parking is the operations manager's line, past ${x.cfg.labor.managers.ops.requiredAbove} trucks. Short of dispatchers, trucks only sit out some rounds.` : "Nothing parks. Short of dispatchers, trucks only sit out some rounds.")),
+    ask((x) => `You run ${x.cfg.labor.owner.span + 1} trucks and haven't hired a dispatcher. What happens?`, [
+      right("Some idle trucks sit out each dispatcher round.", "Right. Your team can't get to them all, so a few wait each round. You can still bid by hand for any truck."),
+      wrong("Nothing. The dispatcher handles any number of trucks.", "Every dispatcher can only run so many trucks, and that includes you. Past that number, trucks wait for attention, and waiting costs money."),
+      wrong("The extra trucks park until I hire.", (x) => (managersOn(x) ? `Parking is what happens when you're missing an operations manager, past ${x.cfg.labor.managers.ops.requiredAbove} trucks. If you're short on dispatchers, trucks only sit out some rounds.` : "Nothing parks. If you're short on dispatchers, trucks only sit out some rounds.")),
     ]),
-    say("So: drivers for seats, dispatchers for reach, managers for size. Hire each when the fleet asks, not a week before. Unless you've found a gem in the hall. Then hire the gem.", { mood: "laugh" }),
+    say("So: hire drivers to fill seats, dispatchers to reach more trucks, and managers when the fleet gets big. Hire each one when the fleet needs it, not a week before. Unless you find a gem in the hall. Then hire the gem.", { mood: "laugh" }),
   ],
 });

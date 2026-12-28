@@ -16,7 +16,7 @@ export const SECTIONS = [
   { id: "start", title: "Getting started", blurb: "Your first minutes and your first week: the worlds, the screen, your home hub, your first load." },
   { id: "market", title: "Loads and the market", blurb: "The load board, bids, book-now, rates, windows, shippers, brokers and contracts." },
   { id: "trucks", title: "Running trucks", blurb: "A trip from start to delivery: hours, roads, wear, trailers, and what to do when a truck sits." },
-  { id: "dispatcher", title: "The dispatcher", blurb: "Your dispatcher's orders and limits, how it works each round, and why your own hand still wins." },
+  { id: "dispatcher", title: "The dispatcher", blurb: "Your dispatcher's orders and limits, how it works each round, and when doing it by hand still works better." },
   { id: "staff", title: "People", blurb: "Drivers, dispatchers and managers: hiring them, keeping them and getting them home." },
   { id: "money", title: "Money", blurb: "Freight Dollars, getting paid, the weekly bill, insurance, credit, Miles and the token." },
   { id: "growth", title: "Growing the company", blurb: "Leasing, your first truck, buying new and used, businesses, facilities and your own brokerage." },
@@ -24,8 +24,8 @@ export const SECTIONS = [
   { id: "companies", title: "Among other companies", blurb: "Rivals and ranks, Intel, your company's page, the CB and the news." },
   { id: "strategy", title: "Strategy", blurb: "Playing well: pricing bids, reading markets, timing growth, running a big fleet." },
   { id: "reference", title: "Reference", blurb: "Numbers at a glance, the glossary, every screen, game time, and common questions." },
-  { id: "back-lot", title: "The Back Lot", blurb: "Crews, strikes, fences and defences: the underside of the freight world, coming in a future season.", future: true },
-  { id: "later", title: "Later, not now", blurb: "Plans with a place in the tree and no date yet.", future: true },
+  { id: "back-lot", title: "The Back Lot", blurb: "Crews, strikes, fences and defenses: the shady side of the freight world, coming in a future season.", future: true },
+  { id: "later", title: "Later, not now", blurb: "Things we've planned that don't have a date yet.", future: true },
 ] as const satisfies readonly SectionDef[];
 
 export type SectionId = (typeof SECTIONS)[number]["id"];

@@ -35,7 +35,7 @@ describe("the young market's two lines (ruling 22)", () => {
 
   it("the director's example words, and no figure for how far rates fall", () => {
     expect(FIXES.youngMarket(12)).toBe("This market opened 12 days ago. Opening rates run high while trucks catch up with the freight, and they fall back over the first six weeks.");
-    expect(FIXES.iuliiaYoungRates).toBe("Rates are still in the market's opening weeks, and they run high. Check this payment against lower ones.");
+    expect(FIXES.iuliiaYoungRates).toBe("The market is still in its opening weeks, and rates are running high. Make sure you could make this payment at lower rates too.");
     expect(FIXES.youngMarket(12)).not.toMatch(/\d+%/);
   });
 

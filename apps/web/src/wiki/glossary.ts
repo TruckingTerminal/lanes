@@ -70,60 +70,60 @@ function firstTerms(cfg: EconomyConfig): Term[] {
     // Docs batch W90: the three trucking words as the Guide's glossary gives them (guide/reference.ts glossaryHaul).
     { id: "backhaul", word: "Backhaul", def: glossaryHaul(cfg).backhaul, article: "headhauls-and-backhauls" },
     { id: "break-even", word: "Break-even", def: "The rate per mile that just covers a load's costs, including the empty miles before and after.", article: "break-even" },
-    { id: "ceiling", word: "Ceiling", def: "The most a poster will pay per mile for a load.", article: "bidding" },
-    { id: "claim", word: "Claim", def: "What a carrier pays when a load goes wrong: late, a no-show, released, or spoiled. It is also a mark on the record.", article: "delivery-windows" },
+    { id: "ceiling", word: "Ceiling", def: "The most the company posting a load will pay per mile.", article: "bidding" },
+    { id: "claim", word: "Claim", def: "What a carrier pays when a load goes wrong because it was late, a no-show, released or spoiled. It also leaves a mark on your record.", article: "delivery-windows" },
     { id: "deadhead", word: "Deadhead", def: glossaryHaul(cfg).deadhead, article: "lanes-and-empty-miles" },
     { id: "delivery-window", word: "Delivery window", def: "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it.", article: "delivery-windows" },
     // Page batch P84 (wiki item 2): the Guide's own words, which follow hos.restHours (guide/operations.ts dutyDayWords).
     { id: "duty-day", word: "Duty day", def: `${dutyDayWords(cfg)}.`, article: "hours-and-nights" },
     { id: "fd", word: "FD", def: "Freight Dollars, the game's money.", article: "where-fd-goes" },
     { id: "fsc", word: "FSC", def: "Fuel surcharge, paid on top of the linehaul rate.", article: "how-freight-is-priced" },
-    { id: "garaging", word: "Garaging", def: "Where a carrier is based, for insurance.", article: "insurance" },
+    { id: "garaging", word: "Garaging", def: "Where a carrier is based, as far as its insurance is concerned.", article: "insurance" },
     { id: "headhaul", word: "Headhaul", def: glossaryHaul(cfg).headhaul, article: "headhauls-and-backhauls" },
-    { id: "hot-load", word: "Hot load", def: "Freight with a tight window, at a premium.", article: "hot-loads-and-teams" },
-    { id: "load-to-truck-ratio", word: "Load-to-truck ratio", def: "Loads posted against trucks available nearby; higher means tighter, better-paying.", article: "lanes-and-empty-miles" },
-    { id: "miles", word: "Miles", def: "Points earned for hauling well, converted to the airdrop at launch.", article: "miles" },
+    { id: "hot-load", word: "Hot load", def: "Freight with a tight delivery window that pays extra.", article: "hot-loads-and-teams" },
+    { id: "load-to-truck-ratio", word: "Load-to-truck ratio", def: "How many loads are posted compared with how many trucks are available nearby. A higher number means trucks are harder to find and loads pay better.", article: "lanes-and-empty-miles" },
+    { id: "miles", word: "Miles", def: "Points you earn for hauling well. They're converted to the airdrop at launch.", article: "miles" },
     { id: "out-of-service", word: "Out of service", def: "Ordered off the road at an inspection until a problem is fixed.", article: "inspections" },
     { id: "reload-odds", word: "Reload odds", def: "How easily a truck finds its next load after delivering at a hub.", article: "reload-odds" },
     { id: "span", word: "Span", def: "How many trucks a dispatcher can run.", article: "dispatchers" },
     { id: "standing-orders", word: "Standing orders", def: "Your dispatcher's rules for bidding and moving trucks.", article: "standing-orders" },
-    { id: "vetting", word: "Vetting", def: "A poster's requirements for who may haul its freight.", article: "vetting" },
+    { id: "vetting", word: "Vetting", def: "What a company posting a load requires of the carrier that hauls it.", article: "vetting" },
     // Words the trucking-from-zero articles lean on.
-    { id: "load", word: "Load", def: "One shipment hauled by one truck, from a pickup to a delivery, for an agreed pay.", article: "who-moves-freight" },
+    { id: "load", word: "Load", def: "One shipment, hauled by one truck from a pickup to a delivery for an agreed price.", article: "who-moves-freight" },
     { id: "shipper", word: "Shipper", def: "The business whose goods need moving, and who pays for it.", article: "who-moves-freight" },
     { id: "broker", word: "Broker", def: "A middleman who takes a shipper's load and finds a carrier to haul it, keeping part of the pay.", article: "who-moves-freight" },
-    { id: "carrier", word: "Carrier", def: "A trucking company: it owns or leases the trucks and hauls the loads. In LANES, that's you.", article: "who-moves-freight" },
-    { id: "rate-per-mile", word: "Rate per mile", def: "A load's pay divided by its loaded miles: how trucking compares one load with another.", article: "how-freight-is-priced" },
+    { id: "carrier", word: "Carrier", def: "A trucking company. It owns or leases the trucks and hauls the loads. In LANES, that's you.", article: "who-moves-freight" },
+    { id: "rate-per-mile", word: "Rate per mile", def: "A load's pay divided by its loaded miles. It's how truckers compare one load with another.", article: "how-freight-is-priced" },
     { id: "linehaul", word: "Linehaul", def: "The pay for moving the freight from pickup to delivery, before any surcharge.", article: "how-freight-is-priced" },
     { id: "lessor", word: "Lessor", def: `The company that leases you your first truck. It takes ${pct(cfg.costs.npcLeaseShareOfGross)} of each load's pay.`, article: "leasing" },
-    { id: "hub", word: "Hub", def: "A freight market on the map: a city where loads start and end.", article: "home-hub" },
+    { id: "hub", word: "Hub", def: "A freight market on the map. It's a city where loads start and end.", article: "home-hub" },
     { id: "dispatcher", word: "Dispatcher", def: "The person who finds loads for trucks and tells them where to go next.", article: "dispatchers" },
-    { id: "dry-van", word: "Dry van", def: "A closed box trailer for goods that need no cooling: the most common trailer on the road.", article: "trucks-and-trailers" },
+    { id: "dry-van", word: "Dry van", def: "A closed box trailer for goods that don't need to stay cold. It's the most common trailer on the road.", article: "trucks-and-trailers" },
     { id: "reefer", word: "Reefer", def: "A refrigerated trailer, for food and anything else that must stay cold.", article: "trucks-and-trailers" },
     { id: "flatbed", word: "Flatbed", def: "An open trailer with no walls, for steel, lumber and machines.", article: "trucks-and-trailers" },
     { id: "tractor", word: "Tractor", def: "The truck itself, with the engine and the cab, that pulls a trailer.", article: "trucks-and-trailers" },
-    { id: "hours-of-service", word: "Hours of service", def: "The limit on how long a driver may drive before resting.", article: "hours-of-service" },
+    { id: "hours-of-service", word: "Hours of service", def: "The limit on how long a driver can drive before resting.", article: "hours-of-service" },
   ];
   terms.push({
     id: "detention",
     word: "Detention",
     def:
       cfg.detention.enabled && cfg.detention.fromOpening !== true
-        ? `Pay for waiting at a closed dock: ${fd(cfg.detention.fdPerHour)} an hour past ${cfg.detention.freeHours} free hours, from the load's poster.`
-        : "In real trucking, pay by the hour for a truck held at a dock past its free time. LANES pays none today: time at a dock costs you the hours.",
+        ? `Pay for waiting at a closed dock. After the first ${cfg.detention.freeHours} free hours, the company that posted the load pays you ${fd(cfg.detention.fdPerHour)} an hour.`
+        : "In real trucking, this is hourly pay for a truck that's held at a dock past its free time. LANES pays none today, so time at a dock just costs you the hours.",
     article: "docks-and-detention",
     heading: "detention",
   });
   if (cfg.token.payment.enabled) {
-    terms.push({ id: "net-terms", word: `Net ${cfg.token.payment.termsDays}`, def: `Paid ${cfg.token.payment.termsDays} days after delivery, as shippers pay a truck you own.`, article: "getting-paid" });
-    terms.push({ id: "quick-pay", word: "Quick pay", def: `Each load paid on delivery, less ${pct(cfg.token.payment.quickPayPct)}.`, article: "getting-paid" });
+    terms.push({ id: "net-terms", word: `Net ${cfg.token.payment.termsDays}`, def: `You get paid ${cfg.token.payment.termsDays} days after delivery. That's how shippers pay when you haul with a truck you own.`, article: "getting-paid" });
+    terms.push({ id: "quick-pay", word: "Quick pay", def: `You get paid for each load on delivery, minus ${pct(cfg.token.payment.quickPayPct)}.`, article: "getting-paid" });
     if (cfg.token.payment.factoring.contract.enabled)
       terms.push({ id: "factoring", word: "Factoring", def: "A contract with an outside company that pays every invoice on delivery and keeps a share.", article: "getting-paid" });
   }
   if (cfg.token.settlementFee?.enabled)
-    terms.push({ id: "settlement-fee", word: "Settlement fee", def: `${pct(cfg.token.settlementFee.share)} of a carrier's pay for each load, and of every sale between companies; gone for good.`, article: "taxes-and-fees" });
+    terms.push({ id: "settlement-fee", word: "Settlement fee", def: `A fee of ${pct(cfg.token.settlementFee.share)} of a carrier's pay for each load, and of every sale between companies. That FD is gone for good.`, article: "taxes-and-fees" });
   if (cfg.standing.enabled)
-    terms.push({ id: "standing", word: "Standing", def: `A market's scorecard on you, tier 1 to ${cfg.standing.loadFloors.length}, from its own loads you've hauled.`, article: "standing" });
+    terms.push({ id: "standing", word: "Standing", def: `A market's scorecard on you, from tier 1 to ${cfg.standing.loadFloors.length}, based on its shippers' own loads that you've hauled, not a broker's.`, article: "standing" });
   return terms;
 }
 

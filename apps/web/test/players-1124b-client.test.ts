@@ -160,7 +160,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
     // The span it stretches, as dispatchProfile counts it with the new truck on the road.
     const run = operatingTrucks(w, c.id) + 1;
     const prof = dispatchProfile(w, c, run);
-    expect(buyRisks(w, c, false, false).some((x) => x.startsWith("With it you run"))).toBe(prof.coverage < 1);
+    expect(buyRisks(w, c, false, false).some((x) => x.startsWith("With this one you'd run"))).toBe(prof.coverage < 1);
     expect(src("ui", "panels", "Showroom.tsx")).toContain("...buyRisks(w, c, !!a.finance, replacing)");
   }, 120_000);
 
@@ -216,7 +216,7 @@ describe("items 5 to 8: the sheets say the rule before the tap", () => {
     if (k.enabled && tier && !k.lockDiscounts.enabled) {
       const big = stakeOutcome(w, c, tier[1]);
       // The truck count moves only as far as the yard lets it; where the yard holds it, the sheet says so.
-      expect(big.lines.some((x) => x.startsWith("Trucks you may run") || x.startsWith("Your yard holds"))).toBe(true);
+      expect(big.lines.some((x) => x.startsWith("Trucks you can run") || x.startsWith("Your yard holds"))).toBe(true);
     }
     expect(src("ui", "panels", "Finance.tsx")).toContain('open({ kind: "stake", fd: Math.min(field(), Math.max(0, cash)) })');
   }, 120_000);

@@ -1756,7 +1756,7 @@ function showHubTip(ev: { clientX: number; clientY: number }): void {
     const s = w.sites[siteId - 1]!;
     const b = s.businessId ? w.businesses[s.businessId - 1] : undefined;
     const road = w.net.roads.edges[s.edge]?.label ?? "Interstate";
-    tip.textContent = `${road} · rest area, ${s.spaces} spaces (${s.parked} taken)${b && b.ownerId > 0 ? ` · truck stop, parking ${Math.round(b.parkingFd)} FD a night` : s.open ? " · for sale" : ""}${s.theftRisk > 1.05 ? ` · ${SECURITY.tip(SECURITY.band(s.theftRisk))}` : ""}`;
+    tip.textContent = `${road} · rest area, ${s.spaces} spaces (${s.parked} taken)${b && b.ownerId > 0 ? ` · truck stop, parking ${Math.round(b.parkingFd)} FD per night` : s.open ? " · for sale" : ""}${s.theftRisk > 1.05 ? ` · ${SECURITY.tip(SECURITY.band(s.theftRisk))}` : ""}`;
     tip.hidden = false;
     const r = wrap.getBoundingClientRect();
     tip.style.left = `${Math.min(r.width - 260, Math.max(4, ev.clientX - r.left + 12))}px`;

@@ -14,12 +14,12 @@ export const DOCKS = lesson({
   id: "docks",
   course: "market",
   title: "Docks",
-  aim: "Know the three kinds of dock, when each works, and why a truck can sit for hours a few miles from its delivery.",
+  aim: "Know the three kinds of dock, when each one works, and why a truck can sit for hours a few miles from its delivery.",
   minutes: 4,
   wiki: "docks-and-detention",
   steps: [
-    say("Every load starts and ends at a dock: a door in a warehouse wall where a trailer backs up. Each dock is one of three kinds, set by the cargo. Know the three and you'll know why a truck sometimes stands still for hours, a stone's throw from its delivery.", { mood: "wave" }),
-    say("Appointment docks take every reefer load, and dry-van groceries, drinks and parcels. They load at any hour and unload by slot. First-come docks take the rest of the dry vans, in business hours. Daylight docks take every flatbed load, by crane and forklift in the open.", {
+    say("Every load starts and ends at a dock, a door in a warehouse wall where a trailer backs up. There are three kinds, and the cargo decides which one you get. Once you know them, you'll know why a truck sometimes sits for hours a stone's throw from its delivery.", { mood: "wave" }),
+    say("Appointment docks handle refrigerated loads, plus dry-van groceries, drinks and parcels. They load at any hour, but you need a time slot to unload. First-come docks handle all other dry-van freight during business hours. Daylight docks handle flatbed loads, out in the open with cranes and forklifts.", {
       picture: worked(
         [
           { label: "Appointment", value: "any hour, by slot", tone: "good" },
@@ -33,32 +33,32 @@ export const DOCKS = lesson({
     say(
       (x) => {
         const a = x.cfg.docks.appointment;
-        return `An appointment receiver gives the truck a slot when it sets out. It may unload from ${fig.n(a.earlyMinutes / 60)} hours before the slot to ${fig.n(a.graceMinutes / 60)} after. Miss that, and it waits ${fig.n(a.nextSlotHours[0])} to ${fig.n(a.nextSlotHours[1])} hours for the next slot. A missed slot is the carrier's own doing, sadly.`;
+        return `If the receiver works by appointment, your truck gets a slot when it sets out. It can unload from ${fig.n(a.earlyMinutes / 60)} hours before the slot to ${fig.n(a.graceMinutes / 60)} after. If you miss that, you wait ${fig.n(a.nextSlotHours[0])} to ${fig.n(a.nextSlotHours[1])} hours for the next one. And if you miss a slot, I'm sorry to say, that one's on you.`;
       },
     ),
-    say("First-come and daylight docks have one catch: the hours. A dry van reaching a business-hours dock on Friday evening waits for Monday's opening. That's a weekend parked at a gate. The busiest distribution places never close, so where a load starts and ends matters as much as how far it goes.", { mood: "laugh" }),
-    show("sheet.more", "A load's sheet names its cargo here, under More about this load. The cargo tells you the dock: groceries, drinks, parcels and anything cold go by appointment; other dry-van freight is first come; flatbed works daylight.", {
+    say("First-come and daylight docks have one catch: their hours. If a dry van gets to a business-hours dock on Friday evening, it waits until the dock opens on Monday. That's a whole weekend parked at a gate. The busiest distribution centers never close, so where a load starts and ends matters as much as how far it goes.", { mood: "laugh" }),
+    show("sheet.more", "You'll find the cargo here, under More about this load. The cargo tells you which dock you'll get. Groceries, drinks, parcels and anything cold go by appointment. Other dry-van freight is first come, first served. Flatbed freight works in daylight.", {
       open: go.loadSheet("sheet.more"),
-      notHere: "This would be the cargo line on a load's sheet. No truck of yours can take a load right now, so there's no sheet to open. Take this step again when a truck is free.",
+      notHere: "This would be the cargo line on a load's sheet. None of your trucks can take a load right now, so there's no sheet to open. Come back to this step when a truck is free.",
       mood: "point",
     }),
-    show("sheet.route", "And the route gives the pickup and delivery times with the days they fall on. When the receiver is shut at the deadline, it says so and when it opens. Arrive by the deadline and wait at the gate: that still counts as on time.", {
+    show("sheet.route", "The route shows the pickup and delivery times, with the days they fall on. If the receiver is closed at your deadline, the route says so and tells you when it opens. If you get there by the deadline and wait at the gate, you're still on time.", {
       open: go.to("sheet.route"),
-      notHere: "This would be the route on a load's sheet, with its days and the docks' hours. No truck of yours can take a load right now. Come back when a truck is free.",
+      notHere: "This would be the route on a load's sheet, with its days and the docks' hours. None of your trucks can take a load right now. Come back when a truck is free.",
     }),
     say(
       (x) => {
         const [l0, l1] = x.cfg.dwell.loadMinutes;
         const pay = detentionPays(x)
-          ? ` A wait at a shut dock past ${fig.n(x.cfg.detention.freeHours)} free hours earns ${fig.fd(x.cfg.detention.fdPerHour)} FD an hour.`
-          : " Real carriers bill detention for a long wait at a dock. LANES pays none today, so a dock's hours are yours to lose, and nothing comes back for them.";
-        return `Once the dock takes the truck, loading takes ${fig.n(l0 / 60)} to ${fig.n(l1 / 60)} hours, a flatbed longer for its straps and tarps.${pay}`;
+          ? ` If you wait at a closed dock for more than ${fig.n(x.cfg.detention.freeHours)} hours, you earn ${fig.fd(x.cfg.detention.fdPerHour)} FD for each hour after that.`
+          : " In real life, carriers charge for a long wait at a dock. It's called detention. LANES doesn't pay any today, so if you lose hours at a dock, you don't get anything back for them.";
+        return `Once the dock takes your truck, it takes ${fig.n(l0 / 60)} to ${fig.n(l1 / 60)} hours to load. A flatbed takes longer because of its straps and tarps.${pay}`;
       },
     ),
-    ask("A dry-van load would reach a small town's business-hours dock late on a Friday. What happens?", [
-      right("The truck waits at the gate until Monday's opening.", "Right. If it arrived by the deadline it's on time, but the weekend is gone, and so is the next load it could have hauled. Check the arrival day before you book."),
-      wrong("The game pays the truck for the weekend's wait.", (x) => (detentionPays(x) ? "Only the hours past the free time, and only at a shut dock. The weekend is still mostly yours to lose." : "Not a penny: LANES pays no detention. The weekend at the gate is lost time, plain and simple.")),
-      wrong("Docks never close, so it unloads at once.", "The busiest distribution places never close, but a small town's business-hours dock does. Hence the gate."),
+    ask("A dry-van load would get to a small town's business-hours dock late on a Friday. What happens?", [
+      right("The truck waits at the gate until the dock opens on Monday.", "Right. If it got there by the deadline, it's on time. But you've lost the weekend, and the next load it could have hauled. Check the arrival day before you book."),
+      wrong("The game pays the truck for waiting all weekend.", (x) => (detentionPays(x) ? "It only pays for the hours after the free time, and only at a closed dock. You still lose most of the weekend." : "Not a penny. LANES doesn't pay detention, so a weekend at the gate is lost time, plain and simple.")),
+      wrong("Docks never close, so it unloads right away.", "The busiest distribution centers never close, but a small town's business-hours dock does. That's how you end up parked at the gate."),
     ]),
   ],
 });

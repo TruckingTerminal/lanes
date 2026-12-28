@@ -16,32 +16,32 @@ export const BROKERS_AND_VETTING = lesson({
   id: "brokers-and-vetting",
   course: "market",
   title: "Brokers and vetting",
-  aim: "Tell who posted a load and who pays you, and know which posters will load a new company and when the rest open.",
+  aim: "Tell who posted a load and who pays you, and know which posters will work with a new company and when the rest will too.",
   minutes: 5,
   wiki: "vetting",
   steps: [
     say(
       (x) =>
         humansOnly(x)
-          ? "A broker owns no trucks. It holds a shipper's business, posts the load, pays the carrier and keeps the difference. Here every brokerage is a player's. When no player's brokerage can take a shipper's load, the shipper posts it on the board itself."
-          : `A broker owns no trucks. It holds a shipper's business, posts the load, pays the carrier and keeps the difference. About ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of the shippers' freight goes through a broker first; the rest the shipper posts itself.`,
+          ? "A broker doesn't own any trucks. It gets a shipper's business, posts the load, pays the carrier and keeps the difference. Every brokerage here belongs to a player. If no player's brokerage can take a shipper's load, the shipper posts it on the board itself."
+          : `A broker doesn't own any trucks. It gets a shipper's business, posts the load, pays the carrier and keeps the difference. About ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of the shippers' freight goes through a broker first. The shippers post the rest themselves.`,
       { mood: "wave", picture: flow(["Shipper", "Broker", "You"], ["pays", "pays you"], "A broker's load") },
     ),
     say(
       (x) =>
         humansOnly(x)
-          ? "A player's brokerage posts at the pay its owner sets. Either way, whoever posted the load owes you for it. That's the one rule worth tattooing somewhere discreet."
-          : `A broker's rates trail the market: after ${fig.n(x.cfg.brokerRisk.contractLagDays)} days they've followed about ${fig.pct(caughtUp(x, x.cfg.brokerRisk.contractLagDays))} of a jump. When rates climb, its loads lag the shippers' own; when rates fall, they hold up better. And if a shipper never pays the broker, the broker still pays you.`,
+          ? "When a player's brokerage posts a load, its owner sets the pay. Either way, the one who posted the load is the one who owes you for it. If you ever get a trucking tattoo, make it that rule. Somewhere discreet."
+          : `A broker's rates run behind the market. When rates jump, brokers have caught up about ${fig.pct(caughtUp(x, x.cfg.brokerRisk.contractLagDays))} of the way after ${fig.n(x.cfg.brokerRisk.contractLagDays)} days. So when rates climb, a broker's loads pay less than the shippers' own, and when rates fall, they hold up better. And if a shipper never pays the broker, the broker still pays you.`,
     ),
-    show(["sheet.poster", "sheet.shipper"], "Inside the Shipper fold, the poster's name opens their card: who they are and how they treat the carriers they hire. A load posted by a company always has one.", {
+    show(["sheet.poster", "sheet.shipper"], "Inside the Shipper section, press the poster's name to open their card. It tells you who they are and how they treat the carriers they hire. Every load that a company posts has one.", {
       open: go.to("sheet.poster"),
-      notHere: "This would be the poster's card, inside a load's Shipper fold. No truck of yours can take a load posted by a company right now: the truck is busy, or, in a company's first weeks, most brokers' vetting keeps their loads shut. Take this step again later.",
+      notHere: "This would be the poster's card, inside a load's Shipper section. None of your trucks can take a load posted by a company right now. Either they're busy, or your company is too new. In the first weeks, most brokers' vetting keeps you off their loads. Come back to this step later.",
       mood: "point",
     }),
     say(
       (x) => {
         const v = x.cfg.fraud.vetting;
-        return `Not every poster loads every carrier. Each load is open, standard or strict. Open: anyone. Standard: authority at least ${fig.n(v.standard.minAuthorityDays)} days old, no open cargo claim, no unsatisfactory rating. Strict: ${fig.n(v.strict.minAuthorityDays)} days, and ${fig.n(v.strict.minDelivered)} loads delivered or ${fig.n(v.strict.orAuthorityDays)} days in business, with a clean record besides.`;
+        return `Not every poster will give a load to every carrier. Open means anyone. Standard means at least ${fig.n(v.standard.minAuthorityDays)} days of authority, no open cargo claim and no unsatisfactory safety rating. Strict means ${fig.n(v.strict.minAuthorityDays)} days, plus either ${fig.n(v.strict.minDelivered)} loads delivered or ${fig.n(v.strict.orAuthorityDays)} days in business, and a clean record too.`;
       },
       {
         picture: timeline(
@@ -59,23 +59,23 @@ export const BROKERS_AND_VETTING = lesson({
       (x) => {
         const split = x.cfg.fraud.botBrokerVetting;
         const brokers = humansOnly(x)
-          ? "Brokers' loads carry the vetting their owner sets."
-          : `Among the game's brokers, about ${fig.pct(split[0]!)} post open, ${fig.pct(split[1]!)} standard and ${fig.pct(split[2]!)} strict.`;
-        return `Shippers' own loads are open, except hot loads, which want at least standard. ${brokers} An open cargo claim or an unsatisfactory rating shuts every vetted load at once.`;
+          ? "On a broker's load, the owner of the brokerage sets the vetting."
+          : `Among the game's brokers, about ${fig.pct(split[0]!)} post open loads, ${fig.pct(split[1]!)} standard and ${fig.pct(split[2]!)} strict.`;
+        return `Loads that shippers post themselves are open, except hot loads, the urgent ones, which need at least standard. ${brokers} While you have an open cargo claim or an unsatisfactory safety rating, you can't take on any new standard or strict load.`;
       },
     ),
-    show("sheet.shipper", "The Shipper fold also gives the poster's vetting, and whether the load counts toward your standing with that market. A load closed to you says why on its card: the date your authority gets there, or the loads a strict poster wants against yours.", {
+    show("sheet.shipper", "The Shipper section also shows the poster's vetting, and whether the load counts toward your standing with that market. If you can't take a load yet, its card tells you why. It gives the date your authority will be old enough, or how many loads a strict poster wants and how many you have.", {
       open: go.to("sheet.shipper"),
-      notHere: "This would be the Shipper fold on a load's sheet. No truck of yours can take a load right now, so there's no sheet to open. Come back when a truck is free.",
+      notHere: "This would be the Shipper section on a load's sheet. None of your trucks can take a load right now, so there's no sheet to open. Come back when a truck is free.",
     }),
-    say("Everyone starts on the open loads; nobody's insulted. The first month is for learning the roads and delivering on time while the doors open behind you. The count of loads is the one part you can hurry, so start delivering from day one. And your dispatcher never bids on a load your company can't take.", { mood: "laugh" }),
-    ask("On day 10 of your company, the best load on the board is from a strict broker. Why can't you book it?", [
+    say("Everyone starts out on the open loads, so don't take it personally. Use the first month to learn the roads and deliver on time while more loads open up. You can't hurry the calendar, but you can hurry the number of loads, so start on day one. Your dispatcher never bids on a load your company can't take.", { mood: "laugh" }),
+    ask("It's day 10 for your company, and the best load on the board is from a strict broker. Why can't you book it?", [
       right(
-        (x) => `Strict wants ${fig.n(x.cfg.fraud.vetting.strict.minAuthorityDays)} days of authority and a record of loads behind it.`,
-        "Right. Time and deliveries open it. Until then the open loads are yours, and they're where your record gets built.",
+        (x) => `Strict means ${fig.n(x.cfg.fraud.vetting.strict.minAuthorityDays)} days of authority and a record of loads.`,
+        "Right. Time and deliveries will open it up. Until then you have the open loads, and that's where you build your record.",
       ),
-      wrong("The broker doesn't like the look of my trucks.", "Nothing so personal. Vetting reads your authority's age and your record, nothing else. Give it time and loads."),
-      wrong("Brokers only load companies they own.", "No: a broker loads any carrier its vetting allows. Strict wants a record you haven't had time to build yet."),
+      wrong("The broker doesn't like the look of my trucks.", "It's nothing personal. Vetting only looks at how old your authority is and what's on your record. Give it time and loads."),
+      wrong("Brokers only give loads to companies they own.", "No, a broker gives loads to any carrier its vetting allows. Strict wants a record you haven't had time to build yet."),
     ]),
   ],
 });

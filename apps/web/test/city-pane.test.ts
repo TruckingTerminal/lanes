@@ -40,7 +40,7 @@ describe("the city pane", () => {
       for (let i = 0; i < g.w.net.hubs.length; i++) {
         const stamp = textOf(CityStampCard({ hub: i }));
         expect(stamp).toContain(`${L.cities.size} of ${g.w.net.hubs.length} cities stamped`);
-        expect(stamp).toContain(cityRec(g.w, c, i) ? "First load" : "No load in or out yet.");
+        expect(stamp).toContain(cityRec(g.w, c, i) ? "First load" : "No loads in or out yet.");
         const all = [stamp, textOf(WhoIsHere({ hub: i })), textOf(YearPicture({ hub: i })), textOf(LoadsHere({ hub: i })), textOf(RunHere({ hub: i }))].join(" | ");
         expect(all, g.w.net.hubs[i]!.name).not.toMatch(/undefined|NaN|null|\b1 trucks\b|\bat ,|within 0 mi/);
       }

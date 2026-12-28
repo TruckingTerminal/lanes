@@ -48,57 +48,57 @@ export default (cfg: EconomyConfig) => {
   const drawStays = lab.owner.drawStays === true;
   const total = driverWeek + (drawStays ? 0 : ownerDraw) + dispWeek + opsWeek + maintWeek + ohWeek;
   const humansOnly = cfg.population.humansOnly?.enabled === true;
-  const poachers = humansOnly ? "other people's companies (and, in a test world, the stand-ins the game runs)" : "other companies, AI and people's alike,";
+  const poachers = humansOnly ? "other players' companies (and, in a test world, the stand-ins the game runs)" : "other companies, both AI and player-run,";
 
   return article({
     id: "running-a-big-fleet",
     section: "strategy",
     title: "Running a big fleet",
-    summary: "What changes when a company grows past a handful of trucks: the people it must hire, what they cost each week, how to rotate drivers home, and how to keep a big record clean.",
+    summary: "What changes when a company grows past a handful of trucks: who you have to hire, what they cost each week, how to rotate drivers home, and how to keep a big company's record clean.",
     level: "strategy",
     body: [
-      p(`Running one truck is a job. Running thirty is a company. Somewhere in between, you stop being the person who books every load and become the person who hires the people who do. That's the part of LANES this article is about.`),
+      p(`Running one truck is a job. Running thirty is a company. Somewhere in between, you stop being the person who books every load and become the person who hires the people who do. This article is about that part of LANES.`),
       fromZero(
         [
-          p(`Real fleets grow layers as they grow: a dispatch desk, a safety and compliance person, a shop manager, then sales. Size brings real advantages, such as better insurance terms for a fleet with a clean history and a bench of drivers to cover a sick day, and real costs, in salaries that are owed whether the trucks earned that week or not.`),
+          p(`Real fleets add layers as they grow: first a dispatch desk, then a safety and compliance person, then a shop manager, then sales. Size brings real advantages, like better insurance terms if the fleet has a clean history, and enough drivers to cover when somebody's out sick. It also brings real costs, because salaries are owed whether the trucks earned that week or not.`),
         ],
         "From owner-operator to fleet",
       ),
 
       h2("Who a fleet needs, by size"),
       table(
-        ["Trucks running", "Dispatchers", ...(m.enabled ? ["Operations managers", "Maintenance managers"] : []), "Fleet overhead a week"],
+        ["Trucks running", "Dispatchers", ...(m.enabled ? ["Operations managers", "Maintenance managers"] : []), "Fleet overhead per week"],
         sizes.map((n) => [num(n), num(dispatchers(n)), ...(m.enabled ? [num(needed("ops", n)), num(needed("maint", n))] : []), fd(overhead(n))]),
-        `You dispatch ${num(ownerSpan)} trucks yourself; a middling dispatcher runs ${num(dSpan)}. A company runs at most ${num(cfg.company.maxTrucks)} trucks${cfg.token.staking.enabled ? ", and its stake tier can cap it lower" : ""}.`,
+        `You dispatch ${num(ownerSpan)} trucks yourself. A dispatcher of average skill runs ${num(dSpan)}. A company can run at most ${num(cfg.company.maxTrucks)} trucks${cfg.token.staking.enabled ? ", and its stake tier can set a lower limit" : ""}.`,
       ),
-      p(`The managers are a must: past their line a fleet without them pays for it${m.enabled && cfg.token.staking.enabled ? `, and past the operations manager's line the extra trucks park if none is hired within ${days(cfg.token.staking.graceDays)}` : ""} (${link("managers")}). Fleet overhead is the office, insurance paperwork and the rest of running many trucks, billed each week by the truck: each truck past a bracket costs that bracket's rate (${link("the-weekly-bill")}).`),
+      p(`You really do need the managers. Once a fleet is big enough to need one, going without costs you${m.enabled && cfg.token.staking.enabled ? `. If you grow past the point where you need an operations manager and don't hire one within ${days(cfg.token.staking.graceDays)}, the extra trucks park` : ""} (${link("managers")}). Fleet overhead is the office, the insurance paperwork and everything else that comes with running a lot of trucks. It's billed by the truck each week, and each truck past a bracket costs that bracket's rate (${link("the-weekly-bill")}).`),
 
       h2("The dispatch team"),
       list([
-        `<b>Coverage.</b> When your team's span is short of the trucks you run, some idle trucks sit out each round. The Staff page says what share.`,
-        `<b>Cost.</b> A dispatcher's weekly pay is for a full span. They're billed for the share they actually run of the trucks past your own ${num(ownerSpan)}, never less than a quarter of it, and your best dispatcher takes trucks first.`,
+        `<b>Coverage.</b> A dispatcher's span is how many trucks they can run. If your team's span doesn't cover all the trucks you run, some idle trucks sit out each round. The Staff page tells you what share.`,
+        `<b>Cost.</b> A dispatcher's weekly pay is for a full span. You pay for the share of it they actually use on the trucks past your own ${num(ownerSpan)}, and never less than a quarter. Your best dispatcher takes trucks first.`,
         ...(lad.enabled
-          ? [`<b>Headroom.</b> A team works at full strength up to ${pct(lad.fullUpTo)} of its span, then slides to ${pct(lad.atFull)} of its skill at a full span. Skill softens it.`]
+          ? [`<b>Headroom.</b> A team works at full strength until it's using ${pct(lad.fullUpTo)} of its span. From there it slides, down to ${pct(lad.atFull)} of its skill at a full span. The more skilled the team, the smaller the drop.`]
           : []),
-        `<b>Your own hand.</b> Hand bids are never limited by the team: the loads that matter most can always be yours (${link("out-dispatch-your-dispatcher")}).`,
+        `<b>Your own hand.</b> The team never limits the bids you make by hand, so the loads that matter most can always be yours (${link("out-dispatch-your-dispatcher")}).`,
       ]),
       ...(lad.enabled
         ? [
             example({
-              title: `A middling dispatch team, half full against full`,
+              title: `An average dispatch team, from half full to full`,
               lines: [
-                { say: `Span half used: working at`, fig: pct(loadFactor(lad.fullUpTo, mid)) },
-                { say: `Span three-quarters used`, fig: pct(loadFactor((1 + lad.fullUpTo) / 2, mid)) },
-                { say: `Span full`, fig: pct(loadFactor(1, mid)) },
+                { say: `Half its span in use: the team works at`, fig: pct(loadFactor(lad.fullUpTo, mid)) },
+                { say: `Three-quarters of its span in use`, fig: pct(loadFactor((1 + lad.fullUpTo) / 2, mid)) },
+                { say: `Its full span in use`, fig: pct(loadFactor(1, mid)) },
               ],
-              note: `Of its skill. A team at its limit misprices more and plans less far ahead, on every truck at once.`,
+              note: `These are shares of the team's skill. A team at its limit makes more pricing mistakes and doesn't plan as far ahead, and that affects every truck at once.`,
             }),
           ]
         : []),
 
       h2("The weekly people bill"),
       example({
-        title: `${num(fleet)} trucks, you driving one, everyone else paid mid-range`,
+        title: `${num(fleet)} trucks: you drive one, and everyone else is paid mid-range`,
         lines: [
           { say: `${num(fleet - 1)} hired drivers at ${num(miles)} miles each`, fig: fd(driverWeek) },
           ...(drawStays ? [] : [{ say: `Your own draw on your truck`, fig: fd(ownerDraw), op: "+" as const }]),
@@ -111,8 +111,8 @@ export default (cfg: EconomyConfig) => {
             : []),
           { say: `Fleet overhead`, fig: fd(ohWeek), op: "+" },
         ],
-        result: { say: "A week, before fuel, the trucks and insurance", fig: fd(total), op: "=" },
-        note: `At a wage index of 1. Drivers are paid by the mile, so their part moves with the work; the rest is owed every week.${drawStays ? ` Your own draw on your truck, ${fd(ownerDraw)} a week, stays with the company: it's priced into every break-even, but nobody is paid it.` : ""}`,
+        result: { say: "Total for the week, before fuel, the trucks and insurance", fig: fd(total), op: "=" },
+        note: `This is at a wage index of 1. Drivers are paid by the mile, so their part goes up and down with the work. You owe the rest every week.${drawStays ? ` Your own draw on your truck, ${fd(ownerDraw)} a week, stays with the company. It's priced into every break-even, but nobody actually gets paid it.` : ""}`,
       }),
       stack(
         [
@@ -122,23 +122,23 @@ export default (cfg: EconomyConfig) => {
           ...(m.enabled ? [{ label: "Managers", value: opsWeek + maintWeek, tone: "warn" as const }] : []),
           { label: "Fleet overhead", value: ohWeek, tone: "bad" },
         ],
-        { unit: (x) => fd(x), caption: "Where a big fleet's weekly people money goes." },
+        { unit: (x) => fd(x), caption: "Where a big fleet's weekly spending on people goes." },
       ),
-      p(`The fixed part (dispatch, managers, overhead) is what makes a quiet week hurt. Keep enough cash to carry it through a slow month (${link("grow-without-going-broke")}).`),
+      p(`The fixed part (dispatch, managers and overhead) is what makes a quiet week hurt. Keep enough cash to cover it through a slow month (${link("grow-without-going-broke")}).`),
 
       h2("Rotating drivers home"),
-      p(`Drivers can stay out ${days(f.roadDays)} before fatigue starts to build, and ${days(f.resetDays)} off at home resets it. In a fleet you can't watch every driver's clock, so set a home-time order: each truck heads home after so many days out and rests its driver, on its own clock (${link("home-time-rules")}).`),
+      p(`Drivers can stay out ${days(f.roadDays)} before fatigue starts to build, and ${days(f.resetDays)} off at home resets it. In a big fleet you can't keep track of every driver yourself, so set a home-time order. Each truck then heads home after a set number of days out and gives its driver a rest, on its own schedule (${link("home-time-rules")}).`),
       list([
-        `Trucks start out at different times, so a home-time order rotates the fleet by itself.`,
-        `Every day a truck sits idle away from home costs ${fd(lab.driver.perDiemFd)} in ${term("per-diem", "per diem")}. A rotation that brings trucks home empty from far away pays for it in miles; one that books them homeward pays nothing.`,
-        `A rested fleet crashes less and stays happier. A tired one does neither (${link("fatigue-and-home")}).`,
+        `Trucks start out at different times, so a home-time order rotates the fleet without any help from you.`,
+        `Every day a truck sits idle away from home costs you ${fd(lab.driver.perDiemFd)} in ${term("per-diem", "per diem")}. If your rotation brings trucks home empty from far away, you pay for it in miles. If it books them loads headed home, it doesn't cost you anything.`,
+        `Rested drivers crash less and stay happier. Tired ones crash more, and they're not happy about it (${link("fatigue-and-home")}).`,
       ]),
 
       h2("Running clean at scale"),
       h3("The record gets steadier"),
-      p(`More trucks mean more inspections, and clean inspections dilute the occasional bad one. Crashes are counted per truck, so one crash weighs less on thirty trucks than on three. But the policy is the company's: one setting runs every truck, and every truck's points go on one record (${link("safety-record")}).`),
+      p(`With more trucks you get more inspections, and the clean ones water down the occasional bad one. Crashes are counted per truck, so one crash hurts a thirty-truck company less than a three-truck company. But your policy covers the whole company. One setting runs every truck, and every truck's points go on one record (${link("safety-record")}).`),
       h3(sd.enabled ? "Size discounts, and the clean record" : "The clean record"),
-      p(`A clean record here means rated satisfactory, no alert, and no crash in the record's two years, whoever's fault it was. ${sd.enabled ? `A fleet past ${num(sd.from)} trucks buys at a discount: fuel and new equipment come cheaper the more trucks it runs, and its insurance does too while the record is clean. ` : ""}A clean company whose ${term("authority", "authority")} is at least ${num(ins.cleanYears)} years old gets a further ${pct(1 - ins.cleanDiscount)} off its insurance.${m.roles ? ` A security manager can trim up to ${pct(m.security.premiumCut)} more.` : ""}`),
+      p(`A clean record here means you're rated satisfactory, you have no alert, and there's no crash in the two years your record covers, no matter whose fault it was. ${sd.enabled ? `A fleet with more than ${num(sd.from)} trucks gets a discount: the more trucks it runs, the less it pays for fuel and new equipment. Its insurance gets cheaper too, as long as its record is clean. ` : ""}A clean company whose ${term("authority", "authority")} is at least ${num(ins.cleanYears)} years old gets another ${pct(1 - ins.cleanDiscount)} off its insurance.${m.roles ? ` A security manager can trim up to ${pct(m.security.premiumCut)} more.` : ""}`),
       ...(sd.enabled
         ? [
             table(
@@ -151,19 +151,19 @@ export default (cfg: EconomyConfig) => {
         : []),
 
       h2("Keeping your people"),
-      p(`A big staff is a big target. Skilled drivers are the ones ${poachers} want, and an unhappy one on notice can be hired away at their ask. Look over Staff every week or two: who's paid under market as their skill grows, who's tired, who has an offer waiting (${link("hiring-and-keeping")}).`),
-      p(`${link("auto-staff")} can fill seats while you watch the board, but it never gives a raise.`),
-      julia(`The hardest truck to run is the one you don't look at. A fleet is thirty of those.`),
+      p(`A big staff is a big target. Skilled drivers are the ones ${poachers} want, and an unhappy driver who's given notice can be hired away for whatever they're asking. Look over Staff every week or two. Check who's paid below market now that their skill has grown, who's tired, and who has an offer waiting (${link("hiring-and-keeping")}).`),
+      p(`${link("auto-staff")} can fill empty seats while you watch the board, but it never gives anyone a raise.`),
+      julia(`The hardest truck to run is the one you're not looking at. A fleet is thirty of those.`),
 
-      inLanes({ screen: "More › Staff", control: "Dispatch fold" }, [
-        p(`Your team's span against the trucks you run, its skill and how it prices, and the auto-staff switch. The hiring hall above it lists dispatchers${m.enabled ? " and managers" : ""}. The fleet's record and policy are on More › Company.`),
+      inLanes({ screen: "More › Staff", control: "Dispatch section" }, [
+        p(`This shows your team's span next to the trucks you run, how skilled the team is and how well it prices, and the auto-staff switch. The hiring hall above it lists dispatchers${m.enabled ? " and managers" : ""}. The fleet's record and policy are on More › Company.`),
       ]),
       h2("Common mistakes"),
       list([
-        `Growing past a manager's line and hiring the manager afterward.`,
-        `Running a dispatch team at a full span: every truck is priced a little worse.`,
-        `Letting the whole fleet's people drift under market because each one is "only a few cents".`,
-        `Counting only the trucks' cost of a new truck, not the share of people and overhead it brings.`,
+        `Growing to a size that needs a manager, and only hiring the manager afterward.`,
+        `Running a dispatch team at its full span. Every truck gets priced a little worse.`,
+        `Letting the whole fleet's pay slip below market because each driver is "only a few cents" off.`,
+        `Counting only what a new truck itself costs, and not the share of people and overhead that comes with it.`,
       ]),
       p(`Before this: ${link("grow-without-going-broke")}. Related: ${link("fleet-scale")}, ${link("managers")}, ${link("dispatchers")}.`),
     ],

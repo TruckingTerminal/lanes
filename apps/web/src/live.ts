@@ -1628,7 +1628,7 @@ export class LiveWorld {
       // stored one never differ and a re-read never reads as a rewrite.
       const made = make(this.own);
       const r = this.acts([made])[0];
-      if (!r) throw new Error(this.shared && JSON.stringify(made.a).length > BUDGET.chars ? PENDING.liveOrderTooLong : "That order couldn't be written");
+      if (!r) throw new Error(this.shared && JSON.stringify(made.a).length > BUDGET.chars ? PENDING.liveOrderTooLong : "That order couldn't be saved");
       const acts = [...this.own.acts, r];
       if (this.shared) {
         // Rule 9, no chunks: the orders stamped before the frozen minute are the archive's, so the document lets them go
@@ -1849,7 +1849,7 @@ export class LiveWorld {
     const cid = r.as === "brokerage" ? this.w.companies[carrierId - 1]?.partnerId : carrierId;
     let res: ActionResult;
     try {
-      res = cid === undefined ? { ok: false, reason: "you have no brokerage" } : applyAction(this.w, cid, r.a);
+      res = cid === undefined ? { ok: false, reason: "you don't have a brokerage" } : applyAction(this.w, cid, r.a);
     } catch {
       res = { ok: false, reason: "that order couldn't be carried out" };
     }

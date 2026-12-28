@@ -46,11 +46,11 @@ export const DESK = {
   books: (lane: string, hh: string, profit: string) => `books ${lane} at ${hh} · ${profit}`,
   nothingPays: (hh: string) => `nothing in reach pays yet · looks again ${hh}`,
   roundAt: (hh: string) => `bids at the next round, ${hh}`,
-  onJob: "on a load · bids once it is nearly free",
+  onJob: "on a load · bids once it's almost free",
   daysOff: "driver on days off · no bids till they end",
   homeNone: "driver due home · days off start here",
   noDriver: "no driver · nothing to bid for",
-  handBid: "your own bid stands",
+  handBid: "your own bid is in",
   handOver: "its replacement waits at another hub",
   authority: "no authority yet",
   firstByHand: "your first load is your call",
@@ -68,9 +68,9 @@ export const DESK = {
   moreOf: (name: string) => `More: ${name}`,
   /** What a control does, as it is set (the board's loads now for the truck shown, the config's hours). */
   inReach: (n: number, mi: string, truck: string | null) => `${truck ? `${truck}: ` : ""}${n} ${n === 1 ? "load" : "loads"} on the board within ${mi} mi now`,
-  paysIt: (n: number, of: number, rate: string | null) => (of === 0 || rate === null ? "No load in reach now to judge it by" : `About ${rate}/mi here · ${n} of ${of} loads pay it at Book now`),
-  spotFirst: (every: number, plus: number) => `On: every ${every} h it books a load paying your floor${plus > 0 ? ` +${plus}%` : ""}`,
-  spotPlain: (every: number, plus: number) => `On: every ${every} h it books a load paying break-even +${plus}%`,
+  paysIt: (n: number, of: number, rate: string | null) => (of === 0 || rate === null ? "No load in reach right now to judge it by" : `About ${rate}/mi here · ${n} of ${of} loads pay it at Book now`),
+  spotFirst: (every: number, plus: number) => `On: every ${every} h it books a load that pays your floor${plus > 0 ? ` +${plus}%` : ""}`,
+  spotPlain: (every: number, plus: number) => `On: every ${every} h it books a load that pays break-even +${plus}%`,
   spotOff: (rounds: string) => `Off: it only bids at the rounds, ${rounds}`,
   homeFx: (days: number, rest: number) => `Heads home after ${days} ${days === 1 ? "day" : "days"} out, then ${rest} days off`,
   howTheseWork: "How these work",
@@ -100,7 +100,7 @@ export const PLAN = {
   nowWord: "now",
   openTruck: "Open the truck",
   /** The marks inside a block, under the line of the one tapped. */
-  key: "Stripes are rest, dots a wait at a dock, slants empty miles.",
+  key: "Stripes are rest, dots are a wait at a dock, and slants are empty miles.",
 };
 
 /**
@@ -109,7 +109,7 @@ export const PLAN = {
  * needsInView), in the desk's own words for it (DESK.firstByHand). Its button is the idle card's (copy.ts ARRIVAL.showBoard).
  */
 export const FIRST_LOAD = {
-  sitLead: "Your first load is your call: your dispatcher waits for you to book or bid on it yourself, then takes it from there. It's only polite.",
+  sitLead: "Your first load is your call. Your dispatcher waits for you to book one or bid on one yourself, then takes it from there. It's only polite.",
   need: (truck: string, where: string) => `${truck} waits at ${where} · ${DESK.firstByHand}`,
 };
 

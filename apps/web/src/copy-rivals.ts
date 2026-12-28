@@ -22,7 +22,7 @@ export const RIVALS = {
   fig: { loads: "Loads", miles: "Miles", onTime: "On time" } as Record<"loads" | "miles" | "onTime", string>,
   lead: "You lead",
   behind: "Behind",
-  level: "Level",
+  level: "Tied",
   /** The score, figures won to figures lost, for a reader. */
   scoreSaid: (won: number, lost: number) => `${won} to ${lost}`,
   /** What closes the gap, from the player's side. */
@@ -40,7 +40,7 @@ export const RIVALS = {
   noMatch: (q: string) => `No carrier called "${q}".`,
   /** Last week's result, on its own line through the new week's first day. */
   lastWeek: { won: "WON", lost: "LOST", level: "LEVEL" } as Record<"won" | "lost" | "level", string>,
-  lastWeekSaid: (r: "won" | "lost" | "level", won: number, lost: number) => (r === "won" ? `Won last week, ${won} to ${lost}.` : r === "lost" ? `Lost last week, ${won} to ${lost}.` : `Level last week, ${won} to ${lost}.`),
+  lastWeekSaid: (r: "won" | "lost" | "level", won: number, lost: number) => (r === "won" ? `Won last week, ${won} to ${lost}.` : r === "lost" ? `Lost last week, ${won} to ${lost}.` : `Tied last week, ${won} to ${lost}.`),
   pastLabel: "Past weeks",
   pill: { won: "W", lost: "L", level: "–" } as Record<"won" | "lost" | "level", string>,
   pillSaid: { won: "won", lost: "lost", level: "level" } as Record<"won" | "lost" | "level", string>,
@@ -53,16 +53,16 @@ export const RIVALS = {
   line: {
     grew: (to: number, when: string) => (to <= 6 ? `Bought a ${ORDINAL[to]} truck ${when}.` : `Up to ${grouped(to)} trucks ${when}.`),
     shrank: (to: number, when: string) => (to === 0 ? `Down to no trucks ${when}.` : `Down to ${to === 1 ? "one truck" : `${count(to)} trucks`} ${when}.`),
-    beatYou: (n: number) => `Has beaten you ${count(n)} weeks running.`,
-    youBeat: (n: number) => `You've beaten them ${count(n)} weeks running.`,
+    beatYou: (n: number) => `Has beaten you ${count(n)} weeks in a row.`,
+    youBeat: (n: number) => `You've beaten them ${count(n)} weeks in a row.`,
     lane: (a: string, b: string, n: number, last: boolean) => `Ran ${a} to ${b} ${n === 2 ? "twice" : `${count(n)} times`} ${last ? "last week" : "this week"}.`,
     hauled: (a: string, b: string, when: string) => `Hauled ${a} to ${b} ${when}.`,
     late: (late: number, loads: number) => `Late on ${count(late)} of ${count(loads)} loads this week.`,
     times: (x: number) => (x === 2 ? "Twice your Miles this season." : `${Count(x)} times your Miles this season.`),
     half: "Half your Miles this season, or less.",
     loads: (them: number, you: number) => `${Count(them)} loads this week to your ${count(you)}.`,
-    young: (days: number) => (days <= 1 ? "New on the road this week." : `On the road ${count(days)} days.`),
-    place: (rank: number, mine: number) => (rank === mine ? `Level with you in Miles this season, at #${grouped(rank)}.` : `#${grouped(rank)} in Miles this season, ${rank < mine ? `${count(mine - rank)} place${mine - rank === 1 ? "" : "s"} ahead of you` : `${count(rank - mine)} place${rank - mine === 1 ? "" : "s"} behind you`}.`),
+    young: (days: number) => (days <= 1 ? "New on the road this week." : `On the road for ${count(days)} days.`),
+    place: (rank: number, mine: number) => (rank === mine ? `Tied with you in Miles this season, at #${grouped(rank)}.` : `#${grouped(rank)} in Miles this season, ${rank < mine ? `${count(mine - rank)} place${mine - rank === 1 ? "" : "s"} ahead of you` : `${count(rank - mine)} place${rank - mine === 1 ? "" : "s"} behind you`}.`),
     idle: "No load delivered yet this week.",
   },
 };
@@ -85,7 +85,7 @@ export const COMPANY = {
   grownTitle: "How they've grown",
   grownYou: "How you've grown",
   /** The weeks' loads drawn as columns; the trucks since the store first read the company. */
-  weeksDrawn: (n: number) => `Loads a week, the last ${count(n)} weeks`,
+  weeksDrawn: (n: number) => `Loads per week, the last ${count(n)} weeks`,
   trucksSince: (from: number, to: number, since: string) => {
     const n = (k: number) => (k === 1 ? "one truck" : `${count(k)} trucks`);
     const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -94,5 +94,5 @@ export const COMPANY = {
   reliableTitle: "How reliable",
   onTimeMonth: (pct: string, loads: number) => `${pct} on time last month (${grouped(loads)} loads)`,
   noMonth: "No month closed yet",
-  noWeeks: "Weeks show here once one closes.",
+  noWeeks: "Weeks show up here once the first one closes.",
 };

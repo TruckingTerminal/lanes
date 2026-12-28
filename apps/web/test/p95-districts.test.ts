@@ -284,7 +284,7 @@ describe("the docks' share", () => {
   it("both wiki pages on docks give it, the same with the switch off and on", () => {
     for (const [cfg, words, share] of [[OFF, "half", "50%"], [ON, "half", "50%"], [OWN, "43%", "43%"]] as const) {
       expect(page(cfg, "docks")).toContain(`together about ${words} of all first-come stops) never close.`);
-      expect(page(cfg, "docks-and-detention")).toContain(`never close: together they take about ${share} of the first-come stops.`);
+      expect(page(cfg, "docks-and-detention")).toContain(`never close. Together they handle about ${share} of the first-come stops.`);
     }
   });
 });
@@ -297,7 +297,7 @@ describe("the words on where a load starts and ends", () => {
       [page(OFF, "who-moves-freight"), page(ON, "who-moves-freight"), DISTRICT.castWhere],
       [whatALoadIs(OFF).body, whatALoadIs(ON).body, DISTRICT.loadWhere],
     ] as const) {
-      expect(a).toContain("The towns and metros under each market");
+      expect(a).toContain("The towns and metros in each market");
       expect(a).not.toMatch(/city district|suburb|west side of|east side of/);
       expect(b).not.toContain("towns and metros");
       expect(b).toContain("towns, suburbs and city districts under each market");

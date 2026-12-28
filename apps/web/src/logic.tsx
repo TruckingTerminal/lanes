@@ -424,7 +424,7 @@ export function attentionItems(): Attention[] {
   for (const t of trucks) {
     // QA's 0.25.5 replay (item 2): a seat held for a rider on the bus to it needs nobody; the truck's card says who's coming.
     if (crewed(t) || t.status === "listed" || locked || seatHeld(w, t)) continue;
-    out.push({ key: `driver:${t.id}`, order: "offer_staff", text: `Truck ${truckNo(t.id)} has no driver and earns nothing.`, tone: "bad", fix: <Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn> });
+    out.push({ key: `driver:${t.id}`, order: "offer_staff", text: `Truck ${truckNo(t.id)} has no driver, so it can't make money.`, tone: "bad", fix: <Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn> });
   }
   const bal = w.ledger.balance(companyAccount(c.id));
   const running = trucks.filter((t) => t.status !== "parked" && t.status !== "listed");
@@ -450,7 +450,7 @@ export function attentionItems(): Attention[] {
     out.push({ key: "cash", text: PENDING.cashLowBills(fd(bal), fd(bills.fd), weekdayDate(bills.day)), tone: "warn", fix: money });
   }
   const prof = dispatchProfile(w, c, running.length);
-  if (prof.coverage < 0.8) out.push({ key: "dispatch", order: "offer_staff", text: `Your dispatch team covers ${prof.span} trucks and you run ${running.length}: about ${Math.round((1 - prof.coverage) * 100)}% of idle trucks sit out each round.`, tone: "warn", fix: <Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn> });
+  if (prof.coverage < 0.8) out.push({ key: "dispatch", order: "offer_staff", text: `You run ${running.length} trucks, but you and any dispatchers you've hired can only cover ${prof.span}. About ${Math.round((1 - prof.coverage) * 100)}% of your idle trucks sit out each round.`, tone: "warn", fix: <Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn> });
   for (const t of trucks) {
     if (t.defects >= 3 && (t.status === "idle" || t.status === "parked"))
       // Page batch P11, item 1: the bill comes from cash: P9's second tap (sitsui.ts fixTap), keyed apart from the truck card's.
@@ -698,7 +698,7 @@ function needsInView(fleet: boolean): Need[] {
     const cond = condition(w.cfg, t);
     if (t.lease === "owned" && t.status === "idle" && cond <= REBUILD_DUE && rebuildable(w.cfg, t) && rebuildCost(w.cfg, t) <= bal) {
       const cost = rebuildCost(w.cfg, t);
-      rebuilds.push({ key: `rebuild:${t.id}`, order: "rebuild_truck", text: NEEDS.rebuildDue(n, pct(cond)), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.rebuild(fd(cost)), run: (ev) => confirmAct({ verb: "Rebuild", item: `truck ${n}`, costFd: cost, ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Truck is in the shop for two days", "truck:rebuild") }, ev) });
+      rebuilds.push({ key: `rebuild:${t.id}`, order: "rebuild_truck", text: NEEDS.rebuildDue(n, pct(cond)), ...at, target: `[data-need="truck:${t.id}"]`, button: NEEDS.rebuild(fd(cost)), run: (ev) => confirmAct({ verb: "Rebuild", item: `truck ${n}`, costFd: cost, ...rebuildLines(w, t), run: () => act({ type: "rebuild_truck", truckId: t.id }, "Your truck is in the shop for two days", "truck:rebuild") }, ev) });
     }
   }
   // R16: a driver on notice for pay (Staff.unhappyNotice; labor.ts dailyLabor lets them go at offer.day + noticeDays).
@@ -1004,8 +1004,8 @@ export function idleWhy(t: Truck): IdleWhy {
   const hubName = w.net.hubs[t.hub]!.name;
   const trailer = TRAILER_NAME[t.trailer].toLowerCase();
   const board = <Btn help="truck.bidByHand" onClick={() => goLoads(t.id)}>{TRUCK.bidByHand}</Btn>;
-  if (!crewed(t)) return { why: "No driver is seated, so it can't run.", fixes: [<Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn>] };
-  if (c.authority.status !== "active") return { why: c.authority.status === "revoked" ? "Your authority is revoked: nothing can haul." : "Your authority is suspended: nothing can haul until it's back.", fixes: [] };
+  if (!crewed(t)) return { why: "It has no driver, so it can't run.", fixes: [<Btn primary help="truck.hireDriver" onClick={goStaff}>Hire a driver</Btn>] };
+  if (c.authority.status !== "active") return { why: c.authority.status === "revoked" ? "Your authority is revoked. You can't haul." : "Your authority is suspended. You can't haul until it's back.", fixes: [] };
   if (t.breakdownMin > 0) return { why: holdWhy(w, t)!, fixes: [] };
   // Home time is rest, not a losing dispatcher (the director's gate, sprint 1).
   if (resting(w, t)) {
@@ -1034,7 +1034,7 @@ export function idleWhy(t: Truck): IdleWhy {
       .filter((x) => x.i !== t.hub && x.n > 0 && x.mi <= 800 && hubOpen(w, x.i)) // freight.openMap: never a closed city
       .sort((a, b) => b.n - b.mi / 200 - (a.n - a.mi / 200))[0];
     return {
-      why: `${TRUCK.noLoadsInRange(trailer, maxDh, hubName)}${best ? ` The nearest freight worth the run is ${plural(best.n, "load")} at ${best.h.name}, ${best.mi} mi away.` : ""}`,
+      why: `${TRUCK.noLoadsInRange(trailer, maxDh, hubName)}${best ? ` The nearest freight worth the drive is ${plural(best.n, "load")} in ${best.h.name}, ${best.mi} mi away.` : ""}`,
       fixes: [
         // Page batch P11, item 1: an empty run, paid from cash: P9's second tap with the run's own figures (sitsui.ts runTap).
         ...(best
@@ -1053,9 +1053,9 @@ export function idleWhy(t: Truck): IdleWhy {
       ],
     };
   }
-  if (loads.every((l) => l.hot > 0) && !canMakeHot(c, t)) return { why: `The only ${trailer} loads in range are hot, and a solo driver can't make a hot window legally.`, fixes: [<Btn primary help="needs.coDriver" onClick={goStaff}>Seat a co-driver</Btn>] };
+  if (loads.every((l) => l.hot > 0) && !canMakeHot(c, t)) return { why: `The only ${trailer} loads in range are hot, and one driver alone can't legally make a hot load's deadline.`, fixes: [<Btn primary help="needs.coDriver" onClick={goStaff}>Seat a co-driver</Btn>] };
   const blocked = loads.map((l) => vettingBlock(w, c, l)).filter((x): x is string => x !== null);
-  if (blocked.length === loads.length) return { why: `Every load in range requires vetting you don't pass: ${blocked[0]}.`, fixes: [] };
+  if (blocked.length === loads.length) return { why: `You don't pass the vetting on any load in range. The reason: ${blocked[0]}.`, fixes: [] };
   const floorPct = floor?.breakEvenPlusPct ?? 0;
   const running = operatingTrucks(w, c.id);
   const prof = dispatchProfile(w, c, running);
@@ -1066,7 +1066,7 @@ export function idleWhy(t: Truck): IdleWhy {
   // The board's own break-even (breakeven.ts), so the alert and the cards never disagree about what pays.
   const payable = loads.filter((l) => mayTakeNow.has(l.id) && l.ceiling >= trueBreakEven(w, t, l, emptyMiles(w, c, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, prof.reloadWeight) * (1 + floorPct));
   if (payable.length === 0) return { why: PENDING.idleUnderFloor(loads.length, trailer, Math.round(floorPct * 100)), fixes: [board] };
-  if (prof.coverage < 1) return { why: `Your dispatcher is stretched: ${prof.span} trucks' worth of attention for the ${running} you run, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn>, board] };
+  if (prof.coverage < 1) return { why: `Your dispatcher is stretched thin. You run ${running} trucks and dispatch only covers ${prof.span}, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn>, board] };
   return { why: PENDING.idleBidsLosing(payable.length, trailer), fixes: [<Btn primary help="truck.bidByHand" onClick={() => goLoads(t.id)}>Bid by hand</Btn>] };
 }
 
@@ -1175,7 +1175,7 @@ export function StatusLine({ t, short = false }: { t: Truck; short?: boolean }):
       );
     }
     case "parked":
-      return <>Parked at {name(t.place)} (off the road; an owned truck unused {w.cfg.costs.idleFeeAfterDays}+ days pays {w.cfg.costs.idleFeePerDay} FD/day)</>;
+      return <>Parked at {name(t.place)} (off the road; an owned truck unused for {w.cfg.costs.idleFeeAfterDays}+ days costs you {w.cfg.costs.idleFeePerDay} FD/day)</>;
     default:
       return <>{statusText(t, short)}</>;
   }
@@ -1306,7 +1306,7 @@ export function FatigueTag({ s }: { s: Staff }): ComponentChildren {
   if (s.fatigue >= f.tiredAt / 2)
     return (
       <>
-        {out} · <span class="warn">wearing {pct(s.fatigue)}</span>
+        {out} · <span class="warn">getting tired {pct(s.fatigue)}</span>
       </>
     );
   return <>{out}</>;
@@ -1315,7 +1315,7 @@ export function FatigueTag({ s }: { s: Staff }): ComponentChildren {
 /** Who drives a truck, for its fleet card. */
 export function CrewLine({ t }: { t: Truck }): ComponentChildren {
   const w = S.game!.w;
-  if (!crewed(t)) return <span class="bad">No driver: the truck can't run.</span>;
+  if (!crewed(t)) return <span class="bad">It has no driver, so it can't run.</span>;
   const d = w.staff[t.driverId - 1]!;
   const co = t.coDriverId ? w.staff[t.coDriverId - 1]! : null;
   const who = (s: Staff) => (

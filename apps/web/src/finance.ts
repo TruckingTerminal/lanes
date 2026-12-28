@@ -283,7 +283,7 @@ const NEW_TAX = {
   inLoan: ", in the loan",
   scrapTruck: (day: string) => `you scrapped a truck on ${day}`,
   scrapTrailer: (day: string) => `you scrapped a trailer on ${day}`,
-  noneOn: (part: string, why: string) => `none on the ${part}, as ${why}`,
+  noneOn: (part: string, why: string) => `none on the ${part}, because ${why}`,
 };
 
 /**

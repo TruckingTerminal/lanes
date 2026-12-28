@@ -53,28 +53,28 @@ const TRAILER_SHORT: Record<Equipment, string> = { van: "Van", reefer: "Reefer",
 
 export const CITY = {
   close: "Close",
-  pays: (fd: string, trailer: string) => `about ${fd} FD a day · ${trailer}`,
+  pays: (fd: string, trailer: string) => `about ${fd} FD per day · ${trailer}`,
   noLoads: (trailer: string) => `no ${trailer} loads posted`,
-  paysNone: (trailer: string) => `no ${trailer} load pays here today`,
-  held: (n: number) => `${n} more here it can't take now.`,
+  paysNone: (trailer: string) => `no ${trailer} load makes money today`,
+  held: (n: number) => `${n} more here it can't take right now.`,
   outOf: "Loads out of here",
   forTruck: (no: number, trailer: string) => `Truck ${no} · ${trailer}`,
-  noneInReach: (trailer: string, mi: number, from: string, later: boolean) => `No ${trailer} load here within ${mi} mi of ${from}${later ? ", where it's free next" : ""}.`,
-  noTruck: "No truck of yours can book a load now.",
+  noneInReach: (trailer: string, mi: number, from: string, later: boolean) => `There's no ${trailer} load here within ${mi} mi of ${from}${later ? ", where it's free next" : ""}.`,
+  noTruck: "None of your trucks can book a load now.",
   board: "Board",
   isHere: (no: number) => `Truck ${no} is here.`,
   onWay: (no: number) => `Truck ${no} is on its way here.`,
-  freeHere: (no: number) => `Truck ${no} is free here next.`,
+  freeHere: (no: number) => `Truck ${no} frees up here next.`,
   at: (no: number, where: string) => `Truck ${no} at ${where}`,
   bound: (no: number, where: string) => `Truck ${no} running empty to ${where}`,
-  busy: (no: number) => `Truck ${no} is on a job: send it here once it's free.`,
+  busy: (no: number) => `Truck ${no} is on a job. Send it here once it's free.`,
   why: { noDriver: "it needs a driver first", resting: "its driver is resting" } as Record<"noDriver" | "resting", string>,
   stampHead: "Your stamp",
   stamped: (n: number, of: number) => `${n} of ${of} cities stamped`,
   first: (d: string) => `First load ${d}`,
   outIn: (o: number, i: number) => `${o} out · ${i} in`,
   best: (fd: string, from: string, to: string) => `Best ${fd} FD, ${from} → ${to}`,
-  never: "No load in or out yet.",
+  never: "No loads in or out yet.",
   notYet: "Not yet",
   here: "Who's here",
   yours: "Yours",
@@ -87,12 +87,12 @@ export const CITY = {
   year: "The year",
   high: "high",
   low: "low",
-  yearA11y: (eq: string, hi: string, lo: string) => `${eq}: rates highest in ${hi}, lowest in ${lo}`,
+  yearA11y: (eq: string, hi: string, lo: string) => `${eq}: rates are highest in ${hi} and lowest in ${lo}`,
   ships: (list: string) => `Ships ${list}`,
   now: "Now",
   figures: "The market in figures",
   every: (n: number) => `Every load here (${n})`,
-  trades: (hub: string) => `Its freight trades on the ${hub} board.`,
+  trades: (hub: string) => `Its loads are on the ${hub} board.`,
   open: (hub: string) => `Open ${hub}`,
   pop: (n: string) => `Population ${n}`,
 };
@@ -592,8 +592,8 @@ function MarketFigures({ hub: i }: { hub: number }): JSX.Element {
           </div>
         ))}
       </Card>
-      <Card title="Out against in">
-        <div class="muted small">Freight shipped out for every load that comes in, by trailer. Above 1 the market produces more than it consumes: trucks reload easily here.</div>
+      <Card title="Freight out vs. in">
+        <div class="muted small">How much freight ships out for every load that comes in, by trailer. Above 1, the market produces more than it consumes, so it's easy to reload a truck here.</div>
         {EQUIPMENT.map((eq) => {
           const r = hub.imbalance[eq];
           return (
@@ -639,7 +639,7 @@ function MarketFigures({ hub: i }: { hub: number }): JSX.Element {
           </tbody>
         </table>
         <div class="muted small">
-          {count.in > count.out ? "More trucks are heading in than out: expect a crowded board." : count.out > count.in ? "More trucks leaving than arriving: the board thins out." : "Trucks in and out are even."}
+          {count.in > count.out ? "More trucks are heading in than out, so expect a crowded board." : count.out > count.in ? "More trucks are leaving than coming, so expect a quieter board." : "Arrivals match departures."}
         </div>
       </Card>
       <Card title="The board right now">
@@ -680,7 +680,7 @@ function SeasonFigures({ hub }: { hub: number }): JSX.Element {
   const now = monthNowOf();
   return (
     <div class="seasons">
-      <div class="muted small">Posted rates against the market's yearly average, month by month. Volume moves with them: a strong month also has more loads on the board.</div>
+      <div class="muted small">How posted rates compare with the market's yearly average, month by month. Volume moves the same way, so a strong month also has more loads on the board.</div>
       {yearSwings(hub).map(({ eq, swings }) => {
         const hi = swings.indexOf(Math.max(...swings));
         const lo = swings.indexOf(Math.min(...swings));

@@ -100,13 +100,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "Choose your home",
       tab: "fleet",
       mood: "wave",
-      brief: "The rings mark where a new carrier finds freight right now. You may start at any starter city open today; any open city shows its freight.",
+      brief: "The rings mark where a new carrier can find freight right now. You can start in any starter city that's open today, and every open city shows you its freight.",
       say: [
-        `Good morning. I'm Julia. I've run operations for fleets a few hundred trucks bigger than this one, and now I run you, which the clipboard says is one leased Workhorse with a dry van. The lessor keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load and does the maintenance; the rest is yours, and so is the driving, since the driver is you. A company of one. Lean. I approve.`,
-        `The clock is real: one game day every ${cfg.time.realHoursPerGameDayLive} hours of your life, and the market does not sleep. Neither did I, in the nineties; it was that kind of decade. The map is everyone's trucks; the ringed cities are good homes. My grandmother said a person who doesn't know where home is will drive past it twice. She meant my uncle. It applies to fleets.`,
+        `Good morning. I'm Julia. I've run operations for fleets a few hundred trucks bigger than this one, and now I run operations for you. My clipboard says that's one leased Workhorse with a dry van trailer. The lessor keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load and does the maintenance. The rest is yours, and so is the driving, because the driver is you. A company of one. Lean. I approve.`,
+        `The clock is real. A game day goes by every ${cfg.time.realHoursPerGameDayLive} hours of your life, and the market doesn't sleep. Neither did I in the nineties. It was that kind of decade. The map shows everyone's trucks, and the circled cities are good places to call home. My grandmother used to say that a person who doesn't know where home is will drive past it twice. She meant my uncle, but it goes for fleets too.`,
       ],
-      do: "Choose your home: tap a ringed hub, then Start here.",
-      why: "Everything starts and ends at your hub: the loads you can see first, the shippers who prefer locals, and where the truck sleeps for free.",
+      do: "Choose your home: tap a circled hub, then press Start here.",
+      why: "Everything starts and ends at your hub. It's where you see loads first, where shippers prefer locals, and where your truck sleeps for free.",
       // Ticks on the company's creation, the player's own act (draft 4): a company on screen has done it.
       done: () => true,
     },
@@ -115,13 +115,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "Reading the board",
       tab: "loads",
       mood: "point",
-      brief: "Each card is a load; its chip is your profit. Open a green one near your truck, then Book now or Bid.",
+      brief: "Each card is a load, and the chip on it is your profit. Open a green one near your truck, then press Book now or Bid.",
       say: [
-        `The Loads tab is the whole game in one list, so sit up straight. Each line is a lane, the miles, and a rate per mile. The shipper has a ceiling it won't pay above; your truck has a break-even it can't run below; the board shows you both, because I prefer my students to lose for interesting reasons. Loads near your truck first: an empty mile pays nothing and costs fuel. One doesn't drive to Vladivostok to say hello.`,
-        `Bids clear twice a day, at ${round(r1)} and ${round(r2)} game time. The lowest rate that still covers the shipper wins, so bidding high is a way to watch other people haul. Bid once and let it clear. If you bid nothing, your dispatcher bids for you, and for now your dispatcher is you, standing beside me, holding nothing. Go on.`,
+        `The Loads tab is the whole game in one list, so sit up straight. Each line shows a lane, the miles and a rate per mile. The shipper has a ceiling, which is the most it will pay. Your truck has a break-even, which is the least it can run for. The board shows you both, because I like my students to lose for interesting reasons. Look at loads near your truck first, because an empty mile pays nothing and still burns fuel. You don't drive to Vladivostok just to say hello.`,
+        `Bids clear twice a day, at ${round(r1)} and ${round(r2)} game time. Shippers like a low rate, so bidding high is a great way to watch other people haul. Bid once and let it clear. If you don't bid, your dispatcher bids for you. Right now your dispatcher is you, standing next to me with empty hands. Go on.`,
       ],
-      do: `Open a load near ${hub}, read the money, then Book now or Bid.`,
-      why: "Rates move with the market: a strong hub pays to leave, a weak one pays to arrive, and the board's recent rates tell you which is which.",
+      do: `Open a load near ${hub}, look at the money, then press Book now or Bid.`,
+      why: "Rates move with the market. A strong hub pays well on the way out, a weak one pays well on the way in, and the recent rates on the board tell you which is which.",
       // Ticks on the player's own first bid or booking (draft 4), which the engine records. A fleet whose dispatcher
       // books from the start (no first bid by hand to wait for) ticks it on its first load instead (QA's guidance
       // replay: a small fleet never had a truck idle to bid by hand, and the step stood for a month).
@@ -137,10 +137,10 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       // Page batch P14, item 8: where the orders are, as a way there ("Scroll down the Truck tab to Your dispatcher.") in
       // place of "at the bottom of the Truck tab"; "the Truck tab", not "this tab", since the list under More › Julia gives it too.
       say: [
-        `Nobody bids every load by hand past two trucks, and the clock is indifferent to your sleep. The standing orders are your rules: where to bid, how low, which lanes, when the drivers go home. Your dispatcher follows them for every truck you don't handle yourself. Scroll down the Truck tab to Your dispatcher.`,
-        `Set them before you need them, then audit what they did, because a rule that looked clever on Tuesday finds a way to be foolish by Friday. I've managed rules. I've managed people. The rules, at least, have never asked me to invest in a cousin's restaurant.`,
+        `Nobody bids on every load by hand once they have more than two trucks, and the clock doesn't care that you're asleep. The standing orders are your rules: where to bid, how low to go, which lanes to run and when the drivers go home. Your dispatcher follows them for every truck you don't handle yourself. Scroll down the Truck tab to Your dispatcher.`,
+        `Set them up before you need them, then check on what they did, because a rule that looked smart on Tuesday can look pretty silly by Friday. I've managed rules. I've managed people. The rules, at least, have never asked me to invest in a cousin's restaurant.`,
       ],
-      do: "Check the dispatcher is on in Standing orders on the Truck tab, then watch a round clear.",
+      do: "Make sure the dispatcher is on in Standing orders on the Truck tab, then watch a round clear.",
       // Client batch 8e item 73: with the dispatcher still off, the step asks to turn it on, not to check that it is.
       doNow: (_w, c) => (c.orders.some((o) => o.kind === "bid") ? null : PENDING.dispatcherTurnOn),
       why: "Orders turn a company that needs you every six hours into one that runs while you're away.",
@@ -165,16 +165,16 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "The truck rolls",
       tab: "fleet",
       mood: "idle",
-      brief: `It's yours. Now the slow part: ${hours} driving hours a day, fuel every 400 miles, docks that keep hours.`,
+      brief: `It's yours. Now the slow part: ${hours} hours of driving a day, fuel every 400 miles, and docks that keep their own hours.`,
       // Page batch P17, item 10(b): nine lines at a phone's width in place of fourteen, every fact the step asks the player to
       // act on kept (the hours and the rest, fuel, where it stops at night and the shoulder's ticket, the docks' hours and the
       // wait, the ETA on the truck's card counting it). Round 2: one line of her own back at the end, eleven lines in all.
       say: [
-        `It's yours. Now the slow part: ${hours} driving hours a day, then rest, and fuel about every 400 miles, which is money. At night it stops: a truck stop is safe, a rest area is free, the shoulder gets a ticket.`,
-        `Docks keep hours too. Big dry-van docks never close; the rest keep business hours, so a truck there at night waits for morning. The ETA on its card counts the wait. I know a long haul when I see one, and I still like watching them go.`,
+        `It's yours. Now the slow part. You drive ${hours} hours a day, then you rest. You buy fuel about every 400 miles. At night you park. A truck stop is safe, a rest area is free, and parking on the shoulder gets you a ticket.`,
+        `Docks keep hours too. Big dry van docks never close. The rest keep business hours, so at night you wait until morning. The ETA on its card counts the wait. I know a long haul when I see one, and I still like watching them go.`,
       ],
-      do: "Watch the ETA. Note where it sleeps tonight.",
-      why: "Hours, fuel and docks decide how many loads a week a truck can do; the rate only decides what each one pays.",
+      do: "Watch the ETA, and see where the truck sleeps.",
+      why: "Hours, fuel and docks decide how many loads a truck can haul in a week. The rate only decides what each one pays.",
       done: (w, c) => c.delivered >= 1,
     },
     {
@@ -185,20 +185,20 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       mood: "point",
       brief: PENDING.walkPaidBrief(pct(cfg.freeEntry.leases.byValue.escrowShareOfPay)),
       say: [
-        `Delivered, and paid the same day. That's the lease: the lessor holds the paper and pays you on delivery, less its share. When you haul with a truck of your own, you'll invoice the shipper yourself, and shippers pay net-30: thirty game days after the work. Quick pay brings that forward for ${pct(cfg.token.payment.quickPayPct)}; an instrument for emergencies, not a policy. Companies that live on quick pay receive a goodbye note from me. Handwritten. Fountain pen.`,
-        `What arrives is net of the lessor's ${pct(cfg.costs.npcLeaseShareOfGross)}${settlementShare(cfg) > 0 ? ` and the ${pct(settlementShare(cfg))} settlement fee` : ""}. The lease also holds ${pct(cfg.freeEntry.leases.byValue.escrowShareOfPay)} of each load back toward a truck of your own; you'll see it again when you buy, so don't mourn it. Money shows both. Watch the cash line at the top of the screen every day, the way my grandmother watched the samovar. Trust, and verify. Mostly verify.`,
+        `Delivered, and paid the same day. That's how a lease works: the lessor waits for the shipper's money and pays you on delivery, minus its share. When you haul with a truck of your own, you'll bill the shipper yourself, and shippers pay net-30. That means thirty game days after the work. Quick pay gets you that money sooner for ${pct(cfg.token.payment.quickPayPct)}, but it's for emergencies, not for every week. Companies that live on quick pay get a goodbye note from me. Handwritten. Fountain pen.`,
+        `What you get is what's left after the lessor's ${pct(cfg.costs.npcLeaseShareOfGross)}${settlementShare(cfg) > 0 ? ` and the ${pct(settlementShare(cfg))} settlement fee` : ""}. The lease also holds back ${pct(cfg.freeEntry.leases.byValue.escrowShareOfPay)} of each load toward a truck of your own. You'll see it again when you buy, so don't mourn it. Money shows both. Watch the cash line at the top of the screen every day, the way my grandmother watched the samovar. Trust, but verify. Mostly verify.`,
       ],
-      do: "On Money, find the lessor's share and the hold. Invoices come with a truck of your own.",
-      why: `On a lease, pay lands on delivery and costs land as they come; what shrinks the pay is the lessor's share${settlementShare(cfg) > 0 ? ", the settlement fee" : ""} and the hold toward your own truck.`,
+      do: "On Money, find the lessor's share and the hold. You'll start sending invoices when you have a truck of your own.",
+      why: `On a lease, your pay lands on delivery and your costs land as they come up. What shrinks your pay is the lessor's share${settlementShare(cfg) > 0 ? ", the settlement fee" : ""} and the hold toward your own truck.`,
       // A small fleet owns its trucks, so no lessor pays it on delivery (QA).
       owned: {
-        brief: `Delivered. With no lessor, you invoice the shipper, who pays in ${cfg.token.payment.termsDays} days. Money shows what's owed and when.`,
+        brief: `Delivered. You don't have a lessor, so you bill the shipper, who pays in ${cfg.token.payment.termsDays} days. Money shows what you're owed and when it's due.`,
         say: [
-          `Delivered. With trucks of your own, no lessor holds the paper: you invoice the shipper, who pays net-${cfg.token.payment.termsDays}, ${cfg.token.payment.termsDays} game days after the work. Quick pay pays each new load on delivery instead, less ${pct(cfg.token.payment.quickPayPct)}: an instrument for emergencies, not a policy.`,
-          `Until an invoice is paid, fuel, wages and insurance still go out. That gap is what your cushion is for. Money shows each invoice and its day; watch the cash line at the top every day. Trust, and verify. Mostly verify.`,
+          `Delivered. When the trucks are your own, there's no lessor in the middle. You bill the shipper yourself, and shippers pay net-${cfg.token.payment.termsDays}. That means ${cfg.token.payment.termsDays} game days after the work. With quick pay, you get paid for each new load on delivery instead, minus ${pct(cfg.token.payment.quickPayPct)}, but it's for emergencies, not for every week.`,
+          `Until an invoice gets paid, you're still paying for fuel, wages and insurance. That gap is what your cushion is for. Money shows each invoice and the day it's due. Watch the cash line at the top every day. Trust, but verify. Mostly verify.`,
         ],
         do: "On Money, find each invoice and the day it's due.",
-        why: "On your own truck, pay lands when the shipper pays and costs land as they come. The cushion covers the gap.",
+        why: "On your own truck, your pay lands when the shipper pays, and your costs land as they come up. Your cushion covers the gap.",
       },
       done: (w, c) => c.delivered >= 2,
     },
@@ -208,16 +208,16 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "The reload",
       tab: "fleet",
       mood: "idle",
-      brief: "Empty trailer, far end of the country. Nearest load first: driving home empty turns a good load into a bad week.",
+      brief: "Your trailer is empty and you're a long way from home. Start with the nearest load: driving home empty turns a good load into a bad week.",
       // Page batch P12, item 9: the brief and the paragraph's opening name where the truck is (reloadWhere); these stand only
       // when no truck of the company can be named.
       textNow: (w, c) => reloadText(w, c),
       say: [
-        `Your truck is at the far end of the country with an empty trailer and a driver asking what's next. The Loads tab's Nearest sort is for exactly this moment. A load from the hub you're in is best; a short hop to a strong hub is acceptable; driving home empty is how a good load becomes a bad week.`,
-        `Hubs have characters. Strong ones have freight piling up and pay to leave; weak ones have trucks piling up and pay to arrive, thinly. Your home hub likes you a little: its shippers hold some loads for locals first. Everyone's home is like that. We have a saying: a guest is good when he leaves. A truck is good when it leaves loaded.`,
+        `Your truck is at the far end of the country with an empty trailer and a driver asking what's next. The Loads tab's Nearest sort is for exactly this moment. A load from the hub you're in is best. A short hop to a strong hub is fine too. Driving home empty is how a good load turns into a bad week.`,
+        `Every hub has its own personality. Strong ones have freight piling up, so they pay well on the way out. Weak ones have trucks piling up, so the money is in getting there, and the loads back out don't pay much. Your home hub likes you a little, so its shippers hold some loads for locals first. Everybody's home is like that. We have a saying: a good guest knows when to leave. A good truck leaves loaded.`,
       ],
-      do: "Pick the next load on the Loads tab, sorted Nearest.",
-      why: "Loaded miles against total miles is the number that separates a fleet from a hobby.",
+      do: "On the Loads tab, sort by Nearest and pick your next load.",
+      why: "The share of your miles that are loaded is the number that separates a fleet from a hobby.",
       // Page batch P10, item 4: its moment is an empty truck after the second delivery, so it goes once a truck of the
       // company has a load or its next one booked (reloadPicked), and stays gone: from the third delivery the count keeps it
       // done (it waited for the fourth, and asked for a pick the player had made). Only a load given up before it is
@@ -229,17 +229,17 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "What it costs to exist",
       tab: "money",
       mood: "laugh",
-      brief: "The page nobody enjoys: fuel, insurance, tolls, taxes, idling. Read it weekly, like an executive, with tea. Keep a cushion.",
+      brief: "This is the page nobody enjoys: fuel, insurance, tolls, taxes and idling. Read it weekly, like an executive, with tea. And keep a cushion.",
       say: [
         // Page batch P13, item 7: what Money shows ("This week's costs" and "Cash, last 6 days"), in place of "lists twenty days of it".
-        `Here is the page of the clipboard nobody enjoys. Fuel, maintenance, insurance, tolls, the fuel tax, the sales tax on anything you buy, idling at night, and fines when a driver gets creative. The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.`,
-        `The books close every week. ${cfg.insolvency.weeksInDebt} weekly checks in a row more than ${n(cfg.insolvency.debtLimitFd)} FD under, and the company is wound up: trucks sold, staff gone, and you begin again on a lease. Keep a cushion. A cushion is cheaper than a restart, and considerably cheaper than my sympathy, which is rationed.`,
+        `Here's the page of the clipboard nobody enjoys. It has fuel, maintenance, insurance, tolls, the fuel tax, the sales tax on anything you buy, idling at night, and fines when a driver gets creative. The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.`,
+        `The books close every week. If you're more than ${n(cfg.insolvency.debtLimitFd)} FD in the hole for ${cfg.insolvency.weeksInDebt} weekly checks in a row, the company is wound up. The trucks get sold, the staff leaves, and you start over on a lease. So keep a cushion. A cushion is cheaper than starting over, and a lot cheaper than my sympathy, which is rationed.`,
       ],
-      do: "Compare revenue against costs on Money.",
+      do: "On Money, compare your revenue to your costs.",
       // The director's ruling on the player round of 2026-11-24 (item 8): before the first month closes there's nothing on
       // Money to compare, so the step reads the last load's settlement and says when the month report comes.
       doNow: (w, c) => costsStepDo(w, c),
-      why: "Revenue is a rate times miles; profit is what's left after a truck's fixed costs, and those run whether it moves or not.",
+      why: "Revenue is a rate times miles. Profit is what's left after a truck's fixed costs, and you pay those whether it moves or not.",
       done: (w, c) => age(w, c) >= 14 && c.delivered >= 5,
     },
     {
@@ -247,13 +247,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "Miles",
       tab: "money",
       mood: "wave",
-      brief: "Every loaded mile earns Miles: your standing in the beta, on Money. The Report button reaches me, and I read every one.",
+      brief: "Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money. The Report button comes straight to me, and I read every report.",
       say: [
-        `Every loaded mile earns Miles. That's your standing in the beta, on Money, under Standing. What Miles become is announced when the token is; until then they're the score, and the score is how you get on my clipboard in ink rather than pencil.`,
-        `Two more things. The locked tabs are the layers still coming; the Guide's road ahead has the plan. And the Report button sends me a bug or an idea with everything I need already attached. I read every one. Some of them twice, with the eyebrow.`,
+        `Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money, under Standing. We'll announce what Miles turn into when we announce the token. Until then they're the score, and the score is how you get on my clipboard in ink instead of pencil.`,
+        `Two more things. The locked tabs are the parts of the game that are still on the way, and the road ahead in the Guide has the plan. And the Report button sends me a bug or an idea with everything I need already attached. I read every one. Some of them I read twice, with one eyebrow up.`,
       ],
-      do: "Open Standing on Money, then the road ahead.",
-      why: "The beta is tuned on what players do; your reports are how the market gets right.",
+      do: "Open Standing on Money, then read the road ahead.",
+      why: "We tune the beta by what players do, and your reports are how we get the market right.",
       // Client batch 8a item 58: second in the director's order, so done on a first stretch of loaded miles (it was the last
       // step, at 25,000, and would have held every later step for weeks). The figure is engineering's; the director's to set.
       done: (w, c) => miles(c) >= MILES_STEP_DONE,
@@ -264,13 +264,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "The law",
       tab: "company",
       mood: "idle",
-      brief: "Weigh stations pull trucks in; inspections stay on your record two years. Tired drivers break rules; home time is cheaper than fines.",
+      brief: "Weigh stations pull trucks in, and inspections stay on your record for two years. Tired drivers break rules, and home time is cheaper than fines.",
       say: [
-        `Weigh stations pull trucks in. A clean carrier mostly gets the bypass; one with alerts gets the full tour. Inspections find defects and hours violations, and both stay on your record for two years. Enough of them and an auditor comes: satisfactory, conditional, unsatisfactory, and unsatisfactory twice means the authority is revoked.`,
-        `A conditional rating costs you: higher insurance, more inspections, and strict brokers who won't load you until a clean follow-up. Company, under More, shows your rating and what's behind it. Tired drivers break rules; home time is cheaper than fines. I have a chart. I have several. Tolstoy had his estate; I have charts.`,
+        `Weigh stations pull trucks in. A carrier with a clean record usually gets waved past, and one with alerts gets the full tour. Inspections find defects and hours violations, and both stay on your record for two years. Rack up enough of them and an auditor comes to rate you: satisfactory, conditional or unsatisfactory. If you're rated unsatisfactory twice, your authority is revoked.`,
+        `A conditional rating costs you: higher insurance, more inspections, and strict brokers who won't load you until you pass a follow-up review. Company, under More, shows your rating and what's behind it. Tired drivers break rules, and home time is cheaper than fines. I have a chart. I have several. Tolstoy had his estate, and I have my charts.`,
       ],
       do: "Find your safety rating on Company.",
-      why: "Brokers vet carriers on authority age, rating and record; the record is the slowest thing to repair.",
+      why: "Brokers check how old a carrier's authority is, its rating and its record, and the record takes the longest to repair.",
       done: (w, c) => age(w, c) >= 35,
     },
     {
@@ -299,7 +299,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
         if (r.route === "none") return STEP9.none(shortDate(r.restockDay));
         return r.route === "loan" ? STEP9.loanNow(fd(r.need)) : STEP9.gap(fd(r.need), fd(r.have), "", shortDate(r.restockDay));
       },
-      why: "Ownership turns the lessor's cut into your margin and is the only way a one-truck company grows into two.",
+      why: "When you own the truck, the lessor's cut goes to you, and owning is the only way a one-truck company grows into two.",
       // Client batch 7 (QA): a truck ordered to replace the lease counts too; the order's wait is What now?'s line then.
       done: (w, c) => trucksOf(w, c).some((t) => t.lease === "owned") || w.orders.some((o) => o.companyId === c.id && o.replaceNpcLease && o.kind !== "trailer"),
     },
@@ -310,13 +310,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       can: (w, c) => trucksOf(w, c).some((t) => t.lease === "owned" && t.lessorId === 0),
       tab: "fleet",
       mood: "point",
-      brief: "Condition falls with the miles, and a worn truck breaks down more. Repairs at home are cheaper than away.",
+      brief: "A truck's condition drops as the miles add up, and a worn truck breaks down more. Repairs are cheaper at home than on the road.",
       say: [
-        `Condition falls with the miles, and a worn truck breaks down more. Defects accumulate if nobody attends to them, and an inspector will notice before you do. A rebuild resets the clock and costs real money, more the higher the odometer, because a shop can read an odometer too.`,
-        `A breakdown on the road calls out road service, the dearest mechanic in the game, unless a truck stop with a shop is near. Repairs at home are cheaper than repairs away. A truck gets two rebuilds in a life, or about a million miles, then runs until it's worn out and goes for scrap. My grandfather's Volga got none and ran thirty years, on pride and good manners.`,
+        `A truck's condition drops as the miles add up, and a worn truck breaks down more. Defects pile up if nobody takes care of them, and an inspector will notice before you do. A rebuild resets the clock, and it costs real money. The higher the odometer, the more it costs, because a shop can read an odometer too.`,
+        `If your truck breaks down on the road, you're calling road service, the most expensive mechanic in the game, unless there's a truck stop with a shop nearby. Repairs are cheaper at home than on the road. A truck gets two rebuilds in its life, or about a million miles, and then it runs until it's worn out and goes for scrap. My grandfather's Volga never got one, and it ran for thirty years on pride and good manners.`,
       ],
-      do: "Check the condition bar; plan the rebuild before it's urgent.",
-      why: "A breakdown costs the tow, the repair, the missed delivery and the driver's hours. A planned rebuild costs the rebuild.",
+      do: "Check the condition bar, and plan the rebuild before it's urgent.",
+      why: "A breakdown costs you the tow, the repair, the missed delivery and the driver's hours. A planned rebuild just costs you the rebuild.",
       done: (w, c) => trucksOf(w, c).some((t) => t.lease === "owned") && age(w, c) >= 28 && c.delivered >= 8,
     },
     {
@@ -326,13 +326,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       can: (w, c) => trucksOf(w, c).some((t) => t.lease === "owned"),
       tab: "business",
       mood: "point",
-      brief: `Past ${cfg.token.catalogue.trucksWithoutYard} trucks you need a yard: park, drop trailers, swap them. That's how one truck does two jobs.`,
+      brief: `To run more than ${cfg.token.catalogue.trucksWithoutYard} trucks, you need a yard. You can park there, drop trailers and swap them. That's how one truck does two jobs.`,
       say: [
-        `Past ${cfg.token.catalogue.trucksWithoutYard} trucks you need a yard: a place to park, drop trailers and swap them. It costs FD through the catalogue, plus a bond you get back and a little every week. With a yard come trailers of your own, so a tractor can drop one at a dock and pull another instead of waiting. That's how real fleets make one truck do two jobs, and how a good kitchen makes one chicken do a week.`,
-        `Later a yard takes security: a gate, cameras, lights, a guard. Why would a yard need a guard? That's a later chapter. I don't give away the plot. Chekhov wouldn't, and he had a gun on the wall the entire first act.`,
+        `To run more than ${cfg.token.catalogue.trucksWithoutYard} trucks, you need a yard, which is a place to park, drop trailers and swap them. You pay for it in FD, plus a bond you get back later and a little every week. With a yard you can have trailers of your own, so a truck can drop one at a dock and pull another instead of waiting. That's how real fleets get one truck to do two jobs, and how a good kitchen gets a week out of one chicken.`,
+        `Later on you can add security to a yard: a gate, cameras, lights, a guard. Why would a yard need a guard? That's a later chapter, and I don't give away the plot. Chekhov wouldn't either, and he had a gun on the wall for the whole first act.`,
       ],
-      do: "Buy a small yard; add trailer space as the fleet grows.",
-      why: "Trailers are the cheap half of a rig and the half that waits at docks; owning spares turns waiting into hauling.",
+      do: "Buy a small yard, then add trailer space as your fleet grows.",
+      why: "Trailers are the cheap half of a rig, and they're the half that waits at docks. When you own spares, that waiting turns into hauling.",
       done: (w, c) => c.yard !== "none",
     },
     {
@@ -343,13 +343,13 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       can: (w, c) => w.orders.some((o) => o.companyId === c.id && !o.replaceNpcLease && o.kind !== "trailer") || trucksOf(w, c).some((t) => !crewed(t)),
       tab: "staff",
       mood: "point",
-      brief: "A second truck needs a second driver. Pay decides who takes the job; home time decides who stays.",
+      brief: "A second truck needs a second driver. Pay decides who takes the job, and home time decides who stays.",
       say: [
-        `A second truck needs a second driver, so: Staff, under More, and the labor pool. Skill shows up as fuel, maintenance and fewer letters from the patrol. Pay decides who takes the job: offer below market and the good ones decline, politely, and work for your competitor. Morale decides who stays: home time every few weeks, or you'll be hiring again, and I'll be raising an eyebrow again. I do it in two languages.`,
-        `You can run ${cfg.labor.owner.span} trucks yourself. From the next one you need a dispatcher, who bids and plans for the trucks you don't touch. Then every few trucks, another. It's a ladder; each rung costs money; it is also the only way up. I'll be at the top, with the clipboard and the good tea.`,
+        `A second truck needs a second driver. You'll find one in the labor pool on Staff, under More. Skill shows up as lower fuel and maintenance bills and fewer letters from the highway patrol. Pay decides who takes the job. Offer less than the market and the good ones will politely turn you down and go work for your competitor. Morale decides who stays. Get them home every few weeks, or you'll be hiring again and I'll be raising an eyebrow again. I do it in two languages.`,
+        `You can run ${cfg.labor.owner.span} trucks yourself. After that you need a dispatcher, who bids and plans for the trucks you don't touch. Every few trucks, you'll need another one. It's a ladder, and every rung costs money, but it's the only way up. I'll be at the top with the clipboard and the good tea.`,
       ],
-      do: "Hire a driver at a pay the market will take.",
-      why: "Drivers are the largest cost in the game and the largest difference between two companies with the same trucks.",
+      do: "Hire a driver for what the market pays.",
+      why: "Drivers are the biggest cost in the game, and the biggest difference between two companies with the same trucks.",
       done: (w, c) => trucksOf(w, c).length >= 2 && staffOf(w, c, "driver") >= 1,
     },  ];
 }

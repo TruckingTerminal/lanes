@@ -24,30 +24,30 @@ export const PAYING_THE_FEE = lesson({
   id: "paying-the-fee",
   course: "money",
   title: "Paying the fee",
-  aim: "Know what pays each bill and in what order, and set your company up so a bill never catches it short.",
+  aim: "Know what pays each bill and in what order, and set up your company so a bill never catches it short.",
   minutes: 5,
   wiki: "prepaying",
   steps: [
-    say(opening("Bills fall due at midnight, and you may well be asleep. So the fee is built to pay itself, if you've left it something to pay with. Know the two places it looks, and in what order, and you can stop thinking about it."), { mood: "wave" }),
-    say("First it draws on credit, the weeks you've paid ahead. What credit leaves comes from the company's cash, all of it or nothing: a few FD short, and none is taken. That day's own costs come out of the cash before the bill does, so leave a little room.", {
+    say(opening("Bills are due at midnight, and you might be asleep. So the fee can pay itself, if you've left it something to pay with. Once you know the two places it looks, and which comes first, you can stop thinking about it."), { mood: "wave" }),
+    say("First, the bill uses your credit, which is the weeks you've paid ahead. Then it takes the rest from the company's cash, but only if there's enough to cover all of it. If you're a few FD short, it doesn't take any. That day's other costs come out of your cash first, so leave a little extra.", {
       picture: flow(["Bill due", "Credit", "Cash"], ["first", "then the rest"], "All of the rest, or none of it"),
     }),
-    say((x) => `The price is set in dollars, and FD pays it: today a week for up to ${fig.n(base(x))} trucks is ${feeToday(x, weekBillUsd(feeRulesOf(x), base(x)))}. A bill never reaches into your wallet's dollars by itself. They come in only when you press Pay on a bill that's already due and the company's FD doesn't cover it.`),
+    say((x) => `The price is set in dollars, and you pay it in FD. Today a week for up to ${fig.n(base(x))} trucks is ${feeToday(x, weekBillUsd(feeRulesOf(x), base(x)))}. A bill never takes dollars from your wallet on its own. That only happens if the bill is already due, the company doesn't have enough FD, and you press Pay.`),
     show(
       ["fees.cashOff", "fees.cashOn"],
       (x) =>
-        `This switch says whether bills may take the company's cash. Yours is ${switchedOff(x) ? "off" : "on"}. Off, a bill your credit doesn't cover goes unpaid at its midnight, and your trucks take no new loads until you press Pay. Before that midnight you can't pay the bill itself, only weeks ahead. So off is safe only with enough credit.`,
+        `This switch decides whether bills can use the company's cash. Yours is ${switchedOff(x) ? "off" : "on"}. When it's off, a bill your credit doesn't cover goes unpaid at midnight, and your trucks can't take new loads until you press Pay. You can't pay that bill early, only buy weeks ahead. So only turn it off if you have enough credit.`,
       {
         open: go.fees("cash"),
-        notHere: feeNotHere("This would be the switch that lets bills take the company's cash. On, they pay themselves from it. Off, a bill your credit doesn't cover goes unpaid at its midnight, and your trucks take no new loads until you press Pay."),
+        notHere: feeNotHere("This would be the switch that lets bills use the company's cash. When it's on, bills pay themselves from that cash. When it's off, a bill your credit doesn't cover goes unpaid at midnight, and your trucks can't take new loads until you press Pay."),
         mood: "point",
       },
     ),
-    show("fees.weeks", (x) => `Pay ahead buys whole weeks as credit, up to ${fig.n(fees(x).prepay.maxWeeks)} of them. Pick how many here and the price shows under it before anything is paid. Each week is priced on the trucks you have today.`, {
+    show("fees.weeks", (x) => `Pay ahead buys whole weeks as credit, up to ${fig.n(fees(x).prepay.maxWeeks)} of them. Choose how many here, and you'll see the price below before you pay anything. The price of each week is based on the trucks you have today.`, {
       open: go.to("fees.weeks"),
-      notHere: feeNotHere((x) => `This would be the choice of weeks to pay ahead, on the Fees page: up to ${fig.n(fees(x).prepay.maxWeeks)}, each priced on the trucks you have today.`, "It waits while a bill is unpaid, or while you hold as many weeks as you may."),
+      notHere: feeNotHere((x) => `This would be where you choose how many weeks to pay ahead, on the Fees page. You can buy up to ${fig.n(fees(x).prepay.maxWeeks)}, and the price is based on the trucks you have today.`, "You can't use it while a bill is unpaid, or when you already have as many weeks as you're allowed."),
     }),
-    say((x) => `Buy ${fig.n(from(x))} weeks or more in one go and ${pctOf(fees(x).prepay.discountPct)} comes off the lot. Fewer go at the full price, however many you already hold. This is what a company of up to ${fig.n(base(x))} trucks pays.`, {
+    say((x) => `If you buy ${fig.n(from(x))} weeks or more at one time, you get ${pctOf(fees(x).prepay.discountPct)} off all of them. If you buy fewer, you pay full price, no matter how many you already have. Here's what a company with up to ${fig.n(base(x))} trucks pays.`, {
       picture: worked([
         { label: "1 week", value: price(() => 1) },
         { label: (x) => `${fig.n(from(x) - 1)} weeks`, value: price((x) => from(x) - 1) },
@@ -55,23 +55,23 @@ export const PAYING_THE_FEE = lesson({
         { label: (x) => `${fig.n(fees(x).prepay.maxWeeks)} weeks`, value: price((x) => fees(x).prepay.maxWeeks), tone: "good" },
       ]),
     }),
-    show("fees.ahead", "And this button pays. The lesson doesn't need you to press it. If you do one day, it asks once first and says how far the credit will reach. The FD comes whole from the company's cash, and credit isn't refunded, so buy the weeks you'll use and keep what this week's costs need.", {
+    show("fees.ahead", "This is the button that pays. You don't need to press it for this lesson. If you ever do, it asks you to confirm and tells you how long the credit will last. All of the FD comes from the company's cash, and credit isn't refunded. So only buy weeks you'll use, and keep enough for this week's costs.", {
       open: go.to("fees.ahead"),
-      notHere: feeNotHere("This would be the button that pays ahead. It asks once and says how far the credit reaches. The FD comes whole from the company's cash, and credit isn't refunded.", "It waits while a bill is unpaid, or while you hold as many weeks as you may."),
+      notHere: feeNotHere("This would be the button that pays ahead. It asks you to confirm and tells you how long the credit will last. All of the FD comes from the company's cash, and credit isn't refunded.", "You can't use it while a bill is unpaid, or when you already have as many weeks as you're allowed."),
     }),
     say((x) => {
       const r = creditReach(feeRulesOf(x), face(x), grown(x));
-      return `Credit is money, not a promise of weeks. Say you buy ${fig.n(from(x))} weeks with ${fig.n(base(x))} trucks: ${usdCents(face(x))} of it. Grow to ${fig.n(grown(x))} and each bill is ${usdCents(weekBillUsd(feeRulesOf(x), grown(x)))}, so it pays ${fig.n(r.bills)} in full${r.shortUsd > 0.005 ? ` and leaves ${usdCents(r.shortUsd)} of the next to your cash` : ""}. Trucks have a way of eating whatever you put by.`;
+      return `Credit is an amount of money, not a promise of weeks. Say you buy ${fig.n(from(x))} weeks with ${fig.n(base(x))} trucks. That's ${usdCents(face(x))} of credit. If you grow to ${fig.n(grown(x))}, each bill is ${usdCents(weekBillUsd(feeRulesOf(x), grown(x)))}, so it pays ${fig.n(r.bills)} in full${r.shortUsd > 0.005 ? `, and your cash has to cover ${usdCents(r.shortUsd)} of the next one` : ""}. Trucks have a way of eating whatever you save.`;
     }),
     say((x) =>
       fees(x).launchEndsBetaPaid && !launched(x)
-        ? `Bills use credit up, and one other thing ends it: the token's launch, at the end of the world's year ${fig.n(x.cfg.token.betaYears)}. Whatever is left then of credit you paid for in FD ends that day, before the night's bill is drawn. So as the launch comes near, buy only the weeks you'll use before it.`
-        : "Only bills use credit up. It isn't refunded, and it doesn't run out with time.",
+        ? `Bills use up your credit, but one other thing can end it: the token's launch, at the end of the world's year ${fig.n(x.cfg.token.betaYears)}. If you paid for credit in FD, whatever is left of it ends that day, before that night's bill. So when the launch gets close, only buy the weeks you'll use before it.`
+        : "Only bills use up your credit. It isn't refunded, but it doesn't expire either.",
     ),
-    ask("You're off on holiday with your switch set to off and credit for one bill. Two bills fall due while you're away. What happens at the second?", [
-      wrong("The company's cash pays it.", "It would, with the switch on. With it off the cash sits there and waits for your press, however much there is."),
-      right("It goes unpaid, and my trucks take no new loads until I pay.", "Right. Before a trip, turn the switch on and leave enough cash, or hold credit for every bill that falls while you're gone."),
-      wrong("The credit stretches to cover both.", "Credit pays what it holds and no more. One bill's worth pays one bill, or less than one if your fleet has grown."),
+    ask("You're on vacation with your switch set to off and enough credit for one bill. Two bills come due while you're away. What happens with the second one?", [
+      wrong("The company's cash pays it.", "It would if the switch were on. With the switch off, the cash sits there until you press Pay, no matter how much you have."),
+      right("It goes unpaid, and my trucks can't take new loads until I pay.", "Right. Before a trip, turn the switch on and leave enough cash, or have enough credit for every bill that's due while you're gone."),
+      wrong("The credit stretches to cover both.", "Credit only pays what's in it. If you have enough for one bill, it pays one bill, or less than one if your fleet has grown."),
     ]),
   ],
 });

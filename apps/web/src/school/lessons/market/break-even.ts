@@ -12,12 +12,12 @@ export const BREAK_EVEN = lesson({
   id: "break-even",
   course: "market",
   title: "Break-even: what a load costs you",
-  aim: "Say what a load's break-even counts, why it differs from load to load, and read the profit it leaves.",
+  aim: "Say what goes into a load's break-even, why it changes from load to load, and how much profit the load leaves you.",
   minutes: 4,
   wiki: "break-even",
   steps: [
-    say("Every load has one number behind its big figure: your break-even. It's the rate per loaded mile at which this load, on this truck, pays for itself and not a coin more. Above it you make money. Below it you're paying for the privilege of hauling someone else's freight.", { mood: "wave" }),
-    say("Here's what it counts: fuel for every mile, the driver's pay for every mile, upkeep on tractor and trailer, tolls and hills on the route. On a truck of your own, insurance and the average repair bill too. Then all of it is shared out over the loaded miles, the only ones that pay.", {
+    say("Behind every load's big number there's another one: your break-even. That's the rate per loaded mile where this load, on this truck, pays for itself and not a penny more. Above it, you make money. Below it, you're paying for the privilege of hauling someone else's freight.", { mood: "wave" }),
+    say("Here's what goes into it. You pay for fuel, the driver, and upkeep on the tractor and trailer for every mile, plus tolls and hills on the route. If you own the truck, insurance and average repairs count too. Then you divide all of that by the loaded miles, because those are the only miles that pay.", {
       picture: worked(
         [
           { label: "Fuel", value: "every mile", tone: "bad" },
@@ -29,30 +29,30 @@ export const BREAK_EVEN = lesson({
         "What a load's break-even counts",
       ),
     }),
-    say("The empty miles count too, both sides. The run to the pickup, and the run you'll likely make after delivering to find the next load. Into a busy market that's a short hop; into a quiet one, a long drive empty. So a modest load into a busy town can beat a rich one into a quiet town.", {
+    say("Empty miles count too, on both ends. There's the drive to the pickup, and the drive you'll probably make after delivery to find your next load. From a busy market that's a short hop. From a quiet one it's long and empty. So a so-so load into a busy town can beat a rich one into a quiet town.", {
       picture: flow(["Empty in", "Loaded", "Empty out"], ["", ""], "Every mile costs; only the middle pays"),
     }),
     say(
       (x) =>
-        `On the lessor's truck, the lessor keeps ${fig.pct(x.cfg.costs.npcLeaseShareOfGross)} of the pay, so the costs are shared over less, and break-even sits higher. That gap is the first-truck goal in one number.${rentCredit(x) ? " Early in a week it can read lower: the lessor's share first fills the week's minimum rent, which you'd owe anyway." : ""}`,
+        `If you lease from the lessor, the lessor keeps ${fig.pct(x.cfg.costs.npcLeaseShareOfGross)} of the pay. You cover the same costs with less money, so your break-even is higher. That gap is what your first truck is for.${rentCredit(x) ? " Early in the week it can look lower, because the lessor's share first goes toward the week's minimum rent, which you'd owe anyway." : ""}`,
     ),
-    show(["board.card", "table.row"], "The big figure on each card is the profit: the rate over your break-even, times the loaded miles, times the share you keep. Green, the load pays more than it costs. Red, the other way round. Compare loads by this figure, not by the rate per mile.", {
+    show(["board.card", "table.row"], "The big number on each card is your profit. It's the rate over your break-even, times the loaded miles, times the share of the pay you keep. Green means the load pays more than it costs you. Red means it costs you more than it pays. Compare loads by this number, not by the rate per mile.", {
       open: go.to("board.card"),
-      notHere: "This would be a load card with its profit figure. None of your trucks can take a load right now: they're busy, or the company is still being set up. The board fills again as a truck comes free.",
+      notHere: "This would be a load card with its profit. None of your trucks can take a load right now. They're busy, or your company is still being set up. The board fills up again when a truck is free.",
       mood: "point",
     }),
-    show("rail.mark", "On a bid's rail, these marks jump your bid to rates worth knowing: your break-even, where loads like this usually clear, and Book now. Left of break-even the rail runs red. A bid won there is a load that loses money.", {
+    show("rail.mark", "This is the rail you slide to set a bid. These marks jump your bid to rates worth knowing: your break-even, the rate where loads like this usually clear, and Book now. To the left of break-even, the rail turns red. If you win a bid there, you've won a load that loses money.", {
       open: go.to("rail.mark"),
-      notHere: "These would be the marks on a bid's rail, break-even among them. They show on a load a free truck could bid for, and there's none now. Take this step again when a truck is free.",
+      notHere: "These would be the marks on a bid's rail, with break-even among them. They show up on a load that a free truck could bid on, and you don't have one right now. Come back to this step when a truck is free.",
     }),
     say(
       (x) =>
-        `It moves. Diesel drifts up to ${fig.pct(x.cfg.stabilizers.rackSpreadBand)} either side of its base price with the economy's monthly dial. A skilled driver saves fuel. A worn truck burns more and costs more upkeep. A reefer runs its cooling unit. So one load can break even at a different rate for each of your trucks, and that's not a typo.`,
+        `Your break-even moves around. Diesel drifts up to ${fig.pct(x.cfg.stabilizers.rackSpreadBand)} above or below its base price as the economy shifts each month. A skilled driver saves fuel. A worn truck burns more and needs more upkeep. A reefer, a refrigerated trailer, runs a cooling unit. So the same load can break even at a different rate on each truck.`,
     ),
-    ask("A load pays a high rate per mile, but its figure on the card is red. Why?", [
-      right("Its costs, empty miles included, are more than it pays.", "Right. A high rate can still lose money: a long run empty to the pickup, or a quiet town at the end of it. Red is red."),
-      wrong("Red marks a load another carrier has bid on.", "Nobody sees anyone else's bids. Red only means the load would cost you more than it pays."),
-      wrong("The figure lags; a high rate is always worth taking.", "I wish. The figure already counts the empty miles both sides. It's the rate that can mislead, not the figure."),
+    ask("A load pays a high rate per mile, but the number on its card is red. Why?", [
+      right("It costs more than it pays, once you count the empty miles.", "Right. A high rate can still lose you money if there's a long empty drive to the pickup or a quiet town at the other end. Red is red."),
+      wrong("Red means another carrier has bid on it.", "Nobody can see anyone else's bids. Red only means the load would cost you more than it pays."),
+      wrong("The number is behind. A high rate is always worth taking.", "I wish. That number already counts the empty miles on both ends. If one of the two is fooling you, it's the rate."),
     ]),
   ],
 });

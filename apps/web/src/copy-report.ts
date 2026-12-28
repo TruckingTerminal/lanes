@@ -22,7 +22,7 @@ export const REPORT = {
   posted: "Loads posted",
   cleared: "Loads cleared",
   lost: "Loads left unhauled",
-  rateIndex: (trailer: string) => `${trailer} rate, FD a loaded mile (index, first month 100)`,
+  rateIndex: (trailer: string) => `${trailer} rate, FD per loaded mile (index, first month 100)`,
   onTime: "Delivered on time",
   volumeLever: "Freight volume multiplier, set by the cap",
   // Trucks
@@ -64,5 +64,5 @@ export const REPORT = {
   segment: { ownerOperator: "owner-operator", fleet: "fleet", broker: "broker" } as Record<string, string>,
   // Julia's line above it, for this player's freight.
   iuliia: (trailer: string, dir: "up" | "down" | "flat", pct: string) =>
-    dir === "flat" ? `${trailer} rates held level on last month; that's your freight.` : `${trailer} rates are ${dir} ${pct} on last month; that's your freight.`,
+    dir === "flat" ? `${trailer} rates held steady from last month. That's your freight.` : `${trailer} rates are ${dir} ${pct} from last month. That's your freight.`,
 };

@@ -15,36 +15,36 @@ export const CONTRACTS = lesson({
   id: "contracts",
   course: "market",
   title: "Contracts",
-  aim: "Know how local shippers pick carriers, how a contract and its tenders work, and what turning one down costs.",
+  aim: "Know how local shippers choose carriers, how a contract and its tenders work, and what it costs to turn one down.",
   minutes: 5,
   wiki: "contracts-and-tenders",
   steps: [
     say(
       (x) =>
-        `Shippers like carriers they know. When a load posts, a market may hold it for local carriers first: those based within ${fig.n(x.cfg.map.nearbyRadiusMi)} mi. About ${fig.pct(atBalance(x))} in a balanced market, more where trucks pile up, less where they're scarce. Everyone else waits ${held(x)}. Living near your freight is a head start.`,
+        `Shippers like carriers they know. When a load posts, a market sometimes holds it for local carriers first, the ones based within ${fig.n(x.cfg.map.nearbyRadiusMi)} miles. In a balanced market that's about ${fig.pct(atBalance(x))} of loads. It's more where trucks pile up and less where they're scarce. Everyone else waits ${held(x)}. Living near your freight gives you a head start.`,
       { mood: "wave" },
     ),
     say(
       (x) =>
-        `The reliable locals also get contract offers: a lane, a number of loads a week, a fixed rate for ${fig.n(x.cfg.contracts.termDays)} days. Offers come weekly, and only through a sales rep on your staff: each rep carries ${fig.n(x.cfg.labor.managers.sales.contractsEach)} contracts. No rep, no offers, however good your record.`,
+        `Reliable local carriers also get contract offers. A contract is one lane, a set number of loads a week, and a fixed rate for ${fig.n(x.cfg.contracts.termDays)} days. Offers come weekly, but only if you have a sales rep on staff, and each rep can handle ${fig.n(x.cfg.labor.managers.sales.contractsEach)} contracts. Without a rep you don't get offers, no matter how good your record.`,
     ),
-    show("contract.staff", "With no sales rep, the Contracts fold says so here. This button leads to Staff, shut until your second truck: hire a rep there, under Managers. Auto-staff hires one once the fleet is big enough, and until then lets go one you hired, so switch it off to keep yours. A rep earns a weekly wage.", {
+    show("contract.staff", "You need a sales rep first. This button goes to Staff, which opens with your second truck. Hire a rep there, under Managers, and pay a weekly wage. Auto-staff hires one for you once your fleet is big enough. Before that, it lets go of any rep you hired, so switch it off if you want to keep yours.", {
       open: go.fold("company", "company.fold.contracts"),
-      notHere: "This would be the Staff button in the Contracts fold, under More's Company screen. It shows while you have no sales rep and no contract. More opens after your first load.",
+      notHere: "This would be the Staff button in the Contracts section, on the Company screen under More. It's there while you don't have a sales rep or a contract. More opens after your first load.",
       mood: "point",
     }),
-    show("contract.how", "This fold explains contracts in your own market's terms: how much its shippers hold for locals right now, the term, and your tender acceptance so far.", {
+    show("contract.how", "This section explains how contracts work in your own market: how much freight its shippers hold for locals right now, how long a contract runs, and your tender acceptance so far, as a percent.", {
       open: go.to("contract.how"),
-      notHere: "This would be How contracts work, in the Contracts fold under More's Company screen. More opens after your first load.",
+      notHere: "This would be How contracts work, in the Contracts section on the Company screen under More. More opens after your first load.",
     }),
-    show("contract.sign", (x) => `An offer's card gives the lane, the loads a week, its rate against the board, and a stake: ${fig.n(x.cfg.contracts.direct.stakeWeeks)} weeks of its freight, held while it runs and back at the end. Sign takes it. Declining an offer costs nothing.`, {
+    show("contract.sign", (x) => `An offer's card shows the lane, the loads a week, how its rate compares with the board, and the stake. The stake is ${fig.n(x.cfg.contracts.direct.stakeWeeks)} weeks of the contract's freight pay. It's held while the contract runs, and you get it back at the end. Press Sign to take the offer. It costs nothing to say no.`, {
       open: go.to("contract.sign"),
-      notHere: "This would be Sign, on a contract offer's card. No offer is open to you now. They come weekly to locals with a sales rep and a clean record.",
+      notHere: "This would be Sign, on a contract offer's card. You don't have an offer right now. They come weekly to local carriers with a sales rep and a clean record.",
     }),
     say(
       (x) => {
         const k = x.cfg.contracts;
-        return `Each contract load comes to you as a tender, held ${fig.n(k.tenderHours)} hours. Take it, or it goes to the board. A tender turned down or let lapse takes from your stake what the load's Book now pays over your rate, plus ${fig.pct(k.direct.failFee)} of the load at your rate, gone for good. When the stake runs out, the contract ends.`;
+        return `Each contract load comes to you as a tender, an offer held for ${fig.n(k.tenderHours)} hours. If you say no or let it lapse, it goes to the board and you pay out of your stake: ${fig.pct(k.direct.failFee)} of the load at your rate, plus the difference if its Book now pays more. When the stake runs out, the contract ends.`;
       },
       {
         picture: worked(
@@ -58,18 +58,18 @@ export const CONTRACTS = lesson({
         ),
       },
     ),
-    show("tender.accept", "A tender waits on the Truck tab. Pick a truck and Accept takes the load at your contract rate. It counts in your acceptance: drop under the cut line and you lose a load a week, and local shippers pass you over for a while.", {
+    show("tender.accept", "A tender waits on the Truck tab. Pick a truck, then press Accept to take the load at your contract rate. Every tender counts toward your acceptance rate. If that drops under the cut line, you lose a load a week, and local shippers pass you over for a while.", {
       open: go.to("tender.accept"),
-      notHere: "This would be Accept, on a tender waiting on the Truck tab. No tender waits for you now. They come once a contract is signed.",
+      notHere: "This would be Accept, on a tender waiting on the Truck tab. You don't have a tender right now. They start coming once you sign a contract.",
     }),
-    show("desk.tenders", "Or let your dispatcher take offers and answer tenders for you, from its desk's rules. Beside the tick you choose: honor every tender, or let one lapse when the board pays well over the contract. Remember a lapse is paid from the stake.", {
+    show("desk.tenders", "You can also let your dispatcher accept offers and answer tenders for you, using the rules on its desk. Next to the checkbox, you choose what it does: honor every tender, or let one lapse when the board pays a lot more than the contract. Remember, you pay for a lapse out of your stake.", {
       open: go.to("desk.tenders"),
-      notHere: "This would be the dispatcher's rule for tenders, on its desk. The desk shows once your dispatcher is on. Take this step again then.",
+      notHere: "This would be the dispatcher's rule for tenders, on its desk. The desk shows up once your dispatcher is on. Come back to this step then.",
     }),
-    ask("You've signed a contract, and today's tender pays less than a load on the board. What happens if you let it lapse?", [
-      right("It's paid from my stake, and my acceptance drops.", "Right. Sometimes the board's better for a day, but a lapsed tender costs stake and trust. The contract is worth its steady weeks, not one good day."),
-      wrong("Nothing: a tender is only a suggestion.", "A signed contract is a promise. A tender turned down is paid from your stake, and it counts against your acceptance."),
-      wrong("The contract ends at once.", "Not at once. It's paid from the stake, and the contract ends only once the stake is spent, or it can be cut for too many turned down."),
+    ask("You've signed a contract, and today's tender pays less than a load on the board. What happens if you let the tender lapse?", [
+      right("I pay for it from my stake, and my acceptance drops.", "Right. Some days the board pays better, but a lapsed tender costs you stake and trust. A contract is worth it for the steady weeks, not for one good day."),
+      wrong("Nothing. A tender is only a suggestion.", "When you sign a contract, you make a promise. If you turn a tender down, you pay for it from your stake, and it counts against your acceptance."),
+      wrong("The contract ends right away.", "Not right away. You pay from the stake each time, and the contract ends when the stake runs out. It can also be cut if you turn down too many."),
     ]),
   ],
 });

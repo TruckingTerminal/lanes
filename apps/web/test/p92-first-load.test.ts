@@ -114,7 +114,7 @@ describe("while the dispatcher waits for the first load by hand", () => {
     expect(buttons.some((b) => b.getAttribute("data-help") === "truck.waysBoard")).toBe(false);
     press(first);
     expect(S.tab).toBe("loads");
-    expect(helpLine("needs.showBoard")).toContain("first bid by hand");
+    expect(helpLine("needs.showBoard")).toContain("until you book or bid on a load by hand");
   });
 
   it("Needs you's row for the truck says so, with the idle card's button to the board", () => {

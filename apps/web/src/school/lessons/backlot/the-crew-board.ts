@@ -5,30 +5,30 @@ export const THE_CREW_BOARD = lesson({
   id: "the-crew-board",
   course: "backlot",
   title: "The crew board",
-  aim: "Say who may hire a crew, what a crew's three figures mean, and how its fee is set and spent.",
+  aim: "Know who can hire a crew, what a crew's three numbers mean, and how its fee is set and where it goes.",
   minutes: 4,
   wiki: "hiring-a-crew",
   steps: [
-    say("A future season's lesson: none of this is in the game yet. On the Back Lot nobody robs a truck themselves. You hire a crew off the crew board and name one truck of another company. Only an operating company may hire, and never against its own trucks.", { mood: "wave" }),
+    say("This lesson is about a future season, so none of it is in the game yet. On the Back Lot, you never rob a truck yourself. You hire a crew off the crew board and pick one truck that belongs to another company. Only a company that's operating can hire, and never against its own trucks.", { mood: "wave" }),
     say((x) => {
       const c = x.cfg.robbery.lot.crews;
-      return `The board lists ${c.count} crews, replaced every ${c.refreshDays} days. Each has a skill (its odds), a discretion (whether it keeps quiet if caught) and a price (its multiplier on the fee, from ${c.priceMult[0]}× to ${c.priceMult[1]}×).`;
+      return `The board lists ${c.count} crews, and a new set replaces them every ${c.refreshDays} days. Each crew has three numbers. The higher its skill, the better its odds of pulling off the job. Discretion is how likely it is to keep quiet if it's caught. Price multiplies the fee you pay, anywhere from ${c.priceMult[0]}× to ${c.priceMult[1]}×.`;
     }),
     say((x) => {
       const d = x.cfg.robbery.lot.crews.discretion;
-      return `Discretion is the one people skip. A crew at ${d[0]} names its hirer ${fig.pct(1 - d[0])} of the times it's caught; one at ${d[1]}, ${fig.pct(1 - d[1])}. Naming you is the biggest jump in heat there is.`;
+      return `Discretion is the number people skip. A crew with a discretion of ${d[0]} names its hirer ${fig.pct(1 - d[0])} of the time when it's caught. At ${d[1]}, it's ${fig.pct(1 - d[1])}. Nothing raises your heat more than a crew that names you.`;
     }, { mood: "point" }),
     say((x) => {
       const L = x.cfg.robbery.lot;
-      return `The fee scales with what the truck and its freight are worth to the boards: ${fig.pct(L.feeShareOfBoard)} of it, never under ${fig.fd(L.feeMinFd)} FD, times the crew's price. It's paid in FD up front and burned, hit, miss or give up.`;
+      return `The fee depends on what the truck and its freight should bring on the boards. It's ${fig.pct(L.feeShareOfBoard)} of that, or ${fig.fd(L.feeMinFd)} FD if that's more, multiplied by the crew's price. You pay it in FD up front, and it's burned whether the crew hits, misses or gives up.`;
     }),
-    say("What the board never shows: the target's defences. Its fittings, its security manager, its yard. A truck that looks easy may not be, and the fee is the same either way."),
+    say("The board never shows you the target's defenses: its fittings, its security manager or its yard. A truck that looks easy may not be, and you pay the same fee either way."),
     ask(
       "Your crew misses. What happens to its fee?",
       [
-        right("It's gone: it was burned when I hired.", "Right. The fee buys a chance, not a result. A second try is a second hire."),
-        wrong("It comes back, less a cut.", "No refunds on the Back Lot. The fee is burned the moment you hire."),
-        wrong("The target is paid it.", "No. The fee goes to nobody: it's burned, out of the money supply for good."),
+        right("It's gone. It was burned when I hired them.", "Right. The fee buys you a chance, not a result. If you want a second try, you pay for a second hire."),
+        wrong("It comes back, minus a cut.", "There are no refunds on the Back Lot. The fee is burned the moment you hire."),
+        wrong("It goes to the target.", "No, nobody gets the fee. It's burned, which takes it out of the money supply for good."),
       ],
     ),
   ],

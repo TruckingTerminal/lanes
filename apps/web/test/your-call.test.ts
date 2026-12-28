@@ -187,7 +187,7 @@ async function month(seed: number, opts: { bookNow?: boolean; two?: boolean } = 
           const want = rec ? LEAVES.sheetSat(satWords(w, rec)) : null;
           const got = liveOf(w, c, call)?.d.warn ?? null;
           undo();
-          if (!want || got !== want || !/^You sat 1\u00a0d\u00a06\u00a0h there on [A-Z][a-z]{2} \d{1,2}\.$/.test(got)) say(`the sat line: ${got}`);
+          if (!want || got !== want || !/^You sat there for 1\u00a0d\u00a06\u00a0h on [A-Z][a-z]{2} \d{1,2}\.$/.test(got)) say(`the sat line: ${got}`);
           if (satShown(w, c, dl.dest) !== null || liveOf(w, c, call)?.d.warn !== null) say("the record was not put back");
         }
         // A limit's line that names the profit names your road's own figure.

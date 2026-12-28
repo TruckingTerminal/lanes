@@ -468,7 +468,7 @@ describe("the lessons and the table", () => {
               // With the rule on: what the box's own lines say (help/desk.ts, copy-haul.ts), and no figure of the other rule's.
               if (rule) {
                 expect(root.textContent).toContain(HAUL.cheapOutRule);
-                expect(HAUL.cheapOutRule).toContain("asks the most that load will pay, and never takes one that costs more than driving there empty");
+                expect(HAUL.cheapOutRule).toContain("asks for the most that load will pay, and it never takes one that costs more than driving there empty");
                 expect(say).toMatch(/nothing booked/);
                 expect(say).toContain("the most that load will pay");
                 expect(say).toMatch(/never (more than driving there empty|loses more than an empty run there)/);

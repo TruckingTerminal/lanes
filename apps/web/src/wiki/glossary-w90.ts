@@ -14,10 +14,10 @@ export const terms = (cfg: EconomyConfig): Term[] => [
     word: "Cash floor",
     def:
       cfg.dispatcher.limits.enabled && cfg.dispatcher.limits.cashFloor?.enabled === true && cfg.labor.owner.drawStays
-        ? `For a truck its owner drives, after ${hours(cfg.bookNow.desperation.idleHours)} with no load: the dispatcher's floor drops to the load's cash cost a mile (fuel${cfg.costs.fuelTax.enabled ? " and its tax" : ""}, upkeep, repairs and tolls; not the owner's own pay or the week's insurance), so the truck takes any load that adds cash.`
+        ? `A lower floor for a truck its owner drives. After ${hours(cfg.bookNow.desperation.idleHours)} with no load, the dispatcher's floor drops to what the load costs in cash per mile. That's fuel${cfg.costs.fuelTax.enabled ? " and its tax" : ""}, upkeep, repairs and tolls, but not the owner's own pay or the week's insurance. So the truck takes any load that adds cash, and once it takes one, its floor goes back to normal.`
         : cfg.dispatcher.limits.enabled && cfg.dispatcher.limits.cashFloor?.enabled === true
-          ? `A rule switched on in this world but with no truck on it, since here a driver's pay leaves the company, the owner's too. Where the owner's pay stays: after ${hours(cfg.bookNow.desperation.idleHours)} with no load, a truck its owner drives is priced on the load's cash cost, not on the card's break-even, and takes any load that adds cash.`
-          : `A rule this world has switched off: after ${hours(cfg.bookNow.desperation.idleHours)} with no load, a truck its owner drives would be priced on the load's cash cost, not on the card's break-even, and take any load that adds cash.`,
+          ? `A rule that's on in this world but doesn't affect any trucks, because here a driver's pay leaves the company even when the driver is the owner. In a world where the owner's pay stays in the company, a truck its owner drives gets priced on the load's cash cost instead of the card's break-even after ${hours(cfg.bookNow.desperation.idleHours)} with no load, so it takes any load that adds cash.`
+          : `A rule that's switched off in this world. If it were on, a truck its owner drives would be priced on the load's cash cost instead of the card's break-even after ${hours(cfg.bookNow.desperation.idleHours)} with no load, so it would take any load that adds cash.`,
     article: "the-owners-limits",
     heading: "cash-floor",
   },

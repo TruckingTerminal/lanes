@@ -49,130 +49,130 @@ export default (cfg: EconomyConfig) => {
     id: "wear-and-repair",
     section: "trucks",
     title: "Wear and repair",
-    summary: "How a truck wears out, what wear costs in fuel, upkeep and breakdowns, and when to rebuild, sell or scrap it.",
+    summary: "How a truck wears out, what wear costs you in fuel, upkeep and breakdowns, and when to rebuild, sell or scrap a truck.",
     level: "game",
     body: [
-      p(`Every mile a truck drives takes a little out of it. In LANES that's a single figure, the truck's ${term("condition")}, and it quietly moves almost every cost the truck has: the fuel it burns, the upkeep it needs and how often it breaks down on the road.`),
+      p(`Every mile a truck drives takes a little out of it. In LANES, that's tracked as a single figure, the truck's ${term("condition")}. It quietly affects almost every cost the truck has: the fuel it burns, the upkeep it needs, and how often it breaks down on the road.`),
       fromZero(
         [
-          p(`A big diesel truck is built to run a long time, often a million miles or more, but not without work. Engines, transmissions and brakes wear. Fleets plan for it: they rebuild the engine (an "in-frame overhaul") when it's tired, or sell the truck to someone who'll run it cheaper and buy new.`),
-          p(`A worn truck burns more fuel, costs more to keep up, and breaks down more. A breakdown on the road is the expensive kind: a tow or a road-service call, a repair bill, and a load sitting on a truck that isn't moving.`),
+          p(`A big diesel truck is built to run a long time, often a million miles or more, but not without work. Engines, transmissions and brakes wear out. Fleets plan for it. When the engine is worn, they rebuild it (an "in-frame overhaul"), or they sell the truck to someone who can run it more cheaply and buy a new one.`),
+          p(`A worn truck burns more fuel, costs more to keep up, and breaks down more often. Breaking down on the road is the expensive kind of trouble. You're paying for a tow or a road-service call, plus the repair, and the load is stuck on a truck that isn't moving.`),
         ],
         "Wear, from zero",
       ),
 
       h2("Condition"),
-      p(`An owned truck's condition starts at ${pct(1)} and falls with the miles it drives since it was built or last rebuilt, reaching ${pct(0)} after ${mi(wr.lifeMiles)}.`),
-      p(`A leased truck is the lessor's to keep up. Its condition holds at ${pct(wr.npcLeaseCondition)} for as long as you run it, and the lessor pays a breakdown's repair bill. The time the truck loses is still yours.`),
+      p(`When you own a truck, its condition starts at ${pct(1)} and drops with the miles it drives after it's built or last rebuilt. It reaches ${pct(0)} after ${mi(wr.lifeMiles)}.`),
+      p(`When you lease a truck, keeping it up is the lessor's job. Its condition stays at ${pct(wr.npcLeaseCondition)} for as long as you run it, and the lessor pays the repair bill for a breakdown. But you still lose the time.`),
       table(
-        ["Miles since rebuild", "Condition", "Fuel", "Upkeep a mile"],
+        ["Miles since rebuild", "Condition", "Fuel", "Upkeep per mile"],
         [0, 1, 2, 3].map((q) => {
           const f = q / 4;
           const miles = f * wr.lifeMiles;
           const c = cond(miles);
           return [mi(miles), pct(c), `−${pct(wr.mpgLossWorn * (1 - c), 0)} mpg`, `×${num(1 + wr.maintRiseWorn * (1 - c), 2)}`];
         }),
-        "What wear does on its own, before the driver and the make.",
+        "What wear does by itself, before you count the driver and the make.",
       ),
-      p(`The make matters too. A ${tierName.flagship} starts with more miles to the gallon, costs less a mile to keep up and breaks down less than a ${tierName.workhorse} (${link("trucks-and-trailers")}).`),
+      p(`The make matters too. Compared with a ${tierName.workhorse}, a ${tierName.flagship} gets more miles to the gallon, costs less per mile to keep up and breaks down less (${link("trucks-and-trailers")}).`),
 
       h2("Breakdowns"),
-      p(`A ${term("breakdown")} can happen on any mile. The odds start small on a new truck and rise with:`),
+      p(`A ${term("breakdown")} can happen on any mile. The odds are small on a new truck, and these things raise or lower them:`),
       list([
-        `<b>Wear, squared.</b> A truck at half condition breaks down about ×${num(1 + bd.wornMultiplier * 0.5 * 0.5, 0)} as often as a fresh one; a worn-out one about ×${num(1 + bd.wornMultiplier, 0)}.`,
-        `<b>Age, on an owned truck.</b> The odometer adds to the odds, and a rebuild doesn't reset the odometer: an old truck breaks down more than a young one at the same condition.`,
+        `<b>Wear, squared.</b> The odds climb faster and faster as a truck wears out. At half condition, a truck breaks down about ${num(1 + bd.wornMultiplier * 0.5 * 0.5, 0)} times as often as a fresh one. A worn-out truck breaks down about ${num(1 + bd.wornMultiplier, 0)} times as often.`,
+        `<b>Age, if you own the truck.</b> The miles on the odometer add to the odds, and a rebuild doesn't reset the odometer. So an old truck breaks down more than a young one in the same condition.`,
         `<b>The make.</b> ${tiers.map((t) => `${tierName[t]} ×${num(cfg.tractors[t].breakdownMult, 1)}`).join(", ")}.`,
-        `<b>The driver.</b> A skilled driver is easier on a truck, up to ${pct(cfg.labor.driver.maintRange / 2)} fewer breakdowns; a rookie that many more.`,
-        `<b>Defects</b> left unfixed, ${pct(mnt.breakdownPerDefect)} more for each (below).`,
+        `<b>The driver.</b> A skilled driver is easier on a truck and has up to ${pct(cfg.labor.driver.maintRange / 2)} fewer breakdowns. A rookie can have that many more.`,
+        `<b>Defects</b> you haven't fixed. Each one adds ${pct(mnt.breakdownPerDefect)} (see below).`,
         ...(cfg.roads.terrain.enabled ? [`<b>Grades.</b> Mountain miles are harder on the truck (${link("roads-tolls-weather")}).`] : []),
-        ...(cfg.labor.managers.enabled ? [`<b>A maintenance manager,</b> or the lack of one in a fleet past ${num(cfg.labor.managers.maint.requiredAbove)} trucks (${link("managers")}).`] : []),
+        ...(cfg.labor.managers.enabled ? [`<b>A maintenance manager,</b> or not having one when your fleet is past ${num(cfg.labor.managers.maint.requiredAbove)} trucks (${link("managers")}).`] : []),
       ]),
       h3("What one costs"),
-      p(`A breakdown stops the truck for ${num(bd.delayHours[0])} to ${num(bd.delayHours[1])} hours. On an owned truck the repair is ${fd(bd.repairFd[0])} to ${fd(bd.repairFd[1])}, and someone has to come out to do it:`),
+      p(`A breakdown stops the truck for ${num(bd.delayHours[0])} to ${num(bd.delayHours[1])} hours. If you own the truck, the repair costs ${fd(bd.repairFd[0])} to ${fd(bd.repairFd[1])}, and someone has to come out to do it:`),
       list([
         cfg.businesses.enabled
-          ? `If a repair shop or truck stop, yours or another company's, lies within ${mi(rs.rangeMi)} on the truck's way, the cheapest one comes out: a call-out of ${fd(rs.callOutFd)} plus ${perMile(rs.callOutPerMi)} for the drive, and the repair at its prices; its drive out adds to the wait. Your own shop does it at cost, with no call-out.`
-          : `The repair is done where the truck stands.`,
-        ...(cfg.businesses.enabled ? [`Otherwise the game's road service comes: the repair at ×${num(rs.npcMarkup, 1)} and ${num(rs.npcHours)} hours more before the truck moves.`] : []),
+          ? `If there's a repair shop or truck stop within ${mi(rs.rangeMi)} along the truck's route, the cheapest one comes out, whether it's yours or another company's. You pay a call-out of ${fd(rs.callOutFd)}, plus ${perMile(rs.callOutPerMi)} for the drive, plus the repair at that shop's prices. The drive out adds to the wait. Your own shop does the work at cost and doesn't charge a call-out.`
+          : `The repair is done right where the truck is.`,
+        ...(cfg.businesses.enabled ? [`If there isn't one, the game's road service comes. The repair costs ${num(rs.npcMarkup, 1)} times the usual price, and it takes ${num(rs.npcHours)} more hours before the truck moves.`] : []),
       ]),
-      p(`If the truck was loaded, the load waits with it. Its deadline doesn't (${link("delivery-windows")}).`),
+      p(`If the truck was loaded, the load waits with it. The deadline doesn't wait (${link("delivery-windows")}).`),
       example({
         title: `A ${tierName.workhorse} with ${mi(odo)} on the odometer, over the next ${mi(runMi)}`,
         lines: conds.map((c) => ({
-          say: `At ${pct(c)} condition: breakdowns expected, at a middling ${fd(midRepair)} repair each`,
+          say: `At ${pct(c)} condition: how many breakdowns to expect, with an average ${fd(midRepair)} repair each`,
           fig: `${num(per1000("workhorse", c, odo) * (runMi / 1000), 2)} · ${fd(per1000("workhorse", c, odo) * (runMi / 1000) * midRepair)}`,
         })),
-        note: `An average driver, no defects, flat roads, before road service. The bills are the small part: each breakdown is also up to a day of a truck not earning, and maybe a late load.`,
+        note: `This assumes an average driver, no defects and flat roads, before any road service. The bills are the small part. Each breakdown also means up to a day when the truck isn't earning, and maybe a late load.`,
       }),
       bars(
         conds.map((c) => ({ label: `${pct(c)} condition`, value: per1000("workhorse", c, odo), tone: c < 0.35 ? ("bad" as const) : c < 0.6 ? ("warn" as const) : undefined, text: `${num(per1000("workhorse", c, odo) * 100, 1)} per 100,000 mi` })),
-        { caption: `Expected breakdowns, the same truck at three conditions.` },
+        { caption: `How many breakdowns to expect from the same truck at three conditions.` },
       ),
 
       h2("Defects"),
-      p(`Small faults (a light out, a worn brake, a leaking line) build up as <i>defects</i>, slowly on a well-kept truck and faster on a worn one. Each one adds to the odds of a breakdown and of a crash, and an inspector who finds them can order the truck off the road until they're repaired (${link("inspections")}).`),
-      p(`Fixing them is cheap: ${fd(mnt.fixFdPerDefect)} a defect before sales tax, at any hub, with the truck standing. Your maintenance setting decides how fast they come: on <b>Deferred</b> they build up about ×${num(mnt.defectPer1000Mi.deferred / mnt.defectPer1000Mi.full, 0)} as fast as on <b>Full</b>, and the record notices (${link("how-you-run")}).`),
+      p(`Small problems (a light that's out, a worn brake, a leaking line) build up as <i>defects</i>. They build up slowly on a well-kept truck and faster on a worn one. Each one adds to the odds of a breakdown and a crash. An inspector who finds them can order the truck off the road until they're repaired (${link("inspections")}).`),
+      p(`Fixing them is cheap. It costs ${fd(mnt.fixFdPerDefect)} per defect before sales tax, at any hub, while the truck isn't moving. Your maintenance setting decides how fast defects show up. On <b>Deferred</b>, they build up about ${num(mnt.defectPer1000Mi.deferred / mnt.defectPer1000Mi.full, 0)} times as fast as on <b>Full</b>, and it shows on your safety record (${link("how-you-run")}).`),
 
       h2("Rebuilds"),
-      p(`A ${term("rebuild")} takes an owned truck back to ${pct(1)} condition. It can be done once the truck is down to ${pct(wr.rebuildMaxCondition)} or less, at a hub, with the truck idle, and the truck spends ${num(wr.rebuildDays)} days in the shop.`),
-      p(`The price rises with the odometer: the make's base price, plus as much again for every ${mi(wr.rebuildAgeMi)} the truck has run.`),
+      p(`A ${term("rebuild")} takes a truck you own back to ${pct(1)} condition. You can do it once the truck is down to ${pct(wr.rebuildMaxCondition)} or less and sitting idle at a hub. The truck then spends ${num(wr.rebuildDays)} days in the shop.`),
+      p(`The price goes up with the odometer. You pay the make's base price, plus that same amount again for every ${mi(wr.rebuildAgeMi)} the truck has run.`),
       table(
         ["Make", "At 0 mi", `At ${mi(wr.rebuildAgeMi)}`, `At ${mi(tr.lifeMi * 0.8)}`],
         tiers.map((t) => [tierName[t], fd(rebuild(t, 0)), fd(rebuild(t, wr.rebuildAgeMi)), fd(rebuild(t, tr.lifeMi * 0.8))]),
-        "What a rebuild costs before sales tax, by the miles on the odometer.",
+        "What a rebuild costs before sales tax, by how many miles are on the odometer.",
       ),
       ...(assetsOn
         ? [
             h3("A tractor's life"),
-            p(`A tractor gets ${num(tr.maxRebuilds)} rebuilds, and none once its odometer passes ${mi(tr.lifeMi)}. After its last one it runs until it's worn out, and when its condition falls to ${pct(tr.scrapAtCondition)} it goes for scrap at the next hub it reaches, for ${pct(tr.scrapShare)} of a new one's price. A notice says it reached the end of its life.`),
-            p(`So a tractor's life is about ${num(tr.maxRebuilds + 1)} runs of ${mi(wr.lifeMiles)}, with a rebuild between them. You can sell it or scrap it earlier, and often should (${link("a-trucks-life")}).`),
+            p(`You can rebuild a tractor ${num(tr.maxRebuilds)} times, but not after its odometer passes ${mi(tr.lifeMi)}. After the last rebuild, it runs until it's worn out. When its condition drops to ${pct(tr.scrapAtCondition)}, it goes for scrap at the next hub it reaches, for ${pct(tr.scrapShare)} of the price of a new one. A notice tells you it's reached the end of its life.`),
+            p(`So a tractor's life is about ${num(tr.maxRebuilds + 1)} runs of ${mi(wr.lifeMiles)}, with a rebuild between each one. You can sell it or scrap it sooner, and often you should (${link("a-trucks-life")}).`),
           ]
         : []),
 
       h2("Levels"),
-      p(`A truck earns a ${term("truck-level", "level")} for every ${mi(wr.milesPerLevel)} on its odometer. Every ${num(5)} levels it burns ${pct(wr.fuelBonusPerFiveLevels)} less fuel${assetsOn ? "" : `, up to ${pct(wr.maxFuelBonus)} at level ${num(levelForMaxBonus)}`}. The drivers know a high-mileage truck, and it knows the roads.`),
+      p(`A truck earns a ${term("truck-level", "level")} for every ${mi(wr.milesPerLevel)} on its odometer. Every ${num(5)} levels, it burns ${pct(wr.fuelBonusPerFiveLevels)} less fuel${assetsOn ? "" : `, up to ${pct(wr.maxFuelBonus)} at level ${num(levelForMaxBonus)}`}. After that many miles, the drivers know the truck, and the truck knows the roads.`),
       ...(assetsOn
         ? [
-            p(`How far a tractor gets depends on whose it is. An owned tractor's runs of wear, with its rebuilds between them, come to about ${mi(ownedMaxMi)} before it goes for scrap: level ${num(levelAt(ownedMaxMi))}, ${pct(levelBonusAt(ownedMaxMi))} less fuel by the end.${lot.enabled && lot.odometer < tr.lifeMi ? ` A rig off the used lot comes with ${mi(lot.odometer)} and ${lot.rebuilds === 1 ? "one rebuild" : `${num(lot.rebuilds)} rebuilds`} spent, and gets to about ${mi(lotMaxMi)}: level ${num(levelAt(lotMaxMi))}.` : ""}`),
-            p(`A leased tractor is kept up by its lessor and never goes for scrap, so its levels keep coming: at ${mi(topLevelMi)} it reaches level ${num(levelAt(topLevelMi))}, the last, and ${pct(levelBonusAt(topLevelMi))} less fuel.`),
+            p(`How far a tractor gets depends on who owns it. If you own it, it can run about ${mi(ownedMaxMi)} before it goes for scrap, counting every rebuild. That gets it to level ${num(levelAt(ownedMaxMi))}, and by the end it burns ${pct(levelBonusAt(ownedMaxMi))} less fuel.${lot.enabled && lot.odometer < tr.lifeMi ? ` A rig from the used lot comes with ${mi(lot.odometer)} on it and ${lot.rebuilds === 1 ? "one rebuild" : `${num(lot.rebuilds)} rebuilds`} already used. It gets to about ${mi(lotMaxMi)}, which is level ${num(levelAt(lotMaxMi))}.` : ""}`),
+            p(`A leased tractor is kept up by its lessor and never goes for scrap, so it keeps earning levels. At ${mi(topLevelMi)} it reaches level ${num(levelAt(topLevelMi))}, which is the last one, and burns ${pct(levelBonusAt(topLevelMi))} less fuel.`),
           ]
         : []),
-      p(`It's a small bonus against a growing breakdown risk. Levels reward a truck you've kept up, not one you've run into the ground.`),
+      p(`It's a small bonus next to the growing risk of a breakdown. Levels reward a truck you've taken care of, not one you've run into the ground.`),
 
       h2("How wear reaches the money"),
-      p(`A load's ${link("break-even")} counts the truck's fuel and upkeep at its condition today, and its expected repairs per mile. A worn truck's break-even is higher, so the same load is worth less to it, and it loses bids to fresher trucks. Nothing forbids running a worn truck; the numbers just stop working.`),
+      p(`A load's ${link("break-even")} counts the truck's fuel and upkeep at its condition today, and the repairs you should expect per mile. A worn truck has a higher break-even, so the same load is worth less to it, and it loses bids to fresher trucks. Nothing stops you from running a worn truck. The numbers just stop working.`),
 
       h2("Where it is in the game"),
       inLanes({ screen: "Truck tab", control: "a truck's card › the line with its condition and odometer" }, [
-        p(`Open the fold under a truck's card: <b>Condition</b> as a bar and a figure, the <b>Odometer</b>, and lines for the tractor (rebuilds left, life left) and the trailer.`),
+        p(`Press that line to open the section. You'll see the truck's <b>Condition</b> as a bar and a figure, its <b>Odometer</b>, and lines for the tractor (rebuilds left, life left) and the trailer.`),
       ]),
       inLanes({ screen: "Truck tab", control: "a truck's card › Rebuild, Fix defects" }, [
-        p(`<b>Rebuild</b> shows on an owned, idle truck at ${pct(wr.rebuildMaxCondition)} or less with a rebuild left; it asks before it spends. <b>Fix</b> shows on a truck at a hub with defects, with the price.`),
+        p(`<b>Rebuild</b> shows up on a truck you own when it's idle, at ${pct(wr.rebuildMaxCondition)} or less, and has a rebuild left. It asks before it spends your money. <b>Fix</b> shows up on a truck that's at a hub and has defects, with the price.`),
       ]),
       inLanes({ screen: "More › Company", control: "Safety and authority › Policy" }, [
-        p(`Where maintenance is set to Full or Deferred.`),
+        p(`This is where you set maintenance to Full or Deferred.`),
       ]),
 
       h2("What it means for your decisions"),
       steps([
-        `<b>Rebuild before the worst of the wear, not at the first chance.</b> Breakdowns climb fastest in the second half of a truck's wear, and the rebuild gets dearer with the odometer. But a truck has only ${num(tr.maxRebuilds)} rebuilds${assetsOn ? "" : " worth planning"}: one spent while the truck is still in good shape buys few extra miles.`,
-        `<b>Fix defects when the truck is at a hub.</b> A few hundred FD now against an out-of-service order on the road.`,
-        `<b>Put your best drivers on your oldest trucks.</b> A skilled driver saves fuel and breakdowns where there are most to save.`,
-        `<b>Know when to let go.</b> After the last rebuild, compare what the truck still sells for against what it will cost to run out (${link("the-used-market")}).`,
-        `<b>Leasing moves the risk, not the delay.</b> A lessor pays for repairs, but a broken-down leased truck is still a late load.`,
+        `<b>Rebuild before the worst of the wear, but not the first chance you get.</b> Breakdowns climb fastest in the second half of a truck's wear, and a rebuild gets more expensive as the odometer climbs. But a truck only gets ${num(tr.maxRebuilds)} rebuilds${assetsOn ? "" : " worth planning"}. If you use one while the truck is still in good shape, it doesn't buy you many extra miles.`,
+        `<b>Fix defects when the truck is at a hub.</b> A few hundred FD now beats having the truck ordered off the road later.`,
+        `<b>Put your best drivers on your oldest trucks.</b> That's where a skilled driver saves you the most in fuel and breakdowns.`,
+        `<b>Know when to let go.</b> After the last rebuild, compare what the truck would still sell for with what it'll cost you to run it until it's worn out (${link("the-used-market")}).`,
+        `<b>Leasing takes the repair bills off you, not the delays.</b> The lessor pays for repairs, but when a leased truck breaks down, the load is still late.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Waiting until a truck is at ${pct(0)} to rebuild. By then it's been breaking down for months.`,
+        `Waiting until a truck is at ${pct(0)} to rebuild it. By then it's been breaking down for months.`,
         `Ignoring defects because nothing has happened yet.`,
-        `Comparing two trucks' break-evens without looking at their condition.`,
+        `Comparing the break-evens of two trucks without looking at their condition.`,
       ]),
-      julia(`Trucks are like people. Look after them in their thirties and they'll still be working in their sixties.`),
+      julia(`Trucks are like people. Take care of them in their thirties and they'll still be working in their sixties.`),
       h2("Where LANES keeps it simpler"),
       list([
         `Condition is one figure for the whole tractor. Real trucks wear part by part: tires, brakes, engine, transmission.`,
-        `A rebuild restores the whole truck. A real overhaul is the engine, and the rest goes on aging.`,
-        `There are no warranties and no scheduled services; the upkeep a mile stands in for both.`,
+        `A rebuild restores the whole truck. A real overhaul fixes the engine, and everything else keeps on aging.`,
+        `There are no warranties and no scheduled services. The upkeep you pay per mile covers both.`,
       ]),
       h2("Read next"),
       list([

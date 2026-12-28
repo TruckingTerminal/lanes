@@ -755,3 +755,16 @@ function firstBackBill(w: World, c: Company): number {
 
 /** How far the credit held goes (feeCreditCover); null where no bill comes for it, or while one is unpaid. */
 export const creditReach = (w: World, v: FeeView): FeeCreditCover | null => (v.state === "stopped" ? null : feeCreditCover(w, v.carrier));
+
+/**
+ * Whether a company is closed for unpaid fees and can still come back once they're paid: "own" for the carrier that owes
+ * them, "carrier" for the brokerage closed along with it. Null for any other company, and for one barred for good, whose
+ * authority reads the same as a fee closure's (the closure's bar has no end until a comeback).
+ */
+export function feesWayBack(w: World, c: Company): "own" | "carrier" | null {
+  const v = feeView(w, c);
+  if (!v || v.state !== "closed" || v.comeback === null) return null;
+  if (v.carrier.id === c.id) return "own";
+  const b = woundUpBrokerage(w, v.carrier);
+  return b !== null && b.id === c.id && brokerageAt(w, v.carrier)?.bar !== "good" ? "carrier" : null;
+}

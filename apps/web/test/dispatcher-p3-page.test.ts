@@ -72,7 +72,7 @@ function lineFigures(line: string): number[] {
   if (aside) for (const m of aside[1]!.matchAll(/([\d,]+) (?:for|toward)/g)) out.push(n(m[1]!));
   // Page batch P4, U1: the clause's one signed figure; page batch P11, item 8: what it does to profit against the board's
   // figure (the whole gap, "That is why profit is {d} above/below the board's", or its part, "That adds/takes {d} ...").
-  const rent = /That is why profit is ([\d,]+) (above|below) the board's\.|That adds ([\d,]+) to profit against the board's\.|That takes ([\d,]+) off profit against the board's\./.exec(line);
+  const rent = /That's why profit is ([\d,]+) (above|below) the board's figure\.|That puts profit ([\d,]+) above the board's figure\.|That puts profit ([\d,]+) below the board's figure\./.exec(line);
   if (rent) out.push(rent[1] ? (rent[2] === "below" ? -1 : 1) * n(rent[1]) : rent[3] ? n(rent[3]) : -n(rent[4]!));
   const detention = /Detention added ([\d,]+), which the board doesn't count\./.exec(line);
   if (detention) out.push(n(detention[1]!));
@@ -116,7 +116,7 @@ describe("H1: the hand reach is the truck's own: as far as its dispatcher may, 3
   }, 120_000);
 
   it("the board's line beside a reach from the truck card keeps its first sentence", () => {
-    expect(PENDING.boardReachFromCard(4, "420")).toBe("Listing loads up to 420 mi empty, as far as your dispatcher looks for Truck 4 now.");
+    expect(PENDING.boardReachFromCard(4, "420")).toBe("Showing loads up to 420 mi empty. That's as far as your dispatcher looks for Truck 4 right now.");
   });
 });
 
@@ -149,10 +149,10 @@ describe("H3: a load that counts toward a later week's minimum says next week's"
     expect(row).toBeDefined();
     const l = row.l;
     expect(rentDueWeek(w, l, truck).next).toBe(false);
-    expect(rentCreditLine(w, truck, l)).toContain("goes first to this week's lease minimum");
+    expect(rentCreditLine(w, truck, l)).toContain("goes first toward this week's lease minimum");
     dueNextWeek(g, l);
     expect(rentDueWeek(w, l, truck).next).toBe(true);
-    expect(rentCreditLine(w, truck, l)).toContain("goes first to next week's lease minimum");
+    expect(rentCreditLine(w, truck, l)).toContain("goes first toward next week's lease minimum");
     await withGame(g, () => {
       const be = breakdown(w, c, "truck.breakEven", { loadId: l.id, truckId: truck.id })!;
       expect(be.rows.some((r) => r.label.includes("FD of next week's lease minimum you owe anyway"))).toBe(true);
@@ -164,9 +164,9 @@ describe("H3: a load that counts toward a later week's minimum says next week's"
     // The pay card is written at delivery, and the settlement bills the week of the delivery itself: its row and its cash
     // terms always say this week's (page batch P3b).
     // Page batch P8, item 1: the row names the whole share and counts the part past this week's minimum; a note says why.
-    expect(PENDING.payLessorPast("25%", "731")).toBe("The lessor's 25% is 731. This load's cost is the part past this week's lease minimum");
-    expect(PENDING.beRentCreditRow("340", false)).toBe("Less 340 FD of lease minimum you owe anyway");
-    expect(PENDING.lessorPastCredit("25%", "340", true)).toBe("Less the lessor's 25% of the whole load, past the 340 FD of next week's lease minimum you owe anyway");
+    expect(PENDING.payLessorPast("25%", "731")).toBe("The lessor's 25% is 731. This load's cost is only the part past this week's lease minimum");
+    expect(PENDING.beRentCreditRow("340", false)).toBe("Minus 340 FD of lease minimum you owe anyway");
+    expect(PENDING.lessorPastCredit("25%", "340", true)).toBe("Minus the lessor's 25% of the whole load, past the 340 FD of next week's lease minimum you owe anyway");
     expect(src("main.tsx")).not.toContain("rentDueWeek(");
     expect(src("ui", "panels", "Rolling.tsx")).toContain("PENDING.payLessorPast(share, fdFull(lessorRows.share))");
     // Page batch P5, S8: the pay card's terms carry the lessor's share and whole take.
@@ -224,7 +224,7 @@ describe("H5: a dispatcher's load gets the minimum clause from its entry's credi
     const disp = dispatcherSaidAt(w, c, truck, l, row.be, row.dh, 240, 155.2, 90)!;
     expect(disp.rent).toEqual(hand.rent);
     // Page batch P11, item 8: the clause's second sentence says what it does to profit against the board's.
-    expect(boardSaidLine(disp)).toMatch(/150 more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway\. (That adds 150 to profit against the board's|That is why profit is 150 above the board's)\./);
+    expect(boardSaidLine(disp)).toMatch(/150 more of the lessor's share than the board counted went toward this week's lease minimum, which you owe anyway\. (That puts profit 150 above the board's figure|That's why profit is 150 above the board's figure)\./);
     // No credit counted at booking: null, as boardSaidAt gives it.
     expect(dispatcherSaidAt(w, c, truck, l, row.be, row.dh, 240, 155.2, null)!.rent).toEqual(boardSaidAt(w, truck, l, row.be, { credit: null, drawFd: 0, asides }, 240)!.rent);
     // An entry written before creditFd was kept: no clause.
@@ -331,8 +331,8 @@ describe("P3b: the pay card speaks of the week the settlement billed; detention 
     const line = boardSaidLine(d.said, { profit, detention: x.detention, load: x.load });
     const dRent = Math.abs(50 - d.said.rent!.counted).toLocaleString("en-US");
     // Page batch P11, item 8: the clause's second sentence, the whole gap or its part.
-    expect(line).toContain(50 > d.said.rent!.counted ? `${dRent} more of the lessor's share than the board counted paid this week's lease minimum, which you owe anyway. ` : `${dRent} less of the lessor's share than the board counted paid this week's lease minimum. `);
-    expect(line).toMatch(50 > d.said.rent!.counted ? new RegExp(`(That adds ${dRent} to profit against|That is why profit is ${dRent} above) the board's\\.`) : new RegExp(`(That takes ${dRent} off profit against|That is why profit is ${dRent} below) the board's\\.`));
+    expect(line).toContain(50 > d.said.rent!.counted ? `${dRent} more of the lessor's share than the board counted went toward this week's lease minimum, which you owe anyway. ` : `${dRent} less of the lessor's share than the board counted went toward this week's lease minimum. `);
+    expect(line).toMatch(50 > d.said.rent!.counted ? new RegExp(`(That puts profit ${dRent} above|That's why profit is ${dRent} above) the board's figure\\.`) : new RegExp(`(That puts profit ${dRent} below|That's why profit is ${dRent} below) the board's figure\\.`));
     expect(line).not.toContain("next week");
     expect(sum(lineFigures(line))).toBe(profit);
     console.log(`P3b-1: ${line} (card ${profit})`);

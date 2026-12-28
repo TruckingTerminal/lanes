@@ -142,7 +142,7 @@ function Front({ topics, go }: { topics: HelpTopic[]; go: (id: string) => void }
         ))}
         {wikiLinkProps() ? null : (
           <p class="muted small">
-            Every page on one screen:{" "}
+            To see every page on one screen, open{" "}
             <a href={DOCS_URL} target="_blank" rel="noopener" {...help("guide.docs")}>
               the LANES docs
             </a>
@@ -221,7 +221,7 @@ function Topic({ t, onClick }: { t: HelpTopic; onClick: (ev: MouseEvent) => void
 /** What search found: each place once, its title and the sentence, the matching words marked. */
 function Hits({ query, go }: { query: string; go: (id: string) => void }): JSX.Element {
   const hits = helpSearch(GAME_CONFIG, query);
-  if (hits.length === 0) return <p class="muted small helpnone">Nothing for “{query}”. Try a word from the game: late, fuel, bid, driver.</p>;
+  if (hits.length === 0) return <p class="muted small helpnone">No results for “{query}”. Try a word from the game, like late, fuel, bid or driver.</p>;
   return (
     <ul class="helphits" aria-live="polite">
       {hits.map((h) => (

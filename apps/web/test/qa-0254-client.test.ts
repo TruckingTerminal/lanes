@@ -38,7 +38,7 @@ describe("QA's 0.25.4 replay: the reputation sheet", () => {
     const x = reputationExplain(w)!;
     expect(x).toEqual(FIXES.repExplain(pct(k.safety), pct(k.service), pct(k.experience), k.experienceCap));
     expect(x.how).not.toContain("smoothed");
-    for (const part of ["safety record", "Service", "Experience"]) expect(x.moves).toContain(part);
+    for (const part of ["Safety counts", "Service counts", "Experience counts"]) expect(x.moves).toContain(part);
     const off = { ...w, cfg: { ...w.cfg, reputation: { ...w.cfg.reputation, threeParts: { ...k, enabled: false } } } } as World;
     expect(reputationExplain(off)).toBeUndefined();
   }, 120_000);

@@ -22,7 +22,7 @@ describe("ruling 17 on the page", () => {
     const l = [...w.loads.values()].find((x) => x.latestPickupT !== undefined)!;
     const r: Reach = { ok: false, why: "daysOff", freeT: l.latestPickupT! + 6 * 60, freePlace: l.originPlace, pickupT: l.latestPickupT! + 6 * 60, deliverT: l.latestPickupT! + 6 * 60 };
     const chip = reachChip(w, l, r, 3)!;
-    expect(chip).toMatch(/^Truck 3's days off run to .+, past this load's .+ pickup\.$/);
+    expect(chip).toMatch(/^Truck 3's days off run until .+, past this load's .+ pickup\.$/);
   });
 
   it("the sheet's line when the driver comes due by the pickup's day; none with the switch off or on days off", () => {

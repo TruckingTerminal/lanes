@@ -11,7 +11,7 @@ export const GOALS = {
   stampDone: "DONE",
   stampAll: "ALL THREE",
   /** The goals, as the row says them. */
-  ahead: "End the week ahead: more in than out.",
+  ahead: "End the week ahead: more money in than out.",
   aheadNow: (fd: string) => `${fd} so far`,
   kept: (fd: string) => `Keep ${fd} FD this week.`,
   keptNow: (fd: string) => `${fd} kept so far`,
@@ -34,15 +34,15 @@ export const GOALS = {
   yoursNow: (n: number, of: number) => `${n} of ${of} booked by you`,
   /** What counts, under a row once tapped. */
   counts: {
-    ahead: "In less out, Monday to Sunday, as This week so far counts it. Judged at Sunday's review.",
-    kept: "In less out, Monday to Sunday, as This week so far counts it. Judged at Sunday's review.",
-    bestDay: "Pay on the loads delivered in one day; a load counts on delivery.",
-    loads: "Loads delivered Monday to Sunday; a load counts on delivery.",
-    streak: "Loads delivered on time, one after another; a late one starts it again at 0.",
-    towns: "Towns you load in for the first time; a load counts on delivery.",
-    tier: "Standing moves only at Sunday's review: the floors as they stand then.",
-    rival: "Miles this season, as the miles table ranks them.",
-    yours: "Loads you booked yourself, delivered Monday to Sunday; the dispatcher's don't count.",
+    ahead: "Money in minus money out, Monday to Sunday, counted the way This week so far counts it. It's decided at Sunday's review.",
+    kept: "Money in minus money out, Monday to Sunday, counted the way This week so far counts it. It's decided at Sunday's review.",
+    bestDay: "The pay on the loads you deliver in one day. A load counts when it's delivered.",
+    loads: "The loads you deliver Monday to Sunday. A load counts when it's delivered.",
+    streak: "Loads you deliver on time, one after another. A late one sets you back to 0.",
+    towns: "Towns where you load for the first time. A load counts when it's delivered.",
+    tier: "Standing changes only at Sunday's review, and it goes by the floors in effect then.",
+    rival: "Your Miles this season, the way the miles table ranks them.",
+    yours: "Loads you booked yourself that were delivered Monday to Sunday. The ones your dispatcher booked don't count.",
   },
   /** Said when one is done: the toast's line names it. */
   doneWhat: {
@@ -64,10 +64,10 @@ export const GOALS = {
    * The next door: brokers that vet, in the board's own words. In a world of people's companies (population.humansOnly)
    * the game runs no broker: a hot load's shipper vets, and so may a player for the freight they post (`people`).
    */
-  doorStandard: (date: string, days: number, people = false) => `${people ? "Hot loads, and players who vet their freight," : "Brokers that vet"} open to you on ${date}: ${days} days in business.`,
-  doorStrict: (loads: number, have: number, days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"}: ${loads} loads delivered (you have ${have}) and ${days} days in business (on ${date}).`,
-  doorStrictLoads: (loads: number, have: number, days: number, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"}: ${loads} loads delivered (you have ${have}); your ${days} days in business are in.`,
-  doorStrictDate: (days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"}: ${days} days in business (on ${date}); your loads are in.`,
+  doorStandard: (date: string, days: number, people = false) => `${people ? "Hot loads, and players who vet their freight," : "Brokers that vet"} open to you on ${date}, when you reach ${days} days in business.`,
+  doorStrict: (loads: number, have: number, days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"} want ${loads} loads delivered (you have ${have}) and ${days} days in business (on ${date}).`,
+  doorStrictLoads: (loads: number, have: number, days: number, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"} want ${loads} loads delivered (you have ${have}). You already have your ${days} days in business.`,
+  doorStrictDate: (days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"} want ${days} days in business (on ${date}). You already have the loads.`,
   doorCount: (n: number, truck: number) => `${n === 1 ? "1 load" : `${n} loads`} near Truck ${truck} now ${n === 1 ? "is" : "are"} theirs.`,
   doorOpen: "Brokers that vet strictly take your bids now.",
   doorOpenPeople: "Players who vet their freight strictly take your bids now.",

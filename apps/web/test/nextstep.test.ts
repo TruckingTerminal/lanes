@@ -253,13 +253,13 @@ describe("sprint 3's cheap list", () => {
     truck.depositFd = 2_000;
     const b = breakdown(w, c, "guide.gapToTruck", {})!;
     const gap = gapToTruck(w, c);
-    if (gap.depositFd > 0.5) expect(b.rows.some((r) => r.label === "Less what's held toward your truck")).toBe(true);
+    if (gap.depositFd > 0.5) expect(b.rows.some((r) => r.label === "Minus what's held toward your truck")).toBe(true);
     expect(gap.grossNeedFd - gap.depositFd).toBeCloseTo(gap.needNowFd, 6);
     // A strict load before the authority's age: both counts; the local-first wall names the next round.
     const strict = [...w.loads.values()].find((l) => l.status === "open")!;
     strict.vet = 2;
     // Page batch P16, item 4: whose rule it is, in plain words.
-    expect(blockReason(w, c, truck, strict)).toMatch(/^Its broker vets strictly: \d+ days in business and \d+ loads delivered\. You have \d+ days, \d+ loads?\.$/);
+    expect(blockReason(w, c, truck, strict)).toMatch(/^Its broker vets strictly: \d+ days in business and \d+ loads delivered\. You have \d+ days and \d+ loads?\.$/);
     // Send home and send empty show a price and a time before the tap.
     const other = w.net.hubs.findIndex((_, i) => i !== truck.hub);
     const run = emptyRun(w, truck, truck.hub, other);
@@ -291,8 +291,8 @@ describe("the confirm card (R6)", () => {
     // The lines, from this truck's own figures.
     const used = usedTruck(w, c, { tier: "workhorse", trailer: "van", lease: "owned", odometer: 900_000, milesSinceRebuild: 300_000, rebuilds: 2 }, w.net.hubs.findIndex((_, i) => i !== c.homeHub));
     // Client batch 8b item 28: condition since the last rebuild and the working life left, named apart.
-    expect(used.does).toMatch(/^A used Workhorse with a dry van: \d+% condition since its last rebuild, and \d+% of its working life left, with no rebuild to come\. It's at .+, [\d,]+ miles from home\.$/);
-    expect(used.risk).toMatch(/^It runs until it's worn out, then goes for scrap, for about [\d,]+ FD\. Bringing it home takes a driver and empty miles\.$/);
+    expect(used.does).toMatch(/^This used Workhorse with a dry van is at \d+% condition since its last rebuild\. It has \d+% of its working life left and can't be rebuilt again\. It's at .+, [\d,]+ miles from home\.$/);
+    expect(used.risk).toMatch(/^It runs until it wears out\. Then you scrap it for about [\d,]+ FD\. Bringing it home takes a driver and empty miles\.$/);
     // A new truck has no record: the payback reads a typical month's miles and the engine's own cuts, never "unknown".
     for (const m of ["apu", "aero", "tires", "sleeper"] as const) expect(item(w, c, m, truck, 1, 5000).risk).toMatch(/about [\d,]+ weeks/);
     const aero = itemSaving(w, c, "aero", truck);
@@ -354,7 +354,7 @@ describe("what limits the fleet (R19)", () => {
     expect(k.running).toBe((g.w.trucksByCompany.get(c.id) ?? []).length);
     // The company limit is always among the caps, so the line can name it when it isn't the one that binds.
     expect([k.binding, ...k.others].some((r) => r.kind === "company")).toBe(true);
-    expect(CAPS.line(k.cap, CAPS.binding[k.binding.kind](k.binding.n), "")).toMatch(/^You may run \d+: (your yard holds|your stake allows|your operations managers cover|the company limit is) \d+\.$/);
+    expect(CAPS.line(k.cap, CAPS.binding[k.binding.kind](k.binding.n), "")).toMatch(/^You can run \d+: (your yard holds|your stake allows|your operations managers cover|the company limit is) \d+\.$/);
   }, 60_000);
 });
 

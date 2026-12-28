@@ -108,8 +108,8 @@ async function live() {
   const hits = search(await index(), q, 8);
   if (input.value.trim() !== q) return;
   drop.innerHTML = hits.length
-    ? hits.map(hitHtml).join("") + `<a class="hit" href="search.html?q=${encodeURIComponent(q)}"><span class="where">Every result for “${esc(q)}”</span></a>`
-    : `<p class="hit"><span class="where">Nothing for “${esc(q)}”. Try a shorter word, or a trucking one: deadhead, rate, fuel.</span></p>`;
+    ? hits.map(hitHtml).join("") + `<a class="hit" href="search.html?q=${encodeURIComponent(q)}"><span class="where">All results for “${esc(q)}”</span></a>`
+    : `<p class="hit"><span class="where">No results for “${esc(q)}”. Try a shorter word, or a trucking word like deadhead, rate or fuel.</span></p>`;
   drop.hidden = false;
 }
 input?.addEventListener("focus", () => void index().catch(() => undefined));
@@ -148,11 +148,11 @@ if (results) {
     void index()
       .then((ix) => {
         const hits = search(ix, q, 60);
-        if (said) said.textContent = hits.length ? `${hits.length} place${hits.length === 1 ? "" : "s"} for “${q}”.` : `Nothing for “${q}”. Try a shorter word, or a trucking one: deadhead, rate, fuel.`;
+        if (said) said.textContent = hits.length ? `${hits.length} result${hits.length === 1 ? "" : "s"} for “${q}”.` : `No results for “${q}”. Try a shorter word, or a trucking word like deadhead, rate or fuel.`;
         results.innerHTML = hits.map((h) => `<li>${hitHtml(h)}</li>`).join("");
       })
       .catch(() => {
-        if (said) said.textContent = "The search index didn't load. Every article is in the list at the side.";
+        if (said) said.textContent = "Search didn't load. You can find every article in the list on the side.";
       });
 }
 

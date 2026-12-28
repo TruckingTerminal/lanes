@@ -38,23 +38,23 @@ export const RATES = {
   running: (no: number, trailer: string, to: string) => `Truck ${no} · ${trailer} · running empty to ${to}`,
   fromHome: (trailer: string, at: string) => `${trailer} markets from ${at}`,
   best: "Where the money is",
-  perDay: (fd: string) => `about ${fd} FD a day`,
-  figs: (rate: string, ratio: string, n: number) => `${rate} FD/mi · ${ratio} loads a truck · ${n} posted`,
-  hotIs: (q: number) => `Hot: the best ${q} cities for a day's pay now.`,
-  hotIsOne: "Hot: the best city for a day's pay now.",
+  perDay: (fd: string) => `about ${fd} FD per day`,
+  figs: (rate: string, ratio: string, n: number) => `${rate} FD/mi · ${ratio} loads per truck · ${n} posted`,
+  hotIs: (q: number) => `Hot: the best ${q} cities for a day's pay right now.`,
+  hotIsOne: "Hot: the best city for a day's pay right now.",
   here: "No empty run: it's here",
-  freeHere: "No empty run: it's free here",
+  freeHere: "No empty run: it'll be free here",
   onWay: "It's on its way there",
   away: (mi: string) => `${mi} mi`,
   map: "Map",
   why: { busy: "Send it once it's free", noDriver: "It needs a driver first", resting: "Its driver is resting" } as Record<"busy" | "noDriver" | "resting", string>,
-  none: (trailer: string, at: string) => `No ${trailer} loads posted within ${REACH_MI} mi of ${at}.`,
+  none: (trailer: string, at: string) => `No ${trailer} loads are posted within ${REACH_MI} mi of ${at}.`,
   moving: "On the move",
   up: "Heating up",
   down: "Cooling",
-  moveHelp: "Loads a truck last round, against the week before.",
+  moveHelp: "This is loads per truck last round vs. the week before.",
   noMoves: "No market moved much this week.",
-  early: "Markets show their moves once the world is a week old.",
+  early: "You'll see markets move once the world is a week old.",
   every: (n: number) => `Every market (${n})`,
 };
 
@@ -310,7 +310,7 @@ export function Rates(): JSX.Element {
       <details class="fold cockfold ratesfold">
         <summary class="tap40" {...help("rates.every")}>{RATES.every(rows.length)}</summary>
         <p class="muted small">
-          Loads per truck at each market last round, for {TRAILER_NAME[eq].toLowerCase()}s. Hot, Fair and Slow go by what a day's work out of a market pays now; with only a load or two posted it counts for less, since they may be gone before you get there. Out/in is how much more freight a market ships than it receives; reload is how easily a truck finds its next load there; security says how often cargo goes missing on a market's roads.
+          This is the number of loads per truck at each market last round, for {TRAILER_NAME[eq].toLowerCase()}s. Hot, Fair and Slow are based on what a day's work out of a market pays right now. If a market only has a load or two posted, its pay counts for less, because those loads may be gone before you get there. Out/in shows how much more freight a market ships than it receives. Reload shows how easy it is for a truck to find its next load there. Security shows how often cargo goes missing on a market's roads.
         </p>
         {capped ? <p class="muted small">{PENDING.ratesCappedNote(String(top))}</p> : null}
         <Card title="Markets">
@@ -386,7 +386,7 @@ export function Rates(): JSX.Element {
               </tbody>
             </table>
           ) : (
-            <p class="muted">No {TRAILER_NAME[eq].toLowerCase()} loads open right now.</p>
+            <p class="muted">No {TRAILER_NAME[eq].toLowerCase()} loads are open right now.</p>
           )}
         </Card>
       </details>

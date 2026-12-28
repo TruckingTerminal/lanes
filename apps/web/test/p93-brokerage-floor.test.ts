@@ -204,11 +204,11 @@ describe("the words", () => {
   it("the rail's and the post's help lines, inside the limit", () => {
     expect(helpLine("broker.post")).toBe("Posts this load to the board at the margin shown. Carriers bid on it in the next round.");
     for (const s of [helpLine("broker.rail")!, helpLine("broker.rail", DESK.railFloor)!, helpLine("broker.post")!, helpLine("broker.post", "12.34")!]) expect(s.length).toBeLessThanOrEqual(HELP_MAX);
-    expect(helpLine("broker.rail")).toContain("Rightward pays the carrier more");
+    expect(helpLine("broker.rail")).toContain("Farther right pays the carrier more");
   });
 
   it("where nothing but no margin clears the floor, the line says so", () => {
-    expect(DESK.underFloor("2.31", null, true)).toContain("Only no margin at all clears it.");
+    expect(DESK.underFloor("2.31", null, true)).toContain("It clears the floor only with no margin at all.");
   });
 
   const at = (levers: Record<string, unknown>): EconomyConfig => applyLevers(GAME_CONFIG, levers);
@@ -217,15 +217,17 @@ describe("the words", () => {
     const l = COURSES.flatMap((c) => c.lessons).find((q) => q.id === "your-brokerage")!;
     return l.steps.map((s) => ("say" in s ? (typeof s.say === "string" ? s.say : s.say({ cfg, w: null, c: null, live: false })) : "")).join("\n");
   };
-  const REFUSED = ["is refused, because no other player's carrier may take a load there", "or, where the shipper's whole rate is under the lane's floor, declines the tender. A load your carrier passed can't be declined, so that one posts."];
+  const REFUSED = ["The game refuses a post that would pay less than the lane's floor", "because no other player's carrier can take a load below it", "If even the shipper's full rate is below the lane's floor, it declines the tender instead. It can't decline a load your carrier passed to you, so it posts that one."];
   it("the wiki's and the School's Your brokerage tell the refusal and the decline with both switches on, and not otherwise", () => {
     const on = at({ "brokerage.playerCarrierFloor": true, "brokerage.refusePostUnderFloor": true });
     for (const s of REFUSED) expect(article(on)).toContain(s);
     expect(article(on)).toContain(`${pct(on.brokerage.band[0])} of the lane's recent market rate`);
     expect(lesson(on)).toContain("never fatter, never under the lane's floor. Leave it");
     for (const off of [at({ "brokerage.playerCarrierFloor": true, "brokerage.refusePostUnderFloor": false }), at({ "brokerage.playerCarrierFloor": false, "brokerage.refusePostUnderFloor": true })]) {
-      expect(article(off)).not.toContain("is refused, because");
-      expect(article(off)).toContain("does: it posts at its margin, or offers the load to your carrier first if you've told it to");
+      expect(article(off)).not.toContain("The game refuses a post");
+      expect(article(off)).toContain("decides for you. If you've told it to, it first offers the load to your carrier");
+      expect(article(off)).toContain("Otherwise, it posts the load at its margin.");
+      expect(article(off)).not.toContain("it declines the tender instead");
       expect(lesson(off)).not.toContain("never under the lane's floor");
       expect(lesson(off)).toContain("never fatter. Leave it");
     }

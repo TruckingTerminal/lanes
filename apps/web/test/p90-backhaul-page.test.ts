@@ -337,7 +337,7 @@ describe("C: the floor the dispatcher prices on (dispatcher.limits.cashFloor)", 
     const sat = setUp(false, true, 30 * HOUR);
     expect(dispatcherFloorBasis(sat.w, sat.c, sat.truck).why).toBe("sat");
     expect(basisLine(sat.w, sat.c, sat.truck)).toBe(HAUL.basisSat(null, hoursLabel(Math.floor(dispatcherFloorBasis(sat.w, sat.c, sat.truck).hours))));
-    expect(HAUL.basisSat(null, "1 d")).toMatch(/adds cash: fuel, tolls and wear covered, your own pay left out/);
+    expect(HAUL.basisSat(null, "1 d")).toMatch(/adds cash\. The load has to cover fuel, tolls and wear, but not your own pay/);
     const hired = setUp(false, true, 30 * HOUR);
     const t2 = truckAt(hired.w, hired.c, DAL, 30 * HOUR, false);
     expect(basisLine(hired.w, hired.c, t2)).toBe(HAUL.basisHired(`Truck ${2}`));
@@ -396,11 +396,11 @@ describe("D1: the floor order's tick", () => {
         expect(box.getAttribute("data-help")).toBe(on ? "desk.cheapOutRule" : "desk.cheapOut");
         expect(text).toContain(PENDING.limitsCheapOut);
         expect(text.includes(HAUL.cheapOutRule)).toBe(on);
-        expect(text.includes("It may lose up to")).toBe(!on);
+        expect(text.includes("It can lose up to")).toBe(!on);
         expect(faults(root)).toEqual([]);
       });
     }
-    expect(HAUL.cheapOutRule).toMatch(/toward a town where it will wait less\. It asks the most that load will pay/);
+    expect(HAUL.cheapOutRule).toMatch(/toward a town where the truck won't wait as long\. It asks for the most that load will pay/);
     expect(HAUL.cheapOutRule).toMatch(/never takes one that costs more than driving there empty/);
     expect(helpOf("desk.cheapOutRule").length).toBeLessThanOrEqual(HELP_MAX);
   });
@@ -441,9 +441,9 @@ describe("D3: a load the rule takes", () => {
     expect(line).toBe(Math.round(m.cashFd) >= 0 ? HAUL.takeAdds(HAUL.beUnder((m.breakEven - b.rate).toFixed(2)), profitSigned(m.cashFd), saved, run) : HAUL.takeCosts(fdFull(Math.round(-m.cashFd)), run, saved));
     // A dearer price takes cash, said with no joke; a cheaper still adds it.
     const costs = { ...m, cashFd: -180, emptyRunFd: 610, savedDays: 3 };
-    expect(backhaulLine(w, costs, 1)).toBe("A cheap way out: it takes 180 FD from cash, against 610 FD to drive there empty, and saves about 3 days of waiting.");
+    expect(backhaulLine(w, costs, 1)).toBe("A cheap way out: it takes 180 FD from cash, compared with 610 FD to drive there empty, and it saves about 3 days of waiting.");
     const adds = { ...m, breakEven: 2.5, cashFd: 240, emptyRunFd: 610, savedDays: 0.5 };
-    expect(backhaulLine(w, adds, 2.1)).toBe("A cheap way out: 0.40/mi under break-even, yet it adds +240 FD to cash, saves about half a day of waiting and beats a 610 FD empty run there.");
+    expect(backhaulLine(w, adds, 2.1)).toBe("A cheap way out: 0.40/mi under break-even, but it adds +240 FD to cash, saves about half a day of waiting and beats spending 610 FD to drive there empty.");
   });
 
   it("the look's booking carries it too", () => {
@@ -493,7 +493,7 @@ describe("D4: the Dispatcher's log", () => {
     expect(afterSaid(24)).toBe("a day");
     expect(afterSaid(48)).toBe("2 days");
     expect(didLine(w, c, e)).toMatch(/\d\. A cheap way out: it took 180 FD/);
-    expect(didLine(w, c, e)).toContain(" A cheap way out: it took 180 FD from cash, against 610 FD to drive there empty, and saved about 3 days of waiting.");
+    expect(didLine(w, c, e)).toContain(" A cheap way out: it took 180 FD from cash, compared with 610 FD to drive there empty, and it saved about 3 days of waiting.");
   });
 });
 

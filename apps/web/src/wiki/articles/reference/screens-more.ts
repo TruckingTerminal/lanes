@@ -27,7 +27,7 @@ export default (cfg: EconomyConfig) => {
   const firstTruckWin = L.enabled || L.beta.enabled;
   const d28 = L.layers.businesses.afterDays;
   const firstTruckWhen = `When you can afford your first truck of your own, when Julia's walkthrough gets to it, or at your second truck${
-    firstTruckWin ? `; and on day ${num(d28)} of the world for a company started by day ${num(d28 + cfg.guide.milestoneWindowDays)}` : ""
+    firstTruckWin ? `. It also opens on day ${num(d28)} of the world if you started your company by day ${num(d28 + cfg.guide.milestoneWindowDays)}` : ""
   }`;
   const tiles = [
     tile(said("Company", "tabs.ts"), "more.tile.company", "Always"),
@@ -36,7 +36,7 @@ export default (cfg: EconomyConfig) => {
     tile(said("Standing", "tabs.ts"), "more.tile.standing", "Shows after your first on-time delivery for a shipper"),
     tile(said("Staff", "tabs.ts"), "more.tile.staff", "At your second truck, or as soon as a truck has no driver"),
     tile(said("Dealer", "tabs.ts"), "more.tile.market", firstTruckWhen),
-    tile(said("Finance", "tabs.ts"), "more.tile.finance", "With the Dealer, on the same terms"),
+    tile(said("Finance", "tabs.ts"), "more.tile.finance", "At the same time as the Dealer"),
     ...(cfg.businesses.enabled ? [tile(said("Business", "tabs.ts"), "more.tile.business", layerWhen(L.layers.businesses.afterDays))] : []),
     tile(said("Rates", "tabs.ts"), "more.tile.rates", "At your first delivery"),
     tile(said("Economy", "tabs.ts"), "more.tile.economy", `At the world's first monthly report, ${num(cfg.time.daysPerMonth)} days in`),
@@ -44,7 +44,7 @@ export default (cfg: EconomyConfig) => {
     tile(said("Julia", "tabs.ts"), "more.tile.iuliia", "Always"),
     tile(said("Help", "tabs.ts"), "more.tile.guide", "Always"),
     tile(said("Logbook", "tabs.ts"), "more.tile.logbook", "At the token's launch"),
-    ...(cfg.robbery.enabled ? [] : [[said("Back Lot", "tabs.ts"), `Not in the game yet: its tile says it comes with a later beta. See ${link("the-back-lot")}.`, "A future season"] as [string, string, string]]),
+    ...(cfg.robbery.enabled ? [] : [[said("Back Lot", "tabs.ts"), `Not in the game yet: its tile says it comes in a later beta. See ${link("the-back-lot")}.`, "A future season"] as [string, string, string]]),
   ];
 
   return article({
@@ -55,16 +55,16 @@ export default (cfg: EconomyConfig) => {
     level: "reference",
     body: [
       p(
-        `More is the back office: everything past Truck, Loads and Money. Each screen is a tile. A tile that isn't open yet is dimmed and says when it opens; pressing it shows what it will be. Money's screens, Finance among them, are in ${link("screens-money")}.`,
+        `More is your back office. It has everything that isn't under Truck, Loads or Money, and each screen has its own tile. A tile that isn't open yet is dimmed and tells you when it opens. Press it to see what it will be. ${link("getting-paid")} covers the money you're owed on the Money tab, and ${link("credit-and-loans")} covers borrowing.`,
       ),
       h2("More itself"),
       screenIntro("more"),
       table(["Tile", "What it opens", "When it opens"], tiles),
       p(
-        "Until your first load is booked, most tiles stay shut, so the board gets your attention first. Staff, the Dealer and Finance stay open once they have opened, even if what opened them changes back. Under the tiles, More also carries the CB radio's last lines, the world's news, and a list of every city with its loads out now.",
+        "Most tiles stay closed until you book or bid on your first load, so you can focus on the board. Once Staff, the Dealer and Finance open, they stay open, even if whatever opened them changes back. Below the tiles, More also has the latest lines from the CB radio, the world's news, and a list of every city with the loads leaving it now.",
       ),
       controls([
-        ["a shut tile", "more.tileShut", "Ranks"],
+        ["a locked tile", "more.tileShut", "Ranks"],
         [`a tile under ${ui(OFFICE.comingSoon)}, with its name and when it opens`, "more.soon", "Economy"],
         [ui(OFFICE.radio), "more.radio"],
         [ui(OFFICE.news), "more.news"],
@@ -75,11 +75,11 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("Company"),
       screenIntro("company"),
-      p(`Your office: records, trophies, the week's film and the folds. ${link("your-company-page")} goes through it in full.`),
+      p(`This is your office. It has your records, your trophies, the week's film and sections you can open for the details. ${link("your-company-page")} goes through all of it.`),
       h2("Ranks"),
       screenIntro("ranks"),
       p(
-        `Ranks is the race: every company in a table, by Miles and by other races, with your place and the companies just ahead and behind. When you pass one, a stamp says so. ${link("rivals-and-ranks")} explains the races.`,
+        `Ranks shows how every company is doing in the race. The table ranks them by Miles, and there are other races to look at too. You can see your place and the companies just ahead of you and behind you. When you pass one, you get a stamp that says so. ${link("rivals-and-ranks")} explains the races.`,
       ),
       controls([
         [`your row, marked ${said("You", "ui/panels/Ranks.tsx")}`, "ranks.you"],
@@ -91,7 +91,7 @@ export default (cfg: EconomyConfig) => {
       h2("Intel"),
       screenIntro("intel"),
       p(
-        `Intel is your three rivals this week, side by side with you, and every other company in the world, searchable and sortable. Any company opens to its page. ${link("intel")} explains rivals and pages, and ${link("who-else-is-out-there")} who the companies are.`,
+        `Intel shows your three rivals this week, side by side with you. It also lists every other company in the world, and you can search and sort the list. Press any company to open its page. ${link("intel")} explains rivals and company pages, and ${link("who-else-is-out-there")} explains who the companies are.`,
       ),
       controls([
         ["a company to pick as a rival", "intel.pick", "a company"],
@@ -116,7 +116,7 @@ export default (cfg: EconomyConfig) => {
       h2("Standing"),
       screenIntro("standing"),
       p(
-        `Every market you've hauled from has a shield: your step on its ladder with that market's shippers. A step opens perks there, like first calls on loads. ${link("standing")} explains the ladder.`,
+        `Every market you've hauled from has a shield. It shows which step you've reached on the ladder with that market's shippers. Each step opens perks there, like first calls on loads. ${link("standing")} explains the ladder.`,
       ),
       controls([
         ["a market's shield", "standing.cell", "a market"],
@@ -130,7 +130,7 @@ export default (cfg: EconomyConfig) => {
       h2("Staff"),
       screenIntro("staff"),
       p(
-        `Staff lists your people and the hiring hall: drivers, dispatchers and managers looking for work, and people at other companies who might move. Each person opens to their own page.${cfg.labor.managers.enabled && cfg.labor.managers.roles ? ` Under ${STAFF.managers}, the best of each role leads: an operations and a maintenance manager, which a growing fleet must have, then the roles that are yours to choose: ${cfg.contracts.direct.enabled ? "a sales rep, who brings contract offers, " : ""}a security manager and a chief executive. Each card says what they do and their pay; More shows the rest.` : ""} ${link("drivers")}, ${link("dispatchers")}, ${link("managers")} and ${link("hiring-and-keeping")} have the rules.`,
+        `Staff lists your people and the hiring hall. The hall has drivers, dispatchers and managers who are looking for work, and people at other companies who might move. Press a person to open their page.${cfg.labor.managers.enabled && cfg.labor.managers.roles ? ` Under ${STAFF.managers}, you'll see the best person for each role first. A growing fleet has to have an operations manager and a maintenance manager. The other roles are up to you: ${cfg.contracts.direct.enabled ? "a sales rep, who brings contract offers, " : ""}a security manager and a chief executive. Each card tells you what they do and what they're paid. The button under the cards shows the rest.` : ""} ${link("drivers")}, ${link("dispatchers")}, ${link("managers")} and ${link("hiring-and-keeping")} have the rules.`,
       ),
       controls([
         [ui(STAFF.drivers), "staff.role.driver"],
@@ -148,7 +148,7 @@ export default (cfg: EconomyConfig) => {
         [said("Co-drive", "ui/panels/Staff.tsx"), "staff.coDrive"],
         [ui(FIXES.sendByBus), "staff.send"],
         [said("Let go", "ui/panels/Staff.tsx"), "staff.letGo", "this person"],
-        [`the tick ${ui(STAFF.autoStaffTick(cfg.labor.managers.enabled))}`, "staff.autoStaff"],
+        [`the checkbox ${ui(STAFF.autoStaffTick(cfg.labor.managers.enabled))}`, "staff.autoStaff"],
         [ui(STAFF.youFold), "staff.youFold"],
       ]),
       h3("A person's page"),
@@ -156,7 +156,7 @@ export default (cfg: EconomyConfig) => {
       h2("The Dealer"),
       screenIntro("market"),
       p(
-        `The Dealer has four floors: the used lot, other players' listings, new trucks from the factory, and trucks to lease by the week. Each truck stands in a spotlight with its price and what it would take from your cash. Trailers and facilities are folded below. ${link("your-first-truck")}, ${link("buying-new")}, ${link("the-used-market")} and ${link("leasing")} explain each way in.`,
+        `The Dealer has four floors: the used lot, other players' listings, new trucks from the factory, and trucks to lease by the week. Each truck sits in a spotlight with its price and how much it would take out of your cash. Trailers and facilities are in sections below. ${link("your-first-truck")}, ${link("buying-new")}, ${link("the-used-market")} and ${link("leasing")} explain each way to get a truck.`,
       ),
       controls([
         [said("Used", "ui/panels/Dealer.tsx"), "dealer.floor.lot"],
@@ -177,12 +177,12 @@ export default (cfg: EconomyConfig) => {
         ? [
             h2("Business"),
             screenIntro("business"),
-            p(`Things you can own besides trucks: your yard, upgrades for your trucks, and businesses in cities. ${link("businesses")}, ${link("facilities")} and ${link("yards-and-upgrades")} explain each.`),
+            p(`This screen has the things you can own besides trucks: your yard, upgrades for your trucks, and businesses in cities. ${link("businesses")}, ${link("facilities")} and ${link("yards-and-upgrades")} explain each.`),
           ]
         : []),
       h2("Rates"),
       screenIntro("rates"),
-      p(`Rates shows what each market pays your trailer, which markets are warming or cooling, and the best markets for each truck from where it comes free. ${link("how-rates-are-set")} explains the figures.`),
+      p(`Rates shows what each market pays for your type of trailer, which markets are heating up or cooling off, and the best markets for each truck from the place where it will be free. ${link("how-rates-are-set")} explains the figures.`),
       controls([
         ["a market's name in the table", "rates.row", "a market"],
         [`${said("Truck", "ui/panels/Rates.tsx")} and its number, with two trucks or more`, "rates.truck", "Truck 1"],
@@ -192,9 +192,9 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("Economy"),
       screenIntro("economy"),
-      p(`The world's own books: what freight paid and cost everyone, the news, and each month's report, with the CB's lines. ${link("reading-the-market")} shows how to use them.`),
+      p(`Economy shows the numbers for the whole world: what freight paid and cost everyone, the news, each month's report and the lines from the CB. ${link("reading-the-market")} shows you how to use them.`),
       controls([
-        ["a figure's fold, under its title", "economy.fold"],
+        ["a figure's section, under its title", "economy.fold"],
         [`${said("On the CB", "radio.ts")}, with how many lines`, "economy.cb"],
         ["a line from the CB", "economy.cbLine"],
       ]),
@@ -203,7 +203,7 @@ export default (cfg: EconomyConfig) => {
             h2("Brokerage"),
             screenIntro("brokerage"),
             p(
-              `Before you own one, the tile explains a brokerage and starts one: you'll need an active carrier and a bond of ${fd(cfg.token.staking.roles.broker)}. Once it runs, it has its own tabs (Book, Carriers, Money and More) and the tile shows its week from the carrier's side. ${link("your-brokerage")} has the rules.`,
+              `Until you own a brokerage, the tile explains what one is and lets you start one. You'll need an active carrier and a bond of ${fd(cfg.token.staking.roles.broker)}, a deposit that's held while you broker. Once your brokerage is running, it has its own tabs (Book, Carriers, Money and More), and the tile shows you its week from the carrier's side. ${link("your-brokerage")} has the rules.`,
             ),
             h3("The brokerage's desk"),
             screenIntro("book"),
@@ -213,10 +213,10 @@ export default (cfg: EconomyConfig) => {
         : []),
       h2("Julia's page"),
       screenIntro("iuliia"),
-      p(`Every lesson as a row of beads, the one you're on, and "Your company so far", the scrapbook of your firsts. ${link("your-company-page")} has more on the scrapbook.`),
+      p(`Julia's page shows every lesson as a row of beads, the lesson you're on now, and "Your company so far", a scrapbook of your company's firsts. ${link("your-company-page")} has more on the scrapbook.`),
       h2("Help"),
       screenIntro("guide"),
-      p(`Help is the game's own short guide: the things players most want to do, a few steps each, with your figures and a button to each place. Each page links to its full article in this wiki.`),
+      p(`Help is the short guide inside the game. It covers the things players most want to do, in a few steps each, with your own figures and a button that takes you to the right place. Each page links to its full article in this wiki.`),
       controls([
         ["the search box", "guide.search"],
         ["a topic's card", "guide.topic", "Win a load"],
@@ -226,12 +226,12 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("The Logbook"),
       screenIntro("logbook"),
-      p(`The Logbook opens at the token's launch and not before. ${link("miles")} explains Miles today.`),
+      p(`The Logbook opens when the token launches, and not before. ${link("miles")} explains how Miles work today.`),
       list([
-        "A screen's “?” gives Julia's short note on it, and a link to the matching page in Help.",
-        "Every inner screen has a Back at its top left. Esc does the same.",
+        "Press the “?” on a screen for Julia's short note about it and a link to the matching page in Help.",
+        "Every inner screen has a Back button at its top left. The Esc key does the same thing.",
       ]),
-      inLanes({ screen: "More" }, p("If you're not sure which screen you need, ask Julia What now? from the top bar: she points at one step and takes you there.")),
+      inLanes({ screen: "More" }, p("If you're not sure which screen you need, press What now? in the top bar. Julia will point you to one step and take you there.")),
       julia(`New here? ${screenFirst("more")}`),
     ],
   });

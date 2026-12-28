@@ -54,13 +54,13 @@ describe("standing on the page", () => {
     const lines = standingLines(w, c, hub)!;
     expect(lines.tier).toBe(5);
     expect(lines.head).toBe(`Standing with ${m} shippers · Preferred, tier 5 of 10 · rising`);
-    expect(lines.next).toBe("Next: tier 6 at 7 counted loads in 180 days and 75% on time; you have 6. First call at tier 7.");
+    expect(lines.next).toBe("Next: tier 6 at 7 counted loads in 180 days and 75% on time. You have 6. First call at tier 7.");
     expect(lines.detail).toBe("83% on time over 180 days · 6 loads (1 on contract) · 0 claims");
     expect(lines.marks).toBe("1 late");
     standingDelivered(w, c, fake(w, hub, { miles: 200 }), true, false); // 200 miles of 500: 6.4, still tier 5, and not away
     reviews(w, 4);
     expect(standingLines(w, c, hub)!.head).toContain("· steady");
-    expect(standingLines(w, c, hub)!.next).toContain("you have 6.4.");
+    expect(standingLines(w, c, hub)!.next).toContain("You have 6.4.");
     expect(standingList(w, c).map((x) => x.hub)).toEqual([hub]);
   }, 120_000);
 
@@ -103,12 +103,12 @@ describe("standing on the page", () => {
     expect(standingWords(w, ev({ from: 6, to: 7, cause: "rise" })).iuliia).toBe(STANDING.iuliiaMilestone(m, 7));
     expect(standingWords(w, ev({ from: 5, to: 6, cause: "rise" })).iuliia).toBeNull();
     const fell = standingWords(w, ev({ from: 7, to: 6, cause: "noShow" }));
-    expect(fell.iuliia).toBe(`Your ${m} standing fell to tier 6 after a no-show. First call is gone until you're back at 7.`);
+    expect(fell.iuliia).toBe(`Your ${m} standing fell to tier 6 after a no-show. First call is gone until you're back at tier 7.`);
     expect(fell.tone).toBe("bad");
-    expect(standingWords(w, ev({ what: "decayAhead" })).iuliia).toBe(`No ${m} load in seven weeks. Another week without one and your standing there drops a tier.`);
+    expect(standingWords(w, ev({ what: "decayAhead" })).iuliia).toBe(`You haven't hauled a ${m} load in seven weeks. One more week without one and your standing there drops a tier.`);
     expect(standingWords(w, ev({ what: "noticed" })).iuliia).toBe(`${m} shippers noticed. Keep delivering on time and they'll start calling you first.`);
     expect(standingWords(w, ev({ what: "declined", loadId: -1 }), true).feed).toBe(STANDING.firstCallDeclined(m));
-    expect(standingWords(w, ev({ what: "declined", loadId: -1 })).feed).toContain("lapsed");
+    expect(standingWords(w, ev({ what: "declined", loadId: -1 })).feed).toContain("ran out");
   }, 120_000);
 
   it("lists the month's tier changes with their cause", async () => {
@@ -176,7 +176,7 @@ describe("standing to UX's spec (ux-next-screens part 1)", () => {
     c.standing![hub]!.tier = 10;
     const top = cardUx(w, c, hub)!;
     expect(top.next).toBeNull();
-    expect(top.top).toBe("The top tier. To hold it: 30 counted loads and 90% on time.");
+    expect(top.top).toBe("You're in the top tier. To stay there, you need 30 counted loads and 90% on time.");
     expect(top.unlocks).toBeNull();
   }, 120_000);
 
@@ -248,7 +248,7 @@ describe("the tier-reached moments (UX next-screens §1.6)", () => {
     for (let i = 0; i < 3; i++) standingDelivered(w, c, fake(w, hub), true, false, 2_100);
     expect(momentPerk(w, c, hub, 5)).toBe(`Your ${m} invoices now pay in 15 days, not 30. On last month's loads that's 6,300 FD two weeks sooner.`);
     expect(momentPerk(w, c, hub, 7)).toBe(`${m} shippers will call you first, a round before the board. You hauled 3 of their loads to get here.`);
-    expect(momentPerk(w, c, hub, 9)).toBe(`${m} shippers will offer you their contracts first. 3 loads, 100% on time, brought you here.`);
+    expect(momentPerk(w, c, hub, 9)).toBe(`${m} shippers will offer you their contracts first. 3 loads, 100% on time, got you here.`);
     // No dock time by market in the engine, and no lane before it's offered: the perk alone, never an estimate.
     expect(momentPerk(w, c, hub, 3)).toBe(`Your trucks go to the front of the line at ${m} docks.`);
     expect(momentPerk(w, c, hub, 10)).toBe(`A lane of your own out of ${m}.`);
@@ -342,7 +342,7 @@ describe("the director's sprint §13 and §14 on the page", () => {
     deliver(w, c, hub, 6);
     const x = cardUx(w, c, hub)!;
     expect(x.notice).toBe(STANDING_UX.onNoticeLoads("6", 6, 7, reviewWhen(w).day, m));
-    expect(x.notice).toBe(`On notice: 6 counted loads against the 7 tier 6 needs. Still under at ${reviewWhen(w).day}'s review, and your ${m} standing drops to tier 5.`);
+    expect(x.notice).toBe(`On notice: you have 6 counted loads, and tier 6 needs 7. If you're still under at ${reviewWhen(w).day}'s review, your ${m} standing drops to tier 5.`);
     expect(x.noticeNeed).toBe(false); // 6 → 5 keeps every perk
     c.standing[hub]!.tier = 5;
     expect(cardUx(w, c, hub)!.noticeNeed).toBe(true); // 5 → 4 loses net-15
@@ -366,9 +366,9 @@ describe("the director's sprint §13 and §14 on the page", () => {
     row[12] = 3; // first calls taken
     const x = cardUx(w, c, hub)!;
     expect(x.calls).toBe(STANDING_UX.callsLine(3, 7, w.cfg.standing.windowDays, m));
-    expect(x.calls).toBe(`First calls: you took 3 of 7 in 180 days. ${m} shippers call first the carriers who take them.`);
+    expect(x.calls).toBe(`First calls: you took 3 of 7 in 180 days. The carriers who take calls from ${m} shippers get called first.`);
     expect(standingLines(w, c, hub)!.marks).toBeNull();
-    expect(STANDING.iuliiaMilestone(m, 7)).toBe(`${m} shippers call you first now, before the board and before the locals. Take the ones that pay: they call first the carriers who say yes.`);
+    expect(STANDING.iuliiaMilestone(m, 7)).toBe(`${m} shippers call you first now, before the board and before the locals. Take the ones that pay. The carriers who say yes get called first.`);
     expect(STANDING.firstCallDeclined(m)).not.toMatch(/counts against/);
     const src = readFileSync(join(__dirname, "..", "src", "ui", "Standing.tsx"), "utf8");
     const pass = src.slice(src.indexOf("export function passFirstCall"), src.indexOf("/** Opens a first call on the board's sheet"));
@@ -415,7 +415,7 @@ describe("0.25.3's client polish for standing (UX next-screens §1.3a, §13, §1
     expect(standingListed(w, c, cc)).toBe(true);
     c.standing = { [cc]: { ...c.standing![cc]!, lastLoadT: w.t - 10 * WEEK } };
     expect(standingScreen(w, c)).toMatchObject({ cards: [], markets: 1 });
-    expect(STANDING_UX.listEmpty(8)).toBe("No market yet where you hold a perk or have hauled in the last 8 weeks.");
+    expect(STANDING_UX.listEmpty(8)).toBe("There's no market yet where you have a perk or have hauled in the last 8 weeks.");
   }, 120_000);
 
   it("§1.3a: moments follow the list: a folded market's step is untold, but a step up to a perk and a lost milestone are told", async () => {
@@ -448,13 +448,13 @@ describe("0.25.3's client polish for standing (UX next-screens §1.3a, §13, §1
     const both = cardUx(w, c, hub)!;
     expect(both.notice).not.toBeNull();
     expect(both.decay).toBeNull();
-    expect(ladderFoot(w)).toContain(" one tier at most. A step down comes only after two reviews in a row under the floor; until then you're on notice. A load counts");
+    expect(ladderFoot(w)).toContain(" one tier at most. You drop a tier only after two reviews in a row under the floor. Until then, you're on notice. A load of 500 miles or more counts");
     const none = await started({ ...ON, standing: { ...ON.standing, noticeReviews: 0 } });
-    expect(ladderFoot(none.w)).not.toContain("A step down comes after");
+    expect(ladderFoot(none.w)).not.toContain("You drop a tier only after");
   }, 120_000);
 
   it("§14: Pass is a plain button with no Confirm, and the first call's foot says a pass costs nothing", () => {
-    expect(STANDING_UX.callFoot("18:00", "Dallas")).toBe("Passing costs nothing, and no answer by 18:00 is a pass. Dallas shippers call first the carriers who take their calls.");
+    expect(STANDING_UX.callFoot("18:00", "Dallas")).toBe("Passing costs nothing, and not answering by 18:00 counts as a pass. The carriers who take calls from Dallas shippers get called first.");
     const src = readFileSync(join(__dirname, "..", "src", "ui", "Standing.tsx"), "utf8");
     const cards = src.slice(src.indexOf("export function FirstCallCards"), src.indexOf("/** The load sheet's first-call line"));
     expect(cards).not.toContain("danger");

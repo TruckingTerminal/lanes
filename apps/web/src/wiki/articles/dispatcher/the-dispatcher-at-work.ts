@@ -26,8 +26,8 @@ export default (cfg: EconomyConfig) => {
 
   // The day's marks: a look every `step` hours, the rounds; the look before each round's bids falls on the round's minute.
   const marks: Mark[] = [];
-  for (let h = 0; h < 24; h += step) if (!rounds.includes(h)) marks.push({ at: h, label: "Look", tone: "plain" });
-  for (const h of rounds) marks.push({ at: h, label: first ? "Look, then the round" : "Round", tone: "accent" });
+  for (let h = 0; h < 24; h += step) if (!rounds.includes(h)) marks.push({ at: h, label: "Check", tone: "plain" });
+  for (const h of rounds) marks.push({ at: h, label: first ? "Check, then the round" : "Round", tone: "accent" });
 
   // The example: a truck free mid-morning; its next look and its round.
   const freeAt = rounds[0]! + step / 2 + 1;
@@ -45,56 +45,56 @@ export default (cfg: EconomyConfig) => {
     id: "the-dispatcher-at-work",
     section: "dispatcher",
     title: "The dispatcher at work",
-    summary: "What your dispatcher does hour by hour: its looks for Book now loads, its bids at each round, the round line under its name, the call slip that asks you, Julia's further orders and the log.",
+    summary: "What your dispatcher does hour by hour: when it checks for Book now loads, how it bids at each round, the round line under its name, the call slip that asks you to decide, the extra orders Julia offers, and the log.",
     level: "game",
     body: [
-      p(`You've set the limits (${link("the-owners-limits")}). Now the dispatcher works. This page follows it through a day: when it looks, what it does at a round, and the three places the game shows you what it did, the ${term("round-line", "round line")}, the ${term("call-slip", "call slip")} and the log.`),
+      p(`You've set the limits (${link("the-owners-limits")}). Now the dispatcher goes to work. This page follows it through a day: when it checks the board, what it does at a round, and the three places where the game shows you what it did. Those are the ${term("round-line", "round line")}, the ${term("call-slip", "call slip")} and the log.`),
       fromZero(
         [
-          p(`A real dispatcher's day is a loop. Check where each truck will be free. Scan the boards for loads near there. Work out what each pays against what it costs. Book the good ones, bid on the rest, and line up the next load before the current one delivers. Then do it again.`),
-          p(`The game's dispatcher runs the same loop on a fixed clock. It never gets tired and never skips a check, which is the point of it. It also never knows anything you didn't tell it.`),
+          p(`A real dispatcher's day is a loop. Check where each truck will be free. Scan the boards for loads near there. Work out what each one pays and what it costs. Book the good ones, bid on the rest, and line up the next load before the current one delivers. Then do it all again.`),
+          p(`The game's dispatcher runs the same loop on a fixed clock. It never gets tired and never skips a check, and that's the whole point of having one. It also never knows anything you didn't tell it.`),
         ],
         "What dispatching is",
       ),
 
       h2("A day on the clock", "a-day-on-the-clock"),
-      p(`Two things happen on the board each day: the ${term("dispatcher", "dispatcher")}'s looks and the board's rounds. A round is when sealed bids are opened and loads are awarded, at ${rounds.map((h) => clock(h)).join(" and ")}. A look is a quick check for loads to book outright at their Book now price.`),
-      timeline(marks, { from: 0, to: 24, unit: (h) => clock(h), caption: first ? `A look every ${hours(step)}; at each round the look runs first, then the bids.` : `A look every ${hours(step)} and the rounds.` }),
+      p(`Two things happen on the board each day: the ${term("dispatcher", "dispatcher")} does its checks, and the board runs its rounds. A round is when the sealed bids are opened and the loads are awarded, at ${rounds.map((h) => clock(h)).join(" and ")}. A check is a quick search for loads the dispatcher can book on the spot at their Book now price.`),
+      timeline(marks, { from: 0, to: 24, unit: (h) => clock(h), caption: first ? `The dispatcher checks every ${hours(step)}. At each round, the check comes first and then the bids.` : `The day's rounds, and the dispatcher's checks every ${hours(step)}.` }),
       first
-        ? p(`A look only books if you've ticked <b>Book at Book now when it pays your floor plus …</b>. Without it, the dispatcher only bids, at the rounds.${after ? ` With it, a look also runs just after each round, once the round's new loads are posted, for the trucks that won nothing.` : ""}`)
-        : p(`A look only books if you've ticked the order to book between rounds; without it, the dispatcher only bids at the rounds.`),
+        ? p(`The dispatcher only books at one of these checks if you've turned on <b>Book at Book now when it pays your floor plus …</b>. If you haven't, it only bids, and only at the rounds.${after ? ` If you have, it also checks right after each round, once the new loads are posted, for the trucks that didn't win anything.` : ""}`)
+        : p(`The dispatcher only books at one of these checks if you've turned on the order to book between rounds. If you haven't, it only bids at the rounds.`),
 
-      h2("At a look", "at-a-look"),
+      h2("At a check", "at-a-look"),
       steps([
-        `It takes each truck that is free, and each truck on a job with no next load booked yet, planning from where that job will leave it.`,
-        `It reads the loads in the truck's ${term("reach")} that are ready by the round's day${ahead > 0 ? `, and an idle truck's for the next ${ahead === 1 ? "day" : `${num(ahead)} days`} too` : ""}.`,
-        `It keeps those that pass your limits and whose Book now pays the floor plus the order's margin.`,
-        `It books the best of them for that truck. The best means the most profit, with a little extra weight for a load that ends where reloads are easy.`,
+        `It takes each truck that's free. It also takes each truck that's on a job with no next load booked yet, and plans from where that job will leave it.`,
+        `It reads the loads within the truck's ${term("reach")} that will be ready by the day of the round${ahead > 0 ? `. For an idle truck, it also reads the loads that will be ready in the next ${ahead === 1 ? "day" : `${num(ahead)} days`}` : ""}.`,
+        `It keeps the loads that pass your limits and whose Book now pays the floor plus the extra margin you set for booking.`,
+        `It books the best of those loads for the truck. The best one makes the most profit, with a little extra weight for a load that ends where the next load is easy to find.`,
       ]),
       lim.enabled && lim.fairTurn?.enabled
-        ? p(`When trucks of several people's companies want the same load, they take turns, longest wait first (${link("the-owners-limits", "the fair turn", "fair-turn")}).`)
+        ? p(`When trucks from several players' companies want the same load, they take turns, and the one that's waited longest goes first (${link("the-owners-limits", "the fair turn", "fair-turn")}).`)
         : "",
 
       h2("At a round", "at-a-round"),
-      p(`At each round, for every truck that is free or has no next load booked:`),
+      p(`At each round, this is what it does for every truck that's free or has no next load booked:`),
       steps([
-        `It skips a truck you hold with a bid of your own, a truck whose driver is home on days off, and any truck its team can't cover this round (below).`,
-        `It prices every load in reach by your bid rule (to start, <b>Bid at what loads usually clear near, plus …</b>), never under your floor, the card's break-even plus your margin${first ? `, and never under the load's Book now` : ""}.${cashFloor ? ` A truck you drive yourself that has had no load for ${hours(cfg.bookNow.desperation.idleHours)} moves to a floor on the load's cash cost (${link("the-owners-limits", "the cash floor", "cash-floor")}).` : ""}${bhOn ? ` With the ${link("the-owners-limits", "cheap way out", "cheap-way-out")} ticked, a truck with no load in hand and none booked ahead, and nothing in reach that pays its floor, may bid under it on a load toward a market where it waits less.` : ""} It drops a load whose price would be over its ${term("ceiling")}, and any load outside your limits.`,
-        `It ranks what's left by profit, plus what the destination's market is worth for the loads after it.`,
-        `It bids on the best, up to ${num(cfg.board.maxBidsPerTruckPerRound)} loads a truck.`,
-        bestWin ? `The board awards the bids. When a truck would win several, it gets the one its dispatcher ranked first.` : `The board awards the bids.`,
+        `It skips a truck if you have your own bid on it, if its driver is home on days off, or if your team can't get to it this round (see below).`,
+        `It prices every load within reach by your bid rule (to start, that's <b>Bid at what loads usually clear near, plus …</b>). It never goes under your floor, which is the card's break-even plus your margin${first ? `, and it never goes under the load's Book now` : ""}.${cashFloor ? ` If you drive the truck yourself and it's gone ${hours(cfg.bookNow.desperation.idleHours)} without a load, it moves to a floor on the load's cash cost (${link("the-owners-limits", "the cash floor", "cash-floor")}).` : ""}${bhOn ? ` If you've checked the ${link("the-owners-limits", "cheap way out", "cheap-way-out")}, a truck with no load, nothing booked ahead and nothing within reach that pays its floor can bid under that floor on a load to a market where it won't wait as long.` : ""} It drops any load whose price would come out over the load's ${term("ceiling")}, and any load outside your limits.`,
+        `It ranks what's left by profit, plus what the market at the other end is worth for the loads that come after.`,
+        `It bids on the best ones, up to ${num(cfg.board.maxBidsPerTruckPerRound)} loads per truck.`,
+        bestWin ? `The board awards the bids. If a truck would win several, it gets the one its dispatcher ranked first.` : `The board awards the bids.`,
         `Every bid, win and loss goes in the log, and the round line sums it up.`,
       ]),
       h3("A team that can't cover every truck", "coverage"),
-      p(`A dispatcher has a ${term("span")}: the trucks it can keep working. You are your own first dispatcher, with a span of ${num(ownerSpan)}. When a company runs more trucks than its whole team's span, the team can't get to all of them: at each round and each look, each truck is passed over by chance in the same share as the trucks left uncovered. A passed-over truck gets nothing that round, and the log says "Your dispatch team didn't get to it".`),
+      p(`A dispatcher has a ${term("span")}, which is how many trucks it can keep working. You're your own first dispatcher, with a span of ${num(ownerSpan)}. If your company runs more trucks than your whole team's span, the team can't get to all of them. At each round and each check, some trucks get passed over by chance, and the odds match the share of your fleet the team can't cover. A truck that's passed over doesn't get anything that round, and the log says "Your dispatch team didn't get to it".`),
       example({
         title: "One truck too many",
         lines: [
-          { say: "Your span, with no dispatcher hired", fig: num(ownerSpan) },
+          { say: "Your span, if you haven't hired a dispatcher", fig: num(ownerSpan) },
           { say: "Trucks running", fig: num(fleet) },
-          { say: "Share of rounds each truck is passed over, on average", fig: pct(passed) },
+          { say: "Share of rounds when each truck gets passed over, on average", fig: pct(passed) },
         ],
-        note: `Hire a dispatcher and the team's span grows (${link("dispatchers")}). Or work the extra truck by hand: your own bids and bookings are never skipped.`,
+        note: `If you hire a dispatcher, your team's span grows (${link("dispatchers")}). Or you can work the extra truck by hand, because your own bids and bookings never get skipped.`,
       }),
 
       h2("A truck's morning", "a-trucks-morning"),
@@ -102,53 +102,53 @@ export default (cfg: EconomyConfig) => {
         title: `Free at ${clock(freeAt)}`,
         lines: [
           { say: "The truck delivers and is free", fig: clock(freeAt) },
-          { say: "The dispatcher's next look", fig: clock(nextLook) },
-          ...(looksBefore.length > 1 ? [{ say: "Further looks before the round", fig: looksBefore.slice(1).map((h) => clock(h)).join(", ") }] : []),
-          { say: first ? "The round: a look first, then the bids" : "The round", fig: clock(nextRound % 24) },
-          ...(after ? [{ say: "If it won nothing, one more look once the round's new loads are posted", fig: "just after" }] : []),
+          { say: "The dispatcher's next check", fig: clock(nextLook) },
+          ...(looksBefore.length > 1 ? [{ say: "More checks before the round", fig: looksBefore.slice(1).map((h) => clock(h)).join(", ") }] : []),
+          { say: first ? "The round, with a check first and then the bids" : "The round", fig: clock(nextRound % 24) },
+          ...(after ? [{ say: "If the truck didn't win anything, one more check once the new loads are posted", fig: "just after" }] : []),
         ],
-        note: first ? `At any of these looks it may book a load whose Book now pays your floor plus the order's margin, and then the truck is done for now. If nothing pays, the round decides.` : `At the round it bids; the round decides.`,
+        note: first ? `At any of these checks, the dispatcher can book a load whose Book now pays your floor plus your extra margin, and then the truck is set for now. If nothing pays enough, it comes down to the round.` : `The dispatcher bids at the round, and it all comes down to that.`,
       }),
 
       h2("The round line", "the-round-line"),
-      p(`Under the dispatcher's name on the Truck tab sits one line. In the window after a round it bid in, that line is the round: the hour and what happened.`),
+      p(`On the Truck tab, there's one line under the dispatcher's name. For a while after a round the dispatcher bid in, that line tells you about the round: what time it was and what happened.`),
       list([
         `<b>Won them all</b>: "${clock(rounds[0]!)} round: won 2 of 2."`,
         `<b>Won one</b>: the lane, the rate and the profit.`,
-        `<b>Lost one</b>: who took the load that mattered most, at their rate, and what your dispatcher bid.`,
-        `<b>Nobody took it</b>: a load no carrier won at that round.`,
+        `<b>Lost one</b>: who took the load that mattered most, the rate they took it at, and what your dispatcher bid.`,
+        `<b>Nobody took it</b>: a load that no carrier won at that round.`,
       ]),
-      p(`Outside that window the line says when the dispatcher next bids, then its newest log entry. A carrier that keeps taking loads you bid on gets a line of its own under the round, and the same note on Ranks.${humansOnly ? ` In a world of people's companies those carriers are other players${cfg.population.humansOnly.standIns > 0 ? `, or in a test world the stand-ins` : ""}.` : ""}`),
+      p(`The rest of the time, the line says when the dispatcher will bid next, followed by its newest log entry. If one carrier keeps taking loads you bid on, you'll see a line about it under the round, and the same note on Ranks.${humansOnly ? ` In a world of players' companies, those carriers are other players${cfg.population.humansOnly.standIns > 0 ? ` (or the stand-ins, in a test world)` : ""}.` : ""}`),
 
       h2("Your call", "your-call"),
-      p(`Once in a round window the game may put one decision to you on the Truck tab, the call slip, headed <b>Your call</b>. It shows two roads side by side: <b>Your dispatcher</b>, what it will do, and <b>Or you</b>, one other choice, each with its figure. A call comes only when enough money is at stake.`),
-      p(`The dispatcher's road is one of three things: it books a load at a look, it bids on a load at the round, or it books nothing because no load in its limits pays. Your road is the first that fits of these:`),
+      p(`Once per round, the game may put one decision in front of you on the Truck tab. It's called the call slip, and it's headed <b>Your call</b>. It shows two choices side by side. <b>Your dispatcher</b> is what the dispatcher will do, and <b>Or you</b> is one other thing you could do. Each one shows a figure. You only get a call when there's enough money at stake.`),
+      p(`The dispatcher's side is one of three things. It books a load at a check, it bids on a load at the round, or it doesn't book anything because no load inside its limits pays enough. Your side is the first one of these that fits:`),
       list([
-        `a Book now load just past one of your limits (the region, the reach or the floor) that pays clearly more;`,
-        `a load that ends where trucks find loads more easily, when the dispatcher's ends somewhere quiet;`,
-        `the same load as the dispatcher's bid, booked now at Book now, when the bid's odds look thin;`,
-        `a bid by hand, when the dispatcher would place nothing.`,
+        `a Book now load that's just past one of your limits (the region, the reach or the floor) and clearly pays more;`,
+        `a load that ends where it's easier to find the next one, when the dispatcher's load ends somewhere quiet;`,
+        `the same load the dispatcher is going to bid on, booked now at Book now, when the bid doesn't have great odds;`,
+        `a bid you place by hand, when the dispatcher wouldn't place any.`,
       ]),
-      p(`It never offers a road that loses money. The buttons are <b>Book it</b>, <b>Open the bid</b>, or <b>Leave it to the dispatcher</b>. A second kind of call is the run home: a tired driver, or days off you ordered, with <b>Send home</b> as your road (${link("home-time-rules")}).`),
-      p(`Answer and the slip folds to one line. Leave it twice in a row and the calls back off to one a game day. They aren't a test; they're a shortcut to the one decision that round most worth your eyes.`),
-      julia(`I put the call there because it's the decision I'd want to make myself. If you leave it, I'm not offended. Twice, and I take the hint.`),
+      p(`It never offers you a choice that loses money. The buttons are <b>Book it</b>, <b>Open the bid</b> and <b>Leave it to the dispatcher</b>. There's also a second kind of call, about the run home. You get it when a driver is tired or you've ordered days off, and your side is <b>Send home</b> (${link("home-time-rules")}).`),
+      p(`Once you answer, the slip shrinks to one line. If you leave it to the dispatcher twice in a row, the calls drop to one per game day. They aren't a test. They're a shortcut to the one decision that's most worth looking at that round.`),
+      julia(`I put the call there because it's the decision I'd want to make myself. If you leave it, I'm not offended. If you leave it twice, I can take a hint.`),
 
       h2("Further orders Julia offers", "further-orders"),
-      p(`The dispatcher starts with bidding only. Three more orders are offered once each, by Julia, at the moment they'd have helped:`),
+      p(`When you start, the dispatcher only bids. Julia offers you three more orders, once each, at a moment when that order would have helped:`),
       list([
-        `<b>Move idle trucks</b>, after your trucks have twice stood where nothing pays. Each move runs empty, and its costs come out of cash.`,
-        `<b>Take contracts</b>, when a shipper first offers you one (${link("contracts-or-spot")}).`,
-        `<b>Book between rounds</b>, after a load you bid on went to someone who booked it before the round.`,
+        `<b>Move idle trucks</b> comes up after your trucks have been stuck twice where nothing pays. Each move runs empty, and what it costs comes out of your cash.`,
+        `<b>Contracts</b> comes up when a shipper offers you one for the first time (${link("contracts-or-spot")}).`,
+        `<b>Book between rounds</b> comes up after you bid on a load and somebody else books it before the round.`,
       ]),
-      p(`<b>Turn it on</b> adds the order; <b>Not now</b> leaves it. Either way, it's on the dispatcher card to change later.`),
+      p(`<b>Turn it on</b> adds the order, and <b>Not now</b> leaves it off. Either way, you can change it later on the dispatcher card.`),
 
       h2("The log", "the-log"),
-      p(`<b>What the dispatcher did</b> on the dispatcher card lists its five newest entries; <b>Earlier</b> opens the ten before. Each says what it did for which truck, at what rate, against which floor. The entries that say why nothing happened are the useful ones:`),
+      p(`<b>What the dispatcher did</b> on the dispatcher card lists its five newest entries, and <b>Earlier</b> opens the ten before that. Each entry tells you what the dispatcher did for which truck, at what rate, and what the floor was. The entries that tell you why nothing happened are the useful ones:`),
       list([
-        `<b>Under the floor</b>: loads were in reach, but none paid the floor. The entry names the closest: "Closest to your floor: …".`,
+        `<b>Under the floor</b>: there were loads within reach, but none of them paid the floor. The entry names the closest one: "Closest to your floor: …".`,
         `<b>Outside the region</b>: "The loads in reach end outside your home region."`,
-        `<b>Over the ceiling</b>: your bid orders would ask more than the posters will pay.`,
-        `<b>Home</b>: the driver is home on days off, or due home and nothing went that way.`,
+        `<b>Over the ceiling</b>: by your bid rule, the dispatcher would have asked for more than the shippers and brokers will pay.`,
+        `<b>Home</b>: the driver is home on days off, or is due home and nothing was going that way.`,
         `<b>Not covered</b>: "Your dispatch team didn't get to it." The team couldn't cover this truck this round.`,
         `<b>Nothing in reach</b>: "No load it can haul within … mi empty."`,
       ]),
@@ -159,27 +159,27 @@ export default (cfg: EconomyConfig) => {
           { label: "Pays the floor?", sub: "else: Under the floor", via: "yes" },
           { label: "Bid or book", tone: "good", via: "yes" },
         ],
-        { caption: "Where a load drops out is the reason the log gives." },
+        { caption: "The log gives you the reason where the load dropped out." },
       ),
 
       inLanes({ screen: "Truck tab and the dispatcher card", control: "the line under the dispatcher's name, Your call, Next load, What the dispatcher did" }, [
-        p(`The round line sits under the dispatcher's name. The call slip, when there is one, sits on the Truck tab with a dot on the tab. The truck card's <b>Next load</b> shows the load the dispatcher would bid on or book, and why: <b>Most profit a day</b>, <b>Best with the reload</b>, <b>Toward home</b> or <b>Another good day's profit</b>. The log is <b>What the dispatcher did</b>.`),
+        p(`The round line is under the dispatcher's name. When there's a call slip, it's on the Truck tab, and the tab shows a dot. On the truck card, <b>Next load</b> shows the load the dispatcher would bid on or book, and why: <b>Most profit per day</b>, <b>Best with the reload</b>, <b>Toward home</b> or <b>Another good day's profit</b>. The log is <b>What the dispatcher did</b>.`),
       ]),
       h2("What it means for your decisions"),
       list([
-        `<b>Check after a round, not during.</b> The round line tells you in one sentence whether anything needs you.`,
-        `<b>Read the "why nothing" entries.</b> They tell you which limit is doing the work, and whether to move it.`,
-        `<b>Use the call slip as your to-do list.</b> It is the one choice that round worth your time.`,
-        `<b>Mind the span.</b> One truck past your team's span is a truck that misses rounds.`,
+        `<b>Check in after a round, not during it.</b> The round line tells you in one sentence whether anything needs you.`,
+        `<b>Read the entries that say why nothing happened.</b> They tell you which limit is holding the truck back and whether you should change it.`,
+        `<b>Use the call slip as your to-do list.</b> It's the one choice that's worth your time that round.`,
+        `<b>Watch your span.</b> If you run even one truck more than your team can cover, trucks start missing rounds.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Reading a lost bid as a broken dispatcher. It kept to your floor; somebody bid lower, or had a better record or a nearer truck (${link("price-a-bid")}).`,
-        `Expecting bookings between rounds without the order ticked.`,
+        `Thinking the dispatcher is broken because it lost a bid. It stuck to your floor. Somebody else bid lower, had a better record or had a truck closer by (${link("price-a-bid")}).`,
+        `Expecting it to book loads between rounds when you haven't checked that box.`,
         `Ignoring "Your dispatch team didn't get to it" in the log. It means you need a bigger team or a smaller fleet.`,
       ]),
       h2("Read next"),
-      p(`${link("the-owners-limits")} for the rules it keeps; ${link("home-time-rules")} for the way home; ${link("out-dispatch-your-dispatcher")} for when your own hand does better; ${link("dispatchers")} for hiring help.`),
+      p(`${link("the-owners-limits")} covers the rules the dispatcher follows. ${link("home-time-rules")} covers the way home. ${link("out-dispatch-your-dispatcher")} covers when you'll do better by hand. ${link("dispatchers")} covers hiring help.`),
     ],
   });
 };

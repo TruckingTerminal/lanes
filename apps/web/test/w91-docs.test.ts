@@ -75,7 +75,7 @@ describe("the population dial", () => {
     const live = articleText(LIVE, "booms-and-busts");
     expect(live).toContain("is switched off in this world");
     expect(live).not.toContain("can wind down in a long glut");
-    expect(live).toContain("keep their own books, as you do; no dial retires them.");
+    expect(live).toContain("keep their own books, just like you do, and no dial retires them.");
     expect(live).toContain("What moves instead is the freight");
     expect(summary(GAME_RUN, "booms-and-busts")).toContain("the dial that keeps trucks and freight in proportion");
     const run = articleText(GAME_RUN, "booms-and-busts");
@@ -95,19 +95,19 @@ describe("who pays, and whose price walks", () => {
   it("How carriers get paid names the game's shippers and the players' brokerages with the live config", () => {
     const live = articleText(LIVE, "how-carriers-get-paid");
     expect(live).not.toContain("computer-run shippers and brokers");
-    expect(live).toContain("the game's shippers pay it on its day without fail. Every broker here is a player's brokerage, which pays from its own cash, then its bond.");
+    expect(live).toContain("the game's shippers always pay it on the day it's due. Every broker here is a brokerage run by a player. It pays from its own cash first, then from its bond.");
     expect(live).toContain("Simplified: the game's shippers pay in full on the due day, and nobody disputes an invoice.");
     const run = articleText(GAME_RUN, "how-carriers-get-paid");
     expect(run).toContain("computer-run shippers and brokers");
-    expect(run).toContain(" pay it on its day without fail.");
-    expect(run).not.toContain("Every broker here is a player's brokerage");
+    expect(run).toContain(" always pay it on the day it's due.");
+    expect(run).not.toContain("Every broker here is a brokerage run by a player");
   });
 
   it("Book now says only the game's own shippers walk with the live config", () => {
     const live = articleText(LIVE, "book-now");
-    expect(live).toContain("One limit on the climb: a load a player or a player's brokerage posts keeps the price its owner set. Every broker here is a player's, so only the game's own shippers walk.");
+    expect(live).toContain("There's one limit on the climb. A load posted by a player or a player's brokerage keeps the price its owner set. Every broker here is a player's, so only the game's own shippers raise their prices.");
     expect(live).not.toContain("computer-run posters");
-    expect(articleText(GAME_RUN, "book-now")).toContain("only computer-run posters walk.");
+    expect(articleText(GAME_RUN, "book-now")).toContain("Only computer-run posters raise theirs.");
   });
 });
 
@@ -131,7 +131,7 @@ describe("the map that opens city by city", () => {
     const home = articleText(LIVE, "home-hub");
     expect(home).toContain("Only a starter city the map has opened can be home.");
     expect(home).toContain("and the cities not open yet last");
-    expect(articleText(GAME_RUN, "home-hub")).toContain("Only starter cities can be home;");
+    expect(articleText(GAME_RUN, "home-hub")).toContain("Only starter cities can be home.");
     expect(articleText(LIVE, "first-week")).toContain("One of the starter cities the map has opened.");
     const starters = hubs.filter((h) => h.isStarter);
     // The opening cities in the config's order, as the wiki names them; the busiest by the engine's own freight over a year.
@@ -153,7 +153,7 @@ describe("the map that opens city by city", () => {
     expect(SCREEN_NOTES["hub.all"].first).toContain("Stay with the starter cities open today.");
     expect(SCREEN_NOTES["hub.all"].what).toContain("my starter cities open today first");
     expect(HELP_WORLD["hub.all"]).toContain("the starter cities open today first");
-    expect(FIRST_ENTRY.home).toContain("any starter city open today; any open city shows its freight.");
+    expect(FIRST_ENTRY.home).toContain("any starter city that's open today, and every open city shows you its freight.");
   });
 
   it("the two articles are filed with today's rules, not under Later, and the coverage names them", () => {
@@ -173,48 +173,48 @@ describe("the dispatcher's floor", () => {
   it("the wiki says the cash floor and the cheap way out with the live config, and as before with GAME_RUN", () => {
     const at = articleText(LIVE, "the-dispatcher-at-work");
     expect(at).toContain("moves to a floor on the load's cash cost");
-    expect(at).toContain("a truck with no load in hand and none booked ahead, and nothing in reach that pays its floor, may bid under it on a load toward a market where it waits less");
+    expect(at).toContain("a truck with no load, nothing booked ahead and nothing within reach that pays its floor can bid under that floor on a load to a market where it won't wait as long");
     const atRun = articleText(GAME_RUN, "the-dispatcher-at-work");
     expect(atRun).not.toContain("cash cost");
-    expect(atRun).not.toContain("may bid under it");
-    expect(articleText(LIVE, "price-a-bid")).toContain("Your dispatcher never goes under it, except by the cheap way out, if you tick it");
-    expect(articleText(LIVE, "price-a-bid")).toContain("the same figured on the load's cash cost, where that's lower");
-    expect(articleText(GAME_RUN, "price-a-bid")).toContain("Your dispatcher never goes under it");
+    expect(atRun).not.toContain("can bid under that floor");
+    expect(articleText(LIVE, "price-a-bid")).toContain("Your dispatcher never goes below your floor, except by the cheap way out, if you turn it on");
+    expect(articleText(LIVE, "price-a-bid")).toContain("the same margin is figured on the load's cash cost instead, when that's lower");
+    expect(articleText(GAME_RUN, "price-a-bid")).toContain("Your dispatcher never goes below your floor");
     expect(articleText(GAME_RUN, "price-a-bid")).not.toContain("except by the cheap way out");
     const out = articleText(LIVE, "out-dispatch-your-dispatcher");
-    expect(out).toContain("passed over, unless you've ticked the cheap way out, the truck is free (no load in hand and none booked ahead), nothing in reach pays the floor and the load ends where the truck should wait less for the next one.");
-    expect(out).toContain("never under your floor (bar the cheap way out, if you tick it)");
+    expect(out).toContain("If you've checked the cheap way out box, the dispatcher can take a load like that when the truck is free (no load in hand and none booked ahead), nothing in reach pays the floor, and the load ends where the truck shouldn't have to wait as long for the next one.");
+    expect(out).toContain("It never bids under your floor (except on the cheap way out, if you check that box)");
     expect(out).toContain("on the load's cash cost");
-    expect(articleText(GAME_RUN, "out-dispatch-your-dispatcher")).not.toContain("cheap way out, if you tick it");
+    expect(articleText(GAME_RUN, "out-dispatch-your-dispatcher")).not.toContain("cheap way out, if you check that box");
     expect(articleText(LIVE, "you-vs-your-dispatcher")).toContain("it prices from the load's cash cost instead");
     expect(articleText(GAME_RUN, "you-vs-your-dispatcher")).not.toContain("cash cost");
-    expect(articleText(LIVE, "the-owners-limits")).toContain("The cheap way out, if you tick it, is the one way under the floor");
-    expect(articleText(LIVE, "standing-orders")).toContain("It never bids under your floor (bar the cheap way out, below);");
+    expect(articleText(LIVE, "the-owners-limits")).toContain("The cheap way out, if you check its box, is the only way under the floor");
+    expect(articleText(LIVE, "standing-orders")).toContain("It never bids under your floor (except by the cheap way out, below).");
   });
 
   it("the help topic never tells a player never to go under break-even; diesel follows the page's dial, not real prices", () => {
     const steps = (cfg: EconomyConfig) => helpTopics(cfg).flatMap((t) => t.steps.map((s) => s.text));
     for (const cfg of [LIVE, GAME_RUN]) {
-      expect(steps(cfg)).toContain("Break-even is the rate a mile that just covers the trip. Under it, the load loses money on paper.");
+      expect(steps(cfg)).toContain("Break-even is the rate per mile that covers the trip and nothing more. Below it, you lose money on paper.");
       expect(steps(cfg).join(" ")).not.toContain(["Never go", "under it"].join(" "));
       expect(steps(cfg).join(" ")).not.toContain("real prices");
-      expect(steps(cfg)).toContain(`Diesel's price moves slowly here: at most ${Math.round(cfg.stabilizers.rackStepPerMonth * 100)}% a month. Each load's surcharge passes most of a rise on.`);
+      expect(steps(cfg)).toContain(`The price of diesel moves slowly here, ${Math.round(cfg.stabilizers.rackStepPerMonth * 100)}% a month at most. Each load's fuel surcharge covers most of a rise.`);
     }
   });
 
   it("the School's lessons say the cash floor with the live config, and as before with GAME_RUN", () => {
     const say = (id: string, cfg: EconomyConfig) => lessonText(lessonById(id)!, ctx(cfg));
     expect(say("when-a-truck-sits", LIVE)).toContain("down to break-even, or a load's cash cost for a truck you drive.");
-    expect(say("when-a-truck-sits", GAME_RUN)).toContain("the less it asks, down to break-even");
+    expect(say("when-a-truck-sits", GAME_RUN)).toContain("the less it asks for, down to break-even");
     expect(say("when-a-truck-sits", GAME_RUN)).not.toContain("cash cost");
     expect(say("book-between-rounds", LIVE)).toContain(`to break-even after ${LIVE.bookNow.desperation.idleHours} hours, or a load's cash cost for a truck you drive.`);
     expect(say("book-between-rounds", GAME_RUN)).toContain(`to break-even after ${GAME_RUN.bookNow.desperation.idleHours} hours. So`);
-    expect(say("beat-it", LIVE)).toContain(`Its sums are exact: the card's break-even, or the cash cost once a truck you drive has sat ${LIVE.bookNow.desperation.idleHours} hours.`);
-    expect(say("beat-it", GAME_RUN)).toContain("Its sums are exact: it prices on the load card's own break-even.");
-    expect(say("floor-and-bid", LIVE)).toContain("Your dispatcher takes no load under it, unless you allow the cheap way out.");
-    expect(say("floor-and-bid", GAME_RUN)).not.toContain("takes no load under it, unless");
+    expect(say("beat-it", LIVE)).toContain(`Its math is exact: the card's break-even, or the cash cost once a truck you drive has sat for ${LIVE.bookNow.desperation.idleHours} hours.`);
+    expect(say("beat-it", GAME_RUN)).toContain("Its math is exact. It prices on the load card's own break-even.");
+    expect(say("floor-and-bid", LIVE)).toContain("Your dispatcher won't take a load under it unless you allow the cheap way out.");
+    expect(say("floor-and-bid", GAME_RUN)).not.toContain("won't take a load under it unless");
     expect(say("floor-and-bid", LIVE)).toContain("It stops at break-even, or a load's cash cost for a truck you drive, unless you allow the cheap way out.");
-    expect(say("the-way-out", LIVE)).toContain(`One more rule here: a truck you drive yourself, after ${LIVE.bookNow.desperation.idleHours} hours with no load, is priced on the load's cash cost`);
+    expect(say("the-way-out", LIVE)).toContain(`There's one more rule. If a truck you drive yourself has had no load for ${LIVE.bookNow.desperation.idleHours} hours, your dispatcher only looks at a load's cash cost`);
   });
 });
 
@@ -230,32 +230,32 @@ describe("docs batch W91b: the tail", () => {
   it("the desk's floor line says the cash floor in the basis line's words where it is on, and as before where it is off", () => {
     const k = LIVE.bookNow.desperation;
     const live = floorRelaxesLimitsLine(LIVE);
-    expect(live).toContain(`A truck you drive yourself goes further: after ${k.idleHours} hours with no load it takes any load that adds cash, with fuel, tolls and wear covered and your own pay left out. Otherwise it never goes under break-even unless you tick Cheap way out.`);
-    expect(HAUL.basisSat(null, "1 day")).toContain("takes any load that adds cash: fuel, tolls and wear covered, your own pay left out.");
+    expect(live).toContain(`A truck you drive yourself goes further: after ${k.idleHours} hours with no load, it takes any load that adds cash. That means fuel, tolls and wear are covered, and your own pay isn't counted. Otherwise, it never goes under break-even unless you turn on Cheap way out.`);
+    expect(HAUL.basisSat(null, "1 day")).toContain("takes any load that adds cash. The load has to cover fuel, tolls and wear, but not your own pay.");
     const run = floorRelaxesLimitsLine(GAME_RUN);
     expect(run).not.toContain("adds cash");
-    expect(run.endsWith(["At home it eases only halfway.", "It never goes under break-even unless you tick Cheap way out."].join(" "))).toBe(true);
+    expect(run.endsWith(["At home, it only eases halfway.", "It never goes under break-even unless you turn on Cheap way out."].join(" "))).toBe(true);
     expect(run).toBe(PENDING.floorRelaxesLimits(k.idleHours, k.awayAfterDays, k.awayAfterDays + k.awayDays));
   });
 
   it("the lessons and the wiki say the cheap way out where the backhaul rule is on, and as before where it is off", () => {
     const say = (id: string, cfg: EconomyConfig) => lessonText(lessonById(id)!, ctx(cfg));
-    expect(say("beat-it", LIVE)).toContain("Under your floor it goes only by the cheap way out, if you allow it. Those you can take by hand.");
-    expect(say("beat-it", LIVE)).not.toContain("or a little under your floor,");
-    expect(say("beat-it", GAME_RUN)).toContain("or a little under your floor, it passes over even when it leaves the truck exactly where you want it.");
-    expect(say("floor-and-bid", LIVE)).toContain("and it still bids under the floor only by the cheap way out. The floor is what's holding the trucks.");
+    expect(say("beat-it", LIVE)).toContain("It goes under your floor only by the cheap way out, if you allow it. You can take those by hand.");
+    expect(say("beat-it", LIVE)).not.toContain("or a little under your floor");
+    expect(say("beat-it", GAME_RUN)).toContain("or a little under your floor, even when that load leaves the truck exactly where you want it.");
+    expect(say("floor-and-bid", LIVE)).toContain("The dispatcher still goes under the floor only by the cheap way out. The floor is what's holding your trucks back.");
     const runReply = say("floor-and-bid", GAME_RUN);
-    expect(runReply).toContain(`it still ${"never bids under the floor"}. The floor is what's holding the trucks.`);
+    expect(runReply).toContain(`The dispatcher still ${"never bids under the floor"}. The floor is what's holding your trucks back.`);
     expect(runReply).not.toContain("only by the cheap way out");
-    expect(articleText(LIVE, "you-vs-your-dispatcher")).toContain("never books a load under your floor in a moment of hope; the one way under it is the cheap way out, and only if you tick it.");
-    expect(articleText(GAME_RUN, "you-vs-your-dispatcher")).toContain(`never books a load under your floor in a moment of hope${"."}`);
+    expect(articleText(LIVE, "you-vs-your-dispatcher")).toContain("never books a load below your floor just because it's feeling hopeful. The one exception is the cheap way out, and only if you check its box.");
+    expect(articleText(GAME_RUN, "you-vs-your-dispatcher")).toContain(`never books a load below your floor just because it's feeling hopeful${"."}`);
   });
 
   it("Book now's Julia line names the shippers where every broker is a player's, the brokers where the game runs them", () => {
     expect(articleText(LIVE, "book-now")).toContain("Shippers fish, the way brokers always have. They open low where they can and pay up when nobody bites. Nothing personal; I fished too, in my day.");
     expect(articleText(LIVE, "book-now")).not.toContain("Brokers fish");
-    expect(articleText(LIVE, "book-now")).toContain("The game's shippers fish: they open low where they can and pay up");
-    expect(articleText(GAME_RUN, "book-now")).toContain("Brokers fish: they open low where they can and pay up");
+    expect(articleText(LIVE, "book-now")).toContain("The game's shippers are fishing for a deal: they open low where they can, then pay up");
+    expect(articleText(GAME_RUN, "book-now")).toContain("Brokers are fishing for a deal: they open low where they can, then pay up");
     expect(articleText(GAME_RUN, "book-now")).toContain("Brokers fish. They open low where they can and pay up when nobody bites.");
   });
 });

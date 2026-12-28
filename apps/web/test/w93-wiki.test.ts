@@ -148,13 +148,13 @@ describe("W93: the weekly fee and the authority fee", () => {
   it("the bill, its week, its trucks and its price are the config's", () => {
     const t = text(LIVE, FEE);
     const price = LIVE.token.catalogue.usdWindow.referencePriceUsd;
-    expect(t).toContain(`The bill is ${usd(K.weekUsd)} (${n0(K.weekUsd / price)} FD) a week. That covers up to ${K.includedTrucks} trucks. Each truck beyond them adds ${usd(K.extraTruckUsd)} (${n0(K.extraTruckUsd / price)} FD).`);
-    expect(t).toContain(`The week is ${K.weekDays} days of game time. In the shared world that's ${(K.weekDays * LIVE.time.realHoursPerGameDayLive) / 24} days of real time`);
+    expect(t).toContain(`The bill is ${usd(K.weekUsd)} (${n0(K.weekUsd / price)} FD) a week, and that covers up to ${K.includedTrucks} trucks. Each truck beyond that adds ${usd(K.extraTruckUsd)} (${n0(K.extraTruckUsd / price)} FD).`);
+    expect(t).toContain(`A week is ${K.weekDays} days of game time. In the shared world, that's ${(K.weekDays * LIVE.time.realHoursPerGameDayLive) / 24} days of real time`);
     expect(t).toContain(`the game counts one FD at ${feePriceSaid(LIVE)} for a fee`);
-    expect(t).toContain(`${K.burnShare * 100}% is burned`);
+    expect(t).toContain(`${K.burnShare * 100}% of it is burned`);
     expect(t).toContain(FEES.cashSwitch);
-    expect(t).toContain(`with no yard you may run ${LIVE.token.catalogue.trucksWithoutYard} trucks`);
-    expect(t).toContain(`Filing costs ${usd(K.authorityUsd)} (${n0(K.authorityUsd / price)} FD) on your company's first day. It grows ${K.interestPctMonth}% a real month (${K.monthDays} days of game time)`);
+    expect(t).toContain(`you can only run ${LIVE.token.catalogue.trucksWithoutYard} trucks without a yard`);
+    expect(t).toContain(`Filing costs ${usd(K.authorityUsd)} (${n0(K.authorityUsd / price)} FD) on your company's first day. It goes up ${K.interestPctMonth}% a real month (${K.monthDays} days of game time)`);
     expect(t).toContain(`${usd(K.authorityUsd * (1 + K.interestPctMonth / 100))}`);
     expect(t).toContain(`the end of the world's year ${LIVE.token.betaYears}`);
   });
@@ -241,7 +241,7 @@ describe("W93: paying ahead", () => {
     const t = text(LIVE, AHEAD);
     const pre = K.prepay;
     expect(t).toContain(`in whole weeks, up to ${pre.maxWeeks} of them`);
-    expect(t).toContain(`Pay for ${pre.discountFromWeeks} weeks or more in one press and ${pre.discountPct}% comes off the lot.`);
+    expect(t).toContain(`If you pay for ${pre.discountFromWeeks} weeks or more at once, ${pre.discountPct}% comes off the total.`);
     const q = aheadPrice(LIVE, K.includedTrucks, pre.discountFromWeeks);
     expect(q.usd).toBeCloseTo(pre.discountFromWeeks * K.weekUsd * (1 - pre.discountPct / 100), 2);
     expect(t).toContain(`Paid today: ${n0(q.fd)} FD, for ${usd(q.faceUsd)} of credit`);
@@ -274,24 +274,24 @@ describe("W93: when a fee goes unpaid", () => {
   it("the closing's figures and the way back's are the config's", () => {
     const t = text(LIVE, UNPAID);
     const ins = LIVE.insolvency;
-    expect(t).toContain(`at ${pct(ins.fireSaleStartPctOfValue)} of what it's worth, down ${Math.round(ins.fireSaleStepPctOfValue * 100)} points a week, never below ${pct(ins.fireSaleFloorPctOfValue)}`);
+    expect(t).toContain(`at ${pct(ins.fireSaleStartPctOfValue)} of what it's worth, and the price drops ${Math.round(ins.fireSaleStepPctOfValue * 100)} points a week, but never below ${pct(ins.fireSaleFloorPctOfValue)}`);
     expect(t).toContain(`about ${n0(weeklyMinimumRentFd(LIVE, { tier: "workhorse", trailer: "van", lease: "npc" }))} FD on a basic truck`);
-    expect(t).toContain(`${pct(K.forfeitBurnShare)} is burned, and ${pct(1 - K.forfeitBurnShare)} goes to the haulers' pot`);
-    expect(t).toContain(`kept for its way back for ${K.shutAuctionGraceDays} days`);
+    expect(t).toContain(`${pct(K.forfeitBurnShare)} is burned and ${pct(1 - K.forfeitBurnShare)} goes to the haulers' pot`);
+    expect(t).toContain(`it's kept for the company's way back. It stays there for ${K.shutAuctionGraceDays} days`);
     const close = K.liquidateAfterWeeks * K.weekDays;
     const back = close + comebackWait(LIVE);
     const owed: [number, number][] = [[K.weekUsd, K.weekDays], [K.weekUsd, close]];
     const g = 1 + K.interestPctMonth / 100;
     expect(comebackUsd(LIVE, owed, back)).toBeCloseTo(owed.reduce((x, [u, d]) => x + u * g ** ((back - d) / K.monthDays), 0), 2);
-    expect(t).toContain(`${comebackWait(LIVE)} days after the company closed, at the soonest`);
-    expect(t).toContain(`The way back on day ${back}, the first it can open`);
+    expect(t).toContain(`${comebackWait(LIVE)} days after the company closed, at the earliest`);
+    expect(t).toContain(`The way back on day ${back}, the earliest it can open`);
     expect(t).toContain(usd(comebackUsd(LIVE, owed, back)));
     expect(t).toContain(`Its old safety record counts for ${LIVE.reputation.threeParts.refileLookbackDays} days more`);
     // The logbook pays an airdrop at once, spend-only: nothing of it is left to claim, and a closing burns what is unspent.
     expect([LIVE.token.airdrop.logbook.enabled, LIVE.token.airdrop.logbook.paidLocked]).toEqual([true, true]);
-    expect(t).toContain("What it still holds of an airdrop's spend-only FD Burned.");
+    expect(t).toContain("Any FD left from an airdrop that it could spend but not sell It's burned.");
     expect(t).not.toContain("The rest of an airdrop");
-    expect(t).toContain(`some won't load an authority under ${LIVE.fraud.vetting.standard.minAuthorityDays} days old`);
+    expect(t).toContain(`Some won't load an authority that's less than ${LIVE.fraud.vetting.standard.minAuthorityDays} days old`);
     for (const s of [FEES.stoppedHead, FEES.from.reserve!, FEES.from.stake!, FEES.foldClose, FEES.unpaidHead]) expect(t).toContain(s);
   });
 
@@ -346,17 +346,17 @@ describe("W93: the allowance on FD sold", () => {
     const ex = LIVE.token.exchange;
     expect(t).toContain(`from nothing to the full ${A.perMile} FD a mile at ${n0(A.rampMiles)} mi`);
     expect(t).toContain(`Beyond: ${pct(A.penaltyPct)}.`);
-    expect(t).toContain(`It starts at ${pct(ex.sellFeePct)} and rises with the size of the sale and with how often you sell, to ${pct(ex.sellFeeMax)} at most.`);
+    expect(t).toContain(`It starts at ${pct(ex.sellFeePct)} and goes up with the size of the sale and with how often you sell, to ${pct(ex.sellFeeMax)} at most.`);
     // A company's sale waits in the bridge past the exchange's launch fee, so the article gives the wait and not that fee.
     const wait = LIVE.token.bridge.delayDays;
     expect(wait.start).toBeGreaterThanOrEqual(ex.launchFee.days);
     expect(t).not.toContain("has a launch fee");
-    expect(t).toContain(`one asked for on launch day waits ${wait.start} days, and the wait shrinks to ${wait.end} days over the ${wait.overDays} days after`);
+    expect(t).toContain(`If you ask for one on launch day, it waits ${wait.start} days, and the wait shrinks to ${wait.end} days over the ${wait.overDays} days after`);
     expect(t).toContain(`set every ${A.payEveryDays} days`);
-    expect(t).toContain(`stands at ${K.cashOutFeePct}%`);
+    expect(t).toContain(`it's set to ${K.cashOutFeePct}%`);
     const fee = 3_600 * saleRate(LIVE, 3_600, 3_000, ex.sellFeePct);
     expect(fee).toBeCloseTo(3_000 * ex.sellFeePct + 600 * A.penaltyPct, 6);
-    expect(t).toContain(`${n0(3_600 - fee)} FD reaches the market`);
+    expect(t).toContain(`That leaves ${n0(3_600 - fee)} FD to go on the market`);
     for (const s of [SALE.allowRow, SALE.heldRow, SALE.howFold, SALE.potRowRate]) expect(t).toContain(s);
   });
 

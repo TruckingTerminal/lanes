@@ -314,7 +314,7 @@ export function truckNeed(w: World, c: Company, x: { price: number; col: Collate
   const q = plan.newTax;
   const inLoan = loan !== null && loan.taxInFd > 0.5;
   const waived = q.tractorWaived;
-  const free = waived === "first" ? "none on your first" : waived === "scrap" ? "less what your scrap covers" : null;
+  const free = waived === "first" ? "none on your first" : waived === "scrap" ? "minus what your scrap covers" : null;
   const newTaxFd = inLoan ? 0 : q.totalFd;
   const newTax: [string, number][] = inLoan ? [] : q.totalFd > 0.5 || free ? [[free ? `New equipment tax, ${free}` : "New equipment tax", q.totalFd]] : [];
   const terms = loan ? purchaseTerms(w, c, x.col) : null;
@@ -354,7 +354,7 @@ export function downWords(share: number, p: { credit: number; age: number; miles
   if (!bits.length) return pct(share);
   // A share held at the lender's most (collateral.maxDownShare) says so, so the parts never seem to miss their sum.
   const sum = p.credit + p.age + p.miles + p.newBusiness;
-  return `${pct(share)}: ${pct(p.credit)} for your credit, ${bits.join(", ")}${sum > share + 0.005 ? ", at the lender's most" : ""}`;
+  return `${pct(share)}: ${pct(p.credit)} for your credit, ${bits.join(", ")}${sum > share + 0.005 ? ", capped at the lender's maximum" : ""}`;
 }
 
 /** The truck a first-truck figure prices (client batch 4): what the Dealer's card names, and its wear for Julia's catch. */

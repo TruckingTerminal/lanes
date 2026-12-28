@@ -26,7 +26,7 @@ export default (cfg: EconomyConfig) => {
   const rows = [
     ["Hauling", "The freight market, your trucks and trailers, drivers, dispatchers and managers, docks, weather and terrain, the used lot and loans, insurance, inspections, Miles.", "Open from the start", link("first-week")],
     layerRow("Businesses", "Yards, shops, fuel stations, truck stops, dealerships, and facilities that ship their own freight.", L.layers.businesses.afterDays, cfg.businesses.enabled, "businesses"),
-    layerRow("Brokerage", "A second company of yours that takes freight from shippers and posts it for carriers.", L.layers.brokerage.afterDays, cfg.brokerage.enabled, "your-brokerage"),
+    layerRow("Brokerage", "A second company you own, which takes freight from shippers and posts it for carriers.", L.layers.brokerage.afterDays, cfg.brokerage.enabled, "your-brokerage"),
     [
       "The Back Lot",
       "The underside of the freight world, player against player.",
@@ -39,41 +39,41 @@ export default (cfg: EconomyConfig) => {
     id: "roadmap",
     section: "reference",
     title: "What's live, what's next",
-    summary: "What the game runs today, which parts open later in the beta, and how to read a plan that has no date.",
+    summary: "What's in the game today, which parts open later in the beta, and how to read a plan that has no date.",
     level: "reference",
     body: [
       p(
-        "LANES opens in layers. The hauling game runs end to end from the first day; some screens open later, on days counted from the beta's start, and some systems are written up but not in the game yet. This page says which is which, from the rules the world runs right now.",
+        "LANES opens in layers. You can haul freight from start to finish on day one. Some screens open later, on days counted from the start of the beta. Some systems are described in this wiki but aren't in the game yet. This page tells you which is which, based on the rules the world runs on right now.",
       ),
       h2("What's open, and when"),
       table(["Layer", "What it is", "When", "Read more"], rows),
       p(
-        `A locked tile under More says what it will be and what opens it, so you never have to come here to find out. ${link("the-unlock-ladder")} explains the ladder itself: why the layers wait, and what a company can do before they open. A layer counts days from the beta's start, not from the day you joined: a company that starts late finds more of the game open.`,
+        `A locked tile under More tells you what it will be and what opens it, so you don't have to come here to find out. ${link("the-unlock-ladder")} explains why the layers wait and what your company can do before they open. The days count from the start of the beta, not from the day you joined. If you start late, more of the game is already open.`,
       ),
       h2("The world itself"),
       p(
         sw.humansOnly
-          ? `Every company in the shared world is run by a person. The game runs no carriers and no brokers of its own there; shippers post their freight on the board directly. ${link("who-else-is-out-there")} has the details.`
-          : `Today the shared world holds companies run by people and companies run by the game: owner-operators, fleets and brokers that bid and post beside you. A world of people's companies only is planned; ${link("a-world-of-players")} describes it, and ${link("who-else-is-out-there")} says who you meet today.`,
+          ? `Every company in the shared world is run by a person. The game doesn't run any carriers or brokers there, so shippers post their freight straight to the board. ${link("who-else-is-out-there")} has the details.`
+          : `Today the shared world has companies run by people and companies run by the game. The game's owner-operators, fleets and brokers bid and post loads right alongside you. A world with only people's companies is planned. ${link("a-world-of-players")} describes it, and ${link("who-else-is-out-there")} tells you who you'll meet today.`,
       ),
       p(
         sw.openMap
-          ? `The map opens city by city: the world starts with a few cities open, and the next one opens when the open ones are busy enough. ${link("the-map-opens-city-by-city")} says how.`
-          : `Every city on the map is open today. A world that opens city by city, starting small and growing as its trucks fill the open cities, is planned; ${link("the-map-opens-city-by-city")} describes it.`,
+          ? `The map opens city by city. The world starts with a few cities open, and the next one opens when those are busy enough. ${link("the-map-opens-city-by-city")} explains how.`
+          : `Every city on the map is open today. We're planning a world that starts small and opens more cities as trucks fill the ones it has. ${link("the-map-opens-city-by-city")} describes it.`,
       ),
       h2("How to read a plan"),
       list([
-        "<b>Nothing on this page has a date</b> unless the game itself counts it, like the layers' days above.",
-        "<b>Plans change.</b> A system written up in this wiki may ship differently, later, or not at all. Articles about something not yet in the game carry a banner that says so.",
+        "<b>Nothing on this page has a date</b> unless the game itself counts the days, as it does for the layers above.",
+        "<b>Plans change.</b> A system described in this wiki may turn out different, come later, or never come at all. An article about something that isn't in the game yet has a banner that says so.",
         "<b>Nothing here is a promise about money.</b> FD is the game's currency; what you earn in the game depends on how you play and how the market moves.",
-        `<b>Rules move for everyone at once.</b> When the world moves to new rules, the title screen says so, and the wiki follows the rules the world runs. ${link("one-fair-world")} explains how one world keeps one set of rules for everyone.`,
+        `<b>Everyone in a world plays by the same rules.</b> A world keeps the rules it was opened on, and the wiki describes those rules. ${link("one-fair-world")} explains how that works.`,
       ]),
       julia(
-        `My page under More keeps a line on what's next on the road for your company. It's mostly this page, with fewer tables and more optimism. If there's a layer you're waiting for, spend the wait on clean deliveries. The shippers remember.`,
+        `My page under More always has a line about what's next for your company. It's mostly this page, with fewer tables and more optimism. If you're waiting for a layer to open, spend the time making clean deliveries. Shippers remember.`,
       ),
       h2("Telling us what you want"),
       p(
-        `What players ask for moves the plan. ${link("feedback")} shows how to send an idea from inside the game, and what makes one easy to act on.`,
+        `What players ask for shapes the plan. ${link("feedback")} shows you how to send an idea from inside the game, and what makes an idea easy to act on.`,
       ),
     ],
   });

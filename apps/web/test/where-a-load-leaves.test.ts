@@ -162,7 +162,7 @@ describe("3: when the words show", () => {
       expect(t).not.toContain(cold);
       expect(t).toMatch(/market (hot|tight)/);
     }
-    expect(sheet({ ...r, heat: 0.44 })).toMatch(/^Ends in .+, [A-Z]{2}: 0\.4 loads a truck there last round\.$/);
+    expect(sheet({ ...r, heat: 0.44 })).toMatch(/^Ends in .+, [A-Z]{2}: 0\.4 loads per truck there last round\.$/);
     // A blocked row keeps its reason alone.
     const blocked = { ...r, heat: 0.4, block: "Too far" };
     expect(card(blocked)).not.toContain(cold);
@@ -176,17 +176,17 @@ describe("3: when the words show", () => {
     expect(rec.n).toBe(1);
     expect(rec.longestH).toBeGreaterThanOrEqual(SAT_SHOWN_H);
     const said = satWords(g.w, rec);
-    expect(said).toMatch(/^You sat 1\u00a0d\u00a02\u00a0h there on [A-Z][a-z]{2} \d{1,2}$/);
+    expect(said).toMatch(/^You sat there for 1\u00a0d\u00a02\u00a0h on [A-Z][a-z]{2} \d{1,2}$/);
     expect(card({ ...r, heat: 1 })).toContain(said);
     expect(card({ ...r, heat: 1 })).not.toContain(cold);
-    expect(sheet({ ...r, heat: 1 })).toMatch(/: 1\.0 loads a truck there last round\. You sat 1\u00a0d\u00a02\u00a0h there on .+\.$/);
+    expect(sheet({ ...r, heat: 1 })).toMatch(/: 1\.0 loads per truck there last round\. You sat there for 1\u00a0d\u00a02\u00a0h on .+\.$/);
     expect(card(blocked)).not.toContain(said);
     // Two spells: counted, from the first, with the longest; the city pane says the same.
     sitFor(g, truck, r.l.dest, 50);
     const two = satShown(g.w, c, r.l.dest)!;
     expect(two.n).toBe(2);
-    expect(satWords(g.w, two)).toMatch(/^You sat there 2 times since [A-Z][a-z]{2} \d{1,2}, 2\u00a0d\u00a02\u00a0h the longest$/);
-    expect(citySatWords(g.w, two)).toMatch(/^Your trucks sat here 2 times since [A-Z][a-z]{2} \d{1,2}: 2\u00a0d\u00a02\u00a0h the longest\.$/);
+    expect(satWords(g.w, two)).toMatch(/^You've sat there 2 times since [A-Z][a-z]{2} \d{1,2}, for 2\u00a0d\u00a02\u00a0h at the longest$/);
+    expect(citySatWords(g.w, two)).toMatch(/^Your trucks have sat here 2 times since [A-Z][a-z]{2} \d{1,2}, for 2\u00a0d\u00a02\u00a0h at the longest\.$/);
     expect(withGame(g, () => textOf(CitySat({ hub: r.l.dest })))).toBe(citySatWords(g.w, two));
     // Never the home hub.
     sitFor(g, truck, c.homeHub, 40);
@@ -261,12 +261,12 @@ describe("6: proofread", () => {
     ];
     expect(lines).toEqual([
       "Homestead: few loads out",
-      "You sat 3 d 12 h there on Jan 31",
-      "You sat there 2 times since Jan 31, 3 d 12 h the longest",
-      "Ends in Homestead, FL: 0.4 loads a truck there last round.",
-      "You sat 1 d there on Feb 2.",
-      "Your trucks sat here 1 d 4 h on Feb 2.",
-      "Your trucks sat here 3 times since Jan 31: 2 d the longest.",
+      "You sat there for 3 d 12 h on Jan 31",
+      "You've sat there 2 times since Jan 31, for 3 d 12 h at the longest",
+      "Ends in Homestead, FL: 0.4 loads per truck there last round.",
+      "You sat there for 1 d on Feb 2.",
+      "Your trucks sat here for 1 d 4 h on Feb 2.",
+      "Your trucks have sat here 3 times since Jan 31, for 2 d at the longest.",
     ]);
     for (const x of lines) expect(x).not.toMatch(/earn|reward|bonus|token|\.\.|  |undefined|NaN/i);
   });

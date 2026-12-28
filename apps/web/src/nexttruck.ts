@@ -120,7 +120,7 @@ export function goalMove(w: World, c: Company, g: Goal): { sinceDay: number; del
   if (Math.abs(delta) <= 0.01 * Math.max(1, a.g)) return null;
   const causes: GoalCause[] = [];
   if ((a.s === null) !== (b.s === null)) {
-    causes.push({ fd: delta, text: b.s === null ? "the lender no longer finances this truck, so it's cash only" : "the lender now finances this truck" });
+    causes.push({ fd: delta, text: b.s === null ? "the lender won't finance this truck anymore, so it's cash only" : "the lender now finances this truck" });
   } else {
     const shareFd = a.s !== null && b.s !== null ? b.b * (1 - b.k) * (b.s - a.s) : 0;
     const taxFd = b.nt - a.nt;
@@ -133,14 +133,14 @@ export function goalMove(w: World, c: Company, g: Goal): { sinceDay: number; del
     }
     if (a.s !== null && b.s !== null && Math.abs(b.s - a.s) >= 0.005) {
       const why: string[] = [];
-      if (Math.abs(b.cr - a.cr) >= 0.005) why.push(b.cr > a.cr ? "your credit slipped" : "your credit improved");
-      if (a.nb >= 0.005 && b.nb < 0.005) why.push("your new-business part ended");
-      if (a.nb < 0.005 && b.nb >= 0.005) why.push("a new-business part was added");
-      if (Math.abs(b.ag + b.mi - (a.ag + a.mi)) >= 0.005) why.push("the truck aged");
+      if (Math.abs(b.cr - a.cr) >= 0.005) why.push(b.cr > a.cr ? "your credit got worse" : "your credit got better");
+      if (a.nb >= 0.005 && b.nb < 0.005) why.push("the extra for being a new business went away");
+      if (a.nb < 0.005 && b.nb >= 0.005) why.push("an extra for being a new business was added");
+      if (Math.abs(b.ag + b.mi - (a.ag + a.mi)) >= 0.005) why.push("the truck got older");
       causes.push({ fd: shareFd, text: `your down payment went from ${pct(a.s)} to ${pct(b.s)}${why.length ? ` as ${why.join(" and ")}` : ""}` });
     }
-    if (Math.abs(taxFd) >= 0.5) causes.push({ fd: taxFd, text: a.nw && !b.nw ? "your first truck's break on the new equipment tax is used" : "the new equipment tax changed" });
-    if (!causes.length) causes.push({ fd: delta, text: "its taxes and the lender's stake moved with it" });
+    if (Math.abs(taxFd) >= 0.5) causes.push({ fd: taxFd, text: a.nw && !b.nw ? "you've used your first truck's break on the new equipment tax" : "the new equipment tax changed" });
+    if (!causes.length) causes.push({ fd: delta, text: "its taxes and the loan stake changed along with it" });
   }
   causes.sort((x, y) => Math.abs(y.fd) - Math.abs(x.fd));
   return { sinceDay: then.day, deltaFd: delta, causes: causes.filter((x) => Math.abs(x.fd) >= 0.5) };
@@ -305,7 +305,7 @@ export function afterTrucks(w: World, c: Company): Goal | null {
   const tier = nextTruckTier(w, c);
   if (tier) {
     const need = Math.max(0, tier.stake - c.stakedFd);
-    return { key: "stake", kind: "stake", name: `Room for ${tier.trucks} trucks`, sub: `Stake ${fdFull(tier.stake)} FD in all`, eq: null, used: false, priceFd: need, ofFd: need, haveFd: cash, parts: [["Still to stake", need]], open: null, tab: "finance" };
+    return { key: "stake", kind: "stake", name: `Room for ${tier.trucks} trucks`, sub: `Stake ${fdFull(tier.stake)} FD total`, eq: null, used: false, priceFd: need, ofFd: need, haveFd: cash, parts: [["Still to stake", need]], open: null, tab: "finance" };
   }
   return null;
 }

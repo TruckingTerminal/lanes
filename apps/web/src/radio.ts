@@ -87,7 +87,7 @@ export const WORDS: Record<Topic, Words[]> = {
   ],
   loaded: [
     (v) => `Loaded out of ${v.a} for ${v.b}. ${v.mi} miles.`,
-    (v) => `Got ${v.b} on the paper. ${v.mi} miles. See you.`,
+    (v) => `Paperwork says ${v.b}. ${v.mi} miles. See you.`,
     (v) => `${v.a} to ${v.b}, ${v.mi} miles. Wheels turning.`,
     (v) => `Pulling out of ${v.a}, ${v.b} bound.`,
     (v) => `${v.mi} miles to ${v.b}. Thermos is full.`,
@@ -105,7 +105,7 @@ export const WORDS: Record<Topic, Words[]> = {
   mybreak: [
     (v) => `${v.tn}'s on the shoulder near ${v.h}. Hang in there.`,
     (v) => `Saw ${v.tn} broke down outside ${v.h}. Rough one.`,
-    (v) => `${v.tn} is down near ${v.h}. Shop's on the way.`,
+    (v) => `${v.tn} is down near ${v.h}. Help's on the way.`,
   ],
   hot: [
     (v) => `${is(v.h)} running hot. About ${v.fd} FD a day.`,
@@ -152,7 +152,7 @@ export const WORDS: Record<Topic, Words[]> = {
     (v) => `Diesel's up ${v.pct} today. ${v.p} FD a gallon.`,
     (v) => `Pumps say ${v.p} FD. Up ${v.pct}. Ouch.`,
     (v) => `Diesel jumped ${v.pct}. My wallet heard it.`,
-    (v) => `${v.p} FD a gallon now, up ${v.pct} on yesterday.`,
+    (v) => `${v.p} FD a gallon now, up ${v.pct} from yesterday.`,
   ],
   dieselDown: [
     (v) => `Diesel's down ${v.pct}. ${v.p} FD a gallon.`,
@@ -180,7 +180,7 @@ export const WORDS: Record<Topic, Words[]> = {
   ],
   newtruck: [
     (v) => `New truck on the lot in ${v.h}. Smells nice.`,
-    (v) => `Just took a new truck in ${v.h}.`,
+    (v) => `Just picked up a new truck in ${v.h}.`,
     (v) => `Shiny new rig in the yard in ${v.h}.`,
     (v) => (v.n === "1" ? `First truck, right here in ${v.h}. Pinch me.` : `Up to ${v.n} trucks now. The new one's shiny.`),
   ],
@@ -204,7 +204,7 @@ export const WORDS: Record<Topic, Words[]> = {
   ],
   rivalshrank: [
     (v) => (v.n === "1" ? "Down to one truck. Rough week." : `Down to ${v.n} trucks. Rough week.`),
-    (v) => "One truck fewer in the yard. It happens.",
+    (v) => "One less truck in the yard. It happens.",
   ],
   rollout: [
     (v) => `${v.tn} just pulled out of ${v.h}. Safe miles.`,
@@ -225,14 +225,14 @@ export const SHORT_WORDS: Partial<Record<Topic, Words[]>> = {
   loaded: [
     (v) => `Loaded out of ${v.a} for ${v.b}. ${v.mi} miles.`,
     (v) => `Short hop to ${v.b}, ${v.mi} miles. Back soon.`,
-    (v) => `${v.a} to ${v.b} on the paper. Easy day.`,
+    (v) => `${v.a} to ${v.b} today. Easy day.`,
     (v) => `Rolling for ${v.b}. ${v.mi} miles, no sweat.`,
   ],
 };
 
 /** A cold market with no load posted for the trailer, and one whose loads don't pay a truck's costs. */
 export const BARE_WORDS: Words[] = [(v) => `${of(v.h)} board is bare for ${v.eq}s. Keep driving.`, (v) => `Not one ${v.eq} load in ${v.h}. Not one.`, (v) => `Nothing for a ${v.eq} in ${v.h}. Keep driving.`];
-export const POOR_WORDS: Words[] = [(v) => `Not a ${v.eq} load worth it in ${v.h}.`, (v) => `Working for free out of ${v.h}. No thanks.`, (v) => `${v.h} loads won't pay a ${v.eq}'s costs.`];
+export const POOR_WORDS: Words[] = [(v) => `Not a ${v.eq} load worth taking in ${v.h}.`, (v) => `Working for free out of ${v.h}. No thanks.`, (v) => `${v.h} loads won't pay a ${v.eq}'s costs.`];
 
 /**
  * The same news about a company another person runs: told by a truck that saw it, never in that company's own voice, so
@@ -270,7 +270,7 @@ export const THEIR_WORDS: Partial<Record<Topic, Words[]>> = {
     (v) => `That was ${v.name} passing you on Ranks.`,
   ],
   rivalahead: [(v) => `${v.name} is ahead of you this week.`, (v) => `${v.name} got past you in the week's race.`],
-  rivalshrank: [(v) => (v.n === "1" ? `${v.name} is down to one truck.` : `${v.name} is down to ${v.n} trucks.`), (v) => `${v.name} has one truck fewer this week.`],
+  rivalshrank: [(v) => (v.n === "1" ? `${v.name} is down to one truck.` : `${v.name} is down to ${v.n} trucks.`), (v) => `${v.name} is down a truck this week.`],
 };
 
 /** How much each kind of line is worth saying, before where it is and whom it touches. */
@@ -750,10 +750,10 @@ export function setRadioOn(on: boolean): void {
 export const RADIO_WORDS = {
   label: "CB radio",
   choice: { off: "Off", on: "On" } as const,
-  help: "Truckers' chatter over the map, from what just happened on the road.",
+  help: "Shows truckers' chatter on the map about what just happened on the road.",
   foldTitle: (n: number) => (n ? `On the CB: the last ${n === 1 ? "line" : `${n} lines`}` : "On the CB"),
-  foldEmpty: "Nothing on the CB yet. Lines come from what happens on the road.",
-  off: "The CB radio is off (the menu, beside Sound).",
+  foldEmpty: "Nothing on the CB yet. Truckers talk when something happens.",
+  off: "The CB radio is off. Turn it on in the menu, by Sound.",
   /** The signature of a line said by a truck of a company a person runs: never its company's name. */
   anyone: "A trucker",
 };

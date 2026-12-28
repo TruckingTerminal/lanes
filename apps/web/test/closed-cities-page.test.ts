@@ -217,7 +217,7 @@ describe("a closed city is never offered for what the engine refuses", () => {
       c.firstHandBidDay = 0;
       for (const l of aside) l.status = "assigned";
       expect(best).toBeDefined();
-      expect(idleWhy(t).why).toContain(` at ${name(best!)}, `);
+      expect(idleWhy(t).why).toContain(` in ${name(best!)}, `);
       // That city closed with its loads still on the board, as a city closed in a world switched on with freight there: the
       // board alone would still name it, and the reason names an open city in its place, or none.
       g.w.openMap!.open[best!] = false;
@@ -225,7 +225,7 @@ describe("a closed city is never offered for what the engine refuses", () => {
       const why = idleWhy(t).why;
       expect(why).not.toContain(name(best!));
       const next = rank(true);
-      if (next !== undefined) expect(why).toContain(` at ${name(next)}, `);
+      if (next !== undefined) expect(why).toContain(` in ${name(next)}, `);
     } finally {
       g.w.openMap!.open[best!] = true;
       for (const l of aside) l.status = "open";
@@ -243,7 +243,7 @@ describe("a closed city is never offered for what the engine refuses", () => {
       expect(otherMarket(g.w, c, t, m)).toBeNull();
       const x = orderMissAt(g.w, c, t, m);
       expect(x).toEqual({ why: "closed", hub: hub("LAX") });
-      expect(runWhyWords(g.w, x, false)).toMatch(/^Los Angeles.* is not open yet: the map opens the next city once the trucks fill the open ones$/);
+      expect(runWhyWords(g.w, x, false)).toMatch(/^Los Angeles.* isn't open yet: the map opens the next city once the trucks fill the open ones$/);
     } finally {
       c.orders = orders;
     }
@@ -280,7 +280,7 @@ describe("with the map off, every list is as before", () => {
         expect(keyed(root, "city.sendTo").length).toBe(1);
         draw(root, h(Business, null));
         await settle();
-        for (const o of all(keyed(root, "business.city")[0]!).filter((e) => e.localName === "option")) expect(o.textContent).not.toContain("not open yet");
+        for (const o of all(keyed(root, "business.city")[0]!).filter((e) => e.localName === "option")) expect(o.textContent).not.toMatch(/(not|n't) open yet/);
         draw(root, h(Dealer, null));
         await settle();
         expect(root.textContent).not.toContain(CLOSED.openOnly);

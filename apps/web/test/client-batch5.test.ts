@@ -34,8 +34,8 @@ describe("client batch 5", () => {
   it("the guide's Book-now page says no bid over the ceiling wins where the poster refuses one, and eases as the floor does", () => {
     const page = marketPages(GAME_CONFIG).find((p) => p.id === "booknow")!;
     expect(GAME_CONFIG.board.refuseOverCeiling).toBe(true);
-    expect(page.html).not.toContain("the cheapest above");
-    expect(page.html).toContain("refuses one over it");
+    expect(page.html).not.toContain("the cheapest one above it");
+    expect(page.html).toContain("refuses any bid over the ceiling");
     const k = GAME_CONFIG.bookNow.desperation;
     expect(page.html).toContain(`from ${k.awayAfterDays} to ${k.awayAfterDays + k.awayDays}`);
   });

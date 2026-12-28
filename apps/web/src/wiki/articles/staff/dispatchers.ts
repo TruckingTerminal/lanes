@@ -61,95 +61,95 @@ export default (cfg: EconomyConfig) => {
       fromZero(
         [
           p(`In a real trucking company the dispatcher is the person on the phone and the load boards all day, matching trucks to freight and drivers to schedules. A good one knows which markets leave trucks stranded, which shippers pay, and when to take a cheap load because the next one from there will be better.`),
-          p(`One dispatcher can only keep so many trucks busy. Past that, trucks wait for attention, and attention is money.`),
+          p(`One dispatcher can only keep so many trucks busy. Past that, trucks sit waiting for attention, and waiting costs money.`),
         ],
         "Dispatching, from zero",
       ),
 
       h2("You, the first dispatcher"),
-      p(`You can dispatch ${num(owner.span)} trucks yourself. Your skill at it starts at ${pct(owner.humanSkill)} and grows with every load your standing orders book, toward ${pct(owner.potential)}. Your own bookings and bids by hand don't need a dispatcher at all (${link("you-vs-your-dispatcher")}).`),
+      p(`You can dispatch ${num(owner.span)} trucks yourself. Your skill at it starts at ${pct(owner.humanSkill)} and grows toward ${pct(owner.potential)} with every load your standing orders book. When you book or bid by hand, you don't need a dispatcher at all (${link("you-vs-your-dispatcher")}).`),
       example({
         title: `Your first year at the desk`,
         lines: [
           { say: `Starting skill`, fig: pct(owner.humanSkill) },
-          { say: `After a year of a load a day booked by your standing orders, dispatching alone`, fig: pct(ownerSkill) },
+          { say: `After a year of dispatching alone, with your standing orders booking a load a day`, fig: pct(ownerSkill) },
         ],
-        note: `With dispatchers hired, the credit for each load is shared by span, so you learn more slowly.`,
+        note: `Once you hire dispatchers, the credit for each load is split by how many trucks each of you can run, so you learn more slowly.`,
       }),
 
       h2("Hired dispatchers"),
       p(evenSpan
-        ? `Each dispatcher you hire can run up to ${num(spanAt(0))} trucks, whatever their skill. Their skill decides how well they run them.`
-        : `Each dispatcher you hire can run ${num(spanAt(0))} to ${num(spanAt(1))} trucks, more the more skilled they are.`),
-      p(`Your team's reach is your own ${num(owner.span)} plus each dispatcher's span. If you run more trucks than that, the team can't cover them all: each round, some idle trucks sit out, and the Staff screen says roughly how many.`),
+        ? `Each dispatcher you hire can run up to ${num(spanAt(0))} trucks, no matter how skilled they are. Their skill decides how well they run them.`
+        : `Each dispatcher you hire can run ${num(spanAt(0))} to ${num(spanAt(1))} trucks. The more skilled they are, the more they can run.`),
+      p(`Your team can cover your own ${num(owner.span)} trucks plus each dispatcher's span, the number of trucks they can run. If you have more trucks than that, the team can't cover them all. Each round, some idle trucks sit out, and the Staff screen tells you roughly how many.`),
       h3("What they cost"),
-      p(`A dispatcher's market pay runs from ${fd(ds.payPerWeek[0])} to ${fd(ds.payPerWeek[1])} a week by skill, times the wage index. You're billed each week for the trucks they actually run past your own ${num(owner.span)}: the most skilled dispatcher takes the first trucks, and each is billed their share of a full span, never less than a quarter of their pay.`),
+      p(`A dispatcher's market pay runs from ${fd(ds.payPerWeek[0])} to ${fd(ds.payPerWeek[1])} a week, depending on skill, times the wage index, which tracks how wages move in the game. Each week, you pay for the trucks they actually run beyond your own ${num(owner.span)}. The most skilled dispatcher takes the first trucks. You pay each dispatcher for the share of their span that's in use, but never less than a quarter of their pay.`),
       example({
         title: `The weekly dispatch bill, by fleet size`,
         lines: sizes.map((n) => {
           const b = fleetBill(n);
-          return { say: `${num(n)} trucks: ${b.n === 0 ? "you alone" : `${num(b.n)} ${b.n === 1 ? "dispatcher" : "dispatchers"}, ${fd(b.bill / n)} a truck`}`, fig: fd(b.n === 0 ? 0 : b.bill) };
+          return { say: `${num(n)} trucks: ${b.n === 0 ? "you alone" : `${num(b.n)} ${b.n === 1 ? "dispatcher" : "dispatchers"}, ${fd(b.bill / n)} per truck`}`, fig: fd(b.n === 0 ? 0 : b.bill) };
         }),
-        note: `Dispatchers of middling skill at ${fd(payAt(mid))} a week each, the wage index at 1. Hire one early and you pay at least a quarter of their pay for a part-empty desk.`,
+        note: `These are dispatchers of average skill at ${fd(payAt(mid))} a week each, with the wage index at 1. If you hire one early, you pay at least a quarter of their pay, even when they have hardly any trucks to run.`,
       }),
 
       h2("What skill changes"),
-      p(`Your dispatcher prices loads on the same break-even you see on the load card, so you and they always agree on what a load costs. Skill changes what goes into that figure, and which loads look good:`),
+      p(`Your dispatcher prices loads on the same break-even you see on the load card, so the two of you always agree on what a load costs. Skill changes what goes into that figure and which loads look good:`),
       table(
         ["", "Least skilled", "Most skilled"],
         [
-          [`Weighs the empty run out of where a load ends`, `×${num(lerp(ds.reloadAware, 0), 1)}`, `×${num(lerp(ds.reloadAware, 1), 1)}`],
-          [`Sees a market's season coming`, `${num(lerp(ds.foresightDays, 0))} days ahead`, `${num(lerp(ds.foresightDays, 1))} days ahead`],
-          [`Looks loads ahead at a destination's market`, `${num(lerp(ds.lookaheadLoads, 0))}`, `${num(lerp(ds.lookaheadLoads, 1))}`],
+          [`How much the empty run after a load counts`, `×${num(lerp(ds.reloadAware, 0), 1)}`, `×${num(lerp(ds.reloadAware, 1), 1)}`],
+          [`How early they see a market's season coming`, `${num(lerp(ds.foresightDays, 0))} days ahead`, `${num(lerp(ds.foresightDays, 1))} days ahead`],
+          [`How many loads ahead they plan from the destination`, `${num(lerp(ds.lookaheadLoads, 0))}`, `${num(lerp(ds.lookaheadLoads, 1))}`],
         ],
-        "A team's skill, with the owner's counted in by span.",
+        "This goes by the whole team's skill. Yours is part of it, based on how many trucks you can run.",
       ),
       list([
-        `<b>The empty run out:</b> a skilled team counts more fully the miles a truck will likely run empty after delivering into a dead market (${link("reload-odds")}).`,
-        `<b>Seasons:</b> a skilled team sees that a market is about to boom, or fade, before it does (${link("seasons")}).`,
-        `<b>Loads ahead:</b> a skilled team values a load into a strong market for the loads that follow it, not just this one.`,
+        `<b>The empty run after a load:</b> a skilled team gives more weight to the miles a truck will probably run empty after it delivers to a dead market (${link("reload-odds")}).`,
+        `<b>Seasons:</b> a skilled team can tell that a market is about to boom or fade before it does (${link("seasons")}).`,
+        `<b>Loads ahead:</b> a skilled team values a load into a strong market for the loads that can follow it, not just for the load itself.`,
       ]),
-      p(`Because the load card reads your team's skill, a better team can also change the break-even you see.`),
+      p(`The load card uses your team's skill too, so a better team can also change the break-even you see.`),
       ...(lad.enabled
         ? [
             h3("A full desk"),
-            p(`A team works at full strength until it's running ${pct(lad.fullUpTo)} of its span. Past that it slips, down to ${pct(lad.atFull)} of its skill at a full span. Skill takes back part of the slip: a top dispatcher keeps more of their edge on a full desk.`),
+            p(`A team works at full strength until it's running ${pct(lad.fullUpTo)} of its span. Past that it starts to slip, down to as little as ${pct(lad.atFull)} of its skill at a full span. Skilled dispatchers slip less, so a top dispatcher keeps more of their edge at a full desk.`),
             table(
-              ["Share of the span in use", "Middling team", "Top team"],
+              ["Share of the span in use", "Average team", "Top team"],
               [lad.fullUpTo, (lad.fullUpTo + 1) / 2, 1].map((x) => [pct(x), pct(factor(x, mid)), pct(factor(x, 1))]),
-              "How much of its skill a team brings, by how full its span is.",
+              "How much of its skill a team brings, depending on how full its span is.",
             ),
           ]
         : []),
-      ...(m.enabled ? [p(`Past ${num(m.ops.requiredAbove)} trucks, a fleet without an operations manager looks one load less far ahead; a good one lifts the whole team (${link("managers")}).`)] : []),
+      ...(m.enabled ? [p(`Once you have more than ${num(m.ops.requiredAbove)} trucks, your team looks one less load ahead if you don't have an operations manager. A good one lifts the whole team (${link("managers")}).`)] : []),
 
       h2("Learning and keeping them"),
-      p(`Hired dispatchers learn the way you do: every load the standing orders book closes part of the gap to their potential, shared across the team by span. They're hired from the same hall as drivers, on the same terms: an ask by skill, a pay floor of ${pct(cfg.labor.payFloorShareOfMarket)} of market${cfg.labor.payFloorAllStaff ? "" : " for drivers"}, a mood that follows their pay, and a sign-on bonus to hire one away (${link("drivers")}).`),
+      p(`Hired dispatchers learn the way you do. Every load the standing orders book closes part of the gap to their potential, the best they'll ever be, and the credit is split across the team by span. You hire them from the same hall as drivers, on much the same terms. What they ask for depends on their skill, and their mood follows their pay. The least you can pay ${cfg.labor.payFloorAllStaff ? "them" : "a driver"} is ${pct(cfg.labor.payFloorShareOfMarket)} of market pay${cfg.labor.payFloorAllStaff ? "" : ", but dispatchers have no floor"}. If you hire one away from another company, you pay a sign-on bonus (${link("drivers")}).`),
       p(humansOnly
-        ? `In this world, the only other companies in the hall are players'${cfg.population.humansOnly.standIns > 0 ? ", and in a test world the stand-ins" : ""}.`
+        ? `In this world, the only other companies hiring from the hall belong to players${cfg.population.humansOnly.standIns > 0 ? ". In a test world, the stand-ins hire from it too" : ""}.`
         : `Every company in the world hires from the same hall.`),
 
       h2("Where it is in the game"),
       inLanes({ screen: "More › Staff", control: "Dispatch" }, [
-        p(`How many trucks your team can run against how many you run, whether auto-staff is on, and about how many idle trucks sit out each round when the team is short.`),
+        p(`This shows how many trucks your team can run and how many you have, whether auto-staff is on, and about how many idle trucks sit out each round when the team is short.`),
       ]),
       inLanes({ screen: "More › Staff", control: "Hiring hall › Dispatchers" }, [
-        p(`Each shows <b>Runs up to</b> so many trucks, skill, the ask and the weekly cost.`),
+        p(`Each card shows how many trucks they can run (<b>Runs up to</b>), their skill, what they ask for and what they'd cost each week.`),
       ]),
-      inLanes({ screen: "Truck tab", control: "Your dispatcher" }, [p(`The standing orders they follow, and the switch that puts them to work.`)]),
+      inLanes({ screen: "Truck tab", control: "Your dispatcher" }, [p(`This has the standing orders they follow and the switch that puts them to work.`)]),
 
       h2("What it means for your decisions"),
       steps([
-        `<b>Hire when truck ${num(owner.span + 1)} arrives,</b> not before: until then, you're the dispatcher.`,
-        `<b>Don't hire for a full desk.</b> A team at full span works below its skill; a little room keeps it sharp.`,
+        `<b>Hire when truck ${num(owner.span + 1)} arrives,</b> not before. Until then, you're the dispatcher.`,
+        `<b>Don't fill every desk to the limit.</b> A team at full span works below its skill. A little room keeps it sharp.`,
         `<b>Pay for skill when your lanes are tricky.</b> Seasonal markets and dead-end destinations are where a good dispatcher earns their pay.`,
-        `<b>Write good orders.</b> The best dispatcher follows bad orders faithfully (${link("standing-orders")}).`,
+        `<b>Write good orders.</b> Even the best dispatcher will faithfully follow bad ones (${link("standing-orders")}).`,
       ]),
       h2("Common mistakes"),
       list([
         `Running twenty trucks with one dispatcher and wondering why trucks sit.`,
-        `Hiring the cheapest dispatcher for a big fleet. Their weakness counts on every truck.`,
-        `Blaming the dispatcher for a floor or region you set.`,
+        `Hiring the cheapest dispatcher for a big fleet. Their weak spots show up on every truck.`,
+        `Blaming the dispatcher for a price floor or a region that you set.`,
       ]),
       julia(`A dispatcher with a full desk and one phone is a juggler. Leave them a little room and nothing hits the floor.`),
       h2("Read next"),

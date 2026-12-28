@@ -29,15 +29,15 @@ export default (cfg: EconomyConfig) => {
     level: "reference",
     body: [
       p(
-        `LANES is one screen with a map behind everything. A panel holds the tab you're on; a bar across the top holds your company and the clock; a menu holds the settings. This page goes through the parts that are always there. The tabs themselves have their own pages: ${link("screens-truck")}, ${link("screens-loads")}, ${link("screens-money")} and ${link("screens-more")}. Every line in the tables below is the one the game shows when you hover a control, focus it with the keyboard or press and hold it on a touch screen.`,
+        `LANES is one screen with a map behind everything. A panel shows the tab you're on, a bar across the top shows your company and the clock, and a menu has the settings. This page goes through the parts that are always there. Three of the tabs have their own pages: ${link("screens-truck")}, ${link("screens-loads")} and ${link("screens-more")}. For the Money tab, start with ${link("getting-paid")}. The descriptions in the tables below are the same ones the game shows when you hover over a control, move to it with the keyboard, or press and hold it on a touch screen.`,
       ),
       h2("The title screen"),
       screenIntro("title"),
       p(
-        "The title screen's big button changes with your situation. If you have a company, it reads Continue with your company's name and the game date, and takes you back to it; if not, it reads Enter the world. While the page reaches the world it says Connecting…, and if it can't, it offers to try again. If the world is moving to new rules, it says an update is in progress and asks you to reload in a little while.",
+        "The big button on the title screen changes with your situation. If you have a company, it says Continue, with your company's name and the game date, and takes you back to your company. If you don't, it says Enter the world. While the page connects to the world, the button says Connecting…, and if it can't connect, it offers to try again. If the page and the world are on different rules, it says an update is in progress and asks you to reload in a little while.",
       ),
       p(
-        "On the test page, where test worlds live, the same button continues your test world or starts a new one. Starting a new one while you have one asks first, because it replaces the old.",
+        "On the test page, where test worlds live, the same button continues your test world or starts a new one. If you already have a test world, the game asks before it starts another, because the new one replaces the old one.",
       ),
       controls([
         [`${said("Continue", "copy.ts")}, with your company's name and the game's date`, "title.continue"],
@@ -50,20 +50,20 @@ export default (cfg: EconomyConfig) => {
         [`${ui(LOGIN.newTest)}, on the test page with a test world already there`, "title.newTestAsk", "your test company"],
         [ui(LOGIN.replace), "title.replace", "your test company"],
         [ui(LOGIN.keep), "title.keep", "your test company"],
-        [`the full-screen mark, labelled ${ui(LOGIN.fullScreen)}`, "title.fullScreen"],
+        [`the full-screen mark, labeled ${ui(LOGIN.fullScreen)}`, "title.fullScreen"],
       ]),
       p(
-        `Starting a company in either world leads to choosing your home city and naming your company; ${link("home-hub")} covers both. The difference between the worlds is in ${link("worlds")}.`,
+        `When you start a company in either world, you choose your home city and name your company. ${link("home-hub")} covers both steps, and ${link("worlds")} explains the difference between the worlds.`,
       ),
       h3("Watching"),
       screenIntro("watch"),
       p(
-        "A company runs in one tab at a time. If yours is open in another tab or on another device, this one watches, and one button moves the company here.",
+        "You can only run your company in one tab at a time. If it's open in another tab or on another device, this tab just watches. Press one button and your company moves here.",
       ),
       controls([[said("Play here instead", "ui/Rack.tsx"), "watch.takeover"]]),
       h2("The top bar"),
       p(
-        "Across the top: your company's name, which opens Company; a list of what needs you, when anything does; a small chip when money has just gone out; Julia's What now? chip; the clock; and the menu button. If you own both a carrier and a brokerage, the name opens a switch between them. In a test world the clock carries the speed control.",
+        "Across the top, you'll find your company's name, which opens Company. Next to it are a list of what needs you, when anything does, and a small chip when money has just gone out. You'll also see Julia's What now? chip, the clock and the menu button. If you own both a carrier and a brokerage, the name opens a switch between them. In a test world, the clock has the speed control too.",
       ),
       controls([
         ["your company's name, on a laptop", "top.company", "your company"],
@@ -75,12 +75,12 @@ export default (cfg: EconomyConfig) => {
       ]),
       h3("Speeds, in a test world"),
       p(
-        `The live world never pauses and never speeds up: a game day takes ${num(liveHours)} real hours, for everyone. A test world is yours, so its clock has five settings. ${link("game-time")} explains the clock.`,
+        `The live world never pauses and never speeds up. A game day takes ${num(liveHours)} real hours for everyone. A test world is yours alone, so its clock has five settings. ${link("game-time")} explains the clock.`,
       ),
       controls(speeds.map(([label, key]) => [label, key, label.replace(/<[^>]+>/g, "")] as [string, string, string])),
       h2("The tabs"),
       p(
-        `Four tabs sit along the panel: Truck, Loads, Money and More. Truck becomes Trucks once you run a second one. Until your first load is booked, only Truck and Loads open, with Staff and More open too if a truck has no driver, so the board gets your full attention. A brokerage has its own tabs: Book, Carriers, Money and More. ${link("the-screen")} walks through them for a newcomer.`,
+        `The panel has four tabs: Truck, Loads, Money and More. Truck becomes Trucks once you run a second one. Until you book or bid on your first load, only Truck and Loads are open, so you can focus on the board. If one of your trucks has no driver, More and Staff are open too. A brokerage has its own tabs: Book, Carriers, Money and More. If you're new, ${link("the-screen")} walks you through them.`,
       ),
       controls([
         [said("Truck", "tabs.ts"), "nav.fleet", "Truck"],
@@ -93,7 +93,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("The map and the panel"),
       p(
-        `The map is the whole country, painted, with your trucks on it. Drag to move it, pinch or scroll to zoom. A city opens its page when you press it. The ${term("market-lens", "Markets view")} colours every city by how its market treats your trailer type. The panel over the map can be dragged taller or shorter; notes from the game slide in at its edge and go again on their own.`,
+        `The map is a painting of the whole country with your trucks on it. Drag to move it, and pinch or scroll to zoom. Press a city to open its page. The ${term("market-lens", "Markets view")} colors every city by how good its market is for your trailer type. You can drag the panel over the map to make it taller or shorter. Notes from the game slide in at its edge and go away on their own.`,
       ),
       controls([
         [ui(ROLLING.follow), "map.follow"],
@@ -108,7 +108,7 @@ export default (cfg: EconomyConfig) => {
       h2("The menu"),
       inLanes(
         { screen: "The top bar", control: "≡" },
-        p("The menu holds the settings and a few ways out. The button turns to a cross while it's open."),
+        p("The menu has the settings, the School, the wiki, the report form and the way back to the title screen. The button turns into an X while the menu is open."),
       ),
       controls([
         [said("Title screen", "ui/TopBar.tsx"), "menu.title"],
@@ -125,11 +125,11 @@ export default (cfg: EconomyConfig) => {
         [said("Report a bug or an idea", "ui/TopBar.tsx"), "menu.report"],
       ]),
       p(
-        `Motion, sound and the radio are this browser's settings, not your company's: another device keeps its own. The radio is the ${term("cb-radio", "CB")} chatter drawn over the map from what just happened on the road; ${link("radio-and-news")} has more. ${link("feedback")} covers the report form.`,
+        `The motion, sound and radio settings belong to this browser, not to your company, so another device has its own. The radio is ${term("cb-radio", "CB")} chatter that shows up over the map, based on what just happened on the road. ${link("radio-and-news")} has more. ${link("feedback")} covers the report form.`,
       ),
       h2("Sheets that ask, and sheets that explain"),
       p(
-        "Anything that spends money or commits a truck asks once first, on a card with the figures written out. Some ask in the row itself, with a second press. A figure you don't understand can be pressed: an explain sheet opens with how it's worked out and what moves it, from your own company's numbers.",
+        "Before anything spends money or commits a truck, the game asks you once, on a card that shows the figures. Some buttons ask right where they are, with a second press. If you don't understand a figure, press it. A sheet opens that explains how it's worked out and what changes it, using your own company's numbers.",
       ),
       controls([
         ["the go button on a card, which names what it does", "confirm.go", "Do it"],
@@ -142,10 +142,10 @@ export default (cfg: EconomyConfig) => {
         [said("Back", "ui/Back.tsx"), "back.back", "the screen before"],
         [said("Close", "ui/Back.tsx"), "back.close"],
       ]),
-      p("Every screen past the four tabs has one Back or Close at its top left. Esc does the same."),
+      p("Every screen beyond the four tabs has a Back or Close button at its top left. The Esc key does the same thing."),
       h2("Julia's caption"),
       p(
-        `Julia talks in a caption over the map: a lesson in your first days, a heads-up before a date that matters, a word when something big happens. Press the "?" beside any screen's title for her short note on that screen: what it is, what to do on it, and a first step if you're new. Her page under More keeps every lesson and your company's story. ${link("the-screen")} introduces her properly.`,
+        `Julia talks to you in a caption over the map. She gives you lessons in your first days, a heads-up before a date that matters, and a word when something big happens. Press the "?" beside any screen's title for her short note on that screen. It tells you what the screen is, what to do there, and a first step if you're new. Her page under More keeps every lesson and your company's story. ${link("the-screen")} introduces her properly.`,
       ),
       controls([
         [`${ui(CAPTION.next)}, on her caption`, "cap.next"],
@@ -155,9 +155,9 @@ export default (cfg: EconomyConfig) => {
         ["the question mark again, while her note on a screen is open", "helpq.close"],
         [said("More in the guide", "ui/HelpDoor.tsx"), "note.guide"],
       ]),
-      p(`For the title screen her first-timer's line is: <i>${screenFirst("title")}</i>`),
+      p(`Here's what she tells first-timers on the title screen: <i>${screenFirst("title")}</i>`),
       h2("Keys"),
-      p("On a keyboard, these work anywhere a text box doesn't have the focus:"),
+      p("These keys work any time you aren't typing in a text box:"),
       table(
         ["Key", "What it does", "When"],
         [
@@ -168,19 +168,19 @@ export default (cfg: EconomyConfig) => {
           ["K", "The Markets view on and off", "With a company"],
           ["?", "Ask Julia What now?", "With a company"],
           ["T, L, M, O", "Open Truck, Loads, Money or More", "With a company"],
-          ["Esc", "Close the topmost thing: a note, a sheet, a city's page, the menu; on an inner screen, go back", "Always"],
+          ["Esc", "Close whatever is on top: a note, a sheet, a city's page or the menu. On an inner screen, go back", "Always"],
           ["Space", "Pause, or run at Day a minute", "A test world"],
           ["1 to 4", "Live pace, Day a minute, Day in 6 s, Day in 2 s", "A test world"],
-          ["Enter or Space on the panel's handle", "Open or fold the panel", "Always"],
+          ["Enter or Space on the panel's handle", "Open or close the panel", "Always"],
           ["Up and Down on the panel's handle", "Make the panel taller or shorter", "Always"],
         ],
       ),
       list([
-        "Tab moves the focus from control to control; every button, row and card you can press can be reached this way, and each says its line when it has the focus.",
-        "On a touch screen, press and hold a control to read its line without pressing it.",
+        "Press Tab to move from one control to the next. You can reach every button, row and card this way, and each one shows its description when you land on it.",
+        "On a touch screen, press and hold a control to read its description without using it.",
       ]),
       julia(
-        "Esc is the most useful key in the game. Whatever I've opened over your work, it puts away, one layer at a time. I don't take it personally.",
+        "Esc is the most useful key in the game. It closes whatever I've put in front of you, one layer at a time. I don't take it personally.",
       ),
     ],
   });

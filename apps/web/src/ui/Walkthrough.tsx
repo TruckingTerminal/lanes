@@ -164,7 +164,7 @@ export function Walkthrough(): JSX.Element | null {
         </header>
         <div class="walkbody">
           <Julia mood="laugh" size={size} />
-          <p class="said">Every step on my clipboard is ticked, in ink. Standing orders run the trucks while you sleep, the Guide has every system and every number, and the locked tabs are what comes next. I'll still be here when something breaks. Something always breaks; that isn't pessimism, that's maintenance.</p>
+          <p class="said">Every step on my clipboard is checked off, in ink. Standing orders run your trucks while you sleep. The Guide covers every system and every number, and the locked tabs are what's coming next. I'll still be here when something breaks. Something always breaks. That's not pessimism, that's maintenance.</p>
         </div>
       </Card>
     );
@@ -1111,9 +1111,10 @@ export function ReportCard(): JSX.Element | null {
     if (g.kind !== "live") {
       try {
         await navigator.clipboard.writeText(JSON.stringify(r));
-        toast("Test world: reports aren't sent from here. Copied to your clipboard instead.");
+        toast("Test worlds don't send reports, so yours was copied to your clipboard instead.");
       } catch {
-        toast("Test world: reports aren't sent from here.", true);
+        // Not copied, so the words stay in the box and the form stays open.
+        return toast("Couldn't copy your report, so it's still here. Select the text and copy it yourself.", true);
       }
       setText("");
       return close();
@@ -1121,11 +1122,11 @@ export function ReportCard(): JSX.Element | null {
     setBusy(true);
     try {
       await g.report(r);
-      toast(kind === "bug" ? "Thanks. The bug is filed with the day and your last orders." : "Thanks. The idea is filed.");
+      toast(kind === "bug" ? "Thanks. We got your bug report, with the day and your last orders." : "Thanks. We got your idea.");
       setText("");
       close();
     } catch (e) {
-      toast(`Couldn't send it: ${e instanceof Error ? e.message : "the store refused the write"}. Try again in a moment.`, true);
+      toast(`Couldn't send it: ${e instanceof Error ? e.message : "the database didn't accept it"}. Try again in a moment.`, true);
     } finally {
       setBusy(false);
     }
@@ -1150,8 +1151,12 @@ export function ReportCard(): JSX.Element | null {
           if (e.key !== "Escape") return;
           if (!text.trim()) escBack();
           else (e.currentTarget as HTMLTextAreaElement).blur();
-        }} placeholder={kind === "bug" ? "What you did, what you saw, what you expected. A truck's number if one is involved." : "What you'd want, and why. A dispatcher's or a broker's eye is exactly what we need."} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} aria-label="Your report" />
-      <p class="muted small">Sent with the day, your company, the tab you're on and your last few orders. No email, no wallet.</p>
+        }} placeholder={kind === "bug" ? "What did you do, what did you see, and what did you expect? Add the truck's number, if any." : "What would you like to see, and why? If you've dispatched or brokered loads, we want to hear it."} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} aria-label="Your report" />
+      <p class="muted small">
+        {g.kind === "live"
+          ? "This also sends your player ID, your company, the day and time, the tab you're on, the truck you've selected, your last few orders, the game's rules version, and what browser and device you use. It doesn't send your email or wallet."
+          : "Test worlds don't send reports. Send copies yours to your clipboard, along with your company, the day and time, the tab you're on, the truck you've selected, and what browser and device you use. It doesn't include your email or wallet."}
+      </p>
       <div class="row">
         <Btn primary disabled={busy} onClick={() => void send()} help={g.kind === "live" ? "report.send" : "report.sendTest"}>
           {busy ? "Sending…" : "Send"}

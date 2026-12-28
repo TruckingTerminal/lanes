@@ -7,8 +7,8 @@ const homeName = (x: Ctx): string | null => (x.w && x.c ? (x.w.net.hubs[x.c.home
 const chosen = (x: Ctx, what: string): string => {
   const home = homeName(x);
   return home
-    ? `${what} You chose already: home is ${home}, and it stays home for good.${x.live ? "" : " Start a new test world to see this screen again."}`
-    : `${what} It's on the first screen of a new company, before the company has a name.`;
+    ? `${what} You already have a home. It's ${home}, and it stays your home for good.${x.live ? "" : " Start a new test world to see this screen again."}`
+    : `${what} It's on the first screen you see when you start a new company.`;
 };
 
 /** An edge on the bid's score out of 100, as points. */
@@ -22,16 +22,16 @@ export const HOME = lesson({
   id: "home",
   course: "basics",
   title: "Choosing your home",
-  aim: "Know what a home city gives you and costs you, and read a city's card before you pick one.",
+  aim: "Know what a home city gives you and what it costs you, and how to read a city's card before you pick one.",
   minutes: 4,
   wiki: "home-hub",
   steps: [
     say(
       (x) =>
-        `Your home city is where your company lives, for good: there's no moving day. Your first truck starts there. Shippers within ${fig.n(x.cfg.map.nearbyRadiusMi)} miles of it favour your bids, and some loads near it are held for local carriers first. Out on the road, everyone's a visitor.`,
+        `Your home city is where your company lives, and it's for good. You can't move later. Your first truck starts there. Shippers within ${fig.n(x.cfg.map.nearbyRadiusMi)} miles of it give your bids a little extra credit, and some loads near it are held for local carriers first. Everywhere else, you're from out of town.`,
       { mood: "wave" },
     ),
-    say("That favour is a few points on the score a poster gives each bid, out of 100. How many depends on crowding: the fewer carriers based in a city for its freight, the bigger a local's edge.", {
+    say("A poster scores each bid out of 100, and being local adds a few points. How many depends on how crowded the city is, meaning how many carriers are based there for the freight it has. The fewer there are, the bigger your edge as a local.", {
       picture: worked(
         [
           { label: "Crowded city", value: (x) => pts(x.cfg.homeBase.preference * x.cfg.homeBase.preferenceClamp[0]), tone: "plain" },
@@ -44,25 +44,25 @@ export const HOME = lesson({
     }),
     say(
       (x) =>
-        `Home costs something too. Each truck past your first pays weekly yard rent there: a base of ${fig.fd(x.cfg.homeBase.yardPerTruckWeek)} FD, scaled by the city's size and how crowded it is. Each city's card gives its figure. Your first truck parks free. Insurance on trucks you own is priced by where they're kept, so it follows home as well.`,
+        `Home costs something, too. Every truck after your first pays weekly yard rent there. The base is ${fig.fd(x.cfg.homeBase.yardPerTruckWeek)} FD, and the city's size and how crowded it is move it up or down. Each city's card shows the figure. Your first truck parks for free. What you pay to insure trucks you own also depends on where home is.`,
     ),
-    show("hub.pick", "These are my three picks among the starter cities open today. Each says in a line what it's like. Tap one and the map flies there, on to naming. All hubs, below them, lists every city with its card. Nothing is final until the very last tap, so look around.", {
+    show("hub.pick", "These are my three picks among the starter cities open today. Each one has a line that says what it's like. Tap one, and the map flies there. Then you pick a name. All hubs, below them, lists every city with its card. Nothing is final until the very last tap, so look around.", {
       open: go.to("hub.pick"),
-      notHere: (x) => chosen(x, "This is where my three starter cities stand, on the screen where a home is picked."),
+      notHere: (x) => chosen(x, "This is where you'd see my three starter cities and pick a home."),
       mood: "point",
     }),
-    show("hub.startHere", "A city's card. Who's here says how crowded it is: few carriers means a bigger edge and cheaper yards. What it costs to live here gives the rent and the insurance. See the board shows its loads today. Start here moves on to naming.", {
+    show("hub.startHere", "This is a city's card. Who's here tells you how crowded it is. Fewer carriers means a bigger edge and cheaper yards. What it costs to live here shows the rent and the insurance. See the board shows today's loads. Press Start here to go on and name your company.", {
       open: go.to("hub.startHere"),
-      notHere: (x) => chosen(x, "This is a city's card, with Start here at its foot, where a home is picked."),
+      notHere: (x) => chosen(x, "This would be a city's card, with Start here at the bottom, for picking a home."),
     }),
-    show("field.name", "Last, the name. My suggestion waits in grey: type your own, or leave the box empty and mine it is. Start at your city, under it, opens the company. That tap is the only final one, and then we find your first load.", {
+    show("field.name", "Last, you pick a name. My suggestion is waiting in gray. Type your own, or leave the box empty to use mine. The button under it says Start at and your city's name, and it opens the company. That's the only tap here you can't take back. After that, we find your first load.", {
       open: go.to("field.name"),
       notHere: (x) => chosen(x, "This is the box where a new company gets its name."),
     }),
-    ask("Two starter cities: one huge and crowded, one quieter with few carriers. You'll run one truck. Which is home?", [
-      right("Read both cards first. The quieter one may well be better.", "That's how I'd do it. A quiet city gives a bigger local edge and cheaper yards; check that its freight leaves, too."),
-      wrong("The biggest city, always.", "More loads, yes, and more rivals, a smaller edge and dearer yards. Worth reading the cards before you decide."),
-      wrong("It hardly matters; I can move later.", "Home is for good, I'm afraid. There's no moving day, so two minutes with the cards now is time well spent."),
+    ask("You have two starter cities to choose from. One is huge and crowded. The other is quieter, with few carriers. You'll run one truck. Which one should be home?", [
+      right("I'd read both cards first. The quieter one may well be better.", "That's how I'd do it. A quiet city gives you a bigger local edge and cheaper yards. Make sure it has freight going out, too."),
+      wrong("The biggest city, always.", "You'd get more loads, sure. You'd also get more rivals, a smaller edge and pricier yards. Read the cards before you decide."),
+      wrong("It doesn't matter much. I can move later.", "Home is for good, I'm afraid. You can't move later, so two minutes with the cards now is time well spent."),
     ]),
   ],
 });

@@ -86,15 +86,15 @@ describe("the Money course", () => {
   });
 
   it("where the fees are off the first words say so and every step on a fee control says why it isn't there; on, neither is said", () => {
-    const off = /runs without the company fees/;
+    const off = /This world doesn't have company fees/;
     for (const id of FEE_LESSONS) {
       expect(step(id, 1, none(GAME_RUN)), id).toMatch(off);
-      expect(step(id, 1, none(GAME_RUN)), id).toMatch(/this lesson shows how they work where they're on/);
+      expect(step(id, 1, none(GAME_RUN)), id).toMatch(/This lesson shows how they work in worlds that do/);
       expect(step(id, 1, none(LIVE)), id).not.toMatch(off);
       get(id).steps.forEach((s, i) => {
         if (s.kind !== "show") return;
-        expect(notHere(id, i + 1, none(GAME_RUN)), `${id} ${i + 1}`).toMatch(/this world runs without the company fees|This world has no haulers' pot/i);
-        expect(notHere(id, i + 1, none(LIVE)), `${id} ${i + 1}`).toMatch(/comes with your company/);
+        expect(notHere(id, i + 1, none(GAME_RUN)), `${id} ${i + 1}`).toMatch(/this world doesn't have company fees|This world has no haulers' pot/i);
+        expect(notHere(id, i + 1, none(LIVE)), `${id} ${i + 1}`).toMatch(/You'll get this one when you have a company/);
       });
     }
     // The figures are the same rules' either way: the world without the fees reads them as they are where they're on.
@@ -107,7 +107,7 @@ describe("the Money course", () => {
   it("a locked Money says what opens it", () => {
     const { x, c } = live();
     c.firstHandBidDay = null;
-    for (const [id, n] of [["the-weekly-fee", 5], ["paying-the-fee", 4], ["filing-your-authority", 3]] as const) expect(notHere(id, n, x)).toMatch(/^Money opens once your first load is booked or bid on\./);
+    for (const [id, n] of [["the-weekly-fee", 5], ["paying-the-fee", 4], ["filing-your-authority", 3]] as const) expect(notHere(id, n, x)).toMatch(/^Money opens once you've booked or bid on your first load\./);
   });
 });
 
@@ -124,7 +124,7 @@ describe("the weekly fee", () => {
     expect(t).toContain(`The first ${n} trucks: ${sum(at(n))}`);
     expect(t).toContain(`One more truck: + ${sum(at(n + 1) - at(n))}`);
     expect(t).toContain(`A week with ${n + 2} trucks: ${sum(at(n + 2))}`);
-    expect(step("the-weekly-fee", 8, x)).toContain(`${usdCents(at(n + 1))} for that week in place of ${usdCents(at(n))}`);
+    expect(step("the-weekly-fee", 8, x)).toContain(`${usdCents(at(n + 1))} for that week instead of ${usdCents(at(n))}`);
     at(1);
     expect(feeNextDue(w, c)!.day - c.createdDay).toBe(K.weekDays);
     expect(step("the-weekly-fee", 4, x)).toContain(`First bill @${K.weekDays} | Second bill @${2 * K.weekDays}`);
@@ -133,7 +133,7 @@ describe("the weekly fee", () => {
 
   it("the notice stands from the day the lesson says, for a bill credit doesn't cover", () => {
     const { w, c, x, days } = live();
-    const from = Number(/From (\d+) game days before/.exec(step("the-weekly-fee", 7, x))![1]);
+    const from = Number(/(\d+) game days before it's due/.exec(step("the-weekly-fee", 7, x))![1]);
     const due = feeNextDue(w, c)!.day;
     days(due - dayOf(w.t, w.cfg) - from - 1);
     expect(noticeState(w, c)).toBe("calm");
@@ -192,8 +192,8 @@ describe("paying the fee", () => {
     const grown = feeWeekBill(g.w, g.c)!.peak.usd;
     const bills = Math.floor(a.credit / grown);
     const words = step("paying-the-fee", 8, x);
-    expect(words).toContain(`Grow to ${K.includedTrucks + 4} and each bill is ${usdCents(grown)}, so it pays ${bills} in full`);
-    expect(words).toContain(`leaves ${usdCents(grown - (a.credit - bills * grown))} of the next`);
+    expect(words).toContain(`If you grow to ${K.includedTrucks + 4}, each bill is ${usdCents(grown)}, so it pays ${bills} in full`);
+    expect(words).toContain(`your cash has to cover ${usdCents(grown - (a.credit - bills * grown))} of the next`);
     expect(feeCreditCover(g.w, g.c)).toBeTruthy();
   });
 });
@@ -237,9 +237,9 @@ describe("what the four articles and the engine say too", () => {
   it("once the token has launched, no lesson says a launch is still to come that ends what was paid", () => {
     const { w, x } = live();
     expect(step("paying-the-fee", 9, x)).toContain("the token's launch");
-    expect(step("filing-your-authority", 5, x)).toContain("It's asked for once more");
+    expect(step("filing-your-authority", 5, x)).toContain("your filing ends that day. Filing again is up to you");
     w.token.launchDay = dayOf(w.t, w.cfg);
-    expect(step("paying-the-fee", 9, x)).toMatch(/^Only bills use credit up/);
+    expect(step("paying-the-fee", 9, x)).toMatch(/^Only bills use up your credit/);
     expect(step("filing-your-authority", 5, x)).toMatch(/^A filing lasts until the company closes/);
   });
 

@@ -11,7 +11,7 @@ export const terms = (cfg: EconomyConfig): Term[] => [
   {
     id: "starter-city",
     word: "Starter city",
-    def: `A city a new company may make its home.${cfg.freight.openMap?.enabled === true ? " Only a starter city the map has opened can be home." : ""} The choice is for good.`,
+    def: `A city where a new company can make its home.${cfg.freight.openMap?.enabled === true ? " It has to be a starter city the map has already opened." : ""} Once you choose, you can't change it.`,
     article: "home-hub",
   },
   {
@@ -19,8 +19,8 @@ export const terms = (cfg: EconomyConfig): Term[] => [
     word: "Closed city",
     def:
       cfg.freight.openMap?.enabled === true
-        ? "A city the map hasn't opened yet. The game's shippers post no freight from or to it, nobody can be based there, nothing can be bought there and no truck runs empty there. It opens in its turn, and never closes again."
-        : "In a world whose map opens city by city, a city not open yet: no freight, no homes, nothing bought there. This world has every city open.",
+        ? "A city the map hasn't opened yet. The game's shippers don't post any freight to or from it, nobody can be based there, you can't buy anything there and trucks don't run empty to it. It opens when its turn comes, and it never closes again."
+        : "In a world whose map opens city by city, a city that isn't open yet. There's no freight, nobody can be based there and you can't buy anything there. In this world, every city is open.",
     article: "the-map-opens-city-by-city",
   },
   {
@@ -28,8 +28,8 @@ export const terms = (cfg: EconomyConfig): Term[] => [
     word: "Truck at work",
     def:
       cfg.freight.workingTrucks?.enabled === true
-        ? `How the game counts a truck where it counts trucks against freight: one with a load in hand counts as one, an idle one as its loaded miles over the last ${days(cfg.freight.workingTrucks.days)} divided by ${mi(cfg.freight.workingTrucks.barMiles)}, at most one.`
-        : "A way of counting trucks by their recent work instead of one each, switched off in this world: here every truck in service counts as one.",
+        ? `How the game counts a truck when it compares trucks with freight. A truck with a load counts as one. An idle truck counts as its loaded miles over the last ${days(cfg.freight.workingTrucks.days)} divided by ${mi(cfg.freight.workingTrucks.barMiles)}, and never as more than one.`
+        : "A way of counting trucks by how much they've worked lately instead of counting each one as one. It's switched off in this world, so here every truck in service counts as one.",
     article: "the-map-opens-city-by-city",
     ...(cfg.freight.openMap?.enabled === true ? { heading: "what-opens-the-next-city" } : {}),
   },

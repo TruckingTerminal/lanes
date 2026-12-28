@@ -205,11 +205,11 @@ describe("1: a booking or bid the rule made names the truck's own floor for the 
     S.game = session(w, c);
     const m = mark({});
     const line = didLine(w, c, bookEntry(w, L, 2.06, m))!;
-    expect(line).toContain(`profit about −188 FD, under your floor of 2.30. A cheap way out: 0.44/mi under break-even, adding +125 FD to cash and saving about half a day of waiting against a 340 FD empty run.`);
+    expect(line).toContain(`profit about −188 FD, under your floor of 2.30. A cheap way out: 0.44/mi under break-even, adding +125 FD to cash and saving about half a day of waiting. Driving there empty would have cost 340 FD.`);
     expect(line).not.toContain("clearing");
     expect(line).not.toContain("1.23");
     // A Book now that does not show under the ordinary floor (an order's margin or the wait held it): no figure.
-    expect(didLine(w, c, bookEntry(w, L, 2.3, m))).toContain(", under what your floor asks for it. A cheap way out:");
+    expect(didLine(w, c, bookEntry(w, L, 2.3, m))).toContain(", under what your floor asked for it. A cheap way out:");
     // With the switch off: today's line, at the entry's floorRate, as an entry with no mark reads.
     const off = switchedOff(w, () => didLine(w, c, bookEntry(w, L, 2.06, m)))!;
     expect(off).toBe(switchedOff(w, () => didLine(w, c, bookEntry(w, L, 2.06, undefined))));
@@ -245,20 +245,20 @@ describe("2: a rate at or over the card's break-even is said in words, never 0.0
     S.game = session(w, c);
     const over = mark({ breakEven: 2.3, ordinary: 2.6, cashFd: 654, emptyRunFd: 729 });
     const atBe = mark({ breakEven: 2.478, ordinary: 2.6, cashFd: 654, emptyRunFd: 729 });
-    expect(didLine(w, c, bookEntry(w, L, 2.48, over))).toContain(" A cheap way out: it cleared break-even but not your floor, adding +654 FD to cash and saving about half a day of waiting against a 729 FD empty run.");
+    expect(didLine(w, c, bookEntry(w, L, 2.48, over))).toContain(" A cheap way out: it cleared break-even but not your floor, adding +654 FD to cash and saving about half a day of waiting. Driving there empty would have cost 729 FD.");
     expect(didLine(w, c, bookEntry(w, L, 2.48, atBe))).toContain(" A cheap way out: at break-even, adding +654 FD to cash");
-    expect(takeLine(w, c, truck, L, 2.48, over)).toBe("A cheap way out: it clears break-even but not your floor, and it adds +654 FD to cash, saves about half a day of waiting and beats a 729 FD empty run there.");
-    expect(takeLine(w, c, truck, L, 2.48, atBe)).toBe("A cheap way out: at break-even, and it adds +654 FD to cash, saves about half a day of waiting and beats a 729 FD empty run there.");
+    expect(takeLine(w, c, truck, L, 2.48, over)).toBe("A cheap way out: it clears break-even but not your floor, and it adds +654 FD to cash, saves about half a day of waiting and beats spending 729 FD to drive there empty.");
+    expect(takeLine(w, c, truck, L, 2.48, atBe)).toBe("A cheap way out: at break-even, and it adds +654 FD to cash, saves about half a day of waiting and beats spending 729 FD to drive there empty.");
     for (const x of [didLine(w, c, bookEntry(w, L, 2.48, over)), didLine(w, c, bookEntry(w, L, 2.48, atBe)), takeLine(w, c, truck, L, 2.48, over), takeLine(w, c, truck, L, 2.48, atBe)]) expect(x).not.toContain("0.00/mi");
     // A rate at or over the truck's own floor for the load (the mark's ordinary floor): no "but not your floor".
     const overFloor = mark({ breakEven: 2.3, ordinary: 2.4, cashFd: 654, emptyRunFd: 729 });
     const logged = didLine(w, c, bookEntry(w, L, 2.48, overFloor))!;
-    expect(logged).toContain("under what your floor asks for it");
-    expect(logged).toContain(" A cheap way out: it cleared break-even, adding +654 FD to cash and saving about half a day of waiting against a 729 FD empty run.");
+    expect(logged).toContain("under what your floor asked for it");
+    expect(logged).toContain(" A cheap way out: it cleared break-even, adding +654 FD to cash and saving about half a day of waiting. Driving there empty would have cost 729 FD.");
     expect(logged).not.toContain("but not your floor");
-    expect(takeLine(w, c, truck, L, 2.48, overFloor)).toBe("A cheap way out: it clears break-even, and it adds +654 FD to cash, saves about half a day of waiting and beats a 729 FD empty run there.");
+    expect(takeLine(w, c, truck, L, 2.48, overFloor)).toBe("A cheap way out: it clears break-even, and it adds +654 FD to cash, saves about half a day of waiting and beats spending 729 FD to drive there empty.");
     // Under break-even it reads as before.
-    expect(backhaulLine(w, mark({ breakEven: 2.5, cashFd: 240, emptyRunFd: 610 }), 2.1)).toBe("A cheap way out: 0.40/mi under break-even, yet it adds +240 FD to cash, saves about half a day of waiting and beats a 610 FD empty run there.");
+    expect(backhaulLine(w, mark({ breakEven: 2.5, cashFd: 240, emptyRunFd: 610 }), 2.1)).toBe("A cheap way out: 0.40/mi under break-even, but it adds +240 FD to cash, saves about half a day of waiting and beats spending 610 FD to drive there empty.");
   });
 
   it("the cash take line draws nothing at a rate that rounds to break-even", () => {
@@ -277,14 +277,14 @@ describe("3: where the lease holds part of a load's pay toward the owner's own t
     const { w, c, truck, L } = setUp(true, true, 30 * HOUR, true);
     const m = mark({ breakEven: 2.5, cashFd: 240, emptyRunFd: 610 });
     const plain = takeLine(w, c, truck, L, 2.1, m)!;
-    expect(plain).toBe("A cheap way out: 0.40/mi under break-even, yet it adds +240 FD to cash, saves about half a day of waiting and beats a 610 FD empty run there.");
+    expect(plain).toBe("A cheap way out: 0.40/mi under break-even, but it adds +240 FD to cash, saves about half a day of waiting and beats spending 610 FD to drive there empty.");
     holdsToward(truck);
     const held = Math.round(leaseHold(w, truck, 2.1 * L.miles));
     expect(held).toBeGreaterThan(0);
     expect(heldAt(w, truck, L, 2.1)).toBe(held);
-    expect(takeLine(w, c, truck, L, 2.1, m)).toBe(`A cheap way out: 0.40/mi under break-even, yet it adds +240 FD to cash (${fdFull(held)} of its pay is held toward your own truck, still yours, leaving ${profitSigned(240 - held)} FD for your account), saves about half a day of waiting and beats a 610 FD empty run there.`);
+    expect(takeLine(w, c, truck, L, 2.1, m)).toBe(`A cheap way out: 0.40/mi under break-even, but it adds +240 FD to cash (${fdFull(held)} of its pay is held toward your own truck and is still yours, which leaves ${profitSigned(240 - held)} FD for your account), saves about half a day of waiting and beats spending 610 FD to drive there empty.`);
     const costs = mark({ cashFd: -180, emptyRunFd: 610, savedDays: 3 });
-    expect(backhaulLine(w, costs, 1, false, held)).toBe(`A cheap way out: it takes 180 FD from cash (${fdFull(held)} of its pay is held toward your own truck, still yours, leaving ${profitSigned(-180 - held)} FD for your account), against 610 FD to drive there empty, and saves about 3 days of waiting.`);
+    expect(backhaulLine(w, costs, 1, false, held)).toBe(`A cheap way out: it takes 180 FD from cash (${fdFull(held)} of its pay is held toward your own truck and is still yours, which leaves ${profitSigned(-180 - held)} FD for your account), compared with 610 FD to drive there empty, and it saves about 3 days of waiting.`);
     // The cash take line (the truck on the cash basis, no mark).
     const r = backhaulReading(w, truck, L)!;
     const rate = (r.cashBreakEven + r.breakEven) / 2;
@@ -301,7 +301,7 @@ describe("3: where the lease holds part of a load's pay toward the owner's own t
     expect(owned).not.toContain("held toward");
     holdsToward(truck);
     expect(didLine(w, c, bookEntry(w, L, 2.06, m))).toBe(owned.replace("adding +125 FD to cash", `adding +125 FD to cash${HAUL.heldPart}`));
-    expect(HAUL.heldPart).toBe(" (part of its pay is held toward your own truck, still yours)");
+    expect(HAUL.heldPart).toBe(" (part of its pay is held toward your own truck and is still yours)");
   });
 
   it("docs batch W91: where the mark keeps what the lease held (BackhaulMark.heldFd), the log gives the figure in the cards' words, whatever the truck holds now", () => {
@@ -310,7 +310,7 @@ describe("3: where the lease holds part of a load's pay toward the owner's own t
     const plain = didLine(w, c, bookEntry(w, L, 2.06, mark({})))!;
     const held = mark({ heldFd: 40.4 });
     const fig = HAUL.heldFig(fdFull(40), profitSigned(125 - 40));
-    expect(fig).toBe(" (40 of its pay is held toward your own truck, still yours, leaving +85 FD for your account)");
+    expect(fig).toBe(" (40 of its pay is held toward your own truck and is still yours, which leaves +85 FD for your account)");
     // An owned truck now: the figure is the one the mark kept, from the load's pay when the rule took it.
     expect(didLine(w, c, bookEntry(w, L, 2.06, held))).toBe(plain.replace("adding +125 FD to cash", `adding +125 FD to cash${fig}`));
     holdsToward(truck);
@@ -359,10 +359,10 @@ describe("4: a floor under break-even names what took it there", () => {
     expect(floor).toBeLessThan(card - 0.01);
     const today = floorYours(w, c, truck, floor, card);
     expect(floorYours(w, c, truck, floor, card, L)).toBe(today);
-    expect(today).toContain("under break-even by your cheap way out");
-    expect(PENDING.limitsFloorEased(20, "no load for 1 d", false, true)).toBe("eased from your +20%: no load for 1 d; under break-even by your cheap way out");
-    expect(PENDING.floorCheapOut("1.16")).toBe("1.16/mi, under break-even by your cheap way out");
-    expect(PENDING.floorCheapOut("1.16", HAUL.underCash)).toBe("1.16/mi, under break-even: it now takes any load that adds cash");
+    expect(today).toContain("under break-even with Cheap way out on");
+    expect(PENDING.limitsFloorEased(20, "no load for 1 d", false, true)).toBe("eased from your +20%: no load for 1 d; under break-even with Cheap way out on");
+    expect(PENDING.floorCheapOut("1.16")).toBe("1.16/mi, under break-even with Cheap way out on");
+    expect(PENDING.floorCheapOut("1.16", HAUL.underCash)).toBe("1.16/mi, under break-even, because it now takes any load that adds cash");
   });
 });
 
@@ -384,26 +384,26 @@ describe("5: the look's line says its floor and its figure are on cash costs", (
   it("on the cash basis: the floor on cash costs and what the load adds to cash", () => {
     const { w, c, truck, b, line } = look(true, false);
     expect(lookOnCash(w, c, truck, b)).toBe(true);
-    expect(line).toContain(` mi empty, over your ${b.floorRate.toFixed(2)} floor on cash costs: it adds about ${profitSigned(b.profitFd)} FD to cash, if no one books it first.`);
+    expect(line).toContain(` mi empty, over your ${b.floorRate.toFixed(2)} floor on cash costs: it adds about ${profitSigned(b.profitFd)} FD to cash if no one books it first.`);
   });
 
   it("with part of its pay held toward the owner's own truck: the held figure at Book now and what it leaves", () => {
     const { w, truck, L, b, line } = look(true, true);
     const held = heldAt(w, truck, L, b.bookNow);
     expect(held).toBeGreaterThan(0);
-    expect(line).toContain(`: it adds about ${profitSigned(b.profitFd)} FD to cash (${fdFull(held)} of its pay is held toward your own truck, still yours, leaving ${profitSigned(Math.round(b.profitFd) - held)} FD for your account), if no one books it first.`);
+    expect(line).toContain(`: it adds about ${profitSigned(b.profitFd)} FD to cash (${fdFull(held)} of its pay is held toward your own truck and is still yours, which leaves ${profitSigned(Math.round(b.profitFd) - held)} FD for your account) if no one books it first.`);
   });
 
   it("off the cash basis: the line as today, its figure the profit", () => {
     const { w, c, truck, b, line } = look(false, true);
     expect(lookOnCash(w, c, truck, b)).toBe(false);
-    expect(line).toContain(`over your ${b.floorRate.toFixed(2)} floor: about ${profitSigned(b.profitFd)}, if no one books it first.`);
+    expect(line).toContain(`over your ${b.floorRate.toFixed(2)} floor: about ${profitSigned(b.profitFd)} if no one books it first.`);
     expect(line).not.toContain("cash");
     expect(PENDING.lookBooks("Fri 08:00", false, "A → B", "2.80", "12", "2.35", "+1,412", false, null, false, false, null, null)).toBe(PENDING.lookBooks("Fri 08:00", false, "A → B", "2.80", "12", "2.35", "+1,412", false, null, false));
   });
 
   it("a load the rule books names the truck's own floor it is under, never the rule's least", () => {
-    expect(PENDING.lookBooks("Fri 08:00", false, "A → B", "2.06", "12", "1.23", "−188", false, null, false, false, null, { rule: HAUL.lookRuleUnder("2.30") })).toBe("At Fri 08:00 your dispatcher books A → B at Book now, 2.06/mi, 12 mi empty, under your 2.30 floor: about −188, if no one books it first.");
+    expect(PENDING.lookBooks("Fri 08:00", false, "A → B", "2.06", "12", "1.23", "−188", false, null, false, false, null, { rule: HAUL.lookRuleUnder("2.30") })).toBe("At Fri 08:00 your dispatcher books A → B at Book now, 2.06/mi, 12 mi empty, under your 2.30 floor: about −188 if no one books it first.");
   });
 });
 
@@ -416,7 +416,7 @@ describe("6: the desk's 'never bids under your floor' line carries its one excep
       expect(bidFloorRule(w, true)).toBe(on ? HAUL.bidFloorRule : null);
       expect(bidFloorRule(w, false)).toBeNull();
     }
-    expect(HAUL.bidFloorRule).toBe("The one exception is your cheap way out: a load under your floor toward a town where the truck will wait less.");
+    expect(HAUL.bidFloorRule).toBe("The one exception is your cheap way out: a load that pays under your floor but heads toward a town where the truck won't wait as long.");
     const desk = src("ui", "panels", "Dispatcher.tsx");
     expect(desk).toContain('{(bid?.price.mode ?? "clearsNear") === "clearsNear" ? <p class="muted small bidfloorline">{PENDING.bidFloorLine}</p> : null}');
     expect(desk).toMatch(/bidFloorRule\(w, limits && tick\("o-cheapout", f0\.cheapOut\)\) \? <p class="muted small bidfloorrule">/);

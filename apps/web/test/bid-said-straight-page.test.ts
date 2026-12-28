@@ -36,9 +36,9 @@ const lane = (g: TestGame, l: Load) => `${placeWithState(g.w, l.originPlace)} â†
 
 describe("the trade", () => {
   it("is one line under the sheet's buttons, and Help's Win a load says it in the same words", () => {
-    expect(BIDRAIL.tradeBook("4.73")).toBe("Book now 4.73 is yours now.");
-    expect(BIDRAIL.tradeBid("18:00")).toBe("A bid asks more and waits for 18:00: ask more, win less often.");
-    expect(BIDRAIL.tradeTop("4.73", "18:00")).toBe("Book now 4.73 is yours now, and no bid may ask more. A bid waits for 18:00.");
+    expect(BIDRAIL.tradeBook("4.73")).toBe("Book now locks in 4.73.");
+    expect(BIDRAIL.tradeBid("18:00")).toBe("Bid for more and you wait until 18:00. Higher bids win less often.");
+    expect(BIDRAIL.tradeTop("4.73", "18:00")).toBe("Book now locks in 4.73. A bid can't ask for more, and it waits until 18:00.");
     const win = helpTopics(GAME_CONFIG).find((t) => t.id === "win")!;
     const steps = win.steps.map((s) => s.text);
     expect(steps).toContain(BIDRAIL.tradeBook(null));
@@ -114,7 +114,7 @@ describe("the board's best mark", () => {
   it("carries its profit a day, and never goes on a load whose profit is pocket change beside the board's biggest", async () => {
     const { g, c, truck } = await game();
     await withGame(g, () => {
-      expect(BIDRAIL.bestPick("+1,390")).toBe("Most profit a day: +1,390");
+      expect(BIDRAIL.bestPick("+1,390")).toBe("Most profit per day: +1,390");
       let marked = 0;
       for (let d = 0; d < 6; d++) {
         for (let h = 0; h < 24; h++) g.stepHour();
@@ -141,7 +141,7 @@ describe("the board's best mark", () => {
 
 describe("the won card's standing line", () => {
   it("is said before delivery, as a thing to do", () => {
-    expect(STANDING_UX.won("Knoxville", "3", 7, 2)).toBe("Deliver it on time and it counts toward your Knoxville standing: 3 of the 7 counted loads tier 2 needs.");
+    expect(STANDING_UX.won("Knoxville", "3", 7, 2)).toBe("Deliver it on time and it counts toward your Knoxville standing. You have 3 of the 7 counted loads tier 2 needs.");
     expect(STANDING_UX.wonPast("Knoxville", "9", 7, 2)).toMatch(/^Deliver it on time and it counts toward/);
     expect(src("standingui.ts")).toContain('l.status === "delivered" || l.status === "expired") return null;');
   });

@@ -148,14 +148,14 @@ describe("P25 item 1: every beat of Julia's opens with her card's top under the 
 describe("P25 item 2: the Next load card's own refusal counts the wait for a load ready on a later day", () => {
   it("the words: the wait beside the floor, after an easing; none at 0; inside six lines", () => {
     expect(PENDING.nextWontFloor("10.20", "10.53", null, "0.48")).toBe("Your dispatcher won't book it at 10.20 a mile; it needs 11.01: your floor of 10.53 and 0.48 for the wait at the pickup.");
-    expect(PENDING.nextWontFloor("10.20", "10.53")).toBe("Your dispatcher won't book it at 10.20 a mile, under your floor of 10.53 for it.");
+    expect(PENDING.nextWontFloor("10.20", "10.53")).toBe("Your dispatcher won't book it at 10.20 a mile, under your floor of 10.53 for this load.");
     const eased = PENDING.nextWontFloor("10.20", "14.75", "eased from your +300%: no load for 1 h", "0.48");
     expect(eased).toBe("Your dispatcher won't book it at 10.20 a mile; it needs 15.23: your floor of 14.75 (eased from your +300%: no load for 1 h) and 0.48 for the wait at the pickup.");
     expect(fitsSix(eased)).toBe(true);
     const closes = PENDING.wontClosesFirst("Sun 00:30", "06:00", "10.53", true, "0.48");
-    expect(closes).toBe("Its pickup closes Sun 00:30, before the 06:00 round, and Book now is under the 11.01 it needs: your floor of 10.53 (eased as far as it gets by then) and 0.48 for the wait at the pickup. Your dispatcher leaves it.");
+    expect(closes).toBe("Its pickup closes Sun 00:30, before the 06:00 round, and Book now is under the 11.01 it needs: your floor of 10.53 (eased as far as it gets by then) and 0.48 for the wait at the pickup. Your dispatcher won't book it.");
     expect(fitsSix(closes)).toBe(true);
-    expect(PENDING.wontClosesFirst("Sun 00:30", "06:00", "10.53")).toBe("Its pickup closes Sun 00:30, before the 06:00 round, and Book now is under your floor of 10.53 for it: your dispatcher leaves it.");
+    expect(PENDING.wontClosesFirst("Sun 00:30", "06:00", "10.53")).toBe("Its pickup closes Sun 00:30, before the 06:00 round, and Book now is under your floor of 10.53 for this load. Your dispatcher won't book it.");
   });
 
   it("Book now at or over the floor and under the floor plus the wait: refused, with the wait beside the floor; over both, no floor mark", async () => {

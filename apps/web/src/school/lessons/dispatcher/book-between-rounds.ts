@@ -10,7 +10,7 @@ const first = (x: Ctx): boolean => x.cfg.dispatcher.limits.enabled && x.cfg.disp
 const rounds = (x: Ctx): string => x.cfg.time.boardRoundHours.map((h) => fig.hour(h)).join(" and ");
 /** dispatcher.limits.cashFloor: a truck its owner drives, its pay kept by the company, moves to a floor on the load's cash cost once it has sat (standingOrders.ts dispatcherFloorBasis). */
 const cashOn = (x: Ctx): boolean => x.cfg.dispatcher.limits.enabled && x.cfg.dispatcher.limits.cashFloor?.enabled === true && x.cfg.labor.owner.drawStays;
-const desk = (x: Ctx): string => (x.cfg.freeEntry.firstBidByHand ? " A one-truck company's card opens up after its first load by hand." : "");
+const desk = (x: Ctx): string => (x.cfg.freeEntry.firstBidByHand ? " If you only have one truck, the card opens once you've booked or bid on a load by hand." : "");
 
 export const BOOK_BETWEEN_ROUNDS = lesson({
   id: "book-between-rounds",
@@ -22,26 +22,26 @@ export const BOOK_BETWEEN_ROUNDS = lesson({
   steps: [
     say(
       (x) =>
-        `A bid waits for the round, at ${rounds(x)}. Meanwhile anyone can book the same load at its posted price, and then your bid has nothing to win. Booking takes the load at once: no waiting, no losing the bid, at the price the poster set.`,
+        `A bid waits for the round, at ${rounds(x)}. Meanwhile, anyone can book the same load at its posted price, and then there's nothing left for your bid to win. If you book it, you get the load right away at the price the poster set. There's no waiting, and nobody can outbid you.`,
       { mood: "wave", picture: flow(["Book now", "Yours, now"], ["at once"], "A booking doesn't wait") },
     ),
-    show("desk.spot", (x) => `Book on the spot. Ticked, every ${x.cfg.bookNow.autoEveryHours} hours${first(x) ? `, and at each round before its bids${x.cfg.dispatcher.limits.lookAfterRound?.enabled ? " and again once its new loads post" : ""},` : ""} the dispatcher books any load whose Book now pays enough. Unticked, it only bids at the rounds.`, {
+    show("desk.spot", (x) => `This is Book on the spot. When it's on, the dispatcher checks the board every ${x.cfg.bookNow.autoEveryHours} hours${first(x) ? `. It also checks at each round before it bids${x.cfg.dispatcher.limits.lookAfterRound?.enabled ? ", and again after the new loads post" : ""}` : ""}. It books any load whose Book now pays enough. When it's off, it only bids at the rounds.`, {
       open: go.to("desk.spot"),
-      notHere: (x) => `Book on the spot sits on your dispatcher's card, under your trucks on the Truck tab. It isn't drawn yet.${desk(x)}`,
+      notHere: (x) => `Book on the spot is on your dispatcher's card, under your trucks on the Truck tab. It isn't showing yet.${desk(x)}`,
     }),
-    show("desk.spotPct", (x) => (first(x) ? "This figure is how much over your floor a Book now load must pay before it's booked on the spot. At zero, anything that pays your floor goes. Higher, and it books only the plums and bids for the rest." : "This figure is how much over break-even a Book now load must pay before it's booked on the spot. Higher, and it books only the plums and bids for the rest."), {
+    show("desk.spotPct", (x) => (first(x) ? "This is how much over your floor a Book now load has to pay before it's booked on the spot. At zero, any load that pays your floor gets booked. Set it higher, and the dispatcher books only the best ones and bids on the rest." : "This is how much over break-even a Book now load has to pay before it's booked on the spot. Set it higher, and the dispatcher books only the best ones and bids on the rest."), {
       open: go.to("desk.spotPct"),
-      notHere: (x) => `The figure sits beside Book on the spot on the dispatcher's card, which isn't drawn yet.${desk(x)}`,
+      notHere: (x) => `This number is next to Book on the spot on the dispatcher's card, which isn't showing yet.${desk(x)}`,
     }),
     say(
       (x) =>
-        `Both ride on your floor, and the floor eases as a truck goes without a load: away from home, to break-even after ${x.cfg.bookNow.desperation.idleHours} hours${cashOn(x) ? ", or a load's cash cost for a truck you drive" : ""}. So a Book now load passed at breakfast may book by supper, on its own. That's the order working, not a change of heart.`,
+        `Both settings depend on your floor, which eases while a truck sits. Away from home, it eases to break-even after ${x.cfg.bookNow.desperation.idleHours} hours${cashOn(x) ? ", or a load's cash cost for a truck you drive" : ""}. So your dispatcher may pass up a Book now load at breakfast and book it by dinner. That's the rule at work, not a change of heart.`,
     ),
-    say((x) => (first(x) ? "Let it bid starts you with this ticked, at zero over your floor. And one promise either way: the dispatcher never bids under a load's Book now price. If a load pays that much on the spot, asking less at the round would only hand money away." : "Ticked or not, the round's bids stay as they were. This order only adds bookings between rounds."), { mood: "laugh" }),
-    ask("Your bids keep losing to carriers who booked the load before the round. What helps most?", [
-      right("Tick Book on the spot.", "Yes. Then the dispatcher takes a load the moment its Book now pays enough, before anyone else books it."),
-      wrong("Raise the bid price under More rules.", "A higher bid wins less often, and the load was gone before the round anyway. The fix is to book sooner, not to ask more."),
-      wrong("Set the floor to break-even.", "That takes thinner loads, and still only at the rounds. Book on the spot is what moves before the round."),
+    say((x) => (first(x) ? "When you press Let it bid, this is already on, set at zero over your floor. And here's a promise either way: the dispatcher never bids under a load's Book now price. If a load already pays that much on the spot, asking for less at the round would only give money away." : "On or off, this doesn't change the bids at the round. It only adds bookings between rounds."), { mood: "laugh" }),
+    ask("Your bids keep losing to carriers who book the load before the round. What helps most?", [
+      right("Turn on Book on the spot.", "Yes. Then the dispatcher can take a load between rounds, as soon as it sees one whose Book now pays enough. It doesn't have to wait for the round."),
+      wrong("Raise the bid price under More rules.", "A higher bid wins less often, and the load was gone before the round anyway. You need to book sooner, not ask for more."),
+      wrong("Set the floor to break-even.", "That lets it take loads that pay less, but still only at the rounds. Book on the spot is what works before the round."),
     ]),
   ],
 });

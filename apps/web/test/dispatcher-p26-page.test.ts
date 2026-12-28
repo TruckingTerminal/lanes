@@ -182,10 +182,10 @@ describe("P26 item 3: where the week's hours hold the truck, the resting line sa
       truck.cycleLastT = truck.offDutySinceT ?? w.t;
       const at = weekHeldUntil(w, truck, c)!;
       const line = PENDING.weekRests(whenAt(w, at));
-      expect(line).toMatch(/^Week's hours used up: rolls again [A-Z][a-z]{2} \d\d:\d\d$/);
+      expect(line).toMatch(/^Out of weekly hours\. Rolls again [A-Z][a-z]{2} \d\d:\d\d\.$/);
       expect(line.length).toBeLessThanOrEqual(44);
       const back = PENDING.doingWeekRest("Rancho Cucamonga, CA", "Fri Jan 12 16:09");
-      expect(back).toBe("It's resting near Rancho Cucamonga, CA with the week's hours used up, and rolls again Fri Jan 12 16:09.");
+      expect(back).toBe("It's resting near Rancho Cucamonga, CA, out of hours for the week. It rolls again Fri Jan 12 16:09.");
       expect(fitsSix(back)).toBe(true);
       expect(back).not.toContain("\u2014");
     });
@@ -221,7 +221,7 @@ describe("P26 item 4: the shoulder ticket's card, built as QA's world had it", (
       const row = needs().find((n) => n.key === "shoulder")!;
       expect(row.button).toBe(PENDING.shoulderTick);
       expect(row.second?.button).toBe(PENDING.shoulderLeaveOff);
-      expect(row.text).toContain(`was ticketed ${w.cfg.businesses.parking.shoulderFineFd} FD`);
+      expect(row.text).toContain(`got a ${w.cfg.businesses.parking.shoulderFineFd} FD ticket`);
       // The Truck tab's own "Needs you" card (logic.tsx AttentionCard) is another list, which has never held the ticket.
       expect(attentionItems().some((a) => a.key === "shoulder")).toBe(false);
     });

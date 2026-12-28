@@ -273,7 +273,7 @@ export function resetWorldState(): void {
  */
 export const SPEEDS: { label: string; title: string; hoursPerSec: number; icon: string }[] = [
   { label: "Paused", title: "Paused", hoursPerSec: 0, icon: "pause" },
-  { label: "Live pace", title: "Test speed: the live world's pace, a game day every 6 real hours", hoursPerSec: 24 / 21600, icon: "play" },
+  { label: "Live pace", title: "Test speed: the same pace as the live world, a game day every 6 real hours", hoursPerSec: 24 / 21600, icon: "play" },
   { label: "Day a minute", title: "Test speed: a game day every real minute", hoursPerSec: 24 / 60, icon: "ff" },
   { label: "Day in 6 s", title: "Test speed: a game day every 6 real seconds", hoursPerSec: 4, icon: "fff" },
   { label: "Day in 2 s", title: "Test speed: a game day every 2 real seconds", hoursPerSec: 12, icon: "ffff" },
@@ -927,7 +927,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
     (r) => {
       S.okText.set(r.s, ok);
       cueFor(a);
-      toast(`Sent: ${describe(a)}. In effect at ${hhmm(r.at)} (${realUntil(g.msUntil(r.at))}).`);
+      toast(`Sent: ${describe(a)}. It takes effect at ${hhmm(r.at)} (${realUntil(g.msUntil(r.at))}).`);
       if (said) saidHook(said);
       bumpData();
     },
@@ -974,7 +974,7 @@ export function toggleFullscreen(): void {
   const d = document as any;
   const el = document.documentElement as any;
   const p = fsActive() ? (document.exitFullscreen?.() ?? d.webkitExitFullscreen?.()) : (el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.());
-  Promise.resolve(p).catch(() => toast("The browser didn't allow full screen here. Use its own full-screen view instead.", true));
+  Promise.resolve(p).catch(() => toast("Your browser didn't allow full screen here. Use the browser's own full-screen view instead.", true));
 }
 
 // --- Theme ---------------------------------------------------------------------------

@@ -219,17 +219,17 @@ describe("the pay card's cash", () => {
 
   it("a line under it takes the profit to it, every term in whole FD, on a profit and on a loss", async () => {
     const cards: [PaidCard, string][] = [
-      [card(line({ held: 503, draw: 201, rent: 302 })), "That's the profit, plus your pay 201, less 503 held and 302 toward this week's lease minimum."],
-      [card(line({ held: 503, draw: 201 })), "That's the profit, plus your pay 201, less 503 held."],
-      [card(line({ rent: 302 }), { fee: { kind: "quick", fd: 40 } }), "That's the profit, less 302 toward this week's lease minimum and 40 for quick pay."],
-      [card(line({ load: 700, held: 100, draw: 201, lessor: 175 })), "That's the loss, −77, plus your pay 201, less 100 held."],
+      [card(line({ held: 503, draw: 201, rent: 302 })), "That's the profit, plus your pay 201, minus 503 held and 302 toward this week's lease minimum."],
+      [card(line({ held: 503, draw: 201 })), "That's the profit, plus your pay 201, minus 503 held."],
+      [card(line({ rent: 302 }), { fee: { kind: "quick", fd: 40 } }), "That's the profit, minus 302 toward this week's lease minimum and 40 for quick pay."],
+      [card(line({ load: 700, held: 100, draw: 201, lessor: 175 })), "That's the loss, −77, plus your pay 201, minus 100 held."],
     ];
     for (const [d, words] of cards) {
       const { cash, from } = await head(d);
       expect(from).toBe(words);
       const f = payFigures(d);
       const n = (re: RegExp): number => Number((words.match(re)?.[1] ?? "0").replace(/,/g, ""));
-      const less = [...words.slice(words.indexOf("less")).matchAll(/([\d,]+) (held|toward|for)/g)].reduce((a, m) => a + Number(m[1]!.replace(/,/g, "")), 0);
+      const less = [...words.slice(words.indexOf("minus")).matchAll(/([\d,]+) (held|toward|for)/g)].reduce((a, m) => a + Number(m[1]!.replace(/,/g, "")), 0);
       expect(f.profit + n(/your pay ([\d,]+)/) - less).toBe(f.cash);
       expect(cash).toContain(`${fdFull(Math.abs(f.cash))} FD`);
     }

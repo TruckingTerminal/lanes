@@ -25,8 +25,8 @@ import { goalMove, goalMoveLine, nextGoal, storeChoice, storedChoice, truckChoic
 const SHOW = {
   floors: { lot: "Used", listing: "Listed", new: "New", lease: "Lease" } satisfies Record<Floor, string>,
   floorsLabel: "Trucks for sale",
-  floorReady: "One here you can get now",
-  empty: { lot: "The used lot is off.", listing: "Nothing listed right now.", new: "No new trucks.", lease: "No trucks to lease." } satisfies Record<Floor, string>,
+  floorReady: "You can get one here now",
+  empty: { lot: "No used lot right now.", listing: "Nothing is listed right now.", new: "No new trucks.", lease: "No trucks to lease." } satisfies Record<Floor, string>,
   prev: "Previous truck",
   next: "Next truck",
   others: "The others on this floor",
@@ -38,7 +38,7 @@ const SHOW = {
   weekLease: "at least",
   term: "Term",
   termWeeks: (n: number) => `${n} weeks`,
-  termAll: (fd: string) => `${fd} FD in all`,
+  termAll: (fd: string) => `${fd} FD total`,
   cond: "Condition",
   condNew: "New",
   condLessor: "lessor keeps it",
@@ -47,7 +47,7 @@ const SHOW = {
   runYours: (x: string) => `yours ${x}`,
   priceFd: "FD",
   priceDeposit: "FD deposit",
-  priceWeek: "FD a week",
+  priceWeek: "FD per week",
   value: (fd: string) => `value ${fd}`,
   canBuy: "You can buy this now",
   canOrder: "You can order this now",
@@ -55,13 +55,13 @@ const SHOW = {
   ofTakes: (have: string, of: string) => `${have} of ${of} FD`,
   toGo: (fd: string) => `${fd} FD to go`,
   takes: "What it takes",
-  all: "In all",
+  all: "Total",
   yourCash: "Your cash",
   held: "Held toward your truck",
   aim: "Aim Money at this truck",
-  aiming: "Money aims at this truck.",
-  needsOwned: "Needs one truck you own.",
-  lessorNone: "The lessor has none free.",
+  aiming: "You're saving for this truck.",
+  needsOwned: "You must own a truck first.",
+  lessorNone: "The lessor is out of trucks.",
   leaseGo: (fd: string) => `Lease · ${fd} FD deposit`,
   limits: "Your yard and truck limits",
   notes: "How the dealer works",
@@ -184,7 +184,7 @@ export function Dealer(): JSX.Element {
   };
   const [leaseAnswer, setLeaseAnswer] = useState<{ text: string; bad: boolean } | null>(null);
   const lease = async (tr: Equipment) => {
-    const r = await order({ type: "lease_truck", trailer: tr }, "Leased truck ready at your home hub");
+    const r = await order({ type: "lease_truck", trailer: tr }, "Your leased truck is ready at your home hub");
     setLeaseAnswer(r.ok ? { text: r.at === null ? ANSWER.lease(`Workhorse with a ${TRAILER_NAME[tr].toLowerCase()}`, w.net.hubs[c.homeHub]!.name, fdFull(leaseDepositNow(w, tr))) : `Sent · in effect ${hhmm(r.at)}`, bad: false } : { text: r.reason, bad: true });
   };
   const facTypes: FacilityType[] = ["warehouse", "coldStorage", "factory"];
@@ -339,7 +339,7 @@ export function Dealer(): JSX.Element {
         {/* R7: each offer says when it delivers, and the wait says its cause when there's one. */}
         {dealerBacklog(w).counted > 0 ? <p class="muted small">{DEALER.newLead(lead)}</p> : null}
         {w.cfg.assets.enabled ? <DealerNotes /> : null}
-        <p class="muted small">{ANSWER.leaseRow(fdFull(leaseDepositNow(w, "van")), fdFull(leaseWeeklyMin(w, "van")))}. {SHOW.needsOwned} Lessor has {w.lessor.fleet - w.lessor.out} free.</p>
+        <p class="muted small">{ANSWER.leaseRow(fdFull(leaseDepositNow(w, "van")), fdFull(leaseWeeklyMin(w, "van")))}. {SHOW.needsOwned} The lessor has {w.lessor.fleet - w.lessor.out} free right now.</p>
       </details>
       {w.cfg.assets.enabled ? (
         <details class="fold cockfold">
@@ -368,7 +368,7 @@ export function Dealer(): JSX.Element {
                   </p>
                 </div>
               </div>
-              <p class="muted small">Ships its own freight from its hub; you earn the goods margin and shipper Miles.</p>
+              <p class="muted small">It ships its own freight from its hub. You earn the margin on the goods, plus shipper Miles.</p>
               {someClosed ? <p class="muted small facclosed">{CLOSED.openOnly} {CLOSED.opens}</p> : null}
               <div class="row">
                 {best.map((b) => (

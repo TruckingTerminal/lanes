@@ -25,33 +25,33 @@ export const FIRST_HIRE = lesson({
   id: "first-hire",
   course: "people",
   title: "Your first hire",
-  aim: "Find a driver in the hiring hall, read what they ask, and put them in an empty seat.",
+  aim: "Find a driver in the hiring hall, see what pay they ask for, and put them in an empty seat.",
   minutes: 5,
   wiki: "hiring-and-keeping",
   steps: [
-    say("A truck earns only with someone behind the wheel. Your first one has you. The day a second truck arrives, it needs a driver, and a truck with an empty seat earns nothing while its bills keep coming. So let's find you a person.", {
+    say("A truck only earns with someone behind the wheel. Your first truck has you. The day a second truck arrives, it needs a driver, because a truck with an empty seat earns nothing while its bills keep coming. So let's find you a person.", {
       mood: "wave",
       picture: flow(["Empty seat", "Hire", "Truck rolls"], ["you pick", "loads pay"], "A seat filled"),
     }),
-    show(["staff.seatHire", "staff.hire"], "This is Staff, under More. An empty seat shows its best candidate on top; the hiring hall below lists everyone looking for work. Each card gives skill, what they ask and about a week of it. Hire shows the weekly cost and asks once before anything happens.", {
+    show(["staff.seatHire", "staff.hire"], "This is Staff, under More. An empty seat shows its best candidate at the top, and the hiring hall below lists everyone who's looking for work. Each card shows their skill, the pay they ask for and about what that comes to in a week. Hire shows the weekly cost and asks once before anything happens.", {
       open: go.more("staff"),
-      notHere: "This would be the hiring hall on Staff, under More. Staff opens with your second truck, or as soon as a truck of yours stands without a driver. Until then, you're the whole crew.",
+      notHere: "This would be the hiring hall on Staff, under More. Staff opens when you get your second truck, or as soon as one of your trucks has no driver. Until then, you're the whole crew.",
       mood: "point",
     }),
-    show("staff.terms", "Terms opens a candidate's details: their record, the truck they'd drive and the pay you offer. Their ask is filled in already. They won't take a cent less, and a little more buys a happier start.", {
+    show("staff.terms", "Terms opens a candidate's details: their record, the truck they'd drive and the pay you're offering. What they ask for is already filled in. They won't take a cent less, but a little more gets them off to a happier start.", {
       open: go.to("staff.terms"),
-      notHere: "Terms shows on a candidate while a truck of yours has an open seat. Every truck has its driver now, so there's nothing to set terms for. A second truck from the Dealer brings it.",
+      notHere: "Terms shows on a candidate when one of your trucks has an open seat. All your trucks have drivers right now, so there's nothing to set terms for. Get another truck from the Dealer and you'll see it.",
     }),
-    show("staff.seatPick", "Already have a driver with no truck? Their Pay, seat, let go fold picks a truck for them, and Drive it seats them. No new hire, no new wage.", {
+    show("staff.seatPick", "Do you already have a driver with no truck? Their Pay, seat, let go section lets you pick a truck for them, and Drive it puts them in the seat. That way there's no new hire and no new wage.", {
       open: go.to("staff.seatPick"),
-      notHere: "This picks a truck for a driver of yours who has none. Nobody of yours is waiting for a seat now, which is how it should be.",
+      notHere: "This picks a truck for one of your drivers who doesn't have one. None of your drivers is waiting for a seat right now, which is how it should be.",
     }),
     say(
       (x) => {
         const lab = x.cfg.labor;
         const [lo, hi] = lab.pool.personal;
-        const floor = lab.payFloorShareOfMarket > 0 ? ` And nobody ${lab.payFloorAllStaff === true ? "on your staff" : "driving for you"} may be paid under ${fig.pct(lab.payFloorShareOfMarket)} of their market pay: the pay floor. It bites later, when skill or the market rises past pay you set months ago.` : "";
-        return `Market pay rises with skill. Each person asks it, from ${fig.pct(1 - lo)} under to ${fig.pct(hi - 1)} over by temperament, and nobody takes less than their ask.${floor}`;
+        const floor = lab.payFloorShareOfMarket > 0 ? ` There's a pay floor: you can't pay anyone ${lab.payFloorAllStaff === true ? "on your staff" : "driving for you"} under ${fig.pct(lab.payFloorShareOfMarket)} of their market pay. It matters later, when skill or the market climbs past pay you set months ago.` : "";
+        return `Market pay goes up with skill. People ask for anywhere from ${fig.pct(1 - lo)} under it to ${fig.pct(hi - 1)} over, depending on temperament, and nobody takes less than their ask.${floor}`;
       },
       {
         picture: worked(
@@ -69,32 +69,32 @@ export const FIRST_HIRE = lesson({
       const h = x.cfg.labor.hiring;
       const of = h.severanceFromPeak === true ? "the most you paid them" : "their pay";
       // labor.ts severance: a driver's week is hiring.milesPerWeek at their pay, not the ~FD/wk the cards show (a month's miles).
-      return `What a hire costs: a driver is paid for every mile they drive, loaded or empty, and the office staff by the week. Let someone go within ${h.severanceWithinDays} days of hiring and you owe severance: ${h.severanceWeeks} weeks of ${of}, a driver's week counted at ${fig.n(h.milesPerWeek)} miles; after that, nothing. Let go shows the sum first.`;
+      return `You pay a driver for every mile they drive, loaded or empty, and office staff by the week. If you let someone go within ${h.severanceWithinDays} days of hiring them, you owe severance: ${h.severanceWeeks} weeks of ${of}, with a driver's week counted as ${fig.n(h.milesPerWeek)} miles. After that, you owe nothing. Let go shows the total first.`;
     }),
     doIt(
       (x) =>
         !x.c
-          ? "Once your company is running and a truck of yours stands without a driver, this is where you'd fill its seat. Nothing to hire for yet: pick Just show me."
+          ? "Once your company is running and one of your trucks has no driver, this is where you'd fill the seat. There's no seat to fill yet, so pick Just show me."
           : emptySeat(x) || emptyAtStart.length > 0
-            ? "A truck of yours stands without a driver. On its Empty seat card, read the candidate's pay a week, then press Hire. I'll show the weekly cost, and any bus fare to bring them in, before anything is spent."
-            : "Every truck of yours has a driver, so there's no seat to fill today. I never ask you to hire for practice: pick Just show me, and come back the day a truck stands empty.",
+            ? "One of your trucks has no driver. On its Empty seat card, read the candidate's weekly pay, then press Hire. I'll show you the weekly cost, and any bus fare to bring them in, before you spend anything."
+            : "All your trucks have drivers, so there's no seat to fill today. I'd never ask you to hire someone for practice. Pick Just show me, and come back the day a truck needs a driver.",
       {
         open: go.more("staff"),
         target: ["staff.seatHire", "staff.hire"],
         done: seatFilled(),
-        doneSay: "Seat filled. If they're riding the bus in, the seat is held and they take it on arrival. Their card now stands with your people, mood and all. Say hello. They like that.",
+        doneSay: "Seat filled. If they're coming in by bus, the seat is held and they take it when they arrive. Their card is with your people now, mood and all. Say hello. They like that.",
         showMe: {
-          say: "This is where a seat gets filled: Hire on an Empty seat card, or on a card in the hall. It shows the weekly cost and asks once. A truck with a driver can take loads; one without only costs.",
+          say: "This is where you fill a seat: press Hire on an Empty seat card, or on a card in the hall. It shows the weekly cost and asks once. A truck with a driver can take loads. A truck without one only costs you money.",
           target: ["staff.seatHire", "staff.hire"],
-          notHere: "Hire stands on Staff, under More, which opens with your second truck or a truck without a driver. Nothing to hire for yet, so nothing to show.",
+          notHere: "Hire is on Staff, under More, which opens when you get your second truck or when a truck has no driver. You don't have a seat to fill yet, so there's nothing to show.",
         },
       },
     ),
-    ask("A driver in the hall asks a little more than you hoped. What can you offer?", [
-      right("Their ask, or more.", "Right. The offer starts at their ask, and anything over it buys a better mood on day one. Mood is what keeps people."),
-      wrong("A bit less, and see if they bite.", "Nobody here haggles down. An offer under the ask is refused, and the box won't take it anyway."),
-      wrong("The pay floor: it's the least I'm allowed.", "The floor is the least anyone may be paid. A new hire still wants their ask, which is always above it."),
+    ask("A driver in the hall asks for a little more than you hoped. What can you offer?", [
+      right("What they ask for, or more.", "Right. The offer starts at what they ask for, and anything over that puts them in a better mood on day one. Mood is what keeps people."),
+      wrong("A bit less, to see if they'll take it.", "Nobody here haggles down. They'll refuse any offer below what they ask for, and the box won't take it anyway."),
+      wrong("The pay floor. It's the least I'm allowed to pay.", "The floor is the least you can pay anyone. A new hire still wants what they ask for, and that's always above the floor."),
     ]),
-    say("That's a first hire. Pick for the truck: your best people on your dearest trucks and hardest lanes. The cheapest driver is rarely the cheapest choice.", { mood: "laugh" }),
+    say("That's your first hire. Match the driver to the truck: put your best people on your most expensive trucks and your hardest routes. The cheapest driver is rarely the cheapest choice.", { mood: "laugh" }),
   ],
 });

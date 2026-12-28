@@ -67,7 +67,7 @@ export function MapView(): JSX.Element {
 }
 
 /** Why a zoom button is shut, said in its help bubble. */
-const MAP_SHUT = { out: "This is the whole map already. Any further out and we'd be looking at the Moon.", in: "As close as the map goes. Tap a city to open its own page instead." };
+const MAP_SHUT = { out: "This is already the whole map. Any farther out and we'd be looking at the moon.", in: "This is as close as the map goes. Tap a city to open its own page." };
 
 /** Until the map's painting is up (S1): the home hub's own picture and "Finding Dallas…", not an empty box. */
 function Finding(): JSX.Element | null {

@@ -59,18 +59,18 @@ describe("the terms the words read", () => {
 
 /** Where each line stands, what it says while lost freight lifts the next loads, and what it says where it doesn't. */
 const LOST_LINES: [string, (cfg: EconomyConfig) => string, string, string][] = [
-  ["How rates are set: the count", (c) => wiki(c, "how-rates-are-set"), "Freight that went unhauled lately counts too.", "one lost at its pickup's close stops counting once it's gone. Pay follows the loads waiting and the trucks free near the city right now."],
+  ["How rates are set: the count", (c) => wiki(c, "how-rates-are-set"), "Freight that went unhauled lately counts too.", "One that's lost when its pickup closes stops counting once it's gone. Pay follows the loads waiting and the trucks free near the city right now."],
   ["How rates are set: what it means for you", (c) => wiki(c, "how-rates-are-set"), "A market that loses freight posts higher next time. Rates respond to unhauled loads within days.", "A market that has lost freight doesn't post higher for it."],
-  ["Read a market", (c) => wiki(c, "read-a-market"), "and the freight lately lost there because no truck came, which keeps a short market reading short.", "the freight posted this round and the open loads ready today. A load lost because no truck came stops counting once it's gone."],
-  ["Reading the market", (c) => wiki(c, "reading-the-market"), "so the loads posted there next price higher.", "once a load is lost it leaves the loads-per-truck reading"],
-  ["Book now", (c) => wiki(c, "book-now"), "When a shipper's freight goes unhauled in a market, the rates posted there next go up.", "the rates posted there next follow the loads waiting and the trucks free near the city, not the load that's gone."],
+  ["Read a market", (c) => wiki(c, "read-a-market"), "and the freight lost there lately because no truck came, so a market that's short on trucks still shows up as short.", "the freight posted this round and the open loads ready today. Once a load is lost because no truck came, it stops counting."],
+  ["Reading the market", (c) => wiki(c, "reading-the-market"), "So the next loads posted there are priced higher.", "Once a load is lost, it leaves the loads-per-truck reading."],
+  ["Book now", (c) => wiki(c, "book-now"), "When a shipper's freight goes unhauled in a market, the next rates posted there go up.", "The next rates posted there depend on the loads waiting and the trucks free near the city, not the load that's gone."],
   ["How freight is priced", (c) => wiki(c, "how-freight-is-priced"), "and freight that went unhauled lately counts as extra demand.", "and a load nobody hauled stops counting as demand once it's gone."],
-  ["Life of a load", (c) => wiki(c, "life-of-a-load"), "and the market where it was posted pays a little more next time, because trucks were short there.", "and it stops counting. What the market pays next follows the loads still waiting and the trucks free near the city."],
-  ["Intel: lost loads", (c) => wiki(c, "intel"), "Beside each, how much that has lifted the rates the shippers there post next.", "It doesn't lift what's posted there next: a lost load stops counting once it's gone"],
+  ["Life of a load", (c) => wiki(c, "life-of-a-load"), "and the market where it was posted pays a little more next time, because it was short on trucks.", "and it stops counting. What the market pays next depends on the loads still waiting and the trucks free near the city."],
+  ["Intel: lost loads", (c) => wiki(c, "intel"), "Next to each city, you'll see how much that has lifted the rates the shippers there post next.", "Losing one doesn't lift what gets posted there next, because a lost load stops counting once it's gone"],
   ["Intel: how to use it", (c) => wiki(c, "intel"), "a city where carriers are short, and rates are on the way up.", "a city where carriers are short. The loads already gone don't lift its rates"],
-  ["the screens' table", (c) => wiki(c, "screens-more"), "city by city, and how that nudged the rates there.", "city by city. Once gone they stop counting"],
-  ["the Guide", guide, "NPC freight lost in a market lifts the rates posted there next.", "Once it's gone it stops counting: the rates posted there next follow the loads waiting and the trucks free nearby."],
-  ["the School", (c) => lesson(c, "intel-and-your-page"), "and how much that lifted the rates posted there next.", "It pays by what's waiting there now, though; loads already gone stop counting."],
+  ["the screens' table", (c) => wiki(c, "screens-more"), "city by city, and how that nudged the rates there.", "city by city. Lost loads stop counting"],
+  ["the Guide", guide, "When NPC freight is lost in a market, the next rates posted there go up.", "Once it's gone, it stops counting. The next rates posted there follow the loads waiting and the trucks free nearby."],
+  ["the School", (c) => lesson(c, "intel-and-your-page"), "It also shows how much that raised the rates posted there next.", "But it pays by what's waiting there now. Loads that are already gone don't count anymore."],
 ];
 
 describe("lost freight", () => {
@@ -85,8 +85,8 @@ describe("lost freight", () => {
     }, 60_000);
 
   it("the lost loads' help line, both ways, inside the limit", () => {
-    expect(helpLine("intel.lost", WINDOWS.hubLostHelp(true))).toBe("Where loads sat until nobody took them, city by city, and how that nudged the rates there.");
-    expect(helpLine("intel.lost", WINDOWS.hubLostHelp(false))).toBe("Where loads sat until nobody took them, city by city. Once gone they stop counting: pay follows the loads and the trucks there now.");
+    expect(helpLine("intel.lost", WINDOWS.hubLostHelp(true))).toBe("Shows where loads were lost because nobody took them, city by city, and how that nudged the rates there.");
+    expect(helpLine("intel.lost", WINDOWS.hubLostHelp(false))).toBe("Shows where loads were lost because nobody took them, city by city. Lost loads stop counting. Pay follows the loads and trucks there now.");
     for (const lifts of [true, false]) expect(helpLine("intel.lost", WINDOWS.hubLostHelp(lifts))!.length).toBeLessThanOrEqual(HELP_MAX);
   });
 });
@@ -94,23 +94,23 @@ describe("lost freight", () => {
 describe("the baseline of trucks", () => {
   it("How rates are set: fixed with the switch off, moving with the freight posted with it on", () => {
     const off = wiki(OFF, "how-rates-are-set");
-    expect(off).toContain("The trucks are a baseline every market has, sized to the market, plus the companies' trucks sitting idle there.");
+    expect(off).toContain("The truck count starts with a baseline that every market has, sized to the market. The companies' trucks sitting idle there are added to it.");
     expect(off).toContain("The baseline doesn't change with who's playing");
     expect(off).not.toContain("doesn't lift rates by itself");
     for (const cfg of [FOLLOWS, ON]) {
       const on = wiki(cfg, "how-rates-are-set");
-      expect(on).toContain("sized to the market and scaled with the freight the trucks at work bring, plus the companies' trucks sitting idle there.");
-      expect(on).toContain("it grows and shrinks with the freight posted for all the trucks at work, wherever they are");
+      expect(on).toContain("sized to the market and scaled with the freight the trucks at work bring. The companies' trucks sitting idle there are added to it.");
+      expect(on).toContain("It grows and shrinks with the freight posted for all the trucks at work, wherever they are");
       expect(on).toContain("freight that grows because more trucks are working doesn't lift rates by itself. The cycle still moves them.");
       expect(on).not.toContain("The baseline doesn't change");
     }
   }, 60_000);
 
   it("Read a market: the background count", () => {
-    expect(wiki(OFF, "read-a-market")).toContain("a steady background count sized to the city, plus");
+    expect(wiki(OFF, "read-a-market")).toContain("a steady background count based on the city's size, plus");
     const on = wiki(FOLLOWS, "read-a-market");
-    expect(on).toContain("a background count sized to the city and scaled with the freight the trucks at work bring, plus");
-    expect(on).toContain("freight that grows this way doesn't lift a city's rates by itself; the cycle's swing still does.");
+    expect(on).toContain("a background count based on the city's size, which moves with the freight that working trucks bring, plus");
+    expect(on).toContain("freight that grows this way doesn't raise a city's rates by itself. The swing of the cycle still does.");
     expect(on).not.toContain("steady background count");
   }, 60_000);
 });
@@ -120,11 +120,11 @@ describe("the ratio's ends", () => {
     for (const cfg of [OFF, ON]) {
       const lo = ratioEnd(cfg.rates.ratioClamp[0]);
       const hi = ratioEnd(cfg.windows!.ratioClampTop);
-      expect(wiki(cfg, "how-rates-are-set")).toContain(`The reading is held between ${lo} and ${hi} loads a truck.`);
+      expect(wiki(cfg, "how-rates-are-set")).toContain(`The reading is held between ${lo} and ${hi} loads per truck.`);
       expect(wiki(cfg, "read-a-market")).toContain(`held between ${lo} and ${hi}.`);
-      expect(wiki(cfg, "reading-the-market")).toContain(`"${hi}+" means the top of the reading.`);
+      expect(wiki(cfg, "reading-the-market")).toContain(`"${hi}+" means the reading is at its highest.`);
     }
-    expect(wiki(ON, "how-rates-are-set")).toContain("and 2.5 loads a truck.");
+    expect(wiki(ON, "how-rates-are-set")).toContain("and 2.5 loads per truck.");
   }, 60_000);
 });
 

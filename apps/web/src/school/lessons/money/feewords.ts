@@ -36,7 +36,7 @@ export function feeRulesOf(x: Ctx): EconomyConfig {
 export const opening =
   (words: string) =>
   (x: Ctx): string =>
-    feesOn(x) ? words : `This world runs without the company fees; this lesson shows how they work where they're on. ${words}`;
+    feesOn(x) ? words : `This world doesn't have company fees. This lesson shows how they work in worlds that do. ${words}`;
 
 /** A fee in dollars and the FD that pays it at today's price in the world on screen: "$5.00 (500 FD)". */
 export function feeToday(x: Ctx, usd: number): string {
@@ -52,9 +52,9 @@ export const feeNotHere =
   (what: string | ((x: Ctx) => string), else_ = "") =>
   (x: Ctx): string => {
     const words = typeof what === "string" ? what : what(x);
-    if (!feesOn(x)) return `Nothing to ring here: this world runs without the company fees. ${words}`;
-    if (!x.w || !x.c) return `This one comes with your company. ${words}`;
-    if (tabLocked(x.w, x.c, "money")) return `Money opens once your first load is booked or bid on. ${words}`;
+    if (!feesOn(x)) return `There's nothing to point at here, because this world doesn't have company fees. ${words}`;
+    if (!x.w || !x.c) return `You'll get this one when you have a company. ${words}`;
+    if (tabLocked(x.w, x.c, "money")) return `Money opens once you've booked or bid on your first load. ${words}`;
     return else_ ? `${words} ${else_}` : words;
   };
 

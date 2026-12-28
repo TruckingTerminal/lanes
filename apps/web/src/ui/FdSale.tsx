@@ -30,7 +30,7 @@ export function FeeFileLine({ c }: { c: Company }): JSX.Element | null {
   const w = S.game!.w;
   const f = filing(w, c);
   if (!f) return null;
-  if (f.carrierFiles) return <p class="small salefileline">{SALE.carrierFiles(f.live)}</p>;
+  if (f.carrierFiles) return <p class="small salefileline">{SALE.carrierFiles(f.live, f.endsAtLaunch && payWays(w).includes("fd"))}</p>;
   const inFd = payWays(w).includes("fd");
   const usd = usdCents(f.usd);
   const fdNeed = fdCents(f.fd);
@@ -68,7 +68,7 @@ export function FileAuthority({ c }: { c: Company }): JSX.Element | null {
   if (f.carrierFiles)
     return (
       <div class="salefile">
-        <p class="small">{SALE.carrierFiles(f.live)}</p>
+        <p class="small">{SALE.carrierFiles(f.live, f.endsAtLaunch && payWays(w).includes("fd"))}</p>
       </div>
     );
   const ways = payWays(w);
@@ -220,7 +220,7 @@ export function FdSale({ c }: { c: Company }): JSX.Element {
       {bridge.enabled ? (
         <>
           <p class="muted small">
-            Every withdrawal is a sale: it waits {bridgeDays(w, day)} days ({Math.round(bridgeDays(w, day) / 4)} real days), frozen, then leaves through {a ? "the fee above" : "the early-sale tax"} and the daily limits, at most {Math.round(bridge.dailyOutflowShareOfPool * 100)}% of the pool a day for everyone. Taking it back burns {Math.round(bridge.cancelBurn * 100)}%.
+            Every withdrawal is a sale. The FD you withdraw is frozen for {bridgeDays(w, day)} days ({Math.round(bridgeDays(w, day) / 4)} real days), then you pay {a ? "the fee above" : "the early-sale tax"}. Daily limits apply: the whole game can take out at most {Math.round(bridge.dailyOutflowShareOfPool * 100)}% of the pool a day. If you take it back while it waits, {Math.round(bridge.cancelBurn * 100)}% is burned.
           </p>
           {c.withdrawals.length ? (
             <div class="row withdrawrow">

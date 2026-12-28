@@ -113,7 +113,7 @@ describe("page batch P30, item 1: the feed's words for bills held back, the wind
     const restart = ev({ kind: "restarted", companyId: c.id, windUps: 2, waitedDays: 14, paperToFactorFd: 2_000 }).text;
     expect(restart).toContain("14 days");
     expect(restart).toContain("second wind-up");
-    expect(restart).toContain("2,000 FD of invoices");
+    expect(restart).toContain("2,000 FD on invoices");
     expect(ev({ kind: "restarted", companyId: c.id, windUps: 1, waitedDays: 7, paperToFactorFd: 0 }).text).not.toContain("factor");
   }, 120_000);
 });
@@ -228,7 +228,7 @@ describe("page batch P30: Lease it asks once, with the term it binds the company
     const x = leaseTakeTap(w, c, offer);
     const free = weekdayDate(dayOf(w.t, w.cfg) + 21);
     expect(x.ask).toBe(PENDING.leaseTakeAsk(fdFull(rent), 3, fdFull(rent * 3), free, fdFull(Math.floor(holdsFd(w, c.id) + 0.005))));
-    expect(x.ask).toBe(`Lease this tractor at ${fdFull(rent)} FD a week for at least 3 weeks: ${fdFull(rent * 3)} FD in all. It can go back free from ${free}; handing it back before then costs the rest of the term. You hold ${fdFull(Math.floor(holdsFd(w, c.id) + 0.005))} FD.`);
+    expect(x.ask).toBe(`Lease this tractor at ${fdFull(rent)} FD a week for at least 3 weeks: ${fdFull(rent * 3)} FD in all. You can hand it back for free starting ${free}. Handing it back before then costs the rest of the term. You have ${fdFull(Math.floor(holdsFd(w, c.id) + 0.005))} FD.`);
     expect(x.go).toBe("Lease it");
     // The ask stands while the offer, the rent, the weeks and what is held stand.
     const sig = x.sig;
@@ -239,7 +239,7 @@ describe("page batch P30: Lease it asks once, with the term it binds the company
     expect(weekdayDate(truck.leaseMinUntilDay)).toBe(free);
     // Where the bounds don't bind the company: the rent, the weeks, the total and the day, no holdings.
     const bot = w.companies.find((y) => !y.human && y.role === "carrier" && y.id !== lessor.id)!;
-    expect(leaseTakeTap(w, bot, offer).ask).not.toContain("You hold");
+    expect(leaseTakeTap(w, bot, offer).ask).not.toContain("You have");
     expect(leaseTakeTap(w, bot, offer).ask).toContain(`${fdFull(rent * 3)} FD in all`);
     // Short of two weeks' rent, the button stays shut, the line beside it.
     const show = src("ui", "panels", "Showroom.tsx");
@@ -251,8 +251,8 @@ describe("page batch P30: Lease it asks once, with the term it binds the company
 
 describe("page batch P30: a player brokerage's floor in the dispatcher's words", () => {
   it("the won't and no-bid lines", () => {
-    expect(PENDING.wontOwnFloor).toBe("a player's brokerage posted it, and the bid would be under the lane's floor it must pay you");
-    expect(PENDING.didNoBidOwnFloor).toBe("Players' brokerages posted the loads in reach, and the bids would be under the lane's floor they must pay you");
+    expect(PENDING.wontOwnFloor).toBe("a player's brokerage posted it, and the bid would be under the lane's floor, the least it has to pay you");
+    expect(PENDING.didNoBidOwnFloor).toBe("Players' brokerages posted the loads in reach, and your bids would be under the lane's floor, the least they have to pay you");
     expect(PENDING.heldYouOweNote).toContain("as your cash and the Reserve climb back to zero.");
   });
 });
@@ -321,7 +321,7 @@ describe("page batch P30, item 7: the pay floor for every kind of staff and the 
     expect(s).toBeDefined();
     const floor = payFloor(w, s, c);
     expect(floor).toBeGreaterThan(0);
-    expect(payFloorWords(w, c, s)).toContain("The least you may pay:");
+    expect(payFloorWords(w, c, s)).toContain("The least you can pay is ");
     expect(offerStaff(w, c, s, floor * 0.9, 0)).toContain("below the pay floor");
     setCash(w, c, 0);
     const pay = Math.max(floor, s.pay * 2);
@@ -330,7 +330,7 @@ describe("page batch P30, item 7: the pay floor for every kind of staff and the 
     expect(bonus.short).toBe(true);
     const why = offerStaff(w, c, s, pay, 0)!;
     expect(why).toContain(`${fdFull(Math.ceil(bonus.bonusFd - 0.005))} FD is due when ${s.name} moves`);
-    expect(bonus.line).toContain(`${fdFull(Math.ceil(bonus.bonusFd - 0.005))} FD is due when ${s.name} moves`);
+    expect(bonus.line).toMatch(new RegExp(`^You'll owe a sign-on bonus of ${fdFull(Math.ceil(bonus.bonusFd - 0.005))} FD( \\([^)]+\\))? when ${s.name} moves`));
     expect(src("ui", "panels", "Staff.tsx")).toContain("min={floorMin(s)}");
   }, 120_000);
 });
@@ -339,13 +339,13 @@ describe("page batch P30, item 8: the guide and the screens say the rules as the
   it("the hand bid's floor, a tender's acceptance, deferred maintenance, the pay floor, the bonus and the loan's take", async () => {
     const { w, c } = await world();
     const html = guidePages(w.cfg).map((p) => p.html).join("\n");
-    expect(html).toContain("A bid by hand is at least half of the load's Book now");
-    expect(html).toContain("A tender counts as accepted once its booking goes through");
-    expect(html).toContain("any day ends on deferred maintenance");
-    expect(html).toContain("drivers, dispatchers or managers");
+    expect(html).toContain("A bid you place by hand has to be at least half of the load's Book now");
+    expect(html).toContain("A tender counts as accepted once the booking goes through");
+    expect(html).toContain("If you switch to deferred maintenance during a week, or end any day of it on deferred");
+    expect(html).toContain("you can't pay or offer a driver, a dispatcher or a manager less than");
     expect(html).toContain("the offer lapses");
-    expect(html).toContain("when it next delivers, once that load is paid");
-    expect(html).toContain("as what the payer holds climbs back to zero");
+    expect(html).toContain("the next time the truck delivers, once that load is paid");
+    expect(html).toContain("as the payer climbs back out of the red");
     const t = w.trucksByCompany.get(c.id)![0]!;
     const loan: PurchaseLoan = { id: w.purchaseLoans.length + 1, borrowerId: c.id, orderId: 0, truckId: t.id, originalFd: 20_000, principalFd: 20_000, weeklyRate: 0.003, termWeeks: 104, stakeFd: 0, missed: 2, status: "defaulted" };
     w.purchaseLoans.push(loan);

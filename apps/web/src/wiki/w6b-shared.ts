@@ -40,7 +40,7 @@ export type ControlRow = [label: Html, key: string, arg?: string];
 /** A table of controls: the label as the player sees it, and what a press does in the game's own words. */
 export const controls = (rows: ControlRow[], caption?: string): Html =>
   table(
-    ["Control", "What a press does"],
+    ["Control", "What it does"],
     rows.map(([label, key, arg]) => [label, lineOf(key, arg)]),
     caption,
   );

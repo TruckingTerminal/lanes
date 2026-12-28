@@ -13,6 +13,6 @@ import { WHEN_A_TRUCK_SITS } from "./when-a-truck-sits.js";
 export const DISPATCHER = course({
   id: "dispatcher",
   title: "Your dispatcher",
-  blurb: "A hired hand with standing orders: set its rules well, read what it did, then out-bid it by hand.",
+  blurb: "A hired hand with standing orders. Set its rules well, read what it did, then outbid it by hand.",
   lessons: [SWITCH_IT_ON, FLOOR_AND_BID, EMPTY_MILES_AND_REACH, BOOK_BETWEEN_ROUNDS, HOME_RULES, MORE_RULES, READING_YOUR_DISPATCHER, WHEN_A_TRUCK_SITS, BEAT_IT],
 });

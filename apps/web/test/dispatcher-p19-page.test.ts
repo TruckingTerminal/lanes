@@ -253,7 +253,7 @@ describe("P19 item 2: loads ready later begin after the day the dispatcher reads
     }
     expect(src("sitsui.ts")).toContain("if (day <= at.day + ahead) continue;");
     const notReady = PENDING.nextCardNotReady("Tue 06:00", true, 1);
-    expect(notReady).toBe("Not ready until Tue 06:00: your dispatcher bids on it only from the day before.");
+    expect(notReady).toBe("It's not ready until Tue 06:00, and your dispatcher won't bid on it until the day before.");
     for (const s of [
       notReady,
       PENDING.sitLaterLead("Rancho Cucamonga, CA", "Albuquerque, NM", "Tue 06:00", "18:00", 1),
@@ -266,8 +266,8 @@ describe("P19 item 2: loads ready later begin after the day the dispatcher reads
       const at = (ahead: number) => lines44(PENDING.sitNothingLaterNamed("dry van", "180", "18:00", "Rancho Cucamonga, CA", "Albuquerque, NM", "12", "Tue 06:00", profit, more, book, ahead));
       expect(at(1) - at(0)).toBeLessThanOrEqual(1);
     }
-    expect(PENDING.sitNothingLater("dry van", "180", 1, "Tue 06:00", "18:00", 1)).toContain("it bids on that from the day before, and on anything that turns up sooner.");
-    expect(PENDING.sitNothingLater("dry van", "180", 2, "Tue 06:00", "18:00", 1)).toContain("it bids on each from the day before it is ready, and on anything that turns up sooner.");
+    expect(PENDING.sitNothingLater("dry van", "180", 1, "Tue 06:00", "18:00", 1)).toContain("It bids on that one from the day before, and on anything that turns up sooner.");
+    expect(PENDING.sitNothingLater("dry van", "180", 2, "Tue 06:00", "18:00", 1)).toContain("It bids on each from the day before it's ready, and on anything that turns up sooner.");
   }, 120_000);
 });
 
@@ -336,7 +336,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     const mi = fdFull(Math.round(n.emptyMi!));
     const days = (c.orders.find((o) => o.kind === "homeTime") as { restDays?: number } | undefined)?.restDays ?? g.w.cfg.fatigue.resetDays;
     const line = noticeLine(g.w, c, truck)!;
-    expect(line).toBe(`Heads home to ${hub} for ${days} days off. Till ${whenAt(g.w, n.dueT!)} your dispatcher still takes a load that ends nearer home; with none by then it runs home empty: ${mi} mi, about ${fd} FD.`);
+    expect(line).toBe(`This truck heads home to ${hub} for ${days} days off. Until ${whenAt(g.w, n.dueT!)}, your dispatcher still takes a load that ends closer to home. With none by then, it runs home empty: ${mi} mi, about ${fd} FD.`);
     expect(lines44(line)).toBeLessThanOrEqual(6);
     // Not the empty-run order's: no fate of the order's, no reason of the order's, no row in Needs you, no Stop empty runs.
     expect(noticeFate(g.w, c, truck)).toBeNull();
@@ -347,7 +347,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     });
     expect(src("ui", "LimitsUI.tsx")).toContain('canStopRuns(w, c) && repositionNotice(w, t)?.via !== "home"');
     const no = truckNumber(g.w, truck);
-    const post = `${whenAt(g.w, posted)} · Truck ${no} heads home to ${hub} for days off. Till ${whenAt(g.w, n.dueT!)} your dispatcher still takes a load that ends nearer home; with none by then it runs home empty: ${mi} mi, about ${fd} FD.`;
+    const post = `${whenAt(g.w, posted)} · Truck ${no} heads home to ${hub} for days off. Until ${whenAt(g.w, n.dueT!)}, your dispatcher still takes a load that ends closer to home. If it finds none by then, the truck runs home empty: ${mi} mi, about ${fd} FD.`;
     expect(didLines(g.w, c)).toContain(post);
     expect(lines44(post)).toBeLessThanOrEqual(6);
     // The plan the Leave-it line reads is the notice's.
@@ -375,7 +375,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     logRecord(w, c, { ...base, t: w.t - 24 * 60, round: w.round - 2 });
     logRecord(w, c, { ...base, t: w.t - 12 * 60, round: w.round - 1 });
     const why = PENDING.runWhy("atHub", placeWithState(w, placeOfHub(hub)), null, null, true);
-    expect(why).toBe(`the truck stood at ${placeWithState(w, placeOfHub(hub))} already`);
+    expect(why).toBe(`the truck was already at ${placeWithState(w, placeOfHub(hub))}`);
     const lines = didLines(w, c);
     expect(lines).toContain(PENDING.didNoRunRun(whenAt(w, w.t - 24 * 60), whenAt(w, w.t - 12 * 60), no, 2, why));
     // Each reason in the past and the present, in at most six lines on a phone.
@@ -400,7 +400,7 @@ describe("P19 item 3: the log's lines come from the engine's entries", () => {
     expect(lines44(said)).toBeLessThanOrEqual(6);
     truck.status = "toPickup";
     truck.loadId = base.loadId;
-    expect(wonFarLine(w, c, truck)).toBe("320 mi empty to this pickup, past your 180 mi: your dispatcher looks farther by the hour after the first day with no load, and this truck had had no load for 1 d 16 h.");
+    expect(wonFarLine(w, c, truck)).toBe("It's 320 mi empty to this pickup, past your 180 mi. Your dispatcher looks farther by the hour after a truck's first day with no load, and this one had gone 1 d 16 h without one.");
     expect(lines44(wonFarLine(w, c, truck)!)).toBeLessThanOrEqual(6);
     Object.assign(truck, keep);
   }, 120_000);
@@ -415,11 +415,11 @@ describe("P19 item 4: a stopped truck and the night's ticket, from the engine's 
     const since = whenAt(w, w.t);
     const end = whenAt(w, w.t + 5 * 60);
     const words: Record<string, [string, string]> = {
-      breakdown: [`broken down near ${town}, moves about ${end}`, `Broken down near ${town} at ${since}: the tow and repair should be done about ${end}.`],
-      weather: [`held by weather near ${town}, moves about ${end}`, `Held by weather near ${town} since ${since}: the pass should open about ${end}.`],
-      inspection: [`driver out of service near ${town}, moves about ${end}`, `An inspection near ${town} at ${since} put the driver out of service for the hours: the truck moves again about ${end}.`],
-      outOfService: [`out of service near ${town}, moves about ${end}`, `An inspection near ${town} at ${since} put the truck out of service until its defects are repaired: about ${end}.`],
-      police: [`stopped for the police report near ${town}, moves about ${end}`, `Stopped near ${town} at ${since} for the police report on the stolen load: it goes on about ${end}.`],
+      breakdown: [`broken down near ${town}, moves about ${end}`, `It broke down near ${town} at ${since}. The tow and repair should be done about ${end}.`],
+      weather: [`held by weather near ${town}, moves about ${end}`, `Weather has held it near ${town} since ${since}. The pass should open about ${end}.`],
+      inspection: [`driver out of service near ${town}, moves about ${end}`, `An inspection near ${town} at ${since} put the driver out of service for being over hours. The truck moves again about ${end}.`],
+      outOfService: [`out of service near ${town}, moves about ${end}`, `An inspection near ${town} at ${since} put the truck out of service. Its defects should be repaired about ${end}.`],
+      police: [`stopped for the police report near ${town}, moves about ${end}`, `It stopped near ${town} at ${since} for the police report on the stolen load. It moves again about ${end}.`],
     };
     for (const [cause, [card, why]] of Object.entries(words)) {
       noteStop(w, truck, cause as "breakdown", townNear);
@@ -437,7 +437,7 @@ describe("P19 item 4: a stopped truck and the night's ticket, from the engine's 
     noteStop(w, truck, "breakdown", townNear);
     expect(truck.stop).toBeUndefined();
     expect(holdWords(w, truck)).toBe("stopped, about 5 h");
-    expect(holdWhy(w, truck)).toBe("Stopped: about 5 h before it can move.");
+    expect(holdWhy(w, truck)).toBe("It's stopped. It can move again in about 5 h.");
     expect(holdNeeds(w, truck)).toBe(true);
     expect(src("main.tsx")).not.toContain("noteHold");
     expect(src("rolling.ts")).not.toContain("HOLDS");

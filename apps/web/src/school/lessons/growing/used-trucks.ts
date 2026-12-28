@@ -13,7 +13,7 @@ export const USED_TRUCKS = lesson({
   id: "used-trucks",
   course: "growing",
   title: "Used trucks",
-  aim: "Buy a used truck knowing what its figures say, and sell one knowing what you get and what you give up.",
+  aim: "Buy a used truck knowing what its numbers mean, and sell one knowing what you'll get and what you'll give up.",
   minutes: 4,
   wiki: "the-used-market",
   steps: [
@@ -22,8 +22,8 @@ export const USED_TRUCKS = lesson({
         const d = x.cfg.depreciation;
         const a = x.cfg.assets;
         return a.enabled
-          ? `A used truck's value falls with the life it has used, by its miles toward ${fig.n(a.tractor.lifeMi)} or by its rebuilds, and ${fig.pct(d.perYear)} a year with age, never under scrap at ${fig.pct(a.tractor.scrapShare)} of new. Wear then takes up to ${fig.pct(d.conditionWeight)} off. It's set against what the truck costs new today, so a scarce month lifts used prices too.`
-          : `A used truck's value falls with its miles toward ${fig.n(d.lifetimeMiles)}, and ${fig.pct(d.perYear)} a year with age, never under ${fig.pct(d.floorPct)} of new. Wear then takes up to ${fig.pct(d.conditionWeight)} off. It's set against what the truck costs new today, so a scarce month lifts used prices too.`;
+          ? `A used truck loses value as it uses up its life: its miles toward ${fig.n(a.tractor.lifeMi)}, or its rebuilds. Age takes another ${fig.pct(d.perYear)} a year, but the value never drops below scrap, ${fig.pct(a.tractor.scrapShare)} of new. Then wear takes off up to ${fig.pct(d.conditionWeight)}. It all starts from today's new price, so when trucks are scarce, used ones cost more too.`
+          : `A used truck loses value as its miles climb toward ${fig.n(d.lifetimeMiles)}. It loses another ${fig.pct(d.perYear)} a year with age, but never drops below ${fig.pct(d.floorPct)} of new. Then wear takes off up to ${fig.pct(d.conditionWeight)}. It all starts from today's new price, so when trucks are scarce, used ones cost more too.`;
       },
       {
         mood: "wave",
@@ -40,36 +40,36 @@ export const USED_TRUCKS = lesson({
     show(
       "dealer.floor.listing",
       (x) =>
-        `The Listed floor: trucks ${x.cfg.population.humansOnly.enabled ? "other players" : "other companies, players and the game's own,"} have put up for sale, and the odd one a lender took back. Each shows its miles, its condition and the town it stands in. You buy it today, where it stands, with sales tax of ${fig.pct(x.cfg.costs.salesTax.pct)} on top.`,
+        `This is the Listed floor. These are trucks that ${x.cfg.population.humansOnly.enabled ? "other players" : "other companies, players and the game's own,"} have put up for sale, plus a few that a lender took back. Each one shows its miles, its condition and the town where it's parked. It's yours the day you buy it, right where it is, with ${fig.pct(x.cfg.costs.salesTax.pct)} sales tax on top.`,
       {
         open: go.to("dealer.floor.listing"),
-        notHere: "This would be the Dealer's Listed floor: used trucks other companies are selling. The Dealer opens the moment you can afford your first truck, or when I bring it up.",
+        notHere: "This would be the Dealer's Listed floor, where other companies sell their used trucks. The Dealer opens as soon as you can afford your first truck, or when I bring it up.",
         mood: "point",
       },
     ),
-    say("Read a listing as you'd read a stranger's car. Its condition tells you about fuel, upkeep and breakdowns. Its miles tell you how long it has left. And a truck in a town far from your freight starts its life with you on an empty run."),
+    say("Read a listing the way you'd look over a stranger's car. The condition tells you about fuel, upkeep and breakdowns. The miles tell you how long the truck has left. And check the town. If the truck is far from your freight, its first trip for you will be an empty one."),
     show(
       "truck.sell",
       (x) =>
-        `Sell lists a truck you own at its value. Its price drops each week to a floor, where it comes off sale. ${fees(x)} ${fig.pct(feeShare(x))} of it. While listed it doesn't work, its driver steps down, and once it has stood ${x.cfg.costs.idleFeeAfterDays} days unused it pays the idle fee. A sale is final.`,
+        `Sell lists a truck you own at its current value. The price drops weekly to a floor, and then the truck comes off sale. ${fees(x)} ${fig.pct(feeShare(x))} of the price. A listed truck can't work, its driver gets out, and after ${x.cfg.costs.idleFeeAfterDays} days unused it costs you the idle fee. A sale is final.`,
       {
         open: go.to("truck.sell"),
-        notHere: "Sell stands on the card of a truck you own while it's idle or parked, as long as you run another truck: a company can't sell its last one. Come back when you have two and one stands still.",
+        notHere: "Sell is on the card of a truck you own while it's idle or parked, as long as you run another truck too. A company can't sell its last one. Come back when you have two and one of them is sitting.",
       },
     ),
-    show("truck.offSale", "Changed your mind before anyone bought it? Take it off sale here. The truck comes back to you, parked, and its driver sits down in it again if they're free. No fee for asking.", {
+    show("truck.offSale", "Did you change your mind before anyone bought it? Take it off sale here. You get the truck back, parked, and its driver climbs back in if they're free. There's no charge for changing your mind.", {
       open: go.to("truck.offSale"),
-      notHere: "Take off sale stands on the card of a truck you've listed for sale. None of yours is listed now, so there's nothing to take back.",
+      notHere: "Take off sale is on the card of a truck you've listed for sale. You don't have one listed now, so there's nothing to take back.",
     }),
     say((x) =>
       x.cfg.equipmentFinance.lenderHoldsTruck
-        ? "A truck with a loan on it can be sold, but what it brings pays the loan first, so its floor must cover what's owed. Selling a truck to raise cash is a last step, not a first one: it ends that truck's earnings with it."
-        : "Selling a truck to raise cash is a last step, not a first one: it ends that truck's earnings with it.",
+        ? "You can sell a truck that has a loan on it, but the money pays off the loan first. So the price can't drop below what it takes to pay that loan off. Selling a truck to raise cash should be your last move, not your first, because you also lose everything that truck would have earned."
+        : "Selling a truck to raise cash should be your last move, not your first, because you also lose everything that truck would have earned.",
     ),
-    ask("A buyer takes your listed truck at its asking price. What reaches you?", [
-      right("The price, less the fees and anything a loan on it still owes.", (x) => `Right. ${fees(x)} ${fig.pct(feeShare(x))}, gone for good, and a loan on the truck is paid from the sale first.`),
-      wrong("The whole asking price.", (x) => `I wish. ${fees(x)} ${fig.pct(feeShare(x))} of every sale; the seller gets what's left.`),
-      wrong("The price, paid out over the next few weeks.", "A sale settles in one go, the day the buyer takes the truck. The waiting is all before that, while the price steps down."),
+    ask("A buyer takes your listed truck at its asking price. How much of that do you get?", [
+      right("The price, less the fees and whatever I still owe on its loan.", (x) => `Right. ${fees(x)} ${fig.pct(feeShare(x))}, and you don't get that back. If there's a loan on the truck, the sale pays it off first.`),
+      wrong("The whole asking price.", (x) => `I wish. ${fees(x)} ${fig.pct(feeShare(x))} of every sale, and the seller gets what's left.`),
+      wrong("The price, paid out over the next few weeks.", "You get paid all at once, the day the buyer takes the truck. The waiting comes before that, while the price drops week by week."),
     ]),
   ],
 });

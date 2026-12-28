@@ -168,7 +168,7 @@ describe("A1: the idle card's best load in reach in FD, not a floor a mile", () 
     expect(PENDING.sitShortLoss("Pembroke Pines, FL", "Vero Beach South, FL", "4.24", "1,045", "284")).toBe(
       "Best in reach: Pembroke Pines, FL → Vero Beach South, FL loses 1,045 FD even at its ceiling of 4.24/mi, counting its 284 empty miles to the pickup.",
     );
-    expect(PENDING.sitShortUnder("A, TX", "B, TX", "3.10", "+120", null, "break-even +5%")).toBe("Best in reach: A, TX → B, TX makes +120 FD at its ceiling of 3.10/mi: not enough for your floor of break-even +5%.");
+    expect(PENDING.sitShortUnder("A, TX", "B, TX", "3.10", "+120", null, "break-even +5%")).toBe("Best in reach: A, TX → B, TX makes +120 FD at its ceiling of 3.10/mi. That's not enough for your floor of break-even +5%.");
   });
 });
 
@@ -228,8 +228,8 @@ describe("A2: Book now only for a load the owner may book this minute", () => {
   }, 120_000);
 
   it("the draft", () => {
-    expect(PENDING.sitNothingLocal(2, "Wed 18:00")).toBe("2 loads in reach are held for local carriers next round; open to everyone from Wed 18:00.");
-    expect(PENDING.sitNothingLocal(1, "Thu 06:00")).toBe("1 load in reach is held for local carriers next round; open to everyone from Thu 06:00.");
+    expect(PENDING.sitNothingLocal(2, "Wed 18:00")).toBe("2 loads in reach are held for local carriers next round. They start opening to everyone at Wed 18:00.");
+    expect(PENDING.sitNothingLocal(1, "Thu 06:00")).toBe("1 load in reach is held for local carriers next round. It opens to everyone at Thu 06:00.");
   });
 });
 
@@ -291,16 +291,16 @@ describe("A5: a cash figure over zero beside a profit under it", () => {
         if (x.cash >= 1 && profit <= -1) {
           seen++;
           expect(x.over).not.toBeNull();
-          expect(x.over!.startsWith(`The trip loses ${fdFull(-profit)}, yet cash comes out ${signedFd(x.cash)}: the profit counts `)).toBe(true);
+          expect(x.over!.startsWith(`The trip loses ${fdFull(-profit)}, but your cash still comes out ${signedFd(x.cash)}. That's because the profit counts `)).toBe(true);
           // Page batch P7, item 2: the hold, the minimum's part and any fee follow when over 0.
-          expect(x.over!).toMatch(/ as costs, and the cash doesn't(; the cash takes off .+)?\.$/);
+          expect(x.over!).toMatch(/ as costs and the cash doesn't(\. The cash does take off .+)?\.$/);
           if (Math.round(row.draw) >= 1) expect(x.over).toContain(`your pay ${fdFull(Math.round(row.draw))}`);
         } else expect(x.over).toBeNull();
       }
     });
     expect(seen).toBeGreaterThan(0);
     expect(PENDING.sheetCashOverLoss("+332", [PENDING.sheetCashOverAside("590", "run"), PENDING.sheetCashOverPay("204")], "59")).toBe(
-      "The trip loses 59, yet cash comes out +332: the profit counts the 590 set aside for the empty run after this load and your pay 204 as costs, and the cash doesn't.",
+      "The trip loses 59, but your cash still comes out +332. That's because the profit counts the 590 set aside for the empty run after this load and your pay 204 as costs and the cash doesn't.",
     );
     expect(src("ui", "panels", "Board.tsx")).toContain("{PENDING.sheetCashNote(cash.terms)}{cash.over ? ` ${cash.over}` : \"\"}");
   }, 120_000);
@@ -368,9 +368,9 @@ describe("A7: Today doesn't repeat the idle card; one figure for the time", () =
 describe("A8: small words", () => {
   it("no Tap at laptop width; no crime on the hub sheet", () => {
     expect(PENDING.dispatcherUnsaved).not.toMatch(/\btap\b/i);
-    expect(PENDING.dispatcherUnsaved).toBe("Not saved yet. Save puts these rules to work.");
-    expect(SECURITY.card.risky).toBe("Security: risky. Insurers charge more for nights here.");
-    expect(SECURITY.card.watch).toBe("Security: watch. Insurers charge a little more for nights here.");
+    expect(PENDING.dispatcherUnsaved).toBe("Not saved yet. Press Save to use these rules.");
+    expect(SECURITY.card.risky).toBe("Security: risky. Nights here raise your insurance.");
+    expect(SECURITY.card.watch).toBe("Security: watch. Nights here raise your insurance a little.");
   });
 });
 
@@ -423,7 +423,7 @@ describe("B1: the idle card's promise is the engine's own", () => {
             const n = shown.bids.length;
             const hh = roundHH(w, w.t);
             const lane = first ? `${placeWithState(w, first.originPlace)} → ${placeWithState(w, first.destPlace)}` : "";
-            const lead = first ? (n === 1 ? `As things stand, your dispatcher bids on ${lane} at ${hh}.` : `As things stand, your dispatcher bids on ${n} ${trailer} loads at ${hh}, ${lane} first.`) : null;
+            const lead = first ? (n === 1 ? `As things stand, your dispatcher bids on ${lane} at ${hh}.` : `As things stand, your dispatcher bids on ${n} ${trailer} loads at ${hh}, starting with ${lane}.`) : null;
             // Page batch P12, item 7: beside a Book now that pays, the lead carries the first bid's own rate.
             const rate = first ? rateShown(first, shown.bids[0]!.rate) : "";
             const beside = first ? (n === 1 ? `As things stand, your dispatcher bids about ${rate}/mi on ${lane} at ${hh}: ` : `As things stand, your dispatcher bids on ${n} ${trailer} loads at ${hh}, ${lane} first, at about ${rate}/mi: `) : null;
@@ -488,23 +488,23 @@ describe("B1: the idle card's promise is the engine's own", () => {
       const card = nextThree(w, c, truck).find((x) => x.row.l.id === l.id)!;
       expect(card.mark).toMatchObject({ kind: "floor", most: true });
       const f = why as Extract<typeof why, { kind: "floor" }>;
-      expect(nextMarkLine(w, c, card.mark!)).toMatch(new RegExp(`^Your dispatcher won't take it: it pays at most ${f.mostRate.toFixed(2)} a mile, under your floor of ${f.floorRate.toFixed(2)} for it`));
+      expect(nextMarkLine(w, c, card.mark!)).toMatch(new RegExp(`^Your dispatcher won't take it: it pays at most ${f.mostRate.toFixed(2)} a mile, under your floor of ${f.floorRate.toFixed(2)} for this load`));
     });
   }, 120_000);
 
   it("the drafts and the engine's other reasons in words", () => {
     expect(PENDING.sitLosing(3, "dry van", "06:00", "A, TX", "B, TX", "4.76", "C, TX → D, TX", null, "", null)).toBe(
-      "As things stand, your dispatcher bids on 3 dry van loads at 06:00, A, TX → B, TX first. Its bids are losing. Its last bid: 4.76 a mile on C, TX → D, TX; no carrier took it.",
+      "As things stand, your dispatcher bids on 3 dry van loads at 06:00, starting with A, TX → B, TX. Its bids are losing. Its last bid was 4.76 a mile on C, TX → D, TX; no carrier took it.",
     );
     expect(PENDING.stuckBids(1, "Denver", "18:00")).toBe("Truck 1 is idle at Denver: nothing pays at Book now, but your dispatcher plans to bid at 18:00.");
     expect(PENDING.sitWontBest("A, TX", "B, TX", PENDING.wontCloses)).toBe("Best in reach: A, TX → B, TX. Your dispatcher won't take it: its pickup closes before the next round.");
     const w = { cfg: { board: { maxBidsPerTruckPerRound: 3 } } } as never;
-    expect(PENDING.nextWont(wontWords(w, { kind: "pastBids", rank: 3 }))).toBe("Your dispatcher won't take it: it bids on at most 3 loads a round for a truck, and this one ranks lower.");
+    expect(PENDING.nextWont(wontWords(w, { kind: "pastBids", rank: 3 }))).toBe("Your dispatcher won't take it: it bids on at most 3 loads per truck each round, and this one ranks lower.");
     expect(wontWords(w, { kind: "notDispatchers", why: "released" })).toBe("you released it");
     expect(wontWords(w, { kind: "cantMake" })).toBe("the truck can't make its pickup or delivery in time");
     expect(wontWords(w, { kind: "order" })).toBe("your bid orders don't cover it");
     expect(wontWords(w, { kind: "overCeiling" })).toBe("your bid orders would ask over its ceiling");
-    expect(wontWords(w, { kind: "home" })).toBe("the driver is due home, so it takes only loads toward home");
+    expect(wontWords(w, { kind: "home" })).toBe("the driver is due home, so it only takes loads toward home");
     expect(wontWords(w, { kind: "region" })).toBe("it ends outside your home region");
   });
 });
@@ -579,11 +579,11 @@ describe("B3: the week's lease minimum", () => {
     // Page batch P20, item 10: the figures in the ledger's cents first (ledger.ts ledgerFd), as the week's close posts them.
     const min = Math.round(ledgerFd(e.minimumFd));
     const taken = Math.round(ledgerFd(e.takenFd));
-    if (e.paidFd < 0.5) expect(line).toBe(`Last week's lease minimum was ${fdFull(min)}: no load paid toward it, so ${fdFull(taken)} came out of cash at ${when}.`);
+    if (e.paidFd < 0.5) expect(line).toBe(`Last week's lease minimum was ${fdFull(min)}. No load paid toward it, so ${fdFull(taken)} came out of cash at ${when}.`);
     else expect(line).toBe(PENDING.todayLeaseMinimum(fdFull(taken), fdFull(min), fdFull(min - taken), when));
-    expect(PENDING.todayLeaseMinimum("318", "318", null, "Mon 00:00")).toBe("Last week's lease minimum was 318: no load paid toward it, so 318 came out of cash at Mon 00:00.");
-    expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00")).toBe("Last week's lease minimum was 318: the lessor's share of your loads paid 200 and 118 came out of cash at Mon 00:00.");
-    expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00", 2)).toMatch(/^Truck 2's lease minimum last week was 318: /);
+    expect(PENDING.todayLeaseMinimum("318", "318", null, "Mon 00:00")).toBe("Last week's lease minimum was 318. No load paid toward it, so 318 came out of cash at Mon 00:00.");
+    expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00")).toBe("Last week's lease minimum was 318. The lessor's share of your loads paid 200, and 118 came out of cash at Mon 00:00.");
+    expect(PENDING.todayLeaseMinimum("118", "318", "200", "Mon 00:00", 2)).toMatch(/^Truck 2's lease minimum last week was 318\. /);
     expect(src("main.tsx")).toContain('if (e.kind === "leaseMinimum") push(s, leaseMinimumLine(w, e), "warn");');
   }, 300_000);
 });
@@ -628,7 +628,7 @@ describe("C1: the cash note's week, from rentDueWeek and rentPlanNext", () => {
       expect(rentWeekSaid(w, either!, truck)).toBe("either");
       const row = boardRows(w, c, truck, { dest: "any", maxDh: 300, query: "", id: either!.id })[0]!;
       expect(sheetCashOf(w, c, truck, row)!.terms).toContain("toward this week's lease minimum (next week's if it delivers after Sunday, as planned)");
-      expect(rentCreditLine(w, truck, either!) ?? "").toContain("goes first to this week's lease minimum (next week's if it delivers after Sunday, as planned),");
+      expect(rentCreditLine(w, truck, either!) ?? "").toContain("goes first toward this week's lease minimum (next week's if it delivers after Sunday, as planned).");
     });
     w.loads.delete(either!.id);
     const next = fridayLoad(g, truck, [16, 17, 18], (l) => rentDueWeek(w, l, truck).next);
@@ -648,8 +648,8 @@ describe("C1: the cash note's week, from rentDueWeek and rentPlanNext", () => {
   it("the drafts", () => {
     expect(PENDING.cashMinimum("120", "either")).toBe("120 to the lessor toward this week's lease minimum (next week's if it delivers after Sunday, as planned)");
     expect(PENDING.cashMinimum("120", "next")).toBe(PENDING.cashMinimum("120", true));
-    expect(PENDING.beRentCreditRow("340", "either")).toBe("Less 340 FD of lease minimum you owe anyway (next week's if it delivers after Sunday, as planned)");
-    expect(PENDING.lessorPastCredit("25%", "340", "either")).toBe("Less the lessor's 25% of the whole load, past the 340 FD of lease minimum you owe anyway (next week's if it delivers after Sunday, as planned)");
+    expect(PENDING.beRentCreditRow("340", "either")).toBe("Minus 340 FD of lease minimum you owe anyway (next week's if it delivers after Sunday, as planned)");
+    expect(PENDING.lessorPastCredit("25%", "340", "either")).toBe("Minus the lessor's 25% of the whole load, past the 340 FD of lease minimum you owe anyway (next week's if it delivers after Sunday, as planned)");
     expect(PENDING.rentCreditSheet("25%", "300", "this")).toBe(PENDING.rentCreditSheet("25%", "300"));
   });
 });

@@ -106,8 +106,8 @@ export const TABS: readonly TabDef[] = [
     label: "Staff",
     icon: "people",
     teaser: {
-      what: "Drivers and dispatchers: who you hire, what you pay, who stays.",
-      iuliia: "You'll need one at the second truck, or sooner if a seat is empty.",
+      what: "Drivers and dispatchers: who you hire, what you pay them and who stays.",
+      iuliia: "You'll need a driver when you get a second truck, or sooner if you have an empty seat.",
       opens: () => PENDING.staffOpens,
       open: (w, c) => !!c && (trucksOf(w, c).length >= 2 || trucksOf(w, c).some((t) => !crewed(t))),
       sticky: true,
@@ -118,8 +118,8 @@ export const TABS: readonly TabDef[] = [
     label: "Dealer",
     icon: "tag",
     teaser: {
-      what: "New, used and leased rigs, and trailers of your own.",
-      iuliia: "I'll say when it's time to buy. The first one is arithmetic.",
+      what: "New, used and leased trucks, plus trailers of your own.",
+      iuliia: "I'll tell you when it's time to buy. The first one is just math.",
       opens: () => PENDING.dealerOpens,
       open: (w, c) => !!c && firstTruckOpen(w, c),
       sticky: true,
@@ -130,8 +130,8 @@ export const TABS: readonly TabDef[] = [
     label: "Rates",
     icon: "pin",
     teaser: {
-      what: "What each hub pays, by trailer, and which way freight runs.",
-      iuliia: "Useful once you've been paid and know what a rate is.",
+      what: "What each hub pays for each trailer, and which way freight is moving.",
+      iuliia: "This gets useful once you've been paid and you know what a rate is.",
       opens: () => "at your first delivery",
       open: (_w, c) => !c || c.delivered > 0,
     },
@@ -142,10 +142,10 @@ export const TABS: readonly TabDef[] = [
     icon: "star",
     teaser: {
       what: "What your Miles become, and when.",
-      iuliia: "It opens with the token, and not before.",
+      iuliia: "This one opens when the token launches, and not a day sooner.",
       // In plain words, as the Back Lot's: the beta's end is the launch the config holds (token.betaYears, with the token
       // on); with the token off no launch is held, so no time is named.
-      opens: (w) => (w.cfg.token.enabled ? "with the token, when the beta ends" : "with the token"),
+      opens: (w) => (w.cfg.token.enabled ? "when the token launches, at the end of the beta" : "when the token launches"),
       open: (w) => tokenLive(w),
     },
   },
@@ -154,8 +154,8 @@ export const TABS: readonly TabDef[] = [
     label: "Finance",
     icon: "fd",
     teaser: {
-      what: "Getting paid on your own truck: quick pay, load by load, and the factoring contract.",
-      iuliia: "Read it before you buy, not after. The wait for your money starts with your first load.",
+      what: "How you get paid on your own truck: quick pay, one load at a time, or a factoring contract.",
+      iuliia: "Read this before you buy, not after. On your own truck, the wait for your money starts with the first load.",
       // The director, 2026-11-02 (2b32a9d): Finance opens with the first-truck step, beside the Dealer, so Julia never
       // points at a locked tab.
       opens: () => PENDING.financeOpens,
@@ -168,8 +168,8 @@ export const TABS: readonly TabDef[] = [
     label: "Economy",
     icon: "star",
     teaser: {
-      what: "The market's own books: what comes in, what goes out.",
-      iuliia: "A month in, you'll want it.",
+      what: "The books for the whole market: what comes in and what goes out.",
+      iuliia: "Once you're a month in, you'll want this.",
       // The first monthly report: the end of the world's first month (time.daysPerMonth; page batch P84, part 2).
       opens: (w) => `at the first monthly report, ${dayDate(w.cfg.time.daysPerMonth)}`,
       open: (w) => dayOf(w.t, w.cfg) >= w.cfg.time.daysPerMonth,
@@ -180,7 +180,7 @@ export const TABS: readonly TabDef[] = [
     label: "Business",
     icon: "wrench",
     teaser: {
-      what: "Yards, shops, truck stops, warehouses.",
+      what: "Yards, shops, truck stops and warehouses.",
       iuliia: "Nobody needs a warehouse in week one.",
       opens: (w) => `on ${layerDay(w, "businesses")}`,
       open: (w) => !layerBlock(w, "businesses"),
@@ -191,9 +191,9 @@ export const TABS: readonly TabDef[] = [
     label: "Back Lot",
     icon: "wrench",
     teaser: {
-      what: "A later beta: player against player. A gate and cameras for your yard, and a meter for how much attention you draw.",
+      what: "Player against player, coming in a later beta, with a gate and cameras for your yard.",
       iuliia: "Someone will want your cargo one day. Lock the gate.",
-      opens: () => "with a later beta",
+      opens: () => "in a later beta",
       open: (w) => w.cfg.robbery.enabled && w.cfg.robbery.lot.enabled && !layerBlock(w, "robbery"),
     },
   },

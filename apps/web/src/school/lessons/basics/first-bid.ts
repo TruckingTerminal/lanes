@@ -16,7 +16,7 @@ export const FIRST_BID = lesson({
     say(
       (x) => {
         const [r1, r2] = x.cfg.time.boardRoundHours;
-        return `Every load has two ways in. Book now takes it at the posted price, at once. A bid asks for a better rate and waits for the round, at ${fig.hour(r1)} and ${fig.hour(r2)} each game day. The poster then picks the bid that scores best. Price counts most, but not alone.`;
+        return `There are two ways to get a load. Book now gets it right away at the posted price. A bid asks for a better rate and waits for the round, at ${fig.hour(r1)} and ${fig.hour(r2)} every game day. Then whoever posted the load (the poster) picks the bid with the best score. Price counts most, but it isn't everything.`;
       },
       {
         mood: "wave",
@@ -30,29 +30,29 @@ export const FIRST_BID = lesson({
         ),
       },
     ),
-    show(["rail.slider", "sheet.bidField"], "Here's a load's sheet, and its bid. The slider sets your rate per loaded mile. Red means under break-even: the load would cost you more than it pays. The marks on the rail are the rates worth knowing, like Book now and where loads like this usually clear.", {
+    show(["rail.slider", "sheet.bidField"], "This is a load's sheet, and this is where you bid. The slider sets your rate per loaded mile. Red means you're under break-even, so the load would cost you more than it pays. The marks on the rail are rates worth knowing, like Book now and the price loads like this usually clear at.", {
       open: go.loadSheet(),
-      notHere: "This would be a load's bid rail, but there's no load your trucks can take right now: they're busy, or the company is still being set up. The board fills again as trucks come free.",
+      notHere: "This would be the rail where you set a bid, but there's no load your trucks can take right now. They're either busy, or your company is still being set up. The board fills up again as your trucks become free.",
       mood: "point",
     }),
     doIt(
       (x) =>
-        `Pick a rate you'd be happy to haul it for, then press Bid. I'll show the figures once more before anything is placed.${(x.cfg.board.handBidFloor ?? 0) > 0 ? ` A bid by hand can't go under ${fig.pct(x.cfg.board.handBidFloor!)} of Book now.` : ""}`,
+        `Pick a rate you'd be happy to haul it for, then press Bid. I'll show you the numbers once more before anything is placed.${(x.cfg.board.handBidFloor ?? 0) > 0 ? ` A bid by hand can't go below ${fig.pct(x.cfg.board.handBidFloor!)} of Book now.` : ""}`,
       {
         target: ["sheet.bid", "table.bid"],
         done: did.bid(),
-        doneSay: (x) => `There it is: your bid, waiting for the round. Nobody sees anyone else's bid, so there's no use peeking over the fence.${x.live ? "" : ` ${SPED_UP}`}`,
+        doneSay: (x) => `There it is. Your bid is in, and it's waiting for the round. Nobody can see anyone else's bid, so there's no use peeking over the fence.${x.live ? "" : ` ${SPED_UP}`}`,
         showMe: {
-          say: "This is Bid. It places your rate for the next round, after one more look at the figures. Until the round you can change it or take it back for free.",
+          say: "This is Bid. It places your rate for the next round, after you've had one more look at the numbers. Until the round, you can change it or take it back for free.",
           target: ["sheet.bid", "table.bid"],
-          notHere: "Bid sits at the foot of a load's sheet. No sheet is open now, so it isn't on screen; the board opens one when a truck is free.",
+          notHere: "Bid is at the bottom of a load's sheet. No sheet is open right now, so you can't see it. The board opens one when a truck is free.",
         },
       },
     ),
     say(
       (x) => {
         const [r1, r2] = x.cfg.time.boardRoundHours;
-        return `At ${fig.hour(r1)} and at ${fig.hour(r2)} the board clears. Each load goes to one truck, and each truck wins one load a round at most. Win, and the load is yours to haul at your rate. Lose, and the result card says who took it and at what.`;
+        return `The board picks winners at ${fig.hour(r1)} and at ${fig.hour(r2)}. Each load goes to one truck, and a truck can win only one load per round. If you win, you haul the load at your rate. If you lose, the result card tells you who got it and at what rate.`;
       },
       {
         picture: timeline(
@@ -66,17 +66,17 @@ export const FIRST_BID = lesson({
         ),
       },
     ),
-    show(["sheet.withdraw", "board.takeBack"], "Changed your mind? Take the bid back here before the round. It costs nothing, and the load stays on the board for anyone, you included.", {
-      notHere: "Take back shows beside a bid that's waiting for its round. There's none out now, so there's nothing to take back. Which is also a fine state of affairs.",
+    show(["sheet.withdraw", "board.takeBack"], "Changed your mind? You can take the bid back here any time before the round. It's free, and the load stays on the board for anyone, including you.", {
+      notHere: "Take back shows up next to a bid that's waiting for its round. You don't have a bid out right now, so there's nothing to take back. That's a fine way to be.",
     }),
     ask(
-      (x) => (x.cfg.board.refuseOverCeiling ? "You bid a rate above Book now, under the poster's ceiling. What happens?" : "You bid a rate above Book now. What happens?"),
+      (x) => (x.cfg.board.refuseOverCeiling ? "You bid a rate above Book now but under the poster's ceiling, the most it will pay. What happens?" : "You bid a rate above Book now. What happens?"),
       [
-        right("It waits for the round, and wins if it scores best.", "Exactly. A bid is a wait for a better rate. The poster weighs price, your record and empty miles."),
-        wrong("The load is mine at once, at my rate.", "That's Book now's trick, at its own price. A bid waits for the round, and another carrier may score better."),
-        wrong("The poster has to pay it.", "If only. The poster picks the bid that scores best, and yours has to beat the rest."),
+        right("It waits for the round, and wins if it has the best score.", "Exactly. You're waiting for a chance at a better rate. The poster weighs price, your record and your empty miles."),
+        wrong("I get the load right away, at my rate.", "That's what Book now does, at its own price. A bid waits for the round, and another carrier may score better."),
+        wrong("The poster has to pay it.", "If only. The poster picks the bid with the best score, and yours has to beat all the others."),
       ],
     ),
-    say("That's bidding. Your dispatcher bids like this every round, by the rules you give it. You can still bid by hand whenever you think you know better. Often you will.", { mood: "laugh" }),
+    say("That's bidding. Your dispatcher bids like this every round, following the rules you give it. You can still bid by hand whenever you think you know better. Often, you will.", { mood: "laugh" }),
   ],
 });

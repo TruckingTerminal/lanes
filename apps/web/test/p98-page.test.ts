@@ -162,18 +162,18 @@ describe("the feed's line at the token's launch", () => {
         // Its beta cash is cut to what it may keep, and all of the share is in the account beside it.
         expect(x.w.ledger.balance(companyAccount(x.c.id))).toBeGreaterThanOrEqual(a.totalFd - 0.01);
         expect(a.unlockedFd + a.lockedFd!).toBeCloseTo(a.totalFd, 1);
-        expect(line).toContain(`All of your airdrop is in your cash: ${pct(a.unlockedFd / a.totalFd)} of it can be sold, and the rest only spent in the game until the Logbook's milestones unlock it.`);
+        expect(line).toContain(`All of your airdrop is in your cash: ${pct(a.unlockedFd / a.totalFd)} of it can be sold. You can only spend the rest in the game until the Logbook's milestones unlock it.`);
       } else {
         expect(a.lockedFd).toBe(undefined);
         expect(x.w.ledger.balance(companyAccount(x.c.id))).toBeLessThan(cash0 + a.totalFd);
-        expect(line).toContain(`${pct(a.unlockedFd / a.totalFd)} of your airdrop is paid. The rest ${k.logbook.enabled ? "is paid as you reach the Logbook's milestones" : `comes in weekly slices, one for each week you handle at least ${k.loadsPerWeek} loads`}.`);
+        expect(line).toContain(`${pct(a.unlockedFd / a.totalFd)} of your airdrop has been paid. ${k.logbook.enabled ? "You get the rest as you reach the Logbook's milestones" : `The rest comes in weekly slices, one for each week you handle at least ${k.loadsPerWeek} loads`}.`);
       }
       // A later season's airdrop comes under the same event, with FD long live.
       heard.length = 0;
       expect(k.laterSeasons.length).toBeGreaterThan(0);
       seasonAirdrop(x.w);
       expect(heard[1]).toBe("false");
-      expect(heard[0]).toContain("Another season's airdrop is shared out");
+      expect(heard[0]).toContain("Another season's airdrop has been split among the companies");
       expect(heard[0]).not.toMatch(/live on the exchange|Your airdrop|your cash/);
       x.w.listener = was;
     }, 120_000);
@@ -195,7 +195,7 @@ describe("a bill with the owner's switch off", () => {
   beforeAll(() => {
     x = feesWorld(feesConfig(true), 9_804);
   }, 120_000);
-  const STOPS = /unpaid at (its|the|that) midnight[^.]*(stops|stopped)[^.]* until you press Pay/;
+  const STOPS = /unpaid at (midnight when it's due|that midnight)[^.]*(stops|stopped)[^.]* until you press Pay/;
 
   it("each line says it goes unpaid at its midnight and the company stops until the press, and none that it waits", () => {
     const lines = [PAID_HOW, FEES.launchPays(false, true), FEES.launchPays(false, false), FEES.creditShort("$1.00", "$5.00", false), FEES.stepDue(28, false)];
@@ -204,10 +204,10 @@ describe("a bill with the owner's switch off", () => {
       expect(s).not.toMatch(/waits? for your press/);
     }
     // The toast as the switch goes off, and the notice of a bill due within the day, which says what a stop is.
-    expect(FEES.cashNowOff).toBe("Off. A bill past your credit now stops the company at its midnight until you press Pay.");
-    expect(FEES.dueSoon("$5.00", "500", "Thu")).toMatch(/until you press Pay\. Stopped, your trucks take no new loads\.$/);
+    expect(FEES.cashNowOff).toBe("Off. If your credit doesn't cover a bill when it's due, you stop until you press Pay.");
+    expect(FEES.dueSoon("$5.00", "500", "Thu")).toMatch(/until you press Pay\. While it's stopped, your trucks can't take new loads\.$/);
     const help = helpLine("fees.cashOff")!;
-    expect(help).toContain("stops the company at midnight until you press Pay");
+    expect(help).toContain("stop the company at midnight until you press Pay");
     expect(help).toContain("Moves no money.");
     expect(help.length).toBeLessThanOrEqual(HELP_MAX);
     // With the switch on nothing of it is said: the cash pays the rest.
@@ -261,11 +261,11 @@ describe("the Guide on the token's launch", () => {
         const rate = quoteSale(x.w, x.c, 100).penaltyRate;
         expect(allowanceRate(x.w, x.c, 100, ex.sellFeePct)).toBe(rate);
         expect(launchTaxRate(x.w) === 0 || ex.allowance.enabled).toBe(true);
-        expect(t).toContain(`only through the bridge, with its timer and, on FD sold beyond your company's allowance, a charge of ${pct(rate)}.`);
+        expect(t).toContain(`FD can only leave the game through the bridge, with its timer and, on FD sold beyond your company's allowance, a charge of ${pct(rate)}.`);
         expect(t).not.toContain("its tax");
       } else {
         expect(launchTaxRate(x.w)).toBeGreaterThan(0);
-        expect(t).toContain("only through the bridge, with its timer and its tax.");
+        expect(t).toContain("FD can only leave the game through the bridge, with its timer and its tax.");
         expect(t).not.toContain("allowance");
       }
     }, 120_000);
@@ -285,7 +285,7 @@ describe("the Guide on the token's launch", () => {
       expect(x.w.token.poolUsd).toBeCloseTo(seed + k.capUsd * k.poolShare, 6);
       const t = guide(cfg, "token");
       expect(t).toContain(
-        `The opening auction takes bids in dollars before the launch, at most $${n(k.capUsd)} a person, for up to ${n(k.trancheFd)} FD at one price for everyone. Where there are bids, that price is the launch price instead, and the pool opens at it with ${k.poolShare >= 1 ? "" : `${pct(k.poolShare)} of `}the dollars bid on top of the season's.`,
+        `The opening auction takes bids in dollars before the launch, at most $${n(k.capUsd)} a person, for up to ${n(k.trancheFd)} FD at one price for everyone. If there are bids, that price becomes the launch price instead, and the pool opens at it with ${k.poolShare >= 1 ? "" : `${pct(k.poolShare)} of `}the dollars bid on top of the season's.`,
       );
       // Where it is off a bid is refused, and the page has no line on it.
       const off = applyLevers(cfg, { "token.launch.auction.enabled": false });
@@ -305,7 +305,7 @@ describe("the Guide on the token's launch", () => {
       expect(share((x) => (x.c.liquidatingSince = dayOf(x.w.t, x.w.cfg)))).toBe(0);
       // Suspended is neither: it has its share.
       expect(share((x) => (x.c.authority.status = "suspended"))).toBeGreaterThan(1_000);
-      expect(guide(cfg, "token")).toContain("A company being wound up, or with its authority revoked, on launch day gets none.");
+      expect(guide(cfg, "token")).toContain("A company that's being wound up or has its authority revoked on launch day doesn't get any.");
     }, 120_000);
   }
 });

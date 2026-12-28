@@ -121,31 +121,31 @@ export const MONEY_NOW = {
   goalYard: "Room to grow",
   goalOf: (have: string, of: string) => `${have} of ${of} FD`,
   goalReady: "You have what it takes. Buy it now.",
-  goalWeeks: (n: number, fd: string, weeks: number) => `About ${n === 1 ? "a week" : `${n} weeks`} at +${fd} FD a week (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
+  goalWeeks: (n: number, fd: string, weeks: number) => `About ${n === 1 ? "a week" : `${n} weeks`} away at +${fd} FD a week (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
   // The test players of 2026-12-21 ("About 16 weeks at +4,813 FD a week", the goal still moving away): the weeks count the
   // goal's own move over the same weeks, and when it moved away as fast as the company kept, that is said instead.
   goalWeeksDrift: (n: number, fd: string, drift: string, weeks: number) =>
-    `About ${n === 1 ? "a week" : `${n} weeks`}: you kept +${fd} FD a week, less the ${drift} FD a week its cost rose (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
+    `About ${n === 1 ? "a week" : `${n} weeks`} away. You kept +${fd} FD a week, but the cash you need went up ${drift} FD a week (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
   goalAway: (drift: string, fd: string, weeks: number) =>
-    `Not getting closer: its cost rose ${drift} FD a week over the last ${weeks === 1 ? "week" : `${weeks} weeks`}, as fast as or faster than you kept (+${fd} FD a week).`,
-  goalNearer: (name: string, of: string, left: string) => `Nearer: ${name}, ${of} FD at signing, ${left} FD to go.`,
-  goalCredit: (share: string, how: string) => `Better credit cuts the down payment (${share} of the price is for your credit now). ${how}`,
-  goalStuck: (fd: string, weeks: number) => `Not getting closer: ${fd} FD a week over the last ${weeks === 1 ? "week" : `${weeks} weeks`}.`,
-  goalBiggest: (name: string, fd: string) => `Biggest cost: ${name}, ${fd} FD a week.`,
-  goalYoung: "The pace shows after your first week.",
+    `You're not getting closer. Over the last ${weeks === 1 ? "week" : `${weeks} weeks`}, the cash you need went up ${drift} FD a week, which is as much as you kept or more (+${fd} FD a week).`,
+  goalNearer: (name: string, of: string, left: string) => `A closer goal: ${name}, ${of} FD at signing, ${left} FD to go.`,
+  goalCredit: (share: string, how: string) => `Better credit lowers your down payment. The credit part is now ${share} of the price. ${how}`,
+  goalStuck: (fd: string, weeks: number) => `You're not getting closer at ${fd} FD a week (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
+  goalBiggest: (name: string, fd: string) => `Your biggest cost: ${name}, ${fd} FD a week.`,
+  goalYoung: "Your pace shows up after your first week.",
   goalSee: "See it",
   goalOpenYard: "Buy it on Business",
   goalOpenStake: "Stake on Finance",
   goalTakes: "What it takes",
-  goalAll: "In all",
+  goalAll: "Total",
   goalCash: "Your cash",
   goalCounts: "Held toward your truck",
   goalPick: "Aim for another truck",
   goalAiming: "aiming",
   goalDefault: "Back to the cheapest that fits",
-  goalOrdered: (day: string) => `Your truck is on order: ready ${day}.`,
-  goalOrderedDue: "Your truck is ready: it takes over when the leased truck is next idle.",
-  goalNone: "No truck for sale today.",
+  goalOrdered: (day: string) => `Your truck is on order. It's due ${day}.`,
+  goalOrderedDue: "Your truck is ready. It takes over the next time the leased truck is idle.",
+  goalNone: "No trucks for sale today.",
 };
 
 /** This week so far as one bar: what came in against what went out, with both figures under it. */
@@ -378,8 +378,8 @@ export function Money(): JSX.Element {
     token = (
       <Card title={`FD exchange · opens in ${daysLeft} days`}>
         <p class="muted small">
-          At the end of Year 2, FD launches on an FD/USDC pool. Your FD above working capital is burned and what you keep is locked for operating; your Miles become an airdrop paid into your account at once, unlocked for withdrawal by the Logbook's milestones.
-          {uw.enabled && uw.assets.enabled ? " In this farming season rigs, trailers, facilities and businesses can be bought for dollars; every dollar goes into the launch pool." : ""}
+          At the end of Year 2, FD launches on an FD/USDC pool. Any FD you have above your working capital is burned. The FD you keep is locked, so you can only spend it on running your company. Your Miles become an airdrop that's paid into your account right away, and the Logbook's milestones unlock it for withdrawal.
+          {uw.enabled && uw.assets.enabled ? " During this farming season, you can buy rigs, trailers, facilities and businesses with dollars. Every dollar goes into the launch pool." : ""}
         </p>
         <Kv
           rows={[
@@ -404,7 +404,7 @@ export function Money(): JSX.Element {
             <Btn act="bid_auction" disabled={c.usd.wallet < 1 || myBids >= au.capUsd} help="money.auctionBid" onClick={() => act({ type: "bid_auction", usd: num("bid-usd") }, "Bid placed")}>
               Bid in the opening auction
             </Btn>
-            <span class="muted small">Every dollar bid buys FD at the same price when the pool opens, and goes into the pool.</span>
+            <span class="muted small">Every dollar you bid goes into the pool. When the pool opens, every bid buys FD at the same price.</span>
           </div>
         ) : null}
       </Card>
@@ -422,7 +422,7 @@ export function Money(): JSX.Element {
             ["Price", <Num>${price.toFixed(5)} / FD (8-week avg ${averagePriceUsd(w, 56).toFixed(5)})</Num>],
             ["Your dollars", <Num>{usd(c.usd.wallet)} play $ · taken out {usd(c.usd.out)}</Num>],
             ["Sellable FD", <Num>{fd(sellableFd(w, c))} (locked {fd(lockedFd(w, c))})</Num>],
-            ...(a ? ([["Airdrop", <Num>{fd(a.unlockedFd)} of {fd(a.totalFd)} unlocked{a.weeksLeft > 0 ? ` · ${a.weeksLeft} weeks left (3+ loads a week)` : a.lockedFd !== undefined ? ` · ${fd(a.lockedFd)} spend-only until the Logbook unlocks it` : ""}</Num>]] as [JSX.Element | string, JSX.Element][]) : []),
+            ...(a ? ([["Airdrop", <Num>{fd(a.unlockedFd)} of {fd(a.totalFd)} unlocked{a.weeksLeft > 0 ? ` · ${a.weeksLeft} weeks left (3+ loads per week)` : a.lockedFd !== undefined ? ` · ${fd(a.lockedFd)} spend-only until the Logbook unlocks it` : ""}</Num>]] as [JSX.Element | string, JSX.Element][]) : []),
           ]}
         />
         <div class="row">

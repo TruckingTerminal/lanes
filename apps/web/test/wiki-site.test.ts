@@ -119,7 +119,7 @@ describe("the wiki's build", () => {
     expect(home).toContain('<a href="section-from-zero.html">Trucking from zero</a>');
     expect(home).toContain('href="glossary.html"');
     // The Back Lot (pack W7) is the first future season: its section is listed apart, under its own heading.
-    expect(home).toContain('<h2>A future season</h2><p class="muted">Designed and written up, not in the game yet: <a href="section-back-lot.html">The Back Lot</a>.');
+    expect(home).toContain('<h2>A future season</h2><p class="muted">Designed and written up, but not in the game yet: <a href="section-back-lot.html">The Back Lot</a>.');
     const docs = renderDocs();
     expect(docs).toContain('location.replace("wiki/"');
     for (const g of guidePages(GAME_CONFIG)) expect(docs).toContain(`href="wiki/${g.id}.html"`);
@@ -139,9 +139,9 @@ describe("a future season", () => {
     const { files, problems } = site.renderWiki({ themes });
     expect(problems).toEqual([]);
     const page = files["next-thing.html"]!;
-    expect(page).toContain('<p class="future" role="note">Coming in a future season. Not in the game yet; details may change before it ships.</p>');
+    expect(page).toContain(`<p class="future" role="note">Coming in a future season. It's not in the game yet, and details may change.</p>`);
     expect(page).toContain('The next thing <span class="badge">Future season</span></a>');
-    expect(files["index.html"]).toContain('<h2>A future season</h2><p class="muted">Designed and written up, not in the game yet: <a href="section-back-lot.html">The Back Lot</a>, <a href="next-thing.html">The next thing</a>.');
+    expect(files["index.html"]).toContain('<h2>A future season</h2><p class="muted">Designed and written up, but not in the game yet: <a href="section-back-lot.html">The Back Lot</a>, <a href="next-thing.html">The next thing</a>.');
     expect(files["fuel.html"]).not.toContain('class="future"');
     const ix = new Function(`const window = {}; ${files["search-index.js"]}; return window.__WIKI_INDEX__;`)() as SearchIndex;
     expect(search(ix, "next thing")[0]).toMatchObject({ article: "next-thing", future: true });

@@ -25,12 +25,12 @@ export const WINDOWS = withGrammar({
   agreeNoShow: (by: string, fd: string) => `Pick up by ${by}, or it's a no-show: a ${fd} FD claim and a mark on your record.`,
   agreeLate: (by: string, fd: string) => `Deliver by ${by}, or it's late: a ${fd} FD claim and a mark on your record.`,
   // A perishable under windows.spoilAfterDeadline (the director's sprint ruling §10): when it's spoiled, and what that costs.
-  agreeSpoil: (at: string, fd: string) => `Past ${at} it's spoiled: no pay, and a ${fd} FD cargo claim.`,
-  agreeRelease: (before: string, early: string, urgent: string) => `Release it before ${before}: a ${early} FD claim; after that, ${urgent} FD. Either way, a mark on your record.`,
-  agreeReleaseLate: (urgent: string) => `Release it now: a ${urgent} FD claim and a mark on your record.`,
+  agreeSpoil: (at: string, fd: string) => `After ${at}, it's spoiled: you get no pay and a ${fd} FD cargo claim.`,
+  agreeRelease: (before: string, early: string, urgent: string) => `Release it before ${before}, and it's a ${early} FD claim. After that, it's ${urgent} FD. Either way, you get a mark on your record.`,
+  agreeReleaseLate: (urgent: string) => `If you release it now, it's a ${urgent} FD claim and a mark on your record.`,
   agreeTruck: (truck: number, free: string, place: string, at: string, pickupT: string, delivers: string, spare: string) =>
-    free ? `Truck ${truck}: free ${free} at ${place}, at ${at} by ${pickupT}, delivers about ${delivers}, ${spare} to spare.` : `Truck ${truck}: at ${at} by ${pickupT}, delivers about ${delivers}, ${spare} to spare.`,
-  tight: (spare: string) => `Tight: ${spare} to spare. A long dock wait or a closed road makes it late.`,
+    free ? `Truck ${truck} is free ${free} at ${place}, gets to ${at} by ${pickupT} and delivers about ${delivers}, with ${spare} to spare.` : `Truck ${truck} gets to ${at} by ${pickupT} and delivers about ${delivers}, with ${spare} to spare.`,
+  tight: (spare: string) => `It's tight, with ${spare} to spare. A long dock wait or a closed road would make it late.`,
   // The board's sort and the table's columns.
   sortPickup: "Pickup",
   colReady: "Ready",
@@ -46,35 +46,35 @@ export const WINDOWS = withGrammar({
   released: "Load released",
   // §3 A breakdown's release-or-keep ask.
   askTitle: (truck: number, from: string, to: string) => `Truck ${truck}'s breakdown puts ${from} → ${to} at risk.`,
-  askFigures: (repaired: string, place: string, reach: string, late: string, closes: string) => `Repaired about ${repaired}; it would reach ${place} about ${reach}, ${late} after the ${closes} pickup.`,
-  askRelease: (fd: string) => `Release now: a ${fd} FD claim and a mark on your record, and the load goes back on the board.`,
-  askKeep: (fd: string) => `Keep it: if it misses the pickup, a ${fd} FD no-show claim and a mark on your record.`,
-  askKeepLikely: (spare: string) => `Keep it: likely to make it, ${spare} to spare.`,
-  askNoAnswer: (closes: string) => `No answer by ${closes} counts as keep.`,
+  askFigures: (repaired: string, place: string, reach: string, late: string, closes: string) => `It should be repaired about ${repaired}. It would reach ${place} about ${reach}, ${late} after the ${closes} pickup.`,
+  askRelease: (fd: string) => `Release it now: that's a ${fd} FD claim and a mark on your record, and the load goes back on the board.`,
+  askKeep: (fd: string) => `Keep it: if it misses the pickup, that's a ${fd} FD no-show claim and a mark on your record.`,
+  askKeepLikely: (spare: string) => `Keep it: it'll likely make it, with ${spare} to spare.`,
+  askNoAnswer: (closes: string) => `If you don't answer by ${closes}, you keep it.`,
   askKeepButton: "Keep it",
   kept: "Load kept",
   // §4 What now?'s states.
   riskPickup: (truck: number, at: string, place: string, fd: string) => `Truck ${truck} may miss its ${at} pickup at ${place}. Claim: ${fd} FD.`,
   riskDelivery: (truck: number, at: string, place: string, fd: string) => `Truck ${truck} may miss its ${at} delivery at ${place}. Claim: ${fd} FD.`,
   riskButton: "See the load",
-  lateStatement: (truck: number, late: string, place: string, fd: string) => `Truck ${truck} will be about ${late} late at ${place}: a ${fd} FD claim. Nothing changes it now.`,
-  nextBooked: (truck: number, delivers: string, place: string, pickupBy: string) => `Truck ${truck} delivers ${delivers}, then picks up at ${place} by ${pickupBy}. Nothing to do.`,
-  waitingReady: (truck: number, place: string, ready: string) => `Truck ${truck} waits at ${place} until its load is ready, ${ready}. No detention is paid for that wait.`,
-  waitingLong: (truck: number, place: string, ready: string, perDay: string) => `Truck ${truck} waits at ${place} until its load is ready, ${ready}. Standing costs it about ${perDay} FD a day.`,
+  lateStatement: (truck: number, late: string, place: string, fd: string) => `Truck ${truck} will be about ${late} late at ${place}: a ${fd} FD claim. You can't change that now.`,
+  nextBooked: (truck: number, delivers: string, place: string, pickupBy: string) => `Truck ${truck} delivers ${delivers}, then picks up at ${place} by ${pickupBy}. You don't need to do anything.`,
+  waitingReady: (truck: number, place: string, ready: string) => `Truck ${truck} is waiting at ${place} until its load is ready, ${ready}. You don't get detention pay for that wait.`,
+  waitingLong: (truck: number, place: string, ready: string, perDay: string) => `Truck ${truck} is waiting at ${place} until its load is ready, ${ready}. Sitting there costs you about ${perDay} FD a day.`,
   // §5 Lost loads.
-  lostBid: (from: string, to: string, closes: string) => `${from} → ${to} is gone: no carrier took it by its ${closes} pickup. It isn't reposted.`,
+  lostBid: (from: string, to: string, closes: string) => `${from} → ${to} is gone: no carrier took it by its ${closes} pickup. It won't be reposted.`,
   // The director's line names a raise ("Raise the pay to 3.40 or lose it"); no action raises a posted load's pay yet, so
   // this says the close and the fall-off only (engineering's note).
   brokerageClosing: (from: string, to: string, closes: string, fd: string) => `Your ${from} → ${to} load has no carrier, and its pickup closes at ${closes}. If no carrier takes it by then, it's lost and you pay a ${fd} FD fall-off charge.`,
   brokerageLost: (closes: string, fd: string) => `Lost: no carrier took it by ${closes}. You paid a ${fd} FD fall-off charge.`,
   shipperUnsold: (from: string, to: string, fd: string) => `Not hauled: ${from} → ${to}. Your goods went unsold (${fd} FD of goods).`,
   /** The fold's help line's end (help "intel.lost"): whether lost loads lift the rates posted there next (rateset.ts lostFreightLifts). */
-  hubLostHelp: (lifts: boolean) => (lifts ? ", and how that nudged the rates there." : ". Once gone they stop counting: pay follows the loads and the trucks there now."),
+  hubLostHelp: (lifts: boolean) => (lifts ? ", and how that nudged the rates there." : ". Lost loads stop counting. Pay follows the loads and trucks there now."),
   hubLost: (hub: string, n: number, rateUp: string | null) => `${hub} lost ${n} ${n === 1 ? "load" : "loads"} this week${rateUp ? `; rates there are up ${rateUp}` : ""}.`,
   hubLostTitle: "Lost loads this week",
   monthClaims: "Claims",
   // §7 Julia's first lines, once each.
-  iuliiaFirstSheet: "Every load has a pickup and a delivery deadline. Miss either and the poster claims against you; the sheet shows how much.",
+  iuliiaFirstSheet: "Every load has a pickup deadline and a delivery deadline. If you miss either one, whoever posted the load files a claim against you. The sheet shows how much.",
   iuliiaFirstBusy: (truck: number) => `You can book truck ${truck}'s next load now, while it's still on this one. One ahead, never two.`,
   // Page batch P11, item 7 (Board.tsx, the first row carrying the closing mark): the line names the mark the row carries, in
   // the board's own words (`mark`, closing's own string for that row), in place of "This one's".
@@ -83,7 +83,7 @@ export const WINDOWS = withGrammar({
   claimCauseLate: (place: string, late: string, fd: string) => (late ? `Late at ${place} by ${late}: ${fd} FD.` : `Late at ${place}: ${fd} FD.`),
   claimCauseNoShow: (place: string, fd: string) => `A no-show at ${place}: ${fd} FD.`,
   claimCauseCancel: (fd: string) => `A load released before its pickup: ${fd} FD.`,
-  claimCauseDock: (place: string) => ` The dock wait at ${place} ate the time to spare.`,
+  claimCauseDock: (place: string) => ` The dock wait at ${place} used up the extra time.`,
   // Engineering's placeholders for the writer (economy-windows-clearsnear-2026-11-13.md): when loads like this clear,
   // after the "usually clears near" figure, and the share behind it in the figure's explanation.
   clearsWalk: ", most in the last two days before pickup closes",
@@ -94,12 +94,12 @@ export const WINDOWS = withGrammar({
   // profit chip's explanations, beside the lessor's share (explain.ts truck.breakEven and board.profitChip).
   feeOffBreakEven: (div: string, fee: string) => `÷ ${div}, the settlement fee's ${fee} off each load`,
   lessorAndFeeOffBreakEven: (div: string, lessor: string, fee: string) => `÷ ${div}, the lessor's ${lessor} and the settlement fee's ${fee} off each load`,
-  feeOfMargin: (fee: string) => `Less the settlement fee's ${fee} of what's over break-even`,
+  feeOfMargin: (fee: string) => `Minus the settlement fee, ${fee} of what's over break-even`,
   // Engineering's placeholders for the writer (client batch X, QA's 0.25.0 replay; engineering-client-batchX-2026-11-13.md).
   // Fail 1: a ready time already past ("Ready since Tue 07:00").
   readySince: (when: string) => `since ${when}`,
   // Fail 3: why a truck can't book, on every chip (the line) and beside its disabled option in the truck picker (short).
-  heldDaysOff: (truck: number, name: string, back: string) => `Truck ${truck} already has its next load, held while ${name} is home until ${back}. Release that one to book another.`,
+  heldDaysOff: (truck: number, name: string, back: string) => `Truck ${truck} already has its next load, which is on hold while ${name} is home until ${back}. Release that one to book another.`,
   whyHeld: (back: string) => `next load held, driver home until ${back}`,
   whyHasNext: "next load already booked",
   whyNoDriver: "no driver",
@@ -108,7 +108,7 @@ export const WINDOWS = withGrammar({
   // Fail 2: Release asks first, on the confirm card ("Release load #12?").
   releaseItem: (id: number) => `load #${id}`,
   releaseDoes: (from: string, to: string, truck: number) => `${from} → ${to} goes back on the board, and Truck ${truck} has no next load.`,
-  releaseRisk: "It's also a mark on your record: it lowers your reputation, and the Company page counts it.",
+  releaseRisk: "It's also a mark on your record. It lowers your reputation, and it shows on the Company page.",
   // Fail 6: the marks behind Reputation, on the Company page.
   recordLabel: "Marks on your record",
   recordMarks: (late: number, failed: number) => `${late} late · ${failed} released or not picked up`,
@@ -122,15 +122,15 @@ export const WINDOWS = withGrammar({
   homeInMarket: (who: string, place: string, market: string, days: number, tomorrow: boolean) => `${who} home (${place}, ${market} market): ${days} ${days === 1 ? "day" : "days"} off, starting ${tomorrow ? "tomorrow" : "now"}.`,
   // Ruling 3 (labor.homeNeedsDispatcher): What now?'s due-home reason with no load toward home, the dispatcher off. A hired
   // driver past due takes only loads toward home (rule C); an owner-operator runs on, tiring.
-  homeDueNoDrive: (home: string, owner: boolean) => `With your dispatcher off, nobody drives it home but you: book it a load toward ${home}, or send it home. ${owner ? "Until then you keep driving, and your fatigue builds." : "Until then the driver takes only loads toward home."}`,
+  homeDueNoDrive: (home: string, owner: boolean) => `Your dispatcher is off, so the truck won't go home unless you send it. Book it a load toward ${home}, or send it home. ${owner ? "Until then, you keep driving and getting more tired." : "Until then, the driver takes only loads toward home."}`,
   // Ruling 3: the truck card's line for a truck due home, idle away from home, the dispatcher off.
-  homeWaitsForYou: "Due home. With your dispatcher off, it waits here until you send it home or book it a load toward home.",
+  homeWaitsForYou: "It's due home. Your dispatcher is off, so it waits here until you send it home or book it a load toward home.",
 });
 
 /** The explain sheets' words for the windows' figures (Explain.tsx reads these before copy.ts EXPLAIN). */
 export const WINDOWS_EXPLAIN: Record<string, { what: string; how: string; moves: string }> = {
-  "load.window": { what: "When this load is ready, when its pickup closes, and when it must be delivered.", how: "Set by the shipper when the load is posted: a ready time, a pickup window after it, a delivery deadline from the trip's hours.", moves: "Nothing: once a load is posted, its times never move." },
-  "claim.noShow": { what: "What the load's poster claims if your truck isn't at the shipper when its pickup closes, with a mark on your record.", how: "A share of the load's pay as booked.", moves: "The rate you book at and the load's miles." },
-  "claim.late": { what: "What the load's poster claims if it's delivered after its deadline, with a mark on your record.", how: "A share of the load's pay as booked.", moves: "The rate you book at and the load's miles." },
-  "claim.lost": { what: "What releasing a load booked ahead costs, with a mark on your record.", how: "A share of the load's pay as booked: a smaller one until the last rounds before its pickup closes, a larger one in them. Releasing after a breakdown pays the smaller share: at once by your dispatcher, or by you within a round of the ask.", moves: "How close the pickup is when you release it." },
+  "load.window": { what: "When this load is ready, when its pickup closes, and when it must be delivered.", how: "The shipper sets them when the load is posted: a ready time, a pickup window after that, and a delivery deadline based on how long the trip takes.", moves: "Nothing. Once a load is posted, its times never change." },
+  "claim.noShow": { what: "What the load's poster claims from you if your truck isn't at the shipper when pickup closes. You also get a mark on your record.", how: "A share of the pay you booked the load at.", moves: "The rate you book at and the load's miles." },
+  "claim.late": { what: "What the load's poster claims from you if you deliver after the deadline. You also get a mark on your record.", how: "A share of the pay you booked the load at.", moves: "The rate you book at and the load's miles." },
+  "claim.lost": { what: "What it costs to release a load you booked ahead. You also get a mark on your record.", how: "A share of the pay you booked the load at. The share is smaller until the last rounds before pickup closes, and larger during them. Releasing after a breakdown costs the smaller share, whether your dispatcher does it right away or you do it within a round of being asked.", moves: "How close the pickup is when you release it." },
 };

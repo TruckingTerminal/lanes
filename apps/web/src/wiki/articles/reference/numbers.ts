@@ -57,11 +57,11 @@ export default (cfg: EconomyConfig) => {
     id: "numbers",
     section: "reference",
     title: "The numbers",
-    summary: "Every figure a player meets, in tables by topic, read straight from the rules the world runs today.",
+    summary: "Every figure you'll see in the game, in tables by topic, straight from the rules the world runs on today.",
     level: "reference",
     body: [
       p(
-        "Every figure on this page is read from the rules the world runs right now, so it changes when they do. Most of them are explained properly elsewhere; the last column of each table, or the line under it, says where. FD is the game's currency, Freight Dollars.",
+        "Every figure on this page comes from the rules the world runs on right now, so when the rules change, this page changes too. Most of the figures are explained in other articles, and the line under each table tells you which ones. FD is the game's currency. It stands for Freight Dollars.",
       ),
 
       h2("Time"),
@@ -69,7 +69,7 @@ export default (cfg: EconomyConfig) => {
         ["", "Figure"],
         [
           ["A game day, in the live world", `${hours(T.realHoursPerGameDayLive)} real time`],
-          ["Board rounds a day", `${num(T.boardRoundHours.length)}, at ${T.boardRoundHours.map(clock).join(" and ")}`],
+          ["Board rounds per day", `${num(T.boardRoundHours.length)}, at ${T.boardRoundHours.map(clock).join(" and ")}`],
           ["A month", days(T.daysPerMonth)],
           ["A season", days(T.daysPerSeason)],
         ],
@@ -80,9 +80,9 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["Starting grant (the authority filing below comes out of it)", fd(cfg.company.startingGrantFd)],
+          ["Starting grant (you pay the authority filing below out of it)", fd(cfg.company.startingGrantFd)],
           ["Carrier authority, at the start and each season", fd(cfg.permits.carrierAuthorityFd)],
-          ["Most trucks a company may run", num(cfg.company.maxTrucks)],
+          ["Most trucks a company can run", num(cfg.company.maxTrucks)],
         ],
       ),
       p(`See ${link("first-week")} and ${link("authority-insurance-tax")}.`),
@@ -91,11 +91,11 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["Driving a day, at most", `${hours(cfg.hos.drivingHoursPerDay)}, or ${hours(cfg.safety.hos.teamHours)} for a team of two`],
-          ["A break after this much driving", hours(cfg.hos.breakAfterHours)],
+          ["Most driving in a day", `${hours(cfg.hos.drivingHoursPerDay)}, or ${hours(cfg.safety.hos.teamHours)} for a team of two`],
+          ["Driving time before a break is due", hours(cfg.hos.breakAfterHours)],
           ["The break", `${num(cfg.hos.breakMinutes)} minutes`],
           ["Rest between driving days", hours(cfg.hos.restHours)],
-          ["Hours driven before the weekly cycle runs out (twice that for a team)", hours(cfg.hos.cycleHours)],
+          ["Hours a driver can drive before the weekly cycle runs out (twice that for a team)", hours(cfg.hos.cycleHours)],
           ["A restart, which resets the cycle", hours(cfg.hos.restartHours)],
           ["Road speed: interstates, two-lane highways", `${mph(cfg.roads.routing.mph[0])}, ${mph(cfg.roads.routing.mph[1])}`],
           ["A fuel stop", `every ${mi(cfg.fuel.stopEveryMi)}, ${num(cfg.fuel.stopMinutes)} minutes`],
@@ -107,15 +107,15 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["The base rate a loaded mile, before the market and the economy's dials move it", `${perMile(cfg.rates.baseRatePerMile)}, plus ${fd(cfg.rates.shortHaulBonus)} spread over the lane's miles (so short lanes pay more a mile)`],
-          ["The economy's dials on a shipper's rate as a new world opens", `× ${num(engine.level, 2)}`],
+          ["The base rate per loaded mile, before the market and the economy's dials change it", `${perMile(cfg.rates.baseRatePerMile)}, plus ${fd(cfg.rates.shortHaulBonus)} spread over the lane's miles (so short lanes pay more per mile)`],
+          ["What the economy's dials do to a shipper's rate when a new world opens", `× ${num(engine.level, 2)}`],
           [`A ${mi(dayMi)} dry-van load out of an even market, in a new world: reference, ceiling, Book now`, `${perMile(day.ref)}, ${perMile(day.ceiling)}, ${perMile(day.bookNow)}`],
-          ...trailers.map(([name, k]) => [`${name}: pays the base times`, num(cfg.rates.equipmentPremium[k], 2)]),
-          ["Fuel surcharge: share of a diesel rise shippers pay", pct(cfg.fuel.surchargePassThrough)],
-          ["Fuel surcharge: the mileage it assumes", `${num(cfg.fuel.surchargeMpg, 1)} mpg`],
+          ...trailers.map(([name, k]) => [`${name}: pays the base rate times`, num(cfg.rates.equipmentPremium[k], 2)]),
+          ["Fuel surcharge: how much of a rise in diesel prices shippers cover", pct(cfg.fuel.surchargePassThrough)],
+          ["Fuel surcharge: the fuel mileage it assumes", `${num(cfg.fuel.surchargeMpg, 1)} mpg`],
           ["Board fee, paid by whoever posts a load", pct(cfg.board.posterFeePct)],
-          ...(cfg.token.settlementFee?.enabled ? [["Settlement fee on a payment for a load or a sale, paid by the seller", pct(cfg.token.settlementFee.share)]] : []),
-          ...((cfg.board.handBidFloor ?? 0) > 0 ? [["Least a bid by hand may be, as a share of Book now", pct(cfg.board.handBidFloor ?? 0)]] : []),
+          ...(cfg.token.settlementFee?.enabled ? [["Settlement fee when a load or a sale is paid for, paid by the seller", pct(cfg.token.settlementFee.share)]] : []),
+          ...((cfg.board.handBidFloor ?? 0) > 0 ? [["The lowest bid you can make by hand, as a share of Book now", pct(cfg.board.handBidFloor ?? 0)]] : []),
         ],
       ),
       p(`See ${link("how-rates-are-set")}, ${link("how-freight-is-priced")} and ${link("bidding")}.`),
@@ -124,42 +124,42 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["Diesel's base price", `${fd(cfg.fuel.baseFd, 2)} a gallon`],
-          [`The most the ${term("rack-spread", "rack spread")}, the dial that sets diesel around its base, moves it in a game month`, pct(cfg.stabilizers.rackStepPerMonth)],
-          ["The band it stays in", `about ${fd(fuelLo, 2)} to ${fd(fuelHi, 2)} a gallon`],
-          ...(c.fuelTax.enabled ? [["Fuel tax, billed at the month's close", `${fd(c.fuelTax.perGal, 2)} a gallon burned`]] : []),
-          ["Idling a day, a crewed truck", gal(c.idleFuelGalPerDay)],
+          ["Diesel's base price", `${fd(cfg.fuel.baseFd, 2)} per gallon`],
+          [`The most the price can move in a game month (it's set by the ${term("rack-spread", "rack spread")}, a dial that moves diesel around its base price)`, pct(cfg.stabilizers.rackStepPerMonth)],
+          ["The range it stays in", `about ${fd(fuelLo, 2)} to ${fd(fuelHi, 2)} per gallon`],
+          ...(c.fuelTax.enabled ? [["Fuel tax, billed at the end of the month", `${fd(c.fuelTax.perGal, 2)} per gallon burned`]] : []),
+          ["What a truck with a driver burns in a day of idling", gal(c.idleFuelGalPerDay)],
         ],
       ),
       p(`See ${link("fuel")}.`),
 
       h2("Trucks and trailers"),
       table(
-        ["Tractor", "New, the dealer's list price", "Miles a gallon", "Upkeep a mile", "Rebuild, from"],
+        ["Tractor", "New, the dealer's list price", "Miles per gallon", "Upkeep per mile", "Rebuild, from"],
         tiers.map(([name, k]) => [name, fd(cfg.dealerFd.tractor[k]), num(cfg.tractors[k].mpg, 1), perMile(cfg.tractors[k].maintPerMile), fd(cfg.wear.rebuildFd[k])]),
       ),
       table(
-        ["Trailer", "New, the dealer's list price", "Upkeep a mile", "Rent a week"],
+        ["Trailer", "New, the dealer's list price", "Upkeep per mile", "Rent per week"],
         trailers.map(([name, k]) => [name, fd(cfg.dealerFd.trailer[k]), perMile(cfg.trailers[k].maintPerMile), fd(cfg.assets.rental.weeklyFd[k])]),
       ),
       table(
         ["", "Figure"],
         [
-          ["The dealer's prices", "move each month with its orders waiting and the new stock left"],
-          ["A new order's wait at the dealer", `${days(cfg.dealerDelivery.baseDays)}, longer when many orders are waiting, up to ${days(cfg.dealerDelivery.maxDays)}`],
+          ["The dealer's prices", "change each month, depending on how many orders are waiting and how much new stock is left"],
+          ["How long a new order takes at the dealer", `${days(cfg.dealerDelivery.baseDays)}, longer when many orders are waiting, up to ${days(cfg.dealerDelivery.maxDays)}`],
           ["Shortest trailer rental", `${num(cfg.assets.rental.minWeeks)} weeks`],
-          ["Miles from new or a rebuild until a tractor's condition runs out", mi(cfg.wear.lifeMiles)],
+          ["Miles a tractor lasts, from new or from a rebuild, before its condition runs out", mi(cfg.wear.lifeMiles)],
           ["A rebuild takes", days(cfg.wear.rebuildDays)],
-          ["A rebuild's price rises with the odometer: the price above again for every", mi(cfg.wear.rebuildAgeMi)],
-          ["A tractor can be rebuilt once its condition is down to", pct(cfg.wear.rebuildMaxCondition)],
+          ["A rebuild costs more as the odometer climbs. The price above is added again for every", mi(cfg.wear.rebuildAgeMi)],
+          ["You can rebuild a tractor once its condition is down to", pct(cfg.wear.rebuildMaxCondition)],
           ...(assetsOn
             ? [
-                ["Rebuilds a tractor takes, at most", num(cfg.assets.tractor.maxRebuilds)],
-                ["No more rebuilds once the odometer reads", mi(cfg.assets.tractor.lifeMi)],
-                ["Past its last rebuild a tractor runs until its condition is down to", `${pct(cfg.assets.tractor.scrapAtCondition)}, then goes for scrap`],
+                ["Most rebuilds a tractor can have", num(cfg.assets.tractor.maxRebuilds)],
+                ["You can't rebuild a tractor after its odometer reaches", mi(cfg.assets.tractor.lifeMi)],
+                ["After its last rebuild, a tractor runs until its condition is down to", `${pct(cfg.assets.tractor.scrapAtCondition)}, then it's sold for scrap`],
                 [`Refurbishing a trailer: ${trailers.map(([name]) => name.toLowerCase()).join(", ")}`, trailers.map(([, k]) => fd(cfg.assets.trailer.refurbFd[k])).join(", ")],
-                ["Refurbishes a trailer takes, at most", num(cfg.assets.trailer.maxRefurbs)],
-                [`No more refurbishing once a trailer's odometer reads: ${trailers.map(([name]) => name.toLowerCase()).join(", ")}`, trailers.map(([, k]) => mi(cfg.assets.trailer.lifeMi[k])).join(", ")],
+                ["Most times you can refurbish a trailer", num(cfg.assets.trailer.maxRefurbs)],
+                [`You can't refurbish a trailer after its odometer reaches this: ${trailers.map(([name]) => name.toLowerCase()).join(", ")}`, trailers.map(([, k]) => mi(cfg.assets.trailer.lifeMi[k])).join(", ")],
               ]
             : []),
           ["Fixing a defect", fd(cfg.safety.maintenance.fixFdPerDefect)],
@@ -179,13 +179,13 @@ export default (cfg: EconomyConfig) => {
           ["The lessor's share of each load's pay", pct(c.npcLeaseShareOfGross)],
           ...(cfg.freeEntry.leases.enabled
             ? [
-                ["Least rent a week on an extra truck leased from the lessor", fd(cfg.freeEntry.leases.minWeeklyFd)],
+                ["Minimum weekly rent on an extra truck leased from the lessor", fd(cfg.freeEntry.leases.minWeeklyFd)],
                 ["Shortest lease", days(cfg.freeEntry.leases.minTermDays)],
-                ["Most trucks leased from the lessor at once", num(cfg.freeEntry.leases.maxPerCompany)],
+                ["Most trucks you can lease from the lessor at once", num(cfg.freeEntry.leases.maxPerCompany)],
                 ...(cfg.freeEntry.leases.byValue.enabled
                   ? [
-                      ["Least rent a week on any leased truck, as a share of its value", pct(cfg.freeEntry.leases.byValue.weeklyShareOfValue, 1)],
-                      ["Held back from each settlement until the deposit is whole", pct(cfg.freeEntry.leases.byValue.escrowShareOfPay)],
+                      ["Minimum weekly rent on any leased truck, as a share of its value", pct(cfg.freeEntry.leases.byValue.weeklyShareOfValue, 1)],
+                      ["Held back from each payment until the deposit is full", pct(cfg.freeEntry.leases.byValue.escrowShareOfPay)],
                       ["Deposit, as a share of the truck's value", pct(cfg.freeEntry.leases.byValue.depositShare)],
                     ]
                   : []),
@@ -199,15 +199,15 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["A hired driver's pay a mile, before the wage index and each person's own ask move it", range(cfg.labor.driver.payPerMile[0], cfg.labor.driver.payPerMile[1], perMile)],
-          ["Per diem, a driver idle away from home", `${fd(cfg.labor.driver.perDiemFd)} a day`],
-          ["A dispatcher's pay a week, before the same", range(cfg.labor.dispatcher.payPerWeek[0], cfg.labor.dispatcher.payPerWeek[1], fd)],
-          ["Idle fee on an owned truck unused", `${fd(c.idleFeePerDay)} a day, from day ${num(c.idleFeeAfterDays)}`],
-          ["Yard rent a week, each truck past the first", `around ${fd(cfg.homeBase.yardPerTruckWeek)}, scaled by your city's size and how crowded it is`],
+          ["A hired driver's pay per mile, before the wage index and what each person asks for change it", range(cfg.labor.driver.payPerMile[0], cfg.labor.driver.payPerMile[1], perMile)],
+          ["Per diem, once a driver has been idle away from home for a full day", `${fd(cfg.labor.driver.perDiemFd)} per day`],
+          ["A dispatcher's pay per week for a full span of trucks, before the same changes", range(cfg.labor.dispatcher.payPerWeek[0], cfg.labor.dispatcher.payPerWeek[1], fd)],
+          ["Idle fee on a truck you own but aren't using", `${fd(c.idleFeePerDay)} per day, from day ${num(c.idleFeeAfterDays)}`],
+          ["Yard rent per week, for each truck after the first", `around ${fd(cfg.homeBase.yardPerTruckWeek)}, depending on how big your city is and how crowded it is`],
         ],
       ),
       table(
-        ["Truck number", "Fleet overhead a week, for that truck"],
+        ["Truck number", "Fleet overhead per week, for that truck"],
         [
           [`1 to ${num(cfg.fleetOverhead.brackets[0]!.fromTruck - 1)}`, "None"],
           ...cfg.fleetOverhead.brackets.map((b, i, all) => {
@@ -222,16 +222,16 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["A year's premium a truck, for a satisfactory record, before your city, where your trucks sleep, the insurance market and your fleet's size move it", fd(cfg.insurance.baseAnnualPerTruck)],
-          ["Times that, with no rating yet", num(cfg.insurance.rating.none, 2)],
-          ["Times that, conditional", num(cfg.insurance.rating.conditional, 2)],
-          ["Times that, unsatisfactory", num(cfg.insurance.rating.unsatisfactory, 2)],
+          ["A year's premium per truck with a satisfactory rating, before your city, where your trucks sleep, the insurance market and the size of your fleet change it", fd(cfg.insurance.baseAnnualPerTruck)],
+          ["Multiplied by this if you have no rating yet", num(cfg.insurance.rating.none, 2)],
+          ["Multiplied by this if you're rated conditional", num(cfg.insurance.rating.conditional, 2)],
+          ["Multiplied by this if you're rated unsatisfactory", num(cfg.insurance.rating.unsatisfactory, 2)],
           ["Each open safety alert adds", pct(cfg.insurance.perAlert)],
-          [`With a clean record and authority ${num(cfg.insurance.cleanYears)} seasons old, the premium falls to`, pct(cfg.insurance.cleanDiscount)],
+          [`With a clean record and authority ${num(cfg.insurance.cleanYears)} seasons old, the premium drops to`, pct(cfg.insurance.cleanDiscount)],
           ...(assetsOn
             ? [
-                ["Physical-damage cover on the tractors and trailers you own, a year, of their value", pct(cfg.assets.physicalDamage.annualShareOfValue, 1)],
-                ["What a write-off or a theft pays: the truck's or trailer's value, less", fd(cfg.assets.physicalDamage.deductibleFd)],
+                ["Physical-damage coverage on the tractors and trailers you own, per year, as a share of their value", pct(cfg.assets.physicalDamage.annualShareOfValue, 1)],
+                ["If a truck or trailer is totaled or stolen, insurance pays its value minus", fd(cfg.assets.physicalDamage.deductibleFd)],
               ]
             : []),
         ],
@@ -240,16 +240,16 @@ export default (cfg: EconomyConfig) => {
         ? [
             h3("Fleet discounts"),
             p(
-              `A bigger fleet pays less for diesel on the road, for a new tractor or trailer from the dealer, and, with a clean record, for insurance. Every truck you have counts, parked or not. Up to ${num(sd.from)} trucks there's none; from the next truck it grows a step a truck.`,
+              `A bigger fleet pays less for diesel on the road and for new tractors and trailers from the dealer. With a clean record, it pays less for insurance too. Every truck you have counts, parked or not. With ${num(sd.from)} trucks or fewer, there's no discount. After that, it grows a step with each truck you add.`,
             ),
             table(
               ["Trucks", "Discount"],
               scaleRows.map((n) => [num(n), pct(scaleAt(n), 1)]),
             ),
-            p(`Past ${num(50)} trucks it stays at ${pct(scaleAt(50), 1)}. See ${link("fleet-scale")}.`),
+            p(`Above ${num(50)} trucks, it stays at ${pct(scaleAt(50), 1)}. See ${link("fleet-scale")}.`),
           ]
         : []),
-      p(`The truck you start with, leased from the lessor, rides on the lessor's policy; an extra truck leased from it, or one of your own, is on yours. See ${link("insurance")}.`),
+      p(`The truck you start with, leased from the lessor, is covered by the lessor's policy. An extra truck you lease from the lessor, or one of your own, is covered by yours. See ${link("insurance")}.`),
 
       ...(pay.enabled
         ? [
@@ -258,12 +258,12 @@ export default (cfg: EconomyConfig) => {
               ["", "Figure"],
               [
                 ["Shippers pay an invoice", `${days(pay.termsDays)} after delivery`],
-                ...(pay.lessorPaysOnDelivery ? [["On the truck you start with, leased from the lessor, the lessor pays", "the day you deliver"]] : []),
-                ...(pay.cashNow.enabled ? [["Cash now on an invoice: the fee", `${pct(pay.cashNow.spotPct)}, plus ${pct(pay.cashNow.agingPerDay, 1)} a day of the invoice's age, at most ${pct(pay.cashNow.agingCap)} more`]] : []),
+                ...(pay.lessorPaysOnDelivery ? [["For the truck you start with, leased from the lessor, the lessor pays you", "the day you deliver"]] : []),
+                ...(pay.cashNow.enabled ? [["The fee for Cash now on an invoice, without a factoring contract", `${pct(pay.cashNow.spotPct)}, plus ${pct(pay.cashNow.agingPerDay, 1)} for each day since the delivery, up to ${pct(pay.cashNow.agingCap)} more${cfg.standing.enabled ? `. If your standing gets you paid in ${num(cfg.standing.perks.netDays)} days, it starts at ${pct(pay.cashNow.spotPct + Math.min(pay.cashNow.agingCap, pay.cashNow.agingPerDay * Math.max(0, pay.termsDays - cfg.standing.perks.netDays)), 1)}` : ""}`]] : []),
                 ...(pay.factoring.contract.enabled
                   ? [
                       [
-                        "A factoring contract's discount an invoice",
+                        "A factoring contract's share of each invoice",
                         `${pct(pay.factoring.contract.rateByTrucks[0]![1], 1)} at ${num(pay.factoring.contract.rateByTrucks[0]![0])} truck, falling to ${pct(pay.factoring.contract.rateByTrucks.at(-1)![1], 1)} at ${num(pay.factoring.contract.rateByTrucks.at(-1)![0])}`,
                       ],
                       ["A factoring contract's term", `${num(pay.factoring.contract.months)} months`],
@@ -280,18 +280,18 @@ export default (cfg: EconomyConfig) => {
         ? [
             h2("When a load goes wrong"),
             table(
-              ["", "Claim, a share of the load's pay as booked"],
+              ["", "Claim, as a share of the load's pay when you booked it"],
               [
-                ["Delivered after its deliver-by", pct(win.lateClaimShare)],
-                ["Not at the shipper when its pickup closes (the load is lost)", pct(win.noShowClaimShare)],
+                ["Delivered after its deliver-by time", pct(win.lateClaimShare)],
+                ["Your truck isn't at the shipper when pickup closes (you lose the load)", pct(win.noShowClaimShare)],
                 ["Released before pickup", pct(win.cancelClaimShare.early)],
                 [`Released in the last ${num(win.urgencyRounds)} rounds before its pickup closes`, pct(win.cancelClaimShare.urgent)],
               ],
             ),
             p(
-              `The pay as booked includes fuel and tolls. A release your truck's breakdown forced counts at the ${pct(win.cancelClaimShare.early)} share.${
-                win.claimsOnBookNow ? " On a load you won by hand under its Book now price, the claim is figured on the Book now price." : ""
-              } A claim is billed like any other bill, and each one also counts against your reputation. See ${link("delivery-windows")}.`,
+              `The pay when you booked the load includes fuel and tolls. If a breakdown forces you to release a load, the claim is the ${pct(win.cancelClaimShare.early)} one.${
+                win.claimsOnBookNow ? " If you won the load by hand for less than its Book now price, the claim is based on the Book now price." : ""
+              } You're billed for a claim like any other bill, and each one also counts against your reputation. See ${link("delivery-windows")}.`,
             ),
           ]
         : []),
@@ -299,25 +299,25 @@ export default (cfg: EconomyConfig) => {
         ? [
             h2("Reputation"),
             p(
-              `Reputation starts at the top, and three parts take from it. A new company starts at ${pct(1 - rep3.experience, 1)}: only the experience part is full on day one.`,
+              `Reputation starts at the top, and three things take away from it. A new company starts at ${pct(1 - rep3.experience, 1)}, because the experience part takes off its full amount on day one and the other two take off nothing.`,
             ),
             table(
-              ["Part", "Takes off, at most", "What fills it"],
+              ["Part", "The most it takes off", "What makes it take off more"],
               [
                 [
                   "Safety record",
                   pct(rep3.safety, 1),
-                  `Violations and crashes on your safety record. At least ${pct(rep3.floors.conditional)} of it under a conditional rating, ${pct(rep3.floors.alert)} with a safety alert open, all of it when unsatisfactory.`,
+                  `Violations and crashes on your safety record. It takes off at least ${pct(rep3.floors.conditional)} of its maximum if you're rated conditional, at least ${pct(rep3.floors.alert)} if you have a safety alert open, and all of it if you're rated unsatisfactory.`,
                 ],
                 [
                   "Service failures",
                   pct(rep3.service, 1),
-                  `No-shows, releases, late deliveries and cargo claims, against the loads you've delivered (every company starts with ${num(cfg.reputation.priorLoads)} clean ones). Full when failures reach ${pct(rep3.serviceWorstShare)} of loads. Both counts fade by half every ${days(rep3.serviceHalfLifeDays)}.`,
+                  `No-shows, releases, late deliveries and cargo claims, compared with the loads you've delivered (every company starts with ${num(cfg.reputation.priorLoads)} clean ones). It takes off its maximum when failures reach ${pct(rep3.serviceWorstShare)} of your loads. Your failures and your loads both fade by half every ${days(rep3.serviceHalfLifeDays)}.`,
                 ],
                 [
                   "Experience",
                   pct(rep3.experience, 1),
-                  `Full for a new company. Each load you haul for the game's shippers shrinks it (a run of ${mi(rep3.fullLoadMi)} or more counts whole, a shorter one by its miles), and it's gone at ${num(rep3.experienceCap)} such loads. Your own freight doesn't count. The count fades by half every ${days(rep3.experienceHalfLifeDays)}.`,
+                  `A new company starts with the full amount taken off. Each load you haul for the game's shippers shrinks it, and it's gone after ${num(rep3.experienceCap)} of those loads. A run of ${mi(rep3.fullLoadMi)} or more counts as a full load, and a shorter one counts in proportion. Your own freight doesn't count. The count fades by half every ${days(rep3.experienceHalfLifeDays)}.`,
                 ],
               ],
             ),
@@ -329,25 +329,25 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["Holding cost a week, on cash over working capital", pct(h.weeklyRate)],
+          ["Holding cost per week, on cash above your working capital", pct(h.weeklyRate)],
           ["Working capital, at least", fd(h.minProtectedFd)],
           ["Working capital, otherwise", "what you spent in the last four weeks"],
-          ...(cfg.cashReserve.enabled ? [["The Reserve shelters from it, at most", `${num(cfg.cashReserve.capWeeks)} weeks of your average spending`]] : []),
-          ["A week counts as in debt below", fd(-cfg.insolvency.debtLimitFd)],
+          ...(cfg.cashReserve.enabled ? [["The most the Reserve can protect from it", `${num(cfg.cashReserve.capWeeks)} weeks of your average spending`]] : []),
+          [`A week counts as in debt if ${cfg.insolvency.countReserve && cfg.cashReserve.enabled ? (cfg.insolvency.windUpSettlesFully ? "your cash, the Reserve and your lease deposit together are" : "your cash and the Reserve together are") : cfg.insolvency.windUpSettlesFully ? "your cash and your lease deposit together are" : "your cash is"} below`, fd(-cfg.insolvency.debtLimitFd)],
           ["Weeks in debt in a row before the company is wound up", num(cfg.insolvency.weeksInDebt)],
-          ["Least wait to start again after a winding-up", days(cfg.insolvency.restartAfterDays)],
+          ["Shortest wait to start again after a wind-up", days(cfg.insolvency.restartAfterDays)],
         ],
       ),
       example({
         title: "A week's holding cost",
         lines: [
-          { say: "Cash at the weekly charge", fig: fd(h.minProtectedFd * 2) },
-          { say: "Working capital (spending was low, so the floor)", fig: fd(h.minProtectedFd), op: "−" },
-          { say: "Cash over working capital", fig: fd(h.minProtectedFd), op: "=" },
+          { say: "Your cash when the weekly charge comes", fig: fd(h.minProtectedFd * 2) },
+          { say: "Working capital (you didn't spend much, so it's the minimum)", fig: fd(h.minProtectedFd), op: "−" },
+          { say: "Cash above working capital", fig: fd(h.minProtectedFd), op: "=" },
           { say: "Holding cost rate", fig: pct(h.weeklyRate), op: "×" },
         ],
         result: { say: "Charged that week", fig: fd(h.minProtectedFd * h.weeklyRate), op: "=" },
-        note: "Spend more and the working capital grows with it; spend it on a truck and it's not cash any more.",
+        note: "If you spend more, your working capital grows with it. If you spend the cash on a truck, it isn't cash anymore, so it isn't charged.",
       }),
       p(`See ${link("holding-cost-and-reserve")} and ${link("going-broke")}.`),
 
@@ -359,31 +359,31 @@ export default (cfg: EconomyConfig) => {
             ? [
                 ["A purchase loan: down payment", range(pf.downShare[0], pf.downShare[1], (x) => pct(x))],
                 ...(pf.collateral?.enabled && pf.collateral.newBusiness.downAdd > 0
-                  ? [[`A purchase loan in your authority's first ${pf.collateral.newBusiness.years === 1 ? "year" : `${num(pf.collateral.newBusiness.years)} years`}: down payment`, `${pct(pf.collateral.newBusiness.downAdd)} more`]]
+                  ? [[`A purchase loan during your authority's first ${pf.collateral.newBusiness.years === 1 ? "year" : `${num(pf.collateral.newBusiness.years)} years`}: down payment`, `${pct(pf.collateral.newBusiness.downAdd)} more`]]
                   : []),
-                ["A purchase loan: interest a week", range(pf.weeklyRate[0], pf.weeklyRate[1], (x) => pct(x, 1))],
+                ["A purchase loan: interest per week", range(pf.weeklyRate[0], pf.weeklyRate[1], (x) => pct(x, 1))],
                 ["A purchase loan: term", `${num(pf.termWeeks)} weeks${pf.collateral?.enabled ? ", shorter on an older truck" : ""}`],
-                ["A purchase loan: FD stake locked until it's paid, of the loan", pct(pf.stakeShare)],
-                ["Purchase loans at once, at most", `${num(pf.maxLoans[1])} to ${num(pf.maxLoans[0])}, by credit`],
-                ...(pf.collateral?.enabled ? [["An older or high-mileage truck", "needs more down"]] : []),
+                ["A purchase loan: FD stake locked until it's paid off, as a share of the loan", pct(pf.stakeShare)],
+                ["Most purchase loans at once", `${num(pf.maxLoans[1])} to ${num(pf.maxLoans[0])}, depending on your credit`],
+                ...(pf.collateral?.enabled ? [["An older or high-mileage truck", `needs a bigger down payment${pf.collateral.weeklyRatePerYear > 0 ? ", and an older one pays more interest" : ""}`]] : []),
               ]
             : []),
           ...(efOpen
             ? [
-                ["A loan against a truck you own: interest a week", pct(cfg.equipmentFinance.weeklyRate)],
-                ["A loan against a truck you own: at most, of its value", pct(cfg.equipmentFinance.maxLoanToValue)],
+                ["A loan against a truck you own: interest per week", pct(cfg.equipmentFinance.weeklyRate)],
+                ["A loan against a truck you own: the most you can borrow, as a share of its value", pct(cfg.equipmentFinance.maxLoanToValue)],
                 ["A loan against a truck you own: term", `${num(cfg.equipmentFinance.termWeeks)} weeks`],
               ]
             : []),
         ],
       ),
-      p(`The better your credit, the nearer the low end. See ${link("credit-and-loans")}.`),
+      p(`${pf.enabled ? "The better your credit, the smaller your down payment, the lower your interest and the more purchase loans you can have. " : ""}See ${link("credit-and-loans")}.`),
 
       ...(st.enabled
         ? [
             h2("Stakes"),
             table(
-              ["Trucks you may run", "FD staked"],
+              ["Trucks you can run", "FD staked"],
               st.truckTiers.map(([trucks, stake]) => [num(trucks), stake > 0 ? fd(stake) : "None"]),
             ),
             table(
@@ -393,14 +393,14 @@ export default (cfg: EconomyConfig) => {
                   ? [["Trucks your yard holds: none, small, large", `${num(yards.trucksWithoutYard)}, ${num(yards.items.yardSmall.trucks)}, ${num(yards.items.yardLarge.trucks)}`]]
                   : []),
                 ...(!st.lockDiscounts.enabled
-                  ? st.discounts.map(([stake, d]) => [`With ${fd(stake)} staked, off diesel, upkeep, rebuilds, insurance and posting fees`, pct(d)])
+                  ? st.discounts.map(([stake, d]) => [`Discount on diesel, upkeep, rebuilds, insurance and posting fees with ${fd(stake)} staked`, pct(d)])
                   : []),
                 ["A brokerage's bond", fd(st.roles.broker)],
                 ["Unstaking takes", days(st.exitDays)],
-                ["Unstaking at once costs", pct(st.instantHaircut)],
+                ["Unstaking right away costs", pct(st.instantHaircut)],
               ],
             ),
-            p(`${yards.enabled ? "The stake and the yard both cap your trucks: the lower one counts. " : ""}See ${link("stakes-and-bonds")}.`),
+            p(`${yards.enabled ? "Your stake and your yard each limit how many trucks you can run, and the lower limit applies. " : ""}See ${link("stakes-and-bonds")}.`),
           ]
         : []),
 
@@ -409,15 +409,15 @@ export default (cfg: EconomyConfig) => {
         ["", "Figure"],
         [
           ["A contract's term", days(cfg.contracts.termDays)],
-          ["Loads a week on a contract", range(cfg.contracts.loadsPerWeek[0], cfg.contracts.loadsPerWeek[1], num)],
+          ["Loads per week on a contract", range(cfg.contracts.loadsPerWeek[0], cfg.contracts.loadsPerWeek[1], num)],
           ["An offer stays open", days(cfg.contracts.offerDays)],
           ["A tendered load waits for an answer", hours(cfg.contracts.tenderHours)],
           ...(cfg.contracts.direct.enabled
             ? [
-                ["Contracts at once, at most", `${num(cfg.labor.managers.sales.contractsEach)} for each sales rep you employ`],
-                [`Loads a week your contracts may carry, for each truck with that trailer${sw.workingTrucks ? " (a truck counts by its recent work)" : ""}`, num(cfg.contracts.direct.loadsPerTruckWeek)],
+                ["Most contracts at once", `${num(cfg.labor.managers.sales.contractsEach)} for each sales rep you employ`],
+                [`Most loads per week your contracts can have, for each truck with that trailer${sw.workingTrucks ? " (how much a truck counts depends on its recent work)" : ""}`, num(cfg.contracts.direct.loadsPerTruckWeek)],
               ]
-            : [["Contracts at once, at most", num(cfg.contracts.maxPerCompany)]]),
+            : [["Most contracts at once", num(cfg.contracts.maxPerCompany)]]),
         ],
       ),
       p(`See ${link("contracts-and-tenders")}.`),
@@ -426,9 +426,9 @@ export default (cfg: EconomyConfig) => {
       table(
         ["", "Figure"],
         [
-          ["A late delivery earns, of a load's Miles", pct(cfg.miles.onTime.late)],
-          ...(earlyTier ? [["An early delivery earns", pct(cfg.miles.onTime.early)]] : []),
-          ["Most Miles a company earns in a day", num(cfg.miles.dailyCapPerCompany)],
+          ["What a late delivery earns, as a share of the load's Miles", pct(cfg.miles.onTime.late)],
+          ...(earlyTier ? [["What an early delivery earns", pct(cfg.miles.onTime.early)]] : []),
+          ["Most Miles a company can earn in a day", num(cfg.miles.dailyCapPerCompany)],
         ],
       ),
       p(`See ${link("miles")}.`),
@@ -456,19 +456,19 @@ export default (cfg: EconomyConfig) => {
                 ...(sw.openMap
                   ? [
                       ["Cities open at the start", num(cfg.freight.openMap.start.length)],
-                      ["Trucks a city, on average, before the next opens", num(mapTrucksPerHub(cfg).shared)],
+                      ["Average trucks per city before the next one opens", num(mapTrucksPerHub(cfg).shared)],
                       ...(mapTrucksPerHub(cfg).test !== null ? [["The same, in a test world", num(mapTrucksPerHub(cfg).test!)]] : []),
-                      ["For this long", days(cfg.freight.openMap.windowDays)],
+                      ["How many days the average is taken over", days(cfg.freight.openMap.windowDays)],
                     ]
                   : []),
-                ...(sw.followTrucks ? [["Loads a day the shippers aim at, for each truck", num(cfg.freight.followTrucks.perTruckDay, 1)]] : []),
+                ...(sw.followTrucks ? [["Loads per day the shippers aim to post for each truck", num(cfg.freight.followTrucks.perTruckDay, 1)]] : []),
               ],
             ),
             p(`See ${link("who-else-is-out-there")}, ${link("the-map-opens-city-by-city")} and ${link("a-world-of-players")}.`),
           ]
         : []),
 
-      julia("If a number here surprises you, it's probably because it surprised me first. The articles behind each table say why it's set where it is, and what it does to your week."),
+      julia("If a number here surprises you, it's probably because it surprised me first. The articles under each table explain why it's set that way and what it does to your week."),
     ],
   });
 };

@@ -220,7 +220,7 @@ describe("P21: the first look that books, through the round's own", () => {
       expect(x.bid!.raised).toBe(true);
       expect(x.bid!.rate).toBeCloseTo(l.bookNow, 6);
       const line = nextBidLine(w, x)!;
-      expect(line).toContain("its Book now, since it never bids under Book now");
+      expect(line).toContain("That's the load's Book now, and it never bids under that.");
       expect(lines44(line)).toBeLessThanOrEqual(6);
     });
   }, 120_000);
@@ -228,7 +228,7 @@ describe("P21: the first look that books, through the round's own", () => {
 
 describe("P21: three small things", () => {
   it("Call off names the home rule; the loads table's Bid asks first; the lines' longest forms fit six lines", () => {
-    expect(PENDING.callOffHomeAsk(true, false)).toContain("so the home rule can order the days off again at a round the truck stands idle.");
+    expect(PENDING.callOffHomeAsk(true, false)).toContain("so it can order the days off again at any round when the truck is idle.");
     expect(lines44(PENDING.callOffHomeAsk(true, true))).toBeLessThanOrEqual(6);
     const loads = src("ui", "panels", "Loads.tsx");
     expect(loads).toContain('x={handBidTap(w, l, truck, askRate ?? 0, "table")}');

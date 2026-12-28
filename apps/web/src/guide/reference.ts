@@ -13,14 +13,14 @@ const S = "Reference";
  */
 export function glossaryHaul(cfg: EconomyConfig): { headhaul: string; backhaul: string; deadhead: string; reload: string; cheapOut: string } {
   return {
-    headhaul: "The loaded run into a slower market than the one it leaves: it pays well, partly because the way out won't. A load marked Headhaul ends where the Reload word is worse than where it starts.",
-    backhaul: "The run back out of a slow market toward a busier one: it pays less, and carriers take it anyway to get the truck back where the freight is. A load marked Backhaul ends where the Reload word is better than where it starts.",
-    deadhead: "Miles driven empty: to a pickup, home, or out of a slow market. They cost fuel and pay nothing.",
-    reload: `The word on a load's "Reload at" line: good, fair or poor, how easily a truck finds its next load where the load ends.`,
+    headhaul: "A loaded run into a slower market than the one you're leaving. It pays well, partly because the trip back out won't. A load marked Headhaul ends where the Reload word is worse than where it starts.",
+    backhaul: "The run back out of a slow market toward a busier one. It pays less, but carriers take it anyway to get the truck back to where the freight is. A load marked Backhaul ends where the Reload word is better than where it starts.",
+    deadhead: "Miles you drive empty: to a pickup, home, or out of a slow market. They cost you fuel and don't pay anything.",
+    reload: `The word on a load's "Reload at" line: good, fair or poor. It tells you how easily a truck finds its next load where this one ends.`,
     cheapOut:
       cfg.dispatcher.backhaul?.enabled === true
-        ? "A box on the dispatcher's card: ticked, a truck with nothing booked, when no load in reach pays its floor, may take a cheap load toward a market where it will wait less, bidding the load's ceiling at the round and never losing more than driving there empty would."
-        : `A box on the dispatcher's card: a truck that has sat, or whose driver is long from home, may take a load a little under break-even, at most ${pct(cfg.dispatcher.limits.cheapOutShare)}, to reach a busier market.`,
+        ? "A box on the dispatcher's card. If you check it, a truck with nothing booked can take a cheap load when no load in reach pays its floor. The load has to head toward a market where the truck won't wait as long. The truck bids the load's ceiling at the round, and it never loses more than driving there empty would cost."
+        : `A box on the dispatcher's card. It lets a truck that's been sitting, or whose driver has been away from home a long time, take a load a little under break-even, by ${pct(cfg.dispatcher.limits.cheapOutShare)} at most, to get to a busier market.`,
   };
 }
 
@@ -38,7 +38,7 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           ["A game day (live)", `${cfg.time.realHoursPerGameDayLive} real hours`],
           ["Board rounds", `${String(r1).padStart(2, "0")}:00 and ${String(r2).padStart(2, "0")}:00`],
           // What the player sees: the grant less the authority filing fee taken at the start (diary 1, row 28).
-          ["Starting cash", `${n(cfg.company.startingGrantFd - cfg.permits.carrierAuthorityFd)} FD (a ${n(cfg.company.startingGrantFd)} FD grant, less the ${n(cfg.permits.carrierAuthorityFd)} FD authority filing)`],
+          ["Starting cash", `${n(cfg.company.startingGrantFd - cfg.permits.carrierAuthorityFd)} FD (a ${n(cfg.company.startingGrantFd)} FD grant, minus the ${n(cfg.permits.carrierAuthorityFd)} FD authority filing)`],
           ["NPC lease", `${pct(cfg.costs.npcLeaseShareOfGross)} of each load's pay`],
           ["Workhorse + dry van, list", `${n(cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van)} FD`],
           ["Dealer lead time", `${cfg.dealerDelivery.baseDays}+ days`],
@@ -52,7 +52,7 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           ["Yard rent base", `${cfg.homeBase.yardPerTruckWeek} FD per truck per week`],
           ["Trucks you dispatch yourself", cfg.labor.owner.span],
           ["Truck cap per company", cfg.company.maxTrucks],
-          ["Insolvency", `${n(cfg.insolvency.debtLimitFd)} FD in the red, ${cfg.insolvency.weeksInDebt} weeks running`],
+          ["Insolvency", `${n(cfg.insolvency.debtLimitFd)} FD in the red, ${cfg.insolvency.weeksInDebt} weeks in a row`],
           ["Token launch", `end of year ${cfg.token.betaYears}`],
         ],
       ),
@@ -70,13 +70,13 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           [
             "Claim",
             cfg.windows.enabled
-              ? `What a carrier pays when a load goes wrong. Late (${pct(cfg.windows.lateClaimShare)}) or a no-show (${pct(cfg.windows.noShowClaimShare)}): a share of the load's pay, to its broker or shipper when that's a company (${cfg.population.humansOnly?.enabled === true ? "a player's" : "a player's, or an AI brokerage"}); otherwise it leaves the game. Released (${pct(cfg.windows.cancelClaimShare.early)}, or ${pct(cfg.windows.cancelClaimShare.urgent)} in the last days): it always leaves the game, since the load goes back on the board. Each is a mark on the record too, ${cfg.windows.claimsInFull ? "and is paid in full, like any bill, even into the red (a company receiving one gets at most what the carrier held; the rest leaves the game)" : "and none is more than the carrier holds"}. A spoiled load: ${pct(cfg.commodities.spoilClaimShare)} of its value`
+              ? `What a carrier pays when a load goes wrong. For a late delivery (${pct(cfg.windows.lateClaimShare)}) or a no-show (${pct(cfg.windows.noShowClaimShare)}), it's a share of the load's pay. It goes to the load's broker or shipper when that's a company (${cfg.population.humansOnly?.enabled === true ? "a player's" : "a player's, or an AI brokerage"}). Otherwise it leaves the game. For a release (${pct(cfg.windows.cancelClaimShare.early)}, or ${pct(cfg.windows.cancelClaimShare.urgent)} in the last days), it always leaves the game, since the load goes back on the board. Each one is also a mark on the record, ${cfg.windows.claimsInFull ? "and it's paid in full, like any bill, even into the red (a company that's owed one gets at most what the carrier had, and the rest leaves the game)" : "and none is more than the carrier has"}. For a spoiled load, it's ${pct(cfg.commodities.spoilClaimShare)} of its value`
               : `What a carrier pays for a spoiled load: ${pct(cfg.commodities.spoilClaimShare)} of its value`,
           ],
           ["Cheap way out", haul.cheapOut.replace(/\.$/, "")],
           ["Deadhead", haul.deadhead.replace(/\.$/, "")],
           // Page batch P84, item A3: with detention.fromOpening on it never pays (guide/operations.ts DETENTION_NONE).
-          ...(cfg.detention.enabled ? [["Detention", cfg.detention.fromOpening === true ? "In real trucking, pay by the hour for a truck held at a dock past its free time, the hours a dock may keep it at no charge. LANES pays none today: time at a dock costs you the hours" : `Pay for waiting at a closed dock: ${n(cfg.detention.fdPerHour)} FD an hour past ${cfg.detention.freeHours} free hours, from the load's poster`]] : []),
+          ...(cfg.detention.enabled ? [["Detention", cfg.detention.fromOpening === true ? "In real trucking, hourly pay for a truck that's held at a dock past its free hours. LANES doesn't pay it today, so time at a dock just costs you the hours" : `Pay for waiting at a closed dock: ${n(cfg.detention.fdPerHour)} FD an hour past ${cfg.detention.freeHours} free hours, from the load's poster`]] : []),
           ...(cfg.windows.enabled ? [["Delivery window", "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it"]] : []),
           ["Duty day", dutyDayWords(cfg)],
           ...(cfg.token.payment.enabled && cfg.token.payment.factoring.contract.enabled ? [["Factoring", `A contract with an outside company that pays every invoice on delivery and keeps a share (${see("paid", "Getting paid")})`]] : []),
@@ -85,18 +85,18 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           ["Garaging", "Where a carrier is based, for insurance"],
           ["Headhaul", haul.headhaul.replace(/\.$/, "")],
           ["Hot load", "Freight with a tight window, at a premium"],
-          ["Load-to-truck ratio", "Loads posted against trucks available nearby; higher means tighter, better-paying"],
+          ["Load-to-truck ratio", "Loads posted compared with trucks available nearby. The higher it is, the tighter the market and the better the rates"],
           ["Miles", "Points earned for hauling well, converted to the airdrop at launch"],
           ...(cfg.token.payment.enabled ? [[`Net ${cfg.token.payment.termsDays}`, `Paid ${cfg.token.payment.termsDays} days after delivery, as shippers pay a truck you own`]] : []),
           ["Out of service", "Ordered off the road at an inspection until a problem is fixed"],
-          ...(cfg.token.payment.enabled ? [["Quick pay", `Each load paid on delivery, less ${pct(cfg.token.payment.quickPayPct)}`]] : []),
+          ...(cfg.token.payment.enabled ? [["Quick pay", `Each load paid on delivery, minus ${pct(cfg.token.payment.quickPayPct)}`]] : []),
           ["Reload", haul.reload.replace(/\.$/, "")],
           ["Reload odds", "How easily a truck finds its next load after delivering at a hub"],
-          ...(cfg.token.settlementFee?.enabled ? [["Settlement fee", `${pct(cfg.token.settlementFee.share)} of a carrier's pay for each load, and of every sale between companies; gone for good`]] : []),
+          ...(cfg.token.settlementFee?.enabled ? [["Settlement fee", `${pct(cfg.token.settlementFee.share)} of a carrier's pay for each load, and of every sale between companies. It's gone for good`]] : []),
           ["Span", "How many trucks a dispatcher can run"],
           ...(cfg.standing.enabled ? [["Standing", `A market's scorecard on you, tier 1 to ${cfg.standing.loadFloors.length}, from its own loads you've hauled (${see("standing", "Standing with shippers")})`]] : []),
           ["Standing orders", "Your dispatcher's rules for bidding and moving trucks"],
-          ["Vetting", "A poster's requirements for who may haul its freight"],
+          ["Vetting", "A poster's requirements for who can haul its freight"],
         ],
       ),
     },
@@ -105,11 +105,11 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Questions",
       html:
-        p(`<b>Why did I lose a bid at a lower rate than the winner?</b> Price is ${pct(cfg.board.scoreWeights.price)} of the score; reputation, empty miles and the home-market edge make up the rest.`) +
-        p(`<b>Why are my trucks sitting idle?</b> ${cfg.guard.dispatcherDefaultOn ? "" : "Your dispatcher may be off: it stays off until you switch it on, on the Truck tab. Otherwise: "}${cfg.guard.dispatcherDefaultOn ? "No" : "no"} freight in range that clears your floor, no driver, a driver on days off, or your fleet is past your dispatch team's span (the Staff tab says which).`) +
-        p(`<b>Why did my insurance go up?</b> A renewal re-prices it: check the Company tab for your record, garaging and the market. A serious crash or a bad rating re-writes it at once.`) +
+        p(`<b>Why did I lose a bid at a lower rate than the winner?</b> Price is ${pct(cfg.board.scoreWeights.price)} of the score. Reputation, empty miles and the home-market edge make up the rest.`) +
+        p(`<b>Why are my trucks sitting idle?</b> ${cfg.guard.dispatcherDefaultOn ? "" : "Your dispatcher might be off. It stays off until you switch it on, on the Truck tab. If it's already on, it's one of these: "}${cfg.guard.dispatcherDefaultOn ? "No" : "no"} freight in range that clears your floor, no driver, a driver on days off, or more trucks than your dispatch team can run (the Staff tab says which).`) +
+        p(`<b>Why did my insurance go up?</b> Your insurer sets a new price each time the policy renews. Check the Company tab for your record, garaging and the market. A serious crash or a bad rating changes the price right away.`) +
         p(`<b>Can I pause the live world?</b> No. Only test worlds pause. See ${see("worlds", "The live world and test worlds")}.`) +
-        p(`<b>Is a hired dispatcher better than me?</b> Never better than your own bids by hand. See ${see("dispatch", "You against your dispatcher")}.`),
+        p(`<b>Is a hired dispatcher better than me?</b> No. The bids you place by hand can always beat theirs. See ${see("dispatch", "You against your dispatcher")}.`),
     },
   ];
 }

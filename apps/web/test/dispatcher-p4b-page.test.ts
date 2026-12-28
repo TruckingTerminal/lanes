@@ -115,7 +115,7 @@ describe("P4b item 2: the eased floor says what eased it", () => {
     p = desperationParts(w, c, truck);
     expect(p.away.part).toBeGreaterThan(p.idle.part);
     expect(p.atHome).toBe(false);
-    expect(easedYours(w, c, truck, 10)).toBe("eased from your +10%: the driver is 16 days from home");
+    expect(easedYours(w, c, truck, 10)).toBe("eased from your +10%: the driver has been out 16 days");
     // Both parts 0: nothing eases it, so the pick alone (P4's words).
     d.awayDays = 0;
     expect(desperationParts(w, c, truck).value).toBe(0);
@@ -130,7 +130,7 @@ describe("P4b item 2: the eased floor says what eased it", () => {
 
   it("the drafts", () => {
     expect(PENDING.limitsFloorEased(10, PENDING.easedNoLoad("2 d"), false)).toBe("eased from your +10%: no load for 2 d");
-    expect(PENDING.limitsFloorEased(10, PENDING.easedAway("16 days"), true)).toBe("eased from your +10%: the driver is 16 days from home, half as much at home");
+    expect(PENDING.limitsFloorEased(10, PENDING.easedAway("16 days"), true)).toBe("eased from your +10%: the driver has been out 16 days, half as much at home");
   });
 });
 
@@ -179,7 +179,7 @@ describe("P4b item 3: nothing ready today, and the loads in reach that are ready
   it("the draft, one load and two", () => {
     // Page batch P5, B4.
     // Page batch P7, item 5: the next round leads.
-    expect(PENDING.sitNothingLater("dry van", "270", 2, "Sat 18:00", "06:00")).toBe("No dry van load within 270 mi your dispatcher would bid on at 06:00 as the board stands. 2 loads it would take are ready later, the first Sat 18:00: it bids on each from its day, and on anything that turns up sooner.");
-    expect(PENDING.sitNothingLater("dry van", "270", 1, "Sat 18:00", "06:00")).toBe("No dry van load within 270 mi your dispatcher would bid on at 06:00 as the board stands. 1 load it would take is ready Sat 18:00: it bids on that then, and on anything that turns up sooner.");
+    expect(PENDING.sitNothingLater("dry van", "270", 2, "Sat 18:00", "06:00")).toBe("Right now, there's no dry van load within 270 mi that your dispatcher would bid on at 06:00. 2 loads it would take are ready later, the first Sat 18:00. It bids on each from the day it's ready, and on anything that turns up sooner.");
+    expect(PENDING.sitNothingLater("dry van", "270", 1, "Sat 18:00", "06:00")).toBe("Right now, there's no dry van load within 270 mi that your dispatcher would bid on at 06:00. 1 load it would take is ready Sat 18:00. It bids on that one then, and on anything that turns up sooner.");
   });
 });

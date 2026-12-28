@@ -152,7 +152,7 @@ describe("1(a): what the round can do with a load the answer named", () => {
       fresh(g);
       const card = bidCard(g, c, truck, l);
       expect(card.bid).not.toBeNull();
-      expect(insteadLine(g.w, c, truck, card)).toContain("It is the only load it bids on at");
+      expect(insteadLine(g.w, c, truck, card)).toContain("It's the only load it bids on at");
       const other = otherCarrier(g, c);
       const ot = g.w.trucksByCompany.get(other.id)![0]!;
       if (bookLoad(g.w, other, ot, l, 0, false) !== null) {
@@ -200,28 +200,28 @@ describe("1(c): every form that names a bid says both ways it can come to nothin
   const top = { lane: "Columbus, GA → Edwardsville, IL", rate: "2.21", profit: "+14" };
   it("the forms, each no longer than before", () => {
     const only = PENDING.insteadAlsoBids("Sat 06:00", 0, 0, null);
-    expect(only).toBe("It is the only load it bids on at Sat 06:00. Another carrier can book it before then, or the bid can lose; either way the truck sits.");
+    expect(only).toBe("It's the only load it bids on at Sat 06:00. Another carrier could book it first, or the bid could lose. Either way, the truck sits.");
     expect(lines44(only)).toBeLessThanOrEqual(3);
     // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     const several = PENDING.insteadAlsoBids("Sat 18:00", 10, 10, top, "job");
     expect(several).toBe(
-      "Your dispatcher also bids at Sat 18:00 on 10 other loads; the most one of them can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none.",
+      "Your dispatcher also bids at Sat 18:00 on 10 other loads. The best one makes about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It'll win one at most, maybe none.",
     );
     expect(lines44(several)).toBeLessThanOrEqual(7);
     // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     const one = PENDING.insteadOtherBids("Sun 18:00", 1, 1, top, RULES, "job");
     expect(one).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 1 other load, not this one: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14 if it wins. Another carrier can book it before then, or the bid can lose; either way the truck sits once it is empty.",
+      "Leave it and your dispatcher bids at Sun 18:00 on 1 other load, not this one: Columbus, GA → Edwardsville, IL at 2.21/mi, about +14 if it wins. Another carrier could book it first, or the bid could lose. Either way, the truck sits once it's empty.",
     );
     expect(lines44(one)).toBeLessThanOrEqual(8);
     // Page batch P22, item 1: the limits go where they run the line past six lines, then the caution shortens.
     const three = PENDING.insteadOtherBids("Sun 18:00", 3, 3, top, RULES, "idle");
     expect(three).toBe(
-      "Leave it and your dispatcher bids at Sun 18:00 on 3 other loads, not this one. The most it can win: about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It wins one at most and may win none.",
+      "Leave it and your dispatcher bids at Sun 18:00 on 3 other loads, not this one. The best one makes about +14 (Columbus, GA → Edwardsville, IL at 2.21/mi). It'll win one at most, maybe none.",
     );
     expect(lines44(three)).toBeLessThanOrEqual(9);
     // A truck under a notice that runs: nothing about sitting.
-    expect(PENDING.insteadAlsoBids("Sat 06:00", 0, 0, null, "runs")).toBe("It is the only load it bids on at Sat 06:00. Another carrier can book it before then, or the bid can lose.");
+    expect(PENDING.insteadAlsoBids("Sat 06:00", 0, 0, null, "runs")).toBe("It's the only load it bids on at Sat 06:00. Another carrier could book it first, or the bid could lose.");
   });
 });
 
@@ -275,7 +275,7 @@ describe("1(e): a load in its locals-first round, for a carrier that is not loca
 describe("2: the not-yet-planned line", () => {
   it("the words, at most six lines with the default rules, and seven at a long region", () => {
     const s = PENDING.insteadNotFree(12, "Tue 12:42", "Tue 06:00", RULES);
-    expect(s).toBe("Leave it: the truck is free about Tue 12:42, often sooner. Your dispatcher bids from 12 h before: first at Tue 06:00 as things stand, or a round sooner or later. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty; it may win none.");
+    expect(s).toBe("The truck is free about Tue 12:42, often sooner. Leave it and your dispatcher bids from 12 h before that, first at Tue 06:00, give or take a round. It bids on loads that end anywhere, at break-even +5% or better, up to 180 mi empty. It might win none.");
     expect(lines44(s)).toBeLessThanOrEqual(6);
     expect(lines44(PENDING.insteadNotFree(12, "Tue 12:42", "Tue 06:00", LONG_RULES))).toBeLessThanOrEqual(7);
     expect(PENDING.nextCardWhen("Tue 12:42", "Wed 18:00")).toBe("Pick up about Tue 12:42 · Deliver by Wed 18:00");
@@ -355,13 +355,13 @@ describe("5: days off ordered stays on the truck card", () => {
       d.wantsHome = true;
       const home = placeWithState(g.w, placeOfHub(c.homeHub));
       const s = orderedLine(g.w, c, truck)!;
-      expect(s).toMatch(new RegExp(`^Days off ordered: home to ${home} on a load headed that way, or empty once within [\\d,]+ mi or after \\d+ days?'s? wait; then \\d+ days? off\\.$`));
+      expect(s).toMatch(new RegExp(`^Days off ordered: it heads home to ${home} on a load going that way, or empty once it's within [\\d,]+ mi or has waited \\d+ days?\\. Then it takes \\d+ days? off\\.$`));
       expect(lines44(s)).toBeLessThanOrEqual(4);
       d.wantsHome = false;
       const l = loadFrom(g, truck, truck.hub, {}, 0);
       truck.loadId = l.id;
       truck.homeAfter = "work";
-      expect(orderedLine(g.w, c, truck)).toBe(`Run home ordered: empty to ${home} after this load, then back to work with no days off.`);
+      expect(orderedLine(g.w, c, truck)).toBe(`Run home ordered: it runs empty to ${home} after this load, then goes back to work with no days off.`);
       truck.loadId = null;
       truck.homeAfter = undefined;
       d.wantsHome = true;
@@ -418,12 +418,12 @@ describe("7: the month's lessor row ties to the pay cards' rows", () => {
       offCard: { costs: { minimum: 1_272 }, income: {}, cardDrawFd: 0, idleFuelFd: 0, cardRows: { fuel: 0, upkeep: 0, tolls: 0, driver: 0, ...(cards === undefined ? {} : { lessor: cards }) } },
     }) as unknown as Parameters<typeof monthBridge>[0];
   it("every card counted: the note with both figures; a card missing, or the figures apart: none", () => {
-    expect(monthBridge(month(6_309)).lessorNote).toBe("Your pay cards' lessor rows came to 6,309. The other 1,272 is the weekly lease minimum, paid out of the same 25%.");
+    expect(monthBridge(month(6_309)).lessorNote).toBe("The lessor rows on your pay cards add up to 6,309. The other 1,272 is the weekly lease minimum, paid out of the same 25%.");
     expect(monthBridge(month(6_309, 7)).lessorNote ?? null).toBeNull();
     expect(monthBridge(month(5_900)).lessorNote).toBeNull();
     expect(monthBridge(month(undefined)).lessorNote).toBeNull();
     expect(PENDING.monthLessorNote("6,309", "1,272", "25%", { share: "1,000", cash: "272" })).toBe(
-      "Your pay cards' lessor rows came to 6,309. The other 1,272 is the weekly lease minimum: 1,000 of it out of the same 25%, 272 from cash at a week's close.",
+      "The lessor rows on your pay cards add up to 6,309. The other 1,272 is the weekly lease minimum: 1,000 of it came out of the same 25%, and 272 came from cash at a week's close.",
     );
     expect(src("hear.ts")).toContain("rows: { fuel: card.fuel, upkeep: card.upkeep, tolls: card.tolls, driver: card.driver, lessor } });");
   });
@@ -510,17 +510,17 @@ describe("10: shorter paragraphs", () => {
   it("the days-off row at six lines or fewer, each case true", () => {
     const run = PENDING.afterDaysRun("Henderson", "278", "247", true);
     const all = PENDING.afterDaysConfirm("400", 2, 5, PENDING.homeMinimumDue("Mon 00:00", "318", "all"), run, true);
-    expect(all).toBe("Head home after this load for 5 days off? On a load toward home, or empty once within 400 mi or after 2 days' wait: from Henderson 278 mi, about 247 FD from cash. This load's share pays the week's 318 unpaid lease minimum. Once set, it can't be called off.");
+    expect(all).toBe("Head home after this load for 5 days off? On a load toward home, or empty once it's within 400 mi or waits 2 days: from Henderson 278 mi, about 247 FD from cash. This load pays the 318 still owed on the lease minimum. You can't call it off later.");
     expect(lines44(all)).toBeLessThanOrEqual(6);
     const none = PENDING.afterDaysConfirm("400", 2, 5, PENDING.homeMinimumDue("Mon 00:00", "318"), run, true);
-    expect(none).toContain("The week's 318 unpaid lease minimum is due Mon 00:00.");
+    expect(none).toContain("The 318 still owed on the lease minimum is due Mon 00:00.");
     expect(lines44(none)).toBeLessThanOrEqual(6);
     const met = PENDING.afterDaysConfirm("400", 2, 5, null, run, true);
     expect(lines44(met)).toBeLessThanOrEqual(6);
     // A load that pays part of the minimum: seven lines, the one case left over.
-    expect(PENDING.homeMinimumDue("Mon 00:00", "318", "120", "198")).toBe("This load pays 120 of the 318 lease minimum unpaid; 198 is due Mon 00:00.");
+    expect(PENDING.homeMinimumDue("Mon 00:00", "318", "120", "198")).toBe("This load pays 120 of your unpaid 318 lease minimum, leaving 198 due Mon 00:00.");
     const work = PENDING.afterHomeConfirm("Henderson", "278", "247", true, true);
-    expect(work).toBe("Run it home after this load, then keep working? It runs home empty once a job ends with no load booked ahead: from Henderson about 278 mi, about 247 FD from cash. Once set, it can't be called off.");
+    expect(work).toBe("Run it home after this load, then keep working? It runs home empty once a job ends with no load booked ahead: from Henderson about 278 mi, about 247 FD from cash. You can't call it off later.");
     expect(lines44(work)).toBeLessThanOrEqual(5);
   });
 
@@ -530,7 +530,7 @@ describe("10: shorter paragraphs", () => {
     const say = stepText(step, g.w, c).say;
     expect(say.reduce((n: number, p: string) => n + lines44(p), 0)).toBeLessThanOrEqual(11);
     expect(say[say.length - 1]!.endsWith("The ETA on its card counts the wait. I know a long haul when I see one, and I still like watching them go.")).toBe(true);
-    expect(say.join(" ")).toContain("the shoulder gets a ticket");
+    expect(say.join(" ")).toContain("parking on the shoulder gets you a ticket");
     expect(say.join(" ")).toContain("The ETA on its card counts the wait.");
   });
 });
@@ -541,8 +541,8 @@ describe("12: Stop empty runs asks first", () => {
     await withGame(g, () => {
       const x = stopRunsTap(g.w, c);
       expect(x.go).toBe("Stop empty runs");
-      expect(x.ask).toBe("Stop empty runs? This turns the order off for every truck and drops any planned run. Ticked again under More rules on Your dispatcher's card, it plans afresh at a later round.");
-      expect(PENDING.stopRunsConfirm(1, "Fri 18:00")).toBe("Stop empty runs? This turns the order off for every truck and drops the run planned for Fri 18:00. Ticked again under More rules on Your dispatcher's card, it plans afresh at a later round.");
+      expect(x.ask).toBe("Stop empty runs? This turns the order off for every truck and drops any planned run. If you turn it back on under More rules on Your dispatcher's card, it makes a new plan at a later round.");
+      expect(PENDING.stopRunsConfirm(1, "Fri 18:00")).toBe("Stop empty runs? This turns the order off for every truck and drops the run planned for Fri 18:00. If you turn it back on under More rules on Your dispatcher's card, it makes a new plan at a later round.");
       expect(lines44(PENDING.stopRunsConfirm(1, "Fri 18:00"))).toBeLessThanOrEqual(5);
       // Page batch P18, item 11: the row keyed by the card it stands in (NoticeLine's place).
       expect(src("ui", "LimitsUI.tsx")).toContain("<TwoTap t={t} x={stopRunsTap(w, c, place)} go={() => stopEmptyRuns(c)}>");
@@ -561,7 +561,7 @@ describe("13: the floor's bound and the day's hours", () => {
     expect(floorOf(900)).toBe(5);
     expect(g.act({ type: "set_standing_orders", orders: ordersFrom({ ...f, floor: 900 }, true, c.orders, true) }).ok).toBe(true);
     expect(g.act({ type: "set_standing_orders", orders: [{ kind: "floor", breakEvenPlusPct: 5.01 }] }).ok).toBe(false);
-    expect(savedToast(Number.NaN, [], 800, 900)).toContain("Floor saved as +500%, the most it takes.");
+    expect(savedToast(Number.NaN, [], 800, 900)).toContain("Floor saved as +500%, the most allowed.");
     expect(savedToast(Number.NaN, [], 800, 60)).not.toContain("Floor saved");
     expect(src("ui", "panels", "Dispatcher.tsx")).toContain('id="o-floor" min="0" max={FLOOR_MAX_PCT}');
   });
@@ -648,7 +648,7 @@ describe("R1 (round 2), since page batch P19: the log's clauses from the engine'
       const lost = { ...base, loadId: 9_100_001, dhMi: 20, atFloor: false, result: "lost", lostTo: { companyId: 1, rate: 2.9, name: "Rival Lines" } } as unknown as DispatchLogEntry;
       const won = { ...base, loadId: 9_100_002, dhMi: own + 100, atFloor: false, result: "won" } as unknown as DispatchLogEntry;
       // Written without what they were judged against (the record off, or before it was kept): the plain words.
-      expect(didLine(g.w, c, lost)!.endsWith("Your bid was over your floor; this one cleared lower.")).toBe(true);
+      expect(didLine(g.w, c, lost)!.endsWith("Your bid was over your floor. This one cleared lower.")).toBe(true);
       expect(didLine(g.w, c, won)).not.toContain("past your");
       const lostJ = { ...lost, price: { mode: "clearsNear", pct: 0.1 }, ownerMi: own, noLoadHours: 63, reachMi: 300 } as unknown as DispatchLogEntry;
       const wonJ = { ...won, price: { mode: "breakEvenPlus", pct: 0.1 }, ownerMi: own, noLoadHours: 63, reachMi: 300 } as unknown as DispatchLogEntry;
@@ -678,13 +678,13 @@ describe("the producer's amendments", () => {
       // Ordered, and the load ends away from home: page batch P18, item 3, what the home rule does for the truck after it.
       d.wantsHome = true;
       expect(hubMiles(g.w, home, l.dest)).toBeGreaterThan(g.w.cfg.map.nearbyRadiusMi);
-      expect(insteadLine(g.w, c, truck)).toContain("Leave it: its driver is due home, so your dispatcher bids only on loads toward home.");
+      expect(insteadLine(g.w, c, truck)).toContain("The driver is due home. Leave it and your dispatcher bids only on loads toward home.");
       // The load ends at home: the days off start at the delivery.
       c.homeHub = l.dest;
       const line = insteadLine(g.w, c, truck);
       // Page batch P28, item 4: with labor.dueHomePlan the round reads the truck at home once it is planned and places no bid
       // (BidSkip homeNone), so no round is named: no bid until the days off end.
-      expect(line).toMatch(/^Leave it: days off are ordered and this load ends at home, so the \d+ days off start when it delivers, unless a load is booked ahead first\. Your dispatcher places no bid for this truck until they end\.$/);
+      expect(line).toMatch(/^If you leave it, the \d+ days off already ordered start when this load delivers at home, unless a load is booked ahead first\. Your dispatcher won't bid for this truck until the days off end\.$/);
       expect(lines44(line)).toBeLessThanOrEqual(6);
       // Not ordered: the usual line again.
       d.wantsHome = false;
@@ -695,6 +695,6 @@ describe("the producer's amendments", () => {
 
   it("a lost bid's line says whose bid it was", () => {
     expect(PENDING.didAtFloor).toBe(". Your bid was your floor for that load.");
-    expect(PENDING.didOverFloorPlain).toBe(". Your bid was over your floor; this one cleared lower.");
+    expect(PENDING.didOverFloorPlain).toBe(". Your bid was over your floor. This one cleared lower.");
   });
 });

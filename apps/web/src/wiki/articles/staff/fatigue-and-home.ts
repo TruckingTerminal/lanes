@@ -56,30 +56,30 @@ export default (cfg: EconomyConfig) => {
     id: "fatigue-and-home",
     section: "staff",
     title: "Fatigue and home",
-    summary: "How drivers tire on the road, what a tired driver costs you, and how days off at home put them right.",
+    summary: "How drivers get tired on the road, what a tired driver costs you, and how days off at home fix that.",
     level: "game",
     body: [
-      p(`A driver isn't a machine, even in a game about machines. Weeks away from home and long days at the wheel wear a person down, and a worn-down driver is slower and far more likely to crash. In LANES that's ${term("fatigue")}, and the cure is the same as in real life: time at home.`),
+      p(`A driver isn't a machine, even in a game about machines. Weeks away from home and long days behind the wheel wear a person down, and a worn-down driver is slower and far more likely to crash. In LANES that's ${term("fatigue")}, and the cure is the same as in real life: time at home.`),
       fromZero(
         [
-          p(`Long-haul drivers live in their trucks for days or weeks at a time, sleeping in the cab, eating at truck stops. The hours-of-service rules limit each day's driving, but they can't stop the weeks adding up. Carriers that keep drivers usually promise them regular time at home, and keep the promise.`),
+          p(`Long-haul drivers live in their trucks for days or weeks at a time, sleeping in the cab, eating at truck stops. The hours-of-service rules limit each day's driving, but they can't stop the weeks from adding up. Carriers that hold on to their drivers usually promise them regular time at home, and they keep that promise.`),
           p(`Drivers away from home also get <i>per diem</i>: a daily allowance for meals and the costs of the road.`),
         ],
         "Life on the road, from zero",
       ),
 
       h2("How fatigue builds"),
-      p(`Fatigue runs from 0 (fresh) to 100% (exhausted). Each day it builds from two things:`),
+      p(`Fatigue runs from 0 (fresh) to 100% (exhausted). Two things make it build up:`),
       list([
-        `<b>Weeks on the road.</b> After ${num(f.roadDays)} days away from home, every further day adds fatigue, and the longer the trip, the faster: by ${num(f.roadDays * 2)} days out each day adds about twice what it did at first.`,
-        `<b>Long days.</b> Driving more than ${num(f.longDayHours)} hours in a day adds fatigue for every hour over, and a streak of long days makes each one count more, up to ×${num(1 + f.consecutiveMult * f.consecutiveCap, 1)} after ${num(f.consecutiveCap)} in a row.`,
+        `<b>Weeks on the road.</b> After ${num(f.roadDays)} days away from home, every extra day adds fatigue, and it builds faster the longer the trip lasts. By ${num(f.roadDays * 2)} days out, each day adds about twice what it did at first.`,
+        `<b>Long days.</b> Driving more than ${num(f.longDayHours)} hours in a day adds fatigue for every hour over. A streak of long days makes each one count more, up to ×${num(1 + f.consecutiveMult * f.consecutiveCap, 1)} after ${num(f.consecutiveCap)} in a row.`,
       ]),
-      p(`It also falls a little every day: by ${pct(f.recoverPerDay)} on a working day, ${pct(f.restDayOnRoad)} on a day the truck doesn't move.`),
+      p(`Fatigue also drops a little every day: by ${pct(f.recoverPerDay)} on a working day and by ${pct(f.restDayOnRoad)} on a day the truck doesn't move.`),
       ...(cfg.hos.drivingHoursPerDay > f.longDayHours
-        ? [p(`A full legal day is ${num(cfg.hos.drivingHoursPerDay)} hours of driving, so full days count as long days. One or two barely register; a run of them adds up.`)]
+        ? [p(`A full legal day is ${num(cfg.hos.drivingHoursPerDay)} hours of driving, so full days count as long days. One or two hardly matter, but a string of them adds up.`)]
         : []),
       example({
-        title: `A driver who never goes home: about ${num(perDay, 0)} hours a day for a week, a day off on the road, and again`,
+        title: `A driver who never goes home: about ${num(perDay, 0)} hours a day for a week, a day off on the road, then the same again`,
         lines: [
           ...marks.map((d) => ({ say: `${num(d)} days out`, fig: pct(run[d - 1]!) })),
         ],
@@ -92,43 +92,43 @@ export default (cfg: EconomyConfig) => {
           { say: `On its own`, fig: pct(longFirst, 0) },
           { say: `After ${num(f.consecutiveCap)} long days in a row`, fig: pct(longStreak, 0) },
         ],
-        note: `Only a company running its drivers past the legal limit sees days like that (${link("how-you-run")}).`,
+        note: `You only see days like that at a company that runs its drivers past the legal limit (${link("how-you-run")}).`,
       }),
       h3("Teams"),
-      p(`On a team truck each driver is counted for half the truck's driving, so a team truck can drive up to ${num(2 * f.longDayHours)} hours in a day before either driver has a long day (${link("hot-loads-and-teams")}).`),
+      p(`On a team truck, two drivers share the driving, and each one is counted for half of it. That means the truck can run up to ${num(2 * f.longDayHours)} hours in a day before either driver has a long day (${link("hot-loads-and-teams")}).`),
 
       h2("What a tired driver costs"),
       table(
         ["Fatigue", "Crash odds", "Speed"],
         [0, f.tiredAt / 2, f.tiredAt, 1].map((x) => [pct(x), `×${num(1 + f.crashMult * x, 2)}`, `−${pct(f.paceLoss * x, 0)}`]),
-        "Against the same driver fresh.",
+        "Compared with the same driver when they're fresh.",
       ),
       list([
-        `At ${pct(f.tiredAt)} a notice says the driver is running tired, with the days out and any long-day streak.`,
-        `Past half, a driver's mood falls a little every day it lasts, and an unhappy driver quits (${link("drivers")}).`,
-        `A slower driver is a later load: a tight window can slip on a tired crew.`,
+        `At ${pct(f.tiredAt)}, you get a notice that the driver is running tired. It shows how many days they've been out and any streak of long days.`,
+        `When fatigue is over half, the driver's mood drops a little every day, and unhappy drivers quit (${link("drivers")}).`,
+        `A slower driver delivers later, so a tired crew can miss a tight window.`,
       ]),
 
       h2("Home"),
-      p(`A driver is home when their truck stands within ${mi(radius)} of your home hub at the end of the day. That resets their days out to zero, and no per diem is owed.`),
+      p(`A driver is home when their truck is within ${mi(radius)} of your home hub at the end of the day. That resets their days out to zero, and you don't owe any per diem.`),
       h3("Days off"),
       p(`A day at home without driving is a ${term("day-off")}, and days off are what clear fatigue:`),
       list([
-        `Each day off takes ${pct(f.recoverAtHome)} off.`,
+        `Each day off takes ${pct(f.recoverAtHome)} off their fatigue.`,
         `${num(f.resetDays)} days off in a row clear it completely.`,
-        `Each day off past ${num(f.resetDays)} banks a reserve that soaks up the next trip's build-up before it shows, up to ${num(f.bufferMax / f.bufferPerExtraDay)} extra days' worth.`,
+        `Each day off after the first ${num(f.resetDays)} builds up a reserve. It soaks up fatigue on the next trip before it shows, up to ${num(f.bufferMax / f.bufferPerExtraDay)} extra days' worth.`,
       ]),
-      p(`While a truck's drivers are on days off, your dispatcher leaves the truck alone. A day they drove home on isn't a day off; the days start the next morning.`),
+      p(`While a truck's drivers are on days off, your dispatcher leaves the truck alone. The day they drive home isn't a day off. Their days off start the next morning.`),
       h3("Getting them home"),
       list([
-        `<b>Send home:</b> the truck runs home empty now for its days off, or runs home and keeps working from there. On a moving truck it becomes <b>Head home after this load</b>.`,
-        `<b>The home rule:</b> your dispatcher can bring a driver home after so many days out, by a load toward home or empty (${link("home-time-rules")}).`,
-        `A driver who has a load booked when they're due home hauls it first; the days off start when they're home with nothing booked.`,
+        `<b>Send home:</b> the truck runs home empty now for its days off, or runs home and keeps working from there. If the truck is already moving, it becomes <b>Head home after this load</b>.`,
+        `<b>The home rule:</b> your dispatcher can bring a driver home after a set number of days out, with a load toward home or empty (${link("home-time-rules")}).`,
+        `If a driver has a load booked when they're due home, they haul it first. The days off start when they're home with nothing booked.`,
       ]),
       ...(bus.enabled
         ? [
             h3("The bus home"),
-            p(`A driver left without a truck away from home (the truck sold, scrapped or given to someone else) takes the bus home after ${num(bus.waitDays)} ${bus.waitDays === 1 ? "day" : "days"}, at your cost. The bus covers ${mi(bus.miPerDay)} a day; the fare is ${num(bus.fareDays)} day's per diem plus a day's for every day on the bus.`),
+            p(`If a driver is left without a truck away from home (because you sold it, scrapped it or gave it to someone else), they take the bus home after ${num(bus.waitDays)} ${bus.waitDays === 1 ? "day" : "days"}, and you pay for it. The bus covers ${mi(bus.miPerDay)} a day. The fare is ${num(bus.fareDays)} day's per diem, plus a day's per diem for every day on the bus.`),
             example({
               title: `The bus home`,
               lines: [
@@ -141,20 +141,20 @@ export default (cfg: EconomyConfig) => {
         : []),
 
       h2("What it costs to keep drivers out"),
-      p(`A driver away from home costs ${fd(perDiem)} a day in per diem whenever their truck sits a full day there. That's small next to what a tired driver costs in crash risk, and what a driver who quits costs in an empty seat.`),
+      p(`A driver away from home costs ${fd(perDiem)} a day in per diem whenever their truck sits there for a full day. That's small compared with the crash risk of a tired driver, or the cost of an empty seat when a driver quits.`),
 
       h2("Where it is in the game"),
       inLanes({ screen: "More › Staff", control: "a driver's card" }, [
-        p(`<b>Fresh</b> is the fatigue bar, full when rested. The days out show beside it, or <b>home</b>. <b>Tiring</b> and <b>Tired</b> warn you in words.`),
+        p(`<b>Fresh</b> is the fatigue bar. It's full when the driver is rested. Next to it, you'll see how many days they've been out, or <b>home</b>. <b>Tiring</b> and <b>Tired</b> warn you in words.`),
       ]),
       inLanes({ screen: "Truck tab", control: "a truck's card › Send home" }, [
-        p(`<b>Run home now for</b> the days off, <b>Run home now, then keep working</b>, or on a moving truck, <b>Head home after this load</b>. A truck due home says so on its card.`),
+        p(`You can choose <b>Run home now for</b> the days off, or <b>Run home now, then keep working</b>. On a moving truck, you'll see <b>Head home after this load</b>. A truck that's due home says so on its card.`),
       ]),
 
       h2("What it means for your decisions"),
       steps([
-        `<b>Plan home time before it's needed.</b> A driver at three weeks out is the moment to look for a load toward home.`,
-        `<b>Give the full ${num(f.resetDays)} days.</b> Fewer leaves fatigue behind; a little more banks a reserve for the next trip.`,
+        `<b>Plan home time before it's needed.</b> When a driver has been out for three weeks, it's time to look for a load toward home.`,
+        `<b>Give the full ${num(f.resetDays)} days.</b> Fewer days leave some fatigue behind, and a few extra build up a reserve for the next trip.`,
         `<b>Watch for Tiring.</b> It's the warning before the expensive part.`,
         `<b>Use teams for long hauls,</b> not long days.`,
       ]),
@@ -167,8 +167,8 @@ export default (cfg: EconomyConfig) => {
       julia(`Five days at home and they come back like new. I've asked about getting the same deal for myself.`),
       h2("Where LANES keeps it simpler"),
       list([
-        `Fatigue is one figure. Sleep, nights and the body clock aren't modelled apart.`,
-        `Home is your home hub's area. Drivers don't live anywhere else.`,
+        `Fatigue is one figure. The game doesn't track sleep, nights and the body clock separately.`,
+        `Home is the area around your home hub. Drivers don't live anywhere else.`,
       ]),
       h2("Read next"),
       list([

@@ -65,7 +65,7 @@ describe("the truck limit's line before the authority is filed", () => {
     // The filing sheet's own two figures (copy-sale.ts changeTrucks).
     expect([f.truckLimit, f.truckCap]).toEqual([limit, k.cap]);
     const before = await capsLine();
-    expect(before.text).toContain(`You may run ${limit} until you file your authority. Filing lifts that to ${k.cap}: ${CAPS.binding[k.binding.kind](k.binding.n)}.`);
+    expect(before.text).toContain(`You can run ${limit} trucks until you file your authority. Filing raises that to ${k.cap}: ${CAPS.binding[k.binding.kind](k.binding.n)}.`);
     expect(before.warn).toBe(false);
     c.usd.wallet = 1_000;
     const paid = payFee(w, c, w.cfg.token.fees.payIn === "usd" ? "usd" : "fd", true);

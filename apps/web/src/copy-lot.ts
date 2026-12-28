@@ -9,7 +9,7 @@ export const LOT = withGrammar({
   sortLabel: "Sort the lot",
   sortPrice: "Price",
   sortDrop: "Next drop",
-  nerve: "A falling price is a game of nerve. The ask, the price today, drops each week down to its floor, the lowest the seller takes. Wait and it gets cheaper; wait too long and another carrier drives it away.",
+  nerve: "A falling price is a game of nerve. The ask is today's price. It drops every week until it hits the floor, the lowest price the seller will take. Wait and it gets cheaper. Wait too long and another carrier drives it away.",
 
   // --- One listing (Showroom.tsx LotCard) ------------------------------------------------------------------------------
   kind: {
@@ -19,7 +19,7 @@ export const LOT = withGrammar({
     owner: "An owner's own listing",
   },
   kindWhy: {
-    feeClosure: "Its company closed when its fees went unpaid, so the lot sells what it ran.",
+    feeClosure: "Its company closed because it didn't pay its fees, so the lot is selling its trucks.",
     fireSale: "A company closing down is selling in a hurry.",
     repossession: "Its owner stopped paying the loan, so the lender is selling it.",
     owner: "Another carrier listed it and set its own floor.",
@@ -40,16 +40,16 @@ export const LOT = withGrammar({
   /** A listing that won't drop again: it goes at that day's end. */
   leavesWhen: (left: string) => `${left}, if nobody buys it`,
   /** Where the price started: the ask it was listed at, and how far it has come down since. */
-  listedAt: (start: string, down: string) => `Listed at ${start} FD; ${down} FD off since.`,
+  listedAt: (start: string, down: string) => `Listed at ${start} FD, down ${down} FD since.`,
   firstTaker: "First taker wins: the moment someone buys it, it's gone. No holds and no haggling.",
   ladder: (ask: string, floor: string) => `From ${ask} FD now down to ${floor} FD at the floor`,
 
   // --- The truck limit before authority is filed -----------------------------------------------------------------------
   /** Why a control that adds a truck is shut: the limit, the trucks run now, and what lifts it. */
-  limitShut: (limit: number, running: number) => `Up to ${limit} trucks until you file your authority, and you have ${running}. Filing lifts the limit; it's done on the Fees page.`,
+  limitShut: (limit: number, running: number) => `You can run up to ${limit} trucks until you file your authority, and you have ${running}. Filing lifts the limit. You do it on the Fees page.`,
   fileDoor: "File your authority",
 
   // --- The feed: trucks taken back for unpaid fees reaching the lot (lotview.ts noteLot) -------------------------------
-  feedOne: (name: string, ask: string, floor: string) => `A ${name} taken back for unpaid fees is on the used lot at ${ask} FD. Its price drops each week to ${floor} FD; first taker wins.`,
-  feedMany: (n: number, from: string) => `${n} trucks taken back for unpaid fees reached the used lot today, from ${from} FD. Prices drop each week; first taker wins.`,
+  feedOne: (name: string, ask: string, floor: string) => `A ${name} taken back for unpaid fees is on the used lot at ${ask} FD. Its price drops every week until it hits ${floor} FD. First taker wins.`,
+  feedMany: (n: number, from: string) => `${n} trucks taken back for unpaid fees reached the used lot today, from ${from} FD. Prices drop every week. First taker wins.`,
 });

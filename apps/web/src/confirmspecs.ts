@@ -73,7 +73,7 @@ export function scrapCreditLine(w: World, item: Truck | Trailer, kind: "tractor"
   const tax = `the ${Math.round(k.pct * 100)}% tax`;
   const last = scrapCreditLastDay(w, item);
   if (last !== null) return `Your next new ${kind} skips ${tax} if you buy it by ${shortDate(last)}.`;
-  return `Scrapped on ${shortDate(scrapCreditFromDay(w, item))} or later, it would let your next new ${kind} skip ${tax}.`;
+  return `If you scrap it on ${shortDate(scrapCreditFromDay(w, item))} or later, your next new ${kind} can skip ${tax}.`;
 }
 
 /**

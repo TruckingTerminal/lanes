@@ -55,102 +55,102 @@ export default (cfg: EconomyConfig) => {
     title: "Booms and busts",
     // The last clause follows what keeps trucks and freight in proportion in this world: the population dial
     // (population.dial), else the freight that follows the trucks (freight.followTrucks), else nothing does.
-    summary: `The country's freight demand rises and falls on a slow wave: what moves with it, the published dials that keep the economy in balance, and ${dial.enabled ? "the dial that keeps trucks and freight in proportion" : follow ? "the freight that follows the trucks at work" : "why no dial sets the number of carriers here"}.`,
+    summary: `How the country's freight demand rises and falls in a slow wave, what moves with it, the published dials that keep the economy in balance, and ${dial.enabled ? "the dial that keeps trucks and freight in proportion" : follow ? "the freight that follows the trucks at work" : "why no dial sets the number of carriers here"}.`,
     level: "game",
     body: [
-      p(`Seasons come back every year on the calendar. Booms and busts don't keep a calendar. The country's freight demand rises and falls on its own slow wave, every market at once, and every carrier feels it.`),
+      p(`Seasons come back at the same time every year. Booms and busts don't follow a calendar. The country's freight demand rises and falls in its own slow wave. It moves in every market at the same time, and every carrier feels it.`),
       fromZero(
         [
-          p(`Real trucking runs in a freight cycle. When freight is plentiful and trucks are short, rates climb, carriers make money, and new trucks and new companies flood in. Then the extra trucks catch up with the freight, or the economy slows, rates fall, and the weakest carriers fail or sell their trucks. The survivors are the ones who kept cash through the good years.`),
+          p(`Real trucking runs in a freight cycle. When there's plenty of freight and not enough trucks, rates climb, carriers make money, and new trucks and new companies flood in. Then the extra trucks catch up with the freight, or the economy slows down. Rates fall, and the weakest carriers fail or sell their trucks. The ones that survive are the ones that saved cash in the good years.`),
           p(`Nobody rings a bell at the top. The signs are in the rates and in how full the load boards are.`),
         ],
         "The freight cycle",
       ),
-      h2("Freight demand, country-wide"),
-      p(`Every world has a ${term("freight-demand", "demand reading")} that starts at a different point on its wave and moves slowly, with a little drift of its own. It multiplies how many loads every market posts. At 1 the country is ordinary; ${num(boom, 2)} means ${pct(boom - 1)} more freight everywhere; ${num(slump, 2)} means ${pct(1 - slump)} less.`),
-      p(`Fewer loads mean fewer loads for each truck, and the ${term("load-to-truck-ratio")} sets rates (${link("how-rates-are-set", "How rates are set")}). So a slump lowers rates without anyone deciding to. A boom raises them the same way.`),
+      h2("Freight demand, nationwide", "freight-demand-country-wide"),
+      p(`Every world has a ${term("freight-demand", "demand reading")} that starts at a different point on its wave. It moves slowly, and it drifts a little as it goes. The reading multiplies the number of loads every market posts. At 1, demand is normal. At ${num(boom, 2)}, there's ${pct(boom - 1)} more freight everywhere. At ${num(slump, 2)}, there's ${pct(1 - slump)} less.`),
+      p(`When fewer loads get posted, there are fewer loads for each truck, and the ${term("load-to-truck-ratio")} is what sets rates (${link("how-rates-are-set", "How rates are set")}). So a slump lowers rates without anyone deciding to, and a boom raises them the same way.`),
       table(
         ["Demand reading", "The page's word", "Loads posted", `A ${mi(miles)} load's reference`],
         [slump, 1, boom].map((x) => [num(x, 2), x > BOOM_ABOVE ? "boom" : x < SLUMP_UNDER ? "slump" : "normal", `×${num(x, 2)}`, perMile(rateAt(x))]),
-        `Loads per truck fall and rise with the reading; the rate follows at the power ${num(ex, 2)}. The page calls a reading over ${num(BOOM_ABOVE, 1)} a boom and one under ${num(SLUMP_UNDER, 1)} a slump.`,
+        `Loads per truck rise and fall with the reading, and the rate moves with them to the power ${num(ex, 2)}. The game calls a reading over ${num(BOOM_ABOVE, 1)} a boom and a reading under ${num(SLUMP_UNDER, 1)} a slump.`,
       ),
       h3("What else moves with it"),
       list([
-        `<b>Shippers who don't pay.</b> On a broker's load, the shipper fails to pay the broker about ${pct(br.defaultRate)} of the time in an ordinary market, and more in a slump: the share grows ${num(br.downturnSensitivity)} times as fast as the reading falls below 1. At ${num(slump, 2)}, ${pct(1 - slump)} under, it's ${pct(defaultAt(slump), 1)}. The broker still owes you, and pays (${link("brokers", "Brokers")}).`,
-        `<b>The news.</b> When the country's cleared rates over the last ${num(news.shortDays)} days run ${pct(news.boomAt)} above the ${num(news.longDays)} days before, the feed says rates are climbing; ${pct(-news.slumpAt)} below, falling.`,
-        `<b>Who survives.</b> Thin boards and low rates find out which companies kept a cushion (${link("going-broke", "Going broke")}).`,
+        `<b>Shippers who don't pay.</b> On a broker's load, the shipper fails to pay the broker about ${pct(br.defaultRate)} of the time in a normal market, and more often in a slump. That share grows ${num(br.downturnSensitivity)} times as fast as the reading falls below 1. At ${num(slump, 2)}, which is ${pct(1 - slump)} under, it's ${pct(defaultAt(slump), 1)}. The broker still owes you, and still pays you (${link("brokers", "Brokers")}).`,
+        `<b>The news.</b> The game compares the country's cleared rates (what loads actually went for) over the last ${num(news.shortDays)} days with the ${num(news.longDays)} days before that. If they're at least ${pct(news.boomAt)} higher, the feed says rates are climbing. If they're at least ${pct(-news.slumpAt)} lower, it says they're falling.`,
+        `<b>Who survives.</b> Thin boards and low rates show you which companies saved a cushion and which ones didn't (${link("going-broke", "Going broke")}).`,
       ]),
-      julia(`I've seen three good years make people forget that bad years exist. Keep a month of costs in the bank, and borrow in a boom like it's the top.`, "concerned"),
+      julia(`I've seen three good years make people forget that bad years exist. Keep a month of costs in the bank. And if you borrow in a boom, borrow like it's already the top.`, "concerned"),
       ...(follow
         ? [
             h3("Freight that follows the trucks"),
-            p(`Shippers in this world also post in step with the trucks at work. Once a game day the game sets one multiplier on every market's expected loads, aiming at about ${num(ft.perTruckDay, 1)} loads a day for each working truck. That aim swings ${pct(ft.cycleAmp)} either way on a ${num(ft.cycleDays)}-day cycle of its own, held between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads a truck a day, which clips the top of the swing (${num(followHi, 2)} would be its peak; ${num(followLo, 2)} its low).`),
-            p(`The multiplier moves toward its aim slowly: by at most about ${pct(followUp)} a month up or ${pct(followDown)} down, and it never drops below the level that would post ${num(ft.minLoadsDay)} loads a day across the open cities, before seasons and the other factors. So when many trucks join, freight grows over the following weeks; when trucks park, it shrinks the same way. Seasons and the demand reading still lift and lower each market on top.${openMap ? ` A city that opens adds its loads at once.` : ""}`),
+            p(`In this world, shippers also post more freight when more trucks are working. Once a game day, the game sets one multiplier on the number of loads every market is expected to post. It aims for about ${num(ft.perTruckDay, 1)} loads a day for each working truck. That aim swings ${pct(ft.cycleAmp)} either way on its own ${num(ft.cycleDays)}-day cycle, and it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads per truck per day. That limit cuts off the top of the swing, which would otherwise peak at ${num(followHi, 2)}. The low point is ${num(followLo, 2)}.`),
+            p(`The multiplier moves toward its aim slowly, by no more than about ${pct(followUp)} a month on the way up or ${pct(followDown)} a month on the way down. It never drops below the level that would post ${num(ft.minLoadsDay)} loads a day across the open cities, before seasons and the other factors. So when a lot of trucks join, freight grows over the next few weeks, and when trucks park, it shrinks the same way. Seasons and the demand reading still raise and lower each market on top of that.${openMap ? ` When a new city opens, it adds its loads right away.` : ""}`),
           ]
         : []),
       h2("The economy's dials"),
-      p(`LANES runs on ${term("fd")}, and FD comes into the game when shippers pay for freight and leaves it through fees, taxes and the other ways the game takes it out, its sinks. Once a game month the game compares the two over the last month and nudges a few published dials toward balance:`),
+      p(`LANES runs on ${term("fd")}. FD comes into the game when shippers pay for freight. It leaves through fees, taxes and the other ways the game takes money out, which are called sinks. Once a game month, the game compares how much came in and how much went out over the last month. Then it nudges a few published dials toward balance:`),
       list([
-        `<b>Freight volume.</b> If too little FD is leaving, NPC freight eases down by up to ${pct(st.volumeStepPerMonth)} a month, within published limits; if too much is leaving, it eases up.`,
-        `<b>The diesel rack spread.</b> Diesel moves the other way, by up to ${pct(st.rackStepPerMonth)} a month, never more than ${pct(st.rackSpreadBand)} from its base (${link("fuel", "Fuel")}).`,
+        `<b>Freight volume.</b> If too little FD is leaving, NPC freight (the loads the game's own shippers post) eases down by up to ${pct(st.volumeStepPerMonth)} a month, within published limits. If too much is leaving, it eases up.`,
+        `<b>The diesel rack spread.</b> This dial moves the price of diesel, and it goes in the opposite direction from freight volume. It can move by up to ${pct(st.rackStepPerMonth)} a month, up or down, and it never gets more than ${pct(st.rackSpreadBand)} away from its base (${link("fuel", "Fuel")}).`,
         ...(rateDial
           ? [
               rateHeld
                 ? `<b>The balance dial.</b> It could move what shippers pay each month, but it's held level, so it changes nothing. The freight budget below does that job instead.`
-                : `<b>The balance dial.</b> NPC rates move${rateOneWay ? " down" : ""} by up to ${pct(rs.stepPerMonth)} a month toward balance, read over the last ${num(rs.windowDays)} days${rateOneWay ? `; while the freight budget below is in force it never raises them` : ""}.${sc.enabled ? (heldAtLaunch ? ` From the token's launch it holds where it stands.` : ` After the token launches it answers to the published supply path instead.`) : ""}`,
+                : `<b>The balance dial.</b> NPC rates move${rateOneWay ? " down" : ""} by up to ${pct(rs.stepPerMonth)} a month toward balance, based on the last ${num(rs.windowDays)} days.${rateOneWay ? ` While the freight budget below is in force, this dial never raises them.` : ""}${sc.enabled ? (heldAtLaunch ? ` Once the token launches, the dial stays where it is.` : ` After the token launches, it follows the published supply path instead.`) : ""}`,
             ]
           : []),
         ...(em.enabled
           ? [
-              `<b>The freight budget.</b> What NPC shippers pay carriers is held to a published monthly budget. When their spending runs ahead of it, NPC freight volume is trimmed first, down to ×${num(em.volRange[0], 2)}, then NPC rates, down to ×${num(em.multRange[0], 2)}; this one is checked daily and moves by up to ${pct(em.pacing.stepPerDay)} a day.`,
+              `<b>The freight budget.</b> There's a published monthly budget for what NPC shippers pay carriers. When their spending runs ahead of it, the game trims NPC freight volume first, down to ×${num(em.volRange[0], 2)} at the lowest. After that it trims NPC rates, down to ×${num(em.multRange[0], 2)} at the lowest. The game checks this one every day and moves it by up to ${pct(em.pacing.stepPerDay)} a day.`,
             ]
           : []),
       ]),
-      p(`These are small, gradual and public. They don't make booms or busts; they lean against money piling up or draining out. After the token launches, the profit tax moves first, and freight volume and the diesel spread only once the tax is at a limit. ${link("the-open-economy", "The open economy")} has the details, and the Economy screen (More › Economy) shows the balance dial and the money coming in and going out.`),
+      p(`These changes are small, gradual and public. They don't cause booms or busts. They push back when money starts to pile up or drain out. After the token launches, the profit tax moves first, and freight volume and the diesel spread move only once that tax hits a limit. ${link("the-open-economy", "The open economy")} has the details. The Economy screen (More › Economy) shows the balance dial and the money coming in and going out.`),
       ...(humansOnly
         ? [
             h2("The population dial"),
             // population.dial: off in a world of people's companies (live.ts); with it on it acts only on the game's own
             // rule-bot carriers (population.ts dialBot), and the shared world has none.
-            p(`Every carrier in the shared world is a person's company, so the number of trucks chasing freight is the number players run. ${dial.enabled ? `The game's ${term("population-dial", "population dial")}, which adds or retires carriers the game runs to keep trucks and freight in proportion, has nothing to act on there` : `The game's ${term("population-dial", "population dial")}, which can add or retire carriers the game runs to keep trucks and freight in proportion, is switched off in this world`}: in a boom, it's players who decide whether to grow; in a slump, whether to hold on.${follow ? ` What moves instead is the freight: shippers post in step with the trucks at work (above).` : ""} ${dial.enabled ? `In a private test world, the ${standInsSaid(cfg, "stand-in companies")} can wind down in a long glut, when the country's loads a day for each truck average under ${num(dial.band[0], 2)} over ${num(dial.windowDays)} days${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.` : `In a private test world, the ${standInsSaid(cfg, "stand-in companies")} keep their own books, as you do; no dial retires them${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.`}`),
+            p(`Every carrier in the shared world is a person's company, so the number of trucks chasing freight is the number that players run. ${dial.enabled ? `The game's ${term("population-dial", "population dial")} adds or retires carriers the game runs, to keep trucks and freight in proportion, but it has nothing to act on there.` : `The game has a ${term("population-dial", "population dial")} that can add or retire carriers the game runs, to keep trucks and freight in proportion, but it is switched off in this world.`} In a boom, the players decide whether to grow. In a slump, they decide whether to hold on.${follow ? ` What moves instead is the freight: shippers post more when more trucks are working (see above).` : ""} ${dial.enabled ? `A private test world has ${standInsSaid(cfg, "stand-in companies")}. They can wind down in a long glut, which is when the country's loads a day for each truck average under ${num(dial.band[0], 2)} over ${num(dial.windowDays)} days${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.` : `A private test world has ${standInsSaid(cfg, "stand-in companies")}. They keep their own books, just like you do, and no dial retires them${ho.standInsPerMonth > 0 ? "" : ", but no new ones join"}.`}`),
           ]
         : [
             h2("The population dial"),
-            p(`Booms and busts should be felt, but a world shouldn't drift into one where a newcomer can't find a load or a truck can't find a driver's wage. So the game's ${term("population-dial", "population dial")} watches one national figure: NPC loads posted each day for every truck in service, averaged over ${num(dial.windowDays)} days. ${dial.enabled ? `From day ${num(dial.startDay)}, while that figure sits between ${num(dial.band[0], 2)} and ${num(dial.band[1], 2)} the dial does nothing.` : `The dial is off in this world.`}`),
+            p(`You should feel the booms and busts. But a world shouldn't drift to the point where a newcomer can't find a load, or a truck can't earn its driver's wage. So the game's ${term("population-dial", "population dial")} watches one national figure: how many NPC loads are posted each day for every truck in service, averaged over ${num(dial.windowDays)} days. ${dial.enabled ? `From day ${num(dial.startDay)} on, the dial does nothing as long as that figure is between ${num(dial.band[0], 2)} and ${num(dial.band[1], 2)}.` : `The dial is off in this world.`}`),
             ...(dial.enabled
               ? [
                   list([
-                    `<b>Under the band</b> (too many trucks): a computer-run carrier that goes under retires instead of restarting, and each week up to ${num(dial.windDownPerWeek)} of the weakest computer-run carriers wind down.`,
-                    `<b>Over the band</b> (too few trucks): up to ${num(dial.entrantsPerWeek)} new computer-run carriers a week start up on the free path.`,
+                    `<b>Under the band</b> (too many trucks): a computer-run carrier that goes under retires instead of starting over. Each week, up to ${num(dial.windDownPerWeek)} of the weakest computer-run carriers also wind down.`,
+                    `<b>Over the band</b> (too few trucks): up to ${num(dial.entrantsPerWeek)} new computer-run carriers start up each week, each with one leased truck.`,
                   ]),
-                  p(`It never touches a player's company, the freight, the rates or anyone's cash. Nobody is bailed out. Inside the band, the cycle and the seasons swing the market as they please.`),
+                  p(`It never touches a player's company, the freight, the rates or anyone's cash. Nobody gets bailed out. Inside the band, the cycle and the seasons can swing the market as much as they like.`),
                 ]
               : []),
           ]),
       example({
         title: `A ${mi(miles)} dry-van load from slump to boom`,
         lines: [
-          { say: `In a slump, demand ${num(slump, 2)}: ${pct(1 - slump)} fewer loads, ratio down with it`, fig: perMile(rateAt(slump)) },
-          { say: `At normal, demand 1`, fig: perMile(ref) },
-          { say: `In a boom, demand ${num(boom, 2)}`, fig: perMile(rateAt(boom)) },
+          { say: `In a slump, with demand at ${num(slump, 2)}: ${pct(1 - slump)} fewer loads, so fewer loads per truck`, fig: perMile(rateAt(slump)) },
+          { say: `In a normal market, with demand at 1`, fig: perMile(ref) },
+          { say: `In a boom, with demand at ${num(boom, 2)}`, fig: perMile(rateAt(boom)) },
         ],
-        result: { say: "Boom against slump, per mile", fig: perMile(rateAt(boom) - rateAt(slump)), op: "=" },
-        note: `On the ${mi(miles)} load that's ${fd((rateAt(boom) - rateAt(slump)) * miles)} between the two, before the slump's thinner board makes the wait for each load longer. The example starts from an even market at the rate level a new world opens with, and holds every other part of the rate still.`,
+        result: { say: "The gap between boom and slump, per mile", fig: perMile(rateAt(boom) - rateAt(slump)), op: "=" },
+        note: `On the ${mi(miles)} load, that's a difference of ${fd((rateAt(boom) - rateAt(slump)) * miles)}. And that's before you count the longer wait for each load on the slump's thinner board. The example starts from an even market, at the rate level a new world opens with, and leaves every other part of the rate alone.`,
       }),
       inLanes({ screen: "More › Company", control: "Market" }, [
-        p(`"Freight demand, country-wide" shows the reading and its word, beside yesterday's average rate, diesel, your hub's load-to-truck figure, loads cleared against loads posted, and how many companies are in liquidation. The feed carries the news line when rates move sharply.`),
+        p(`"Freight demand, nationwide" shows the reading and the game's word for it. Next to it you'll see yesterday's average rate, diesel, your hub's loads per truck, loads cleared against loads posted, and how many companies are in liquidation. The feed also tells you when rates move sharply.`),
       ]),
       h2("What it means for your decisions"),
       list([
-        `Grow with cash you have, not cash a boom promises. The wave turns without notice.`,
-        `In a slump, cut empty miles first. Every market is thin; the one you're in may be the best you'll find.`,
-        `Watch liquidations. When companies start failing, their trucks leave the market, and the survivors' rates recover sooner.`,
+        `Grow with the cash you have, not the cash a boom promises you. The wave turns without warning.`,
+        `In a slump, cut your empty miles first. Every market is thin, so the one you're in may be the best you'll find.`,
+        `Watch the liquidations. When companies start failing, their trucks leave the market, and rates recover sooner for everyone who's left.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Mistaking a season for the cycle, or the other way round. Check the city's year (${link("seasons", "Seasons")}) before blaming the country.`,
-        `Signing every contract in a slump to lock in work. Contract rates trail the market down and back up (${link("contracts-and-tenders", "Contracts and tenders")}).`,
-        `Waiting for the dials to rescue a market. They move a few percent at a time and they're aimed at the money, not at you.`,
+        `Mistaking a season for the cycle, or the other way around. Check the city's year (${link("seasons", "Seasons")}) before you blame the country.`,
+        `Signing every contract you can in a slump to lock in work. Contract rates lag behind the market, both on the way down and on the way back up (${link("contracts-and-tenders", "Contracts and tenders")}).`,
+        `Waiting for the dials to rescue a market. They move a few percent at a time, and they're aimed at the money supply, not at you.`,
       ]),
       p(`Before this: ${link("seasons-and-cycles", "Seasons and cycles")} and ${link("seasons", "Seasons")}. Next: ${link("fuel", "Fuel")}, ${link("grow-without-going-broke", "Grow without going broke")} and ${link("the-open-economy", "The open economy")}.`),
     ],

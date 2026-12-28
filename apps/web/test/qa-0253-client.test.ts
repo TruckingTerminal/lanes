@@ -115,7 +115,7 @@ describe("QA's 0.25.3 replay on the page", () => {
     expect(x.record).toMatch(/· 1 released$/);
     c.standing[hub]!.tier = 7;
     for (let i = 0; i < 16; i++) standingDelivered(w, c, fake(900_100 + i), true, false);
-    expect(wonLine(w, c, fake(900_200))).toMatch(/counted loads, past the \d+ tier 8 needs\.$/);
+    expect(wonLine(w, c, fake(900_200))).toMatch(/counted loads, more than the \d+ tier 8 needs\.$/);
   }, 120_000);
 
   it("lower: a dispatcher's hire says a weekly wage; a used truck elsewhere names its town in its market", async () => {

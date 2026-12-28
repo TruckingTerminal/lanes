@@ -56,7 +56,7 @@ export function TrailerLines({ t }: { t: Truck }): JSX.Element | null {
     : tr.lease === "owned"
       ? `your ${name(tr.type)} · ${pct(trailerCondition(w, tr))} condition · ${Math.round(tr.odometer / 1000)}k of ${Math.round(a.trailer.lifeMi[tr.type] / 1000)}k miles`
       : tr.lease === "rental"
-        ? `a rented ${name(tr.type)} · ${fd(a.rental.weeklyFd[tr.type])} FD a week`
+        ? `a rented ${name(tr.type)} · ${fd(a.rental.weeklyFd[tr.type])} FD per week`
         : `the lessor's ${name(tr.type)}`;
   return (
     <>
@@ -64,12 +64,12 @@ export function TrailerLines({ t }: { t: Truck }): JSX.Element | null {
       {t.lease === "owned" ? (
         <p class="small">
           Tractor: {Math.max(0, a.tractor.maxRebuilds - t.rebuilds)} of {a.tractor.maxRebuilds} rebuilds left · {pct(1 - tractorLifeUsed(w.cfg, t))} of its life left
-          {!rebuildable(w.cfg, t) ? <span class="warn"> · past its last rebuild: it runs until it's worn out, then goes for scrap</span> : null}
+          {!rebuildable(w.cfg, t) ? <span class="warn"> · past its last rebuild. It runs until it's worn out, and then it goes for scrap</span> : null}
         </p>
       ) : null}
       {lessor ? (
         <p class="small">
-          Leased from {lessor.name} at {fd(t.leaseWeekFd)} FD a week{today < t.leaseMinUntilDay ? `, minimum term to ${dateLabel(t.leaseMinUntilDay)}` : ""}
+          Leased from {lessor.name} at {fd(t.leaseWeekFd)} FD a week{today < t.leaseMinUntilDay ? `, until at least ${dateLabel(t.leaseMinUntilDay)}` : ""}
         </p>
       ) : null}
     </>
@@ -109,7 +109,7 @@ export function TruckAssetActions({ t, only }: { t: Truck; only?: "scrap" }): JS
   const scrap =
     standing && !leasedIn ? (
       <>
-        <Btn act="scrap_truck" danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped; its trailer waits in the yard") }, ev)} help="yard.scrap" shut={held}>
+        <Btn act="scrap_truck" danger disabled={held !== null} onClick={(ev) => confirmAct({ verb: "Scrap", item: `truck ${truckNo(t.id)}`, costFd: null, costLine: "", ...scrapLines(w, t, truckNo(t.id)), go: `Scrap · ${fdFull(tractorScrapFd(w, t))} FD`, destructive: true, run: () => act({ type: "scrap_truck", truckId: t.id }, "Tractor scrapped. Its trailer is waiting in the yard.") }, ev)} help="yard.scrap" shut={held}>
           Scrap · {fd(tractorScrapFd(w, t))} FD (worth {fd(truckValue(w, t))})
         </Btn>
         {held ? (
@@ -224,7 +224,7 @@ export function YardCard(): JSX.Element | null {
         ]}
       />
       <p class="muted small">
-        Spare trailers wait at {w.net.hubs[c.homeHub]!.name}; a truck idle there can hook one. {c.yard === "none" ? "Without a yard there's no room for a spare." : ""}
+        Your spare trailers wait at {w.net.hubs[c.homeHub]!.name}. A truck that's idle there can hook up to one, unless it's the lessor's. {c.yard === "none" ? "Without a yard, you don't have room for a spare." : ""}
       </p>
       {spares.length === 0 ? <p class="muted">No spare trailers.</p> : null}
       {spares.map((tr) => {

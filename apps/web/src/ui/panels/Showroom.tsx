@@ -70,7 +70,7 @@ export const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
 
 function sourceLabel(src: Source): string {
   const w = S.game!.w;
-  if (!src.dealershipId) return `the dealer${npcBackstop(w) ? " (dearer and slower)" : ""}`;
+  if (!src.dealershipId) return `the dealer${npcBackstop(w) ? " (pricier and slower)" : ""}`;
   const b = w.businesses[src.dealershipId - 1]!;
   const owner = w.companies[b.ownerId - 1];
   return `${owner?.name ?? "a player"}'s dealership in ${w.net.hubs[b.hub]?.name ?? "?"}`;
@@ -256,7 +256,7 @@ export function BuyItem({ it, mode, onMode }: { it: FloorItem; mode: PayMode | n
           when={run ? PENDING.readyWhenIdle(run.no) : DEALER.deliversToday}
           lines={usedTruck(w, c, t, t.hub, t.place)}
           truck={collateralOf(w, t)}
-          ok="Bought. It's yours, idle where it stands"
+          ok="Bought. It's yours, waiting right where it is."
           mode={mode}
           onMode={onMode}
         />
@@ -271,7 +271,7 @@ export function BuyItem({ it, mode, onMode }: { it: FloorItem; mode: PayMode | n
     const cash = w.ledger.balance(companyAccount(c.id));
     return (
       <div class="row buyrow">
-        <Btn act="buy_asset" primary disabled={!(cash >= it.price && it.block === null)} help="shop.order" shut={it.block ?? SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TIER_NAME[tier]}`, costFd: it.price, ...newTruck(w, tier, tr, lead), run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, `Ordered. Delivery in ${plural(lead, "day")}`) }, ev)}>
+        <Btn act="buy_asset" primary disabled={!(cash >= it.price && it.block === null)} help="shop.order" shut={it.block ?? SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TIER_NAME[tier]}`, costFd: it.price, ...newTruck(w, tier, tr, lead), run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, `Ordered. It arrives in ${plural(lead, "day")}.`) }, ev)}>
           Order{onLease ? " (replaces your lease)" : ""} · {fd(it.price)}
         </Btn>
       </div>
@@ -367,7 +367,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
         ordered={tractor.days > 0}
         lines={newTruck(w, tier, tr, tractor.days)}
         truck={NEW_TRUCK}
-        ok="Tractor ordered. It hooks a spare from your yard, or a rental"
+        ok="Tractor ordered. It'll hook up to a spare from your yard, or a rental."
       />
     </details>
   );
@@ -395,7 +395,7 @@ export function OfferAct({ o }: { o: LeaseOffer }): JSX.Element {
             {PENDING.leaseTakeGo}
           </Btn>
         ) : (
-          <TwoTap t={{ id: o.truckId }} x={leaseTakeTap(w, me(), o)} go={() => act({ type: "take_lease", offerId: o.id }, "Leased: it joins your fleet where it stands, with your trailer")}>
+          <TwoTap t={{ id: o.truckId }} x={leaseTakeTap(w, me(), o)} go={() => act({ type: "take_lease", offerId: o.id }, "Leased. It joins your fleet where it is, and you supply the trailer.")}>
             {(tap) => (
               <Btn act="take_lease" primary help="shop.leaseTake" onClick={tap}>
                 {PENDING.leaseTakeGo}
@@ -421,11 +421,11 @@ export function DealerNotes(): JSX.Element {
   return (
     <>
       <p class="muted small">
-        New equipment comes from the factory each month. {open.length ? `${open.length} player dealership${open.length > 1 ? "s" : ""} sell it from stock in ${w.cfg.businesses.kinds.dealership.deliveryDays} days; the NPC dealer is the backstop at ${Math.round((w.cfg.assets.factory.npcPremium - 1) * 100)}% over list and a longer wait.` : "The NPC dealer sells it at list until a player opens a dealership."} Tractors take {w.cfg.assets.tractor.maxRebuilds} rebuilds or {life}, then run until they're worn out and go for scrap.
+        New equipment comes from the factory each month. {open.length ? `You can buy it from stock at ${open.length} player dealership${open.length > 1 ? "s" : ""} and get it in ${w.cfg.businesses.kinds.dealership.deliveryDays} days. The NPC dealer is the backup. It charges ${Math.round((w.cfg.assets.factory.npcPremium - 1) * 100)}% over list price, and the wait is longer.` : "The NPC dealer sells it at list price until a player opens a dealership."} A tractor is good for {w.cfg.assets.tractor.maxRebuilds} rebuilds or {life}. After that, it runs until it's worn out, and then it goes for scrap.
       </p>
       {w.cfg.usedMarket.npcLot.enabled ? (
         <p class="muted small">
-          The used lot: worn rigs at their used value: a Workhorse about {lotSpec(w, "van").odometer.toLocaleString("en-US")} miles and {Math.round((w.t / w.cfg.time.gameMinutesPerDay - lotSpec(w, "van").builtDay) / 365)} years old. {PENDING.lotCondition(pct(condition(w.cfg, { lease: "owned", milesSinceRebuild: lotSpec(w, "van").milesSinceRebuild })))}. {w.usedLot.stock} on the lot this week; {PENDING.lotReadyNote}.
+          The used lot sells worn rigs for what they're worth used. A Workhorse there has about {lotSpec(w, "van").odometer.toLocaleString("en-US")} miles on it and is about {Math.round((w.t / w.cfg.time.gameMinutesPerDay - lotSpec(w, "van").builtDay) / 365)} years old. {PENDING.lotCondition(pct(condition(w.cfg, { lease: "owned", milesSinceRebuild: lotSpec(w, "van").milesSinceRebuild })))}. The lot has {w.usedLot.stock} this week, and {PENDING.lotReadyNote}.
         </p>
       ) : null}
       {open.length ? (
@@ -447,7 +447,7 @@ export function TrailerShop(): JSX.Element {
   return (
     <>
       <p class="muted small" id="dealer-trailers">
-        Room for {Math.max(0, trailerRoom)} more of your own. {c.yard === "none" ? "Without a yard, only as many trailers as tractors." : "Spares wait in the yard; swap at your home hub."}
+        You have room for {Math.max(0, trailerRoom)} more of your own. {c.yard === "none" ? "Without a yard, you can only own as many trailers as tractors." : "Spares wait in the yard, and you can swap them at your home hub."}
       </p>
       <div class="row">
         {TYPES.map((tr) => {
@@ -471,7 +471,7 @@ export function TrailerShop(): JSX.Element {
               <span>
                 {TRAILER_NAME[tr.type]} · {PENDING.conditionSince(pct(trailerCondition(w, tr)))} · {Math.round(tr.odometer / 1000)}k mi · asking <Num>{fd(l.askFd)}</Num> (value {fd(trailerValue(w, tr))})
               </span>
-              <Btn act="buy_listing" sm disabled={cash < l.askFd || trailerRoom <= 0} help="shop.usedTrailer" shut={trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `this ${TRAILER_NAME[tr.type].toLowerCase()}`, costFd: l.askFd, ...trailerLines(tr.type), run: () => act({ type: "buy_listing", listingId: l.id }, "Bought: it's in your yard") }, ev)}>
+              <Btn act="buy_listing" sm disabled={cash < l.askFd || trailerRoom <= 0} help="shop.usedTrailer" shut={trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `this ${TRAILER_NAME[tr.type].toLowerCase()}`, costFd: l.askFd, ...trailerLines(tr.type), run: () => act({ type: "buy_listing", listingId: l.id }, "Bought. It's in your yard.") }, ev)}>
                 Buy
               </Btn>
             </div>

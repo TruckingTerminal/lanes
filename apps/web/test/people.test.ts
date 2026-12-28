@@ -127,7 +127,7 @@ describe("people's own pages (W7d)", () => {
     expect(roadOf(g.w, c, people.find((s) => !s.owner && s.truckId)!).length).toBeGreaterThan(0);
     // Driver of the week names someone with loads.
     const dotw = withPage(g, () => textOf(DriverOfWeek({ c })));
-    expect(dotw).toMatch(/Driver of the week .+ FD a day/);
+    expect(dotw).toMatch(/Driver of the week .+ FD per day/);
   }, 240_000);
 
   it("says the next star in miles as the engine's weekly skill step reaches it", async () => {

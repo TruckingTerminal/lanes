@@ -39,13 +39,13 @@ export default (cfg: EconomyConfig) => {
       ...(three
         ? [
             h2("The three parts"),
-            p(`Reputation starts from 100% and loses up to three parts:`),
+            p(`Your reputation starts from 100%, and three parts can take some of it off:`),
             table(
               ["Part", "Can take off", "Made of", "Fades"],
               [
-                ["The safety record", pct(k.safety, 1), `Violations per inspection, and at-fault crashes per truck, as your ${link("safety-record")} counts them`, "As the record does"],
+                ["The safety record", pct(k.safety, 1), `Violations per inspection, and at-fault crashes per truck, as your ${link("safety-record", "safety record")} counts them`, "As the record does"],
                 ["Service", pct(k.service, 1), `No-shows, releases, deliveries past Deliver by and cargo claims, against the loads you deliver`, `Halves every ${num(k.serviceHalfLifeDays)} days`],
-                ["Experience", pct(k.experience, 1), `Loads you've hauled for the game's own shippers, directly or through a broker; never a player's facility freight, your own included`, `Halves every ${num(k.experienceHalfLifeDays)} days`],
+                ["Experience", pct(k.experience, 1), `Loads you've hauled for the game's own shippers, directly or through a broker. Freight from a player's facility doesn't count, and that includes your own`, `Halves every ${num(k.experienceHalfLifeDays)} days`],
               ],
             ),
             stack(
@@ -55,14 +55,14 @@ export default (cfg: EconomyConfig) => {
                 { label: "Experience", value: k.experience, tone: "plain" },
                 { label: "Always yours", value: 1 - k.safety - k.service - k.experience, tone: "good" },
               ],
-              { unit: (x) => pct(x, 1), caption: "Reputation at its worst in every part, and what can never be lost." },
+              { unit: (x) => pct(x, 1), caption: "The most each part can take off, and the share you can never lose." },
             ),
             h3("Safety"),
-            p(`The safety part adds up the record's three driving areas${k.safetyPoints !== 1 ? ` ÷ ${num(k.safetyPoints)}` : ""}, plus crashes per truck ÷ ${num(k.crashPoints)}; at 1 or more the whole part is off. A poor standing holds it down whatever the figures say: an open alert keeps at least ${pct(k.floors.alert)} of the part off, a conditional rating ${pct(k.floors.conditional)}, and an unsatisfactory rating all of it.`),
+            p(`The safety part adds up your record's three driving areas${k.safetyPoints !== 1 ? ` ÷ ${num(k.safetyPoints)}` : ""}, plus crashes per truck ÷ ${num(k.crashPoints)}. If that comes to 1 or more, you lose the whole part. An alert or a bad rating also holds it down, no matter what the figures say. An open alert takes off at least ${pct(k.floors.alert)} of the part, a conditional rating takes off at least ${pct(k.floors.conditional)}, and an unsatisfactory rating takes off all of it.`),
             h3("Service"),
-            p(`Each failure counts against the loads you deliver, plus a cushion of ${num(rp.priorLoads)} loads that matters most to a new company. Failures on ${pct(k.serviceWorstShare)} of your loads take the whole part off. A failure fades by half every ${num(k.serviceHalfLifeDays)} days, so one bad week is mostly forgotten in a season.`),
+            p(`Your failures are measured against the loads you deliver, plus a cushion of ${num(rp.priorLoads)} loads that helps a new company the most. If you fail on ${pct(k.serviceWorstShare)} of your loads, you lose the whole part. A failure fades by half every ${num(k.serviceHalfLifeDays)} days, so one bad week is mostly forgotten in a season.`),
             h3("Experience"),
-            p(`A new company starts with all of it off and earns it back load by load: each counts by its miles, a run of ${num(k.fullLoadMi)} miles or more as a whole load. ${num(k.experienceCap)} recent loads give full experience. Stop hauling and it fades by half every ${num(k.experienceHalfLifeDays)} days.`),
+            p(`A new company starts without any of this part and earns it load by load. Each load counts by its miles, and a run of ${num(k.fullLoadMi)} miles or more counts as a whole load. ${num(k.experienceCap)} recent loads give you full experience. If you stop hauling, it fades by half every ${num(k.experienceHalfLifeDays)} days.`),
             example({
               title: "A brand-new company's reputation",
               lines: [
@@ -71,49 +71,49 @@ export default (cfg: EconomyConfig) => {
                 { say: `Experience: no loads yet`, fig: `−${pct(k.experience, 1)}` },
               ],
               result: { say: "Reputation", fig: pct(fresh, 1), op: "=" },
-              note: `Some ${num(k.experienceCap)} long loads later, clean and on time, it's back near 100%.`,
+              note: `After about ${num(k.experienceCap)} long loads, clean and on time, it's close to 100%.`,
             }),
           ]
         : [
             h2("How it's set"),
-            p(`Your reputation is your on-time record, smoothed: a new company counts as ${num(rp.priorLoads)} loads at ${pct(rp.start)}. Every load delivered on time lifts it; a late one pulls it down, and so does a load you release or don't pick up.`),
+            p(`Your reputation is your on-time record, smoothed out. A new company starts as if it had already hauled ${num(rp.priorLoads)} loads at ${pct(rp.start)}. Every load you deliver on time raises it. A late one brings it down, and so does a load you release or don't pick up.`),
           ]),
 
       h2("What it wins you"),
       h3("Bids"),
-      p(`Every bid on the board gets a score, and the best score wins. Reputation is ${pct(w.reputation)} of it, beside ${pct(w.price)} for price and ${pct(w.deadhead)} for empty miles. You're compared with ${rivals}.`),
+      p(`Every bid on the board gets a score, and the best score wins. Reputation is ${pct(w.reputation)} of the score, along with ${pct(w.price)} for price and ${pct(w.deadhead)} for empty miles. You're compared with ${rivals}.`),
       example({
         title: `Two bids, ${num(edge * 100)} points of reputation apart`,
         lines: [
           { say: `The gap in score: ${num(edge * 100)} points × reputation's weight of ${pct(w.reputation)}`, fig: num(w.reputation * edge, 3) },
           { say: `Price's weight in the score`, fig: num(w.price, 2), op: "÷" },
         ],
-        result: { say: "The better-known carrier can bid this much more of the ceiling and still tie", fig: pct(worth, 1), op: "=" },
+        result: { say: "The carrier with the better reputation can bid higher by this much of the ceiling and still tie", fig: pct(worth, 1), op: "=" },
         note: `Same truck, same empty miles. ${link("bidding")} has the whole score.`,
       }),
       h3("Contract offers"),
-      p(`Shippers offering contracts weigh your reputation together with how often you've accepted their tenders (${link("contracts-and-tenders")}).`),
+      p(`When shippers offer contracts, they look at your reputation and at how often you've accepted their tenders, the loads they've offered you (${link("contracts-and-tenders")}).`),
 
       h2("Your level"),
-      p(`Separate from the percentage is your <b>level</b>: the square root of (loads delivered ÷ ${num(rp.loadsPerLevelSq)}), rounded down, up to ${num(rp.maxLevel)}. Level ${num(levelAt(loadsFor(5)))} takes ${num(loadsFor(5))} loads; level ${num(rp.maxLevel)} takes ${num(loadsFor(rp.maxLevel))}. It multiplies the ${link("miles", "Miles")} each delivery earns, from ×${num(cfg.miles.reputationRange[0], 1)} to ×${num(cfg.miles.reputationRange[1], 1)}.`),
-      p(`Going broke resets the level and starts experience over; service failures stay for their time. ${three ? `A company that loses its authority starts again with its old safety part for ${num(k.refileLookbackDays)} days (${link("shutdowns")}).` : ""}`),
-      julia(`Reputation is slow to build and quick to dent, like every good name. The upside: most dents fade within a season.`),
+      p(`You also have a <b>level</b>, which is separate from the percentage. It's the square root of (loads delivered ÷ ${num(rp.loadsPerLevelSq)}), rounded down, up to ${num(rp.maxLevel)}. Level ${num(levelAt(loadsFor(5)))} takes ${num(loadsFor(5))} loads, and level ${num(rp.maxLevel)} takes ${num(loadsFor(rp.maxLevel))}. Your level multiplies the ${link("miles", "Miles")} each delivery earns, from ×${num(cfg.miles.reputationRange[0], 1)} to ×${num(cfg.miles.reputationRange[1], 1)}.`),
+      p(`If you go broke, your level resets and your experience starts over, but service failures stay until they fade. ${three ? `If your company loses its authority, it starts again, but for ${num(k.refileLookbackDays)} days the safety part can't be any better than it was before (${link("shutdowns")}).` : ""}`),
+      julia(`Reputation is slow to build and quick to dent, like every good name. The good news is that most dents fade within a season.`),
 
       inLanes({ screen: "More › Company", control: "Reputation" }, [
-        p(`The figure and your level, then ${three ? `one line with its three parts in words ("safety record clean · 2 releases in ${num(k.displayDays)} days · 18 of ${num(k.experienceCap)} recent loads"). Tap the figure for each part and what it takes off.` : "the marks behind it."}`),
+        p(`This shows the figure and your level, then ${three ? `one line that sums up the three parts ("safety record clean · 2 releases in ${num(k.displayDays)} days · 18 of ${num(k.experienceCap)} recent loads"). Press the figure to see each part and what it takes off.` : "the marks behind it."}`),
       ]),
       h2("What it means for your decisions"),
       list([
-        `<b>Deliver what you book.</b> A release or a no-show costs reputation as well as a claim (${link("delivery-windows")}).`,
-        `<b>The record is part of it.</b> Running legal and fixing defects shows up on the board as well as in the audit.`,
-        `<b>New companies pay a small toll.</b> Experience is the only part you can't avoid losing at the start; the first ${num(three ? k.experienceCap : rp.priorLoads)} loads earn it back.`,
+        `<b>Deliver what you book.</b> A release or a no-show costs you reputation as well as a claim (${link("delivery-windows")}).`,
+        `<b>Your safety record is part of it.</b> Running legal and fixing defects helps you on the board as well as in an audit.`,
+        `<b>New companies start a little behind.</b> Experience is the only part you can't help missing at the start, and your first ${num(three ? k.experienceCap : rp.priorLoads)} loads earn it back.`,
       ]),
       h2("Common mistakes"),
       list([
-        `Releasing loads freely because the claim is small. The reputation cost lasts weeks.`,
+        `Releasing loads freely because the claim is small. The hit to your reputation lasts for weeks.`,
         `Expecting your own facility's freight to build experience. It doesn't.`,
       ]),
-      p(`Before this: ${link("how-you-run")}. Next, how it plays in a big company: ${link("running-a-big-fleet")}.`),
+      p(`Before this: ${link("how-you-run")}. Next, how it works in a big company: ${link("running-a-big-fleet")}.`),
     ],
   });
 };

@@ -73,10 +73,10 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       id: "win",
       title: "Win a load",
       art: { name: "shp-docks", fallback: "dock" },
-      line: "Each card on Loads is freight a shipper will pay to have moved. Take the ones that pay more than they cost you.",
+      line: "Each card on Loads is freight somebody will pay you to move. Take the ones that pay more than they cost you.",
       steps: [
         {
-          text: "Loads near your truck come first. The big green figure is your profit.",
+          text: "Loads near your truck come first. The big green number is your profit.",
           fig: (w, c) => {
             const r = pickedLoad(w, c);
             return r ? `Top of your board: +${fdFull(r.profitBook)} FD` : null;
@@ -88,10 +88,10 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
         { text: BIDRAIL.tradeBid(`the round at ${hh(r1)} or ${hh(r2)}`) },
         { text: `A bid's score is ${pct(sw.price)} price, ${pct(sw.reputation)} your record and ${pct(sw.deadhead)} the empty miles to the pickup.` },
         {
-          text: "Break-even is the rate a mile that just covers the trip. Under it, the load loses money on paper.",
+          text: "Break-even is the rate per mile that covers the trip and nothing more. Below it, you lose money on paper.",
           fig: (w, c) => {
             const r = pickedLoad(w, c);
-            return r ? `Your break-even on it: ${r.be.toFixed(2)} a mile` : null;
+            return r ? `Your break-even on it: ${r.be.toFixed(2)} per mile` : null;
           },
         },
       ],
@@ -102,30 +102,30 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       title: "Get paid sooner",
       art: { name: "ledger-desk", fallback: "bank" },
       line: pay.enabled
-        ? `On a leased truck you're paid the day you deliver. On your own, shippers pay ${pay.termsDays} days later, and three ways bring it sooner.`
+        ? `On a leased truck, you're paid the day you deliver. On your own truck, shippers pay ${pay.termsDays} days later, but there are three ways to get it sooner.`
         : "Every load pays the day you deliver it. Money shows what came in and what went out.",
       steps: [
         {
-          text: pay.enabled ? "What shippers owe you waits on Money as invoices." : "Money shows each load's pay and this week's costs.",
+          text: pay.enabled ? "What shippers owe you shows up on Money as invoices." : "Money shows each load's pay and this week's costs.",
           fig: (w, c) => {
             if (!ownsATruck(w, c)) return "Leased: paid on delivery";
             const o = owed(w, c);
-            return o.fd > 0 ? `Owed to you: ${fdFull(o.fd)} FD` : "Nothing owed to you now";
+            return o.fd > 0 ? `Owed to you: ${fdFull(o.fd)} FD` : "Nobody owes you money now";
           },
           go: "money",
         },
         ...(pay.enabled
           ? [
               {
-                text: `Quick pay: each load paid on delivery, less ${pct(pay.quickPayPct)}.`,
+                text: `Quick pay: you get paid for each load on delivery, minus ${pct(pay.quickPayPct)}.`,
                 fig: (_w: World, c: Company) => (c.payTerms === "quick" ? "You're on quick pay" : null),
                 go: "finance" as Tab,
               },
-              ...(pay.cashNow.enabled ? [{ text: `Cash now: sell one invoice today, for ${pct(pay.cashNow.spotPct)} of it and a little a day.`, go: "money" as Tab }] : []),
+              ...(pay.cashNow.enabled ? [{ text: `Cash now: sell one invoice today. It costs ${pct(pay.cashNow.spotPct)} of the invoice, plus a little for each day.`, go: "money" as Tab }] : []),
               ...(fc.enabled
                 ? [
                     {
-                      text: `Factoring: every invoice paid on delivery for ${fc.months} months, for ${pct(fc.rateByTrucks[0]![1])} a load at one truck.`,
+                      text: `Factoring: every invoice pays on delivery for ${fc.months} months. With one truck, it costs ${pct(fc.rateByTrucks[0]![1])} of each load.`,
                       fig: (w: World, c: Company) => (c.factoring ? `Factoring until ${shortDate(c.factoring.until)}` : null),
                       go: "finance" as Tab,
                     },
@@ -134,7 +134,7 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
             ]
           : []),
         {
-          text: "Bills come weekly, from cash. Keep enough for them.",
+          text: "Bills come out of your cash every week. Keep enough on hand for them.",
           fig: (w, c) => {
             const b = weekBills(w, c);
             return b.fd > 0 ? `Next bills: ${fdFull(b.fd)} FD on ${weekdayDate(b.day)}` : null;
@@ -148,7 +148,7 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       id: "moving",
       title: "Keep the trucks moving",
       art: { name: "road-golden", fallback: "yard" },
-      line: "A truck earns only while it hauls. Line up the next load early, deliver on time, keep truck and driver fit.",
+      line: "A truck only earns while it's hauling. Line up the next load early, deliver on time, and keep the truck and the driver in good shape.",
       steps: [
         {
           text: "Book the next load while the truck is still on this one.",
@@ -160,7 +160,7 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
           go: "loads",
         },
         {
-          text: "Switch your dispatcher on: it books for any truck you don't.",
+          text: "Turn your dispatcher on, and it books loads for any truck you don't.",
           fig: (w, c) => (!ordersWaitForHand(w, c) && c.orders.some((o) => o.kind === "bid") ? "Your dispatcher: on" : "Your dispatcher: off"),
           go: "fleet",
         },
@@ -168,14 +168,14 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
           text: `A driver drives ${cfg.hos.drivingHoursPerDay} hours a day, about ${n(cfg.hos.drivingHoursPerDay * cfg.hos.avgMph)} miles, then stops.`,
         },
         {
-          text: `Deliver by the deadline. Late costs ${pct(cfg.windows.lateClaimShare)} of the pay and a mark on your record.`,
+          text: `Deliver by the deadline. Late costs ${pct(cfg.windows.lateClaimShare)} of the pay and puts a mark on your record.`,
           fig: (_w, c) => `Your reputation: ${pct(c.reputation)}`,
         },
         {
           text: `Worn trucks break down more. Fix defects for ${n(cfg.safety.maintenance.fixFdPerDefect)} FD each.`,
           fig: (w, c) => {
             const own = liveTrucks(w, c).filter((t) => t.lease === "owned");
-            if (own.length === 0) return liveTrucks(w, c).length > 0 ? "Leased: the lessor pays repairs" : null;
+            if (own.length === 0) return liveTrucks(w, c).length > 0 ? "Leased: the lessor pays for repairs" : null;
             const worst = Math.min(...own.map((t) => condition(w.cfg, t)));
             return `${own.length === 1 ? "Your truck" : "Most worn truck"}: ${pct(worst)} condition`;
           },
@@ -188,10 +188,10 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       id: "buy",
       title: "Buy a truck",
       art: { name: "mkt-usedrow", fallback: "dealer" },
-      line: `The lessor, who leases you the truck, keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load. A truck of your own ends that.`,
+      line: `The lessor, the company that leases you the truck, keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load. That ends when you buy your own truck.`,
       steps: [
         {
-          text: "Julia's page says what it takes and how far you are.",
+          text: "Julia's page tells you what it takes and how close you are.",
           fig: (w, c) => (ownsATruck(w, c) ? null : (firstTruckLine(w, c)?.figure ?? null)),
           go: "iuliia",
         },
@@ -207,14 +207,14 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
             ]
           : []),
         {
-          text: `The used lot on Dealer sells a worn truck for about a quarter of ${n(rig)} FD, the price new.`,
+          text: `The used lot on Dealer sells a worn truck for about a quarter of the ${n(rig)} FD a new one costs.`,
           go: "market",
         },
         ...(buy.enabled
           ? [
               {
                 // The test players of 2026-12-21: the range read as the player's own terms; the figure is theirs today.
-                text: `A loan pays the rest, repaid weekly over ${buy.termWeeks} weeks. Your credit sets the down payment.`,
+                text: `A loan covers the rest. You make a payment every week for ${buy.termWeeks} weeks. Your credit sets the down payment.`,
                 fig: (w: World, c: Company) => {
                   const t = purchaseTerms(w, c, NEW_TRUCK);
                   return `Your down payment on a new truck today is ${downWords(t.downShare, t.parts ?? null)}.`;
@@ -226,7 +226,7 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
         ...(pay.enabled
           ? [
               {
-                text: `On your own truck, pay comes ${pay.termsDays} days after delivery. Keep a month of costs in cash.`,
+                text: `On your own truck, you're paid ${pay.termsDays} days after delivery. Keep a month of costs in cash.`,
                 fig: (w: World, c: Company) => `A month of costs: ${fdFull(monthOfCosts(w, c))} FD`,
               },
             ]
@@ -238,26 +238,26 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       id: "people",
       title: "Hire and keep people",
       art: { name: "plan-hiring", fallback: "lounge" },
-      line: `Every truck needs a driver, and past ${cfg.labor.owner.span} trucks a dispatcher. Pay and time at home decide who stays.`,
+      line: `Every truck needs a driver. Past ${cfg.labor.owner.span} trucks, you need a dispatcher, too. Pay and time at home decide who stays.`,
       steps: [
         {
-          text: "You drive the first truck. Every other seat is a hire.",
+          text: "You drive the first truck. You hire drivers for the others.",
           fig: (w, c) => {
             const empty = liveTrucks(w, c).filter((t) => !crewed(t) && t.status !== "parked" && t.status !== "listed").length;
             return empty > 0 ? `Without a driver: ${empty} ${trucksWord(empty)}` : "Every truck has a driver";
           },
           go: "staff",
         },
-        { text: "A better driver costs more a mile and saves fuel, repairs and crashes." },
+        { text: "A better driver costs more per mile but saves you fuel, repairs and crashes." },
         {
-          text: `Pay near market: each 10% under costs about ${pct(cfg.labor.morale.payWeight * 0.1)} of morale. Unhappy people quit.`,
+          text: `Pay close to market. Every 10% under costs about ${pct(cfg.labor.morale.payWeight * 0.1)} of morale, and unhappy people quit.`,
         },
         {
-          text: `Bring drivers home: after ${cfg.fatigue.roadDays} days away they tire, and tired drivers crash.`,
+          text: `Bring drivers home. After ${cfg.fatigue.roadDays} days away they get tired, and tired drivers crash.`,
           go: "fleet",
         },
         {
-          text: `You dispatch ${cfg.labor.owner.span} trucks yourself. For more, hire a dispatcher.`,
+          text: `You can dispatch ${cfg.labor.owner.span} trucks yourself. For more, hire a dispatcher.`,
           fig: (w, c) => {
             const k = liveTrucks(w, c).length;
             return k > cfg.labor.owner.span ? `You run ${k} trucks` : null;
@@ -271,8 +271,8 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       title: "Work for shippers",
       art: { name: "shp-office", fallback: "office" },
       line: cfg.standing.enabled
-        ? "Each market keeps a scorecard on you. Haul its shippers' own loads on time and they pay sooner and call you first."
-        : "Shippers choose carriers by price, record and empty miles. A clean, on-time record wins at a price others can't.",
+        ? "Each market keeps a scorecard on you. Haul its shippers' own loads on time, and they'll pay you sooner and call you first."
+        : "Shippers choose carriers by price, record and empty miles. With a clean, on-time record, you can win a load at a price other carriers can't.",
       steps: [
         ...(cfg.standing.enabled
           ? [
@@ -282,17 +282,17 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
                 go: "standing" as Tab,
               },
               {
-                text: `Tier ${q.dockTier}: first at its docks. Tier ${q.netTier}: paid in ${q.netDays} days. Tier ${q.firstCallTier}: first call on its loads.`,
+                text: `At tier ${q.dockTier} you go first at its docks. Tier ${q.netTier} pays you in ${q.netDays} days. Tier ${q.firstCallTier} gives you first call.`,
               },
-              { text: `A late delivery takes ${cfg.standing.hits.late === 1 ? "a load" : `${cfg.standing.hits.late} loads`} off your count there; a no-show or a release, ${cfg.standing.hits.claim}.` },
+              { text: `A late delivery takes ${cfg.standing.hits.late === 1 ? "a load" : `${cfg.standing.hits.late} loads`} off your count there. A no-show or a release takes ${cfg.standing.hits.claim}.` },
             ]
           : []),
         {
-          text: `Contracts: local shippers offer good carriers a lane at a fixed rate for ${cfg.contracts.termDays} days.`,
+          text: `Contracts: local shippers offer good carriers a regular route at a fixed rate for ${cfg.contracts.termDays} days.`,
           go: "company",
         },
         {
-          text: `Your record is ${pct(sw.reputation)} of every bid's score: on time, no claims, clean inspections.`,
+          text: `Your record is ${pct(sw.reputation)} of every bid's score. Be on time, avoid claims and pass inspections.`,
           fig: (_w, c) => `Your reputation: ${pct(c.reputation)}`,
         },
       ],
@@ -304,7 +304,7 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
             id: "broker",
             title: "Run a brokerage",
             art: { name: "brk-headset", fallback: "office" },
-            line: "A brokerage is a second company: it takes freight from shippers and pays carriers to haul it, keeping the difference.",
+            line: "A brokerage is a second company. It takes freight from shippers, pays carriers to haul it, and keeps the difference.",
             steps: [
               {
                 text: "Player brokerages open on a set day.",
@@ -313,11 +313,11 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
                 go: "brokerage" as Tab,
               },
               {
-                text: `You need a running carrier and ${n(cfg.token.staking.roles.broker)} FD for the bond.`,
+                text: `You need a carrier that's up and running, and ${n(cfg.token.staking.roles.broker)} FD for the bond.`,
                 fig: (w: World, c: Company) => `Your cash: ${fdFull(cushion(w, c).cashFd)} FD`,
               },
               { text: "You post a shipper's load for carriers at a lower rate and keep the difference." },
-              { text: `On about ${pct(cfg.brokerRisk.defaultRate)} of loads the shipper never pays. The broker still pays the carrier.` },
+              { text: `On about ${pct(cfg.brokerRisk.defaultRate)} of loads, the shipper never pays. The broker still has to pay the carrier.` },
             ],
             pages: ["brokers", "vetting"],
           },
@@ -327,19 +327,19 @@ function buildTopics(cfg: EconomyConfig): HelpTopic[] {
       id: "market",
       title: "Read the market",
       art: { name: "report-rates", fallback: "office" },
-      line: "Rates rise where loads outnumber trucks and fall where trucks pile up. Be where the freight is going.",
+      line: "Rates go up where there are more loads than trucks, and down where trucks pile up. Be where the freight is going.",
       steps: [
-        { text: "Rates shows what each city pays, and which way freight runs.", go: "rates" },
-        { text: "Into a city with freight to spare, a load pays less but reloads easily." },
-        { text: "Each city has its own season. Be there before the rates show it." },
+        { text: "Rates shows what each city pays and which way the freight is moving.", go: "rates" },
+        { text: "A load into a city with freight to spare pays less, but the next load is easy to find there." },
+        { text: "Each city has its own season. Get there before the rates show it." },
         {
           // The page's diesel feed is neutral (game.ts newWorld, @lanes/data neutralFeeds), so the price moves only with the
           // rack spread, at most stabilizers.rackStepPerMonth of the base price a month (economics.ts fuelPrice; step.ts
           // monthlyStabilizers).
-          text: `Diesel's price moves slowly here: at most ${pct(cfg.stabilizers.rackStepPerMonth)} a month. Each load's surcharge passes most of a rise on.`,
-          fig: (w) => `Diesel now: ${fuelPrice(w).toFixed(2)} FD a gallon`,
+          text: `The price of diesel moves slowly here, ${pct(cfg.stabilizers.rackStepPerMonth)} a month at most. Each load's fuel surcharge covers most of a rise.`,
+          fig: (w) => `Diesel now: ${fuelPrice(w).toFixed(2)} FD per gallon`,
         },
-        { text: "Economy shows boom or slump. Trucks bought in a boom often arrive as it ends.", go: "economy" },
+        { text: "Economy shows you a boom or a slump. Trucks bought in a boom often arrive as it ends.", go: "economy" },
       ],
       pages: ["rates", "reload", "seasons", "cycle", "fuel"],
     },
@@ -377,7 +377,7 @@ export function doorOf(w: World, c: Company | null, tab: Tab): { open: boolean; 
     const t = tabDef(tab).teaser;
     return { open: false, label: t ? `${name} opens ${t.opens(w)}` : `${name} isn't open yet` };
   }
-  if (tab === "standing" && c && !standingShown(w, c)) return { open: false, label: "Standing shows after a shipper's own load on time" };
+  if (tab === "standing" && c && !standingShown(w, c)) return { open: false, label: "Standing shows after you haul a shipper's own load on time" };
   return { open: true, label: tab === "iuliia" ? "See Julia's page" : `Open ${name}` };
 }
 

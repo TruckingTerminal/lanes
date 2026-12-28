@@ -9,6 +9,6 @@ import { REVIEWS_AND_RATINGS } from "./reviews-and-ratings.js";
 export const SAFETY = course({
   id: "safety",
   title: "Safety and the law",
-  blurb: "The record, the scales, the auditor and your name: how a careful company stays on the road and pays less for it.",
+  blurb: "Your record, the scales, the auditor and your name: how a careful company stays on the road and pays less to do it.",
   lessons: [RECORD_AND_INSPECTIONS, REVIEWS_AND_RATINGS, CRASHES, HOW_YOU_RUN, REPUTATION_AND_SHUTDOWNS],
 });

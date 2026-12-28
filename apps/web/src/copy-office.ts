@@ -9,7 +9,7 @@ export const OFFICE = {
   radio: "Radio",
   news: "News",
   cities: "Cities",
-  newsNone: "The first figures print at midnight",
+  newsNone: "The first numbers come out at midnight",
   cityFilter: "Find a city",
   cityLoads: (n: number) => (n === 1 ? "1 load out" : `${n} loads out`),
   cityHome: "home",
@@ -21,7 +21,7 @@ export const OFFICE = {
   // Ranks: the place in Miles and its move since yesterday.
   place: (rank: string, move: number | null) => (move ? `#${rank}, ${move > 0 ? "up" : "down"} ${Math.abs(move)}` : `#${rank}`),
   // Intel: the week's race against the three rivals.
-  race: (ahead: number, behind: number, of: number) => (ahead === of ? `Ahead of all ${of} this week` : ahead > 0 ? `Ahead of ${ahead} of ${of} this week` : behind > 0 ? `Behind ${behind} of ${of} this week` : `Level with all ${of} this week`),
+  race: (ahead: number, behind: number, of: number) => (ahead === of ? `Ahead of all ${of} this week` : ahead > 0 ? `Ahead of ${ahead} of ${of} this week` : behind > 0 ? `Behind ${behind} of ${of} this week` : `Tied with all ${of} this week`),
   raceNone: "The week's race starts with a load",
   // Standing: who is about to move.
   onNotice: (n: number) => (n === 1 ? "1 city on notice" : `${n} cities on notice`),
@@ -32,18 +32,18 @@ export const OFFICE = {
   team: (drivers: number, dispatchers: number) => [drivers ? `${drivers} ${drivers === 1 ? "driver" : "drivers"}` : null, dispatchers ? `${dispatchers} ${dispatchers === 1 ? "dispatcher" : "dispatchers"}` : null].filter(Boolean).join(", ") || "Just you",
   // Dealer: how far the cash is toward the truck the first-truck card prices.
   toTruck: (pct: string, first: boolean) => `${pct} to your ${first ? "first" : "next"} truck`,
-  truckInReach: "A sound truck is in reach",
+  truckInReach: "You can afford a good truck",
   // Finance.
   loanDefault: "A loan is in default",
-  loansWeek: (fd: string) => `${fd} FD a week on loans`,
-  monthShort: (fd: string) => `${fd} FD short of a month`,
+  loansWeek: (fd: string) => `${fd} FD per week on loans`,
+  monthShort: (fd: string) => `${fd} FD short of a month's costs`,
   monthHeld: "A month of costs in cash",
   dipOn: (day: string) => `Cash runs short ${day}`,
   // Business: the yard's next step.
   toPlace: (pct: string, what: string) => `${pct} to ${what}`,
   placeInReach: (what: string) => `${what} is in reach`,
   // Rates: the best market for the truck in view.
-  bestDay: (city: string, fd: string) => `${city}, ${fd} FD a day`,
+  bestDay: (city: string, fd: string) => `${city}, ${fd} FD per day`,
   // Brokerage; and, with it in view, its Company and Finance and the heading over the carrier's screens.
   margin: (fd: string) => `${fd} FD margin in 7 days`,
   shippersOwe: (fd: string) => `Shippers owe you ${fd} FD`,

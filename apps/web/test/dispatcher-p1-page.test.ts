@@ -89,7 +89,7 @@ describe("B1: Bid by hand opens the load's own sheet by its id, the board listin
       far.l.status = "expired";
       bidByHand(truck, far.l.id);
       expect(S.toast).toMatchObject({ err: true });
-      expect(S.toast!.text.endsWith(" has gone from the board.")).toBe(true);
+      expect(S.toast!.text.endsWith(" is gone from the board.")).toBe(true);
       expect(S.openLoad).toBeNull();
       expect(S.boardReachOnce).toBeNull();
       bidByHand(truck, 99_999_999);
@@ -102,7 +102,7 @@ describe("B1: Bid by hand opens the load's own sheet by its id, the board listin
     // Page batch P9, item 2: every way's tap goes through tapWay, and Bid by hand, one tap, goes straight to wayGo's bidByHand.
     expect(src("ui", "SitsUI.tsx")).toContain('} else if (x.kind === "bid") bidByHand(t, x.loadId, x.rate);');
     // Page batch P3, H1: the owner may take them by hand as far, so the line keeps its first sentence only.
-    expect(PENDING.boardReachFromCard(3, "450")).toBe("Listing loads up to 450 mi empty, as far as your dispatcher looks for Truck 3 now.");
+    expect(PENDING.boardReachFromCard(3, "450")).toBe("Showing loads up to 450 mi empty. That's as far as your dispatcher looks for Truck 3 right now.");
   }, 120_000);
 });
 
@@ -132,11 +132,11 @@ describe("B2 and B3: the reach button gives the owner's new figure, its toast th
     await withGame(g, () => {
       for (const x of sitWays(g.w, c, truck)) if (x.kind === "order") expect((x as Extract<SitWay, { kind: "order" }>).note).toBe(PENDING.sitOrderNote);
     });
-    expect(PENDING.sitOrderNote).toBe("Changes your standing orders, for every truck. Change it back in the dispatcher's form.");
+    expect(PENDING.sitOrderNote).toBe("This changes your standing orders for every truck. You can change it back in the dispatcher's form.");
     expect(src("ui", "SitsUI.tsx")).toContain("<small class=\"btnnote\">{x.note}</small>");
     expect(REACH_STEP_MI).toBe(50);
     // B4: a truck not yet a day without a load reads when the reach starts to widen, from the config.
-    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_RUN.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_RUN.bookNow.desperation.idleHours} hours, it looks 150 mi farther a day, added by the hour, up to 300 mi.`);
+    expect(PENDING.reachNoLoad("150", "150", "soon", "300", "doubled", GAME_RUN.bookNow.desperation.idleHours)).toBe(`Looking 150 mi out for a load, in your dispatcher's rules. Once the truck has had no load for ${GAME_RUN.bookNow.desperation.idleHours} hours, it looks 150 mi farther each day, a little every hour, up to 300 mi.`);
     delete truck.sitSinceT;
   }, 120_000);
 });
