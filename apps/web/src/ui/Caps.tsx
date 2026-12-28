@@ -4,12 +4,15 @@ import { CAPS } from "../copy.js";
 import { help } from "../helplines.js";
 import { fleetCaps } from "../figures.js";
 import { layerDay } from "../tabs.js";
+import { filing } from "../saleview.js";
 import { me, S, useData } from "../state.js";
 
 /**
  * What limits the fleet, in one line (the director's R19; the writer's caps.line): the cap that binds first, then what
- * would change it ("Yards open Jan 29.", "Past 7 trucks you need an operations manager.", "The company limit is 30."). Amber when the fleet is at it. On the Truck tab, the
- * Dealer, Company and Staking.
+ * would change it ("Yards open Jan 29.", "Past 7 trucks you need an operations manager.", "The company limit is 30.").
+ * With the company fees on, a company that hasn't filed its authority runs no more than the fees' own limit: the line
+ * gives that one first, from the answer the filing sheet reads (saleview.ts filing), and what filing lifts it to. Amber
+ * when the fleet is at it. On the Truck tab, the Dealer, Company and Staking.
  */
 export function CapsLine(): JSX.Element | null {
   useData();
@@ -28,5 +31,8 @@ export function CapsLine(): JSX.Element | null {
   ]
     .filter(Boolean)
     .join(" ");
-  return <p class={k.running >= k.cap ? "small warn capsline" : "muted small capsline"} {...help("caps.line")}>{CAPS.line(k.cap, CAPS.binding[k.binding.kind](k.binding.n), others)}</p>;
+  const unfiled = filing(w, c);
+  const cap = unfiled && !unfiled.carrierFiles ? Math.min(unfiled.truckLimit, k.cap) : k.cap;
+  const binding = CAPS.binding[k.binding.kind](k.binding.n);
+  return <p class={k.running >= cap ? "small warn capsline" : "muted small capsline"} {...help("caps.line")}>{cap < k.cap ? CAPS.unfiled(cap, k.cap, binding, others) : CAPS.line(k.cap, binding, others)}</p>;
 }

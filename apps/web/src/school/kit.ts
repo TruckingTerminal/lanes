@@ -103,10 +103,13 @@ export interface TimelinePic {
   marks: readonly { at: number | ((x: Ctx) => number); label: Words }[];
   caption?: Words;
 }
-/** One bar split in parts by their values: where a load's money goes, say. */
+/**
+ * One bar split in parts by their values: where a load's money goes, say. The parts' shares add to 100%; a part marked
+ * `extra` comes on top of them, drawn past the whole and said as what it adds ("+4%").
+ */
 export interface BarPic {
   kind: "bar";
-  parts: readonly { label: Words; value: number | ((x: Ctx) => number); tone?: Tone }[];
+  parts: readonly { label: Words; value: number | ((x: Ctx) => number); tone?: Tone; extra?: true }[];
   caption?: Words;
 }
 /** A worked figure: rows of a label and a value, and a total under a line. */

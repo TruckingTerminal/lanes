@@ -145,6 +145,8 @@ export const RETURN = {
 /** What limits the fleet, the binding cap first (the writer's copy-player4.md, R19). */
 export const CAPS = {
   line: (n: number, binding: string, others: string) => `You may run ${n}: ${binding}.${others ? ` ${others}` : ""}`,
+  /** Before the company files its authority (token.fees): the limit until then, and the cap that binds once it's filed. */
+  unfiled: (n: number, cap: number, binding: string, others: string) => `You may run ${n} until you file your authority. Filing lifts that to ${cap}: ${binding}.${others ? ` ${others}` : ""}`,
   binding: { yard: (n: number) => `your yard holds ${n}`, stake: (n: number) => `your stake allows ${n}`, managers: (n: number) => `your operations managers cover ${n}`, company: (n: number) => `the company limit is ${n}` },
   yardsOpen: (date: string) => `Yards open ${date}.`,
   stake: (n: number) => `Staking allows ${n}.`,

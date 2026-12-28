@@ -1927,8 +1927,9 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .tripstrip .due { background: var(--text-primary); }
 .tripstrip .ends { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-secondary); }
 .tripstrip .ends .warn { color: var(--accent-warn); }
-/* Sort and filter in one slim row; each control a 44 px target. */
-.boardctl { flex-wrap: nowrap; align-items: center; gap: 8px; }
+/* Sort and filter in one slim row; each control a 44 px target. The filter drops under it only where the city would keep
+   less than its basis: beside the sort's longest option of all, on a phone. */
+.boardctl { flex-wrap: wrap; align-items: center; gap: 8px; }
 .sortpick { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
 .sortpick select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
 .boardctl > .btn { flex: none; min-height: 44px; }
@@ -1944,12 +1945,13 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .tcwords { display: grid; line-height: 1.2; }
 .tcwords b { font-size: 13px; }
 .tcwords .small { font-size: 12px; white-space: nowrap; }
-.boardfrom { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.boardfrom { display: grid; flex: 1 1 64px; min-width: 0; line-height: 1.25; }
 .boardfrom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .boardfrom .helpq { width: 20px; height: 20px; font-size: 11px; }
-.boardctl .sortpick { flex: 0 1 auto; }
+.boardctl .sortpick { flex: none; }
 .boardctl .sortpick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.boardctl .sortpick select { width: 7.2em; }
+/* As wide as its longest option, so the closed box shows any of them whole. */
+.boardctl .sortpick select { flex: none; width: auto; }
 /* The narrowest phones: the sort gives the city its room. */
 @media (max-width: 340px) { .boardctl .sortpick select { width: 5.4em; } }
 .boardctl .roundring .ringhour { font-size: 9px; }

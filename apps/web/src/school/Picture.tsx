@@ -24,7 +24,8 @@ export function Picture({ pic, x }: { pic: Pic; x: Ctx }): JSX.Element {
 
 function Flow({ pic, x, label }: { pic: Extract<Pic, { kind: "flow" }>; x: Ctx; label: string | null }): JSX.Element {
   const n = Math.max(1, pic.boxes.length);
-  const gap = n > 3 ? 48 : 60;
+  // Four boxes give up some of the arrows' room, so a word of nine letters stands clear of its box.
+  const gap = n > 3 ? 26 : 60;
   const bw = (W - gap * (n - 1)) / n;
   const boxes = pic.boxes.map((b) => wordsOf(b, x));
   const arrows = pic.arrows.map((a) => wordsOf(a, x));
@@ -113,11 +114,15 @@ export function barPercents(values: readonly number[]): number[] {
 }
 
 function Bar({ pic, x, label }: { pic: Extract<Pic, { kind: "bar" }>; x: Ctx; label: string | null }): JSX.Element {
-  const parts = pic.parts.map((p) => ({ label: wordsOf(p.label, x), value: Math.max(0, numOf(p.value, x)), tone: TONE[p.tone ?? "plain"] }));
+  const parts = pic.parts.map((p) => ({ label: wordsOf(p.label, x), value: Math.max(0, numOf(p.value, x)), tone: TONE[p.tone ?? "plain"], extra: p.extra === true }));
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;
-  const shares = barPercents(parts.map((p) => p.value));
+  // The whole is the parts that make it up; an extra (kit.ts BarPic) is drawn past it and said as what it adds.
+  const whole = parts.filter((p) => !p.extra);
+  const sum = whole.reduce((s, p) => s + p.value, 0) || 1;
+  const shares = barPercents(whole.map((p) => p.value));
+  const share = parts.map((p) => (p.extra ? `+${Math.round((p.value / sum) * 100)}%` : `${shares[whole.indexOf(p)]}%`));
   let left = 0;
-  const said = parts.map((p, i) => `${p.label} ${shares[i]}%`).join(", ");
+  const said = parts.map((p, i) => `${p.label} ${share[i]}`).join(", ");
   return (
     <>
       <svg viewBox={`0 0 ${W} 22`} role="img" aria-label={label ? `${label}: ${said}` : said}>
@@ -132,7 +137,7 @@ function Bar({ pic, x, label }: { pic: Extract<Pic, { kind: "bar" }>; x: Ctx; la
         {parts.map((p, i) => (
           <li key={i}>
             <i class={`swatch ${p.tone}`} aria-hidden="true" />
-            {p.label} <span class="num">{shares[i]}%</span>
+            {p.label} <span class="num">{share[i]}</span>
           </li>
         ))}
       </ul>

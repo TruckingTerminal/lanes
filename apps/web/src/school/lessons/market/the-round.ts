@@ -28,7 +28,7 @@ export const THE_ROUND = lesson({
             { label: "Price", value: (x) => x.cfg.board.scoreWeights.price, tone: "accent" },
             { label: "Record", value: (x) => x.cfg.board.scoreWeights.reputation, tone: "good" },
             { label: "Empty", value: (x) => x.cfg.board.scoreWeights.deadhead, tone: "plain" },
-            { label: "Home", value: (x) => x.cfg.homeBase.preference, tone: "plain" },
+            { label: "Home", value: (x) => x.cfg.homeBase.preference, tone: "plain", extra: true },
           ],
           "The score, and the home edge on top",
         ),
