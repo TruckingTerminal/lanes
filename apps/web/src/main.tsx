@@ -9,6 +9,7 @@ import { installHelpTips } from "./helptip.js";
 import { escBack, escTop, installBack } from "./ui/Back.js";
 import { noteOnTop } from "./ui/HelpDoor.js";
 import { installSchoolAddress } from "./school/run.js";
+import { watchedNow } from "./school/watch.js";
 import { hearEvent, setRadioPlayer } from "./radio.js";
 import { render } from "preact";
 import { companyAccount, condition, crewed, marketMood, onTimeBy, rentCreditOn, resting, staffById, type Company, type GameEvent, type World } from "@lanes/engine";
@@ -344,7 +345,7 @@ async function boot(): Promise<void> {
   installTheme();
   loadTheme();
   initSound(); // the sounds (sound.ts): a context on the first tap or key, silent off the game screen and while hidden
-  soundScene(() => ({ inGame: S.screen.kind === "game" && Boolean(S.game?.player), fast: S.game?.kind === "test" && S.speed >= SPEEDS.length - 2, returning: Boolean(S.returnCard) }));
+  soundScene(() => ({ inGame: S.screen.kind === "game" && Boolean(S.game?.player), fast: S.game?.kind === "test" && S.speed >= SPEEDS.length - 2, returning: Boolean(S.returnCard), watching: Boolean(watchedNow()) }));
   initMotion(); // the Motion setting (the menu system §2.6): <html data-motion>, from the system until the player chooses
   // The menu system §2.4: a cost leaving the player's cash, as it happens, shows in the chip under the cash.
   // Batch M2 (QA: "−1,953 FD · 8 costs" beside the toast's "1,533 FD yours" read as a second loss): a delivery's own
@@ -757,6 +758,8 @@ function wireKeys(): void {
     if (ev.key === "Tab") tabbed = true;
     if (keyOwnedByField(ev.target, ev.key, Boolean(S.game?.player) && !tabbed)) return;
     const g = S.game;
+    // While a video lesson is open its keys are the player's own (Space plays it): none reaches the clock, the map or the tabs.
+    if (watchedNow()) return;
     // A screen's note from Julia (ui/HelpDoor.tsx) closes first while it is the newest thing open: nothing with a way back
     // opened since, and no confirm, explain card or menu over it. Its Close hands focus back to its "?".
     if (ev.key === "Escape" && !ev.defaultPrevented && noteOnTop() && !S.confirm && !S.explain && !document.querySelector("details.menudd[open]") && escTop()) {

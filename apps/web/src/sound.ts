@@ -64,11 +64,15 @@ export function setSoundLevel(l: SoundLevel): void {
   play("pay", { size: 2, sample: true });
 }
 
-/** What the page is doing, read at each cue: on the game screen, at a fast test speed, the return card up. */
+/**
+ * What the page is doing, read at each cue: on the game screen, at a fast test speed, the return card up, a video lesson
+ * open (its own sound is then the only one).
+ */
 export interface SoundScene {
   inGame: boolean;
   fast: boolean;
   returning: boolean;
+  watching?: boolean;
 }
 let scene: () => SoundScene = () => ({ inGame: false, fast: false, returning: false });
 export function soundScene(fn: () => SoundScene): void {
@@ -107,6 +111,7 @@ export function play(cue: Cue, o: PlayOptions = {}): boolean {
   if (typeof document !== "undefined" && document.hidden) return false;
   const sc = scene();
   if (!sc.inGame && !o.sample) return false;
+  if (sc.watching && !o.sample) return false;
   const t = now();
   if (!o.returning && !o.sample && (sc.returning || t < hushUntil)) return false;
   if (sc.fast && !FAST_CUES.has(cue)) return false;

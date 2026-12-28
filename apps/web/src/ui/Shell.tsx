@@ -15,6 +15,7 @@ import { TopBar } from "./TopBar.js";
 import { feeBandState } from "./FeeNotice.js";
 import { help } from "../helplines.js";
 import { LessonLayer } from "../school/LessonCard.js";
+import { WatchSheet } from "../school/WatchSheet.js";
 import { PRESS_MS } from "../helptip.js";
 
 /**
@@ -25,11 +26,13 @@ import { PRESS_MS } from "../helptip.js";
 export function GameScreen(): JSX.Element {
   useData();
   const phone = usePhone();
-  // A lesson under way (school/LessonCard.tsx) stands over either layout.
+  // A lesson under way (school/LessonCard.tsx) and a video lesson (school/WatchSheet.tsx) stand over either layout, so a
+  // phone turned on its side keeps its video.
   return (
     <>
       {phone ? <PhoneLayout /> : <SplitLayout top={<TopBar />} map={<MapView />} rack={<SideRack />} ticker={<Ticker />} toast={<Toast />} />}
       <LessonLayer />
+      <WatchSheet />
     </>
   );
 }

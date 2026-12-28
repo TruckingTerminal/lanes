@@ -1,6 +1,6 @@
 import type { HelpEntry } from "../helplines.js";
 
-/** Julia's help lines for the school (school/School.tsx, school/LessonCard.tsx, school/Door.tsx) and its doors. */
+/** Julia's help lines for the school (school/School.tsx, school/WatchSheet.tsx, school/LessonCard.tsx, school/Door.tsx) and its doors. */
 export const HELP_SCHOOL = {
   // --- The doors (ui/TopBar.tsx Menu, ui/More.tsx, school/Door.tsx) --------------------------------------------------
   "menu.school": "Opens the School: my lessons on every part of the game, starting with what a load is. Take any lesson, in any order.",
@@ -11,6 +11,7 @@ export const HELP_SCHOOL = {
   "school.lesson": (t: string) => `Starts "${t}". I open the screens and point, and you press. Leave whenever you like.`,
   "school.resume": (t: string) => `Picks "${t}" up at the step where you left it. The game is where you left it, too.`,
   "school.again": (t: string) => `Starts "${t}" over from the top. It keeps its check mark, and it goes faster the second time.`,
+  "school.watch": (t: string) => `Opens my video lesson "${t}". Press play when you're ready, and close it whenever you like.`,
 
   // --- The lesson card (school/LessonCard.tsx) ------------------------------------------------------------------------
   "school.prev": "Goes back one step in this lesson. Only my card goes back. The game stays the way it is.",
