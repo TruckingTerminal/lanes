@@ -109,7 +109,7 @@ export default (cfg: EconomyConfig) => {
       p(`Real dispatchers beat the backhaul problem with triangles: instead of out and back on one lane, they chain three loads around a loop, each into a market that ships to the next. Into the consumer market, out to a busy neighbour, back toward home. The same idea works in LANES: before booking a load into a quiet market, look at what leaves the markets around it.`),
       inLanes({ screen: "Loads tab", control: "a load's sheet" }, [
         list([`<b>Empty miles</b> from your truck to the pickup`, `The destination's <b>reload odds</b>, and the empty run after it that break-even counts`, `<b>Break-even</b>, with both empty runs in it`]),
-        p(`More › Rates and the map's lens show which markets are tight and which are swamped, by trailer.`),
+        p(`More › Rates and the map's Markets view show which markets are tight and which are swamped, by trailer.`),
       ]),
       h2("What it means for your decisions"),
       list([

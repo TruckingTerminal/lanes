@@ -38,7 +38,7 @@ export const SALE = {
   /** `live`: the token trades, so selling waits for the filing alone. */
   untilThen: (n: number, live: boolean) => `Until then your trucks haul as usual. ${live ? `Only selling FD, and running more than ${n} trucks, wait for it.` : `Only running more than ${n} trucks waits for it now; selling FD opens with the token, and needs it then.`}`,
   fileWithDue: "Filing pays the week that's due as well, so the company is running again the moment it's filed.",
-  /** `cap`: the trucks the company's yard, stake and size allow once the limit is lifted (the engine's truckCap). */
+  /** `cap`: the trucks the company may run once the limit is lifted, the truck limit's own line's figure (saleview.ts filing). */
   changeTrucks: (n: number, cap: number) => `Filing lifts the ${n}-truck limit. As the company stands, it may then run up to ${cap}.`,
   changeHeld: (fd: string) => `The ${fd} FD of allowance your miles have earned so far counts from that day.`,
   changeAllowance: "From then on, the loads you deliver add to what you may sell at the normal fee.",

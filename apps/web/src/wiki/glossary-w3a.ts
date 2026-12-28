@@ -26,6 +26,6 @@ export function glossaryW3a(cfg: EconomyConfig): Term[] {
     { id: "dock-priority", word: "Dock priority", def: `A standing perk from tier ${k.dockTier}: at that market's docks your trucks' loading and unloading take up to ${k.dockMinutes} minutes less.`, article: "standing", heading: "what-the-tiers-open" },
     { id: "first-call", word: "First call", def: `A standing perk from tier ${k.firstCallTier}: a market's shippers hold one of their new loads for you alone until the next clearing, before it goes to the board. Passing costs nothing.`, article: "standing", heading: "first-call" },
     { id: "dedicated-lane", word: "Dedicated lane", def: `A standing perk at tier ${k.dedicatedTier}: your busiest lane out of a market as a contract, ${k.dedicated.loadsPerWeek} loads a week for ${days(k.dedicated.termDays)}, with a performance stake.`, article: "standing", heading: "what-the-tiers-open" },
-    { id: "market-lens", word: "Market lens", def: "The map's market view: each city glows by how well a day's work out of it pays (Hot, Fair or Slow), with your truck's three best picks numbered. On while Rates is open, or pinned from the map.", article: "reading-the-market", heading: "the-lens" },
+    { id: "market-lens", word: "Markets view", def: "The map's market view: each city glows by how well a day's work out of it pays (Hot, Fair or Slow), with your truck's three best picks numbered. On while Rates is open, or pinned from the map.", article: "reading-the-market", heading: "the-lens" },
   ];
 }

@@ -36,7 +36,7 @@ export default (cfg: EconomyConfig) => {
     id: "reading-the-market",
     section: "market",
     title: "Reading the market",
-    summary: "Where to see the whole market at once (the Rates screen and the map's lens, a city's card, and the monthly economy report), what each figure means and how to use it.",
+    summary: "Where to see the whole market at once (the Rates screen and the map's Markets view, a city's card, and the monthly economy report), what each figure means and how to use it.",
     level: "game",
     body: [
       p(`The load board shows you loads. To decide where your trucks should be, you need the market: which cities are busy, which are crowded, which are heating up and which are cooling off. LANES puts that in four places, each a different distance from the road.`),
@@ -70,9 +70,9 @@ export default (cfg: EconomyConfig) => {
         ],
       ),
       p(`Under it, "Best-paying lanes on the board": the ${num(BEST_LANES)} lanes with the highest average Book now right now. Pressing a market's name picks it on the map.`),
-      h2("The lens"),
-      p(`While Rates is open, the map turns into a market map, the ${term("market-lens", "market lens")}: each city glows warm when it's Hot, gold when it's Fair, cool when it's Slow, and the three picks for your truck carry the numbers 1, 2 and 3. You can turn the lens off on Rates, or pin it on from the map's own button to keep it while you work elsewhere.`),
-      julia(`I keep the lens on while I plan. One glance and the map tells me where the freight is and where everyone's parked.`),
+      h2("The Markets view", "the-lens"),
+      p(`While Rates is open, the map turns into a market map, the ${term("market-lens", "Markets view")}: each city glows warm when it's Hot, gold when it's Fair, cool when it's Slow, and the three picks for your truck carry the numbers 1, 2 and 3. You can turn the view off on Rates, or pin it on from the map's own Markets button to keep it while you work elsewhere.`),
+      julia(`I keep the Markets view on while I plan. One glance and the map tells me where the freight is and where everyone's parked.`),
       h2("A city's card"),
       p(`Tap a city on the map. Its card leads with its band and what a day's work out of it pays for your trailer, then the best loads out of it for the truck in view, who's based there, your stamp, and its year (${link("seasons", "Seasons")}). Under "The market in figures":`),
       list([

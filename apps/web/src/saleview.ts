@@ -29,11 +29,11 @@ import {
   quoteSale,
   sellableFd,
   tokenLive,
-  truckCap,
   type Company,
   type World,
 } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
+import { fleetCaps } from "./figures.js";
 
 /**
  * Selling FD under the fees and the allowance (token.fees, token.exchange.allowance): every engine call of the FD sale
@@ -72,7 +72,7 @@ export interface Filing {
   heldFd: number;
   /** The trucks the company may run until it files. */
   truckLimit: number;
-  /** The trucks its yard, stake and size allow once the filing lifts that limit (the engine's truckCap). */
+  /** The trucks it may run once the filing lifts that limit: the least of its yard, stake, managers and size (figures.ts fleetCaps). */
   truckCap: number;
   /** The token trades: filing opens selling. Before its launch nothing sells yet. */
   live: boolean;
@@ -90,7 +90,7 @@ export function filing(w: World, c: Company): Filing | null {
   if (!feesOn(w) || !feeFree(w, c) || feeState(w, c) === "liquidated") return null;
   const k = w.cfg.token.fees;
   const a = feeFiler(w, c) === c ? feeAuthority(w, c) : null;
-  const base = { endedDay: null, endsAtLaunch: k.launchEndsBetaPaid === true && w.token.launchDay === null, interestPctMonth: k.interestPctMonth, monthDays: k.monthDays, heldFd: allowanceHeldFd(w, c), truckLimit: k.includedTrucks, truckCap: truckCap(w, c, false), live: tokenLive(w), cashFd: w.ledger.balance(companyAccount(c.id)), walletUsd: c.usd.wallet, priceUsd: feePriceUsd(w) };
+  const base = { endedDay: null, endsAtLaunch: k.launchEndsBetaPaid === true && w.token.launchDay === null, interestPctMonth: k.interestPctMonth, monthDays: k.monthDays, heldFd: allowanceHeldFd(w, c), truckLimit: k.includedTrucks, truckCap: fleetCaps(w, c).cap, live: tokenLive(w), cashFd: w.ledger.balance(companyAccount(c.id)), walletUsd: c.usd.wallet, priceUsd: feePriceUsd(w) };
   if (!a) return { ...base, carrierFiles: true, usd: 0, fd: 0, principalUsd: 0, interestUsd: 0, sinceDay: 0, dueUsd: 0 };
   const usd = feeFileUsd(w, c);
   const limit = feeTruckLimit(w, c);

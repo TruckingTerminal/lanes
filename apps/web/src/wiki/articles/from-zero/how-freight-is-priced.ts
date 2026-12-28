@@ -119,7 +119,7 @@ export default (cfg: EconomyConfig) => {
         : `LANES bills no extras. Tolls and climbing fuel are in the rate from the start.`),
       inLanes({ screen: "Loads tab", control: "a load's sheet" }, [
         list([`<b>Pay</b> and its rate per mile`, `<b>Book now</b>, and the ceiling as the most a bid can ask`, `<b>Break-even</b>: what the load costs your truck, per mile`, `The destination's reload odds`]),
-        p(`More › Rates shows each market's rates by trailer, and the map's lens colours the country by them.`),
+        p(`More › Rates shows each market's rates by trailer, and the map's Markets view colours the country by them.`),
       ]),
       h2("What it means for your decisions"),
       list([

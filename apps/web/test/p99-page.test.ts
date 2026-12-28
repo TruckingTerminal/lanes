@@ -2,7 +2,7 @@ import "./seed.js";
 import { readFileSync } from "node:fs";
 import { h } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
-import type { EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { addTruck, feeState, feeTruckLimit, feeTruckRefusal, payFee, truckCap } from "@lanes/engine";
 import { BOARD, CAPS } from "../src/copy.js";
 import { fleetCaps } from "../src/figures.js";
@@ -19,7 +19,7 @@ import { byKey } from "./helpguard.js";
 import { all, draw, settle, withMiniDom, type MiniEl } from "./minidom.js";
 
 /**
- * Page batch P99: the Sort box shows its longest option whole, the truck limit's line gives the limit an unfiled company
+ * Page batches P99 and P100: the Sort box shows its longest option whole, the truck limit's line gives the limit an unfiled company
  * runs under and what filing lifts it to, the School's pictures (a flow's words inside their boxes, the bid score by the
  * config's weights with the home edge on top), and the lesson on Rates in the map button's own word.
  */
@@ -42,13 +42,14 @@ const capsLine = (): Promise<{ text: string; warn: boolean }> =>
   });
 
 describe("the Sort box on Loads", () => {
-  it("takes the width of its longest option, on every screen but the narrowest, and keeps the options' names", () => {
+  it("takes the width of its longest option on every screen, and keeps the options' names", () => {
     const page = src("page.html");
     expect(page).toContain(".boardctl .sortpick { flex: none; }");
     // No width of its own: a closed select is then as wide as its longest option.
     const widths = [...page.matchAll(/\.boardctl \.sortpick select \{([^}]*)\}/g)].map((m) => m[1]!.trim());
-    expect(widths).toEqual(["flex: none; width: auto;", "width: 5.4em;"]);
-    expect(page).toContain("@media (max-width: 340px) { .boardctl .sortpick select { width: 5.4em; } }");
+    expect(widths).toEqual(["flex: none; width: auto;"]);
+    // Where a screen is too narrow for it beside the city, the clock and the filter, the row wraps.
+    expect(page).toMatch(/\.boardctl \{ flex-wrap: wrap;/);
     expect(BOARD.sorts).toEqual({ nearest: "Nearest", pay: "Best pay", hot: "Hot markets" });
   });
 });
@@ -120,26 +121,53 @@ const pictures = (): [string, Pic][] =>
   COURSES.flatMap((c) => c.lessons.flatMap((l) => l.steps.flatMap((s, i) => ("picture" in s && s.picture ? [[`${c.id}/${l.id} step ${i + 1}`, s.picture] as [string, Pic]] : []))));
 
 describe("the School's pictures", () => {
-  it("a flow of four boxes has room in each for its word, and draws all of it inside the picture", async () => {
-    const four = pictures().filter(([, p]) => p.kind === "flow" && p.boxes.length > 3);
-    expect(four.map(([at]) => at)).toContain("backlot/heat step 4");
-    for (const [at, pic] of four)
-      await withMiniDom((root) => {
-        draw(root, h(Picture, { pic, x: ctx(GAME_CONFIG) }));
-        const rects = all(root).filter((e) => e.localName === "rect");
-        const words = all(root).filter((e) => cls(e).includes("boxword"));
-        expect(words.length, at).toBe(rects.length);
-        words.forEach((t, i) => {
-          const x = Number(rects[i]!.getAttribute("x"));
-          const width = Number(rects[i]!.getAttribute("width"));
-          // The widest the page's font draws these words: 6.6 of the picture's units a letter ("Convicted", 59.2).
-          const w = t.textContent.length * 6.6;
-          expect(width - w, `${at}: ${t.textContent}`).toBeGreaterThanOrEqual(8);
-          expect(Number(t.getAttribute("x")), at).toBeCloseTo(x + width / 2, 6);
-          expect(x + width, at).toBeLessThanOrEqual(360);
+  // What the page's font draws a letter at (Inter 600, 12 of the picture's units), measured on the page.
+  const LETTERS: Record<string, number> = { " ": 3, "?": 6.5, ",": 3.8, a: 6.9, b: 7.5, c: 7, d: 7.5, e: 7.1, f: 4.7, g: 7.5, h: 7.3, i: 3.1, j: 3.1, k: 6.8, l: 3.1, m: 10.8, n: 7.3, o: 7.3, p: 7.5, q: 7.5, r: 4.8, s: 6.6, t: 4.2, u: 7.3, v: 7, w: 10.1, x: 6.8, y: 7.1, z: 6.8, A: 8.7, B: 7.9, C: 8.8, D: 8.7, E: 7.3, F: 7.1, G: 9, H: 8.9, I: 3.3, J: 7, K: 8.4, L: 6.8, M: 11.1, N: 9.1, O: 9.2, P: 7.7, Q: 9.3, R: 7.8, S: 7.8, T: 7.9, U: 8.8, V: 8.7, W: 12.2, X: 8.6, Y: 8.6, Z: 7.8 };
+  const drawn = (s: string): number =>
+    [...s].reduce((n, ch) => {
+      if (LETTERS[ch] === undefined) throw new Error(`no width for "${ch}" in "${s}"`);
+      return n + LETTERS[ch];
+    }, 0);
+
+  for (const [name, cfg] of [...BOTH, ["a world without managers", applyLevers(GAME_CONFIG, { "labor.managers.enabled": false })] as [string, EconomyConfig]])
+    it(`every flow has room in each box for its word, clear of its edges, and in the picture for its arrows, in ${name}`, async () => {
+      const flows = pictures().filter(([, p]) => p.kind === "flow");
+      const at = flows.map(([k]) => k);
+      for (const k of ["backlot/heat step 4", "growing/your-brokerage step 1", "basics/the-reload step 1", "growing/leases step 1"]) expect(at).toContain(k);
+      for (const [at, pic] of flows)
+        await withMiniDom((root) => {
+          if (pic.kind !== "flow") return;
+          draw(root, h(Picture, { pic, x: ctx(cfg) }));
+          const num = (e: MiniEl, k: string): number => Number(e.getAttribute(k));
+          const rects = all(root).filter((e) => e.localName === "rect");
+          const words = all(root).filter((e) => cls(e).includes("boxword"));
+          expect(words.length, at).toBe(pic.boxes.length);
+          expect(rects.length, at).toBe(words.length);
+          words.forEach((t, i) => {
+            const [x, width] = [num(rects[i]!, "x"), num(rects[i]!, "width")];
+            expect((width - drawn(t.textContent)) / 2, `${at}: ${t.textContent}`).toBeGreaterThanOrEqual(4.5);
+            expect(num(t, "x"), at).toBeCloseTo(x + width / 2, 6);
+            expect(x, at).toBeGreaterThanOrEqual(0);
+            expect(x + width, at).toBeLessThanOrEqual(360);
+          });
+          // Each arrow runs from its box to the next, with a line before its head.
+          const lines = all(root).filter((e) => e.localName === "line");
+          expect(lines.length, at).toBe(words.length - 1);
+          lines.forEach((l, i) => {
+            expect(num(l, "x1"), at).toBeGreaterThan(num(rects[i]!, "x") + num(rects[i]!, "width"));
+            expect(num(l, "x2") - num(l, "x1"), at).toBeGreaterThanOrEqual(8);
+            expect(num(l, "x2") + 6, at).toBeLessThan(num(rects[i + 1]!, "x"));
+          });
+          // The arrows' words, six units a letter (the page's figure font is of one width), clear of each other and the edges.
+          let end = 0;
+          for (const t of all(root).filter((e) => cls(e).includes("arrowword"))) {
+            const half = (t.textContent.length * 6) / 2;
+            expect(num(t, "x") - half, `${at}: ${t.textContent}`).toBeGreaterThanOrEqual(end);
+            end = num(t, "x") + half + 4;
+          }
+          expect(end - 4, at).toBeLessThanOrEqual(360);
         });
-      });
-  });
+    });
 
   for (const [name, cfg] of BOTH)
     it(`the score a bid gets reads the config's weights, the home edge on top of them, in ${name}`, async () => {

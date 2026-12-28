@@ -506,6 +506,7 @@ function build(): PlaceRow[] {
     { key: "hub.pick", open: go.hub("home") },
     { key: "hub.startHere", open: go.hub("card") },
     { key: "field.name", open: go.hub("name") },
+    { key: "hub.start", open: go.hub("name") },
   ];
 }
 

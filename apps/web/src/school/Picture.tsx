@@ -1,8 +1,9 @@
-import type { JSX } from "preact";
+import { Fragment, type JSX } from "preact";
+import { pct } from "../format.js";
 import type { Ctx, Picture as Pic, Tone, Words } from "./kit.js";
 
 /**
- * A lesson's picture (kit.ts flow, timeline, bar, worked), drawn as inline SVG or a small table in the game's palette:
+ * A lesson's picture (kit.ts flow, timeline, bar, bars, worked), drawn as inline SVG or a small table in the game's palette:
  * the shapes take their colours from the theme's variables through page.html's `.schoolpic` rules, so a theme change
  * repaints them. Its words are the lesson's, worked out from the context.
  */
@@ -16,24 +17,42 @@ export function Picture({ pic, x }: { pic: Pic; x: Ctx }): JSX.Element {
   const caption = pic.caption ? wordsOf(pic.caption, x) : null;
   return (
     <figure class={`schoolpic pic-${pic.kind}`}>
-      {pic.kind === "flow" ? <Flow pic={pic} x={x} label={caption} /> : pic.kind === "timeline" ? <Timeline pic={pic} x={x} label={caption} /> : pic.kind === "bar" ? <Bar pic={pic} x={x} label={caption} /> : <Worked pic={pic} x={x} />}
+      {pic.kind === "flow" ? <Flow pic={pic} x={x} label={caption} /> : pic.kind === "timeline" ? <Timeline pic={pic} x={x} label={caption} /> : pic.kind === "bar" ? <Bar pic={pic} x={x} label={caption} /> : pic.kind === "bars" ? <Bars pic={pic} x={x} label={caption} /> : <Worked pic={pic} x={x} />}
       {caption ? <figcaption class="label">{caption}</figcaption> : null}
     </figure>
   );
 }
 
+/**
+ * The most room a box's word takes in the picture's units (page.html .boxword, 12 px semibold): each letter by its kind,
+ * a little over what the page's fonts draw it at.
+ */
+const letterW = (ch: string): number => (/[mwMW]/.test(ch) ? 12.2 : /[A-Z]/.test(ch) ? 9.3 : /[ ijl.,'’]/.test(ch) ? 3.8 : /[frt]/.test(ch) ? 5 : 7.9);
+const wordW = (s: string): number => [...s].reduce((n, ch) => n + letterW(ch), 0);
+/** The room a box keeps clear on each side of its word. */
+const CLEAR = 6;
+
+/** The boxes' widths and the one gap between each pair: all alike, but a box whose word needs more takes it from the gaps. */
+function flowBoxes(words: readonly string[]): { widths: number[]; gap: number } {
+  const n = Math.max(1, words.length);
+  // Four boxes give up some of the arrows' room to start with.
+  const even = (W - (n > 3 ? 26 : 60) * (n - 1)) / n;
+  const widths = words.map((s) => Math.max(even, wordW(s) + 2 * CLEAR));
+  return { widths, gap: n > 1 ? (W - widths.reduce((a, b) => a + b, 0)) / (n - 1) : 0 };
+}
+
 function Flow({ pic, x, label }: { pic: Extract<Pic, { kind: "flow" }>; x: Ctx; label: string | null }): JSX.Element {
-  const n = Math.max(1, pic.boxes.length);
-  // Four boxes give up some of the arrows' room, so a word of nine letters stands clear of its box.
-  const gap = n > 3 ? 26 : 60;
-  const bw = (W - gap * (n - 1)) / n;
+  const n = pic.boxes.length;
   const boxes = pic.boxes.map((b) => wordsOf(b, x));
   const arrows = pic.arrows.map((a) => wordsOf(a, x));
+  const { widths, gap } = flowBoxes(boxes);
+  const left = widths.map((_, i) => widths.slice(0, i).reduce((a, b) => a + b, 0) + i * gap);
   const said = boxes.map((b, i) => (i < arrows.length && arrows[i] ? `${b}, ${arrows[i]},` : b)).join(" ");
   return (
     <svg viewBox={`0 0 ${W} 64`} role="img" aria-label={label ? `${label}: ${said}` : said}>
       {boxes.map((b, i) => {
-        const x0 = i * (bw + gap);
+        const x0 = left[i]!;
+        const bw = widths[i]!;
         return (
           <g key={`b${i}`}>
             <rect class={i === 0 || i === n - 1 ? "box" : "box mid"} x={x0 + 1} y={18} width={bw - 2} height={30} rx={3} />
@@ -44,7 +63,7 @@ function Flow({ pic, x, label }: { pic: Extract<Pic, { kind: "flow" }>; x: Ctx; 
         );
       })}
       {arrows.slice(0, n - 1).map((a, i) => {
-        const x0 = (i + 1) * bw + i * gap + 4;
+        const x0 = left[i]! + widths[i]! + 4;
         const x1 = x0 + gap - 8;
         return (
           <g key={`a${i}`}>
@@ -142,6 +161,29 @@ function Bar({ pic, x, label }: { pic: Extract<Pic, { kind: "bar" }>; x: Ctx; la
         ))}
       </ul>
     </>
+  );
+}
+
+/** Each figure on its own bar, its track the whole (1), with its own percent beside it. */
+function Bars({ pic, x, label }: { pic: Extract<Pic, { kind: "bars" }>; x: Ctx; label: string | null }): JSX.Element {
+  const rows = pic.rows.map((r) => {
+    const value = Math.min(1, Math.max(0, numOf(r.value, x)));
+    return { label: wordsOf(r.label, x), value, said: pct(value), tone: TONE[r.tone ?? "plain"] };
+  });
+  const said = rows.map((r) => `${r.label} ${r.said}`).join(", ");
+  return (
+    <div class="barrows" role="img" aria-label={label ? `${label}: ${said}` : said}>
+      {rows.map((r, i) => (
+        <Fragment key={i}>
+          <span>{r.label}</span>
+          <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track" x={0} y={0} width={100} height={10} />
+            <rect class={`part ${r.tone}`} x={0} y={0} width={r.value * 100} height={10} />
+          </svg>
+          <span class="num">{r.said}</span>
+        </Fragment>
+      ))}
+    </div>
   );
 }
 

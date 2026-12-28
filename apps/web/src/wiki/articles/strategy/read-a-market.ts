@@ -119,7 +119,7 @@ export default (cfg: EconomyConfig) => {
 
       inLanes({ screen: "Rates", control: "Where the money is, On the move, Every market" }, [
         p(`<b>Rates</b> reads every market for your truck's trailer from where it is free. <b>Where the money is</b> ranks cities by about how much a day a truck makes there, with the rate, the loads a truck and the loads posted. <b>On the move</b> lists the cities <b>Heating up</b> and <b>Cooling</b>: loads a truck last round against the week before. <b>Every market</b> lists them all.`),
-        p(`On the map, the market lens colours each city the same way, and a city's card shows its figures and <b>The year</b>, its season month by month.`),
+        p(`On the map, the Markets view colours each city the same way, and a city's card shows its figures and <b>The year</b>, its season month by month.`),
       ]),
       h3("A worked reading", "a-worked-reading"),
       p(`Two cities a similar drive away. One reads ${num(cfg.bookNow.openAtRatio[2]![0], 1)} loads a truck and is Cooling; the other reads ${num(cfg.bookNow.openAtRatio[1]![0], 1)} and is Heating up. The first is better today: its rates run higher, and its Book now opens at ${pct(cfg.bookNow.openAtRatio[2]![1])} of a higher reference, against ${pct(cfg.bookNow.openAtRatio[1]![1])} in the second. But trucks are arriving there, and the second is getting tighter. If your truck arrives tomorrow, the gap may well have closed by then. Neither figure decides alone; the direction and your arrival time do.`),

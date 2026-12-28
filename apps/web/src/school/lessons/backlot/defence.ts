@@ -1,4 +1,4 @@
-import { ask, bar, fig, lesson, right, say, wrong } from "../../kit.js";
+import { ask, bars, fig, lesson, right, say, wrong } from "../../kit.js";
 
 /** 10.7: making trucks hard marks: fittings, a manager, the yard, where trucks sleep. A future season: say and check only. */
 export const DEFENCE = lesson({
@@ -16,7 +16,7 @@ export const DEFENCE = lesson({
       const k = x.cfg.robbery.lot.cuts;
       return `Three fittings, one of each a truck, bought once: a tracker (${fig.fd(s.tracker.fd)} FD, takes off ${fig.pct(k.tracker)}), locks (${fig.fd(s.locks.fd)} FD, ${fig.pct(k.locks)}), a camera (${fig.fd(s.camera.fd)} FD, ${fig.pct(k.camera)}). The odds are tuned before the season ships.`;
     }, {
-      picture: bar(
+      picture: bars(
         [
           { label: "Tracker", value: (x) => x.cfg.robbery.lot.cuts.tracker, tone: "accent" },
           { label: "Locks", value: (x) => x.cfg.robbery.lot.cuts.locks, tone: "good" },

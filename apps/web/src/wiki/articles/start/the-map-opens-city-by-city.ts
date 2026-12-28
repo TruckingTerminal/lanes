@@ -161,8 +161,8 @@ export default (cfg: EconomyConfig) => {
       ]),
 
       h2("Where you see it"),
-      inLanes({ screen: "Map", control: "a city, and the market lens" }, [
-        p(`With the ${term("market-lens", "market lens")} on, a closed city is a small grey dot with no glow, and the lens's key reads ${ui(CLOSED.shut)}. Tap the city and its pane says ${ui(CLOSED.shut)} where an open city shows how its market reads, then a line saying it isn't open yet and naming the open cities nearest it by road.`),
+      inLanes({ screen: "Map", control: "a city, and the Markets view" }, [
+        p(`With the ${term("market-lens", "Markets view")} on, a closed city is a small grey dot with no glow, and the view's key reads ${ui(CLOSED.shut)}. Tap the city and its pane says ${ui(CLOSED.shut)} where an open city shows how its market reads, then a line saying it isn't open yet and naming the open cities nearest it by road.`),
       ]),
       // The sheet's title as the page sets it (logic.tsx sheetLine, which types it; no copy constant holds it).
       inLanes({ screen: "Choose your home hub", control: `${FIRST_ENTRY.allHubs}, a city's card` }, [

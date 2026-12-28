@@ -8,6 +8,14 @@ export const PAYDAY = {
   cashOut: (fd: string) => `${fd} FD from your account`,
   cashLands: (fd: string, when: string) => `${fd} FD lands ${when}`,
   held: (fd: string) => `${fd} held toward your truck`,
+  /**
+   * Under the cash line, where the profit isn't the cash and the hold together: `loss`, the signed figure of a load that lost
+   * money (null: a profit); `less`, each term in its words (heldTerm, minimumTerm, a fee's).
+   */
+  cashFrom: (loss: string | null, pay: string | null, less: readonly string[]) =>
+    `That's the ${loss ? `loss, ${loss}` : "profit"}${pay ? `, plus your pay ${pay}` : ""}${less.length ? `, less ${less.length > 1 ? `${less.slice(0, -1).join(", ")} and ${less[less.length - 1]}` : less[0]}` : ""}.`,
+  heldTerm: (fd: string) => `${fd} held`,
+  minimumTerm: (fd: string) => `${fd} toward this week's lease minimum`,
   lossCause: (what: string, fd: string) => `Lost on this one. Biggest cost: ${what}, −${fd}.`,
   lateBy: (h: number) => `${h} h late`,
   howItAdds: "How it adds up",

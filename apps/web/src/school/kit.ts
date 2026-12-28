@@ -112,6 +112,15 @@ export interface BarPic {
   parts: readonly { label: Words; value: number | ((x: Ctx) => number); tone?: Tone; extra?: true }[];
   caption?: Words;
 }
+/**
+ * Figures side by side, each a share of its own (0 to 1): the odds with each fitting, say. Each has a bar of its own on a
+ * track that is the whole, and is said as it is. For parts that make up one whole, BarPic.
+ */
+export interface BarsPic {
+  kind: "bars";
+  rows: readonly { label: Words; value: number | ((x: Ctx) => number); tone?: Tone }[];
+  caption?: Words;
+}
 /** A worked figure: rows of a label and a value, and a total under a line. */
 export interface WorkedPic {
   kind: "worked";
@@ -119,7 +128,7 @@ export interface WorkedPic {
   total?: { label: Words; value: Words; tone?: Tone };
   caption?: Words;
 }
-export type Picture = FlowPic | TimelinePic | BarPic | WorkedPic;
+export type Picture = FlowPic | TimelinePic | BarPic | BarsPic | WorkedPic;
 
 // --- Openers: a step opens a screen by itself (never by pressing a control) -----------------------------------------
 
@@ -256,6 +265,7 @@ export const wrong = (text: Words, reply: Words): Answer => ({ text, right: fals
 export const flow = (boxes: readonly Words[], arrows: readonly Words[], caption?: Words): FlowPic => ({ kind: "flow", boxes, arrows, ...(caption ? { caption } : {}) });
 export const timeline = (marks: TimelinePic["marks"], caption?: Words): TimelinePic => ({ kind: "timeline", marks, ...(caption ? { caption } : {}) });
 export const bar = (parts: BarPic["parts"], caption?: Words): BarPic => ({ kind: "bar", parts, ...(caption ? { caption } : {}) });
+export const bars = (rows: BarsPic["rows"], caption?: Words): BarsPic => ({ kind: "bars", rows, ...(caption ? { caption } : {}) });
 export const worked = (rows: WorkedPic["rows"], total?: WorkedPic["total"], caption?: Words): WorkedPic => ({ kind: "worked", rows, ...(total ? { total } : {}), ...(caption ? { caption } : {}) });
 
 /** Figures as the game writes them: `fig.pct(0.03)` "3%", `fig.fd(1234.5)` "1,235", `fig.hour(6)` "06:00". */

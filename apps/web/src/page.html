@@ -1610,6 +1610,7 @@ html[data-motion="full"] .rpfilm { animation: pc-in 220ms var(--ease-out) both; 
 @keyframes pc-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
 .paylane { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
 .paycashline { margin: 2px 0 0; }
+.paycashfrom { margin: 0; }
 .paycashline b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .paycause { margin: 4px 0 0; font-weight: 600; }
 .payday.loss { box-shadow: inset 4px 0 0 var(--accent-danger); }
@@ -1952,8 +1953,6 @@ html[data-motion="full"] .nltickets > .card.nextload { animation: dplan-fade 220
 .boardctl .sortpick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* As wide as its longest option, so the closed box shows any of them whole. */
 .boardctl .sortpick select { flex: none; width: auto; }
-/* The narrowest phones: the sort gives the city its room. */
-@media (max-width: 340px) { .boardctl .sortpick select { width: 5.4em; } }
 .boardctl .roundring .ringhour { font-size: 9px; }
 .nonepays { border-color: var(--accent-warn); }
 .nonepays .nonepaystitle { margin: 0 0 4px; font-size: 17px; }
@@ -3028,6 +3027,10 @@ html[data-motion="full"] .lessoncard .walkbody { animation: fold-in 200ms var(--
 .schoolpic .part.accent, .swatch.accent { fill: var(--accent); background: var(--accent); }
 .barkey { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
 .barkey li { display: flex; align-items: center; gap: 5px; }
+.barrows { display: grid; grid-template-columns: max-content 1fr max-content; align-items: center; gap: 6px 10px; font-size: 12px; }
+.barrows .num { text-align: right; }
+.schoolpic .barrows svg { height: 14px; }
+.schoolpic .track { fill: var(--bg-input); }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .worked { border-collapse: collapse; width: 100%; font-size: 13px; }
 .worked th { text-align: left; font-weight: 500; padding: 3px 12px 3px 0; color: var(--text-secondary); }

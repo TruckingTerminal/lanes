@@ -262,7 +262,7 @@ export function Loads(): JSX.Element {
       <BidsOut />
       {/* The board's head in two rows (under 200 px on a phone): each truck a chip with its picture and when it's free;
           then where the loads are from, how many, the round's clock, sort and filter. The cards say the figure is the profit. */}
-      <BoardHead trucks={trucks} truck={truck} place={busyFree ? busyFree.place : truck.place} n={takeable} aside={viewToggle}>
+      <BoardHead trucks={trucks} truck={truck} place={busyFree ? busyFree.place : truck.place} ahead={truck.loadId !== null ? busyFree : null} n={takeable} aside={viewToggle}>
         <label class="sortpick">
           <span class="small muted">{BOARD.sortLabel}</span>
           <select value={sort} {...help("board.sort")} onChange={(ev) => setSort((ev.currentTarget as HTMLSelectElement).value as BoardSort)}>
@@ -376,8 +376,9 @@ export function Loads(): JSX.Element {
 /**
  * The board's head: each truck as a chip, its picture and when it's free (a truck that can't book says why, and is shut);
  * then the place the loads are read from, how many it has, the round's clock, and the sort and filter given as children.
+ * `ahead`: when and where the truck on a job comes free, for the line that says a booking here is its next load.
  */
-function BoardHead({ trucks, truck, place, n, aside, children }: { trucks: Truck[]; truck: Truck; place: number; n: number; aside: ComponentChildren; children: ComponentChildren }): JSX.Element {
+function BoardHead({ trucks, truck, place, ahead, n, aside, children }: { trucks: Truck[]; truck: Truck; place: number; ahead: { label: string; placeName: string } | null; n: number; aside: ComponentChildren; children: ComponentChildren }): JSX.Element {
   const w = S.game!.w;
   const net = w.net;
   const part = partShort(net, place);
@@ -414,6 +415,7 @@ function BoardHead({ trucks, truck, place, n, aside, children }: { trucks: Truck
         {myTrucks().some((x) => w.manualBids.has(x.id)) ? null : <RoundRing p={roundProgress()} left={nextRoundWait()} hour={nextRoundHour()} size={38} />}
         {children}
       </div>
+      {ahead ? <p class="muted small boardahead">{WINDOWS.boardAhead(truckNo(truck.id), ahead.label, ahead.placeName)}</p> : null}
       <HelpNote id="loads" />
     </div>
   );

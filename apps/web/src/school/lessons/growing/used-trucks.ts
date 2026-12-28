@@ -1,5 +1,5 @@
 import { settlementShare } from "@lanes/engine";
-import { ask, bar, fig, go, lesson, right, say, show, wrong, type Ctx } from "../../kit.js";
+import { ask, bars, fig, go, lesson, right, say, show, wrong, type Ctx } from "../../kit.js";
 
 /** What a sale gives up: the market's fee and, while it's on, the settlement fee, as the Sell confirm says them (confirmspecs.ts sell). */
 const feeShare = (x: Ctx): number => x.cfg.usedMarket.feePct + settlementShare(x.cfg);
@@ -27,7 +27,7 @@ export const USED_TRUCKS = lesson({
       },
       {
         mood: "wave",
-        picture: bar(
+        picture: bars(
           [
             { label: "New", value: 1, tone: "good" },
             { label: (x) => `${fig.n((x.cfg.assets.enabled ? x.cfg.assets.tractor.lifeMi : x.cfg.depreciation.lifetimeMiles) / 2)} mi`, value: (x) => Math.max(0.5, x.cfg.assets.enabled ? x.cfg.assets.tractor.scrapShare : x.cfg.depreciation.floorPct), tone: "plain" },

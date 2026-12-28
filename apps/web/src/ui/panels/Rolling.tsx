@@ -313,6 +313,26 @@ export function payFigures(shown: Shown): { profit: number; cash: number; held: 
   return { profit, cash: profit + l.draw - l.held - rent - fee, held: l.held };
 }
 
+/**
+ * How the card's Profit becomes its cash, where the hold alone doesn't say it: your pay as the driver, a cost in the profit
+ * that stays with the company, less the hold, the lessor's share that went to the week's minimum, and any quick-pay or
+ * factor fee. The terms are payFigures', in whole FD, so they add to the cash. Null where none but the hold is over 0.
+ */
+export function cashFromLine(shown: Shown): string | null {
+  if (!shown.limits) return null;
+  const l = wholeLine(shown.line);
+  const rent = shown.limits.minimum ? l.rent ?? 0 : 0;
+  const fee = shown.limits.fee && shown.limits.fee.fd >= 0.5 ? shown.limits.fee : null;
+  if (l.draw < 0.5 && rent < 0.5 && !fee) return null;
+  const less = [
+    ...(l.held >= 0.5 ? [PAYDAY.heldTerm(fdFull(l.held))] : []),
+    ...(rent >= 0.5 ? [PAYDAY.minimumTerm(fdFull(rent))] : []),
+    ...(fee ? [(fee.kind === "quick" ? PENDING.cashQuickPay : PENDING.cashFactor)(fdFull(fee.fd))] : []),
+  ];
+  const profit = payFigures(shown).profit;
+  return PAYDAY.cashFrom(profitNotRed(profit) ? null : profitSigned(profit), l.draw >= 0.5 ? fdFull(l.draw) : null, less);
+}
+
 /** The card's largest cost row, as the card names and counts it: what a loss says first. */
 export function biggestCost(shown: Shown): { what: string; fd: number } | null {
   const l = wholeLine(shown.line);
@@ -334,7 +354,8 @@ export function biggestCost(shown: Shown): { what: string; fd: number } | null {
 /**
  * The pay card's head: Delivered and the on-time chip; the Profit large, counting up from 0 (ui/CountUp.tsx), red under 0,
  * with the PAID stamp landing beside it, clear of the figure; the lane under it; the cash that reached the account (or the
- * day it lands) and what the lease held toward the player's own truck; on a loss, its largest cost in one line.
+ * day it lands) and what the lease held toward the player's own truck, then how the profit becomes that cash; on a loss,
+ * its largest cost in one line.
  */
 export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; cash: number; stamp: string }): JSX.Element {
   const loss = !profitNotRed(profit);
@@ -342,6 +363,7 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
   const when = d.limits?.when ?? null;
   const held = d.limits ? wholeLine(d.line).held : 0;
   const cause = loss ? biggestCost(d) : null;
+  const from = cashFromLine(d);
   // The drawer with the figure's count-up, once a card (main.tsx plays it with the toast when the card opens out of view).
   useEffect(() => {
     play(loss ? "loss" : "pay", { size: paySize(profit), key: `pay:${d.key ?? stamp}` });
@@ -368,6 +390,7 @@ export function PayHero({ d, profit, cash, stamp }: { d: Shown; profit: number; 
         <b class={cash < -0.5 ? "bad" : "good"}>{when !== null ? PAYDAY.cashLands(signed, when) : cash < -0.5 ? PAYDAY.cashOut(signed) : PAYDAY.cashIn(signed)}</b>
         {held >= 0.5 ? <span class="muted"> · {PAYDAY.held(fdFull(held))}</span> : null}
       </p>
+      {from ? <p class="small muted paycashfrom">{from}</p> : null}
       {cause ? <p class="small bad paycause">{PAYDAY.lossCause(cause.what, fdFull(cause.fd))}</p> : null}
     </div>
   );

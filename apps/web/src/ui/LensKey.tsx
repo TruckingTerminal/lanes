@@ -62,7 +62,7 @@ export function LensKey(): JSX.Element {
   const w = S.game!.w;
   const picks = viewPicks(w, eq).length > 0;
   return (
-    <div class="lenskey" role="note" aria-label={`Market lens for ${TRAILER_NAME[eq].toLowerCase()}s`}>
+    <div class="lenskey" role="note" aria-label={`Markets view for ${TRAILER_NAME[eq].toLowerCase()}s`}>
       <span class="lenskeyeq">
         {TRAILER_NAME[eq]}
         <span class="lenskeymore">{LENS_KEY.pays}</span>

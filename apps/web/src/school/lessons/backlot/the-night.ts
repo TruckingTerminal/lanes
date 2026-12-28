@@ -1,4 +1,4 @@
-import { ask, bar, fig, lesson, right, say, wrong } from "../../kit.js";
+import { ask, bars, fig, lesson, right, say, wrong } from "../../kit.js";
 
 /** 10.3: when and where a crew strikes; the odds; a miss and a catch. A future season: say and check only. */
 export const THE_NIGHT = lesson({
@@ -13,7 +13,7 @@ export const THE_NIGHT = lesson({
     say("In reach: a night at a rest area, in town or on the shoulder; a night waiting at a closed dock; standing at a market when the day turns. Out of reach: a night at a truck stop. If the truck is never in reach, the crew gives up."),
     say("Nobody picks the stop. When a truck's hours run out, the game stops it at a rest area or truck stop with room that its hours reach; with none, it sleeps in a nearby town if its company's night rule says so, else on the shoulder."),
     say((x) => `A bare truck faces odds of up to ${fig.pct(x.cfg.robbery.lot.baseOdds)}. Each fitting takes its own share off, a security manager cuts the odds too, and a less skilled crew does worse.`, {
-      picture: bar(
+      picture: bars(
         [
           { label: "Bare", value: (x) => x.cfg.robbery.lot.baseOdds, tone: "bad" },
           { label: "Tracker", value: (x) => x.cfg.robbery.lot.baseOdds * (1 - x.cfg.robbery.lot.cuts.tracker), tone: "plain" },
