@@ -2968,6 +2968,22 @@ html[data-motion="calm"] .ngbar { animation: reserve-in 120ms ease-out 1 both; }
 .course.future .lessonrow { border-style: dashed; }
 .futurebadge { padding: 1px 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent-warn) 22%, transparent); color: var(--accent-warn); font: 600 10px/1.4 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .takelesson { align-self: flex-start; }
+/* A course's Watch buttons, and the sheet a video lesson plays in (school/WatchSheet.tsx): the video at 16:9, as wide as the
+   screen lets it be with the sheet's head and line in view. */
+.watchrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.watchrow .btn { min-height: 32px; }
+.watchscrim { background: rgba(10, 6, 14, 0.86); }
+.watchsheet { width: min(100%, 1304px, calc((100dvh - 150px) * 16 / 9 + 24px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box; }
+.watchsheet p { margin: 0; }
+.watchsheet .backhead > .stack { min-width: 0; gap: 2px; }
+.watchtitle { overflow-wrap: anywhere; }
+.watchsheet.failed { width: min(100%, 640px); }
+.watchfailed { flex-wrap: nowrap; align-items: flex-start; }
+.watchvideo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+@media (max-width: 899px) {
+  .watchrow .btn { min-height: 44px; }
+  .watchscrim { padding: 8px; }
+}
 /* A lesson under way (school/LessonCard.tsx): Julia's card over the game, and a spotlight on the real control. The
    spotlight's shadow dims the rest; neither it nor the layer takes a press, so the screen under still scrolls and works. */
 .lessonlayer { position: fixed; inset: 0; z-index: 56; pointer-events: none; }

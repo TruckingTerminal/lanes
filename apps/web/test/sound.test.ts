@@ -15,11 +15,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = (...p: string[]): string => readFileSync(join(here, "..", "src", ...p), "utf8");
 
 let clock = 1000;
-const scene = { inGame: true, fast: false, returning: false };
+const scene: { inGame: boolean; fast: boolean; returning: boolean; watching?: boolean } = { inGame: true, fast: false, returning: false, watching: false };
 beforeEach(() => {
   clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
-  Object.assign(scene, { inGame: true, fast: false, returning: false });
+  Object.assign(scene, { inGame: true, fast: false, returning: false, watching: false });
   soundScene(() => ({ ...scene }));
   resetSoundLimits();
   setSoundLevel("on");
@@ -187,5 +187,18 @@ describe("which acts and events call which cue", () => {
     expect(src("logic.tsx")).toContain('if (a.tone === "bad") play("alert");');
     // No other file makes a sound of its own.
     for (const f of ["main.tsx", "state.ts", "logic.tsx"]) expect(src(f)).not.toMatch(/AudioContext|createOscillator/);
+  });
+});
+
+describe("a video lesson", () => {
+  it("has the only sound while it is open: no cue plays over it, and the setting's own sample still does", () => {
+    scene.watching = true;
+    for (const q of CUES) expect(play(q)).toBe(false);
+    expect(play("pay", { sample: true })).toBe(true);
+    scene.watching = false;
+    clock += 10_000;
+    expect(play("press")).toBe(true);
+    // The page tells the sounds when a video lesson is open (school/watch.ts).
+    expect(src("main.tsx")).toContain("watching: Boolean(watchedNow())");
   });
 });

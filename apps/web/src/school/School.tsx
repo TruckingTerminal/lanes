@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { useEffect } from "preact/hooks";
 import { cls } from "../format.js";
 import { help } from "../helplines.js";
 import { S, useData } from "../state.js";
@@ -9,16 +10,19 @@ import { COURSES } from "./catalog.js";
 import { FUTURE_LINE, type Course, type Lesson } from "./kit.js";
 import { markOf } from "./progress.js";
 import { closeSchool, schoolFocusBack, startLesson } from "./run.js";
+import { askVideos } from "./watch.js";
+import { WatchButtons } from "./WatchSheet.js";
 import { SCHOOL } from "./words.js";
 
 /**
  * The school: every course and its lessons, in the panel's place, with one Back at the top left (to the screen it was
  * opened over; Esc does the same). Each lesson says what it's for, about how long it takes, and where the player stands
  * with it: done, left at a step, or next up. Nothing is locked. A future season's course stands last, under its own
- * heading, with its badge and line.
+ * heading, with its badge and line. A course with a video beside the page has its Watch button under its words.
  */
 export function School({ courses = COURSES }: { courses?: readonly Course[] }): JSX.Element {
   useData();
+  useEffect(() => void askVideos(), []);
   const g = S.game;
   const w = g?.w ?? null;
   const all = courses.flatMap((c) => c.lessons);
@@ -72,6 +76,7 @@ function CourseBlock({ c, nextId }: { c: Course; nextId: string | null }): JSX.E
         </h3>
         <p class="small muted">{c.blurb}</p>
         {c.future ? <p class="small warn futureline">{FUTURE_LINE}</p> : null}
+        <WatchButtons course={c.id} />
       </header>
       <ol class="lessons">
         {c.lessons.map((l) => (
