@@ -38,6 +38,13 @@ const rel = (a: number, b: number): number => (b > 0 && Number.isFinite(a) ? a /
 const move = (x: number): string => (Math.abs(x) < 0.005 ? "little changed" : `${x > 0 ? "up" : "down"} ${pctOf(x)}`);
 const list = (names: string[], more: number): string => (more > 0 ? `${names.join(", ")} and ${more} more` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? ""));
 
+/** The days' rates for the chart, from the first day a load was booked: over a day with none the line runs level. */
+function ratesOf(days: readonly DayMetrics[]): number[] {
+  const out: number[] = [];
+  for (const d of days) if (d.cleared > 0 || out.length) out.push(d.cleared > 0 ? d.avgClearedRate : out.at(-1)!);
+  return out;
+}
+
 /** The front page, or null before the world has a whole day's figures. */
 export function frontPage(w: World): FrontPage | null {
   const days = w.metrics.days.slice(-30);
@@ -60,15 +67,21 @@ export function frontPage(w: World): FrontPage | null {
     weight: Math.abs(dFreight),
   };
 
-  // Rates: what loads cleared at, a mile.
-  const dRate = p ? rel(y.avgClearedRate, p.avgClearedRate) : 0;
+  // Rates: what loads cleared at, a mile. A day with no load booked has no rate, and none is compared with it.
+  const booked = y.cleared > 0;
+  const dRate = p && booked && p.cleared > 0 ? rel(y.avgClearedRate, p.avgClearedRate) : 0;
   const wRate = wk && wk !== y ? rel(y.avgClearedRate, wk.avgClearedRate) : 0;
   const rates: Story = {
     beat: "rates",
     kicker: "Rates",
-    title: `${y.avgClearedRate.toFixed(2)} FD per mile`,
-    lines: [p ? `That's the average rate loads were booked at. It's ${move(dRate)} since the day before.` : "That's the average rate loads were booked at.", ...(wk && wk !== y && wk !== p ? [`${cap(move(wRate))} since a week earlier.`] : [])],
-    values: days.map((d) => d.avgClearedRate),
+    title: booked ? `${y.avgClearedRate.toFixed(2)} FD per mile` : "No loads booked",
+    lines: booked
+      ? [
+          p && p.cleared > 0 ? `That's the average rate loads were booked at. It's ${move(dRate)} since the day before.` : "That's the average rate loads were booked at.",
+          ...(wk && wk !== y && wk !== p && wk.cleared > 0 ? [`${cap(move(wRate))} since a week earlier.`] : []),
+        ]
+      : ["Nobody booked a load, so there's no average rate for the day."],
+    values: booked ? ratesOf(days) : [],
     unit: "FD per mile",
     weight: Math.abs(dRate) * 1.5,
   };
@@ -116,11 +129,12 @@ export function frontPage(w: World): FrontPage | null {
   let headline: string;
   let deck: string;
   if (!p || top.weight < 0.005) {
-    headline = `A steady day: ${grouped(y.delivered)} loads at ${y.avgClearedRate.toFixed(2)} FD a mile`;
+    const n = `${grouped(y.delivered)} ${y.delivered === 1 ? "load" : "loads"}`;
+    headline = booked ? `A steady day: ${grouped(y.delivered)} loads at ${y.avgClearedRate.toFixed(2)} FD a mile` : y.delivered > 0 ? `A quiet day: ${n} delivered, and none booked` : "A quiet day: no loads booked, and none delivered";
     deck = `Diesel is ${y.fuelPrice.toFixed(2)} FD a gallon, and ${grouped(y.activeCarriers)} carriers are in business.`;
   } else if (top.beat === "freight") {
     headline = `Freight ${dFreight > 0 ? "up" : "down"} ${pctOf(dFreight)}: ${grouped(y.delivered)} loads delivered`;
-    deck = `That's compared with ${grouped(p.delivered)} the day before. Loads were booked at an average of ${y.avgClearedRate.toFixed(2)} FD a mile.`;
+    deck = `That's compared with ${grouped(p.delivered)} the day before. ${booked ? `Loads were booked at an average of ${y.avgClearedRate.toFixed(2)} FD a mile.` : "Nobody booked a load."}`;
   } else if (top.beat === "rates") {
     headline = `Rates ${dRate > 0 ? "climb" : "slip"} ${pctOf(dRate)} to ${y.avgClearedRate.toFixed(2)} FD a mile`;
     deck = `They were ${p.avgClearedRate.toFixed(2)} the day before. ${grouped(y.delivered)} loads were delivered.`;
