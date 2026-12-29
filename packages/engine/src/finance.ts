@@ -34,7 +34,7 @@ const closed = (w: World): boolean => w.cfg.equipmentFinance.closedWithPools && 
 
 export function deposit(w: World, companyId: number, amountFd: number): string | null {
   if (closed(w)) return "the lending pools are closed";
-  if (!(amountFd > 0) || w.ledger.balance(companyAccount(companyId)) < amountFd) return "insufficient FD";
+  if (!(amountFd > 0) || w.ledger.balance(companyAccount(companyId)) < amountFd) return "not enough FD";
   // A pool wiped out by write-offs starts over: the old shares are worth nothing.
   if (w.finance.totalShares > 0 && poolValue(w) <= 0.01) {
     w.finance.shares.clear();
@@ -133,9 +133,9 @@ export function borrow(w: World, companyId: number, truck: Truck, amountFd: numb
   const held = leaseHoldBlock(w, companyId, truck); // equipmentFinance.lenderHoldsTruck
   if (held) return held;
   if (truck.companyId !== companyId) return "not your truck";
-  if (truck.lessorId !== 0 && truck.lessorId !== companyId) return "a leased truck is its owner's to pledge";
-  if (amountFd <= 0 || amountFd > borrowingCapacity(w, truck) + 0.01) return "over the loan-to-value limit";
-  if (amountFd > poolCash(w)) return "the pool doesn't have the cash";
+  if (truck.lessorId !== 0 && truck.lessorId !== companyId) return "only its owner can borrow against a leased truck";
+  if (amountFd <= 0 || amountFd > borrowingCapacity(w, truck) + 0.01) return "that's over the truck's loan limit";
+  if (amountFd > poolCash(w)) return "the pool doesn't have enough cash";
   const f = w.finance;
   f.loans.push({ id: f.loans.length + 1, borrowerId: companyId, truckId: truck.id, originalFd: amountFd, principalFd: amountFd, missed: 0, status: "active" });
   f.loansMade++;
@@ -148,7 +148,7 @@ export function borrow(w: World, companyId: number, truck: Truck, amountFd: numb
 export function repayLoan(w: World, companyId: number, loanId: number): string | null {
   const loan = w.finance.loans[loanId - 1];
   if (!loan || loan.borrowerId !== companyId || loan.status !== "active") return "no such active loan";
-  if (w.ledger.balance(companyAccount(companyId)) < loan.principalFd) return "insufficient FD";
+  if (w.ledger.balance(companyAccount(companyId)) < loan.principalFd) return "not enough FD";
   w.ledger.post(w.t, companyAccount(companyId), POOL_ACCOUNT, loan.principalFd, `repay:${loan.id}`);
   w.finance.outstandingFd -= loan.principalFd;
   loan.principalFd = 0;

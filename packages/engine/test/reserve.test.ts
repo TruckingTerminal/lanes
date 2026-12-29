@@ -92,7 +92,7 @@ describe("the Reserve (cashReserve.enabled)", () => {
     runDays(w, 2);
     expect(cash(w, c.id) - start).toBeGreaterThan(20_000 - 1_000); // landed, less whatever the day's bills took
     expect(w.ledger.entries.filter((e) => e.from === reserveAccount(c.id) && e.to.startsWith("sink:")).length).toBe(0);
-    expect(applyAction(w, c.id, { type: "reserve_withdraw", fd: 1_000_000 })).toEqual({ ok: false, reason: "the Reserve hasn't that much" });
+    expect(applyAction(w, c.id, { type: "reserve_withdraw", fd: 1_000_000 })).toEqual({ ok: false, reason: "the Reserve doesn't have that much" });
   });
 
   it("keeps what it shelters through the season close and burns the rest as cash; with the burn off, nothing burns", () => {

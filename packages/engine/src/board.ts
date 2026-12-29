@@ -313,13 +313,13 @@ export function bookLoad(w: World, company: Company, truck: Truck, load: Load, d
   if (company.authority.status !== "active") return "your authority isn't active";
   if (company.human && feeCeased(w, company)) return "a fee is due: pay it to book loads again"; // token.fees
   if (load.releasedBy?.includes(company.id)) return "you released that load: it's another carrier's now";
-  if (!mayTake(w, company, load)) return load.tenderedTo ? "that load is tendered to another carrier" : "local shippers only for now";
+  if (!mayTake(w, company, load)) return load.tenderedTo ? "that load is tendered to another carrier" : "local carriers go first for now";
   const own = ownLoadBlock(w, company, load, rate); // brokerage.ownCarrierFloor
   if (own) return own;
   // contracts.acceptAfterBooking: for a person's company a tender held for it settles once every check below has passed.
   const settleLast = acceptAfterBookingOn(w, company);
   if (!settleLast) settleTender(w, company, load);
-  if (!(rate > 0)) return "that load has no book-now price";
+  if (!(rate > 0)) return "that load has no Book now price";
   // The AP cap: a booking that would push the load's broker past its bond is refused.
   const capped = bookingCapBlock(w, load, rate, books);
   if (capped) return capped;
@@ -870,7 +870,7 @@ export function giveUp(w: World, load: Load, noShow = false): void {
   // brokerRisk.fallOffLine: with windows off, a brokered load given up is the AI brokers' loss at its hub (windows.ts tally).
   if ((closed || (!windowsOn(w) && fallOffLineOn(w))) && !load.booked && load.brokerId !== null && aiBroker(w, load.brokerId)) tally(w, brokerKey(load.origin), "lost");
   if (closed && load.facilityId !== null) tally(w, facilityKey(load.origin), "lost");
-  const unhauled = noShow ? "after its carrier failed to show at the pickup" : closed ? "before its pickup closed" : `in ${rounds} rounds`;
+  const unhauled = noShow ? "after its carrier didn't show up for the pickup" : closed ? "before its pickup closed" : `in ${rounds} rounds`;
   if (load.firstCall) firstCallLost(w, load); // standing.ts: lost after its first call was turned down
   load.status = "expired";
   if (w.cfg.brokerage.enabled) onFallOff(w, load);
@@ -880,7 +880,7 @@ export function giveUp(w: World, load: Load, noShow = false): void {
     w.ledger.post(w.t, companyAccount(broker.id), "sink:broker_falloff", charge, ref);
     broker.operating.costFd += charge;
     broker.openBrokerLoads--;
-    w.listener?.({ kind: "notice", companyId: broker.id, topic: "board", text: `${noShow ? `Load #${load.id} was lost` : `No carrier took load #${load.id}`} ${unhauled} and the shipper gave up: a ${fmtInt(charge)} FD fall-off charge.`, tone: "bad" });
+    w.listener?.({ kind: "notice", companyId: broker.id, topic: "board", text: `${noShow ? `Load #${load.id} was lost` : `No carrier took load #${load.id}`} ${unhauled}, and the shipper gave up. The fall-off charge is ${fmtInt(charge)} FD.`, tone: "bad" });
   }
   if (load.doubleBroker) {
     const db = companyById(w, load.doubleBroker.companyId);
@@ -890,10 +890,10 @@ export function giveUp(w: World, load: Load, noShow = false): void {
     if (load.brokerId !== null) companyById(w, load.brokerId).operating.revenueFd += payCompany(w, db, load.brokerId, charge, ref, { revenue: true });
     else w.ledger.post(w.t, companyAccount(db.id), "sink:broker_falloff", charge, ref);
     db.operating.costFd += charge;
-    w.listener?.({ kind: "notice", companyId: db.id, topic: "board", text: `Nobody took load #${load.id} off your re-post and the shipper gave up: a ${fmtInt(charge)} FD fall-off charge.`, tone: "bad" });
+    w.listener?.({ kind: "notice", companyId: db.id, topic: "board", text: `No carrier took load #${load.id} from your repost, and the shipper gave up. The fall-off charge is ${fmtInt(charge)} FD.`, tone: "bad" });
   }
   if (load.shipperId !== null) {
-    w.listener?.({ kind: "notice", companyId: load.shipperId, topic: "board", text: `No carrier took load #${load.id} ${unhauled}: the goods went unsold.`, tone: "bad" });
+    w.listener?.({ kind: "notice", companyId: load.shipperId, topic: "board", text: `Nobody hauled load #${load.id} ${unhauled}, so the goods went unsold.`, tone: "bad" });
   }
   w.loads.delete(load.id);
 }

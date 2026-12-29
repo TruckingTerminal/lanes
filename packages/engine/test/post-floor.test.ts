@@ -123,7 +123,7 @@ describe("brokerage.refusePostUnderFloor", () => {
       const r = applyAction(w, b.id, { type: "post_tender", loadId: l.id, marginPct: 0.1 });
       if (refuse) {
         expect(r.ok).toBe(false);
-        expect((r as { reason: string }).reason).toContain(`lane's floor, ${centUp(3.6 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
+        expect((r as { reason: string }).reason).toContain(`lane's floor of ${centUp(3.6 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
         expect(l.hold?.brokerId).toBe(b.id);
       } else {
         expect(r).toEqual({ ok: true });
@@ -188,10 +188,10 @@ describe("brokerage.refusePostUnderFloor: the refusal's reason and the hold's en
       brokerageLog(w).laneRates[l.laneId] = [4.0, 10]; // the floor over the shipper's 3
       expect(postFloor(w, b, l, l.shipperRate)!.under).toBe(true);
       const why = post(w, b, l)!;
-      expect(why).toContain(`Even with no margin the shipper's rate pays under the lane's floor, ${centUp(4.0 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
+      expect(why).toContain(`Even with no margin, the shipper's rate is under the lane's floor of ${centUp(4.0 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
       expect(why).not.toContain("lower margin");
       expect(why.includes("Decline it.")).toBe(!passed);
-      expect(why.includes("can't be declined: it posts when the hold ends")).toBe(passed);
+      expect(why.includes("You can't decline a load your carrier passed to you, so it posts when the hold ends")).toBe(passed);
       expect(post(w, b, l, 0)).toBe(why); // no margin clears it
       expect(l.hold?.brokerId).toBe(b.id);
       expect(declineHeld(w, b, l) === null).toBe(!passed); // as the reason says
@@ -208,10 +208,10 @@ describe("brokerage.refusePostUnderFloor: the refusal's reason and the hold's en
       expect(postFloor(w, b, l, l.shipperRate)!.under).toBe(false);
       expect(postFloor(w, b, l, l.shipperRate * 0.9)!.under).toBe(true);
       const why = post(w, b, l)!;
-      expect(why).toContain(`Posted at this margin the load pays under the lane's floor, ${centUp(3.4 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
-      expect(why).toContain("Post at a lower margin");
+      expect(why).toContain(`At this margin, the load pays less than the lane's floor of ${centUp(3.4 * w.cfg.brokerage.band[0]).toFixed(2)}/mi`);
+      expect(why).toContain("Post it at a lower margin");
       expect(why.includes("or decline it.")).toBe(!passed);
-      expect(why.includes("can't be declined")).toBe(passed);
+      expect(why.includes("can't decline")).toBe(passed);
       expect(post(w, b, l, 0.03)).toBeNull(); // 2.91 a mile clears the floor
       expect(l.hold).toBeUndefined();
       expect(l.ceiling).toBeCloseTo(3 * 0.97, 12);

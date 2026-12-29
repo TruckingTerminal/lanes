@@ -64,7 +64,7 @@ export function TrailerLines({ t }: { t: Truck }): JSX.Element | null {
       {t.lease === "owned" ? (
         <p class="small">
           Tractor: {Math.max(0, a.tractor.maxRebuilds - t.rebuilds)} of {a.tractor.maxRebuilds} rebuilds left · {pct(1 - tractorLifeUsed(w.cfg, t))} of its life left
-          {!rebuildable(w.cfg, t) ? <span class="warn"> · past its last rebuild. It runs until it's worn out, and then it goes for scrap</span> : null}
+          {!rebuildable(w.cfg, t) ? <span class="warn"> · can't be rebuilt anymore. It runs until it's worn out, and then it goes for scrap</span> : null}
         </p>
       ) : null}
       {lessor ? (

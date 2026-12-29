@@ -38,7 +38,7 @@ export const REPORT = {
   inService: "Trucks in service",
   started: "Companies started",
   bankruptcies: "Bankruptcies",
-  liquidating: "Being wound up",
+  liquidating: "In liquidation",
   inDebt: "Companies in debt",
   owed: "What they owe, FD",
   // Work

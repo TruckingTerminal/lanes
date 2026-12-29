@@ -17,7 +17,7 @@ const TAG_NAME: Record<string, string> = {
   npc_lessor: "The leasing company",
   npc_market: "Goods sold",
   npc_factor: "The factoring company",
-  npc_advance: "Advances on brokers' paper",
+  npc_advance: "Advances on invoices",
   npc_finance: "Truck loans",
   lease_deposit: "Lease deposits",
   used_lot: "The used lot",

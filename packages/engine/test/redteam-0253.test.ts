@@ -75,7 +75,7 @@ describe("the red team's 0.25.3 pass", () => {
     expect(t.status).toBe("idle");
     expect(t.place).toBe(l.originPlace);
     expect(t.emptyMi).toBe(0); // paid
-    expect(notices.some((x) => /empty miles so far sunk/.test(x))).toBe(true);
+    expect(notices.some((x) => /empty miles so far earn nothing/.test(x))).toBe(true);
     // Once the load is ready, it's being loaded: not releasable.
     const { w: w2, c: c2, t: t2, l: l2 } = withLoad(ON, 92);
     Object.assign(l2, { readyT: w2.t + 60, latestPickupT: w2.t + 5 * DAY, latestDeliveryT: w2.t + 10 * DAY });

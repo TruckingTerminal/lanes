@@ -611,19 +611,19 @@ describe("part 3", () => {
         expect(act(inside, a)).toEqual({ ok: true });
         const outside = hand(true, [BID(d - 1)]);
         const b = load(outside.w, far, laneFrom(far).dest);
-        const why = kind === "book_load" ? `the pickup is more than ${d - 1} miles away` : `more than ${d - 1} miles empty to the pickup`;
+        const why = `it's more than ${d - 1} empty miles to the pickup`;
         expect(act(outside, b)).toEqual({ ok: false, reason: why });
         // The limits off: refused at 300, as before.
         const off = hand(false, [BID(d)]);
         const e = load(off.w, far, laneFrom(far).dest);
-        expect(act(off, e)).toEqual({ ok: false, reason: kind === "book_load" ? "the pickup is more than 300 miles away" : "more than 300 miles empty to the pickup" });
+        expect(act(off, e)).toEqual({ ok: false, reason: "it's more than 300 empty miles to the pickup" });
       }
     });
 
     it("a bot company is refused past 300 whatever its orders say", () => {
       const s = hand(true, [BID(d + 50)], 0, null, false);
       const l = load(s.w, far, laneFrom(far).dest);
-      expect(applyAction(s.w, s.c.id, { type: "book_load", truckId: s.truck.id, loadId: l.id })).toEqual({ ok: false, reason: "the pickup is more than 300 miles away" });
+      expect(applyAction(s.w, s.c.id, { type: "book_load", truckId: s.truck.id, loadId: l.id })).toEqual({ ok: false, reason: "it's more than 300 empty miles to the pickup" });
     });
   });
 
@@ -686,9 +686,9 @@ describe("part 3", () => {
         return reachRefusal(w, l, r);
       };
       const inside = at(arrive + 30);
-      expect(inside).toMatch(new RegExp(`reaches .+ \\w{3} \\d\\d:\\d\\d, with under ${margin} minutes to spare before the pickup closes \\w{3} \\d\\d:\\d\\d$`));
+      expect(inside).toMatch(new RegExp(`would reach .+ \\w{3} \\d\\d:\\d\\d, with under ${margin} minutes to spare before the pickup closes \\w{3} \\d\\d:\\d\\d$`));
       expect(inside).not.toMatch(/after the pickup closes/);
-      expect(at(arrive - 30)).toMatch(/reaches .+ \w{3} \d\d:\d\d, after the pickup closes \w{3} \d\d:\d\d$/);
+      expect(at(arrive - 30)).toMatch(/would reach .+ \w{3} \d\d:\d\d, after the pickup closes \w{3} \d\d:\d\d$/);
     });
   });
 });

@@ -282,7 +282,7 @@ export function parkForTheNight(w: World, truck: Truck, site: TruckStopSite | nu
     c.safety.finesFd += p.shoulderFineFd; // the Company page's fines row counts tickets too (diary 2, row 7); no rule reads it
     w.metrics.onTicket();
     noteTicket(w, c, truck, p.shoulderFineFd, townNear); // dispatcher.limits.record: the ticket kept (a person's company the switch binds)
-    w.listener?.({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id}: ticketed ${p.shoulderFineFd} FD for shutting down on the shoulder — sleep at a rest area or a truck stop.`, tone: "bad", truckId: truck.id });
+    w.listener?.({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id} got a ${p.shoulderFineFd} FD ticket for stopping on the shoulder. Spend the night at a rest area or a truck stop.`, tone: "bad", truckId: truck.id });
   }
   // A loaded reefer's unit runs through the night (equipmentOps).
   const ops = cfg.equipmentOps;

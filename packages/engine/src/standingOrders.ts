@@ -97,14 +97,14 @@ export function homeBlock(w: World, c: Company, truck: Truck, load: Load): strin
     if (d.owner) continue;
     if (k.homeTimeHolds && d.homeUntilDay !== null && d.homeUntilDay > day) {
       const back = d.homeUntilDay * w.cfg.time.gameMinutesPerDay;
-      if (Math.max(w.t, load.readyT ?? w.t) < back) return `${d.name} is home until the days off end; this pickup comes before them`;
+      if (Math.max(w.t, load.readyT ?? w.t) < back) return `${d.name} is home until their days off end, and this pickup is before then`;
     }
     if (k.pastDueRefuses) {
       const hm = c.orders.find((o): o is Extract<StandingOrder, { kind: "homeTime" }> => o.kind === "homeTime");
       // The red team's bundle pass, finding 5: a truck on a job is measured from where it will be free, as the dispatcher
       // measures it (dispatchPlan's `at`), not from its leg's origin.
       const at = truck.status !== "idle" && windowsOn(w) ? { ...truck, hub: w.net.places[freeOf(w, truck).place]!.market } : truck;
-      if (hm && d.awayDays >= hm.afterDays && !homeward(w, c, at, load)) return `${d.name} is past due home: loads toward home only, until you send them home`;
+      if (hm && d.awayDays >= hm.afterDays && !homeward(w, c, at, load)) return `${d.name} is overdue to go home: only loads toward home until you send them home`;
     }
   }
   return null;

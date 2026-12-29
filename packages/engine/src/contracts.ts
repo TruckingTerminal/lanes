@@ -189,15 +189,15 @@ export function weeklyContracts(w: World): void {
       const rated = c.acceptance >= k.renewAbove ? contractRatingBlock(w, carrier) : null;
       // freight.openMap: no new term from or to a closed hub.
       const shut = closedEnd(w, c);
-      if (shut) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; there's no new term: ${shut}`, "info");
+      if (shut) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended, and it won't be renewed. ${shut}`, "info");
       // token.fees: a carrier stopped for a fee is offered no new term.
-      else if (c.acceptance >= k.renewAbove && carrier.human && feeCeased(w, carrier)) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; the shipper offers no new term while a fee is due.`, "bad");
-      else if (rated) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; the shipper isn't renewing with ${rated}.`, "bad");
+      else if (c.acceptance >= k.renewAbove && carrier.human && feeCeased(w, carrier)) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended. The shipper won't offer a new term while a fee is due.`, "bad");
+      else if (rated) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended. With ${rated}, you can't renew it.`, "bad");
       else if (c.acceptance >= k.renewAbove) {
         const rate = contractRate(w, c.origin, c.dest, c.equipment);
         offer(w, carrier, c.origin, c.dest, c.equipment, c.originPlace, c.destPlace, c.loadsPerWeek, rate, c.dedicated === true);
-        note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended with ${Math.round(c.acceptance * 100)}% acceptance; the shipper offers a new term at ${rate.toFixed(2)}/mi.`, "good");
-      } else note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended; at ${Math.round(c.acceptance * 100)}% acceptance the shipper isn't renewing.`, "bad");
+        note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended with ${Math.round(c.acceptance * 100)}% acceptance. The shipper offers a new term at ${rate.toFixed(2)}/mi.`, "good");
+      } else note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended. At ${Math.round(c.acceptance * 100)}% acceptance, the shipper won't renew it.`, "bad");
       continue;
     }
     // Rejections cost volume, and the shippers talk.
@@ -207,8 +207,8 @@ export function weeklyContracts(w: World): void {
       carrier.localBanUntilDay = day + cfg.leverage.unreliableDays;
       if (c.loadsPerWeek <= 0) {
         endContract(w, c);
-        note(w, carrier.id, `The shipper pulled your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract: too many tenders turned down. Local shippers will pass you over for ${cfg.leverage.unreliableDays} days.`, "bad");
-      } else note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract was cut to ${c.loadsPerWeek} a week for turning down tenders, and local shippers will pass you over for ${cfg.leverage.unreliableDays} days.`, "bad");
+        note(w, carrier.id, `The shipper pulled your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract because you turned down too many tenders. Local shippers will pass you over for ${cfg.leverage.unreliableDays} days.`, "bad");
+      } else note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract was cut to ${c.loadsPerWeek} a week because you turned down tenders, and local shippers will pass you over for ${cfg.leverage.unreliableDays} days.`, "bad");
     }
   }
   w.contracts = w.contracts.filter((c) => c.status !== "ended" || day - c.endDay < 60);
@@ -370,7 +370,7 @@ function offer(w: World, c: Company, origin: number, dest: number, eq: Equipment
   };
   w.contracts.push(contract);
   if (dedicated) note(w, c.id, `${w.net.hubs[origin]!.name} shippers offer you a dedicated lane: ${w.net.hubs[origin]!.id}→${w.net.hubs[dest]!.id} ${eq}, ${loadsPerWeek} a week at ${rate.toFixed(2)}/mi for ${w.cfg.standing.perks.dedicated.termDays} days, with a performance stake.`, "info");
-  else note(w, c.id, `${w.net.places[originPlace]!.name} shipper offers a contract: ${w.net.hubs[origin]!.id}→${w.net.hubs[dest]!.id} ${eq}, ${loadsPerWeek} a week at ${rate.toFixed(2)}/mi for ${k.termDays} days.`, "info");
+  else note(w, c.id, `A shipper in ${w.net.places[originPlace]!.name} offers a contract: ${w.net.hubs[origin]!.id}→${w.net.hubs[dest]!.id} ${eq}, ${loadsPerWeek} a week at ${rate.toFixed(2)}/mi for ${k.termDays} days.`, "info");
   return contract;
 }
 
@@ -394,9 +394,9 @@ export function acceptOffer(w: World, c: Company, contract: Contract): string | 
   const shut = closedEnd(w, contract);
   if (shut) return shut;
   const rated = contractRatingBlock(w, c);
-  if (rated) return `shippers don't sign contracts with ${rated}`;
+  if (rated) return `shippers won't sign a carrier with ${rated}`;
   const slots = contractSlots(w, c);
-  if (activeContracts(w, c.id).length >= slots) return w.cfg.contracts.direct.enabled ? `your sales reps carry ${slots} contracts` : `you can hold ${slots} contracts at a time`;
+  if (activeContracts(w, c.id).length >= slots) return w.cfg.contracts.direct.enabled ? `your contract limit is ${slots}: hire a sales rep` : `you can hold ${slots} contracts at a time`;
   // Direct freight: a performance stake against the contract, slashed to make the shipper whole when a tender is turned down.
   const d = w.cfg.contracts.direct;
   if (d.enabled || contract.dedicated) {
@@ -431,7 +431,7 @@ export function tender(w: World, load: Load, c: Contract): void {
   load.localUntilRound = 0;
   load.originPlace = c.originPlace;
   load.destPlace = c.destPlace;
-  note(w, c.carrierId, `Tender: ${w.net.places[load.originPlace]!.name} → ${w.net.places[load.destPlace]!.name} at your contract rate ${c.ratePerMile.toFixed(2)}/mi (spot is ${load.bookNow.toFixed(2)}). Accept before ${w.cfg.contracts.tenderHours} h are up or it goes to the board.`, "info");
+  note(w, c.carrierId, `Tender: ${w.net.places[load.originPlace]!.name} → ${w.net.places[load.destPlace]!.name} at your contract rate of ${c.ratePerMile.toFixed(2)}/mi (the spot rate is ${load.bookNow.toFixed(2)}). Accept it within ${w.cfg.contracts.tenderHours} h, or it goes to the board.`, "info");
 }
 
 function record(w: World, c: Contract, accepted: boolean): void {
@@ -517,7 +517,7 @@ function slashStake(w: World, c: Contract, load: Load, lessFd: number): number {
   c.stakeFd = w.ledger.balance(contractStakeAccount(c.id));
   if (c.stakeFd <= 0.01 && c.status === "active") {
     endContract(w, c);
-    note(w, c.carrierId, `The shipper pulled your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract: the performance stake is spent on loads you didn't cover.`, "bad");
+    note(w, c.carrierId, `The shipper pulled your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} contract because the loads you didn't cover used up its performance stake.`, "bad");
   }
   return slash > 0.005 ? slash : 0;
 }
@@ -549,7 +549,7 @@ export function tenderReleased(w: World, company: Company, load: Load, claimFd: 
   c.acceptance = Math.max(0, c.acceptance - a);
   company.tenderAcceptance = Math.max(0, company.tenderAcceptance - a);
   const slashFd = slashStake(w, c, load, claimFd);
-  w.listener?.({ kind: "notice", companyId: company.id, topic: "contracts", text: `Load #${load.id}, a tender you accepted, was ${kind === "noShow" ? "not picked up before its pickup closed" : "released before pickup"}: it counts as a tender refused${slashFd > 0 ? `, and ${fmtInt(slashFd)} FD of the performance stake goes to the shipper` : ""}.`, tone: "bad" });
+  w.listener?.({ kind: "notice", companyId: company.id, topic: "contracts", text: `Load #${load.id}, a tender you accepted, was ${kind === "noShow" ? "not picked up before its pickup closed" : "released before pickup"}: it counts as a refused tender${slashFd > 0 ? `, and you lose ${fmtInt(slashFd)} FD of the performance stake for good` : ""}.`, tone: "bad" });
 }
 
 /**

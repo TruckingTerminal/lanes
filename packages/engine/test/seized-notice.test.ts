@@ -41,8 +41,8 @@ describe("the lender's notice when it takes a truck (purchaseLoans.ts seize)", (
 /** Client batch 8b item 8: a listing that sells is said to its seller, with the price, the fee and what the loan took. */
 describe("the seller's notice when a listing sells (market.ts buyListing)", () => {
   it("says the price and the fee, and, with a loan repaid from it, what it took and what was kept", () => {
-    expect(soldNotice(7, 40_000, 2_000, 38_000, 38_000)).toBe("Truck 7 sold on the used market for 40,000 FD; after the 2,000 FD market fee, 38,000 FD came to you.");
-    expect(soldNotice(7, 40_000, 2_000, 38_000, 12_000)).toContain("26,000 FD of it repaid the truck's loan, with the loan's stake back to you: you kept 12,000 FD.");
+    expect(soldNotice(7, 40_000, 2_000, 38_000, 38_000)).toBe("Truck 7 sold on the used market for 40,000 FD, and after the 2,000 FD market fee, you got 38,000 FD.");
+    expect(soldNotice(7, 40_000, 2_000, 38_000, 12_000)).toContain("After the settlement fee and any loan on the truck, and with any stake returned to you, you kept 12,000 FD.");
     expect(soldNotice(7, 40_000, 2_000, 38_000, 41_000)).toContain("its 3,000 FD stake came back to you too");
   });
 });

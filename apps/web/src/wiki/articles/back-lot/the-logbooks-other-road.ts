@@ -24,7 +24,7 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Milestone, in the game's words", "What counts"],
         [
-          ["a crew of yours hit", "A crew you hired pulls off one robbery."],
+          ["a hit by one of your crews", "A crew you hired pulls off one robbery."],
           ["five hits by your crews", "Every robbery your crews pull off, added up."],
           ["a rig taken and chopped", "A robbery where your crew takes the truck itself."],
           ["100,000 FD fenced", "What you've been paid by the fence and the chop shop, after the wash fee."],

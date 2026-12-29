@@ -37,7 +37,7 @@ export default (cfg: EconomyConfig) => {
 
       h2("What goes with it"),
       list([
-        `<b>The fleet</b> is wound down and sold, the same as when a company goes broke (${link("going-broke")}).`,
+        `<b>The fleet</b> is sold off, the same as when a company goes broke (${link("going-broke")}).`,
         `<b>Your people</b> are let go and return to the hiring pool. After a crime, the driver and the dispatchers who ran trucks that way go to jail for ${days(b.jail)}.`,
         `<b>Your Miles</b> go to zero.`,
         `<b>The stake behind your license</b> is forfeited. Any judgments owed to victims are paid from it first (${link("stakes-and-bonds")}).`,
@@ -46,7 +46,7 @@ export default (cfg: EconomyConfig) => {
       flow(
         [
           { label: "Revoked", tone: "bad" },
-          { label: "Wound down", sub: "fleet sold, staff let go", via: "then" },
+          { label: "Liquidated", sub: "fleet sold, staff let go", via: "then" },
           { label: "The wait", sub: "no new authority", via: "then" },
           { label: "New authority", sub: "on a lease", tone: "good", via: "filed" },
         ],

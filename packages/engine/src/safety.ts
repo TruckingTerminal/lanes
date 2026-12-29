@@ -108,7 +108,7 @@ export function closeDutyDay(w: World, t: Truck): void {
     const { fines, points } = w.cfg.safety.enforcement;
     violate(w, c, "hos", points.hos, "tracking showed illegal hours");
     fine(w, c, fines.tracked, `tracking:${t.id}`);
-    notice(w, c.id, "safety", `Truck ${t.id}: the shipper's tracking showed over 11 hours driving. ${fines.tracked} FD fine and an HOS violation.`, "bad", t.id);
+    notice(w, c.id, "safety", `Truck ${t.id}: the shipper's tracking showed more than 11 hours of driving. You're fined ${fines.tracked} FD and get an hours violation.`, "bad", t.id);
     return;
   }
   t.logDays.push(day);
@@ -152,8 +152,8 @@ function payOrBankrupt(w: World, c: Company, amount: number): void {
   }
   owe(w, c, amount, "sink:liability");
   if (c.judgmentFd > 0 && c.liquidatingSince === null) {
-    record(w, c, `A ${fmt(amount)} FD judgment the company can't pay: liquidation.`);
-    notice(w, c.id, "authority", `The company can't pay a ${fmt(amount)} FD judgment. Its trucks are being sold to pay it; then it starts over on the free path.`, "bad");
+    record(w, c, `The company can't pay a ${fmt(amount)} FD judgment, so it's being liquidated.`);
+    notice(w, c.id, "authority", `The company can't pay a ${fmt(amount)} FD judgment. Its trucks are being sold to pay it, and then it starts over with a leased truck.`, "bad");
     startLiquidation(w, c);
   }
 }
@@ -278,7 +278,7 @@ function policeStop(w: World, t: Truck, c: Company, fast: boolean, at: number): 
     violate(w, c, "unsafe", e.points.speeding, "speeding");
     if (t.driverId) staffById(w, t.driverId).violations++;
     ticketed = true;
-    notice(w, c.id, "safety", `Truck ${t.id} pulled over for speeding: ${amount} FD ticket.`, "bad", t.id);
+    notice(w, c.id, "safety", `Truck ${t.id} was pulled over for speeding and fined ${amount} FD.`, "bad", t.id);
   }
   if (rng.next() < e.stopInspect) return inspect(w, t, c, 3, "a police stop", at);
   if (ticketed) c.safety.inspections.push(today(w));
@@ -307,7 +307,7 @@ export function inspect(w: World, t: Truck, c: Company, level: number, where: st
       violate(w, c, "hos", e.points.falseLog, "false log");
       fine(w, c, Math.round(scaledFine(w, rng.int(e.fines.hosOos[0], e.fines.hosOos[1]), e.fineEarnedMult > 0 ? drivingEarnedFd(w, t, t.overMin) : undefined)), `hos:${t.id}`);
       oosMin = Math.max(oosMin, e.oosHours.hos * MINUTES_PER_HOUR);
-      found.push(`over hours today (driver out of service ${e.oosHours.hos} h)`);
+      found.push(`over the hours limit today (driver out of service for ${e.oosHours.hos} hours)`);
       // The 10-hour break starts a new duty day once it's served.
       t.overMin = 0;
       t.shiftStartT = w.t + e.oosHours.hos * MINUTES_PER_HOUR;
@@ -359,7 +359,7 @@ export function inspect(w: World, t: Truck, c: Company, level: number, where: st
     w,
     c.id,
     "safety",
-    found.length === 0 ? `Truck ${t.id}: clean level ${level} inspection at ${where}.` : `Truck ${t.id}, level ${level} inspection at ${where}: ${found.join("; ")}.`,
+    found.length === 0 ? `Truck ${t.id} had a clean level ${level} inspection at ${where}.` : `Truck ${t.id} had a level ${level} inspection at ${where}: ${found.join("; ")}.`,
     found.length === 0 ? "good" : "bad",
     t.id,
   );
@@ -482,8 +482,8 @@ export function crash(w: World, t: Truck, c: Company): void {
     if (severity !== "pdo") c.safety.reviewWanted = true;
     lines.push(
       verdict > k.insuranceLimitFd
-        ? `Settled at ${fmt(verdict)} FD; insurance covers ${fmt(k.insuranceLimitFd)} and the company owes ${fmt(ours)} FD.`
-        : `Insurance settles it; the company pays the ${fmt(k.deductibleFd)} FD deductible and its premiums go up.`,
+        ? `The claim settled at ${fmt(verdict)} FD; insurance covers up to ${fmt(k.insuranceLimitFd)} FD, less the deductible, and the company owes ${fmt(ours)} FD.`
+        : `Insurance settles it; the company pays the ${fmt(k.deductibleFd)} FD deductible, and its premiums will go up.`,
     );
   } else lines.push("The other driver's insurer pays.");
 
@@ -497,7 +497,7 @@ export function crash(w: World, t: Truck, c: Company): void {
   record(w, c, lines[0]!);
 
   if (severity === "fatal" && willful) {
-    criminal(w, c, `Fatal crash caused by ${causes}: the owner and anyone who ran the truck that way face criminal charges.`, driver);
+    criminal(w, c, `A fatal crash was caused by ${causes}: the owner and anyone who ran the truck that way face criminal charges.`, driver);
   }
 }
 
@@ -558,7 +558,7 @@ export function revoke(w: World, c: Company, why: string, barDays: number): void
     w,
     c.id,
     "authority",
-    `Authority revoked. ${why} ${a.barredUntil >= PERMANENT_BAR ? "This account may never file for authority again." : `No new authority for ${barDays} days (until day ${a.barredUntil}).`}`,
+    `Authority revoked. ${why} ${a.barredUntil >= PERMANENT_BAR ? "This account may never file for authority again." : `You can't get new authority for ${barDays} days (until day ${a.barredUntil}).`}`,
     "bad",
   );
   w.metrics.onShutdown();
@@ -593,7 +593,7 @@ export function restitute(w: World, from: Company, victimId: number, amount: num
 export function canRefile(w: World, c: Company): string | null {
   const a = c.authority;
   if (a.status !== "revoked") return "your authority isn't revoked";
-  if (a.barredUntil !== null && today(w) < a.barredUntil) return a.barredUntil >= PERMANENT_BAR ? "this account is barred for good" : `barred until day ${a.barredUntil}`;
+  if (a.barredUntil !== null && today(w) < a.barredUntil) return a.barredUntil >= PERMANENT_BAR ? "this account is barred for good" : `you can't file again before day ${a.barredUntil}`;
   if (c.liquidatingSince !== null && w.trucksByCompany.get(c.id)!.some((t) => t.lease !== "npc")) return "the old fleet is still being sold off";
   return null;
 }
@@ -649,7 +649,7 @@ export function dailySafety(w: World): void {
     if (c.policy.maintenance === "deferred" && deferredAnyDayOn(w, c)) c.deferredThisWeek = true;
     if (c.authority.status === "revoked" && canRefile(w, c) === null) {
       refile(w, c);
-      notice(w, c.id, "authority", "Your bar is over: new authority granted, and you start over on a lease. Brokers can see the old revocation.", "info");
+      notice(w, c.id, "authority", "You're no longer barred: you have new authority, and you start over with a leased truck. Brokers can still see the old revocation.", "info");
       continue;
     }
     if (c.judgmentFd > 0) collect(w, c, c.authority.status === "revoked" ? "sink:seized" : "sink:liability");
@@ -768,10 +768,10 @@ export function complianceReview(w: World, c: Company): void {
   s.reviewWanted = false;
   w.metrics.onReview(rating);
   // A hot company's review becomes an investigation (backlot.ts): the lot's books, if found, convict.
-  const found = (falseLogs + maintWeeks > 0 ? ` Found ${falseLogs} falsified log day${falseLogs === 1 ? "" : "s"} and ${maintWeeks} week${maintWeeks === 1 ? "" : "s"} of skipped maintenance; ${fmt(fines)} FD in fines.` : " Records clean.") + investigate(w, c);
+  const found = (falseLogs + maintWeeks > 0 ? ` The auditor found ${falseLogs} falsified log day${falseLogs === 1 ? "" : "s"} and ${maintWeeks} week${maintWeeks === 1 ? "" : "s"} of skipped maintenance, for ${fmt(fines)} FD in fines.` : " The records were clean.") + investigate(w, c);
   if (rating === "unsatisfactory") {
     if (wasUnsat || probation) {
-      revoke(w, c, wasUnsat ? "Still unsatisfactory at the follow-up review." : "Unsatisfactory again while on probation.", c.authority.revocations > 0 ? bars.imminentHazard : bars.unsatisfactory);
+      revoke(w, c, wasUnsat ? "The safety rating was still unsatisfactory at the follow-up review." : "The safety rating was unsatisfactory again during probation.", c.authority.revocations > 0 ? bars.imminentHazard : bars.unsatisfactory);
       return;
     }
     if (review.probationDays !== null) {
@@ -797,7 +797,7 @@ export function complianceReview(w: World, c: Company): void {
     w,
     c.id,
     "safety",
-    `Compliance review: rated ${rating.toUpperCase()}.${found}${rating === "unsatisfactory" ? ` Fix it by day ${s.revokeDay} or the authority is revoked.` : rating === "conditional" ? " Higher insurance, more inspections, and strict brokers won't load you until a clean follow-up." : ""}`,
+    `Compliance review: rated ${rating.toUpperCase()}.${found}${rating === "unsatisfactory" ? ` Fix it by day ${s.revokeDay} or your authority will be revoked.` : rating === "conditional" ? " You'll pay more for insurance and get more inspections, and strict brokers won't load you until a clean follow-up." : ""}`,
     rating === "satisfactory" ? "good" : "bad",
   );
 }

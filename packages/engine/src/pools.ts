@@ -65,7 +65,7 @@ export function poolMarkup(w: World, line: PoolLine): number | null {
 
 export function depositPool(w: World, line: PoolLine, companyId: number, amountFd: number): string | null {
   if (!poolsOn(w)) return "pools aren't open";
-  if (!(amountFd > 0) || w.ledger.balance(companyAccount(companyId)) < amountFd - 0.01) return "insufficient FD";
+  if (!(amountFd > 0) || w.ledger.balance(companyAccount(companyId)) < amountFd - 0.01) return "not enough FD";
   const p = w.pools[line];
   // A pool wiped out by claims starts over: the old units are worth nothing.
   if (p.totalShares > 0 && poolLineCash(w, line) <= 0.01) {

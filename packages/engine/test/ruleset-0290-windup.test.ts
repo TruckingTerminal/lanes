@@ -386,7 +386,7 @@ describe("standing orders through a wind-up (insolvency.blocksStandingOrders)", 
     const before = structuredClone(c.orders);
     startLiquidation(w, c);
     expect(c.orders).toEqual([]);
-    expect(applyAction(w, c.id, { type: "set_standing_orders", orders: B })).toEqual({ ok: false, reason: "the company is being wound up" });
+    expect(applyAction(w, c.id, { type: "set_standing_orders", orders: B })).toEqual({ ok: false, reason: "the company is being liquidated" });
     expect(c.orders).toEqual([]);
     restart(w, c);
     expect(c.orders).toEqual(before);

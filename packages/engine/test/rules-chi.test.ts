@@ -50,7 +50,7 @@ describe("the director's rules C, H and I", () => {
         expect(why).toBeNull();
         continue;
       }
-      expect(why).toMatch(/is home until the days off end/);
+      expect(why).toMatch(/is home until their days off end/);
       // The action says the same, before anything else is tried.
       expect(applyAction(w, c.id, { type: "book_load", truckId: t.id, loadId: load.id })).toEqual({ ok: false, reason: why });
       expect(applyAction(w, c.id, { type: "place_bid", truckId: t.id, loadId: load.id, rate: load.bookNow })).toEqual({ ok: false, reason: why });
@@ -78,7 +78,7 @@ describe("the director's rules C, H and I", () => {
       const outbound = mk(w.net.hubs.findIndex((_, i) => hubMiles(w, c.homeHub, i) > hubMiles(w, c.homeHub, away) + 200));
       const homebound = mk(c.homeHub);
       expect(homeBlock(w, c, t, homebound)).toBeNull();
-      if (on) expect(homeBlock(w, c, t, outbound)).toMatch(/is past due home: loads toward home only/);
+      if (on) expect(homeBlock(w, c, t, outbound)).toMatch(/is overdue to go home: only loads toward home/);
       else expect(homeBlock(w, c, t, outbound)).toBeNull();
       // Not yet due: any load.
       d.awayDays = 10;

@@ -42,7 +42,7 @@ function stillOwned(w: World, s: AssetSale): boolean {
 export function listAssetSale(w: World, c: Company, kind: SaleKind, refId: number, askFd: number): string | null {
   if (!w.cfg.assets.enabled) return "no asset sales";
   if (c.liquidatingSince !== null) return "in liquidation";
-  if (!(askFd > 0) || askFd > 1e9) return "an asking price above zero";
+  if (!(askFd > 0) || askFd > 1e9) return "set an asking price above zero";
   if (kind === "yard") refId = c.id;
   const sale: AssetSale = { id: w.assetSales.length + 1, kind, refId, sellerId: c.id, askFd, listedDay: dayOf(w.t, w.cfg), status: "open" };
   if (!stillOwned(w, sale)) return kind === "yard" ? "you have no yard" : `not your ${kind}`;
@@ -51,7 +51,7 @@ export function listAssetSale(w: World, c: Company, kind: SaleKind, refId: numbe
     // Without the yard the company must still fit: no more tractors or trailers than the no-yard allowance.
     const none = w.cfg.assets.yard.none;
     const tractors = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.lease !== "npc").length;
-    if (tractors > none.tractors || ownedTrailers(w, c).length > none.trailers) return "sell down to what fits without a yard first";
+    if (tractors > none.tractors || ownedTrailers(w, c).length > none.trailers) return "first sell what won't fit without a yard";
   }
   w.assetSales.push(sale);
   return null;
@@ -66,9 +66,9 @@ export function withdrawAssetSale(w: World, c: Company, saleId: number): string 
 
 export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | null {
   if (s.status !== "open") return "that sale is gone";
-  if (s.sellerId === buyer.id) return "your own";
+  if (s.sellerId === buyer.id) return "that one's yours";
   if (buyer.liquidatingSince !== null) return "in liquidation";
-  if (inCloseWindow(w)) return "no permanent purchases in the season close";
+  if (inCloseWindow(w)) return "no permanent purchases during the season close";
   const seller = w.companies[s.sellerId - 1]!;
   if (!stillOwned(w, s) || seller.liquidatingSince !== null) {
     s.status = "withdrawn";
@@ -81,17 +81,17 @@ export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | n
   if (s.kind === "business") {
     const b = w.businesses[s.refId - 1]!;
     if (!w.cfg.businesses.enabled) return "businesses aren't open";
-    if (w.businesses.filter((x) => x.ownerId === buyer.id).length >= w.cfg.businesses.maxPerCompany) return "company business cap";
+    if (w.businesses.filter((x) => x.ownerId === buyer.id).length >= w.cfg.businesses.maxPerCompany) return "the company is at its business limit";
     bond = b.bondFd;
   } else if (s.kind === "facility") {
-    if (w.facilities.filter((f) => f.ownerId === buyer.id).length >= facilityCap(w, buyer)) return "company facility cap";
+    if (w.facilities.filter((f) => f.ownerId === buyer.id).length >= facilityCap(w, buyer)) return "the company is at its facility limit";
   } else {
-    if (buyer.role !== "carrier") return "only carriers keep a yard";
-    if (buyer.yard !== "none") return "you have a yard";
-    if (buyer.homeHub !== seller.homeHub) return "a yard stays where it is: it's for a carrier at the same home hub";
+    if (buyer.role !== "carrier") return "only a carrier can have a yard";
+    if (buyer.yard !== "none") return "you already have a yard";
+    if (buyer.homeHub !== seller.homeHub) return "a yard can't move: only a carrier with the same home hub can buy it";
     bond = seller.yardBondFd;
   }
-  if (w.ledger.balance(buyerAcct) < s.askFd + tax + bond) return "insufficient FD";
+  if (w.ledger.balance(buyerAcct) < s.askFd + tax + bond) return "not enough FD";
   const ref = `assetsale:${s.id}`;
   const fee = s.askFd * w.cfg.usedMarket.feePct;
   let lockedPaid = w.ledger.post(w.t, buyerAcct, "sink:market_fee", fee, ref);

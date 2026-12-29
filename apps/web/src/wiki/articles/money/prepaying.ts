@@ -91,9 +91,9 @@ export default (cfg: EconomyConfig) => {
         ...(k.launchEndsBetaPaid
           ? [`<b>The token's launch.</b> The token launches at the end of the world's year ${num(cfg.token.betaYears)}. Any credit you paid for in FD before then ends that night, before the night's bill uses it. As that day gets close, buy only the weeks you'll use before it. The game reminds you of this when it asks you to confirm.`]
           : []),
-        `<b>A closing.</b> A company can only close for unpaid fees after its credit has run out, so there's none left to lose. A company that's ${link("going-broke", "wound up for its debts")} keeps the credit it has. The credit waits for the restart, then pays the bills after it.`,
+        `<b>A closing.</b> A company can only close for unpaid fees after its credit has run out, so there's none left to lose. A company that's ${link("going-broke", "liquidated for its debts")} (shut down and sold off to pay them) keeps the credit it has. The credit waits for the restart, then pays the bills after it.`,
       ]),
-      p(`If your company is being wound up, you can still pay weeks ahead, in FD from your brokerage. If it's barred for good, you can't, because it will never have another bill to use them on.`),
+      p(`If your company is being liquidated, you can still pay weeks ahead, in FD from your brokerage. If it's barred for good, you can't, because it will never have another bill to use them on.`),
 
       h2("Where it is in the game"),
       inLanes({ screen: "Money tab", control: `${FEES.cardTitle} › ${FEES.seeFees} › ${FEES.aheadHead}` }, [

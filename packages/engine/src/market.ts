@@ -44,11 +44,11 @@ export function loanFloorBlock(w: World, sellerId: number, truck: Truck, floorFd
 
 export function listTruck(w: World, sellerId: number, truck: Truck, askFd: number, floorFd: number, stepFd: number): Listing | string {
   if (sellerId !== 0 && truck.companyId !== sellerId) return "not your truck";
-  if (sellerId !== 0 && truck.lessorId !== 0 && truck.lessorId !== truck.companyId) return "a leased truck is its owner's to sell";
-  if (truck.lease !== "owned") return "only owned trucks can be sold";
-  if (sellerId !== 0 && truck.status !== "idle" && truck.status !== "parked") return "truck must be idle or parked";
-  if (!(stepFd > 0) || !(floorFd >= 0) || !(askFd >= floorFd)) return "ask at or above the floor, with a weekly price cut";
-  if (askFd > 2 * dealerPrice(w, truck)) return "asking more than twice what it costs new";
+  if (sellerId !== 0 && truck.lessorId !== 0 && truck.lessorId !== truck.companyId) return "only its owner can sell a leased truck";
+  if (truck.lease !== "owned") return "you can only sell a truck you own";
+  if (sellerId !== 0 && truck.status !== "idle" && truck.status !== "parked") return "the truck must be idle or parked";
+  if (!(stepFd > 0) || !(floorFd >= 0) || !(askFd >= floorFd)) return "set a price at or above the floor, and a weekly price cut";
+  if (askFd > 2 * dealerPrice(w, truck)) return "that's more than twice what it costs new";
   const loan = activeLoanOn(w, truck.id);
   // A sale has to clear the loan on the truck, or the pool's depositors would eat the shortfall (a liquidation writes it off anyway).
   if (loan && sellerId !== 0 && companyById(w, sellerId).liquidatingSince === null && floorFd * (1 - w.cfg.usedMarket.feePct) < loan.principalFd) {
@@ -83,8 +83,8 @@ export function listTruck(w: World, sellerId: number, truck: Truck, askFd: numbe
 export function listTrailer(w: World, sellerId: number, tr: Trailer, askFd: number, floorFd: number, stepFd: number): Listing | string {
   if (tr.companyId !== sellerId || tr.lease !== "owned") return "not your trailer";
   if (tr.status !== "dropped" || tr.refurbUntilT !== null) return "the trailer must be in the yard";
-  if (!(stepFd > 0) || !(floorFd >= 0) || !(askFd >= floorFd)) return "ask at or above the floor, with a weekly price cut";
-  if (askFd > 2 * trailerPrice(w, tr.type)) return "asking more than twice what it costs new";
+  if (!(stepFd > 0) || !(floorFd >= 0) || !(askFd >= floorFd)) return "set a price at or above the floor, and a weekly price cut";
+  if (askFd > 2 * trailerPrice(w, tr.type)) return "that's more than twice what it costs new";
   const listing: Listing = {
     id: w.listings.length + 1,
     truckId: 0,
@@ -126,15 +126,15 @@ export function listingBlock(w: World, buyerId: number, listingId: number, extra
   if (!l || l.status !== "open") return "no such listing";
   if (l.sellerId === buyerId || l.formerOwnerId === buyerId) return "can't buy your own truck";
   const buyer = companyById(w, buyerId);
-  if (buyer.role !== "carrier") return "only carriers run trucks in Phase 0";
-  if (w.ledger.balance(companyAccount(buyerId)) + extraFd < l.askFd + salesTaxOn(w, l.askFd)) return "insufficient FD";
+  if (buyer.role !== "carrier") return "only a carrier can run trucks";
+  if (w.ledger.balance(companyAccount(buyerId)) + extraFd < l.askFd + salesTaxOn(w, l.askFd)) return "not enough FD";
   if (l.trailerId) return null;
   const fleet = w.trucksByCompany.get(buyerId)!;
   const npc = fleet.find((t) => t.lease === "npc");
   const feeLimit = feeTruckRefusal(w, buyer, npc !== undefined); // token.fees: the limit before filing (off: none)
   if (feeLimit) return feeLimit;
-  if (!npc && fleet.length >= truckCap(w, buyer, false)) return "company truck cap";
-  if (npc && npc.status !== "idle") return "NPC-leased truck is on a trip";
+  if (!npc && fleet.length >= truckCap(w, buyer, false)) return "the company is at its truck limit";
+  if (npc && npc.status !== "idle") return "your leased truck has to be idle first";
   const truck = truckById(w, l.truckId);
   // Assets: the rig's own trailer comes with it, so it needs room in the yard.
   if (w.cfg.assets.enabled && hookedTrailer(w, truck)?.lease === "owned" && ownedTrailers(w, buyer).length + trailerOrdersOf(w, buyerId).length >= trailerCap(w, buyer)) return "no room in the yard for its trailer";
@@ -213,9 +213,9 @@ export function buyListing(w: World, buyerId: number, listingId: number): string
  * repaid a loan on the truck, what that took and what the seller kept (a purchase loan's stake comes back in it).
  */
 export function soldNotice(truckId: number, askFd: number, feeFd: number, netFd: number, keptFd: number): string {
-  const head = `Truck ${truckId} sold on the used market for ${fmtInt(askFd)} FD; after the ${fmtInt(feeFd)} FD market fee, ${fmtInt(netFd)} FD came to you.`;
+  const head = `Truck ${truckId} sold on the used market for ${fmtInt(askFd)} FD, and after the ${fmtInt(feeFd)} FD market fee, you got ${fmtInt(netFd)} FD.`;
   const repaid = netFd - keptFd;
-  if (repaid > 0.5) return `${head} ${fmtInt(repaid)} FD of it repaid the truck's loan, with the loan's stake back to you: you kept ${fmtInt(keptFd)} FD.`;
+  if (repaid > 0.5) return `${head} After the settlement fee and any loan on the truck, and with any stake returned to you, you kept ${fmtInt(keptFd)} FD.`;
   if (keptFd - netFd > 0.5) return `${head} The truck's loan was already paid, and its ${fmtInt(keptFd - netFd)} FD stake came back to you too.`;
   return head;
 }

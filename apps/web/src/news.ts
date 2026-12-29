@@ -134,7 +134,7 @@ export function frontPage(w: World): FrontPage | null {
       that.length === 1 && n <= 1
         ? `${that[0]!.name} closes its doors`
         : n > 0
-          ? `${n} ${n === 1 ? "company" : "companies"} wound up in one day`
+          ? `${n} ${n === 1 ? "company" : "companies"} liquidated in one day`
           : `${Math.abs(dCarriers)} ${dCarriers > 0 ? "more" : "fewer"} carriers on the road`;
     deck = `${grouped(y.activeCarriers)} carriers are in business, compared with ${grouped(p.activeCarriers)} the day before.`;
   }

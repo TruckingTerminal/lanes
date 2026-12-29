@@ -47,7 +47,7 @@ export function businessPriceFd(w: World, kind: HubBusinessKind): number {
 function pay(w: World, c: Company, price: number, bond: number, ref: string, usd?: "usd"): string | null {
   const acct = companyAccount(c.id);
   if (usd === "usd") {
-    if (w.ledger.balance(acct) < bond) return "the bond needs FD";
+    if (w.ledger.balance(acct) < bond) return "you need FD for the bond";
     const why = payAssetUsd(w, c, price);
     if (why) return why;
     lockedPaid = 0;
@@ -55,7 +55,7 @@ function pay(w: World, c: Company, price: number, bond: number, ref: string, usd
     return null;
   }
   const tax = salesTaxOn(w, price);
-  if (w.ledger.balance(acct) < price + bond + tax) return "insufficient FD";
+  if (w.ledger.balance(acct) < price + bond + tax) return "not enough FD";
   let locked = 0;
   if (w.cfg.token.catalogue.enabled) {
     const s = w.cfg.token.catalogue.split;
@@ -78,8 +78,8 @@ function canBuy(w: World, c: Company): string | null {
   const closed = layerBlock(w, "businesses"); // the unlock ladder (ladder.ts)
   if (closed) return closed;
   if (c.liquidatingSince !== null) return "in liquidation";
-  if (inCloseWindow(w)) return "no permanent purchases in the season close";
-  if (businessesOf(w, c.id).length >= k.maxPerCompany) return "company business cap";
+  if (inCloseWindow(w)) return "no permanent purchases during the season close";
+  if (businessesOf(w, c.id).length >= k.maxPerCompany) return "the company is at its business limit";
   return null;
 }
 
@@ -99,7 +99,7 @@ export function buyBusiness(w: World, c: Company, kind: HubBusinessKind, hubId: 
   const shut = closedHubRefusal(w, hubId); // freight.openMap: nothing is bought at a closed hub
   if (shut) return shut;
   const spec = w.cfg.businesses.kinds[kind];
-  if (businessesAt(w, hub, kind).length >= spec.perHub) return "no room for another at this hub";
+  if (businessesAt(w, hub, kind).length >= spec.perHub) return "there's no room for another at this hub";
   const price = businessPriceFd(w, kind);
   const ref = `business:${kind}:${c.id}`;
   const paid = pay(w, c, price, spec.bondFd, ref, usd);
@@ -116,7 +116,7 @@ export function buyTruckStop(w: World, c: Company, siteId: number, usd?: "usd"):
   const site = siteOf(w, siteId);
   if (!site) return "unknown site";
   if (!site.open) return "this site isn't for sale yet";
-  if (site.businessId !== 0) return "a truck stop stands here already";
+  if (site.businessId !== 0) return "there's already a truck stop here";
   const shut = closedHubRefusal(w, w.net.hubs[siteHub(w, site)]!.id); // freight.openMap: nothing is built near a closed hub
   if (shut) return shut;
   const spec = w.cfg.businesses.kinds.truckStop;
@@ -135,7 +135,7 @@ export function buyTruckStop(w: World, c: Company, siteId: number, usd?: "usd"):
 export function setShopMarkup(w: World, c: Company, businessId: number, markup: number): string | null {
   const b = w.businesses[businessId - 1];
   if (!b || b.ownerId !== c.id) return "not your business";
-  if (b.kind !== "shop" && b.kind !== "truckStop" && b.kind !== "dealership") return "only a shop prices its work";
+  if (b.kind !== "shop" && b.kind !== "truckStop" && b.kind !== "dealership") return "you can't set prices for this one";
   const [lo, hi] = w.cfg.businesses.kinds[b.kind].markupRange;
   b.markup = clamp(markup, lo, hi);
   return null;
@@ -155,7 +155,7 @@ export function setParkingPrice(w: World, c: Company, businessId: number, fd: nu
 export function addParking(w: World, c: Company, businessId: number): string | null {
   const b = w.businesses[businessId - 1];
   if (!b || b.ownerId !== c.id) return "not your business";
-  if (b.kind !== "truckStop") return "only a truck stop has a lot to grow";
+  if (b.kind !== "truckStop") return "only a truck stop can add parking spaces";
   if (c.liquidatingSince !== null) return "in liquidation";
   const site = siteOf(w, b.site);
   if (!site) return "no site";

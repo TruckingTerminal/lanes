@@ -41,7 +41,7 @@ export default (cfg: EconomyConfig) => {
 
       h2("Who can hire", "who-may-hire"),
       list([
-        `<b>You need an operating company.</b> Your authority has to be active, and your company can't be in the middle of being wound up. A suspended company can't hire. If you stop operating while you have crews out, you lose them. Each one is called off, and ${term("channel-19", "Channel 19")} names you and the target.`,
+        `<b>You need an operating company.</b> Your authority has to be active, and your company can't be in the middle of a liquidation, when it's shut down and what it owns is sold to pay what it owes. A suspended company can't hire. If you stop operating while you have crews out, you lose them. Each one is called off, and ${term("channel-19", "Channel 19")} names you and the target.`,
         `<b>You hire against one truck.</b> You choose a single truck that belongs to another company, whether a player runs it or the game does. It can't be one of yours.`,
         `<b>Only one crew can go after a truck at a time.</b> If a crew is already on a truck, nobody else can put one on it until that crew is done.`,
         `<b>Nobody gets a shield.</b> New companies don't get a grace period, and nobody gets a break after being robbed. What protects a company is what it does, and ${link("defending-your-fleet")} covers that.`,

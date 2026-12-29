@@ -74,13 +74,13 @@ describe("client batch 7", () => {
       expect(pick.verdict).toBe("Buy it now.");
       expect(f.why.some((x) => x.startsWith("You can buy once truck 1 is idle; it's on a run to "))).toBe(true);
     }
-    expect(listingWhy(w, c, "NPC-leased truck is on a trip")).toMatch(/^A truck can only change hands while your leased one is idle, and truck \d+ is on a run to /);
-    expect(listingWhy(w, c, "insufficient FD")).toBe("insufficient FD");
+    expect(listingWhy(w, c, "your leased truck has to be idle first")).toMatch(/^A truck can only change hands while your leased one is idle, and truck \d+ is on a run to /);
+    expect(listingWhy(w, c, "not enough FD")).toBe("not enough FD");
     // Client batch 7b: in the shop the leased truck isn't idle, and isn't on a run either, so no run is claimed.
     t.status = "repair";
     // Client batch 8a item 1: the truck's own number, never the engine's id.
     if (pick.open === `used-${listing.id}`) expect(firstTruckLine(w, c)!.why).toContain("You can buy once truck 1 is idle");
-    expect(listingWhy(w, c, "NPC-leased truck is on a trip")).toBe("A truck can only change hands while your leased one is idle, and truck 1 isn't idle now.");
+    expect(listingWhy(w, c, "your leased truck has to be idle first")).toBe("A truck can only change hands while your leased one is idle, and truck 1 isn't idle now.");
   }, 120_000);
 
   it("prices the wait on the basis that covers more weeks, and says which", async () => {

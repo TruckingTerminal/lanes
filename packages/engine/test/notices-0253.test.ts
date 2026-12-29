@@ -39,11 +39,11 @@ describe("the spoil notice", () => {
   }
 
   it("with windows.spoilAfterDeadline, it reads from Deliver by, dated, with the claim in full figures", () => {
-    expect(spoil(withWindows({ spoilAfterDeadline: true })).some((x) => /^Load #\d+ \(.+\) arrived \d+ h past its Deliver by \(\w{3} \d\d:\d\d\) and was refused as spoiled: no pay, and a [\d,]+ FD cargo claim\.$/.test(x))).toBe(true);
+    expect(spoil(withWindows({ spoilAfterDeadline: true })).some((x) => /^Load #\d+ \(.+\) arrived \d+ h past its Deliver by \(\w{3} \d\d:\d\d\) and was refused as spoiled: you get no pay and a [\d,]+ FD cargo claim\.$/.test(x))).toBe(true);
   }, 240_000);
 
   it("off, it reads from the appointment, as before", () => {
-    expect(spoil(withWindows({ spoilAfterDeadline: false })).some((x) => / h past its appointment and was rejected as spoiled: no pay, and a \d+ FD cargo claim\.$/.test(x))).toBe(true);
+    expect(spoil(withWindows({ spoilAfterDeadline: false })).some((x) => / h past its appointment and was rejected as spoiled: you get no pay and a \d+ FD cargo claim\.$/.test(x))).toBe(true);
   }, 240_000);
 });
 
@@ -59,6 +59,6 @@ describe("a brokerage under its licence stake", () => {
     };
     dailyStaking(w);
     const k = w.cfg.token.staking;
-    expect(said).toContain(`Your broker licence needs a ${k.roles.broker.toLocaleString("en-US")} FD stake: no new loads until it's staked. Stake it within ${k.graceDays} days and they start again at once; after that, the day after you stake.`);
+    expect(said).toContain(`Your broker license needs a ${k.roles.broker.toLocaleString("en-US")} FD stake, and you get no new loads until it's staked. Stake it within ${k.graceDays} days, and they start again at once. After that, they start the day after you stake.`);
   });
 });

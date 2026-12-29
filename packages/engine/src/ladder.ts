@@ -36,8 +36,8 @@ export function layerBlock(w: World, layer: Layer): string | null {
   const k = w.cfg.unlockLadder.layers[layer];
   const name = layer === "businesses" ? "Businesses" : layer === "brokerage" ? "Re-brokering" : "Crews";
   const beta = w.token.launchDay === null;
-  const when = beta ? `open on day ${k.afterDays} of the beta` : `open ${k.afterDays} days after launch (day ${w.token.launchDay! + k.afterDays})`;
-  return `${name} ${when}${k.minActive > 0 ? `, with ${k.minActive} active companies` : ""}${k.minPoolUsd > 0 && !beta ? `, and $${k.minPoolUsd.toLocaleString("en-US")} in the pool` : ""}`;
+  const when = beta ? `will open on day ${k.afterDays} of the beta` : `will open ${k.afterDays} days after launch (day ${w.token.launchDay! + k.afterDays})`;
+  return `${name} ${when}${k.minActive > 0 ? `, with at least ${k.minActive} active companies` : ""}${k.minPoolUsd > 0 && !beta ? `, and $${k.minPoolUsd.toLocaleString("en-US")} in the pool` : ""}`;
 }
 
 /** Daily: a layer opens on the first day its published day and its metrics are both reached (the pool's dollars only after launch). */

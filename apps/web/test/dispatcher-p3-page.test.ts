@@ -109,7 +109,7 @@ describe("H1: the hand reach is the truck's own: as far as its dispatcher may, 3
     expect(handReachMi(w, c, truck)).toBe(MANUAL_BID_MAX_DEADHEAD_MI);
     const off = g.act({ type: "place_bid", truckId: truck.id, loadId: book!.l.id, rate: book!.l.ceiling });
     expect(off.ok).toBe(false);
-    expect(off.ok === false && off.reason).toContain(`more than ${MANUAL_BID_MAX_DEADHEAD_MI} miles empty`);
+    expect(off.ok === false && off.reason).toContain(`more than ${MANUAL_BID_MAX_DEADHEAD_MI} empty miles to the pickup`);
     // On again: Book now takes it.
     withLimits(g, ALL_ON);
     expect(g.act({ type: "book_load", truckId: truck.id, loadId: book!.l.id })).toEqual({ ok: true });

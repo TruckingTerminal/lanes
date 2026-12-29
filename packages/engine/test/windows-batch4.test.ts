@@ -167,7 +167,7 @@ describe("release on a breakdown (the director's rule)", () => {
     delete b.aheadByHand;
     afterBreakdown(w, t);
     expect(b.status).toBe("open");
-    expect(notices.at(-1)).toMatch(/broke down and can't reach .+: your dispatcher released load #\d+, a [\d,]+ FD claim\.$/);
+    expect(notices.at(-1)).toMatch(/broke down and can't reach .+\. Your dispatcher released load #\d+ for a [\d,]+ FD claim\.$/);
     w.ledger.assertBalanced();
   }, 60_000);
 

@@ -110,7 +110,7 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
   const newTax = newEquipmentTaxFd(w, buyer, parts);
   const ref = `dealership:${b.id}:${buyer.id}`;
   if (price > 0) {
-    if (w.ledger.balance(acct) < price + salesTaxOn(w, price) + newTax) return "insufficient FD";
+    if (w.ledger.balance(acct) < price + salesTaxOn(w, price) + newTax) return "not enough FD";
     b.lastSaleLockedFd = w.ledger.post(w.t, acct, companyAccount(b.ownerId), price, ref);
     chargeSalesTax(w, buyer.id, price, ref);
     chargeSettlement(w, b.ownerId, buyer.id, price, ref); // token.settlementFee, from the dealership
@@ -123,7 +123,7 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
       b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
     }
   } else {
-    if (newTax > 0 && w.ledger.balance(acct) < newTax) return "insufficient FD";
+    if (newTax > 0 && w.ledger.balance(acct) < newTax) return "not enough FD";
     b.lastSaleLockedFd = 0;
   }
   chargeNewEquipmentTax(w, buyer, parts.tractorFd, parts.trailerFd, ref);
@@ -230,7 +230,7 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   const d = w.cfg.businesses.kinds.dealership;
   if (!w.cfg.assets.enabled) return "no dealerships";
   if (b.kind !== "dealership" || b.ownerId === 0) return "no such dealership";
-  if (b.ownerId === seller.id) return "your own dealership: list it instead";
+  if (b.ownerId === seller.id) return "it's your dealership: list the truck instead";
   if (feeIdle(w, b.ownerId, seller.id)) return "the dealership can't take it today"; // token.fees: its owner is stopped
   if (truck.companyId !== seller.id || truck.lease !== "owned") return "not your truck";
   if (truck.status !== "idle" && truck.status !== "parked") return "the truck must be idle or parked at a hub";
@@ -242,7 +242,7 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   const loan = activeLoanOn(w, truck.id);
   const owing = tradeInLoanBlock(w, seller.id, truck, offer); // equipmentFinance.lenderHoldsTruck
   if (owing) return owing;
-  if (loan && offer < loan.principalFd) return "the trade-in doesn't cover the loan on it";
+  if (loan && offer < loan.principalFd) return "the offer doesn't cover the loan on the truck";
   const sellerAcct = companyAccount(seller.id);
   const ref = `tradein:${b.id}:${truck.id}`;
   const lockedPaid = w.ledger.post(w.t, ownerAcct, sellerAcct, offer, ref);

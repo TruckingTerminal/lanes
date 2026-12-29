@@ -347,7 +347,7 @@ describe("equipmentFinance.purchase.seizeAtDelivery: the weekly check's taking o
     const failed = c.failed ?? 0;
     const seen = events(w);
     weeklyPurchaseLoans(w);
-    const told = seen.some((e) => e.kind === "notice" && e.topic === "board" && e.companyId === c.id && e.text === `Load #${held.id}, booked ahead for Truck ${truck.id}, is back on the board with no claim on you: the lender took the truck.`);
+    const told = seen.some((e) => e.kind === "notice" && e.topic === "board" && e.companyId === c.id && e.text === `Load #${held.id}, booked ahead for Truck ${truck.id}, is back on the board because the lender took the truck. You don't owe a claim.`);
     return { w, c, truck, held, loan, claims, failed, told };
   }
 

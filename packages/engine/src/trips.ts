@@ -506,7 +506,7 @@ export function beginLeg(w: World, truck: Truck, route: Route | null, at: number
     truck.breakdownMin += hours * MINUTES_PER_HOUR;
     noteStop(w, truck, "weather", townNear, at); // dispatcher.limits.record: the stop's cause (a person's company the switch binds)
     w.metrics.onPassClosure();
-    if (truck.companyId) w.listener?.({ kind: "notice", companyId: truck.companyId, topic: "safety", text: `Truck ${truck.id}: the pass is closed by weather — chain law, about ${hours} hours.`, tone: "bad", truckId: truck.id });
+    if (truck.companyId) w.listener?.({ kind: "notice", companyId: truck.companyId, topic: "safety", text: `Truck ${truck.id}: weather has closed the pass for about ${hours} hours (chain law).`, tone: "bad", truckId: truck.id });
   }
 }
 
@@ -1331,8 +1331,8 @@ function deliver(w: World, truck: Truck, now: number): void {
     costs += claim;
     // windows.spoilAfterDeadline: the clock ran from "Deliver by", so the notice reads from it (the director's sprint §10).
     const text = spoilAfter
-      ? `Load #${load.id} (${k.name.toLowerCase()}) arrived ${Math.round((arrived - load.latestDeliveryT!) / MINUTES_PER_HOUR)} h past its Deliver by (${whenLabel(w, load.latestDeliveryT!)}) and was refused as spoiled: no pay, and a ${fmtInt(claim)} FD cargo claim.`
-      : `Load #${load.id} (${k.name.toLowerCase()}) arrived ${Math.round((now - load.appointmentT) / MINUTES_PER_HOUR)} h past its appointment and was rejected as spoiled: no pay, and a ${Math.round(claim)} FD cargo claim.`;
+      ? `Load #${load.id} (${k.name.toLowerCase()}) arrived ${Math.round((arrived - load.latestDeliveryT!) / MINUTES_PER_HOUR)} h past its Deliver by (${whenLabel(w, load.latestDeliveryT!)}) and was refused as spoiled: you get no pay and a ${fmtInt(claim)} FD cargo claim.`
+      : `Load #${load.id} (${k.name.toLowerCase()}) arrived ${Math.round((now - load.appointmentT) / MINUTES_PER_HOUR)} h past its appointment and was rejected as spoiled: you get no pay and a ${Math.round(claim)} FD cargo claim.`;
     w.listener?.({ kind: "notice", companyId: carrier.id, topic: "safety", text, tone: "bad", truckId: truck.id });
   }
   let rentOwedFd: number | undefined;

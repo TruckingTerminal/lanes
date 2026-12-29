@@ -117,7 +117,7 @@ export default (cfg: EconomyConfig) => {
           [`Who is paid?`, `Every carrier that's run by a person and has its fees paid up, whether or not it has filed its authority.`],
           [`For what?`, `Each loaded mile its own trucks deliver. The money comes with the delivery. A spoiled load doesn't count.`],
           [`At what rate?`, `Everyone gets the same rate, in FD a mile, and it's set every ${days(a.payEveryDays)}. The game takes what's in the pot and divides it by the loaded miles that paid-up carriers delivered in the ${days(a.payEveryDays)} that just ended. That rate applies for the next ${days(a.payEveryDays)}. The pot never pays out more than it holds.`],
-          [`Who is left out?`, `Any company that has a fee unpaid, that's closed or being wound up, or whose authority is revoked. Brokerages are left out too, because they don't haul.${cfg.population.humansOnly?.enabled === true ? " Stand-ins aren't paid either, and their miles don't count in the math." : ""}`],
+          [`Who is left out?`, `Any company that has a fee unpaid, that's closed or being liquidated (shut down and sold off), or whose authority is revoked. Brokerages are left out too, because they don't haul.${cfg.population.humansOnly?.enabled === true ? " Stand-ins aren't paid either, and their miles don't count in the math." : ""}`],
         ],
       ),
       example({

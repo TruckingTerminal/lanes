@@ -177,16 +177,16 @@ function refusalTruth(w: World, c: Company, a: Action, res: ActionResult, pre: P
     }
     case "reserve_deposit":
       if (res.ok && pre.cash < a.fd - 0.01) return `reserve_deposit ok of ${a.fd.toFixed(2)} from ${pre.cash.toFixed(2)} cash`;
-      if (!res.ok && res.reason === "insufficient FD" && pre.cash >= a.fd) return `reserve_deposit refused as insufficient with ${pre.cash.toFixed(2)} cash for ${a.fd.toFixed(2)}`;
+      if (!res.ok && res.reason === "not enough FD" && pre.cash >= a.fd) return `reserve_deposit refused as insufficient with ${pre.cash.toFixed(2)} cash for ${a.fd.toFixed(2)}`;
       return null;
     case "reserve_withdraw":
       if (res.ok && pre.reserve < a.fd - 0.01) return `reserve_withdraw ok of ${a.fd.toFixed(2)} from ${pre.reserve.toFixed(2)} held`;
-      if (!res.ok && res.reason === "the Reserve hasn't that much" && pre.reserve >= a.fd) return `reserve_withdraw refused with ${pre.reserve.toFixed(2)} held for ${a.fd.toFixed(2)}`;
+      if (!res.ok && res.reason === "the Reserve doesn't have that much" && pre.reserve >= a.fd) return `reserve_withdraw refused with ${pre.reserve.toFixed(2)} held for ${a.fd.toFixed(2)}`;
       return null;
     case "transfer_capital":
       if (res.ok && (pre.liquidating || pre.weeksInDebt > 0)) return "transfer_capital ok out of a company wound up or in debt";
       if (res.ok && pre.cash < a.fd * fee - 0.01) return `transfer_capital ok of ${a.fd.toFixed(2)} and its fee from ${pre.cash.toFixed(2)}`;
-      if (!res.ok && res.reason === "that would leave the company negative" && pre.cash >= a.fd * fee + 0.01) return `transfer_capital refused as negative with ${pre.cash.toFixed(2)} for ${(a.fd * fee).toFixed(2)}`;
+      if (!res.ok && res.reason === "that would leave the company below zero" && pre.cash >= a.fd * fee + 0.01) return `transfer_capital refused as negative with ${pre.cash.toFixed(2)} for ${(a.fd * fee).toFixed(2)}`;
       return null;
     case "form_brokerage":
       if (res.ok && pre.cash < a.capitalFd * fee - 0.01) return `form_brokerage ok with ${pre.cash.toFixed(2)} for ${(a.capitalFd * fee).toFixed(2)}`;

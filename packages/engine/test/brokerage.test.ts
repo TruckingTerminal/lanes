@@ -110,7 +110,7 @@ describe("player brokerages (brokerage.enabled)", () => {
     // Fresh credit: no payment record.
     expect(b.credit).toEqual({ onTimeFd: 0, lateFd: 0 });
     expect(applyAction(w, c.id, { type: "form_brokerage", name: "Again", capitalFd: capital })).toEqual({ ok: false, reason: "one carrier and one brokerage per owner" });
-    expect(applyAction(w, b.id, { type: "form_brokerage", name: "Again", capitalFd: capital })).toEqual({ ok: false, reason: "a brokerage is formed by a carrier" });
+    expect(applyAction(w, b.id, { type: "form_brokerage", name: "Again", capitalFd: capital })).toEqual({ ok: false, reason: "only a carrier can form a brokerage" });
     w.ledger.assertBalanced();
   });
 
@@ -122,9 +122,9 @@ describe("player brokerages (brokerage.enabled)", () => {
     expect(cash(w, c)).toBeCloseTo(before.c + 10_000, 2);
     expect(c.operating.revenueFd + b.operating.revenueFd).toBe(before.rev);
     expect(c.operating.costFd + b.operating.costFd).toBe(before.cost);
-    expect(applyAction(w, b.id, { type: "transfer_capital", fd: 1_000_000 })).toEqual({ ok: false, reason: "that would leave the company negative" });
+    expect(applyAction(w, b.id, { type: "transfer_capital", fd: 1_000_000 })).toEqual({ ok: false, reason: "that would leave the company below zero" });
     c.weeksInDebt = 1;
-    expect(applyAction(w, c.id, { type: "transfer_capital", fd: 1_000 })).toEqual({ ok: false, reason: "the company has paper overdue" });
+    expect(applyAction(w, c.id, { type: "transfer_capital", fd: 1_000 })).toEqual({ ok: false, reason: "the company was past the debt limit at its last weekly check" });
     c.weeksInDebt = 0;
     startLiquidation(w, c);
     expect(applyAction(w, c.id, { type: "transfer_capital", fd: 1_000 }).ok).toBe(false);
@@ -204,7 +204,7 @@ describe("player brokerages (brokerage.enabled)", () => {
     const load = testLoad(w, lane, { contractId: contract.id, tenderedTo: c.id, tenderUntil: w.t + 12 * 60 });
     // A board load can't be passed: only a direct tender held for the carrier.
     const board = testLoad(w, lane);
-    expect(applyAction(w, c.id, { type: "pass_tender", loadId: board.id })).toEqual({ ok: false, reason: "only a direct contract tender held for you" });
+    expect(applyAction(w, c.id, { type: "pass_tender", loadId: board.id })).toEqual({ ok: false, reason: "only your direct contract tenders can be passed" });
     expect(applyAction(w, c.id, { type: "pass_tender", loadId: load.id })).toEqual({ ok: true });
     expect(load.brokerId).toBe(b.id);
     expect(load.shipperRate).toBe(2.7);
@@ -262,7 +262,7 @@ describe("player brokerages (brokerage.enabled)", () => {
     // A passed load can't be declined, and with no order it is posted at the default margin.
     const g = held();
     g.hold!.declinable = false;
-    expect(applyAction(w, b.id, { type: "decline_tender", loadId: g.id })).toEqual({ ok: false, reason: "a load your carrier passed you can't be declined" });
+    expect(applyAction(w, b.id, { type: "decline_tender", loadId: g.id })).toEqual({ ok: false, reason: "you can't decline a load your carrier passed to you" });
     w.t = g.hold!.until;
     holdsAtEnd(w);
     expect(g.brokerId).toBe(b.id);
@@ -307,7 +307,7 @@ describe("player brokerages (brokerage.enabled)", () => {
       const companies = w.companies.length;
       const r = applyAction(w, c.id, { type: "form_brokerage", name: "Half", capitalFd: bond + licence + 15_000 });
       expect(r.ok).toBe(false);
-      expect(["the carrier has paper overdue", "the carrier is under its stake"]).toContain((r as { reason: string }).reason);
+      expect(["the carrier was past the debt limit at its last weekly check", "the carrier is over its truck limit"]).toContain((r as { reason: string }).reason);
       expect(w.companies.length).toBe(companies);
       expect(c.partnerId).toBeUndefined();
       expect(brokerageLog(w).formed).toHaveLength(0);
@@ -328,7 +328,7 @@ describe("player brokerages (brokerage.enabled)", () => {
     const r = w.receivables.find((x) => x.payer === b.id && x.payeeId === hauler.id)!;
     expect(r.holder).toBe(hauler.id);
     expect(r.shipperPaper).toBe(true);
-    expect(applyAction(w, hauler.id, { type: "cash_invoice", receivableId: r.id })).toEqual({ ok: false, reason: "a player shipper's paper has no bond behind it" });
+    expect(applyAction(w, hauler.id, { type: "cash_invoice", receivableId: r.id })).toEqual({ ok: false, reason: "a player shipper's invoice has no bond behind it" });
     // At due, broke: its bond isn't drawn for it (the hauler's payment comes from an overdraft, as any player shipper's).
     w.ledger.post(w.t, companyAccount(b.id), "sink:fuel", Math.max(0, cash(w, b)), "test");
     const stake = b.stakedFd;
@@ -373,9 +373,9 @@ describe("player brokerages (brokerage.enabled)", () => {
     const { w, c } = pair(8);
     const lane = net.lanes.find((l) => l.miles > 300 && l.miles < 600)!;
     const load = testLoad(w, lane, { status: "assigned", carrierId: c.id, clearedRate: 2.6 });
-    expect(rebrokerLoad(w, c, load, 2.0, true)).toBe("a carrier brokers through its own brokerage");
-    expect(applyAction(w, c.id, { type: "rebroker_load", loadId: load.id, rate: 2.0, pay: true })).toEqual({ ok: false, reason: "a carrier brokers through its own brokerage" });
-    expect(applyAction(w, c.id, { type: "set_standing_orders", orders: [{ kind: "rebroker", share: 0.1, keepPct: 0.15, pays: true }] })).toEqual({ ok: false, reason: "a carrier brokers through its own brokerage" });
+    expect(rebrokerLoad(w, c, load, 2.0, true)).toBe("a carrier can only broker loads through its own brokerage");
+    expect(applyAction(w, c.id, { type: "rebroker_load", loadId: load.id, rate: 2.0, pay: true })).toEqual({ ok: false, reason: "a carrier can only broker loads through its own brokerage" });
+    expect(applyAction(w, c.id, { type: "set_standing_orders", orders: [{ kind: "rebroker", share: 0.1, keepPct: 0.15, pays: true }] })).toEqual({ ok: false, reason: "a carrier can only broker loads through its own brokerage" });
   });
 
   it("keeps the part of a beta brokerage's bond behind paper open at the launch reset until that paper is paid, then burns what is left", () => {

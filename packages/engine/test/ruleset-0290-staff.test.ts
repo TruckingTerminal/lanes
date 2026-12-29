@@ -166,7 +166,7 @@ describe("labor.payFloorAllStaff: a pay floor for every kind of staff", () => {
       const floor = payFloor(w, s, co.c);
       expect(floor).toBeCloseTo(0.85 * marketPay(w, kind, 0.5), 9);
       const truckId = kind === "driver" ? co.seat.id : 0;
-      expect(offer(w, co.c, s, floor - under(s), truckId)).toEqual({ ok: false, reason: `below the pay floor: ${fmtPay(s, floor)}` });
+      expect(offer(w, co.c, s, floor - under(s), truckId)).toEqual({ ok: false, reason: `that's below the pay floor of ${fmtPay(s, floor)}` });
       expect(s.status).toBe("pool");
       expect(offer(w, co.c, s, floor, truckId)).toEqual({ ok: true });
       expect(s.companyId).toBe(co.c.id);
@@ -179,7 +179,7 @@ describe("labor.payFloorAllStaff: a pay floor for every kind of staff", () => {
       const s = hired(w, co, kind);
       const floor = payFloor(w, s, co.c);
       const pay = s.pay;
-      expect(setPay(w, co.c, s, floor - under(s))).toEqual({ ok: false, reason: `below the pay floor: ${fmtPay(s, floor)}, 85% of their market rate` });
+      expect(setPay(w, co.c, s, floor - under(s))).toEqual({ ok: false, reason: `that's below the pay floor of ${fmtPay(s, floor)}, 85% of their market rate` });
       expect(s.pay).toBe(pay);
       expect(setPay(w, co.c, s, floor)).toEqual({ ok: true });
       expect(s.pay).toBe(floor);
@@ -191,7 +191,7 @@ describe("labor.payFloorAllStaff: a pay floor for every kind of staff", () => {
     const bot = company(w, "Bot", false);
     const s = hired(w, bot, "driver");
     const floor = payFloor(w, s);
-    expect(setPay(w, bot.c, s, floor - 0.01)).toEqual({ ok: false, reason: `below the pay floor: ${floor.toFixed(2)} FD/mi, 85% of their market rate` });
+    expect(setPay(w, bot.c, s, floor - 0.01)).toEqual({ ok: false, reason: `that's below the pay floor of ${floor.toFixed(2)} FD/mi, 85% of their market rate` });
   });
 
   it("a bot's offers and pay changes for any other kind take no floor, unchanged", () => {
@@ -243,7 +243,7 @@ describe("labor.payFloorAllStaff: a pay cut, for every kind", () => {
       const said = textsTo(evs, c);
       expect(said).toHaveLength(1);
       expect(said[0]).toContain(s.name);
-      expect(said[0]).toContain(`has given notice: unhappy with pay or how they're treated. They leave in 7 days unless their pay goes to ${fmtPay(s, askingPay(w, s))}.`);
+      expect(said[0]).toContain(`has given notice: they're unhappy with their pay or how they're treated. They leave in 7 days unless you raise their pay to ${fmtPay(s, askingPay(w, s))}.`);
     });
 
     it(`${kind}: a raise in time keeps them`, () => {
@@ -289,7 +289,7 @@ describe("labor.payFloorAllStaff: a pay cut, for every kind", () => {
       expect(s.unhappyNotice).toBe(true);
       expect(s.underFloor).toBe(true);
       const floor = payFloor(w, s, co.c);
-      expect(textsTo(evs, co.c).some((t) => t.includes(s.name) && t.includes(`has given notice: the market has moved and their pay is under the floor. They leave in 7 days unless their pay goes to ${fmtPay(s, floor)}.`))).toBe(true);
+      expect(textsTo(evs, co.c).some((t) => t.includes(s.name) && t.includes(`has given notice: the market has moved, and their pay is now below the pay floor. They leave in 7 days unless you raise their pay to ${fmtPay(s, floor)}.`))).toBe(true);
       expect(setPay(w, co.c, s, floor)).toEqual({ ok: true });
       expect(s.unhappyNotice).toBe(false);
       days(w, 10);
@@ -363,7 +363,7 @@ describe("labor.hiring.bonusHeld: a poach offer needs its sign-on bonus held", (
     expect(a.offer?.companyId).toBe(p.id);
     expect(offer(w, p, b, payB)).toEqual({
       ok: false,
-      reason: `A sign-on bonus of ${asked(bB)} FD is due when ${b.name} moves, and your other open offers need ${asked(bA)} FD more. You hold ${held(holdsFd(w, p.id))} FD.`,
+      reason: `A sign-on bonus of ${asked(bB)} FD is due when ${b.name} moves, and your other open offers need ${asked(bA)} FD more. You have ${held(holdsFd(w, p.id))} FD.`,
     });
     expect(b.offer).toBeNull();
     // Raising the open offer to the same person counts its own bonus once.
@@ -413,7 +413,7 @@ describe("labor.hiring.bonusHeld: a poach offer needs its sign-on bonus held", (
     const d = hired(w, { c: e, seat: addTruck(w, e, "owned", "workhorse", "van") }, "dispatcher");
     setCash(w, p, 0);
     w.ledger.post(w.t, "faucet:starting_grant", reserveAccount(p.id), 1_000_000, "test");
-    expect(offer(w, p, d, d.pay * 1.2)).toEqual({ ok: false, reason: `a sign-on bonus of ${Math.round(signOnBonus(w, d, d.pay * 1.2)).toLocaleString("en-US")} FD is due up front` });
+    expect(offer(w, p, d, d.pay * 1.2)).toEqual({ ok: false, reason: `you need ${Math.round(signOnBonus(w, d, d.pay * 1.2)).toLocaleString("en-US")} FD up front for the sign-on bonus` });
   });
 
   describe("at the move", () => {
@@ -436,7 +436,7 @@ describe("labor.hiring.bonusHeld: a poach offer needs its sign-on bonus held", (
       expect(cash(w, p)).toBe(cashP);
       expect(cash(w, e)).toBe(cashE);
       expect(e.underpaidUntilDay).toBeUndefined();
-      expect(textsTo(evs, p)).toEqual([`Your offer to ${a.name} lapsed: the ${asked(bonus)} FD sign-on bonus wasn't in hand when they were due to move.`]);
+      expect(textsTo(evs, p)).toEqual([`Your offer to ${a.name} lapsed: you didn't have the ${asked(bonus)} FD sign-on bonus when they were due to move.`]);
       expect(textsTo(evs, e)).toEqual([`${a.name} is staying: the other company couldn't pay the sign-on bonus.`]);
     });
 
@@ -484,7 +484,7 @@ describe("labor.hiring.bonusHeld: the refusal's words", () => {
     const pay = a.pay * 1.2;
     const bonus = signOnBonus(w, a, pay);
     setCash(w, p.c, Math.ceil(bonus) - 1);
-    expect(offer(w, p.c, a, pay)).toEqual({ ok: false, reason: `A sign-on bonus of ${asked(bonus)} FD is due when ${a.name} moves. You hold ${held(holdsFd(w, p.c.id))} FD.` });
+    expect(offer(w, p.c, a, pay)).toEqual({ ok: false, reason: `A sign-on bonus of ${asked(bonus)} FD is due when ${a.name} moves. You have ${held(holdsFd(w, p.c.id))} FD.` });
   });
 
   it("with other open offers needing more: the ruling's full sentence", () => {
@@ -499,7 +499,7 @@ describe("labor.hiring.bonusHeld: the refusal's words", () => {
     expect(offer(w, p.c, a, payA)).toEqual({ ok: true });
     expect(offer(w, p.c, b, payB)).toEqual({
       ok: false,
-      reason: `A sign-on bonus of ${asked(signOnBonus(w, b, payB))} FD is due when ${b.name} moves, and your other open offers need ${asked(signOnBonus(w, a, payA))} FD more. You hold ${held(holdsFd(w, p.c.id))} FD.`,
+      reason: `A sign-on bonus of ${asked(signOnBonus(w, b, payB))} FD is due when ${b.name} moves, and your other open offers need ${asked(signOnBonus(w, a, payA))} FD more. You have ${held(holdsFd(w, p.c.id))} FD.`,
     });
   });
 });

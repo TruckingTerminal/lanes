@@ -73,16 +73,16 @@ describe("the bus home (labor.busHome)", () => {
     expect(s.bus).toEqual({ from: far, miles, fareFd: fare, leftT: w.t, arriveDay: today + Math.ceil(days) });
     expect(onTheBus(s)).toBe(true);
     // An owner-operator's own notice says "you"; a hired driver's, "they".
-    const who = s.owner ? "No truck for you" : "No truck for Driver";
+    const who = s.owner ? "There's no truck for you" : "There's no truck for Driver";
     expect(said.at(-1)).toContain(who);
-    expect(said.at(-1)).toContain(`at ${w.net.hubs[far]!.name}, so ${s.owner ? "you're" : "they're"} taking the bus home: about ${Math.round(days * 24)} h, ${Math.round(fare).toLocaleString("en-US")} FD.`);
+    expect(said.at(-1)).toContain(`at ${w.net.hubs[far]!.name}, so ${s.owner ? "you're" : "they're"} taking the bus home: about ${Math.round(days * 24)} hours, ${Math.round(fare).toLocaleString("en-US")} FD.`);
   });
 
   it("a hired driver's notice names them", () => {
     const { w, s, said } = stranded(BUS, true);
     expect(s.owner).toBe(false);
     dailyDrivers(w);
-    expect(said.find((x) => x.includes(s.name))).toMatch(new RegExp(`^No truck for Driver ${s.name} \\(\\d★\\) at .+, so they're taking the bus home: about \\d+ h, [\\d,]+ FD\\.$`));
+    expect(said.find((x) => x.includes(s.name))).toMatch(new RegExp(`^There's no truck for Driver ${s.name} \\(\\d★\\) at .+, so they're taking the bus home: about \\d+ hours, [\\d,]+ FD\\.$`));
   });
 
   it("on the bus: days away with no rest and no layover; arriving, home, the last hub the home hub", () => {
@@ -116,7 +116,7 @@ describe("the bus home (labor.busHome)", () => {
     const arrive = s.bus!.arriveDay;
     while (dayOf(w.t, w.cfg) < arrive) nextDay(w);
     expect(s.homeUntilDay).toBe(arrive + 4);
-    expect(said.at(-1)).toMatch(/^(You're|Driver .+ is) home off the bus, for 4 days off/);
+    expect(said.at(-1)).toMatch(/^(You're|Driver .+ is) off the bus and home for 4 days off/);
     void hm;
   });
 

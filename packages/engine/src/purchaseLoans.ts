@@ -116,11 +116,11 @@ export const financedBase = (w: World, c: Company, priceFd: number, buying?: New
  */
 export function financeBlock(w: World, c: Company, priceFd: number, extraFd = 0, truck?: Collateral, buying?: NewParts): string | null {
   const k = w.cfg.equipmentFinance.purchase;
-  if (!k.enabled) return "no purchase loans";
+  if (!k.enabled) return "purchase loans aren't available";
   if (priceFd <= 0.01) return "nothing to finance";
   const terms = purchaseTerms(w, c, truck);
   if (terms.declined) return terms.declined;
-  if (openPurchaseLoans(w, c.id).length >= terms.maxLoans) return `the lender carries at most ${terms.maxLoans} loans at your credit`;
+  if (openPurchaseLoans(w, c.id).length >= terms.maxLoans) return `your credit allows ${terms.maxLoans} open loans at most`;
   if (w.ledger.balance(companyAccount(c.id)) + extraFd < financedCashNeed(w, c, priceFd, truck, buying)) return "not enough FD for the down payment and the loan's stake";
   return null;
 }
@@ -351,7 +351,7 @@ export function cureLoan(w: World, c: Company, loanId: number): string | null {
   const acct = companyAccount(c.id);
   const { feeFd, dueFd } = cureCost(w, loan);
   const cash = w.ledger.balance(acct);
-  if (cash + 0.005 < dueFd) return `Restoring this loan costs ${asked(dueFd)} FD, what its missed payments left unpaid and the late fee. You hold ${held(cash)} FD in cash.`;
+  if (cash + 0.005 < dueFd) return `Restoring this loan costs ${asked(dueFd)} FD: what its missed payments left unpaid, plus the late fee. You have ${held(cash)} FD in cash.`;
   const m = loan.missedOwed ?? { interestFd: 0, premiumFd: 0, principalFd: 0 };
   if (m.premiumFd > 0.005) {
     w.ledger.post(w.t, acct, "sink:loan_risk", m.premiumFd, `loan:${loan.id}`);
@@ -397,7 +397,7 @@ export function payOffLoan(w: World, c: Company, loanId: number): string | null 
   const acct = companyAccount(c.id);
   const { balanceFd, interestFd, premiumFd, dueFd } = payOffCost(w, loan);
   const cash = w.ledger.balance(acct);
-  if (cash + 0.005 < dueFd) return `Paying off this loan costs ${asked(dueFd)} FD, its balance and a week's interest. You hold ${held(cash)} FD in cash.`;
+  if (cash + 0.005 < dueFd) return `Paying off this loan costs ${asked(dueFd)} FD: its balance plus a week's interest. You have ${held(cash)} FD in cash.`;
   if (premiumFd > 0.005) {
     w.ledger.post(w.t, acct, "sink:loan_risk", premiumFd, `loan:${loan.id}`);
     premiumPaid(w, premiumFd);
@@ -474,7 +474,7 @@ export function seize(w: World, loan: PurchaseLoan): void {
     if (truck.lessorId !== loan.borrowerId || (truck.status !== "idle" && truck.status !== "parked")) return;
     const lesseeId = truck.companyId;
     if (endPlayerLease(w, truck, true) !== null) return;
-    w.listener?.({ kind: "notice", companyId: lesseeId, topic: "fleet", text: `The lender took back Truck ${truck.id}, leased from ${companyById(w, loan.borrowerId).name}: its owner's loan on it is in default.`, tone: "bad", truckId: truck.id });
+    w.listener?.({ kind: "notice", companyId: lesseeId, topic: "fleet", text: `The lender took back Truck ${truck.id}, leased from ${companyById(w, loan.borrowerId).name}, because its owner's loan is in default.`, tone: "bad", truckId: truck.id });
   }
   if (truck.status !== "idle" && truck.status !== "parked") return;
   const back = seizeAtDeliveryOn(w, loan.borrowerId) ? aheadBackOnBoard(w, truck) : undefined;
@@ -492,7 +492,7 @@ export function seize(w: World, loan: PurchaseLoan): void {
   // Client batch 8a item 19 (the borrower: two trucks went without a word): the borrower hears it on the day, with the
   // figures as they stood. A listener line only; nothing in the world reads it.
   w.listener?.({ kind: "notice", companyId: loan.borrowerId, topic: "fleet", text: seizedNotice(truck.id, loan.missed, owed, covered, value - covered), tone: "bad", truckId: truck.id });
-  if (back) w.listener?.({ kind: "notice", companyId: loan.borrowerId, topic: "board", text: `Load #${back.id}, booked ahead for Truck ${truck.id}, is back on the board with no claim on you: the lender took the truck.`, tone: "info", truckId: truck.id });
+  if (back) w.listener?.({ kind: "notice", companyId: loan.borrowerId, topic: "board", text: `Load #${back.id}, booked ahead for Truck ${truck.id}, is back on the board because the lender took the truck. You don't owe a claim.`, tone: "info", truckId: truck.id });
 }
 
 /** The lender's notice (the writer may reword it): the truck, what the loan owed, what the truck's value covered, what came back. */
@@ -502,10 +502,10 @@ export function seizedNotice(truckId: number, missed: number, owedFd: number, co
   const rest = owedFd - coveredFd;
   const tail =
     backFd > 0.5
-      ? ` The truck was worth ${fmtInt(backFd)} FD more than the loan: that came back to you, and so did the loan's stake.`
+      ? ` The truck was worth ${fmtInt(backFd)} FD more than the loan. You got that back, along with the loan's stake.`
       : rest > 0.5
-        ? ` The truck covered ${fmtInt(coveredFd)} FD of it. The rest, ${fmtInt(rest)} FD, came out of the loan's stake and then your cash; any stake left over came back to you, and what neither covered is written off.`
+        ? ` The truck covered ${fmtInt(coveredFd)} FD of it. The rest, ${fmtInt(rest)} FD, came out of the loan's stake and then your cash. Any stake left over came back to you, and anything they didn't cover was written off.`
         : " The loan's stake came back to you.";
   const after = missed > 0 ? ` after ${missed} missed ${missed === 1 ? "payment" : "payments"}` : "";
-  return `The lender took Truck ${truckId}${after}. Its loan owed ${fmtInt(owedFd)} FD and is closed.${tail}`;
+  return `The lender took Truck ${truckId}${after}. You still owed ${fmtInt(owedFd)} FD on its loan, which is now closed.${tail}`;
 }

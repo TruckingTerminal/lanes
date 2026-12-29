@@ -93,7 +93,7 @@ describe("the action boundary", () => {
     expect(applyAction(w, b.id, { type: "cancel_bid", truckId: ta!.id }).ok).toBe(false);
     expect(w.manualBids.size).toBe(1);
     const hot = mkLoad(w, ta!.hub, net.lanesFrom[ta!.hub]![0]!.dest, 1.8);
-    expect(applyAction(w, a.id, { type: "place_bid", truckId: ta!.id, loadId: hot.id, rate: 4 })).toEqual({ ok: false, reason: "a hot load's window takes a team" });
+    expect(applyAction(w, a.id, { type: "place_bid", truckId: ta!.id, loadId: hot.id, rate: 4 })).toEqual({ ok: false, reason: "a hot load needs a team" });
   });
 });
 

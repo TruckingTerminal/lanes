@@ -44,7 +44,7 @@ export const FILING_YOUR_AUTHORITY = lesson({
     say((x) =>
       fees(x).launchEndsBetaPaid && !launched(x)
         ? `A filing doesn't always last. The token launches at the end of the world's year ${fig.n(x.cfg.token.betaYears)}. If you paid in FD before then, your filing ends that day. Filing again is up to you, and the fee starts over from the launch. So before the launch, file for the trucks. Selling will need a new filing anyway.`
-        : "A filing lasts until the company closes or is wound up. After that, filing again is up to you, and the fee starts over.",
+        : "A filing lasts until the company closes or is liquidated (shut down, with its trucks sold to pay what it owes). After that, filing again is up to you, and the fee starts over.",
     ),
     say((x) =>
       `${allowanceHere(x) ? "Then there's the allowance. " : "Some worlds limit selling with an allowance. "}After the launch, you can sell some FD at the exchange's normal fee. Your trucks' loaded miles earn that allowance, a little at first and more as they add up. Anything beyond it pays a fee of ${fig.pct(allow(x).penaltyPct)}.${allow(x).beforeLaunch > 0 ? "" : " Miles before the launch don't add any, but they raise what later miles earn."}`,

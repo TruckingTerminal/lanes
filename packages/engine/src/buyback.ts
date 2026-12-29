@@ -10,7 +10,7 @@ import { companyById, type World } from "./world.js";
  * tracked on the company, outside the FD ledger.
  */
 export function offerFd(w: World, companyId: number, amountFd: number, minPriceUsd: number): string | null {
-  if (!w.cfg.buyback.enabled || w.cfg.token.enabled) return "no buyback auction";
+  if (!w.cfg.buyback.enabled || w.cfg.token.enabled) return "there's no buyback auction";
   if (amountFd <= 0) {
     w.buyback.offers.delete(companyId);
     return null;

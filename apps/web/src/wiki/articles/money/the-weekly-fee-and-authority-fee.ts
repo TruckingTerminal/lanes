@@ -134,7 +134,7 @@ export default (cfg: EconomyConfig) => {
         ["Game days since you started", "The authority fee"],
         after.map((d) => [num(d), feeSaid(cfg, authorityUsd(cfg, d))]),
       ),
-      p(`You pay the whole fee in FD, from the company's cash. If a weekly bill is due, you pay that at the same time. You can't undo a filing. Once you've filed, there's nothing more to pay for it while your company runs. If your company closes or is wound up, you'll have to file again.`),
+      p(`You pay the whole fee in FD, from the company's cash. If a weekly bill is due, you pay that at the same time. You can't undo a filing. Once you've filed, there's nothing more to pay for it while your company runs. If your company closes or is liquidated (shut down and sold off to pay what it owes), you'll have to file again.`),
       p(`Filing removes the ${num(n)}-truck limit and only that one. The rest of your ${term("truck-limit", "truck limit")} still applies. For example, you can only run ${num(noYard)} trucks without a yard (${link("fleet-scale")}).`),
       ...(k.launchEndsBetaPaid
         ? [

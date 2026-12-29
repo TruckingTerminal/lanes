@@ -70,7 +70,7 @@ export default (cfg: EconomyConfig) => {
     : [
         h2("The companies: people and the game"),
         p(
-          `When the shared world opened, it had companies run by the game as well as companies run by people. The game ran ${num(POPULATION.freeOwnerOperators)} one-truck ${term("owner-operator", "owner-operators")}, ${num(POPULATION.fleets)} fleets and ${num(POPULATION.brokers)} brokerages. They're run by ${term("rule-bot", "rule bots")}, simple programs that bid, book and post by the same rules you play by. They use the same board, the same rounds and the same costs, and they can go broke just like you can.${cfg.insolvency.windUpNpcFleets ? " A one-truck owner-operator usually starts again, but a game-run fleet that fails is wound up for good." : " Most start again."}`,
+          `When the shared world opened, it had companies run by the game as well as companies run by people. The game ran ${num(POPULATION.freeOwnerOperators)} one-truck ${term("owner-operator", "owner-operators")}, ${num(POPULATION.fleets)} fleets and ${num(POPULATION.brokers)} brokerages. They're run by ${term("rule-bot", "rule bots")}, simple programs that bid, book and post by the same rules you play by. They use the same board, the same rounds and the same costs, and they can go broke just like you can.${cfg.insolvency.windUpNpcFleets ? " A one-truck owner-operator usually starts again, but a game-run fleet that fails is liquidated (shut down and sold off) and doesn't come back." : " Most start again."}`,
         ),
         p(
           "Those numbers change over time. Companies fail and restart, and fleets grow and shrink, so the counts above are from opening day, not today. Intel lists every company that's in the world now.",

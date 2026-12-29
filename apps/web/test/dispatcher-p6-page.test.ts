@@ -196,7 +196,7 @@ describe("A2: Book now only for a load the owner may book this minute", () => {
     });
     const r = g.act({ type: "book_load", truckId: truck.id, loadId: l.id });
     expect(r.ok).toBe(false);
-    expect(r.ok ? "" : r.reason).toBe("local shippers only for now");
+    expect(r.ok ? "" : r.reason).toBe("local carriers go first for now");
   }, 120_000);
 
   it("a load the card offers at Book now books; with the authority not active, no button and no Book now sentence", async () => {

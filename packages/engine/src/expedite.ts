@@ -86,7 +86,7 @@ export function quoteFor(w: World, o: Pick<TruckOrder, "kind" | "tier" | "traile
   let day = today + k.floorDays;
   // A week with its slots taken offers the next week's first day; the card always shows the real earliest date.
   while (takenIn(w, weekOf(day)) >= slots) day = (weekOf(day) + 1) * DAYS_PER_WEEK;
-  if (day >= o.dueDay) return { why: "no early slot comes before its ready day" };
+  if (day >= o.dueDay) return { why: "there's no early slot before its ready day" };
   const daysSaved = o.dueDay - day;
   const priceFd = priceOf(w, o);
   return { readyDay: day, daysSaved, feeFd: expediteFee(w, priceFd, daysSaved), priceFd };
@@ -95,7 +95,7 @@ export function quoteFor(w: World, o: Pick<TruckOrder, "kind" | "tier" | "traile
 /** The quote for one of a company's orders, or why there isn't one. */
 export function expediteQuote(w: World, c: Company, orderId: number): ExpediteQuote | { why: string } {
   const o = w.orders.find((x) => x.id === orderId);
-  if (!o || o.companyId !== c.id) return { why: "no such order of yours" };
+  if (!o || o.companyId !== c.id) return { why: "that's not one of your orders" };
   return quoteFor(w, o);
 }
 
@@ -106,7 +106,7 @@ export function expediteQuote(w: World, c: Company, orderId: number): ExpediteQu
  */
 export function expediteOrder(w: World, c: Company, orderId: number): string | null {
   const o = w.orders.find((x) => x.id === orderId);
-  if (!o || o.companyId !== c.id) return "no such order of yours";
+  if (!o || o.companyId !== c.id) return "that's not one of your orders";
   const q = quoteFor(w, o);
   if ("why" in q) return q.why;
   const acct = companyAccount(c.id);
@@ -214,7 +214,7 @@ export type ExpediteWaitParts = {
  */
 export function expediteWaitParts(w: World, c: Company, orderId: number): ExpediteWaitParts | { why: string } {
   const o = w.orders.find((x) => x.id === orderId);
-  if (!o || o.companyId !== c.id) return { why: "no such order of yours" };
+  if (!o || o.companyId !== c.id) return { why: "that's not one of your orders" };
   const q = quoteFor(w, o);
   if ("why" in q) return q;
   const k = w.cfg.assets.expedite;

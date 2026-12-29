@@ -367,7 +367,7 @@ export function debtStop(w: World, c: Company): { lines: string[]; needFd: numbe
  * fleetCaps, as the caps line does); any other reason is passed through.
  */
 export function capRefusal(w: World, c: Company, reason: string): string {
-  if (reason !== "company truck cap") return reason;
+  if (reason.toLowerCase() !== "the company is at its truck limit") return reason;
   const k = fleetCaps(w, c);
   return PENDING.truckCapRefused(CAPS.binding[k.binding.kind](k.binding.n));
 }

@@ -111,7 +111,7 @@ export default (cfg: EconomyConfig) => {
       ...qa(
         "What happens if I run out of money?",
         p(
-          `You can go into the red for a while. Once a week, the game checks your cash${cfg.insolvency.countReserve ? " and your Reserve" : ""}. If you're below minus ${fd(cfg.insolvency.debtLimitFd)}, that counts as a week in debt. After ${num(cfg.insolvency.weeksInDebt)} weeks like that in a row, your company is wound up. Its trucks are sold, and the money pays off as much of its debt as it can. You can start again once that's finished, at least ${days(cfg.insolvency.restartAfterDays)} after it began. Julia warns you before a check that would count against you. See ${link("going-broke")}.`,
+          `You can go into the red for a while. Once a week, the game checks your cash${cfg.insolvency.countReserve ? " and your Reserve" : ""}. If you're below minus ${fd(cfg.insolvency.debtLimitFd)}, that counts as a week in debt. After ${num(cfg.insolvency.weeksInDebt)} weeks like that in a row, your company is liquidated. That means it's shut down and its trucks are sold, and the money pays off as much of its debt as it can. You can start again once that's finished, at least ${days(cfg.insolvency.restartAfterDays)} after it began. Julia warns you before a check that would count against you. See ${link("going-broke")}.`,
         ),
       ),
       h3("Why did diesel get more expensive?", "why-did-diesel-get-dearer"),

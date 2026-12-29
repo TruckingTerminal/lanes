@@ -104,7 +104,7 @@ describe("trucks and the money behind them (2026-10-31): leases by value, purcha
     const price = 140_000 + 40_000; // a Workhorse and van at list
     const terms = purchaseTerms(w, c);
     fund(w, c.id, financedCashNeed(w, c, price) + 10 - w.ledger.balance(acct));
-    expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "insufficient FD" });
+    expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "not enough FD" });
     expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false, finance: true }).ok).toBe(true);
     const loan = w.purchaseLoans[0]!;
     expect(loan.originalFd).toBeCloseTo(price * (1 - terms.downShare), 2);
@@ -393,7 +393,7 @@ describe("hired robbers (2026-10-31): player against player, in the open", () =>
     const broke = carrier(w, "Broke");
     w.ledger.post(w.t, companyAccount(broke.id), "sink:permits", w.ledger.balance(companyAccount(broke.id)), "test");
     const other = addTruck(w, victim, "owned", "workhorse", "van");
-    expect(applyAction(w, broke.id, { type: "hire_crew", truckId: other.id })).toEqual({ ok: false, reason: "not enough at stake to hire a crew for that truck" });
+    expect(applyAction(w, broke.id, { type: "hire_crew", truckId: other.id })).toEqual({ ok: false, reason: "your company isn't worth enough for a crew on that truck" });
     // The window runs out: the crew gives up.
     runDays(w, robbers.robbery.windowDays + 1);
     expect(w.robbery.jobs[0]!.status).toBe("missed");

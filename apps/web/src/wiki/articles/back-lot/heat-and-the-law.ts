@@ -61,7 +61,7 @@ export default (cfg: EconomyConfig) => {
         ],
         { caption: "The road from heat to a conviction." },
       ),
-      p(`If the auditor finds nothing, your record says you were investigated on suspicion and nothing stuck, and your heat drops a little.`),
+      p(`If the auditor finds nothing, your record says the company was investigated for hiring crews, but nothing was proven, and your heat drops a little.`),
 
       h2("A conviction"),
       p(`If the auditor finds the books, all of this happens at once:`),

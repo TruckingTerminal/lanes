@@ -110,7 +110,7 @@ export function endOfLife(w: World, c: Company, truck: Truck): void {
   // The tractor first: scrapped, its trailer drops into the yard (and goes for scrap there if it's done too).
   if (tractorWornOut(w.cfg, truck)) {
     scrapOwnedTractor(w, c, truck);
-    notice(w, c.id, "fleet", `Truck ${truck.id} reached the end of its life (${Math.round(truck.odometer / 1000)}k miles, ${truck.rebuilds} rebuilds) and went for scrap.`, "info", truck.id);
+    notice(w, c.id, "fleet", `Truck ${truck.id} reached the end of its life (${Math.round(truck.odometer / 1000)}k miles, ${truck.rebuilds} rebuilds) and was scrapped.`, "info", truck.id);
     for (const tr of [...trailersOf(w, c.id)]) if (tr.status === "dropped" && trailerWornOut(w, tr)) scrapTrailer(w, tr, true);
     return;
   }
@@ -119,7 +119,7 @@ export function endOfLife(w: World, c: Company, truck: Truck): void {
     const type = tr.type;
     scrapTrailer(w, tr, true);
     const next = fitTrailer(w, truck, type);
-    notice(w, c.id, "fleet", `Truck ${truck.id}'s ${TRAILER_NAME[type]} trailer reached the end of its life and went for scrap; it now pulls ${next.lease === "rental" ? "a rental" : "a spare from the yard"}.`, "info", truck.id);
+    notice(w, c.id, "fleet", `Truck ${truck.id}'s ${TRAILER_NAME[type]} trailer reached the end of its life and was scrapped. The truck now pulls ${next.lease === "rental" ? "a rental" : "a spare from the yard"}.`, "info", truck.id);
   }
 }
 

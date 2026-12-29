@@ -42,9 +42,9 @@ export function shelteredFd(w: World, c: Company): number {
 /** Moves FD from cash into the Reserve, at once. */
 export function depositReserve(w: World, c: Company, fd: number): string | null {
   if (!reserveOn(w)) return "there's no Reserve";
-  if (c.liquidatingSince !== null) return "the company is being wound up";
+  if (c.liquidatingSince !== null) return "the company is being liquidated";
   if (!(fd > 0.005)) return "bad amount";
-  if (w.ledger.balance(companyAccount(c.id)) < fd - 0.005) return "insufficient FD";
+  if (w.ledger.balance(companyAccount(c.id)) < fd - 0.005) return "not enough FD";
   w.ledger.post(w.t, companyAccount(c.id), reserveAccount(c.id), fd, `reserve:${c.id}`);
   reserveStats(w).depositFd += fd;
   c.reserveLowFd ??= 0; // a first deposit this week counts from the week's next check, not this one
@@ -56,7 +56,7 @@ export function withdrawReserve(w: World, c: Company, fd: number): string | null
   if (!reserveOn(w)) return "there's no Reserve";
   if (!(fd > 0.005)) return "bad amount";
   const bal = reserveFd(w, c.id);
-  if (bal < fd - 0.005) return "the Reserve hasn't that much";
+  if (bal < fd - 0.005) return "the Reserve doesn't have that much";
   fd = Math.min(fd, bal);
   w.ledger.post(w.t, reserveAccount(c.id), reserveOutAccount(c.id), fd, `reserve:${c.id}`);
   (c.reserveOut ??= []).push({ fd, day: dayOf(w.t, w.cfg) + w.cfg.cashReserve.settleDays });

@@ -89,9 +89,9 @@ export function proPriceUsd(w: World, aheadWeeks?: number): number {
  * from today's week after a lapse.
  */
 export function payWithPro(w: World, c: Company, pay: "usd" | "fd", file = false, prepayWeeks?: number): string | null {
-  if (!proOn(w)) return "there is no Pro";
+  if (!proOn(w)) return "Pro isn't available";
   if (pay !== "fd") return "Pro is paid in FD";
-  if (c.human !== true || c.role !== "carrier") return "Pro is paid by a person's carrier";
+  if (c.human !== true || c.role !== "carrier") return "only a player's carrier can pay for Pro";
   const held = windUpHolds(w, c);
   if (held) return held;
   const k = w.cfg.token.fees;
@@ -100,9 +100,9 @@ export function payWithPro(w: World, c: Company, pay: "usd" | "fd", file = false
   const DAY = w.cfg.time.gameMinutesPerDay;
   const week = feeWeekDays(w) * DAY;
   const thisWeek = proWeekEnd(w, c, w.t);
-  if (proWeekEnd(w, c, Math.max(w.t, c.pro?.paidThrough ?? 0)) + (weeks - 1) * week > thisWeek + (k.prepay.maxWeeks - 1) * week) return `at most ${k.prepay.maxWeeks} weeks ahead`;
+  if (proWeekEnd(w, c, Math.max(w.t, c.pro?.paidThrough ?? 0)) + (weeks - 1) * week > thisWeek + (k.prepay.maxWeeks - 1) * week) return `pay at most ${k.prepay.maxWeeks} weeks ahead`;
   const fd = feeFdFor(w, proPriceUsd(w, prepayWeeks));
-  if (!Number.isFinite(fd)) return "FD has no dollar price now";
+  if (!Number.isFinite(fd)) return "FD has no dollar price right now";
   const acct = companyAccount(c.id);
   if (w.ledger.balance(acct) < fd - 1e-9) return "not enough FD";
   if (feesOn(w)) {
@@ -134,8 +134,8 @@ export function proAtLaunch(w: World): void {
 
 /** The order set_pro: Pro on (to no end) or off (lapsed now), by hand, in a test world only. */
 export function setProTest(w: World, c: Company, on: boolean): string | null {
-  if (!proOn(w)) return "there is no Pro";
-  if (w.test !== true) return "Pro is switched by hand only in a test world";
+  if (!proOn(w)) return "Pro isn't available";
+  if (w.test !== true) return "Pro can be switched by hand only in a test world";
   const h = holderOf(w, c);
   h.pro = { paidThrough: on ? Number.MAX_SAFE_INTEGER : Math.min(w.t, h.pro?.paidThrough ?? w.t), kind: "test", asleep: h.pro?.asleep ?? [] };
   return null;

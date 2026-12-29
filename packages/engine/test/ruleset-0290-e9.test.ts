@@ -223,7 +223,7 @@ describe("equipmentFinance.lenderHoldsTruck: borrowing against a truck on lease 
     const { w, lessor, lessee, truck } = leasedOut(POOLS);
     pool(w);
     expect(borrow(w, lessor, truck)).toEqual({ ok: false, reason: `Truck ${truck.id} is leased out: it can't be borrowed against until it comes back.` });
-    expect(borrow(w, lessee, truck)).toEqual({ ok: false, reason: "a leased truck is its owner's to pledge" });
+    expect(borrow(w, lessee, truck)).toEqual({ ok: false, reason: "only its owner can borrow against a leased truck" });
   });
 
   it("a truck listed for sale can't be borrowed against; withdrawn, it can", () => {
@@ -266,7 +266,7 @@ describe("equipmentFinance.lenderHoldsTruck: the lender takes a leased-out truck
     expect(loan.status === "closed" || loan.status === "repaid").toBe(true);
     expect([truck.status, truck.companyId, truck.lessorId]).toEqual(["retired", 0, 0]);
     expect(w.purchaseLending.seized).toBe(1);
-    expect(notices(seen, lessee.id)).toContain(`The lender took back Truck ${truck.id}, leased from Lessor: its owner's loan on it is in default.`);
+    expect(notices(seen, lessee.id)).toContain(`The lender took back Truck ${truck.id}, leased from Lessor, because its owner's loan is in default.`);
     expect(notices(seen, lessor.id).some((t) => t.startsWith(`The lender took Truck ${truck.id}`))).toBe(true);
   });
 
@@ -512,7 +512,7 @@ describe("equipmentFinance.lenderHoldsTruck: a purchase loan paid off before its
     const due = Math.ceil(payOffCost(a.w, a.loan).dueFd);
     setCash(a.w, a.c, due - 1);
     const short = Math.ceil(payOffCost(a.w, a.loan).dueFd); // the risk premium reads the books as they stand
-    expect(a.pay()).toEqual({ ok: false, reason: `Paying off this loan costs ${fmt(short)} FD, its balance and a week's interest. You hold ${fmt(due - 1)} FD in cash.` });
+    expect(a.pay()).toEqual({ ok: false, reason: `Paying off this loan costs ${fmt(short)} FD: its balance plus a week's interest. You have ${fmt(due - 1)} FD in cash.` });
     setCash(a.w, a.c, 400_000);
     expect(applyAction(a.w, carrier(a.w, "Other").c.id, { type: "pay_off_loan", loanId: a.loan.id })).toEqual({ ok: false, reason: "no such loan" });
     a.loan.status = "defaulted";
@@ -522,7 +522,7 @@ describe("equipmentFinance.lenderHoldsTruck: a purchase loan paid off before its
     expect(a.pay()).toEqual({ ok: false, reason: "its truck isn't delivered yet" });
     a.loan.truckId = a.truck.id;
     startLiquidation(a.w, a.c);
-    expect(a.pay()).toEqual({ ok: false, reason: "the company is being wound up" });
+    expect(a.pay()).toEqual({ ok: false, reason: "the company is being liquidated" });
     for (const x of [owing(ON, false), owing(HOLD_OFF)]) expect(x.pay()).toEqual({ ok: false, reason: "the lender takes a loan's payments weekly" });
   });
 
@@ -599,7 +599,7 @@ describe("contracts.releaseCountsRefused: an accepted tender released before pic
     expect(before - stake(w, k)).toBeCloseTo(slash, 2);
     expect(k.stakeFd).toBeCloseTo(5_000 - slash, 2);
     expect(k.status).toBe("active");
-    expect(notices(seen, c.id)).toContain(`Load #${l.id}, a tender you accepted, was released before pickup: it counts as a tender refused, and ${fmt(Math.round(slash))} FD of the performance stake goes to the shipper.`);
+    expect(notices(seen, c.id)).toContain(`Load #${l.id}, a tender you accepted, was released before pickup: it counts as a refused tender, and you lose ${fmt(Math.round(slash))} FD of the performance stake for good.`);
   });
 
   it("the page's reader says what a release does, and the release does it; null where it counts nothing", () => {

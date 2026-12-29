@@ -103,7 +103,7 @@ export const PLACE = {
   printIndex: (idx: string) => `Catalog prices follow the freight rate index, now ${idx}×.`,
   printSplit: (burn: string, treasury: string, reserve: string) => `Of every catalog price, ${burn} is burned, ${treasury} goes to the treasury and ${reserve} to the reserve.`,
   printTax: (p: string) => `Sales tax of ${p} is added on top.`,
-  printBond: "A bond is held, not spent. You get it back when you sell, and in a wind-up it goes toward what you owe.",
+  printBond: "A bond is held, not spent. You get it back when you sell, and in a liquidation it goes toward what you owe.",
   printYard: (n: number) => `You need a yard to have more than ${n} trucks.`,
   printCap: (n: number) => `A company can own up to ${n} businesses.`,
   printUsd: (premium: number, cap: string) => `Until launch, you can also buy items with dollars at ${premium}× (up to ${cap}). Every dollar helps seed the launch pool.`,

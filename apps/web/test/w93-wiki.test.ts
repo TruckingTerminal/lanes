@@ -265,7 +265,7 @@ describe("W93: paying ahead", () => {
       expect((cover.day - feeNextDue(w, c)!.day) / K.weekDays).toBe(creditReach(LIVE, q.faceUsd, 1).bills);
       if (n === K.prepay.maxWeeks) expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", prepayWeeks: 1 }).ok).toBe(false);
       Object.assign(account(w, c), { dueUsd: K.weekUsd, unpaid: 1, bills: [[K.weekUsd, 0]], credit: 0 });
-      expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", prepayWeeks: 1 })).toEqual({ ok: false, reason: "pay the fee that is due first" });
+      expect(applyAction(w, c.id, { type: "pay_fee", in: "fd", prepayWeeks: 1 })).toEqual({ ok: false, reason: "pay what's due before you pay ahead" });
     }
   });
 });

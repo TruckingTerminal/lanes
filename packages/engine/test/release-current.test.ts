@@ -84,7 +84,7 @@ describe("releasing the current load before pickup (windows.releaseCurrent)", ()
     expect(t.targetPlace).toBe(t.place);
     expect(t.emptyMi).toBe(0); // the half-leg paid
     expect(w.ledger.balance(companyAccount(c.id))).toBeLessThan(cash - claims(w, a)[0]!.amount);
-    expect(notices.at(-1)).toMatch(new RegExp(`^Truck ${t.id} stops at .+: load #${a.id} released before pickup, its ${Math.round(leg / 2).toLocaleString("en-US")} empty miles so far sunk\\.$`));
+    expect(notices.at(-1)).toMatch(new RegExp(`^Truck ${t.id} stops in .+: load #${a.id} was released before pickup, and the truck's ${Math.round(leg / 2).toLocaleString("en-US")} empty miles so far earn nothing\\.$`));
     // It runs on to the town and stands there.
     for (let h = 0; h < 12 && t.status !== "idle"; h++) stepHour(w);
     expect(t.status).toBe("idle");
@@ -100,7 +100,7 @@ describe("releasing the current load before pickup (windows.releaseCurrent)", ()
     const loaded = heading(ON, 74);
     loaded.a.status = "inTransit";
     loaded.t.status = "loaded";
-    expect(applyAction(loaded.w, loaded.c.id, { type: "release_load", loadId: loaded.a.id })).toEqual({ ok: false, reason: "only a load not yet picked up can be released" });
+    expect(applyAction(loaded.w, loaded.c.id, { type: "release_load", loadId: loaded.a.id })).toEqual({ ok: false, reason: "you can only release a load you haven't picked up yet" });
   }, 60_000);
 
   it("on: a load booked ahead moves up once the truck stands, checked again; one it can't make now is the ask", () => {
@@ -115,7 +115,7 @@ describe("releasing the current load before pickup (windows.releaseCurrent)", ()
     o.b!.latestPickupT = o.w.t + 30;
     expect(applyAction(o.w, o.c.id, { type: "release_load", loadId: o.a.id })).toEqual({ ok: true });
     expect(o.b!.releaseAsk).toEqual({ truckId: o.t.id, fd: ON.windows.cancelClaimShare.early * o.b!.clearedRate * o.b!.miles, t: o.w.t });
-    expect(o.notices.at(-1)).toMatch(/stops at .+, so it can't reach .+\. Release load #\d+ now \(−[\d,]+ FD\) or keep it\.$/);
+    expect(o.notices.at(-1)).toMatch(/stops in .+, so it can't reach .+\. Release load #\d+ now \(−[\d,]+ FD\) or keep it\.$/);
   }, 60_000);
 
   it("on: a breakdown on the way that breaks the pickup: a bot releases at once at the early share; a load booked by hand asks first", () => {

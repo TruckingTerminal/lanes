@@ -135,17 +135,17 @@ function refuse(w: World, why: string): string {
 export function canFormBrokerage(w: World, carrier: Company): string | null {
   const k = w.cfg.brokerage;
   if (!k.enabled) return "brokerages aren't open to players";
-  if (carrier.role !== "carrier") return "a brokerage is formed by a carrier";
+  if (carrier.role !== "carrier") return "only a carrier can form a brokerage";
   if (carrier.partnerId !== undefined) return "one carrier and one brokerage per owner";
   const closed = layerBlock(w, "brokerage");
   if (closed) return closed;
   const today = dayOf(w.t, w.cfg);
   if (carrier.authority.status !== "active" || (carrier.authority.barredUntil ?? 0) > today) return "the carrier's authority isn't active";
-  if (carrier.liquidatingSince !== null) return "the carrier is being wound up";
+  if (carrier.liquidatingSince !== null) return "the carrier is being liquidated";
   // The starting capital is a transfer out of the carrier: refused where transferCapital would refuse it (the red team's
   // E2-FORM, where a refusal after the brokerage was formed left a half-formed pair).
-  if (carrier.weeksInDebt > 0) return "the carrier has paper overdue";
-  if (carrier.tierGraceDay !== null) return "the carrier is under its stake";
+  if (carrier.weeksInDebt > 0) return "the carrier was past the debt limit at its last weekly check";
+  if (carrier.tierGraceDay !== null) return "the carrier is over its truck limit";
   if (today - carrier.createdDay < k.minCarrierAgeDays) return `the carrier must be ${k.minCarrierAgeDays} days old`;
   return null;
 }
@@ -166,8 +166,8 @@ export function formBrokerage(w: World, carrier: Company, name: string, capitalF
   if (why) return refuse(w, why);
   const bond = w.cfg.token.staking.roles.broker;
   const fee = capitalFd * w.cfg.brokerage.transferFeePct;
-  if (!(capitalFd > 0) || capitalFd - w.cfg.permits.brokerLicenseRenewalFd < bond) return refuse(w, `the capital must cover the ${bond} FD bond and the licence`);
-  if (w.ledger.balance(companyAccount(carrier.id)) < capitalFd + fee) return refuse(w, "the carrier hasn't that much FD");
+  if (!(capitalFd > 0) || capitalFd - w.cfg.permits.brokerLicenseRenewalFd < bond) return refuse(w, `the capital must cover the ${bond} FD bond and the license`);
+  if (w.ledger.balance(companyAccount(carrier.id)) < capitalFd + fee) return refuse(w, "the carrier doesn't have that much FD");
   // Everything the transfer and the stake below check has been checked by now: nothing is created unless the whole form
   // goes through (canFormBrokerage covers the transfer's guards on the carrier, the lines above its amount).
   const b = formCompany(w, { name, role: "broker", homeHubId: w.net.hubs[carrier.homeHub]!.id, strategy: `brokerage:${carrier.strategy}`, orders: [], freePath: false, human: carrier.human, grant: false });
@@ -197,13 +197,13 @@ export function formBrokerage(w: World, carrier: Company, name: string, capitalF
  * under its stake, a brokerage under its bond with paper open, or in debt (overdue). Null when it may.
  */
 export function capitalHeld(w: World, from: Company): string | null {
-  if (from.liquidatingSince !== null) return "the company is being wound up";
+  if (from.liquidatingSince !== null) return "the company is being liquidated";
   // Under its stake: no transfer out during the grace, nor while a brokerage has paper open under its bond. Past the
   // grace with no paper (a brokerage winding down, its bond gone at the launch reset or drawn), its cash may go home.
   const paper = from.role === "broker" && (from.openBrokerLoads > 0 || w.receivables.some((r) => r.payer === from.id));
-  if (from.tierGraceDay !== null && (dayOf(w.t, w.cfg) < from.tierGraceDay || paper || from.role !== "broker")) return "the company is under its stake";
-  if (from.role === "broker" && !brokerLicensed(w, from) && paper) return "the brokerage is under its bond with paper open";
-  if (from.weeksInDebt > 0) return "the company has paper overdue";
+  if (from.tierGraceDay !== null && (dayOf(w.t, w.cfg) < from.tierGraceDay || paper || from.role !== "broker")) return "the company is below its minimum stake";
+  if (from.role === "broker" && !brokerLicensed(w, from) && paper) return "the brokerage is below its bond with loads or invoices open";
+  if (from.weeksInDebt > 0) return "the company was past the debt limit at its last weekly check";
   return null;
 }
 
@@ -215,12 +215,12 @@ export function capitalHeld(w: World, from: Company): string | null {
  */
 export function transferCapital(w: World, from: Company, to: Company, fd: number, formation = false): string | null {
   if (!w.cfg.brokerage.enabled) return "brokerages aren't open to players";
-  if (from.partnerId !== to.id || to.partnerId !== from.id) return refuse(w, "only between an owner's own two companies");
+  if (from.partnerId !== to.id || to.partnerId !== from.id) return refuse(w, "money only moves between your own two companies");
   if (!(fd > 0.005)) return "bad amount";
   const held = capitalHeld(w, from);
   if (held !== null) return refuse(w, held);
   const fee = fd * w.cfg.brokerage.transferFeePct;
-  if (w.ledger.balance(companyAccount(from.id)) < fd + fee) return refuse(w, "that would leave the company negative");
+  if (w.ledger.balance(companyAccount(from.id)) < fd + fee) return refuse(w, "that would leave the company below zero");
   const log = brokerageLog(w);
   if (!formation && (w.ledger.balance(companyAccount(to.id)) < 0 || to.weeksInDebt > 0)) {
     log.rescues++;
@@ -448,13 +448,13 @@ export function ownFloor(w: World, load: Load): number {
  */
 export function ownLoadBlock(w: World, carrier: Company, load: Load, rate: number): string | null {
   if (w.cfg.brokerage.ownCarrierFloor === true) {
-    if (load.passedBy === carrier.id) return "you passed that load to your brokerage: it doesn't come back to you";
+    if (load.passedBy === carrier.id) return "you passed that load to your brokerage, so it can't come back to you";
     const b = partnerOf(w, carrier);
     if (b && load.brokerId === b.id) {
       // Rule B's tender, open or just accepted (contracts.ts acceptTender clears tenderedTo before the booking), at its pay.
       if (load.ownTenderRate !== undefined && rate === load.ownTenderRate) return null;
       const floor = ownFloor(w, load);
-      if (rate < floor - 1e-9) return `your own brokerage's load pays you at least the lane's floor, ${floor.toFixed(2)}/mi`;
+      if (rate < floor - 1e-9) return `your own brokerage's load has to pay you at least the lane's floor of ${floor.toFixed(2)}/mi`;
       return null;
     }
   }
@@ -478,7 +478,7 @@ function playerLoadBlock(w: World, carrier: Company, load: Load, rate: number): 
   const broker = w.companies[load.brokerId - 1];
   if (!broker || !broker.human || samePerson(w, broker.id, carrier.id)) return null;
   const floor = ownFloor(w, load);
-  if (rate < floor - 1e-9) return `A load another player's brokerage posted pays at least the lane's floor: ${centUp(floor).toFixed(2)}/mi.`;
+  if (rate < floor - 1e-9) return `a load from another player's brokerage has to pay at least the lane's floor of ${centUp(floor).toFixed(2)}/mi`;
   return null;
 }
 
@@ -495,19 +495,19 @@ const marginOf = (b: Company) => {
  */
 export function passTender(w: World, carrier: Company, load: Load, atWindowEnd = false): string | null {
   const b = partnerOf(w, carrier);
-  if (!b || carrier.role !== "carrier") return refuse(w, "the carrier has no brokerage");
-  if (load.status !== "open" || load.tenderedTo !== carrier.id || load.contractId === 0 || load.brokerId !== null) return refuse(w, "only a direct contract tender held for you");
+  if (!b || carrier.role !== "carrier") return refuse(w, "you don't have a brokerage");
+  if (load.status !== "open" || load.tenderedTo !== carrier.id || load.contractId === 0 || load.brokerId !== null) return refuse(w, "only your direct contract tenders can be passed");
   // Standing's dedicated lane (the red team's S5): its tenders are the carrier's own to haul.
   if (w.contracts.some((k) => k.id === load.contractId && k.dedicated === true)) return refuse(w, "a dedicated lane's tender is yours to haul");
   if (!atWindowEnd && w.t >= load.tenderUntil) return refuse(w, "the tender's window has closed");
   const contract = w.contracts.find((k) => k.id === load.contractId);
   if (!contract || contract.status !== "active") return refuse(w, "the contract is gone");
-  if (b.liquidatingSince !== null || b.authority.status !== "active") return refuse(w, "the brokerage isn't trading");
-  if (!brokerLicensed(w, b)) return refuse(w, "the brokerage isn't bonded at its stake");
-  if (b.tierGraceDay !== null && dayOf(w.t, w.cfg) >= b.tierGraceDay) return refuse(w, "the brokerage's grace under its stake is over");
+  if (b.liquidatingSince !== null || b.authority.status !== "active") return refuse(w, "the brokerage isn't operating");
+  if (!brokerLicensed(w, b)) return refuse(w, "the brokerage is below its minimum stake");
+  if (b.tierGraceDay !== null && dayOf(w.t, w.cfg) >= b.tierGraceDay) return refuse(w, "the brokerage ran out of time to restore its stake");
   const ceiling = contract.ratePerMile * (1 - marginOf(b));
   const cap = apCapBlock(w, b, brokerBooks(w).get(b.id), ceiling * load.miles, true);
-  if (cap) return refuse(w, "over the brokerage's bond cap");
+  if (cap) return refuse(w, "that's over the brokerage's bond cap");
   load.brokerId = b.id;
   load.shipperRate = contract.ratePerMile;
   load.ceiling = ceiling;
@@ -535,10 +535,10 @@ export function passTender(w: World, carrier: Company, load: Load, atWindowEnd =
 export function tenderOwn(w: World, broker: Company, load: Load, rate: number): string | null {
   const c = partnerOf(w, broker);
   if (!c || broker.role !== "broker") return refuse(w, "the brokerage has no carrier");
-  if (load.brokerId !== broker.id || load.status !== "open" || load.tenderedTo !== 0 || load.doubleBroker || load.shipperId !== null) return refuse(w, "only an open load of the brokerage's own");
-  if (load.hold && load.hold.brokerId !== broker.id) return refuse(w, "only an open load of the brokerage's own");
+  if (load.brokerId !== broker.id || load.status !== "open" || load.tenderedTo !== 0 || load.doubleBroker || load.shipperId !== null) return refuse(w, "only your brokerage's open loads can be tendered");
+  if (load.hold && load.hold.brokerId !== broker.id) return refuse(w, "only your brokerage's open loads can be tendered");
   if (load.passedBy === c.id) return refuse(w, "a passed load never goes back to the carrier that passed it");
-  if (c.authority.status !== "active" || c.liquidatingSince !== null) return refuse(w, "the carrier isn't trading");
+  if (c.authority.status !== "active" || c.liquidatingSince !== null) return refuse(w, "the carrier isn't operating");
   const [lo, hi] = ownBand(w, load);
   if (!(rate >= lo - 1e-9 && rate <= hi + 1e-9)) return refuse(w, "the pay is outside the lane's band");
   if (load.hold) {
@@ -621,17 +621,17 @@ function underFloorReason(w: World, broker: Company, load: Load, pf: PostFloor):
   const whole = postFloor(w, broker, load, load.shipperRate);
   const passed = load.hold?.declinable !== true;
   if (whole?.under) {
-    const head = `Even with no margin the shipper's rate pays under the lane's floor, ${whole.floor.toFixed(2)}/mi, so no other player's carrier could take it.`;
-    return passed ? `${head} A load your carrier passed can't be declined: it posts when the hold ends.` : `${head} Decline it.`;
+    const head = `Even with no margin, the shipper's rate is under the lane's floor of ${whole.floor.toFixed(2)}/mi, so no other player's carrier could take it.`;
+    return passed ? `${head} You can't decline a load your carrier passed to you, so it posts when the hold ends.` : `${head} Decline it.`;
   }
-  const head = `Posted at this margin the load pays under the lane's floor, ${pf.floor.toFixed(2)}/mi, so no other player's carrier could take it.`;
-  return passed ? `${head} Post at a lower margin; a load your carrier passed can't be declined.` : `${head} Post at a lower margin, or decline it.`;
+  const head = `At this margin, the load pays less than the lane's floor of ${pf.floor.toFixed(2)}/mi, so no other player's carrier could take it.`;
+  return passed ? `${head} Post it at a lower margin. You can't decline a load your carrier passed to you.` : `${head} Post it at a lower margin, or decline it.`;
 }
 
 /** Declines a held tender: it goes on as the shipper's own spot freight on the open board, as when no broker takes one. */
 export function declineHeld(w: World, broker: Company, load: Load): string | null {
   if (!load.hold || load.hold.brokerId !== broker.id || load.status !== "open") return "that tender isn't held for you";
-  if (!load.hold.declinable) return "a load your carrier passed you can't be declined";
+  if (!load.hold.declinable) return "you can't decline a load your carrier passed to you";
   load.brokerId = null;
   load.shipperRate = load.spotShipperRate;
   load.ceiling = load.spotShipperRate;

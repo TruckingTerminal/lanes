@@ -34,7 +34,7 @@ describe("shipper leverage", () => {
     const [vt] = w.trucksByCompany.get(visitor.id)!;
     vt!.hub = vt!.targetHub = mia;
     vt!.place = vt!.targetPlace = PLACE_OF_HUB[mia]!;
-    expect(applyAction(w, visitor.id, { type: "book_load", truckId: vt!.id, loadId: load.id })).toEqual({ ok: false, reason: "local shippers only for now" });
+    expect(applyAction(w, visitor.id, { type: "book_load", truckId: vt!.id, loadId: load.id })).toEqual({ ok: false, reason: "local carriers go first for now" });
     for (let h = 0; h < 12; h++) stepHour(w); // the 18:00 round: still local-first
     for (let h = 0; h < 12; h++) stepHour(w); // the next 06:00 round opens it
     if (load.status === "open") expect(mayTake(w, visitor, load)).toBe(true);

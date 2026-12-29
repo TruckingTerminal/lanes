@@ -334,8 +334,8 @@ export default (cfg: EconomyConfig) => {
           ["Working capital, otherwise", "what you spent in the last four weeks"],
           ...(cfg.cashReserve.enabled ? [["The most the Reserve can protect from it", `${num(cfg.cashReserve.capWeeks)} weeks of your average spending`]] : []),
           [`A week counts as in debt if ${cfg.insolvency.countReserve && cfg.cashReserve.enabled ? (cfg.insolvency.windUpSettlesFully ? "your cash, the Reserve and your lease deposit together are" : "your cash and the Reserve together are") : cfg.insolvency.windUpSettlesFully ? "your cash and your lease deposit together are" : "your cash is"} below`, fd(-cfg.insolvency.debtLimitFd)],
-          ["Weeks in debt in a row before the company is wound up", num(cfg.insolvency.weeksInDebt)],
-          ["Shortest wait to start again after a wind-up", days(cfg.insolvency.restartAfterDays)],
+          ["Weeks in debt in a row before the company is liquidated (shut down and sold off)", num(cfg.insolvency.weeksInDebt)],
+          ["Shortest wait to start again after a liquidation", days(cfg.insolvency.restartAfterDays)],
         ],
       ),
       example({

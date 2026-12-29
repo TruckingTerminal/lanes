@@ -52,9 +52,9 @@ describe("the bus to a truck (labor.busToTruck)", () => {
     const other = w.staffByCompany.get(c.id)!.find((x) => x.kind === "driver" && x.id !== s.id && x.status === "employed")!;
     if (other.truckId) unseatDriver(w, other);
     other.lastHub = b.hub;
-    expect(seatBlock(w, c, other, b, false)).toBe(`that seat is held for ${s.name}, on the bus`);
+    expect(seatBlock(w, c, other, b, false)).toBe(`that seat is held for ${s.name}, who's on the bus`);
     const pool = w.staff.find((x) => x.status === "pool" && x.kind === "driver")!;
-    expect(offerStaff(w, c, pool, 5, b.id)).toBe(`that seat is held for ${s.name}, on the bus`);
+    expect(offerStaff(w, c, pool, 5, b.id)).toBe(`that seat is held for ${s.name}, who's on the bus`);
     // On the bus: days away with no rest, then the held seat.
     const away = s.awayDays;
     const arrive = s.bus!.arriveDay;
@@ -75,7 +75,7 @@ describe("the bus to a truck (labor.busToTruck)", () => {
     s.awayDays = 99;
     expect(sendBlock(w, c, s, b)).toBe(`${s.owner ? "you're" : `${s.name} is`} due for days off first`);
     s.awayDays = 0;
-    expect(sendBlock(w, c, s, a)).toMatch(/can take that seat now$/);
+    expect(sendBlock(w, c, s, a)).toMatch(/can take that seat without a bus$/);
     expect(sendBlock(w, c, s, b)).toBeNull();
     const off = fleet(OFF);
     expect(sendByBus(off.w, off.c, off.s, off.b)).toBe("there's no bus to a truck");
@@ -89,7 +89,7 @@ describe("the bus to a truck (labor.busToTruck)", () => {
       };
       return out;
     };
-    const tail = (w: World, s: Staff, b: Truck) => `to Truck ${b.id} at ${w.net.places[b.place]!.name}, arriving ${weekdayName(s.bus!.arriveDay * DAY, w.cfg).slice(0, 3)}: ${fmtInt(s.bus!.fareFd)} FD.`;
+    const tail = (w: World, s: Staff, b: Truck) => `to Truck ${b.id} at ${w.net.places[b.place]!.name}, arriving ${weekdayName(s.bus!.arriveDay * DAY, w.cfg).slice(0, 3)}, for ${fmtInt(s.bus!.fareFd)} FD.`;
     const sent = fleet();
     const heard = said(sent.w);
     expect(applyAction(sent.w, sent.c.id, { type: "send_driver", staffId: sent.s.id, truckId: sent.b.id })).toEqual({ ok: true });

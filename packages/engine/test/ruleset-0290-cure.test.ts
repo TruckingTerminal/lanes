@@ -283,7 +283,7 @@ describe("equipmentFinance.purchase.cure: the order refused", () => {
     check(w, 1);
     check(w, 2);
     setCash(w, c, 2_500);
-    expect(cure(w, c, loan)).toEqual({ ok: false, reason: `Restoring this loan costs ${asked(OWED + FEE)} FD, what its missed payments left unpaid and the late fee. You hold ${held(2_500)} FD in cash.` });
+    expect(cure(w, c, loan)).toEqual({ ok: false, reason: `Restoring this loan costs ${asked(OWED + FEE)} FD: what its missed payments left unpaid, plus the late fee. You have ${held(2_500)} FD in cash.` });
     expect([loan.status, loan.missed]).toEqual(["defaulted", 2]);
     expect(cash(w, c)).toBe(2_500);
   });
@@ -322,7 +322,7 @@ describe("equipmentFinance.purchase.cure: the order refused", () => {
     check(w, 2);
     setCash(w, c, 5_000);
     c.liquidatingSince = 15;
-    expect(cure(w, c, loan)).toEqual({ ok: false, reason: "the company is being wound up" });
+    expect(cure(w, c, loan)).toEqual({ ok: false, reason: "the company is being liquidated" });
     expect(loan.status).toBe("defaulted");
   });
 
@@ -408,7 +408,7 @@ describe("as before: a bot's loan, and the switch off", () => {
       check(w, 2);
       expect([truck.status, truck.companyId, loan.seized, loan.cureByDay, loan.missedOwed]).toEqual(["retired", 0, true, undefined, undefined]);
       expect(defaulted(seen)).toEqual([]);
-      expect(seen.some((e) => e.kind === "notice" && e.text.startsWith(`The lender took Truck ${truck.id} after 2 missed payments. Its loan owed ${Math.round(owed).toLocaleString("en-US")} FD`))).toBe(true);
+      expect(seen.some((e) => e.kind === "notice" && e.text.startsWith(`The lender took Truck ${truck.id} after 2 missed payments. You still owed ${Math.round(owed).toLocaleString("en-US")} FD`))).toBe(true);
       setCash(w, c, 5_000);
       expect(cure(w, c, loan).ok).toBe(false);
     });
@@ -444,7 +444,7 @@ describe("five figures the page reads", () => {
     const { capFd, valueFd } = maxLeaseRent(w, t);
     expect(capFd).toBeCloseTo(ON.assets.playerLeases.maxWeeklyShareOfValue * valueFd, 9);
     const over = applyAction(w, c.id, { type: "offer_lease", truckId: t.id, weeklyFd: capFd + 0.01, minWeeks: 4 });
-    expect(over).toEqual({ ok: false, reason: `A weekly rent of at most ${held(capFd)} FD for this tractor: ${Math.round(ON.assets.playerLeases.maxWeeklyShareOfValue * 10_000) / 100}% of its ${Math.round(valueFd).toLocaleString("en-US")} FD value.` });
+    expect(over).toEqual({ ok: false, reason: `The rent for this tractor can be at most ${held(capFd)} FD a week: ${Math.round(ON.assets.playerLeases.maxWeeklyShareOfValue * 10_000) / 100}% of its ${Math.round(valueFd).toLocaleString("en-US")} FD value.` });
     expect(applyAction(w, c.id, { type: "offer_lease", truckId: t.id, weeklyFd: capFd, minWeeks: 4 })).toEqual({ ok: true });
   });
 
@@ -458,7 +458,7 @@ describe("five figures the page reads", () => {
     const need = leaseTakeNeedFd(w, o);
     expect(need).toBe(ON.assets.playerLeases.takeWeeks * 500);
     setCash(w, lessee, need - 1);
-    expect(applyAction(w, lessee.id, { type: "take_lease", offerId: o.id })).toEqual({ ok: false, reason: `Taking this lease needs two weeks' rent in hand: ${asked(need)} FD. You hold ${held(need - 1)} FD.` });
+    expect(applyAction(w, lessee.id, { type: "take_lease", offerId: o.id })).toEqual({ ok: false, reason: `To take this lease, you need two weeks' rent in hand: ${asked(need)} FD. You have ${held(need - 1)} FD.` });
     setCash(w, lessee, need);
     expect(applyAction(w, lessee.id, { type: "take_lease", offerId: o.id })).toEqual({ ok: true });
     const today = Math.floor(w.t / DAY);
@@ -471,7 +471,7 @@ describe("five figures the page reads", () => {
     const left = leaseTermLeftFd(t, today);
     expect(applyAction(w, lessee.id, { type: "return_lease", truckId: t.id })).toEqual({
       ok: false,
-      reason: `Handing truck ${t.id} back before day ${t.leaseMinUntilDay} costs the rest of its term, ${asked(left)} FD, and you hold ${held(holdsFd(w, lessee.id))} FD. It goes back free from day ${t.leaseMinUntilDay}.`,
+      reason: `Handing Truck ${t.id} back before day ${t.leaseMinUntilDay} costs the rent for the rest of its term, ${asked(left)} FD, and you have ${held(holdsFd(w, lessee.id))} FD. You can hand it back for free from day ${t.leaseMinUntilDay}.`,
     });
   });
 
@@ -497,7 +497,7 @@ describe("five figures the page reads", () => {
     setCash(w, p, Math.floor(bB));
     expect(applyAction(w, p.id, { type: "offer_staff", staffId: b.id, pay: b.pay * 1.2, truckId: 0 })).toEqual({
       ok: false,
-      reason: `A sign-on bonus of ${asked(bB)} FD is due when ${b.name} moves, and your other open offers need ${asked(others)} FD more. You hold ${held(holdsFd(w, p.id))} FD.`,
+      reason: `A sign-on bonus of ${asked(bB)} FD is due when ${b.name} moves, and your other open offers need ${asked(others)} FD more. You have ${held(holdsFd(w, p.id))} FD.`,
     });
   });
 

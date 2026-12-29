@@ -23,7 +23,7 @@ export const SALE = {
   // --- Filing authority ---------------------------------------------------------------------------------------------
   fileTitle: "Your authority",
   fileWhat:
-    "Your trucks can haul for pay without it. You need to file it to run more trucks and before your first sale of FD, and you file again after a closure or a wind-up. The fee starts out the same for everyone and grows each real month until you file.",
+    "Your trucks can haul for pay without it. You need to file it to run more trucks and before your first sale of FD, and you file again after a closure or a liquidation. The fee starts out the same for everyone and grows each real month until you file.",
   /** After the token's launch, for a company whose filing paid in FD it ended; and before it, for one about to file in FD. */
   fileAgain: (date: string) => `The token launched on ${date}, and that ended every filing paid in FD before then, including yours. So you need to file once more, and the fee starts over from that day.`,
   fileEnds: (years: number) => `If you pay for your filing in FD now, it ends when the token launches, at the end of year ${years}, and you'll need to file again then.`,
@@ -66,9 +66,9 @@ export const SALE = {
   fileDoor: "File on the Fees page",
   shutStopped: "You have a fee due. Pay it first, and you can sell again.",
   shutStoppedUnfiled: "You have a fee due. Pay it first. After that, you can sell once your authority is filed.",
-  shutWindUp: "The company is being wound up, so you can't sell until it restarts. You can pay the fee that's due now, on the Fees page.",
+  shutWindUp: "The company is being liquidated, so you can't sell until it restarts. You can pay the fee that's due now, on the Fees page.",
   /** The same with the authority filed: only the fee holds selling. */
-  shutWindUpFiled: "The company is being wound up and a fee is due. Pay it on the Fees page and you can sell again.",
+  shutWindUpFiled: "The company is being liquidated and a fee is due. Pay it on the Fees page and you can sell again.",
   shutClosed: "The company is closed for unpaid fees, so you can't sell until it comes back.",
 
   // --- The allowance ------------------------------------------------------------------------------------------------
@@ -113,7 +113,7 @@ export const SALE = {
   // --- Cash-outs held -----------------------------------------------------------------------------------------------
   heldFile: "These wait until you file your authority. They keep their place and pick back up once you do.",
   heldStopped: "These are on hold while a weekly fee is unpaid. Once it's paid, they pick up where they left off. If the company closes instead, they're forfeited with everything else.",
-  heldClosed: "These were waiting when the company closed. When its wind-up ends, they're forfeited with everything else it has. You don't get them back when you come back.",
+  heldClosed: "These were waiting when the company closed. When its liquidation ends, they're forfeited with everything else it has. You don't get them back when you come back.",
 
   // --- The haulers' pot ---------------------------------------------------------------------------------------------
   potTitle: "Haulers' pot",
@@ -129,5 +129,5 @@ export const SALE = {
   potHow: (days: number, date: string) => `Every ${days} days, the pot is divided by the loaded miles carriers drove, and that sets a new rate. The next one comes ${date}.`,
   potHowAside: "Driving, it turns out, is the whole trick.",
   potFirst: (date: string) => `There's no rate yet. The first one is set ${date}, by dividing what's in the pot by the miles driven until then.`,
-  potOff: "Your miles don't draw from the pot while a fee is unpaid, while the company is being wound up or while its authority is revoked. Once you're running and paid up, they do again.",
+  potOff: "Your miles don't draw from the pot while a fee is unpaid, while the company is being liquidated or while its authority is revoked. Once you're running and paid up, they do again.",
 };

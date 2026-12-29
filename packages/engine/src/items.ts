@@ -47,7 +47,7 @@ export function yardTrucks(w: World, c: Company): number {
 /** Buys an item for FD (burn / treasury / reserve split) or, in the farming season, for dollars held for the launch pool. */
 export function buyItem(w: World, c: Company, item: ItemKind, pay: "fd" | "usd", truckId?: number): string | null {
   const k = w.cfg.token.catalogue;
-  if (!k.enabled) return "the catalogue isn't open";
+  if (!k.enabled) return "the catalog isn't open";
   if (c.liquidatingSince !== null) return "in liquidation";
   const spec = k.items[item];
   const truck = truckId !== undefined ? truckById(w, truckId) : null;
@@ -56,18 +56,18 @@ export function buyItem(w: World, c: Company, item: ItemKind, pay: "fd" | "usd",
   if (item === "trailerSpace") {
     const y = w.cfg.assets.yard;
     if (!w.cfg.assets.enabled) return "trailers come with the truck";
-    if (c.yard === "none") return "more trailer space needs a yard";
+    if (c.yard === "none") return "you need a yard to add trailer space";
     if ((c.trailerSpaces + 1) * y.spacePerPurchase > y.maxExtraSpace) return "the yard can't take more trailers";
   }
   if (isYardItem(item)) {
     // Yard security (robbery.lot.yard): for a yard, once each; the guard is paid weekly after (backlot.ts).
-    if (!w.cfg.robbery.enabled || !w.cfg.robbery.lot.enabled) return "no yard security on offer";
-    if (c.yard === "none") return "yard security needs a yard";
+    if (!w.cfg.robbery.enabled || !w.cfg.robbery.lot.enabled) return "yard security isn't for sale";
+    if (c.yard === "none") return "you need a yard for yard security";
     if (c.yardSecurity?.[item]) return "already installed";
   }
   if (isTruckMod(item)) {
     if (!truck || truck.companyId !== c.id) return "not your truck";
-    if (truck.lease === "npc") return "the NPC lessor's truck can't be modified";
+    if (truck.lease === "npc") return "a truck leased from the lessor can't be modified";
     if (truck.mods[item]) return "already fitted";
   }
   const acct = companyAccount(c.id);
@@ -75,11 +75,11 @@ export function buyItem(w: World, c: Company, item: ItemKind, pay: "fd" | "usd",
   const bondDue = Math.max(0, bond - (item === "yardLarge" ? c.yardBondFd : 0));
   const ref = `item:${item}:${c.id}`;
   if (pay === "usd") {
-    if (tokenLive(w) || !k.usdWindow.enabled) return "dollars buy nothing after launch";
+    if (tokenLive(w) || !k.usdWindow.enabled) return "you can't pay in dollars now";
     const usd = itemPriceUsd(w, item);
-    if (c.usdSpentBeta + usd > k.usdWindow.capUsdPerMc + 1e-9) return "over this season's dollar cap";
+    if (c.usdSpentBeta + usd > k.usdWindow.capUsdPerMc + 1e-9) return "that's over this season's dollar cap";
     if (usd > c.usd.wallet + 1e-9) return "not enough dollars";
-    if (bondDue > 0 && w.ledger.balance(acct) < bondDue) return "the yard bond needs more FD";
+    if (bondDue > 0 && w.ledger.balance(acct) < bondDue) return "not enough FD for the yard bond";
     c.usd.wallet -= usd;
     c.usd.in += usd;
     c.usdSpentBeta += usd;
@@ -88,7 +88,7 @@ export function buyItem(w: World, c: Company, item: ItemKind, pay: "fd" | "usd",
     const listFd = itemPriceFd(w, item);
     const save = peekDiscount(w, c, listFd); // a staking lock's discount on the catalogue, within its budget (staking.ts)
     const price = listFd - save;
-    if (w.ledger.balance(acct) < price + bondDue + salesTaxOn(w, price)) return "insufficient FD";
+    if (w.ledger.balance(acct) < price + bondDue + salesTaxOn(w, price)) return "not enough FD";
     noteDiscount(w, c, save);
     const s = k.split;
     let locked = w.ledger.post(w.t, acct, "sink:asset_burn", price * s.burn, ref);
@@ -130,9 +130,9 @@ export function assetPriceUsd(w: World, priceFd: number): number {
 /** Pays for an asset with dollars in the farming season (Jeff, 2026-11-01), every dollar held for the launch pool; a reason when it can't. */
 export function payAssetUsd(w: World, c: Company, priceFd: number): string | null {
   const uw = w.cfg.token.catalogue.usdWindow;
-  if (tokenLive(w) || !uw.enabled || !uw.assets.enabled || !w.cfg.token.enabled) return "dollars buy nothing after launch";
+  if (tokenLive(w) || !uw.enabled || !uw.assets.enabled || !w.cfg.token.enabled) return "you can't pay in dollars now";
   const usd = assetPriceUsd(w, priceFd);
-  if (uw.assets.capUsdPerMc !== null && c.usdSpentBetaAssets + usd > uw.assets.capUsdPerMc + 1e-9) return "over this season's dollar cap";
+  if (uw.assets.capUsdPerMc !== null && c.usdSpentBetaAssets + usd > uw.assets.capUsdPerMc + 1e-9) return "that's over this season's dollar cap";
   if (usd > c.usd.wallet + 1e-9) return "not enough dollars";
   c.usd.wallet -= usd;
   c.usd.in += usd;

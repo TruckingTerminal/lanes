@@ -25,9 +25,9 @@ const fd = (x: number): string => fdFull(x);
 
 /** The engine's reason, in the writer's words. */
 function refusal(why: string): string {
-  if (why.startsWith("paper between your own")) return CASHNOW.refuseOwn;
+  if (why.startsWith("invoices between your companies")) return CASHNOW.refuseOwn;
   if (why.startsWith("a player shipper")) return CASHNOW.refusePlayer;
-  if (why.startsWith("the company is being wound up")) return CASHNOW.refuseLiquidation;
+  if (why.startsWith("the company is being liquidated")) return CASHNOW.refuseLiquidation;
   if (why.startsWith("it falls due today")) return CASHNOW.refuseDueToday;
   return CASHNOW.refusePaid;
 }

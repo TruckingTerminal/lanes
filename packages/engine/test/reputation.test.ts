@@ -117,12 +117,12 @@ describe("the logbook's service milestones (token.airdrop.logbook.serviceMilesto
     const on = world(SERVICE);
     const off = world(OFF);
     const text = (w: World, id: string) => logbookCatalogue(w, "carrier").find((m) => m.id === id)!.text;
-    expect(text(on.w, "onTime")).toBe("100 loads delivered, with fewer than 5 in 100 failed or late");
-    expect(text(on.w, "cleanQuarter")).toBe("a quarter with no at-fault crash, no claim and no failed or late load, 25 loads handled");
+    expect(text(on.w, "onTime")).toBe("100 loads delivered, with under 5% failed or late");
+    expect(text(on.w, "cleanQuarter")).toBe("a quarter with no at-fault crash, no claim and no failed or late load, and 25 loads handled");
     expect(milestoneText("onTime", on.w)).toBe(text(on.w, "onTime"));
-    expect(text(off.w, "onTime")).toBe("100 loads delivered at 95% on time");
-    expect(text(off.w, "cleanQuarter")).toBe("a quarter with no at-fault crash and no claim, 25 loads handled");
-    expect(milestoneText("onTime")).toBe("100 loads delivered at 95% on time");
+    expect(text(off.w, "onTime")).toBe("100 loads delivered, 95% of them on time");
+    expect(text(off.w, "cleanQuarter")).toBe("a quarter with no at-fault crash and no claim, and 25 loads handled");
+    expect(milestoneText("onTime")).toBe("100 loads delivered, 95% of them on time");
   });
 
   it("100 loads at 95% reads service failures: releases and no-shows count against it, as late deliveries do", () => {

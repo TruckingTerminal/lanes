@@ -23,7 +23,7 @@ function newBrokers(cfg: EconomyConfig): string {
     `New brokers show up when there's enough freight for them. Each week, the market takes the freight shippers offer for each broker at work and compares it with its own opening weeks. When that's over ${e.flowRatio}× and the AI brokers' margins are over ${pct(e.marginMin)}, a new independent brokerage is founded${e.maxPerWeek === 1 ? " (one a week at most)" : ""}. It opens ${e.lagDays} days later. Its loads and its card say "New broker" for its first ${e.newLabelDays} days.`,
     pf?.yields === true ? `If you open your own brokerage first, it takes the place of the newest one still being set up, and that one never opens. Yours counts in the market's numbers only while it's working. If it hasn't posted or taken a load in ${e.flowWeeks} weeks, it stops counting.` : "",
     pf?.signal === true ? `The brokerage screen shows you the same two numbers before you open one, and the monthly report has them at the end of each month.` : "",
-    cfg.brokerRisk.windUpDormant ? `An AI broker that can't trade for ${cfg.brokerRisk.dormantWeeks} weekly checks in a row is wound up. That means it's under its license stake, has no loads and doesn't have the cash to restore the stake.` : "",
+    cfg.brokerRisk.windUpDormant ? `An AI broker that can't trade for ${cfg.brokerRisk.dormantWeeks} weekly checks in a row is liquidated, which means it's closed for good. A broker can't trade when it's under its license stake, has no loads and doesn't have the cash to restore the stake.` : "",
   ].filter(Boolean).join(" ");
 }
 /**

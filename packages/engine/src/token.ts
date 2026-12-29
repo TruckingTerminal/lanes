@@ -113,7 +113,7 @@ export function quoteUsdForFd(w: World, fd: number): number {
 /** The bridge (token.bridge.cancelBurn): takes back every withdrawal still waiting, less the cancel burn; the FD comes back free. */
 export function cancelWithdrawal(w: World, c: Company): string | null {
   if (!w.cfg.token.bridge.enabled) return "there's no withdrawal queue";
-  if (c.withdrawals.length === 0) return "nothing is waiting";
+  if (c.withdrawals.length === 0) return "no withdrawals are waiting";
   const acct = bridgeAccount(c.id);
   const held = w.ledger.balance(acct);
   const burn = Math.floor(held * w.cfg.token.bridge.cancelBurn * 100) / 100;
@@ -132,7 +132,7 @@ export function bidAuction(w: World, c: Company, usd: number): string | null {
   if (tokenLive(w)) return "the auction closed at launch";
   if (!(usd > 0) || usd > c.usd.wallet + 1e-9) return "not enough dollars";
   const mine = w.token.auctionBids.reduce((s, b) => s + (b.companyId === c.id ? b.usd : 0), 0);
-  if (mine + usd > k.capUsd + 1e-9) return `at most $${k.capUsd.toLocaleString("en-US")} a person in the auction`;
+  if (mine + usd > k.capUsd + 1e-9) return `the auction's limit is $${k.capUsd.toLocaleString("en-US")} per person`;
   c.usd.wallet -= usd;
   w.token.auctionBids.push({ companyId: c.id, usd });
   return null;
@@ -196,7 +196,7 @@ export function buyFd(w: World, c: Company, usd: number): string | null {
   if (band) {
     const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
     const maxNet = Math.sqrt(band.hi * w.token.poolUsd * pool) - w.token.poolUsd;
-    if (!(maxNet > 0.01)) return "the price is at today's limit up";
+    if (!(maxNet > 0.01)) return "the price is at today's upper limit";
     let cap = maxNet / (1 - w.cfg.token.exchange.buyFeePct);
     for (let i = 0; i < 6; i++) cap = maxNet / (1 - buyFeeRate(w, cap));
     if (usd > cap) {
@@ -342,17 +342,17 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
     const roomGame = b.enabled ? b.dailyOutflowShareOfPool * pool - w.token.bridge.dayOut.fd : Infinity;
     const room = Math.min(roomCompany, roomGame);
     if (fd > room + 0.01) {
-      if (!partial) return roomGame < roomCompany ? "over the bridge's daily cap" : "over today's sell limit";
+      if (!partial) return roomGame < roomCompany ? "that's over the bridge's daily cap" : "that's over today's sell limit";
       if (roomGame < roomCompany) w.token.bridge.cappedFd += fd - Math.max(0, room);
       fd = Math.max(0, room);
-      if (fd <= 0.01) return "nothing clears today";
+      if (fd <= 0.01) return "nothing more can sell today";
     }
     // The band: what drops the price to today's low fills, the rest waits. The pool takes the sale net of its
     // fee, which grows with the sale, so the most it can be is found by a few steps up from below.
     const band = priceBand(w);
     if (band) {
       const maxNet = Math.sqrt((w.token.poolUsd * pool) / band.lo) - pool;
-      if (!(maxNet > 0.01)) return "the price is at today's limit down";
+      if (!(maxNet > 0.01)) return "the price is at today's lower limit";
       let cap = maxNet;
       for (let i = 0; i < 6; i++) cap = maxNet / (1 - feeRate(cap));
       if (fd > cap) {
@@ -367,7 +367,7 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
   const net = fd - fee;
   const usd = w.token.poolUsd - (w.token.poolUsd * pool) / (pool + net);
   // A one-sided launch has no dollars on the bid side until buyers bring them: nothing to sell into yet.
-  if (usd <= 0.01) return "no dollars on the bid side yet";
+  if (usd <= 0.01) return "the market can't pay even a cent for that";
   const mode = from === companyAccount(c.id) ? "freeOnly" : undefined;
   if (allow) {
     // The fee's part above the normal fee is the penalty: it goes to the haul pot, the rest is burned as before.
@@ -710,7 +710,7 @@ export function launchToken(w: World): void {
 
 /** Take the rest of the airdrop now, less the haircut (never minted). */
 export function claimAirdropNow(w: World, c: Company): string | null {
-  if (w.cfg.token.airdrop.logbook.enabled) return "the logbook unlocks the airdrop: there's no early claim";
+  if (w.cfg.token.airdrop.logbook.enabled) return "the Logbook unlocks your airdrop: you can't claim it early";
   const a = c.airdrop;
   if (!a || a.weeksLeft <= 0 || a.claimedEarly) return "nothing left to claim";
   const left = a.totalFd - a.unlockedFd - a.forfeitedFd;

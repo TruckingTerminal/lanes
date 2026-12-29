@@ -104,7 +104,7 @@ export default (cfg: EconomyConfig) => {
                 ...(en.playersFirst.yields && brokerages ? [`Players come first. When a player opens a brokerage, the newest brokerage still waiting to open steps aside.`] : []),
                 ...(en.playersFirst.signal && brokerages ? [`The brokerage screen and the monthly report show the reading, so if you're thinking about opening one, you can see whether the market has room.`] : []),
               ]),
-              ...(br.windUpDormant ? [p(`Some computer-run brokers can no longer trade. Their stake has dropped below what their license requires, they have nothing open, and they don't have the cash to fix it. After ${num(br.dormantWeeks)} weekly checks like that in a row, they're wound up.`)] : []),
+              ...(br.windUpDormant ? [p(`Some computer-run brokers can no longer trade. Their stake has dropped below what their license requires, they have nothing open, and they don't have the cash to fix it. After ${num(br.dormantWeeks)} weekly checks like that in a row, they're liquidated, which means they're closed for good.`)] : []),
             ]
         : []),
       inLanes({ screen: "Loads", control: "a load's poster" }, [

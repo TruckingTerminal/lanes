@@ -55,7 +55,7 @@ export default (cfg: EconomyConfig) => {
         `<i>A crew hit ${owns(hit)} truck near Dallas: its load and the rig itself, chopped.</i>`,
         `<i>The Laredo cousins got pinched near Memphis after going for ${owns(lucky)} truck.</i>`,
         `<i>The Odessa crew got pinched near Atlanta after going for ${owns(target)} truck; word is they were working for ${hirer}.</i>`,
-        `<i>The crew ${hirer} put on ${owns(late)} truck is off the job: its hirer is done.</i>`,
+        `<i>The crew ${hirer} put on ${owns(late)} truck is off the job: its hirer stopped operating.</i>`,
       ]),
       p(`Read it slowly and it tells you a lot. Somebody had a bad night in Dallas. ${lucky} got lucky. ${late} didn't find out a crew was after its truck until that crew was gone. And ${owns(hirer)} name came up twice in one evening. The first time, a crew talked. The second time, its crews were called off, which means the company has stopped operating. That's two more times than any hirer wants.`),
       julia(`Channel 19 is wonderful for finding out what already happened. For what's about to happen, buy locks.`),

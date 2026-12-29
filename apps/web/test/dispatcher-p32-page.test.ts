@@ -265,7 +265,7 @@ describe("page batch P32, item A: a truck with a loan on it is the lender's unti
     loan.truckId = truck.id;
     expect(payOffRefusal("no such loan")).toBe(PENDING.payOffGone);
     expect(payOffRefusal("the lender takes a loan's payments weekly")).toBe(PENDING.payOffWeekly);
-    expect(payOffRefusal("the company is being wound up")).toBe(PENDING.payOffWinding);
+    expect(payOffRefusal("the company is being liquidated")).toBe(PENDING.payOffWinding);
     expect(src("main.tsx")).toContain('r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason');
     expect(src("state.ts")).toContain('case "pay_off_loan": {');
     // Paid: the loan is gone, the stake back, the truck free.
@@ -421,7 +421,7 @@ describe("page batch P32, item D: capital called back at a restart", () => {
     w.t = 10 * DAY;
     const x = capitalCallBackOf(w, c, 30_000)!;
     expect(x.calledFd).toBe(CAPITAL + 30_000);
-    expect(callBackSheetLine(w, c, b, 30_000)).toBe(`If Owner Freight is wound up by ${weekdayDate(x.untilDay)}, up to ${fdFull(CAPITAL + 30_000)} FD you moved can be called back from Owner Brokerage to pay what Owner Freight owes.`);
+    expect(callBackSheetLine(w, c, b, 30_000)).toBe(`If Owner Freight is liquidated by ${weekdayDate(x.untilDay)}, up to ${fdFull(CAPITAL + 30_000)} FD you moved can be called back from Owner Brokerage to pay what Owner Freight owes.`);
     expect(src("ui", "panels", "Brokerage.tsx")).toContain("const callBack = why === null ? callBackSheetLine(w, from, to, amount) : null;");
     expect(applyAction(w, c.id, { type: "transfer_capital", fd: 30_000 })).toEqual({ ok: true });
     // The other way, nothing has moved yet: no line.
@@ -444,9 +444,9 @@ describe("page batch P32, item D: capital called back at a restart", () => {
     const mine = owedEventLine(w, c.id, ev[0]!)!;
     expect(mine).toEqual({ text: `At the restart, ${fdFull(moved)} FD you had moved to Owner Brokerage was called back to pay your company's debts. The rest, ${fdFull(ev[0]!.writtenOffFd)} FD, was written off.`, cls: "warn" });
     const theirs = owedEventLine(w, b.id, ev[1]!)!;
-    expect(theirs).toEqual({ text: `${fdFull(moved)} FD was called back from this company to pay Owner Freight's debts at its restart. That was capital you moved here from Owner Freight before it was wound up. This company is now 2,000 FD under zero.`, cls: "bad" });
+    expect(theirs).toEqual({ text: `${fdFull(moved)} FD was called back from this company to pay Owner Freight's debts at its restart. That was capital you moved here from Owner Freight before it was liquidated. This company is now 2,000 FD under zero.`, cls: "bad" });
     expect(PENDING.calledBackWoundUp("100", "B", null)).toBe("At the restart, 100 FD you had moved to B was called back to pay your company's debts.");
-    expect(PENDING.calledBackOther("100", "A", null)).toBe("100 FD was called back from this company to pay A's debts at its restart. That was capital you moved here from A before it was wound up.");
+    expect(PENDING.calledBackOther("100", "A", null)).toBe("100 FD was called back from this company to pay A's debts at its restart. That was capital you moved here from A before it was liquidated.");
     const main = src("main.tsx");
     expect(main).toContain('if (other && !((e.kind === "notice" || e.kind === "capitalCalledBack" || e.kind === "feePaidFromCash" || e.kind === "feePaidInWindUp") && ours)) return;');
     expect(main).toContain("if (line) push(s, line.text, line.cls, e.companyId);");
@@ -515,8 +515,8 @@ describe("page batch P32, item E: the guide says the four rules, its figures fro
     expect(on.includes("You can't borrow against a truck that's offered for lease, leased out or listed for sale until you have it back.")).toBe(equipmentFinanceLends(ON));
     expect(on).toContain("If you accept a tender and then release it before pickup, or don't pick it up in time, it counts as refused");
     expect(on).toContain("If you switch to deferred maintenance during a week, or end any day of it on deferred,");
-    expect(on).toContain(`in the ${ON.insolvency.capitalCallBack!.callBackDays} days before the wind-up began. At the restart, that money, minus what came back, is called back`);
-    expect(html(applyLevers(ON, { "insolvency.capitalCallBack.callBackDays": 56 }))).toContain("in the 56 days before the wind-up began");
+    expect(on).toContain(`in the ${ON.insolvency.capitalCallBack!.callBackDays} days before the liquidation began. At the restart, that money, minus what came back, is called back`);
+    expect(html(applyLevers(ON, { "insolvency.capitalCallBack.callBackDays": 56 }))).toContain("in the 56 days before the liquidation began");
     expect(html(HOLD_OFF)).not.toContain("The lender holds a truck with a loan on it");
     expect(html(RELEASE_OFF)).not.toContain("If you accept a tender and then release it");
     expect(html(DEFER_OFF)).not.toContain("switch to deferred maintenance");

@@ -297,7 +297,7 @@ export function dayDrivenMin(w: World, t: Truck): number {
 }
 
 export function ticketWithPointer(w: World, c: Company | null | undefined, text: string): string {
-  if (!c || !/^Truck \d+: ticketed \d+ FD for shutting down on the shoulder/.test(text)) return text;
+  if (!c || !/^Truck \d+ got a \d+ FD ticket for stopping on the shoulder/.test(text)) return text;
   const k = w.cfg.businesses;
   if (!k.enabled || !k.parking.stopInTown || c.nightStop === "town" || ordersWaitForHand(w, c)) return text;
   return `${text} ${PENDING.shoulderPointer(PENDING.nightStopSwitchName, DISPATCHER.title, DISPATCHER.moreRules)}`;

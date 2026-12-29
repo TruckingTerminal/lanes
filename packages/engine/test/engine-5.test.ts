@@ -178,7 +178,7 @@ describe("staking (0.18.0): the bond behind the licence", () => {
     const c = carrier(w);
     fund(w, c.id, 200_000);
     for (let i = 0; i < 5; i++) addTruck(w, c, "owned", "workhorse", "van");
-    expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "company truck cap" });
+    expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "the company is at its truck limit" });
     const cashBefore = w.ledger.balance(companyAccount(c.id));
     expect(applyAction(w, c.id, { type: "stake_fd", fd: 20_000 })).toEqual({ ok: true });
     expect(c.stakedFd).toBe(20_000);
@@ -300,7 +300,7 @@ describe("payment terms, factoring, surety and airdrop seasons (0.18.0)", () => 
     fund(w, d.id, 3_000_000);
     expect(applyAction(w, d.id, { type: "deposit_pool", line: "factoring", amountFd: 2_000_000 })).toEqual({ ok: true });
     const c = carrier(w, "Factoring carrier");
-    expect(applyAction(w, c.id, { type: "set_pay_terms", terms: "factor" })).toEqual({ ok: false, reason: "the contract stake needs more FD" });
+    expect(applyAction(w, c.id, { type: "set_pay_terms", terms: "factor" })).toEqual({ ok: false, reason: "not enough FD for the contract's stake" });
     fund(w, c.id, 20_000);
     expect(applyAction(w, c.id, { type: "set_pay_terms", terms: "factor" })).toEqual({ ok: true });
     expect(c.factoring).toEqual({ until: terms.token.payment.factoring.termDays, stakeFd: terms.token.payment.factoring.stakePerTruckFd });
@@ -455,7 +455,7 @@ describe("launch without capital (0.18.0): the treasury's one-sided range", () =
     expect(w.token.poolUsd).toBe(0);
     expect(fdPriceUsd(w)).toBe(0);
     expect(askPriceUsd(w)).toBe(k.priceUsd);
-    expect(applyAction(w, a.id, { type: "sell_fd", fd: 100 })).toEqual({ ok: false, reason: "no dollars on the bid side yet" });
+    expect(applyAction(w, a.id, { type: "sell_fd", fd: 100 })).toEqual({ ok: false, reason: "the market can't pay even a cent for that" });
     a.usd.wallet = 1_000;
     const before = w.ledger.balance(companyAccount(a.id));
     expect(applyAction(w, a.id, { type: "buy_fd", usd: 1_000 })).toEqual({ ok: true });
@@ -480,7 +480,7 @@ describe("the catalogue (0.18.0, FD only): yards, upgrades, the farming-season d
     expect(applyAction(w, c.id, { type: "stake_fd", fd: 100_000 })).toEqual({ ok: true }); // the 30-truck tier
     for (let i = 0; i < 5; i++) addTruck(w, c, "owned", "workhorse", "van");
     expect(truckCap(w, c)).toBe(shop.token.catalogue.trucksWithoutYard);
-    expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "company truck cap" });
+    expect(applyAction(w, c.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "the company is at its truck limit" });
     expect(priceIndex(w)).toBe(1); // no market yet
     const price = itemPriceFd(w, "yardSmall");
     const spec = shop.token.catalogue.items.yardSmall;
@@ -497,7 +497,7 @@ describe("the catalogue (0.18.0, FD only): yards, upgrades, the farming-season d
     // The season's dollar window: a large yard for dollars, the bond still in FD, every dollar held for the launch pool.
     c.usd.wallet = 10_000;
     const usd = itemPriceUsd(w, "yardLarge");
-    expect(applyAction(w, c.id, { type: "buy_item", item: "yardLarge", pay: "usd" })).toEqual({ ok: false, reason: "over this season's dollar cap" });
+    expect(applyAction(w, c.id, { type: "buy_item", item: "yardLarge", pay: "usd" })).toEqual({ ok: false, reason: "that's over this season's dollar cap" });
     const roomy: EconomyConfig = { ...shop, token: { ...shop.token, catalogue: { ...shop.token.catalogue, usdWindow: { ...shop.token.catalogue.usdWindow, capUsdPerMc: 10_000 } } } };
     w.cfg = roomy;
     expect(applyAction(w, c.id, { type: "buy_item", item: "yardLarge", pay: "usd" })).toEqual({ ok: true });

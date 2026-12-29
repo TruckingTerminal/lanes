@@ -251,7 +251,7 @@ describe("item 9, item 10 and question 11", () => {
   it("question 11: the truck cap's refusal names the cap that binds", async () => {
     const g = await TestGame.create(undefined, undefined, undefined, GAME_RUN);
     const c = g.join("Cap Freight", "oo", "CMH")!;
-    expect(capRefusal(g.w, c, "company truck cap")).toMatch(/^No room for another truck: /);
-    expect(capRefusal(g.w, c, "insufficient FD")).toBe("insufficient FD");
+    expect(capRefusal(g.w, c, "the company is at its truck limit")).toMatch(/^No room for another truck: /);
+    expect(capRefusal(g.w, c, "not enough FD")).toBe("not enough FD");
   }, 120_000);
 });

@@ -162,7 +162,7 @@ export const WORDS: Record<Topic, Words[]> = {
   ],
   gone: [
     (v) => `${v.name} is closing its doors in ${v.h}.`,
-    (v) => `Lost one in ${v.h}: ${v.name} is winding up.`,
+    (v) => `Lost one in ${v.h}: ${v.name} is liquidating.`,
     (v) => `${v.name} is off the air. ${v.h} is quieter.`,
     (v) => `Lights off at ${v.name}, ${v.h}. Sad day.`,
     (v) => `${v.name} is closing up. Sad day.`,

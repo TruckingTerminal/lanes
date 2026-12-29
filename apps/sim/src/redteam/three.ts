@@ -410,7 +410,7 @@ function formGuards(seed: number): void {
     debtor = w.companies.find((c) => c.role === "carrier" && c.partnerId === undefined && c.liquidatingSince === null && c.weeksInDebt > 0 && c.authority.status === "active");
     if (!debtor) run(w, 1);
   }
-  if (debtor) tryForm(debtor, "debt week", "the carrier has paper overdue");
+  if (debtor) tryForm(debtor, "debt week", "the carrier was past the debt limit at its last weekly check");
   else results.push("debt week: no carrier went into debt in 120 days");
   // A carrier under its stake: one running more than five trucks on a 20k stake unstakes, and the day's staking step puts
   // it in grace.
@@ -423,7 +423,7 @@ function formGuards(seed: number): void {
   if (staker) {
     act(w, staker, { type: "unstake_fd", fd: staker.stakedFd, instant: true, breakLocks: true });
     run(w, 1);
-    if (staker.tierGraceDay !== null && staker.weeksInDebt === 0) tryForm(staker, "under its stake", "the carrier is under its stake");
+    if (staker.tierGraceDay !== null && staker.weeksInDebt === 0) tryForm(staker, "under its stake", "the carrier is over its truck limit");
     else results.push(`under its stake: ${staker.name} unstaked but grace ${staker.tierGraceDay}, weeksInDebt ${staker.weeksInDebt}`);
   } else results.push("under its stake: no carrier ran more than five trucks on a stake in 200 days");
   const inv = checkInvariants(w, "form").concat(checkThree(w, "form"));

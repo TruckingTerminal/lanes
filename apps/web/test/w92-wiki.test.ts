@@ -165,7 +165,7 @@ describe("W92: a world of players", () => {
     expect(t).toContain("only the cash floor and the backhaul rule apply to it, and they're explained below");
     expect(t).toContain("On the cash floor.");
     expect(t).toContain("The way out of a slow town.");
-    expect(t).toContain(`at least ${LIVE.insolvency.restartAfterDays} days have passed since the wind-up began`);
+    expect(t).toContain(`at least ${LIVE.insolvency.restartAfterDays} days have passed since the liquidation began`);
     expect(t).toContain("leases from the lessor again");
   });
 

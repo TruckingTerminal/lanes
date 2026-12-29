@@ -127,7 +127,7 @@ export default (cfg: EconomyConfig) => {
             `<b>Its own money.</b> It earns its own money, pays the same costs you do, and can go broke just like you can.`,
           ]),
           h3("When one fails"),
-          p(`A stand-in that goes broke is wound up like any other company, and if it owns a truck, that truck is sold. Once that's done and at least ${days(cfg.insolvency.restartAfterDays)} have passed since the wind-up began, it starts over in one of the lessor's trucks, with the same kind of trailer it started with.${leasesAgain ? ` A stand-in that has no truck and none on order leases from the lessor again. If the game can't give it a lease, it winds down and leaves the market for good, and one of the next month's arrivals can take its place under the cap of ${num(ho.standInsCap)}.` : ""} ${link("going-broke")} covers the whole wind-up.`),
+          p(`A stand-in that goes broke is liquidated like any other company. It's shut down, and if it owns a truck, that truck is sold to help pay what it owes. Once that's done and at least ${days(cfg.insolvency.restartAfterDays)} have passed since the liquidation began, it starts over in one of the lessor's trucks, with the same kind of trailer it started with.${leasesAgain ? ` A stand-in that has no truck and none on order leases from the lessor again. If the game can't give it a lease, it winds down and leaves the market for good, and one of the next month's arrivals can take its place under the cap of ${num(ho.standInsCap)}.` : ""} ${link("going-broke")} covers the whole liquidation.`),
         ]
       : [];
 

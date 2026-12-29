@@ -77,7 +77,7 @@ export function closedHubRefusal(w: World, hubId: string): string | null {
     .slice(0, REFUSAL_NAMES)
     .map((j) => w.net.hubs[j]!.name);
   const list = near.length > 1 ? `${near.slice(0, -1).join(", ")} and ${near.at(-1)}` : (near[0] ?? "");
-  return `${w.net.hubs[i]!.name} isn't open yet: the map opens one city at a time, the next once the trucks fill the open ones. Open nearest: ${list}.`;
+  return `${w.net.hubs[i]!.name} isn't open yet: the map opens one city at a time, and the next one opens once the trucks fill the open ones. Nearest open: ${list}.`;
 }
 
 /** A destination's weights (one per lane of the origin, net.lanesFrom order) with closed hubs at 0; the array itself with the switch off. */

@@ -802,15 +802,15 @@ export function reachRefusal(w: World, load: Load, r: Reach): string {
   const place = (i: number) => w.net.places[i]!.name;
   if (r.why === "ahead") return "this truck already has its next load booked: release it first";
   if (r.why === "busy") return "this truck can't take a load now";
-  if (r.why === "daysOff") return `this truck is on days off until ${whenLabel(w, r.freeT)}, after the ${whenLabel(w, load.latestPickupT!)} pickup`;
-  const free = r.freeT > w.t ? `The truck is free ${whenLabel(w, r.freeT)} at ${place(r.freePlace)}` : `From ${place(r.freePlace)}, the truck`;
-  const verb = r.freeT > w.t ? ": it" : "";
+  if (r.why === "daysOff") return `this truck's driver is off until ${whenLabel(w, r.freeT)}, after the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
+  const free = r.freeT > w.t ? `the truck is free ${whenLabel(w, r.freeT)} in ${place(r.freePlace)}` : `from ${place(r.freePlace)}, the truck`;
+  const verb = r.freeT > w.t ? " and" : "";
   if (r.why === "pickup") {
     // Refused for windows.planMarginMinutes while it arrives before the close: it would make it with less than that to spare.
-    if (r.pickupT <= load.latestPickupT!) return `${free}${verb} reaches ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, with under ${w.cfg.windows?.planMarginMinutes ?? 0} minutes to spare before the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
-    return `${free}${verb} reaches ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, after the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
+    if (r.pickupT <= load.latestPickupT!) return `${free}${verb} would reach ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, with under ${w.cfg.windows?.planMarginMinutes ?? 0} minutes to spare before the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
+    return `${free}${verb} would reach ${place(load.originPlace)} ${whenLabel(w, r.pickupT)}, after the pickup closes ${whenLabel(w, load.latestPickupT!)}`;
   }
-  return `${free}${verb} delivers at ${place(load.destPlace)} ${whenLabel(w, r.deliverT)}, after the ${whenLabel(w, load.latestDeliveryT!)} deadline`;
+  return `${free}${verb} would deliver in ${place(load.destPlace)} ${whenLabel(w, r.deliverT)}, after the ${whenLabel(w, load.latestDeliveryT!)} deadline`;
 }
 
 export type ClaimKind = "cancel" | "noshow" | "late";
@@ -855,11 +855,11 @@ export function claimOn(w: World, carrier: Company, load: Load, share: number, k
   }
   carrier.operating.costFd += fd;
   if (payee) payee.operating.revenueFd += toPayee;
-  const what = kind === "late" ? `delivered after its ${whenLabel(w, load.latestDeliveryT ?? w.t)} deadline` : kind === "noshow" ? "not picked up before its pickup closed" : "released before its pickup";
+  const what = kind === "late" ? `was delivered after its ${whenLabel(w, load.latestDeliveryT ?? w.t)} deadline` : kind === "noshow" ? "wasn't picked up before its pickup closed" : "was released before its pickup";
   // In full with the poster's part capped: the carrier's line says how much of it the poster got.
   const split = payee !== null && fd - toPayee > 0.005;
-  w.listener?.({ kind: "notice", companyId: carrier.id, topic: "board", text: `Load #${load.id} ${what}: a ${fmtInt(fd)} FD claim${payee ? (split ? ` (${fmtInt(toPayee)} FD of it to ${payee.name})` : ` to ${payee.name}`) : ""}.`, tone: "bad", truckId: load.truckId ?? undefined });
-  if (payee && toPayee > 0.005) w.listener?.({ kind: "notice", companyId: payee.id, topic: "board", text: `Load #${load.id} ${what} by its carrier: ${fmtInt(toPayee)} FD paid to you as a claim.`, tone: "info" });
+  w.listener?.({ kind: "notice", companyId: carrier.id, topic: "board", text: `Load #${load.id} ${what}. The claim is ${fmtInt(fd)} FD${payee ? (split ? `, with ${fmtInt(toPayee)} FD of it to ${payee.name}` : `, paid to ${payee.name}`) : ""}.`, tone: "bad", truckId: load.truckId ?? undefined });
+  if (payee && toPayee > 0.005) w.listener?.({ kind: "notice", companyId: payee.id, topic: "board", text: `Load #${load.id} ${what}: its carrier paid you ${fmtInt(toPayee)} FD as a claim.`, tone: "info" });
   return fd;
 }
 
@@ -883,7 +883,7 @@ export function releaseLoad(w: World, company: Company, load: Load, breakdown = 
   const onCurrent = w.cfg.windows?.releaseCurrent === true;
   const waiting = truck !== undefined && waitingAtDock(w, truck, load);
   const current = onCurrent && load.ahead !== true && truck !== undefined && truck.loadId === load.id && (truck.status === "toPickup" || waiting);
-  if ((load.status !== "assigned" && !(current && waiting)) || (load.ahead !== true && !current) || load.carrierId !== company.id) return onCurrent ? "only a load not yet picked up can be released" : "only a load booked ahead can be released";
+  if ((load.status !== "assigned" && !(current && waiting)) || (load.ahead !== true && !current) || load.carrierId !== company.id) return onCurrent ? "you can only release a load you haven't picked up yet" : "only a load booked ahead can be released";
   // contracts.releaseCountsRefused: a release a breakdown forced, or one answering the breakdown's ask, leaves an accepted
   // tender as it was.
   const forced = breakdown || load.releaseAsk !== undefined;
@@ -912,8 +912,8 @@ export function releaseLoad(w: World, company: Company, load: Load, breakdown = 
   reopenLoad(w, load);
   if (stop && truck) {
     const town = w.net.places[stop.place]!.name;
-    w.listener?.({ kind: "notice", companyId: company.id, topic: "board", text: `Truck ${truck.id} stops at ${town}: load #${load.id} released before pickup${stop.sunkMi >= 0.5 ? `, its ${fmtInt(stop.sunkMi)} empty miles so far sunk` : ""}.`, tone: "bad", truckId: truck.id });
-    recheckAfterRelease(w, truck, `Truck ${truck.id} stops at ${town}, so`);
+    w.listener?.({ kind: "notice", companyId: company.id, topic: "board", text: `Truck ${truck.id} stops in ${town}: load #${load.id} was released before pickup${stop.sunkMi >= 0.5 ? `, and the truck's ${fmtInt(stop.sunkMi)} empty miles so far earn nothing` : ""}.`, tone: "bad", truckId: truck.id });
+    recheckAfterRelease(w, truck, `Truck ${truck.id} stops in ${town}, so`);
   }
   return null;
 }
@@ -964,7 +964,7 @@ function loadAsk(w: World, truck: Truck, load: Load, why: string, dispatchers: b
   if (!c.human || (dispatcherOn(c) && dispatchers)) {
     const id = load.id;
     releaseLoad(w, c, load, true);
-    w.listener?.({ kind: "notice", companyId: c.id, topic: "board", text: `${why} it can't reach ${where}: your dispatcher released load #${id}, a ${fmtInt(fd)} FD claim.`, tone: "bad", truckId: truck.id });
+    w.listener?.({ kind: "notice", companyId: c.id, topic: "board", text: `${why} it can't reach ${where}. Your dispatcher released load #${id} for a ${fmtInt(fd)} FD claim.`, tone: "bad", truckId: truck.id });
     return true;
   }
   load.releaseAsk = { truckId: truck.id, fd, t: w.t };
@@ -1144,7 +1144,7 @@ export function afterBreakdown(w: World, truck: Truck): void {
   if (!c.human || (dispatcherOn(c) && !load.aheadByHand)) {
     const id = load.id;
     releaseLoad(w, c, load, true);
-    w.listener?.({ kind: "notice", companyId: c.id, topic: "board", text: `Truck ${truck.id} broke down and can't reach ${where}: your dispatcher released load #${id}, a ${fmtInt(fd)} FD claim.`, tone: "bad", truckId: truck.id });
+    w.listener?.({ kind: "notice", companyId: c.id, topic: "board", text: `Truck ${truck.id} broke down and can't reach ${where}. Your dispatcher released load #${id} for a ${fmtInt(fd)} FD claim.`, tone: "bad", truckId: truck.id });
     return;
   }
   load.releaseAsk = { truckId: truck.id, fd, t: w.t };

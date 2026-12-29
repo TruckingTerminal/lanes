@@ -126,10 +126,10 @@ function OwnedBrokerage({ b }: { b: Company }): JSX.Element {
 export function startRefusal(w: World, why: string): string {
   if (why.startsWith("one carrier and one")) return BROKERAGE.refuseHasOne;
   if (why === "the carrier's authority isn't active") return BROKERAGE.refuseActive;
-  if (why === "the carrier is being wound up") return BROKERAGE.refuseWinding;
+  if (why === "the carrier is being liquidated") return BROKERAGE.refuseWinding;
   if (why.startsWith("the carrier must be")) return BROKERAGE.refuseAge(w.cfg.brokerage.minCarrierAgeDays);
   if (why.startsWith("the capital must cover")) return BROKERAGE.nextDisabled;
-  if (why === "the carrier hasn't that much FD") return BROKERAGE.nextDisabled;
+  if (why === "the carrier doesn't have that much FD") return BROKERAGE.nextDisabled;
   // The ladder's layer still closed.
   return BROKERAGE.refuseBefore(layerDay(w, "brokerage"));
 }
@@ -871,9 +871,9 @@ function TenderSheet({ load, carrier, onDone }: { load: Load; carrier: Company; 
         ? BROKERAGE.refuseBand(cLo.toFixed(2), cHi.toFixed(2))
         : why.includes("never goes back")
           ? BROKERAGE.refusePassedBack(carrier.name)
-          : why.includes("isn't trading")
+          : why.includes("isn't operating")
             ? BROKERAGE.refuseCarrierCant(carrier.name, "its authority isn't active")
-            : why.includes("only an open load")
+            : why.includes("only your brokerage's open loads")
               ? BROKERAGE.refuseNotDirect
               : r.reason,
     );
@@ -1362,7 +1362,7 @@ export function PassToBrokerage({ load }: { load: Load }): JSX.Element | null {
   const usedAfter = (books.get(b.id)?.apFd ?? 0) + ceiling * load.miles;
   // Greyed out, with the reason, when a check fails (the engine's passTender checks, read ahead).
   const grey = !brokerLicensed(w, b)
-    ? BROKERAGE.refusePassClosed(b.name, "it isn't bonded at its stake")
+    ? BROKERAGE.refusePassClosed(b.name, "it's below its minimum stake")
     : b.authority.status !== "active" || b.liquidatingSince !== null
       ? BROKERAGE.refusePassClosed(b.name, "its authority isn't active")
       : apCapBlock(w, b, books.get(b.id), ceiling * load.miles, true)
@@ -1376,7 +1376,7 @@ export function PassToBrokerage({ load }: { load: Load }): JSX.Element | null {
     const r = await order({ type: "pass_tender", loadId: load.id }, BROKERAGE.passButton(b.name), "carrier");
     if (r.ok) return setOpen(false);
     const why = r.reason.toLowerCase();
-    setNote(why.includes("bond cap") ? BROKERAGE.refusePassBond(b.name) : why.includes("window") ? BROKERAGE.refusePassWindow : why.includes("only a direct contract") ? BROKERAGE.refusePassBoard : BROKERAGE.refusePassClosed(b.name, r.reason.toLowerCase()));
+    setNote(why.includes("bond cap") ? BROKERAGE.refusePassBond(b.name) : why.includes("window") ? BROKERAGE.refusePassWindow : why.includes("only your direct contract") ? BROKERAGE.refusePassBoard : BROKERAGE.refusePassClosed(b.name, r.reason.toLowerCase()));
   };
   if (!open)
     return (

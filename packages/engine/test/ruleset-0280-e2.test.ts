@@ -287,7 +287,7 @@ describe("ruling 3 rule 1: calling off an order for days off (labor.homeRun.call
     expect(applyAction(w, me.c.id, { type: "send_home", truckId: me.truck.id })).toEqual({ ok: true });
     startHomeTime(w, me.c, me.truck);
     expect(homeOrderOf(w, me.truck)).toMatchObject({ started: true, ordered: false, canCallOff: false });
-    expect(applyAction(w, me.c.id, { type: "call_off_home", truckId: me.truck.id })).toEqual({ ok: false, reason: "the days off have started" });
+    expect(applyAction(w, me.c.id, { type: "call_off_home", truckId: me.truck.id })).toEqual({ ok: false, reason: "the days off have already started" });
     const bot = carrier(w, "Bot", false, [HOME, BID()], HOUSTON);
     expect(applyAction(w, bot.c.id, { type: "send_home", truckId: bot.truck.id })).toEqual({ ok: true });
     expect(applyAction(w, bot.c.id, { type: "call_off_home", truckId: bot.truck.id })).toEqual({ ok: false, reason: "days off can't be called off yet" });

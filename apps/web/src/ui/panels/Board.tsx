@@ -970,7 +970,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     if (/already has its next load booked/.test(reason)) return WINDOWS.twoDeep(truckNo(truck.id));
     // board.refuseOverCeiling: the engine's "above the ceiling, {rate}/mi", in the writer's words (R20).
     if (/above the ceiling/i.test(reason)) return ANSWER.ceiling(bidCeiling(l).toFixed(2));
-    if (!/vetting rules you out|won't load a carrier with/.test(reason) || !/authority|loads delivered/.test(reason)) return reason;
+    if (!/don't pass the poster's vetting/.test(reason) || !/authority|loads delivered/.test(reason)) return reason;
     const k = w.cfg.fraud.vetting;
     const age = Math.floor(w.t / w.cfg.time.gameMinutesPerDay) - me().authority.since;
     return l.vet === 1 ? ANSWER.bookVettingStd(k.standard.minAuthorityDays, age, vetPoster(l)) : ANSWER.bookVetting(k.strict.minAuthorityDays, k.strict.minDelivered, age, me().delivered, vetPoster(l));

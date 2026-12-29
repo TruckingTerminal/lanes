@@ -225,7 +225,7 @@ export function badInput(cfg: EconomyConfig, a: Action, hubs?: readonly { id: st
     case "set_vetting":
       return a.tier === 0 || a.tier === 1 || a.tier === 2 ? null : "bad vetting tier";
     case "rebroker_load":
-      return isId(a.loadId) && finiteIn(a.rate, 0.01, 100) && typeof a.pay === "boolean" ? null : "bad re-post";
+      return isId(a.loadId) && finiteIn(a.rate, 0.01, 100) && typeof a.pay === "boolean" ? null : "bad repost";
     default:
       return "unknown action";
   }
@@ -304,7 +304,7 @@ const reachWords = (mi: number): string => String(Math.floor(mi));
 
 export type ActionResult = { ok: true } | { ok: false; reason: string };
 
-const LOCKED: ActionResult = { ok: false, reason: "season close: permanent purchases are locked" };
+const LOCKED: ActionResult = { ok: false, reason: "no permanent purchases during the season close" };
 const result = (error: string | null): ActionResult => (error === null ? { ok: true } : { ok: false, reason: error });
 
 /** The single action API for players and agents (§Tech — engineering rules). */
@@ -328,16 +328,16 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
   const feeStop = feeOrderRefusal(w, company, action);
   if (feeStop) return { ok: false, reason: feeStop };
   if (company.authority.status === "revoked" && !ALLOWED_REVOKED.has(action.type)) return { ok: false, reason: "your authority is revoked" };
-  if (company.liquidatingSince !== null && LIQUIDATING_BLOCKED.has(action.type)) return { ok: false, reason: "the company is being wound up" };
+  if (company.liquidatingSince !== null && LIQUIDATING_BLOCKED.has(action.type)) return { ok: false, reason: "the company is being liquidated" };
   // insolvency.blocksStandingOrders: a person's company being wound up sets no standing orders; its own come back at the
   // restart (solvency.ts restart, from Company.suspendedOrders).
-  if (company.liquidatingSince !== null && action.type === "set_standing_orders" && company.human && cfg.insolvency.blocksStandingOrders === true) return { ok: false, reason: "the company is being wound up" };
+  if (company.liquidatingSince !== null && action.type === "set_standing_orders" && company.human && cfg.insolvency.blocksStandingOrders === true) return { ok: false, reason: "the company is being liquidated" };
   // A bot the population dial retired has left the market for good: nothing it could do may post to its account again
   // (the red team's leak, 2026-11-08: retired owner-operators leased a truck back and paid its lease for years).
   if (company.retiredDay !== undefined && action.type !== "wait") return { ok: false, reason: "the company has left the market" };
   if (company.human && !cfg.fraud.players && badActor(action)) return { ok: false, reason: "that isn't available to players" };
   // Player brokerages (brokerage.ts): re-posting a load taken off the board isn't a player carrier's action any more.
-  if (cfg.brokerage.enabled && cfg.brokerage.closeDoubleBrokering && (company.human || company.partnerId !== undefined) && company.role === "carrier" && (action.type === "rebroker_load" || (action.type === "set_standing_orders" && action.orders.some((o) => o.kind === "rebroker")))) return { ok: false, reason: "a carrier brokers through its own brokerage" };
+  if (cfg.brokerage.enabled && cfg.brokerage.closeDoubleBrokering && (company.human || company.partnerId !== undefined) && company.role === "carrier" && (action.type === "rebroker_load" || (action.type === "set_standing_orders" && action.orders.some((o) => o.kind === "rebroker")))) return { ok: false, reason: "a carrier can only broker loads through its own brokerage" };
   switch (action.type) {
     case "wait":
       return { ok: true };
@@ -366,10 +366,10 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "set_staff_pay": {
       const s = staffById(w, action.staffId);
       if (!s || s.companyId !== company.id || s.status !== "employed") return { ok: false, reason: "they don't work for you" };
-      if (s.owner) return { ok: false, reason: "the owner's draw is fixed" };
-      if (!finiteIn(action.pay, 0.01, s.kind === "driver" ? 20 : 50_000)) return { ok: false, reason: "pay above zero" };
+      if (s.owner) return { ok: false, reason: "your own pay is fixed" };
+      if (!finiteIn(action.pay, 0.01, s.kind === "driver" ? 20 : 50_000)) return { ok: false, reason: "that pay is too high" };
       const floor = payFloor(w, s, company); // R16 (labor.payFloorShareOfMarket; labor.payFloorAllStaff)
-      if (action.pay < floor - 1e-9) return { ok: false, reason: `below the pay floor: ${fmtPay(s, floor)}, ${Math.round(cfg.labor.payFloorShareOfMarket * 100)}% of their market rate` };
+      if (action.pay < floor - 1e-9) return { ok: false, reason: `that's below the pay floor of ${fmtPay(s, floor)}, ${Math.round(cfg.labor.payFloorShareOfMarket * 100)}% of their market rate` };
       setPay(w, s, action.pay);
       return { ok: true };
     }
@@ -410,7 +410,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       return { ok: true };
 
     case "set_night_stop": {
-      if (!cfg.businesses.parking.stopInTown) return { ok: false, reason: "the night stop isn't a choice yet" };
+      if (!cfg.businesses.parking.stopInTown) return { ok: false, reason: "you can't choose the night stop yet" };
       if (action.choice === "town") company.nightStop = "town";
       else delete company.nightStop;
       return { ok: true };
@@ -432,7 +432,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!atHub(truck.status)) return { ok: false, reason: "the truck must be at a hub" };
       if (truck.defects === 0) return { ok: false, reason: "nothing to fix" };
       const cost = truck.defects * cfg.safety.maintenance.fixFdPerDefect;
-      if (w.ledger.balance(acct) < cost) return { ok: false, reason: "insufficient FD" };
+      if (w.ledger.balance(acct) < cost) return { ok: false, reason: "not enough FD" };
       company.operating.costFd += serviceBill(w, company, truck.hub, cost, "repairs", `fix:${truck.id}`); // the hub's shop, or the NPC shop
       truck.defects = 0;
       return { ok: true };
@@ -447,7 +447,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const why = canRefile(w, company);
       if (why) return { ok: false, reason: why };
       refile(w, company);
-      notice(w, company.id, "authority", "New authority granted: you start over on the free path. Brokers can see the old revocation.", "info");
+      notice(w, company.id, "authority", "Your new authority is granted, and you start over with a leased truck. Brokers can still see the old revocation.", "info");
       return { ok: true };
     }
 
@@ -486,9 +486,9 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
       const load = w.loads.get(action.loadId);
       if (!load || load.status !== "open") return { ok: false, reason: "that load is gone" };
-      if (load.brokerId === company.id || load.doubleBroker?.companyId === company.id) return { ok: false, reason: "that's your own posting" };
+      if (load.brokerId === company.id || load.doubleBroker?.companyId === company.id) return { ok: false, reason: "you posted that load" };
       const block = vettingBlock(w, company, load);
-      if (block) return { ok: false, reason: `the poster's vetting rules you out: ${block}` };
+      if (block) return { ok: false, reason: `you don't pass the poster's vetting: ${block}` };
       if (load.hot > 0 && !canMakeHot(company, truck)) return { ok: false, reason: "a hot load needs a team" };
       const home = homeBlock(w, company, truck, load); // the director's rules H and C, each behind its switch
       if (home) return { ok: false, reason: home };
@@ -498,7 +498,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (reach && !reach.ok) return { ok: false, reason: reachRefusal(w, load, reach) };
       const dh = emptyMiles(w, company, reach ? reach.freePlace : truck.place, load.originPlace); // board.roadMilesHuman: the road's
       const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
-      if (dh > handMi) return { ok: false, reason: `the pickup is more than ${reachWords(handMi)} miles away` };
+      if (dh > handMi) return { ok: false, reason: `it's more than ${reachWords(handMi)} empty miles to the pickup` };
       const booked = bookLoad(w, company, truck, load, dh, true);
       if (booked === null) company.firstHandBidDay ??= dayOf(w.t, cfg); // a booking by hand is the owner's call too
       return result(booked);
@@ -524,7 +524,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (home) return { ok: false, reason: home };
       const dh = emptyMiles(w, company, truck.place, load.originPlace); // board.roadMilesHuman: the road's
       const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
-      if (dh > handMi) return { ok: false, reason: `the pickup is more than ${reachWords(handMi)} miles away` };
+      if (dh > handMi) return { ok: false, reason: `it's more than ${reachWords(handMi)} empty miles to the pickup` };
       // contracts.acceptAfterBooking: for a person's company acceptTender checks only, and the booking settles the tender;
       // a booking refused gives its own reason and leaves the tender open.
       const why = acceptTender(w, company, load, truck);
@@ -585,18 +585,18 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
       if (!crewed(truck)) return { ok: false, reason: "nobody is driving it" };
       const work = action.work === true;
-      if (work && !cfg.labor.sendHomeToWork) return { ok: false, reason: "home to work isn't offered yet" };
+      if (work && !cfg.labor.sendHomeToWork) return { ok: false, reason: "you can't send it home to work yet" };
       const crewOf = () => [truck.driverId, truck.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
       // labor.turnWhileEmpty: a truck running empty turns for home now, from where it is (trips.ts turnTruck).
       if (truck.status === "repositioning" && cfg.labor.turnWhileEmpty) {
-        if (truck.targetHub === company.homeHub && (work || crewOf().every((d) => d.wantsHome))) return { ok: false, reason: "already heading home" };
+        if (truck.targetHub === company.homeHub && (work || crewOf().every((d) => d.wantsHome))) return { ok: false, reason: "it's already heading home" };
         if (truck.targetHub !== company.homeHub) turnTruck(w, truck, company.homeHub);
         if (!work) for (const d of crewOf()) d.wantsHome = true;
         return { ok: true };
       }
       if (truck.status !== "idle" && work) {
         // labor.sendHomeToWork: home to work once the job in hand ends (trips.ts setIdle), never abandoning it.
-        if (truck.homeAfter === "work") return { ok: false, reason: "already heading home after this job" };
+        if (truck.homeAfter === "work") return { ok: false, reason: "it's already heading home after this job" };
         truck.homeAfter = "work";
         return { ok: true };
       }
@@ -612,7 +612,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         const working = truck.status === "toPickup" || truck.status === "loading" || truck.status === "loaded" || truck.status === "unloading" || truck.status === "repositioning";
         if (!cfg.labor.sendHomeWhileMoving || !working) return { ok: false, reason: "wait until the truck is idle" };
         const crew = [truck.driverId, truck.coDriverId].filter((id) => id > 0).map((id) => w.staff[id - 1]!);
-        if (crew.every((d) => d.wantsHome)) return { ok: false, reason: "already heading home after this job" };
+        if (crew.every((d) => d.wantsHome)) return { ok: false, reason: "it's already heading home after this job" };
         for (const d of crew) d.wantsHome = true;
         return { ok: true };
       }
@@ -640,7 +640,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "buy_asset": {
       // A dealer order: paid now, delivered after the lead time (see dealer.ts). Assets on, a rig brings its
       // own new trailer, and a tractor alone hooks a spare from the yard or a rental.
-      if (company.role !== "carrier") return { ok: false, reason: "only carriers run trucks in Phase 0" };
+      if (company.role !== "carrier") return { ok: false, reason: "only a carrier can run trucks" };
       if (inCloseWindow(w)) return LOCKED;
       const fleet = w.trucksByCompany.get(company.id)!;
       const pending = tractorOrdersOf(w, company.id);
@@ -648,7 +648,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (replacing && pending.some((o) => o.replaceNpcLease)) return { ok: false, reason: "a replacement truck is already on order" };
       const feeLimit = feeTruckRefusal(w, company, replacing); // token.fees: the limit before filing (off: none)
       if (feeLimit) return { ok: false, reason: feeLimit };
-      if (!replacing && fleet.length + pending.length >= truckCap(w, company, false)) return { ok: false, reason: "company truck cap" };
+      if (!replacing && fleet.length + pending.length >= truckCap(w, company, false)) return { ok: false, reason: "the company is at its truck limit" };
       const kind = cfg.assets.enabled && action.tractorOnly ? "tractor" : "rig";
       if (kind === "rig" && cfg.assets.enabled && ownedTrailers(w, company).length + trailerOrdersOf(w, company.id).length >= trailerCap(w, company)) {
         return { ok: false, reason: "no room in the yard for another trailer" };
@@ -657,7 +657,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (cfg.assets.enabled && action.dealershipId) {
         const b = w.businesses[action.dealershipId - 1];
         if (!b) return { ok: false, reason: "no such dealership" };
-        if (action.expedite) return { ok: false, reason: "a dealership's order comes in its own week: no early delivery" }; // assets.expedite
+        if (action.expedite) return { ok: false, reason: "dealership orders always take a week: there's no early delivery" }; // assets.expedite
         // On a purchase loan: the lender's share lands first, so the dealership is paid in full.
         const loan = action.finance ? financePurchase(w, company, dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), NEW_TRUCK, stockParts(w, b, company.id, kind, action.tier, action.trailer)) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
@@ -677,8 +677,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       // The NPC used lot (usedMarket.npcLot): a worn rig at its used value, from the lot's stock, delivered like a new one.
       if (action.used) {
         if (!cfg.usedMarket.npcLot.enabled || !cfg.assets.enabled) return { ok: false, reason: "there's no used lot" };
-        if (action.expedite) return { ok: false, reason: "a used-lot rig comes from stock: no early delivery" }; // assets.expedite
-        if (kind !== "rig" || action.dealershipId) return { ok: false, reason: "the used lot sells whole rigs" };
+        if (action.expedite) return { ok: false, reason: "used-lot rigs come from stock: there's no early delivery" }; // assets.expedite
+        if (kind !== "rig" || action.dealershipId) return { ok: false, reason: "the used lot only sells whole rigs" };
         if (w.usedLot.stock < 1) return { ok: false, reason: "the used lot is empty this week" };
         const lotList = lotPrice(w, action.tier, action.trailer) * npcDealerMult(w);
         const lotSave = peekDiscount(w, company, lotList); // a staking lock's discount on the used lot, within its budget (staking.ts)
@@ -695,7 +695,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (typeof loan === "string") return { ok: false, reason: loan };
         if (w.ledger.balance(acct) < price) {
           if (loan) cancelPurchaseLoan(w, loan);
-          return { ok: false, reason: "insufficient FD" };
+          return { ok: false, reason: "not enough FD" };
         }
         const ref = `buy:used:${company.id}:${action.tier}:${action.trailer}`;
         const lockedPaid = w.ledger.post(w.t, acct, "sink:used_lot", price, ref);
@@ -711,7 +711,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         return { ok: true };
       }
       const firstTruck = !fleet.some((t) => ownsTruck(w, t)) && ordersOf(w, company.id).length === 0; // assets.leasedInNotOwned
-      if (availableSupplyFor(w, kind, action.tier, action.trailer, firstTruck) <= 0) return { ok: false, reason: "PoC supply exhausted" };
+      if (availableSupplyFor(w, kind, action.tier, action.trailer, firstTruck) <= 0) return { ok: false, reason: "none of those are left" };
       // The NPC dealer: list price; while a player dealership is open, the backstop's premium and longer wait.
       // A big fleet buys at fleet pricing (scale.ts).
       const dealerList = (kind === "tractor" ? tractorPrice(w, action.tier) : dealerPrice(w, action)) * npcDealerMult(w) * (1 - scaleDiscount(w, company));
@@ -723,7 +723,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const earlyFd = early ? early.feeFd : 0;
       // The farming season's dollar window (token.catalogue.usdWindow.assets): a new rig for dollars, every dollar held for the launch pool.
       if (action.pay === "usd") {
-        if (earlyFd > 0 && w.ledger.balance(acct) < earlyFd) return { ok: false, reason: "not enough FD for the early delivery's fee" };
+        if (earlyFd > 0 && w.ledger.balance(acct) < earlyFd) return { ok: false, reason: "not enough FD for the early delivery fee" };
         const why = payAssetUsd(w, company, price);
         if (why) return { ok: false, reason: why };
         takeSupplyFor(w, kind, action.tier, action.trailer, firstTruck);
@@ -747,7 +747,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       // With the new-equipment tax on, the cash covers the price and both taxes (and an early delivery's fee) or nothing moves.
       if (w.ledger.balance(acct) < (newEquipmentTaxLive(w) ? price + salesTaxOn(w, price) + newTax + earlyFd : price + (early ? salesTaxOn(w, price) + earlyFd : 0))) {
         if (loan) cancelPurchaseLoan(w, loan);
-        return { ok: false, reason: early ? "not enough FD for the truck and its early delivery" : "insufficient FD" };
+        return { ok: false, reason: early ? "not enough FD for the truck and its early delivery" : "not enough FD" };
       }
 
       const ref = `buy:${company.id}:${action.tier}:${kind === "tractor" ? "tractor" : action.trailer}`;
@@ -772,7 +772,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const truck = truckById(w, action.truckId);
       const b = w.businesses[action.dealershipId - 1];
       if (!truck || !b) return { ok: false, reason: "no such truck or dealership" };
-      if (leasedOut(truck)) return { ok: false, reason: "a leased truck is its owner's to sell" };
+      if (leasedOut(truck)) return { ok: false, reason: "only its owner can sell a leased truck" };
       return result(tradeIn(w, company, truck, b));
     }
 
@@ -806,16 +806,16 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "buy_trailer": {
       // Assets: a trailer alone. Without a yard there's nowhere to keep a spare: only as many as the tractors.
       if (!cfg.assets.enabled) return { ok: false, reason: "trailers come with the truck" };
-      if (company.role !== "carrier") return { ok: false, reason: "only carriers run trucks in Phase 0" };
+      if (company.role !== "carrier") return { ok: false, reason: "only a carrier can run trucks" };
       if (inCloseWindow(w)) return LOCKED;
       const owned = ownedTrailers(w, company).length + trailerOrdersOf(w, company.id).length;
       if (owned >= trailerCap(w, company)) return { ok: false, reason: "no room in the yard" };
       const tractors = w.trucksByCompany.get(company.id)!.filter((t) => ownsTruck(w, t)).length + tractorOrdersOf(w, company.id).length; // assets.leasedInNotOwned
-      if (company.yard === "none" && owned >= tractors) return { ok: false, reason: "a spare trailer needs a yard" };
+      if (company.yard === "none" && owned >= tractors) return { ok: false, reason: "you need a yard for a spare trailer" };
       if (action.dealershipId) {
         const b = w.businesses[action.dealershipId - 1];
         if (!b) return { ok: false, reason: "no such dealership" };
-        if (action.expedite) return { ok: false, reason: "a dealership's order comes in its own week: no early delivery" }; // assets.expedite
+        if (action.expedite) return { ok: false, reason: "dealership orders always take a week: there's no early delivery" }; // assets.expedite
         const why = sellFromStock(w, company, b, "trailer", "workhorse", action.trailer);
         if (why) return { ok: false, reason: why };
         const order = placeOrder(w, company, "workhorse", action.trailer, false, "trailer", cfg.businesses.kinds.dealership.deliveryDays);
@@ -823,14 +823,14 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (expediteOn(w)) order.dealershipId = b.id;
         return { ok: true };
       }
-      if (availableSupplyFor(w, "trailer", "workhorse", action.trailer, false) <= 0) return { ok: false, reason: "PoC supply exhausted" };
+      if (availableSupplyFor(w, "trailer", "workhorse", action.trailer, false) <= 0) return { ok: false, reason: "none of those are left" };
       const price = trailerPrice(w, action.trailer) * npcDealerMult(w);
       // assets.expedite: quoted before any money moves (as a truck's).
       const early = action.expedite ? quoteFor(w, { kind: "trailer", tier: "workhorse", trailer: action.trailer, priceFd: price, dueDay: dayOf(w.t, cfg) + npcDealerDays(w) }) : null;
       if (early && "why" in early) return { ok: false, reason: early.why };
       const earlyFd = early ? early.feeFd : 0;
       if (action.pay === "usd") {
-        if (earlyFd > 0 && w.ledger.balance(acct) < earlyFd) return { ok: false, reason: "not enough FD for the early delivery's fee" };
+        if (earlyFd > 0 && w.ledger.balance(acct) < earlyFd) return { ok: false, reason: "not enough FD for the early delivery fee" };
         const why = payAssetUsd(w, company, price);
         if (why) return { ok: false, reason: why };
         takeSupplyFor(w, "trailer", "workhorse", action.trailer, false);
@@ -842,7 +842,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       }
       // costs.newEquipmentTax: on the new trailer; with it on, the cash covers the price and both taxes or nothing moves.
       const newTax = newEquipmentTaxFd(w, company, { tractorFd: 0, trailerFd: price });
-      if (w.ledger.balance(acct) < (newEquipmentTaxLive(w) ? price + salesTaxOn(w, price) + newTax + earlyFd : price + (early ? salesTaxOn(w, price) + earlyFd : 0))) return { ok: false, reason: early ? "not enough FD for the trailer and its early delivery" : "insufficient FD" };
+      if (w.ledger.balance(acct) < (newEquipmentTaxLive(w) ? price + salesTaxOn(w, price) + newTax + earlyFd : price + (early ? salesTaxOn(w, price) + earlyFd : 0))) return { ok: false, reason: early ? "not enough FD for the trailer and its early delivery" : "not enough FD" };
       const ref = `buy:${company.id}:trailer:${action.trailer}`;
       const lockedPaid = w.ledger.post(w.t, acct, "sink:equipment_dealer", price, ref);
       chargeSalesTax(w, company.id, price, ref);
@@ -860,8 +860,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!cfg.assets.enabled) return { ok: false, reason: "trailers come with the truck" };
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
-      if (truck.lease !== "owned") return { ok: false, reason: "the lessor's truck keeps its trailer" };
-      if (truck.status !== "idle" || truck.hub !== company.homeHub) return { ok: false, reason: "swaps happen at the yard: the truck must be idle at the home hub" };
+      if (truck.lease !== "owned") return { ok: false, reason: "the lessor's trailer stays with its truck" };
+      if (truck.status !== "idle" || truck.hub !== company.homeHub) return { ok: false, reason: "you swap trailers at the yard: the truck must be idle at your home hub" };
       const tr = trailerById(w, action.trailerId);
       if (!tr || tr.companyId !== company.id || tr.status !== "dropped" || tr.refurbUntilT !== null) return { ok: false, reason: "that trailer isn't waiting in your yard" };
       unhook(w, truck);
@@ -876,11 +876,11 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!cfg.assets.enabled) return { ok: false, reason: "trailers come with the truck" };
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
-      if (truck.lease !== "owned") return { ok: false, reason: "the lessor's truck keeps its trailer" };
+      if (truck.lease !== "owned") return { ok: false, reason: "the lessor's trailer stays with its truck" };
       if (truck.status !== "idle") return { ok: false, reason: "the truck must be idle at a hub" };
       const cur = hookedTrailer(w, truck);
       if (cur && cur.lease === "owned" && (truck.hub !== company.homeHub || company.yard === "none")) return { ok: false, reason: "your own trailer has to be dropped in your yard first" };
-      if (cur && cur.lease === "rental" && cur.type === action.trailer) return { ok: false, reason: "it already pulls a rented one of those" };
+      if (cur && cur.lease === "rental" && cur.type === action.trailer) return { ok: false, reason: "it's already pulling a rented one of those" };
       unhook(w, truck);
       rentTrailer(w, truck, action.trailer);
       w.manualBids.delete(truck.id);
@@ -894,11 +894,11 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const truck = tr.truckId ? truckById(w, tr.truckId) : null;
       if (tr.status !== "dropped" && !(truck && truck.status === "idle")) return { ok: false, reason: "the trailer must be in the yard, or behind a truck idle at a hub" };
       if (tr.refurbUntilT !== null) return { ok: false, reason: "it's in the shop" };
-      if (!trailerRefurbishable(w, tr)) return { ok: false, reason: "it has had its refurbishment: run it out or scrap it" };
-      if (trailerCondition(w, tr) > cfg.assets.trailer.refurbMaxCondition) return { ok: false, reason: "not worn enough to refurbish" };
+      if (!trailerRefurbishable(w, tr)) return { ok: false, reason: "it can't be refurbished anymore: wear it out or scrap it" };
+      if (trailerCondition(w, tr) > cfg.assets.trailer.refurbMaxCondition) return { ok: false, reason: "it isn't worn enough to refurbish" };
       const refurbSave = peekDiscount(w, company, cfg.assets.trailer.refurbFd[tr.type]); // a staking lock's discount (staking.ts)
       const cost = locksOn(w) ? cfg.assets.trailer.refurbFd[tr.type] - refurbSave : cfg.assets.trailer.refurbFd[tr.type] * (1 - stakeDiscount(w, company));
-      if (w.ledger.balance(acct) < cost) return { ok: false, reason: "insufficient FD" };
+      if (w.ledger.balance(acct) < cost) return { ok: false, reason: "not enough FD" };
       noteDiscount(w, company, refurbSave);
       company.operating.costFd += serviceBill(w, company, truck ? truck.hub : company.homeHub, cost, "rebuild", `refurb:${tr.id}`);
       tr.milesSinceRefurb = 0;
@@ -946,14 +946,14 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       // §Assets — wear and rebuild: costs FD, restores condition, never destroys the asset.
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
-      if (truck.lease !== "owned") return { ok: false, reason: "the NPC lessor maintains leased trucks" };
-      if (leasedOut(truck)) return { ok: false, reason: "its owner rebuilds a leased truck" };
-      if (truck.status !== "idle") return { ok: false, reason: "truck must be idle at a hub" };
-      if (condition(cfg, truck) > cfg.wear.rebuildMaxCondition) return { ok: false, reason: "not worn enough to rebuild" };
-      if (!rebuildable(cfg, truck)) return { ok: false, reason: "past its last rebuild: run it out, sell it, or scrap it" };
+      if (truck.lease !== "owned") return { ok: false, reason: "the lessor maintains the trucks it leases out" };
+      if (leasedOut(truck)) return { ok: false, reason: "only its owner can rebuild a leased truck" };
+      if (truck.status !== "idle") return { ok: false, reason: "the truck must be idle at a hub" };
+      if (condition(cfg, truck) > cfg.wear.rebuildMaxCondition) return { ok: false, reason: "it isn't worn enough to rebuild" };
+      if (!rebuildable(cfg, truck)) return { ok: false, reason: "it can't be rebuilt anymore: wear it out, sell it, or scrap it" };
       const rebuildSave = peekDiscount(w, company, rebuildCost(cfg, truck)); // a staking lock's discount (staking.ts)
       const cost = locksOn(w) ? rebuildCost(cfg, truck) - rebuildSave : rebuildCost(cfg, truck) * (1 - stakeDiscount(w, company)); // locked FD earns its discount (staking.ts)
-      if (w.ledger.balance(acct) < cost) return { ok: false, reason: "insufficient FD" };
+      if (w.ledger.balance(acct) < cost) return { ok: false, reason: "not enough FD" };
       noteDiscount(w, company, rebuildSave);
       company.operating.costFd += serviceBill(w, company, truck.hub, cost, "rebuild", `rebuild:${truck.id}`); // the hub's shop, or the NPC shop
       truck.status = "repair";
@@ -968,8 +968,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       // Deregister an idle owned truck: it stops running and stops counting toward fleet overhead.
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
-      if (truck.lease !== "owned") return { ok: false, reason: "only owned trucks can be parked" };
-      if (truck.status !== "idle") return { ok: false, reason: "truck must be idle at a hub" };
+      if (truck.lease !== "owned") return { ok: false, reason: "the lessor's truck can't be parked" };
+      if (truck.status !== "idle") return { ok: false, reason: "the truck must be idle at a hub" };
       // Parking doesn't restart the idle-fee clock: the truck is still unused.
       truck.status = "parked";
       return { ok: true };
@@ -978,7 +978,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "unpark_truck": {
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
-      if (truck.status !== "parked") return { ok: false, reason: "truck isn't parked" };
+      if (truck.status !== "parked") return { ok: false, reason: "the truck isn't parked" };
       truck.status = "idle";
       truck.idleRounds = 0;
       if (cfg.assets.enabled && truck.trailerId === 0) fitTrailer(w, truck, truck.trailer); // it sold without a rental: a spare or a new rental
@@ -1057,22 +1057,22 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
       // Delivery windows (batch 2): a truck on a job may bid for the load after it, one ahead, never two.
       const ahead = windowsOn(w) && truck.status !== "idle" && AHEAD_STATUSES.has(truck.status);
-      if (truck.status !== "idle" && !ahead) return { ok: false, reason: "truck must be idle at a hub" };
+      if (truck.status !== "idle" && !ahead) return { ok: false, reason: "the truck must be idle at a hub" };
       if (truck.nextLoadId !== undefined) return { ok: false, reason: "this truck already has its next load booked: release it first" }; // ahead, or rule H's hold
       if (!crewed(truck)) return { ok: false, reason: "the truck has no driver" };
       if (company.authority.status !== "active") return { ok: false, reason: "your authority is suspended" };
       if (!load || load.status !== "open") return { ok: false, reason: "that load is no longer on the board" };
-      if (load.equipment !== truck.trailer) return { ok: false, reason: `needs a ${load.equipment} trailer` };
+      if (load.equipment !== truck.trailer) return { ok: false, reason: `this needs a ${load.equipment} trailer` };
       if (load.brokerId === company.id || load.doubleBroker?.companyId === company.id) return { ok: false, reason: "you posted that load" };
       if (load.releasedBy?.includes(company.id)) return { ok: false, reason: "you released that load: it's another carrier's now" }; // the red team's finding 1
       const blocked = vettingBlock(w, company, load);
-      if (blocked) return { ok: false, reason: `the poster won't load a carrier with ${blocked}` };
-      if (load.hot > 0 && !canMakeHot(company, truck)) return { ok: false, reason: "a hot load's window takes a team" };
+      if (blocked) return { ok: false, reason: `you don't pass the poster's vetting: ${blocked}` };
+      if (load.hot > 0 && !canMakeHot(company, truck)) return { ok: false, reason: "a hot load needs a team" };
       const home = homeBlock(w, company, truck, load); // the director's rules H and C
       if (home) return { ok: false, reason: home };
       // leverage.localHoldHandBids: in the last round of a locals-first hold, the bid is filed for the opening clearing, where
       // manualRoundBids checks mayTake again (a local who takes it first wins it).
-      if (!mayTake(w, company, load) && !filesForOpening(w, company, load)) return { ok: false, reason: load.tenderedTo ? "that load is tendered to another carrier" : "the shipper is giving local carriers first call this round" };
+      if (!mayTake(w, company, load) && !filesForOpening(w, company, load)) return { ok: false, reason: load.tenderedTo ? "that load is tendered to another carrier" : "the shipper is letting local carriers go first this round" };
       // Delivery windows: whether the truck can make it, from where it will be free.
       const reach = bookAheadReach(w, truck, load);
       if (reach && !reach.ok) return { ok: false, reason: reachRefusal(w, load, reach) };
@@ -1080,11 +1080,11 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       // board.bidReachFromTown: one reach with Book now, from the truck's own town to the pickup; off, market to market.
       const bidReach = cfg.board.bidReachFromTown ? emptyMiles(w, company, fromPlace, load.originPlace) : hubMiles(w, reach ? w.net.places[fromPlace]!.market : truck.hub, load.origin);
       const handMi = handReachMi(w, company, truck); // with the limits on, as far as the dispatcher may
-      if (bidReach > handMi) return { ok: false, reason: `more than ${reachWords(handMi)} miles empty to the pickup` };
+      if (bidReach > handMi) return { ok: false, reason: `it's more than ${reachWords(handMi)} empty miles to the pickup` };
       if (!(action.rate > 0)) return { ok: false, reason: "bid a rate per mile above zero" };
       const below = handBidFloorBlock(w, company, load, action.rate); // board.handBidFloor
       if (below) return { ok: false, reason: below };
-      if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `above the ceiling, ${load.ceiling.toFixed(2)}/mi` }; // R17
+      if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `it's above the ceiling of ${load.ceiling.toFixed(2)}/mi` }; // R17
       const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor
       if (own) return { ok: false, reason: own };
       w.manualBids.set(truck.id, { loadId: load.id, rate: action.rate });
@@ -1128,7 +1128,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         turnTruck(w, truck, to);
         return { ok: true };
       }
-      if (truck.status !== "idle") return { ok: false, reason: "truck must be idle at a hub" };
+      if (truck.status !== "idle") return { ok: false, reason: "the truck must be idle at a hub" };
       const hub = w.net.hubs.findIndex((h) => h.id === action.hubId);
       if (hub < 0) return { ok: false, reason: "unknown hub" };
       if (hub === truck.hub) return { ok: false, reason: "the truck is already there" };
@@ -1238,8 +1238,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (hub < 0) return { ok: false, reason: "unknown hub" };
       const shut = closedHubRefusal(w, action.hubId); // freight.openMap: nothing is bought at a closed hub
       if (shut) return { ok: false, reason: shut };
-      if (w.facilitySupply[action.facility] <= 0) return { ok: false, reason: "PoC supply exhausted" };
-      if (facilitiesOf(w, company.id).length >= facilityCap(w, company)) return { ok: false, reason: "company facility cap" };
+      if (w.facilitySupply[action.facility] <= 0) return { ok: false, reason: "none of those are left" };
+      if (facilitiesOf(w, company.id).length >= facilityCap(w, company)) return { ok: false, reason: "the company is at its facility limit" };
       const price = cfg.facilities.types[action.facility].priceFd;
       let lockedPaid = 0;
       if (action.pay === "usd") {
@@ -1247,7 +1247,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         const why = payAssetUsd(w, company, price);
         if (why) return { ok: false, reason: why };
       } else {
-        if (w.ledger.balance(acct) < price) return { ok: false, reason: "insufficient FD" };
+        if (w.ledger.balance(acct) < price) return { ok: false, reason: "not enough FD" };
         lockedPaid = w.ledger.post(w.t, acct, "sink:facility_dealer", price, `facility:${company.id}:${action.facility}`);
         chargeSalesTax(w, company.id, price, `facility:${company.id}:${action.facility}`);
       }

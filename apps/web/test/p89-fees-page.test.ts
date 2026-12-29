@@ -820,11 +820,11 @@ describe("each line says what the engine does", () => {
   });
 
   it("a closed company's leased truck is named while the wind-up runs: the engine keeps it and charges its week's minimum until the liquidation is over", () => {
-    const stays = "Its leased truck goes back when the wind-up ends. Until then, its weekly lease minimum still comes out of the cash.";
-    expect(FEES.closedWindingBack("$5.00", "500", "Fri Apr 20", "10 days", false, false, true).startsWith(`It's being wound up now. ${stays} It can come back`)).toBe(true);
-    expect(FEES.closedWindingBack("$5.00", "500", "Fri Apr 20", "10 days", false, false).startsWith("It's being wound up now, and its trucks are gone. It can come back")).toBe(true);
+    const stays = "Its leased truck goes back when the liquidation ends. Until then, its weekly lease minimum still comes out of the cash.";
+    expect(FEES.closedWindingBack("$5.00", "500", "Fri Apr 20", "10 days", false, false, true).startsWith(`It's being liquidated now. ${stays} It can come back`)).toBe(true);
+    expect(FEES.closedWindingBack("$5.00", "500", "Fri Apr 20", "10 days", false, false).startsWith("It's being liquidated now, and its trucks are gone. It can come back")).toBe(true);
     expect(FEES.closedWindingTrucks("$5.00", "500", true, false, true)).toContain(`used lot at falling prices. ${stays}`);
-    expect(FEES.backWhen("Fri Apr 20", "10 days", false, false, true)).toContain(". Its leased truck goes back when the wind-up ends, and its weekly lease minimum comes out of the cash until then.");
+    expect(FEES.backWhen("Fri Apr 20", "10 days", false, false, true)).toContain(". Its leased truck goes back when the liquidation ends, and its weekly lease minimum comes out of the cash until then.");
     expect(FEES.backWhen("Fri Apr 20", "10 days", false, false)).toContain(". Its trucks are gone.");
     // Closed through the engine's own rule, so the wind-up that follows is the engine's.
     const x = feesWorld(feesConfig(true));
@@ -865,7 +865,7 @@ describe("each line says what the engine does", () => {
     const said = feeComebackDay(x.w, x.c)!;
     expect(said.now).toBe(false);
     expect(said.day - closed).toBe(days);
-    expect(FEES.stepBack(days, x.w.cfg.token.fees.includedTrucks, null, closeVetDays(x.w))).toContain(`once its wind-up is over, ${days} game days after it closed at the earliest`);
+    expect(FEES.stepBack(days, x.w.cfg.token.fees.includedTrucks, null, closeVetDays(x.w))).toContain(`once its liquidation is over, ${days} game days after it closed at the earliest`);
     // The clock agrees: stepped by the hour, the way back opens on that day and on none before it.
     const dayNow = (): number => Math.floor(x.w.t / x.w.cfg.time.gameMinutesPerDay);
     let opened: number | null = null;
@@ -1154,7 +1154,7 @@ describe("a company being wound up, not for unpaid fees", () => {
       await page(root);
       expect(refusedFor(byKey(root, "sale.file")[0]!)).toBe(FEES.windUpFile);
     });
-    expect(feeRefusal("the company is being wound up: an order that files its authority or buys Pro waits for its restart")).toBe(FEES.windUpFile);
+    expect(feeRefusal("the company is being liquidated: filing its authority or buying Pro has to wait for its restart")).toBe(FEES.windUpFile);
   });
 
   it("each refusal, as the engine gives it, says what is missing and what opens it", async () => {
@@ -1175,10 +1175,10 @@ describe("a company being wound up, not for unpaid fees", () => {
     });
     // The brokerage may not send money.
     bro().weeksInDebt = 1;
-    expect(reason()).toBe("not enough dollars, and its brokerage can't pay now: it has paper overdue");
+    expect(reason()).toBe("not enough dollars, and its brokerage can't pay now: it was past the debt limit at its last weekly check");
     expect(why()).toBe(FEES.windShortHeld(bro().name, "debt", usdc(5), usdc(3)));
     expect(why()).toContain("It can pay again once a weekly check finds it back within the debt limit, if it holds enough.");
-    expect(feeRefusal("its brokerage can't pay now: it has paper overdue")).toBe(FEES.windAheadHeld(bro().name, "debt"));
+    expect(feeRefusal("its brokerage can't pay now: it was past the debt limit at its last weekly check")).toBe(FEES.windAheadHeld(bro().name, "debt"));
     bro().weeksInDebt = 0;
     expect(feeRefusal("not enough FD in its brokerage")).toBe(FEES.windAheadShort(null, bro().name, "120", null));
     // No brokerage.
@@ -1188,7 +1188,7 @@ describe("a company being wound up, not for unpaid fees", () => {
       expect(reason()).toBe("not enough dollars");
       expect(why()).toBe(FEES.windShortWallet(usdc(5), usdc(3), false));
       expect(why()).toContain("you don't have a brokerage to pay from");
-      expect(feeRefusal("while it is wound up a company's weeks ahead are paid in FD by its brokerage, and it has none")).toBe(FEES.windAheadNone(false));
+      expect(feeRefusal("during its liquidation, a company's weeks ahead are paid in FD by its brokerage, and it has none")).toBe(FEES.windAheadNone(false));
     } finally {
       x.c.partnerId = partner;
     }
@@ -1237,8 +1237,8 @@ describe("a company being wound up, not for unpaid fees", () => {
       x.w.listener = was;
     }
     const [bill, ahead] = seen.filter((e): e is Extract<GameEvent, { kind: "feePaidInWindUp" }> => e.kind === "feePaidInWindUp");
-    expect(feeInWindUpLine(x.w, bill!)).toBe(`The weekly fee is paid while the company is wound up: $5.00, 120 FD from ${bro().name}'s cash and ${usdc(bill!.fromWalletUsd)} from your wallet.`);
-    expect(feeInWindUpLine(x.w, ahead!)).toBe(`2 weeks are paid ahead while the company is wound up: ${usdc(ahead!.usd)}, ${fdPay(ahead!.fromBrokerageFd)} FD from ${bro().name}'s cash.`);
+    expect(feeInWindUpLine(x.w, bill!)).toBe(`The weekly fee is paid while the company is being liquidated: $5.00, 120 FD from ${bro().name}'s cash and ${usdc(bill!.fromWalletUsd)} from your wallet.`);
+    expect(feeInWindUpLine(x.w, ahead!)).toBe(`2 weeks are paid ahead while the company is being liquidated: ${usdc(ahead!.usd)}, ${fdPay(ahead!.fromBrokerageFd)} FD from ${bro().name}'s cash.`);
   });
 
   it("nothing due: no word that it runs again, and weeks ahead whole from the brokerage's cash, for the bills after the restart", async () => {
@@ -1271,7 +1271,7 @@ describe("a company being wound up, not for unpaid fees", () => {
 
   it("barred for good: no weeks ahead sold, no next bill day and no restart", async () => {
     expect(feeRefusal("no bill falls due for a company barred for good: there are no weeks to pay ahead")).toBe(FEES.aheadBarred);
-    expect(feeRefusal("the company is barred for good: it files no authority and buys no Pro")).toBe(FEES.windUpFileBarred);
+    expect(feeRefusal("the company is barred for good: it can't file its authority or buy Pro")).toBe(FEES.windUpFileBarred);
     for (const due of [true, false]) {
       wind(due, "good", { credit: due ? 0 : 5 });
       expect(feeCreditCover(x.w, x.c)).toBeNull();
@@ -1464,7 +1464,7 @@ describe("a company being wound up, not for unpaid fees", () => {
     // The engine refuses them with nothing due.
     wind(false);
     const truck = x.w.trucksByCompany.get(x.c.id)![0]!;
-    expect(x.g.act({ type: "reposition_truck", truckId: truck.id, hubId: "LAX" } as never, "carrier")).toEqual({ ok: false, reason: "the company is being wound up" });
+    expect(x.g.act({ type: "reposition_truck", truckId: truck.id, hubId: "LAX" } as never, "carrier")).toEqual({ ok: false, reason: "the company is being liquidated" });
     at(x, "calm");
     expect(feeShutFor("reposition_truck")).toBeNull();
     await withMiniDom(async (root) => expect(await show(root, FeeShutLine)).toBe(""));
@@ -1493,9 +1493,9 @@ describe("a company being wound up, not for unpaid fees", () => {
           wind(due);
           const words = due ? FEES.refusedWindUp : FEES.waitWindUp;
           expect(feeShutFor("set_standing_orders")).toBe(on ? words : null);
-          expect(orders()).toEqual(on ? { ok: false, reason: "the company is being wound up" } : { ok: true });
+          expect(orders()).toEqual(on ? { ok: false, reason: "the company is being liquidated" } : { ok: true });
           for (const type of ["reserve_deposit", "cash_invoice"] as const) expect(feeShutFor(type)).toBe(words);
-          expect(depositReserve(x.w, x.c, 10)).toBe("the company is being wound up");
+          expect(depositReserve(x.w, x.c, 10)).toBe("the company is being liquidated");
           await withMiniDom(async (root) => {
             S.tab = "fleet";
             draw(root, h("div", null, h(DispatcherCard as never, null)));

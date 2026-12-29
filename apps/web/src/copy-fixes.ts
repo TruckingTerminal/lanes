@@ -47,10 +47,10 @@ export const FIXES = {
   autoHiredPerMile: (name: string, kind: string, rate: string) => `Auto-staff hired ${name}, ${kind}, at ${rate} FD a mile.`,
   // The player's long runs, item 2: why a brokerage gets no new loads, by how much, and what restarts it.
   underStake: (short: string, need: string, have: string, when: string, over: boolean) =>
-    `This brokerage can't take new loads while it's under its license stake. The license needs ${need} FD staked and it has ${have} FD, so it's ${short} FD short. Moving cash in doesn't count. You have to stake the difference. ${over ? `Its grace period ended ${when}, so new loads start again the day after you stake.` : `Stake it by ${when} and new loads start again right away. After that, they start again the day after you stake.`}`,
+    `This brokerage can't take new loads while it's below its minimum stake. The license needs ${need} FD staked and it has ${have} FD, so it's ${short} FD short. Moving cash in doesn't count. You have to stake the difference. ${over ? `Its grace period ended ${when}, so new loads start again the day after you stake.` : `Stake it by ${when} and new loads start again right away. After that, they start again the day after you stake.`}`,
   underStakeGo: (short: string) => `Stake ${short} FD`,
   underStakeDone: "Staked. The brokerage is back at its license stake.",
-  refuseMoveStakeBy: (name: string, short: string) => `${name} is ${short} FD under its license stake. You can't move anything out until it's back at its stake.`,
+  refuseMoveStakeBy: (name: string, short: string) => `${name} is ${short} FD below its minimum stake. You can't move anything out until it's made up.`,
   // The player's long runs, item 9: the authority pill says why, from the authority's own record.
   authorityWhy: (last: string | null) => (last ? `${last} Tap to see the record on the Company page.` : "Tap to see the record on the Company page."),
   staffKind: { driver: "driver", dispatcher: "dispatcher", opsManager: "operations manager", maintManager: "maintenance manager", ceo: "chief executive", securityManager: "security manager", salesRep: "sales rep" } as Record<string, string>,
@@ -172,8 +172,8 @@ export const FIXES = {
   // carriers' own rows below, not these.
   reportFounded: "Independent brokerages founded",
   reportOpened: "Independent brokerages opened",
-  reportBrokersWoundUp: "Independent brokerages wound up",
-  reportFleetsWoundUp: "AI fleets wound up",
+  reportBrokersWoundUp: "Independent brokerages liquidated",
+  reportFleetsWoundUp: "AI fleets liquidated",
   // Engineering's drafts for the writer: the director's players-first ruling (director-broker-players-2026-11-15.md). §2,
   // the brokerage screen before forming: the readings that found an AI brokerage, over the lines and under them.
   brokersMarketOpen: (ratio: string, margin: string, pending: number, by: string | null) =>

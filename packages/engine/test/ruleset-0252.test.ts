@@ -66,7 +66,7 @@ describe("claims in full (windows.claimsInFull)", () => {
     expect(w.ledger.balance(companyAccount(broker.id)) - toBroker).toBeCloseTo(150, 6);
     expect(sunk(w, "sink:service_failure") - sink).toBeCloseTo(850, 6);
     expect(cash(w, c)).toBeCloseTo(100 - 1000, 6);
-    expect(notes.at(-1)).toContain(`(150 FD of it to ${broker.name})`);
+    expect(notes.at(-1)).toContain(`, with 150 FD of it to ${broker.name}`);
   });
 });
 

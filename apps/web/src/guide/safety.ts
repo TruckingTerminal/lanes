@@ -68,7 +68,7 @@ export function safetyPages(cfg: EconomyConfig): GuidePage[] {
           [
             ["Not at fault", "The other side's insurer pays. You lose the load and days in the shop."],
             ["At fault, nothing wrong", `Your insurer pays up to ${n(k.insuranceLimitFd)} FD. You pay the ${n(k.deductibleFd)} FD deductible and anything over the limit. Your premiums jump at renewal, or right away if anyone is hurt or killed. The crash goes on your record.`],
-            ["At fault, with violations", `The same, but juries multiply verdicts ${k.negligenceMult[0]}–${k.negligenceMult[1]}×. If the company can't pay a verdict, it's wound up.`],
+            ["At fault, with violations", `The same, but juries multiply verdicts ${k.negligenceMult[0]}–${k.negligenceMult[1]}×. If the company can't pay a verdict, it's liquidated: shut down, with what it owns sold to pay what it owes.`],
             ["Fatal, caused by falsified hours or known defects", `A crime. Your authority is revoked, everything the company has is seized, the owner can't get new authority for ${sf.bars.criminal} days, and the people who ran the truck that way go to jail.`],
           ],
         ) +

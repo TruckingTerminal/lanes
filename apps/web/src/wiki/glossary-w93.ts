@@ -38,8 +38,8 @@ export const terms = (cfg: EconomyConfig): Term[] => {
     },
     {
       id: "wind-up",
-      word: "Wind-up",
-      def: `What happens to a company that went broke${fees ? ", closed for unpaid fees" : ""} or lost its authority. The trucks it owns go to the used lot at prices that keep dropping, and its staff is let go.`,
+      word: "Liquidation",
+      def: `What happens to a company that went broke${fees ? ", closed for unpaid fees" : ""} or lost its authority. The company is shut down, and the trucks and trailers it owns are sold. The money goes to what it owes first. Its trucks go to the used lot at prices that keep dropping, and its staff is let go.`,
       article: "going-broke",
     },
     {

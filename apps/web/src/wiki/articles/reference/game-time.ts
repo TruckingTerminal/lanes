@@ -65,7 +65,7 @@ export default (cfg: EconomyConfig) => {
       table(
         ["When", "What happens"],
         [
-          ["Every day", "Trucks you ordered arrive, wind-ups move forward and safety suspensions run out. Insurance policies that are due get renewed. Drivers' days away, days off, fatigue and per diem (what you pay a driver who's idle away from home) are counted. Invoices that are due get paid. Idle fees and the fuel idle trucks burn are charged."],
+          ["Every day", "Trucks you ordered arrive, liquidations (companies being shut down and sold off) move forward, and safety suspensions run out. Insurance policies that are due get renewed. Drivers' days away, days off, fatigue and per diem (what you pay a driver who's idle away from home) are counted. Invoices that are due get paid. Idle fees and the fuel idle trucks burn are charged."],
           [`Every week (at the end of each ${weekCloses})`, "You're charged for overhead, lease minimums, loan payments, staff pay, insurance and yard rent. Your safety record is scored, and any audit that's due takes place. Standing and contracts are reviewed. Then comes the holding cost, and last of all the insolvency check."],
           [`Every ${days(t.daysPerMonth)}`, "The published stabilizers move, and so do the insurance market and dealer prices. The fuel tax is billed, and the month's report is written."],
           [`Every ${days(t.daysPerSeason)}`, "The year closes, and every operating authority and broker license renews."],

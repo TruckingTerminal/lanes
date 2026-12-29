@@ -13,7 +13,7 @@ const S = "Money";
 function airdropLine(cfg: EconomyConfig): string {
   const a = cfg.token.airdrop;
   const lb = a.logbook;
-  const pot = `<b>Airdrop:</b> ${n(a.fd)} FD, split ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit during the beta. No company gets more than ${pct(a.capShare)}. A company that's being wound up or has its authority revoked on launch day doesn't get any.`;
+  const pot = `<b>Airdrop:</b> ${n(a.fd)} FD, split ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit during the beta. No company gets more than ${pct(a.capShare)}. A company that's being liquidated or has its authority revoked on launch day doesn't get any.`;
   if (!lb.enabled)
     return `${pot} ${pct(a.atLaunch)} unlocks at launch. The rest unlocks over ${a.unlockWeeks} weeks, a slice for each week you handle at least ${a.loadsPerWeek} loads. If you miss a week, you lose that week's slice. Or you can claim the rest right away for ${pct(1 - a.instantClaimHaircut)} of it.`;
   if (!lb.paidLocked) return `${pot} ${pct(lb.atLaunch)} of your share is paid at launch, and the rest only as you reach the Logbook's milestones. Whatever is left ${n(lb.deadlineDays)} game days after launch is never paid. There's no early claim.`;
@@ -142,11 +142,11 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
       // deposit, the wind-up hands it and the world's invoices in for the debts, and the restart sends other companies'
       // invoices to the factor; with insolvency.paysFromHoldings, bills between companies are paid from what the payer holds.
       html: ul([
-        `If your company is more than ${n(cfg.insolvency.debtLimitFd)} FD in the red at ${cfg.insolvency.weeksInDebt} weekly checks in a row${cfg.insolvency.countReserve === true && cfg.cashReserve.enabled ? (cfg.insolvency.windUpSettlesFully === true ? ", counting cash, the Reserve and the deposit your lease holds together," : ", counting cash and the Reserve together,") : cfg.insolvency.windUpSettlesFully === true ? ", counting cash and the deposit your lease holds together," : ","} it's liquidated. Bidding stops, staff are let go, the trucks you own go into a fire sale (starting at ${pct(cfg.insolvency.fireSaleStartPctOfValue)} of their value and dropping ${pct(cfg.insolvency.fireSaleStepPctOfValue)} a week), facilities close, and extra leases go back.`,
+        `If your company is more than ${n(cfg.insolvency.debtLimitFd)} FD in the red at ${cfg.insolvency.weeksInDebt} weekly checks in a row${cfg.insolvency.countReserve === true && cfg.cashReserve.enabled ? (cfg.insolvency.windUpSettlesFully === true ? ", counting cash, the Reserve and the deposit your lease holds together," : ", counting cash and the Reserve together,") : cfg.insolvency.windUpSettlesFully === true ? ", counting cash and the deposit your lease holds together," : ","} it's liquidated: your company is shut down, and what it owns is sold to pay what it owes. Bidding stops, staff are let go, the trucks you own go into a fire sale (starting at ${pct(cfg.insolvency.fireSaleStartPctOfValue)} of their value and dropping ${pct(cfg.insolvency.fireSaleStepPctOfValue)} a week), facilities close, and extra leases go back.`,
         ...(cfg.insolvency.windUpSettlesFully === true
-          ? [`When the wind-up starts, your lease deposit comes back into cash, and invoices that shippers or your own other company owe you are paid right away. All of that goes toward your debts. Invoices other companies owe you are paid on their due date.`]
+          ? [`When the liquidation starts, your lease deposit comes back into cash, and invoices that shippers or your own other company owe you are paid right away. All of that goes toward your debts. Invoices other companies owe you are paid on their due date.`]
           : []),
-        `A court judgment bigger than your company can pay winds it up the same way.`,
+        `A court judgment bigger than your company can pay puts it into liquidation the same way.`,
         // Page batch P85a, item 12: insolvency.windUpNpcFleets winds up the opening's NPC fleets (population.ts npcFleet); with
         // population.humansOnly the game opens none (game.ts openingPopulation: fleets 0; a test world's stand-ins are
         // one-truck owner-operators), so there is no such fleet to say anything of.
@@ -156,7 +156,7 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
           : `Then you start over on the NPC lease with whatever is left and no grant. Debts are written off, your reputation starts fresh, and you lose any airdrop that hasn't unlocked yet.`,
         // Page batch P32, item E: insolvency.capitalCallBack (brokerage.ts callBackCapital), `callBackDays` from the config.
         ...(cfg.insolvency.capitalCallBack?.enabled === true
-          ? [`This one matters if you own both a carrier and a brokerage. Say you moved money from the company being wound up to the other one in the ${cfg.insolvency.capitalCallBack.callBackDays} days before the wind-up began. At the restart, that money, minus what came back, is called back to pay what the company still owes, before the rest is written off. That can put the other company in the red.`]
+          ? [`This one matters if you own both a carrier and a brokerage. Say you moved money from the company being liquidated to the other one in the ${cfg.insolvency.capitalCallBack.callBackDays} days before the liquidation began. At the restart, that money, minus what came back, is called back to pay what the company still owes, before the rest is written off. That can put the other company in the red.`]
           : []),
         ...(cfg.insolvency.paysFromHoldings === true
           ? [`When one company bills another and either one belongs to a player, the bill is paid from what the payer has in cash and the Reserve. Whatever that doesn't cover is held back for the company it's owed to. It gets paid each week, oldest bill first, as the payer climbs back out of the red. Money lists what's held back either way.`]

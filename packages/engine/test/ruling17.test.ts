@@ -67,7 +67,7 @@ describe("the director's ruling 17 (labor.dueHomePlan)", () => {
     expect(t.loadId).toBe(B!.id);
     expect(t.status).toBe("loaded"); // picked up: no no-show
     expect(onDaysOff(w, d.id)).toBe(false); // the days off wait
-    expect(notes.some((x) => /due for days off, but .+ → .+ is booked for \w+day\. It goes first; (your|their) days off start when (you're|they're) home with nothing booked\./.test(x))).toBe(true);
+    expect(notes.some((x) => /due for days off, but .+ → .+ is booked for \w+day\. That load goes first, and (your|their) days off start once (you're|they're) home with nothing booked\./.test(x))).toBe(true);
     // Delivered away from home, with nothing booked: still no days off; they start at home.
     for (let h = 0; h < 72 && w.loads.has(B!.id); h++) stepHour(w);
     expect(w.loads.has(B!.id)).toBe(false);
@@ -93,7 +93,7 @@ describe("the director's ruling 17 (labor.dueHomePlan)", () => {
     Object.assign(B, { readyT: back + 10 * 60, latestPickupT: back + 12 * 60, latestDeliveryT: back + 6 * DAY });
     const held = canMake(w, t, B);
     expect(held).toMatchObject({ ok: false, why: "pickup", freeT: back });
-    expect(reachRefusal(w, B, held)).toMatch(/^The truck is free .+: it reaches .+, after the pickup closes /);
+    expect(reachRefusal(w, B, held)).toMatch(/^the truck is free .+ and would reach .+, after the pickup closes /);
     const booked = applyAction(w, c.id, { type: "book_load", truckId: t.id, loadId: B.id });
     expect(booked.ok).toBe(false);
     expect((booked as { reason: string }).reason).toMatch(/after the pickup closes/);
@@ -101,7 +101,7 @@ describe("the director's ruling 17 (labor.dueHomePlan)", () => {
     Object.assign(B, { readyT: back - 20 * 60, latestPickupT: back - 14 * 60 });
     const off = canMake(w, t, B);
     expect(off.why).toBe("daysOff");
-    expect(reachRefusal(w, B, off)).toMatch(/^this truck is on days off until \w{3} 00:00, after the \w{3} \d\d:\d\d pickup$/);
+    expect(reachRefusal(w, B, off)).toMatch(/^this truck's driver is off until \w{3} 00:00, after the pickup closes \w{3} \d\d:\d\d$/);
     // An owner's days off are his to cut: nothing is held, so the reach is from here and now.
     Object.assign(B, { readyT: back + 10 * 60, latestPickupT: back + 12 * 60 });
     d.owner = true;

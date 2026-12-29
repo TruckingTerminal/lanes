@@ -180,13 +180,13 @@ function entrant(w: World, kind: Staff["kind"]): Staff {
  */
 export function offerStaff(w: World, c: Company, s: Staff, pay: number, truckId: number): string | null {
   const { morale } = w.cfg.labor;
-  if (c.role !== "carrier") return "only carriers hire drivers and dispatchers";
+  if (c.role !== "carrier") return "only a carrier can hire drivers and dispatchers";
   if (c.authority.status === "revoked" || c.liquidatingSince !== null) return "your authority isn't active";
   if (s.owner) return "owners aren't for hire";
   if (s.status === "jailed") return `${s.name} is in jail`;
   if (s.status === "gone") return `${s.name} has left the industry`;
   if (s.companyId === c.id) return `${s.name} already works for you`;
-  if (!finiteIn(pay, 0.01, s.kind === "driver" ? 20 : 50_000)) return "offer a wage above zero";
+  if (!finiteIn(pay, 0.01, s.kind === "driver" ? 20 : 50_000)) return "that pay is too high";
   let truck: Truck | null = null;
   if (s.kind === "driver") {
     if (!truckId) return "pick the truck they'll drive";
@@ -195,12 +195,12 @@ export function offerStaff(w: World, c: Company, s: Staff, pay: number, truckId:
     if (crewed(truck)) return "that truck already has a driver";
     if (truck.status === "retired" || truck.status === "listed" || truck.status === "parked") return "that truck isn't on the road";
     const held = heldFor(w, truck);
-    if (held) return `that seat is held for ${held.name}, on the bus`;
+    if (held) return `that seat is held for ${held.name}, who's on the bus`;
   }
   const ask = askOf(w, c, s);
   const floor = payFloor(w, s, c);
-  if (pay < floor - 1e-9) return `below the pay floor: ${fmtPay(s, floor)}`;
-  if (pay < ask) return `${s.name} asks at least ${fmtPay(s, ask)}`;
+  if (pay < floor - 1e-9) return `that's below the pay floor of ${fmtPay(s, floor)}`;
+  if (pay < ask) return `${s.name} wants at least ${fmtPay(s, ask)}`;
   if (s.status === "pool") {
     hire(w, c, s, pay, truck);
     return null;
@@ -216,9 +216,9 @@ export function offerStaff(w: World, c: Company, s: Staff, pay: number, truckId:
     const holds = holdsFd(w, c.id);
     if (holds + 0.005 < bonus + others) {
       const more = others >= 0.005 ? `, and your other open offers need ${asked(others)} FD more` : "";
-      return `A sign-on bonus of ${asked(bonus)} FD is due when ${s.name} moves${more}. You hold ${held(holds)} FD.`;
+      return `A sign-on bonus of ${asked(bonus)} FD is due when ${s.name} moves${more}. You have ${held(holds)} FD.`;
     }
-  } else if (w.ledger.balance(companyAccount(c.id)) < bonus) return `a sign-on bonus of ${fmtInt(bonus)} FD is due up front`;
+  } else if (w.ledger.balance(companyAccount(c.id)) < bonus) return `you need ${fmtInt(bonus)} FD up front for the sign-on bonus`;
   const needed = unhappy ? ask : s.pay * (1 + lerp(morale.loyalty, s.morale));
   if (pay < needed) return `${s.name} would move for ${fmtPay(s, needed)} or more`;
   if (s.offer && s.offer.companyId !== 0 && s.offer.pay >= pay) return `${s.name} already has a better offer`;
@@ -404,7 +404,7 @@ function settleOffer(w: World, s: Staff): void {
   if (companyId !== 0 && bonusLapses(w, s, from)) return;
   if (s.unhappyNotice) rememberUnderpay(w, from); // leaving unhappy, for a rival or for good
   if (companyId === 0) {
-    notice(w, from.id, `${label(s)} quit${s.unhappyNotice ? ", unhappy with pay or how they're treated" : ""}.`, "bad", s.truckId || undefined);
+    notice(w, from.id, `${label(s)} quit${s.unhappyNotice ? ", unhappy with their pay or how they're treated" : ""}.`, "bad", s.truckId || undefined);
     releaseStaff(w, s);
     return;
   }
@@ -440,7 +440,7 @@ function bonusLapses(w: World, s: Staff, from: Company): boolean {
     if (s.unhappyNotice) s.unhappyNotice = false;
     if (s.underFloor) s.underFloor = undefined;
   }
-  notice(w, to.id, `Your offer to ${s.name} lapsed: the ${asked(bonus)} FD sign-on bonus wasn't in hand when they were due to move.`, "bad");
+  notice(w, to.id, `Your offer to ${s.name} lapsed: you didn't have the ${asked(bonus)} FD sign-on bonus when they were due to move.`, "bad");
   notice(w, from.id, `${s.name} is staying: the other company couldn't pay the sign-on bonus.`, "good", s.truckId || undefined);
   return true;
 }
@@ -472,7 +472,7 @@ export function dailyLabor(w: World): void {
     if (k.unhappyNoticeDays > 0 && s.status === "employed" && !s.owner && !s.offer && s.morale < k.morale.unhappyBelow && r16Binds(w, s, employerOf(w, s))) {
       s.offer = { companyId: 0, pay: 0, truckId: 0, day: today + k.unhappyNoticeDays - k.morale.noticeDays };
       s.unhappyNotice = true;
-      notice(w, s.companyId, `${label(s)} has given notice: unhappy with pay or how they're treated. They leave in ${k.unhappyNoticeDays} days unless their pay goes to ${fmtPay(s, askingPay(w, s))}.`, "bad", s.truckId || undefined);
+      notice(w, s.companyId, `${label(s)} has given notice: they're unhappy with their pay or how they're treated. They leave in ${k.unhappyNoticeDays} days unless you raise their pay to ${fmtPay(s, askingPay(w, s))}.`, "bad", s.truckId || undefined);
       continue;
     }
     // R16 (labor.payFloorShareOfMarket, with the notice on): pay the market has left under the floor is underpay all
@@ -482,7 +482,7 @@ export function dailyLabor(w: World): void {
       s.offer = { companyId: 0, pay: 0, truckId: 0, day: today + k.unhappyNoticeDays - k.morale.noticeDays };
       s.unhappyNotice = true;
       s.underFloor = true;
-      notice(w, s.companyId, `${label(s)} has given notice: the market has moved and their pay is under the floor. They leave in ${k.unhappyNoticeDays} days unless their pay goes to ${fmtPay(s, payFloor(w, s))}.`, "bad", s.truckId || undefined);
+      notice(w, s.companyId, `${label(s)} has given notice: the market has moved, and their pay is now below the pay floor. They leave in ${k.unhappyNoticeDays} days unless you raise their pay to ${fmtPay(s, payFloor(w, s))}.`, "bad", s.truckId || undefined);
       continue;
     }
     if (offerDue(w, s, today)) settleOffer(w, s);
@@ -533,7 +533,7 @@ export function startHomeTime(w: World, c: Company, t: Truck): void {
     if (keepFrom) d.daysOffFromT = d.drivenMinToday > 0 ? (today + 1) * w.cfg.time.gameMinutesPerDay : w.t;
     else if (d.daysOffFromT !== undefined) delete d.daysOffFromT; // an earlier days off' minute is not these days off
     if (d.homeUntilDay > endDay) endDay = d.homeUntilDay;
-    notice(w, c.id, `${d.owner ? "You're" : `${label(d)} is`} home for ${days} days off${d.fatigue >= w.cfg.fatigue.tiredAt ? " (and need them)" : ""}.`, "info", t.id);
+    notice(w, c.id, `${d.owner ? "You're" : `${label(d)} is`} home for ${days} days off${d.fatigue >= w.cfg.fatigue.tiredAt ? " (much needed)" : ""}.`, "info", t.id);
   }
   // The idle clock (dispatcherLimits.ts noLoadFor) starts again when the days off end (standingOrders.ts resting).
   if (endDay >= 0 && t.loadId === null && t.nextLoadId === undefined && noLoadClockOn(w, c)) t.sitSinceT = endDay * w.cfg.time.gameMinutesPerDay;
@@ -574,7 +574,7 @@ export function homeTimeWaits(w: World, t: Truck, load: Load): void {
   if (!d || !t.companyId) return;
   const lane = `${w.net.places[load.originPlace]!.name} → ${w.net.places[load.destPlace]!.name}`;
   const day = weekdayName(Math.max(w.t, load.readyT ?? w.t), w.cfg);
-  notice(w, t.companyId, d.owner ? `You're due for days off, but ${lane} is booked for ${day}. It goes first; your days off start when you're home with nothing booked.` : `${label(d)} is due for days off, but ${lane} is booked for ${day}. It goes first; their days off start when they're home with nothing booked.`, "info", t.id);
+  notice(w, t.companyId, d.owner ? `You're due for days off, but ${lane} is booked for ${day}. That load goes first, and your days off start once you're home with nothing booked.` : `${label(d)} is due for days off, but ${lane} is booked for ${day}. That load goes first, and their days off start once they're home with nothing booked.`, "info", t.id);
 }
 
 /**
@@ -635,7 +635,7 @@ export function callOffHome(w: World, c: Company, t: Truck): string | null {
   if (!homeCallOffOn(w, c)) return "days off can't be called off yet";
   if (!crewed(t)) return "nobody is driving it";
   const order = homeOrderOf(w, t);
-  if (order?.started) return "the days off have started";
+  if (order?.started) return "the days off have already started";
   if (!order?.ordered) return "no days off are ordered for this truck";
   for (const d of seatedDrivers(w, t)) d.wantsHome = false;
   if (t.status === "repositioning" && t.targetHub === c.homeHub) carryNoLoadClock(w, t);
@@ -745,7 +745,7 @@ export function dailyDrivers(w: World): void {
     s.buffer -= fromBuffer;
     const before = s.fatigue;
     s.fatigue = clamp(s.fatigue + accrual - fromBuffer - (hours === 0 ? f.restDayOnRoad : f.recoverPerDay), 0, 1);
-    if (before < f.tiredAt && s.fatigue >= f.tiredAt) notice(w, c.id, `${label(s)} is running tired: ${s.awayDays} days out${s.longDays > 1 ? `, ${s.longDays} long days in a row` : ""}. Crash odds are up and they're slowing down.`, "bad", t?.id);
+    if (before < f.tiredAt && s.fatigue >= f.tiredAt) notice(w, c.id, `${label(s)} is running tired: ${s.awayDays} days on the road${s.longDays > 1 ? `, ${s.longDays} long days in a row` : ""}. Crash odds are up and they're slowing down.`, "bad", t?.id);
     if (!s.owner && s.fatigue > 0.5) s.morale = clamp(s.morale - f.moralePerDay * (s.fatigue - 0.5) * 2, 0, 1);
   }
 }
@@ -788,16 +788,16 @@ export function sendBlock(w: World, c: Company, s: Staff, truck: Truck): string 
   if (!busToTruckOn(w)) return "there's no bus to a truck";
   if (s.companyId !== c.id || s.status !== "employed" || s.kind !== "driver") return "not one of your drivers";
   const who = s.owner ? "you" : s.name;
-  if (s.truckId) return `${s.owner ? "you have" : `${s.name} has`} a truck`;
-  if (onTheBus(s)) return `${s.owner ? "you're" : "they're"} on the bus already`;
+  if (s.truckId) return `${s.owner ? "you already have" : `${s.name} already has`} a truck`;
+  if (onTheBus(s)) return `${s.owner ? "you're" : "they're"} already on the bus`;
   if (s.homeUntilDay !== null && s.homeUntilDay > dayOf(w.t, w.cfg)) return `${s.owner ? "you're" : `${s.name} is`} on days off`;
   if (dueHome(c, s)) return `${s.owner ? "you're" : `${s.name} is`} due for days off first`;
   if (truck.companyId !== c.id) return "not your truck";
-  if (s.lastHub === undefined || s.lastHub === truck.hub) return `${who} can take that seat now`;
+  if (s.lastHub === undefined || s.lastHub === truck.hub) return `${who} can take that seat without a bus`;
   if (crewed(truck)) return "that truck already has a driver";
   if (!(truck.status === "idle" || truck.status === "parked" || truck.status === "repair")) return "the truck must be at a hub";
   const held = heldFor(w, truck);
-  if (held && held.id !== s.id) return `that seat is held for ${held.name}, on the bus`;
+  if (held && held.id !== s.id) return `that seat is held for ${held.name}, who's on the bus`;
   return null;
 }
 
@@ -814,7 +814,7 @@ function startRide(w: World, c: Company, s: Staff, truck: Truck, by: "player" | 
   s.bus = { from, miles: r.miles, fareFd: r.fareFd, leftT: w.t, arriveDay: dayOf(w.t, w.cfg) + r.arriveDays, to: truck.id, toHub: truck.hub, toPlace: truck.place };
   s.trucklessDays = 0;
   const arriving = weekdayName(s.bus.arriveDay * w.cfg.time.gameMinutesPerDay, w.cfg).slice(0, 3);
-  const ride = `from ${whereOff(w, s)} to Truck ${truck.id} at ${w.net.places[truck.place]!.name}, arriving ${arriving}: ${fmtInt(r.fareFd)} FD.`;
+  const ride = `from ${whereOff(w, s)} to Truck ${truck.id} at ${w.net.places[truck.place]!.name}, arriving ${arriving}, for ${fmtInt(r.fareFd)} FD.`;
   const text = by === "auto" ? `Auto-staff sent ${s.owner ? "you" : label(s)} by bus ${ride}` : `${s.owner ? "You take" : `${label(s)} takes`} the bus ${ride}`;
   notice(w, c.id, text, "info", truck.id);
 }
@@ -847,7 +847,7 @@ function arriveAtTruck(w: World, c: Company, s: Staff, today: number): boolean {
   if (t && t.companyId === c.id && !crewed(t) && t.hub === b.toHub && (t.status === "idle" || t.status === "parked" || t.status === "repair")) {
     seatDriver(w, s, t);
     notice(w, c.id, `${s.owner ? "You're" : `${label(s)} is`} off the bus at ${town} and in Truck ${t.id}.`, "good", t.id);
-  } else notice(w, c.id, `${s.owner ? "You're" : `${label(s)} is`} off the bus at ${town}, but the truck there has gone: no truck for ${s.owner ? "you" : "them"} now.`, "bad");
+  } else notice(w, c.id, `${s.owner ? "You're" : `${label(s)} is`} off the bus at ${town}, but the truck there is gone, so there's no truck for ${s.owner ? "you" : "them"} now.`, "bad");
   return true; // the fare covers the day they arrive
 }
 
@@ -880,7 +880,7 @@ export function seatBlock(w: World, c: Company, s: Staff, truck: Truck, team: bo
   const reach = seatReach(w, s, truck);
   if (reach) return reach;
   const held = heldFor(w, truck);
-  if (held && held.id !== s.id) return `that seat is held for ${held.name}, on the bus`;
+  if (held && held.id !== s.id) return `that seat is held for ${held.name}, who's on the bus`;
   if (team) {
     if (!crewed(truck)) return "that truck needs a driver before a co-driver";
     if (truck.coDriverId) return "that truck already runs as a team";
@@ -919,7 +919,7 @@ function busHome(w: World, c: Company, s: Staff, t: Truck | null, today: number)
       s.wantsHome = false;
       s.homeUntilDay = today + days;
       if (s.daysOffFromT !== undefined) delete s.daysOffFromT; // not kept for days off begun off the bus (offAtHomeTrucks)
-      notice(w, c.id, `${s.owner ? "You're" : `${label(s)} is`} home off the bus, for ${days} days off${s.fatigue >= w.cfg.fatigue.tiredAt ? " (and need them)" : ""}.`, "info");
+      notice(w, c.id, `${s.owner ? "You're" : `${label(s)} is`} off the bus and home for ${days} days off${s.fatigue >= w.cfg.fatigue.tiredAt ? " (much needed)" : ""}.`, "info");
     }
     return false;
   }
@@ -937,7 +937,7 @@ function busHome(w: World, c: Company, s: Staff, t: Truck | null, today: number)
   c.operating.costFd += fareFd;
   s.bus = { from: s.lastHub, miles, fareFd, leftT: w.t, arriveDay: today + Math.ceil(days) };
   const who = s.owner ? "you" : label(s);
-  notice(w, c.id, `No truck for ${who} at ${whereOff(w, s)}, so ${s.owner ? "you're" : "they're"} taking the bus home: about ${Math.round(days * 24)} h, ${fmtInt(fareFd)} FD.`, "info");
+  notice(w, c.id, `There's no truck for ${who} at ${whereOff(w, s)}, so ${s.owner ? "you're" : "they're"} taking the bus home: about ${Math.round(days * 24)} hours, ${fmtInt(fareFd)} FD.`, "info");
   return true;
 }
 
@@ -1158,7 +1158,7 @@ export function weeklyLabor(w: World): void {
     } else if (quits) {
       if (s.morale < morale.unhappyBelow) rememberUnderpay(w, c);
       if (free(w, s)) {
-        notice(w, c.id, `${label(s)} quit${s.unseatedWeeks >= morale.unseatedWeeks ? ": no truck to drive" : s.morale < 0.3 ? " — unhappy with pay or how they're treated" : ""}.`, "bad", s.truckId || undefined);
+        notice(w, c.id, `${label(s)} quit${s.unseatedWeeks >= morale.unseatedWeeks ? ": no truck to drive" : s.morale < 0.3 ? ", unhappy with their pay or how they're treated" : ""}.`, "bad", s.truckId || undefined);
         releaseStaff(w, s);
       } else s.offer = { companyId: 0, pay: 0, truckId: 0, day: dayOf(w.t, w.cfg) - morale.noticeDays };
     }

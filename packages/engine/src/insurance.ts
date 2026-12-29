@@ -92,8 +92,8 @@ export function signPolicy(w: World, c: Company, why?: "renewal" | "rewrite"): v
     topic: "safety",
     text:
       why === "renewal"
-        ? `Insurance renewed for a year at ${fmt(q.annualPerTruck)} FD per truck (${moved}).`
-        : `Your insurer re-wrote your policy: ${fmt(q.annualPerTruck)} FD per truck for the next year (${moved}).`,
+        ? `Your insurance renewed for a year at ${fmt(q.annualPerTruck)} FD per truck (${moved}).`
+        : `Your insurer reset your policy's price: ${fmt(q.annualPerTruck)} FD per truck for the next year (${moved}).`,
     tone: change > 0.005 ? "bad" : change < -0.005 ? "good" : "info",
   });
 }

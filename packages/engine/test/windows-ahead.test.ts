@@ -143,7 +143,7 @@ describe("canMake (test 3)", () => {
     expect(late.freePlace).toBe(a.destPlace);
     expect(late.freeT).toBeGreaterThan(w.t + drive);
     expect(late).toMatchObject({ ok: false, why: "pickup" });
-    expect(reachRefusal(w, b, late)).toMatch(/^The truck is free \w{3} \d\d:\d\d at .+: it reaches .+ \w{3} \d\d:\d\d, after the pickup closes \w{3} \d\d:\d\d$/);
+    expect(reachRefusal(w, b, late)).toMatch(/^the truck is free \w{3} \d\d:\d\d in .+ and would reach .+ \w{3} \d\d:\d\d, after the pickup closes \w{3} \d\d:\d\d$/);
     // Ready after the truck is free: it waits for the load, and makes it.
     widen(b, late.freeT + DAY);
     const fits = canMake(w, t, b);
@@ -153,7 +153,7 @@ describe("canMake (test 3)", () => {
     b.latestDeliveryT = fits.deliverT - 60;
     const tight = canMake(w, t, b);
     expect(tight).toMatchObject({ ok: false, why: "delivery" });
-    expect(reachRefusal(w, b, tight)).toMatch(/delivers at .+ \w{3} \d\d:\d\d, after the \w{3} \d\d:\d\d deadline$/);
+    expect(reachRefusal(w, b, tight)).toMatch(/would deliver in .+ \w{3} \d\d:\d\d, after the \w{3} \d\d:\d\d deadline$/);
   }, 60_000);
 });
 

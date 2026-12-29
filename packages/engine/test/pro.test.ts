@@ -50,8 +50,8 @@ describe("the switch", () => {
     const w = world(LIVE, true);
     const c = person(w, "a");
     expect([w.test, w.proTrials, c.pro, proStatus(w, c), proActive(w, c)]).toEqual([undefined, undefined, undefined, null, false]);
-    expect(pay(w, c)).toEqual({ ok: false, reason: "there is no Pro" });
-    expect(applyAction(w, c.id, { type: "set_pro", on: true })).toEqual({ ok: false, reason: "there is no Pro" });
+    expect(pay(w, c)).toEqual({ ok: false, reason: "Pro isn't available" });
+    expect(applyAction(w, c.id, { type: "set_pro", on: true })).toEqual({ ok: false, reason: "Pro isn't available" });
     expect(Object.keys(JSON.parse(encodeWorld(w)).world)).not.toContain("proTrials");
   });
 });
@@ -83,7 +83,7 @@ describe("the trial", () => {
     c.partnerId = b.id;
     expect(b.pro).toBeUndefined();
     expect(proStatus(w, b)).toEqual(proStatus(w, c));
-    expect(pay(w, b)).toEqual({ ok: false, reason: "Pro is paid by a person's carrier" });
+    expect(pay(w, b)).toEqual({ ok: false, reason: "only a player's carrier can pay for Pro" });
   });
 });
 
@@ -132,7 +132,7 @@ describe("paying", () => {
     expect(pay(w, c, { prepayWeeks: 4 })).toEqual({ ok: true });
     expect(before - cash(w, c)).toBeCloseTo(2 * feeFdFor(w, 19), 6); // the fee's four weeks and Pro's
     expect(proStatus(w, c)!.paidThrough).toBe((28 + 4 * 28) * DAY); // after the trial's week
-    expect(pay(w, c, { prepayWeeks: 9 })).toEqual({ ok: false, reason: "at most 12 weeks ahead" });
+    expect(pay(w, c, { prepayWeeks: 9 })).toEqual({ ok: false, reason: "pay at most 12 weeks ahead" });
     expect(pay(w, c, {}, "usd")).toEqual({ ok: false, reason: "Pro is paid in FD" });
     // A lapse (the fee kept paid): paying again starts from today's week, the one ending at day 224.
     w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), 10_000, "test");
@@ -167,7 +167,7 @@ describe("the test world's switch", () => {
   it("refused in a world not made as a test world; in a test world, on with no end and off at once", () => {
     const shared = world(ON);
     const s = person(shared, "a");
-    expect(applyAction(shared, s.id, { type: "set_pro", on: true })).toEqual({ ok: false, reason: "Pro is switched by hand only in a test world" });
+    expect(applyAction(shared, s.id, { type: "set_pro", on: true })).toEqual({ ok: false, reason: "Pro can be switched by hand only in a test world" });
     const w = world(ON, true);
     expect(w.test).toBe(true);
     const c = person(w, "test");

@@ -95,7 +95,7 @@ describe("free entry", () => {
   it("leases extra trucks only to carriers that own one, on the 15% share plus a minimum rent", () => {
     const w = createWorld({ cfg: calm, net, feeds: neutralFeeds, seed: 31, keepLedgerEntries: true });
     const c = carrier(w);
-    expect(applyAction(w, c.id, { type: "lease_truck", trailer: "reefer" })).toEqual({ ok: false, reason: "extra leases need an owned truck first" });
+    expect(applyAction(w, c.id, { type: "lease_truck", trailer: "reefer" })).toEqual({ ok: false, reason: "you need to own a truck before leasing more" });
     addTruck(w, c, "owned", "workhorse", "van");
     fund(w, c.id, 10_000);
     expect(applyAction(w, c.id, { type: "lease_truck", trailer: "reefer" })).toEqual({ ok: true });
@@ -104,7 +104,7 @@ describe("free entry", () => {
     expect(w.lessor.out).toBe(1);
     expect(condition(cfg, leased)).toBe(cfg.wear.npcLeaseCondition);
     expect(marketValue(cfg, leased, 0)).toBe(0);
-    expect(applyAction(w, c.id, { type: "return_lease", truckId: leased.id })).toEqual({ ok: false, reason: "inside the minimum lease term" });
+    expect(applyAction(w, c.id, { type: "return_lease", truckId: leased.id })).toEqual({ ok: false, reason: "the minimum lease term isn't over" });
     // An idle leased truck still pays the minimum rent each week.
     runDays(w, 7);
     const rent = w.ledger.entries.filter((e) => e.ref === `rent:${leased.id}`).reduce((s, e) => s + e.amount, 0);
@@ -123,7 +123,7 @@ describe("free entry", () => {
     addTruck(w, a, "owned", "workhorse", "van");
     addTruck(w, b, "owned", "workhorse", "van");
     expect(applyAction(w, a.id, { type: "lease_truck", trailer: "van" }).ok).toBe(true);
-    expect(applyAction(w, b.id, { type: "lease_truck", trailer: "van" })).toEqual({ ok: false, reason: "the lessor has nothing left to lease" });
+    expect(applyAction(w, b.id, { type: "lease_truck", trailer: "van" })).toEqual({ ok: false, reason: "the lessor has no trucks left to lease" });
   });
 });
 

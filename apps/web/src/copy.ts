@@ -607,7 +607,7 @@ export const MONEY = {
   repay: "Repay",
   /** R4 (the director, director-player1.md): the fold starts closed and says the token is later. */
   token: "The token (later)",
-  red: (weeks: number, limit: string) => `You're in the red. If ${weeks} weekly checks in a row find you more than ${limit} FD under, the company is wound up.`,
+  red: (weeks: number, limit: string) => `You're in the red. If ${weeks} weekly checks in a row find you more than ${limit} FD under, the company is liquidated.`,
 };
 
 /** The debt line on the badge and Money (engineering's, for the writer): the engine's own figures (figures.ts debtCountdown). */
@@ -739,7 +739,7 @@ export const FEED = {
   lost: (from: string, to: string, rate: string, winning: string | null) => `Lost ${from} to ${to} at ${rate}/mi: ${winning !== null ? `it went for ${winning}/mi` : "nobody took it this round"}.`,
   /** QA's rows 2/4 replay: it named three of the five deductions; now it names them as a whole (engineering's words, for the writer). */
   delivered: (from: string, to: string, total: string, yours: string, paid: string, held: boolean) => `Delivered ${from} to ${to}: ${total} FD, ${yours} FD yours after costs${held ? " and the hold" : ""}. ${paid}`,
-  woundUp: "The company is wound up. The trucks are sold, and you start again with a leased truck.",
+  woundUp: "The company is being liquidated. It's shut down, and any trucks it owns are being sold to pay what it owes.",
   firstLoad: (r1: string, r2: string) => `The first load is your call. Bids clear at ${r1} and ${r2}.`,
   watching: (r1: string, r2: string) => `Your dispatcher is watching the board. Bids clear at ${r1} and ${r2}.`,
   off: (r1: string, r2: string) => `Your dispatcher is off. Bids clear at ${r1} and ${r2}.`,
@@ -1354,11 +1354,11 @@ export const NOW = {
   eventMonthClose: "the month's close",
   eventLayer: (layer: string) => `${layer} opening`,
   eventFactoring: "your factoring contract's end",
-  liquidatingAction: "Your company is being wound up.",
+  liquidatingAction: "Your company is being liquidated.",
   feesClosedAction: "Your company is closed for unpaid fees.",
   liquidatingReason: (day: string) => `Its trucks are being sold. You'll start again with a leased truck on ${day}.`,
   /** Its authority barred for good: it never starts again. */
-  liquidatingBarred: "It was wound up, and its trucks are going up for sale. Its authority is barred for good, so it won't start again.",
+  liquidatingBarred: "It's in liquidation, and its trucks are going up for sale. Its authority is barred for good, so it won't start again.",
   liquidatingButton: "What happens next",
   noneAction: "I'm not sure about this one.",
   noneReason: "Help has every system and every number.",
@@ -1458,7 +1458,7 @@ export const NEWS = {
   /** The writer's news.breakdownWhy.*: the one that weighed most when it broke (engineering picks it from the odds' terms). */
   why: {
     worn: (pct: string) => `It was worn down to ${pct} condition. A rebuild would have reset it.`,
-    pastRebuild: "It's past its last rebuild, so it only wears down from here.",
+    pastRebuild: "It can't be rebuilt anymore, so it only wears down from here.",
     age: (mi: string) => `It's old, with ${mi} miles on it. A rebuild resets wear, not age.`,
     defects: (n: number) => (n === 1 ? "It has a defect, and that raises the odds." : `It has ${n} defects, and each one raises the odds.`),
     grades: (pct: string) => `It was in the mountains. ${pct} of the leg was a climb.`,
@@ -1555,10 +1555,10 @@ export const EXPLAIN = (cfg: EconomyConfig): Record<string, Ex> => ({
   "move.cost": { what: "What this empty run should cost before the next load.", how: "It adds up fuel, your driver's pay and tolls over the empty miles, at today's prices.", moves: "The distance, the price of diesel, the truck's mpg, and the tolls on the way." },
   // Page batch P30, item 3: with the wind-up settling in full, the check also counts the deposit a lease holds for you.
   "guide.debtCountdown": cfg.insolvency.countReserve === true && cfg.cashReserve.enabled && cfg.insolvency.windUpSettlesFully === true
-    ? { what: "How many weekly checks in a row found your cash, the Reserve and any lessor's deposit past the debt limit when added together.", how: `There's one check a week. If the three together are under −${cfg.insolvency.debtLimitFd.toLocaleString("en-US")} FD, it counts as one. After ${cfg.insolvency.weeksInDebt} in a row, your company is wound up. The lessor's deposit is the one your lease holds toward your truck.`, moves: "Getting the three back within the debt limit resets it. Moving FD between cash and the Reserve changes nothing." }
+    ? { what: "How many weekly checks in a row found your cash, the Reserve and any lessor's deposit past the debt limit when added together.", how: `There's one check a week. If the three together are under −${cfg.insolvency.debtLimitFd.toLocaleString("en-US")} FD, it counts as one. After ${cfg.insolvency.weeksInDebt} in a row, your company is liquidated: it's shut down, and what it owns is sold to pay what it owes. The lessor's deposit is the one your lease holds toward your truck.`, moves: "Getting the three back within the debt limit resets it. Moving FD between cash and the Reserve changes nothing." }
     : cfg.insolvency.countReserve === true && cfg.cashReserve.enabled
-    ? { what: "How many weekly checks in a row found your cash and the Reserve past the debt limit when added together.", how: `There's one check a week. If the two together are under −${cfg.insolvency.debtLimitFd.toLocaleString("en-US")} FD, it counts as one. After ${cfg.insolvency.weeksInDebt} in a row, your company is wound up.`, moves: "Getting the two back within the debt limit resets it. Moving FD between them changes nothing." }
-    : { what: "How many weekly checks in a row found your cash past the debt limit.", how: `There's one check a week. If your cash is under −${cfg.insolvency.debtLimitFd.toLocaleString("en-US")} FD, it counts as one. After ${cfg.insolvency.weeksInDebt} in a row, your company is wound up.`, moves: "Getting cash back within the debt limit resets it." },
+    ? { what: "How many weekly checks in a row found your cash and the Reserve past the debt limit when added together.", how: `There's one check a week. If the two together are under −${cfg.insolvency.debtLimitFd.toLocaleString("en-US")} FD, it counts as one. After ${cfg.insolvency.weeksInDebt} in a row, your company is liquidated: it's shut down, and what it owns is sold to pay what it owes.`, moves: "Getting the two back within the debt limit resets it. Moving FD between them changes nothing." }
+    : { what: "How many weekly checks in a row found your cash past the debt limit.", how: `There's one check a week. If your cash is under −${cfg.insolvency.debtLimitFd.toLocaleString("en-US")} FD, it counts as one. After ${cfg.insolvency.weeksInDebt} in a row, your company is liquidated: it's shut down, and what it owns is sold to pay what it owes.`, moves: "Getting cash back within the debt limit resets it." },
   // R10's month report: each earned and spent row (engineering's drafts for the writer).
   "month.loads": { what: "Pay for the loads you delivered this month, paid or still owed.", how: "It's the pay you received for loads, plus invoices still owed to you at the close, minus earlier months' invoices that were paid this month. Quick pay's fee is already taken off.", moves: "How many loads you deliver, and their rates." },
   "month.detention": { what: "Pay for waiting at a closed dock past the free hours.", how: "It's paid by the hour past the free hours, up to a cap for each stop.", moves: "Dock hours, and whether you get there when the dock is open." },
@@ -1665,7 +1665,7 @@ export const MILESTONE = {
     name: "In debt at a weekly check",
     before: (day: string) => `The weekly check is ${day}. With the cash you have today, you'd be past the debt limit.`,
     at: (weeksInDebt: number) => `You were in debt at a weekly check. That's 1 of ${weeksInDebt}. Here's the way out.`,
-    reason: (weeksInDebt: number, debtLine: string) => `If you're under ${debtLine} FD at ${weeksInDebt} checks in a row, the company is wound up.`,
+    reason: (weeksInDebt: number, debtLine: string) => `If you're under ${debtLine} FD at ${weeksInDebt} checks in a row, the company is liquidated.`,
     button: "What now?",
   },
   day91: {
@@ -1784,7 +1784,7 @@ export const BROKERAGE = {
   startButton: (name: string) => `Start ${name}`,
   switched: (name: string) => `You're in ${name} now. Your carrier is one tap away, at the top left.`,
   refuseActive: "Your carrier's authority must be active to start a brokerage.",
-  refuseWinding: "Your carrier is being wound up.",
+  refuseWinding: "Your carrier is being liquidated.",
   refuseHasOne: "You already have a brokerage.",
   refuseBefore: (date: string) => `Brokerages open on ${date}.`,
   refuseAge: (n: number) => `Your carrier needs ${n} days of authority first.`,
@@ -1821,9 +1821,9 @@ export const BROKERAGE = {
   moveNote1: "It counts as equity, not revenue, so it adds nothing to your profit, your Miles or your Intel page.",
   moveNote2: "It's logged under Money in both companies. Nobody else sees it.",
   moveButton: (fd: string) => `Move ${fd} FD`,
-  refuseMoveWinding: (name: string) => `${name} is being wound up, so no money can leave it.`,
-  refuseMoveStake: (name: string) => `${name} is under its stake. No money can leave until it's back above it.`,
-  refuseMoveOverdue: (name: string) => `${name} has overdue invoices. Pay them first.`,
+  refuseMoveWinding: (name: string) => `${name} is being liquidated, so no money can leave it.`,
+  refuseMoveStake: (name: string) => `${name} is below its minimum stake. No money can leave until it's back above it.`,
+  refuseMoveOverdue: (name: string) => `${name} was past the debt limit at its last weekly check. No money can leave until a weekly check finds it back within it.`,
   refuseMoveNegative: (name: string) => `That would leave ${name} below zero.`,
   refuseMoveBond: (fd: string) => `The bond has to stay while loads are open. You can move up to ${fd} FD.`,
   // Pass to the brokerage (the carrier's direct-contract tender).
@@ -1894,7 +1894,7 @@ export const CASHNOW = {
   refusePaid: "This invoice is already paid.",
   refuseOwn: "You can't cash invoices between your own companies early.",
   refusePlayer: "You can't cash invoices from player shippers early yet.",
-  refuseLiquidation: "Your company is being wound up, so nothing can be cashed early.",
+  refuseLiquidation: "Your company is being liquidated, so nothing can be cashed early.",
   refuseDueToday: "It's due today. You'll get it fee-free.",
   /** Finance › Open invoices (UX). */
   openHeader: (n: number, fd: string) => `Open invoices: ${n} · ${fd} FD`,

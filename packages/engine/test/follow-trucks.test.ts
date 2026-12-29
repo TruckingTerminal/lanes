@@ -431,7 +431,7 @@ describe("the map opens city by city", () => {
     const w = world(applyLevers(BOTH, { "contracts.direct.enabled": false, "contracts.maxPerCompany": 10, "standing.enabled": false }), 20_261_109);
     populate(w, { freeOwnerOperators: 40, fleets: 8, brokers: 6, homes: M.start });
     expect(closedHubRefusal(w, "DAL")).toBeNull();
-    expect(closedHubRefusal(w, "LAX")).toMatch(/^Los Angeles isn't open yet: .* Open nearest: Dallas, Houston and Memphis\.$/);
+    expect(closedHubRefusal(w, "LAX")).toMatch(/^Los Angeles isn't open yet: .* Nearest open: Dallas, Houston and Memphis\.$/);
     for (let h = 0; h < 4 * 24; h++) stepHour(w, ruleBotHook);
     expect(w.freightFollow!.mult).toBeGreaterThan(0);
     const loads = [...w.loads.values()];
@@ -620,16 +620,16 @@ describe("a closed hub, the words and the choices", () => {
         .slice(0, n)
         .map((j) => net.hubs[j]!.name);
     const [a, b, c] = nearest(idx("LAX"), 3);
-    expect(closedHubRefusal(w, "LAX")).toBe(`Los Angeles isn't open yet: the map opens one city at a time, the next once the trucks fill the open ones. Open nearest: ${a}, ${b} and ${c}.`);
+    expect(closedHubRefusal(w, "LAX")).toBe(`Los Angeles isn't open yet: the map opens one city at a time, and the next one opens once the trucks fill the open ones. Nearest open: ${a}, ${b} and ${c}.`);
     // Late in a world, twenty more open: still the three nearest.
     for (const i of [...Array(H).keys()].filter((i) => !hubOpen(w, i)).slice(0, 20)) w.openMap!.open[i] = true;
     expect(openHubs(w).length).toBe(M.start.length + 20);
     const shut = [...Array(H).keys()].find((i) => !hubOpen(w, i))!;
     const [x, y, z] = nearest(shut, 3);
-    expect(closedHubRefusal(w, net.hubs[shut]!.id)!.endsWith(`Open nearest: ${x}, ${y} and ${z}.`)).toBe(true);
+    expect(closedHubRefusal(w, net.hubs[shut]!.id)!.endsWith(`Nearest open: ${x}, ${y} and ${z}.`)).toBe(true);
     // One open hub: its name alone.
     for (let i = 0; i < H; i++) w.openMap!.open[i] = i === idx("DAL");
-    expect(closedHubRefusal(w, "LAX")).toMatch(/Open nearest: Dallas\.$/);
+    expect(closedHubRefusal(w, "LAX")).toMatch(/Nearest open: Dallas\.$/);
   });
 
   it("the bots pick facility sites among the open hubs: nothing is in the outlook at a closed one", () => {

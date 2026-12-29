@@ -183,7 +183,7 @@ export function investigate(w: World, c: Company): string {
   w.robbery.stats.investigations++;
   if (w.rng.safety.next() >= k.findAtMax * (heat / 100)) {
     addHeat(c, -k.investigateAt / 3);
-    return " Investigated on suspicion of hiring crews: nothing stuck.";
+    return " The company was investigated for hiring crews, but nothing was proven.";
   }
   const fineFd = Math.round(k.fineMultOfFees * lotFeesRecent(w, c, 90));
   if (fineFd > 0) fine(w, c, fineFd, `lot:${c.id}`);
@@ -195,7 +195,7 @@ export function investigate(w: World, c: Company): string {
   w.robbery.stats.finesFd += fineFd;
   w.robbery.stats.suspensions++;
   w.metrics.onConviction();
-  const text = ` Convicted of hiring crews: ${fmtInt(fineFd)} FD in fines, authority suspended ${k.suspendDays} days.`;
+  const text = ` Convicted of hiring crews: ${fmtInt(fineFd)} FD in fines, authority suspended for ${k.suspendDays} days.`;
   record(w, c, `Investigation:${text}`);
   return text;
 }

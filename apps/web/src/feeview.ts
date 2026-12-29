@@ -314,15 +314,15 @@ function aheadShort(v: FeeView, dollars: boolean, need: string | null): string {
 export function windWords(v: FeeView, reason: string, need: { usd: string; fd: string } | null): string | null {
   const r = reason.toLowerCase();
   const u = v.funds;
-  if (r.startsWith("the company is being wound up: an order that files its authority")) return v.barred ? FEES.windUpFileBarred : FEES.windUpFile;
-  if (r.startsWith("the company is barred for good: it files no authority")) return FEES.windUpFileBarred;
+  if (r.startsWith("the company is being liquidated: filing its authority")) return v.barred ? FEES.windUpFileBarred : FEES.windUpFile;
+  if (r.startsWith("the company is barred for good: it can't file its authority")) return FEES.windUpFileBarred;
   if (r.startsWith("no bill falls due for a company barred for good")) return FEES.aheadBarred;
   if (!u) return null;
   const have = usdc(v.walletUsd);
   if (r === "not enough dollars") return FEES.windShortWallet(need?.usd ?? null, have, u.brokerageId !== null);
   if (r.startsWith("not enough dollars, and its brokerage can't pay now")) return FEES.windShortHeld(u.name, brokerHold(reason.slice(reason.indexOf(": ") + 2))!, need?.usd ?? null, have);
   if (r.startsWith("not enough fd in its brokerage") && r.endsWith(" or dollars")) return FEES.windShortBoth(need, u.name, fdPay(u.fd), u.keptFd >= 0.5 ? fdc(u.keptFd) : null, have);
-  if (r.startsWith("not enough fd in its brokerage") || r.startsWith("its brokerage can't pay now") || r.startsWith("while it is wound up a company's weeks ahead")) return aheadShort(v, v.dollars, null);
+  if (r.startsWith("not enough fd in its brokerage") || r.startsWith("its brokerage can't pay now") || r.startsWith("during its liquidation, a company's weeks ahead")) return aheadShort(v, v.dollars, null);
   return null;
 }
 
@@ -533,7 +533,7 @@ function payRefusal(v: FeeView, reason: string, p: FeeComebackPay): string {
   if (r === "not enough fd") return FEES.shortFd(fdPay(p.fd), fdPay(v.cashFd));
   if (r === "not enough dollars") return FEES.shortUsd(usdc(p.usd), usdc(v.walletUsd));
   if (r.startsWith("fd has no dollar price")) return FEES.noPrice;
-  if (r.startsWith("the company is being liquidated")) return FEES.backNotYet;
+  if (r.startsWith("the company is being liquidated for unpaid fees")) return FEES.backNotYet;
   return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 }
 
@@ -636,9 +636,9 @@ export interface BrokerageAt {
 /** The engine's reason a brokerage's cash is held (brokerage.ts capitalHeld), as the page words it. */
 export function brokerHold(reason: string | null): BrokerHold | null {
   if (reason === null) return null;
-  if (reason.includes("wound up")) return "windUp";
-  if (reason.includes("under its bond")) return "bond";
-  return reason.includes("under its stake") ? "stake" : "debt";
+  if (reason.includes("being liquidated")) return "windUp";
+  if (reason.includes("below its bond")) return "bond";
+  return reason.includes("below its minimum stake") ? "stake" : "debt";
 }
 
 export function brokerageAt(w: World, c: Company): BrokerageAt | null {
@@ -717,7 +717,7 @@ export function feeRefusal(reason: string, type?: Action["type"]): string | null
     refusedHook(true);
     return FEES.refusedClosed;
   }
-  if ((r.startsWith("your authority is revoked") || r.startsWith("the company is being wound up")) && closedNow()) {
+  if ((r.startsWith("your authority is revoked") || r.startsWith("the company is being liquidated")) && closedNow()) {
     refusedHook(true);
     return FEES.refusedClosed;
   }

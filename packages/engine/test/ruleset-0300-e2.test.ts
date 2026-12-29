@@ -130,7 +130,7 @@ describe("the tax on each purchase path", () => {
     const units = b.stock.tractor.workhorse;
     const kept = cash(w, owner);
     setCash(w, owner, tax - 1);
-    expect(applyAction(w, owner.id, { ...rig, dealershipId: b.id })).toEqual({ ok: false, reason: "insufficient FD" });
+    expect(applyAction(w, owner.id, { ...rig, dealershipId: b.id })).toEqual({ ok: false, reason: "not enough FD" });
     expect(b.stock.tractor.workhorse).toBe(units);
     expect(cash(w, owner)).toBeCloseTo(tax - 1, 1);
     setCash(w, owner, kept);
@@ -210,7 +210,7 @@ describe("the tax on each purchase path", () => {
       const supply = w.supply.tractor.workhorse;
       const r = applyAction(w, c.id, rig);
       if (cfg === BARE) {
-        expect(r).toEqual({ ok: false, reason: "insufficient FD" });
+        expect(r).toEqual({ ok: false, reason: "not enough FD" });
         expect(cash(w, c)).toBeCloseTo(have, 6);
         expect(w.supply.tractor.workhorse).toBe(supply);
         expect(ordersOf(w, c.id)).toHaveLength(0);

@@ -10,7 +10,7 @@ export const HELP_FEES = {
   // --- The notice and its sheet (ui/FeeNotice.tsx) -----------------------------------------------------------------
   "fees.payNow": (usd: string) => `Asks you first, then pays the ${usd} you owe: your FD first, then your wallet's dollars. The stop ends right away.`,
   "fees.payNowUsd": (usd: string) => `Asks you first, then pays the ${usd} you owe with dollars from your wallet. The stop ends right away.`,
-  "fees.payWind": (usd: string) => `Asks you first, then pays the ${usd} from your brokerage's FD or your wallet, never from the company being wound up.`,
+  "fees.payWind": (usd: string) => `Asks you first, then pays the ${usd} from your brokerage's FD or your wallet, never from the company being liquidated.`,
   "fees.payWeek": (usd: string) => `Asks you first, then pays ${usd} as credit. ${AHEAD_ON_TODAY}`,
   "fees.comeBack": (usd: string) => `Asks you first, then brings the company back for ${usd}: its unpaid weeks, plus interest. It still owes its debts.`,
   "fees.more": "Opens the rest: what's stopped or lost, what's still running, what a close takes, and where you can get the money.",

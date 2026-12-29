@@ -103,7 +103,7 @@ describe("the daily price band (Jeff, 2026-10-31): ±15% a day for the first thr
     expect(fdPriceUsd(w) / (open * (1 + k.pct))).toBeCloseTo(1, 6); // to the cent the ledger keeps
     expect(a.usd.wallet).toBeGreaterThan(w.token.poolUsd * 5);
     expect(w.token.bandClips).toBe(1);
-    expect(applyAction(w, a.id, { type: "buy_fd", usd: 100 })).toEqual({ ok: false, reason: "the price is at today's limit up" });
+    expect(applyAction(w, a.id, { type: "buy_fd", usd: 100 })).toEqual({ ok: false, reason: "the price is at today's upper limit" });
     // The next day opens where the last one closed: a sale far past the band fills down to today's low, net of its fee.
     w.t += w.cfg.time.gameMinutesPerDay;
     const open2 = fdPriceUsd(w);
@@ -113,7 +113,7 @@ describe("the daily price band (Jeff, 2026-10-31): ±15% a day for the first thr
     expect(fdPriceUsd(w) / (open2 * (1 - k.pct))).toBeCloseTo(1, 6);
     expect(sellableFd(w, a)).toBeGreaterThan(held / 2);
     expect(w.token.bandClips).toBe(2);
-    expect(applyAction(w, a.id, { type: "sell_fd", fd: 100 })).toEqual({ ok: false, reason: "the price is at today's limit down" });
+    expect(applyAction(w, a.id, { type: "sell_fd", fd: 100 })).toEqual({ ok: false, reason: "the price is at today's lower limit" });
     // After its days, no band.
     w.t = (w.token.launchDay! + k.days) * w.cfg.time.gameMinutesPerDay;
     const p = fdPriceUsd(w);
@@ -135,10 +135,10 @@ describe("the launch on a standard pool (Jeff, 2026-11-01, option A): the openin
     const b = carrier(w, "B");
     a.usd.wallet = 5_000;
     b.usd.wallet = 300;
-    expect(applyAction(w, a.id, { type: "bid_auction", usd: 1_500 })).toEqual({ ok: false, reason: "at most $1,000 a person in the auction" });
+    expect(applyAction(w, a.id, { type: "bid_auction", usd: 1_500 })).toEqual({ ok: false, reason: "the auction's limit is $1,000 per person" });
     expect(applyAction(w, a.id, { type: "bid_auction", usd: 600 })).toEqual({ ok: true });
     expect(applyAction(w, a.id, { type: "bid_auction", usd: 400 })).toEqual({ ok: true });
-    expect(applyAction(w, a.id, { type: "bid_auction", usd: 1 })).toEqual({ ok: false, reason: "at most $1,000 a person in the auction" });
+    expect(applyAction(w, a.id, { type: "bid_auction", usd: 1 })).toEqual({ ok: false, reason: "the auction's limit is $1,000 per person" });
     expect(applyAction(w, b.id, { type: "bid_auction", usd: 400 })).toEqual({ ok: false, reason: "not enough dollars" });
     expect(applyAction(w, b.id, { type: "bid_auction", usd: 300 })).toEqual({ ok: true });
     expect(a.usd.wallet).toBe(4_000);
@@ -367,7 +367,7 @@ describe("the airdrop paid locked at the TGE, sticky locks and the bridge (Jeff,
       expect(burned()).toBeCloseTo(Math.floor(left * cfg2.token.bridge.cancelBurn * 100) / 100, 2);
       expect(sellableFd(w, a) - free1).toBeCloseTo(left - burned(), 1);
     }
-    expect(applyAction(w, a.id, { type: "cancel_withdrawal" })).toEqual({ ok: false, reason: "nothing is waiting" });
+    expect(applyAction(w, a.id, { type: "cancel_withdrawal" })).toEqual({ ok: false, reason: "no withdrawals are waiting" });
     w.ledger.assertBalanced();
   });
 
@@ -453,7 +453,7 @@ describe("the Back Lot (2026-11-01): the stake behind the hire, one crew a compa
     const wallet = carrier(w, "Wallet");
     wallet.role = "holder";
     fund(w, wallet.id, 200_000);
-    expect(applyAction(w, wallet.id, { type: "hire_crew", truckId: other.id })).toEqual({ ok: false, reason: "only an operating company hires crews" });
+    expect(applyAction(w, wallet.id, { type: "hire_crew", truckId: other.id })).toEqual({ ok: false, reason: "only an operating company can hire crews" });
     // The hit: the rig goes; the victim's physical-damage deductible comes out of the stake first, the rest back to the hirer; the take is spend-only.
     const value = truckValue(w, target);
     const victimBefore = w.ledger.balance(companyAccount(victim.id));
@@ -532,11 +532,11 @@ describe("the Back Lot (2026-11-01): the stake behind the hire, one crew a compa
     const k = boosted.token.airdrop.logbook;
     const lb = a.airdrop!.logbook!;
     const price = Math.max(k.boost.minFd, lb.allocationFd * k.boost.share);
-    expect(applyAction(w, a.id, { type: "buy_logbook_boost", milestone: "truck1" })).toEqual({ ok: false, reason: "that milestone can't be bought forward" });
+    expect(applyAction(w, a.id, { type: "buy_logbook_boost", milestone: "truck1" })).toEqual({ ok: false, reason: "that milestone can't be made smaller" });
     const before = w.ledger.balance(companyAccount(a.id));
     expect(applyAction(w, a.id, { type: "buy_logbook_boost", milestone: "haul25" })).toEqual({ ok: true });
     expect(before - w.ledger.balance(companyAccount(a.id))).toBeCloseTo(price, 2);
-    expect(applyAction(w, a.id, { type: "buy_logbook_boost", milestone: "haul25" })).toEqual({ ok: false, reason: "already bought" });
+    expect(applyAction(w, a.id, { type: "buy_logbook_boost", milestone: "haul25" })).toEqual({ ok: false, reason: "already made smaller" });
     // 19 loads reach a milestone that asked 25.
     a.loadsThisWeek = 19;
     weeklyToken(w);
@@ -630,7 +630,7 @@ describe("the logbook (Jeff, 2026-10-31): 1% at launch, the rest only for milest
     expect(a.airdrop!.unlockedFd).toBeCloseTo(total * k.atLaunch, 6);
     expect(a.airdrop!.weeksLeft).toBe(0);
     expect(a.airdrop!.logbook!.deadlineDay).toBe(w.token.launchDay! + k.deadlineDays);
-    expect(applyAction(w, a.id, { type: "claim_airdrop_now" })).toEqual({ ok: false, reason: "the logbook unlocks the airdrop: there's no early claim" });
+    expect(applyAction(w, a.id, { type: "claim_airdrop_now" })).toEqual({ ok: false, reason: "the Logbook unlocks your airdrop: you can't claim it early" });
     // A quiet week unlocks nothing; 30 loads handled reach the first milestone, and its share is paid.
     const cat = Object.fromEntries(logbookCatalogue(w, "carrier").map((m) => [m.id, m.share]));
     const honest = logbookCatalogue(w, "carrier").filter((m) => m.path === "honest");
@@ -808,7 +808,7 @@ describe("the lease deposit toward the first truck (2026-10-31, after v45)", () 
       return { w, oo, npc, acct, r: applyAction(w, oo.id, { type: "buy_listing", listingId: 1 }) };
     };
     const off = attempt(false);
-    expect(off.r).toEqual({ ok: false, reason: "insufficient FD" });
+    expect(off.r).toEqual({ ok: false, reason: "not enough FD" });
     expect(off.npc.depositFd).toBe(3_000);
     const on = attempt(true);
     expect(on.r).toEqual({ ok: true });
@@ -862,7 +862,7 @@ describe("beta one (Jeff, 2026-11-01): the ladder opens the beta in layers from 
     fund(w, c.id, 1_000_000);
     expect(w.token.launchDay).toBeNull();
     expect(layerOpen(w, "businesses")).toBe(false);
-    expect(layerBlock(w, "businesses")).toBe(`Businesses open on day ${beta.unlockLadder.layers.businesses.afterDays} of the beta`);
+    expect(layerBlock(w, "businesses")).toBe(`Businesses will open on day ${beta.unlockLadder.layers.businesses.afterDays} of the beta`);
     const hubId = w.net.hubs[c.homeHub]!.id;
     expect(applyAction(w, c.id, { type: "buy_business", kind: "shop", hubId }).ok).toBe(false);
     runDays(w, beta.unlockLadder.layers.businesses.afterDays + 1);
@@ -960,7 +960,7 @@ describe("the Back Lot v2 (2026-11-01, Jeff's morning rules): crews off the lot'
     expect(lotOdds(w, bare, victim, { skill: 0.6 }, "road")).toBeCloseTo(k.baseOdds * (1 - k.cuts.tracker - k.cuts.locks - k.cuts.camera) * (1 - k.skillSpan * 0.4), 6);
     // Yard security needs a yard and the lot; all of it and nothing at home is within reach.
     fund(w, victim.id, 500_000);
-    expect(applyAction(w, victim.id, { type: "buy_item", item: "yardGate", pay: "fd" })).toEqual({ ok: false, reason: "yard security needs a yard" });
+    expect(applyAction(w, victim.id, { type: "buy_item", item: "yardGate", pay: "fd" })).toEqual({ ok: false, reason: "you need a yard for yard security" });
     expect(applyAction(w, victim.id, { type: "buy_item", item: "yardSmall", pay: "fd" })).toEqual({ ok: true });
     expect(applyAction(w, victim.id, { type: "buy_item", item: "yardGate", pay: "fd" })).toEqual({ ok: true });
     expect(applyAction(w, victim.id, { type: "buy_item", item: "yardGate", pay: "fd" })).toEqual({ ok: false, reason: "already installed" });
@@ -1251,7 +1251,7 @@ describe("the factoring contract (Jeff, 2026-11-02): three months over the whole
     const load = { ...testLoad(w, lane), brokerId: b.id };
     w.loads.set(load.id, load);
     const big = 6_000 / lane.miles;
-    expect(bookingCapBlock(w, load, big)).toMatch(/can't owe carriers more than its posted bond/);
+    expect(bookingCapBlock(w, load, big)).toMatch(/can't owe carriers more than its bond of \d+ FD, and it already owes \d+ FD$/);
     expect(w.factoringLog!.bookingsCapped).toBe(1);
     expect(bookingCapBlock(w, load, 4_000 / lane.miles)).toBeNull();
     // A post counts what is open on the board too: this load, open at its ceiling, plus a new one past the room.
@@ -1260,7 +1260,7 @@ describe("the factoring contract (Jeff, 2026-11-02): three months over the whole
     expect(apCapBlock(w, b, books.get(b.id), 75_000 - 70_000 - load.ceiling * lane.miles + 1, true)).not.toBeNull();
     expect(apCapBlock(w, b, books.get(b.id), 75_000 - 70_000 - load.ceiling * lane.miles - 1, true)).toBeNull();
     // The bond backs the payables: no unstaking under them.
-    expect(applyAction(w, b.id, { type: "unstake_fd", fd: 10_000, instant: false })).toEqual({ ok: false, reason: "your bond backs what you owe carriers: pay it down first" });
+    expect(applyAction(w, b.id, { type: "unstake_fd", fd: 10_000, instant: false })).toEqual({ ok: false, reason: "your bond backs what you owe carriers: pay them first" });
     expect(applyAction(w, b.id, { type: "unstake_fd", fd: 4_000, instant: false })).toEqual({ ok: true });
     // Off, there's no cap.
     const off = createWorld({ cfg: calm, net, feeds: neutralFeeds, seed: 66 });
@@ -1480,7 +1480,7 @@ describe("staking locks (Jeff, 2026-11-02): truck prices are the entry fee, a st
     const d = carrier(t);
     fund(t, d.id, 500_000);
     for (let i = 0; i < 5; i++) addTruck(t, d, "owned", "workhorse", "van");
-    expect(applyAction(t, d.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "company truck cap" });
+    expect(applyAction(t, d.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false })).toEqual({ ok: false, reason: "the company is at its truck limit" });
     const b = formCompany(w, { name: "Broker", role: "broker", homeHubId: "DAL", strategy: "test", orders: [], freePath: false });
     expect(brokerLicensed(w, b)).toBe(false);
   });
@@ -1489,7 +1489,7 @@ describe("staking locks (Jeff, 2026-11-02): truck prices are the entry fee, a st
     const w = createWorld({ cfg: locks, net, feeds: neutralFeeds, seed: 82, keepLedgerEntries: true });
     const c = carrier(w);
     fund(w, c.id, 1_000_000);
-    expect(applyAction(w, c.id, { type: "stake_fd", fd: 4_000, months: 12 })).toEqual({ ok: false, reason: "a lock is at least 5000 FD" });
+    expect(applyAction(w, c.id, { type: "stake_fd", fd: 4_000, months: 12 })).toEqual({ ok: false, reason: "you have to lock at least 5000 FD" });
     expect(applyAction(w, c.id, { type: "stake_fd", fd: 50_000, months: 2 })).toEqual({ ok: false, reason: "a lock runs 1, 3, 6, 12 game months" });
     expect(applyAction(w, c.id, { type: "stake_fd", fd: 100_000, months: 12 })).toEqual({ ok: true });
     const [lock] = activeLocks(w, c);
@@ -1585,7 +1585,7 @@ describe("staking locks (Jeff, 2026-11-02): truck prices are the entry fee, a st
     const w = createWorld({ cfg: tiered, net, feeds: neutralFeeds, seed: 85 });
     const c = carrier(w);
     fund(w, c.id, 200_000);
-    expect(applyAction(w, c.id, { type: "stake_fd", fd: 20_000, months: 12 })).toEqual({ ok: false, reason: "stakes aren't locked for a term" });
+    expect(applyAction(w, c.id, { type: "stake_fd", fd: 20_000, months: 12 })).toEqual({ ok: false, reason: "stakes can't be locked for a term" });
     expect(applyAction(w, c.id, { type: "stake_fd", fd: 20_000 })).toEqual({ ok: true });
     expect(stakeDiscount(w, c)).toBe(0.05);
     expect(truckCap(w, c)).toBe(10);

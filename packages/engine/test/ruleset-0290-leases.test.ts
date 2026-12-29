@@ -163,7 +163,7 @@ describe("cashBacked: the offer", () => {
     const cap = 0.03 * value;
     const before = balances(w);
     const r = applyAction(w, lessor.id, { type: "offer_lease", truckId: truck.id, weeklyFd: Math.floor(cap) + 1, minWeeks: 4 });
-    expect(r).toEqual({ ok: false, reason: `A weekly rent of at most ${fmtInt(Math.floor(cap))} FD for this tractor: 3% of its ${fmtInt(value)} FD value.` });
+    expect(r).toEqual({ ok: false, reason: `The rent for this tractor can be at most ${fmtInt(Math.floor(cap))} FD a week: 3% of its ${fmtInt(value)} FD value.` });
     expect(w.leaseOffers).toHaveLength(0);
     expect(truck.status).toBe("idle");
     expect(balances(w)).toEqual(before);
@@ -198,7 +198,7 @@ describe("cashBacked: taking a lease", () => {
     const { truck, offerId } = offer(w, bot, 2_341, 4);
     setCash(w, p, 4_680);
     const before = balances(w);
-    expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: false, reason: "Taking this lease needs two weeks' rent in hand: 4,682 FD. You hold 4,680 FD." });
+    expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: false, reason: "To take this lease, you need two weeks' rent in hand: 4,682 FD. You have 4,680 FD." });
     expect(truck.companyId).toBe(bot.id);
     expect(w.leaseOffers[offerId - 1]!.status).toBe("open");
     expect(applyAction(w, bot.id, { type: "withdraw_lease_offer", offerId })).toEqual({ ok: true });
@@ -216,7 +216,7 @@ describe("cashBacked: taking a lease", () => {
     setCash(w, p, 2_000);
     w.ledger.post(w.t, "faucet:starting_grant", reserveAccount(p.id), 2_679, "test");
     expect(holdsFd(w, p.id)).toBe(4_679);
-    expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: false, reason: "Taking this lease needs two weeks' rent in hand: 4,680 FD. You hold 4,679 FD." });
+    expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: false, reason: "To take this lease, you need two weeks' rent in hand: 4,680 FD. You have 4,679 FD." });
     w.ledger.post(w.t, "faucet:starting_grant", reserveAccount(p.id), 1, "test");
     expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: true });
   });
@@ -242,7 +242,7 @@ describe("cashBacked: handing back inside the minimum term", () => {
     const before = balances(w);
     expect(applyAction(w, p.id, { type: "return_lease", truckId: truck.id })).toEqual({
       ok: false,
-      reason: `Handing truck ${truck.id} back before day 28 costs the rest of its term, 2,000 FD, and you hold 1,999 FD. It goes back free from day 28.`,
+      reason: `Handing Truck ${truck.id} back before day 28 costs the rent for the rest of its term, 2,000 FD, and you have 1,999 FD. You can hand it back for free from day 28.`,
     });
     expect(truck.companyId).toBe(p.id);
     expect(balances(w)).toEqual(before);
@@ -348,7 +348,7 @@ describe("three longer runs, each in a fresh world", () => {
     const sum = companiesFd(w);
     const before = balances(w);
     const writeoff = flow(w, "faucet:bankruptcy_writeoff");
-    expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: false, reason: "Taking this lease needs two weeks' rent in hand: 20,000 FD. You hold 4,680 FD." });
+    expect(applyAction(w, p.id, { type: "take_lease", offerId })).toEqual({ ok: false, reason: "To take this lease, you need two weeks' rent in hand: 20,000 FD. You have 4,680 FD." });
     expect(balances(w)).toEqual(before);
     expect(companiesFd(w)).toBe(sum);
     expect(flow(w, "faucet:bankruptcy_writeoff")).toBe(writeoff);
@@ -389,7 +389,7 @@ describe("three longer runs, each in a fresh world", () => {
     // The take, then a hand-back refused: it holds two weeks' rent, not the rest of the term.
     expect(applyAction(w, lessee.id, { type: "take_lease", offerId })).toEqual({ ok: true });
     const back = applyAction(w, lessee.id, { type: "return_lease", truckId: truck.id });
-    expect(back).toEqual({ ok: false, reason: `Handing truck ${truck.id} back before day 364 costs the rest of its term, ${fmtInt(52 * rent)} FD, and you hold ${fmtInt(2 * rent)} FD. It goes back free from day 364.` });
+    expect(back).toEqual({ ok: false, reason: `Handing Truck ${truck.id} back before day 364 costs the rent for the rest of its term, ${fmtInt(52 * rent)} FD, and you have ${fmtInt(2 * rent)} FD. You can hand it back for free from day 364.` });
 
     // It spends its cash to nothing on a listing from a third company.
     expect(applyAction(w, third.id, { type: "list_asset_sale", kind: "business", refId: shop.id, askFd: ask })).toEqual({ ok: true });
@@ -497,7 +497,7 @@ describe("leasedInNotOwned: a tractor leased in is not owned", () => {
 
   it("an NPC extra lease needs an owned truck first (capacity.ts leaseTruck), in its present words", () => {
     const r = both(({ w, p }) => leaseTruck(w, p, "van"));
-    expect(r.on).toBe("extra leases need an owned truck first");
+    expect(r.on).toBe("you need to own a truck before leasing more");
     expect(r.off).toBeNull();
   });
 
@@ -509,7 +509,7 @@ describe("leasedInNotOwned: a tractor leased in is not owned", () => {
       return applyAction(w, p.id, { type: "buy_asset", tier: "workhorse", trailer: "van", replaceNpcLease: false, tractorOnly: true });
     });
     expect(r.on).toEqual({ ok: true });
-    expect(r.off).toEqual({ ok: false, reason: "PoC supply exhausted" });
+    expect(r.off).toEqual({ ok: false, reason: "none of those are left" });
   });
 
   it("the spare-trailer count without a yard (actions.ts buy_trailer), in its present words", () => {
@@ -518,7 +518,7 @@ describe("leasedInNotOwned: a tractor leased in is not owned", () => {
       setCash(w, p, 1_000_000);
       return applyAction(w, p.id, { type: "buy_trailer", trailer: "van" });
     });
-    expect(r.on).toEqual({ ok: false, reason: "a spare trailer needs a yard" });
+    expect(r.on).toEqual({ ok: false, reason: "you need a yard for a spare trailer" });
     expect(r.off).toEqual({ ok: true });
   });
 

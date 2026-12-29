@@ -754,7 +754,7 @@ function capNotice(w: World, b: Company, why: string): void {
   const today = dayOf(w.t, w.cfg);
   if (log.capNoticeDay[b.id] === today) return;
   log.capNoticeDay[b.id] = today;
-  w.listener?.({ kind: "notice", companyId: b.id, topic: "board", text: `A shipper's tender passed you by: ${why}. Post more bond to take more freight.`, tone: "bad" });
+  w.listener?.({ kind: "notice", companyId: b.id, topic: "board", text: `You missed out on a shipper's load: ${why}. Post a bigger bond to take more freight.`, tone: "bad" });
 }
 
 /**

@@ -282,7 +282,7 @@ function deliverTrailer(w: World, c: Company, o: TruckOrder): void {
     unhook(w, truck);
     hook(w, truck, tr);
   }
-  notice(w, c.id, "fleet", `A new ${o.trailer === "van" ? "dry van" : o.trailer} trailer arrived${truck ? ` and went behind truck ${truck.id}` : " and waits in the yard"}.`, "good");
+  notice(w, c.id, "fleet", `A new ${o.trailer === "van" ? "dry van" : o.trailer} trailer arrived${truck ? ` and is hooked to Truck ${truck.id}` : " and is waiting in the yard"}.`, "good");
 }
 
 /** Assets: hands back every rental and NPC trailer a company holds (its trucks gone or returned). */

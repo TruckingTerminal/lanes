@@ -429,7 +429,7 @@ describe("a closed company and its brokerage", () => {
         continue;
       }
       expect([c.authority.status, c.authority.barredUntil, feeCeased(w, c)]).toEqual(["revoked", 120, false]);
-      expect(applyAction(w, c.id, { type: "refile_authority" })).toEqual({ ok: false, reason: "barred until day 120" });
+      expect(applyAction(w, c.id, { type: "refile_authority" })).toEqual({ ok: false, reason: "you can't file again before day 120" });
       w.t = 120 * DAY + 60;
       expect(applyAction(w, c.id, { type: "refile_authority" })).toEqual({ ok: true }); // the usual refile restarts it
       endDay(w, 120);
@@ -610,7 +610,7 @@ describe("the page's further reads", () => {
     expect(feePrepayRoom(w, c)).toEqual({ usd: 60, weeks: 12 });
     expect(pay(w, c, { prepayWeeks: 5 })).toEqual({ ok: true });
     expect(feePrepayRoom(w, c)).toEqual({ usd: 35, weeks: 7 });
-    expect(pay(w, c, { prepayWeeks: 8 })).toEqual({ ok: false, reason: "at most 12 weeks ahead" });
+    expect(pay(w, c, { prepayWeeks: 8 })).toEqual({ ok: false, reason: "pay at most 12 weeks ahead" });
     expect(pay(w, c, { prepayWeeks: 7 })).toEqual({ ok: true });
     expect(feePrepayRoom(w, c)).toEqual({ usd: 0, weeks: 0 });
   });
@@ -833,7 +833,7 @@ describe("paying", () => {
     const { c } = carrier(w, "Larch");
     endDay(w, 0);
     expect(pay(w, c, { file: true })).toEqual({ ok: true }); // filed: more than three trucks
-    expect(pay(w, c, { prepayWeeks: 13 })).toEqual({ ok: false, reason: "at most 12 weeks ahead" });
+    expect(pay(w, c, { prepayWeeks: 13 })).toEqual({ ok: false, reason: "pay at most 12 weeks ahead" });
     const before = cash(w, c);
     expect(pay(w, c, { prepayWeeks: 4 })).toEqual({ ok: true });
     expect(before - cash(w, c)).toBeCloseTo(feeFdFor(w, 19), 2);
@@ -848,7 +848,7 @@ describe("paying", () => {
     endDays(w, 84, 111);
     expect([feeDueUsd(w, c), feeRecord(w, c)!.credit]).toEqual([4, 0]);
     expect(feeOwed(w, c)).toMatchObject({ dueUsd: 4, weekUsd: 5, trucksOver: 2, trucksUsd: 1, creditUsedUsd: 2 });
-    expect(pay(w, c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: "pay the fee that is due first" });
+    expect(pay(w, c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: "pay what's due before you pay ahead" });
     expect(feeRecord(w, c)!.weeksPaid).toBe(3);
   });
 });
@@ -1018,7 +1018,7 @@ describe("the fees switched on over a world that has run", () => {
     const w = world(ON);
     const { c } = carrier(w, "Tupelo");
     endDays(w, 0, 27);
-    expect(pay(w, c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: "pay the fee that is due first" });
+    expect(pay(w, c, { prepayWeeks: 1 })).toEqual({ ok: false, reason: "pay what's due before you pay ahead" });
     const back = decodeWorld(encodeWorld(w), { cfg: ON, net: w.net, feeds: w.feeds }).w;
     expect(back.fees).toEqual(w.fees);
   });
@@ -1274,7 +1274,7 @@ describe("the stop and what earns", () => {
     // An offer standing while it is stopped (set up through the engine's own helper) isn't taken either.
     expect(offerLease(w, c, spare, rent, 1)).toBe(null);
     const again = w.leaseOffers.at(-1)!;
-    expect(applyAction(w, lessee.id, { type: "take_lease", offerId: again.id })).toEqual({ ok: false, reason: "the lessor isn't leasing now" });
+    expect(applyAction(w, lessee.id, { type: "take_lease", offerId: again.id })).toEqual({ ok: false, reason: "the owner isn't leasing it out now" });
     expect(pay(w, c)).toEqual({ ok: true });
     expect(applyAction(w, lessee.id, { type: "take_lease", offerId: again.id })).toEqual({ ok: true });
   });
@@ -2173,7 +2173,7 @@ describe("the weekly contract round and a carrier stopped for a fee", () => {
       const later = w.contracts.filter((k) => k.carrierId === c.id && k.id > ending.id);
       if (stopped) {
         expect([offered.status, ending.status, later]).toEqual(["offered", "ended", []]);
-        expect(notes).toContain(`Your ${w.net.hubs[lane.origin]!.id}→${w.net.hubs[lane.dest]!.id} van contract ended; the shipper offers no new term while a fee is due.`);
+        expect(notes).toContain(`Your ${w.net.hubs[lane.origin]!.id}→${w.net.hubs[lane.dest]!.id} van contract ended. The shipper won't offer a new term while a fee is due.`);
       } else {
         expect([offered.status, ending.status]).toEqual(["active", "ended"]);
         expect(later.some((k) => k.laneId === ending.laneId && k.loadsPerWeek === ending.loadsPerWeek)).toBe(true); // the new term
@@ -2341,7 +2341,7 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
     expect(applyAction(w, b.id, { type: "stake_fd", fd: w.cfg.token.staking.roles.broker })).toEqual({ ok: true }); // its bond
     const send = (fd: number) => applyAction(w, b.id, { type: "transfer_capital", fd });
     const reads = () => [b.weeksInDebt, feeCeased(w, b), capitalHeld(w, b), feeMoneyFrom(w, c)!.brokerageFd];
-    const overdue = "the company has paper overdue";
+    const overdue = "the company was past the debt limit at its last weekly check";
     run(w, 27);
     setCash(w, b, -w.cfg.insolvency.debtLimitFd - 1_000);
     run(w, 28); // the weekly check counts it, then its carrier's bill stops both
@@ -2361,10 +2361,10 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
     expect(cash(w, c) - had).toBeCloseTo(4_000, 6);
     // Under its stake, or being wound up, it may not.
     b.tierGraceDay = 40;
-    expect(send(100)).toEqual({ ok: false, reason: "the company is under its stake" });
+    expect(send(100)).toEqual({ ok: false, reason: "the company is below its minimum stake" });
     b.tierGraceDay = null;
     startLiquidation(w, b);
-    expect(send(100)).toEqual({ ok: false, reason: "the company is being wound up" });
+    expect(send(100)).toEqual({ ok: false, reason: "the company is being liquidated" });
   });
 
   it("closed for fees, its count and its brokerage's stay where they were until the comeback, which starts both at 0", () => {
@@ -2488,7 +2488,7 @@ describe("a company stopped for a fee and in debt past the insolvency limit", ()
 
 describe("a company being wound up, not for unpaid fees: its owner pays its fees from the brokerage's FD and the wallet's dollars", () => {
   const EITHER = applyLevers(ON, { "token.fees.payIn": "either" });
-  const AHEAD_NONE = "while it is wound up a company's weeks ahead are paid in FD by its brokerage, and it has none";
+  const AHEAD_NONE = "during its liquidation, a company's weeks ahead are paid in FD by its brokerage, and it has none";
   const run = (w: World, toDay: number) => {
     while (w.t < toDay * DAY) stepHour(w);
   };
@@ -2590,9 +2590,9 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
 
   it("a brokerage that may not send its carrier money pays none of it: the wallet pays all, or the order is refused in its words", () => {
     const holds: [(w: World, b: Company) => void, string][] = [
-      [(_w, b) => (b.weeksInDebt = 1), "it has paper overdue"],
-      [(_w, b) => (b.tierGraceDay = 60), "it is under its stake"],
-      [(w, b) => startLiquidation(w, b), "it is being wound up"],
+      [(_w, b) => (b.weeksInDebt = 1), "it was past the debt limit at its last weekly check"],
+      [(_w, b) => (b.tierGraceDay = 60), "it is below its minimum stake"],
+      [(w, b) => startLiquidation(w, b), "it is being liquidated"],
     ];
     for (const [hold, why] of holds) {
       const set = (wallet: number) => {
@@ -2639,7 +2639,7 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
 
   it("weeks ahead are paid whole from the brokerage's FD or whole in dollars, once nothing is due; the credit covers the bills after the restart", () => {
     const x = woundUp({ cfg: EITHER, fd: 20_000, wallet: 50, held: 3_000 });
-    expect(pay(x.w, x.c, { prepayWeeks: 2 })).toEqual({ ok: false, reason: "pay the fee that is due first" });
+    expect(pay(x.w, x.c, { prepayWeeks: 2 })).toEqual({ ok: false, reason: "pay what's due before you pay ahead" });
     expect(pay(x.w, x.c)).toEqual({ ok: true });
     expect(feePrepayRoom(x.w, x.c)!.weeks).toBe(K.prepay.maxWeeks);
     x.seen.length = 0;
@@ -2668,7 +2668,7 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
   it("a filing, and an order that buys Pro too, wait for the restart; a bill in the same wind-up is still paid", () => {
     const x = woundUp({ cfg: applyLevers(ON, { "token.pro.enabled": true }), fd: 20_000, wallet: 50, held: 9_000 });
     const was = x.reads();
-    const wait = { ok: false, reason: "the company is being wound up: an order that files its authority or buys Pro waits for its restart" };
+    const wait = { ok: false, reason: "the company is being liquidated: filing its authority or buying Pro has to wait for its restart" };
     expect(pay(x.w, x.c, { file: true })).toEqual(wait);
     for (const extra of [{}, { file: true }, { prepayWeeks: 1 }]) expect(applyAction(x.w, x.c.id, { type: "pay_fee", in: "fd", pro: true, ...extra })).toEqual(wait);
     expect([x.reads(), feeDueUsd(x.w, x.c), x.seen]).toEqual([was, 5, []]);
@@ -2676,8 +2676,8 @@ describe("a company being wound up, not for unpaid fees: its owner pays its fees
   });
 
   it("Pro alone, with nothing due, is refused in a wind-up as with a fee, and a filing in the same words: it waits for the restart, or there is none; the carrier's cash and Pro's weeks stay", () => {
-    const waits = "the company is being wound up: an order that files its authority or buys Pro waits for its restart";
-    const never = "the company is barred for good: it files no authority and buys no Pro";
+    const waits = "the company is being liquidated: filing its authority or buying Pro has to wait for its restart";
+    const never = "the company is barred for good: it can't file its authority or buy Pro";
     for (const [why, reason] of [["debts", waits], ["bar", waits], ["good", never]] as const) {
       const { w, c, reads } = woundUp({ cfg: applyLevers(ON, { "token.pro.enabled": true }), why, fd: 20_000, wallet: 50, held: 9_000, credit: 1 });
       const pro = { paidThrough: 56 * DAY, kind: "paid" as const, asleep: [] };

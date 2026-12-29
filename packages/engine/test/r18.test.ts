@@ -104,7 +104,7 @@ describe("R18: a Conditional or Unsatisfactory rating closes contract offers", (
     const on: EconomyConfig = { ...cfg, contracts: { ...cfg.contracts, closedToBadRating: true } };
     const { w, co } = cheat(on);
     co.safety.rating = "conditional";
-    expect(acceptOffer(w, co, offered(w, co.id))).toBe("shippers don't sign contracts with a conditional safety rating");
+    expect(acceptOffer(w, co, offered(w, co.id))).toBe("shippers won't sign a carrier with a conditional safety rating");
     co.safety.rating = "satisfactory";
     expect(acceptOffer(w, co, offered(w, co.id))).toBeNull();
   });

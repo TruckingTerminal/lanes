@@ -59,7 +59,7 @@ describe("QA's 0.25.3 replay: the seat a driver can reach", () => {
     const notes: string[] = [];
     w.listener = (e) => void (e.kind === "notice" && e.companyId === c.id && notes.push(e.text));
     dailyDrivers(w);
-    const bus = notes.find((x) => x.startsWith("No truck for "))!;
+    const bus = notes.find((x) => x.startsWith("There's no truck for "))!;
     expect(bus).toContain(` at ${w.net.places[pA]!.name}, so`);
     expect(bus).not.toContain(` at ${w.net.hubs[a.hub]!.name}, so`);
   });

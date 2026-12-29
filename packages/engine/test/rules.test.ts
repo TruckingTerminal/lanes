@@ -251,13 +251,13 @@ describe("one reach for a bid and Book now (board.bidReachFromTown)", () => {
   it("off: the bid measures market to market and is refused where Book now's reach takes the load", () => {
     const { w, c, t, load } = edge(OFF_REACH);
     const r = applyAction(w, c.id, { type: "place_bid", truckId: t.id, loadId: load.id, rate: load.ceiling * 0.9 });
-    expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/miles empty to the pickup/) });
+    expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/it's more than \d+ empty miles to the pickup/) });
   }, 60_000);
 
   it("on: the bid measures as Book now does, from the truck's own town", () => {
     const { w, c, t, load } = edge(ON);
     const r = applyAction(w, c.id, { type: "place_bid", truckId: t.id, loadId: load.id, rate: load.ceiling * 0.9 });
-    expect(r.ok ? "" : (r as { reason: string }).reason).not.toMatch(/miles empty to the pickup/);
+    expect(r.ok ? "" : (r as { reason: string }).reason).not.toMatch(/it's more than \d+ empty miles to the pickup/);
   }, 60_000);
 });
 

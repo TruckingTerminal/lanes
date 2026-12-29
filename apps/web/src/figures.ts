@@ -408,7 +408,7 @@ const RUN_STATUSES: ReadonlySet<Truck["status"]> = new Set(["toPickup", "loading
 
 /** A listing's block in the writer's words where the engine's is the lease on a run; any other block as the engine says it. */
 export function listingWhy(w: World, c: Company, block: string | null): string | null {
-  if (block !== "NPC-leased truck is on a trip") return block;
+  if (block !== "your leased truck has to be idle first") return block;
   const run = leaseOnRun(w, c);
   return run ? PENDING.listingWhenIdle(run.no, run.to) : block;
 }

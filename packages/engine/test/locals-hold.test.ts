@@ -50,7 +50,7 @@ function standAt(t: Truck, l: Load): void {
   t.remainingMi = 0;
 }
 const bid = (w: World, c: Company, t: Truck, l: Load) => applyAction(w, c.id, { type: "place_bid", truckId: t.id, loadId: l.id, rate: l.ceiling });
-const FIRST_CALL = { ok: false, reason: "the shipper is giving local carriers first call this round" };
+const FIRST_CALL = { ok: false, reason: "the shipper is letting local carriers go first this round" };
 
 describe("the hand bidder's round (leverage.localHoldHandBids)", () => {
   it("leaves the ten-day world identical with the key false and absent, and on, since no bot files a bid", () => {

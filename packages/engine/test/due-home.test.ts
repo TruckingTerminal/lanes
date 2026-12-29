@@ -83,7 +83,7 @@ describe("the dispatcher and a due driver (labor.dueHomePlan)", () => {
     const on = run(ON);
     expect(on.d.homeUntilDay).toBeNull();
     expect(on.t.loadId).toBe(on.b.id);
-    expect(on.notes.some((x) => /due for days off, but .+ is booked for \w+day\. It goes first/.test(x))).toBe(true);
+    expect(on.notes.some((x) => /due for days off, but .+ is booked for \w+day\. That load goes first/.test(x))).toBe(true);
     const off = run(OFF);
     expect(off.t.loadId).toBe(off.b.id);
     expect(off.notes.some((x) => /due for days off, but/.test(x))).toBe(false);

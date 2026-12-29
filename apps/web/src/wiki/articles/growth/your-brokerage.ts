@@ -84,7 +84,7 @@ export default (cfg: EconomyConfig) => {
       p(`Each player can have one carrier and one brokerage. Your carrier can form the brokerage from the Brokerage screen when:`),
       list([
         ...(openDay > 0 ? [`the world has reached day ${num(openDay)};`] : []),
-        `your carrier's authority is active and it isn't being wound up;`,
+        `your carrier's authority is active and it isn't being liquidated (shut down and sold off to pay what it owes);`,
         `it has no overdue bills and isn't below its own stake;`,
         `and it has enough money for the capital below.`,
       ]),

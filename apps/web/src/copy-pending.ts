@@ -2799,12 +2799,12 @@ export const PENDING = withGrammar({
   // (releaseOwed: owedPaid) or lost at a wind-up (settleOwed: owedLost, owedForfeited). `bill`, owedui.ts owedBill's words;
   // `paid` null when nothing was paid at once.
   heldBackYouPaid: (payee: string, bill: string, billFd: string, paid: string | null, held: string) =>
-    `${paid ? `You paid ${payee} ${paid} FD of ${bill} (${billFd} FD). The other ${held} FD is held back for them` : `You couldn't pay ${payee} any of ${bill} (${billFd} FD). It is held back for them`} and goes to them as your cash recovers. If your company is wound up first, they lose that money.`,
+    `${paid ? `You paid ${payee} ${paid} FD of ${bill} (${billFd} FD). The other ${held} FD is held back for them` : `You couldn't pay ${payee} any of ${bill} (${billFd} FD). It is held back for them`} and goes to them as your cash recovers. If your company is liquidated first, they lose that money.`,
   heldBackPaidYou: (payer: string, bill: string, billFd: string, paid: string | null, held: string) =>
-    `${paid ? `${payer} paid you ${paid} FD of ${bill} (${billFd} FD). The other ${held} FD is held back for you` : `${payer} couldn't pay you any of ${bill} (${billFd} FD). It is held back for you`}. You get it as ${payer}'s cash recovers, but you lose it if ${payer} is wound up.`,
+    `${paid ? `${payer} paid you ${paid} FD of ${bill} (${billFd} FD). The other ${held} FD is held back for you` : `${payer} couldn't pay you any of ${bill} (${billFd} FD). It is held back for you`}. You get it as ${payer}'s cash recovers, but you lose it if ${payer} is liquidated.`,
   owedPaid: (payer: string, paid: string, bill: string) => `${payer} paid you ${paid} FD it had held back for ${bill}.`,
-  owedLost: (payer: string, lost: string, retired: boolean) => `${payer} ${retired ? "has left the market" : "was wound up"}: the ${lost} FD it still held back for you is lost.`,
-  owedForfeited: (payer: string, lost: string) => `${payer} still held back ${lost} FD for you. Your company was wound up, so that money is lost.`,
+  owedLost: (payer: string, lost: string, retired: boolean) => `${payer} ${retired ? "has left the market" : "was liquidated"}: the ${lost} FD it still held back for you is lost.`,
+  owedForfeited: (payer: string, lost: string) => `${payer} still held back ${lost} FD for you. Your company was liquidated, so that money is lost.`,
   // The bills' words (owedui.ts owedBill, from the bill's ledger ref).
   owedBillLeaseWeek: (truck: number) => `the week's rent on Truck ${truck}`,
   owedBillLeaseTerm: (truck: number) => `the rest of Truck ${truck}'s lease term`,
@@ -2826,15 +2826,15 @@ export const PENDING = withGrammar({
   // At its restart (solvency.ts restart; restarted): the free lease, the days since the wind-up began, which wind-up this
   // was, and the invoices other companies owed it, not yet due, that went to the factor (`paper` null at none).
   restarted: (days: number, nth: string, paper: string | null) =>
-    `Your company restarts on the free lease after ${days === 1 ? "1 day" : `${days} days`}. This was its ${nth} wind-up.${paper ? ` Other companies owed you ${paper} FD on invoices that weren't due yet. Those went to the factor, so your company gets nothing for them.` : ""}`,
+    `Your company restarts on the free lease after ${days === 1 ? "1 day" : `${days} days`}. This was its ${nth} liquidation.${paper ? ` Other companies owed you ${paper} FD on invoices that weren't due yet. Those went to the factor, so your company gets nothing for them.` : ""}`,
   // Page batch P30, item 2: Money's card of bills held back (owedui.ts heldBackFor; Company.owedTo).
   heldTitle: "Held back",
   heldYouOwe: "You hold back for others",
   heldOwedYou: "Others hold back for you",
   heldRow: (name: string, fd: string, since: string) => `${name} · ${fd} FD · since ${since}`,
   heldTotal: (fd: string) => `${fd} FD total`,
-  heldYouOweNote: "These are bills you couldn't pay in full from your cash and the Reserve. They get paid each week, oldest first, as your cash and the Reserve climb back to zero. If your company is wound up first, the companies you owe lose that money.",
-  heldOwedYouNote: "These are bills other companies couldn't pay you in full. You get each one as that company's cash recovers, but you lose it if the company is wound up.",
+  heldYouOweNote: "These are bills you couldn't pay in full from your cash and the Reserve. They get paid each week, oldest first, as your cash and the Reserve climb back to zero. If your company is liquidated first, the companies you owe lose that money.",
+  heldOwedYouNote: "These are bills other companies couldn't pay you in full. You get each one as that company's cash recovers, but you lose it if the company is liquidated.",
   // Page batch P30, item 3: the debt countdown's explain row for the deposit the wind-up check counts (solvency.ts windUpFd,
   // leaseDepositFd), and the parts' words (reserveui.ts windUpParts).
   explainDepositRow: "The lessor's deposit",
@@ -2952,7 +2952,7 @@ export const PENDING = withGrammar({
   payOffWeekly: "This loan is paid weekly over its term, so you can't pay it off early.",
   payOffDefaulted: "The loan is in default. Restore it first, then pay it off.",
   payOffOnOrder: "The truck hasn't been delivered yet. You can pay off the loan once it has.",
-  payOffWinding: "Your company is being wound up, so no loan can be paid off now.",
+  payOffWinding: "Your company is being liquidated, so no loan can be paid off now.",
   // The buy sheet on a purchase loan.
   loanHoldsTruck: "The lender holds the truck until the loan is paid off, so you can't lease it out or scrap it until then.",
   // Page batch P32, item B: a load accepted as its contract's tender, released or not picked up (contracts.releaseCountsRefused;
@@ -2966,12 +2966,12 @@ export const PENDING = withGrammar({
   deferredThisWeek: (day: string) => `This week's skipped maintenance goes on your safety record at the weekly check on ${day}, because the policy was on deferred this week.`,
   // Page batch P32, item D: capital called back at a restart (insolvency.capitalCallBack; brokerage.ts capitalCallBackOf,
   // callBackCapital). The Move money sheet's and the brokerage's sheet's line, from the reader's figures.
-  callBackLine: (from: string, day: string, fd: string, to: string) => `If ${from} is wound up by ${day}, up to ${fd} FD you moved can be called back from ${to} to pay what ${from} owes.`,
+  callBackLine: (from: string, day: string, fd: string, to: string) => `If ${from} is liquidated by ${day}, up to ${fd} FD you moved can be called back from ${to} to pay what ${from} owes.`,
   // The feed (GameEvent capitalCalledBack): the company wound up, and the other one.
   calledBackWoundUp: (fd: string, other: string, written: string | null) =>
     `At the restart, ${fd} FD you had moved to ${other} was called back to pay your company's debts.${written ? ` The rest, ${written} FD, was written off.` : ""}`,
   calledBackOther: (fd: string, woundUp: string, under: string | null) =>
-    `${fd} FD was called back from this company to pay ${woundUp}'s debts at its restart. That was capital you moved here from ${woundUp} before it was wound up.${under ? ` This company is now ${under} FD under zero.` : ""}`,
+    `${fd} FD was called back from this company to pay ${woundUp}'s debts at its restart. That was capital you moved here from ${woundUp} before it was liquidated.${under ? ` This company is now ${under} FD under zero.` : ""}`,
   // The month's report, under "Moved between your companies".
   monthCalledIn: (fd: string, other: string) => `Includes ${fd} FD called back from ${other} to pay this company's debts at its restart.`,
   monthCalledOut: (fd: string, woundUp: string) => `Includes ${fd} FD called back to pay ${woundUp}'s debts at its restart.`,

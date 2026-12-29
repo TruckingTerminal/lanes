@@ -275,7 +275,7 @@ describe("the Guide on the token's launch", () => {
       expect(k.enabled).toBe(true);
       const x = beta(cfg);
       x.c.usd.wallet = k.capUsd * 2;
-      expect(bidAuction(x.w, x.c, k.capUsd + 1)).toContain("a person in the auction");
+      expect(bidAuction(x.w, x.c, k.capUsd + 1)).toContain("the auction's limit is $");
       expect(bidAuction(x.w, x.c, k.capUsd)).toBe(null);
       const seed = cfg.token.launch.seedUsd + x.w.token.treasury.seedEscrowUsd;
       launchToken(x.w);
@@ -305,7 +305,7 @@ describe("the Guide on the token's launch", () => {
       expect(share((x) => (x.c.liquidatingSince = dayOf(x.w.t, x.w.cfg)))).toBe(0);
       // Suspended is neither: it has its share.
       expect(share((x) => (x.c.authority.status = "suspended"))).toBeGreaterThan(1_000);
-      expect(guide(cfg, "token")).toContain("A company that's being wound up or has its authority revoked on launch day doesn't get any.");
+      expect(guide(cfg, "token")).toContain("A company that's being liquidated or has its authority revoked on launch day doesn't get any.");
     }, 120_000);
   }
 });

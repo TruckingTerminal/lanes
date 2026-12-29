@@ -224,7 +224,7 @@ const barredForGood = (c: Company): boolean => c.authority.status === "revoked" 
  */
 export function windUpHolds(w: World, c: Company): string | null {
   if (c.liquidatingSince === null || feeRecord(w, c)?.closed === true) return null;
-  return barredForGood(c) ? "the company is barred for good: it files no authority and buys no Pro" : "the company is being wound up: an order that files its authority or buys Pro waits for its restart";
+  return barredForGood(c) ? "the company is barred for good: it can't file its authority or buy Pro" : "the company is being liquidated: filing its authority or buying Pro has to wait for its restart";
 }
 
 /** The person's carrier whose fees a company goes by: itself, or a person's brokerage's carrier. */
@@ -930,7 +930,7 @@ export function feeWindUpFunds(w: World, c: Company): FeeWindUpFunds | null {
  * take no dollars.
  */
 function windUpShort(u: FeeWindUpFunds, ahead: boolean): string {
-  if (u.brokerageId === null) return ahead ? "while it is wound up a company's weeks ahead are paid in FD by its brokerage, and it has none" : "not enough dollars";
+  if (u.brokerageId === null) return ahead ? "during its liquidation, a company's weeks ahead are paid in FD by its brokerage, and it has none" : "not enough dollars";
   if (u.held !== null) {
     const why = u.held.replace(/^the (company|brokerage)/, "it");
     return ahead ? `its brokerage can't pay now: ${why}` : `not enough dollars, and its brokerage can't pay now: ${why}`;
@@ -961,7 +961,7 @@ function splitFee(w: World, c: Company, due: number, pay: "usd" | "fd", reserveF
   const fromId = u?.brokerageId ?? c.id;
   if (pay === "usd") return { fd: 0, fromId, inFd: 0, usd: due, price, refusal: due > c.usd.wallet + 1e-9 ? "not enough dollars" : null };
   const fd = feeFdFor(w, due);
-  if (!Number.isFinite(fd)) return { fd, fromId, inFd: 0, usd: 0, price, refusal: "FD has no dollar price now" };
+  if (!Number.isFinite(fd)) return { fd, fromId, inFd: 0, usd: 0, price, refusal: "FD has no dollar price right now" };
   const bal = u ? u.fd : w.ledger.balance(companyAccount(c.id));
   if (bal >= fd + reserveFd - 1e-9) return { fd, fromId, inFd: fd, usd: 0, price, refusal: null };
   const inFd = Math.max(0, centsDown(bal - reserveFd));
@@ -1054,7 +1054,7 @@ function payInRefusal(w: World, pay: "usd" | "fd"): string | null {
  * Why pay_fee refuses a company that isn't a payer now (feePayer), nor being wound up with a fee account (inWindUp),
  * nor closed for fees.
  */
-const paysNoFee = (c: Company): string => (c.liquidatingSince !== null && c.role === "carrier" && c.human === true ? "the company is being wound up: its fees are paid after its restart" : "this company pays no fees");
+const paysNoFee = (c: Company): string => (c.liquidatingSince !== null && c.role === "carrier" && c.human === true ? "the company is being liquidated: its fees are paid after its restart" : "this company pays no fees");
 
 /** `usd` dollars of fees as pay_fee would take them today (splitFee, the wallet's dollars for what FD doesn't cover), refused for `why`, the way to pay or the wallet, in that order. */
 function payToday(w: World, c: Company, usd: number, pay: "usd" | "fd", why: string | null): FeeComebackPay {
@@ -1097,10 +1097,10 @@ function prepayFee(w: World, c: Company, pay: "usd" | "fd", closed: boolean, n: 
   if (barredForGood(c)) return "no bill falls due for a company barred for good: there are no weeks to pay ahead";
   if (!Number.isInteger(n) || n < 1) return "pay ahead in whole weeks";
   const r = account(w, c);
-  if (r.dueUsd > 0.005) return "pay the fee that is due first";
+  if (r.dueUsd > 0.005) return "pay what's due before you pay ahead";
   const bill = weekBill(w, c);
   const face = cents(bill * n);
-  if (r.credit + face > k.prepay.maxWeeks * bill + 0.005) return `at most ${k.prepay.maxWeeks} weeks ahead`;
+  if (r.credit + face > k.prepay.maxWeeks * bill + 0.005) return `pay at most ${k.prepay.maxWeeks} weeks ahead`;
   const cost = cents(face * (1 - prepayDiscount(w, n)));
   const err = cost > 0.005 ? chargeFee(w, c, r, cost, pay, reserveFd, false, { ahead: true, weeks: n }) : null;
   if (err) return err;
@@ -1489,7 +1489,7 @@ function liquidateForFees(w: World, c: Company, r: FeeAccount, day: number, week
   if (!b) return;
   r.bro = b.id;
   if (landed?.[b.id]) r.broHeld = { fd: landed[b.id]!, until: null };
-  r.broBar = barForFees(b, day, `Licence revoked: its carrier's weekly fee went unpaid ${weeks} weeks in a row.`);
+  r.broBar = barForFees(b, day, `License revoked: its carrier's weekly fee went unpaid ${weeks} weeks in a row.`);
   if (b.liquidatingSince === null) startLiquidation(w, b);
 }
 

@@ -233,7 +233,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       say: [
         // Page batch P13, item 7: what Money shows ("This week's costs" and "Cash, last 6 days"), in place of "lists twenty days of it".
         `Here's the page of the clipboard nobody enjoys. It has fuel, maintenance, insurance, tolls, the fuel tax, the sales tax on anything you buy, idling at night, and fines when a driver gets creative. The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.`,
-        `The books close every week. If you're more than ${n(cfg.insolvency.debtLimitFd)} FD in the hole for ${cfg.insolvency.weeksInDebt} weekly checks in a row, the company is wound up. The trucks get sold, the staff leaves, and you start over on a lease. So keep a cushion. A cushion is cheaper than starting over, and a lot cheaper than my sympathy, which is rationed.`,
+        `The books close every week. If you're more than ${n(cfg.insolvency.debtLimitFd)} FD in the hole for ${cfg.insolvency.weeksInDebt} weekly checks in a row, the company is liquidated. The trucks get sold, the staff leaves, and you start over on a lease. So keep a cushion. A cushion is cheaper than starting over, and a lot cheaper than my sympathy, which is rationed.`,
       ],
       do: "On Money, compare your revenue to your costs.",
       // The director's ruling on the player round of 2026-11-24 (item 8): before the first month closes there's nothing on

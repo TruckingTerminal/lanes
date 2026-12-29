@@ -168,5 +168,5 @@ export function stealCargo(w: World, truck: Truck, c: Company, load: Load, waive
   truck.breakdownMin += k.reportHours * 60;
   noteStop(w, truck, "police", townNear); // dispatcher.limits.record: the stop's cause (a person's company the switch binds)
   w.metrics.onCargoTheft(load.cargoValue);
-  w.listener?.({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id}: the load was stolen overnight. ${waiveDeductible ? "The lessor's policy carries the deductible" : `You pay the ${Math.round(deductible)} FD cargo deductible`} and you won't be paid for it; the truck goes on empty after the police report.`, tone: "bad", truckId: truck.id });
+  w.listener?.({ kind: "notice", companyId: c.id, topic: "safety", text: `Truck ${truck.id}: the load was stolen overnight. ${waiveDeductible ? "The lessor's policy covers the deductible" : `You pay the ${Math.round(deductible)} FD cargo deductible`} and you won't be paid for the load; the truck goes on empty after the police report.`, tone: "bad", truckId: truck.id });
 }

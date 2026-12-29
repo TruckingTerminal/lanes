@@ -26,7 +26,7 @@ export const RESERVE = {
   settling: (fd: string, day: string) => `Settling ${fd} FD · in cash ${day}`,
   // The foot, every time; the director's §15 line with the winding-up check counting the Reserve; the launch line before launch.
   foot: "Bills are paid from cash only. A withdrawal reaches cash the next day.",
-  footCounts: "If you run short on cash, the Reserve still counts. The winding-up check adds cash and the Reserve together.",
+  footCounts: "If you run short on cash, the Reserve still counts. The liquidation check adds cash and the Reserve together.",
   footLaunch: "When FD launches, it all goes back into cash, so it can't protect anything from the launch's reset.",
   // The cash card's line.
   cashLine: (fd: string) => `+ ${fd} FD in the Reserve`,
@@ -45,7 +45,7 @@ export const RESERVE = {
   warnOver: (over: string) => `${over} FD of this would be over the shelter, so it gets charged just like cash.`,
   noCash: "You have no cash to put in.",
   revoked: "Your authority is revoked, so the Reserve won't take deposits.",
-  windingUp: "The company is being wound up, so the Reserve won't take deposits.",
+  windingUp: "The company is being liquidated, so the Reserve won't take deposits.",
   // Withdraw.
   withdrawTitle: "Take FD out of the Reserve",
   chipAll: (fd: string) => `All · ${fd}`,
@@ -74,9 +74,9 @@ export const RESERVE = {
     const all = count === 3 ? "the three together" : "the two together";
     if (under === null) return `${parts} together are back within ${line}. ${n} of ${of} weekly checks found them past it. If they stay within it, the next check, ${next}, clears the count.`;
     const head = `${parts} together are ${under} FD past ${line}.`;
-    if (n === 0) return `${head} No weekly check has counted it yet. The first is ${next}, and ${of === 4 ? "four" : of} in a row past the limit would wind the company up on ${day}.`;
-    if (n >= of - 1) return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it. Unless ${all} are back within the limit by the next check, ${next}, that check winds the company up.`;
-    return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it, and the next one is ${next}. Unless ${all} get back within the limit, the company is wound up on ${day}.`;
+    if (n === 0) return `${head} No weekly check has counted it yet. The first is ${next}, and ${of === 4 ? "four" : of} in a row past the limit would put the company into liquidation on ${day}.`;
+    if (n >= of - 1) return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it. Unless ${all} are back within the limit by the next check, ${next}, that check puts the company into liquidation.`;
+    return `${head} ${n} of ${of} weekly checks ${n === 1 ? "has" : "have"} counted it, and the next one is ${next}. Unless ${all} get back within the limit, the company is liquidated on ${day}.`;
   },
   // Its move, on the Needs you card (What now?'s badge row gives it as a button): moving FD between cash and the Reserve
   // changes nothing, since the check counts both.

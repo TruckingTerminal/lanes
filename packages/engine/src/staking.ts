@@ -128,17 +128,17 @@ export function brokerLicensed(w: World, c: Company): boolean {
 }
 
 export function stakeFd(w: World, c: Company, fd: number, months?: number, roll = false): string | null {
-  if (!w.cfg.token.staking.enabled) return "staking isn't on";
+  if (!w.cfg.token.staking.enabled) return "staking isn't available";
   if (!(fd > 0)) return "bad amount";
   if (c.liquidatingSince !== null) return "in liquidation";
   const acct = companyAccount(c.id);
   const term = months !== undefined ? w.cfg.token.staking.lockDiscounts.terms.find((t) => t[0] === months) : undefined;
   if (months !== undefined) {
-    if (!locksOn(w)) return "stakes aren't locked for a term";
+    if (!locksOn(w)) return "stakes can't be locked for a term";
     if (!term) return `a lock runs ${w.cfg.token.staking.lockDiscounts.terms.map((t) => t[0]).join(", ")} game months`;
-    if (fd < w.cfg.token.staking.lockDiscounts.minLockFd) return `a lock is at least ${w.cfg.token.staking.lockDiscounts.minLockFd} FD`;
+    if (fd < w.cfg.token.staking.lockDiscounts.minLockFd) return `you have to lock at least ${w.cfg.token.staking.lockDiscounts.minLockFd} FD`;
   }
-  if (w.ledger.balance(acct) < fd - 0.01) return "insufficient FD";
+  if (w.ledger.balance(acct) < fd - 0.01) return "not enough FD";
   fd = Math.round(Math.min(fd, w.ledger.balance(acct)) * 100) / 100; // in cents, as the ledger holds it, so the stake and its account agree
   w.ledger.post(w.t, acct, stakeAccount(c.id), fd, `stake:${c.id}`);
   c.stakedFd += fd;
@@ -187,16 +187,16 @@ function matureLocks(w: World, c: Company): void {
 /** Into the exit queue, or out at once for the haircut (burned). */
 export function unstakeFd(w: World, c: Company, fd: number, instant: boolean, breakLocks = false): string | null {
   const k = w.cfg.token.staking;
-  if (!k.enabled) return "staking isn't on";
-  if (!(fd > 0) || fd > c.stakedFd + 0.01) return "not that much staked";
+  if (!k.enabled) return "staking isn't available";
+  if (!(fd > 0) || fd > c.stakedFd + 0.01) return "you haven't staked that much";
   // The AP cap (token.payment.factoring.contract): a broker's bond can't fall below what it owes carriers.
-  if (bondHeld(w, c) && c.stakedFd - Math.min(fd, c.stakedFd) < brokerApFd(w, c.id) - 0.005) return "your bond backs what you owe carriers: pay it down first";
+  if (bondHeld(w, c) && c.stakedFd - Math.min(fd, c.stakedFd) < brokerApFd(w, c.id) - 0.005) return "your bond backs what you owe carriers: pay them first";
   // Locks: FD under a running lock leaves only by breaking it (the slash burned), the soonest to end first.
   if (locksOn(w)) {
     const free = c.stakedFd - lockedStakeFd(w, c);
     if (fd > free + 0.01) {
       const running = activeLocks(w, c).sort((a, b) => a.endDay - b.endDay || a.id - b.id);
-      if (!breakLocks) return `that FD is locked until day ${running[0]?.endDay}: leaving early burns ${Math.round(running.reduce((s, l) => s + lockSlash(w, l), 0))} FD`;
+      if (!breakLocks) return `locked FD can't leave before day ${running[0]?.endDay}: leaving early costs ${Math.round(running.reduce((s, l) => s + lockSlash(w, l), 0))} FD`;
       // Break locks, soonest to end first, until the FD asked for is free (each slash shrinks what a lock frees).
       for (const l of running) {
         if (c.stakedFd - lockedStakeFd(w, c) >= fd - 0.01) break;
@@ -305,11 +305,11 @@ export function dailyStaking(w: World): void {
       const m = w.cfg.labor.managers.ops;
       const text =
         over > 0 && running > ops
-          ? `Past ${m.requiredAbove} trucks you need an operations manager, one for every ${m.span}: hire within ${k.graceDays} days or the extra trucks park.`
+          ? `Past ${m.requiredAbove} trucks, you need an operations manager, one for every ${m.span}. Hire within ${k.graceDays} days, or the extra trucks park.`
           : over > 0
-            ? `Your stake covers ${truckCap(w, c, false)} trucks and you run ${running}: stake more within ${k.graceDays} days or the extra trucks park.`
+            ? `Your truck limit is ${truckCap(w, c, false)}, and you run ${running}. Raise it within ${k.graceDays} days, or the extra trucks park.`
             : // A brokerage under its licence stake takes no new loads at once (freight.ts, brokerage.ts); the grace is how soon they resume.
-              `Your broker licence needs a ${Math.round(k.roles.broker).toLocaleString("en-US")} FD stake: no new loads until it's staked. Stake it within ${k.graceDays} days and they start again at once; after that, the day after you stake.`;
+              `Your broker license needs a ${Math.round(k.roles.broker).toLocaleString("en-US")} FD stake, and you get no new loads until it's staked. Stake it within ${k.graceDays} days, and they start again at once. After that, they start the day after you stake.`;
       w.listener?.({ kind: "notice", companyId: c.id, topic: "authority", text, tone: "bad" });
       continue;
     }

@@ -89,14 +89,14 @@ export function offerLease(w: World, c: Company, truck: Truck, weeklyFd: number,
   if (!w.cfg.assets.enabled) return "no player leases";
   if (truck.companyId !== c.id || truck.lease !== "owned" || leasedOut(truck)) return "not a truck you own";
   if (truck.status !== "idle" && truck.status !== "parked") return "the truck must be idle or parked at a hub";
-  if (weeklyFd < k.weeklyFdRange[0] || weeklyFd > k.weeklyFdRange[1]) return `a weekly rent between ${k.weeklyFdRange[0]} and ${k.weeklyFdRange[1]} FD`;
-  if (!Number.isInteger(minWeeks) || minWeeks < 1 || minWeeks > k.maxMinWeeks) return `a minimum term of 1 to ${k.maxMinWeeks} weeks`;
+  if (weeklyFd < k.weeklyFdRange[0] || weeklyFd > k.weeklyFdRange[1]) return `the weekly rent must be between ${k.weeklyFdRange[0]} and ${k.weeklyFdRange[1]} FD`;
+  if (!Number.isInteger(minWeeks) || minWeeks < 1 || minWeeks > k.maxMinWeeks) return `the minimum term must be 1 to ${k.maxMinWeeks} weeks`;
   if (cashBacked(w, c)) {
     const { capFd: cap, valueFd: value } = maxLeaseRent(w, truck);
-    if (weeklyFd > cap + 0.005) return `A weekly rent of at most ${fmtInt(Math.floor(cap + 0.005))} FD for this tractor: ${pct(k.maxWeeklyShareOfValue)} of its ${fmtInt(value)} FD value.`;
+    if (weeklyFd > cap + 0.005) return `The rent for this tractor can be at most ${fmtInt(Math.floor(cap + 0.005))} FD a week: ${pct(k.maxWeeklyShareOfValue)} of its ${fmtInt(value)} FD value.`;
   }
-  if (w.listings.some((l) => l.truckId === truck.id && l.status === "open")) return "it's for sale";
-  if (openLeaseOffers(w).some((o) => o.truckId === truck.id)) return "it's already offered";
+  if (w.listings.some((l) => l.truckId === truck.id && l.status === "open")) return "the truck is for sale";
+  if (openLeaseOffers(w).some((o) => o.truckId === truck.id)) return "it's already up for lease";
   const loanHeld = loanHoldBlock(w, c.id, truck); // equipmentFinance.lenderHoldsTruck
   if (loanHeld) return loanHeld;
   unseatCrew(w, truck);
@@ -124,16 +124,16 @@ export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | nu
     o.status = "withdrawn";
     return loanHeld;
   }
-  if (o.lessorId === lessee.id) return "your own truck";
+  if (o.lessorId === lessee.id) return "that's your own truck";
   // token.fees: a lessor stopped or closed for unpaid fees leases nothing out (its open offers are withdrawn at the stop).
   const lessor = w.companies[o.lessorId - 1];
-  if (lessor && feeCeased(w, lessor)) return "the lessor isn't leasing now";
-  if (lessee.role !== "carrier") return "only carriers run trucks";
+  if (lessor && feeCeased(w, lessor)) return "the owner isn't leasing it out now";
+  if (lessee.role !== "carrier") return "only a carrier can run trucks";
   if (lessee.liquidatingSince !== null) return "in liquidation";
   const fleet = w.trucksByCompany.get(lessee.id)!;
   const feeLimit = feeTruckRefusal(w, lessee); // token.fees: the limit before filing (off: none)
   if (feeLimit) return feeLimit;
-  if (fleet.length + tractorOrdersOf(w, lessee.id).length >= truckCap(w, lessee, false)) return "company truck cap";
+  if (fleet.length + tractorOrdersOf(w, lessee.id).length >= truckCap(w, lessee, false)) return "the company is at its truck limit";
   const truck = w.trucks[o.truckId - 1]!;
   if (truck.companyId !== o.lessorId || truck.status !== "parked") return "that truck isn't available";
   if (cashBacked(w, lessee)) {
@@ -141,7 +141,7 @@ export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | nu
     const k = w.cfg.assets.playerLeases;
     const need = leaseTakeNeedFd(w, o);
     const holds = holdsFd(w, lessee.id);
-    if (holds + 0.005 < need) return `Taking this lease needs ${weeksOfRent(k.takeWeeks)} in hand: ${asked(need)} FD. You hold ${held(holds)} FD.`;
+    if (holds + 0.005 < need) return `To take this lease, you need ${weeksOfRent(k.takeWeeks)} in hand: ${asked(need)} FD. You have ${held(holds)} FD.`;
   }
   const today = dayOf(w.t, w.cfg);
   moveFleet(w, truck, lessee);
@@ -179,7 +179,7 @@ export function endPlayerLease(w: World, truck: Truck, waive = false): string | 
     const holds = cashBacked(w, lessee) ? holdsFd(w, lessee.id) : Infinity;
     if (owed > 0.01 && holds + 0.005 < owed) {
       const day = `day ${truck.leaseMinUntilDay}`;
-      return `Handing truck ${truck.id} back before ${day} costs the rest of its term, ${asked(owed)} FD, and you hold ${held(holds)} FD. It goes back free from ${day}.`;
+      return `Handing Truck ${truck.id} back before ${day} costs the rent for the rest of its term, ${asked(owed)} FD, and you have ${held(holds)} FD. You can hand it back for free from ${day}.`;
     }
     if (owed > 0.01) payCompany(w, lessee, lessor.id, owed, `lease:term:${truck.id}`); // insolvency.paysFromHoldings: what the lessee holds, the rest held back
   }
@@ -198,7 +198,7 @@ export function endPlayerLease(w: World, truck: Truck, waive = false): string | 
   freshPaperwork(truck);
   fitTrailer(w, truck, truck.trailer);
   syncTruck(w, truck);
-  notice(w, lessor.id, "fleet", `Truck ${truck.id} came back off lease.`, "info", truck.id);
+  notice(w, lessor.id, "fleet", `Truck ${truck.id} came back from its lease.`, "info", truck.id);
   return null;
 }
 

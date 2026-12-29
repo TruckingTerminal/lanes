@@ -114,20 +114,20 @@ export default (cfg: EconomyConfig) => {
           [`Its authority`, `It's revoked until your company comes back.`],
           [`Its own trucks and trailers`, `Each one goes on the used lot as soon as it's idle. It's listed at ${pct(ins.fireSaleStartPctOfValue)} of what it's worth, and the price drops ${num(ins.fireSaleStepPctOfValue * 100)} points a week, but never below ${pct(ins.fireSaleFloorPctOfValue)}. If nobody buys it, it's sold for scrap. If there's a loan on it, the sale pays the loan.`],
           [`Extra leased trucks`, `They go back to the lessor, or to the player they came from, once they're idle.`],
-          [`The leased truck it started with`, `It stays until the wind-up ends, then goes back. Until then you're still charged its ${term("minimum-rent", "weekly minimum")}, about ${fd(rent)} on a basic truck.`],
+          [`The leased truck it started with`, `It stays until the liquidation is over, then goes back. Until then you're still charged its ${term("minimum-rent", "weekly minimum")}, about ${fd(rent)} on a basic truck.`],
           [`Its staff`, `They're let go.`],
           [`Its contracts`, `They end.${k.repostContracts ? " Each one is offered to another carrier where the freight starts, if there's one that fits." : ""}`],
           [`Its yard, businesses and facilities`, `They're lost. The bonds behind them go back into the company's cash.`],
           [`Its Reserve, stake, contract stakes, lease deposit and Equipment Finance deposit`, `They go into the company's cash.`],
           book.enabled && book.paidLocked ? [`Any FD left from an airdrop that it could spend but not sell`, `It's burned.`] : [`The rest of an airdrop`, `It's never paid.`],
-          [`Its brokerage`, `It closes too. Its license is revoked, loads already on the road are delivered, and it goes through the same wind-up.`],
+          [`Its brokerage`, `It closes too. Its license is revoked, loads already on the road are delivered, and it goes through the same liquidation.`],
         ],
       ),
-      p(`Selling everything off like this is called the ${term("wind-up")}. It takes at least ${days(wait)}, and longer if a truck is still on the lot or the brokerage has a load on the road. Until it's over, the only thing you can do with the company is pay for its way back, once that opens.`),
+      p(`Shutting a company down and selling off what it has is called ${term("wind-up", "liquidation")}. It takes at least ${days(wait)}, and longer if a truck is still on the lot or the brokerage has a load on the road. Until it's over, the only thing you can do with the company is pay for its way back, once that opens.`),
       h3("What is forfeited", "what-is-forfeited"),
-      p(`When the wind-up ends, the company first sets aside what it owes on open invoices. Everything else it has is forfeited, including any cash-outs still waiting. Of that, ${burn} is burned and ${pot} goes to the ${term("haulers-pot", "haulers' pot")}, which pays carriers whose fees are paid up (${link("selling-fd-and-the-allowance", undefined, "the-haulers-pot")}). If more FD comes in while the company is closed, the same thing happens to it. You don't get any of this back when the company comes back.`),
+      p(`When the liquidation ends, the company first sets aside what it owes on open invoices. Everything else it has is forfeited, including any cash-outs still waiting. Of that, ${burn} is burned and ${pot} goes to the ${term("haulers-pot", "haulers' pot")}, which pays carriers whose fees are paid up (${link("selling-fd-and-the-allowance", undefined, "the-haulers-pot")}). If more FD comes in while the company is closed, the same thing happens to it. You don't get any of this back when the company comes back.`),
       ...(k.shutAuctionGraceDays > 0
-        ? [p(`There's one exception: FD the company won in the token's opening auction. If that FD arrives at the midnight when the company closes, or later, it's kept for the company's way back. It stays there for ${days(k.shutAuctionGraceDays)} after the wind-up ends, or after the FD arrives if that's later.`)]
+        ? [p(`There's one exception: FD the company won in the token's opening auction. If that FD arrives at the midnight when the company closes, or later, it's kept for the company's way back. It stays there for ${days(k.shutAuctionGraceDays)} after the liquidation ends, or after the FD arrives if that's later.`)]
         : []),
       h3("What stays yours", "what-stays-yours"),
       list([
@@ -137,7 +137,7 @@ export default (cfg: EconomyConfig) => {
       ]),
 
       h2("The way back"),
-      p(`The way back opens when the wind-up is over. That's ${days(wait)} after the company closed, at the earliest. There's no deadline for using it.`),
+      p(`The way back opens when the liquidation is over. That's ${days(wait)} after the company closed, at the earliest. There's no deadline for using it.`),
       p(`The price is the weeks you left unpaid, and each one grows by ${pctOf(k.interestPctMonth)} interest a real month (${days(k.monthDays)} of game time) from the day it was due${k.comebackUsd > 0 ? `. Coming back costs ${usdCents(k.comebackUsd)} on top of that` : ". There's nothing else to pay"}. You pay it like any bill that's due: FD the company still has goes first, then your wallet's dollars.`),
       example({
         title: `A company of up to ${num(n)} trucks, ${num(weeks)} weeks unpaid`,
@@ -168,13 +168,13 @@ export default (cfg: EconomyConfig) => {
       ]),
       p(`If the company was already waiting to get its authority back after a safety shutdown when it closed, it still has to finish that wait (${link("shutdowns")}).`),
 
-      h2("Wound up for debts while a fee is due", "wound-up-for-debts"),
-      p(`This is a different case: a company that's being wound up because it went broke or because its authority was revoked. What's left in it belongs to the people it owes, so no fee is taken from it. The bill is still due, though, and you can still pay it:`),
+      h2("Liquidated for debts while a fee is due", "wound-up-for-debts"),
+      p(`This is a different case: a company that's being liquidated because it went broke or because its authority was revoked. What's left in it belongs to the people it owes, so no fee is taken from it. The bill is still due, though, and you can still pay it:`),
       list([
         `<b>From your brokerage's FD first,</b> if you have a brokerage and it's free to send money. You can't use FD that the company moved over to it if the restart would call that FD back to pay the company's debts.`,
         `<b>From your wallet's dollars</b> for whatever is left.`,
       ]),
-      p(`Once you pay, your brokerage can work again right away. No new weekly fee comes due during the wind-up, except for a week that ends on its first night. You can't file your authority until the restart. If nobody pays the bill, it's still there after the restart, and the company stays stopped until it's paid.`),
+      p(`Once you pay, your brokerage can work again right away. No new weekly fee comes due during the liquidation, except for a week that ends on its first night. You can't file your authority until the restart. If nobody pays the bill, it's still there after the restart, and the company stays stopped until it's paid.`),
       h3("Barred for good", "barred-for-good"),
       p(`If a carrier's authority is barred for good, the carrier doesn't restart. You can still pay a bill it has due, and that lets your brokerage work again. But you can't file its authority or pay weeks ahead. If it closed for unpaid fees, it can't come back, and neither can the brokerage that closed with it.`),
 

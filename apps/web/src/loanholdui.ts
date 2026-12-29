@@ -102,6 +102,6 @@ export function payOffRefusal(reason: string): string {
   if (r.startsWith("the lender takes a loan's payments weekly")) return PENDING.payOffWeekly;
   if (r.startsWith("the loan is in default")) return PENDING.payOffDefaulted;
   if (r.startsWith("its truck isn't delivered")) return PENDING.payOffOnOrder;
-  if (r.startsWith("the company is being wound up")) return PENDING.payOffWinding;
+  if (r.startsWith("the company is being liquidated")) return PENDING.payOffWinding;
   return reason;
 }

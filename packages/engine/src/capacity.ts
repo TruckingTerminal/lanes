@@ -26,15 +26,15 @@ export function leaseTruck(w: World, c: Company, trailer: Equipment): string | n
   const { cfg } = w;
   const rules = cfg.freeEntry.leases;
   if (!rules.enabled) return "no extra leases";
-  if (c.role !== "carrier") return "only carriers run trucks in Phase 0";
+  if (c.role !== "carrier") return "only a carrier can run trucks";
   if (c.liquidatingSince !== null) return "in liquidation";
   const fleet = w.trucksByCompany.get(c.id)!;
-  if (!fleet.some((t) => ownsTruck(w, t))) return "extra leases need an owned truck first"; // assets.leasedInNotOwned
+  if (!fleet.some((t) => ownsTruck(w, t))) return "you need to own a truck before leasing more"; // assets.leasedInNotOwned
   const feeLimit = feeTruckRefusal(w, c); // token.fees: the limit before filing (off: none)
   if (feeLimit) return feeLimit;
-  if (fleet.length + ordersOf(w, c.id).length >= truckCap(w, c, false)) return "company truck cap";
-  if (lessorTrucksOf(w, c.id).length >= rules.maxPerCompany) return "company lease cap";
-  if (w.lessor.out >= w.lessor.fleet) return "the lessor has nothing left to lease";
+  if (fleet.length + ordersOf(w, c.id).length >= truckCap(w, c, false)) return "the company is at its truck limit";
+  if (lessorTrucksOf(w, c.id).length >= rules.maxPerCompany) return "the company is at its lease limit";
+  if (w.lessor.out >= w.lessor.fleet) return "the lessor has no trucks left to lease";
   // A lease priced by value: the deposit up front, refunded when the truck goes back.
   const byValue = rules.byValue;
   const deposit = byValue.enabled ? byValue.depositShare * leaseValueFd(cfg, { tier: "workhorse", trailer, lease: "lessor" }) : 0;
@@ -55,14 +55,14 @@ export function leaseTruck(w: World, c: Company, trailer: Equipment): string | n
  * winding down or retired, with the authority revoked, or with no room under the truck cap or the fees' limit.
  */
 export function leaseAgain(w: World, c: Company): string | null {
-  if (c.role !== "carrier") return "only carriers run trucks in Phase 0";
+  if (c.role !== "carrier") return "only a carrier can run trucks";
   if (c.liquidatingSince !== null) return "in liquidation";
   if (c.windingDownDay !== undefined || c.retiredDay !== undefined) return "leaving the market";
   if (c.authority.status === "revoked") return "the authority is revoked";
   if ((w.trucksByCompany.get(c.id) ?? []).length > 0 || ordersOf(w, c.id).length > 0) return "the company has a truck";
   const feeLimit = feeTruckRefusal(w, c);
   if (feeLimit) return feeLimit;
-  if (truckCap(w, c, false) < 1) return "company truck cap";
+  if (truckCap(w, c, false) < 1) return "the company is at its truck limit";
   const t = createTruck(w, c, "npc", "workhorse", c.leaseTrailer ?? "van");
   const byValue = w.cfg.freeEntry.leases.byValue;
   if (byValue.enabled) t.depositDueFd = byValue.depositShare * leaseValueFd(w.cfg, t);
@@ -72,9 +72,9 @@ export function leaseAgain(w: World, c: Company): string | null {
 /** Hands a leased truck back: idle at a hub, past the minimum term (waived in liquidation). */
 export function returnLease(w: World, c: Company, truck: Truck): string | null {
   if (truck.companyId !== c.id || truck.lease !== "lessor") return "not a truck you lease";
-  if (truck.status !== "idle") return "truck must be idle at a hub";
+  if (truck.status !== "idle") return "the truck must be idle at a hub";
   const held = dayOf(w.t, w.cfg) - (truck.leasedDay ?? 0);
-  if (held < w.cfg.freeEntry.leases.minTermDays && c.liquidatingSince === null) return "inside the minimum lease term";
+  if (held < w.cfg.freeEntry.leases.minTermDays && c.liquidatingSince === null) return "the minimum lease term isn't over";
   detachTruck(w, truck);
   truck.status = "retired";
   w.lessor.out--;

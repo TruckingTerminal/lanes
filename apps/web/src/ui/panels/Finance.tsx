@@ -45,7 +45,7 @@ type Sheet = { kind: "factor" } | { kind: "borrow"; truckId: number; fd: number 
 type Answer = { done: string; refuse?: (reason: string) => string };
 
 /** UNSTAKE's refusals in the writer's words (copy-player4.md R19); the bond's reason stays the engine's. */
-const unstakeRefusal = (reason: string): string => (/not that much staked|nothing left to unstake/.test(reason) ? ANSWER.unstakeNone : reason);
+const unstakeRefusal = (reason: string): string => (/haven't staked that much|nothing left to unstake/.test(reason) ? ANSWER.unstakeNone : reason);
 
 function useOrders() {
   const [sent, setSent] = useState<Record<string, string>>({});

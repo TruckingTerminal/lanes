@@ -418,7 +418,7 @@ describe("brokerage.playerCarrierFloor: a load another person's brokerage posted
     const bot = carrier(w, "Bot", false);
     return { w, a, p, bot };
   }
-  const WORDS = (f: number) => `A load another player's brokerage posted pays at least the lane's floor: ${f.toFixed(2)}/mi.`;
+  const WORDS = (f: number) => `a load from another player's brokerage has to pay at least the lane's floor of ${f.toFixed(2)}/mi`;
 
   it("a person's carrier can neither bid nor book under the lane's floor on another person's brokerage's load", () => {
     const { w, a, p } = setup(ON, 21);
@@ -459,7 +459,7 @@ describe("brokerage.playerCarrierFloor: a load another person's brokerage posted
     const { w, a } = setup(ON, 25);
     const l = brokerLoad(w, a.b, 2.6, { bookNow: 2.0 });
     const r = bid(w, a.c, a.truck, l, 1.5);
-    expect(r).toEqual({ ok: false, reason: `your own brokerage's load pays you at least the lane's floor, ${ownFloor(w, l).toFixed(2)}/mi` });
+    expect(r).toEqual({ ok: false, reason: `your own brokerage's load has to pay you at least the lane's floor of ${ownFloor(w, l).toFixed(2)}/mi` });
   });
 
   it("a bot carrier bids and books under the floor on a person's brokerage's load, unchanged", () => {

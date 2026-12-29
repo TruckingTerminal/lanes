@@ -112,7 +112,7 @@ describe("page batch P30, item 1: the feed's words for bills held back, the wind
     expect(owedEventLine(w, c.id, { kind: "windUpSettled", companyId: c.id, depositFd: 0, paperFd: 0 })).toBeNull();
     const restart = ev({ kind: "restarted", companyId: c.id, windUps: 2, waitedDays: 14, paperToFactorFd: 2_000 }).text;
     expect(restart).toContain("14 days");
-    expect(restart).toContain("second wind-up");
+    expect(restart).toContain("second liquidation");
     expect(restart).toContain("2,000 FD on invoices");
     expect(ev({ kind: "restarted", companyId: c.id, windUps: 1, waitedDays: 7, paperToFactorFd: 0 }).text).not.toContain("factor");
   }, 120_000);
@@ -283,7 +283,7 @@ describe("page batch P30, item 5: the hand bid's floor", () => {
     const l = openLoad(w);
     l.brokerId = broker.id;
     const line = laneFloorLine(w, c, l)!;
-    expect(line).toBe(`A load another player's brokerage posted pays at least the lane's floor: ${centUp(ownFloor(w, l)).toFixed(2)}/mi.`);
+    expect(line).toBe(`A load from another player's brokerage has to pay at least the lane's floor of ${centUp(ownFloor(w, l)).toFixed(2)}/mi.`);
     expect(bidFloorOf(w, c, l)).toBe(Math.max(centUp(0.5 * l.bookNow), centUp(ownFloor(w, l))));
     expect(src("ui", "panels", "Board.tsx")).toContain("laneFloorLine(w, me(), l)");
     l.brokerId = null;

@@ -47,7 +47,7 @@ describe("team trucks and the home rules (labor.coDriversCount)", () => {
     const { w, c, truck, co, load } = team(ON);
     co.homeUntilDay = today(w) + 3;
     expect(resting(w, truck)).toBe(true);
-    expect(homeBlock(w, c, truck, load)).toBe(`${co.name} is home until the days off end; this pickup comes before them`);
+    expect(homeBlock(w, c, truck, load)).toBe(`${co.name} is home until their days off end, and this pickup is before then`);
   });
 
   it("on: a co-driver past due turns the truck for home (the home rule), and rule C takes loads toward home only", () => {
@@ -56,6 +56,6 @@ describe("team trucks and the home rules (labor.coDriversCount)", () => {
     expect(needsHome(w, c, truck)).toBe(true);
     const away = w.net.hubs.findIndex((_h, i) => i !== c.homeHub && w.net.nearby[c.homeHub]!.indexOf(i) > 30);
     const outbound = { readyT: w.t, origin: truck.hub, dest: away, originPlace: truck.place, destPlace: truck.place } as unknown as Load;
-    expect(homeBlock(w, c, { ...truck, hub: c.homeHub } as Truck, outbound)).toBe(`${co.name} is past due home: loads toward home only, until you send them home`);
+    expect(homeBlock(w, c, { ...truck, hub: c.homeHub } as Truck, outbound)).toBe(`${co.name} is overdue to go home: only loads toward home until you send them home`);
   });
 });

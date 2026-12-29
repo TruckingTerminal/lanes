@@ -101,7 +101,7 @@ describe("the Guide's token page: the airdrop", () => {
       expect(a.unlockedFd + a.lockedFd!).toBeCloseTo(a.totalFd, 1);
       expect(a.weeksLeft).toBe(0);
       expect(a.logbook!.deadlineDay - x.w.token.launchDay!).toBe(lb.deadlineDays);
-      expect(claimAirdropNow(x.w, x.c)).toContain("no early claim");
+      expect(claimAirdropNow(x.w, x.c)).toContain("you can't claim it early");
       const t = guide(cfg);
       expect(t).toContain(`${n(cfg.token.airdrop.fd)} FD, split ${pct(cfg.token.airdrop.weights.miles)} by Miles and ${pct(cfg.token.airdrop.weights.profit)} by operating profit during the beta. No company gets more than ${pct(cfg.token.airdrop.capShare)}.`);
       expect(t).toContain(`All of your share is paid into your cash at launch. You can sell ${pct(lb.atLaunch)} of it. You can only spend the rest in the game until the Logbook's milestones unlock it. Whatever is still locked and unspent ${n(lb.deadlineDays)} game days after launch is gone for good. There's no early claim.`);
@@ -433,7 +433,7 @@ describe("the step on coming back", () => {
     try {
       expect(block(1, back + vet.newDays - 1)).not.toBe(null);
       expect(block(1, back + vet.newDays)).toBe(null);
-      expect(block(2, closed + vet.revokedDays - 1)).toBe("linked to a revoked authority");
+      expect(block(2, closed + vet.revokedDays - 1)).toBe("a revoked authority on record");
       expect(block(2, closed + vet.revokedDays)).toBe(null);
     } finally {
       w.t = t;

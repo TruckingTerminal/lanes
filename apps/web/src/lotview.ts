@@ -87,7 +87,7 @@ export function feeShutWhy(w: World, c: Company): string | null {
 }
 
 /** Whether an engine refusal is the limit before filing's own (feeTruckRefusal), or the truck cap it binds through. */
-export const isFeeLimit = (w: World, c: Company, why: string | null): boolean => why !== null && (why === "company truck cap" || why === feeTruckRefusal(w, c));
+export const isFeeLimit = (w: World, c: Company, why: string | null): boolean => why !== null && (why === "the company is at its truck limit" || why === feeTruckRefusal(w, c));
 
 /**
  * Why the limit before filing shuts a control that adds a truck (the engine's own refusal, feeTruckRefusal, ahead of the

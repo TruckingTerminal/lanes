@@ -158,7 +158,7 @@ export function apCapBlock(w: World, broker: Company, book: BrokerBook | undefin
   const owed = (book?.apFd ?? 0) + (posted ? (book?.postedFd ?? 0) : 0);
   const bond = postedBondFd(broker);
   if (owed + addFd <= bond + 0.005) return null;
-  return `${broker.name} can't owe carriers more than its posted bond (${Math.round(owed)} FD ${posted ? "owed and posted" : "owed"}, ${Math.round(bond)} FD bond)`;
+  return `${broker.name} can't owe carriers more than its bond of ${Math.round(bond)} FD, and it already ${posted ? "owes or has posted" : "owes"} ${Math.round(owed)} FD`;
 }
 
 /** A booking on a broker's load (a sealed bid won, a book-now taken): refused when it would push the broker's payables over its bond. */
@@ -304,7 +304,7 @@ export function factoringStake(w: World, c: Company): number {
 
 /** Signs a factoring contract for the term: the stake is locked and every invoice is factored until it ends. */
 export function signFactoring(w: World, c: Company): string | null {
-  if (!w.cfg.token.payment.enabled) return "payment terms aren't on";
+  if (!w.cfg.token.payment.enabled) return "payment terms aren't available";
   if (contractOn(w)) {
     // The contract: signing opens a term; signing again while one runs renews it at its end.
     if (c.liquidatingSince !== null) return "in liquidation";
@@ -319,7 +319,7 @@ export function signFactoring(w: World, c: Company): string | null {
   if (c.factoring) return null;
   if (c.liquidatingSince !== null) return "in liquidation";
   const stake = factoringStake(w, c);
-  if (w.ledger.balance(companyAccount(c.id)) < stake) return "the contract stake needs more FD";
+  if (w.ledger.balance(companyAccount(c.id)) < stake) return "not enough FD for the contract's stake";
   w.ledger.post(w.t, companyAccount(c.id), contractAccount(c.id), stake, `contract:factoring:${c.id}`);
   c.factoring = { until: dayOf(w.t, w.cfg) + w.cfg.token.payment.factoring.termDays, stakeFd: stake };
   c.payTerms = "factor";
@@ -463,15 +463,15 @@ export function bill(w: World, b: Bill): void {
  */
 export function cashNowRate(w: World, c: Company, r: Receivable): number | string {
   const k = w.cfg.token.payment;
-  if (!k.enabled || !k.cashNow.enabled) return "cash now isn't open";
-  if (r.holder !== c.id || r.payeeId !== c.id || r.amountFd <= 0.005) return "only an open invoice you hold";
-  if (c.liquidatingSince !== null) return "the company is being wound up";
+  if (!k.enabled || !k.cashNow.enabled) return "Cash now isn't open";
+  if (r.holder !== c.id || r.payeeId !== c.id || r.amountFd <= 0.005) return "that isn't an open invoice of yours";
+  if (c.liquidatingSince !== null) return "the company is being liquidated";
   const today = dayOf(w.t, w.cfg);
   if (r.dueDay <= today) return "it falls due today";
   // Paper that always pays: an NPC shipper's; or that a bond backs: a broker's, under the AP cap. Not a player
   // shipper's (no bond behind it), and never paper between one owner's two companies (brokerage.ts).
-  if (r.payer !== 0 && (r.shipperPaper || companyById(w, r.payer).role !== "broker")) return "a player shipper's paper has no bond behind it";
-  if (r.payer !== 0 && samePerson(w, r.payer, c.id)) return "paper between your own companies isn't factored";
+  if (r.payer !== 0 && (r.shipperPaper || companyById(w, r.payer).role !== "broker")) return "a player shipper's invoice has no bond behind it";
+  if (r.payer !== 0 && samePerson(w, r.payer, c.id)) return "invoices between your companies can't be cashed early";
   const age = Math.max(0, today - (r.dueDay - k.termsDays));
   const base = c.factoring && c.factoring.rate !== undefined ? c.factoring.rate : k.cashNow.spotPct;
   return base + Math.min(k.cashNow.agingCap, k.cashNow.agingPerDay * age);

@@ -47,7 +47,7 @@ export function vettingBlock(w: World, c: Company, load: Load): string | null {
   if (c.delivered < v.strict.minDelivered && age < v.strict.orAuthorityDays) return `fewer than ${v.strict.minDelivered} loads delivered`;
   if (c.safety.rating === "conditional") return "a conditional safety rating";
   if (c.safety.alerts.length > 0) return "a safety alert";
-  if (c.authority.lastRevokedDay !== null && day - c.authority.lastRevokedDay < v.strict.revokedLookbackDays) return "linked to a revoked authority";
+  if (c.authority.lastRevokedDay !== null && day - c.authority.lastRevokedDay < v.strict.revokedLookbackDays) return "a revoked authority on record";
   return null;
 }
 
@@ -67,16 +67,16 @@ function newCase(w: World, k: Omit<FraudCase, "id">): FraudCase {
  * then doesn't pay the carrier who hauled it, that's theft from that carrier.
  */
 export function rebrokerLoad(w: World, c: Company, load: Load, rate: number, pays: boolean): string | null {
-  if (c.role !== "carrier") return "brokers broker legally";
+  if (c.role !== "carrier") return "brokers can do this legally";
   // Player brokerages (brokerage.ts): a player brokers through a brokerage of its own; the re-post stays the AI's (the Back Lot's).
-  if (w.cfg.brokerage.enabled && w.cfg.brokerage.closeDoubleBrokering && (c.human || c.partnerId !== undefined)) return "a carrier brokers through its own brokerage";
+  if (w.cfg.brokerage.enabled && w.cfg.brokerage.closeDoubleBrokering && (c.human || c.partnerId !== undefined)) return "a carrier can only broker loads through its own brokerage";
   const closed = layerBlock(w, "brokerage"); // the unlock ladder (ladder.ts)
   if (closed) return closed;
   if (c.authority.status !== "active") return "your authority isn't active";
-  if (load.carrierId !== c.id || load.status !== "assigned") return "only a load you won and haven't picked up yet";
-  if (load.doubleBroker) return "that load was already re-posted";
+  if (load.carrierId !== c.id || load.status !== "assigned") return "it has to be a load you won and haven't picked up";
+  if (load.doubleBroker) return "that load has already been reposted";
   if (load.shipperId === c.id) return "that's your own freight";
-  if (!(rate > 0) || rate >= load.clearedRate) return "re-post it below the rate you won it at";
+  if (!(rate > 0) || rate >= load.clearedRate) return "repost it for less than the rate you won it at";
   const truck = load.truckId !== null ? w.trucks[load.truckId - 1] : undefined;
   // Delivery windows: a load booked ahead (the truck's next, not the one it's heading for) leaves the truck's plan as a
   // release does, and the truck stays on the job it's on. Before this, a truck heading for another load's pickup passed
@@ -177,7 +177,7 @@ export function stealLoad(w: World, c: Company, truck: Truck): string | null {
   if (truck.companyId !== c.id) return "not your truck";
   if (truck.status !== "loaded" || truck.loadId === null) return "the truck isn't hauling a load";
   const load = w.loads.get(truck.loadId);
-  if (!load) return "no load on the truck";
+  if (!load) return "there's no load on the truck";
   if (load.shipperId === c.id) return "that's your own freight";
   const rng = w.rng.fraud;
   const t = w.cfg.fraud.theft;
@@ -191,7 +191,7 @@ export function stealLoad(w: World, c: Company, truck: Truck): string | null {
     w.ledger.post(w.t, companyAccount(victimId), ESCROW, escrow, `theft:${load.id}`);
     payout = escrow * (1 - t.fenceCut);
     loss = escrow;
-    notice(w, victimId, "fraud", `Load #${load.id} you brokered to ${c.name} was stolen. You paid a ${fmtInt(escrow)} FD cargo claim; it comes back if they're caught.`, "bad");
+    notice(w, victimId, "fraud", `Load #${load.id}, which you brokered to ${c.name}, was stolen. You paid a ${fmtInt(escrow)} FD cargo claim; you get it back if they're caught.`, "bad");
   } else if (load.shipperId !== null) {
     victimId = load.shipperId;
     loss = load.saleValue;
@@ -255,7 +255,7 @@ function resolveTheft(w: World, k: FraudCase, c: Company): void {
     if (k.victimId > 0) notice(w, k.victimId, "fraud", `Police caught ${c.name} for stealing load #${k.loadId}.${k.escrowFd > 0 ? " Your claim was refunded." : " You'll be paid back from what they had."}`, "good");
     w.metrics.onConviction();
     convictionForfeit(w, c);
-    criminal(w, c, `Convicted of stealing load #${k.loadId}.`, driver, k.escrowFd > 0 ? 0 : k.victimId, k.escrowFd > 0 ? 0 : k.lossFd);
+    criminal(w, c, `The company was convicted of stealing load #${k.loadId}.`, driver, k.escrowFd > 0 ? 0 : k.victimId, k.escrowFd > 0 ? 0 : k.lossFd);
     return;
   }
   // Cold case: the fence pays, out of the broker's escrowed claim (keeping a cut, burned) or, for an NPC's or a shipper's goods, in new FD.
@@ -266,7 +266,7 @@ function resolveTheft(w: World, k: FraudCase, c: Company): void {
   } else w.ledger.post(w.t, "faucet:fence", acct, k.amountFd, `fence:${k.loadId}`);
   logbookCount(c, "coldCases");
   logbookCount(c, "takeFd", k.amountFd);
-  record(w, c, `Suspected in the theft of load #${k.loadId}; the case went cold.`);
+  record(w, c, `The company was suspected of stealing load #${k.loadId}, but the case went cold.`);
   notice(w, c.id, "fraud", `The case on load #${k.loadId} went cold. A fence paid ${fmtInt(k.amountFd)} FD. The theft claim stays on your record for a year.`, "info");
 }
 
@@ -284,7 +284,7 @@ function resolveDoubleBroker(w: World, k: FraudCase, c: Company): void {
     const back = restitute(w, c, k.unpaidCarrierId, k.lossFd);
     notice(w, k.unpaidCarrierId, "fraud", `${c.name} was caught double brokering load #${k.loadId}. ${back > 0 ? `${fmtInt(back)} FD of what they owed you was recovered.` : "There was nothing left to recover."}`, back > 0 ? "good" : "bad");
     c.authority.frauds++;
-    revoke(w, c, `Double brokering load #${k.loadId} and not paying the carrier.`, w.cfg.safety.bars.fraud);
+    revoke(w, c, `The company double brokered load #${k.loadId} and didn't pay the carrier.`, w.cfg.safety.bars.fraud);
     return;
   }
   // Paid the hauler, but it's still double brokering: the spec's penalties — a fine in place of the bond claim, a 30-day suspension, and zero Miles.
@@ -295,13 +295,13 @@ function resolveDoubleBroker(w: World, k: FraudCase, c: Company): void {
   c.finesOffCostsFd = (c.finesOffCostsFd ?? 0) + amount; // the month record's spent (intel.ts)
   c.milesTotal = 0;
   if (c.authority.frauds >= 2) {
-    revoke(w, c, "Caught double brokering a second time.", w.cfg.safety.bars.fraud);
+    revoke(w, c, "The company was caught double brokering a second time.", w.cfg.safety.bars.fraud);
     return;
   }
   if (c.authority.status === "active") {
     c.authority.status = "suspended";
     c.authority.suspendedUntil = today(w) + d.suspensionDays;
   }
-  record(w, c, `Caught double brokering load #${k.loadId}: ${fmtInt(amount)} FD fine, ${d.suspensionDays}-day suspension, Miles forfeited.`);
-  notice(w, c.id, "authority", `Caught double brokering load #${k.loadId}: ${fmtInt(amount)} FD fine, authority suspended ${d.suspensionDays} days, Miles zeroed. Again and it's revoked.`, "bad");
+  record(w, c, `Caught double brokering load #${k.loadId}: fined ${fmtInt(amount)} FD, suspended for ${d.suspensionDays} days, and all Miles forfeited.`);
+  notice(w, c.id, "authority", `Caught double brokering load #${k.loadId}: fined ${fmtInt(amount)} FD, authority suspended for ${d.suspensionDays} days, and all Miles lost. Next time, your authority is revoked.`, "bad");
 }

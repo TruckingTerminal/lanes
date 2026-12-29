@@ -227,7 +227,7 @@ describe("a hired driver's days off are unchanged (rule H)", () => {
     const { w, c, truck, d } = hired(ON, false);
     expect(d.homeUntilDay).toBe(7);
     const soon = load(w, { readyT: w.t, latestPickupT: w.t + DAY, latestDeliveryT: w.t + 5 * DAY });
-    expect(applyAction(w, c.id, { type: "book_load", truckId: truck.id, loadId: soon.id })).toEqual({ ok: false, reason: `${d.name} is home until the days off end; this pickup comes before them` });
+    expect(applyAction(w, c.id, { type: "book_load", truckId: truck.id, loadId: soon.id })).toEqual({ ok: false, reason: `${d.name} is home until their days off end, and this pickup is before then` });
     const later = load(w, { readyT: 7 * DAY + 8 * HOUR, latestPickupT: 8 * DAY, latestDeliveryT: 12 * DAY });
     expect(applyAction(w, c.id, { type: "book_load", truckId: truck.id, loadId: later.id })).toEqual({ ok: true });
     expect(truck.nextLoadId).toBe(later.id);
@@ -242,7 +242,7 @@ describe("a hired driver's days off are unchanged (rule H)", () => {
     expect(owner.homeUntilDay).toBe(7);
     expect(d.homeUntilDay).toBe(7);
     const soon = load(w, { readyT: w.t, latestPickupT: w.t + DAY, latestDeliveryT: w.t + 5 * DAY });
-    expect(applyAction(w, c.id, { type: "book_load", truckId: truck.id, loadId: soon.id })).toEqual({ ok: false, reason: `${d.name} is home until the days off end; this pickup comes before them` });
+    expect(applyAction(w, c.id, { type: "book_load", truckId: truck.id, loadId: soon.id })).toEqual({ ok: false, reason: `${d.name} is home until their days off end, and this pickup is before then` });
     const later = load(w, { readyT: 7 * DAY + 8 * HOUR, latestPickupT: 8 * DAY, latestDeliveryT: 12 * DAY });
     expect(applyAction(w, c.id, { type: "book_load", truckId: truck.id, loadId: later.id })).toEqual({ ok: true });
     expect(truck.nextLoadId).toBe(later.id);

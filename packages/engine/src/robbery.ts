@@ -188,7 +188,7 @@ export function hireCrew(w: World, hirer: Company, truck: Truck, crewId?: number
   if (!k.enabled) return "no crews for hire";
   const closed = layerBlock(w, "robbery"); // the unlock ladder (ladder.ts)
   if (closed) return closed;
-  if (!operating(hirer)) return "only an operating company hires crews";
+  if (!operating(hirer)) return "only an operating company can hire crews";
   if (truck.companyId === 0 || truck.status === "retired") return "no such truck";
   if (truck.companyId === hirer.id) return "that's your own truck";
   if (lotOn(w)) return hireOnTheLot(w, hirer, truck, crewId);
@@ -199,7 +199,7 @@ export function hireCrew(w: World, hirer: Company, truck: Truck, crewId?: number
   if (last !== undefined && day - last < k.cooldownDays) return "that company was hit too recently";
   if (w.robbery.jobs.some((j) => j.truckId === truck.id && j.status === "out")) return "a crew is already on that truck";
   if (k.oneCrewPerVictim && w.robbery.jobs.some((j) => j.victimId === victim.id && j.status === "out")) return "a crew is already on that company";
-  if (!k.realStake && equityFd(w, hirer) < k.stakeCover * maxTakeFd(w, truck)) return "not enough at stake to hire a crew for that truck";
+  if (!k.realStake && equityFd(w, hirer) < k.stakeCover * maxTakeFd(w, truck)) return "your company isn't worth enough for a crew on that truck";
   const fee = crewFeeFd(w, truck);
   const stake = crewStakeFd(w, truck);
   if (w.ledger.balance(companyAccount(hirer.id)) < fee + stake) return stake > 0 ? "not enough FD for the crew's fee and the stake behind it" : "not enough FD for the crew's fee";
@@ -243,7 +243,7 @@ function hireOnTheLot(w: World, hirer: Company, truck: Truck, crewId: number | u
   w.robbery.stats.feesFd += fee;
   addHeat(hirer, k.lot.heat.perHire);
   w.backlot.lastHireDay.set(hirer.id, day);
-  w.listener?.({ kind: "notice", companyId: hirer.id, topic: "safety", text: `The Back Lot: ${crew.name} are on ${victim.name}'s truck ${truck.id} for ${k.windowDays} days. ${Math.round(fee).toLocaleString("en-US")} FD, paid.`, tone: "info", truckId: truck.id });
+  w.listener?.({ kind: "notice", companyId: hirer.id, topic: "safety", text: `The Back Lot: ${crew.name} will be after ${victim.name}'s truck ${truck.id} for ${k.windowDays} days. You paid ${Math.round(fee).toLocaleString("en-US")} FD.`, tone: "info", truckId: truck.id });
   return null;
 }
 
@@ -457,7 +457,7 @@ export function postBounty(w: World, c: Company, targetId: number, fd: number): 
   if (!k.enabled || !k.bounty.enabled) return "no bounties";
   const closed = layerBlock(w, "robbery");
   if (closed) return closed;
-  if (!operating(c)) return "only an operating company posts a bounty";
+  if (!operating(c)) return "only an operating company can post a bounty";
   const target = w.companies[targetId - 1];
   if (!target || target.role === "holder") return "no such company";
   if (target.id === c.id) return "that's you";
@@ -485,7 +485,7 @@ export function dailyRobbery(w: World): void {
     if (!operating(hirer)) {
       j.status = "cancelled";
       releaseStake(w, j);
-      post(w, { kind: "cancelled", hirerId: j.hirerId, victimId: j.victimId, truckId: j.truckId, text: `Channel 19: the crew ${name(w, j.hirerId)} put on ${name(w, j.victimId)}'s truck ${j.truckId} is off the job: its hirer is done.` }, `Channel 19: the crew on your truck ${j.truckId} is off the job.`);
+      post(w, { kind: "cancelled", hirerId: j.hirerId, victimId: j.victimId, truckId: j.truckId, text: `Channel 19: the crew ${name(w, j.hirerId)} put on ${name(w, j.victimId)}'s truck ${j.truckId} is off the job: its hirer stopped operating.` }, `Channel 19: the crew on your truck ${j.truckId} is off the job.`);
       continue;
     }
     if (day < j.expiresDay) continue;
@@ -529,11 +529,11 @@ export function dailyRobbery(w: World): void {
 /** Fits a security item to a truck (a sink); returns why not. */
 export function fitSecurity(w: World, c: Company, truck: Truck, item: SecurityItem): string | null {
   const k = w.cfg.security;
-  if (!w.cfg.robbery.enabled) return "nothing to fit";
+  if (!w.cfg.robbery.enabled) return "there's nothing to fit";
   if (truck.companyId !== c.id) return "not your truck";
   truck.security ??= {};
   if (truck.security[item]) return "already fitted";
-  if (SECURITY_ITEMS.filter((i) => truck.security![i]).length >= k.slots) return `no slot left: ${k.slots} fittings a truck`;
+  if (SECURITY_ITEMS.filter((i) => truck.security![i]).length >= k.slots) return `no slots left: a truck takes ${k.slots} fittings`;
   const fd = k.items[item].fd;
   if (w.ledger.balance(companyAccount(c.id)) < fd) return "not enough FD";
   w.ledger.post(w.t, companyAccount(c.id), "sink:security", fd, `security:${truck.id}:${item}`);
