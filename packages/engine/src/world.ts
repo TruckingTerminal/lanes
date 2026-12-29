@@ -130,9 +130,10 @@ export interface World {
   /**
    * Windows batch 6 (windows.ts tally): per key, the trailing days' loads taken and lost at their pickup's close, one
    * entry a day: `b:{hub}` for the AI brokers' tenders at a hub (batch 7; per broker and hub in batch 6), `f:{hub}` for
-   * facility freight, `n:{hub}` for NPC shippers' freight (batch 7). Absent with windows off.
+   * facility freight, `n:{hub}` for NPC shippers' freight (batch 7), whose entries also count the loads hauled (`hauled`,
+   * absent until the day's first) while brokerage.fallOffByCity is on. Absent with windows off.
    */
-  winTally?: Record<string, { day: number; taken: number; lost: number }[]>;
+  winTally?: Record<string, { day: number; taken: number; lost: number; hauled?: number }[]>;
   /** freight.workingTrucks (workingTrucks.ts): each company truck's deliveries in the window and its weight as capacity, made on first use. */
   workTrucks?: import("./workingTrucks.js").WorkingTrucksState;
   /** freight.openMap (openMap.ts): which hubs are open, the window of counted trucks and the openings, made on the first daily step. */

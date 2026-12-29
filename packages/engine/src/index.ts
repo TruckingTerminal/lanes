@@ -3,6 +3,7 @@ export * from "./assets.js";
 export * from "./assetSales.js";
 export * from "./board.js";
 export * from "./brokerage.js";
+export * from "./tenderCover.js";
 export * from "./cashReserve.js";
 export * from "./buyback.js";
 export * from "./capacity.js";

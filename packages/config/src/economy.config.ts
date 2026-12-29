@@ -2978,6 +2978,22 @@ export const economyConfig = {
     // (Load.refRate with its hot premium) in place of its ceiling. Off (and absent): laneRate's rates take every clear but
     // one between a person's own two companies, "clears near" takes every clear, and laneRate falls back to the ceiling.
     ...({ laneRateSkipsPlayerLoads: false } as { laneRateSkipsPlayerLoads?: boolean }),
+    // tenderReach (engine tenderCover.ts): shippers tender a load to a person's brokerage only where a truck of its trailer
+    // that the brokerage's vetting lets take it stands, or comes free, within `miles` of the pickup, and only while the
+    // loads people's brokerages hold open within that distance are fewer than `loadsPerTruck` for each such truck. Any
+    // other load stays the shipper's own. Off (and absent): a tender looks at no truck.
+    ...({ tenderReach: { enabled: false, miles: 150, loadsPerTruck: 1 } } as { tenderReach?: { enabled: boolean; miles: number; loadsPerTruck: number } }),
+    // fallOffByCity (engine tenderCover.ts fallOffShareOf): a broker pays the fall-off charge (brokerRisk.fallOffShare)
+    // times the part of its pickup city's freight that carriers hauled: of the shippers' own loads there that a truck left
+    // with, or that were lost unbooked at their pickup's close, in the trailing week (windows.coverDays), the part hauled.
+    // `leanLoads` hauled loads are added to the count, so a city with few or none gives nearly the whole charge, and the
+    // charge is never under `floorShare` of what the shipper would have paid. A load whose carrier didn't show up gives the
+    // whole charge. Off (and absent): the whole charge everywhere.
+    ...({ fallOffByCity: { enabled: false, leanLoads: 4, floorShare: 0.01 } } as { fallOffByCity?: { enabled: boolean; leanLoads: number; floorShare: number } }),
+    // tenderAtSpotLevel: what a shipper pays a broker for a tender (engine freight.ts contractRefOf) takes the Reserve's
+    // factor (token.circular.reserveFactor) and the balance dial (rateStabilizer) on the haul's pay, as a spot load's
+    // price does, with the emission cap's rate lever both take. Off (and absent): the emission cap's lever alone.
+    ...({ tenderAtSpotLevel: false } as { tenderAtSpotLevel?: boolean }),
     // Batch scenario (ruleBots.ts), not a rule: the share of carrier bots that form a brokerage when they can, and
     // where their brokerage prices a tender to its own carrier inside the band (0 the floor, 1 the ceiling; null: its
     // posted book-now, held inside the band).
@@ -2995,7 +3011,10 @@ export const economyConfig = {
     cargoMultiple: { npcDirect: 1.5, van: 6, reefer: 7, flatbed: 4, hot: 1.5 }, // cargo value ÷ the freight bill
     // Vetting tiers a poster can require: 0 open (anyone), 1 standard, 2 strict (tracking required).
     vetting: {
-      standard: { minAuthorityDays: 30 },
+      // orCleanLoads (engine fraud.ts vettingBlock): a carrier under minAuthorityDays passes standard too once it has
+      // delivered this many loads, anybody's, and has none it booked and didn't haul (Company.failed: a release or a
+      // no-show). 0 (and absent): the days alone.
+      standard: { minAuthorityDays: 30, ...({ orCleanLoads: 0 } as { orCleanLoads?: number }) },
       strict: { minAuthorityDays: 90, minDelivered: 25, orAuthorityDays: 365, revokedLookbackDays: 365 },
     },
     botBrokerVetting: [0.2, 0.4, 0.4] as const, // share of AI brokers posting open / standard / strict

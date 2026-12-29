@@ -1,5 +1,6 @@
 import { acceptAfterBookingOn, acceptTender, autoTenders, expireTenders, mayTake, settleTender, type RoundView } from "./contracts.js";
 import { holdsAtEnd, onAssign, onFallOff, ownLoadBlock, ownLoadBlockOn } from "./brokerage.js";
+import { fallOffShareOf } from "./tenderCover.js";
 import { fmtInt, fuelPrice } from "./economics.js";
 import { econCleared } from "./econMonth.js";
 import { seasonality, EQUIPMENT } from "./demand.js";
@@ -286,7 +287,7 @@ export function raiseCeiling(w: World, load: Load): void {
     // that, losing the load is the cheaper way out.
     // brokerRisk.fallOffLine (the economy, economy-ai-brokers-2026-11-13.md §1): never past the fall-off line, where hauling
     // the load costs as much as losing it; the spot branch only inside it.
-    const line = load.shipperRate * (1 + w.cfg.brokerRisk.fallOffShare);
+    const line = load.shipperRate * (1 + fallOffShareOf(w, load)); // brokerRisk.fallOffShare, or with brokerage.fallOffByCity what this city's charge is
     const most = fallOffLineOn(w) ? line : Math.max(line, load.spotShipperRate);
     // A player's brokerage (QA's S4): the round never re-prices its load over what the shipper pays it. The owner sets
     // the pay; the AI brokers go on eating the raise.
@@ -855,7 +856,7 @@ function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound:
  * same on the rate it took it at; a facility's goods go unsold. The load leaves the board.
  */
 export function giveUp(w: World, load: Load, noShow = false): void {
-  const { fallOffShare } = w.cfg.brokerRisk;
+  const fallOffShare = fallOffShareOf(w, load, noShow); // brokerRisk.fallOffShare, by the city's freight with brokerage.fallOffByCity on (tenderCover.ts)
   const ref = `load:${load.id}`;
   const rounds = load.roundsUnfilled;
   // Delivery windows: lost when its pickup closed, counted by who posted it, at what its shipper would have paid. A no-show

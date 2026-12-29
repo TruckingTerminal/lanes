@@ -7,7 +7,7 @@ import { endOfLife } from "./assets.js";
 import { addTrailerMiles } from "./trailers.js";
 import { COMMODITIES, dcos, dexp, greatCircleMiles, NO_TERRAIN, routeTerrain, type Route } from "@lanes/data";
 import { deliveryWait, detentionMinutes, pickupWait, setSlot, slotAt } from "./docks.js";
-import { afterBreakdown, claimOn, noShow, onTimeBy, Run, whenLabel, windowsOn } from "./windows.js";
+import { afterBreakdown, claimOn, noShow, noteHauled, onTimeBy, Run, whenLabel, windowsOn } from "./windows.js";
 import { swapAtIdle } from "./dealer.js";
 import { dockPriority, standingDelivered, standingTerms } from "./standing.js";
 import { flatbedDamage, reeferUnit } from "./equipment.js";
@@ -330,6 +330,7 @@ export function moveTrucks(w: World): void {
           truck.status = "loaded";
           const load = w.loads.get(truck.loadId!);
           if (load?.tenderTaken !== undefined) delete load.tenderTaken; // contracts.releaseCountsRefused: picked up, the tender is kept
+          if (load) noteHauled(w, load); // brokerage.fallOffByCity: hauled from its city
         } else deliver(w, truck, now + d);
         if ((truck.status as Truck["status"]) === "retired") break; // equipmentFinance.purchase.seizeAtDelivery: taken at the delivery
         continue;

@@ -34,6 +34,20 @@ export function openClaims(w: World, c: Company): number {
   return c.claims.filter((k) => k.until > day).length;
 }
 
+/**
+ * Standard vetting of a carrier under its days in business: refused, unless with fraud.vetting.standard.orCleanLoads it has
+ * delivered that many loads, whoever posted them, and has none failed. Failed is Company.failed, the loads it booked and
+ * didn't haul: a release or a no-show (windows.ts markFailed). A late delivery is a delivery; an open cargo claim and an
+ * unsatisfactory rating refuse any carrier before this is asked.
+ */
+function newCarrierBlock(c: Company, k: { minAuthorityDays: number; orCleanLoads?: number }): string | null {
+  const need = k.orCleanLoads ?? 0;
+  const young = `authority under ${k.minAuthorityDays} days old`;
+  if (!(need > 0)) return young;
+  if ((c.failed ?? 0) > 0) return `${young}, and a load it booked and didn't haul on its record`;
+  return c.delivered < need ? `${young}, and fewer than ${need} loads delivered` : null;
+}
+
 /** Why this carrier can't take a load with the poster's vetting, or null if it can. */
 export function vettingBlock(w: World, c: Company, load: Load): string | null {
   if (load.vet === 0) return null;
@@ -42,7 +56,7 @@ export function vettingBlock(w: World, c: Company, load: Load): string | null {
   const age = day - c.authority.since;
   if (openClaims(w, c) > 0) return "an open cargo claim";
   if (c.safety.rating === "unsatisfactory") return "an unsatisfactory safety rating";
-  if (load.vet === 1) return age < v.standard.minAuthorityDays ? `authority under ${v.standard.minAuthorityDays} days old` : null;
+  if (load.vet === 1) return age < v.standard.minAuthorityDays ? newCarrierBlock(c, v.standard) : null;
   if (age < v.strict.minAuthorityDays) return `authority under ${v.strict.minAuthorityDays} days old`;
   if (c.delivered < v.strict.minDelivered && age < v.strict.orAuthorityDays) return `fewer than ${v.strict.minDelivered} loads delivered`;
   if (c.safety.rating === "conditional") return "a conditional safety rating";

@@ -1171,9 +1171,10 @@ export const npcKey = (hub: number): string => `n:${hub}`;
 
 /**
  * Counts a load taken (`taken`) or lost at its pickup's close (`lost`) under a key, on today's entry (windows on only;
- * with windows off, the AI brokers' hub keys alone while brokerRisk.fallOffLine is on, a fall-off counted as lost).
+ * with windows off, the AI brokers' hub keys alone while brokerRisk.fallOffLine is on, a fall-off counted as lost), or
+ * hauled (`hauled`, noteHauled).
  */
-export function tally(w: World, key: string, kind: "taken" | "lost"): void {
+export function tally(w: World, key: string, kind: "taken" | "lost" | "hauled"): void {
   if (!windowsOn(w) && !(key.startsWith("b:") && brokerCoverOn(w))) return;
   const day = dayOf(w.t, w.cfg);
   const keep = w.cfg.windows!.coverDays;
@@ -1181,7 +1182,7 @@ export function tally(w: World, key: string, kind: "taken" | "lost"): void {
   const list = (t[key] ??= []);
   let last = list[list.length - 1];
   if (!last || last.day !== day) list.push((last = { day, taken: 0, lost: 0 }));
-  last[kind]++;
+  last[kind] = (last[kind] ?? 0) + 1;
   while (list.length && list[0]!.day <= day - keep) list.shift();
 }
 
@@ -1197,6 +1198,29 @@ export function lostShare(w: World, key: string): { taken: number; lost: number;
     lost += e.lost;
   }
   return { taken, lost, share: taken >= k.coverMinLoads ? Math.min(1, lost / taken) : null };
+}
+
+/**
+ * brokerage.fallOffByCity: a truck left its shipper's dock with this load (trips.ts), so a load of the shippers' own is
+ * counted as hauled from its city, on the day's entry of the same tally its lost ones are counted in (noteLost). Kept only
+ * with that rule on.
+ */
+export function noteHauled(w: World, load: Load): void {
+  if (w.cfg.brokerage.fallOffByCity?.enabled !== true || !npcFreight(w, load)) return;
+  tally(w, npcKey(load.origin), "hauled");
+}
+
+/** A city's shippers' own loads whose outcome came in the trailing coverDays: hauled (noteHauled), and lost with nobody having booked them (noteLost). */
+export function cityOutcomes(w: World, hub: number): { hauled: number; lost: number } {
+  const day = dayOf(w.t, w.cfg);
+  let hauled = 0;
+  let lost = 0;
+  for (const e of w.winTally?.[npcKey(hub)] ?? []) {
+    if (e.day <= day - w.cfg.windows!.coverDays) continue;
+    hauled += e.hauled ?? 0;
+    lost += e.lost;
+  }
+  return { hauled, lost };
 }
 
 /** An AI broker (not a person's company or a player's brokerage), whose tenders the cover rule reads. */

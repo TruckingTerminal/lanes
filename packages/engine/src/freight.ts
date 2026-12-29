@@ -201,6 +201,7 @@ import { noteBrokerTender } from "./brokerEntry.js";
 import { truckWeight } from "./workingTrucks.js";
 import { hubOpen, localFreightOn, noOpenDest, openDestWeights, openMapOn } from "./openMap.js";
 import { capacityFollowsOn, npcCapacityScale } from "./followTrucks.js";
+import { mayTender } from "./tenderCover.js";
 import { cityBrokered, cityRatio, cityStockPart, openMix, openReceivers, openShippers } from "./localFreight.js";
 
 /** Destination weights per origin hub and equipment; static, so cached per network. */
@@ -487,10 +488,12 @@ export function generateRoundFreight(w: World): RoundFreight {
    * 2026-11-08). Windows batch 7 (studio/reviews/economy-delivery-windows-batch6.md §4.1): while windows are on, the
    * contract reads the memory-free contract index under rates.ratioClamp (w.contractIndexBase), and its destination's
    * reload terms the memory-free reload index, as a facility's goods do; so the lost-load memory lifts what the board pays
-   * a carrier for the load and not what the shipper pays the broker for it.
+   * a carrier for the load and not what the shipper pays the broker for it. brokerage.tenderAtSpotLevel: the Reserve's
+   * factor and the balance dial reach it too, as rf has them on a spot load.
    */
+  const contractLevel = cfg.brokerage.tenderAtSpotLevel === true ? rf : (w.stab.emissionMult ?? 1);
   const contractRefOf = (index: Float64Array, lane: Lane, eq: Equipment): number =>
-    lane.baseRate * (w.stab.emissionMult ?? 1) * index[planIndex(lane.origin, EQUIPMENT.indexOf(eq))]! * cfg.rates.equipmentPremium[eq] * reloadFactor(w, lane.dest, eq) + fsc + tollPerMile(lane) + terrainPerMile(lane) + theftPerMile(lane, eq) + exitPerMile(lane, eq);
+    lane.baseRate * contractLevel * index[planIndex(lane.origin, EQUIPMENT.indexOf(eq))]! * cfg.rates.equipmentPremium[eq] * reloadFactor(w, lane.dest, eq) + fsc + tollPerMile(lane) + terrainPerMile(lane) + theftPerMile(lane, eq) + exitPerMile(lane, eq);
   const contractRef = (lane: Lane, eq: Equipment): number => {
     const base = w.contractIndexBase;
     if (!ratioEqBase || !base || !w.reloadIndexBase || !w.reloadMeanBase) return contractRefOf(w.contractIndex, lane, eq);
@@ -741,6 +744,7 @@ function tenderToBroker(w: World, load: Load, brokers: Company[], contractShippe
     if (b.human && feeCeased(w, b)) continue; // token.fees: a stopped company's brokerage takes no new load
     const order = b.orders.find((o) => o.kind === "broker");
     if (order && order.kind === "broker" && b.openBrokerLoads < order.maxOpenLoads && brokerLicensed(w, b)) {
+      if (!mayTender(w, b, load)) continue; // a person's brokerage: tenderCover.ts
       // Windows batch 6: an AI broker that loses too much of what it takes at this hub doesn't take another tender here;
       // with windows.coverEveryBroker on, no broker does (windows.ts brokerUncovered).
       if (brokerUncovered(w, b.id, load.origin)) {
