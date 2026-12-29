@@ -19,6 +19,7 @@ jobs:
   # Every commit reaches main from a verify branch whose own run has tested it. The same commit isn't tested again here.
   tested:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
     outputs:
@@ -36,6 +37,7 @@ jobs:
     needs: tested
     if: needs.tested.outputs.already != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +54,7 @@ jobs:
   # The type check and the site's build, and on main the publish once every test has passed.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,6 +71,7 @@ jobs:
       always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.result == 'success'
       && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.tested.outputs.already == 'true'))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
