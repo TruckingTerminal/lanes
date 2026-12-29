@@ -41,3 +41,4 @@ import * as w90 from "./pack-w90.js"; PACKS.push(w90);
 import * as w92 from "./pack-w92.js"; PACKS.push(w92);
 import * as w93 from "./pack-w93.js"; PACKS.push(w93);
 import * as tok1 from "./pack-tok1.js"; PACKS.push(tok1);
+import * as story1 from "./pack-story1.js"; PACKS.push(story1);

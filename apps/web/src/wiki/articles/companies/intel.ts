@@ -12,8 +12,8 @@ export default (cfg: EconomyConfig) => {
   const lostLifts = lostFreightLifts(cfg);
 
   const who = humansOnly
-    ? `In the shared world, every company on the list belongs to another player. The game doesn't run any there, so every row has the Player chip. In a test world, the list is you and the ${standInsSaid(cfg, "stand-in carriers")}, which are marked AI.`
-    : `The list has every company in the world, both carriers and brokers. Players' companies are marked Player, and the ones the game runs are marked AI.`;
+    ? `In the shared world, every company on the list belongs to another player. The game doesn't run any there, so every row has the Player chip. In a test world, the list is you and the ${standInsSaid(cfg, "stand-in carriers")}, which are marked Game-run.`
+    : `The list has every company in the world, both carriers and brokers. Players' companies are marked Player, and the ones the game runs are marked Game-run.`;
 
   return article({
     id: "intel",
@@ -37,7 +37,7 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Shown for every company", "Never shown"],
         [
-          ["Its home city, whether it's a carrier or a broker, and whether it's a player or AI", "Cash"],
+          ["Its home city, whether it's a carrier or a broker, and whether a player or the game runs it", "Cash"],
           ["Its trucks, trailers by type and drivers", "What the company is worth"],
           ["How many businesses and facilities it owns", "Its loans and debts"],
           [link("miles", "Miles"), "Its stake"],
@@ -59,7 +59,7 @@ export default (cfg: EconomyConfig) => {
       h2("A company's page"),
       p(`Tap a row to open that company's page. From the top, it shows:`),
       list([
-        `<b>Who it is.</b> Whether it's a player or AI, whether it's a carrier or a broker, and where its home is. For a broker, you also see its credit band, whether it's bonded, and its ${link("vetting", "vetting")}.`,
+        `<b>Who it is.</b> Whether a player or the game runs it, whether it's a carrier or a broker, and where its home is. For a broker, you also see its credit band, whether it's bonded, and its ${link("vetting", "vetting")}.`,
         `<b>Running.</b> Its trucks, trailers by type and drivers, and how many of each kind of business and facility it owns.`,
         `<b>You and them.</b> Their figures next to yours: trucks, ${seasons ? "Miles this season" : "Miles"}, place in the Miles race, this week's loads and on-time deliveries, and last month.`,
         `<b>How they've grown.</b> How many loads it delivered in each of the last several weeks, and how many trucks it has now compared to when your screen first saw it.`,

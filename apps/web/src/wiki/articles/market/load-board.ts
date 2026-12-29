@@ -34,7 +34,7 @@ export default (cfg: EconomyConfig) => {
       h2("Who posts and who pays", "who-pays-for-the-board"),
       list([
         // Page batch P85a, item 12: population.humansOnly: the game runs no brokerage.
-        `<b>Posters</b> are ${link("brokers", "brokers")} (${cfg.population.humansOnly?.enabled === true ? "each one is a brokerage run by a player" : "the AI ones, plus any brokerage run by a player"}) and shippers posting their own freight directly.`,
+        `<b>Posters</b> are ${link("brokers", "brokers")} (${cfg.population.humansOnly?.enabled === true ? "each one is a brokerage run by a player" : "the game's own, plus any brokerage run by a player"}) and shippers posting their own freight directly.`,
         `<b>Carriers</b> (that's you) don't pay anything to look, bid or book.`,
         `<b>The ${term("board-fee", "board fee")}:</b> posters pay ${pct(b.posterFeePct)} of what the freight pays them.${fee > 0 ? ` A carrier pays the ${pct(fee)} settlement fee at delivery, on what the load pays.` : ""}`,
       ]),

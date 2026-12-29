@@ -143,3 +143,4 @@ import * as gw90 from "./glossary-w90.js"; GLOSSARY_PACKS.push(gw90);
 import * as gw92 from "./glossary-w92.js"; GLOSSARY_PACKS.push(gw92);
 import * as gw93 from "./glossary-w93.js"; GLOSSARY_PACKS.push(gw93);
 import * as gtok1 from "./glossary-tok1.js"; GLOSSARY_PACKS.push(gtok1);
+import * as gstory1 from "./glossary-story1.js"; GLOSSARY_PACKS.push(gstory1);

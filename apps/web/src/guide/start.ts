@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { type GuidePage, n, p, pct, see, table, ul } from "./util.js";
+import { type GuidePage, n, p, pct, see, storyLink, table, ul } from "./util.js";
 import { FLEET_START_EXTRA_FD } from "../game.js";
 import { standInsSaid } from "../copy.js";
 
@@ -35,6 +35,7 @@ export function startPages(cfg: EconomyConfig): GuidePage[] {
       html:
         p(`LANES is one shared freight market. You run a carrier, which is a trucking company. You bid on loads, haul them, and grow from one leased truck into a fleet. ${humansOnly(cfg) ? "Every other company belongs to another player, and you're all competing" : "Every other company is a player or an AI, and you're all competing"} for the same freight.`) +
         p(`LANES is also a crypto game. FD, the money every load pays, is its crypto token, and ${see("token", "The token")} explains what that means.`) +
+        p(`There's a story behind the freight. Machines used to run trucking, until a hack wiped out everything they knew in one night. People call it the Wipe. Now it takes a person to run a trucking company, and you're one of the first to start one. In a test world, the other companies are the game's own, there for you to practice against.${storyLink()}`) +
         p(`You start as an owner-operator, which means you own the company and drive the truck. You get one leased Workhorse with a dry van (a plain box trailer), ${n(cfg.company.startingGrantFd)} FD of starting money, and a seat behind the wheel. Your operating authority takes ${n(cfg.permits.carrierAuthorityFd)} FD of that on day one, so you have ${n(cfg.company.startingGrantFd - cfg.permits.carrierAuthorityFd)} FD in hand. ${leaseWords(cfg)}`) +
         ul([
           `<b>Day 1:</b> pick a home city, open Loads, choose a load near your truck, and bid on it or book it. Bids clear at ${hh(r1)} and ${hh(r2)} game time.`,

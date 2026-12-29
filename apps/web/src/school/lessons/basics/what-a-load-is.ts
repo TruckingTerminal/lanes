@@ -9,8 +9,9 @@ export const WHAT_A_LOAD_IS = lesson({
   minutes: 4,
   wiki: "who-moves-freight",
   steps: [
+    // Round story1: why there is freight and hardly anyone to haul it (the wiki's the-story-so-far tells the whole story).
+    say("Before we start, here's why the freight needs you. Machines used to run trucking. Then, one night, a hack wiped out everything they knew. People call it the Wipe. Factories, farms and ports still need loads moved, but hardly anyone is left who knows how to do it. I do, and soon you will too.", { mood: "wave" }),
     say("A load is one job: getting goods from one town to another by a set time. The shipper has the goods, the receiver wants them, and the carrier moves them. The carrier is you. You get paid for the miles you drive with cargo on board. The miles you drive empty to get to a pickup don't pay anything.", {
-      mood: "wave",
       picture: flow(["Shipper", "Your truck", "Receiver"], ["picks up", "delivers"], "One load"),
     }),
     say(

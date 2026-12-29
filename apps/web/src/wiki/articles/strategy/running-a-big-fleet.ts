@@ -48,7 +48,7 @@ export default (cfg: EconomyConfig) => {
   const drawStays = lab.owner.drawStays === true;
   const total = driverWeek + (drawStays ? 0 : ownerDraw) + dispWeek + opsWeek + maintWeek + ohWeek;
   const humansOnly = cfg.population.humansOnly?.enabled === true;
-  const poachers = humansOnly ? "other players' companies (and, in a test world, the stand-ins the game runs)" : "other companies, both AI and player-run,";
+  const poachers = humansOnly ? "other players' companies (and, in a test world, the stand-ins the game runs)" : "other companies, both the game's own and other players',";
 
   return article({
     id: "running-a-big-fleet",

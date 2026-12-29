@@ -210,6 +210,7 @@ export const HELP_WORLD = {
   "guide.pageNext": (t: string) => `Goes to the next page: ${t}.`,
   "guide.wiki": "Opens the LANES Wiki in its own window. It's the long version of all this, with search and a glossary.",
   "guide.article": (t: string) => `Opens the wiki's full article on ${t} in its own window. It covers the same rules in more depth.`,
+  "guide.story": "Opens the story in the wiki, in its own window: what the Wipe was, and why the freight needs people again.",
   "guide.docs": "Opens the whole guide on one page, in a new tab. It's handy for reading when you're not in the game.",
   "guide.go": (l: string) => `${l}: takes you straight to where this step happens.`,
   "guide.rule": "Shows the full rule behind these steps, with every number. It's the fine print, in plain words.",

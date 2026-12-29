@@ -15,7 +15,7 @@ export default (cfg: EconomyConfig) => {
   const fresh = three ? 1 - k.experience : rp.start;
   const rivals = humansOnly
     ? `the other people bidding on the same load (and in a test world, the stand-ins the game runs)`
-    : `the other carriers bidding on the same load, people's companies and AI companies alike`;
+    : `the other carriers bidding on the same load, both other players' and the game's own`;
   const levelAt = (n: number) => Math.min(rp.maxLevel, Math.floor(Math.sqrt(n / rp.loadsPerLevelSq)));
   const loadsFor = (lv: number) => lv * lv * rp.loadsPerLevelSq;
 

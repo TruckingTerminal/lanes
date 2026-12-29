@@ -165,7 +165,7 @@ describe("the page's words on who else is in the world", () => {
     expect(policyOthers(newWorld(31, ON, "test"))).toBe(POLICY.others.standIns);
     expect(policyOthers(newWorld(31, OFF, "shared"))).toBe(POLICY.others.game);
     expect(policyOthers(newWorld(31, OFF, "test"))).toBe(POLICY.others.game);
-    expect(POLICY.others.game).toBe("The AI companies choose from the same options.");
+    expect(POLICY.others.game).toBe("The game's own companies choose from the same options.");
     expect(POLICY.others.standIns).toBe("The stand-in companies choose from the same options, and all of them keep to the law.");
   }, 120_000);
 

@@ -173,7 +173,7 @@ export const FIXES = {
   reportFounded: "Independent brokerages founded",
   reportOpened: "Independent brokerages opened",
   reportBrokersWoundUp: "Independent brokerages liquidated",
-  reportFleetsWoundUp: "AI fleets liquidated",
+  reportFleetsWoundUp: "The game's own carriers liquidated",
   // Engineering's drafts for the writer: the director's players-first ruling (director-broker-players-2026-11-15.md). §2,
   // the brokerage screen before forming: the readings that found an AI brokerage, over the lines and under them.
   brokersMarketOpen: (ratio: string, margin: string, pending: number, by: string | null) =>

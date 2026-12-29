@@ -43,7 +43,7 @@ export default (cfg: EconomyConfig) => {
       h2("The map"),
       list([
         // Page batch P85a, item 12: population.humansOnly, as the Guide's map line says it (guide/start.ts).
-        `<b>Every hub and every truck.</b> ${cfg.population.humansOnly?.enabled === true ? "You'll see yours and other players' (and in a test world, the stand-ins' too)" : "You'll see yours, other players' and the AI companies'"}. The lanes between cities follow the real roads.`,
+        `<b>Every hub and every truck.</b> ${cfg.population.humansOnly?.enabled === true ? "You'll see yours and other players' (and in a test world, the stand-ins' too)" : "You'll see your trucks, other players' trucks and the trucks of the game's own companies"}. The lanes between cities follow the real roads.`,
         `<b>Move it.</b> You can drag, pinch or use the mouse wheel. The + and − keys zoom, 0 shows the whole country, and F goes full screen.`,
         `<b>Tap a city</b> to open its page over the map: you'll see the loads going out, the figures for its market and who's based there, and you can send your truck there empty.`,
         `<b>The Markets view</b> colors every city by what its market pays for the kind of trailer your truck has. K turns it on and off.`,

@@ -18,6 +18,7 @@ import { Btn } from "./bits.js";
 import { PixelMark } from "./PixelMark.js";
 import { BackButton } from "./Back.js";
 import { HelpNote, HelpQ } from "./HelpDoor.js";
+import { TitleLine } from "./TitleLine.js";
 import { help, type HelpKey } from "../helplines.js";
 
 /** The whole screen: title, loading, or the game. */
@@ -99,6 +100,7 @@ function TitleScreen(): JSX.Element {
     <section class="title">
       <h1 class="sr">LANES</h1>
       <TitleScene />
+      <TitleLine />
       <TitleBack asking={asking} keep={() => setAsking(false)} />
       <div class="titleaction">
         <TitleAction asking={asking} setAsking={setAsking} />

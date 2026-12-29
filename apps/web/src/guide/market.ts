@@ -20,10 +20,10 @@ function newBrokers(cfg: EconomyConfig): string {
   const e = cfg.brokerRisk.entry!;
   const pf = e.playersFirst;
   return [
-    `New brokers show up when there's enough freight for them. Each week, the market takes the freight shippers offer for each broker at work and compares it with its own opening weeks. When that's over ${e.flowRatio}× and the AI brokers' margins are over ${pct(e.marginMin)}, a new independent brokerage is founded${e.maxPerWeek === 1 ? " (one a week at most)" : ""}. It opens ${e.lagDays} days later. Its loads and its card say "New broker" for its first ${e.newLabelDays} days.`,
+    `New brokers show up when there's enough freight for them. Each week, the market takes the freight shippers offer for each broker at work and compares it with its own opening weeks. When that's over ${e.flowRatio}× and the margins of the game's own brokers are over ${pct(e.marginMin)}, a new independent brokerage is founded${e.maxPerWeek === 1 ? " (one a week at most)" : ""}. It opens ${e.lagDays} days later. Its loads and its card say "New broker" for its first ${e.newLabelDays} days.`,
     pf?.yields === true ? `If you open your own brokerage first, it takes the place of the newest one still being set up, and that one never opens. Yours counts in the market's numbers only while it's working. If it hasn't posted or taken a load in ${e.flowWeeks} weeks, it stops counting.` : "",
     pf?.signal === true ? `The brokerage screen shows you the same two numbers before you open one, and the monthly report has them at the end of each month.` : "",
-    cfg.brokerRisk.windUpDormant ? `An AI broker that can't trade for ${cfg.brokerRisk.dormantWeeks} weekly checks in a row is liquidated, which means it's closed for good. A broker can't trade when it's below its minimum stake, has no loads and doesn't have the cash to restore the stake.` : "",
+    cfg.brokerRisk.windUpDormant ? `If one of the game's own brokers can't trade for ${cfg.brokerRisk.dormantWeeks} weekly checks in a row, it's liquidated, which means it's closed for good. A broker can't trade when it's below its minimum stake, has no loads and doesn't have the cash to restore the stake.` : "",
   ].filter(Boolean).join(" ");
 }
 /**
@@ -378,7 +378,7 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
         // shipper's own. Broker entry founds nothing there: its margin reading is the game's brokers' (brokerEntry.ts).
         (humansOnly(cfg)
           ? p(`About ${pct(cfg.freight.npcBrokerOnlyShare)} of NPC freight is tendered to the brokerages players run, at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days. A brokerage reposts the load at the margin it set, and it has to pay the carrier whether or not the shipper pays. When rates spike, its carriers cost more than its contracts bring in. When rates slide, the contracts pad its margin. If no brokerage is taking freight, the load goes on the board as the shipper's own. Players run every brokerage here. The game doesn't run any.`)
-          : p(`About ${pct(cfg.freight.npcBrokerOnlyShare)} of NPC freight is tendered to AI brokers at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days. A broker reposts the load at its margin (typically 6–12%), and it has to pay the carrier whether or not the shipper pays. When rates spike, brokers pay carriers more than their contracts bring in. When rates slide, the contracts pad their margin.`)) +
+          : p(`About ${pct(cfg.freight.npcBrokerOnlyShare)} of NPC freight is tendered to the game's own brokers at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days. A broker reposts the load at its margin (typically 6–12%), and it has to pay the carrier whether or not the shipper pays. When rates spike, brokers pay carriers more than their contracts bring in. When rates slide, the contracts pad their margin.`)) +
         p(`Some shippers don't pay their brokers (about ${pct(cfg.brokerRisk.defaultRate)} of loads, more in a slump). The broker still pays its carrier. Brokers also choose which carriers can haul for them. See ${see("vetting", "Vetting")}.`) +
         (cfg.brokerRisk.entry?.enabled === true && !humansOnly(cfg) ? p(newBrokers(cfg)) : ""),
     },

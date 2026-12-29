@@ -155,7 +155,7 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
         // Page batch P85a, item 12: insolvency.windUpNpcFleets winds up the opening's NPC fleets (population.ts npcFleet); with
         // population.humansOnly the game opens none (game.ts openingPopulation: fleets 0; a test world's stand-ins are
         // one-truck owner-operators), so there is no such fleet to say anything of.
-        ...(cfg.insolvency.windUpNpcFleets === true && cfg.population.humansOnly?.enabled !== true ? [`An AI fleet that goes broke closes for good. It doesn't start over.`] : []),
+        ...(cfg.insolvency.windUpNpcFleets === true && cfg.population.humansOnly?.enabled !== true ? [`When one of the game's own companies goes broke, it closes for good. It doesn't start over.`] : []),
         cfg.insolvency.windUpSettlesFully === true
           ? `Then you start over on the NPC lease with whatever cash is left and no grant. Invoices other companies owe you that aren't due yet go to the factor, and you don't get anything for them. ${cfg.insolvency.paysFromHoldings === true ? "Bills you held back for others are paid as far as your cash goes, and they lose the rest. You lose whatever others held back for you. " : ""}The rest of your debts are written off, your lease deposit starts over from zero, your reputation starts fresh, and you lose any airdrop that hasn't unlocked yet.`
           : `Then you start over on the NPC lease with whatever is left and no grant. Debts are written off, your reputation starts fresh, and you lose any airdrop that hasn't unlocked yet.`,

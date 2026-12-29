@@ -175,13 +175,13 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
           // Page batch P84, item A2: with dispatcher.limits on, a person's company's dispatcher prices on the true break-even
           // (standingOrders.ts and board.ts: trueBreakEven, no noise); estimateBreakEven's noise reaches AI companies only.
           cfg.dispatcher.limits.enabled
-            ? `<b>Pricing:</b> they know your costs exactly, with no guessing. Their skill changes how much of the empty run afterward they price in and how far ahead they look. ${cfg.population.humansOnly?.enabled === true ? `(The stand-in carriers in a test world misjudge their costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at their best.)` : `(An AI company's dispatcher misjudges its costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at its best.)`}`
+            ? `<b>Pricing:</b> they know your costs exactly, with no guessing. Their skill changes how much of the empty run afterward they price in and how far ahead they look. ${cfg.population.humansOnly?.enabled === true ? `(The stand-in carriers in a test world misjudge their costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at their best.)` : `(The dispatcher at one of the game's own companies misjudges its costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at its best.)`}`
             : `<b>Pricing:</b> they misjudge their own costs by about ${pctx(lab.dispatcher.noise[0])} when green and ${pctx(lab.dispatcher.noise[1])} at their best. The loads they win tend to be the ones they priced too low.`,
           `<b>Reload awareness:</b> they price in ${lab.dispatcher.reloadAware[0]}× to ${lab.dispatcher.reloadAware[1]}× of the empty run out of a destination.`,
           `<b>Foresight:</b> they look 0 to ${lab.dispatcher.foresightDays[1]} days ahead on each market's season when pricing loads and moving idle trucks.`,
           `<b>Span:</b> you can run ${lab.owner.span} trucks, and a hired dispatcher can run ${lab.dispatcher.span[0] === lab.dispatcher.span[1] ? `up to ${lab.dispatcher.span[0]}` : `${lab.dispatcher.span[0]}–${lab.dispatcher.span[1]}`}. If you have more trucks than your team can run, some idle ones sit out each round.`,
         ]) +
-        p(`<b>You can always beat the best of them by hand.</b> You see everything they see: exact ceilings, reload odds, every market's season a year out, and where ${cfg.population.humansOnly?.enabled === true ? "other carriers are" : "the AI is"} crowding. You're not stuck with their rules or their mistakes. The Staff tab shows your team's numbers.`),
+        p(`<b>You can always beat the best of them by hand.</b> You see everything they see: exact ceilings, reload odds, every market's season a year out, and where ${cfg.population.humansOnly?.enabled === true ? "other carriers are" : "the game's own companies are"} crowding. You're not stuck with their rules or their mistakes. The Staff tab shows your team's numbers.`),
     },
     {
       id: "orders",
@@ -190,7 +190,7 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
       html:
         // Page batch P85a, item 12: with population.humansOnly the game runs no company in the shared world; a test world's
         // stand-ins are the rule bots' carriers (game.ts openingPopulation).
-        p(`Set them under Dispatcher, on the Truck tab. ${cfg.population.humansOnly?.enabled === true ? "They're the same rules the stand-in carriers in a test world run on." : "They're the same rules the AI companies use."}`) +
+        p(`Set them under Dispatcher, on the Truck tab. ${cfg.population.humansOnly?.enabled === true ? "They're the same rules the stand-in carriers in a test world run on." : "They're the same rules the game's own companies use."}`) +
         table(
           ["Rule", "What it does"],
           cfg.dispatcher.limits.enabled

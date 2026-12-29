@@ -105,6 +105,7 @@ export const COVERAGE: Cover[] = [
   screen("Ranks", "rivals-and-ranks"),
   screen("Rates", "reading-the-market"),
   // --- The title and the menu (help-lines.test.ts) -------------------------------------------------------------------
+  screen("The title's line under the logo", "the-story-so-far"),
   screen("Title: update in progress", "screens-shell"),
   screen("Title: open the live world", "screens-shell"),
   screen("Title: enter the live world", "screens-shell"),
@@ -312,7 +313,7 @@ export const COVERAGE: Cover[] = [
   config("cashReserve", "holding-cost-and-reserve"),
   config("brokerage", "your-brokerage"),
   config("fraud", ["vetting", "double-brokering-and-stolen-loads"]),
-  config("population", ["booms-and-busts", "a-world-of-players"]),
+  config("population", ["booms-and-busts", "a-world-of-players", "the-story-so-far"]),
   config("guide", ["reading-money", "your-first-truck"]),
   config("ui", ["the-screen", "reading-the-market"]),
 ];

@@ -614,7 +614,7 @@ function MarketFigures({ hub: i }: { hub: number }): JSX.Element {
               <th />
               <th>All</th>
               <th>Mine</th>
-              <th>AI</th>
+              <th>Game-run</th>
             </tr>
           </thead>
           <tbody>

@@ -150,7 +150,7 @@ export default (cfg: EconomyConfig) => {
       inLanes(
         { screen: "More › Intel", control: "a company's row" },
         p(
-          `Every company's page tells you who runs it: <b>Player</b> or <b>AI</b>, then <b>Carrier</b> or <b>Broker</b>, then its home city. You can also filter Intel's list to show only players. The name alone won't tell you. The game makes up names for its companies when they form, and people name their own. ${link("intel")} covers the screen.`,
+          `Every company's page tells you who runs it: <b>Player</b> or <b>Game-run</b>, then <b>Carrier</b> or <b>Broker</b>, then its home city. You can also filter Intel's list to show only players. The name alone won't tell you. The game makes up names for its companies when they form, and people name their own. ${link("intel")} covers the screen.`,
         ),
       ),
       list([

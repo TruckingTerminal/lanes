@@ -79,7 +79,7 @@ export default (cfg: EconomyConfig) => {
         `<b>What it ships:</b> its share of the country's freight, and the industries behind it.`,
         `<b>Freight out vs. in:</b> how much freight it ships for every load it receives, for each trailer. It says "produces" from ${num(PRODUCES_FROM, 1)} up, and "consumes" at ${num(CONSUMES_TO, 1)} or less.`,
         humansOnly
-          ? `<b>Trucks:</b> how many are sitting here, inbound and outbound, for everyone and for you. ${cfg.population.humansOnly.standIns > 0 ? `In a test world, the AI column counts the computer-run stand-ins. In the shared world it stays at zero, because every truck belongs to a person.` : `Every truck belongs to a person.`} More inbound than outbound means the board there is about to get crowded.`
+          ? `<b>Trucks:</b> how many are sitting here, inbound and outbound, for everyone and for you. ${cfg.population.humansOnly.standIns > 0 ? `In a test world, the Game-run column counts the stand-ins. In the shared world it stays at zero, because every truck belongs to a person.` : `Every truck belongs to a person.`} More inbound than outbound means the board there is about to get crowded.`
           : `<b>Trucks:</b> how many are sitting here, inbound and outbound, for everyone, for you and for the computer-run carriers. More inbound than outbound means the board there is about to get crowded.`,
         `<b>The board right now:</b> open loads, loads per truck, the reload word and the season, for each trailer.`,
       ]),

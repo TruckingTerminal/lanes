@@ -319,7 +319,7 @@ function homePage(pages: WikiPage[], build: string): string {
       .join("")}${list.length > 6 ? `<li><a href="section-${s.id}.html">All ${list.length} articles</a></li>` : ""}</ul></section>`;
   };
   const main = `<h1>The LANES Wiki</h1>
-<p class="lede">This is how LANES works, and how the real trucking behind it works, from the basics to the fine print. LANES is a crypto game: FD, the money every load pays, is its crypto token, and <a href="the-token.html">The token</a> explains what that means. New to trucking? Start with <a href="section-from-zero.html">Trucking from zero</a>. Looking for one word? Try the search above or the <a href="glossary.html">glossary</a>.</p>
+<p class="lede">This is how LANES works, and how the real trucking behind it works, from the basics to the fine print. LANES is a crypto game: FD, the money every load pays, is its crypto token, and <a href="the-token.html">The token</a> explains what that means. Want to know why the freight needs people again? Read <a href="the-story-so-far.html">The story so far</a>. New to trucking? Start with <a href="section-from-zero.html">Trucking from zero</a>. Looking for one word? Try the search above or the <a href="glossary.html">glossary</a>.</p>
 <div class="cards">${now.map((s, i) => card(s as Section, i === 0 ? " start" : "")).join("")}</div>
 ${
   later.length

@@ -227,7 +227,7 @@ export default (cfg: EconomyConfig) => {
         : []),
       h2("Read next"),
       list([
-        `Before: ${link("worlds", "Live and test worlds")}.`,
+        `Before: ${link("worlds", "Live and test worlds")}, and ${link("the-story-so-far")}, about why people run the trucks.`,
         `Related: ${link("the-map-opens-city-by-city")}.`,
         `Deeper: ${link("who-else-is-out-there")}, ${link("booms-and-busts")}, ${link("how-rates-are-set")} and ${link("rivals-and-ranks")}.`,
       ]),

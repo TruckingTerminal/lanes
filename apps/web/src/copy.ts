@@ -255,6 +255,8 @@ export const SECURITY = {
 };
 
 export const LOGIN = {
+  /** The story in one line, under the logo (ui/TitleLine.tsx). Jeff's own words: they stay as they are. */
+  line: "The fleets went dark. The freight didn't.",
   signIn: "Sign in",
   enter: "Enter the world",
   continueLive: (company: string, date: string) => `Continue · ${company} · ${date}`,
@@ -286,7 +288,8 @@ export const FIRST_ENTRY = {
    */
   intro: [
     "Welcome. I'm Julia. I've helped start more carriers than I've had birthdays, and I'm not saying how many of either.",
-    "This is America's freight market, live. Every truck out there is real, and not one of them is waiting for us. Rude, but honest.",
+    "Machines used to run trucking, until a hack wiped out everything they knew in one night. The freight never stopped, and now it needs people again. That's us.",
+    "This is America's freight market, live. Every truck out there wants the same loads we do, and not one of them is waiting for us. Rude, but honest.",
     "Find a load, haul it, get paid, keep the truck alive. Then do it again, which is the part nobody puts on the poster.",
     "You'll start the way most people do: one leased truck, a little money, and you behind the wheel. Every fleet was small once. First, pick a home city.",
   ],
@@ -822,7 +825,7 @@ export const POLICY = {
   record: "What inspectors find, and what a crash turns up, goes on the record above.",
   others: {
     /** A world of the game's companies (population.humansOnly off): the rule bots, in a shared world or a test world. */
-    game: "The AI companies choose from the same options.",
+    game: "The game's own companies choose from the same options.",
     /**
      * A test world under population.humansOnly with stand-ins in it or coming: each stand-in is an honest carrier, on legal
      * hours, legal speed and full maintenance whatever its conduct draw (agents ruleBots.ts, the stand-in's persona).
@@ -1128,7 +1131,7 @@ export const INTEL = {
   player: "Player",
   broker: "Broker",
   carrier: "Carrier",
-  ai: "AI",
+  ai: "Game-run",
   line2: (hub: string, trucks: number, miles: string) => `${hub} · ${trucks} truck${trucks === 1 ? "" : "s"} · ${miles} Miles`,
   line2Broker: (hub: string, credit: string) => `${hub} · broker · credit ${credit}`,
   more: (n: number) => `Show ${n} more`,

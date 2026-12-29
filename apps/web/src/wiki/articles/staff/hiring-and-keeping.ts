@@ -39,7 +39,7 @@ export default (cfg: EconomyConfig) => {
   const memoryOn = lab.underpayMemory.days > 0;
   const rivals = humansOnly
     ? `In the shared world, everyone else who's hiring is another player's company. In a private test world, the stand-ins the game runs hire too.`
-    : `Everyone hires from it, both the other players' companies and the AI companies.`;
+    : `Everyone hires from it, both the other players' companies and the game's own.`;
 
   return article({
     id: "hiring-and-keeping",

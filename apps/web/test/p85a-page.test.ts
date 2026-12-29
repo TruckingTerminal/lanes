@@ -216,11 +216,12 @@ describe("D: a world of people's companies, and a map that opens city by city", 
   // 2026-12-23 is a world of people's companies.
   const HO = on(GAME_RUN, { "population.humansOnly.enabled": true });
   it("12. with population.humansOnly the Guide, the wiki and the glossary name no AI company or broker of the game's", () => {
-    const AI = /\bAI (compan|broker|carrier|fleet)|AI brokerage|the AI\b(?! column)/;
+    // Round story1 (2026-12-29): the page says the game's own companies where it said AI companies; both are looked for.
+    const AI = /\bAI (compan|broker|carrier|fleet)|AI brokerage|the AI\b|\bthe game's own (compan|broker|carrier)/i;
     const guide = html(HO);
     expect(guide).not.toMatch(AI);
     expect(html(GAME_CONFIG)).not.toMatch(AI);
-    expect(html(GAME_RUN)).toMatch(/AI compan/);
+    expect(html(GAME_RUN)).toMatch(/the game's own compan/);
     const made = [whoMovesFreight, whatALoadIs, theScreen, loadBoard, oneFairWorld, placesAndCommodities];
     for (const make of made) {
       const a = make(HO);
@@ -230,11 +231,11 @@ describe("D: a world of people's companies, and a map that opens city by city", 
       const live = make(GAME_CONFIG);
       expect(live.body, live.id).not.toMatch(AI);
       const a = make(GAME_RUN);
-      expect(a.body, a.id).toMatch(/\bAI\b/);
+      expect(a.body, a.id).toMatch(a.id === "one-fair-world" ? /\bAI\b|the game's own/ : /the game's own/i);
     }
     expect(glossary(HO).find((x) => x.id === "test-world")!.def).toContain(`${HO.population.humansOnly.standIns} one-truck carriers`);
     expect(glossary(GAME_CONFIG).find((x) => x.id === "test-world")!.def).toContain(`${GAME_CONFIG.population.humansOnly.standIns} one-truck carriers`);
-    expect(glossary(GAME_RUN).find((x) => x.id === "test-world")!.def).toContain("the AI companies");
+    expect(glossary(GAME_RUN).find((x) => x.id === "test-world")!.def).toContain("the game's own companies");
   });
 
   it("13. a closed city: marked in More's city list, left out of the Loads table's destinations and Intel's cities and the contract's map", async () => {

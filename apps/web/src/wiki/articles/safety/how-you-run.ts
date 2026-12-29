@@ -23,7 +23,7 @@ export default (cfg: EconomyConfig) => {
   const humansOnly = cfg.population.humansOnly?.enabled === true;
   const others = humansOnly
     ? `In a private test world, the stand-in companies the game runs choose from the same three settings.`
-    : `The AI companies choose from the same three settings. Some of them run outside the rules, and their records and ratings show it.`;
+    : `The game's own companies choose from the same three settings. Some of them run outside the rules, and their records and ratings show it.`;
   return article({
     id: "how-you-run",
     section: "safety",

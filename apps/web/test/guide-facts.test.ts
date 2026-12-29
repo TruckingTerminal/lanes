@@ -180,10 +180,11 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     const on = { ...C, population: { ...C.population, humansOnly: { ...C.population.humansOnly!, enabled: true } } };
     const html = page("brokers", on);
     expect(html).not.toContain("AI broker");
+    expect(html).not.toContain("the game's own brokers");
     expect(html).toContain("the brokerages players run");
-    // The live config since 2026-12-23 is a world of people's companies; a world of the game's companies has the AI brokers.
+    // The live config since 2026-12-23 is a world of people's companies; a world of the game's companies has the game's own brokers.
     expect(page("brokers")).toBe(html);
-    expect(page("brokers", GAME_RUN)).toContain("AI brokers");
+    expect(page("brokers", GAME_RUN)).toContain("the game's own brokers");
   });
 
   it("the road ahead: the yard on day one is the home yard; new territory follows freight.openMap", () => {

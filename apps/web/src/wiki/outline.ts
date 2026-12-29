@@ -33,6 +33,8 @@ export const OUTLINE: Planned[] = [
   { code: "Z14", id: "how-carriers-grow-and-fail", section: "from-zero", guide: "broke" },
   { code: "Z15", id: "roads-and-weather", section: "from-zero", guide: "roads" },
   { code: "Z16", id: "theft-and-fraud", section: "from-zero" },
+  // Round story1 (2026-12-29): the story behind the world, before anything a new player does in it.
+  { code: "G0", id: "the-story-so-far", section: "start" },
   { code: "G1", id: "first-week", section: "start", guide: "start" },
   { code: "G2", id: "worlds", section: "start", guide: "worlds" },
   { code: "G3", id: "the-screen", section: "start", guide: "screen" },
