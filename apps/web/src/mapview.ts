@@ -1,18 +1,23 @@
 import { moving } from "./motion.js";
 import type { Equipment } from "@lanes/config";
-import { hubMiles, hubRoute, type Load, type Truck } from "@lanes/engine";
+import { hubRoute, legKeyOf, type Load, type Truck, type World } from "@lanes/engine";
 import { icon, PAL } from "./art.js";
 import { drawText, textWidth } from "./font.js";
 import { isHuman } from "./game.js";
 import { buildLights, buildMap, hash, headingDir, localHour, skyAt, sunTimes, truckMarkers, type MapArt } from "./map.js";
 import { TRUCK_SCALE, truckFrame } from "./assets.js";
+import { companyPaint, drawRig, rigFrame, type Paint } from "./rig3d/bake.js";
+import { poseAlong, type Pose } from "./rig3d/heading.js";
+import { RIG } from "./rig3d/models.js";
+import { drawOn, hourAhead, hourAt, runOf, type Drawn, type HourAhead } from "./rig3d/roadplace.js";
+import { alone, aside, facing, lanes, type Car, type Side } from "./rig3d/traffic.js";
+import { axes, bayAngle, park, rank, type Bay, type Standing } from "./rig3d/parking.js";
 import { CITY_SCALE, citySprite, drawRain, drawSnow, hasPaintedMap, MAP_H, MAP_W, mapLevel, mapSurround, seasonOf, spriteFrame, TOWN_SCALE, townKindAt, townSprite, vfxSprite, type Season } from "./mapart.js";
 import { weatherAt, weatherLabel, type Weather } from "./weather.js";
 import { bumpData, clockMin, isPhone, mapStripShown, myTrucks, S, selectTruck, setTab, SPEEDS } from "./state.js";
 import { hasTwo, kindInView, switchCompany } from "./companies.js";
 import { rankStarters } from "./hubcard.js";
 import { openLoadsAt, reloadLabel, seasonSwing } from "./logic.js";
-import { drivingLeftMin } from "./rolling.js";
 import { signedPct, TRAILER_NAME } from "./format.js";
 import { mapSpots, mapTowns, nearestDot, nearestSpot, townFloor, underCity } from "./mapplaces.js";
 import { cityName, hasSections, placeLabel } from "./placewords.js";
@@ -149,6 +154,128 @@ function mapMin(): number {
 
 /** Last heading per truck, so a parked truck keeps facing the way it arrived. */
 const headings = new Map<number, number>();
+/** The leg the last truck asked for (truckXY) is on: its road's point at each mile, on the map, how far along it is, the way it runs (radians) and its pace now. */
+interface Leg {
+  at: (mi: number) => [number, number];
+  done: number;
+  total: number;
+  /** Miles of its road's line on the map: a leg between places can be longer than the line between their cities. */
+  line: number;
+  way: number;
+  mph: number;
+}
+let leg: Leg | null = null;
+/** Each truck's coming hour (rig3d/roadplace.ts), worked out once for each state the world has it in. */
+const hours = new Map<number, { w: World; t: number; left: number; run: string; wait: number; hour: HourAhead }>();
+/** Each truck on the road as last drawn: how far along, and its lane. */
+const rolling = new Map<number, Drawn>();
+let sides = new Map<number, Side>();
+/** Where the trucks on the road stand in the frame being painted, so each is worked out once; empty between frames. */
+const spots = new Map<number, { leg: Leg | null; p: [number, number] }>();
+let sidesAt = 0;
+let sidesOf: typeof S.game = null;
+/** Each truck's last pose on its road (rig3d), kept while it has moved less than a tenth of a pixel, and once it has parked. */
+const poses = new Map<number, { pose: Pose; done: number; total: number; to: number; metre: number }>();
+const standing = (b: Bay): Pose => ({ cab: b.angle, box: b.angle });
+/** The 3D trucks' lengths, in pixels of the painted sheets they stand in for (whose trucks are about 60 of a cell's 68): yours, and the others'. */
+const RIG_PX = { mine: 72, other: 80 };
+/** Map units to a road mile, the same all over the map near enough. */
+let perMile = 0;
+function milesOnMap(): number {
+  if (!perMile) {
+    const [a, b] = [art!.project(-96, 36), art!.project(-96, 40)];
+    perMile = Math.hypot(b[0] - a[0], b[1] - a[1]) / (4 * 69.05);
+  }
+  return perMile;
+}
+/** The pose of the truck truckPoint was just asked for, drawn at `metre` map units to its metre. */
+function poseOf(t: Truck, metre: number): Pose | null {
+  const had = poses.get(t.id);
+  if (!leg) return had?.pose ?? null;
+  if (had && had.metre === metre && had.total === leg.total && had.to === t.targetHub && Math.abs(had.done - leg.done) * perMile * zf < 0.1) return had.pose;
+  const pose = poseAlong(leg.at, leg.done, leg.total, milesOnMap(), metre);
+  poses.set(t.id, { pose, done: leg.done, total: leg.total, to: t.targetHub, metre });
+  return pose;
+}
+/** Where each standing truck of the others is drawn, by its city: its bay (rig3d/parking.ts), kept while it stands there. */
+const bays = new Map<number, { hub: number; bay: Bay }>();
+/** The ways each city's own roads run. */
+const cityRoads = new Map<number, number[]>();
+/** The city a truck that isn't on the road stands in. */
+const standsAt = (t: Truck): number => (t.status === "unloading" ? t.targetHub : t.hub);
+/** The way a standing truck came in: as the page last saw it on the road, or by the road it is unloading at the end of. */
+function arrival(t: Truck, metre: number): number | null {
+  const had = poses.get(t.id);
+  if (had && had.to === standsAt(t)) return had.pose.box;
+  const w = S.game!.w;
+  const route = t.status === "unloading" && t.hub !== t.targetHub ? hubRoute(w, t.hub, t.targetHub) : null;
+  if (route) {
+    const at = (mi: number): [number, number] => {
+      const [lat, lon] = w.net.roads.pointAlong(route, mi, w.net.hubs[t.hub]!, w.net.hubs[t.targetHub]!);
+      return art!.project(lon, lat);
+    };
+    return poseAlong(at, route.miles, route.miles, milesOnMap(), metre).box;
+  }
+  const dir = headings.get(t.id);
+  return dir === undefined ? null : (dir * Math.PI) / 4;
+}
+function roadsOf(hub: number): number[] {
+  let ways = cityRoads.get(hub);
+  if (!ways) {
+    const { hubs, roads } = S.game!.w.net;
+    const h = hubs[hub]!;
+    // Highways before the rest, then the nearest.
+    const near = roads.nearestPoints(h.lat, h.lon, 12).sort((a, b) => roads.edges[a.edge]!.cls - roads.edges[b.edge]!.cls || a.mi - b.mi);
+    ways = axes(
+      near.map((n) => {
+        const [x0, y0] = art!.project(roads.lon[n.point]!, roads.lat[n.point]!);
+        const [x1, y1] = art!.project(roads.lon[n.point + 1]!, roads.lat[n.point + 1]!);
+        return Math.atan2(y1 - y0, x1 - x0);
+      }),
+    );
+    cityRoads.set(hub, ways);
+  }
+  return ways;
+}
+/** The bay of another company's standing truck. A truck without one brings its whole city's up to date; the rest stay put. */
+function bayOf(t: Truck, metre: number): Bay {
+  const hub = standsAt(t);
+  const had = bays.get(t.id);
+  if (had && had.hub === hub) return had.bay;
+  const me = (S.game!.carrier ?? S.game!.player)?.id;
+  const here: Standing[] = [];
+  const kept = new Map<number, Bay>();
+  for (const o of S.game!.w.trucks) {
+    if (o.companyId === me || o.companyId === 0 || o.status === "retired" || o.status === "listed" || isMoving(o) || standsAt(o) !== hub) continue;
+    const b = bays.get(o.id);
+    if (b && b.hub === hub) kept.set(o.id, b.bay);
+    here.push({ id: o.id, angle: b ? null : arrival(o, metre) });
+  }
+  const mine = myTrucks().filter((o) => !isMoving(o) && o.status !== "listed" && standsAt(o) === hub);
+  const myMetre = RIG_PX.mine / (TRUCK_SCALE * RIG.length);
+  const [hx, hy] = art!.hubXY[hub]!;
+  const taken = [...ranked(mine, myMetre).values()].map((b) => ({ bay: { ...b, x: b.x - hx, y: b.y - hy }, metre: myMetre }));
+  for (const [id, bay] of park(here, kept, roadsOf(hub), metre, taken)) bays.set(id, { hub, bay });
+  return bays.get(t.id)!.bay;
+}
+/** The last row of your trucks worked out for each city. */
+const rows = new Map<number, { key: string; bays: Map<number, Bay> }>();
+/** Your trucks standing in one city, drawn side by side within their discs: the angle the first with a known way in came at. */
+function ranked(list: readonly Truck[], metre: number): Map<number, Bay> {
+  if (!list.length) return new Map();
+  const key = `${metre}|${list.map((t) => t.id).join()}`;
+  const hub = standsAt(list[0]!);
+  const had = rows.get(hub);
+  if (had && had.key === key) return had.bays;
+  let known: number | null = null;
+  for (const t of list) known ??= arrival(t, metre);
+  const spots = list.map((t) => truckPoint(t)!);
+  const [x, y] = [0, 1].map((i) => spots.reduce((s, p) => s + p[i as 0 | 1], 0) / spots.length) as [number, number];
+  const out = rank(list.map((t) => t.id), known ?? bayAngle(Math.min(...list.map((t) => t.id)), roadsOf(standsAt(list[0]!))), metre, 0.3 * RIG.length * metre);
+  for (const [id, b] of out) out.set(id, { ...b, x: x + b.x, y: y + b.y });
+  rows.set(hub, { key, bays: out });
+  return out;
+}
 const DIR_VEC: [number, number][] = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
 /** Tallest tower of each city class, in art pixels, for placing pins and labels above the skyline. */
 const CITY_TOP = [4, 6, 10, 13];
@@ -179,6 +306,11 @@ export function resetArt(): void {
   lightsCv = null;
   routeSites = null;
   headings.clear();
+  poses.clear();
+  bays.clear();
+  rows.clear();
+  cityRoads.clear();
+  perMile = 0;
 }
 
 function buildArt(W: number, H: number, devW: number, devH: number): void {
@@ -435,24 +567,43 @@ export function focusTruck(t: Truck): void {
 
 // --- Trucks on the map ----------------------------------------------------------------
 
+/** Where the world has a truck in the minute the map draws: miles along its leg, the leg's length, and its pace. */
+function realPlace(w: World, t: Truck, minute: number): { done: number; total: number; mph: number; run: string } {
+  const run = runOf(t);
+  const wait = t.breakdownMin + (t.pauseMin ?? 0);
+  let had = hours.get(t.id);
+  if (!had || had.w !== w || had.t !== w.t || had.left !== t.remainingMi || had.wait !== wait || had.run !== run) hours.set(t.id, (had = { w, t: w.t, left: t.remainingMi, run, wait, hour: hourAhead(w, t) }));
+  const { mi, mph } = hourAt(had.hour, minute - w.t);
+  // A leg the engine hasn't begun yet still carries the last one's length.
+  const total = t.legMiles > 0 && t.legKey === legKeyOf(w, t) ? t.legMiles : t.remainingMi;
+  return { done: Math.max(0, Math.min(total, total - t.remainingMi + mi)), total, mph, run };
+}
+/** A truck's point: on its road's line where it's on the road, else its city's. */
 function truckXY(t: Truck): [number, number] | null {
+  leg = null;
   const w = S.game!.w;
   const xy = art!.hubXY;
   if (t.status === "retired" || t.status === "listed" || t.companyId === 0) return null;
   const a = xy[t.hub]!;
-  const moving = t.status === "toPickup" || t.status === "loaded" || t.status === "repositioning";
-  if (!moving || t.targetHub === t.hub) return t.status === "unloading" ? xy[t.targetHub]! : a;
+  if (!isMoving(t)) {
+    rolling.delete(t.id);
+    return t.status === "unloading" ? xy[t.targetHub]! : a;
+  }
+  const spot = spots.get(t.id);
+  if (spot) {
+    leg = spot.leg;
+    return [spot.p[0], spot.p[1]];
+  }
   const b = xy[t.targetHub]!;
+  const minute = mapMin();
+  const real = realPlace(w, t, minute);
+  const { total } = real;
+  const now = drawOn(rolling.get(t.id), real.run, real.done, minute, real.mph);
+  rolling.set(t.id, now);
+  const done = Math.min(total, now.done);
+  // Waiting for its real place to come up to it, it stands.
+  const mph = now.done > real.done + 0.01 ? 0 : real.mph;
   const route = hubRoute(w, t.hub, t.targetHub);
-  const total = t.legMiles > 0 ? t.legMiles : route ? route.miles : hubMiles(w, t.hub, t.targetHub);
-  const { hos } = w.cfg;
-  // Page batch P27, item 1: rolling by the driving minutes the engine gives at this minute (rolling.ts drivingLeftMin: the
-  // day's back at its reset, the week's back after the restart).
-  const owner = w.companies[t.companyId - 1];
-  const rolling = t.dwellMin <= 0 && t.breakdownMin <= 0 && (t.pauseMin ?? 0) <= 0 && (owner ? drivingLeftMin(w, t, owner) > 0 : t.shiftDrivenMin < hos.drivingHoursPerDay * 60);
-  const pace = route && route.hours > 0 ? route.miles / route.hours : hos.avgMph;
-  const ahead = rolling ? (Math.min(60, mapMin() - w.t) / 60) * pace : 0;
-  const left = Math.max(0, t.remainingMi - ahead);
   if (route) {
     const from = w.net.hubs[t.hub]!;
     const to = w.net.hubs[t.targetHub]!;
@@ -460,22 +611,88 @@ function truckXY(t: Truck): [number, number] | null {
       const [lat, lon] = w.net.roads.pointAlong(route, mi, from, to);
       return art!.project(lon, lat);
     };
-    const done = total - left;
     const p = at(done);
     const q = done + 12 < total ? at(done + 12) : at(Math.max(0, done - 12));
     const sign = done + 12 < total ? 1 : -1;
-    if (q[0] !== p[0] || q[1] !== p[1]) headings.set(t.id, headingDir((q[0] - p[0]) * sign, (q[1] - p[1]) * sign));
+    const [dx, dy] = [(q[0] - p[0]) * sign, (q[1] - p[1]) * sign];
+    if (dx !== 0 || dy !== 0) headings.set(t.id, headingDir(dx, dy));
+    leg = { at, done, total, line: Math.min(total, route.miles), way: Math.atan2(dy, dx), mph };
     return p;
   }
   headings.set(t.id, headingDir(b[0] - a[0], b[1] - a[1]));
-  const k = total > 0 ? Math.max(0, Math.min(1, 1 - left / total)) : 1;
+  const k = total > 0 ? Math.max(0, Math.min(1, done / total)) : 1;
+  if (total > 0) leg = { at: (mi) => [a[0] + ((b[0] - a[0]) * mi) / total, a[1] + ((b[1] - a[1]) * mi) / total], done: k * total, total, line: total, way: Math.atan2(b[1] - a[1], b[0] - a[0]), mph };
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
+/** Whether its load is on the trailer: a flatbed's deck is bare on the way to a pickup. */
+const carrying = (t: Truck): boolean => t.status === "loaded" || t.status === "unloading";
 const isMoving = (t: Truck) => (t.status === "toPickup" || t.status === "loaded" || t.status === "repositioning") && t.targetHub !== t.hub;
 
+/** Map units to a metre of the others' trucks, and of yours at this zoom. */
+const otherMetre = RIG_PX.other / (2 * TRUCK_SCALE * RIG.length);
+const mineScale = (k: number): number => Math.max(k / TRUCK_SCALE, Math.max(0.5, Math.round(((50 * (window.devicePixelRatio || 1)) / 68) * 4) / 4));
+const mineMetre = (k: number): number => (mineScale(k) * RIG_PX.mine) / (RIG.length * k);
+/** Yours at the zoom the view is heading for, which is what its pose is worked out at. */
+const restMetre = (): number => mineMetre(levels()[zoomIdx]!);
+/** Closer than this a truck is drawn as one, and stands clear of the others going its way; further out it's a dot, on its own side of the road. */
+const NEAR = 4;
+
+/**
+ * Every truck on the road for the frame about to be painted: how far along it is, and how far right of its road's line. Done
+ * before the view moves, so the view that follows a truck follows it where it's drawn.
+ */
+function settle(now: number): void {
+  spots.clear();
+  const g = S.game!;
+  if (sidesOf !== g) {
+    sidesOf = g;
+    sides = new Map();
+    rolling.clear();
+    hours.clear();
+  }
+  const ms = Math.min(100, Math.max(0, now - sidesAt));
+  sidesAt = now;
+  const k = kScale();
+  const me = (g.carrier ?? g.player)?.id;
+  const edge = 60 * Math.max(1, k);
+  const cars: Car[] = [];
+  const next = new Map<number, Side>();
+  for (const t of g.w.trucks) {
+    if (!isMoving(t)) continue;
+    const p = truckXY(t);
+    if (!p) continue;
+    spots.set(t.id, { leg, p: [p[0], p[1]] });
+    if (!leg) continue;
+    const [X, Y] = [p[0] * k - panX, p[1] * k - panY];
+    const mine = t.companyId === me;
+    if (!mine && (X < -edge || Y < -edge || X > cv!.width + edge || Y > cv!.height + edge)) continue;
+    const metre = mine ? mineMetre(k) : otherMetre;
+    const end = Math.max(0, Math.min(leg.done, leg.line - leg.done)) * milesOnMap();
+    // Zoomed out the others are dots: each on its own side of the road, and no lanes among them.
+    if (k < NEAR && !mine) next.set(t.id, { lane: 0, off: alone({ end, metre }) });
+    else {
+      const pose = poseOf(t, mine ? restMetre() : metre) ?? { cab: leg.way, box: leg.way };
+      cars.push({ id: t.id, x: p[0], y: p[1], heading: facing(pose), pose, metre, mph: leg.mph, end });
+    }
+  }
+  if (k < NEAR) for (const c of cars) next.set(c.id, { lane: 0, off: alone(c) });
+  else for (const [id, s] of lanes(cars, sides, ms)) next.set(id, s);
+  sides = next;
+}
+
+/** Where a truck is drawn: on the road, at its place in its lane; else in its city. */
 function truckPoint(t: Truck): [number, number] | null {
   const p = truckXY(t);
-  if (!p || isMoving(t)) return p;
+  if (!p) return p;
+  if (isMoving(t)) {
+    const s = sides.get(t.id);
+    if (!s || !leg) return p;
+    const mine = t.companyId === (S.game?.carrier ?? S.game?.player)?.id;
+    const k = kScale();
+    const pose = mine || k >= NEAR ? poseOf(t, mine ? restMetre() : otherMetre) : null;
+    const [dx, dy] = aside(pose ? facing(pose) : leg.way, s.off, mine ? mineMetre(k) : otherMetre);
+    return [p[0] + dx, p[1] + dy];
+  }
   const i = t.id % 64;
   // Your own trucks stay at their hub: the crowd's scatter (up to ~26 map pixels) put a Columbus truck near Cincinnati at 4×.
   const r = t.companyId === (S.game?.carrier ?? S.game?.player)?.id ? 3 : 5 + 2.6 * Math.sqrt(i);
@@ -506,29 +723,28 @@ function routePoints(a: number, b: number): [number, number][] | null {
 function routeSplit(t: Truck): { done: [number, number][]; ahead: [number, number][] } | null {
   const w = S.game!.w;
   const route = hubRoute(w, t.hub, t.targetHub);
-  const p = truckXY(t);
-  if (!route || !p) return null;
+  const p = truckPoint(t);
+  if (!route || !p || !leg) return null;
   const roads = w.net.roads;
-  const total = t.legMiles > 0 ? t.legMiles : route.miles;
-  const done = Math.max(0, Math.min(total, total - t.remainingMi));
+  // The line leaves the road for the truck's own lane within its length, so it runs under the truck and not along its side.
+  const { at, done: here, total } = leg;
+  const reach = (0.8 * RIG.length * mineMetre(kScale())) / milesOnMap();
   const behind: [number, number][] = [art!.hubXY[t.hub]!];
   const ahead: [number, number][] = [p];
-  let lo = 0;
-  while (lo + 1 < route.edges.length && route.cum[lo + 1]! <= done) lo++;
-  for (let i = 0; i < route.edges.length; i++) {
-    const signed = route.edges[i]!;
-    const ei = signed >= 0 ? signed : -signed - 1;
+  const back = here - reach;
+  const front = here + reach;
+  if (front < total) ahead.push(at(front));
+  route.edges.forEach((signed, i) => {
     const fwd = signed >= 0;
-    const e = roads.edges[ei]!;
-    const within = fwd ? done - route.cum[i]! : e.miles - (done - route.cum[i]!);
+    const e = roads.edges[fwd ? signed : -signed - 1]!;
     for (let n = 0; n < e.gn; n++) {
       const k = fwd ? e.g0 + n : e.g0 + e.gn - 1 - n;
-      const xy = art!.project(roads.lon[k]!, roads.lat[k]!);
-      const along = roads.along[k]!;
-      const passed = i < lo || (i === lo && (fwd ? along < within : along > within));
-      (passed ? behind : ahead).push(xy);
+      const mile = route.cum[i]! + (fwd ? roads.along[k]! : e.miles - roads.along[k]!);
+      if (mile > back && mile < front) continue;
+      (mile <= back ? behind : ahead).push(art!.project(roads.lon[k]!, roads.lat[k]!));
     }
-  }
+  });
+  if (back > 0) behind.push(at(back));
   behind.push(p);
   ahead.push(art!.hubXY[t.targetHub]!);
   return { done: behind, ahead };
@@ -733,6 +949,7 @@ export function drawMap(now: number): void {
   try {
     paintMap(now);
   } finally {
+    spots.clear();
     c?.restore();
   }
 }
@@ -746,6 +963,7 @@ function paintMap(now: number): void {
   // A phone's full sheet covers the map: no frames are drawn under it, once there is one (menu-system.md §5.4).
   if (drawnOnce && S.sheet === "full" && isPhone() && !mapStripShown()) return;
   drawnOnce = true;
+  settle(now);
   startFly(now);
   if (fly) stepFly(now);
   else {
@@ -944,57 +1162,86 @@ function paintMap(now: number): void {
   // parked ones are left out until 3×, then faint. From 4× each is a painted semi seen from above, half the size of
   // yours. After dark the moving ones carry a headlight.
   const minDot = Math.max(3 * u, Math.round(2 * dpr) + 2 * edge);
-  const semis = k >= 4;
+  const semis = k >= NEAR;
   const otherM = k / (2 * TRUCK_SCALE);
   const lamps: [number, number, number][] = [];
+  // Where the page has WebGL they are the 3D trucks (rig3d), facing just the way the road runs and bending at the coupling;
+  // otherwise the painted ones, or the markers. They're baked for the size the zoom rests at, and drawn once the lit roads are
+  // down, so no line runs over a roof: players over the game's own, and from the top of the screen down, so a nearer truck
+  // stands over one behind it.
+  const solid = rigFrame();
+  const restK = Math.max(4, levels()[zoomIdx]!);
+  const otherRest = (restK * RIG_PX.other) / (2 * TRUCK_SCALE * RIG.length);
+  const rigs: { t: Truck; X: number; Y: number; pose: Pose; dk: number; alpha: number; owner: Paint; go: boolean; draw: () => void }[] = [];
+  const drawRigs = () => {
+    rigs.sort((a, b) => (Number(b.owner === "ai") - Number(a.owner === "ai") || a.Y - b.Y || a.t.id - b.t.id));
+    for (const r of rigs) {
+      ctx.globalAlpha = r.alpha;
+      if (!drawRig(ctx, r.X, r.Y, r.pose, { owner: r.owner, trailer: r.t.trailer, loaded: carrying(r.t), scale: (otherRest * k) / restK, rest: otherRest, dark: r.dk, lamps: r.go })) r.draw();
+    }
+    ctx.globalAlpha = 1;
+  };
   const dot = (t: Truck, player: boolean) => {
     const p = truckPoint(t);
     if (!p) return;
     const go = isMoving(t);
     if (!player && !go && k < 3 && S.game!.player) return;
+    // A standing 3D truck has a bay of its own in the city's lot.
+    const bay = solid && semis && !go ? bayOf(t, otherMetre) : null;
+    if (bay) {
+      const [hx, hy] = truckXY(t)!;
+      p[0] = hx + bay.x;
+      p[1] = hy + bay.y;
+    }
     const [X, Y] = toScreen(p[0], p[1]);
     if (!visible(X, Y)) return;
+    const pose = bay ? standing(bay) : solid && semis ? poseOf(t, otherMetre) : null;
     const dk = sky.any ? darkAt(sky, X) : 0;
     // Before a company the whole market at full; after it, the AI below your own (Jeff, 2026-11-02), quieter zoomed out.
     const base = player || !S.game!.player ? 1 : go ? (k < 2 ? 0.55 : 0.75) : 0.45;
-    ctx.globalAlpha = base * (1 - 0.35 * dk);
-    const dir = headings.get(t.id) ?? 0;
-    const painted = semis ? truckFrame(dir, 1, player ? "other" : "ai", t.trailer) : null;
-    let reach = minDot * 0.8;
-    if (painted) {
-      const dw = painted.width * otherM;
-      const dh = painted.height * otherM;
-      ctx.imageSmoothingEnabled = !Number.isInteger(otherM);
-      ctx.drawImage(painted, Math.round(X - dw / 2), Math.round(Y - dh / 2), Math.round(dw), Math.round(dh));
-      ctx.imageSmoothingEnabled = false;
-      reach = dw * 0.4;
-    } else {
-      // A hollow square for the reefer read as a dark dot (QA, 2026-11-03): it's a filled diamond.
-      const outer = player ? minDot + 2 * edge : minDot;
-      if (t.trailer === "reefer") {
-        const r = Math.round(outer * 0.62);
-        ctx.drawImage(reeferDiamond(r, edge, player), Math.round(X) - r, Math.round(Y) - r);
+    const mark = () => {
+      ctx.globalAlpha = base * (1 - 0.35 * dk);
+      const dir = bay ? headingDir(Math.cos(bay.angle), Math.sin(bay.angle)) : (headings.get(t.id) ?? 0);
+      const painted = semis ? truckFrame(dir, 1, player ? "other" : "ai", t.trailer) : null;
+      let reach = minDot * 0.8;
+      if (painted) {
+        const dw = painted.width * otherM;
+        const dh = painted.height * otherM;
+        ctx.imageSmoothingEnabled = !Number.isInteger(otherM);
+        ctx.drawImage(painted, Math.round(X - dw / 2), Math.round(Y - dh / 2), Math.round(dw), Math.round(dh));
+        ctx.imageSmoothingEnabled = false;
+        reach = dw * 0.4;
       } else {
-        const ow = t.trailer === "flatbed" ? Math.round(outer * 1.6) : outer;
-        const oh = t.trailer === "flatbed" ? Math.max(3 * edge, Math.round(outer * 0.6)) : outer;
-        const x0 = X - Math.floor(ow / 2);
-        const y0 = Y - Math.floor(oh / 2);
-        ctx.fillStyle = PAL.ink0;
-        ctx.fillRect(x0, y0, ow, oh);
-        let e = edge;
-        if (player) {
-          ctx.fillStyle = PAL.lime;
-          ctx.fillRect(x0 + edge, y0 + edge, ow - 2 * edge, oh - 2 * edge);
-          e = 2 * edge;
+        // A hollow square for the reefer read as a dark dot (QA, 2026-11-03): it's a filled diamond.
+        const outer = player ? minDot + 2 * edge : minDot;
+        if (t.trailer === "reefer") {
+          const r = Math.round(outer * 0.62);
+          ctx.drawImage(reeferDiamond(r, edge, player), Math.round(X) - r, Math.round(Y) - r);
+        } else {
+          const ow = t.trailer === "flatbed" ? Math.round(outer * 1.6) : outer;
+          const oh = t.trailer === "flatbed" ? Math.max(3 * edge, Math.round(outer * 0.6)) : outer;
+          const x0 = X - Math.floor(ow / 2);
+          const y0 = Y - Math.floor(oh / 2);
+          ctx.fillStyle = PAL.ink0;
+          ctx.fillRect(x0, y0, ow, oh);
+          let e = edge;
+          if (player) {
+            ctx.fillStyle = PAL.lime;
+            ctx.fillRect(x0 + edge, y0 + edge, ow - 2 * edge, oh - 2 * edge);
+            e = 2 * edge;
+          }
+          ctx.fillStyle = EQUIP_DOT[t.trailer];
+          ctx.fillRect(x0 + e, y0 + e, ow - 2 * e, oh - 2 * e);
         }
-        ctx.fillStyle = EQUIP_DOT[t.trailer];
-        ctx.fillRect(x0 + e, y0 + e, ow - 2 * e, oh - 2 * e);
       }
-    }
-    if (go && dk > 0.2) {
-      const [dx, dy] = DIR_VEC[dir]!;
-      lamps.push([Math.round(X + dx * reach), Math.round(Y + dy * reach), dk]);
-    }
+      if (go && dk > 0.2) {
+        const [dx, dy] = DIR_VEC[dir]!;
+        lamps.push([Math.round(X + dx * reach), Math.round(Y + dy * reach), dk]);
+      }
+    };
+    // The night's own picture is dark already.
+    if (pose) rigs.push({ t, X: p[0] * k - panX, Y: p[1] * k - panY, pose, dk, alpha: base, owner: player ? companyPaint(t.companyId) : "ai", go, draw: mark });
+    else mark();
   };
   for (const t of w.trucks) if (t.companyId !== mine && !humans.has(t.companyId)) dot(t, false);
   for (const t of w.trucks) if (t.companyId !== mine && humans.has(t.companyId)) dot(t, true);
@@ -1059,14 +1306,24 @@ function paintMap(now: number): void {
   // Your trucks: the painted semi at least about 50 CSS pixels across whatever the zoom, so it's the first thing the eye
   // finds; the name labels keep clear of it.
   const placed: Box[] = [...overlayBoxes()];
-  const mineM = Math.max(k / TRUCK_SCALE, Math.max(0.5, Math.round(((50 * dpr) / 68) * 4) / 4));
-  const mySpots: { t: Truck; X: number; Y: number; dir: number }[] = [];
+  const mineM = mineScale(k);
+  const restM = mineScale(levels()[zoomIdx]!);
+  const mineRest = (restM * RIG_PX.mine) / RIG.length;
+  const mySpots: { t: Truck; X: number; Y: number; dir: number; pose: Pose | null; at: [number, number] }[] = [];
+  // Those standing in one city are drawn side by side, each within its disc; the disc, the tag and the tap stay at its point.
+  const parked = new Map<number, Truck[]>();
+  if (solid) for (const t of myTrucks()) if (!isMoving(t) && t.status !== "listed") parked.set(standsAt(t), [...(parked.get(standsAt(t)) ?? []), t]);
+  const myBays = new Map<number, Bay>();
+  for (const list of parked.values()) for (const [id, b] of ranked(list, restMetre())) myBays.set(id, b);
   for (const t of myTrucks()) {
     const p = truckPoint(t);
     if (!p) continue;
     const [X, Y] = toScreen(p[0], p[1]);
     if (!visible(X, Y)) continue;
-    mySpots.push({ t, X, Y, dir: headings.get(t.id) ?? 0 });
+    const bay = myBays.get(t.id);
+    const pose = bay ? standing(bay) : solid ? poseOf(t, restMetre()) : null;
+    const at = bay ? [bay.x, bay.y] : p;
+    mySpots.push({ t, X, Y, dir: headings.get(t.id) ?? 0, pose, at: [at[0]! * k - panX, at[1]! * k - panY] });
     const r = 26 * mineM;
     placed.push([X - r, Y - r, X + r, Y + r + 12 * edge]);
   }
@@ -1182,6 +1439,7 @@ function paintMap(now: number): void {
   // Your other trucks on the road (a handful at most): the road to go, faint.
   const others = myTrucks().filter((t) => t !== rt && isMoving(t));
   if (others.length <= 6) for (const t of others) stroke(routeSplit(t)?.ahead ?? null, [], PAL.gold, 0.4, lw);
+  drawRigs();
   if (brokerage) {
     for (const l of w.loads.values()) {
       if (l.status !== "open" || l.brokerId !== brokerage.id) continue;
@@ -1205,7 +1463,7 @@ function paintMap(now: number): void {
   const YL = Math.max(1, Math.round(f * 2));
   truckBoxes = [];
   const youTags: Box[] = [];
-  for (const { t, X, Y, dir } of mySpots) {
+  for (const { t, X, Y, dir, pose, at } of mySpots) {
     const painted = truckFrame(dir, 1, "mine", t.trailer);
     const dw = painted ? painted.width * mineM : 34 * mineM;
     const dh = painted ? painted.height * mineM : 34 * mineM;
@@ -1231,8 +1489,11 @@ function paintMap(now: number): void {
       ctx.stroke();
     }
     const dk = sky.any ? darkAt(sky, X) : 0;
-    if (dk > 0.05 && isMoving(t)) headlights(ctx, X, Y, dir, dw * 0.36, dw * 0.9, dk);
-    if (painted) {
+    const drawn = pose !== null && drawRig(ctx, at[0], at[1], pose, { owner: "mine", trailer: t.trailer, loaded: carrying(t), scale: (mineRest * mineM) / restM, rest: mineRest, dark: dk, lamps: isMoving(t) });
+    if (!drawn && dk > 0.05 && isMoving(t)) headlights(ctx, X, Y, dir, dw * 0.36, dw * 0.9, dk);
+    if (drawn) {
+      // The 3D truck, with its own shadow and lamps.
+    } else if (painted) {
       ctx.imageSmoothingEnabled = !Number.isInteger(mineM);
       ctx.shadowColor = "rgba(0,0,0,0.7)";
       ctx.shadowBlur = 3 * edge;

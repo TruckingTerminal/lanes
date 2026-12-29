@@ -2,8 +2,9 @@ import { buildNetwork, hubs } from "@lanes/data";
 import { economyConfig } from "@lanes/config";
 import { drawTitleScene, facilitySprite, frameUrl, icon, installTheme, logo, truckSprite, PAL, TITLE_H, TITLE_W } from "./art.js";
 import { buildMap, truckMarkers } from "./map.js";
+import { rigCheck } from "./rig3d/check.js";
 
-// Art check page: title scene and logo, the map, every sprite, icon, marker and frame.
+// Art check page: title scene and logo, the map, every sprite, icon, marker and frame, and the map's 3D trucks.
 installTheme();
 const net = buildNetwork(hubs, economyConfig);
 const root = document.getElementById("app")!;
@@ -53,3 +54,8 @@ for (const [k, slice] of [["panel", 12], ["hud", 8], ["map", 12], ["card", 8], [
   frames.append(d);
 }
 root.append(frames);
+const rigs = document.createElement("div");
+rigs.id = "rigs";
+rigs.style.cssText = "display:flex;flex-direction:column;gap:16px";
+root.append(rigs);
+rigCheck(rigs);

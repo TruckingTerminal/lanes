@@ -9,6 +9,7 @@ import { PENDING, fitsSix } from "../src/copy-pending.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { jobNoCardLine, nextLookBefore, nextThree, wouldBidOf } from "../src/limitsui.js";
 import { cycleMinAt, drivingLeftMin, restingUntil, weekHeldUntil } from "../src/rolling.js";
+import { hourAhead, hourAt } from "../src/rig3d/roadplace.js";
 import { S } from "../src/state.js";
 import { whenAt } from "../src/windowsui.js";
 import { GAME_RUN } from "./gamerun.js";
@@ -80,6 +81,8 @@ describe("P27 item 1: the truck's hours read as the engine gives them at this mi
       // Held until then: the week spent, no driving left.
       expect(cycleMinAt(w, truck)).toBe(cycleLimitMin(w, truck));
       expect(drivingLeftMin(w, truck, c)).toBe(0);
+      // And the map draws it standing the whole hour.
+      expect(hourAt(hourAhead(w, truck), 60)).toEqual({ mi: 0, mph: 0 });
       stepUntil(g, () => w.t >= restartAt, 24 * 3);
       // The clock on the minute the truck rolls (the restart's hour): the engine has not asked yet, so the truck's own field
       // still holds the spent week.
@@ -94,8 +97,11 @@ describe("P27 item 1: the truck's hours read as the engine gives them at this mi
       expect(restingUntil(w, truck, c)).toBeNull();
       // And the truck does roll in this hour.
       const mi = truck.remainingMi;
+      const drawn = hourAt(hourAhead(w, truck), 60).mi;
       g.stepHour();
       expect(truck.remainingMi).toBeLessThan(mi);
+      // The map had it rolling through this hour, to the mile the engine put it at.
+      expect(drawn).toBeCloseTo(mi - truck.remainingMi, 6);
     });
   }, 120_000);
 
@@ -106,7 +112,8 @@ describe("P27 item 1: the truck's hours read as the engine gives them at this mi
     const r = src("rolling.ts");
     expect(r).toContain("cycleMinAt(w, t) >= cycleLimitMin(w, t) - 1e-6;");
     expect(r).toContain("return Math.max(0, Math.min(day, cycleLimitMin(w, t) - cycleMinAt(w, t)));");
-    expect(src("mapview.ts")).toContain("drivingLeftMin(w, t, owner) > 0");
+    // The map's rolling trucks: the coming hour as the engine will run it (rig3d/roadplace.ts, held to the engine above).
+    expect(src("mapview.ts")).toContain("hour: hourAhead(w, t) }");
   });
 });
 
