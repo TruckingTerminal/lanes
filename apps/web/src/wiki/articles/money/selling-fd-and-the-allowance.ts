@@ -8,7 +8,7 @@ import { article, bars, days, example, fd, flow, fromZero, h2, h3, inLanes, juli
  * X7, the allowance on FD sold (engine allowance.ts, token.ts sellFd, settleSale and quoteSale; the filing: fees.ts
  * feeFree): what loaded miles earn (noteDelivery, allowancePerMile), the charge beyond it (allowanceRate), the haulers'
  * pot (HAUL_POT, dailyAllowance, feePaidUp) and the cash-out fee (feeCashOutShare). Selling itself (the exchange, the
- * bridge) is F12's, the-token. Rates: wiki/feefacts.ts.
+ * bridge) is X8's, buying-and-selling-fd. Rates: wiki/feefacts.ts.
  */
 export default (cfg: EconomyConfig) => {
   const ex = cfg.token.exchange;
@@ -27,7 +27,7 @@ export default (cfg: EconomyConfig) => {
       body: [
         p(`The allowance on ${term("fd")} sold is switched off in this world. Loaded miles don't earn an allowance here, no sale is charged for going over one, and there's no haulers' pot.`),
         p(`In a world where it's on, a company can sell only as much FD at the exchange's normal fee as its loaded miles have earned it. Anything beyond that is charged much more, and most of the charge is paid out to the carriers that are still hauling.`),
-        p(`To see how selling FD works in this world, read ${link("the-token")}.`),
+        p(`To see how selling FD works in this world, read ${link("buying-and-selling-fd")}.`),
       ],
     });
   const normal = ex.sellFeePct;
@@ -154,7 +154,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("Read next"),
       list([
-        `Before this: ${link("the-weekly-fee-and-authority-fee")} and ${link("the-token")}, for how selling FD works.`,
+        `Before this: ${link("the-weekly-fee-and-authority-fee")} and ${link("buying-and-selling-fd")}, for how selling FD works.`,
         `After this: ${link("the-open-economy")}.`,
         `Related: ${link("lanes-and-empty-miles")}, for keeping your miles loaded.`,
       ]),

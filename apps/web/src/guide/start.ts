@@ -34,6 +34,7 @@ export function startPages(cfg: EconomyConfig): GuidePage[] {
       title: "Your first week",
       html:
         p(`LANES is one shared freight market. You run a carrier, which is a trucking company. You bid on loads, haul them, and grow from one leased truck into a fleet. ${humansOnly(cfg) ? "Every other company belongs to another player, and you're all competing" : "Every other company is a player or an AI, and you're all competing"} for the same freight.`) +
+        p(`LANES is also a crypto game. FD, the money every load pays, is its crypto token, and ${see("token", "The token")} explains what that means.`) +
         p(`You start as an owner-operator, which means you own the company and drive the truck. You get one leased Workhorse with a dry van (a plain box trailer), ${n(cfg.company.startingGrantFd)} FD of starting money, and a seat behind the wheel. Your operating authority takes ${n(cfg.permits.carrierAuthorityFd)} FD of that on day one, so you have ${n(cfg.company.startingGrantFd - cfg.permits.carrierAuthorityFd)} FD in hand. ${leaseWords(cfg)}`) +
         ul([
           `<b>Day 1:</b> pick a home city, open Loads, choose a load near your truck, and bid on it or book it. Bids clear at ${hh(r1)} and ${hh(r2)} game time.`,

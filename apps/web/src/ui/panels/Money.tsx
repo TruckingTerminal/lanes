@@ -370,7 +370,9 @@ export function Money(): JSX.Element {
     const daysLeft = GAME_CONFIG.token.betaYears * 365 - day;
     const miles = c.milesHistory.reduce((a, b) => a + b, 0) + c.milesTotal;
     const total = w.companies.reduce((s, x) => s + x.milesHistory.reduce((a, b) => a + b, 0) + x.milesTotal, 0) || 1;
-    const share = Math.min(GAME_CONFIG.token.airdrop.capShare, miles / total) * GAME_CONFIG.token.airdrop.fd;
+    // What Miles alone decide of a share (token.ts launchToken): their weight's part of the airdrop; the rest goes by operating profit.
+    const drop = w.cfg.token.airdrop;
+    const byMiles = Math.min(drop.capShare, (drop.weights.miles * miles) / total) * drop.fd;
     const au = w.cfg.token.launch.auction;
     const myBids = w.token.auctionBids.filter((b) => b.companyId === c.id).reduce((s, b) => s + b.usd, 0);
     const allBids = w.token.auctionBids.reduce((s, b) => s + b.usd, 0);
@@ -378,16 +380,19 @@ export function Money(): JSX.Element {
     token = (
       <Card title={`FD exchange · opens in ${daysLeft} days`}>
         <p class="muted small">
-          At the end of Year 2, FD launches on an FD/USDC pool. Any FD you have above your working capital is burned. The FD you keep is locked, so you can only spend it on running your company. Your Miles become an airdrop that's paid into your account right away, and the Logbook's milestones unlock it for withdrawal.
-          {uw.enabled && uw.assets.enabled ? " During this farming season, you can buy rigs, trailers, facilities and businesses with dollars. Every dollar goes into the launch pool." : ""}
+          At the end of Year 2, FD launches on the exchange, where it's bought and sold for dollars. Any FD you have above your working capital goes back to the game's reserve. The FD you keep is locked, so you can only spend it on running your company. Your Miles help decide your share of the airdrop. It's paid into your account right away, and the Logbook's milestones unlock it for withdrawal.
+          {uw.enabled && uw.assets.enabled ? " Until then, you can buy rigs, trailers, facilities and businesses with dollars. Every dollar goes into the exchange's pool for opening day." : ""}
         </p>
         <Kv
           rows={[
             ["Your Miles so far", <Num>{fd(miles)} ({((100 * miles) / total).toFixed(2)}% of all)</Num>],
-            ["Airdrop at today's share", <Num>≈ {fd(share)} FD</Num>],
+            ["Airdrop by your Miles alone", <Num>≈ {fd(byMiles)} FD</Num>],
             ...(au.enabled ? ([["Opening auction", <Num>{fd(au.trancheFd)} FD at one clearing price · ${allBids.toLocaleString("en-US")} bid so far · yours ${myBids.toLocaleString("en-US")} of ${au.capUsd.toLocaleString("en-US")}</Num>]] as [string, JSX.Element][]) : []),
           ]}
         />
+        <p class="muted small">
+          That airdrop figure counts only your Miles, which decide {pct(drop.weights.miles)} of the airdrop. The other {pct(drop.weights.profit)} goes by operating profit. No company gets more than {pct(drop.capShare)} of the airdrop.
+        </p>
         {/* Before launch, a line and a door to filing authority on the Fees page (ui/FdSale.tsx): the truck limit lifts with it. */}
         <FeeFileLine c={c} />
         {/* R4: the small yard's dollar price, moved off Business (the first month's path) into this fold. */}

@@ -62,7 +62,7 @@ export const REPUTATION_AND_SHUTDOWNS = lesson({
     }),
     say((x) => {
       const b = x.cfg.safety.bars;
-      return `If you're still unsatisfactory at the follow-up audit, your authority is revoked. Your company is liquidated: its own trucks are sold, your people go back to the pool, and you wait ${b.unsatisfactory} days before getting new authority and starting over on a lease. A second revocation means ${b.imminentHazard} days. A crash ruled a crime means ${b.criminal}, and everything is seized.`;
+      return `If you're still unsatisfactory at the follow-up audit, your authority is revoked. Your company is liquidated: its own trucks are sold, your people go back to the pool, and you wait ${b.unsatisfactory} days for new authority, then start over with a leased truck. A second revocation means ${b.imminentHazard} days. A crash ruled a crime means ${b.criminal}, and everything is seized.`;
     }),
     ask("What protects your authority best?", [
       right("A clean record and a legal policy.", "Yes. Revocation follows a bad rating, and the rating comes from your record. Keep that clean and your authority takes care of itself."),

@@ -106,7 +106,7 @@ export default (cfg: EconomyConfig) => {
         ]),
         "Your company pays the deductible, plus any part of the settlement that's over the policy's limit.",
       ),
-      p(`If your company can't pay the bill, it becomes a judgment, a debt a court has ordered you to pay. Your trucks are sold to pay it, and you start over on a lease (${link("going-broke")}).`),
+      p(`If your company can't pay the bill, it becomes a judgment, a debt a court has ordered you to pay. Your trucks are sold to pay it, and you start over with a leased truck (${link("going-broke")}).`),
       h3("A crime"),
       p(`A fatal at-fault crash isn't an accident in the eyes of the law if falsified hours were behind it, or if the truck had ${num(mt.knowinglyUnsafeDefects)} or more known defects. Your authority is revoked, everything your company has is seized, your account can't get new authority for ${days(bars_.criminal)}, and the driver and dispatchers who ran the truck that way go to jail for ${days(bars_.jail)}. ${link("shutdowns")} has the rest.`),
       h3("The people"),

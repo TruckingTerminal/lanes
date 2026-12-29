@@ -30,7 +30,7 @@ export function roadmapPages(cfg: EconomyConfig): GuidePage[] {
               ]
             : [`<b>Later:</b> a central server that runs the world, accounts by email, the Monthly Economic Report, and new territory when the hubs get crowded.`]),
         ]) +
-        p(`Nothing here is a promise of money. Miles show where you stand in the beta. We'll announce what they turn into when we announce the token.`),
+        p(`Nothing here is a promise of money. Miles show where you stand in the beta, and on launch day they help decide your share of the airdrop.`),
     },
     {
       id: "feedback",

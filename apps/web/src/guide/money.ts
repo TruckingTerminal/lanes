@@ -13,7 +13,7 @@ const S = "Money";
 function airdropLine(cfg: EconomyConfig): string {
   const a = cfg.token.airdrop;
   const lb = a.logbook;
-  const pot = `<b>Airdrop:</b> ${n(a.fd)} FD, split ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit during the beta. No company gets more than ${pct(a.capShare)}. A company that's being liquidated or has its authority revoked on launch day doesn't get any.`;
+  const pot = `<b>Airdrop:</b> up to ${n(a.fd)} FD, split ${pct(a.weights.miles)} by Miles and ${pct(a.weights.profit)} by operating profit during the beta. No company gets more than ${pct(a.capShare)}. A company that's being liquidated on launch day, or whose authority is still revoked that day, doesn't get any.`;
   if (!lb.enabled)
     return `${pot} ${pct(a.atLaunch)} unlocks at launch. The rest unlocks over ${a.unlockWeeks} weeks, a slice for each week you handle at least ${a.loadsPerWeek} loads. If you miss a week, you lose that week's slice. Or you can claim the rest right away for ${pct(1 - a.instantClaimHaircut)} of it.`;
   if (!lb.paidLocked) return `${pot} ${pct(lb.atLaunch)} of your share is paid at launch, and the rest only as you reach the Logbook's milestones. Whatever is left ${n(lb.deadlineDays)} game days after launch is never paid. There's no early claim.`;
@@ -71,10 +71,15 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
         p(`Freight Dollars (FD) are the game's money. Every time FD moves, it comes from somewhere and goes somewhere.`) +
         ul([
           `<b>In:</b> NPC shippers paying for freight, the NPC market buying facility goods, starting grants, and (after launch) FD bought with dollars.`,
-          `<b>Out, gone for good:</b> fuel, wages, maintenance and repairs, insurance, yard rent, overhead, dispatcher pay, lease shares, the dealer, fines and judgments, board fees${cfg.token.settlementFee?.enabled ? ", the settlement fee" : ""}, the holding cost, the profit tax after launch.`,
+          ...(cfg.token.circular.enabled
+            ? [
+                `<b>Back to the game's reserve:</b> fuel, wages, maintenance and repairs, insurance, yard rent, overhead, dispatcher pay, lease shares, the dealer, fines and judgments, board fees, the holding cost.`,
+                `<b>Burned, gone for good:</b> ${cfg.token.settlementFee?.enabled ? "the settlement fee and " : ""}the profit tax after launch, among other things.`,
+              ]
+            : [`<b>Out, gone for good:</b> fuel, wages, maintenance and repairs, insurance, yard rent, overhead, dispatcher pay, lease shares, the dealer, fines and judgments, board fees${cfg.token.settlementFee?.enabled ? ", the settlement fee" : ""}, the holding cost, the profit tax after launch.`]),
           `<b>Between companies:</b> brokers and shippers paying carriers, used-truck sales, loans and deposits.`,
         ]) +
-        p(`The Company tab's market report shows the freight cycle and rates. Stabilizers keep the amount that's gone for good close to the amount that's created (${see("cycle", "Booms, busts and stabilizers")}).`),
+        p(`The Company tab's market report shows the freight cycle and rates. Stabilizers keep what the game takes back close to what it pays out (${see("cycle", "Booms, busts and stabilizers")}).`),
     },
     ...(cfg.token.payment.enabled
       ? [
@@ -131,7 +136,7 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "The holding cost",
       html: p(
-        `Sitting on cash isn't free. Each week, you lose ${pct(cfg.holdingCost.weeklyRate)} of any cash above your working capital, and it's gone for good. Your working capital is ${n(cfg.holdingCost.minProtectedFd)} FD or what you spent in the last four weeks, whichever is larger. So a cushion for hard times is free, but a hoard isn't. Put spare FD to work: ${equipmentFinanceLends(cfg) ? "trucks, facilities, or Equipment Finance loans to others" : "trucks or facilities"}.`,
+        `Sitting on cash isn't free. Each week, you lose ${pct(cfg.holdingCost.weeklyRate)} of any cash above your working capital, and ${cfg.token.circular.enabled ? "it goes back to the game's reserve" : "it's gone for good"}. Your working capital is ${n(cfg.holdingCost.minProtectedFd)} FD or what you paid the game to run your company in the last ${n(cfg.seasonClose.workingCapitalWeeks)} weeks, whichever is larger. So a cushion for hard times is free, but a hoard isn't. Put spare FD to work: ${equipmentFinanceLends(cfg) ? "trucks, facilities, or Equipment Finance loans to others" : "trucks or facilities"}.`,
       ),
     },
     {
@@ -185,16 +190,17 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
       title: "The token",
       html:
         h("Beta") +
-        p(`The first ${t.betaYears} game years are the beta: FD is play money and Miles pile up.`) +
+        p(`FD, the money every load pays, is the game's crypto token, a kind of digital money that people can hold, buy and sell. The first ${t.betaYears} game years are the beta: FD is play money and Miles pile up.`) +
         h("Launch") +
         ul([
-          `FD above each company's working capital is gone for good. The FD you keep is locked, which means you can spend it in the game but you can't sell it.`,
-          `Stakes, bonds and contract stakes are beta FD too, so they go with the rest. Every license gets its grace period, so there's time to post its stake again with real FD.`,
-          `An FD/USDC pool opens with the farming season's dollars on one side and the pool allocation's FD on the other. It's as deep as the FD that survives the reset, and the launch price is what those dollars support.`,
+          `FD above each company's working capital ${t.circular.enabled ? "goes back to the game's reserve" : "is gone for good"}. The FD you keep is locked, which means you can spend it in the game but you can't sell it.`,
+          `Stakes, bonds and contract stakes are beta FD too, so they go ${t.circular.enabled ? "back " : ""}with the rest.${t.staking.enabled && !t.staking.lockDiscounts.enabled ? ` If your stake let you run more trucks, you have ${t.staking.graceDays} days to post it again.${cfg.brokerage.enabled ? " A brokerage gets no new loads until its stake is back." : ""}` : ""}`,
+          `The exchange's pool opens with the dollars taken in before the launch on one side and the pool allocation's FD on the other. It's as deep as the FD that survives the reset, and the launch price is what those dollars support.`,
           ...auctionLines(cfg),
           airdropLine(cfg),
         ]) +
         h("After launch") +
+        p(`FD's price is set by the people who buy and sell it. It can go down as well as up, and it can go to zero.`) +
         ul([
           ...exchangeLines(cfg),
           `<b>Profit tax:</b> ${pct(t.profitTaxRate)} of each week's operating profit above ${n(t.profitTaxAllowanceFd)} FD is taken, and it's gone for good. The rate moves ${pct(t.taxStabilizer.stepPerMonth)} a month, within ${pct(t.taxStabilizer.range[0])}–${pct(t.taxStabilizer.range[1])}, to keep the money supply steady.`,

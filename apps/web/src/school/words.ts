@@ -1,7 +1,7 @@
 /** The school's own words (the list, the lesson card, the doors), in Julia's voice. Lessons carry theirs. */
 export const SCHOOL = {
   name: "School",
-  intro: "These are my lessons on every part of the game, starting with what a load is. Nothing is locked, so take any of them, in any order, as often as you like. I open the screens and point. You press the buttons.",
+  intro: "These are my lessons on every part of the game, starting with what a load is. LANES is a crypto game, so there's also a course on FD, its crypto token. Nothing is locked, so take any of them, in any order, as often as you like. I open the screens and point. You press the buttons.",
   count: (done: number, of: number) => `${done} of ${of} lessons done`,
   minutes: (n: number) => `about ${n} min`,
   done: "Done",

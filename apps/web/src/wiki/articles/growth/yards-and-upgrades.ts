@@ -66,7 +66,7 @@ export default (cfg: EconomyConfig) => {
       ),
       h3("What you pay"),
       list([
-        `<b>The price</b> comes out of your cash and leaves the game: ${pct(split.burn)} of it is destroyed, and the rest goes to the game's treasury and reserve. You don't get that money back.${tax.enabled ? ` You also pay a sales tax of ${pct(tax.pct)} on top.` : ""}`,
+        `<b>The price</b> comes out of your cash and goes to the game: ${pct(split.burn)} of it is burned, and the rest goes to the game's treasury and reserve. You don't get that money back.${tax.enabled ? ` You also pay a sales tax of ${pct(tax.pct)} on top.` : ""}`,
         `<b>The ${term("yard-bond", "bond")}</b> is different. It's still your money, but it's set aside while you own the yard. You can't spend it, and you get it back when you sell the yard.`,
         `<b>Moving up</b> from a small yard to a large one costs the large yard's full price, and you add enough to bring the bond up to the large yard's.`,
       ]),

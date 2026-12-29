@@ -98,7 +98,10 @@ export const OUTLINE: Planned[] = [
   { code: "F10", id: "stakes-and-bonds", section: "money" },
   { code: "F11", id: "miles", section: "money", guide: "miles" },
   { code: "F12", id: "the-token", section: "money", guide: "token" },
+  // Round tok1 (2026-12-29): trading FD after the launch, before the allowance on what's sold, and what is burned.
+  { code: "X8", id: "buying-and-selling-fd", section: "money" },
   { code: "X7", id: "selling-fd-and-the-allowance", section: "money" },
+  { code: "X9", id: "burned-fd-and-buybacks", section: "money" },
   { code: "F13", id: "the-open-economy", section: "money" },
   { code: "C1", id: "leasing", section: "growth", guide: "leasing" },
   { code: "C2", id: "your-first-truck", section: "growth" },

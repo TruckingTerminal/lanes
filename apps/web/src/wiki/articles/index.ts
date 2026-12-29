@@ -40,3 +40,4 @@ import * as w6b from "./pack-w6b.js"; PACKS.push(w6b);
 import * as w90 from "./pack-w90.js"; PACKS.push(w90);
 import * as w92 from "./pack-w92.js"; PACKS.push(w92);
 import * as w93 from "./pack-w93.js"; PACKS.push(w93);
+import * as tok1 from "./pack-tok1.js"; PACKS.push(tok1);

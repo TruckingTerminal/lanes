@@ -54,7 +54,7 @@ export default (cfg: EconomyConfig) => {
       ),
 
       h2("Starting again"),
-      p(`When the wait is over and the old fleet is sold, your account gets new authority automatically and starts over on a lease. The new company starts clean in most ways, but not all of them:`),
+      p(`When the wait is over and the old fleet is sold, your account gets new authority automatically and starts over with a leased truck. The new company starts clean in most ways, but not all of them:`),
       list([
         `Its safety record and policy start fresh: legal hours, legal speed, full maintenance.`,
         `Its standing with every market's shippers starts over.`,

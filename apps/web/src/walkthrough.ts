@@ -233,7 +233,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       say: [
         // Page batch P13, item 7: what Money shows ("This week's costs" and "Cash, last 6 days"), in place of "lists twenty days of it".
         `Here's the page of the clipboard nobody enjoys. It has fuel, maintenance, insurance, tolls, the fuel tax, the sales tax on anything you buy, idling at night, and fines when a driver gets creative. The Money tab shows this week's costs and your cash day by day. Read it weekly, like an executive, with tea.`,
-        `The books close every week. If you're more than ${n(cfg.insolvency.debtLimitFd)} FD in the hole for ${cfg.insolvency.weeksInDebt} weekly checks in a row, the company is liquidated. The trucks get sold, the staff leaves, and you start over on a lease. So keep a cushion. A cushion is cheaper than starting over, and a lot cheaper than my sympathy, which is rationed.`,
+        `The books close every week. If you're more than ${n(cfg.insolvency.debtLimitFd)} FD in the hole for ${cfg.insolvency.weeksInDebt} weekly checks in a row, the company is liquidated. The trucks get sold, the staff leaves, and you start over with a leased truck. So keep a cushion. A cushion is cheaper than starting over, and a lot cheaper than my sympathy, which is rationed.`,
       ],
       do: "On Money, compare your revenue to your costs.",
       // The director's ruling on the player round of 2026-11-24 (item 8): before the first month closes there's nothing on
@@ -249,7 +249,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       mood: "wave",
       brief: "Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money. The Report button comes straight to me, and I read every report.",
       say: [
-        `Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money, under Standing. We'll announce what Miles turn into when we announce the token. Until then they're the score, and the score is how you get on my clipboard in ink instead of pencil.`,
+        `Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money, under Standing. When the token launches, at the end of the world's year ${cfg.token.betaYears}, your Miles help decide your share of the airdrop, which is FD the game hands out that day. Until then they're the score, and the score is how you get on my clipboard in ink instead of pencil.`,
         `Two more things. The locked tabs are the parts of the game that are still on the way, and the road ahead in the Guide has the plan. And the Report button sends me a bug or an idea with everything I need already attached. I read every one. Some of them I read twice, with one eyebrow up.`,
       ],
       do: "Open Standing on Money, then read the road ahead.",

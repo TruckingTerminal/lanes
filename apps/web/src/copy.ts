@@ -419,7 +419,7 @@ export const ARRIVAL = {
   lineFleet: (hub: string) => `This is ${hub}, your home. You own two used trucks, a van and a reefer, so no lessor takes a share. Let's find loads.`,
   showBoard: "Show me the board",
   /** Under the arrival line (the writer's copy-player1.md, row 18). */
-  fd: "FD is the game's money. You earn it hauling and spend it running trucks.",
+  fd: "FD is the game's money, and it's a crypto token. You earn it hauling and spend it running trucks.",
   finding: (hub: string) => `Finding ${hub}…`,
   you: "You",
 };
@@ -1759,8 +1759,8 @@ export const BROKERAGE = {
   rowBondHeld: (bond: string) => `Bond · ${bond} FD · held, not spent, while you broker`,
   rowSurety: (fd: string, band: string) => `Surety · about ${fd} FD per year at credit ${band} · a cost`,
   bondNote: "If you can't pay a carrier, the bond does. You can never owe carriers more than the bond.",
-  graceNote: (days: number) => `If you fall under your bond, new loads stop after ${days} days.`,
-  betaNote: "This is a beta bond. Like every beta stake, it's gone for good when the token launches. To keep brokering after the launch, you have to post it again.",
+  graceNote: (days: number) => `If you fall under your bond, you get no new loads until it's made up. Make it up within ${days} days and new loads start again right away. After that, they start again the day after.`,
+  betaNote: "This is a beta bond. Like every beta stake, it goes back to the game's reserve when the token launches. To keep brokering after the launch, you have to post it again.",
   moving: (carrier: string, fd: string) => `Moving from ${carrier} · ${fd} FD`,
   feeRow: (pct: string, fd: string) => `Fee ${pct} · ${fd} FD`,
   cashAfter: (name: string, fd: string) => `${poss(name)} cash after · ${fd} FD`,

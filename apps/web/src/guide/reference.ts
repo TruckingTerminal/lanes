@@ -70,7 +70,7 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           [
             "Claim",
             cfg.windows.enabled
-              ? `What a carrier pays when a load goes wrong. For a late delivery (${pct(cfg.windows.lateClaimShare)}) or a no-show (${pct(cfg.windows.noShowClaimShare)}), it's a share of the load's pay. It goes to the load's broker or shipper when that's a company (${cfg.population.humansOnly?.enabled === true ? "a player's" : "a player's, or an AI brokerage"}). Otherwise it leaves the game. For a release (${pct(cfg.windows.cancelClaimShare.early)}, or ${pct(cfg.windows.cancelClaimShare.urgent)} in the last days), it always leaves the game, since the load goes back on the board. Each one is also a mark on the record, ${cfg.windows.claimsInFull ? "and it's paid in full, like any bill, even into the red (a company that's owed one gets at most what the carrier had, and the rest leaves the game)" : "and none is more than the carrier has"}. For a spoiled load, it's ${pct(cfg.commodities.spoilClaimShare)} of its value`
+              ? `What a carrier pays when a load goes wrong. For a late delivery (${pct(cfg.windows.lateClaimShare)}) or a no-show (${pct(cfg.windows.noShowClaimShare)}), it's a share of the load's pay. It goes to the load's broker or shipper when that's a company (${cfg.population.humansOnly?.enabled === true ? "a player's" : "a player's, or an AI brokerage"}). Otherwise it goes to the game. For a release (${pct(cfg.windows.cancelClaimShare.early)}, or ${pct(cfg.windows.cancelClaimShare.urgent)} in the last days), it always goes to the game, since the load goes back on the board. Each one is also a mark on the record, ${cfg.windows.claimsInFull ? "and it's paid in full, like any bill, even into the red (a company that's owed one gets at most what the carrier had, and the rest goes to the game)" : "and none is more than the carrier has"}. For a spoiled load, it's ${pct(cfg.commodities.spoilClaimShare)} of its value`
               : `What a carrier pays for a spoiled load: ${pct(cfg.commodities.spoilClaimShare)} of its value`,
           ],
           ["Cheap way out", haul.cheapOut.replace(/\.$/, "")],
@@ -80,7 +80,7 @@ export function referencePages(cfg: EconomyConfig): GuidePage[] {
           ...(cfg.windows.enabled ? [["Delivery window", "A load's times: when it's ready, when its pickup closes, and the deadline to deliver it"]] : []),
           ["Duty day", dutyDayWords(cfg)],
           ...(cfg.token.payment.enabled && cfg.token.payment.factoring.contract.enabled ? [["Factoring", `A contract with an outside company that pays every invoice on delivery and keeps a share (${see("paid", "Getting paid")})`]] : []),
-          ["FD", "Freight Dollars, the game's money"],
+          ["FD", "Freight Dollars, the game's money and its crypto token"],
           ["FSC", "Fuel surcharge, paid on top of the linehaul rate"],
           ["Garaging", "Where a carrier is based, for insurance"],
           ["Headhaul", haul.headhaul.replace(/\.$/, "")],

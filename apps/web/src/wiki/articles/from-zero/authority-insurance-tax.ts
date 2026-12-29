@@ -89,7 +89,7 @@ export default (cfg: EconomyConfig) => {
             ]
           : []),
       ]),
-      p(`When you pay any of these, the money is gone for good, because it leaves the game's money supply. ${link("taxes-and-fees")} lists them along with the game's other fees.`),
+      p(`${cfg.token.circular.enabled ? `When you pay any of these, the FD goes back to the game's reserve, which pays for freight (${link("where-fd-goes")}).` : "When you pay any of these, the money is gone for good, because it leaves the game's money supply."} ${link("taxes-and-fees")} lists them along with the game's other fees.`),
       example({
         title: "A year's paperwork on one new rig",
         lines: [

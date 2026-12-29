@@ -49,7 +49,7 @@ export const FIXES = {
   underStake: (short: string, need: string, have: string, when: string, over: boolean) =>
     `This brokerage can't take new loads while it's below its minimum stake. The license needs ${need} FD staked and it has ${have} FD, so it's ${short} FD short. Moving cash in doesn't count. You have to stake the difference. ${over ? `Its grace period ended ${when}, so new loads start again the day after you stake.` : `Stake it by ${when} and new loads start again right away. After that, they start again the day after you stake.`}`,
   underStakeGo: (short: string) => `Stake ${short} FD`,
-  underStakeDone: "Staked. The brokerage is back at its license stake.",
+  underStakeDone: "Staked. The brokerage is back at its minimum stake.",
   refuseMoveStakeBy: (name: string, short: string) => `${name} is ${short} FD below its minimum stake. You can't move anything out until it's made up.`,
   // The player's long runs, item 9: the authority pill says why, from the authority's own record.
   authorityWhy: (last: string | null) => (last ? `${last} Tap to see the record on the Company page.` : "Tap to see the record on the Company page."),

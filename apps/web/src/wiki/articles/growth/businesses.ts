@@ -79,9 +79,9 @@ export default (cfg: EconomyConfig) => {
       ),
       h3("What buying one costs"),
       list([
-        `<b>The price</b> moves with the ${link("yards-and-upgrades", "price index", "the-price-index")}, just like the price of a yard. The money leaves the game: ${pct(split.burn)} is destroyed, and the rest goes to the treasury and the reserve.${tax.enabled ? ` You also pay a sales tax of ${pct(tax.pct)} on top.` : ""}`,
+        `<b>The price</b> moves with the ${link("yards-and-upgrades", "price index", "the-price-index")}, just like the price of a yard. The money goes to the game: ${pct(split.burn)} of it is burned, and the rest goes to the game's treasury and reserve.${tax.enabled ? ` You also pay a sales tax of ${pct(tax.pct)} on top.` : ""}`,
         `<b>The ${term("business-bond", "bond")}</b> is set aside while you own the business, and you get it back when you sell.`,
-        `<b>The upkeep</b> is due every week, whether the business sells anything or not. That money leaves the game too.`,
+        `<b>The upkeep</b> is due every week, whether the business sells anything or not. That money goes to the game, too.`,
       ]),
       p(`${rivals}`),
       ...(closed ? [p(closed)] : []),
@@ -91,7 +91,7 @@ export default (cfg: EconomyConfig) => {
       ),
       list([
         `<b>Who comes.</b> When a carrier needs work done in that city, it goes to the cheapest shop there that a company owns${overList ? ", as long as that shop charges list or less" : ""}. A shop priced at list ties with the game's shop and still gets the work. Your own trucks always use your shop.`,
-        `<b>What you keep.</b> Parts cost ${pct(shop.partsShare)} of list, and that money leaves the game. Whatever the customer pays above the parts is yours. At list, that's ${pct(shopMargin)} of every job.`,
+        `<b>What you keep.</b> Parts cost ${pct(shop.partsShare)} of list, and that money goes to the game. Whatever the customer pays above the parts is yours. At list, that's ${pct(shopMargin)} of every job.`,
         `<b>Your own trucks</b> only pay for parts.`,
         `<b>Road calls.</b> Your shop also goes out to trucks that break down within ${mi(rs.rangeMi)} of its city on a run to or from it, when it's the cheapest help in reach. It charges the same call-out fee a truck stop does (see below).`,
       ]),

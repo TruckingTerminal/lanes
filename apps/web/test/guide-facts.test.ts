@@ -160,7 +160,7 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     const html = page("leverage");
     expect(html).not.toContain("chase the spike");
     // The fix round: the stake's cost said once on the page, as the engine reads it (contracts.ts slashFdOf), and the truck's fate plainly.
-    const cost = `whatever the load's Book now pays over the contract, plus ${pct(d.failFee)} of the load at the contract rate. That money is gone for good`;
+    const cost = `whatever the load's Book now pays over the contract, plus ${pct(d.failFee)} of the load at the contract rate. You don't get that money back`;
     expect(html).toContain(`If you turn down a tender or let one lapse, the stake loses ${cost}`);
     expect(html.split("Book now pays over the contract").length).toBe(2);
     expect(html).toContain("Letting a tender lapse counts as turning it down and costs the same: your acceptance drops, and the stake loses just as much. The load goes to the board at spot, and your truck stays unbooked");

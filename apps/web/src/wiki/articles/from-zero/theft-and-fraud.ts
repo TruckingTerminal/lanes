@@ -113,7 +113,7 @@ export default (cfg: EconomyConfig) => {
       ...(humansOnly
         ? []
         : [
-            p(`One of these risks is real in the game today, from the other side. Once brokering opens in a world, a few of the game's own carriers double broker: they re-post a load they won at a lower rate. Most pay the carrier who hauls it. Now and then one doesn't, and that carrier gets a notice and files a claim, which goes on the re-poster's record.`),
+            p(`One of these risks is real in the game today, from the other side. Once brokering opens in a world, a few of the game's own carriers double broker: they repost a load they won at a lower rate. Most pay the carrier who hauls it. Now and then one doesn't, and that carrier gets a notice and files a claim, which goes on the reposter's record.`),
           ]),
       inLanes({ screen: "Rates", control: "the security column" }, [p(`Each market shows how risky it is for cargo. When a theft does happen, you pay the cargo deductible and lose the load's pay, and the truck rolls on empty after the police report. ${link("cargo-theft-today")} covers all of it, including the defenses you have now.`)]),
       p(`Later, a future season adds a side of this the game doesn't have yet: ${link("the-back-lot")}, where players can hire crews against each other's trucks and defend their own. Its rules are the game's own, nothing like the real tricks above.`),

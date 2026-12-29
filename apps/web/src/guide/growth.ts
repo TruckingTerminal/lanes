@@ -120,7 +120,7 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "The used market",
       html:
-        p(`You can list any idle truck you own. You set an asking price, a floor and a weekly price cut. The buyer gets it the same day, right where it's parked. The seller gets ${pct(1 - cfg.usedMarket.feePct)} of the price, and the ${pct(cfg.usedMarket.feePct)} fee is gone for good.`) +
+        p(`You can list any idle truck you own. You set an asking price, a floor and a weekly price cut. The buyer gets it the same day, right where it's parked. The seller gets ${pct(1 - cfg.usedMarket.feePct)} of the price, and the ${pct(cfg.usedMarket.feePct)} fee goes to the game.`) +
         // Page batch P85a, item 9: the value model as the engine runs it (dealer.ts truckValue). Assets on: the tractor's own
         // (wear.ts tractorMarketValue: its life used, the larger of its miles against assets.tractor.lifeMi and its rebuilds
         // worn through, and its age, down to its scrap share of list, then wear; at list times the dealer's index), plus a

@@ -183,8 +183,8 @@ describe("the table of the fourteen", () => {
       expect(new Set(l.courses).size, l.title).toBe(l.courses.length);
       for (const c of l.courses) expect(ids, l.title).toContain(c);
     }
-    // And every course has one.
-    for (const id of ids) expect(VIDEO_LESSONS.some((l) => l.courses.includes(id)), id).toBe(true);
+    // And every course has one, but the token's, whose video isn't made yet.
+    expect(ids.filter((id) => !VIDEO_LESSONS.some((l) => l.courses.includes(id)))).toEqual(["token"]);
   });
 });
 
@@ -259,7 +259,7 @@ describe("the Watch buttons", () => {
         const want = VIDEO_LESSONS.filter((l) => l.courses.includes(c.id));
         const got = withKey(cardOf(root, c.id), "school.watch");
         expect(got.map((b) => b.getAttribute("data-help-arg")), c.id).toEqual(want.map((l) => l.title));
-        expect(got.map((b) => b.textContent), c.id).toEqual(want.length > 1 ? want.map((l) => `Watch: ${l.title}`) : ["Watch"]);
+        expect(got.map((b) => b.textContent), c.id).toEqual(want.length > 1 ? want.map((l) => `Watch: ${l.title}`) : want.map(() => "Watch"));
         expect(got.map((b) => b.getAttribute("aria-label")), c.id).toEqual(want.map((l) => `Watch: ${l.title}`));
       }
       expect(faults(root)).toEqual([]);

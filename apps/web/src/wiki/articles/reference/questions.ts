@@ -103,7 +103,7 @@ export default (cfg: EconomyConfig) => {
       ...qa(
         "Why is there a weekly charge on my cash?",
         p(
-          `That's the holding cost. Each week, you pay ${pct(cfg.holdingCost.weeklyRate)} of any cash you have above your working capital. Your working capital is ${fd(cfg.holdingCost.minProtectedFd)} or what you spent over the last four weeks, whichever is larger. A company that spends what it earns barely pays anything.${
+          `That's the holding cost. Each week, you pay ${pct(cfg.holdingCost.weeklyRate)} of any cash you have above your working capital. Your working capital is ${fd(cfg.holdingCost.minProtectedFd)} or what you paid the game to run your company over the last ${num(cfg.seasonClose.workingCapitalWeeks)} weeks, whichever is larger. A company that spends what it earns barely pays anything.${
             cfg.cashReserve.enabled ? " The Reserve, a separate place to keep savings, protects some of your money from it." : ""
           } See ${link("holding-cost-and-reserve")}.`,
         ),

@@ -305,7 +305,7 @@ describe("the Guide on the token's launch", () => {
       expect(share((x) => (x.c.liquidatingSince = dayOf(x.w.t, x.w.cfg)))).toBe(0);
       // Suspended is neither: it has its share.
       expect(share((x) => (x.c.authority.status = "suspended"))).toBeGreaterThan(1_000);
-      expect(guide(cfg, "token")).toContain("A company that's being liquidated or has its authority revoked on launch day doesn't get any.");
+      expect(guide(cfg, "token")).toContain("A company that's being liquidated on launch day, or whose authority is still revoked that day, doesn't get any.");
     }, 120_000);
   }
 });

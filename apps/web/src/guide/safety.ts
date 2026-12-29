@@ -91,7 +91,7 @@ export function safetyPages(cfg: EconomyConfig): GuidePage[] {
             [`${sf.permanentAfterCrimes} crimes`, "Barred for good"],
           ],
         ) +
-        p(`When the wait is over, your account gets new authority and you start over on a lease. Brokers can see the old revocation for a year.`),
+        p(`When the wait is over, your account gets new authority and you start over with a leased truck. Brokers can see the old revocation for a year.`),
     },
     {
       id: "vetting",

@@ -35,6 +35,7 @@ export const WHAT_A_LOAD_IS = lesson({
         ),
       },
     ),
+    say("About those letters, FD. It's short for Freight Dollars, but it isn't a dollar. LANES is a crypto game, and FD is its crypto token. Loads pay you in it, and you spend it to run your trucks. That's all you need for your first load. The next course, FD, the token, explains the rest."),
     say(
       (x) => {
         const k = x.cfg.token.payment;
