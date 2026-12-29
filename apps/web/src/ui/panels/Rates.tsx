@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import type { Equipment } from "@lanes/config";
 import { EQUIPMENT, hubTheftRisk, planIndex, windowsOn, type Truck, type World } from "@lanes/engine";
 import { PENDING } from "../../copy-pending.js";
+import { ratioLeans } from "../../localfreight.js";
 import { cls, TRAILER_NAME } from "../../format.js";
 import { act, bumpData, carrierCo, clockMin, isPhone, myTrucks, ownerOf, S, truckNo, useData } from "../../state.js";
 import { Btn, Card, Panel } from "../bits.js";
@@ -310,7 +311,7 @@ export function Rates(): JSX.Element {
       <details class="fold cockfold ratesfold">
         <summary class="tap40" {...help("rates.every")}>{RATES.every(rows.length)}</summary>
         <p class="muted small">
-          This is the number of loads per truck at each market last round, for {TRAILER_NAME[eq].toLowerCase()}s. Hot, Fair and Slow are based on what a day's work out of a market pays right now. If a market only has a load or two posted, its pay counts for less, because those loads may be gone before you get there. Out/in shows how much more freight a market ships than it receives. Reload shows how easy it is for a truck to find its next load there. Security shows how often cargo goes missing on a market's roads.
+          This is the number of loads per truck at each market last round, for {TRAILER_NAME[eq].toLowerCase()}s. {ratioLeans(w.cfg) ? `${ratioLeans(w.cfg)} ` : ""}Hot, Fair and Slow are based on what a day's work out of a market pays right now. If a market only has a load or two posted, its pay counts for less, because those loads may be gone before you get there. Out/in shows how much more freight a market ships than it receives. Reload shows how easy it is for a truck to find its next load there. Security shows how often cargo goes missing on a market's roads.
         </p>
         {capped ? <p class="muted small">{PENDING.ratesCappedNote(String(top))}</p> : null}
         <Card title="Markets">

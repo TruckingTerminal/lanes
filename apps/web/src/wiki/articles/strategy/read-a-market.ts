@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { mapTrucksSaid } from "../../../copy.js";
+import { brokeredSaid, loadsWord, localFigures, tenderMost } from "../../../localfreight.js";
 import { baselineFollows, lostFreightLifts, ratioEnd } from "../../../rateset.js";
 import { article, days, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, steps, table, term } from "../../kit.js";
 
@@ -33,6 +34,7 @@ export default (cfg: EconomyConfig) => {
   const monthUp = (1 + ft.growthCapPerMonth / md) ** md - 1;
   const monthDown = 1 - (1 - ft.fallCapPerMonth / md) ** md;
   const om = cfg.freight.openMap;
+  const byCity = localFigures(cfg);
   const wt = cfg.freight.workingTrucks;
   const ftLo = Math.max(ft.band[0], Math.min(ft.band[1], ft.perTruckDay * (1 - ft.cycleAmp)));
   const ftHi = Math.max(ft.band[0], Math.min(ft.band[1], ft.perTruckDay * (1 + ft.cycleAmp)));
@@ -64,10 +66,10 @@ export default (cfg: EconomyConfig) => {
       h2("Loads for each truck", "the-ratio"),
       p(`For each city and each kind of trailer, LANES counts the loads and the trucks within ${mi(radius)}, then divides the loads by the trucks.`),
       list([
-        `<b>Loads</b>: the freight posted this round${lostLifts ? `, the open loads ready today, and the freight lost there lately because no truck came, so a market that's short on trucks still shows up as short` : win ? ` and the open loads ready today` : `, the open loads ready today`}.${win && !lostLifts ? ` Once a load is lost because no truck came, it stops counting.` : ""}`,
-        `<b>Trucks</b>: ${baseMoves ? "a background count based on the city's size, which moves with the freight that working trucks bring" : "a steady background count based on the city's size"}, plus every idle truck there${wt.enabled ? `. Each idle truck is counted by the work it does: a truck with a load in hand counts in full, and any other truck counts by its loaded miles over the last ${num(wt.days)} days, measured against ${mi(wt.barMiles)}` : ""}. A truck that passed on every load in reach because none of them paid enough isn't counted, because it isn't really available at today's rates.`,
+        `<b>Loads</b>: the freight posted this round${byCity ? `, and the open loads left from earlier rounds. Those count only as far as the trucks working there call for freight, so leftover loads in a quiet city barely count${lostLifts ? `. The freight lost there lately because no truck came counts too, so a market that's short on trucks still shows up as short` : ``}` : lostLifts ? `, the open loads ready today, and the freight lost there lately because no truck came, so a market that's short on trucks still shows up as short` : win ? ` and the open loads ready today` : `, the open loads ready today`}.${win && !lostLifts ? ` Once a load is lost because no truck came, it stops counting.` : ""}`,
+        `<b>Trucks</b>: ${byCity ? "a background count that moves with the freight the city posts" : baseMoves ? "a background count based on the city's size, which moves with the freight that working trucks bring" : "a steady background count based on the city's size"}, plus every idle truck there${wt.enabled ? `. Each idle truck is counted by the work it does: a truck with a load in hand counts in full, and any other truck counts by its loaded miles over the last ${num(wt.days)} days, measured against ${mi(wt.barMiles)}` : ""}. A truck that passed on every load in reach because none of them paid enough isn't counted, because it isn't really available at today's rates.`,
       ]),
-      p(`The ratio is held between ${ratioEnd(lo)} and ${ratioEnd(top)}. Posted rates move with the ratio raised to the power of ${num(exp, 2)}, so doubling the ratio raises rates by about ${pct(Math.pow(2, exp) - 1)}. It doesn't double them. The ratio also sets where Book now opens, and how many loads the city's shippers offer to local carriers first.`),
+      p(`The ratio is held between ${ratioEnd(lo)} and ${ratioEnd(top)}. Posted rates move with the ratio raised to the power of ${num(exp, 2)}, so doubling the ratio raises rates by about ${pct(Math.pow(2, exp) - 1)}. It doesn't double them.${byCity ? ` Where few trucks work, the game keeps the ratio near its normal level, so one truck or a few loads don't swing the rates.` : ""} The ratio also sets where Book now opens, and how many loads the city's shippers offer to local carriers first.`),
       table(
         ["Loads per truck", "Rate against a balanced market", "Book now opens at, of the reference rate", "Held for local carriers first"],
         rows,
@@ -103,8 +105,10 @@ export default (cfg: EconomyConfig) => {
       h2("Who posts the loads", "who-posts"),
       humansOnly
         ? p(`In a world of people's companies, the freight comes from two places. The first is the shippers the game runs, who post straight to the board${cfg.freight.npcBrokerOnlyShare > 0 ? ` or offer the load first to a player's brokerage, if one takes it` : ""}. The second is facilities that players own. Every truck counted against that freight belongs to a player${cfg.population.humansOnly.standIns > 0 ? ` (or, in a test world, to a stand-in)` : ""}.`)
-        : p(`The freight comes from the shippers the game runs, from facilities that players own, and from brokers. About ${pct(cfg.freight.npcBrokerOnlyShare)} of the shippers' loads go to a broker's desk first, and those show up on the board under the broker's name.`),
-      ft.enabled
+        : p(`The freight comes from the shippers the game runs, from facilities that players own, and from brokers. ${brokeredSaid(cfg)} of the shippers' loads go to a broker's desk first, and those show up on the board under the broker's name.${tenderMost(cfg)}`),
+      byCity
+        ? p(`Every city is open, and each one's freight follows the trucks that work there. A city always aims for a small flow of its own, set by its size: about ${num(byCity.floorAverage)} loads a day in an average-size city. Each truck counted there adds up to ${num(ft.perTruckDay, 1)} loads a day. That figure swings ${pct(ft.cycleAmp)} either way over a ${num(ft.cycleDays)}-day cycle but never goes past ${num(ft.band[1], 2)}, so it runs from ${num(ftLo, 2)} to ${num(ftHi, 2)}. A truck counts partly for the city where its company is based and partly for the city where it'll be free next. A city's freight moves toward its aim by about ${loadsWord(byCity.stepLoads)} a day at most${byCity.firstDays > 0 ? `, except in the first ${days(byCity.firstDays)} after its first truck, when it can grow faster` : ""}. More working trucks mean more freight in that city, but not right away. The background count of trucks moves with it, so freight that grows this way doesn't raise a city's rates by itself. The swing of the cycle still does. ${link("the-map-opens-city-by-city")} has the figures city by city.`)
+        : ft.enabled
         ? p(`The amount of freight shippers post follows the number of trucks at work in the world. The target is ${num(ft.perTruckDay, 1)} loads a day for each truck counted. It swings ${pct(ft.cycleAmp)} either way over a ${num(ft.cycleDays)}-day cycle but never goes past ${num(ft.band[1], 2)}, so it runs from ${num(ftLo, 2)} to ${num(ftHi, 2)}. The amount of freight moves toward the target a little each day, by at most about ${pct(monthUp)} up or ${pct(monthDown)} down over a game month. However few trucks there are, they post at least about ${num(ft.minLoadsDay)} loads a day across the open cities, before the seasons are counted.${ft.opening?.enabled === true ? ` The monthly limit works differently in a new world. For its first ${days(ft.opening.days)}, the freight can go up as fast as it needs to, and on the day after that, it can drop right away.` : ""} More working trucks means more freight, but not right away.${baseMoves ? ` The background count of trucks moves with it, so freight that grows this way doesn't raise a city's rates by itself. The swing of the cycle still does.` : ""}`)
         : "",
       om.enabled

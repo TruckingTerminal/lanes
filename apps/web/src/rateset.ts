@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { localFreightRuns } from "./localfreight.js";
 
 /**
  * How the game sets a market's rate, as the page's words read it: which terms the load-to-truck ratio holds under this
@@ -14,9 +15,10 @@ export const lostFreightLifts = (cfg: EconomyConfig): boolean => cfg.windows?.en
 
 /**
  * Whether the baseline of trucks at each market moves with the freight posted for the trucks at work (engine followTrucks.ts
- * npcCapacityScale: freight.followTrucks.capacityFollows, with followTrucks on); else it is sized to the market and fixed.
+ * npcCapacityScale: freight.followTrucks.capacityFollows, with followTrucks on, and always with freight.localFreight, by each
+ * market's own freight); else it is sized to the market and fixed.
  */
-export const baselineFollows = (cfg: EconomyConfig): boolean => cfg.freight.followTrucks?.enabled === true && cfg.freight.followTrucks.capacityFollows === true;
+export const baselineFollows = (cfg: EconomyConfig): boolean => cfg.freight.followTrucks?.enabled === true && (cfg.freight.followTrucks.capacityFollows === true || localFreightRuns(cfg));
 
 /**
  * Whether the balance dial (token.circular.rateStabilizer) is held where it stands: with the emission cap on and its

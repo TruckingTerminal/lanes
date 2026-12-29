@@ -1,6 +1,8 @@
 import type { EconomyConfig, Equipment, TractorTier } from "@lanes/config";
+import { hubs } from "@lanes/data";
 import { scaleDiscountFor, type World } from "@lanes/engine";
 import { mapTrucksPerHub } from "../../../copy.js";
+import { loadsWord, localFigures } from "../../../localfreight.js";
 import { TIER_NAME, TRAILER_NAME } from "../../../format.js";
 import { article, clock, days, enginePay, example, fd, gal, h2, h3, hours, julia, link, mi, mph, num, p, pct, perMile, table, term } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
@@ -20,6 +22,7 @@ import { worldSwitches } from "../../w6b-shared.js";
  */
 export default (cfg: EconomyConfig) => {
   const sw = worldSwitches(cfg);
+  const local = localFigures(cfg);
   const T = cfg.time;
   const c = cfg.costs;
   const pay = cfg.token.payment;
@@ -459,6 +462,15 @@ export default (cfg: EconomyConfig) => {
                       ["Average trucks per city before the next one opens", num(mapTrucksPerHub(cfg).shared)],
                       ...(mapTrucksPerHub(cfg).test !== null ? [["The same, in a test world", num(mapTrucksPerHub(cfg).test!)]] : []),
                       ["How many days the average is taken over", days(cfg.freight.openMap.windowDays)],
+                    ]
+                  : []),
+                ...(local
+                  ? [
+                      ["Cities open from the first day", num(hubs.length)],
+                      ["Loads per day an average-size city aims to post with no trucks there", num(local.floorAverage)],
+                      ["The most a city's freight moves in a day, in all but the largest cities", loadsWord(local.stepLoads)],
+                      ...(local.firstDays > 0 ? [["How long a city's freight can grow faster than that, from its first truck", days(local.firstDays)]] : []),
+                      ["The fewest places a city ships from and receives at", num(local.leastPlaces)],
                     ]
                   : []),
                 ...(sw.followTrucks ? [["Loads per day the shippers aim to post for each truck", num(cfg.freight.followTrucks.perTruckDay, 1)]] : []),

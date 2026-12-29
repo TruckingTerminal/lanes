@@ -1,4 +1,5 @@
 import type { EconomyConfig, Equipment } from "@lanes/config";
+import { localFreightRuns } from "../../../localfreight.js";
 import { HUB_SEASONS, hubs } from "@lanes/data";
 import { article, bars, days, example, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, steps, table } from "../../kit.js";
 
@@ -120,7 +121,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       p(`Your dispatcher sees the season too, but only so far ahead. At the skill you start with, it looks ${days(ownerSees)} ahead, and a more skilled one looks further (${link("out-dispatch-your-dispatcher")}). It never plans a route into a season. That's your job.`),
       ft.enabled
-        ? p(`In this world, the total amount of freight that shippers post also rises and falls over a cycle of ${num(ft.cycleDays)} days, on top of each city's season. It goes from ${num(Math.max(ft.band[0], Math.min(ft.band[1], ft.perTruckDay * (1 - ft.cycleAmp))), 2)} to ${num(Math.max(ft.band[0], Math.min(ft.band[1], ft.perTruckDay * (1 + ft.cycleAmp))), 2)} loads a day for each truck at work (${link("read-a-market", "who posts the loads", "who-posts")}). You can see it in the news, in the number of loads delivered.`)
+        ? p(`In this world, the ${localFreightRuns(cfg) ? "freight that trucks bring to each city" : "total amount of freight that shippers post"} also rises and falls over a cycle of ${num(ft.cycleDays)} days, on top of each city's season. It goes from ${num(Math.max(ft.band[0], Math.min(ft.band[1], ft.perTruckDay * (1 - ft.cycleAmp))), 2)} to ${num(Math.max(ft.band[0], Math.min(ft.band[1], ft.perTruckDay * (1 + ft.cycleAmp))), 2)} loads a day for each truck at work (${link("read-a-market", "who posts the loads", "who-posts")}). You can see it in the news, in the number of loads delivered.`)
         : "",
       om.enabled ? p(`Only open cities have seasons that matter to you, because a closed city doesn't post freight in any month. The calendar above covers the cities that are open when a world begins.`) : "",
       h2("What the dispatcher sees of a season", "what-the-dispatcher-sees"),

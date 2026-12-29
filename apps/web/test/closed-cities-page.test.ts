@@ -1,4 +1,5 @@
 import "./seed.js";
+import { MAP_OPENS } from "../../../packages/engine/test/freight-ways.js";
 import { h } from "preact";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
@@ -29,7 +30,7 @@ const ON = applyLevers(GAME_CONFIG, {
   "population.dial.enabled": false,
   "freight.workingTrucks.enabled": true,
   "freight.followTrucks.enabled": true,
-  "freight.openMap.enabled": true,
+  ...MAP_OPENS,
 });
 
 let g: TestGame;

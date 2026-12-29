@@ -4,20 +4,19 @@ import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { addTruck, applyAction, companyAccount, createWorld, dailyOpenMap, formCompany } from "@lanes/engine";
 import { CLOSED, mapTrucksPerHub, NAMING } from "../src/copy.js";
-import { GAME_CONFIG } from "../src/game.js";
 import { glossary } from "../src/wiki/glossary.js";
 import { buildWiki } from "../src/wiki/site.js";
 import { openingOrder } from "../src/wiki/openorder.js";
 import { STARTER_MARK } from "../src/wiki/articles/start/the-map-opens-city-by-city.js";
-import { GAME_RUN } from "./gamerun.js";
+import { GAME_RUN, MAP_CONFIG, OPEN_CONFIG } from "./gamerun.js";
 
 /**
  * Docs batch W92: G6 "A world of players" and G7 "The map opens city by city", written, on the live config (a world of
- * people's companies) and on GAME_RUN (the world of the game's companies, every switch they read off). The opening order
+ * people's companies, its map opening city by city; every city open is in map1d-local.test.ts) and on GAME_RUN (the world of the game's companies, every switch they read off). The opening order
  * the map article tabulates is held to the engine's own daily step (openMap.ts dailyOpenMap).
  */
 
-const LIVE = GAME_CONFIG;
+const LIVE = MAP_CONFIG;
 const wikis = new Map<EconomyConfig, ReturnType<typeof buildWiki>>();
 const wiki = (cfg: EconomyConfig) => wikis.get(cfg) ?? (wikis.set(cfg, buildWiki(cfg)), wikis.get(cfg)!);
 const page = (cfg: EconomyConfig, id: string) => {
@@ -32,7 +31,7 @@ const IDS = ["the-map-opens-city-by-city", "a-world-of-players"] as const;
 
 describe("W92: the two articles are written", () => {
   it("on both configs, in the start section, written (not a stand-in), with nothing broken", () => {
-    for (const cfg of [LIVE, GAME_RUN]) {
+    for (const cfg of [LIVE, OPEN_CONFIG, GAME_RUN]) {
       expect(wiki(cfg).problems).toEqual([]);
       for (const id of IDS) {
         const p = page(cfg, id);
@@ -46,7 +45,7 @@ describe("W92: the two articles are written", () => {
   });
 
   it("never calls the stand-ins AI players", () => {
-    for (const cfg of [LIVE, GAME_RUN]) for (const id of IDS) expect(text(cfg, id)).not.toMatch(/AI players?/i);
+    for (const cfg of [LIVE, OPEN_CONFIG, GAME_RUN]) for (const id of IDS) expect(text(cfg, id)).not.toMatch(/AI players?/i);
   });
 });
 
@@ -206,8 +205,7 @@ describe("W92: a world of players", () => {
 
 describe("W92b: the two joins", () => {
   it("the stand-in term leads to A world of players; the numbers' world size names both articles", () => {
-    for (const cfg of [LIVE, GAME_RUN]) expect(glossary(cfg).find((x) => x.id === "stand-in")!.article).toBe("a-world-of-players");
-    const nums = page(LIVE, "numbers").article.body;
-    expect(nums).toMatch(/the-map-opens-city-by-city[\s\S]*a-world-of-players/);
+    for (const cfg of [LIVE, OPEN_CONFIG, GAME_RUN]) expect(glossary(cfg).find((x) => x.id === "stand-in")!.article).toBe("a-world-of-players");
+    for (const cfg of [LIVE, OPEN_CONFIG]) expect(page(cfg, "numbers").article.body).toMatch(/the-map-opens-city-by-city[\s\S]*a-world-of-players/);
   });
 });

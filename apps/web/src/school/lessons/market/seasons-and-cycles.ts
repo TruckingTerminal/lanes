@@ -1,3 +1,4 @@
+import { localFreightRuns } from "../../../localfreight.js";
 import { ask, fig, go, lesson, right, say, show, timeline, wrong } from "../../kit.js";
 
 /**
@@ -32,7 +33,7 @@ export const SEASONS_AND_CYCLES = lesson({
     ),
     say(
       (x) =>
-        `Then there's the cycle. Freight demand across the country rises and falls in a slow wave, with no calendar to read. In a slump there are fewer loads per truck, and rates drop in every market at once. Nobody decides it.${x.cfg.freight.followTrucks?.enabled ? " Freight also slowly follows the trucks at work." : ""} Seasons come back every year. The cycle keeps you guessing.`,
+        `Then there's the cycle. Freight demand across the country rises and falls in a slow wave, with no calendar to read. In a slump there are fewer loads per truck, and rates drop in every market at once. Nobody decides it.${localFreightRuns(x.cfg) ? " Each city's freight also follows the trucks working there." : x.cfg.freight.followTrucks?.enabled ? " Freight also slowly follows the trucks at work." : ""} Seasons come back every year. The cycle keeps you guessing.`,
     ),
     show("company.fold.market", "Go to More, then Company, and the Market section sums up the whole country in a few lines. You get freight demand, yesterday's average rate, diesel, the loads per truck at your home, and loads cleared against loads posted. Below that, \"Seasons now\" names the hottest and coldest markets for each trailer.", {
       open: go.to("company.fold.market"),

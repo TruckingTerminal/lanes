@@ -19,7 +19,8 @@ import { planned } from "../src/wiki/outline.js";
 import { sectionFuture } from "../src/wiki/sections.js";
 import { floorRelaxesLimitsLine } from "../src/ui/panels/Dispatcher.js";
 import { buildWiki } from "../src/wiki/site.js";
-import { GAME_RUN } from "./gamerun.js";
+import { opensCityByCity } from "../src/localfreight.js";
+import { GAME_RUN, MAP_CONFIG, OPEN_CONFIG } from "./gamerun.js";
 
 /**
  * Docs batch W91: the wiki, the Guide, the help and the School follow the world of people's companies (the live config,
@@ -28,7 +29,9 @@ import { GAME_RUN } from "./gamerun.js";
  * articles filed with today's rules, and the dispatcher's floor with the cash floor and the cheap way out.
  */
 
-const LIVE = GAME_CONFIG;
+/** The live config with the map opening city by city, and with every city open: what the two share is held on both. */
+const LIVE = MAP_CONFIG;
+const BOTH = [["the map opens city by city", MAP_CONFIG], ["every city open", OPEN_CONFIG]] as const;
 const wikis = new Map<EconomyConfig, ReturnType<typeof buildWiki>>();
 const wiki = (cfg: EconomyConfig) => wikis.get(cfg) ?? (wikis.set(cfg, buildWiki(cfg)), wikis.get(cfg)!);
 /** An article's text, its tags dropped. */
@@ -64,12 +67,12 @@ function busiestByEngine<T extends { id: string }>(cfg: EconomyConfig, among: re
 
 describe("the switch as the live config has it", () => {
   it("is the world of people's companies, and GAME_RUN the world before it", () => {
-    expect([LIVE.population.dial.enabled, LIVE.population.humansOnly.enabled, LIVE.freight.openMap.enabled, LIVE.dispatcher.backhaul?.enabled, LIVE.dispatcher.limits.cashFloor?.enabled]).toEqual([false, true, true, true, true]);
+    expect([GAME_CONFIG.population.dial.enabled, GAME_CONFIG.population.humansOnly.enabled, GAME_CONFIG.freight.openMap.enabled, GAME_CONFIG.dispatcher.backhaul?.enabled, GAME_CONFIG.dispatcher.limits.cashFloor?.enabled]).toEqual([false, true, true, true, true]);
     expect([GAME_RUN.population.dial.enabled, GAME_RUN.population.humansOnly.enabled, GAME_RUN.freight.openMap.enabled, GAME_RUN.dispatcher.backhaul?.enabled, GAME_RUN.dispatcher.limits.cashFloor?.enabled]).toEqual([true, false, false, false, false]);
   });
 });
 
-describe("the population dial", () => {
+describe.each(BOTH)("the population dial, %s", (_, LIVE) => {
   it("Booms and busts says the dial is off with the live config, and as before with it on", () => {
     expect(summary(LIVE, "booms-and-busts")).toContain("and the freight that follows the trucks at work.");
     const live = articleText(LIVE, "booms-and-busts");
@@ -91,7 +94,7 @@ describe("the population dial", () => {
   });
 });
 
-describe("who pays, and whose price walks", () => {
+describe.each(BOTH)("who pays, and whose price walks, %s", (_, LIVE) => {
   it("How carriers get paid names the game's shippers and the players' brokerages with the live config", () => {
     const live = articleText(LIVE, "how-carriers-get-paid");
     expect(live).not.toContain("computer-run shippers and brokers");
@@ -125,9 +128,13 @@ describe("the map that opens city by city", () => {
     for (const id of ["who-else-is-out-there", "how-rates-are-set", "the-unlock-ladder", "facilities", "businesses", "read-a-market"]) expect(articleText(LIVE, id), id).toContain(both);
     expect(articleText(LIVE, "numbers")).toContain(`The same, in a test world ${LIVE.population.humansOnly.testTrucksPerHub}`);
     expect(guideText(LIVE, "roadmap")).toContain(`more than ${mapTrucksSaid(LIVE, "trucks")} for`);
+    // With every city open none of them says a figure that opens one.
+    for (const id of ["who-else-is-out-there", "how-rates-are-set", "the-unlock-ladder", "facilities", "businesses", "read-a-market"]) expect(articleText(OPEN_CONFIG, id), id).not.toContain(both);
+    expect(articleText(OPEN_CONFIG, "numbers")).not.toContain("before the next one opens");
+    expect(guideText(OPEN_CONFIG, "roadmap")).not.toContain("more than");
   });
 
-  it("home is an open starter: the wiki, the Guide, the help and Julia's line say so", () => {
+  it("home is an open starter, or any starter with every city open: the wiki, the Guide, the help and Julia's line say so", () => {
     const home = articleText(LIVE, "home-hub");
     expect(home).toContain("Only a starter city the map has opened can be home.");
     expect(home).toContain("and the cities not open yet last");
@@ -150,10 +157,18 @@ describe("the map that opens city by city", () => {
     expect(run).toContain(`${top.name} has the most freight`);
     expect(run).toContain(", and it can also have the most competition.");
     expect(run).not.toContain("of the starters open on the world's first day");
-    expect(SCREEN_NOTES["hub.all"].first).toContain("Stay with the starter cities open today.");
-    expect(SCREEN_NOTES["hub.all"].what).toContain("my starter cities open today first");
-    expect(HELP_WORLD["hub.all"]).toContain("the starter cities open today first");
-    expect(FIRST_ENTRY.home).toContain("any starter city that's open today, and every open city shows you its freight.");
+    expect(articleText(OPEN_CONFIG, "home-hub")).toContain("Only starter cities can be home.");
+    expect(articleText(OPEN_CONFIG, "first-week")).toContain("One of the starter cities.");
+    const every = guideText(OPEN_CONFIG, "home");
+    expect(every).toContain(`one of the ${starters.length} starter hubs`);
+    expect(every).toContain(`${busiestByEngine(OPEN_CONFIG, starters).name} has the most freight`);
+    // The help and Julia's line are written once, from the live config: whichever way it stands, they say that way.
+    const said = [SCREEN_NOTES["hub.all"].first, SCREEN_NOTES["hub.all"].what, HELP_WORLD["hub.all"], FIRST_ENTRY.home];
+    const want = opensCityByCity(GAME_CONFIG)
+      ? ["Stay with the starter cities open today.", "my starter cities open today first", "the starter cities open today first", "any starter city that's open today, and every open city shows you its freight."]
+      : ["Stay with the starter cities. Only those can be your home", "my starter cities first, then the rest, busiest first", "the starter cities first, then the rest, busiest first", "any starter city, and every city shows you its freight."];
+    want.forEach((x, i) => expect(said[i]).toContain(x));
+    if (!opensCityByCity(GAME_CONFIG)) for (const x of said) expect(x).not.toMatch(/open today|open later|open city/);
   });
 
   it("the two articles are filed with today's rules, not under Later, and the coverage names them", () => {
@@ -169,7 +184,7 @@ describe("the map that opens city by city", () => {
   });
 });
 
-describe("the dispatcher's floor", () => {
+describe.each(BOTH)("the dispatcher's floor, %s", (_, LIVE) => {
   it("the wiki says the cash floor and the cheap way out with the live config, and as before with GAME_RUN", () => {
     const at = articleText(LIVE, "the-dispatcher-at-work");
     expect(at).toContain("moves to a floor on the load's cash cost");

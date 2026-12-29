@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { localFreightRuns } from "../../../localfreight.js";
 import { article, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
 
 /** M10: Seasons: each market's year, how it moves rates and freight, produce, the holidays, and seeing it coming. Engine: demand.ts seasonality; data seasons.ts. */
@@ -80,7 +81,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       inLanes({ screen: "Map", control: "a city › The year" }, [p(`Tap a city, then read its year. Each trailer has its own row, because a reefer and a van out of the same city can peak months apart.`)]),
       ...(follow
-        ? [p(`The amount of freight in the country also follows the number of trucks at work, and it rises and falls on a separate cycle (${link("booms-and-busts", "Booms and busts")}). The seasons sit on top of that, so a market's year still raises and lowers how many loads it posts.`)]
+        ? [p(`${localFreightRuns(cfg) ? "The amount of freight in each city also follows the trucks that work there" : "The amount of freight in the country also follows the number of trucks at work"}, and it rises and falls on a separate cycle (${link("booms-and-busts", "Booms and busts")}). The seasons sit on top of that, so a market's year still raises and lowers how many loads it posts.`)]
         : []),
       h2("What it means for your decisions"),
       list([

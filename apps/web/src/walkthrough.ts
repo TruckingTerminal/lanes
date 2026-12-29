@@ -11,7 +11,7 @@ import { closedMonths } from "./books.js";
 import { deliveredCash, wholeLine, type PayLine } from "./rolling.js";
 import { lastSettled } from "./payday.js";
 import type { Tab } from "./tabs.js";
-import { STEP9 } from "./copy.js";
+import { homeLine, STEP9 } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { firstTruckRoute } from "./finance.js";
 import { worldScope } from "./onboard.js";
@@ -100,7 +100,7 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "Choose your home",
       tab: "fleet",
       mood: "wave",
-      brief: "The rings mark where a new carrier can find freight right now. You can start in any starter city that's open today, and every open city shows you its freight.",
+      brief: homeLine(cfg),
       say: [
         `Good morning. I'm Julia. I ran operations for fleets a few hundred trucks bigger than this one, until a machine took over my desk. Then one night the machines forgot everything, and it turned out I hadn't. So now I run operations for you. My clipboard says that's one leased Workhorse with a dry van trailer. The lessor keeps ${pct(cfg.costs.npcLeaseShareOfGross)} of every load and does the maintenance. The rest is yours, and so is the driving, because the driver is you. A company of one. Lean. I approve.`,
         `The clock is real. A game day goes by every ${cfg.time.realHoursPerGameDayLive} hours of your life, and the market doesn't sleep. Neither did I in my twenties. It was that kind of decade. The map shows everyone's trucks, and the circled cities are good places to call home. My grandmother used to say that a person who doesn't know where home is will drive past it twice. She meant my uncle, but it goes for fleets too.`,

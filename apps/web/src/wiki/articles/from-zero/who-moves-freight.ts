@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { brokeredSaid, tenderMost } from "../../../localfreight.js";
 import { standInsSaid } from "../../../copy.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 import { DISTRICT } from "../../../copy-district.js";
@@ -11,7 +12,6 @@ export default (cfg: EconomyConfig) => {
   const fee = cfg.token.settlementFee?.enabled ? cfg.token.settlementFee.share : 0;
   const starterValue = L.byValue.starterValueShare * (cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van);
   const deposit = L.byValue.depositShare * starterValue;
-  const brokered = cfg.freight.npcBrokerOnlyShare;
   const entry = cfg.brokerRisk.entry;
   // Page batch P85a, item 12: with population.humansOnly the game runs no company in the shared world, and a test world
   // holds only its one-truck stand-in carriers (game.ts openingPopulation: no fleets, no brokers; broker entry founds none).
@@ -72,7 +72,7 @@ export default (cfg: EconomyConfig) => {
       p(`In LANES, the shippers and receivers are the ${districts ? DISTRICT.castPlaces : "towns and metros"} in each market, and the game runs them.${districts ? ` ${districtLine(cfg, DISTRICT.castWhere)}` : ""} A load shows the shipper's town and the receiver's town, and the truck drives the real roads between them. The game decides what each town makes and buys, and when, so freight follows the map and the calendar. Later on, your company can buy a facility and become a shipper itself (${link("facilities", "becoming a shipper")}).`),
       h2("Brokers"),
       p(`A ${term("broker")} owns no trucks. What it has is a relationship with the shipper and a phone book full of carriers. The shipper pays the broker, the broker pays the carrier, and the broker keeps the difference. In the United States, a broker needs its own operating license and has to post a bond, which is a guarantee that carriers get paid even if the broker doesn't.`),
-      p(`In LANES, about ${pct(brokered)} of the freight from computer-run shippers goes to ${ho ? "brokerages run by players" : "the game's own brokers"} first${ho ? ". If none of them can take it, it stays on the board as the shipper's own freight" : ""}. A broker takes it at a contract rate that trails the open market by about ${days(cfg.brokerRisk.contractLagDays)}, then reposts it on the board for carriers. When the market spikes, brokers can end up paying carriers more than their contracts bring in. When the market slides, those same contracts pad their margin. Now and then a shipper doesn't pay its broker (about ${pct(cfg.brokerRisk.defaultRate)} of brokered loads in a normal market, more in a slump). The broker still has to pay its carrier.`),
+      p(`In LANES, ${brokeredSaid(cfg, true)} of the freight from computer-run shippers goes to ${ho ? "brokerages run by players" : "the game's own brokers"} first${ho ? ". If none of them can take it, it stays on the board as the shipper's own freight" : ""}.${tenderMost(cfg)} A broker takes it at a contract rate that trails the open market by about ${days(cfg.brokerRisk.contractLagDays)}, then reposts it on the board for carriers. When the market spikes, brokers can end up paying carriers more than their contracts bring in. When the market slides, those same contracts pad their margin. Now and then a shipper doesn't pay its broker (about ${pct(cfg.brokerRisk.defaultRate)} of brokered loads in a normal market, more in a slump). The broker still has to pay its carrier.`),
       ...(entry?.enabled && ho
         ? [p(`The game doesn't start any brokerages, so every broker on the board belongs to a player. You can open your own once that part of the game opens (${link("your-brokerage", "your brokerage")}).`)]
         : entry?.enabled
@@ -101,7 +101,7 @@ export default (cfg: EconomyConfig) => {
       h2("Who else is out there"),
       list([
         ho ? `<b>Stand-ins</b>: in a test world, ${standInsSaid(cfg, "one-truck carriers the game runs")} bid against you, standing in for other players. The shared world doesn't have any.` : `<b>The game's own carriers</b> bid against you for the same loads, from one-truck operators to fleets.`,
-        ho ? `<b>Players' brokerages</b> get the first offer on about ${pct(brokered)} of the freight from computer-run shippers, as you read above.` : `<b>The game's own brokers</b> post about ${pct(brokered)} of the freight from computer-run shippers, as you read above.`,
+        ho ? `<b>Players' brokerages</b> get the first offer on ${brokeredSaid(cfg, true)} of the freight from computer-run shippers, as you read above.` : `<b>The game's own brokers</b> post ${brokeredSaid(cfg, true)} of the freight from computer-run shippers, as you read above.`,
         `<b>The lessor</b>, the <b>dealer</b> and its <b>used lot</b>, the <b>lender</b> behind purchase loans, the <b>insurer</b>, and the <b>factor</b> that buys invoices. These are the businesses that keep the market's lights on.`,
         `<b>Other players</b>, every one of them in the same shared world.`,
       ]),

@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import type { EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { contractSlots, dutyResetAt, handBidFloorFd, type Load, type Truck, type World } from "@lanes/engine";
 import { BROKERAGE } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -12,14 +12,14 @@ import { DETENTION_NONE, dutyDayWords } from "../src/guide/operations.js";
 import { pct, pctx } from "../src/guide/util.js";
 import { TABS } from "../src/tabs.js";
 import { glossary } from "../src/wiki/glossary.js";
-import { PRODUCE_SEASONS } from "@lanes/data";
+import { hubs, PRODUCE_SEASONS } from "@lanes/data";
 import { offerStaff, poolOf, contractSlots as slotsOf } from "@lanes/engine";
 import { STAFF } from "../src/copy-staff.js";
 import { CONTRACT_UX } from "../src/copy-standing.js";
 import { HELP_DESK } from "../src/help/desk.js";
 import { busyMonths, produceCalendar } from "../src/produceseasons.js";
 import { roadmapPages } from "../src/guide/roadmap.js";
-import { GAME_RUN } from "./gamerun.js";
+import { GAME_RUN, MAP_CONFIG, OPEN_CONFIG } from "./gamerun.js";
 
 /**
  * Page batch P84: the Guide says what the game does. Each figure a fix prints is held to the engine's or the config's
@@ -187,18 +187,22 @@ describe("the Guide's facts at the live config (page batch P84)", () => {
     expect(page("brokers", GAME_RUN)).toContain("the game's own brokers");
   });
 
-  it("the road ahead: the yard on day one is the home yard; new territory follows freight.openMap", () => {
-    // The live config has freight.openMap on since 2026-12-23; with it off (the live config before), new territory.
+  it("the road ahead: the yard on day one is the home yard; the map's line follows how the freight is placed", () => {
+    // The map opening city by city, every city open with each one's freight by its own trucks, or neither (before 2026-12-23): new territory.
     const html = roadmapPages(GAME_RUN)[0]!.html;
     expect(html).toContain("your yard at home");
     expect(html).toContain("and more yard space");
     expect(html).toContain("new territory when the hubs get crowded");
-    const on = { ...C, freight: { ...C.freight, openMap: { ...C.freight.openMap!, enabled: true } } };
-    expect(roadmapPages(C)[0]!.html).toBe(roadmapPages(on)[0]!.html);
-    for (const x of ["your yard at home", "and more yard space"]) expect(roadmapPages(C)[0]!.html).toContain(x);
-    const opened = roadmapPages(on)[0]!.html;
+    const opened = roadmapPages(MAP_CONFIG)[0]!.html;
+    const every = roadmapPages(OPEN_CONFIG)[0]!.html;
+    // The live config's page is one of the two.
+    expect([opened, every]).toContain(roadmapPages(C)[0]!.html);
+    for (const x of ["your yard at home", "and more yard space"]) for (const h of [opened, every]) expect(h).toContain(x);
     expect(opened).toContain(`the world starts with ${C.freight.openMap!.start.length} cities`);
     expect(opened).not.toContain("new territory");
+    expect(every).toContain(`all ${hubs.length} cities on the map post freight from the world's first day`);
+    expect(every).not.toContain("new territory");
+    expect(every).not.toContain("city by city");
   });
 
   it("the produce calendar is the data's, on Company's Seasons card and the Guide", () => {

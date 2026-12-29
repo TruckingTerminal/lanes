@@ -1,7 +1,16 @@
 import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { opensCityByCity } from "./localfreight.js";
 
 /** The live levers, for lines that get no config (the first-load beats on Loads): the same windows and settlement fee as GAME_CONFIG. */
 const LIVE = withLiveLevers(economyConfig);
+/**
+ * What the rings on the hub choice mark, and where a company may start: every starter city, or with the map opening city by
+ * city (freight.openMap) the starters open today. `thin`: none of the three has much freight (hubcard.ts allThin).
+ */
+export function homeLine(cfg: EconomyConfig, thin = false): string {
+  const rings = thin ? "The rings mark the starter cities with the best freight right now, even though it's thin." : "The rings mark where a new carrier can find freight right now.";
+  return `${rings} ${opensCityByCity(cfg) ? "You can start in any starter city that's open today, and every open city shows you its freight." : "You can start in any starter city, and every city shows you its freight."}`;
+}
 /** Who set a load's vetting: its broker, or the shipper posting it itself (board.ts vetPoster). */
 export type VetPoster = "broker" | "shipper";
 /**
@@ -309,8 +318,8 @@ export const FIRST_ENTRY = {
   /** Her chevron's label, open and shut. */
   moreOpen: "Show everything Julia says",
   moreShut: "Show less",
-  home: "The rings mark where a new carrier can find freight right now. You can start in any starter city that's open today, and every open city shows you its freight.",
-  homeThin: "The rings mark the starter cities with the best freight right now, even though it's thin. You can start in any starter city that's open today, and every open city shows you its freight.",
+  home: homeLine(LIVE),
+  homeThin: homeLine(LIVE, true),
   allHubs: "All hubs",
   allHubsHeader: "All hubs · busiest first",
 };

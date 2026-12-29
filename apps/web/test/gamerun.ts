@@ -1,4 +1,5 @@
 import { applyLevers, GAME_RUN_LEVERS, gameRunConfig, LIVE_LEVERS, type EconomyConfig } from "@lanes/config";
+import { EVERY_CITY_OPEN, MAP_OPENS, NEITHER_WAY } from "../../../packages/engine/test/freight-ways.js";
 import { BEFORE_2026_12_25 } from "../../../packages/engine/test/live-before-2026-12-25.js";
 import { GAME_CONFIG } from "../src/game.js";
 
@@ -11,11 +12,15 @@ import { GAME_CONFIG } from "../src/game.js";
  */
 for (const p of Object.keys(GAME_RUN_LEVERS)) if (!(p in LIVE_LEVERS)) throw new Error(`gamerun: ${p} is not a live lever`);
 
-/** A config (the page's own by default) with a world of the game's companies. */
-export const gameRun = (cfg: EconomyConfig = GAME_CONFIG): EconomyConfig => gameRunConfig(cfg);
+/** A config (the page's own by default) with a world of the game's companies, its freight placed neither way (freight-ways.ts). */
+export const gameRun = (cfg: EconomyConfig = GAME_CONFIG): EconomyConfig => applyLevers(gameRunConfig(cfg), NEITHER_WAY);
 
 /** The page's config with a world of the game's companies. */
 export const GAME_RUN: EconomyConfig = gameRun();
+
+/** The page's config with its freight placed each way (freight-ways.ts), whichever way the live levers stand. */
+export const MAP_CONFIG: EconomyConfig = applyLevers(GAME_CONFIG, MAP_OPENS);
+export const OPEN_CONFIG: EconomyConfig = applyLevers(GAME_CONFIG, EVERY_CITY_OPEN);
 
 /**
  * The page's config with the live set as it ran before 2026-12-25 (packages/engine/test/live-before-2026-12-25.ts): the
@@ -51,7 +56,7 @@ export const setPageLiveBefore = (): (() => void) => setPageLevers(BEFORE_2026_1
  * that reads GAME_CONFIG itself, as it ran before the world of people's companies.
  */
 export async function withGameRun<T>(fn: () => Promise<T> | T): Promise<T> {
-  const back = setPageLevers(GAME_RUN_LEVERS);
+  const back = setPageLevers({ ...GAME_RUN_LEVERS, ...NEITHER_WAY });
   try {
     return await fn();
   } finally {

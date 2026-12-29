@@ -1,5 +1,5 @@
 import "./seed.js";
-import { readFileSync } from "node:fs";
+import { MAP_OPENS } from "../../../packages/engine/test/freight-ways.js";
 import { h } from "preact";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
@@ -7,7 +7,7 @@ import { closedHubRefusal, companyAccount, followFactor, hubOpen, type Company, 
 import { hubs as HUBS } from "@lanes/data";
 import { starterBreakEven } from "../src/breakeven.js";
 import { vetPoster } from "../src/board.js";
-import { ANSWER, CLOSED, FIRST_ENTRY, NAMING, standInsArrive, standInsSaid, WALL } from "../src/copy.js";
+import { ANSWER, CLOSED, FIRST_ENTRY, homeLine, NAMING, standInsArrive, standInsSaid, WALL } from "../src/copy.js";
 import { GOALS } from "../src/copy-goals.js";
 import { PENDING } from "../src/copy-pending.js";
 import { GAME_CONFIG, TestGame } from "../src/game.js";
@@ -26,6 +26,8 @@ import { marketEq, viewMarkets } from "../src/marketlens.js";
 import { CityPane } from "../src/ui/CityPane.js";
 import { LENS_KEY, LensKey } from "../src/ui/LensKey.js";
 import { CityList } from "../src/ui/More.js";
+import { lessonById } from "../src/school/catalog.js";
+import { OPEN_CONFIG } from "./gamerun.js";
 import { faults } from "./helpguard.js";
 import { all, draw, type MiniEl, paperCanvas, settle, withMiniDom } from "./minidom.js";
 
@@ -43,7 +45,7 @@ const ON = applyLevers(GAME_CONFIG, {
   "population.dial.enabled": false,
   "freight.workingTrucks.enabled": true,
   "freight.followTrucks.enabled": true,
-  "freight.openMap.enabled": true,
+  ...MAP_OPENS,
 });
 
 let pre: TestGame;
@@ -174,7 +176,10 @@ describe("A1: the season measure and Julia's three", () => {
     expect(FIRST_ENTRY.homeThin).not.toMatch(/\d/);
     expect(FIRST_ENTRY.pickThin).toContain("There aren't many loads that pay well, and they go fast");
     expect(FIRST_ENTRY.pickThin).not.toMatch(/wait/i);
-    expect(FIRST_ENTRY.homeThin).toContain("any starter city that's open today");
+    expect(homeLine(ON, true)).toContain("any starter city that's open today");
+    // With every city open she has the same calm line, and every starter is a home.
+    expect(homeLine(OPEN_CONFIG, true)).not.toMatch(/\d|open today|wait/i);
+    expect(homeLine(OPEN_CONFIG, true)).toContain("You can start in any starter city, and every city shows you its freight.");
   });
 });
 
@@ -504,9 +509,11 @@ describe("round 2, R2: the wiki's words on the lens", () => {
 });
 
 describe("round 2, R3: the School's home lesson", () => {
-  it("names her three as picks among the starter cities open today, with no claim about freight", () => {
-    const lesson = readFileSync(new URL("../src/school/lessons/basics/home.ts", import.meta.url), "utf8");
-    expect(lesson).toContain("These are my three picks among the starter cities open today.");
-    expect(lesson).not.toContain("starter cities with freight right now");
+  it("names her three as picks among the starter cities open today (every starter, with every city open), with no claim about freight", () => {
+    const steps = lessonById("home")!.steps;
+    const said = (cfg: EconomyConfig): string => steps.map((s) => (s.kind === "show" ? (typeof s.say === "function" ? s.say({ cfg, w: null, c: null, live: false }) : s.say) : "")).join(" ");
+    expect(said(ON)).toContain("These are my three picks among the starter cities open today.");
+    expect(said(OPEN_CONFIG)).toContain("These are my three picks among the starter cities. ");
+    for (const cfg of [ON, OPEN_CONFIG]) expect(said(cfg)).not.toContain("starter cities with freight right now");
   });
 });

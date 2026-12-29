@@ -1,4 +1,5 @@
 import "./seed.js";
+import { MAP_OPENS } from "../../../packages/engine/test/freight-ways.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -239,7 +240,7 @@ describe("D: a world of people's companies, and a map that opens city by city", 
   });
 
   it("13. a closed city: marked in More's city list, left out of the Loads table's destinations and Intel's cities and the contract's map", async () => {
-    const OPEN = on(HO, { "freight.openMap.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true });
+    const OPEN = on(HO, { ...MAP_OPENS, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true });
     const og = await TestGame.create(undefined, undefined, 7_007, OPEN);
     const oc = og.join("Shut Door Freight", "oo", "DAL")!;
     og.w.ledger.post(og.w.t, "faucet:test", companyAccount(oc.id), 100_000, "test");

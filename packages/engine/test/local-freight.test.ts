@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
 import { buildNetwork, COMMODITY_COUNT, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
+import { liveWith, MAP_OPENS } from "./freight-ways.js";
 import {
   cityBrokered,
   cityCalled,
@@ -64,7 +65,7 @@ import {
  * brokers by that part; and the expected wait is at least the time between new loads. Days played through the engine's step
  * are in local-freight-days.test.ts; the switch's state is restored there and in checkpoint.test.ts.
  */
-const LIVE = applyLevers(withLiveLevers(), { "token.staking.enabled": false, "token.catalogue.enabled": false, "company.maxTrucks": 10_000 });
+const LIVE = applyLevers(liveWith(MAP_OPENS), { "token.staking.enabled": false, "token.catalogue.enabled": false, "company.maxTrucks": 10_000 });
 const net = buildNetwork(hubs, LIVE);
 /** A plain floor of 1.5 with no loads on top, for the tests that count a city's loads by its trucks alone; `local` names every value. */
 const K = { homeShare: 0.5, floorLoadsDay: 1.5, floorAdds: false, fullWorld: 1, growthCapPerMonth: 1, fallCapPerMonth: 0.25, stepLoadsDay: 1, openingDays: 30, leastPlaces: 5, steadyTrucks: 5, stock: "called" as "called" | "all" | "none" };
@@ -679,6 +680,23 @@ describe("6. docks open in step", () => {
     expect(w.contracts.slice(n, n + old.length).map((c) => [c.originPlace, c.destPlace])).toEqual(old.map((c) => [shipper, c.destPlace]));
   });
 
+  it("a receiver drawn again receives a commodity the shipper that stays ships", () => {
+    const consumption = net.economy.consumption.slice();
+    const production = net.economy.production.slice();
+    const w = carriers({ ...net, economy: { ...net.economy, consumption, production } });
+    const old = lanes(w, [2]);
+    expect(old.every((c) => c.equipment === "van")).toBe(true);
+    // The shippers that stay are left with one commodity, the lightest in the lane's mix, and one open place at each
+    // destination receives it: a commodity drawn from the whole mix would send some of the eight to another place.
+    const only = openMix(w, DAL, old[0]!.dest, "van", 0).at(-1)!.commodity;
+    const ends = new Map(old.map((c) => [c.dest, openReceivers(w, c.dest, only).at(-1)?.place]));
+    for (const c of old) for (let k = 0; k < COMMODITY_COUNT; k++) production[c.originPlace * COMMODITY_COUNT + k] = k === only ? 1 : 0;
+    for (const [dest, one] of ends) for (const x of openPlaces(w, dest)) consumption[x * COMMODITY_COUNT + only] = x === (one ?? PLACE_OF_HUB[dest]) ? 1 : 0;
+    const n = w.contracts.length;
+    weeklyContracts(w);
+    expect(w.contracts.slice(n, n + old.length).map((c) => [c.originPlace, c.destPlace])).toEqual(old.map((c) => [c.originPlace, ends.get(c.dest) ?? PLACE_OF_HUB[c.dest]]));
+  });
+
   it("a closed company's lane offered to another carrier keeps the open places and draws again one that is not", () => {
     const w = carriers();
     const old = lanes(w);
@@ -857,13 +875,13 @@ describe("the expected wait", () => {
 });
 
 describe("tenders to brokers", () => {
-  /** The share of each city's new NPC loads a broker with room for all of them holds, over many rounds. */
-  const tendered = (cfg: EconomyConfig, rounds = 400): { share: number[]; w: World } => {
+  /** The share of each city's new NPC loads a broker with room for all of them holds, over many rounds; before the first day's end with `ended` false. */
+  const tendered = (cfg: EconomyConfig, rounds = 400, ended = true): { share: number[]; w: World } => {
     const w = world(applyLevers(cfg, { "token.payment.factoring.contract.enabled": false } as never));
     formCompany(w, { name: "Broker", role: "broker", homeHubId: "DEN", strategy: "test", orders: [], freePath: false }).orders = [{ kind: "broker", marginPct: 0.1, maxOpenLoads: 1e9 }];
     fleet(w, company(w, "DAL"), 20).forEach((t) => (t.status = "repair"));
     fleet(w, company(w, "FAR"), 60).forEach((t) => (t.status = "repair"));
-    day(w, 0);
+    if (ended) day(w, 0);
     const all = new Array<number>(H).fill(0);
     const held = new Array<number>(H).fill(0);
     for (let r = 0; r < rounds; r++) {
@@ -887,6 +905,15 @@ describe("tenders to brokers", () => {
     expect(cityCalled(w, FAR)).toBe(1);
     expect(Math.abs(share[FAR]! - k)).toBeLessThan(0.04);
     expect(share[DEN]).toBe(0);
+  });
+
+  it("before a world's first day has ended no city's trucks are counted, and none tenders, whatever trucks it has", () => {
+    const { share, w } = tendered(SET_EACH, 60, false);
+    expect(w.localFreight).toBeUndefined();
+    for (let i = 0; i < H; i++) expect([cityCalled(w, i), cityBrokered(w, i), share[i]]).toEqual([0, 0, 0]);
+    // The day's end counts them, and the same world tenders.
+    day(w, 0);
+    expect(cityBrokered(w, FAR)).toBe(1);
   });
 
   it("with the switch off they tender the config's share in every open city", () => {

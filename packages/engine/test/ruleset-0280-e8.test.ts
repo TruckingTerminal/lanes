@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -23,6 +23,7 @@ import {
   type World,
 } from "../src/index.js";
 import { placeLegMiles, seatDriver } from "../src/world.js";
+import { liveWith, MAP_OPENS } from "./freight-ways.js";
 import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 
 /**
@@ -30,7 +31,7 @@ import { liveBefore20261225 } from "./live-before-2026-12-25.js";
  * (windows.restUntilReset), as trips.ts moveTrucks does, so a person's truck's usual and latest free times stand still
  * through its rest, and the dispatcher plans it ahead from the time it will in fact be free.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");

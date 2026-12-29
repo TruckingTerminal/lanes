@@ -7,6 +7,7 @@ import { PENDING } from "../copy-pending.js";
 import { DEMAND_BOOM_AT, DEMAND_SLUMP_AT } from "../demandwords.js";
 import { produceCalendar } from "../produceseasons.js";
 import { balanceDialHeld, lostFreightLifts } from "../rateset.js";
+import { brokeredSaid, localFreightRuns, tenderMost } from "../localfreight.js";
 import { districtLine, placeCount } from "../network.js";
 import { DISTRICT } from "../copy-district.js";
 
@@ -141,7 +142,7 @@ export function wayOutWords(cfg: EconomyConfig): string {
   return (
     h("The way out of a slow town") +
     ul([
-      `<b>Wait.</b> The fewer loads per truck a market has had lately, the longer a truck waits there, up to ${k.maxWaitDays} days. A visiting truck can take only the loads that aren't held for local carriers, so it waits longer than a local one. At the end of each day, you pay for idle fuel${cfg.costs.fuelTax.enabled ? " (and its fuel tax)" : ""}. Once the truck has sat for a full day away from home, you also pay the driver's per diem, a daily allowance for being on the road. And the load you finally get is still a load out of a slow town.`,
+      `<b>Wait.</b> The fewer loads per truck a market has had lately, ${localFreightRuns(cfg) ? "or the fewer new loads it posts, " : ""}the longer a truck waits there, up to ${k.maxWaitDays} days. A visiting truck can take only the loads that aren't held for local carriers, so it waits longer than a local one. At the end of each day, you pay for idle fuel${cfg.costs.fuelTax.enabled ? " (and its fuel tax)" : ""}. Once the truck has sat for a full day away from home, you also pay the driver's per diem, a daily allowance for being on the road. And the load you finally get is still a load out of a slow town.`,
       `<b>Drive empty</b> to a busier market. It costs you fuel, upkeep, the shop's sales tax and the driver's hours, and nobody pays you for it.`,
       `<b>Take the cheap load out</b>, the backhaul. It pays its own way, and it ends where your next load comes sooner.`,
     ]) +
@@ -310,7 +311,7 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
       html:
         p(`NPC shippers post at a reference rate. It starts from the lane's base rate: ${r.baseRatePerMile.toFixed(2)} FD/mi for a dry van, plus ${r.shortHaulBonus} FD ÷ miles on short hauls. Then it's multiplied by:`) +
         ul([
-          `<b>Tightness:</b> the load-to-truck ratio within ${cfg.map.nearbyRadiusMi} miles of the origin for that trailer type, to the power ${curve.exponent} (kept within ${curve.lo}–${curve.hi}). Idle trucks that wouldn't take today's rates don't count as supply.`,
+          `<b>Tightness:</b> the load-to-truck ratio within ${cfg.map.nearbyRadiusMi} miles of the origin for that trailer type, to the power ${curve.exponent} (kept within ${curve.lo}–${curve.hi}). Idle trucks that wouldn't take today's rates don't count as supply.${localFreightRuns(cfg) ? " Where few trucks work, the ratio stays near normal, so one truck or a few loads don't swing the pay." : ""}`,
           `<b>Trailer:</b> reefer ×${r.equipmentPremium.reefer}, flatbed ×${r.equipmentPremium.flatbed}.`,
           `<b>Season</b> at the origin (${see("seasons", "Seasons")}).`,
           `<b>Destination:</b> freight into a market where trucks pile up pays more (${see("reload", "reload odds")}).`,
@@ -377,8 +378,8 @@ export function marketPages(cfg: EconomyConfig): GuidePage[] {
         // (freight.ts tenderToBroker: any company with a broker order) and, with none to take it, stays on the board as the
         // shipper's own. Broker entry founds nothing there: its margin reading is the game's brokers' (brokerEntry.ts).
         (humansOnly(cfg)
-          ? p(`About ${pct(cfg.freight.npcBrokerOnlyShare)} of NPC freight is tendered to the brokerages players run, at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days. A brokerage reposts the load at the margin it set, and it has to pay the carrier whether or not the shipper pays. When rates spike, its carriers cost more than its contracts bring in. When rates slide, the contracts pad its margin. If no brokerage is taking freight, the load goes on the board as the shipper's own. Players run every brokerage here. The game doesn't run any.`)
-          : p(`About ${pct(cfg.freight.npcBrokerOnlyShare)} of NPC freight is tendered to the game's own brokers at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days. A broker reposts the load at its margin (typically 6–12%), and it has to pay the carrier whether or not the shipper pays. When rates spike, brokers pay carriers more than their contracts bring in. When rates slide, the contracts pad their margin.`)) +
+          ? p(`${brokeredSaid(cfg)} of NPC freight is tendered to the brokerages players run, at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days.${tenderMost(cfg)} A brokerage reposts the load at the margin it set, and it has to pay the carrier whether or not the shipper pays. When rates spike, its carriers cost more than its contracts bring in. When rates slide, the contracts pad its margin. If no brokerage is taking freight, the load goes on the board as the shipper's own. Players run every brokerage here. The game doesn't run any.`)
+          : p(`${brokeredSaid(cfg)} of NPC freight is tendered to the game's own brokers at contract rates, which trail the spot market by about ${cfg.brokerRisk.contractLagDays} days.${tenderMost(cfg)} A broker reposts the load at its margin (typically 6–12%), and it has to pay the carrier whether or not the shipper pays. When rates spike, brokers pay carriers more than their contracts bring in. When rates slide, the contracts pad their margin.`)) +
         p(`Some shippers don't pay their brokers (about ${pct(cfg.brokerRisk.defaultRate)} of loads, more in a slump). The broker still pays its carrier. Brokers also choose which carriers can haul for them. See ${see("vetting", "Vetting")}.`) +
         (cfg.brokerRisk.entry?.enabled === true && !humansOnly(cfg) ? p(newBrokers(cfg)) : ""),
     },

@@ -1,4 +1,5 @@
 import "./seed.js";
+import { EVERY_CITY_OPEN, MAP_OPENS, NEITHER_WAY } from "../../../packages/engine/test/freight-ways.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +64,7 @@ const src = (...p: string[]): string => readFileSync(join(here, "..", "src", ...
 
 // The page's config, breakdowns and the unlock ladder off, the limits on with no home region, as the engine's own tests run.
 const BASE: EconomyConfig = {
-  ...applyLevers(GAME_CONFIG, { "freight.openMap.enabled": false }),
+  ...applyLevers(GAME_CONFIG, NEITHER_WAY),
   breakdowns: { ...GAME_CONFIG.breakdowns, per1000MiNew: 0 },
   unlockLadder: { ...GAME_CONFIG.unlockLadder, enabled: false, beta: { ...GAME_CONFIG.unlockLadder.beta, enabled: false } },
   dispatcher: { ...GAME_CONFIG.dispatcher, limits: { ...GAME_CONFIG.dispatcher.limits, enabled: true, defaultRegionMi: null } },
@@ -203,7 +204,7 @@ const oldWord = (w: World, hub: number): string => {
 describe("A: the reload's word is the engine's reloadGrade", () => {
   let g: TestGame;
   beforeAll(async () => {
-    g = await TestGame.create(undefined, undefined, 9_090, applyLevers(GAME_CONFIG, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, "freight.openMap.enabled": true }));
+    g = await TestGame.create(undefined, undefined, 9_090, applyLevers(GAME_CONFIG, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, ...MAP_OPENS }));
   }, 120_000);
 
   it("with freight.openMap on, an open city under the open cities' mean reads fair or poor where the old words said good", () => {
@@ -230,8 +231,11 @@ describe("A: the reload's word is the engine's reloadGrade", () => {
     expect(reloadClass(low, "van")).toBe(reloadLabel(low, "van") === "poor" ? "bad" : "");
   });
 
-  it("with freight.openMap off, every city reads as before", () => {
-    const w = world(BASE);
+  it.each([
+    ["with freight.openMap off", BASE],
+    ["with every city open and each one's freight by its own trucks", applyLevers(BASE, { ...EVERY_CITY_OPEN, "freight.followTrucks.enabled": true })],
+  ])("%s, every city reads as before", (_, cfg) => {
+    const w = world(cfg);
     S.game = session(w, company(w, []));
     for (let i = 0; i < w.net.hubs.length; i++) {
       w.reloadIndex[i * 3] = 0.2 + (i % 9) * 0.15;

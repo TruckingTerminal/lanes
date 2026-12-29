@@ -1,5 +1,6 @@
 import type { HelpEntry } from "../helplines.js";
 import { GAME_CONFIG } from "../game.js";
+import { localFreightRuns } from "../localfreight.js";
 
 /** Julia's help lines for the office screens. How a line is written: helplines.ts. */
 export const HELP_OFFICE = {
@@ -12,7 +13,9 @@ export const HELP_OFFICE = {
   "company.fold.insurance": "Opens your insurance: what it costs a week and what sets the price. No truck rolls without it.",
   "company.fold.home": "Opens your home market: how crowded it is, the edge it gives you on nearby loads, and your yard rent.",
   "company.fold.worth": "Opens your net worth: everything you own minus what you owe. You're the only one who sees this.",
-  "company.fold.market": "Opens the market report: demand, the going rate, diesel, and where the seasons run hot or cold.",
+  "company.fold.market": localFreightRuns(GAME_CONFIG)
+    ? "Opens the market report: demand, rates, diesel and seasons. Loads per truck at home stays near normal while few trucks work there."
+    : "Opens the market report: demand, the going rate, diesel, and where the seasons run hot or cold.",
   "company.policy.hours": "How long your drivers drive in a day. Legal is safe. More hours means faster loads and marks on your record.",
   "company.policy.speed": "How fast your drivers go. The legal pace keeps inspectors bored. Faster gets there sooner but risks tickets.",
   "company.policy.maint": "How well your trucks are kept up. Full keeps them sound. Deferred costs less, but defects quietly build up.",

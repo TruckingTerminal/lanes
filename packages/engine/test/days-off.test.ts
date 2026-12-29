@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
+import { liveWith, MAP_OPENS, WAYS } from "./freight-ways.js";
 import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 import { applyAction, createWorld, dayOf, placeMiles, resting, startHomeTime, stepHour, type Truck, type World } from "@lanes/engine";
 
@@ -10,7 +11,7 @@ import { applyAction, createWorld, dayOf, placeMiles, resting, startHomeTime, st
  * home once the end day has come, so an order of 5 days off gives 5 and fatigue resets at fatigue.resetDays. Off: a day
  * early, as before.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
 const net = buildNetwork(hubs, LIVE);
 const cfgOf = (full: boolean, extra: Partial<EconomyConfig> = {}, base: EconomyConfig = LIVE): EconomyConfig => ({ ...base, ...extra, labor: { ...base.labor, daysOffFull: full, ...(extra.labor ?? {}) } });
 function world(cfg: EconomyConfig, on = net): World {
@@ -64,8 +65,14 @@ describe("the days off kept whole (labor.daysOffFull)", () => {
     expect(peak).toBeGreaterThanOrEqual(w.cfg.fatigue.resetDays);
   }, 120_000);
 
-  it("off: as before, the driver is freed a day early (4 of 5)", () => {
-    const w = world(cfgOf(false));
+  it.each(WAYS)("%s: a 5-day order gives 5 days off with it on", (_, way) => {
+    const w = world(cfgOf(true, {}, liveWith(way)));
+    const { t } = sendHome(w);
+    expect(daysOff(w, t)).toBe(5);
+  }, 120_000);
+
+  it.each(WAYS)("off, %s: as before, the driver is freed a day early (4 of 5)", (_, way) => {
+    const w = world(cfgOf(false, {}, liveWith(way)));
     const { t } = sendHome(w);
     expect(daysOff(w, t)).toBe(4);
   }, 120_000);

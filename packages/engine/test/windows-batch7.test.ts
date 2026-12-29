@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, brokerKey, dockRule, brokerUncovered, companyAccount, createWorld, dayOf, formCompany, isRoundBoundary, lostMemory, lostShare, npcKey, partnerOf, postHeld, posterKind, readyAt, stepHour, type Load, type World } from "@lanes/engine";
+import { EVERY_CITY_OPEN, liveWith, MAP_OPENS } from "./freight-ways.js";
 
 /**
  * Delivery windows batch 7 (studio/reviews/economy-delivery-windows-batch6.md §4): every brokered tender is priced from the
  * memory-free contract index, the AI brokers' cover is read per hub across them, and the bots' facility test falls back
  * to the hub's NPC freight (the facility test itself: windows-batch6.test.ts).
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
+/** Every city open, no city with a floor of its own (all the freight is what its trucks call for) and all of that offered to brokers first. */
+const CALLED = applyLevers(liveWith(EVERY_CITY_OPEN), { "freight.localFreight.floorLoadsDay": 0, "freight.npcBrokerOnlyShare": 1 });
 const net = buildNetwork(hubs, LIVE);
 // The unlock ladder off, so brokers and facilities are open on day 0.
 const noLadder = (c: EconomyConfig): EconomyConfig => ({ ...c, unlockLadder: { ...c.unlockLadder, enabled: false, beta: { ...c.unlockLadder.beta, enabled: false } } });
 const ON = noLadder({ ...LIVE, windows: { ...LIVE.windows, enabled: true } });
+const ON_CALLED = noLadder({ ...CALLED, windows: { ...CALLED.windows, enabled: true } });
 
 const toNextRound = (w: World) => {
   do stepHour(w, ruleBotHook);
@@ -21,6 +25,8 @@ const toNextRound = (w: World) => {
 };
 /** The lost-load memory counted whole in the ratio (0 in the live levers since 2026-12-25: the ratio leaves it out). */
 const MEMORY = applyLevers(ON, { "windows.lostMemoryWeight": 1 });
+/** Each way the freight can be placed, and the hours before a city's shippers tender to brokers (with every city open, its first day). */
+const PLACED = [["the map opens city by city", ON, 0], ["every city open", ON_CALLED, 48]] as const;
 /** A windows world three days in, at a round. */
 function world(seed: number, cfg: EconomyConfig = ON): World {
   const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
@@ -41,11 +47,11 @@ const sumOver = (w: World, prefix: string, kind: "taken" | "lost") =>
     .reduce((s, [, list]) => s + list.reduce((t, e) => t + e[kind], 0), 0);
 
 /** Windows on with players' brokerages (the bond, the factoring contract), as brokerage.test.ts runs them. */
-const BROKERS: EconomyConfig = {
-  ...ON,
-  brokerage: { ...ON.brokerage, enabled: true },
-  token: { ...ON.token, staking: { ...ON.token.staking, enabled: true }, payment: { ...ON.token.payment, enabled: true, factoring: { ...ON.token.payment.factoring, contract: { ...ON.token.payment.factoring.contract, enabled: true } } } },
-};
+const brokersOn = (c: EconomyConfig): EconomyConfig => ({
+  ...c,
+  brokerage: { ...c.brokerage, enabled: true },
+  token: { ...c.token, staking: { ...c.token.staking, enabled: true }, payment: { ...c.token.payment, enabled: true, factoring: { ...c.token.payment.factoring, contract: { ...c.token.payment.factoring.contract, enabled: true } } } },
+});
 
 describe("delivery windows batch 7", () => {
   it("prices a brokered tender from the memory-free contract index: the lost-load memory, counted in the ratio (windows.lostMemoryWeight 1), lifts the board's reference, not the shipper's contract", () => {
@@ -110,7 +116,8 @@ describe("delivery windows batch 7", () => {
     }
   }, 120_000);
 
-  it("opens a tender held for a player's brokerage at its release, not at its posting, so the hold doesn't eat its pickup hours", () => {
+  it.each(PLACED)("%s: opens a tender held for a player's brokerage at its release, not at its posting, so the hold doesn't eat its pickup hours", (_, on, wait) => {
+    const BROKERS = brokersOn(on);
     const w = createWorld({ cfg: BROKERS, net, feeds: neutralFeeds, seed: 9 });
     populate(w, { freeOwnerOperators: 10, fleets: 2, brokers: 6 });
     const c = formCompany(w, { name: "Owner Freight", role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false });
@@ -120,6 +127,7 @@ describe("delivery windows batch 7", () => {
     const b = partnerOf(w, c)!;
     // A cheap advertised margin wins the shippers' tenders.
     b.orders = [{ kind: "broker", marginPct: 0.01, maxOpenLoads: 20 }];
+    for (let h = 0; h < wait; h++) stepHour(w, ruleBotHook);
     toNextRound(w);
     const held = [...w.loads.values()].filter((l) => l.status === "open" && l.hold?.brokerId === b.id);
     expect(held.length).toBeGreaterThan(0);

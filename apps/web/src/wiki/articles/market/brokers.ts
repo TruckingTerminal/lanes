@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { brokeredSaid, localFreightRuns, tenderMost } from "../../../localfreight.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /** M13: Brokers: who they are in LANES, how their loads are priced, shippers who don't pay, and new brokers. Engine: freight.ts tenderToBroker, trips.ts collectUpstream, brokerEntry.ts. */
@@ -34,10 +35,10 @@ export default (cfg: EconomyConfig) => {
     id: "brokers",
     section: "market",
     title: "Brokers",
-    summary: "Half the shippers' freight goes through a broker: who the brokers are, how a broker's load is priced, why broker rates lag behind the market, what happens when a shipper doesn't pay, and where new brokers come from.",
+    summary: `${localFreightRuns(cfg) ? "Some of the" : "Half the"} shippers' freight goes through a broker: who the brokers are, how a broker's load is priced, why broker rates lag behind the market, what happens when a shipper doesn't pay, and where new brokers come from.`,
     level: "game",
     body: [
-      p(`A ${term("broker")} doesn't own any trucks. It holds the shipper's business, posts the load, finds a ${term("carrier")} (a trucking company like yours), pays it, and keeps the difference. In LANES, about ${pct(share)} of the freight shippers post goes through a broker first. The shipper posts the rest itself.`),
+      p(`A ${term("broker")} doesn't own any trucks. It holds the shipper's business, posts the load, finds a ${term("carrier")} (a trucking company like yours), pays it, and keeps the difference. In LANES, ${brokeredSaid(cfg, true)} of the freight shippers post goes through a broker first.${tenderMost(cfg)} The shipper posts the rest itself.`),
       fromZero(
         [
           p(`In real trucking, brokers move a large share of the freight. A shipper with loads in many places would rather call one broker than a hundred carriers, and a small carrier would rather call one broker than a hundred shippers. The broker earns its margin by matching them.`),

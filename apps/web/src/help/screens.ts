@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "../game.js";
+import { localFreightRuns, opensCityByCity } from "../localfreight.js";
 import type { Tab } from "../tabs.js";
 
 /**
@@ -46,14 +47,16 @@ export const SCREEN_NOTES = {
   },
   "hub.all": {
     name: "Every city",
-    what: "This is every city on the map: my starter cities open today first, then the rest, busiest first.",
+    what: `This is every city on the map: my starter cities${opensCityByCity(cfg) ? " open today" : ""} first, then the rest, busiest first.`,
     does: "Tap a city to read its card: the freight that leaves it, who's based there and what it costs to run from there.",
-    first: "Stay with the starter cities open today. Only those can be your home for now. The rest open later.",
+    first: opensCityByCity(cfg) ? "Stay with the starter cities open today. Only those can be your home for now. The rest open later." : "Stay with the starter cities. Only those can be your home, but your trucks can haul to every city here.",
   },
   "hub.card": {
     name: "A city's card",
     what: "This is one city up close: the freight it has right now, the companies based there and what it costs to run from there.",
-    does: "Read it, look over the loads waiting there, and start here if you like what you see.",
+    does: localFreightRuns(cfg)
+      ? "Read it, look over its loads, and start here if you like it. Loads per truck covers the whole area around it."
+      : "Read it, look over the loads waiting there, and start here if you like what you see.",
     first: "Look at its loads before you decide. Seeing the work beats reading about it.",
   },
   "hub.board": {

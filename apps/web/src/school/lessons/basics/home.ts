@@ -1,3 +1,4 @@
+import { opensCityByCity } from "../../../localfreight.js";
 import type { Ctx } from "../../kit.js";
 import { ask, fig, go, lesson, right, say, show, worked, wrong } from "../../kit.js";
 
@@ -46,7 +47,7 @@ export const HOME = lesson({
       (x) =>
         `Home costs something, too. Every truck after your first pays weekly yard rent there. The base is ${fig.fd(x.cfg.homeBase.yardPerTruckWeek)} FD, and the city's size and how crowded it is move it up or down. Each city's card shows the figure. Your first truck parks for free. What you pay to insure trucks you own also depends on where home is.`,
     ),
-    show("hub.pick", "These are my three picks among the starter cities open today. Each one has a line that says what it's like. Tap one, and the map flies there. Then you pick a name. All hubs, below them, lists every city with its card. Nothing is final until the very last tap, so look around.", {
+    show("hub.pick", (x) => `These are my three picks among the starter cities${opensCityByCity(x.cfg) ? " open today" : ""}. Each one has a line that says what it's like. Tap one, and the map flies there. Then you pick a name. All hubs, below them, lists every city with its card. Nothing is final until the very last tap, so look around.`, {
       open: go.to("hub.pick"),
       notHere: (x) => chosen(x, "This is where you'd see my three starter cities and pick a home."),
       mood: "point",

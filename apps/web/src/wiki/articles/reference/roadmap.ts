@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { localFreightRuns } from "../../../localfreight.js";
 import { article, h2, julia, link, list, num, p, table } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
 
@@ -59,7 +60,9 @@ export default (cfg: EconomyConfig) => {
       p(
         sw.openMap
           ? `The map opens city by city. The world starts with a few cities open, and the next one opens when those are busy enough. ${link("the-map-opens-city-by-city")} explains how.`
-          : `Every city on the map is open today. We're planning a world that starts small and opens more cities as trucks fill the ones it has. ${link("the-map-opens-city-by-city")} describes it.`,
+          : localFreightRuns(cfg)
+            ? `Every city on the map is open from a world's first day, and each city's freight follows the trucks that work there. ${link("the-map-opens-city-by-city")} explains how.`
+            : `Every city on the map is open today. We're planning a world that starts small and opens more cities as trucks fill the ones it has. ${link("the-map-opens-city-by-city")} describes it.`,
       ),
       h2("How to read a plan"),
       list([

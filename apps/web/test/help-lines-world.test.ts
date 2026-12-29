@@ -1,4 +1,5 @@
 import "./seed.js";
+import { MAP_OPENS } from "../../../packages/engine/test/freight-ways.js";
 import { h } from "preact";
 import { afterEach, describe, expect } from "vitest";
 import { applyLevers } from "@lanes/config";
@@ -60,7 +61,7 @@ async function choosing(): Promise<TestGame> {
   return g;
 }
 /** A world with the map opening one city at a time (freight.openMap), before its company and with one: closed cities in both. */
-const OPEN_MAP = applyLevers(GAME_RUN, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, "freight.openMap.enabled": true });
+const OPEN_MAP = applyLevers(GAME_RUN, { "population.humansOnly.enabled": true, "population.dial.enabled": false, "freight.workingTrucks.enabled": true, "freight.followTrucks.enabled": true, ...MAP_OPENS });
 let openBefore: Promise<TestGame> | null = null;
 let openAfter: Promise<TestGame> | null = null;
 async function openMapChoosing(): Promise<TestGame> {

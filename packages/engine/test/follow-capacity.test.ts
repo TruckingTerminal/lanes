@@ -24,6 +24,7 @@ import {
   sweepWorkingTrucks,
   type World,
 } from "@lanes/engine";
+import { liveWith, NEITHER_WAY } from "./freight-ways.js";
 
 /**
  * freight.followTrucks.capacityFollows: each hub's NPC capacity in the load-to-truck ratio, and the ratio's floor in
@@ -38,14 +39,13 @@ import {
  * (nothing to scale) the floor is one truck. And the readers: followMult (followFactor without the open map) and
  * followTrailers (each trailer's share, multiplier, loads at multiplier 1 and trucks counted).
  */
-/** The live set with the follow rules, the open map and the people's companies off, so each test turns on the ones it reads. */
-const LIVE = applyLevers(withLiveLevers(), {
+/** The live set with the follow rules, each way of placing the freight (freight-ways.ts) and the people's companies off, so each test turns on the ones it reads. */
+const LIVE = applyLevers(liveWith(NEITHER_WAY), {
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,
   "freight.followTrucks.byTrailer.enabled": false,
   "freight.followTrucks.capacityFollows": false,
-  "freight.openMap.enabled": false,
 });
 const net = buildNetwork(hubs, LIVE);
 const ROOM = applyLevers(LIVE, { "token.staking.enabled": false, "token.catalogue.enabled": false, "company.maxTrucks": 10_000 });

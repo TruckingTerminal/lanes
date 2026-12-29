@@ -190,6 +190,8 @@ export const COVERAGE: Cover[] = [
   // Today's rules since the world of people's companies (ruleset 0.31.0): the map that opens city by city and the freight
   // that follows the trucks at work.
   engine("openMap", ["the-map-opens-city-by-city", "who-else-is-out-there"]),
+  // The other way (freight.localFreight): every city open, and each city's freight following its own trucks.
+  engine("localFreight", ["the-map-opens-city-by-city", "a-world-of-players"]),
   engine("followTrucks", ["booms-and-busts", "who-else-is-out-there"]),
   engine("workingTrucks", "who-else-is-out-there"),
   engine("purchaseLoans", "credit-and-loans"),

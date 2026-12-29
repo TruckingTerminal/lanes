@@ -2,7 +2,7 @@ import "./seed.js";
 import { describe, expect, it } from "vitest";
 import { companyAccount } from "@lanes/engine";
 import { newWorld, RULESET, TestGame, WARM_HOURS, type TestLog } from "../src/game.js";
-import { GAME_RUN } from "./gamerun.js";
+import { GAME_RUN, MAP_CONFIG, OPEN_CONFIG } from "./gamerun.js";
 
 describe("the test world's warm start", () => {
   it("opens at 06:00 of day ten, past the cap's warm week, with no company until the hub is chosen", async () => {
@@ -67,18 +67,21 @@ describe("the season line's rolling mean", () => {
 });
 
 describe("the live rings", () => {
-  it("falls back to the open starters in the first hubs' order until the readings are in, then ranks the starters by the four-round mean", async () => {
+  it.each([
+    // The map opens city by city: Dallas, Houston and Atlanta are the first of the starters open.
+    ["the map opens city by city", MAP_CONFIG, ["DAL", "HOU", "ATL"]],
+    ["every city open", OPEN_CONFIG, ["DAL", "LAX", "PHX"]],
+  ] as const)("%s: falls back to the open starters in the first hubs' order until the readings are in, then ranks the starters by the four-round mean", async (_, cfg, first) => {
     const { rankStarters, sampleStarters, seasonReading, starterHubs } = await import("../src/hubcard.js");
-    const cold = await TestGame.create();
+    const cold = await TestGame.create(undefined, undefined, undefined, cfg);
     const ids = (w: typeof cold.w, xs: number[]) => xs.map((i) => w.net.hubs[i]!.id);
-    // The live config since 2026-12-23 opens the map city by city: Dallas, Houston, Atlanta are the starters open.
-    expect(ids(cold.w, rankStarters(cold.w).slice(0, 3))).toEqual(["DAL", "HOU", "ATL"]);
+    expect(ids(cold.w, rankStarters(cold.w).slice(0, 3))).toEqual(first);
     // A world of the game's companies (every hub open): Dallas, Los Angeles, Phoenix.
     const all = newWorld(1, GAME_RUN, "test");
     expect(ids(all, rankStarters(all).slice(0, 3))).toEqual(["DAL", "LAX", "PHX"]);
     const warm = await TestGame.create(undefined, (w) => {
       if (w.t % 720 === 360) sampleStarters(w);
-    });
+    }, undefined, cfg);
     const ranked = rankStarters(warm.w);
     expect(ranked).toHaveLength(starterHubs(warm.w).length);
     const scores = ranked.map((i) => seasonReading(warm.w, i));

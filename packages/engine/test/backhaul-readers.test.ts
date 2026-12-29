@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -48,14 +48,16 @@ import {
   type World,
 } from "../src/index.js";
 import { placeLegMiles, seatDriver } from "../src/world.js";
+import { liveWith, MAP_OPENS, WAYS } from "./freight-ways.js";
 
 /**
  * The readers for a sitting truck (truckSits.ts whySits, payingMoves.here, truckFloor) against the bid loop's answer
  * (standingOrders.ts dispatcherWouldBid) under the backhaul rule (dispatcher.backhaul) on the live levers: the loop bids on
  * a load the rule takes under the ordinary floor only when no load it prices clears that floor, and whySits reads the
  * best load so; while one does, the loop's "floor" answer for a load the rule priced carries the rule's price.
+ * The worlds run both ways the freight can be placed (freight-ways.ts); the scenes set by hand run the first.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 const HOUR = 60;
@@ -215,26 +217,30 @@ describe("the readers against the bid loop on the live levers, the backhaul rule
     expect([...LIVE.freight.openMap.start].sort()).toEqual([...OPEN_STARTERS].sort());
   });
 
-  it(
-    "the cheap way out ticked, four owner-operators at the open starters, six seeds, 20 days: no miss; the loop bids by the rule, and notes the rule's price on a load it holds for one over the ordinary floor",
-    () => {
-      const r = play(LIVE, SEEDS, 20, OPEN_STARTERS, CHEAP_RULES);
+  // Each way's least checks: with every city open and the freight spread over them, the companies' trucks are read idle less often,
+  // and none of them has a load the rule takes beside one that clears the floor.
+  const LEAST = { bids: { [WAYS[0][0]]: 400, [WAYS[1][0]]: 100 }, looks: { [WAYS[0][0]]: 50, [WAYS[1][0]]: 30 }, noted: { [WAYS[0][0]]: 1, [WAYS[1][0]]: 0 } };
+
+  it.each(WAYS)(
+    "%s: the cheap way out ticked, four owner-operators at the open starters, six seeds, 20 days: no miss; the loop bids by the rule, and notes the rule's price on a load it holds for one over the ordinary floor",
+    (way, levers) => {
+      const r = play(liveWith(levers), SEEDS, 20, OPEN_STARTERS, CHEAP_RULES);
       expect(r.misses).toEqual([]);
-      expect(r.bidChecks).toBeGreaterThan(400);
-      expect(r.lookChecks).toBeGreaterThan(50);
+      expect(r.bidChecks).toBeGreaterThan(LEAST.bids[way]!);
+      expect(r.lookChecks).toBeGreaterThan(LEAST.looks[way]!);
       expect(r.ruleBids).toBeGreaterThan(0);
-      expect(r.ruleNoted).toBeGreaterThan(0);
+      expect(r.ruleNoted).toBeGreaterThanOrEqual(LEAST.noted[way]!);
     },
     900_000,
   );
 
-  it(
-    "the cheap way out not ticked (the rule does not bind a person's company then), the same world: no miss, and no answer carries the rule",
-    () => {
-      const r = play(LIVE, SEEDS, 20, OPEN_STARTERS, LOOK_RULES);
+  it.each(WAYS)(
+    "%s: the cheap way out not ticked (the rule does not bind a person's company then), the same world: no miss, and no answer carries the rule",
+    (way, levers) => {
+      const r = play(liveWith(levers), SEEDS, 20, OPEN_STARTERS, LOOK_RULES);
       expect(r.misses).toEqual([]);
-      expect(r.bidChecks).toBeGreaterThan(400);
-      expect(r.lookChecks).toBeGreaterThan(50);
+      expect(r.bidChecks).toBeGreaterThan(LEAST.bids[way]!);
+      expect(r.lookChecks).toBeGreaterThan(LEAST.looks[way]!);
       expect(r.ruleBids + r.ruleNoted).toBe(0);
     },
     900_000,

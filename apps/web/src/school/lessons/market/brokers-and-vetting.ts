@@ -1,3 +1,4 @@
+import { localFreightRuns } from "../../../localfreight.js";
 import { ask, fig, flow, go, lesson, right, say, show, timeline, wrong, type Ctx } from "../../kit.js";
 
 /**
@@ -24,7 +25,7 @@ export const BROKERS_AND_VETTING = lesson({
       (x) =>
         humansOnly(x)
           ? "A broker doesn't own any trucks. It gets a shipper's business, posts the load, pays the carrier and keeps the difference. Every brokerage here belongs to a player. If no player's brokerage can take a shipper's load, the shipper posts it on the board itself."
-          : `A broker doesn't own any trucks. It gets a shipper's business, posts the load, pays the carrier and keeps the difference. About ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of the shippers' freight goes through a broker first. The shippers post the rest themselves.`,
+          : `A broker doesn't own any trucks. It gets a shipper's business, posts the load, pays the carrier and keeps the difference. ${localFreightRuns(x.cfg) ? `At most ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of a busy city's freight goes through a broker first, and far less where few trucks work.` : `About ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of the shippers' freight goes through a broker first.`} The shippers post the rest themselves.`,
       { mood: "wave", picture: flow(["Shipper", "Broker", "You"], ["pays", "pays you"], "A broker's load") },
     ),
     say(

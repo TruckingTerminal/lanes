@@ -1,7 +1,8 @@
 import type { EconomyConfig } from "@lanes/config";
+import { loadsWord, localFigures } from "../../../localfreight.js";
 import { standInsSaid } from "../../../copy.js";
 import { balanceDialHeld } from "../../../rateset.js";
-import { article, DEMAND_BOOM_AT, DEMAND_SLUMP_AT, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
+import { article, days, DEMAND_BOOM_AT, DEMAND_SLUMP_AT, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
 // The Market fold's words for the country's freight demand (ui/panels/Company.tsx MarketFold), read from the page's own
 // constants (demandwords.ts) since page batch P84.
@@ -19,6 +20,7 @@ export default (cfg: EconomyConfig) => {
   const ft = cfg.freight.followTrucks;
   const follow = ft?.enabled === true;
   const openMap = cfg.freight.openMap?.enabled === true;
+  const local = localFigures(cfg);
   const win = cfg.windows;
   const ex = win.enabled ? win.ratioExponent : cfg.rates.ratioExponent;
   const rs = cfg.token.circular.rateStabilizer;
@@ -81,7 +83,13 @@ export default (cfg: EconomyConfig) => {
         `<b>Who survives.</b> Thin boards and low rates show you which companies saved a cushion and which ones didn't (${link("going-broke", "Going broke")}).`,
       ]),
       julia(`I've seen three good years make people forget that bad years exist. Keep a month of costs in the bank. And if you borrow in a boom, borrow like it's already the top.`, "concerned"),
-      ...(follow
+      ...(local
+        ? [
+            h3("Freight that follows the trucks"),
+            p(`In this world, each city's shippers also post more freight when more trucks work there. Once a game day, the game sets how many loads each city aims for. Every city starts from a small flow of its own, set by its size, and each truck counted there adds about ${num(ft.perTruckDay, 1)} loads a day. That figure swings ${pct(ft.cycleAmp)} either way on its own ${num(ft.cycleDays)}-day cycle, and it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads per truck per day. That limit cuts off the top of the swing, which would otherwise peak at ${num(followHi, 2)}. The low point is ${num(followLo, 2)}.`),
+            p(`A city's size also sets the most it can post. Its freight moves toward its aim by about ${loadsWord(local.stepLoads)} a day at most, up or down${local.firstDays > 0 ? `. The first ${days(local.firstDays)} after a city's first truck are the exception, because its freight can grow faster then` : ""}. So when a lot of trucks join a city, its freight grows over the next days and weeks, and when they leave, it shrinks the same way. Seasons and the demand reading still raise and lower each market on top of that. ${link("the-map-opens-city-by-city")} has the figures.`),
+          ]
+        : follow
         ? [
             h3("Freight that follows the trucks"),
             p(`In this world, shippers also post more freight when more trucks are working. Once a game day, the game sets one multiplier on the number of loads every market is expected to post. It aims for about ${num(ft.perTruckDay, 1)} loads a day for each working truck. That aim swings ${pct(ft.cycleAmp)} either way on its own ${num(ft.cycleDays)}-day cycle, and it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads per truck per day. That limit cuts off the top of the swing, which would otherwise peak at ${num(followHi, 2)}. The low point is ${num(followLo, 2)}.`),

@@ -1,4 +1,5 @@
 import "./seed.js";
+import { MAP_OPENS, NEITHER_WAY } from "../../../packages/engine/test/freight-ways.js";
 import { describe, expect, it } from "vitest";
 import { h, type ComponentChildren, type VNode } from "preact";
 import { applyLevers } from "@lanes/config";
@@ -27,14 +28,14 @@ const ON = applyLevers(GAME_RUN, {
   "population.dial.enabled": false,
   "freight.workingTrucks.enabled": true,
   "freight.followTrucks.enabled": true,
-  "freight.openMap.enabled": true,
+  ...MAP_OPENS,
 });
 /** The game's rules with these four off. */
 const OFF = applyLevers(GAME_RUN, {
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,
-  "freight.openMap.enabled": false,
+  ...NEITHER_WAY,
 });
 const START = ON.freight.openMap.start;
 

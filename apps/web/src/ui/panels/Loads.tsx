@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import { marketLine } from "../../hubcard.js";
+import { ratioLeans } from "../../localfreight.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { crewed, dispatchProfile, hubOpen, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
@@ -540,6 +541,7 @@ export function HubLoadsTable({ hub }: { hub: number }): JSX.Element {
       <p class="muted">
         Load-to-truck ratio {w.lastRatio[hub]!.toFixed(2)} · {all.length} open loads
       </p>
+      {ratioLeans(w.cfg) ? <p class="muted small">{ratioLeans(w.cfg)}</p> : null}
       <table>
         <thead>
           <tr>

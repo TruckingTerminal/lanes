@@ -1,19 +1,23 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { applyAction, brokerKey, brokerUncovered, companyAccount, createWorld, dayOf, facilityCovered, facilityKey, factoringLog, isRoundBoundary, lostShare, npcKey, stepHour, tally, type World } from "@lanes/engine";
+import { EVERY_CITY_OPEN, liveWith, MAP_OPENS } from "./freight-ways.js";
 
 /**
  * Delivery windows batch 6 (studio/reviews/economy-delivery-windows-batch5.md §3; DECISIONS.md 2026-11-10): an AI broker
  * covers what it takes, the bots' facility test reads the window, and a losing facility is closed.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
+/** Every city open, no city with a floor of its own (all the freight is what its trucks call for) and all of that offered to brokers first. */
+const CALLED = applyLevers(liveWith(EVERY_CITY_OPEN), { "freight.localFreight.floorLoadsDay": 0, "freight.npcBrokerOnlyShare": 1 });
 const net = buildNetwork(hubs, LIVE);
 // The unlock ladder off, so brokers and facilities are open on day 0.
 const noLadder = (c: EconomyConfig): EconomyConfig => ({ ...c, unlockLadder: { ...c.unlockLadder, enabled: false, beta: { ...c.unlockLadder.beta, enabled: false } } });
 const ON = noLadder({ ...LIVE, windows: { ...LIVE.windows, enabled: true } });
+const ON_CALLED = noLadder({ ...CALLED, windows: { ...CALLED.windows, enabled: true } });
 // Windows off by its own key: on in the live levers since 0.25.0.
 const OFF = noLadder({ ...LIVE, windows: { ...LIVE.windows, enabled: false } });
 
@@ -53,8 +57,8 @@ describe("delivery windows batch 6", () => {
     expect(off.winTally).toBeUndefined();
   });
 
-  it("AI brokers that lose a quarter of what they take at a hub take no tender there; the load goes to the board", () => {
-    const w = createWorld({ cfg: ON, net, feeds: neutralFeeds, seed: 4 });
+  it.each([["the map opens city by city", ON], ["every city open", ON_CALLED]] as const)("%s: AI brokers that lose a quarter of what they take at a hub take no tender there; the load goes to the board", (_, cfg) => {
+    const w = createWorld({ cfg, net, feeds: neutralFeeds, seed: 4 });
     populate(w, { freeOwnerOperators: 20, fleets: 4, brokers: 6 });
     for (let d = 0; d < 3; d++) for (let h = 0; h < 24; h++) stepHour(w, ruleBotHook);
     const brokers = w.companies.filter((c) => c.role === "broker");

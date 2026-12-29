@@ -1,3 +1,4 @@
+import { localFreightRuns } from "../../../localfreight.js";
 import { ask, fig, flow, go, lesson, right, say, show, timeline, worked, wrong } from "../../kit.js";
 
 /** The first lesson: what a load is, who is in it, and who pays whom. Its figures come from the config (x.cfg). */
@@ -16,7 +17,7 @@ export const WHAT_A_LOAD_IS = lesson({
     }),
     say(
       (x) =>
-        `Often there's a broker in the middle, a company that finds trucks for freight. About ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of the market's own freight goes through brokers here. The shipper pays the broker, and the broker keeps a cut and pays you. As a rule of thumb, whoever posted the load pays you.`,
+        `Often there's a broker in the middle, a company that finds trucks for freight. ${localFreightRuns(x.cfg) ? `Brokers get the first offer on at most ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of a busy city's freight, and far less where few trucks work.` : `About ${fig.pct(x.cfg.freight.npcBrokerOnlyShare)} of the market's own freight goes through brokers here.`} The shipper pays the broker, and the broker keeps a cut and pays you. As a rule of thumb, whoever posted the load pays you.`,
       { picture: flow(["Shipper", "Broker", "You"], ["pays", "pays you"], "Who pays whom") },
     ),
     say(

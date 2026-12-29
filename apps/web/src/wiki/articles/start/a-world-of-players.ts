@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { WARM_HOURS } from "../../../game.js";
+import { cityOf, loadsWord, localFigures } from "../../../localfreight.js";
 import { article, bars, days, example, fd, h2, h3, hours, julia, link, list, mi, num, p, pct, term } from "../../kit.js";
 
 /**
@@ -25,6 +26,7 @@ export default (cfg: EconomyConfig) => {
   const working = wt?.enabled === true;
   const om = cfg.freight.openMap;
   const openMap = om?.enabled === true;
+  const local = localFigures(cfg);
   const dial = cfg.population.dial;
   const md = cfg.time.daysPerMonth;
 
@@ -91,7 +93,7 @@ export default (cfg: EconomyConfig) => {
           list([
             `<b>At the opening:</b> ${num(ho.standIns)} stand-ins. Their homes are spread across the ${num(homes.length)} ${openMap ? "starter cities that are open on the first day" : "starter cities"}${evenSpread && homes.length > 0 ? `, ${num(ho.standIns / homes.length)} in each` : ""}.`,
             ho.standInsPerMonth > 0
-              ? `<b>Each game month:</b> up to ${num(ho.standInsPerMonth)} more arrive at the start of the month, every ${days(md)}, but never more than it takes to bring the total to ${num(ho.standInsCap)} with a truck. Each new one makes its home in the open starter city with the fewest trucks based there${openMap ? ", so a starter city that just opened fills up first" : ""}.`
+              ? `<b>Each game month:</b> up to ${num(ho.standInsPerMonth)} more arrive at the start of the month, every ${days(md)}, but never more than it takes to bring the total to ${num(ho.standInsCap)} with a truck. Each new one makes its home in the ${openMap ? "open " : ""}starter city with the fewest trucks based there${openMap ? ", so a starter city that just opened fills up first" : ""}.`
               : `<b>Later:</b> none arrive after the opening.`,
             `<b>Before you:</b> a new test world runs for ${hours(WARM_HOURS)} (${days(warmDays)} and a few hours) before you arrive, so the stand-ins are already working when you get there.`,
           ]),
@@ -102,7 +104,7 @@ export default (cfg: EconomyConfig) => {
                 list([
                   ...(mix
                     ? [
-                        `<b>The trailer.</b> When a stand-in starts up, it picks a ${term("dry-van", "dry van")}, a ${term("reefer")} (a refrigerated trailer) or a ${term("flatbed")}. For each kind of trailer, it compares that trailer's share of the freight posted that day in the open cities with its share of the trucks in service, and it takes the one with the biggest shortage of trucks. The very first stand-in has no trucks to compare, so it takes the trailer with the most freight. A stand-in keeps the same kind of trailer for good, even when it buys its first truck.`,
+                        `<b>The trailer.</b> When a stand-in starts up, it picks a ${term("dry-van", "dry van")}, a ${term("reefer")} (a refrigerated trailer) or a ${term("flatbed")}. For each kind of trailer, it compares that trailer's share of the freight posted that day${openMap ? " in the open cities" : ""} with its share of the trucks in service, and it takes the one with the biggest shortage of trucks. The very first stand-in has no trucks to compare, so it takes the trailer with the most freight. A stand-in keeps the same kind of trailer for good, even when it buys its first truck.`,
                       ]
                     : []),
                   ...(skillDiffers
@@ -131,7 +133,71 @@ export default (cfg: EconomyConfig) => {
         ]
       : [];
 
-  const freight = follow
+  // freight.localFreight: each city's freight by its own trucks (engine localFreight.ts), for one city's bars and one truck's example.
+  const BAR = cityOf("DAL");
+  const EX = cityOf("PHX");
+  const SMALL = cityOf("FAR");
+  const oneDec = (x: number) => num(x, 1);
+  const localFull = local ? Math.ceil((local.mostOf(BAR) - local.floorOf(BAR)) / local.perTruck / 5) * 5 : 0;
+  const countedWords = working
+    ? `every truck a company runs, based on how much it's working. A truck with a load in hand counts as one. An idle truck counts as its loaded miles over the last ${days(wt.days)} divided by ${mi(wt.barMiles)}, up to one. A truck that's retired, parked or listed for sale doesn't count.`
+    : `every truck a company runs counts as one. A truck that's retired, parked or listed for sale doesn't count.`;
+
+  const localRule = local
+    ? [
+        h2("Freight follows the trucks"),
+        p(`The game doesn't add or remove companies to keep the market in balance, so it adjusts the freight instead. ${dial.enabled ? `` : `The ${term("population-dial", "population dial")} is switched off in this world (${link("booms-and-busts")}). `}It does that one city at a time. Once a game day, it counts the trucks${working ? " at work" : ""} for each city and tells that city's shippers about how many loads a day to post. Here's how it works that out:`),
+        list([
+          `<b>The floor:</b> every city posts some freight, even with no trucks around. An average-size city aims for about ${num(local.floorAverage)} loads a day, a big one like Chicago for about ${num(local.floorOf(cityOf("CHI")))}, and a small one like ${SMALL.name} for about ${num(local.floorOf(SMALL))}.`,
+          `<b>What a truck adds:</b> ${dec(ft.perTruckDay)} loads a day for each truck counted, on top of the floor.`,
+          `<b>Which city it counts for:</b> ${pct(local.homeShare)} of a truck counts for the city where its company is based. The other ${pct(1 - local.homeShare)} counts for the city where it'll be free next. That's where its load is headed, or where it's sitting if it doesn't have one.`,
+          `<b>Which trucks count:</b> ${countedWords}`,
+          `<b>The slow wave:</b> what a truck adds rises and falls by up to ${pct(ft.cycleAmp)} over ${days(ft.cycleDays)}, and each world starts at a different point in the wave. It always stays between ${dec(ft.band[0])} and ${dec(ft.band[1])}, so it works out to ${dec(lo)} to ${dec(hi)} loads a day for each truck${crestCut ? ", because that limit cuts off the top of the wave" : ""}.`,
+          `<b>The most:</b> a city's size also sets a limit. ${BAR.name} aims for no more than about ${num(local.mostOf(BAR))} loads a day, and ${SMALL.name} for no more than about ${num(local.mostOf(SMALL))}. Past that, more trucks don't bring more freight.`,
+          `<b>The pace:</b> a city's freight moves toward its aim by about ${loadsWord(local.stepLoads)} a day at most, up or down. When new trucks show up, there's less freight to go around for a while before it catches up.`,
+          ...(local.firstDays > 0 ? [`<b>A city's first month:</b> for ${days(local.firstDays)} after a city's first truck is based there, its freight can grow faster than that. Then it settles at its usual level.`] : []),
+        ]),
+        p(`On top of all this, the seasons, the weather and the country's long freight cycle still push every market up and down, and the game's freight budget can trim what shippers post everywhere. ${link("booms-and-busts")} explains the cycle and the budget, and ${link("the-map-opens-city-by-city")} shows you what this rule means city by city.`),
+      ]
+    : null;
+  const localMeaning = local
+    ? [
+        h2("What it means for you"),
+        p(`The more trucks work in and out of a city, the more loads its shippers post. Here's what that comes to for ${BAR.name} at the middle of the wave (${dec(mid)} loads a day for each truck), before the seasons and the weather:`),
+        bars(
+          [0, 5, 10, 20, localFull]
+            .filter((n, i, xs) => xs.indexOf(n) === i && n <= localFull)
+            .map((n) => {
+              const x = local.aimOf(BAR, n);
+              const top = x >= local.mostOf(BAR) - 1e-9;
+              return { label: n === 0 ? "No trucks" : `${num(n)} trucks`, value: x, tone: n === 0 ? ("warn" as const) : ("good" as const), text: `${perDay(x)}${n === 0 ? ", the floor" : top ? ", the most" : ""}` };
+            }),
+          { caption: `How many loads a day the game's shippers aim for in ${BAR.name}, by the number of trucks counted for the city.` },
+        ),
+        example({
+          title: `One truck based in ${EX.name}`,
+          lines: [
+            { say: `Loads per day ${EX.name} aims for with no trucks`, fig: oneDec(local.floorOf(EX)) },
+            { say: `Your truck, while it's based there and due back there`, fig: oneDec(local.perTruck), op: "+" },
+          ],
+          result: { say: `Loads per day ${EX.name} aims for`, fig: oneDec(local.aimOf(EX, 1)), op: "=" },
+          note: `While your truck is headed for another city, ${pct(1 - local.homeShare)} of it counts there instead, and that city gets the extra freight. These figures are for the middle of the wave, before the seasons and the weather change them.`,
+        }),
+        list([
+          `<b>Every city has some work.</b> A quiet city posts a small, steady flow of loads whether anyone is there or not. Each city still sets its own rates, based on the loads and the idle trucks nearby (${link("how-rates-are-set")}).`,
+          `<b>Another company changes two things.</b> Its truck bids against yours wherever it works. It also brings about ${dec(mid)} loads a day${working ? " while it's working" : ""}, split between the city where it's based and the city it's headed for. So a rival in your home city means more competition and more freight.`,
+          working
+            ? `<b>Trucks that sit draw less freight.</b> When a company's trucks sit idle, they count for less every day, and the freight in those cities shrinks to match. That affects everyone who loads there.`
+            : `<b>Parked trucks draw nothing.</b> A parked truck isn't counted, so the freight doesn't follow it.`,
+          `<b>New arrivals take a while to pay off.</b> A city's freight grows by about ${loadsWord(local.stepLoads)} a day at most once its first month is over, so when a lot of new trucks show up at once, expect a slow stretch first.`,
+        ]),
+        p(`${link("rivals-and-ranks")} shows you how you compare with everyone else.`),
+      ]
+    : null;
+
+  const freight = localRule
+    ? localRule
+    : follow
     ? [
         h2("Freight follows the trucks"),
         p(`The game doesn't add or remove companies to keep the market in balance, so it adjusts the freight instead. ${dial.enabled ? `` : `The ${term("population-dial", "population dial")} is switched off in this world (${link("booms-and-busts")}). `}Once a game day, it counts the trucks${working ? " at work" : ""} and tells its shippers about how many loads a day to post. Here's how it works that out:`),
@@ -160,7 +226,9 @@ export default (cfg: EconomyConfig) => {
         p(`The rules also have a switch that makes freight follow the trucks, but it's off here. If it were on, the shippers would post a set number of loads a day for each truck, so the board would grow and shrink with the number of trucks on the road.`),
       ];
 
-  const meaning = follow
+  const meaning = localMeaning
+    ? localMeaning
+    : follow
     ? [
         h2("What it means for you"),
         p(`The more trucks there are in the world, the more loads there are on the board. Here's what the aim works out to at the middle of the wave (${dec(mid)} loads a day for each truck), before the seasons and the weather:`),
@@ -219,7 +287,9 @@ export default (cfg: EconomyConfig) => {
       ...(people
         ? [
             julia(
-              follow
+              local
+                ? `A new rival means more competition today. It also means a little more freight in the cities where that truck works. Keep your truck busy and let the others worry about you.`
+                : follow
                 ? `A new rival means more competition today. Once the world is busy enough, it also means a little more freight later on. Keep your truck busy and let the others worry about you.`
                 : `There's a real person behind every company you meet here. Treat their bids like the weather. You can't change it, but you can dress for it.`,
             ),

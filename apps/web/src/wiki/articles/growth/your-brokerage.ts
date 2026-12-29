@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { brokeredSaid, localFreightRuns, tenderMost } from "../../../localfreight.js";
 import { standInsSaid } from "../../../copy.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
@@ -19,7 +20,6 @@ export default (cfg: EconomyConfig) => {
   const follow = cfg.freight.followTrucks;
   const vet = cfg.fraud.vetting;
   const win = cfg.windows;
-  const brokerShare = cfg.freight.npcBrokerOnlyShare;
 
   // Forming with the default working cash: what the carrier must hold.
   const capital = bond + licence + k.startCashFd;
@@ -113,7 +113,7 @@ export default (cfg: EconomyConfig) => {
       ),
       h2("Where its loads come from"),
       p(
-        `About ${pct(brokerShare)} of the freight the game's shippers post is offered to a broker first. That offer is called a tender. Each round, the shipper picks one of the brokers that can take the load. To be one of them, a broker needs a license, room under its bond, and fewer open loads than its maximum. If no broker can take the load, it goes on the board as the shipper's own. A broker with a thinner margin and better credit is more likely to get picked, and the margin counts the most. ${rivals}`,
+        `${brokeredSaid(cfg)} of the freight the game's shippers post is offered to a broker first. That offer is called a tender.${tenderMost(cfg)} Each round, the shipper picks one of the brokers that can take the load. To be one of them, a broker needs a license, room under its bond, and fewer open loads than its maximum. If no broker can take the load, it goes on the board as the shipper's own. A broker with a thinner margin and better credit is more likely to get picked, and the margin counts the most. ${rivals}`,
       ),
       ...(!humansOnly && win.enabled && win.coverEveryBroker
         ? [
@@ -125,7 +125,9 @@ export default (cfg: EconomyConfig) => {
       ...(follow.enabled
         ? [
             p(
-              `How much freight the game's shippers post depends on how many trucks there are to haul it, so the number of tenders grows and shrinks with the world's fleet. ${link("the-open-economy", "The open economy")} explains how.`,
+              localFreightRuns(cfg)
+                ? `Tenders depend on the trucks in each city, too. Every city posts freight, but its shippers offer it to brokers only as far as trucks work there. A city with plenty of trucks sends the most tenders, and a city with none doesn't send any. ${link("the-map-opens-city-by-city")} explains how each city's freight follows its trucks.`
+                : `How much freight the game's shippers post depends on how many trucks there are to haul it, so the number of tenders grows and shrinks with the world's fleet. ${link("the-open-economy", "The open economy")} explains how.`,
             ),
           ]
         : []),

@@ -1,4 +1,6 @@
+import { GAME_CONFIG } from "../game.js";
 import type { HelpEntry } from "../helplines.js";
+import { opensCityByCity } from "../localfreight.js";
 
 /** Julia's help lines for the shell, the map, the city, the overlays, Julia's screens and the world screens. How a line is written: helplines.ts. */
 export const HELP_WORLD = {
@@ -161,7 +163,9 @@ export const HELP_WORLD = {
 
   // --- Choosing a home (ui/ChooseHub.tsx): the first minutes of a new player ------------------------------------------
   "hub.pick": (c: string) => `Makes ${c} your home. The map flies there and you name your company. Nothing is final until you press Start.`,
-  "hub.all": "Shows every city on the map: the starter cities open today first, then the busiest, then the ones that aren't open yet.",
+  "hub.all": opensCityByCity(GAME_CONFIG)
+    ? "Shows every city on the map: the starter cities open today first, then the busiest, then the ones that aren't open yet."
+    : "Shows every city on the map: the starter cities first, then the rest, busiest first.",
   "hub.row": (c: string) => `Opens ${c}'s card: its freight, who's based there and what it costs to run from there.`,
   "hub.rowClosed": (c: string) => `Opens ${c}'s card: what it takes to open this city, and the closest open cities by road.`,
   "hub.seeBoard": (c: string) => `Shows the loads waiting in ${c} right now, so you can see what kind of work there is before you start.`,

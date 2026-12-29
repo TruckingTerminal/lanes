@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
+import { EVERY_CITY_OPEN, liveWith, MAP_OPENS } from "./freight-ways.js";
 import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 import { aiBroker, applyAction, brokerKey, brokerUncovered, companyAccount, createWorld, dayOf, factoringLog, formCompany, giveUp, isRoundBoundary, partnerOf, stepHour, uncoveredHubsFor, type Company, type Load, type World } from "@lanes/engine";
 
@@ -11,7 +12,10 @@ import { aiBroker, applyAction, brokerKey, brokerUncovered, companyAccount, crea
  * they take, a shipper's tender is offered to no broker, a person's brokerage included; the tally stays the AI brokers'.
  * Off, only the AI brokers are held, as before.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
+/** Every city open, no city with a floor of its own (all the freight is what its trucks call for) and all of that offered to brokers first. */
+const CALLED = applyLevers(liveWith(EVERY_CITY_OPEN), { "freight.localFreight.floorLoadsDay": 0, "freight.npcBrokerOnlyShare": 1 });
+const BOTH = [["the map opens city by city", LIVE], ["every city open", CALLED]] as const;
 const net = buildNetwork(hubs, LIVE);
 const noLadder = (c: EconomyConfig): EconomyConfig => ({ ...c, unlockLadder: { ...c.unlockLadder, enabled: false, beta: { ...c.unlockLadder.beta, enabled: false } } });
 /** Windows on with players' brokerages (the bond, the factoring contract), as windows-batch7.test.ts runs them. */
@@ -75,8 +79,8 @@ describe("the cover rule holds every broker (windows.coverEveryBroker)", () => {
     expect(economyConfig.windows.coverEveryBroker).toBe(false);
   });
 
-  it("on: at an uncovered hub no broker is offered a shipper's tender, a person's brokerage included, and the load stays on the board", () => {
-    const { w, b } = withBrokerage(true, 9);
+  it.each(BOTH)("on, %s: at an uncovered hub no broker is offered a shipper's tender, a person's brokerage included, and the load stays on the board", (_, base) => {
+    const { w, b } = withBrokerage(true, 9, base);
     // Covered, the person's brokerage wins tenders.
     const mine = [...w.loads.values()].filter((l) => l.brokerId === b.id);
     expect(mine.length).toBeGreaterThan(0);
@@ -100,8 +104,8 @@ describe("the cover rule holds every broker (windows.coverEveryBroker)", () => {
     w.ledger.assertBalanced();
   }, 120_000);
 
-  it("off: a person's brokerage still takes tenders at an uncovered hub, the AI brokers held, as before", () => {
-    const { w, b } = withBrokerage(false, 9);
+  it.each(BOTH)("off, %s: a person's brokerage still takes tenders at an uncovered hub, the AI brokers held, as before", (_, base) => {
+    const { w, b } = withBrokerage(false, 9, base);
     closeEveryHub(w);
     expect(brokerUncovered(w, b.id, 0)).toBe(false);
     expect(uncoveredHubsFor(w, b.id)).toEqual([]);

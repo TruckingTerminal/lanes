@@ -13,7 +13,7 @@ import { invoices } from "../ledger.js";
 import { bookedNextLine, limitsShown, nextThree, slotOpen } from "../limitsui.js";
 import { payOffOf } from "../loanholdui.js";
 import { atHub, attentionItems, idleWhy, needs, satTruck, satTrucks, stuckTrucks } from "../logic.js";
-import { lensOn } from "../marketlens.js";
+import { lensOn, marketEq, movers, trendReady } from "../marketlens.js";
 import { costChip } from "../moneymotion.js";
 import { weekView } from "../neargoals.js";
 import { moodTerms, payForTarget } from "../people.js";
@@ -68,6 +68,12 @@ export interface PlaceRow {
 
 type X = Ctx & { w: World; c: Company };
 const co = (x: Ctx): X | null => (x.w && x.c ? (x as X) : null);
+/** Whether "On the move" lists a market for the trailer Rates is read for (ui/panels/Rates.tsx MoversCard). */
+function somethingMoves(w: World): boolean {
+  if (!trendReady(w)) return false;
+  const mv = movers(w, marketEq());
+  return mv.up.length + mv.down.length > 0;
+}
 /** The truck the board reads for, as the board picks it (ui/panels/Board.tsx Loads). */
 function boardTruck(w: World): Truck | undefined {
   const trucks = myTrucks();
@@ -459,7 +465,7 @@ function build(): PlaceRow[] {
     // --- Rates, the map, the wider world --------------------------------------------------------------------------------------
     { key: "rates.trailer", open: go.rates() },
     { key: "rates.row", open: { ...go.rates(), id: "rates:every", unfold: ["rates.every"] }, when: "inside Every market, which go.to opens" },
-    { key: "rates.mover", open: go.rates(), when: "a lane whose rate moved" },
+    { key: "rates.mover", open: go.rates(), shows: (x) => !!x.w && somethingMoves(x.w), when: "a market on the move for the trailer Rates is read for" },
     { key: "map.lensOn", open: go.map(), shows: () => !!S.game?.player && !lensOn(), when: "the lens off (on Rates it is on: map.lensOff)", alt: ["map.lensOff"] },
     { key: "map.zoomIn", open: go.map() },
     { key: "nav.fleet", open: go.map(), shows: (x) => !!x.c },

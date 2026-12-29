@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { type EconomyConfig } from "@lanes/config";
 import { buildNetwork, COMMODITIES, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { claimOn, companyAccount, createWorld, dailyDrivers, hubMiles, reserveAccount, stepHour, unseatDriver, type Company, type GameEvent, type Load, type World } from "@lanes/engine";
+import { liveWith, MAP_OPENS, WAYS } from "./freight-ways.js";
 
 /**
  * Ruleset 0.25.2's switches from the red team's sprint pass, each off by default: claims in full (windows.claimsInFull),
  * a driver off the truck is home only near home (labor.truckLessHomeByHub), spoilage from "Deliver by"
  * (windows.spoilAfterDeadline) and a hot load's premium read at arrival (safety.hotLoads.premiumFromArrival).
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
 const net = buildNetwork(hubs, LIVE);
-const withWindows = (o: Record<string, unknown>) => ({ ...LIVE, windows: { ...LIVE.windows, ...o } }) as EconomyConfig;
+const withWindows = (o: Record<string, unknown>, base = LIVE) => ({ ...base, windows: { ...base.windows, ...o } }) as EconomyConfig;
 function world(cfg: EconomyConfig = LIVE, hours = 30, seed = 13): World {
   const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
   populate(w, { freeOwnerOperators: 20, fleets: 6, brokers: 2 });
@@ -131,9 +132,11 @@ describe("a driver off the truck (labor.truckLessHomeByHub)", () => {
 });
 
 describe("spoilage after the deadline (windows.spoilAfterDeadline) and a hot load's premium at arrival", () => {
+  /** Each way the freight can be placed, with a seed whose world has a perishable on a truck at hour 40. */
+  const PLACED = [[WAYS[0][0], liveWith(WAYS[0][1]), 11], [WAYS[1][0], liveWith(WAYS[1][1]), 13]] as const;
   /** A truck carrying a load of `kind`s (or any), its event once delivered after `set` shapes the load. */
-  function deliverWith(cfg: EconomyConfig, pick: (l: Load) => boolean, set: (l: Load, w: World) => void) {
-    const w = world(cfg, 40, 11);
+  function deliverWith(cfg: EconomyConfig, pick: (l: Load) => boolean, set: (l: Load, w: World) => void, seed: number) {
+    const w = world(cfg, 40, seed);
     const t = w.trucks.find((x) => x.status === "loaded" && x.loadId !== null && pick(w.loads.get(x.loadId)!))!;
     expect(t).toBeDefined();
     const l = w.loads.get(t.loadId!)!;
@@ -153,23 +156,23 @@ describe("spoilage after the deadline (windows.spoilAfterDeadline) and a hot loa
     l.latestDeliveryT = Math.max(l.latestDeliveryT!, w.t + 6 * 24 * 60);
   };
 
-  it("on: a perishable whose appointment is long past but whose \"Deliver by\" is ahead arrives sound and on time", () => {
-    const { l, ev } = deliverWith(withWindows({ spoilAfterDeadline: true }), perishable, pastAppointment);
+  it.each(PLACED)("on, %s: a perishable whose appointment is long past but whose \"Deliver by\" is ahead arrives sound and on time", (_, base, seed) => {
+    const { l, ev } = deliverWith(withWindows({ spoilAfterDeadline: true }, base), perishable, pastAppointment, seed);
     expect(ev.grossFd).toBeGreaterThan(0);
     expect(ev.onTime).toBe(true);
     expect(l.latestDeliveryT).toBeGreaterThan(0);
   }, 240_000);
 
-  it("off: the same load spoils on the old clock, as before", () => {
+  it.each(PLACED)("off, %s: the same load spoils on the old clock, as before", (_, base, seed) => {
     // The key named false: since the 0.25.2 switch-on it's on in the live levers.
-    const { ev } = deliverWith(withWindows({ spoilAfterDeadline: false }), perishable, pastAppointment);
+    const { ev } = deliverWith(withWindows({ spoilAfterDeadline: false }, base), perishable, pastAppointment, seed);
     expect(ev.grossFd).toBe(0);
   }, 240_000);
 
-  it("on: past \"Deliver by\" and its spoil hours, it spoils, and a spoiled load is never on time", () => {
-    const { ev } = deliverWith(withWindows({ spoilAfterDeadline: true }), perishable, (l, w) => {
+  it.each(PLACED)("on, %s: past \"Deliver by\" and its spoil hours, it spoils, and a spoiled load is never on time", (_, base, seed) => {
+    const { ev } = deliverWith(withWindows({ spoilAfterDeadline: true }, base), perishable, (l, w) => {
       l.latestDeliveryT = w.t - (COMMODITIES[l.commodity]!.spoilHours! + 1) * 60;
-    });
+    }, seed);
     expect(ev.grossFd).toBe(0);
     expect(ev.onTime).toBe(false);
   }, 240_000);

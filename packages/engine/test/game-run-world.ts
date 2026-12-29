@@ -1,4 +1,5 @@
-import { GAME_RUN_LEVERS, gameRunConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, GAME_RUN_LEVERS, gameRunConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { NEITHER_WAY } from "./freight-ways.js";
 
 /**
  * A world of the game's companies, as the live levers ran before the world of people's companies (2026-12-23): every hub
@@ -9,5 +10,5 @@ import { GAME_RUN_LEVERS, gameRunConfig, LIVE_LEVERS, withLiveLevers, type Econo
  */
 for (const p of Object.keys(GAME_RUN_LEVERS)) if (!(p in LIVE_LEVERS)) throw new Error(`game-run-world: ${p} is not a live lever`);
 
-/** A config (the live set by default) with a world of the game's companies. */
-export const gameRunWorld = (cfg: EconomyConfig = withLiveLevers()): EconomyConfig => gameRunConfig(cfg);
+/** A config (the live set by default) with a world of the game's companies, its freight placed neither way (freight-ways.ts). */
+export const gameRunWorld = (cfg: EconomyConfig = withLiveLevers()): EconomyConfig => applyLevers(gameRunConfig(cfg), NEITHER_WAY);

@@ -5,7 +5,7 @@ import { DISPATCH_RETAINER } from "@lanes/engine";
 import { GAME_CONFIG } from "../src/game.js";
 import { enginePay } from "../src/wiki/kit.js";
 import { buildWiki } from "../src/wiki/site.js";
-import { GAME_RUN } from "./gamerun.js";
+import { GAME_RUN, MAP_CONFIG, OPEN_CONFIG } from "./gamerun.js";
 
 /** Sentences of the wiki's articles that follow the config's figures whichever way they fall, and figures read from it. */
 
@@ -85,16 +85,20 @@ describe("wiki articles: figures and switches", () => {
     expect(text(changed((c) => (c.token.fees.enabled = false)), "questions")).not.toContain("Until you file your authority");
   });
 
-  it("a month of the freight's daily steps, up and down", () => {
-    const ft = LIVE.freight.followTrucks;
-    const n = LIVE.time.daysPerMonth;
+  it("a month of the freight's daily steps, up and down; with every city open, a city's step in a day", () => {
+    const ft = MAP_CONFIG.freight.followTrucks;
+    const n = MAP_CONFIG.time.daysPerMonth;
     let up = 1;
     let down = 1;
     for (let i = 0; i < n; i++) {
       up *= 1 + ft.growthCapPerMonth / n;
       down *= 1 - ft.fallCapPerMonth / n;
     }
-    expect(text(LIVE, "read-a-market")).toContain(`by at most about ${pct(up - 1)} up or ${pct(1 - down)} down over a game month.`);
+    expect(text(MAP_CONFIG, "read-a-market")).toContain(`by at most about ${pct(up - 1)} up or ${pct(1 - down)} down over a game month.`);
+    const open = text(OPEN_CONFIG, "read-a-market");
+    expect(OPEN_CONFIG.freight.localFreight!.stepLoadsDay).toBe(1);
+    expect(open).toContain(`A city's freight moves toward its aim by about one load a day at most, except in the first ${OPEN_CONFIG.freight.localFreight!.openingDays} days after its first truck`);
+    expect(open).not.toContain("down over a game month");
   });
 
   it("Cash now on an invoice that standing pays sooner, and the least a dispatcher's bill can be", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB, syntheticCassCycle } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -23,6 +23,7 @@ import {
   type World,
 } from "../src/index.js";
 import { placeLegMiles, seatDriver } from "../src/world.js";
+import { liveWith, MAP_OPENS, WAYS } from "./freight-ways.js";
 import { liveBefore20261225 } from "./live-before-2026-12-25.js";
 
 /**
@@ -34,7 +35,7 @@ import { liveBefore20261225 } from "./live-before-2026-12-25.js";
  * while it stood; and takes the company's dock priority (standing.ts) off the dwells. Each against the ledger's nights
  * (rest: idle fuel); off, the reader reads them as before.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const HOUR = 60;
@@ -188,7 +189,8 @@ describe("dispatcher.limits.legCash.offDutyClock: a test world, every night a cl
   /**
    * Eight companies of a person's at the open starters among the stand-ins, each truck standing idle with nothing booked
    * booking by hand the nearest open load of its trailer within 200 empty miles; the reader read just before, the ledger's
-   * nights counted until the delivery.
+   * nights counted until the delivery. A load that is stolen on the way, or whose pickup closed before the truck reached it,
+   * ends its leg short of the nights read for the whole of it, so it is not a leg here.
    */
   function legs(live: EconomyConfig, seed: number, days: number): { read: number; ledger: number }[] {
     const cfg = cfgWith(true, plainOf(live));
@@ -204,6 +206,10 @@ describe("dispatcher.limits.legCash.offDutyClock: a test world, every night a cl
     }
     const out: { read: number; ledger: number }[] = [];
     const open = new Map<number, { loadId: number; read: number; from: number }>();
+    const done = new Set<number>();
+    w.listener = (e) => {
+      if (e.kind === "delivered") done.add(e.loadId);
+    };
     for (let h = 0; h < days * 24; h++) {
       for (const { c, truck: t } of mine) {
         if (open.has(t.id) || t.status !== "idle" || t.loadId !== null || t.nextLoadId !== undefined || !crewed(t) || resting(w, t)) continue;
@@ -224,6 +230,7 @@ describe("dispatcher.limits.legCash.offDutyClock: a test world, every night a cl
         const o = open.get(t.id);
         if (!o || (t.loadId === o.loadId && w.loads.get(o.loadId)?.status !== "delivered")) continue;
         open.delete(t.id);
+        if (!done.delete(o.loadId)) continue;
         const ledger = w.ledger.entries.slice(o.from).filter((e) => e.ref === `rest:${t.id}` && e.to === "sink:idle_fuel").length;
         out.push({ read: o.read, ledger });
       }
@@ -239,9 +246,9 @@ describe("dispatcher.limits.legCash.offDutyClock: a test world, every night a cl
     expect(all.filter((x) => x.ledger > 0).length).toBeGreaterThan(250);
   }, 600_000);
 
-  it("on the live set, over the same six 30-day worlds, the reader's nights equal the ledger's on at least 99 legs in 100, and no leg differs by more than one night", () => {
+  it.each(WAYS)("on the live set, %s, over the same six 30-day worlds, the reader's nights equal the ledger's on at least 99 legs in 100, and no leg differs by more than one night", (_, way) => {
     // The reader takes the driver's fatigue as it stands when the load is taken for the whole run.
-    const all = [1, 2, 3, 4, 5, 6].flatMap((seed) => legs(LIVE, seed, 30));
+    const all = [1, 2, 3, 4, 5, 6].flatMap((seed) => legs(liveWith(way), seed, 30));
     expect(all.length).toBeGreaterThan(500);
     expect(all.filter((x) => x.ledger > 0).length).toBeGreaterThan(250);
     expect(all.filter((x) => x.read === x.ledger).length).toBeGreaterThanOrEqual(0.99 * all.length);

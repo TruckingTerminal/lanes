@@ -2,6 +2,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { POPULATION } from "../../../game.js";
 import { mapTrucksSaid, standInsArrive } from "../../../copy.js";
+import { loadsWord, localFigures } from "../../../localfreight.js";
 import { article, days, h2, h3, inLanes, julia, link, list, mi, num, p, pct, table, term } from "../../kit.js";
 import { worldSwitches } from "../../w6b-shared.js";
 
@@ -18,6 +19,7 @@ export default (cfg: EconomyConfig) => {
   const dial = cfg.population.dial;
   const entry = cfg.brokerRisk.entry;
   const om = cfg.freight.openMap;
+  const local = localFigures(cfg);
   const ft = cfg.freight.followTrucks;
   const wt = cfg.freight.workingTrucks;
   // followTrucks' caps are per month, taken a day at a time (a day's step is the cap over the month's days): compounded.
@@ -111,7 +113,9 @@ export default (cfg: EconomyConfig) => {
     ? [
         h2("How much freight there is"),
         p(
-          `The game's shippers post enough freight to match the trucks at work. Once a day, the game counts the trucks in service and sets a target of about ${num(ft.perTruckDay, 1)} loads a day for each one. The target rises and falls by up to ${pct(ft.cycleAmp)} over a slow cycle of ${days(ft.cycleDays)}, but it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads a day for each truck. The seasons and the weather still move freight on top of that. The amount of freight moves toward the target a little each day, by at most about ${pct(monthUp)} up or ${pct(monthDown)} down over a game month. So when a lot of new trucks show up, the board gets thin for a while before the freight catches up. ${link("booms-and-busts")} explains the cycle.`,
+          local
+            ? `The game's shippers post freight city by city. Every city aims for a small flow of its own, set by its size, and each truck that works there adds about ${num(ft.perTruckDay, 1)} loads a day. That figure rises and falls by up to ${pct(ft.cycleAmp)} over a slow cycle of ${days(ft.cycleDays)}, but it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads a day for each truck. The seasons and the weather still move freight on top of that. A city's freight moves toward its aim by about ${loadsWord(local.stepLoads)} a day at most${local.firstDays > 0 ? `, except in the first ${days(local.firstDays)} after its first truck, when it can grow faster` : ""}. So when a lot of new trucks show up in a city, its board gets thin for a while before the freight catches up. ${link("booms-and-busts")} explains the cycle, and ${link("the-map-opens-city-by-city")} has the figures for each city.`
+            : `The game's shippers post enough freight to match the trucks at work. Once a day, the game counts the trucks in service and sets a target of about ${num(ft.perTruckDay, 1)} loads a day for each one. The target rises and falls by up to ${pct(ft.cycleAmp)} over a slow cycle of ${days(ft.cycleDays)}, but it always stays between ${num(ft.band[0], 2)} and ${num(ft.band[1], 2)} loads a day for each truck. The seasons and the weather still move freight on top of that. The amount of freight moves toward the target a little each day, by at most about ${pct(monthUp)} up or ${pct(monthDown)} down over a game month. So when a lot of new trucks show up, the board gets thin for a while before the freight catches up. ${link("booms-and-busts")} explains the cycle.`,
         ),
         ...(sw.workingTrucks
           ? [

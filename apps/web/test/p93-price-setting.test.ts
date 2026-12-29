@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { memoryLift, tally, npcKey } from "@lanes/engine";
 import { WINDOWS } from "../src/copy-windows.js";
-import { GAME_CONFIG, TestGame } from "../src/game.js";
+import { TestGame } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
 import { HELP_MAX, helpLine } from "../src/helplines.js";
 import { baselineFollows, lostFreightLifts, ratioEnd } from "../src/rateset.js";
@@ -14,7 +14,7 @@ import { S } from "../src/state.js";
 import { Intel } from "../src/ui/panels/Intel.js";
 import { hubLosses } from "../src/windowsui.js";
 import { buildWiki } from "../src/wiki/site.js";
-import { GAME_RUN } from "./gamerun.js";
+import { GAME_RUN, MAP_CONFIG, OPEN_CONFIG } from "./gamerun.js";
 import { byKey } from "./helpguard.js";
 import { all, draw, withMiniDom } from "./minidom.js";
 
@@ -22,12 +22,21 @@ import { all, draw, withMiniDom } from "./minidom.js";
  * Page batch P93, item 1: what the page says sets a market's rate, read from the config (rateset.ts). With
  * windows.lostMemoryWeight over 0 a lost load lifts the loads posted there next, at 0 it stops counting once it is gone;
  * with freight.followTrucks.capacityFollows the baseline of trucks moves with the freight posted; and the ratio's ends are
- * printed from the config. Each line is read with the switches as the game has them, and with them moved.
+ * printed from the config. Each line is read with the switches as the game has them, and with them moved. All of it is read
+ * both ways the freight can be placed (freight-ways.ts): with the map opening city by city, and with every city open, where
+ * each market's baseline always moves with its own freight.
  */
-const OFF = applyLevers(GAME_CONFIG, { "windows.lostMemoryWeight": 1, "windows.ratioClampTop": 6, "freight.followTrucks.capacityFollows": false });
-const LOST = applyLevers(OFF, { "windows.lostMemoryWeight": 0 });
-const FOLLOWS = applyLevers(OFF, { "freight.followTrucks.capacityFollows": true });
-const ON = applyLevers(OFF, { "windows.lostMemoryWeight": 0, "windows.ratioClampTop": 2.5, "freight.followTrucks.capacityFollows": true });
+const sets = (base: EconomyConfig) => {
+  const OFF = applyLevers(base, { "windows.lostMemoryWeight": 1, "windows.ratioClampTop": 6, "freight.followTrucks.capacityFollows": false });
+  return {
+    OFF,
+    LOST: applyLevers(OFF, { "windows.lostMemoryWeight": 0 }),
+    FOLLOWS: applyLevers(OFF, { "freight.followTrucks.capacityFollows": true }),
+    ON: applyLevers(OFF, { "windows.lostMemoryWeight": 0, "windows.ratioClampTop": 2.5, "freight.followTrucks.capacityFollows": true }),
+  };
+};
+const { OFF, LOST, FOLLOWS, ON } = sets(MAP_CONFIG);
+const OPEN = sets(OPEN_CONFIG);
 
 const plain = (html: string): string => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1");
 const wikis = new Map<EconomyConfig, Map<string, string>>();
@@ -50,6 +59,11 @@ describe("the terms the words read", () => {
     expect(lostFreightLifts(applyLevers(OFF, { "windows.enabled": false }))).toBe(false);
     expect([OFF, LOST, FOLLOWS, ON].map(baselineFollows)).toEqual([false, false, true, true]);
     expect(baselineFollows(applyLevers(FOLLOWS, { "freight.followTrucks.enabled": false }))).toBe(false);
+    // With every city open the lost freight's weight reads the same, and the baseline moves whatever capacityFollows says.
+    const open = [OPEN.OFF, OPEN.LOST, OPEN.FOLLOWS, OPEN.ON];
+    expect(open.map(lostFreightLifts)).toEqual([true, false, true, false]);
+    expect(open.map(baselineFollows)).toEqual([true, true, true, true]);
+    expect(baselineFollows(applyLevers(OPEN.ON, { "freight.followTrucks.enabled": false }))).toBe(false);
   });
 
   it("an end of the ratio to one decimal, a whole number as it is", () => {
@@ -73,16 +87,24 @@ const LOST_LINES: [string, (cfg: EconomyConfig) => string, string, string][] = [
   ["the School", (c) => lesson(c, "intel-and-your-page"), "It also shows how much that raised the rates posted there next.", "But it pays by what's waiting there now. Loads that are already gone don't count anymore."],
 ];
 
+/** The lines that say it in other words with every city open, where a city's leftover loads count by its trucks. */
+const OPEN_LINES = new Map<string, readonly [string, string]>([
+  ["How rates are set: the count", ["Freight that went unhauled lately counts too.", "One that's lost when its pickup closes stops counting once it's gone. Pay follows the new loads and the trucks free near the city right now."]],
+  ["Read a market", ["The freight lost there lately because no truck came counts too, so a market that's short on trucks still shows up as short.", "so leftover loads in a quiet city barely count. Once a load is lost because no truck came, it stops counting."]],
+]);
+
 describe("lost freight", () => {
-  for (const [name, read, lifts, gone] of LOST_LINES)
-    it(`${name}: as windows.lostMemoryWeight has it`, () => {
-      expect(read(OFF)).toContain(lifts);
-      expect(read(OFF)).not.toContain(gone);
-      for (const cfg of [LOST, ON]) {
-        expect(read(cfg)).toContain(gone);
-        expect(read(cfg)).not.toContain(lifts);
-      }
-    }, 60_000);
+  for (const [way, s] of [["the map opens city by city", { OFF, LOST, ON }], ["every city open", OPEN]] as const)
+    for (const [name, read, first, then] of LOST_LINES)
+      it(`${name}: as windows.lostMemoryWeight has it, ${way}`, () => {
+        const [lifts, gone] = (s === OPEN ? OPEN_LINES.get(name) : undefined) ?? [first, then];
+        expect(read(s.OFF)).toContain(lifts);
+        expect(read(s.OFF)).not.toContain(gone);
+        for (const cfg of [s.LOST, s.ON]) {
+          expect(read(cfg)).toContain(gone);
+          expect(read(cfg)).not.toContain(lifts);
+        }
+      }, 60_000);
 
   it("the lost loads' help line, both ways, inside the limit", () => {
     expect(helpLine("intel.lost", WINDOWS.hubLostHelp(true))).toBe("Shows where loads were lost because nobody took them, city by city, and how that nudged the rates there.");
@@ -113,11 +135,24 @@ describe("the baseline of trucks", () => {
     expect(on).toContain("freight that grows this way doesn't raise a city's rates by itself. The swing of the cycle still does.");
     expect(on).not.toContain("steady background count");
   }, 60_000);
+
+  it("with every city open both articles say it moves with each market's own freight, whatever capacityFollows says", () => {
+    for (const cfg of [OPEN.OFF, OPEN.ON]) {
+      const rates = wiki(cfg, "how-rates-are-set");
+      expect(rates).toContain("sized to the market and scaled with the freight it posts. The companies' trucks sitting idle there are added to it.");
+      expect(rates).toContain("It grows and shrinks with the freight that market posts.");
+      expect(rates).toContain("so a city doesn't pay more just because more trucks work there. The cycle still moves rates.");
+      expect(rates).not.toContain("The baseline doesn't change");
+      const read = wiki(cfg, "read-a-market");
+      expect(read).toContain("a background count that moves with the freight the city posts, plus");
+      expect(read).not.toContain("steady background count");
+    }
+  }, 60_000);
 });
 
 describe("the ratio's ends", () => {
   it("printed from the config where they are shown", () => {
-    for (const cfg of [OFF, ON]) {
+    for (const cfg of [OFF, ON, OPEN.OFF, OPEN.ON]) {
       const lo = ratioEnd(cfg.rates.ratioClamp[0]);
       const hi = ratioEnd(cfg.windows!.ratioClampTop);
       expect(wiki(cfg, "how-rates-are-set")).toContain(`The reading is held between ${lo} and ${hi} loads per truck.`);

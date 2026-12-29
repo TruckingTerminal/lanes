@@ -20,21 +20,21 @@ import {
   type Company,
   type World,
 } from "@lanes/engine";
+import { liveWith, NEITHER_WAY } from "./freight-ways.js";
 
 /**
  * freight.followTrucks.byTrailer: the day's NPC loads at the follow multiplier are split between the trailers by the
  * trucks each pulls, each trailer keeping at least standingShare; the day's total is as without it. Off: nothing written,
  * one multiplier for every trailer.
  */
-/** The live set with the follow rules, the open map and the people's companies off, so each test turns on the ones it reads; and the levers before 2026-12-26, since a company's fleet here is dozens of trucks and with the fees on one that hasn't filed runs three. */
-const LIVE = applyLevers(withLiveLevers(), {
+/** The live set with the follow rules, each way of placing the freight (freight-ways.ts) and the people's companies off, so each test turns on the ones it reads; and the levers before 2026-12-26, since a company's fleet here is dozens of trucks and with the fees on one that hasn't filed runs three. */
+const LIVE = applyLevers(liveWith(NEITHER_WAY), {
   ...LEVERS_BEFORE_2026_12_26,
   "population.humansOnly.enabled": false,
   "freight.workingTrucks.enabled": false,
   "freight.followTrucks.enabled": false,
   "freight.followTrucks.byTrailer.enabled": false,
   "freight.followTrucks.capacityFollows": false,
-  "freight.openMap.enabled": false,
 });
 const net = buildNetwork(hubs, LIVE);
 const ROOM = applyLevers(LIVE, { "token.staking.enabled": false, "token.catalogue.enabled": false, "company.maxTrucks": 10_000 });

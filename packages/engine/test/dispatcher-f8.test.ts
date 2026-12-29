@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -46,13 +46,15 @@ import {
   type World,
 } from "../src/index.js";
 import { seatDriver } from "../src/world.js";
+import { liveWith, MAP_OPENS, WAYS } from "./freight-ways.js";
 
 /**
  * The dispatcher's batch F, engine side, part 8: one account of the bid loop (standingOrders.ts dispatcherWouldBid, the
  * loop's own read of a truck), the page's selectors held to it, the round's no-bid entry, the week's lease minimum told
  * to the listener, and the rent credit's week counting the receiver's hours.
+ * The worlds run both ways the freight can be placed (freight-ways.ts); the small ones, set by hand, the first.
  */
-const LIVE = withLiveLevers();
+const LIVE = liveWith(MAP_OPENS);
 const net = buildNetwork(hubs, LIVE);
 const DAY = LIVE.time.gameMinutesPerDay;
 const HOUR = 60;
@@ -78,8 +80,8 @@ function ownerOperator(w: World, hub: string): { c: Company; truck: Truck } {
   return { c, truck };
 }
 
-function liveWorld(seed: number): { w: World; players: { c: Company; truck: Truck }[] } {
-  const w = createWorld({ cfg: LIVE, net, feeds: neutralFeeds, seed });
+function liveWorld(seed: number, cfg: EconomyConfig): { w: World; players: { c: Company; truck: Truck }[] } {
+  const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
   populate(w, { freeOwnerOperators: 40, fleets: 8, brokers: 6 });
   return { w, players: [ownerOperator(w, "DAL"), ownerOperator(w, "MIA")] };
 }
@@ -105,28 +107,35 @@ function stepWithRound(w: World, beforeRound: () => void): void {
 const SEEDS = [11, 23, 37, 41, 59, 73];
 
 describe("part 8, job A: the bid loop's own answer (dispatcherWouldBid)", () => {
-  it(
-    "on six seeds, two owner-operators on the first rules, 20 days: at every round, the answer on the round's own tick equals the bids the loop then places for the truck",
-    () => {
+  // A truck on its way to a load whose pickup closes at the round is answered as it stands, a truck on a job ("notFree"): the
+  // round gives that load up as it opens, which frees the truck, and then the loop bids for it.
+  it.each(WAYS)(
+    "%s: on six seeds, two owner-operators on the first rules, 20 days: at every round, the answer on the round's own tick equals the bids the loop then places for the truck",
+    (_, way) => {
       let rounds = 0;
       let withBids = 0;
       let noBids = 0;
+      let givenUp = 0;
       const misses: string[] = [];
       for (const seed of SEEDS) {
-        const { w, players } = liveWorld(seed);
+        const { w, players } = liveWorld(seed, liveWith(way));
         const end = w.t + 20 * DAY;
         while (w.t < end) {
-          let before: { c: Company; truck: Truck; ans: DispatcherWouldBid; idle: boolean }[] = [];
+          let before: { c: Company; truck: Truck; ans: DispatcherWouldBid; idle: boolean; closes: boolean }[] = [];
           stepWithRound(w, () => {
-            before = players.map(({ c, truck }) => ({ c, truck, ans: dispatcherWouldBid(w, c, truck, w.t)!, idle: truck.status === "idle" }));
+            before = players.map(({ c, truck }) => ({ c, truck, ans: dispatcherWouldBid(w, c, truck, w.t)!, idle: truck.status === "idle", closes: truck.status === "toPickup" && (w.loads.get(truck.loadId!)!.latestPickupT ?? Infinity) <= w.t }));
           });
           if (before.length === 0) continue;
           rounds++;
-          for (const { c, truck, ans, idle } of before) {
+          for (const { c, truck, ans, idle, closes } of before) {
             // The loop's bids: its log's bid entries for the round and the truck, written in the order it ranks them.
             const log = dispatchLogWithNoBids(w, c.id);
             const placed = log.filter((e) => e.kind === "bid" && e.round === w.round && e.truckId === truck.id).map((e) => (e.kind === "bid" ? `${e.loadId}@${e.rate}` : ""));
             const would = ans.mayBeSkipped ? null : ans.bids.map((b) => `${b.loadId}@${b.rate}`);
+            if (closes && ans.skip === "notFree" && placed.length > 0) {
+              givenUp++;
+              continue;
+            }
             if (would === null) misses.push(`seed ${seed} round ${w.round} truck ${truck.id}: mayBeSkipped`);
             else if (would.join(",") !== placed.join(",")) misses.push(`seed ${seed} round ${w.round} truck ${truck.id}: would ${would.join(",")} placed ${placed.join(",")} skip ${ans.skip}`);
             if (ans.bids.some((b, k) => b.rank !== k)) misses.push(`seed ${seed} round ${w.round} truck ${truck.id}: ranks out of order`);
@@ -150,17 +159,18 @@ describe("part 8, job A: the bid loop's own answer (dispatcherWouldBid)", () => 
       expect(rounds).toBe(SEEDS.length * 40);
       expect(withBids).toBeGreaterThan(20);
       expect(noBids).toBeGreaterThan(5);
+      expect(givenUp).toBeLessThanOrEqual(way === MAP_OPENS ? 0 : 3);
     },
     600_000,
   );
 
-  it(
-    "the page's selectors agree with it between rounds: whySits's load, takeable on every load in reach, and payingMoves.here",
-    () => {
+  it.each(WAYS)(
+    "%s: the page's selectors agree with it between rounds: whySits's load, takeable on every load in reach, and payingMoves.here",
+    (_, way) => {
       const misses: string[] = [];
       let checks = 0;
       for (const seed of SEEDS) {
-        const { w, players } = liveWorld(seed);
+        const { w, players } = liveWorld(seed, liveWith(way));
         const end = w.t + 20 * DAY;
         while (w.t < end) {
           stepHour(w, ruleBotHook);
@@ -209,7 +219,7 @@ describe("part 8, job A: the bid loop's own answer (dispatcherWouldBid)", () => 
 
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const DAL = hubIdx("DAL");
-const BASE = withLiveLevers();
+const BASE = LIVE;
 
 function bare(seed = 7, cfg: EconomyConfig = BASE): World {
   const w = createWorld({ cfg, net, feeds: neutralFeeds, seed });
@@ -510,14 +520,14 @@ describe("part 8, amendment 8: the credit's weeks never lean on a truck's plan",
     expect(rentPlanNext(w, l, truck)).toBe(true);
   });
 
-  it(
-    "four seeds, four owner-operators, 28 days, two of them run at the company's own pace on hours and speed: no load the dispatcher bid on and won delivers in a week before the first week its credit was counted over",
-    () => {
+  it.each(WAYS)(
+    "%s: four seeds, four owner-operators, 28 days, two of them run at the company's own pace on hours and speed: no load the dispatcher bid on and won delivers in a week before the first week its credit was counted over",
+    (_, way) => {
       const misses: string[] = [];
       let delivered = 0;
       let early = 0;
       for (const seed of [11, 23, 37, 41]) {
-        const w = createWorld({ cfg: LIVE, net, feeds: neutralFeeds, seed });
+        const w = createWorld({ cfg: liveWith(way), net, feeds: neutralFeeds, seed });
         populate(w, { freeOwnerOperators: 40, fleets: 8, brokers: 6 });
         const players = ["DAL", "MIA", "ATL", "CHI"].map((hub) => ownerOperator(w, hub));
         for (const { c } of players.slice(0, 2)) c.policy = { ...c.policy, hos: "always", speed: "always" };

@@ -1,7 +1,8 @@
 import type { EconomyConfig } from "@lanes/config";
 import { hubs } from "@lanes/data";
 import { CLOSED, FIRST_ENTRY, HUB_CARD, mapTrucksPerHub, mapTrucksSaid, NAMING } from "../../../copy.js";
-import { article, days, example, h2, h3, inLanes, julia, link, list, mi, num, p, steps, table, term } from "../../kit.js";
+import { cityOf, loadsWord, localFigures, opensCityByCity } from "../../../localfreight.js";
+import { article, bars, days, example, h2, h3, inLanes, julia, link, list, mi, num, p, pct, steps, table, term } from "../../kit.js";
 import { openingOrder } from "../../openorder.js";
 import { ui } from "../../w6b-shared.js";
 
@@ -18,6 +19,10 @@ import { ui } from "../../w6b-shared.js";
  * admitStandIns homes a stand-in at the open starter with the fewest trucks based there). The screens: ui/ChooseHub.tsx
  * (All hubs lists the closed cities last, a closed starter's card names the starters open today, NAMING.startOpen),
  * ui/CityPane.tsx (CLOSED.shut, the engine's closedHubRefusal line), marketlens.ts and ui/LensKey.tsx (the grey dot).
+ *
+ * With freight.localFreight on no city is ever closed, and the page says so under the same address (everyCityOpen, below):
+ * each city's floor, limit and pace, what a truck adds and where it counts, true to engine localFreight.ts through
+ * localfreight.ts localFigures (held to the engine by apps/web/test/map1d-local.test.ts).
  */
 const ordinal = (n: number): string => {
   const t = n % 100;
@@ -29,9 +34,116 @@ const and = (xs: string[], word = "and"): string => (xs.length > 1 ? `${xs.slice
 /** The order table's mark for a starter city, in the city's own cell. */
 export const STARTER_MARK = "★";
 
+/** The cities the table of floors and limits shows, the largest first: some a company can start in, and some smaller ones. */
+const SHOWN = ["CHI", "DAL", "ATL", "MEM", "PHX", "DEN", "SLC", "OMA", "FAR"] as const;
+
+/** The article with freight.localFreight on: every city open, and each city's freight by the trucks that work there. */
+function everyCityOpen(cfg: EconomyConfig) {
+  const f = localFigures(cfg)!;
+  const wt = cfg.freight.workingTrucks;
+  const working = wt?.enabled === true;
+  const starters = hubs.filter((h) => h.isStarter);
+  const one = (x: number) => num(x, 1);
+  const MEM = cityOf("MEM");
+  const FAR = cityOf("FAR");
+  const TRUCKS = 5;
+  const away = TRUCKS * f.homeShare;
+  const toAim = Math.ceil((TRUCKS * f.perTruck) / f.stepLoads);
+  return article({
+    id: "the-map-opens-city-by-city",
+    section: "start",
+    title: "Every city is open, and freight follows the trucks",
+    summary: "Why every city on the map is open from the first day, how much freight a quiet city posts, how trucks bring more of it, how fast that happens, and how to plan around it.",
+    level: "game",
+    body: [
+      p(`Every one of the map's ${num(hubs.length)} cities is open from a world's first day. You never have to unlock one. What's different from city to city is how much freight there is. That depends on the city's size and on the trucks that work there. This page shows you what a quiet city posts, how trucks bring more, how long it takes, and how to use all that.`),
+
+      h2("What you can do in any city"),
+      list([
+        `<b>Haul.</b> Shippers in every city post loads, and every city receives them. Your trucks can also run to any city empty.`,
+        `<b>Build.</b> Once those parts of the game open, you can buy a facility or a business in any city (${link("facilities")} and ${link("businesses")}).`,
+        `<b>Sign contracts.</b> Shippers in every city can offer them (${link("contracts-and-tenders")}).`,
+        `<b>Start a company in a starter city.</b> This is the one thing that isn't open everywhere. A new company makes its home in one of ${num(starters.length)} ${term("starter-city", "starter cities")}: ${and(starters.map((h) => h.name))}. ${link("home-hub")} helps you choose.`,
+      ]),
+
+      h2("How much freight a city posts"),
+      p(`Every city's shippers aim for a small, steady flow of loads, even when no trucks are around. A bigger city posts more. A city's size also sets the most it aims for, however many trucks show up. Here are some examples, in loads a day:`),
+      table(
+        ["City", "With no trucks", "At most"],
+        SHOWN.map((id) => cityOf(id)).map((h) => [`${h.name}${h.isStarter ? `&nbsp;${STARTER_MARK}` : ""}`, one(f.floorOf(h)), one(f.mostOf(h))]),
+        `${STARTER_MARK} marks a starter city. An average-size city aims for ${one(f.floorAverage)} loads a day with no trucks. These figures come before the seasons, the weather and the country's freight cycle, and the game's freight budget can trim them. ${link("booms-and-busts")} explains the cycle and the budget.`,
+      ),
+
+      h2("How trucks bring freight"),
+      p(`On top of that steady flow, a city aims for about ${num(f.perTruck, 1)} loads a day for each truck counted there. That figure rises and falls on a slow wave, between ${num(f.perTruckRange[0], 2)} and ${num(f.perTruckRange[1], 2)}.`),
+      list([
+        `<b>Where a truck counts:</b> ${pct(f.homeShare)} of it counts for the city where its company is based. The other ${pct(1 - f.homeShare)} counts for the city where it'll be free next, which is where its load is headed, or where it's sitting if it doesn't have one.`,
+        `<b>Whose trucks count:</b> everyone's, yours included. A truck that's retired, parked or listed for sale doesn't count.`,
+        working
+          ? `<b>How much each counts:</b> it depends on whether it's a ${term("working-truck", "truck at work")}. A truck with a load in hand counts as one. An idle truck counts as its loaded miles over the last ${days(wt.days)} divided by ${mi(wt.barMiles)}, up to one, so a truck that sits counts for less each day.`
+          : `<b>How much each counts:</b> every truck counts as one, busy or idle.`,
+        `<b>What they pull:</b> the loads a city's trucks bring fit the trailers those trucks pull. The rest of its freight follows the mix of trailers across the country.`,
+      ]),
+      example({
+        title: `${num(TRUCKS)} trucks based in ${MEM.name}, all out on loads to other cities`,
+        lines: [
+          { say: `Loads per day ${MEM.name} aims for with no trucks`, fig: one(f.floorOf(MEM)) },
+          { say: `${num(TRUCKS)} trucks × ${pct(f.homeShare)} for their home city × ${num(f.perTruck, 1)} loads`, fig: one(away * f.perTruck), op: "+" },
+        ],
+        result: { say: `Loads per day ${MEM.name} aims for`, fig: one(f.aimOf(MEM, away)), op: "=" },
+        note: `The rest of each truck counts for the city where its load ends, so those cities aim for ${one(TRUCKS * (1 - f.homeShare) * f.perTruck)} more loads a day between them.`,
+      }),
+
+      h2("How fast it changes"),
+      list([
+        `<b>Day by day.</b> A city's freight moves toward its aim by about ${loadsWord(f.stepLoads)} a day at most, up or down. If ${num(TRUCKS)} more trucks come to work in and out of one city, it can take ${days(toAim)} for the freight to catch up.`,
+        ...(f.firstDays > 0 ? [`<b>A city's first month.</b> For ${days(f.firstDays)} after a city's first truck is based there, its freight can grow faster than that. Then it settles at its usual level.`] : []),
+        `<b>More places to load.</b> A quiet city ships and receives at only a few places, starting with ${num(f.leastPlaces)}. As its freight grows, more of its districts and nearby towns join in.`,
+      ]),
+      bars(
+        [0, 10, 20].map((n) => ({ label: n === 0 ? "No trucks" : `${num(n)} trucks`, value: f.aimOf(MEM, n), tone: n === 0 ? ("warn" as const) : ("good" as const), text: `${one(f.aimOf(MEM, n))} a day${f.aimOf(MEM, n) >= f.mostOf(MEM) - 1e-9 ? ", the most" : ""}` })),
+        { caption: `The loads a day ${MEM.name} aims for at the middle of the wave, by the number of trucks counted there.` },
+      ),
+
+      h2("What it does to rates"),
+      p(`More freight in a city doesn't mean better pay by itself. The game compares loads with trucks to set rates, and its background count of trucks grows along with a city's freight. A quiet city's rates also stay near normal, because one idle truck or a few loads can't swing them much. What moves pay is trucks sitting idle nearby, the seasons, and where the load ends (${link("how-rates-are-set")}).`),
+
+      h2("Where you see it"),
+      inLanes({ screen: "Map", control: "a city, and the Markets view" }, [
+        p(`The ${term("market-lens", "Markets view")} marks every city, since all of them are markets. Tap a city to see the loads waiting there. A quiet city may show only a handful, or none for your trailer on a slow day.`),
+      ]),
+      inLanes({ screen: "Rates", control: "Every market" }, [
+        p(`Rates lists every city with the loads posted there last round. If you're choosing between two places to send a truck, start with that column (${link("reading-the-market")}).`),
+      ]),
+
+      h2("Planning around it"),
+      steps([
+        `<b>Pick a home that fits you.</b> A big city has more loads and usually more rivals. A smaller one has fewer of both. Home is for good, so look at a few cards first.`,
+        `<b>Check what's waiting before you go.</b> In a quiet city, new loads for your trailer can be days apart. Plan the way out before you take a load in (${link("headhauls-and-backhauls")}).`,
+        `<b>Give a city time.</b> Your trucks bring freight to the cities where they work, but it takes days. Don't move five trucks to a quiet city and expect loads for all of them tomorrow.`,
+        `<b>Keep trucks working.</b> ${working ? "A busy truck brings the most freight. A parked one brings none, and an idle one brings less each day it sits." : "A parked truck doesn't bring any freight."}`,
+      ]),
+      h3("Common mistakes"),
+      list([
+        `<b>Thinking "open" means "busy."</b> ${FAR.name} is open, but it aims for only about ${num(f.floorOf(FAR))} loads a day until more trucks work there.`,
+        `<b>Sending every truck to one city.</b> Past the most a city can post, more trucks only mean more rivals for the same loads, and some of those rivals are your own.`,
+      ]),
+      julia(`A quiet city is like a small diner. The menu is short, but you can always get a table.`),
+
+      h2("Read next"),
+      list([
+        `Before: ${link("home-hub", "Choosing your home")}.`,
+        `Related: ${link("a-world-of-players")}, about who shares the map with you.`,
+        `Deeper: ${link("booms-and-busts")}, ${link("how-rates-are-set")}, ${link("read-a-market")} and ${link("who-else-is-out-there")}.`,
+      ]),
+    ],
+  });
+}
+
 export default (cfg: EconomyConfig) => {
+  if (localFigures(cfg)) return everyCityOpen(cfg);
   const om = cfg.freight.openMap;
-  const on = om?.enabled === true;
+  const on = opensCityByCity(cfg);
   const wt = cfg.freight.workingTrucks;
   const working = wt?.enabled === true;
   const follow = cfg.freight.followTrucks?.enabled === true;

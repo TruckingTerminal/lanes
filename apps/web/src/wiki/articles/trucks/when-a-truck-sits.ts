@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { localFreightRuns } from "../../../localfreight.js";
 import { article, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, steps, table, term } from "../../kit.js";
 
 /**
@@ -135,7 +136,9 @@ export default (cfg: EconomyConfig) => {
 
       h2("Why some markets leave trucks sitting"),
       p(`Every hub has a ${term("reload-odds", "reload")} figure, which tells you how easily a truck finds its next load there. If you take a load into a market with poor reload odds, your truck may end up sitting. The break-even on the load card already counts that (${link("reload-odds")}).`),
-      p(follow
+      p(localFreightRuns(cfg)
+        ? `In this world, each city's freight follows its own trucks. Shippers post more loads in a city when more trucks work there and fewer when trucks leave, a step at a time each day${working ? `. A truck counts by the loaded miles it ran over the last ${num(cfg.freight.workingTrucks.days)} days, so trucks that have been idle for weeks don't add much` : ""}. An idle truck also brings less freight the longer it sits. So don't count on a hub that's crowded with idle trucks to clear by itself (${link("the-map-opens-city-by-city")}).`
+        : follow
         ? `In this world, freight follows the trucks. The game's shippers post more loads across the map when more trucks are working and fewer when trucks leave, a step at a time each day${working ? `. A truck counts by the loaded miles it ran over the last ${num(cfg.freight.workingTrucks.days)} days, so trucks that have been idle for weeks don't add much` : ""}. That works across the whole map, not one market at a time, so a hub that's crowded with idle trucks stays crowded until they move (${link("booms-and-busts")}).`
         : `Freight doesn't follow the trucks. A market posts whatever its shippers ship for the season and the cycle, no matter how many trucks are waiting there (${link("seasons")}).`),
       p(humansOnly

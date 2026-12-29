@@ -1,5 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
+import { hubs } from "@lanes/data";
 import { mapTrucksSaid } from "../copy.js";
+import { localFreightRuns } from "../localfreight.js";
 import { allowanceCharge } from "./money.js";
 import { type GuidePage, p, pct, ul } from "./util.js";
 
@@ -28,7 +30,12 @@ export function roadmapPages(cfg: EconomyConfig): GuidePage[] {
                 `<b>The map opens city by city:</b> the world starts with ${cfg.freight.openMap.start.length} cities. Once the open ones average more than ${mapTrucksSaid(cfg, "trucks")} for ${cfg.freight.openMap.windowDays} days, the nearest closed city opens.`,
                 `<b>Later:</b> a central server that runs the world, accounts by email, and the Monthly Economic Report.`,
               ]
-            : [`<b>Later:</b> a central server that runs the world, accounts by email, the Monthly Economic Report, and new territory when the hubs get crowded.`]),
+            : localFreightRuns(cfg)
+              ? [
+                  `<b>Every city is open:</b> all ${hubs.length} cities on the map post freight from the world's first day, and each city's freight grows with the trucks that work there.`,
+                  `<b>Later:</b> a central server that runs the world, accounts by email, and the Monthly Economic Report.`,
+                ]
+              : [`<b>Later:</b> a central server that runs the world, accounts by email, the Monthly Economic Report, and new territory when the hubs get crowded.`]),
         ]) +
         p(`Nothing here is a promise of money. Miles show where you stand in the beta, and on launch day they help decide your share of the airdrop.`),
     },
