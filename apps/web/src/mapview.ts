@@ -22,6 +22,7 @@ import { signedPct, TRAILER_NAME } from "./format.js";
 import { mapSpots, mapTowns, nearestDot, nearestSpot, townFloor, underCity } from "./mapplaces.js";
 import { cityName, hasSections, placeLabel } from "./placewords.js";
 import { SECURITY } from "./copy.js";
+import { INTERSTATES, pickRoads, RoadLayer, SHIELD_K, shieldPicture, Shields, SHIELDS, type RoadView } from "./interstates.js";
 import { BAND_WORD, drawLens, lensOn, marketEq, viewMarkets } from "./marketlens.js";
 
 /**
@@ -31,6 +32,14 @@ import { BAND_WORD, drawLens, lensOn, marketEq, viewMarkets } from "./marketlens
  */
 
 let art: MapArt | null = null;
+/** The long Interstates (interstates.ts), picked and painted for the art in use. */
+let interstates: RoadLayer | null = null;
+let roadsAsked: MapArt | null = null;
+let shields: Shields | null = null;
+/** What the last frame put over the roads (names, tags, your trucks, pins), and the pan it did it at: the shields keep clear of it. */
+let covered: { boxes: Box[]; panX: number; panY: number } = { boxes: [], panX: 0, panY: 0 };
+/** The roads the last frame's lanes ran along, by the pairs of cities they join. */
+let laneRoads: { key: string; edges: Set<number> } = { key: "", edges: new Set() };
 let cv: HTMLCanvasElement | null = null;
 let wrap: HTMLElement | null = null;
 let tip: HTMLElement | null = null;
@@ -304,6 +313,10 @@ function reeferDiamond(r: number, edge: number, player: boolean): HTMLCanvasElem
 export function resetArt(): void {
   art = null;
   lightsCv = null;
+  interstates?.dispose();
+  interstates = null;
+  shields = null;
+  laneRoads = { key: "", edges: new Set() };
   routeSites = null;
   headings.clear();
   poses.clear();
@@ -321,6 +334,10 @@ function buildArt(W: number, H: number, devW: number, devH: number): void {
   const t0 = performance.now();
   art = buildMap(g.w.net.hubs, g.w.net.roads, W, H, mapTowns(g.w.net));
   lightsCv = null;
+  interstates?.dispose();
+  interstates = null;
+  shields = null;
+  laneRoads = { key: "", edges: new Set() };
   routeSites = null;
   headings.clear();
   console.info(`map ${W}×${H} painted in ${Math.round(performance.now() - t0)} ms`);
@@ -903,6 +920,70 @@ function drawLights(ctx: CanvasRenderingContext2D, sky: Sky, W: number, H: numbe
   ctx.globalCompositeOperation = "source-over";
   ctx.imageSmoothingEnabled = false;
 }
+/** The roads picked for a world's network, kept: a map painted again for a new window takes them as they are. */
+const pickedRoads = new WeakMap<object, ReturnType<typeof pickRoads>>();
+function roadsPicked(roads: Parameters<typeof pickRoads>[0]): ReturnType<typeof pickRoads> {
+  let lines = pickedRoads.get(roads);
+  if (!lines) pickedRoads.set(roads, (lines = pickRoads(roads)));
+  return lines;
+}
+/** Picks the Interstates for the map in use, once and between frames: no frame waits for it. */
+function askInterstates(): void {
+  const mine = art;
+  if (!mine || !S.game || roadsAsked === mine) return;
+  roadsAsked = mine;
+  const { roads } = S.game.w.net;
+  setTimeout(() => {
+    if (art === mine) interstates = new RoadLayer(roadsPicked(roads), mine.project, mine.hubXY, mine.cityClass);
+  }, 0);
+}
+/** The cities joined by the lines drawn over the roads: the lit truck's road and its load's, your other trucks', the open load's and the bids'. */
+function lanesDrawn(): [number, number][] {
+  const w = S.game!.w;
+  const out: [number, number][] = [];
+  const lane = (id: number | null | undefined) => {
+    const l = id !== null && id !== undefined ? w.loads.get(id) : undefined;
+    if (l) out.push([l.origin, l.dest]);
+  };
+  lane(S.openLoad);
+  for (const t of myTrucks()) {
+    if (isMoving(t)) out.push([t.hub, t.targetHub]);
+    lane(t.loadId);
+    lane(t.nextLoadId);
+    lane(w.manualBids.get(t.id)?.loadId);
+  }
+  return out;
+}
+/** The roads' numbers on small shields, from 4×: over the night, under the lens, the trucks, the lanes and the names. */
+function drawShields(ctx: CanvasRenderingContext2D, sky: Sky, v: RoadView, marks: readonly Box[], edge: number, now: number): void {
+  const { w } = S.game!;
+  shields ??= new Shields(interstates!);
+  const lanes = lanesDrawn();
+  const key = lanes.join("|");
+  if (laneRoads.key !== key) laneRoads = { key, edges: new Set(lanes.flatMap(([a, b]) => (a === b ? [] : [...(hubRoute(w, a, b)?.edges ?? [])].map((e) => (e >= 0 ? e : -e - 1))))) };
+  const [dx, dy] = [covered.panX - v.panX, covered.panY - v.panY];
+  const clear = [...overlayBoxes(), ...marks, ...covered.boxes.map((b): Box => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy])];
+  for (const { num, box } of shields.place({ ...v, VW: viewW(), VH: viewH(), clear, routes: laneRoads.edges }, now)) {
+    const pic = shieldPicture(num, 2 * edge);
+    const [x, y] = [Math.round((box[0] + box[2] - pic.width) / 2), Math.round((box[1] + box[3] - pic.height) / 2)];
+    ctx.globalAlpha = 0.85 - 0.3 * darkAt(sky, x);
+    ctx.drawImage(pic, x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+/** The window's strips by how dark each is, neighbours alike taken together: the night's roads come up strip by strip as the lights do. */
+function darkBands(sky: Sky, W: number): { x: number; w: number; a: number }[] {
+  const out: { x: number; w: number; a: number }[] = [];
+  for (let s = 0; s < LIGHT_STRIPS; s++) {
+    const x = Math.round((s * W) / LIGHT_STRIPS);
+    const w = Math.round(((s + 1) * W) / LIGHT_STRIPS) - x;
+    const a = Math.round(darkAt(sky, x + w / 2) * 32) / 32;
+    const last = out[out.length - 1];
+    if (last && last.a === a) last.w += w;
+    else out.push({ x, w, a });
+  }
+  return out;
+}
 /** A truck's headlights after dark: a warm cone from its nose along its heading. */
 function headlights(ctx: CanvasRenderingContext2D, X: number, Y: number, dir: number, nose: number, reach: number, a: number): void {
   const [dx, dy] = DIR_VEC[dir]!;
@@ -991,6 +1072,9 @@ function paintMap(now: number): void {
   // map does not reach the window's edge, the painting's own deep sea, darkened.
   const season = seasonOf(Math.min(11, Math.floor((Math.floor(clockMin() / 1440) % 365) / 30)) + 1);
   const lvl = mapLevel(season, k);
+  /** The small marks on the land (places' dots, truck stops), for the shields to keep clear of. */
+  const marks: Box[] = [];
+  const roadView: RoadView = { k, rest: levels()[zoomIdx]!, panX, panY, W, H, cell: edge };
   ctx.fillStyle = lvl ? edgeShade(lvl.img) : PAL.seaD;
   ctx.fillRect(0, 0, W, H);
   // The world past the map's edge (Graphics' surround, per season), wherever the map doesn't reach the window's edge;
@@ -1013,6 +1097,11 @@ function paintMap(now: number): void {
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (lvl.season !== season) washSeason(ctx, season, W, H);
+    // The long Interstates, straight on the painted land: the towns and cities stand on them, and all that follows is over them.
+    if (INTERSTATES) {
+      if (interstates) interstates.draw(ctx, season === "winter" ? "snow" : "day", roadView);
+      else askInterstates();
+    }
     // The towns as generic sprites by region (the bigger ones first as the zoom comes in), then the hub cities as their own,
     // on their own layer so a season can tint them to match the painting beneath.
     const sprites = k >= 4 ? spriteLayer(W, H) : null;
@@ -1070,6 +1159,7 @@ function paintMap(now: number): void {
         const y0 = Math.round(Y - dot / 2);
         ctx.fillStyle = PAL.ink0;
         ctx.fillRect(x0 - edge, y0 - edge, dot + 2 * edge, dot + 2 * edge);
+        marks.push([x0 - edge, y0 - edge, x0 + dot + edge, y0 + dot + edge]);
         ctx.fillStyle = part ? PAL.gold : PAL.mist;
         ctx.fillRect(x0, y0, dot, dot);
         if (part) {
@@ -1112,6 +1202,7 @@ function paintMap(now: number): void {
       const built = b !== undefined && b.ownerId > 0;
       const [X, Y] = toScreen(...art.project(s.lon, s.lat));
       if (!visible(X, Y)) continue;
+      marks.push([X - 7 * u, Y - 7 * u, X + 7 * u, Y + 7 * u]);
       if (built) {
         ctx.drawImage(pump, Math.round(X - pump.width / 2), Math.round(Y - pump.height / 2));
         if (b!.ownerId === mine) {
@@ -1143,6 +1234,12 @@ function paintMap(now: number): void {
   const sky = skyNow(W);
   drawSky(ctx, sky, W, H);
   drawLights(ctx, sky, W, H, k);
+  if (interstates && lvl) {
+    const dark = sky.maxDark >= 0.03;
+    if (dark) interstates.draw(ctx, "night", roadView, darkBands(sky, W));
+    interstates.step(dark ? [season === "winter" ? "snow" : "day", "night"] : [season === "winter" ? "snow" : "day"], roadView);
+    if (SHIELDS && k >= SHIELD_K) drawShields(ctx, sky, roadView, marks, edge, now);
+  }
   ctx.fillStyle = PAL.gold;
   for (let i = 0; i < (lvl || sky.maxDark < 0.3 ? 0 : art.lights.length); i++) {
     if ((i * 13 + Math.floor(anim / 900)) % 17 === 0) continue;
@@ -1165,6 +1262,8 @@ function paintMap(now: number): void {
   const semis = k >= NEAR;
   const otherM = k / (2 * TRUCK_SCALE);
   const lamps: [number, number, number][] = [];
+  /** Other companies' standing trucks and your brokerage's pins, for the next frame's shields to keep clear of. */
+  const stood: Box[] = [];
   // Where the page has WebGL they are the 3D trucks (rig3d), facing just the way the road runs and bending at the coupling;
   // otherwise the painted ones, or the markers. They're baked for the size the zoom rests at, and drawn once the lit roads are
   // down, so no line runs over a roof: players over the game's own, and from the top of the screen down, so a nearer truck
@@ -1195,6 +1294,7 @@ function paintMap(now: number): void {
     }
     const [X, Y] = toScreen(p[0], p[1]);
     if (!visible(X, Y)) return;
+    if (semis && !go) stood.push([X - 40 * otherM, Y - 40 * otherM, X + 40 * otherM, Y + 40 * otherM]);
     const pose = bay ? standing(bay) : solid && semis ? poseOf(t, otherMetre) : null;
     const dk = sky.any ? darkAt(sky, X) : 0;
     // Before a company the whole market at full; after it, the AI below your own (Jeff, 2026-11-02), quieter zoomed out.
@@ -1306,6 +1406,7 @@ function paintMap(now: number): void {
   // Your trucks: the painted semi at least about 50 CSS pixels across whatever the zoom, so it's the first thing the eye
   // finds; the name labels keep clear of it.
   const placed: Box[] = [...overlayBoxes()];
+  const overlays = placed.length;
   const mineM = mineScale(k);
   const restM = mineScale(levels()[zoomIdx]!);
   const mineRest = (restM * RIG_PX.mine) / RIG.length;
@@ -1447,6 +1548,7 @@ function paintMap(now: number): void {
       if (!visible(X, Y)) continue;
       // A pin: an amber head on an ink stem, standing on the origin, so it reads apart from the trucks' dots.
       const x = Math.round(X), y = Math.round(Y);
+      stood.push([x - 5 * u, y - 15 * u, x + 5 * u, y]);
       ctx.fillStyle = PAL.ink0;
       ctx.fillRect(x - u, y - 6 * u, 2 * u, 6 * u);
       ctx.fillRect(x - 5 * u, y - 15 * u, 10 * u, 10 * u);
@@ -1458,6 +1560,7 @@ function paintMap(now: number): void {
   }
   for (const t of tags) t();
   drawHubLabels(ctx, k, u, visible, placed, L, edge);
+  if (INTERSTATES && SHIELDS) covered = { boxes: [...placed.slice(overlays), ...stood], panX, panY };
   // Your trucks over everything: a soft cyan halo (a slow ping under Full Motion), headlights after dark, the rig, and
   // "YOU" under it.
   const YL = Math.max(1, Math.round(f * 2));
@@ -1789,6 +1892,7 @@ function drawHubLabels(ctx: CanvasRenderingContext2D, k: number, u: number, visi
     if (l.count) badge(ctx, l.count, l.x + l.tw + 2 * L, l.y, L, p);
   }
   if (key && shown.length > 0) {
+    placed.push(key.box);
     plate(ctx, key.box, PLATE, p);
     const x = key.box[0] + 3 * L;
     const y = key.box[1] + 2 * L;
