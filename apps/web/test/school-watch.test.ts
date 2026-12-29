@@ -18,7 +18,7 @@ import { all, draw, MiniEl, press, settle, withMiniDom } from "./minidom.js";
 import { GAME_RUN } from "./gamerun.js";
 
 /**
- * The School's video lessons (school/watch.ts, school/WatchSheet.tsx): the table of the fourteen, the manifest beside the
+ * The School's video lessons (school/watch.ts, school/WatchSheet.tsx): the table of the fifteen, the manifest beside the
  * page, a Watch button on each course that has a video, and the sheet a video plays in, with its ways back, its failed load
  * and its size.
  */
@@ -172,10 +172,10 @@ async function drawn(root: MiniEl): Promise<void> {
   await settle();
 }
 
-describe("the table of the fourteen", () => {
+describe("the table of the fifteen", () => {
   it("every one is there once, in order, with a title, on at least one course the School holds", () => {
-    expect(VIDEO_LESSONS.map((l) => l.n)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
-    expect(new Set(VIDEO_LESSONS.map((l) => l.title)).size).toBe(14);
+    expect(VIDEO_LESSONS.map((l) => l.n)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    expect(new Set(VIDEO_LESSONS.map((l) => l.title)).size).toBe(15);
     const ids = COURSES.map((c) => c.id);
     for (const l of VIDEO_LESSONS) {
       expect(l.title.trim(), String(l.n)).not.toBe("");
@@ -183,8 +183,8 @@ describe("the table of the fourteen", () => {
       expect(new Set(l.courses).size, l.title).toBe(l.courses.length);
       for (const c of l.courses) expect(ids, l.title).toContain(c);
     }
-    // And every course has one, but the token's, whose video isn't made yet.
-    expect(ids.filter((id) => !VIDEO_LESSONS.some((l) => l.courses.includes(id)))).toEqual(["token"]);
+    // And every course has one.
+    expect(ids.filter((id) => !VIDEO_LESSONS.some((l) => l.courses.includes(id)))).toEqual([]);
   });
 });
 
@@ -198,7 +198,7 @@ describe("the manifest beside the page", () => {
   it("a lesson it doesn't name, a row that isn't whole and a file outside the folder are left out; another version gives none", () => {
     const row = manifest([1]).lessons[0]!;
     expect(readManifest(manifest([2, 5])).map((x) => x.n)).toEqual([2, 5]);
-    for (const bad of [{ ...row, file: "../other.mp4" }, { ...row, file: "https://example.com/a.mp4" }, { ...row, poster: undefined }, { ...row, seconds: 0 }, { ...row, n: 15 }, null]) expect(readManifest({ version: 1, lessons: [bad] })).toEqual([]);
+    for (const bad of [{ ...row, file: "../other.mp4" }, { ...row, file: "https://example.com/a.mp4" }, { ...row, poster: undefined }, { ...row, seconds: 0 }, { ...row, n: VIDEO_LESSONS.length + 1 }, null]) expect(readManifest({ version: 1, lessons: [bad] })).toEqual([]);
     for (const bad of [null, 3, "x", {}, [], { version: 2, lessons: [row] }, { version: 1, lessons: {} }]) expect(readManifest(bad)).toEqual([]);
   });
 

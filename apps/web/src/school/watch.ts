@@ -16,7 +16,7 @@ export interface VideoLesson {
 }
 
 /**
- * The fourteen, in their own order, each named as its title card names it, in the page's own style. A video stands on the course its lessons come from first, and on a second course
+ * The fifteen, in their own order, each named as its title card names it, in the page's own style. A video stands on the course its lessons come from first, and on a second course
  * where it teaches three or more of that course's lessons.
  */
 export const VIDEO_LESSONS: readonly VideoLesson[] = [
@@ -34,6 +34,7 @@ export const VIDEO_LESSONS: readonly VideoLesson[] = [
   { n: 12, title: "Know your rivals", courses: ["world"] },
   { n: 13, title: "Your brokerage", courses: ["growing"] },
   { n: 14, title: "After dark: the Back Lot", courses: ["backlot"] },
+  { n: 15, title: "FD, the token", courses: ["token"] },
 ];
 
 /** The folder the videos and their manifest lie in, beside the page. */
