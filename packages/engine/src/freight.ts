@@ -7,7 +7,7 @@ import { COMMODITIES, destWeights as placeDestWeights, dexp, dpow, marketMix, or
 import { dayOf } from "./clock.js";
 import { genesisShares } from "./ledger.js";
 import { feeCeased, feeIdle } from "./fees.js";
-import { EQUIPMENT, planFreight, planIndex, seasonality } from "./demand.js";
+import { EQUIPMENT, planFreight, planIndex, seasonality, type FreightPlan } from "./demand.js";
 import type { VettingTier, Company } from "./types.js";
 import { clamp, fscPerMile, fuelPrice } from "./economics.js";
 import { brokerLicensed } from "./staking.js";
@@ -199,8 +199,9 @@ import { aiBroker, brokerKey, brokerUncovered, drawLeadDays, facilityKey, lostMe
 import type { World } from "./world.js";
 import { noteBrokerTender } from "./brokerEntry.js";
 import { truckWeight } from "./workingTrucks.js";
-import { hubOpen, noOpenDest, openDestWeights, openMapOn } from "./openMap.js";
+import { hubOpen, localFreightOn, noOpenDest, openDestWeights, openMapOn } from "./openMap.js";
 import { capacityFollowsOn, npcCapacityScale } from "./followTrucks.js";
+import { cityBrokered, cityRatio, cityStockPart, openMix, openReceivers, openShippers } from "./localFreight.js";
 
 /** Destination weights per origin hub and equipment; static, so cached per network. */
 const destWeightCache = new WeakMap<Network, Map<string, number[]>>();
@@ -244,22 +245,27 @@ export interface RoundFreight {
  * tenders; wherever freight goes unhauled the stock and the memory hold the ratio above the designed level, up to the
  * clamp's top. Nor are the idle company trucks. Where the scale is 0 (npcCapacityScale: nothing to scale) the floor is
  * one truck, as with the switch off.
+ * freight.localFreight: each hub's NPC capacity takes the scale of its own multiplier, and each ratio leans on the designed
+ * one (localFreight.ts cityRatio): `expected`, the NPC loads planFreight expects at each hub and trailer this round, near
+ * the hub, over the NPC capacity near it.
  */
-export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Float64Array | null): { ratio: Float64Array; ratioEq: Float64Array; ratioEqBase: Float64Array | null } {
+export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Float64Array | null, expected?: Float64Array): { ratio: Float64Array; ratioEq: Float64Array; ratioEqBase: Float64Array | null } {
   const { cfg, net } = w;
   const n = net.hubs.length;
   const E = EQUIPMENT.length;
   const capScale = capacityFollowsOn(w) ? EQUIPMENT.map((e) => npcCapacityScale(w, e)) : null;
   const capScaleAll = capScale ? npcCapacityScale(w) : 1;
+  const local = expected !== undefined && localFreightOn(w);
   /** The floor in place of one truck: the scale, or one truck where the scale is 0. */
   const floorOf = (s: number): number => (s > 0 ? s : 1);
   const trucksAt = new Float64Array(n * E);
   for (let i = 0; i < n; i++) {
     for (let e = 0; e < E; e++) {
       const cap = cfg.npc.trucksPerHubWeight * net.hubs[i]!.weight * cfg.freight.equipmentShare[EQUIPMENT[e]!];
-      trucksAt[planIndex(i, e)] = capScale ? cap * capScale[e]! : cap;
+      trucksAt[planIndex(i, e)] = local ? cap * npcCapacityScale(w, EQUIPMENT[e]!, i) : capScale ? cap * capScale[e]! : cap;
     }
   }
+  const capAt = local ? Float64Array.from(trucksAt) : null;
   for (const truck of w.trucks) {
     if (truck.status === "idle" && truck.pricedOutRound !== w.round) trucksAt[planIndex(truck.hub, EQUIPMENT.indexOf(truck.trailer))]! += truckWeight(w, truck); // freight.workingTrucks: 1 when off
   }
@@ -273,14 +279,29 @@ export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Floa
   for (let i = 0; i < n; i++) {
     let loads = 0;
     let trucks = 0;
+    const all = { loads: 0, cap: 0 };
     for (let e = 0; e < E; e++) {
       let l = 0;
       let lb = 0;
       let t = 0;
+      const designed = { loads: 0, cap: 0 };
       for (const j of net.nearby[i]!) {
         l += loadsAt[planIndex(j, e)]!;
         if (loadsBase) lb += loadsBase[planIndex(j, e)]!;
         t += trucksAt[planIndex(j, e)]!;
+        if (capAt) {
+          designed.loads += expected![planIndex(j, e)]!;
+          designed.cap += capAt[planIndex(j, e)]!;
+        }
+      }
+      if (capAt) {
+        ratioEq[planIndex(i, e)] = clamp(cityRatio(w, l, t, designed), lo, hi);
+        if (ratioEqBase) ratioEqBase[planIndex(i, e)] = clamp(cityRatio(w, lb, t, designed), lo, hiRates);
+        loads += l;
+        trucks += t;
+        all.loads += designed.loads;
+        all.cap += designed.cap;
+        continue;
       }
       const least = capScale ? floorOf(capScale[e]!) : 1;
       ratioEq[planIndex(i, e)] = clamp(l / Math.max(least, t), lo, hi);
@@ -288,9 +309,23 @@ export function loadTruckRatios(w: World, loadsAt: Float64Array, loadsBase: Floa
       loads += l;
       trucks += t;
     }
-    ratio[i] = clamp(loads / Math.max(floorOf(capScaleAll), trucks), lo, hi);
+    ratio[i] = clamp(capAt ? cityRatio(w, loads, trucks, all) : loads / Math.max(floorOf(capScaleAll), trucks), lo, hi);
   }
   return { ratio, ratioEq, ratioEqBase };
+}
+
+/** freight.localFreight: the new loads of each trailer the round expects within the nearby radius of each hub, by planIndex: the NPC shippers' and the players' facilities'. */
+function newNear(w: World, plan: FreightPlan): Float64Array {
+  const { net } = w;
+  const n = net.hubs.length;
+  const E = EQUIPMENT.length;
+  const at = Float64Array.from(plan.npcExpected);
+  w.facilities.forEach((f, k) => {
+    if (f.ownerId !== 0 && !feeIdle(w, f.ownerId)) at[planIndex(f.hub, EQUIPMENT.indexOf(f.equipment))]! += plan.facilityExpected[k]!;
+  });
+  const near = new Float64Array(n * E);
+  for (let i = 0; i < n; i++) for (const j of net.nearby[i]!) for (let e = 0; e < E; e++) near[planIndex(i, e)]! += at[planIndex(j, e)]!;
+  return near;
 }
 
 /**
@@ -323,8 +358,12 @@ export function generateRoundFreight(w: World): RoundFreight {
     loadsAt[planIndex(f.hub, EQUIPMENT.indexOf(f.equipment))]! += c;
     return c;
   });
+  // freight.localFreight: the new loads expected this round near each hub, for the expected wait (expectedWaitDays).
+  if (localFreightOn(w)) w.lastNewNear = newNear(w, plan);
   // Delivery windows: freight ready on a later day isn't today's market (windows.ts readyToday).
-  for (const load of w.loads.values()) if (load.status === "open" && readyToday(w, load)) loadsAt[planIndex(load.origin, EQUIPMENT.indexOf(load.equipment))]!++;
+  // freight.localFreight: at a city, by the part of its loads its counted trucks call for (localFreight.ts cityStockPart).
+  const local = localFreightOn(w);
+  for (const load of w.loads.values()) if (load.status === "open" && readyToday(w, load)) loadsAt[planIndex(load.origin, EQUIPMENT.indexOf(load.equipment))]! += local ? cityStockPart(w, load.origin) : 1;
   // Batch 4: the NPC freight lost at its pickup's close, remembered and decayed (windows.ts lostMemory), counts as open
   // demand, so a hub where freight goes unhauled reads as short of trucks and its next postings price higher.
   const lost = windowsOn(w) ? lostMemory(w) : null;
@@ -339,7 +378,7 @@ export function generateRoundFreight(w: World): RoundFreight {
   }
 
   // 2. Load-to-truck ratio within the nearby radius, per trailer type (loadTruckRatios).
-  const { ratio, ratioEq, ratioEqBase } = loadTruckRatios(w, loadsAt, loadsBase);
+  const { ratio, ratioEq, ratioEqBase } = loadTruckRatios(w, loadsAt, loadsBase, local ? plan.npcExpected : undefined);
   w.lastRatio = ratio;
   w.lastRatioEq = ratioEq;
   if (ratioEqBase) w.lastRatioEqBase = ratioEqBase; // windows batch 9: the bots' memory lift (windows.ts memoryLift)
@@ -480,12 +519,13 @@ export function generateRoundFreight(w: World): RoundFreight {
   };
   /** Draws what ships and between which places: the market's mix this month, then a shipper and a receiver by weight. */
   const placeLoad = (load: Load, lane: Lane, eq: Equipment) => {
-    const mix = marketMix(eco, lane.origin, eq, month);
+    const local = localFreightOn(w); // freight.localFreight: between the two cities' open places
+    const mix = local ? openMix(w, lane.origin, lane.dest, eq, month) : marketMix(eco, lane.origin, eq, month);
     if (mix.length > 0) {
       load.commodity = mix[rng.weighted(mix.map((m) => m.weight))]!.commodity;
-      const o = originWeights(eco, lane.origin, load.commodity, month);
+      const o = local ? openShippers(w, lane.origin, load.commodity, month) : originWeights(eco, lane.origin, load.commodity, month);
       if (o.length > 0) load.originPlace = o[rng.weighted(o.map((x) => x.weight))]!.place;
-      const d = placeDestWeights(eco, lane.dest, load.commodity);
+      const d = local ? openReceivers(w, lane.dest, load.commodity) : placeDestWeights(eco, lane.dest, load.commodity);
       if (d.length > 0) load.destPlace = d[rng.weighted(d.map((x) => x.weight))]!.place;
     }
     routeLoad(load);
@@ -592,6 +632,8 @@ export function generateRoundFreight(w: World): RoundFreight {
       const eq = EQUIPMENT[e]!;
       const weights = openDestWeights(w, i, destWeights(cfg, net, i, eq)); // freight.openMap: none to a closed hub (off: the weights)
       if (noOpenDest(w, weights)) continue; // freight.openMap: no open market among this one's lanes
+      // freight.localFreight: shippers tender to brokers by the part of the city's loads its trucks call for (cityBrokered).
+      const brokered = local ? cfg.freight.npcBrokerOnlyShare * cityBrokered(w, i) : cfg.freight.npcBrokerOnlyShare;
       for (let k = 0; k < npcCounts[planIndex(i, e)]!; k++) {
         const lane = lanes[rng.weighted(weights)]!;
         const load = newLoad(lane, eq, refRate(lane, eq));
@@ -602,7 +644,7 @@ export function generateRoundFreight(w: World): RoundFreight {
         const sameDay = win ? sameDayMult(w, load, lead) : 1;
         // Shipper leverage: where trucks pile up, most loads go to local carriers first.
         if (rng.next() < localShare(w, i, eq)) load.localUntilRound = w.round + cfg.leverage.localRounds;
-        if (rng.next() < cfg.freight.npcBrokerOnlyShare) {
+        if (rng.next() < brokered) {
           tenderToBroker(w, load, brokers, contractRef(lane, eq) * remoteMult(load) * cfg.rates.npcCeilingMarkup * (load.hot || 1) * sameDay, books);
         }
         finish(load, load.brokerId !== null ? w.companies[load.brokerId - 1]!.vetting : 0);
@@ -813,14 +855,18 @@ export function reloadFactor(w: World, destHub: number, eq: Equipment): number {
 /**
  * Days a carrier can expect to wait for a load at a market: one over its effective load-to-truck
  * ratio (a visitor sees only the share of loads not held for local carriers), in rounds, halved.
+ * freight.localFreight: at least the time between the new loads of the trailer expected near the market (World.lastNewNear),
+ * a visitor's by the same share, in the same rounds.
  */
 export function expectedWaitDays(w: World, hub: number, eq: Equipment, company: Company | null): number {
   const k = w.cfg.bookNow.desperation;
   const e = EQUIPMENT.indexOf(eq);
   const ratio = w.reloadIndex[planIndex(hub, e)] ?? 1;
   const local = company ? isLocal(w, company, hub) : false;
-  const eff = ratio * (local ? 1 : 1 - localShare(w, hub, eq));
-  const rounds = Math.max(0, 1 / Math.max(0.02, eff) - 1);
+  const part = local ? 1 : 1 - localShare(w, hub, eq);
+  const eff = ratio * part;
+  let rounds = Math.max(0, 1 / Math.max(0.02, eff) - 1);
+  if (w.lastNewNear && localFreightOn(w)) rounds = Math.max(rounds, 1 / (w.lastNewNear[planIndex(hub, e)]! * part));
   return clamp(rounds / w.cfg.time.boardRoundHours.length, 0, k.maxWaitDays);
 }
 

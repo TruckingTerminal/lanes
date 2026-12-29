@@ -38,12 +38,17 @@
  * (each trailer's seasons, the sector, weather and the cycle feed) differ by trailer. followTrailers reads each trailer's
  * figures for the day.
  *
+ * With freight.localFreight on (localFreight.ts) each city has a multiplier of its own in place of the nation's, read here
+ * by followFactor and npcCapacityScale for a hub; this state then holds the nation's figures the cities' add up to: `mult`
+ * is the loads a day at the cities' multipliers over `base`, and each trailer's the same for the trailer.
+ *
  * State: World.freightFollow, made on the first daily step with the switch on. Nothing is drawn from any world stream.
  * With the switch off the factor is 1 at every open hub and nothing is written.
  */
 import type { Equipment } from "@lanes/config";
 import { dsin } from "@lanes/data";
-import { countedTrucks, hubOpen } from "./openMap.js";
+import { cityMult, dailyLocalFreight, localCounts } from "./localFreight.js";
+import { countedTrucks, hubOpen, localFreightOn } from "./openMap.js";
 import { truckWeight } from "./workingTrucks.js";
 import type { World } from "./world.js";
 
@@ -78,8 +83,14 @@ export function followMult(w: World, eq?: Equipment): number {
   return eq !== undefined && by !== undefined && followByTrailerOn(w) ? by[eq] : w.freightFollow.mult;
 }
 
-/** freight.followTrucks.capacityFollows: whether the hubs' NPC capacity in the load-to-truck ratio is scaled (npcCapacityScale). */
-export const capacityFollowsOn = (w: World): boolean => followTrucksOn(w) && w.cfg.freight.followTrucks.capacityFollows === true;
+/** followMult for a hub's NPC shippers: with freight.localFreight on, the city's own multiplier (localFreight.ts cityMult). */
+const hubMult = (w: World, eq?: Equipment, hubIdx?: number): number => (hubIdx !== undefined && localFreightOn(w) ? cityMult(w, hubIdx, eq) : followMult(w, eq));
+
+/**
+ * freight.followTrucks.capacityFollows: whether the hubs' NPC capacity in the load-to-truck ratio is scaled
+ * (npcCapacityScale). Always with freight.localFreight on.
+ */
+export const capacityFollowsOn = (w: World): boolean => followTrucksOn(w) && (w.cfg.freight.followTrucks.capacityFollows === true || localFreightOn(w));
 
 /**
  * freight.followTrucks.capacityFollows: the scale on each hub's NPC capacity in the load-to-truck ratio
@@ -94,19 +105,20 @@ export const capacityFollowsOn = (w: World): boolean => followTrucksOn(w) && w.c
  * the product is not a positive finite number: the trailer's multiplier is 0 (a standing share of 0 with none of its
  * trucks counted, or no loads at multiplier 1 for it) or the day's is (minLoadsDay 0 with no truck counted), so no NPC
  * loads are posted there and there is nothing to scale; the ratio's floor there is one truck, as with the switch off.
+ * `hubIdx`: with freight.localFreight on, the scale at that hub, by its own multiplier; without it, the same everywhere.
  */
-export function npcCapacityScale(w: World, eq?: Equipment): number {
+export function npcCapacityScale(w: World, eq?: Equipment, hubIdx?: number): number {
   if (!capacityFollowsOn(w)) return 1;
   const target = w.freightFollow?.target ?? followTarget(w, dayOfFollow(w));
   const swing = target > 0 ? w.cfg.freight.followTrucks.perTruckDay / target : 1;
-  const s = followMult(w, eq) * w.stab.volumeMult * w.demandScale * swing;
+  const s = hubMult(w, eq, hubIdx) * w.stab.volumeMult * w.demandScale * swing;
   return s > 0 && Number.isFinite(s) ? s : 0;
 }
 
-/** NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else followMult. */
+/** NPC shippers' factor at a hub (demand.ts planFreight): 0 at a closed hub, else followMult; with freight.localFreight on, the city's own. */
 export function followFactor(w: World, hubIdx: number, eq?: Equipment): number {
   if (!hubOpen(w, hubIdx)) return 0;
-  return followMult(w, eq);
+  return hubMult(w, eq, hubIdx);
 }
 
 /**
@@ -192,18 +204,24 @@ export const followOpening = (w: World, day: number): boolean => day + 1 < follo
 
 /**
  * The trucks the multiplier for the day after `day` counts: during the opening every company truck in service, each 1
- * (none retired, parked, listed or of no company); otherwise countedTrucks, by the working weights.
+ * (none retired, parked, listed or of no company); otherwise countedTrucks, by the working weights. With
+ * freight.localFreight on, the cities' counts added up (localCounts).
  */
 export function followCounted(w: World, day: number): number {
+  if (localFreightOn(w)) return localCounts(w, day, w.localFreight?.first ?? []).counted.reduce((s, x) => s + x, 0);
   if (!followOpening(w, day)) return countedTrucks(w);
   let n = 0;
   for (const t of w.trucks) if (t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed") n++;
   return n;
 }
 
-/** byTrailer: followCounted's trucks by the trailer each pulls (the opening's count, else the working weights). */
+/** byTrailer: followCounted's trucks by the trailer each pulls (the opening's count, else the working weights); with freight.localFreight on, the cities' (localCounts). */
 export function followCountedByTrailer(w: World, day: number): Record<Equipment, number> {
   const n: Record<Equipment, number> = { van: 0, reefer: 0, flatbed: 0 };
+  if (localFreightOn(w)) {
+    localCounts(w, day, w.localFreight?.first ?? []).byTrailer.forEach((x, j) => (n[TRAILERS[j % TRAILERS.length]!] += x));
+    return n;
+  }
   const opening = followOpening(w, day);
   for (const t of w.trucks) {
     if (t.companyId === 0 || t.status === "retired" || t.status === "parked" || t.status === "listed") continue;
@@ -253,6 +271,18 @@ export function trailerShares(w: World, counted: Record<Equipment, number>): Rec
 /** Daily (step.ts): the multiplier for the day to come. */
 export function dailyFollowTrucks(w: World, day: number): void {
   if (!followTrucksOn(w)) return;
+  if (localFreightOn(w)) {
+    // freight.localFreight: each city's multiplier, and here the nation's figures they add up to.
+    const { loads, counted, byTrailer } = dailyLocalFreight(w, day);
+    const base = loadsAtOne(w);
+    w.freightFollow = { mult: base > 0 ? loads / base : 0, day, counted, base, target: followTarget(w, day) };
+    if (followByTrailerOn(w)) {
+      const of = (x: (e: Equipment) => number): Record<Equipment, number> => ({ van: x("van"), reefer: x("reefer"), flatbed: x("flatbed") });
+      w.freightFollow.byTrailer = of((e) => (loadsAtOneFor(w, e) > 0 ? byTrailer[e] / loadsAtOneFor(w, e) : 0));
+      w.freightFollow.trailerShare = of((e) => (loads > 0 ? byTrailer[e] / loads : 0));
+    }
+    return;
+  }
   const k = w.cfg.freight.followTrucks;
   const counted = followCounted(w, day);
   const base = loadsAtOne(w);

@@ -542,6 +542,54 @@ export const economyConfig = {
     // and its mean is over trucksPerHub, the closed hub nearest by road to an open one opens and the window starts again.
     // A hub never closes.
     openMap: { enabled: false, start: ["DAL", "HOU", "MEM", "ATL"] as readonly string[], trucksPerHub: 25, windowDays: 28 },
+    // Every city open, and each city's freight follows the trucks there (engine localFreight.ts; off: as above). Read only
+    // with followTrucks on, whose target loads a truck a day, cycle, band and trailer split it keeps; followTrucks' own
+    // floor, caps and opening, and openMap, are not read while it is on. Once a game day each city gets a multiplier of its
+    // own on its NPC shippers' expected loads: the target x the trucks counted for the city / the loads a day the city
+    // would post at multiplier 1.
+    // The part of a city's loads its counted trucks call for goes to the trailers by those trucks and the rest by the
+    // nation's. Shippers tender to brokers from that part alone, and a broker takes a tender as often as the city's trucks
+    // call for a load there: npcBrokerOnlyShare x the part x the part.
+    // homeShare: a counted truck's weight (its working weight, workingTrucks) goes by this share to its company's home city
+    // and the rest to the city where it is or will next be free, so the cities' counts add up to the nation's.
+    // floorLoadsDay: the least a city of the average size posts a day; the others by size (hub weight). floorAdds: a city's
+    // counted trucks call for loads on top of its floor; false, its loads are the larger of the two. fullWorld: the most a
+    // city posts, as a multiple of its loads at multiplier 1 (its share of baseLoadsPerRound x the rounds a day). Below 0,
+    // either reads as 0.
+    // growthCapPerMonth, fallCapPerMonth: as followTrucks', on each city's multiplier; stepLoadsDay: a city's loads a day may
+    // move by this much a day, up or down, where the caps allow less. The floor, the ceiling, the caps and the step hold the
+    // multiplier; the seasons, the sector, weather, the cycle feed and the emission's volume lever multiply on top.
+    // openingDays: for this many days from the day a city's first truck is based there, each truck based there counts 1 from
+    // its first day and the city's multiplier has no growth cap; on the day after, it falls at once to the wanted one where
+    // that is lower. A city with no truck based there for as many days opens again with its next first one. Whole days
+    // (rounded); 0, no city has an opening.
+    // leastPlaces: docks open in step. A city's places open in one fixed order, its own point first and then the largest by
+    // freight, as many as its multiplier's share of fullWorld and at least this many; NPC loads and contract offers run
+    // between open places, a contract in its term between its own two.
+    // steadyTrucks: each city's NPC capacity in the load-to-truck ratio takes its own multiplier (as capacityFollows does for
+    // the nation, whatever that is set to), and the ratio near a city leans on the designed one with this many trucks'
+    // weight, so a city's volume does not move its rates. stock: how a city's open loads from earlier rounds count in that
+    // ratio: "called", by the part of the city's loads its counted trucks call for (none in a city with no truck, all of
+    // them once its trucks call for more than it posts); "all", in full, as with the switch off; "none", not at all.
+    // Optional in the type, so a config written before it reads as off.
+    ...({
+      localFreight: { enabled: false, homeShare: 0.5, floorLoadsDay: 5, floorAdds: true, fullWorld: 1, growthCapPerMonth: 1, fallCapPerMonth: 0.25, stepLoadsDay: 1, openingDays: 30, leastPlaces: 5, steadyTrucks: 5, stock: "called" },
+    } as {
+      localFreight?: {
+        enabled: boolean;
+        homeShare: number;
+        floorLoadsDay: number;
+        floorAdds: boolean;
+        fullWorld: number;
+        growthCapPerMonth: number;
+        fallCapPerMonth: number;
+        stepLoadsDay: number;
+        openingDays: number;
+        leastPlaces: number;
+        steadyTrucks: number;
+        stock: "called" | "all" | "none";
+      };
+    }),
     // Where inside a market a load starts and ends (data flows.ts buildDistrictEconomy; off: the 4,786 towns of places.ts,
     // a suburb folded into the bigger town beside it and a city one point). On, the network is built over the second places
     // dataset (data districts.ts): the same towns at the same indices, then the suburbs, the cities' sections, the small

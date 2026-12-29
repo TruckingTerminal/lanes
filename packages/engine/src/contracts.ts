@@ -1,7 +1,7 @@
 import { logbookCount } from "./logbook.js";
 import { partnerOf, passTender } from "./brokerage.js";
 import type { Equipment } from "@lanes/config";
-import { dlog, marketMix, originWeights, destWeights as placeDestWeights, PLACE_OF_HUB } from "@lanes/data";
+import { COMMODITY_COUNT, dlog, marketMix, originWeights, destWeights as placeDestWeights, PLACE_OF_HUB } from "@lanes/data";
 import { dayOf } from "./clock.js";
 import { EQUIPMENT, planIndex } from "./demand.js";
 import { clamp, fmtInt, fscPerMile, fuelPrice } from "./economics.js";
@@ -16,7 +16,8 @@ import type { BackhaulMark, Company, Contract, Load, StandingOrder, Truck } from
 import { crewed, emptyMiles, hubMiles, placeToll, type World } from "./world.js";
 import { placeEndsInRegion, regionMeasure } from "./region.js";
 import { truckWeight, workingTrucksOn } from "./workingTrucks.js";
-import { closedHubRefusal, hubOpen, noOpenDest, openDestWeights } from "./openMap.js";
+import { closedHubRefusal, hubOpen, localFreightOn, noOpenDest, openDestWeights } from "./openMap.js";
+import { openMix, openReceivers, openShippers, placeOpen } from "./localFreight.js";
 import { feeCeased } from "./fees.js";
 
 /**
@@ -162,6 +163,32 @@ function note(w: World, companyId: number, text: string, tone: "good" | "bad" | 
   w.listener?.({ kind: "notice", companyId, topic: "contracts", text, tone });
 }
 
+/**
+ * The two places an offer made anew on a contract's lane runs between (a renewal's, a lane offered again): the contract's
+ * own. freight.localFreight: where one of them is not open now, it is drawn again as a new offer's is, from the city's open
+ * places: a commodity from the lane's mix between open places, one the place that stays ships or receives where there is
+ * one, then a shipper or a receiver of it by weight; the city's own point where nobody there trades one. The cities and the
+ * trailer stay. Nothing is drawn where both are open, or with the switch off.
+ */
+function openEnds(w: World, k: Contract): { originPlace: number; destPlace: number } {
+  const keepOrigin = placeOpen(w, k.originPlace);
+  const keepDest = placeOpen(w, k.destPlace);
+  let { originPlace, destPlace } = k;
+  if (keepOrigin && keepDest) return { originPlace, destPlace };
+  const rng = w.rng.contracts;
+  const { production, consumption } = w.net.economy;
+  const season = w.cfg.time.daysPerSeason;
+  const month = Math.floor(((today(w) % season) / season) * 12);
+  const mix = openMix(w, k.origin, k.dest, k.equipment, month);
+  const kept = mix.filter((x) => (keepOrigin ? production[originPlace * COMMODITY_COUNT + x.commodity]! > 0 : !keepDest || consumption[destPlace * COMMODITY_COUNT + x.commodity]! > 0));
+  const from = kept.length > 0 ? kept : mix;
+  const commodity = from.length > 0 ? from[rng.weighted(from.map((x) => x.weight))]!.commodity : -1;
+  const draw = (list: { place: number; weight: number }[], own: number): number => (list.length > 0 ? list[rng.weighted(list.map((x) => x.weight))]!.place : own);
+  if (!keepOrigin) originPlace = draw(commodity < 0 ? [] : openShippers(w, k.origin, commodity, month), PLACE_OF_HUB[k.origin]!);
+  if (!keepDest) destPlace = draw(commodity < 0 ? [] : openReceivers(w, k.dest, commodity), PLACE_OF_HUB[k.dest]!);
+  return { originPlace, destPlace };
+}
+
 /** Weekly: offers expire or are taken, terms end or renew, unreliable carriers lose volume, and new offers go out. */
 export function weeklyContracts(w: World): void {
   const { cfg } = w;
@@ -195,7 +222,8 @@ export function weeklyContracts(w: World): void {
       else if (rated) note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended. With ${rated}, you can't renew it.`, "bad");
       else if (c.acceptance >= k.renewAbove) {
         const rate = contractRate(w, c.origin, c.dest, c.equipment);
-        offer(w, carrier, c.origin, c.dest, c.equipment, c.originPlace, c.destPlace, c.loadsPerWeek, rate, c.dedicated === true);
+        const ends = openEnds(w, c);
+        offer(w, carrier, c.origin, c.dest, c.equipment, ends.originPlace, ends.destPlace, c.loadsPerWeek, rate, c.dedicated === true);
         note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended with ${Math.round(c.acceptance * 100)}% acceptance. The shipper offers a new term at ${rate.toFixed(2)}/mi.`, "good");
       } else note(w, carrier.id, `Your ${w.net.hubs[c.origin]!.id}→${w.net.hubs[c.dest]!.id} ${c.equipment} contract ended. At ${Math.round(c.acceptance * 100)}% acceptance, the shipper won't renew it.`, "bad");
       continue;
@@ -244,14 +272,16 @@ export function weeklyContracts(w: World): void {
       for (const { c } of ranked) {
         if (lanes.length === 0) break;
         const lane = lanes[rng.weighted(weights)]!;
-        const mix = marketMix(w.net.economy, m, eq, month);
+        // freight.localFreight: between the two cities' open places.
+        const local = localFreightOn(w);
+        const mix = local ? openMix(w, m, lane.dest, eq, month) : marketMix(w.net.economy, m, eq, month);
         let originPlace = PLACE_OF_HUB[m]!;
         let destPlace = PLACE_OF_HUB[lane.dest]!;
         if (mix.length > 0) {
           const commodity = mix[rng.weighted(mix.map((x) => x.weight))]!.commodity;
-          const o = originWeights(w.net.economy, m, commodity, month);
+          const o = local ? openShippers(w, m, commodity, month) : originWeights(w.net.economy, m, commodity, month);
           if (o.length > 0) originPlace = o[rng.weighted(o.map((x) => x.weight))]!.place;
-          const d = placeDestWeights(w.net.economy, lane.dest, commodity);
+          const d = local ? openReceivers(w, lane.dest, commodity) : placeDestWeights(w.net.economy, lane.dest, commodity);
           if (d.length > 0) destPlace = d[rng.weighted(d.map((x) => x.weight))]!.place;
         }
         // Direct freight: a sales rep wins a better rate, and the volume fits what the fleet can haul.
@@ -305,7 +335,8 @@ export function repostContracts(w: World, from: Company): Contract[] {
       .sort((a, b) => (tierOf ? (tierOf.get(b.c.id) ?? 0) - (tierOf.get(a.c.id) ?? 0) : 0) || b.s - a.s || a.c.id - b.c.id)[0]!.c;
     const rate = contractRate(w, m, old.dest, eq) * (k.direct.enabled ? 1 + salesRatePremium(w, best) : 1);
     if (!(rate > 0)) continue;
-    out.push(offer(w, best, m, old.dest, eq, old.originPlace, old.destPlace, offerVolume(w, old.loadsPerWeek, contractRoom(w, best, eq)), rate, old.dedicated === true));
+    const ends = openEnds(w, old);
+    out.push(offer(w, best, m, old.dest, eq, ends.originPlace, ends.destPlace, offerVolume(w, old.loadsPerWeek, contractRoom(w, best, eq)), rate, old.dedicated === true));
   }
   return out;
 }

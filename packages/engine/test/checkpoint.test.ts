@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as config from "@lanes/config";
-import { withLiveLevers } from "@lanes/config";
+import { applyLevers, withLiveLevers } from "@lanes/config";
 import * as data from "@lanes/data";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import * as agents from "@lanes/agents";
@@ -96,6 +96,28 @@ describe("the world checkpoint's encoding (step 1)", () => {
       }
     }, 240_000);
   }
+
+  // freight.localFreight: each city's multiplier, the trucks counted for it and its opening's days (World.localFreight).
+  it("carries every city's own freight, and steps on as the original does across an opening's start and its end", () => {
+    const cfg = applyLevers(LIVE, { "freight.localFreight.enabled": true, "freight.localFreight.openingDays": 5 });
+    const w = createWorld({ cfg, net, feeds: neutralFeeds, seed: 11 });
+    populate(w, { freeOwnerOperators: 12, fleets: 2, brokers: 2 });
+    hours(w, 4 * 24);
+    const far = formCompany(w, { name: "Fargo Freight", role: "carrier", homeHubId: "FAR", strategy: "test", orders: [], freePath: true });
+    hours(w, 24);
+    let r = restore(w);
+    expect(r.localFreight).toEqual(w.localFreight);
+    expect(r.localFreight).not.toBe(w.localFreight);
+    expect(r.localFreight!.first[far.homeHub]).toBe(4);
+    expect(outsideRefs(w, [engine, agents, config, data, w.cfg, w.net, w.feeds])).toEqual([]);
+    for (let d = 1; d <= 7; d++) {
+      hours(w, 24);
+      hours(r, 24);
+      expect(enc(r)).toBe(enc(w));
+      r = restore(r);
+    }
+    expect(w.localFreight!.day - w.localFreight!.first[far.homeHub]!).toBeGreaterThan(5);
+  }, 240_000);
 
   it("carries the round's credit scores, read at 00:00 before the night's settlements", () => {
     const w = world(11);

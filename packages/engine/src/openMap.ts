@@ -24,9 +24,12 @@
  * Counted trucks: every company truck in service (not retired, parked or listed), each by its working-truck weight
  * (workingTrucks.ts; 1 with that switch off or before its first sweep).
  *
+ * With freight.localFreight on (localFreight.ts) every hub is open and this rule reads as off.
+ *
  * State: World.openMap, made on the first daily step with the switch on. Nothing is drawn from any world stream. With the
  * switch off every hub is open and nothing is written.
  */
+import type { Truck } from "./types.js";
 import { truckWeight } from "./workingTrucks.js";
 import type { World } from "./world.js";
 
@@ -40,7 +43,11 @@ export interface OpenMapState {
   opened: { day: number; hub: string }[];
 }
 
-export const openMapOn = (w: World): boolean => w.cfg.freight.openMap?.enabled === true;
+/** freight.localFreight (localFreight.ts), which needs freight.followTrucks: every city open, each city's freight by its own trucks. */
+export const localFreightOn = (w: World): boolean => w.cfg.freight.localFreight?.enabled === true && w.cfg.freight.followTrucks?.enabled === true;
+
+/** Whether the map opens city by city: freight.openMap, and never with freight.localFreight on, where no city is closed. */
+export const openMapOn = (w: World): boolean => w.cfg.freight.openMap?.enabled === true && !localFreightOn(w);
 
 /** Whether a hub is open: always with the switch off; before the first daily step, whether it is a `start` hub. */
 export function hubOpen(w: World, hubIdx: number): boolean {
@@ -92,13 +99,13 @@ export function noOpenDest(w: World, weights: readonly number[]): boolean {
   return openMapOn(w) && !weights.some((x) => x > 0);
 }
 
+/** Whether a truck is a company's and in service: not retired, parked or listed. */
+export const inService = (t: Truck): boolean => t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed";
+
 /** The trucks the map and the freight count: every company truck in service, each by its working-truck weight. */
 export function countedTrucks(w: World): number {
   let n = 0;
-  for (const t of w.trucks) {
-    if (t.companyId === 0 || t.status === "retired" || t.status === "parked" || t.status === "listed") continue;
-    n += truckWeight(w, t);
-  }
+  for (const t of w.trucks) if (inService(t)) n += truckWeight(w, t);
   return n;
 }
 

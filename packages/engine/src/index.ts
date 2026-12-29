@@ -9,6 +9,7 @@ export * from "./capacity.js";
 export * from "./clock.js";
 export * from "./workingTrucks.js";
 export * from "./openMap.js";
+export * from "./localFreight.js";
 export * from "./followTrucks.js";
 export * from "./allowance.js";
 export * from "./fees.js";

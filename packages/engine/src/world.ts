@@ -137,6 +137,10 @@ export interface World {
   workTrucks?: import("./workingTrucks.js").WorkingTrucksState;
   /** freight.openMap (openMap.ts): which hubs are open, the window of counted trucks and the openings, made on the first daily step. */
   openMap?: import("./openMap.js").OpenMapState;
+  /** freight.localFreight (localFreight.ts): each city's multiplier, the trucks counted for it and its opening, made on the first daily step. */
+  localFreight?: import("./localFreight.js").LocalFreightState;
+  /** freight.localFreight: the new loads of each trailer the last round expected near each hub, by planIndex (freight.ts newNear); the expected wait reads it. */
+  lastNewNear?: Float64Array;
   /** freight.followTrucks (followTrucks.ts): the multiplier on NPC shippers' expected loads and its figures, made on the first daily step. */
   freightFollow?: import("./followTrucks.js").FreightFollowState;
   /** population.humansOnly: a test world's stand-ins (the agents' populate and admitStandIns); absent in the shared world and with the switch off. */
